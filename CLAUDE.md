@@ -33,6 +33,10 @@ bun run check:air-gap # Fail a dist that reaches a host Pug runs (CI gate, on a 
 - `@bufbuild/protoc-gen-es` is also in `ignoreDependencies`: `buf.gen.yaml` runs it as a `local:` plugin binary, so there is no import site to find.
 - `scripts/generate-themes.ts` needs no `entry` line: knip finds it through the `generate:themes` package script, and naming it as well earns a redundant-entry hint.
 
+## Renovate
+
+`renovate.json` bumps the two SDK versions the Overview setup snippets pin in `setup-platforms.ts`: the Script tab's CDN bundle and the Android tab's Gradle line. It runs regex managers only; Dependabot keeps `package.json`. Each matcher names its `const` line verbatim, so renaming a constant, or pinning another SDK, needs a matcher change too, or that version silently stops moving. A Renovate PR moves the version only: check the snippet still matches the SDK's README quickstart before merging.
+
 ## Tests
 
 Vitest + happy-dom + Testing Library, in `src/**/*.test.{ts,tsx}` next to the code they cover. `.github/workflows/ci.yml` runs lint, typecheck/build, and tests on every PR. `tsc -b` type-checks test files too (`tsconfig.app.json` includes all of `src`), so a broken test type fails the build.

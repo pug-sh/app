@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Bumps the SDK versions pinned in the setup snippets. Dependabot owns package.json, so no other manager runs.",
+  "enabledManagers": ["custom.regex"],
+  "semanticCommits": "enabled",
+  "semanticCommitType": "fix",
+  "semanticCommitScope": "overview",
+  "commitMessageTopic": "{{{depName}}}",
+  "prBodyNotes": [
+    "This moves the pinned version only. Before merging, check that the setup snippet in `src/pages/routegen/overview/setup-platforms.ts` still matches the quickstart in the SDK's README."
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The Script tab's CDN bundle, published before the npm package",
+      "managerFilePatterns": ["src/pages/routegen/overview/setup-platforms.ts"],
+      "matchStrings": ["const PUG_CDN_VERSION = 'v(?<currentValue>\\d+\\.\\d+\\.\\d+)'"],
+      "depNameTemplate": "@pug-sh/browser",
+      "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "The Android tab's Gradle dependency, which can't be added without a version",
+      "managerFilePatterns": ["src/pages/routegen/overview/setup-platforms.ts"],
+      "matchStrings": ["const PUG_ANDROID_VERSION = '(?<currentValue>\\d+\\.\\d+\\.\\d+)'"],
+      "depNameTemplate": "sh.pug:android",
+      "datasourceTemplate": "maven"
+    }
+  ]
+}

@@ -32,16 +32,15 @@ const DOCS_BASE = 'https://docs.pug.sh/sdks'
 
 // The CDN serves one immutable, self-contained bundle per SDK release at a version-in-path, @-free
 // URL (a `pkg@version` substring trips Cloudflare Email Address Obfuscation and breaks the load;
-// see sdk-web/RELEASING.md). Bump on every @pug-sh/browser release so the Script tab serves the
-// current SDK: a stale pin still resolves (paths are immutable) but serves an old bundle, and the
-// Web tab's unpinned `npm install` drifts ahead of it. Unlike sdk-web, nothing here gates this
-// version against the SDK release, so the bump is manual. Pre-1.0 pins the exact version; at 1.0
-// this becomes a rolling `v1` alias.
+// see sdk-web/RELEASING.md). Renovate bumps it on every @pug-sh/browser release, matching this line
+// verbatim (renovate.json), so the Script tab serves the current SDK: a stale pin still resolves
+// (paths are immutable) but serves an old bundle, and the Web tab's unpinned `npm install` drifts
+// ahead of it. Pre-1.0 pins the exact version; at 1.0 this becomes a rolling `v1` alias.
 const PUG_CDN_VERSION = 'v0.1.8'
 const PUG_CDN_URL = `https://cdn.pugs.dev/${PUG_CDN_VERSION}/pug.min.js`
 
-// Gradle can't add a dependency without naming a version, unlike npm/pub/bundle, so bump this on
-// every sh.pug:android release.
+// Gradle can't add a dependency without naming a version, unlike npm/pub/bundle, so this is pinned;
+// Renovate bumps it on every sh.pug:android release, matching this line verbatim (renovate.json).
 const PUG_ANDROID_VERSION = '0.3.0'
 
 // Order is the source of truth; PlatformId is derived so the union can't drift from the tab list.
