@@ -5,16 +5,18 @@ import { structFirst, structGet } from './struct'
 // other, so every surface that reads a device off an event goes through here rather than picking one
 // vocabulary and silently blanking the other's visitors.
 
-// Web sends $device (a UA-CH model, Chromium only), Flutter $deviceModel. $deviceManufacturer is
-// deliberately left out: Apple's models are marketing names that already identify it, so prefixing
-// produced "Apple iPhone 15 Pro" — and the overview's Devices panel ranks $deviceModel alone.
+// $device is the name: web sends it (a UA-CH model, Chromium only), and ingest names the code an
+// Android or iOS app sends as $deviceModel into it. $deviceModel covers what ingest leaves unnamed:
+// Flutter's desktop events, and its mobile ones stored before ingest named devices.
+// $deviceManufacturer is deliberately left out: Apple's names already identify it, so prefixing
+// produced "Apple iPhone 15 Pro", and the overview's Devices panel ranks $device alone.
 export const deviceModelOf = (auto: JsonObject | undefined) => structFirst(auto, ['$device', '$deviceModel'])
 
 // Every SDK sends $platform because it isn't derivable from the UA header; it survives to the client
 // because ingest promotes it to a column and the read path merges it back.
 export const platformOf = (auto: JsonObject | undefined) => structGet(auto, '$platform')
 
-// Server-derived, already www-stripped, and blanked on self-referral — don't fall back to parsing the
+// Server-derived, already www-stripped, and blanked on self-referral: don't fall back to parsing the
 // raw `$referrer`, which would re-expose the referrers the backend deliberately counts as Direct.
 export const referrerDomain = (auto: JsonObject | undefined) => structGet(auto, '$referrerDomain')?.trim() || undefined
 

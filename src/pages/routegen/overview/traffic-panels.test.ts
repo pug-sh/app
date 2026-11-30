@@ -11,8 +11,8 @@ const app = trafficPanels('screen_view')
 
 // The panels a mobile project would otherwise render empty. attribution.Derive fills $pathname,
 // $hostname, $referrerDomain and $channel only from a parseable http(s) URL with a host, and the
-// Flutter SDK's $url is a bare route ("/home") — so none of them exist on a screen_view. $browser and
-// $device come from the User-Agent, which on a native app is the Dart HTTP client's.
+// Flutter SDK's $url is a bare route ("/home"), so none of them exist on a screen_view. $browser
+// comes from the User-Agent, which on a native app is the Dart HTTP client's.
 describe('trafficPanels', () => {
   it('ranks screens by the SDK-sent screen name, never the derived $pathname', () => {
     expect(propertiesOf(app.destinations)).toEqual([SCREEN_NAME_PROPERTY, SCREEN_NAME_PROPERTY, SCREEN_NAME_PROPERTY])
@@ -23,11 +23,10 @@ describe('trafficPanels', () => {
     expect(propertiesOf(app.sources)).toContain('$utmSource')
   })
 
-  it('drops the user-agent-derived device tabs on mobile', () => {
+  it('drops the browser tab on mobile and ranks devices by the name ingest gives them', () => {
     const properties = propertiesOf(app.devices)
     expect(properties).not.toContain('$browser')
-    expect(properties).not.toContain('$device')
-    expect(properties).toEqual(['$os', '$deviceModel', '$appVersion'])
+    expect(properties).toEqual(['$os', '$device', '$appVersion'])
   })
 
   it('leaves the web panels on the derived properties', () => {
