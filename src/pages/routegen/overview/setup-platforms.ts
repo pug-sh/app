@@ -42,7 +42,7 @@ const PUG_CDN_URL = `https://cdn.pugs.dev/${PUG_CDN_VERSION}/pug.min.js`
 
 // Gradle can't add a dependency without naming a version, unlike npm/pub/bundle, so bump this on
 // every sh.pug:android release.
-const PUG_ANDROID_VERSION = '0.1.0'
+const PUG_ANDROID_VERSION = '0.3.0'
 
 // Order is the source of truth; PlatformId is derived so the union can't drift from the tab list.
 // Adding a platform = one entry here + one in PLATFORMS (the total Record makes the latter a
