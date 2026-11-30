@@ -2,6 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "Bumps the SDK versions pinned in the setup snippets. Dependabot owns package.json, so no other manager runs.",
   "enabledManagers": ["custom.regex"],
+  "dependencyDashboardApproval": false,
   "semanticCommits": "enabled",
   "semanticCommitType": "fix",
   "semanticCommitScope": "overview",
