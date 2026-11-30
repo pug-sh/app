@@ -50,7 +50,7 @@ const UTM_TABS = [
   },
 ] as const satisfies BreakdownPanelConfig['tabs']
 
-// $referrerDomain is the referrer host, www-stripped and blanked on self-referral — not the raw,
+// $referrerDomain is the referrer host, www-stripped and blanked on self-referral, not the raw,
 // high-cardinality $referrer, which the backend promotes but deliberately never rolls up.
 const SOURCES_PANEL: BreakdownPanelConfig = {
   title: 'Sources',
@@ -70,7 +70,7 @@ const SOURCES_PANEL: BreakdownPanelConfig = {
 
 // No Referrer tab: a mobile referrer is the previous route, not a host. The UTMs come off the deep
 // link that first opened the app and the SDK then stamps them on every later event, so this is
-// install attribution — it names where a user came from originally, not activity in the window.
+// install attribution: it names where a user came from originally, not activity in the window.
 const APP_SOURCES_PANEL: BreakdownPanelConfig = {
   title: 'Sources',
   footer: `unique ${visitors('screen_view')} by install campaign · first deep link, not this window`,
@@ -127,8 +127,9 @@ const DEVICES_PANEL: BreakdownPanelConfig = {
   ],
 }
 
-// $browser and $device are parsed from the User-Agent, which on a native app is the HTTP client's
-// ("Dart/3.x (dart:io)"), so both are noise here. $os and $deviceModel are sent by the SDK instead.
+// No browser tab: a native app's User-Agent is its HTTP client's ("Dart/3.x (dart:io)"). $device is
+// the name ingest gives the code an Android or iOS app sends as $deviceModel ("Galaxy S23 Ultra" for
+// SM-S918B, "iPhone 16 Pro" for iPhone17,1), so it ranks devices as people read them.
 const APP_DEVICES_PANEL: BreakdownPanelConfig = {
   title: 'Devices',
   footer: `unique ${visitors('screen_view')} by device`,
@@ -145,7 +146,7 @@ const APP_DEVICES_PANEL: BreakdownPanelConfig = {
       id: 'device',
       label: 'Device',
       source: 'property',
-      property: '$deviceModel',
+      property: '$device',
       metric: AggregationType.UNIQUE_USERS,
       valueKind: 'device',
     },
