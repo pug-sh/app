@@ -306,7 +306,7 @@ describe('the usage section', () => {
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('24')
   })
 
-  // A period nobody has summed must never render as 0 — a figure the server never claimed.
+  // A period nobody has summed must never render as 0, a figure the server never claimed.
   it('says not measured rather than zero', async () => {
     getUsage.mockResolvedValue(create(GetUsageResponseSchema, { usedEvents: 0n, counted: false }))
     renderPage()
@@ -550,7 +550,7 @@ describe('the plan catalog', () => {
     expect(createCheckoutSession.mock.calls[0][0]).toMatchObject({ theme: want })
   })
 
-  // purchasable is the server's own "would a checkout open" — an unconfigured plan lists without
+  // purchasable is the server's own "would a checkout open": an unconfigured plan lists without
   // a button rather than with one that cannot work.
   it('does not offer a plan the server cannot check out', async () => {
     getBillingStatus.mockResolvedValue(status({ purchasable: true, plan: { slug: 'free', displayName: 'Free' } }))
@@ -641,9 +641,27 @@ describe('the portal', () => {
     expect(window.location.href).toBe(before)
     open.mockRestore()
   })
+
+  // The plan can change in the portal, and the return comes well inside the two-minute cache.
+  it('asks again on the return from the portal', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue({ opener: {} } as Window)
+    createPortalSession.mockResolvedValue({ portalUrl: 'https://portal.example/session' })
+    getBillingStatus.mockResolvedValue(status({ manageable: true }))
+    renderPage()
+
+    fireEvent.click(await screen.findByText('Manage payment method and invoices'))
+    await waitFor(() => expect(open).toHaveBeenCalled())
+    const asked = getBillingStatus.mock.calls.length
+
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    await waitFor(() => expect(getBillingStatus).toHaveBeenCalledTimes(asked + 1))
+  })
 })
 
-// A retry can only fail the same way, so the page redirects instead — an error with a Try again
+// A retry can only fail the same way, so the page redirects instead. An error with a Try again
 // button would be a button that cannot work.
 describe('a deployment with no billing service', () => {
   it('shows no failure to retry', async () => {
@@ -659,7 +677,7 @@ describe('a deployment with no billing service', () => {
 describe('the checkout outcome', () => {
   const PENDING_KEY = 'pug:billingCheckoutPending'
 
-  // The record is written and cleared in one flush, so it is read at open time — otherwise a final
+  // The record is written and cleared in one flush, so it is read at open time. Otherwise a final
   // `toBeNull()` passes just as well when nothing was ever written.
   let pendingAtOpen: string | null = null
 
@@ -702,7 +720,7 @@ describe('the checkout outcome', () => {
   })
 
   // Confirmed in the page, the record must not also survive for the return path to confirm a second
-  // time — a duplicate is only refused after the card is charged.
+  // time: a duplicate is only refused after the card is charged.
   it('drops the session once a redirect has been confirmed in the page', async () => {
     confirmCheckout.mockResolvedValue({ confirmed: true })
     await startCheckout({ status: 'redirect' })
@@ -730,7 +748,7 @@ describe('the checkout return', () => {
     expect(toastInfo).not.toHaveBeenCalled()
   })
 
-  // "Not settled yet" is not a failure — the webhook is still coming.
+  // "Not settled yet" is not a failure: the webhook is still coming.
   it('falls back to waiting when the provider has nothing yet', async () => {
     confirmCheckout.mockResolvedValue({ confirmed: false })
     pending('cs_1')
@@ -742,7 +760,7 @@ describe('the checkout return', () => {
     expect(toastError).not.toHaveBeenCalled()
   })
 
-  // The money is in and unplaceable — "updating shortly" is a lie for a payment needing a person.
+  // The money is in and unplaceable, so "updating shortly" is a lie for a payment needing a person.
   it('says a confirmed payment needs help rather than promising an update', async () => {
     confirmCheckout.mockRejectedValue(new ConnectError('unsupported currency', Code.FailedPrecondition))
     pending('cs_1')

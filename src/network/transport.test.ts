@@ -1,11 +1,23 @@
-import { create } from '@bufbuild/protobuf'
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { create, type DescFile, type DescMessage, getOption } from '@bufbuild/protobuf'
+import { nestedTypes } from '@bufbuild/protobuf/reflect'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { type FieldRules, field as fieldRules, message as messageRules } from '@/api/genproto/buf/validate/validate_pb'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { AuthService, SSORequiredSchema } from '@/api/genproto/public/auth/v1/auth_pb'
+import { InsightsService } from '@/api/genproto/shared/insights/v1/insights_pb'
 
 const refreshSession = vi.hoisted(() => vi.fn())
+const captureException = vi.hoisted(() => vi.fn())
+
+vi.mock('@sentry/react', async importOriginal => ({
+  ...(await importOriginal<typeof import('@sentry/react')>()),
+  captureException,
+}))
 
 // Only the refresh client: the transport under test is real and never reaches the network,
 // because a missing access token sends every request through a refresh first.
@@ -14,7 +26,7 @@ vi.mock('@connectrpc/connect', async importOriginal => ({
   createClient: () => ({ refreshSession }),
 }))
 
-const { transportAtom } = await import('./transport')
+const { transportAtom, validationRegistry } = await import('./transport')
 const { jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 const { ssoBlockAtom } = await import('@/auth/sso-required')
 
@@ -22,6 +34,12 @@ const store = getDefaultStore()
 
 const request = () =>
   store.get(transportAtom).unary(AuthService.method.getAuthConfig, undefined, undefined, undefined, {})
+
+const lookup = (propertyKey = 'plan') =>
+  store.get(transportAtom).unary(InsightsService.method.getPropertyValues, undefined, undefined, undefined, {
+    propertyKey,
+    source: PropertySource.CUSTOM,
+  })
 
 describe('a refused session refresh', () => {
   beforeEach(() => {
@@ -72,3 +90,155 @@ describe('a refused session refresh', () => {
     expect(error).not.toHaveBeenCalled()
   })
 })
+
+describe('the request check', () => {
+  beforeEach(() => {
+    store.set(jwtAtom, '')
+    store.set(refreshTokenAtom, '')
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  // Custom, because a '$' key passes even when the rule's enum can't resolve: CEL's || drops the error.
+  it("sends a custom property's value lookup", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ values: ['pro'] }), { headers: { 'content-type': 'application/json' } }),
+      ),
+    )
+
+    const response = await lookup()
+
+    expect(response.message.values).toEqual(['pro'])
+  })
+
+  // The same object, because that is what Sentry marks: a screen reporting it again sends nothing.
+  it('reports a request that broke, as the error its caller gets', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Failed to fetch')
+      }),
+    )
+
+    const error = await lookup().catch((e: unknown) => e)
+
+    expect(captureException).toHaveBeenCalledTimes(1)
+    expect(captureException.mock.calls[0][0]).toBe(error)
+    expect(captureException.mock.calls[0][1]).toEqual({
+      tags: { rpc: 'shared.insights.v1.InsightsService/GetPropertyValues' },
+    })
+  })
+
+  it.each([
+    [
+      'a server fault',
+      () =>
+        new Response(JSON.stringify({ code: 'internal', message: 'boom' }), {
+          status: 500,
+          headers: { 'content-type': 'application/json' },
+        }),
+    ],
+    ['a proxy outage', () => new Response('Service Unavailable', { status: 503 })],
+  ])('reports %s, as the error its caller gets', async (_, respond) => {
+    vi.stubGlobal('fetch', vi.fn(respond))
+
+    const error = await lookup().catch((e: unknown) => e)
+
+    expect(captureException).toHaveBeenCalledTimes(1)
+    expect(captureException.mock.calls[0][0]).toBe(error)
+  })
+
+  it('leaves out a refusal from the server', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ code: 'not_found', message: 'no such property' }), {
+            status: 404,
+            headers: { 'content-type': 'application/json' },
+          }),
+      ),
+    )
+
+    await expect(lookup()).rejects.toMatchObject({ code: Code.NotFound })
+
+    expect(captureException).not.toHaveBeenCalled()
+  })
+
+  it('reports a request the check refused, without sending it', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+
+    const error = await lookup('').catch((e: unknown) => e)
+
+    expect(error).toBeInstanceOf(ConnectError)
+    expect(fetch).not.toHaveBeenCalled()
+    expect(captureException).toHaveBeenCalledTimes(1)
+    expect(captureException.mock.calls[0][0]).toBe(error)
+    expect(captureException.mock.calls[0][1]).toEqual({
+      tags: { rpc: 'shared.insights.v1.InsightsService/GetPropertyValues' },
+    })
+  })
+
+  it('can resolve every enum a rule names', async () => {
+    // Not import.meta.glob: knip would read every generated file as used, and flag its ignore of them.
+    const dir = join(process.cwd(), 'src/api/genproto')
+    const modules = await Promise.all(
+      readdirSync(dir, { recursive: true, encoding: 'utf8' })
+        .filter(path => path.endsWith('_pb.ts'))
+        .map(path => import(/* @vite-ignore */ join(dir, path))),
+    )
+    const unresolved = modules
+      .flatMap(exports => Object.values(exports))
+      .filter((value): value is DescFile => (value as DescFile | undefined)?.kind === 'file')
+      .flatMap(file => [...nestedTypes(file)])
+      .filter((desc): desc is DescMessage => desc.kind === 'message')
+      .flatMap(desc =>
+        ruleExpressions(desc)
+          .flatMap(namedTypes)
+          .filter(name => !resolves(name))
+          .map(name => `${name} in ${desc.typeName}`),
+      )
+
+    expect(unresolved).toEqual([])
+  })
+})
+
+const fieldExpressions = (rules: FieldRules | undefined): string[] => {
+  if (!rules) return []
+  const own = [...rules.cel.map(rule => rule.expression), ...rules.celExpression]
+  if (rules.type.case === 'repeated') return [...own, ...fieldExpressions(rules.type.value.items)]
+  if (rules.type.case === 'map') {
+    return [...own, ...fieldExpressions(rules.type.value.keys), ...fieldExpressions(rules.type.value.values)]
+  }
+  return own
+}
+
+const ruleExpressions = (desc: DescMessage) => {
+  const own = getOption(desc, messageRules)
+  return [
+    ...own.cel.map(rule => rule.expression),
+    ...own.celExpression,
+    ...desc.fields.flatMap(f => fieldExpressions(getOption(f, fieldRules))),
+  ]
+}
+
+// A dotted name with a capitalised segment, outside quotes: common.v1.PropertySource.PROPERTY_SOURCE_AUTO.
+const namedTypes = (expression: string) =>
+  (expression.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, "''").match(/\b[a-z_]\w*(?:\.\w+)+/g) ?? []).filter(
+    name => /\.[A-Z]/.test(name) && !name.startsWith('this.'),
+  )
+
+// CEL adds the well-known types itself.
+const resolves = (name: string) => {
+  const segments = name.split('.')
+  return (
+    name.startsWith('google.protobuf.') ||
+    segments.some((_, i) => i > 0 && validationRegistry.get(segments.slice(0, i + 1).join('.')) !== undefined)
+  )
+}

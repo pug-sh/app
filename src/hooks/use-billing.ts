@@ -11,11 +11,13 @@ export const useBilling = () => {
   useEffect(() => {
     if (!orgId) return
     load()
-    // Returning from the portal is a tab switch, not a mount. Forced, or the 60s cache swallows the
-    // one round trip this exists for.
-    const refresh = () => load({ force: true })
-    window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
+    // Unforced, so every surface listening shares the cache. Not on focus, which fires on every click into
+    // the page from DevTools or the address bar.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
   }, [orgId, load])
 
   return useAtomValue(billingAtom)

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { captureElementToImage } from './capture-chart'
+import { type CapturedChart, captureElementToImage, composeShareCard, ExportRefused } from './capture-chart'
 
 // Chrome drops the canvas origin-clean flag for an <img>-loaded SVG holding a <foreignObject>
 // sourced from a blob: URL, so the share card's toBlob() throws SecurityError. happy-dom rasterizes
-// nothing, so the taint itself is unobservable here — assert the property that avoids it instead.
+// nothing, so the taint itself is unobservable here: assert the property that avoids it instead.
 
 const srcs: string[] = []
 let createObjectURL: ReturnType<typeof vi.spyOn>
@@ -61,4 +61,19 @@ test('percent-encodes the markup so a url(#clip) ref cannot truncate the URL', a
 
   expect(srcs[0]).not.toContain('#')
   expect(decodeURIComponent(srcs[0])).toContain('url(#reveal)')
+})
+
+// Share shows these and leaves them out of Sentry: the user narrows the range, nothing is broken.
+test('refuses a view too detailed to capture as a limit the user can act on', async () => {
+  const node = mountNode()
+  node.innerHTML = '<i></i>'.repeat(25_001)
+
+  await expect(captureElementToImage(node)).rejects.toBeInstanceOf(ExportRefused)
+})
+
+test('refuses a card too large to draw as a limit the user can act on', async () => {
+  const card = { width: 20_000, height: 100 } as CapturedChart
+  const options = { title: '', meta: '', fontFamily: 'sans-serif', brandPrefix: '', brandText: '', logo: null }
+
+  await expect(composeShareCard({ card, ...options })).rejects.toBeInstanceOf(ExportRefused)
 })

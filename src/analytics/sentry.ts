@@ -1,9 +1,22 @@
-import { type ErrorEvent, init, reactErrorHandler } from '@sentry/react'
+import { Code, ConnectError } from '@connectrpc/connect'
+import { captureException, type ErrorEvent, init, reactErrorHandler } from '@sentry/react'
 import { sanitizeUrl } from './sanitize-url'
 
 const dsn = import.meta.env.VITE_SENTRY_DSN
 
 const DROPPED_INTEGRATIONS = new Set(['Breadcrumbs', 'BrowserSession'])
+
+// The codes of a request that broke. Any other is an answer the server meant to give (not found, not allowed,
+// invalid, unimplemented) or a call that was cancelled.
+const FAULTS = new Set([Code.Unknown, Code.Internal, Code.Unavailable, Code.DeadlineExceeded, Code.DataLoss])
+
+// The transport reports requests; this is for a generic failure that can come from anything else. Sentry marks
+// what it captured, so reporting the transport's error again sends nothing.
+export const reportError = (error: unknown, tags?: Record<string, string>) => {
+  if (!navigator.onLine) return
+  if (error instanceof ConnectError && !FAULTS.has(error.code)) return
+  captureException(error, { tags })
+}
 
 // Frames also hold '<anonymous>' and 'native', which sanitizeUrl would resolve against the origin.
 const scrubFrameUrl = (url: string | undefined) => (url && /^https?:\/\//.test(url) ? sanitizeUrl(url) : url)

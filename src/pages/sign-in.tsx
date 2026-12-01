@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useLocation } from 'wouter'
 import { z } from 'zod'
+import { reportError } from '@/analytics/sentry'
 import { type AuthProviderConfig, AuthProviderType } from '@/api/genproto/public/auth/v1/auth_pb'
 import {
   type AuthResult,
@@ -61,7 +62,7 @@ const SignIn = () => {
   const reloadAuthConfig = useSetAtom(reloadAuthConfigAtom)
   const demoEnabled = useAtomValue(demoEnabledAtom)
   const [, navigate] = useLocation()
-  // Magic link is the primary path — the backend creates the account on first use,
+  // Magic link is the primary path: the backend creates the account on first use,
   // so it covers both returning and brand-new users. Password sign-in is opt-in for
   // people who set a password via the in-app SetPassword flow.
   const [mode, setMode] = useState<'link' | 'password'>('link')
@@ -69,7 +70,7 @@ const SignIn = () => {
   // One in-flight action at a time: an email method or a sign-in button's key, so every button shares the gate.
   const [pending, setPending] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
-  // Doubles as the "link sent" flag — a separate boolean lets sent-with-no-email be represented.
+  // Doubles as the "link sent" flag; a separate boolean lets sent-with-no-email be represented.
   const [magicLinkEmail, setMagicLinkEmail] = useState('')
   // Also set by the transport when a session refresh is refused for the same reason.
   const [ssoBlock, setSSOBlock] = useAtom(ssoBlockAtom)
@@ -133,13 +134,14 @@ const SignIn = () => {
       else await showFailure(result)
     } catch (err) {
       console.error('sign-in submit failed', err)
+      reportError(err)
       setError('Something went wrong. Please try again.')
     } finally {
       setPending(null)
     }
   }
 
-  // Both email actions only need the email — validate that field alone so an empty
+  // Both email actions only need the email. Validate that field alone so an empty
   // password (link mode never renders one) can't block the request.
   const withEmail = async (action: (email: string) => Promise<void>) => {
     setError('')
@@ -151,6 +153,7 @@ const SignIn = () => {
       await action(authForm.getValues('email'))
     } catch (err) {
       console.error('email sign-in failed', err)
+      reportError(err)
       setError('Something went wrong. Please try again.')
     } finally {
       setPending(null)
@@ -214,8 +217,8 @@ const SignIn = () => {
             description={
               <>
                 We sent a sign-in link to{' '}
-                <span className="font-medium break-all text-foreground">{magicLinkEmail}</span>. Click it to continue —
-                it expires in 15 minutes.
+                <span className="font-medium break-all text-foreground">{magicLinkEmail}</span>. Click it to continue.
+                It expires in 15 minutes.
               </>
             }
           >

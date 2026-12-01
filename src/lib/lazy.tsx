@@ -1,4 +1,5 @@
 import { type ComponentType, lazy, useState } from 'react'
+import { reportError } from '@/analytics/sentry'
 
 type Module = { default: ComponentType }
 
@@ -28,6 +29,7 @@ const loadWithRetry = async (loader: () => Promise<Module>, storageKey: string) 
     }
 
     sessionStorage.removeItem(storageKey)
+    reportError(error)
     return {
       default: () => (
         <div className="min-h-screen flex items-center justify-center">
