@@ -148,6 +148,8 @@ export const resetBillingAtom = atom(null, (_, set) => {
 export const expireBillingAtom = atom(null, (get, set) => {
   const cached = get(billingResultAtom)
   if (cached) set(billingResultAtom, { ...cached, at: 0 })
+  // A request already out was asked before the change, so it must neither land nor be joined.
+  set(inFlightAtom, null)
 })
 
 // Unplaceable however long anyone waits. Everything else falls back to the poll.

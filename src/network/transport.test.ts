@@ -35,11 +35,18 @@ const store = getDefaultStore()
 const request = () =>
   store.get(transportAtom).unary(AuthService.method.getAuthConfig, undefined, undefined, undefined, {})
 
-const lookup = (propertyKey = 'plan') =>
-  store.get(transportAtom).unary(InsightsService.method.getPropertyValues, undefined, undefined, undefined, {
+const lookup = (propertyKey = 'plan', { signal, timeoutMs }: { signal?: AbortSignal; timeoutMs?: number } = {}) =>
+  store.get(transportAtom).unary(InsightsService.method.getPropertyValues, signal, timeoutMs, undefined, {
     propertyKey,
     source: PropertySource.CUSTOM,
   })
+
+// A body that stalls until the call is aborted, then fails as Chromium's does: a bare AbortError, not the reason.
+const stalledBody = async (_: string, { signal }: RequestInit) => {
+  const abortError = new DOMException('The user aborted a request.', 'AbortError')
+  const body = new ReadableStream({ start: c => signal?.addEventListener('abort', () => c.error(abortError)) })
+  return new Response(body, { headers: { 'content-type': 'application/json' } })
+}
 
 describe('a refused session refresh', () => {
   beforeEach(() => {
@@ -151,6 +158,29 @@ describe('the request check', () => {
 
     expect(captureException).toHaveBeenCalledTimes(1)
     expect(captureException.mock.calls[0][0]).toBe(error)
+  })
+
+  it('reports a deadline that fires while the body is read, as the error its caller gets', async () => {
+    vi.stubGlobal('fetch', vi.fn(stalledBody))
+
+    const error = await lookup('plan', { timeoutMs: 1 }).catch((e: unknown) => e)
+
+    expect(error).toMatchObject({ code: Code.DeadlineExceeded })
+    expect(captureException).toHaveBeenCalledTimes(1)
+    expect(captureException.mock.calls[0][0]).toBe(error)
+  })
+
+  it('leaves out a call its caller cancelled while the body is read', async () => {
+    const fetch = vi.fn(stalledBody)
+    vi.stubGlobal('fetch', fetch)
+    const controller = new AbortController()
+
+    const pending = lookup('plan', { signal: controller.signal }).catch((e: unknown) => e)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+    controller.abort()
+
+    expect(await pending).toMatchObject({ code: Code.Canceled })
+    expect(captureException).not.toHaveBeenCalled()
   })
 
   it('leaves out a refusal from the server', async () => {

@@ -8,6 +8,7 @@ import {
   type StreamRequest,
   type UnaryRequest,
 } from '@connectrpc/connect'
+import { getAbortSignalReason } from '@connectrpc/connect/protocol'
 import { createConnectTransport } from '@connectrpc/connect-web'
 import { atom, getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
@@ -73,7 +74,9 @@ const reportFaults: Interceptor = next => async req => {
   try {
     return await next(req)
   } catch (err) {
-    const error = ConnectError.from(err)
+    let error = ConnectError.from(err)
+    // Read off the signal, as Connect does: a deadline that fires mid-body rejects with a bare AbortError.
+    if (req.signal.aborted) error = ConnectError.from(getAbortSignalReason(req.signal), Code.Canceled)
     reportError(error, rpcTag(req))
     throw error
   }

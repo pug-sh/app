@@ -86,7 +86,8 @@ For project-scoped endpoints (campaigns, insights), pass `{ headers }` from `pro
 
 - **The transport reports requests itself**, tagged `rpc` (`Service/Method`): `reportFaults` a request that failed, and `protovalidate` one it refused, since forms check their input first and a refusal there is a form that let bad input through.
 - **A screen's report of the same failure sends nothing.** The caller holds the very object Sentry captured, and Sentry skips an object it has seen, so any catch can call `reportError` (`toastRPCError` does). Wrapping a ConnectError in a new one before reporting it counts it twice.
-- **Two failures reach Sentry only through a screen's report, untagged:** a stream's error after its response (the Profiles list), and a deadline that fires while the body is read, which Chromium rejects with a plain AbortError that the transport reads as `Canceled`.
+- **One failure reaches Sentry only through a screen's report, untagged:** a stream's error after its response (the Profiles list).
+- **An aborted call's error is read off its signal**, as Connect does for the caller: a deadline that fires while the body is read rejects in Chromium with a plain AbortError, which alone reads as `Canceled`.
 - **A refusal the user can act on is not reported.** Share throws `ExportRefused` (`lib/capture-chart.ts`) for a chart too large to export, and shows it without reporting it.
 
 ### File-Based Routing

@@ -20,8 +20,14 @@ vi.mock('@/api/rpc', async () => {
 })
 
 const { activeOrgAtom } = await import('@/data/workspace.atoms')
-const { billingAtom, confirmCheckoutAtom, loadBillingAtom, pollBillingAfterCheckoutAtom, resetBillingAtom } =
-  await import('./billing.atoms')
+const {
+  billingAtom,
+  confirmCheckoutAtom,
+  expireBillingAtom,
+  loadBillingAtom,
+  pollBillingAfterCheckoutAtom,
+  resetBillingAtom,
+} = await import('./billing.atoms')
 
 const orgA = create(OrgSchema, { id: 'org-a', displayName: 'A' })
 const orgB = create(OrgSchema, { id: 'org-b', displayName: 'B' })
@@ -394,5 +400,39 @@ describe('resetBillingAtom', () => {
 
     store.set(resetBillingAtom)
     expect(store.get(billingAtom).loaded).toBe(false)
+  })
+})
+
+// The portal expires the cache, and a request already out was asked before the plan could change there.
+describe('expireBillingAtom', () => {
+  const outWhenExpired = async () => {
+    const store = newStore()
+    await store.set(loadBillingAtom)
+    let settle!: (v: unknown) => void
+    getBillingStatus.mockImplementationOnce(() => new Promise(res => (settle = res)))
+    const out = store.set(loadBillingAtom, { force: true })
+    store.set(expireBillingAtom)
+    getBillingStatus.mockResolvedValue(status('scale'))
+    return { store, out, land: () => settle(status('growth')) }
+  }
+
+  it('does not let a request already out land as fresh', async () => {
+    const { store, out, land } = await outWhenExpired()
+    land()
+    await out
+
+    await store.set(loadBillingAtom)
+
+    expect(store.get(billingAtom).status?.plan?.slug).toBe('scale')
+  })
+
+  it('does not let the next load join a request already out', async () => {
+    const { store, out, land } = await outWhenExpired()
+
+    const next = store.set(loadBillingAtom)
+    land()
+    await Promise.all([out, next])
+
+    expect(store.get(billingAtom).status?.plan?.slug).toBe('scale')
   })
 })
