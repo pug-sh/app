@@ -1,12 +1,13 @@
-import { create, createRegistry } from '@bufbuild/protobuf'
+import { create } from '@bufbuild/protobuf'
 import { createValidator } from '@bufbuild/protovalidate'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { type FilterOperator, file_common_v1_filters, PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import { type FilterOperator, PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import { validationRegistry } from '@/network/transport'
 import { type ActiveFilter, createFilter } from './filter-model'
 import { toProtoFilters } from './filter-proto'
 
 // The same rules the transport enforces on every request, read from the descriptors the backend publishes.
-const validator = createValidator({ registry: createRegistry(file_common_v1_filters) })
+const validator = createValidator({ registry: validationRegistry })
 
 const validate = (filter: ActiveFilter) =>
   validator.validate(PropertyFilterSchema, create(PropertyFilterSchema, toProtoFilters([filter])[0]))

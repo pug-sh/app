@@ -16,7 +16,12 @@ import { Can, useCan } from '@/auth/can'
 import LoadingSpinner from '@/components/loading-spinner'
 import SectionHeader from '@/components/section-header'
 import StatusLabel from '@/components/status-label'
-import { confirmCheckoutAtom, loadBillingAtom, pollBillingAfterCheckoutAtom } from '@/data/billing.atoms'
+import {
+  confirmCheckoutAtom,
+  expireBillingAtom,
+  loadBillingAtom,
+  pollBillingAfterCheckoutAtom,
+} from '@/data/billing.atoms'
 import { resolvedThemeAtom } from '@/data/theme.atoms'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { useBilling } from '@/hooks/use-billing'
@@ -141,6 +146,7 @@ const Billing = () => {
   const reloadBilling = useSetAtom(loadBillingAtom)
   const pollAfterCheckout = useSetAtom(pollBillingAfterCheckoutAtom)
   const confirmWithProvider = useSetAtom(confirmCheckoutAtom)
+  const expireBilling = useSetAtom(expireBillingAtom)
   const can = useCan()
   const { projectId } = useRouteParams<{ projectId: string }>()
   const [, navigate] = useLocation()
@@ -269,6 +275,8 @@ const Billing = () => {
     try {
       const resp = await billingRPC.createPortalSession({ orgId })
       trackFeature({ featureId: 'billing.portal_opened', featureName: 'Open billing portal' })
+      // The plan can change there, so the return to this tab asks again instead of reading the cache.
+      expireBilling()
       // noopener/noreferrer return null even on success, which a blocked popup also does; sever the
       // opener by hand instead.
       const tab = window.open(resp.portalUrl, '_blank')

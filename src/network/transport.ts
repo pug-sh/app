@@ -1,9 +1,19 @@
 import { createRegistry } from '@bufbuild/protobuf'
 import { createValidator } from '@bufbuild/protovalidate'
-import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/connect'
+import {
+  Code,
+  ConnectError,
+  createClient,
+  type Interceptor,
+  type StreamRequest,
+  type UnaryRequest,
+} from '@connectrpc/connect'
+import { getAbortSignalReason } from '@connectrpc/connect/protocol'
 import { createConnectTransport } from '@connectrpc/connect-web'
 import { atom, getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
+import { reportError } from '@/analytics/sentry'
+import { file_common_v1_filter_schema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { file_common_v1_filters } from '@/api/genproto/common/v1/filters_pb'
 import { AuthService } from '@/api/genproto/public/auth/v1/auth_pb'
 import { file_public_dashboards_v1_dashboards } from '@/api/genproto/public/dashboards/v1/dashboards_pb'
@@ -20,28 +30,56 @@ import {
 } from '@/auth/jwt.atoms'
 import { ssoBlockAtom, ssoRequiredOf } from '@/auth/sso-required'
 
-// Register the app's file descriptors so the validator can compile rules defined
-// in these protos (e.g. buf.validate constraints on PropertyFilter which references
-// common.v1.FilterOperator).
-const validator = createValidator({
-  registry: createRegistry(
-    file_common_v1_filters,
-    file_shared_insights_v1_insights,
-    file_public_dashboards_v1_dashboards,
-  ),
-})
+// CEL copies this registry when the validator is made, so an enum a rule names resolves only if its file is
+// listed here; one that doesn't is an "unresolved attribute" error, and only on inputs that reach it.
+export const validationRegistry = createRegistry(
+  file_common_v1_filters,
+  file_common_v1_filter_schema,
+  file_shared_insights_v1_insights,
+  file_public_dashboards_v1_dashboards,
+)
+
+const validator = createValidator({ registry: validationRegistry })
+
+const rpcTag = (req: UnaryRequest | StreamRequest) => ({ rpc: `${req.service.typeName}/${req.method.name}` })
 
 const protovalidate: Interceptor = next => async req => {
   if (!req.stream) {
     const result = validator.validate(req.method.input, req.message)
     if (result.kind === 'invalid') {
-      throw new ConnectError(result.violations.map(v => `${v.field}: ${v.message}`).join('; '))
+      // Reported: forms check their input first, so a refusal here is a form that let bad input through.
+      const error = new ConnectError(result.violations.map(v => `${v.field}: ${v.message}`).join('; '))
+      reportError(error, rpcTag(req))
+      throw error
     }
     if (result.kind === 'error') {
-      throw new ConnectError(`Proto validation error: ${result.error}`)
+      // A rule this build can't evaluate, never bad input, so it fails every request that reaches it.
+      const error = new ConnectError(
+        `Proto validation error: ${result.error}`,
+        Code.Unknown,
+        undefined,
+        undefined,
+        result.error,
+      )
+      reportError(error, rpcTag(req))
+      throw error
     }
   }
   return next(req)
+}
+
+// Innermost, so it sees what fetch and the server return and not protovalidate's refusals. Fetch's own errors
+// arrive raw: converting here hands the caller the object Sentry has marked, so a screen's report adds nothing.
+const reportFaults: Interceptor = next => async req => {
+  try {
+    return await next(req)
+  } catch (err) {
+    let error = ConnectError.from(err)
+    // Read off the signal, as Connect does: a deadline that fires mid-body rejects with a bare AbortError.
+    if (req.signal.aborted) error = ConnectError.from(getAbortSignalReason(req.signal), Code.Canceled)
+    reportError(error, rpcTag(req))
+    throw error
+  }
 }
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
@@ -84,7 +122,11 @@ const refreshClient = createClient(
   AuthService,
   // Deadline matters most here: the refresh is single-flight, so a stall holds every authenticated
   // request queued behind it, not just this one.
-  createConnectTransport({ baseUrl: apiBaseUrl, interceptors: [protovalidate], defaultTimeoutMs: 60_000 }),
+  createConnectTransport({
+    baseUrl: apiBaseUrl,
+    interceptors: [protovalidate, reportFaults],
+    defaultTimeoutMs: 60_000,
+  }),
 )
 
 // Single-flight: concurrent requests that all see an expired token share ONE
@@ -172,7 +214,7 @@ const authBearer: Interceptor = next => async req => {
 export const transportAtom = atom(() => {
   return createConnectTransport({
     baseUrl: apiBaseUrl,
-    interceptors: [authBearer, protovalidate],
+    interceptors: [authBearer, protovalidate, reportFaults],
     // Without this a hung request hangs until the tab closes, and a page whose only "loading"
     // signal is absent data spins forever. A deadline turns it into a ConnectError the callers
     // already handle. Generous, so a slow insights query over a wide range still lands.
@@ -187,7 +229,7 @@ export const transportAtom = atom(() => {
 export const publicTransportAtom = atom(() => {
   return createConnectTransport({
     baseUrl: apiBaseUrl,
-    interceptors: [protovalidate],
+    interceptors: [protovalidate, reportFaults],
     defaultTimeoutMs: 60_000,
   })
 })

@@ -2,6 +2,7 @@ import { useAtomValue } from 'jotai'
 import { Check, Copy, Download, ImageOff, Loader2, Share } from 'lucide-react'
 import { type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { reportError } from '@/analytics/sentry'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -13,6 +14,7 @@ import {
   composeShareCard,
   copyImageToClipboard,
   downloadBlob,
+  ExportRefused,
   loadBrandLogo,
 } from '@/lib/capture-chart'
 
@@ -53,7 +55,7 @@ export const ShareChartButton = ({
   const [copied, setCopied] = useState(false)
 
   // The capture reads live computed styles, so the whole card is composed in the
-  // theme that was in effect when the popover opened — the mark follows suit.
+  // theme that was in effect when the popover opened, and the mark follows suit.
   const resolvedTheme = useAtomValue(resolvedThemeAtom)
 
   const fieldId = useId()
@@ -62,7 +64,7 @@ export const ShareChartButton = ({
   const sessionRef = useRef(0)
 
   // Every input the composition is drawn from. `ready` matches it against the composition on hand,
-  // so a title edit disables the buttons in the same render — the recompose only starts in an effect.
+  // so a title edit disables the buttons in the same render: the recompose only starts in an effect.
   const composeKey = JSON.stringify([title, meta, fontFamily, showBranding, Boolean(logo)])
 
   const setPreview = (url: string | null) => {
@@ -99,6 +101,7 @@ export const ShareChartButton = ({
       .catch(error => {
         if (cancelled) return
         console.error('Failed to compose share card', error)
+        if (!(error instanceof ExportRefused)) reportError(error)
         setComposed(null)
         setPreview(null)
         toast.error(error instanceof Error ? error.message : 'Could not render share image')
@@ -110,7 +113,7 @@ export const ShareChartButton = ({
 
   const handleOpenChange = async (next: boolean) => {
     // A capture in flight when the popover closes still settles. Stamp each open so an abandoned one
-    // can't land its result — or its failure's setOpen(false) — on the session that replaced it.
+    // can't land its result (or its failure's setOpen(false)) on the session that replaced it.
     const session = ++sessionRef.current
     setOpen(next)
     if (!next) {
@@ -141,6 +144,7 @@ export const ShareChartButton = ({
       if (sessionRef.current === session) setCapture(captured)
     } catch (error) {
       console.error('Failed to capture chart', error)
+      if (!(error instanceof ExportRefused)) reportError(error)
       if (sessionRef.current !== session) return
       toast.error(error instanceof Error ? error.message : 'Could not capture chart image')
       setOpen(false)

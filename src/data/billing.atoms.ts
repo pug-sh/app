@@ -23,7 +23,7 @@ type BillingResult = {
   at: number
 }
 
-const MAX_AGE_MS = 60_000
+const MAX_AGE_MS = 120_000
 
 const billingResultAtom = atom<BillingResult | null>(null)
 const inFlightAtom = atom<{ id: number; orgId: string; promise: Promise<void>; next?: Promise<void> } | null>(null)
@@ -98,7 +98,7 @@ const startLoad = (get: Getter, set: Setter, orgId: string) => {
           meterError: kept?.meterError ?? false,
           error: rpcErrorMessage(err, 'Failed to load billing'),
           unsupported,
-          // Cached only when the answer cannot change, or every window focus re-asks.
+          // Cached only when the answer cannot change, or every return to the tab re-asks.
           at: unsupported ? Date.now() : 0,
         })
       }
@@ -145,6 +145,13 @@ export const resetBillingAtom = atom(null, (_, set) => {
   set(inFlightAtom, null)
 })
 
+export const expireBillingAtom = atom(null, (get, set) => {
+  const cached = get(billingResultAtom)
+  if (cached) set(billingResultAtom, { ...cached, at: 0 })
+  // A request already out was asked before the change, so it must neither land nor be joined.
+  set(inFlightAtom, null)
+})
+
 // Unplaceable however long anyone waits. Everything else falls back to the poll.
 const TERMINAL_CONFIRM_CODES = new Set([Code.PermissionDenied, Code.FailedPrecondition])
 
@@ -170,7 +177,7 @@ const CHECKOUT_POLL_DELAYS_MS = [1500, 3000, 5000, 8000]
 // The signature from *before* checkout opened, and the org it was taken in.
 type PollAfterCheckout = { orgId: string; before: string }
 
-// Back before the webhook lands, the page still reads "Free" — indistinguishable from a payment
+// Back before the webhook lands, the page still reads "Free", indistinguishable from a payment
 // that failed. A null signature is a failed load, not a change.
 export const pollBillingAfterCheckoutAtom = atom(null, async (get, set, { orgId, before }: PollAfterCheckout) => {
   // The baseline is the paying org's, so another org's plan is never this checkout landing.

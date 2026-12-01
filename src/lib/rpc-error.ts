@@ -1,6 +1,7 @@
 import { BinaryReader, WireType } from '@bufbuild/protobuf/wire'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { toast } from 'sonner'
+import { reportError } from '@/analytics/sentry'
 
 // The reason code in the server's google.rpc.ErrorInfo detail. That proto isn't generated here, so this
 // reads field 1, the reason, off the wire.
@@ -46,5 +47,6 @@ export const rpcErrorMessage = (err: unknown, fallback: string) => {
 
 export const toastRPCError = (err: unknown, fallback: string) => {
   console.error(fallback + ':', err)
+  reportError(err)
   toast.error(rpcErrorMessage(err, fallback))
 }

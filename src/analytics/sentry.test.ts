@@ -1,8 +1,13 @@
+import { Code, ConnectError } from '@connectrpc/connect'
 import type { ErrorEvent } from '@sentry/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const sentry = vi.hoisted(() => ({ init: vi.fn(), report: vi.fn() }))
-vi.mock('@sentry/react', () => ({ init: sentry.init, reactErrorHandler: () => sentry.report }))
+const sentry = vi.hoisted(() => ({ init: vi.fn(), report: vi.fn(), capture: vi.fn() }))
+vi.mock('@sentry/react', () => ({
+  init: sentry.init,
+  reactErrorHandler: () => sentry.report,
+  captureException: sentry.capture,
+}))
 
 const load = async (dsn: string) => {
   vi.stubEnv('VITE_SENTRY_DSN', dsn)
@@ -106,5 +111,47 @@ describe('initSentry', () => {
 
     expect(sentry.report).toHaveBeenCalledTimes(2)
     expect(console.error).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('reportError', () => {
+  it('reports a request that broke, and an error that is not a request', async () => {
+    const { reportError } = await load('')
+    const fault = new ConnectError('internal error', Code.Internal)
+    const crash = new TypeError("Cannot read properties of undefined (reading 'id')")
+
+    reportError(fault, { rpc: 'shared.insights.v1.InsightsService/Query' })
+    reportError(crash)
+
+    expect(sentry.capture.mock.calls).toEqual([
+      [fault, { tags: { rpc: 'shared.insights.v1.InsightsService/Query' } }],
+      [crash, { tags: undefined }],
+    ])
+  })
+
+  it('leaves out what the server meant to answer, and a call that was cancelled', async () => {
+    const { reportError } = await load('')
+
+    for (const code of [
+      Code.NotFound,
+      Code.PermissionDenied,
+      Code.InvalidArgument,
+      Code.Unauthenticated,
+      Code.Unimplemented,
+      Code.Canceled,
+    ]) {
+      reportError(new ConnectError('refused', code))
+    }
+
+    expect(sentry.capture).not.toHaveBeenCalled()
+  })
+
+  it('says nothing while the browser is offline', async () => {
+    const { reportError } = await load('')
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+
+    reportError(new ConnectError('Failed to fetch', Code.Unknown))
+
+    expect(sentry.capture).not.toHaveBeenCalled()
   })
 })

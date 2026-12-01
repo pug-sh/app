@@ -133,7 +133,7 @@ const Usage = () => {
   const subscribed = !!status && hasLiveSubscription(status)
   const periodStartMs = validDate(tsToDate(subscribed ? status?.currentPeriodStart : status?.periodStart))?.getTime()
   const periodEndMs = validDate(tsToDate(subscribed ? status?.currentPeriodEnd : status?.periodEnd))?.getTime()
-  // Memoized on the instants: billing refetches on every focus, and a new object would refetch usage.
+  // Memoized on the instants: billing refetches on a return to the tab, and a new object would refetch usage.
   const period = useMemo(
     () => orgPeriod(periodStartMs, periodEndMs, subscribed),
     [periodStartMs, periodEndMs, subscribed],

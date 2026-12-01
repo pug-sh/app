@@ -20,8 +20,14 @@ vi.mock('@/api/rpc', async () => {
 })
 
 const { activeOrgAtom } = await import('@/data/workspace.atoms')
-const { billingAtom, confirmCheckoutAtom, loadBillingAtom, pollBillingAfterCheckoutAtom, resetBillingAtom } =
-  await import('./billing.atoms')
+const {
+  billingAtom,
+  confirmCheckoutAtom,
+  expireBillingAtom,
+  loadBillingAtom,
+  pollBillingAfterCheckoutAtom,
+  resetBillingAtom,
+} = await import('./billing.atoms')
 
 const orgA = create(OrgSchema, { id: 'org-a', displayName: 'A' })
 const orgB = create(OrgSchema, { id: 'org-b', displayName: 'B' })
@@ -65,7 +71,7 @@ describe('loadBillingAtom', () => {
     expect(store.get(billingAtom).usedEvents).toBeNull()
   })
 
-  // The meter is the optional half — a usage failure must leave the plan and quota on screen.
+  // The meter is the optional half: a usage failure must leave the plan and quota on screen.
   it('keeps the plan when the meter call fails', async () => {
     getUsage.mockRejectedValue(new Error('boom'))
     const store = newStore()
@@ -142,7 +148,7 @@ describe('loadBillingAtom', () => {
     expect(store.get(billingAtom).status?.plan?.slug).toBe('enterprise')
   })
 
-  // A forced reload waits out the request in the air, and the org can move while it waits — the
+  // A forced reload waits out the request in the air, and the org can move while it waits. The
   // second request would then take over the new org's slot and have its answer discarded.
   it('follows the org that is current by the time a queued reload runs', async () => {
     const store = newStore()
@@ -175,7 +181,7 @@ describe('loadBillingAtom', () => {
     expect(getBillingStatus).toHaveBeenCalledTimes(2)
   })
 
-  // Every mounted surface forces a reload on window focus, so they queue behind one request together.
+  // The checkout poll and Try again can both force a reload while a load is out, and share the one queued.
   it('shares one queued reload among forced callers', async () => {
     const store = newStore()
     let settle!: (v: unknown) => void
@@ -295,7 +301,7 @@ describe('confirmCheckoutAtom', () => {
   })
 
   // Both are unplaceable however long anyone waits, so they are rethrown for the page to say
-  // something true. Everything else falls through to the poll — the webhook is still coming.
+  // something true. Everything else falls through to the poll: the webhook is still coming.
   it.each([
     ['a session id for another org', Code.PermissionDenied],
     ['a payment that cannot be placed', Code.FailedPrecondition],
@@ -394,5 +400,39 @@ describe('resetBillingAtom', () => {
 
     store.set(resetBillingAtom)
     expect(store.get(billingAtom).loaded).toBe(false)
+  })
+})
+
+// The portal expires the cache, and a request already out was asked before the plan could change there.
+describe('expireBillingAtom', () => {
+  const outWhenExpired = async () => {
+    const store = newStore()
+    await store.set(loadBillingAtom)
+    let settle!: (v: unknown) => void
+    getBillingStatus.mockImplementationOnce(() => new Promise(res => (settle = res)))
+    const out = store.set(loadBillingAtom, { force: true })
+    store.set(expireBillingAtom)
+    getBillingStatus.mockResolvedValue(status('scale'))
+    return { store, out, land: () => settle(status('growth')) }
+  }
+
+  it('does not let a request already out land as fresh', async () => {
+    const { store, out, land } = await outWhenExpired()
+    land()
+    await out
+
+    await store.set(loadBillingAtom)
+
+    expect(store.get(billingAtom).status?.plan?.slug).toBe('scale')
+  })
+
+  it('does not let the next load join a request already out', async () => {
+    const { store, out, land } = await outWhenExpired()
+
+    const next = store.set(loadBillingAtom)
+    land()
+    await Promise.all([out, next])
+
+    expect(store.get(billingAtom).status?.plan?.slug).toBe('scale')
   })
 })

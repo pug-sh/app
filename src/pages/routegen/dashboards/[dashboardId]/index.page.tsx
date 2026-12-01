@@ -3,6 +3,7 @@ import { LayoutGrid } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackEvent, trackFeature } from '@/analytics/pug'
+import { reportError } from '@/analytics/sentry'
 import type { Dashboard } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -97,6 +98,7 @@ const DashboardDetail = () => {
       setDashboard(nextDashboard)
     } catch (err) {
       console.error('fetchDashboard failed:', err)
+      reportError(err)
       setError('Failed to load dashboard')
       setDashboard(null)
     } finally {

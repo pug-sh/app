@@ -2,6 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { atom, type Getter, type Setter } from 'jotai'
 import { toast } from 'sonner'
 import { trackEvent } from '@/analytics/pug'
+import { reportError } from '@/analytics/sentry'
 import type { GetMeResponse } from '@/api/genproto/dashboard/customers/v1/customers_pb'
 import type { AuthProviderConfig, SSORequired } from '@/api/genproto/public/auth/v1/auth_pb'
 import { authRPCAtom, customersRPCAtom } from '@/api/rpc'
@@ -81,7 +82,10 @@ export const signInAtom = atom(
     } catch (error) {
       const refused = ssoRefusal(error) ?? turnstileRefusal(error)
       if (refused) return refused
-      if (!(error instanceof ConnectError)) console.error('signIn unexpected error', error)
+      if (!(error instanceof ConnectError)) {
+        console.error('signIn unexpected error', error)
+        reportError(error)
+      }
       const msg = error instanceof ConnectError ? error.message : 'Sign in failed'
       return { ok: false, error: msg }
     }
@@ -190,7 +194,10 @@ export const requestMagicLinkAtom = atom(
     } catch (error) {
       const refused = ssoRefusal(error) ?? turnstileRefusal(error)
       if (refused) return refused
-      if (!(error instanceof ConnectError)) console.error('requestMagicLink unexpected error', error)
+      if (!(error instanceof ConnectError)) {
+        console.error('requestMagicLink unexpected error', error)
+        reportError(error)
+      }
       const msg = error instanceof ConnectError ? error.message : 'Could not send the sign-in link'
       return { ok: false, error: msg }
     }
@@ -223,7 +230,10 @@ export const completeMagicLinkAtom = atom(null, async (get, set, { token }: { to
     if (error instanceof ConnectError && error.code === Code.InvalidArgument) {
       return { ok: false, error: 'This link is invalid or has expired. Request a new one.' }
     }
-    if (!(error instanceof ConnectError)) console.error('completeMagicLink unexpected error', error)
+    if (!(error instanceof ConnectError)) {
+      console.error('completeMagicLink unexpected error', error)
+      reportError(error)
+    }
     return { ok: false, error: error instanceof ConnectError ? error.message : 'Could not sign you in.' }
   }
 })
@@ -317,6 +327,7 @@ export const demoSignInAtom = atom(null, async (get, set): Promise<AuthResult> =
     // Unavailable is the server's demo switch (PUG_DEMO_ENABLED off, or no demo account), but a proxy's 502/503
     // arrives as that code too, so every failure is logged.
     console.error('demoSignIn failed', connectDetail(error))
+    reportError(error)
     if (error instanceof ConnectError && error.code === Code.Unavailable) {
       return { ok: false, error: "The live demo isn't available right now." }
     }
