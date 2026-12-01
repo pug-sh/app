@@ -143,7 +143,7 @@ const SetupMode = ({ project }: { project: Project }) => {
                   type="button"
                   onClick={() => setPlatformId(id)}
                   className={cn(
-                    'inline-flex h-full items-center gap-1.5 px-2.5 transition-colors @max-[26rem]:px-1',
+                    'inline-flex h-full items-center gap-1.5 whitespace-nowrap px-2.5 transition-colors @max-[26rem]:px-1',
                     platformId === id ? 'bg-primary/10 text-foreground' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >

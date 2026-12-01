@@ -1,17 +1,19 @@
 // Per-platform onboarding shown on the Overview setup screen while a project has no events yet.
 //
 // Snippets are verified against the published SDKs: @pug-sh/browser (init(projectId, { apiKey })),
-// pug_flutter (Pug.init(projectId, PugOptions(apiKey))), sh.pug:android (Pug.init(context,
+// @pug-sh/react-native (init(projectId, { apiKey })), pug_flutter (Pug.init(projectId,
+// PugOptions(apiKey))), sh.pug:android (Pug.init(context,
 // projectId, Options(apiKey))), github.com/pug-sh/sdk-ios (Pug.initialize(projectId:options:
 // Pug.Options(apiKey:))), @pug-sh/node (new Pug({ apiKey })), the pug-sh gem
 // (Pug::Client.new(api_key:)), and github.com/pug-sh/sdk-go (pug.New(pug.Options{APIKey})). Client
-// SDKs (web, script, Android, iOS, Flutter) take the project ID at init: it namespaces the stored
+// SDKs (web, script, Android, iOS, React Native, Flutter) take the project ID at init: it namespaces the stored
 // identity/session/consent and stamps every event, so it's required, not cosmetic. The server SDKs
 // (Node, Ruby, Go) omit it: the secret private key is project-scoped, and track() takes the
 // distinctId first since a server has no ambient user.
 //
 // Only the web snippet seeds `trackingConsent: 'granted'`: the browser SDK alone defaults to
-// 'cookieless', under which identify() silently no-ops. Flutter, Android and iOS default to granted.
+// 'cookieless', under which identify() silently no-ops. React Native, Flutter, Android and iOS default
+// to granted.
 //
 // The `script` platform is the same @pug-sh/browser SDK loaded from the CDN with no bundler: the
 // loader snippet (stubs the API, queues early calls, then pug.init) and the one-tag install
@@ -46,7 +48,17 @@ const PUG_ANDROID_VERSION = '0.3.0'
 // Order is the source of truth; PlatformId is derived so the union can't drift from the tab list.
 // Adding a platform = one entry here + one in PLATFORMS (the total Record makes the latter a
 // compile error if forgotten).
-export const PLATFORM_ORDER = ['web', 'script', 'android', 'ios', 'flutter', 'node', 'go', 'ruby'] as const
+export const PLATFORM_ORDER = [
+  'web',
+  'script',
+  'android',
+  'ios',
+  'react-native',
+  'flutter',
+  'node',
+  'go',
+  'ruby',
+] as const
 
 export type PlatformId = (typeof PLATFORM_ORDER)[number]
 
@@ -216,6 +228,28 @@ Pug.identify("user_123", traits: ["email": "ada@example.com", "plan": "pro"])
 
 // Track what they do
 Pug.track("signed_up", properties: ["plan": "pro"])`,
+      },
+    ],
+  },
+  'react-native': {
+    label: 'React Native',
+    icon: '/sdk/react.svg',
+    docsUrl: `${DOCS_BASE}/react-native/`,
+    sections: [
+      { label: 'Install, then rebuild the app', credential: 'none', code: () => 'npm install @pug-sh/react-native' },
+      {
+        label: 'Initialize & track',
+        credential: 'public',
+        code: (projectId, publicKey) => `import { identify, init, track } from '@pug-sh/react-native'
+
+// Once, at the top of your entry file, outside any component
+init('${projectId}', { apiKey: '${publicKey}' })
+
+// Tie events to a user once they sign in
+identify('user_123', { email: 'ada@example.com', plan: 'pro' })
+
+// Track what they do
+track('signed_up', { plan: 'pro' })`,
       },
     ],
   },
