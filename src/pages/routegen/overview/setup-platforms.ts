@@ -36,7 +36,7 @@ const DOCS_BASE = 'https://docs.pug.sh/sdks'
 // verbatim (renovate.json), so the Script tab serves the current SDK: a stale pin still resolves
 // (paths are immutable) but serves an old bundle, and the Web tab's unpinned `npm install` drifts
 // ahead of it. Pre-1.0 pins the exact version; at 1.0 this becomes a rolling `v1` alias.
-const PUG_CDN_VERSION = 'v0.1.8'
+const PUG_CDN_VERSION = 'v0.1.9'
 const PUG_CDN_URL = `https://cdn.pugs.dev/${PUG_CDN_VERSION}/pug.min.js`
 
 // Gradle can't add a dependency without naming a version, unlike npm/pub/bundle, so this is pinned;
