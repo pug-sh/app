@@ -104,10 +104,13 @@ const SetupMode = ({ project }: { project: Project }) => {
     <div className="space-y-8">
       <section>
         <SectionHeader title="API Keys" />
+        <div className="max-w-xl">
+          <CopyableCode label="Project ID" value={project.id} />
+        </div>
         {keysLoading ? (
           <LoadingSpinner />
         ) : keysError ? (
-          <div className="flex items-center gap-3">
+          <div className="mt-3 flex items-center gap-3">
             <p className="text-sm text-muted-foreground">{keysError}</p>
             <Button variant="outline" size="sm" onClick={reloadKeys} disabled={keysRefreshing}>
               Retry
@@ -118,7 +121,7 @@ const SetupMode = ({ project }: { project: Project }) => {
             <CopyableCode label="Public Key" value={publicKey} />
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="mt-3 text-sm text-muted-foreground">
             This project has no public key.{' '}
             <ProjectLink href="/settings/api-keys" className="text-link underline-offset-4 hover:underline">
               Create one

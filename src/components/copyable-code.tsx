@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 
 // A labeled identifier: the monospace value plus a copy control. Used for the overview setup
-// screen's public key and the project ID in settings. There is no reveal control because nothing it
+// screen's project ID and public key, and the project ID in settings. There is no reveal control because nothing it
 // renders is a secret. The fixed label width keeps the values aligned when several are stacked.
 const CopyableCode = ({ label, value }: { label: string; value: string }) => {
   const { copied, copy } = useCopyToClipboard()
