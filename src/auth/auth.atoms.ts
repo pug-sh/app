@@ -8,6 +8,7 @@ import type { AuthProviderConfig, SSORequired } from '@/api/genproto/public/auth
 import { authRPCAtom, customersRPCAtom } from '@/api/rpc'
 import { resetBillingAtom } from '@/data/billing.atoms'
 import { openJoinedOrgsAtom, resetWorkspaceAtom } from '@/data/workspace.atoms'
+import { affiliateReferral } from '@/lib/affiliate'
 import { browserTimezone } from '@/lib/timezone'
 import { isDemoEnabled, isDemoSessionAtom } from './demo'
 import { customerIdAtom, jwtAtom, refreshTokenAtom } from './jwt.atoms'
@@ -220,7 +221,11 @@ export const completeMagicLinkAtom = atom(null, async (get, set, { token }: { to
   try {
     // Seed the auto-created default project's reporting zone from the browser.
     // Malformed/empty values are coerced to UTC server-side; correct later in settings.
-    const resp = await authRPC.completeMagicLink({ token, timezone: browserTimezone() })
+    const resp = await authRPC.completeMagicLink({
+      token,
+      timezone: browserTimezone(),
+      affiliateReferral: affiliateReferral(),
+    })
     set(applySessionAtom, { token: resp.token, refreshToken: resp.refreshToken, method: 'magic_link' })
     set(openJoinedOrgsAtom, resp.joinedOrgIds)
     return { ok: true }
@@ -271,6 +276,7 @@ export const completeOIDCAtom = atom(
         nonce,
         timezone: browserTimezone(),
         inviteToken,
+        affiliateReferral: affiliateReferral(),
       })
       set(applySessionAtom, { token: resp.token, refreshToken: resp.refreshToken, method: 'oidc' })
       set(openJoinedOrgsAtom, resp.joinedOrgIds)

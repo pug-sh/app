@@ -3,7 +3,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   BillingStatus,
   CheckoutTheme,
@@ -548,6 +548,22 @@ describe('the plan catalog', () => {
 
     await waitFor(() => expect(createCheckoutSession).toHaveBeenCalled())
     expect(createCheckoutSession.mock.calls[0][0]).toMatchObject({ theme: want })
+  })
+
+  it('sends the affiliate referral this browser arrived with', async () => {
+    document.cookie = 'endorsely_referral=ref-1'
+    onTestFinished(() => {
+      document.cookie = 'endorsely_referral=; max-age=0'
+    })
+    getBillingStatus.mockResolvedValue(status({ purchasable: true }))
+    listPlans.mockResolvedValue({ plans: [usagePlan()] })
+    createCheckoutSession.mockImplementation(() => new Promise(() => {}))
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Subscribe to Pay as you go' }))
+
+    await waitFor(() => expect(createCheckoutSession).toHaveBeenCalled())
+    expect(createCheckoutSession.mock.calls[0][0]).toMatchObject({ affiliateReferral: 'ref-1' })
   })
 
   // purchasable is the server's own "would a checkout open": an unconfigured plan lists without

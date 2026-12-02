@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { createValidator } from '@bufbuild/protovalidate'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { createStore } from 'jotai'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   AuthProviderConfigSchema,
   AuthProviderType,
@@ -62,6 +62,13 @@ const connection = create(AuthProviderConfigSchema, {
   scopes: ['openid', 'profile', 'email'],
 })
 
+const withReferralCookie = (referral: string) => {
+  document.cookie = `endorsely_referral=${referral}`
+  onTestFinished(() => {
+    document.cookie = 'endorsely_referral=; max-age=0'
+  })
+}
+
 const ssoRefused = (detail: SSORequired) =>
   new ConnectError('acme.com accounts sign in through SSO', Code.FailedPrecondition, undefined, [
     { desc: SSORequiredSchema, value: detail },
@@ -112,6 +119,15 @@ describe('completeOIDCAtom', () => {
         nonce: authorization.nonce,
       }),
     )
+  })
+
+  it('sends the affiliate referral this browser arrived with', async () => {
+    completeOIDCSignIn.mockResolvedValue({ token: 'access-token', refreshToken: 'refresh-token', joinedOrgIds: [] })
+    withReferralCookie('ref-1')
+
+    await createStore().set(completeOIDCAtom, { provider, ...authorization })
+
+    expect(completeOIDCSignIn).toHaveBeenCalledWith(expect.objectContaining({ affiliateReferral: 'ref-1' }))
   })
 
   // The mocked RPC skips the transport's protovalidate check, so run it here; '' counts as set.
@@ -198,6 +214,15 @@ describe('completeOIDCAtom', () => {
 })
 
 describe('completeMagicLinkAtom', () => {
+  it('sends the affiliate referral this browser arrived with', async () => {
+    completeMagicLink.mockResolvedValue({ token: 'access-token', refreshToken: 'refresh-token', joinedOrgIds: [] })
+    withReferralCookie('ref-1')
+
+    await createStore().set(completeMagicLinkAtom, { token: 'magic' })
+
+    expect(completeMagicLink).toHaveBeenCalledWith(expect.objectContaining({ affiliateReferral: 'ref-1' }))
+  })
+
   // An invite link joins an org; bootstrap has to reopen on it even over a loaded workspace.
   it('records the org the invite joined and reopens the workspace on it', async () => {
     completeMagicLink.mockResolvedValue({
