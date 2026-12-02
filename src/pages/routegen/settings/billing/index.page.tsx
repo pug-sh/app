@@ -25,6 +25,7 @@ import {
 import { resolvedThemeAtom } from '@/data/theme.atoms'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { useBilling } from '@/hooks/use-billing'
+import { affiliateReferral } from '@/lib/affiliate'
 import {
   allowanceApplies,
   allowanceUsage,
@@ -239,7 +240,12 @@ const Billing = () => {
     setCheckingOut(plan.slug)
     try {
       const theme = resolvedTheme === 'dark' ? CheckoutTheme.DARK : CheckoutTheme.LIGHT
-      const resp = await billingRPC.createCheckoutSession({ orgId, planSlug: plan.slug, theme })
+      const resp = await billingRPC.createCheckoutSession({
+        orgId,
+        planSlug: plan.slug,
+        theme,
+        affiliateReferral: affiliateReferral(),
+      })
       trackFeature({ featureId: 'billing.checkout_started', featureName: 'Start checkout' })
       markCheckoutPending({ orgId, signature: planKey, sessionId: resp.sessionId })
       const outcome = await openCheckoutOverlay(resp.checkoutUrl)
