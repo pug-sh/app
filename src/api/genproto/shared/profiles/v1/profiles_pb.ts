@@ -5,6 +5,8 @@
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
+import type { PropertySource } from "../../../common/v1/filter_schema_pb";
+import { file_common_v1_filter_schema } from "../../../common/v1/filter_schema_pb";
 import type { LogicalOperator, PropertyFilter } from "../../../common/v1/filters_pb";
 import { file_common_v1_filters } from "../../../common/v1/filters_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
@@ -15,7 +17,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file shared/profiles/v1/profiles.proto.
  */
 export const file_shared_profiles_v1_profiles: GenFile = /*@__PURE__*/
-  fileDesc("CiFzaGFyZWQvcHJvZmlsZXMvdjEvcHJvZmlsZXMucHJvdG8SEnNoYXJlZC5wcm9maWxlcy52MSIjCg1EZWxldGVSZXF1ZXN0EhIKAmlkGAEgASgJQga6SAPIAQEiNwoYRGVsZXRlRGF0YVN1YmplY3RSZXF1ZXN0EhsKC2V4dGVybmFsX2lkGAEgASgJQga6SAPIAQEiYQoORGVsZXRlUmVzcG9uc2USEgoKcmVxdWVzdF9pZBgBIAEoCRI7CgZzdGF0dXMYAiABKA4yKy5zaGFyZWQucHJvZmlsZXMudjEuQ29tcGxpYW5jZVJlcXVlc3RTdGF0dXMibAoZRGVsZXRlRGF0YVN1YmplY3RSZXNwb25zZRISCgpyZXF1ZXN0X2lkGAEgASgJEjsKBnN0YXR1cxgCIAEoDjIrLnNoYXJlZC5wcm9maWxlcy52MS5Db21wbGlhbmNlUmVxdWVzdFN0YXR1cyI3ChlHZXREZWxldGlvblJlcXVlc3RSZXF1ZXN0EhoKCnJlcXVlc3RfaWQYASABKAlCBrpIA8gBASKkAgoaR2V0RGVsZXRpb25SZXF1ZXN0UmVzcG9uc2USEgoKcmVxdWVzdF9pZBgBIAEoCRITCgtleHRlcm5hbF9pZBgCIAEoCRISCgpwcm9maWxlX2lkGAMgASgJEjsKBnN0YXR1cxgEIAEoDjIrLnNoYXJlZC5wcm9maWxlcy52MS5Db21wbGlhbmNlUmVxdWVzdFN0YXR1cxIZChFldmVudHNfaWRlbnRpZmllZBgFIAEoAxIwCgxyZXF1ZXN0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGNvbXBsZXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZXJyb3IYCCABKAkiSwoWR2V0QnlFeHRlcm5hbElkUmVxdWVzdBIbCgtleHRlcm5hbF9pZBgBIAEoCUIGukgDyAEBEhQKDGluY2x1ZGVfYm90cxgCIAEoCCJHChdHZXRCeUV4dGVybmFsSWRSZXNwb25zZRIsCgdwcm9maWxlGAEgASgLMhsuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGUiNgoKR2V0UmVxdWVzdBISCgJpZBgBIAEoCUIGukgDyAEBEhQKDGluY2x1ZGVfYm90cxgCIAEoCCI7CgtHZXRSZXNwb25zZRIsCgdwcm9maWxlGAEgASgLMhsuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGUicQoLRmlsdGVyR3JvdXASNAoHZmlsdGVycxgBIAMoCzIZLmNvbW1vbi52MS5Qcm9wZXJ0eUZpbHRlckIIukgFkgECCAESLAoIb3BlcmF0b3IYAiABKA4yGi5jb21tb24udjEuTG9naWNhbE9wZXJhdG9yIugBCgtMaXN0UmVxdWVzdBISCgpwYWdlX3Rva2VuGAEgASgJEjYKDWZpbHRlcl9ncm91cHMYAiADKAsyHy5zaGFyZWQucHJvZmlsZXMudjEuRmlsdGVyR3JvdXASOgoWZmlsdGVyX2dyb3Vwc19vcGVyYXRvchgDIAEoDjIaLmNvbW1vbi52MS5Mb2dpY2FsT3BlcmF0b3ISFAoMaW5jbHVkZV9ib3RzGAQgASgIEjsKBHNvcnQYBSABKA4yIy5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUxpc3RTb3J0Qgi6SAWCAQIQASJWCgxMaXN0UmVzcG9uc2USLQoIcHJvZmlsZXMYASADKAsyGy5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiyAIKFlByb2ZpbGVBY3Rpdml0eVN1bW1hcnkSLgoKZmlyc3Rfc2VlbhgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJbGFzdF9zZWVuGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgx0b3RhbF9ldmVudHMYAyABKAMSEQoJcGFnZXZpZXdzGAQgASgDEhAKCHNlc3Npb25zGAUgASgDEg8KB2Jyb3dzZXIYBiABKAkSFwoPYnJvd3Nlcl92ZXJzaW9uGAcgASgJEgoKAm9zGAggASgJEhIKCm9zX3ZlcnNpb24YCSABKAkSDgoGZGV2aWNlGAogASgJEg8KB2NvdW50cnkYCyABKAkSDgoGcmVnaW9uGAwgASgJEgwKBGNpdHkYDSABKAkSCwoDYm90GA4gASgIIosCCgdQcm9maWxlEi8KC2NyZWF0ZV90aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBITCgtleHRlcm5hbF9pZBgCIAEoCRIKCgJpZBgDIAEoCRIrCgpwcm9wZXJ0aWVzGAQgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBISCgpwcm9qZWN0X2lkGAUgASgJEi8KC3VwZGF0ZV90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI8CghhY3Rpdml0eRgHIAEoCzIqLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlQWN0aXZpdHlTdW1tYXJ5KuQBChdDb21wbGlhbmNlUmVxdWVzdFN0YXR1cxIpCiVDT01QTElBTkNFX1JFUVVFU1RfU1RBVFVTX1VOU1BFQ0lGSUVEEAASJQohQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19QRU5ESU5HEAESKAokQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19QUk9DRVNTSU5HEAISJwojQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19DT01QTEVURUQQAxIkCiBDT01QTElBTkNFX1JFUVVFU1RfU1RBVFVTX0ZBSUxFRBAEKpoBCg9Qcm9maWxlTGlzdFNvcnQSIQodUFJPRklMRV9MSVNUX1NPUlRfVU5TUEVDSUZJRUQQABIhCh1QUk9GSUxFX0xJU1RfU09SVF9DUkVBVEVfVElNRRABEiAKHFBST0ZJTEVfTElTVF9TT1JUX0ZJUlNUX1NFRU4QAhIfChtQUk9GSUxFX0xJU1RfU09SVF9MQVNUX1NFRU4QAzLWBAoPUHJvZmlsZXNTZXJ2aWNlEkgKA0dldBIeLnNoYXJlZC5wcm9maWxlcy52MS5HZXRSZXF1ZXN0Gh8uc2hhcmVkLnByb2ZpbGVzLnYxLkdldFJlc3BvbnNlIgASbAoPR2V0QnlFeHRlcm5hbElkEiouc2hhcmVkLnByb2ZpbGVzLnYxLkdldEJ5RXh0ZXJuYWxJZFJlcXVlc3QaKy5zaGFyZWQucHJvZmlsZXMudjEuR2V0QnlFeHRlcm5hbElkUmVzcG9uc2UiABJNCgRMaXN0Eh8uc2hhcmVkLnByb2ZpbGVzLnYxLkxpc3RSZXF1ZXN0GiAuc2hhcmVkLnByb2ZpbGVzLnYxLkxpc3RSZXNwb25zZSIAMAESUQoGRGVsZXRlEiEuc2hhcmVkLnByb2ZpbGVzLnYxLkRlbGV0ZVJlcXVlc3QaIi5zaGFyZWQucHJvZmlsZXMudjEuRGVsZXRlUmVzcG9uc2UiABJyChFEZWxldGVEYXRhU3ViamVjdBIsLnNoYXJlZC5wcm9maWxlcy52MS5EZWxldGVEYXRhU3ViamVjdFJlcXVlc3QaLS5zaGFyZWQucHJvZmlsZXMudjEuRGVsZXRlRGF0YVN1YmplY3RSZXNwb25zZSIAEnUKEkdldERlbGV0aW9uUmVxdWVzdBItLnNoYXJlZC5wcm9maWxlcy52MS5HZXREZWxldGlvblJlcXVlc3RSZXF1ZXN0Gi4uc2hhcmVkLnByb2ZpbGVzLnYxLkdldERlbGV0aW9uUmVxdWVzdFJlc3BvbnNlIgBCSFpGZ2l0aHViLmNvbS9wdWctc2gvcHVnL2ludGVybmFsL2dlbi9wcm90by9zaGFyZWQvcHJvZmlsZXMvdjE7cHJvZmlsZXN2MWIIZWRpdGlvbnNw6Ac", [file_buf_validate_validate, file_common_v1_filters, file_google_protobuf_struct, file_google_protobuf_timestamp]);
+  fileDesc("CiFzaGFyZWQvcHJvZmlsZXMvdjEvcHJvZmlsZXMucHJvdG8SEnNoYXJlZC5wcm9maWxlcy52MSIjCg1EZWxldGVSZXF1ZXN0EhIKAmlkGAEgASgJQga6SAPIAQEiNwoYRGVsZXRlRGF0YVN1YmplY3RSZXF1ZXN0EhsKC2V4dGVybmFsX2lkGAEgASgJQga6SAPIAQEiYQoORGVsZXRlUmVzcG9uc2USEgoKcmVxdWVzdF9pZBgBIAEoCRI7CgZzdGF0dXMYAiABKA4yKy5zaGFyZWQucHJvZmlsZXMudjEuQ29tcGxpYW5jZVJlcXVlc3RTdGF0dXMibAoZRGVsZXRlRGF0YVN1YmplY3RSZXNwb25zZRISCgpyZXF1ZXN0X2lkGAEgASgJEjsKBnN0YXR1cxgCIAEoDjIrLnNoYXJlZC5wcm9maWxlcy52MS5Db21wbGlhbmNlUmVxdWVzdFN0YXR1cyI3ChlHZXREZWxldGlvblJlcXVlc3RSZXF1ZXN0EhoKCnJlcXVlc3RfaWQYASABKAlCBrpIA8gBASKkAgoaR2V0RGVsZXRpb25SZXF1ZXN0UmVzcG9uc2USEgoKcmVxdWVzdF9pZBgBIAEoCRITCgtleHRlcm5hbF9pZBgCIAEoCRISCgpwcm9maWxlX2lkGAMgASgJEjsKBnN0YXR1cxgEIAEoDjIrLnNoYXJlZC5wcm9maWxlcy52MS5Db21wbGlhbmNlUmVxdWVzdFN0YXR1cxIZChFldmVudHNfaWRlbnRpZmllZBgFIAEoAxIwCgxyZXF1ZXN0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGNvbXBsZXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZXJyb3IYCCABKAkiSwoWR2V0QnlFeHRlcm5hbElkUmVxdWVzdBIbCgtleHRlcm5hbF9pZBgBIAEoCUIGukgDyAEBEhQKDGluY2x1ZGVfYm90cxgCIAEoCCJHChdHZXRCeUV4dGVybmFsSWRSZXNwb25zZRIsCgdwcm9maWxlGAEgASgLMhsuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGUiNgoKR2V0UmVxdWVzdBISCgJpZBgBIAEoCUIGukgDyAEBEhQKDGluY2x1ZGVfYm90cxgCIAEoCCI7CgtHZXRSZXNwb25zZRIsCgdwcm9maWxlGAEgASgLMhsuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGUicQoLRmlsdGVyR3JvdXASNAoHZmlsdGVycxgBIAMoCzIZLmNvbW1vbi52MS5Qcm9wZXJ0eUZpbHRlckIIukgFkgECCAESLAoIb3BlcmF0b3IYAiABKA4yGi5jb21tb24udjEuTG9naWNhbE9wZXJhdG9yIpcBChdQcm9maWxlTGlzdFNvcnRQcm9wZXJ0eRJCCghwcm9wZXJ0eRgBIAEoCUIwukgtyAEBcigyJl5cJD9bYS16QS1aMC05Xy1dKyhcLlthLXpBLVowLTlfLV0rKSokEjgKBnNvdXJjZRgCIAEoDjIZLmNvbW1vbi52MS5Qcm9wZXJ0eVNvdXJjZUINukgKyAEBggEEGAEYAyLfBAoLTGlzdFJlcXVlc3QSEgoKcGFnZV90b2tlbhgBIAEoCRI2Cg1maWx0ZXJfZ3JvdXBzGAIgAygLMh8uc2hhcmVkLnByb2ZpbGVzLnYxLkZpbHRlckdyb3VwEjoKFmZpbHRlcl9ncm91cHNfb3BlcmF0b3IYAyABKA4yGi5jb21tb24udjEuTG9naWNhbE9wZXJhdG9yEhQKDGluY2x1ZGVfYm90cxgEIAEoCBI7CgRzb3J0GAUgASgOMiMuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0U29ydEIIukgFggECEAESTgoOc29ydF9kaXJlY3Rpb24YBiABKA4yLC5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUxpc3RTb3J0RGlyZWN0aW9uQgi6SAWCAQIQARJCCg1zb3J0X3Byb3BlcnR5GAcgASgLMisuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0U29ydFByb3BlcnR5OuABukjcARrZAQoabGlzdF9yZXF1ZXN0LnNvcnRfcHJvcGVydHkSUnNvcnRfcHJvcGVydHkgaXMgcmVxdWlyZWQgd2l0aCBQUk9GSUxFX0xJU1RfU09SVF9QUk9QRVJUWSBhbmQgYWxsb3dlZCBvbmx5IHdpdGggaXQaZ2hhcyh0aGlzLnNvcnRfcHJvcGVydHkpID09ICh0aGlzLnNvcnQgPT0gc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0U29ydC5QUk9GSUxFX0xJU1RfU09SVF9QUk9QRVJUWSkiVgoMTGlzdFJlc3BvbnNlEi0KCHByb2ZpbGVzGAEgAygLMhsuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGUSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIsgCChZQcm9maWxlQWN0aXZpdHlTdW1tYXJ5Ei4KCmZpcnN0X3NlZW4YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWxhc3Rfc2VlbhgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMdG90YWxfZXZlbnRzGAMgASgDEhEKCXBhZ2V2aWV3cxgEIAEoAxIQCghzZXNzaW9ucxgFIAEoAxIPCgdicm93c2VyGAYgASgJEhcKD2Jyb3dzZXJfdmVyc2lvbhgHIAEoCRIKCgJvcxgIIAEoCRISCgpvc192ZXJzaW9uGAkgASgJEg4KBmRldmljZRgKIAEoCRIPCgdjb3VudHJ5GAsgASgJEg4KBnJlZ2lvbhgMIAEoCRIMCgRjaXR5GA0gASgJEgsKA2JvdBgOIAEoCCKLAgoHUHJvZmlsZRIvCgtjcmVhdGVfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLZXh0ZXJuYWxfaWQYAiABKAkSCgoCaWQYAyABKAkSKwoKcHJvcGVydGllcxgEIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSEgoKcHJvamVjdF9pZBgFIAEoCRIvCgt1cGRhdGVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASPAoIYWN0aXZpdHkYByABKAsyKi5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUFjdGl2aXR5U3VtbWFyeSrkAQoXQ29tcGxpYW5jZVJlcXVlc3RTdGF0dXMSKQolQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19VTlNQRUNJRklFRBAAEiUKIUNPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfUEVORElORxABEigKJENPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfUFJPQ0VTU0lORxACEicKI0NPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfQ09NUExFVEVEEAMSJAogQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19GQUlMRUQQBCqfAgoPUHJvZmlsZUxpc3RTb3J0EiEKHVBST0ZJTEVfTElTVF9TT1JUX1VOU1BFQ0lGSUVEEAASIQodUFJPRklMRV9MSVNUX1NPUlRfQ1JFQVRFX1RJTUUQARIgChxQUk9GSUxFX0xJU1RfU09SVF9GSVJTVF9TRUVOEAISHwobUFJPRklMRV9MSVNUX1NPUlRfTEFTVF9TRUVOEAMSHwobUFJPRklMRV9MSVNUX1NPUlRfUEFHRVZJRVdTEAQSIgoeUFJPRklMRV9MSVNUX1NPUlRfVE9UQUxfRVZFTlRTEAUSHgoaUFJPRklMRV9MSVNUX1NPUlRfU0VTU0lPTlMQBhIeChpQUk9GSUxFX0xJU1RfU09SVF9QUk9QRVJUWRAHKp4BChhQcm9maWxlTGlzdFNvcnREaXJlY3Rpb24SKwonUFJPRklMRV9MSVNUX1NPUlRfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASKgomUFJPRklMRV9MSVNUX1NPUlRfRElSRUNUSU9OX0RFU0NFTkRJTkcQARIpCiVQUk9GSUxFX0xJU1RfU09SVF9ESVJFQ1RJT05fQVNDRU5ESU5HEAIy1gQKD1Byb2ZpbGVzU2VydmljZRJICgNHZXQSHi5zaGFyZWQucHJvZmlsZXMudjEuR2V0UmVxdWVzdBofLnNoYXJlZC5wcm9maWxlcy52MS5HZXRSZXNwb25zZSIAEmwKD0dldEJ5RXh0ZXJuYWxJZBIqLnNoYXJlZC5wcm9maWxlcy52MS5HZXRCeUV4dGVybmFsSWRSZXF1ZXN0Gisuc2hhcmVkLnByb2ZpbGVzLnYxLkdldEJ5RXh0ZXJuYWxJZFJlc3BvbnNlIgASTQoETGlzdBIfLnNoYXJlZC5wcm9maWxlcy52MS5MaXN0UmVxdWVzdBogLnNoYXJlZC5wcm9maWxlcy52MS5MaXN0UmVzcG9uc2UiADABElEKBkRlbGV0ZRIhLnNoYXJlZC5wcm9maWxlcy52MS5EZWxldGVSZXF1ZXN0GiIuc2hhcmVkLnByb2ZpbGVzLnYxLkRlbGV0ZVJlc3BvbnNlIgAScgoRRGVsZXRlRGF0YVN1YmplY3QSLC5zaGFyZWQucHJvZmlsZXMudjEuRGVsZXRlRGF0YVN1YmplY3RSZXF1ZXN0Gi0uc2hhcmVkLnByb2ZpbGVzLnYxLkRlbGV0ZURhdGFTdWJqZWN0UmVzcG9uc2UiABJ1ChJHZXREZWxldGlvblJlcXVlc3QSLS5zaGFyZWQucHJvZmlsZXMudjEuR2V0RGVsZXRpb25SZXF1ZXN0UmVxdWVzdBouLnNoYXJlZC5wcm9maWxlcy52MS5HZXREZWxldGlvblJlcXVlc3RSZXNwb25zZSIAQkhaRmdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vc2hhcmVkL3Byb2ZpbGVzL3YxO3Byb2ZpbGVzdjFiCGVkaXRpb25zcOgH", [file_buf_validate_validate, file_common_v1_filter_schema, file_common_v1_filters, file_google_protobuf_struct, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message shared.profiles.v1.DeleteRequest
@@ -287,14 +289,50 @@ export const FilterGroupSchema: GenMessage<FilterGroup> = /*@__PURE__*/
   messageDesc(file_shared_profiles_v1_profiles, 10);
 
 /**
+ * ProfileListSortProperty names the property PROFILE_LIST_SORT_PROPERTY orders
+ * by.
+ *
+ * @generated from message shared.profiles.v1.ProfileListSortProperty
+ */
+export type ProfileListSortProperty = Message<"shared.profiles.v1.ProfileListSortProperty"> & {
+  /**
+   * A profile trait, with dots stepping into nested JSON as in a filter's
+   * property. With PROPERTY_SOURCE_AUTO, one of the activity summary's latest
+   * values: $browser, $browserVersion, $os, $osVersion, $device, $country,
+   * $region or $city. Any other auto property fails with INVALID_PROFILE_SORT.
+   *
+   * @generated from field: string property = 1;
+   */
+  property: string;
+
+  /**
+   * PROPERTY_SOURCE_PROFILE or PROPERTY_SOURCE_AUTO. A profile carries no
+   * event custom properties.
+   *
+   * @generated from field: common.v1.PropertySource source = 2;
+   */
+  source: PropertySource;
+};
+
+/**
+ * Describes the message shared.profiles.v1.ProfileListSortProperty.
+ * Use `create(ProfileListSortPropertySchema)` to create a new message.
+ */
+export const ProfileListSortPropertySchema: GenMessage<ProfileListSortProperty> = /*@__PURE__*/
+  messageDesc(file_shared_profiles_v1_profiles, 11);
+
+/**
  * @generated from message shared.profiles.v1.ListRequest
  */
 export type ListRequest = Message<"shared.profiles.v1.ListRequest"> & {
   /**
    * Opaque cursor from a previous response's next_page_token. Empty for the first page.
-   * A token is bound to the sort it was issued under, since the seek predicate is
-   * built from the ordering column; send the same sort back, or restart from an
-   * empty token to change it.
+   * A token is bound to the order it was issued under (sort, sort_direction and
+   * sort_property), since the seek predicate is built from it; send the same
+   * order back, or restart from an empty token to change it.
+   * A person whose sort key changes mid-pagination can cross the cursor: into
+   * the part of the order not yet returned, which lists them twice, or into the
+   * part already returned, which misses them on that pass.
    *
    * @generated from field: string page_token = 1;
    */
@@ -314,10 +352,11 @@ export type ListRequest = Message<"shared.profiles.v1.ListRequest"> & {
    * Optional. Traffic tagged as automated at ingest ($bot, set only on web events
    * from a public key: a known crawler, a datacenter network or headless Chrome's
    * 800x600 screen) is EXCLUDED by default. Set true to include bots.
-   * The sort key (first or last seen, or a derived anonymous person's
-   * create_time, which is its first event) is computed after this filter, so
-   * changing it mid-pagination skips rows. Keep it constant for a page_token run
-   * and restart from an empty token to flip it.
+   * Every activity sort key (first or last seen, a count, a summary auto
+   * property, or a derived anonymous person's create_time, which is its first
+   * event) is computed after this filter, so changing it mid-pagination skips
+   * rows. Keep it constant for a page_token run and restart from an empty token
+   * to flip it.
    *
    * @generated from field: bool include_bots = 4;
    */
@@ -329,6 +368,20 @@ export type ListRequest = Message<"shared.profiles.v1.ListRequest"> & {
    * @generated from field: shared.profiles.v1.ProfileListSort sort = 5;
    */
   sort: ProfileListSort;
+
+  /**
+   * Optional. Defaults to PROFILE_LIST_SORT_DIRECTION_DESCENDING.
+   *
+   * @generated from field: shared.profiles.v1.ProfileListSortDirection sort_direction = 6;
+   */
+  sortDirection: ProfileListSortDirection;
+
+  /**
+   * Required with PROFILE_LIST_SORT_PROPERTY, and allowed only with it.
+   *
+   * @generated from field: shared.profiles.v1.ProfileListSortProperty sort_property = 7;
+   */
+  sortProperty?: ProfileListSortProperty | undefined;
 };
 
 /**
@@ -336,7 +389,7 @@ export type ListRequest = Message<"shared.profiles.v1.ListRequest"> & {
  * Use `create(ListRequestSchema)` to create a new message.
  */
 export const ListRequestSchema: GenMessage<ListRequest> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 11);
+  messageDesc(file_shared_profiles_v1_profiles, 12);
 
 /**
  * @generated from message shared.profiles.v1.ListResponse
@@ -360,7 +413,7 @@ export type ListResponse = Message<"shared.profiles.v1.ListResponse"> & {
  * Use `create(ListResponseSchema)` to create a new message.
  */
 export const ListResponseSchema: GenMessage<ListResponse> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 12);
+  messageDesc(file_shared_profiles_v1_profiles, 13);
 
 /**
  * @generated from message shared.profiles.v1.ProfileActivitySummary
@@ -446,7 +499,7 @@ export type ProfileActivitySummary = Message<"shared.profiles.v1.ProfileActivity
  * Use `create(ProfileActivitySummarySchema)` to create a new message.
  */
 export const ProfileActivitySummarySchema: GenMessage<ProfileActivitySummary> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 13);
+  messageDesc(file_shared_profiles_v1_profiles, 14);
 
 /**
  * @generated from message shared.profiles.v1.Profile
@@ -493,7 +546,7 @@ export type Profile = Message<"shared.profiles.v1.Profile"> & {
  * Use `create(ProfileSchema)` to create a new message.
  */
 export const ProfileSchema: GenMessage<Profile> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 14);
+  messageDesc(file_shared_profiles_v1_profiles, 15);
 
 /**
  * ComplianceRequestStatus is the lifecycle of a compliance (DSAR) request. It
@@ -536,8 +589,11 @@ export const ComplianceRequestStatusSchema: GenEnum<ComplianceRequestStatus> = /
   enumDesc(file_shared_profiles_v1_profiles, 0);
 
 /**
- * ProfileListSort names the ordering of List. Ordering is always descending
- * (newest or most recently active first), with the person id breaking ties.
+ * ProfileListSort names the column List orders by. ListRequest.sort_direction
+ * picks the direction, descending unless set, and the person id breaks ties in
+ * the same direction. A person with no value in the column comes last in both
+ * directions: no activity, for first or last seen, or a property that is unset
+ * or empty.
  *
  * @generated from enum shared.profiles.v1.ProfileListSort
  */
@@ -552,34 +608,66 @@ export enum ProfileListSort {
   /**
    * Profile.create_time: when an identified profile was created, or a derived
    * anonymous person's first event. A backfilled older event moves the latter
-   * earlier, which can return that person twice in one pass.
+   * earlier.
    *
    * @generated from enum value: PROFILE_LIST_SORT_CREATE_TIME = 1;
    */
   CREATE_TIME = 1,
 
   /**
-   * ProfileActivitySummary.first_seen. A person with no recorded activity sorts as
-   * if seen at the epoch. First seen usually moves earlier mid-pagination, when an
-   * identify merges older anonymous history or an older event is backfilled. That
-   * can return the person twice on that pass. It moves later when a person gets
-   * their first event, or when an anonymous id is identified as another user and
-   * its history leaves the profile. That can miss the person on that pass.
+   * ProfileActivitySummary.first_seen. It usually moves earlier, when an
+   * identify merges older anonymous history or an older event is backfilled.
+   * It moves later when an anonymous id is identified as another user and its
+   * history leaves the profile. A person's first event moves them out of the
+   * people with no value.
    *
    * @generated from enum value: PROFILE_LIST_SORT_FIRST_SEEN = 2;
    */
   FIRST_SEEN = 2,
 
   /**
-   * ProfileActivitySummary.last_seen. A person with no recorded activity sorts as
-   * if seen at the epoch. A person who becomes active mid-pagination moves above
-   * the cursor and is not returned on that pass; restart from an empty token to
-   * see them. Last seen moves earlier when an anonymous id is identified as another
-   * user and its history leaves the profile, which can return the person twice.
+   * ProfileActivitySummary.last_seen. It moves later with every event, and
+   * earlier when an anonymous id is identified as another user and its history
+   * leaves the profile.
    *
    * @generated from enum value: PROFILE_LIST_SORT_LAST_SEEN = 3;
    */
   LAST_SEEN = 3,
+
+  /**
+   * ProfileActivitySummary.pageviews. A person with no activity counts 0, so
+   * they sort among the zeros rather than last. Counts grow with activity.
+   *
+   * @generated from enum value: PROFILE_LIST_SORT_PAGEVIEWS = 4;
+   */
+  PAGEVIEWS = 4,
+
+  /**
+   * ProfileActivitySummary.total_events. A person with no activity counts 0.
+   *
+   * @generated from enum value: PROFILE_LIST_SORT_TOTAL_EVENTS = 5;
+   */
+  TOTAL_EVENTS = 5,
+
+  /**
+   * ProfileActivitySummary.sessions. A person with no activity counts 0.
+   *
+   * @generated from enum value: PROFILE_LIST_SORT_SESSIONS = 6;
+   */
+  SESSIONS = 6,
+
+  /**
+   * The property ListRequest.sort_property names. A value that reads as a
+   * finite number, whether stored as a number or as text such as "10", sorts
+   * as a number. Any other value sorts as text, case-insensitively on its first
+   * 128 characters, with the exact value breaking ties. Ascending puts numbers
+   * before text and descending reverses the whole order, so only the people
+   * with no value stay last. Values sort as stored, so $country sorts by its
+   * two-letter code. An identify that changes the trait moves the person.
+   *
+   * @generated from enum value: PROFILE_LIST_SORT_PROPERTY = 7;
+   */
+  PROPERTY = 7,
 }
 
 /**
@@ -587,6 +675,42 @@ export enum ProfileListSort {
  */
 export const ProfileListSortSchema: GenEnum<ProfileListSort> = /*@__PURE__*/
   enumDesc(file_shared_profiles_v1_profiles, 1);
+
+/**
+ * ProfileListSortDirection is the direction of List's order. The person id
+ * breaks ties in the same direction, so ascending is descending reversed,
+ * except that the people with no value stay last.
+ *
+ * @generated from enum shared.profiles.v1.ProfileListSortDirection
+ */
+export enum ProfileListSortDirection {
+  /**
+   * Defaults to PROFILE_LIST_SORT_DIRECTION_DESCENDING.
+   *
+   * @generated from enum value: PROFILE_LIST_SORT_DIRECTION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Newest, highest, or last alphabetically first.
+   *
+   * @generated from enum value: PROFILE_LIST_SORT_DIRECTION_DESCENDING = 1;
+   */
+  DESCENDING = 1,
+
+  /**
+   * Oldest, lowest, or first alphabetically first.
+   *
+   * @generated from enum value: PROFILE_LIST_SORT_DIRECTION_ASCENDING = 2;
+   */
+  ASCENDING = 2,
+}
+
+/**
+ * Describes the enum shared.profiles.v1.ProfileListSortDirection.
+ */
+export const ProfileListSortDirectionSchema: GenEnum<ProfileListSortDirection> = /*@__PURE__*/
+  enumDesc(file_shared_profiles_v1_profiles, 2);
 
 /**
  * @generated from service shared.profiles.v1.ProfilesService

@@ -6,12 +6,13 @@ import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
-import type { Profile, ProfileListSort } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import type { Profile } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { insightsRPCAtom, profilesRPCAtom } from '@/api/rpc'
 import { LocationLabel } from '@/components/country-flag'
 import { DetailTooltip, tooltipPanelContent } from '@/components/detail-tooltip'
 import { FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
+import type { FilterBuilderSort } from '@/components/event-filters/sort-options'
 import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import Page from '@/components/layout/page'
@@ -33,9 +34,23 @@ import { ProfileAvatar } from './_avatar'
 import { CookielessNote, ProfilesEmptyState } from './_cookieless'
 import { resolveIdentity } from './_identity'
 import { PropertiesTooltip } from './_properties-tooltip'
-import { DEFAULT_PROFILE_SORT } from './_sort'
+import {
+  columnHeaderSort,
+  DEFAULT_PROFILE_SORT,
+  flipProfileSort,
+  PROFILE_AUTO_PROPERTIES,
+  PROFILE_SORT_COLUMNS,
+  type ProfileSort,
+  type ProfileSortColumn,
+  profileSortRequest,
+  profileSortValueKind,
+  sameProfileSort,
+  sortedTableColumn,
+  toProfileSort,
+} from './_sort'
 import { SortChip, SortHeader } from './_sort-controls'
 import StatusDot from './_status-dot'
+import { traitValueText } from './_trait-value'
 
 const normalizeProfileId = (profileId: string) => profileId.trim()
 
@@ -65,17 +80,6 @@ const ShrinkableCell = ({ children }: { children: ReactNode }) => (
   </div>
 )
 
-const ALLOWED_PROFILE_AUTO_PROPERTIES = new Set([
-  '$browser',
-  '$browserVersion',
-  '$os',
-  '$osVersion',
-  '$device',
-  '$country',
-  '$region',
-  '$city',
-])
-
 const Profiles = () => {
   const project = useAtomValue(activeProjectAtom)
   const headers = useAtomValue(projectHeaderAtom)
@@ -99,8 +103,7 @@ const Profiles = () => {
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
   const latestProfilesRequestRef = useRef(0)
   const [includeBots, setIncludeBots] = useIncludeBots()
-  // Most recently active first unless the URL carries a sort. The server's default, create time, can
-  // leave someone who was active a minute ago several pages down.
+  // Most recently active first unless the URL carries a sort.
   const [sort, setSort] = useState(initialFilterState.profileSort ?? DEFAULT_PROFILE_SORT)
 
   // Measure the sticky filter bar so the sticky table header can sit just below it.
@@ -159,7 +162,7 @@ const Profiles = () => {
     return {
       ...schema,
       events: [],
-      autoPropertyKeys: schema.autoPropertyKeys.filter(pk => ALLOWED_PROFILE_AUTO_PROPERTIES.has(pk.name)),
+      autoPropertyKeys: schema.autoPropertyKeys.filter(pk => Object.hasOwn(PROFILE_AUTO_PROPERTIES, pk.name)),
       customPropertyKeys: [],
       profilePropertyKeys: schema.profilePropertyKeys,
     }
@@ -184,7 +187,7 @@ const Profiles = () => {
             filterGroups,
             filterGroupsOperator: LogicalOperator.AND,
             includeBots,
-            sort,
+            ...profileSortRequest(sort),
           },
           { headers },
         )) {
@@ -262,15 +265,39 @@ const Profiles = () => {
     reloadFromTop()
   }
 
-  // The column headers and the filter bar's sort chip both call this. A new sort reloads page one
-  // through fetchProfilesPage's dependency on it, since a page token only seeks under the sort it was
-  // issued for. Picking the sort already in force returns early so it isn't counted as a sort; setSort
-  // with the unchanged value would already skip the reload.
-  const handleSort = (next: ProfileListSort) => {
-    if (next === sort) return
+  // The column headers, the sort chip and + Filter all call this. A new sort reloads page one through
+  // fetchProfilesPage's dependency on it, since a page token only seeks under the sort it was issued for.
+  // A sort equal to the one in force returns early: it isn't counted as a sort, and as a new object it would
+  // reload the list.
+  const handleSort = (next: ProfileSort) => {
+    if (sameProfileSort(next, sort)) return
     trackFeature({ featureId: 'profiles.sort', featureName: 'Sort profiles' })
     setSort(next)
   }
+
+  // + Filter offers a sort only where toProfileSort makes one, so it never asks for a sort the server refuses.
+  const filterSort: FilterBuilderSort = {
+    activity: PROFILE_SORT_COLUMNS,
+    canSortProperty: (property, source) => toProfileSort({ kind: 'property', property, source }, 'desc') !== undefined,
+    onSort: (target, direction) => {
+      const next = toProfileSort(target, direction)
+      if (next) handleSort(next)
+    },
+  }
+
+  const sortKind = profileSortValueKind(sort, profileSchema)
+  const sortedColumn = sortedTableColumn(sort)
+  const activityHeader = (column: ProfileSortColumn) => ({
+    direction: sortedColumn === column ? sort.direction : undefined,
+    onClick: () => handleSort(columnHeaderSort(sort, column)),
+  })
+  // Country and Platform show System properties, so each sorts only while one of its properties is the sort.
+  const propertyHeader = (column: 'country' | 'platform') => {
+    if (sortedColumn !== column) return { direction: undefined, onClick: undefined }
+    return { direction: sort.direction, onClick: () => handleSort(flipProfileSort(sort)) }
+  }
+  // A trait has no column of its own, so the table adds one showing the sorted trait's values.
+  const sortedTrait = sortedColumn === 'trait' && sort.key.kind === 'property' ? sort.key.property : undefined
 
   if (!project) return <NoProject title="Profiles" icon={ContactRound} />
 
@@ -289,9 +316,9 @@ const Profiles = () => {
               onRemove={() => removeFilter(idx)}
             />
           ))}
-          <FilterBuilder schema={profileSchema} schemaError={schemaError} onAdd={addFilter} />
+          <SortChip sort={sort} valueKind={sortKind} onSort={handleSort} />
+          <FilterBuilder schema={profileSchema} schemaError={schemaError} onAdd={addFilter} sort={filterSort} />
           <IncludeBotsToggle includeBots={includeBots} onChange={setIncludeBots} />
-          <SortChip sort={sort} onSort={handleSort} />
           {/* Sits in the sticky bar, not the page header, so it stays reachable once you scroll. The
               ml-4 keeps the icon off the filter controls: butted straight against them, it reads as
               one of their controls rather than an action on the table. The timestamp is the only
@@ -340,37 +367,29 @@ const Profiles = () => {
               <thead className="static z-9 bg-background xl:sticky" style={{ top: filterH }}>
                 <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   <th className="py-2 pr-3 text-left font-medium">User</th>
-                  <th className="py-2 pr-3 text-left font-medium">Country</th>
-                  <th className="py-2 pr-3 text-left font-medium">Platform</th>
-                  <SortHeader
-                    column="views"
-                    label="Views"
-                    sort={sort}
-                    onSort={handleSort}
-                    className="pl-4 text-right"
-                  />
-                  <SortHeader
-                    column="events"
-                    label="Events"
-                    sort={sort}
-                    onSort={handleSort}
-                    className="pl-4 text-right"
-                  />
-                  <SortHeader
-                    column="sessions"
-                    label="Sessions"
-                    sort={sort}
-                    onSort={handleSort}
-                    className="pl-4 text-right"
-                  />
-                  <SortHeader
-                    column="lastSeen"
-                    label="Last Seen"
-                    sort={sort}
-                    onSort={handleSort}
-                    className="pl-6 pr-3"
-                  />
-                  <SortHeader column="firstSeen" label="First Seen" sort={sort} onSort={handleSort} className="pl-4" />
+                  <SortHeader label="Country" {...propertyHeader('country')} className="pr-3" />
+                  <SortHeader label="Platform" {...propertyHeader('platform')} className="pr-3" />
+                  <SortHeader label="Views" {...activityHeader('views')} align="right" className="pl-4" />
+                  <SortHeader label="Events" {...activityHeader('events')} align="right" className="pl-4" />
+                  <SortHeader label="Sessions" {...activityHeader('sessions')} align="right" className="pl-4" />
+                  <SortHeader label="Last Seen" {...activityHeader('lastSeen')} className="pl-6 pr-3" />
+                  <SortHeader label="First Seen" {...activityHeader('firstSeen')} className="pl-4" />
+                  {sortedTrait !== undefined && (
+                    <SortHeader
+                      label={
+                        <span
+                          title={sortedTrait}
+                          className="inline-block max-w-48 truncate align-bottom font-mono normal-case tracking-normal"
+                        >
+                          {sortedTrait}
+                        </span>
+                      }
+                      direction={sort.direction}
+                      onClick={() => handleSort(flipProfileSort(sort))}
+                      align={sortKind === 'number' ? 'right' : 'left'}
+                      className="pl-4"
+                    />
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -379,6 +398,8 @@ const Profiles = () => {
                   const activity = profile.activity
                   const location = formatLocation(profile)
                   const identity = resolveIdentity(profile)
+                  const traitText =
+                    sortedTrait === undefined ? undefined : traitValueText(profile.properties, sortedTrait)
 
                   return (
                     <tr key={profile.id} className="border-b border-border/50 transition-colors hover:bg-muted/40">
@@ -457,6 +478,20 @@ const Profiles = () => {
                       <td className="py-3 pl-4 text-sm text-muted-foreground whitespace-nowrap">
                         {formatSeen(activity, 'firstSeen')}
                       </td>
+                      {sortedTrait !== undefined && (
+                        <td
+                          className={cn(
+                            'py-3 pl-4 text-sm',
+                            sortKind === 'number' ? 'text-right tabular-nums' : 'text-muted-foreground',
+                          )}
+                        >
+                          <ShrinkableCell>
+                            <span title={traitText} className="block truncate">
+                              {traitText ?? '–'}
+                            </span>
+                          </ShrinkableCell>
+                        </td>
+                      )}
                     </tr>
                   )
                 })}

@@ -16,6 +16,21 @@ const getSchemaEmptyMessage = (schema: GetFilterSchemaResponse | null, schemaErr
 
 type PropertyPickerMode = { kind: 'pick' } | { kind: 'multi-select'; selected: ReadonlySet<string> }
 
+type PickerGroup = {
+  heading: string
+  items: ReadonlyArray<{ label: string; onSelect: () => void }>
+}
+
+const PickerGroupItems = ({ group }: { group: PickerGroup }) => (
+  <CommandGroup heading={group.heading}>
+    {group.items.map(item => (
+      <CommandItem key={item.label} value={item.label} onSelect={item.onSelect} className="text-xs py-1.5">
+        <span className="truncate">{item.label}</span>
+      </CommandItem>
+    ))}
+  </CommandGroup>
+)
+
 export const PropertyPickerList = ({
   schema,
   schemaError,
@@ -23,36 +38,34 @@ export const PropertyPickerList = ({
   mode,
   onSelect,
   extraGroup,
+  trailingGroup,
 }: {
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
   placeholder: string
   mode: PropertyPickerMode
   onSelect: (name: string, source: PropertySource) => void
-  extraGroup?: {
-    heading: string
-    items: ReadonlyArray<{ label: string; onSelect: () => void }>
-  }
+  extraGroup?: PickerGroup
+  // Listed after every property group, and always listed, so the picker states a missing schema itself.
+  trailingGroup?: PickerGroup
 }) => {
   const selected = mode.kind === 'multi-select' ? mode.selected : null
   const hasSystem = schema && schema.autoPropertyKeys.length > 0
   const hasCustom = schema && schema.customPropertyKeys.length > 0
   const hasProfile = schema && schema.profilePropertyKeys.length > 0
+  const schemaMessage = getSchemaEmptyMessage(schema, schemaError)
 
   return (
     <Command>
       <CommandInput placeholder={placeholder} className="text-xs" />
       <CommandList>
-        <CommandEmpty className="py-4 text-xs">{getSchemaEmptyMessage(schema, schemaError)}</CommandEmpty>
-        {extraGroup && (
-          <CommandGroup heading={extraGroup.heading}>
-            {extraGroup.items.map(item => (
-              <CommandItem key={item.label} value={item.label} onSelect={item.onSelect} className="text-xs py-1.5">
-                <span className="truncate">{item.label}</span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
+        {/* cmdk draws its empty line only when no item matches, so the trailing group would hide the schema's state. */}
+        {trailingGroup && !schema ? (
+          <div className="py-4 text-center text-xs">{schemaMessage}</div>
+        ) : (
+          <CommandEmpty className="py-4 text-xs">{schemaMessage}</CommandEmpty>
         )}
+        {extraGroup && <PickerGroupItems group={extraGroup} />}
         {hasSystem && (
           <CommandGroup heading="System">
             {schema.autoPropertyKeys.map(pk => (
@@ -110,6 +123,7 @@ export const PropertyPickerList = ({
             ))}
           </CommandGroup>
         )}
+        {trailingGroup && <PickerGroupItems group={trailingGroup} />}
       </CommandList>
     </Command>
   )

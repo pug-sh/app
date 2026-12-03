@@ -1,4 +1,4 @@
-import { ChevronRight, Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -10,6 +10,15 @@ import { getAllowedOperators, getPropertyMeta } from './filter-operators'
 import { numberHint, rangeHint, rangeInvalidBounds } from './filter-validation'
 import { useSuggestions } from './hooks'
 import { PropertyPickerList } from './pickers'
+import {
+  type FilterBuilderSort,
+  type SortActivityOption,
+  type SortDirection,
+  type SortTarget,
+  sortDirectionLabel,
+  sortDirections,
+  sortValueKind,
+} from './sort-options'
 import { mergeUniqueValues } from './utils'
 import { ApplyFooter, BetweenValueEditor, MultiValueEditor, SingleValueEditor } from './value-editors'
 
@@ -17,24 +26,48 @@ type BuilderStep = 'property' | 'operator' | 'value'
 
 type ValueMode = 'property' | 'userId'
 
+// What the breadcrumb names once something is picked: the group it came from, then the pick.
+const breadcrumbParts = (activity: SortActivityOption | null, valueMode: ValueMode, prop: string) => {
+  if (activity) return { group: 'Activity', pick: activity.label, mono: false }
+  if (valueMode === 'userId') return { group: 'Identity', pick: 'User ID', mono: false }
+  return { group: 'Property', pick: prop, mono: true }
+}
+
+// What a sort option on the operator step would sort by, if the page offers one for this pick.
+const sortTargetFor = (
+  sort: FilterBuilderSort | undefined,
+  activity: SortActivityOption | null,
+  prop: string,
+  source: PropertySource,
+): SortTarget | null => {
+  if (!sort) return null
+  if (activity) return { kind: 'activity', id: activity.id }
+  if (prop && sort.canSortProperty(prop, source)) return { kind: 'property', property: prop, source }
+  return null
+}
+
 export const FilterBuilder = ({
   schema,
   schemaError,
   onAdd,
   kindFilter,
   onUserIdSet,
+  sort,
 }: {
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
   onAdd: (filter: ActiveFilter) => void
   kindFilter?: string
   onUserIdSet?: (id: string) => void
+  // Opt-in: an Activity group after the properties, and sort options under a property's operators.
+  sort?: FilterBuilderSort
 }) => {
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState<BuilderStep>('property')
   const [valueMode, setValueMode] = useState<ValueMode>('property')
   const [prop, setProp] = useState('')
   const [propSource, setPropSource] = useState(PropertySource.UNSPECIFIED)
+  const [activity, setActivity] = useState<SortActivityOption | null>(null)
   const [op, setOp] = useState(FilterOperator.EQUALS)
   const [val, setVal] = useState('')
   const [vals, setVals] = useState<string[]>([])
@@ -49,6 +82,9 @@ export const FilterBuilder = ({
     () => (allowedOperators ? FILTER_OPERATORS.filter(o => allowedOperators.has(o.value)) : FILTER_OPERATORS),
     [allowedOperators],
   )
+  const sortTarget = sortTargetFor(sort, activity, prop, propSource)
+  const sortKind = activity ? activity.valueKind : sortValueKind(propertyMeta?.valueType)
+  const crumb = breadcrumbParts(activity, valueMode, prop)
   const { suggestions, loaded, error } = useSuggestions(
     step === 'value' && valueMode === 'property' ? prop : '',
     propSource,
@@ -60,6 +96,7 @@ export const FilterBuilder = ({
     setValueMode('property')
     setProp('')
     setPropSource(PropertySource.UNSPECIFIED)
+    setActivity(null)
     setOp(FilterOperator.EQUALS)
     setVal('')
     setVals([])
@@ -69,6 +106,18 @@ export const FilterBuilder = ({
     setProp(key)
     setPropSource(source)
     setStep('operator')
+  }
+
+  const pickActivity = (option: SortActivityOption) => {
+    setActivity(option)
+    setStep('operator')
+  }
+
+  const pickSort = (direction: SortDirection) => {
+    if (!sort || !sortTarget) return
+    sort.onSort(sortTarget, direction)
+    setOpen(false)
+    reset()
   }
 
   const pickUserId = () => {
@@ -126,6 +175,11 @@ export const FilterBuilder = ({
     if (!next) reset()
   }
 
+  const activityGroup = sort && {
+    heading: 'Activity',
+    items: sort.activity.map(option => ({ label: option.label, onSelect: () => pickActivity(option) })),
+  }
+
   const breadcrumb = (
     <div className="flex items-center gap-1 px-3 pt-2 pb-1 text-xs text-muted-foreground">
       {step !== 'property' && (
@@ -136,16 +190,15 @@ export const FilterBuilder = ({
               setStep('property')
               setValueMode('property')
               setProp('')
+              setActivity(null)
               setOp(FilterOperator.EQUALS)
             }}
             className="hover:text-foreground"
           >
-            {valueMode === 'userId' ? 'Identity' : 'Property'}
+            {crumb.group}
           </button>
           <ChevronRight className="w-2.5 h-2.5" />
-          <span className={valueMode === 'userId' ? 'text-foreground' : 'font-mono text-foreground'}>
-            {valueMode === 'userId' ? 'User ID' : prop}
-          </span>
+          <span className={crumb.mono ? 'font-mono text-foreground' : 'text-foreground'}>{crumb.pick}</span>
         </>
       )}
       {step === 'value' && valueMode === 'property' && (
@@ -184,10 +237,11 @@ export const FilterBuilder = ({
             extraGroup={
               onUserIdSet ? { heading: 'Identity', items: [{ label: 'User ID', onSelect: pickUserId }] } : undefined
             }
+            trailingGroup={activityGroup}
           />
         )}
 
-        {step === 'operator' && (
+        {step === 'operator' && !activity && (
           <div className="max-h-72 overflow-auto p-1">
             {operatorOptions.map(o => (
               <button
@@ -203,6 +257,31 @@ export const FilterBuilder = ({
               </button>
             ))}
           </div>
+        )}
+        {/* Below the operators' scroll box, not in it: a number or date property lists twelve operators, more
+            than the box shows, and the sorts would scroll out of sight. */}
+        {step === 'operator' && sortTarget && (
+          <>
+            {!activity && <div role="separator" className="h-px bg-border" />}
+            <div className="p-1">
+              {sortDirections(sortKind).map(direction => {
+                const Arrow = direction === 'desc' ? ArrowDown : ArrowUp
+                return (
+                  <button
+                    key={direction}
+                    type="button"
+                    onClick={() => pickSort(direction)}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted/50"
+                  >
+                    <span className="inline-flex h-4 w-5 shrink-0 items-center justify-center text-muted-foreground">
+                      <Arrow className="w-3 h-3" />
+                    </span>
+                    <span>{`Sort ${sortDirectionLabel(sortKind, direction)}`}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </>
         )}
 
         {step === 'value' && valueMode === 'userId' && (

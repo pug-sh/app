@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { UserFlowQuery_GroupBy, UserFlowQuery_NodeKind } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { ProfileListSort } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import type { SortDirection } from '@/components/event-filters/sort-options'
+import type { ProfileSort, ProfileSortColumn } from '@/pages/routegen/profiles/_sort'
 import {
   insightsEventFiltersSearch,
   readFilterQueryParams,
@@ -108,16 +109,45 @@ describe('readIncludeBotsParam', () => {
 // reported in the same warning when a link carries one the page can't use.
 describe('profile sort param', () => {
   const sortInUrl = () => new URLSearchParams(window.location.search).get('sort')
+  const read = (raw: string) => readFilterQueryParams(`?${new URLSearchParams({ sort: raw })}`)
+  const column = (name: ProfileSortColumn, direction: SortDirection): ProfileSort => ({
+    key: { kind: 'column', column: name },
+    direction,
+  })
+  const property = (
+    name: string,
+    source: PropertySource.AUTO | PropertySource.PROFILE,
+    direction: SortDirection,
+  ): ProfileSort => ({ key: { kind: 'property', property: name, source }, direction })
 
-  it('reads a sort the profiles page offers', () => {
-    const { profileSort, parseWarning } = readFilterQueryParams('?sort=first_seen')
-    expect(profileSort).toBe(ProfileListSort.FIRST_SEEN)
+  it.each([
+    ['{"column":"views","dir":"asc"}', column('views', 'asc')],
+    ['{"column":"lastSeen","dir":"asc"}', column('lastSeen', 'asc')],
+    ['{"property":"plan","source":3,"dir":"desc"}', property('plan', PropertySource.PROFILE, 'desc')],
+    ['{"property":"$country","source":1,"dir":"asc"}', property('$country', PropertySource.AUTO, 'asc')],
+    // Links written before a sort had a direction: both named a seen column, newest first.
+    ['first_seen', column('firstSeen', 'desc')],
+    ['last_seen', column('lastSeen', 'desc')],
+  ])('reads %s', (raw, expected) => {
+    const { profileSort, parseWarning } = read(raw)
+    expect(profileSort).toEqual(expected)
     expect(parseWarning).toBeNull()
   })
 
-  // The server knows create time, but the page doesn't offer it.
-  it('reports a sort the page cannot use', () => {
-    const { profileSort, parseWarning } = readFilterQueryParams('?sort=create_time')
+  // Each is a sort + Filter could never have made, so the link is reported instead of asking the server.
+  it.each([
+    'create_time',
+    '{"column":"createTime","dir":"asc"}',
+    '{"column":"views"}',
+    '{"column":"views","dir":"up"}',
+    '{"property":"plan","source":2,"dir":"asc"}',
+    '{"property":"plan","source":0,"dir":"asc"}',
+    '{"property":"$utmSource","source":1,"dir":"asc"}',
+    '{"property":"first name","source":3,"dir":"asc"}',
+    '{"property":"a..b","source":3,"dir":"asc"}',
+    'notjson{',
+  ])("reports %s as a sort the list can't use", raw => {
+    const { profileSort, parseWarning } = read(raw)
     expect(profileSort).toBeUndefined()
     expect(parseWarning).toBe('Could not restore sort from URL')
   })
@@ -128,11 +158,24 @@ describe('profile sort param', () => {
     )
   })
 
-  it('writes a non-default sort and leaves the default out', () => {
+  it('writes a non-default sort as JSON and leaves the default out', () => {
     window.history.replaceState(null, '', '/profiles')
-    writeFilterQueryParams([], [], { profileSort: ProfileListSort.FIRST_SEEN })
-    expect(sortInUrl()).toBe('first_seen')
-    writeFilterQueryParams([], [], { profileSort: ProfileListSort.LAST_SEEN })
+    writeFilterQueryParams([], [], { profileSort: column('views', 'asc') })
+    expect(sortInUrl()).toBe('{"column":"views","dir":"asc"}')
+    writeFilterQueryParams([], [], { profileSort: property('plan', PropertySource.PROFILE, 'desc') })
+    expect(sortInUrl()).toBe('{"property":"plan","source":3,"dir":"desc"}')
+    writeFilterQueryParams([], [], { profileSort: column('lastSeen', 'desc') })
     expect(sortInUrl()).toBeNull()
+  })
+
+  it.each([
+    ['views, lowest first', column('views', 'asc')],
+    ['first seen, newest first', column('firstSeen', 'desc')],
+    ['a nested trait', property('address.city', PropertySource.PROFILE, 'asc')],
+    ['a System property', property('$os', PropertySource.AUTO, 'desc')],
+  ])('reads back %s as it was written', (_, sort) => {
+    window.history.replaceState(null, '', '/profiles')
+    writeFilterQueryParams([], [], { profileSort: sort })
+    expect(readFilterQueryParams(window.location.search).profileSort).toEqual(sort)
   })
 })
