@@ -421,7 +421,7 @@ const Profiles = () => {
                       <td className="py-3 pr-3 text-sm">
                         <ShrinkableCell>
                           <DetailTooltip
-                            detail={<PropertiesTooltip properties={profile.properties} />}
+                            detail={<PropertiesTooltip profileId={profileId} properties={profile.properties} />}
                             contentClassName={tooltipPanelContent}
                             className="items-center gap-3"
                           >
