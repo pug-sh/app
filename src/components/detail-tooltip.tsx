@@ -23,7 +23,9 @@ export const DetailTooltip = ({ detail, children, className, contentClassName, d
       <TooltipTrigger delay={delay} render={<span className={triggerClassName} />}>
         {children}
       </TooltipTrigger>
-      <TooltipContent side="top" align="start" className={contentClassName}>
+      {/* The card portals out of <main> and its no-capture marker, and shows customer data, so it carries its own:
+          otherwise a click on a value in it sends that value's text to our click capture. */}
+      <TooltipContent side="top" align="start" className={contentClassName} data-pug-no-capture>
         {detail}
       </TooltipContent>
     </Tooltip>
