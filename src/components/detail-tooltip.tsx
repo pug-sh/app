@@ -7,9 +7,11 @@ type DetailTooltipProps = {
   children: ReactNode
   className?: string
   contentClassName?: string
+  // Milliseconds before it opens. Unset, it follows the app's TooltipProvider, which opens at once.
+  delay?: number
 }
 
-export const DetailTooltip = ({ detail, children, className, contentClassName }: DetailTooltipProps) => {
+export const DetailTooltip = ({ detail, children, className, contentClassName, delay }: DetailTooltipProps) => {
   const triggerClassName = cn('inline-flex min-w-0 max-w-full', className)
 
   if (!detail) {
@@ -18,7 +20,9 @@ export const DetailTooltip = ({ detail, children, className, contentClassName }:
 
   return (
     <Tooltip>
-      <TooltipTrigger render={<span className={triggerClassName} />}>{children}</TooltipTrigger>
+      <TooltipTrigger delay={delay} render={<span className={triggerClassName} />}>
+        {children}
+      </TooltipTrigger>
       <TooltipContent side="top" align="start" className={contentClassName}>
         {detail}
       </TooltipContent>

@@ -7,12 +7,16 @@ export const InlineEventProps = ({
   headline,
   headlinePairs,
   props,
+  titles = true,
 }: {
   headline: string | null
   headlinePairs: [string, string][]
   props: [string, string][]
+  // Off where a hover card already shows the properties, or the browser's tooltip opens over it.
+  titles?: boolean
 }) => {
   const items: Item[] = useMemo(() => {
+    const title = (text: string) => (titles ? text : undefined)
     if (headline) {
       return [
         {
@@ -20,7 +24,7 @@ export const InlineEventProps = ({
           element: (
             <span
               className="text-xs font-mono text-foreground whitespace-nowrap"
-              title={headlinePairs.map(([k, v]) => `${k}: ${v}`).join(' · ')}
+              title={title(headlinePairs.map(([k, v]) => `${k}: ${v}`).join(' · '))}
             >
               {headline}
             </span>
@@ -32,7 +36,7 @@ export const InlineEventProps = ({
       ...headlinePairs.map(([k, v]) => ({
         key: `hp:${k}`,
         element: (
-          <span className="text-xs whitespace-nowrap" title={`${k}: ${v}`}>
+          <span className="text-xs whitespace-nowrap" title={title(`${k}: ${v}`)}>
             <span className="text-muted-foreground">{k}: </span>
             <span className="font-mono text-foreground">{v}</span>
           </span>
@@ -41,13 +45,13 @@ export const InlineEventProps = ({
       ...props.map(([k, v]) => ({
         key: `p:${k}`,
         element: (
-          <span className="text-xs text-muted-foreground whitespace-nowrap" title={`${k}: ${v}`}>
+          <span className="text-xs text-muted-foreground whitespace-nowrap" title={title(`${k}: ${v}`)}>
             {k}: <span className="font-mono">{v}</span>
           </span>
         ),
       })),
     ]
-  }, [headline, headlinePairs, props])
+  }, [headline, headlinePairs, props, titles])
 
   const containerRef = useRef<HTMLDivElement>(null)
   const [visibleCount, setVisibleCount] = useState(items.length)

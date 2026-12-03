@@ -7,6 +7,7 @@ import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_p
 import { activityRPCAtom } from '@/api/rpc'
 import { LocationLabel } from '@/components/country-flag'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
+import { DetailTooltip, tooltipPanelContent } from '@/components/detail-tooltip'
 import { EventDetails } from '@/components/event-details'
 import { EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
@@ -40,6 +41,8 @@ import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
 import { CrawlerLabel } from './crawler-label'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from './filter-schema.atoms'
+import { originCard, propertiesCard } from './row-card-sections'
+import { ROW_CARD_DELAY_MS, RowCard } from './row-cards'
 
 // ── Event Row ───────────────────────────────────────────────────────────────
 
@@ -85,6 +88,10 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
   const country = structGet(event.autoProperties, '$country')
   const region = structGet(event.autoProperties, '$region')
   const profileBase = `/profiles/${encodeURIComponent(event.distinctId)}`
+  const origin = originCard(event.kind, event.autoProperties)
+  const properties = propertiesCard(event.kind, event.customProperties, event.autoProperties)
+  // A card's "+N more" opens the row, which lists everything.
+  const expand = () => setExpanded(true)
 
   return (
     <>
@@ -99,13 +106,19 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
           {d && <HoverSwap primary={formatRelative(d)} secondary={formatDateTime(d)} />}
         </td>
         <td className="py-2.5 pr-2 align-middle">
-          <Badge
-            variant="secondary"
-            className="text-xs font-medium px-2 py-0.5"
-            style={{ backgroundColor: colors.fill, color: colors.dot }}
+          <DetailTooltip
+            detail={origin.sections.length > 0 ? <RowCard card={origin} onExpand={expand} /> : undefined}
+            contentClassName={tooltipPanelContent}
+            delay={ROW_CARD_DELAY_MS}
           >
-            {event.kind}
-          </Badge>
+            <Badge
+              variant="secondary"
+              className="text-xs font-medium px-2 py-0.5"
+              style={{ backgroundColor: colors.fill, color: colors.dot }}
+            >
+              {event.kind}
+            </Badge>
+          </DetailTooltip>
         </td>
         <td className="pt-[0.8rem] pb-[0.45rem] pr-2 text-xs text-muted-foreground align-middle">
           {city || country ? (
@@ -131,7 +144,17 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
           )}
         </td>
         <td className="py-2.5 pr-2 align-middle">
-          <InlineEventProps {...inlineResult} />
+          {/* The whole cell opens the card, not just its strip, which can be one short headline. */}
+          <DetailTooltip
+            detail={properties.sections.length > 0 ? <RowCard card={properties} onExpand={expand} /> : undefined}
+            contentClassName={tooltipPanelContent}
+            delay={ROW_CARD_DELAY_MS}
+            className="flex w-full"
+          >
+            <div className="min-w-0 flex-1">
+              <InlineEventProps {...inlineResult} titles={false} />
+            </div>
+          </DetailTooltip>
         </td>
         <td className="py-2.5 pr-2 align-middle overflow-hidden">
           <div className="flex items-center justify-end">

@@ -162,7 +162,7 @@ const fmtMedia =
   p => {
     const id = structGet(p, idKey)
     if (!id) return null
-    // position is a google.protobuf.Duration → wire encoding "1.5s" (per options.proto contract)
+    // position is a google.protobuf.Duration, whose wire encoding is "1.5s" (per the options.proto contract)
     const pos = structGet(p, 'position')
     if (!pos) return id
     const n = Number(pos.replace(/s$/, ''))
@@ -207,7 +207,7 @@ const fmtFirst =
     return null
   }
 
-// google.protobuf.Duration ("90s", "1.5s") → "m:ss" or "h:mm:ss".
+// Formats a google.protobuf.Duration ("90s", "1.5s") as "m:ss" or "h:mm:ss".
 const fmtDur = (raw: string | undefined) => {
   if (!raw) return null
   const n = Number(raw.replace(/s$/, ''))
@@ -766,6 +766,9 @@ export const partitionEventProps = (kind: string, customProperties: JsonObject |
   return { schemaProps, extraProps }
 }
 
+/** Whether Pug knows the kind's fields, so that anything else on the event is the customer's own. */
+export const hasEventSchema = (kind: string) => fieldCache.has(resolveKind(kind))
+
 // ── Auto-property headlines ──────────────────────────────────────────────────
 // Kinds whose inline summary lives in an auto-property ($-prefixed) rather than
 // custom props (e.g. page_view's meaning is its $url). Keyed by canonical kind.
@@ -799,7 +802,7 @@ export const resolveInlineProps = (
   let headlinePairs = pickEntries(customProperties, headlineFields)
   let headline = entry?.format?.(customProperties) ?? null
 
-  // Fallback: kinds whose summary lives in an auto-property (e.g. page_view → $url)
+  // Fallback: kinds whose summary lives in an auto-property (page_view's is its $url)
   if (!headline && headlinePairs.length === 0) {
     const autoKey = AUTO_HEADLINE[canonical]
     const autoVal = autoKey ? structGet(autoProperties, autoKey) : undefined
