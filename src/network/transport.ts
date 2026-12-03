@@ -18,6 +18,7 @@ import { file_common_v1_filters } from '@/api/genproto/common/v1/filters_pb'
 import { AuthService } from '@/api/genproto/public/auth/v1/auth_pb'
 import { file_public_dashboards_v1_dashboards } from '@/api/genproto/public/dashboards/v1/dashboards_pb'
 import { file_shared_insights_v1_insights } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { file_shared_profiles_v1_profiles } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { isDemoHost } from '@/auth/demo'
 import {
   clearSession,
@@ -36,6 +37,7 @@ export const validationRegistry = createRegistry(
   file_common_v1_filters,
   file_common_v1_filter_schema,
   file_shared_insights_v1_insights,
+  file_shared_profiles_v1_profiles,
   file_public_dashboards_v1_dashboards,
 )
 
@@ -106,8 +108,8 @@ const readToken = (atomRef: typeof jwtAtom, key: string): string => {
 const getAccessToken = () => readToken(jwtAtom, JWT_KEY)
 const getRefreshToken = () => readToken(refreshTokenAtom, REFRESH_KEY)
 
-// Treat a token within 15s of expiry as expired (clock-skew leeway) so we refresh
-// just before, not just after, the server would reject it. Unparseable → expired.
+// Treat a token within 15s of expiry as expired (clock-skew leeway), so the refresh lands before the server would
+// reject it. A token that doesn't parse counts as expired.
 const accessTokenExpired = (token: string): boolean => {
   try {
     return readJWT(token).exp * 1000 <= Date.now() + 15_000
@@ -120,8 +122,8 @@ const accessTokenExpired = (token: string): boolean => {
 // refresh call can't recurse into the refresh logic.
 const refreshClient = createClient(
   AuthService,
-  // Deadline matters most here: the refresh is single-flight, so a stall holds every authenticated
-  // request queued behind it, not just this one.
+  // Deadline matters most here: the refresh is single-flight, so a stall holds this request and every
+  // authenticated request queued behind it.
   createConnectTransport({
     baseUrl: apiBaseUrl,
     interceptors: [protovalidate, reportFaults],
