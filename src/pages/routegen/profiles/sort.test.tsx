@@ -209,6 +209,22 @@ describe('profiles sort', () => {
 
   // The headers stay clickable while a Load more is in flight. If its answer lands after the sort
   // changed, appending it would mix the old sort's rows in and leave a token the server refuses.
+  // Like the headers, the chip shows its direction as an arrow. The words are its tooltip and its name.
+  it('shows the chip direction as an arrow, worded on hover', async () => {
+    list.mockImplementationOnce(() => page(['anon-a'], ''))
+    render(<Profiles />)
+    await listed('anon-a')
+
+    list.mockImplementationOnce(() => page(['anon-b'], ''))
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }))
+    await waitFor(() => expect(chipDirection('Highest first').textContent).toBe('↓'))
+    expect(chipDirection('Highest first').getAttribute('title')).toBe('Highest first, sort Lowest first instead')
+
+    list.mockImplementationOnce(() => page(['anon-c'], ''))
+    fireEvent.click(chipDirection('Highest first'))
+    await waitFor(() => expect(chipDirection('Lowest first').textContent).toBe('↑'))
+  })
+
   it('drops a Load more that lands after the sort changed', async () => {
     list.mockImplementationOnce(() => page(['anon-a'], 'T-last-1'))
     render(<Profiles />)
