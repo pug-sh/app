@@ -1,0 +1,154 @@
+import { create } from '@bufbuild/protobuf'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Provider } from 'jotai'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  type GetFilterSchemaResponse,
+  GetFilterSchemaResponseSchema,
+  PropertySource,
+  PropertyValueType,
+} from '@/api/genproto/common/v1/filter_schema_pb'
+import type { SortActivityOption } from './sort-options'
+
+const { getPropertyValues } = vi.hoisted(() => ({ getPropertyValues: vi.fn() }))
+const { testHeaders } = await vi.hoisted(async () => {
+  const { atom } = await import('jotai')
+  return { testHeaders: atom({ 'x-project-id': 'p1' }) }
+})
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { insightsRPCAtom: atom({ getPropertyValues }) }
+})
+vi.mock('@/data/workspace.atoms', () => ({ projectHeaderAtom: testHeaders }))
+
+const { FilterBuilder } = await import('./filter-builder')
+
+const schema = create(GetFilterSchemaResponseSchema, {
+  autoPropertyKeys: [{ name: '$country', valueType: PropertyValueType.STRING }],
+  profilePropertyKeys: [
+    { name: 'plan', valueType: PropertyValueType.STRING },
+    { name: 'seats', valueType: PropertyValueType.INTEGER },
+    { name: 'renews', valueType: PropertyValueType.DATETIME },
+    { name: 'beta', valueType: PropertyValueType.BOOLEAN },
+    { name: 'first name', valueType: PropertyValueType.STRING },
+  ],
+})
+
+const activity: SortActivityOption[] = [
+  { id: 'lastSeen', label: 'Last seen', valueKind: 'date' },
+  { id: 'views', label: 'Views', valueKind: 'number' },
+]
+
+// Renders the builder and opens it. `fail` swaps in a schema that failed to load.
+const mount = ({
+  sorting = true,
+  initial = schema,
+}: {
+  sorting?: boolean
+  initial?: GetFilterSchemaResponse | null
+} = {}) => {
+  const onAdd = vi.fn()
+  const onSort = vi.fn()
+  const sort = sorting
+    ? { activity, canSortProperty: (property: string) => property !== 'first name', onSort }
+    : undefined
+  const view = (current: GetFilterSchemaResponse | null, schemaError: string | null) => (
+    <Provider>
+      <FilterBuilder schema={current} schemaError={schemaError} onAdd={onAdd} sort={sort} />
+    </Provider>
+  )
+  const { rerender } = render(view(initial, null))
+  fireEvent.click(screen.getByText('Filter'))
+  return { onAdd, onSort, fail: (message: string) => rerender(view(null, message)) }
+}
+
+const inDocumentOrder = (...elements: Element[]) =>
+  elements.every(
+    (element, i) =>
+      i === 0 || (elements[i - 1].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+  )
+
+beforeEach(() => {
+  getPropertyValues.mockResolvedValue({ values: [] })
+})
+
+describe('the sort step in + Filter', () => {
+  // Every other page that mounts the builder passes no sort prop, and must see exactly what it saw before.
+  it('offers no sort without the sort prop', async () => {
+    mount({ sorting: false })
+    fireEvent.click(await screen.findByRole('option', { name: 'plan' }))
+
+    expect(screen.queryByText('Activity')).toBeNull()
+    expect(screen.getByText('equals')).toBeTruthy()
+    expect(screen.queryAllByRole('button', { name: /^Sort / })).toHaveLength(0)
+  })
+
+  it.each([
+    ['plan', 'Sort A to Z', 'Sort Z to A'],
+    ['seats', 'Sort Highest first', 'Sort Lowest first'],
+    ['renews', 'Sort Newest first', 'Sort Oldest first'],
+    ['beta', 'Sort A to Z', 'Sort Z to A'],
+  ])('words the sort options for %s by its type, after its operators', async (property, first, second) => {
+    mount()
+    fireEvent.click(await screen.findByRole('option', { name: property }))
+
+    expect(
+      inDocumentOrder(
+        screen.getByText('equals'),
+        screen.getByRole('separator'),
+        screen.getByRole('button', { name: first }),
+        screen.getByRole('button', { name: second }),
+      ),
+    ).toBe(true)
+  })
+
+  it('sorts by the picked property and closes', async () => {
+    const { onAdd, onSort } = mount()
+    fireEvent.click(await screen.findByRole('option', { name: 'plan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sort Z to A' }))
+
+    expect(onSort).toHaveBeenCalledTimes(1)
+    expect(onSort).toHaveBeenCalledWith({ kind: 'property', property: 'plan', source: PropertySource.PROFILE }, 'desc')
+    expect(onAdd).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sort A to Z' })).toBeNull())
+    expect(screen.getByText('Filter').closest('button')?.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  // The server refuses a trait name outside its pattern, so offering the sort would only fail the list.
+  it("offers no sort for a property the page can't sort by", async () => {
+    mount()
+    fireEvent.click(await screen.findByRole('option', { name: 'first name' }))
+
+    expect(screen.getByText('equals')).toBeTruthy()
+    expect(screen.queryAllByRole('button', { name: /^Sort / })).toHaveLength(0)
+    expect(screen.queryByRole('separator')).toBeNull()
+  })
+
+  it('lists Activity after the properties, with only its sorts', async () => {
+    const { onSort } = mount()
+    await screen.findByRole('option', { name: 'Views' })
+    expect(inDocumentOrder(screen.getByText('Profile'), screen.getByText('Activity'))).toBe(true)
+
+    fireEvent.click(screen.getByRole('option', { name: 'Views' }))
+    expect(screen.queryByText('equals')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Activity' })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /^Sort / }).map(button => button.textContent)).toEqual([
+      'Sort Highest first',
+      'Sort Lowest first',
+    ])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sort Lowest first' }))
+    expect(onSort).toHaveBeenCalledWith({ kind: 'activity', id: 'views' }, 'asc')
+  })
+
+  // The Activity group is always listed, which hides the picker's own empty line, so the builder still has
+  // to say the properties are on their way, or that they never came.
+  it('says the properties are loading or failed beside Activity', async () => {
+    const { fail } = mount({ initial: null })
+    expect(await screen.findByRole('option', { name: 'Views' })).toBeTruthy()
+    expect(screen.getByText('Loading...')).toBeTruthy()
+
+    fail('boom')
+    expect(screen.getByText('Failed to load')).toBeTruthy()
+  })
+})
