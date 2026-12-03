@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { trackFeature } from '@/analytics/pug'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { ProfileListSort, ProfileSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import { ProfileListSort, ProfileListSortDirection, ProfileSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { includeBotsAtom } from '@/data/bots.atoms'
 
 const { list, getFilterSchema } = vi.hoisted(() => ({ list: vi.fn(), getFilterSchema: vi.fn() }))
@@ -57,6 +57,12 @@ const heldPage = (profiles: string[], nextPageToken: string) => {
 
 const argOf = (call: number) => list.mock.calls[call][0]
 const sortParam = () => new URLSearchParams(window.location.search).get('sort')
+const header = (name: string) => screen.getByRole('columnheader', { name })
+// The chip's direction button is named by what it shows, then what a click changes it to.
+const chipDirection = (phrase: string) => screen.getByRole('button', { name: new RegExp(`^${phrase},`) })
+const removeSort = () => screen.getByRole('button', { name: 'Remove sort' })
+const listed = (id: string) => waitFor(() => expect(screen.getAllByText(id).length).toBeGreaterThan(0))
+const SORT_EVENT = { featureId: 'profiles.sort', featureName: 'Sort profiles' }
 
 beforeEach(() => {
   vi.restoreAllMocks()
@@ -69,54 +75,128 @@ beforeEach(() => {
 
 describe('profiles sort', () => {
   // The list is paged on the server, so its order is whatever the request names. Without a sort the
-  // server falls back to create time, and someone active a minute ago can sit pages down.
-  it('asks for the most recently active people first', async () => {
+  // server falls back to create time, and someone active a minute ago can sit pages down. The default
+  // needs no chip: the Last Seen header's arrow already says it.
+  it('asks for the most recently active people first, with no chip', async () => {
     list.mockImplementationOnce(() => page(['anon-a'], ''))
     render(<Profiles />)
-    await waitFor(() => expect(list).toHaveBeenCalledTimes(1))
+    await listed('anon-a')
 
     expect(argOf(0).sort).toBe(ProfileListSort.LAST_SEEN)
+    expect(argOf(0).sortDirection).toBe(ProfileListSortDirection.DESCENDING)
+    expect(argOf(0).sortProperty).toBeUndefined()
     expect(argOf(0).pageToken).toBe('')
-    expect(screen.getByRole('columnheader', { name: 'Last Seen' }).getAttribute('aria-sort')).toBe('descending')
+    expect(header('Last Seen').getAttribute('aria-sort')).toBe('descending')
     // Only the active column claims a sort, or a screen reader announces both as sorted.
-    expect(screen.getByRole('columnheader', { name: 'First Seen' }).hasAttribute('aria-sort')).toBe(false)
+    expect(header('First Seen').hasAttribute('aria-sort')).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Remove sort' })).toBeNull()
   })
 
-  // A page token is bound to the sort it was issued under: the server rejects it under another. A
-  // sort change must restart from page one, and later pages must carry the new sort with its token.
-  it('reloads from the first page under a clicked seen column, and pages on under it', async () => {
+  // A page token is bound to the sort it was issued under: the server rejects it under another. A sort
+  // change must restart from page one.
+  it.each([
+    ['Views', ProfileListSort.PAGEVIEWS],
+    ['Events', ProfileListSort.TOTAL_EVENTS],
+    ['Sessions', ProfileListSort.SESSIONS],
+    ['First Seen', ProfileListSort.FIRST_SEEN],
+  ])('sorts by %s from page one, highest or newest first', async (name, expected) => {
     list.mockImplementationOnce(() => page(['anon-a', 'anon-b'], 'T1'))
     render(<Profiles />)
     await waitFor(() => expect(screen.getByText('Load more profiles')).toBeTruthy())
 
     list.mockImplementationOnce(() => page(['anon-c'], 'T2'))
-    fireEvent.click(screen.getByRole('button', { name: 'First Seen' }))
+    fireEvent.click(screen.getByRole('button', { name }))
     await waitFor(() => expect(screen.queryAllByText('anon-a')).toHaveLength(0))
-    expect(screen.getAllByText('anon-c').length).toBeGreaterThan(0)
-    expect(argOf(1).sort).toBe(ProfileListSort.FIRST_SEEN)
-    expect(argOf(1).pageToken).toBe('')
-    expect(trackFeature).toHaveBeenCalledOnce()
-    expect(trackFeature).toHaveBeenCalledWith({ featureId: 'profiles.sort', featureName: 'Sort profiles' })
 
-    list.mockImplementationOnce(() => page(['anon-d'], ''))
-    fireEvent.click(screen.getByText('Load more profiles'))
-    await waitFor(() => expect(list).toHaveBeenCalledTimes(3))
-    expect(argOf(2).sort).toBe(ProfileListSort.FIRST_SEEN)
-    expect(argOf(2).pageToken).toBe('T2')
+    expect(argOf(1).sort).toBe(expected)
+    expect(argOf(1).sortDirection).toBe(ProfileListSortDirection.DESCENDING)
+    expect(argOf(1).pageToken).toBe('')
+    expect(header(name).getAttribute('aria-sort')).toBe('descending')
+    expect(trackFeature).toHaveBeenCalledOnce()
+    expect(trackFeature).toHaveBeenCalledWith(SORT_EVENT)
   })
 
-  // A re-click on the active column must not count as a sort. React already skips a same-value
-  // setSort, so the refetch and Load more checks hold either way; the trackFeature check is the one
-  // handleSort's early return answers for.
-  it('leaves pagination intact when the active column is clicked', async () => {
+  it('pages on under the clicked sort', async () => {
     list.mockImplementationOnce(() => page(['anon-a'], 'T1'))
     render(<Profiles />)
     await waitFor(() => expect(screen.getByText('Load more profiles')).toBeTruthy())
 
+    list.mockImplementationOnce(() => page(['anon-c'], 'T2'))
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }))
+    await listed('anon-c')
+
+    list.mockImplementationOnce(() => page(['anon-d'], ''))
+    fireEvent.click(screen.getByText('Load more profiles'))
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(3))
+    expect(argOf(2).sort).toBe(ProfileListSort.PAGEVIEWS)
+    expect(argOf(2).sortDirection).toBe(ProfileListSortDirection.DESCENDING)
+    expect(argOf(2).pageToken).toBe('T2')
+  })
+
+  it('flips the order on a second click of its header', async () => {
+    list.mockImplementationOnce(() => page(['anon-a'], ''))
+    render(<Profiles />)
+    await listed('anon-a')
+
+    list.mockImplementationOnce(() => page(['anon-b'], ''))
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }))
+    await waitFor(() => expect(header('Views').getAttribute('aria-sort')).toBe('descending'))
+
+    list.mockImplementationOnce(() => page(['anon-c'], ''))
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }))
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(3))
+    expect(argOf(2).sort).toBe(ProfileListSort.PAGEVIEWS)
+    expect(argOf(2).sortDirection).toBe(ProfileListSortDirection.ASCENDING)
+    await waitFor(() => expect(header('Views').getAttribute('aria-sort')).toBe('ascending'))
+    expect(trackFeature).toHaveBeenCalledTimes(2)
+  })
+
+  // The default's own header is the way to see who has been away longest.
+  it('flips the default to oldest first from its header', async () => {
+    list.mockImplementationOnce(() => page(['anon-a'], ''))
+    render(<Profiles />)
+    await listed('anon-a')
+
+    list.mockImplementationOnce(() => page(['anon-b'], ''))
     fireEvent.click(screen.getByRole('button', { name: 'Last Seen' }))
-    expect(list).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('Load more profiles')).toBeTruthy()
-    expect(trackFeature).not.toHaveBeenCalled()
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+    expect(argOf(1).sort).toBe(ProfileListSort.LAST_SEEN)
+    expect(argOf(1).sortDirection).toBe(ProfileListSortDirection.ASCENDING)
+    await waitFor(() => expect(removeSort()).toBeTruthy())
+    expect(within(removeSort().parentElement as HTMLElement).getByText('Last seen')).toBeTruthy()
+    expect(chipDirection('Oldest first')).toBeTruthy()
+  })
+
+  // The chip keeps the sort on screen once the header has scrolled away, among the filters it shapes the
+  // list with, and takes the same path as a header click.
+  it('shows a header sort as a chip that flips and removes it', async () => {
+    list.mockImplementationOnce(() => page(['anon-a'], ''))
+    render(<Profiles />)
+    await listed('anon-a')
+
+    list.mockImplementationOnce(() => page(['anon-b'], ''))
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }))
+    await waitFor(() => expect(removeSort()).toBeTruthy())
+    expect(within(removeSort().parentElement as HTMLElement).getByText('Views')).toBeTruthy()
+    expect(chipDirection('Highest first')).toBeTruthy()
+    const chipBeforeFilter = removeSort().compareDocumentPosition(screen.getByText('Filter'))
+    expect(chipBeforeFilter & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    list.mockImplementationOnce(() => page(['anon-c'], ''))
+    fireEvent.click(chipDirection('Highest first'))
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(3))
+    expect(argOf(2).sort).toBe(ProfileListSort.PAGEVIEWS)
+    expect(argOf(2).sortDirection).toBe(ProfileListSortDirection.ASCENDING)
+    await waitFor(() => expect(chipDirection('Lowest first')).toBeTruthy())
+
+    list.mockImplementationOnce(() => page(['anon-d'], ''))
+    fireEvent.click(removeSort())
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(4))
+    expect(argOf(3).sort).toBe(ProfileListSort.LAST_SEEN)
+    expect(argOf(3).sortDirection).toBe(ProfileListSortDirection.DESCENDING)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove sort' })).toBeNull())
+    await waitFor(() => expect(sortParam()).toBeNull())
+    expect(trackFeature).toHaveBeenCalledTimes(3)
   })
 
   // The headers stay clickable while a Load more is in flight. If its answer lands after the sort
@@ -131,8 +211,8 @@ describe('profiles sort', () => {
     fireEvent.click(screen.getByText('Load more profiles'))
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
 
-    list.mockImplementationOnce(() => page(['anon-c'], 'T-first-1'))
-    fireEvent.click(screen.getByRole('button', { name: 'First Seen' }))
+    list.mockImplementationOnce(() => page(['anon-c'], 'T-views-1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }))
     await waitFor(() => expect(screen.getByText('Load more profiles')).toBeTruthy())
 
     await act(async () => {
@@ -144,8 +224,8 @@ describe('profiles sort', () => {
     list.mockImplementationOnce(() => page(['anon-d'], ''))
     fireEvent.click(screen.getByText('Load more profiles'))
     await waitFor(() => expect(list).toHaveBeenCalledTimes(4))
-    expect(argOf(3).sort).toBe(ProfileListSort.FIRST_SEEN)
-    expect(argOf(3).pageToken).toBe('T-first-1')
+    expect(argOf(3).sort).toBe(ProfileListSort.PAGEVIEWS)
+    expect(argOf(3).pageToken).toBe('T-views-1')
   })
 
   // The server refuses a page token it can't seek on (one an older server minted, met across a
@@ -175,32 +255,52 @@ describe('profiles sort', () => {
     expect(argOf(2).sort).toBe(ProfileListSort.LAST_SEEN)
   })
 
-  // Opening a profile and coming Back remounts the page. Filters come back from the URL, so a sort
-  // that didn't would put the list back in another order under the same filters.
-  it('restores a sort chosen before the page remounted', async () => {
-    window.history.replaceState(null, '', '/profiles?sort=first_seen')
+  // Opening a profile and coming Back remounts the page. Filters come back from the URL, so a sort that
+  // didn't would put the list back in another order under the same filters. A link from before a sort had
+  // a direction still opens sorted, and is rewritten in the one form the page writes.
+  it.each([
+    [
+      '{"column":"views","dir":"asc"}',
+      ProfileListSort.PAGEVIEWS,
+      ProfileListSortDirection.ASCENDING,
+      'Views',
+      'ascending',
+      '{"column":"views","dir":"asc"}',
+    ],
+    [
+      'first_seen',
+      ProfileListSort.FIRST_SEEN,
+      ProfileListSortDirection.DESCENDING,
+      'First Seen',
+      'descending',
+      '{"column":"firstSeen","dir":"desc"}',
+    ],
+  ])('restores %s from the URL', async (raw, sort, direction, name, ariaSort, rewritten) => {
+    window.history.replaceState(null, '', `/profiles?${new URLSearchParams({ sort: raw })}`)
     list.mockImplementationOnce(() => page(['anon-a'], ''))
     render(<Profiles />)
-    await waitFor(() => expect(list).toHaveBeenCalledTimes(1))
+    await listed('anon-a')
 
-    expect(argOf(0).sort).toBe(ProfileListSort.FIRST_SEEN)
-    expect(screen.getByRole('columnheader', { name: 'First Seen' }).getAttribute('aria-sort')).toBe('descending')
+    expect(argOf(0).sort).toBe(sort)
+    expect(argOf(0).sortDirection).toBe(direction)
+    expect(header(name).getAttribute('aria-sort')).toBe(ariaSort)
+    expect(sortParam()).toBe(rewritten)
   })
 
   // Only a non-default sort is written, like the bots toggle's param, so a default-view link never
   // accumulates one.
-  it('writes a chosen sort to the URL, and drops it for the default', async () => {
+  it('writes the sort to the URL and drops it for the default', async () => {
     list.mockImplementationOnce(() => page(['anon-a'], ''))
     render(<Profiles />)
-    await waitFor(() => expect(screen.getAllByText('anon-a').length).toBeGreaterThan(0))
+    await listed('anon-a')
     expect(sortParam()).toBeNull()
 
     list.mockImplementationOnce(() => page(['anon-b'], ''))
-    fireEvent.click(screen.getByRole('button', { name: 'First Seen' }))
-    await waitFor(() => expect(sortParam()).toBe('first_seen'))
+    fireEvent.click(screen.getByRole('button', { name: 'Views' }))
+    await waitFor(() => expect(sortParam()).toBe('{"column":"views","dir":"desc"}'))
 
     list.mockImplementationOnce(() => page(['anon-c'], ''))
-    fireEvent.click(screen.getByRole('button', { name: 'Last Seen' }))
+    fireEvent.click(removeSort())
     await waitFor(() => expect(sortParam()).toBeNull())
   })
 
@@ -229,96 +329,5 @@ describe('profiles sort', () => {
     fireEvent.click(screen.getByText('Load more profiles'))
     await waitFor(() => expect(screen.getAllByRole('link', { name: 'anon-c' })).toHaveLength(1))
     expect(screen.getAllByRole('link', { name: 'anon-b' })).toHaveLength(1)
-  })
-})
-
-// The filter bar's sort chip and the column headers show one sort: either one changes it, and the
-// other follows.
-describe('profiles sort chip', () => {
-  const chip = (label: string) => screen.getByRole('button', { name: `Sort by ${label}` })
-  const pickFromChip = async (current: string, next: string) => {
-    fireEvent.click(chip(current))
-    const options = await screen.findByRole('group', { name: 'Sort profiles by' })
-    fireEvent.click(within(options).getByRole('button', { name: next }))
-  }
-  const loaded = (id: string) => waitFor(() => expect(screen.getAllByText(id).length).toBeGreaterThan(0))
-
-  // Dashed is the bar's quiet state, the one the bots toggle wears while off.
-  it('shows the default sort as a quiet chip', async () => {
-    list.mockImplementationOnce(() => page(['anon-a'], ''))
-    render(<Profiles />)
-    await loaded('anon-a')
-
-    expect(chip('Last seen').className).toContain('border-dashed')
-  })
-
-  it('follows a header click', async () => {
-    list.mockImplementationOnce(() => page(['anon-a'], ''))
-    render(<Profiles />)
-    await loaded('anon-a')
-
-    list.mockImplementationOnce(() => page(['anon-b'], ''))
-    fireEvent.click(screen.getByRole('button', { name: 'First Seen' }))
-    await waitFor(() => expect(chip('First seen').className).not.toContain('border-dashed'))
-  })
-
-  // A pick takes the header's own path: page one under the new sort, one analytics event, the URL,
-  // and the header's arrow.
-  it('sorts from the chip, and the header follows', async () => {
-    list.mockImplementationOnce(() => page(['anon-a'], 'T1'))
-    render(<Profiles />)
-    await waitFor(() => expect(screen.getByText('Load more profiles')).toBeTruthy())
-
-    list.mockImplementationOnce(() => page(['anon-c'], ''))
-    await pickFromChip('Last seen', 'First seen')
-    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
-    expect(argOf(1).sort).toBe(ProfileListSort.FIRST_SEEN)
-    expect(argOf(1).pageToken).toBe('')
-    await waitFor(() =>
-      expect(screen.getByRole('columnheader', { name: 'First Seen' }).getAttribute('aria-sort')).toBe('descending'),
-    )
-    expect(screen.getByRole('columnheader', { name: 'Last Seen' }).hasAttribute('aria-sort')).toBe(false)
-    await waitFor(() => expect(sortParam()).toBe('first_seen'))
-    expect(trackFeature).toHaveBeenCalledOnce()
-    expect(trackFeature).toHaveBeenCalledWith({ featureId: 'profiles.sort', featureName: 'Sort profiles' })
-    await waitFor(() => expect(screen.queryByRole('group', { name: 'Sort profiles by' })).toBeNull())
-  })
-
-  it('returns to the default from the chip', async () => {
-    window.history.replaceState(null, '', '/profiles?sort=first_seen')
-    list.mockImplementationOnce(() => page(['anon-a'], ''))
-    render(<Profiles />)
-    await loaded('anon-a')
-
-    list.mockImplementationOnce(() => page(['anon-b'], ''))
-    await pickFromChip('First seen', 'Last seen')
-    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
-    expect(argOf(1).sort).toBe(ProfileListSort.LAST_SEEN)
-    await waitFor(() => expect(sortParam()).toBeNull())
-    expect(chip('Last seen').className).toContain('border-dashed')
-  })
-
-  // handleSort's early return: picking the sort already in force is not a sort.
-  it('changes nothing when the current sort is picked again', async () => {
-    list.mockImplementationOnce(() => page(['anon-a'], 'T1'))
-    render(<Profiles />)
-    await waitFor(() => expect(screen.getByText('Load more profiles')).toBeTruthy())
-
-    await pickFromChip('Last seen', 'Last seen')
-    expect(list).toHaveBeenCalledTimes(1)
-    expect(trackFeature).not.toHaveBeenCalled()
-    expect(screen.getByText('Load more profiles')).toBeTruthy()
-  })
-
-  // The server has no sort for these yet, so their headers stay plain text.
-  it('keeps the columns the server cannot sort by as plain headers', async () => {
-    list.mockImplementationOnce(() => page(['anon-a'], ''))
-    render(<Profiles />)
-    await loaded('anon-a')
-
-    for (const name of ['Views', 'Events', 'Sessions']) {
-      expect(screen.getByRole('columnheader', { name })).toBeTruthy()
-      expect(screen.queryByRole('button', { name })).toBeNull()
-    }
   })
 })

@@ -1,33 +1,173 @@
-import { ProfileListSort } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import { z } from 'zod'
+import { type GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { ProfileListSort, ProfileListSortDirection } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import { getPropertyMeta } from '@/components/event-filters/filter-operators'
+import {
+  type SortActivityOption,
+  type SortDirection,
+  type SortTarget,
+  type SortValueKind,
+  sortDirections,
+  sortValueKind,
+} from '@/components/event-filters/sort-options'
 
-// The table's activity columns. A column sorts once PROFILE_SORTS has an entry for it; views, events
-// and sessions wait on the server.
-export type ProfileSortColumn = 'views' | 'events' | 'sessions' | 'lastSeen' | 'firstSeen'
+// The page's one sort. The headers, the chip, + Filter and the URL all read and change this value, so they
+// can't disagree. The server does the sorting: the list is paged on its sort key, so ordering the loaded
+// rows here would only reorder one page.
 
-type ProfileSortOption = {
-  sort: ProfileListSort
-  column: ProfileSortColumn
-  // Its name in the filter bar's sort chip. The table's headers keep their own.
-  label: string
-  // Its value in the `sort` URL param.
-  param: string
+// The table's activity columns, each a sort of its own on the server.
+export type ProfileSortColumn = 'lastSeen' | 'firstSeen' | 'views' | 'events' | 'sessions'
+
+export type ProfileSortKey =
+  | { kind: 'column'; column: ProfileSortColumn }
+  | { kind: 'property'; property: string; source: PropertySource.AUTO | PropertySource.PROFILE }
+
+export type ProfileSort = { key: ProfileSortKey; direction: SortDirection }
+
+// The System properties a profile carries, from its latest activity, and the table column that shows each.
+// The server sorts by these and refuses any other System name.
+export const PROFILE_AUTO_PROPERTIES: Readonly<Record<string, 'country' | 'platform'>> = {
+  $browser: 'platform',
+  $browserVersion: 'platform',
+  $os: 'platform',
+  $osVersion: 'platform',
+  $device: 'platform',
+  $country: 'country',
+  $region: 'country',
+  $city: 'country',
 }
 
-// The sorts the profiles list offers. The headers, the sort chip and the URL all read this list.
-export const PROFILE_SORTS: readonly ProfileSortOption[] = [
-  { sort: ProfileListSort.LAST_SEEN, column: 'lastSeen', label: 'Last seen', param: 'last_seen' },
-  { sort: ProfileListSort.FIRST_SEEN, column: 'firstSeen', label: 'First seen', param: 'first_seen' },
-]
+const COLUMNS: Record<ProfileSortColumn, { label: string; valueKind: SortValueKind; sort: ProfileListSort }> = {
+  lastSeen: { label: 'Last seen', valueKind: 'date', sort: ProfileListSort.LAST_SEEN },
+  firstSeen: { label: 'First seen', valueKind: 'date', sort: ProfileListSort.FIRST_SEEN },
+  views: { label: 'Views', valueKind: 'number', sort: ProfileListSort.PAGEVIEWS },
+  events: { label: 'Events', valueKind: 'number', sort: ProfileListSort.TOTAL_EVENTS },
+  sessions: { label: 'Sessions', valueKind: 'number', sort: ProfileListSort.SESSIONS },
+}
 
-export const DEFAULT_PROFILE_SORT = ProfileListSort.LAST_SEEN
+// In the order + Filter's Activity group lists them. Their labels also name a column sort in the chip.
+export const PROFILE_SORT_COLUMNS = (['lastSeen', 'firstSeen', 'views', 'events', 'sessions'] as const).map(
+  (id): SortActivityOption & { id: ProfileSortColumn } => ({
+    id,
+    label: COLUMNS[id].label,
+    valueKind: COLUMNS[id].valueKind,
+  }),
+)
 
-// A value the list doesn't offer reads as no sort, so the caller can report the link's sort as lost.
-export const parseProfileSortParam = (raw: string) => PROFILE_SORTS.find(option => option.param === raw)?.sort
+// Most recently active first. The server's own default, create time, can leave someone who was active a
+// minute ago several pages down.
+export const DEFAULT_PROFILE_SORT: ProfileSort = { key: { kind: 'column', column: 'lastSeen' }, direction: 'desc' }
 
-// Only a non-default sort is written, like the bots toggle's param, so a default-view link never
-// accumulates one. The page reads it once on mount: the URL is how a sort survives opening a
-// profile and coming Back.
-export const profileSortParamValue = (sort: ProfileListSort) => {
-  if (sort === DEFAULT_PROFILE_SORT) return undefined
-  return PROFILE_SORTS.find(option => option.sort === sort)?.param
+export const sameProfileSort = (a: ProfileSort, b: ProfileSort) => {
+  if (a.direction !== b.direction) return false
+  if (a.key.kind === 'column' && b.key.kind === 'column') return a.key.column === b.key.column
+  if (a.key.kind === 'property' && b.key.kind === 'property') {
+    return a.key.property === b.key.property && a.key.source === b.key.source
+  }
+  return false
+}
+
+export const flipProfileSort = (sort: ProfileSort): ProfileSort => ({
+  ...sort,
+  direction: sort.direction === 'asc' ? 'desc' : 'asc',
+})
+
+// A header click: the column in force flips, any other starts where its kind of value reads best.
+export const columnHeaderSort = (sort: ProfileSort, column: ProfileSortColumn): ProfileSort => {
+  if (sort.key.kind === 'column' && sort.key.column === column) return flipProfileSort(sort)
+  return { key: { kind: 'column', column }, direction: sortDirections(COLUMNS[column].valueKind)[0] }
+}
+
+// The server's rule on ProfileListSortProperty.property, copied: a trait name it would refuse is never offered.
+const TRAIT_NAME = /^\$?[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)*$/
+
+const isSortColumn = (id: string): id is ProfileSortColumn => Object.hasOwn(COLUMNS, id)
+
+// The one check of what the list can sort by. + Filter offers a sort only where this returns one, and a link
+// is read through it, so neither can send a sort the server refuses: that would fail the whole first page.
+export const toProfileSort = (target: SortTarget, direction: SortDirection): ProfileSort | undefined => {
+  if (target.kind === 'activity') {
+    if (!isSortColumn(target.id)) return undefined
+    return { key: { kind: 'column', column: target.id }, direction }
+  }
+
+  const { property, source } = target
+  if (source === PropertySource.AUTO && Object.hasOwn(PROFILE_AUTO_PROPERTIES, property)) {
+    return { key: { kind: 'property', property, source }, direction }
+  }
+  if (source === PropertySource.PROFILE && TRAIT_NAME.test(property)) {
+    return { key: { kind: 'property', property, source }, direction }
+  }
+  return undefined
+}
+
+// The table column a sort's arrow sits on. A trait has no column of its own, so the page adds one.
+export const sortedTableColumn = (sort: ProfileSort) => {
+  const { key } = sort
+  if (key.kind === 'column') return key.column
+  if (key.source === PropertySource.AUTO && Object.hasOwn(PROFILE_AUTO_PROPERTIES, key.property)) {
+    return PROFILE_AUTO_PROPERTIES[key.property]
+  }
+  return 'trait'
+}
+
+// Decides the sort's wording. A property's type comes from the schema, so until that loads it reads as text.
+export const profileSortValueKind = (sort: ProfileSort, schema: GetFilterSchemaResponse | null) => {
+  const { key } = sort
+  if (key.kind === 'column') return COLUMNS[key.column].valueKind
+  return sortValueKind(getPropertyMeta(schema, key.property, key.source)?.valueType)
+}
+
+// The request's sort fields. The direction is always stated, never left to the server's default.
+export const profileSortRequest = (sort: ProfileSort) => {
+  const { key } = sort
+  const sortDirection =
+    sort.direction === 'asc' ? ProfileListSortDirection.ASCENDING : ProfileListSortDirection.DESCENDING
+  if (key.kind === 'column') return { sort: COLUMNS[key.column].sort, sortDirection }
+  return {
+    sort: ProfileListSort.PROPERTY,
+    sortDirection,
+    sortProperty: { property: key.property, source: key.source },
+  }
+}
+
+// The URL's `sort` param.
+
+const sortParamSchema = z.union([
+  z.object({ column: z.string(), dir: z.enum(['asc', 'desc']) }),
+  z.object({ property: z.string(), source: z.number(), dir: z.enum(['asc', 'desc']) }),
+])
+
+// Links from before a sort had a direction named a seen column, newest first.
+const LEGACY_PARAMS: Readonly<Record<string, ProfileSortColumn>> = { last_seen: 'lastSeen', first_seen: 'firstSeen' }
+
+const parseJSON = (raw: string): unknown => {
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+}
+
+// A value the list can't sort by reads as no sort, so the caller can report the link's sort as lost. It goes
+// through toProfileSort, so a link can't carry a sort + Filter couldn't make.
+export const parseProfileSortParam = (raw: string) => {
+  if (Object.hasOwn(LEGACY_PARAMS, raw)) {
+    return toProfileSort({ kind: 'activity', id: LEGACY_PARAMS[raw] }, 'desc')
+  }
+
+  const parsed = sortParamSchema.safeParse(parseJSON(raw))
+  if (!parsed.success) return undefined
+  const value = parsed.data
+  if ('column' in value) return toProfileSort({ kind: 'activity', id: value.column }, value.dir)
+  return toProfileSort({ kind: 'property', property: value.property, source: value.source }, value.dir)
+}
+
+// Only a non-default sort is written, like the bots toggle's param, so a default-view link never accumulates
+// one. The page reads it once on mount: the URL is how a sort survives opening a profile and coming Back.
+export const profileSortParamValue = (sort: ProfileSort) => {
+  if (sameProfileSort(sort, DEFAULT_PROFILE_SORT)) return undefined
+  const { key, direction } = sort
+  if (key.kind === 'column') return JSON.stringify({ column: key.column, dir: direction })
+  return JSON.stringify({ property: key.property, source: key.source, dir: direction })
 }

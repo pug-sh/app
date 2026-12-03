@@ -1,7 +1,6 @@
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import type { ProfileListSort } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
@@ -14,7 +13,7 @@ import {
   serializeUserFlowConfig,
   type UserFlowConfig,
 } from '@/pages/routegen/insights/user-flow'
-import { parseProfileSortParam, profileSortParamValue } from '@/pages/routegen/profiles/_sort'
+import { type ProfileSort, parseProfileSortParam, profileSortParamValue } from '@/pages/routegen/profiles/_sort'
 
 const VALID_INSIGHT_TYPES = [
   InsightType.TRENDS,
@@ -327,7 +326,7 @@ export const writeFilterQueryParams = (
     topK?: TopKState
     map?: MapState
     includeCookieless?: boolean
-    profileSort?: ProfileListSort
+    profileSort?: ProfileSort
   },
 ) => {
   const url = new URL(window.location.href)
