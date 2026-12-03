@@ -102,6 +102,18 @@ describe('the sort step in + Filter', () => {
     ).toBe(true)
   })
 
+  // A number or date property lists twelve operators, more than the list's box shows. Inside that box the
+  // sorts sat below the fold, and macOS draws no scrollbar to say there is more.
+  it('keeps the sorts outside the scrolling operator list', async () => {
+    mount()
+    fireEvent.click(await screen.findByRole('option', { name: 'seats' }))
+
+    const operators = screen.getByText('equals').closest('button')?.parentElement as HTMLElement
+    expect(operators.className).toContain('overflow-auto')
+    expect(operators.contains(screen.getByRole('button', { name: 'Sort Highest first' }))).toBe(false)
+    expect(operators.contains(screen.getByRole('button', { name: 'Sort Lowest first' }))).toBe(false)
+  })
+
   it('sorts by the picked property and closes', async () => {
     const { onAdd, onSort } = mount()
     fireEvent.click(await screen.findByRole('option', { name: 'plan' }))

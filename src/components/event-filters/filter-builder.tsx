@@ -241,25 +241,30 @@ export const FilterBuilder = ({
           />
         )}
 
-        {step === 'operator' && (
+        {step === 'operator' && !activity && (
           <div className="max-h-72 overflow-auto p-1">
-            {!activity &&
-              operatorOptions.map(o => (
-                <button
-                  key={o.value}
-                  type="button"
-                  onClick={() => pickOperator(o.value)}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted/50"
-                >
-                  <span className="inline-flex h-4 w-5 shrink-0 items-center justify-center font-mono text-xs text-muted-foreground">
-                    {o.symbol}
-                  </span>
-                  <span>{o.label}</span>
-                </button>
-              ))}
-            {sortTarget && !activity && <div role="separator" className="-mx-1 my-1 h-px bg-border" />}
-            {sortTarget &&
-              sortDirections(sortKind).map(direction => {
+            {operatorOptions.map(o => (
+              <button
+                key={o.value}
+                type="button"
+                onClick={() => pickOperator(o.value)}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted/50"
+              >
+                <span className="inline-flex h-4 w-5 shrink-0 items-center justify-center font-mono text-xs text-muted-foreground">
+                  {o.symbol}
+                </span>
+                <span>{o.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {/* Below the operators' scroll box, not in it: a number or date property lists twelve operators, more
+            than the box shows, and the sorts would scroll out of sight. */}
+        {step === 'operator' && sortTarget && (
+          <>
+            {!activity && <div role="separator" className="h-px bg-border" />}
+            <div className="p-1">
+              {sortDirections(sortKind).map(direction => {
                 const Arrow = direction === 'desc' ? ArrowDown : ArrowUp
                 return (
                   <button
@@ -275,7 +280,8 @@ export const FilterBuilder = ({
                   </button>
                 )
               })}
-          </div>
+            </div>
+          </>
         )}
 
         {step === 'value' && valueMode === 'userId' && (
