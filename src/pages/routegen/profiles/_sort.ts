@@ -72,6 +72,10 @@ export const flipProfileSort = (sort: ProfileSort): ProfileSort => ({
   direction: sort.direction === 'asc' ? 'desc' : 'asc',
 })
 
+// What the sort chip names: a column by its label, a property by its own name.
+export const profileSortLabel = ({ key }: ProfileSort) =>
+  key.kind === 'column' ? COLUMNS[key.column].label : key.property
+
 // A header click: the column in force flips, any other starts where its kind of value reads best.
 export const columnHeaderSort = (sort: ProfileSort, column: ProfileSortColumn): ProfileSort => {
   if (sort.key.kind === 'column' && sort.key.column === column) return flipProfileSort(sort)

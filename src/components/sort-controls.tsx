@@ -2,14 +2,6 @@ import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { type SortDirection, type SortValueKind, sortDirectionLabel } from '@/components/event-filters/sort-options'
 import { cn } from '@/lib/utils'
-import {
-  DEFAULT_PROFILE_SORT,
-  flipProfileSort,
-  PROFILE_SORT_COLUMNS,
-  type ProfileSort,
-  type ProfileSortColumn,
-  sameProfileSort,
-} from './_sort'
 
 // Both controls show the page's one sort and change it through the same handler, so they can't disagree.
 
@@ -61,49 +53,44 @@ export const SortHeader = ({
   )
 }
 
-const columnLabel = (column: ProfileSortColumn) =>
-  PROFILE_SORT_COLUMNS.find(option => option.id === column)?.label ?? column
-
-// A sort off the default, among the filter chips that also shape the list, and removed like them. The
-// default shows no chip: the Last Seen header's arrow already says it. The chip leads with the headers'
+// A sort off the page's default, among the filter chips that also shape the list, and removed like them. A
+// page shows it only off its default, which a header's arrow already says. The chip leads with the headers'
 // arrow, faint like a filter chip's operator, in the shaded slot where a filter chip names its property: the
 // arrow alone says it is a sort. It flips the direction, and its title says the direction in words, on hover
-// and as its name.
+// and as its name. A property's name is set in mono, as everywhere else it appears.
 export const SortChip = ({
-  sort,
+  label,
+  mono,
+  direction,
   valueKind,
-  onSort,
+  onFlip,
+  onRemove,
 }: {
-  sort: ProfileSort
+  label: string
+  mono: boolean
+  direction: SortDirection
   valueKind: SortValueKind
-  onSort: (next: ProfileSort) => void
+  onFlip: () => void
+  onRemove: () => void
 }) => {
-  if (sameProfileSort(sort, DEFAULT_PROFILE_SORT)) return null
-
-  const { key, direction } = sort
   const phrase = sortDirectionLabel(valueKind, direction)
-  const flipped = flipProfileSort(sort)
-  const flippedPhrase = sortDirectionLabel(valueKind, flipped.direction)
+  const flippedPhrase = sortDirectionLabel(valueKind, direction === 'asc' ? 'desc' : 'asc')
 
   return (
     <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
       <button
         type="button"
         title={`${phrase}, sort ${flippedPhrase} instead`}
-        onClick={() => onSort(flipped)}
+        onClick={onFlip}
         className="px-2 h-full flex items-center text-faint bg-muted/50 hover:text-foreground hover:bg-muted transition-colors"
       >
         <span aria-hidden="true">{ARROW[direction]}</span>
       </button>
-      {key.kind === 'property' ? (
-        <span className="px-2 h-full flex items-center font-mono">{key.property}</span>
-      ) : (
-        <span className="px-2 h-full flex items-center">{columnLabel(key.column)}</span>
-      )}
+      <span className={cn('px-2 h-full flex items-center', mono && 'font-mono')}>{label}</span>
       <button
         type="button"
         aria-label="Remove sort"
-        onClick={() => onSort(DEFAULT_PROFILE_SORT)}
+        onClick={onRemove}
         className="px-1.5 h-full flex items-center text-faint hover:text-foreground hover:bg-muted/40 transition-colors"
       >
         <X className="w-3 h-3" />
