@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { UserFlowQuery_GroupBy, UserFlowQuery_NodeKind } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { insightsEventFiltersSearch, readFilterQueryParams, readIncludeBotsParam } from './use-filter-query-params'
+import { ProfileListSort } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import {
+  insightsEventFiltersSearch,
+  readFilterQueryParams,
+  readIncludeBotsParam,
+  writeFilterQueryParams,
+} from './use-filter-query-params'
 
-// The Overview events drill-through builds an Insights `?ef=…` with insightsEventFiltersSearch and
+// The Overview events drill-through builds an Insights `?ef=...` with insightsEventFiltersSearch and
 // relies on the Insights page reading it straight back via readFilterQueryParams. Guard that contract.
-describe('insightsEventFiltersSearch → readFilterQueryParams round-trip', () => {
+describe('insightsEventFiltersSearch round-trips through readFilterQueryParams', () => {
   it('preloads the given event kinds as bare event rows, in order', () => {
     const { eventFilters, parseWarning } = readFilterQueryParams(
       `?${insightsEventFiltersSearch(['signup', 'purchase'])}`,
@@ -25,7 +31,7 @@ describe('insightsEventFiltersSearch → readFilterQueryParams round-trip', () =
 
 // Switching the node kind to Property opens the picker before anything is selected, and that
 // half-configured state is written straight to the URL. Restoring used to run the *runnable*
-// schema over it, fail, and fall back to defaults — so a reload silently discarded the scope
+// schema over it, fail, and fall back to defaults, so a reload silently discarded the scope
 // event and its filters, and said nothing.
 describe('user-flow config restore', () => {
   const scopeFilter = {
@@ -70,7 +76,7 @@ describe('user-flow config restore', () => {
 
   it('rejects a filter whose payload does not match its kind, and says so', () => {
     // `multi` with no `values` reached toProtoFilters and produced a filter message with an
-    // undefined field — a query that is quietly wrong rather than refused.
+    // undefined field: a query that is quietly wrong rather than refused.
     const { userFlowConfig, parseWarning } = readFilterQueryParams(
       search({
         nodeKind: UserFlowQuery_NodeKind.EVENT_KIND,
@@ -85,7 +91,7 @@ describe('user-flow config restore', () => {
   })
 })
 
-// Only `1` opts in. A "generalisation" to `!== '0'` would flip every link that omits the param —
+// Only `1` opts in. A "generalisation" to `!== '0'` would flip every link that omits the param,
 // which is every default-view link, since the writer only emits the opt-in.
 describe('readIncludeBotsParam', () => {
   it.each([
@@ -95,5 +101,38 @@ describe('readIncludeBotsParam', () => {
     ['?bots=true', false],
   ])('reads %s as %s', (search, expected) => {
     expect(readIncludeBotsParam(search)).toBe(expected)
+  })
+})
+
+// The profiles list's sort rides with its filters: read and written by the same two functions, and
+// reported in the same warning when a link carries one the page can't use.
+describe('profile sort param', () => {
+  const sortInUrl = () => new URLSearchParams(window.location.search).get('sort')
+
+  it('reads a sort the profiles page offers', () => {
+    const { profileSort, parseWarning } = readFilterQueryParams('?sort=first_seen')
+    expect(profileSort).toBe(ProfileListSort.FIRST_SEEN)
+    expect(parseWarning).toBeNull()
+  })
+
+  // The server knows create time, but the page doesn't offer it.
+  it('reports a sort the page cannot use', () => {
+    const { profileSort, parseWarning } = readFilterQueryParams('?sort=create_time')
+    expect(profileSort).toBeUndefined()
+    expect(parseWarning).toBe('Could not restore sort from URL')
+  })
+
+  it('names a broken sort in the same warning as broken filters', () => {
+    expect(readFilterQueryParams('?pf=notjson&sort=create_time').parseWarning).toBe(
+      'Could not restore property filters and sort from URL',
+    )
+  })
+
+  it('writes a non-default sort and leaves the default out', () => {
+    window.history.replaceState(null, '', '/profiles')
+    writeFilterQueryParams([], [], { profileSort: ProfileListSort.FIRST_SEEN })
+    expect(sortInUrl()).toBe('first_seen')
+    writeFilterQueryParams([], [], { profileSort: ProfileListSort.LAST_SEEN })
+    expect(sortInUrl()).toBeNull()
   })
 })
