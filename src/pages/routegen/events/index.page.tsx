@@ -38,6 +38,7 @@ import { structGet, structToEntries } from '@/lib/struct'
 import { formatDateTime, toProtoTimeRange, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
+import { DEFAULT_EVENT_SORT, EVENT_PAGE_SIZE, eventSortRequest, isTimeSort, SORTED_EVENTS_LIMIT } from './_sort'
 import { CrawlerLabel } from './crawler-label'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from './filter-schema.atoms'
 
@@ -196,11 +197,18 @@ const EventExplorer = () => {
   const [timeRange, setTimeRange] = useState<TimeRange | undefined>(defaultRange)
   const [includeBots, setIncludeBots] = useIncludeBots()
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
+  // The list's one sort (see _sort.ts), restored from the link. Time pages on the server's tokens; any other
+  // sort arrives whole, as its top SORTED_EVENTS_LIMIT, and pages here.
+  const [sort] = useState(initialFilterState.eventSort ?? DEFAULT_EVENT_SORT)
+  const timeSort = isTimeSort(sort)
+  const sortedProperty = sort.key.kind === 'property' ? sort.key.property : undefined
+  // A sort by a bot-only property, like a filter on one, would list nothing with bots hidden.
   const botsForced =
     isCrawlerId(userFilter) ||
     readsBotOnlyData(
       eventFilters.entries.map(entry => entry.kind),
       [...propFilters, ...eventFilters.entries.flatMap(entry => entry.filters)],
+      [sortedProperty],
     )
   const requestBots = includeBots || botsForced
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
@@ -210,6 +218,8 @@ const EventExplorer = () => {
   })
 
   const [events, setEvents] = useState<ActivityEvent[]>([])
+  // How many of a sorted list's events show; Load more adds a page of them without asking again.
+  const [shown, setShown] = useState(EVENT_PAGE_SIZE)
   const [nextToken, setNextToken] = useState('')
   const [loading, setLoading] = useState(false)
   // The failed request's page token rides along: a refresh and a "Load more" both land in the bottom
@@ -239,8 +249,8 @@ const EventExplorer = () => {
   }, [project, fetchSchema])
 
   useEffect(() => {
-    writeFilterQueryParams(eventFilters.entries, propFilters)
-  }, [eventFilters.entries, propFilters])
+    writeFilterQueryParams(eventFilters.entries, propFilters, { eventSort: sort })
+  }, [eventFilters.entries, propFilters, sort])
 
   const fetchEvents = useCallback(
     async (pageToken = '') => {
@@ -257,7 +267,8 @@ const EventExplorer = () => {
             timeRange: toProtoTimeRange(range),
             propertyFilters: toProtoFilters(propFilters),
             events: protoEvents,
-            pageSize: 100,
+            ...eventSortRequest(sort),
+            pageSize: timeSort ? EVENT_PAGE_SIZE : SORTED_EVENTS_LIMIT,
             pageToken,
             includeBots: requestBots,
           },
@@ -272,9 +283,11 @@ const EventExplorer = () => {
           // Only a fresh load restamps this. "Load more" appends older rows below rows still fetched
           // at the original time, so bumping it there would overstate how current the list is.
           setEvents(resp.events)
+          setShown(EVENT_PAGE_SIZE)
           setLastUpdated(new Date())
         }
-        setNextToken(resp.nextPageToken)
+        // Only time pages on tokens: the server sends none for any other sort, and the rule refuses one back.
+        setNextToken(timeSort ? resp.nextPageToken : '')
       } catch (err) {
         if (seq !== requestRef.current) return
         console.error('Event explorer failed:', err)
@@ -284,7 +297,7 @@ const EventExplorer = () => {
         if (seq === requestRef.current) setLoading(false)
       }
     },
-    [activityRPC, headers, eventFilters.entries, userFilter, timeRange, propFilters, requestBots],
+    [activityRPC, headers, eventFilters.entries, userFilter, timeRange, propFilters, requestBots, sort, timeSort],
   )
 
   useEffect(() => {
@@ -298,6 +311,16 @@ const EventExplorer = () => {
   const handleRefresh = () => {
     trackFeature({ featureId: 'events.refresh', featureName: 'Refresh events' })
     fetchEvents()
+  }
+
+  // Under a sort other than time the whole list is already here, so Load more only shows more of it, and
+  // the end line says when the server's limit cut it short.
+  const visible = timeSort ? events : events.slice(0, shown)
+  const canLoadMore = timeSort ? nextToken !== '' : shown < events.length
+  const sortedListCut = !timeSort && shown >= events.length && events.length >= SORTED_EVENTS_LIMIT
+  const loadMore = () => {
+    if (timeSort) fetchEvents(nextToken)
+    else setShown(n => n + EVENT_PAGE_SIZE)
   }
 
   if (!project) return <NoProject title="Events" icon={List} />
@@ -380,8 +403,8 @@ const EventExplorer = () => {
             onUserIdSet={userFilter ? undefined : setUserFilter}
           />
           <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
-          {events.length > 0 && (
-            <span className="ml-auto text-xs text-muted-foreground tabular-nums">{events.length} events</span>
+          {visible.length > 0 && (
+            <span className="ml-auto text-xs text-muted-foreground tabular-nums">{visible.length} events</span>
           )}
         </div>
       </div>
@@ -414,7 +437,7 @@ const EventExplorer = () => {
                 </tr>
               </thead>
               <tbody>
-                {events.map(event => (
+                {visible.map(event => (
                   <EventRow key={event.eventId} event={event} />
                 ))}
               </tbody>
@@ -431,18 +454,19 @@ const EventExplorer = () => {
             </div>
           )}
 
-          {!error && nextToken && (
+          {!error && canLoadMore && (
             <div className="mt-4 mb-8">
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full"
-                onClick={() => fetchEvents(nextToken)}
-                disabled={loading}
-              >
+              <Button variant="outline" size="sm" className="w-full" onClick={loadMore} disabled={loading}>
                 {loading ? <Loader2 className="animate-spin" /> : 'Load more events'}
               </Button>
             </div>
+          )}
+
+          {!error && sortedListCut && (
+            <p className="mt-4 mb-8 text-center text-xs text-muted-foreground">
+              Sorted lists stop at {SORTED_EVENTS_LIMIT.toLocaleString('en-US')} events. Narrow the filters or the time
+              range to see the rest.
+            </p>
           )}
         </>
       ) : (
