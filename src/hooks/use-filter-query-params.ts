@@ -1,6 +1,7 @@
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { ProfileListSort } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
@@ -13,6 +14,7 @@ import {
   serializeUserFlowConfig,
   type UserFlowConfig,
 } from '@/pages/routegen/insights/user-flow'
+import { parseProfileSortParam, profileSortParamValue } from '@/pages/routegen/profiles/_sort'
 
 const VALID_INSIGHT_TYPES = [
   InsightType.TRENDS,
@@ -61,6 +63,7 @@ const TOP_K_PARAM = 'tk'
 const MAP_PARAM = 'mp'
 const INCLUDE_BOTS_PARAM = 'bots'
 const INCLUDE_COOKIELESS_PARAM = 'cookieless'
+const PROFILE_SORT_PARAM = 'sort'
 
 export const BREAKDOWN_MAX = 5
 export const BREAKDOWN_RESPONSE_LIMIT = 25
@@ -284,9 +287,15 @@ export const readFilterQueryParams = (search = window.location.search) => {
   const rawUserFlow = parseJSONParam(params.get(USER_FLOW_PARAM))
   const restoredUserFlow = parseSerializedUserFlowConfig(rawUserFlow)
   const userFlowConfig = restoredUserFlow ?? DEFAULT_USER_FLOW_CONFIG
-  // Same rule as `tk` above. This has to be collected before `parseWarning` is assembled — it
+  // Same rule as `tk` above. This has to be collected before `parseWarning` is assembled: it
   // used to sit below it, so a warning pushed here could never reach the toast.
   if (params.get(USER_FLOW_PARAM) && !restoredUserFlow) warnings.push('user flow')
+
+  // The profiles list's sort, same rule again: a value the list doesn't offer is reported, since the
+  // page rewrites the param from what it restored.
+  const rawProfileSort = params.get(PROFILE_SORT_PARAM)
+  const profileSort = rawProfileSort ? parseProfileSortParam(rawProfileSort) : undefined
+  if (rawProfileSort && profileSort === undefined) warnings.push('sort')
 
   const parseWarning = warnings.length > 0 ? `Could not restore ${warnings.join(' and ')} from URL` : null
 
@@ -301,6 +310,7 @@ export const readFilterQueryParams = (search = window.location.search) => {
     topK,
     map,
     includeCookieless: params.get(INCLUDE_COOKIELESS_PARAM) === '1',
+    profileSort,
     parseWarning,
   }
 }
@@ -317,6 +327,7 @@ export const writeFilterQueryParams = (
     topK?: TopKState
     map?: MapState
     includeCookieless?: boolean
+    profileSort?: ProfileListSort
   },
 ) => {
   const url = new URL(window.location.href)
@@ -341,6 +352,8 @@ export const writeFilterQueryParams = (
   setOrDelete(url, MAP_PARAM, opts?.map ? JSON.stringify(opts.map) : undefined)
   // Opt-in only, same rule as `bots` below: absent and `cookieless=0` both mean excluded.
   setOrDelete(url, INCLUDE_COOKIELESS_PARAM, opts?.includeCookieless ? '1' : undefined)
+  const profileSort = opts?.profileSort
+  setOrDelete(url, PROFILE_SORT_PARAM, profileSort === undefined ? undefined : profileSortParamValue(profileSort))
   setTimeGranularityParams(url, opts)
 
   replaceUrlIfChanged(url)
@@ -349,7 +362,7 @@ export const writeFilterQueryParams = (
 // Narrow read/write for just the property-filters (`pf`) param. The Overview traffic-analytics view
 // persists property filters but none of the other insights params, so it can't use the full
 // read/writeFilterQueryParams (which own ef/it/bd/tk/tf/tt/gr too). Same param, JSON shape, and
-// per-entry validation — so a `pf` written here means exactly what the Insights page reads.
+// per-entry validation, so a `pf` written here means exactly what the Insights page reads.
 //
 // Reports how many entries failed to parse alongside the survivors: the caller rewrites the param from
 // what it restored, so a silent drop edits the user's link out from under them with no way back. A
@@ -379,7 +392,7 @@ export const writeIncludeBotsParam = (includeBots: boolean) => {
   replaceUrlIfChanged(url)
 }
 
-// Build the Insights query string (`?<this>`) that preloads `kinds` as bare event rows — the inverse
+// Build the Insights query string (`?<this>`) that preloads `kinds` as bare event rows: the inverse
 // of readFilterQueryParams' `ef` parse. Used by the Overview events drill-through so it lands on
 // exactly those events; co-located with the parser so the two shapes can't drift.
 export const insightsEventFiltersSearch = (kinds: readonly string[]): string => {
