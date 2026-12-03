@@ -84,7 +84,14 @@ const IdCell = ({
   </ProjectLink>
 )
 
-export const EventRow = ({ event }: { event: ActivityEvent }) => {
+// sortedField is the sorted property when Location and Platform don't show it: the row adds a cell for it.
+export const EventRow = ({
+  event,
+  sortedField,
+}: {
+  event: ActivityEvent
+  sortedField?: { property: string; numeric: boolean }
+}) => {
   const [expanded, setExpanded] = useState(false)
   const d = tsToDate(event.occurTime)
   const autoProps = structToEntries(event.autoProperties)
@@ -103,6 +110,7 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
   const country = structGet(event.autoProperties, '$country')
   const region = structGet(event.autoProperties, '$region')
   const profileBase = `/profiles/${encodeURIComponent(event.distinctId)}`
+  const sortedValue = sortedField && structGet(event.autoProperties, sortedField.property)
 
   return (
     <>
@@ -148,6 +156,18 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
             />
           )}
         </td>
+        {sortedField && (
+          <td
+            className={cn(
+              'py-2.5 pr-2 text-xs align-middle',
+              sortedField.numeric ? 'text-right tabular-nums' : 'text-muted-foreground',
+            )}
+          >
+            <div title={sortedValue || undefined} className="truncate">
+              {sortedValue || '–'}
+            </div>
+          </td>
+        )}
         <td className="py-2.5 pr-2 align-middle">
           <InlineEventProps {...inlineResult} />
         </td>
@@ -183,7 +203,7 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
       </tr>
       {expanded && (
         <tr>
-          <td colSpan={7} className="pb-3 pt-1">
+          <td colSpan={sortedField ? 8 : 7} className="pb-3 pt-1">
             <EventDetails event={event} />
           </td>
         </tr>
@@ -369,6 +389,11 @@ const EventExplorer = () => {
     if (sortedColumn !== column) return { direction: undefined, onClick: undefined }
     return { direction: sort.direction, onClick: () => handleSort(flipEventSort(sort)) }
   }
+  // Any other sorted field gets a column of its own after Platform, while the sort lasts.
+  const sortedField =
+    sortedColumn === 'added' && sort.key.kind === 'property'
+      ? { property: sort.key.property, numeric: sortKind === 'number' }
+      : undefined
 
   if (!project) return <NoProject title="Events" icon={List} />
 
@@ -489,6 +514,22 @@ const EventExplorer = () => {
                   <SortHeader label="Event" {...columnHeader('event')} className="pr-2 w-44" />
                   <SortHeader label="Location" {...fieldsHeader('location')} className="pr-2 w-32" />
                   <SortHeader label="Platform" {...fieldsHeader('platform')} className="pr-2 w-44" />
+                  {sortedField && (
+                    <SortHeader
+                      label={
+                        <span
+                          title={sortedField.property}
+                          className="inline-block max-w-32 truncate align-bottom font-mono normal-case tracking-normal"
+                        >
+                          {sortedField.property}
+                        </span>
+                      }
+                      direction={sort.direction}
+                      onClick={() => handleSort(flipEventSort(sort))}
+                      align={sortedField.numeric ? 'right' : 'left'}
+                      className="pr-2 w-40"
+                    />
+                  )}
                   <th className="py-2 pr-2 text-left font-medium">Properties</th>
                   <th className="py-2 pr-2 text-right font-medium w-36">User / Session</th>
                   <th className="w-5" />
@@ -496,7 +537,7 @@ const EventExplorer = () => {
               </thead>
               <tbody>
                 {visible.map(event => (
-                  <EventRow key={event.eventId} event={event} />
+                  <EventRow key={event.eventId} event={event} sortedField={sortedField} />
                 ))}
               </tbody>
             </table>

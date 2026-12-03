@@ -375,3 +375,53 @@ describe('sorting from the page', () => {
     expect(screen.getByText('1 events')).toBeTruthy()
   })
 })
+
+describe("the sorted field's column", () => {
+  const fifthCells = () =>
+    screen
+      .getAllByRole('row')
+      .slice(1)
+      .map(row => within(row).getAllByRole('cell')[4]?.textContent)
+
+  it('shows a field no column shows in a column of its own, which flips and leaves with the sort', async () => {
+    openWith({ property: '$utmSource', dir: 'asc' })
+    getEventExplorer.mockResolvedValue(respond([eventOf('a', { $utmSource: 'google' }), eventOf('b')]))
+    render(<EventExplorer />)
+    await settle()
+
+    expect(screen.getAllByRole('columnheader')[4]).toBe(header('$utmSource'))
+    expect(header('$utmSource').getAttribute('aria-sort')).toBe('ascending')
+    expect(fifthCells()).toEqual(['google', '–'])
+
+    fireEvent.click(headerButton('$utmSource'))
+    await requests(2)
+    expect(request(1)).toMatchObject({
+      sort: EventExplorerSort.PROPERTY,
+      sortDirection: EventExplorerSortDirection.DESCENDING,
+      sortProperty: { property: '$utmSource', source: PropertySource.AUTO },
+    })
+
+    fireEvent.click(removeSort())
+    await requests(3)
+    expect(screen.queryByRole('columnheader', { name: '$utmSource' })).toBeNull()
+  })
+
+  it('adds no column for a field Location or Platform shows', async () => {
+    openWith({ property: '$region', dir: 'asc' })
+    getEventExplorer.mockResolvedValue(respond([eventOf('a', { $region: 'Bavaria' })]))
+    render(<EventExplorer />)
+    await settle()
+
+    expect(screen.getAllByRole('columnheader')).toHaveLength(7)
+  })
+
+  it('spans the added column in an expanded row', async () => {
+    openWith({ property: '$utmSource', dir: 'asc' })
+    getEventExplorer.mockResolvedValue(respond([eventOf('a', { $utmSource: 'google' })]))
+    const { container } = render(<EventExplorer />)
+    await settle()
+
+    fireEvent.click(screen.getAllByRole('row')[1])
+    expect(container.querySelector('td[colspan]')?.getAttribute('colspan')).toBe('8')
+  })
+})
