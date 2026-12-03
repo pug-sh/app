@@ -293,12 +293,21 @@ const EventExplorer = () => {
 
   const fetchEvents = useCallback(
     async (pageToken = '') => {
+      const range = pageToken ? queryRangeRef.current : refreshTimeRange(timeRange)
+      // A preset resolves again here, so This month outgrows 14 days at midnight on the 15th. A sort that range
+      // is too wide for drops back to newest first before anything is sent, and the change asks again.
+      const fitted = clampEventSort(sort, range)
+      if (fitted !== sort) {
+        // Whatever is still in flight was asked under the old sort.
+        requestRef.current++
+        setSort(fitted)
+        return
+      }
       setLoading(true)
       setError(null)
       const seq = ++requestRef.current
       try {
         const protoEvents = toProtoEventFilters(eventFilters.entries)
-        const range = pageToken ? queryRangeRef.current : refreshTimeRange(timeRange)
         queryRangeRef.current = range
         const resp = await activityRPC.getEventExplorer(
           {
@@ -380,7 +389,8 @@ const EventExplorer = () => {
   const filterSort: FilterBuilderSort = {
     activity: [],
     canSortProperty: (property, source) => toEventSort({ kind: 'property', property, source }, 'asc') !== undefined,
-    sortDisabledReason: property => sortRangeReason(property, timeRange),
+    // The range as the next request will resolve it, so This month greys these out once it passes 14 days.
+    sortDisabledReason: property => sortRangeReason(property, refreshTimeRange(timeRange)),
     onSort: (target, direction) => {
       const next = toEventSort(target, direction)
       if (next) handleSort(next)

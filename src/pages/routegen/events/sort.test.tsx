@@ -477,6 +477,50 @@ describe('the 14-day cap', () => {
     expect(esParam()).toBeNull()
   })
 
+  // A preset resolves again at every request, so This month outgrows 14 days at midnight on the 15th with the
+  // page open. The sort drops back to newest first, as it does when a range is picked, instead of asking for
+  // what the server refuses on every request after. The clock is set in local time, as the preset reads it.
+  it('drops back to newest first when this month outgrows 14 days', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 14, 23, 59))
+      render(<EventExplorer />)
+      await settle()
+      pickRange('This month')
+      await requests(2)
+      await sortFromFilter('$url', 'Sort A to Z')
+      await requests(3)
+      expect(request(2)).toMatchObject({ sort: EventExplorerSort.PROPERTY })
+
+      vi.setSystemTime(new Date(2026, 11, 15, 0, 1))
+      fireEvent.click(refreshButton())
+      await requests(4)
+      expect(request(3)).not.toHaveProperty('sort')
+      expect(screen.queryByRole('button', { name: 'Remove sort' })).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('greys a text property once this month has outgrown 14 days', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 14, 23, 59))
+      render(<EventExplorer />)
+      await settle()
+      pickRange('This month')
+      await requests(2)
+
+      vi.setSystemTime(new Date(2026, 11, 15, 0, 1))
+      fireEvent.click(screen.getByText('Filter'))
+      fireEvent.click(await option('$url'))
+      const sorts = screen.getAllByRole('button', { name: /^Sort / })
+      expect(sorts.map(button => button.getAttribute('aria-disabled'))).toEqual(['true', 'true'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('drops back to newest first when the range is cleared', async () => {
     await sortByUrlOverAWeek()
 
