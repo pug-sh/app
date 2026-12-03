@@ -35,6 +35,7 @@ import { toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { ProfileAvatar } from './_avatar'
+import { CookielessNote, ProfilesEmptyState } from './_cookieless'
 import { resolveIdentity } from './_identity'
 import { PropertiesTooltip } from './_properties-tooltip'
 import StatusDot from './_status-dot'
@@ -146,6 +147,9 @@ const Profiles = () => {
   const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
   const [schema, setSchema] = useState<GetFilterSchemaResponse | null>(null)
   const [schemaError, setSchemaError] = useState<string | null>(null)
+  // Bumped by reloadFromTop, so an empty list's count gets a schema as current as the list: the one read
+  // at mount can predate the project's first navigation event, or have failed.
+  const [schemaReloadKey, setSchemaReloadKey] = useState(0)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
   const latestProfilesRequestRef = useRef(0)
@@ -207,7 +211,7 @@ const Profiles = () => {
     return () => {
       cancelled = true
     }
-  }, [project, headers, insightsRPC])
+  }, [project, headers, insightsRPC, schemaReloadKey])
 
   const profileSchema = useMemo<GetFilterSchemaResponse | null>(() => {
     if (!schema) return null
@@ -302,13 +306,19 @@ const Profiles = () => {
     if (project) fetchProfilesPage()
   }, [project, fetchProfilesPage])
 
-  // Refetches page one, dropping any pages loaded via "Load more", as the Retry buttons do.
+  // Page one again, dropping any pages loaded via "Load more", and the event schema with it, so an empty
+  // list shows its count once the project's first navigation event lands or a failed schema loads.
+  const reloadFromTop = () => {
+    setSchemaReloadKey(key => key + 1)
+    fetchProfilesPage()
+  }
+
   // trackFeature sits here rather than in fetchProfilesPage() because that also runs on mount and on
   // every filter change; only this handler is a deliberate click. Named explicitly since an icon-only
   // button autocaptures as tag `svg` with no text.
   const handleRefresh = () => {
     trackFeature({ featureId: 'profiles.refresh', featureName: 'Refresh profiles' })
-    fetchProfilesPage()
+    reloadFromTop()
   }
 
   // A new sort reloads page one through fetchProfilesPage's dependency on it, since a page token
@@ -368,22 +378,19 @@ const Profiles = () => {
         <div className="flex flex-col items-center justify-center py-16">
           <ContactRound className="w-10 h-10 mb-4 opacity-15" />
           <p className="text-sm font-medium mb-1">{error.message}</p>
-          <Button variant="outline" size="sm" className="mt-2" onClick={() => fetchProfilesPage()}>
+          <Button variant="outline" size="sm" className="mt-2" onClick={reloadFromTop}>
             Retry
           </Button>
         </div>
       ) : profiles.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-          <ContactRound className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm font-medium mb-1">No profiles yet</p>
-          <p className="text-xs">Profiles will appear here once your project starts identifying users</p>
-        </div>
+        <ProfilesEmptyState filtered={propFilters.length > 0} schema={schema} schemaFailed={schemaError !== null} />
       ) : (
         <>
           <div className="mt-4 mb-2 flex items-center justify-between gap-3">
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Profiles</span>
             <span className="text-xs text-muted-foreground">{profiles.length}</span>
           </div>
+          <CookielessNote />
           {/* Only clip keeps overflow-y visible for the sticky header; below xl, reach beats sticking. */}
           <div className="overflow-x-auto xl:overflow-x-clip">
             <table className="w-full border-collapse">
