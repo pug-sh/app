@@ -26,6 +26,43 @@ const KIND_ROWS = 4
 
 const Dot = () => <span className="text-muted-foreground/30">·</span>
 
+// Ink stays as it was at rest, so a card that is mostly read gains no colours; hover shows the link.
+// underline-offset-2, not the usual 4: a truncated line clips at its content box, and on a text-xs
+// line an offset-4 underline lands past the bottom edge and never renders.
+const QUIET_LINK = 'hover:text-link hover:underline underline-offset-2'
+
+type QuietLinkProps = {
+  href?: string
+  // The visitor's own site: a new tab, and no referrer carrying our URL to it.
+  external?: boolean
+  className?: string
+  title?: string
+  children: ReactNode
+}
+
+// Without an href (a map with no pages to open, an event with no session) the same text stands alone.
+const QuietLink = ({ href, external, className = '', title, children }: QuietLinkProps) => {
+  if (!href) {
+    return (
+      <span className={className} title={title}>
+        {children}
+      </span>
+    )
+  }
+  if (external) {
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className={`${className} ${QUIET_LINK}`} title={title}>
+        {children}
+      </a>
+    )
+  }
+  return (
+    <Link href={href} className={`${className} ${QUIET_LINK}`} title={title}>
+      {children}
+    </Link>
+  )
+}
+
 const Row = ({ kind, detail, trailing }: { kind: string; detail?: string; trailing?: string }) => (
   <li className="flex items-center justify-between gap-2">
     <span className="flex min-w-0 items-center gap-1.5">
@@ -37,7 +74,7 @@ const Row = ({ kind, detail, trailing }: { kind: string; detail?: string; traili
   </li>
 )
 
-const Section = ({ title, meta, children }: { title: string; meta?: string; children: ReactNode }) => (
+const Section = ({ title, meta, children }: { title: string; meta?: ReactNode; children: ReactNode }) => (
   <div className="border-t border-border/40 px-3 py-2.5">
     <div className="mb-1.5 flex items-center gap-2">
       <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{title}</span>
@@ -65,12 +102,13 @@ type VisitorProps = {
   marker: VisitorMapMarker
   journey: ActivityEvent[]
   profileHref?: (distinctId: string) => string
+  sessionHref?: (distinctId: string, sessionId: string) => string
   // The pinned visitor aged out of the live window: their marker is gone, so the popover holds the
   // last thing they did rather than vanishing mid-read.
   left?: boolean
 }
 
-export const VisitorPopover = ({ marker, journey, profileHref, left }: VisitorProps) => {
+export const VisitorPopover = ({ marker, journey, profileHref, sessionHref, left }: VisitorProps) => {
   const country = formatCountryName(marker.iso)
   const place = formatLocality(marker.city, marker.region)
   const clock = localClock(marker.timezone, marker.lastSeen)
@@ -79,6 +117,8 @@ export const VisitorPopover = ({ marker, journey, profileHref, left }: VisitorPr
   // The headline already is the newest event; the session list is the trail behind it.
   const trail = journey.slice(1, 1 + JOURNEY_ROWS)
   const href = profileHref?.(marker.distinctId)
+  // The latest event's session: the count reads as this visit, and that's the one it opens.
+  const sessionLink = marker.sessionId ? sessionHref?.(marker.distinctId, marker.sessionId) : undefined
   const source = marker.referrer ?? marker.utmSource
   // For a page view the headline detail already is the path; repeating it is noise.
   const showPage = marker.page !== '–' && marker.page !== marker.detail
@@ -100,16 +140,24 @@ export const VisitorPopover = ({ marker, journey, profileHref, left }: VisitorPr
             {/* Kind and detail get a line each; sharing one truncated both to half a box. */}
             <span className="truncate text-sm font-medium text-foreground">{marker.kind}</span>
           </div>
-          {marker.detail && <div className="truncate text-muted-foreground">{marker.detail}</div>}
+          {marker.detail && (
+            <div className="truncate text-muted-foreground">
+              {/* Only a detail that is the page links to it; a search term or a product name isn't. */}
+              <QuietLink href={marker.detail === marker.page ? marker.pageUrl : undefined} external>
+                {marker.detail}
+              </QuietLink>
+            </div>
+          )}
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-faint">
             {/* A resolved name is a person, so it steps up an ink tier and out of the mono face an
                 opaque id needs. */}
-            <span
+            <QuietLink
+              href={href}
               className={`truncate ${marker.identity.isFallback ? 'font-mono' : 'text-muted-foreground'}`}
               title={marker.distinctId}
             >
               {marker.identity.label}
-            </span>
+            </QuietLink>
             {marker.lastSeen && (
               <>
                 <Dot />
@@ -136,7 +184,11 @@ export const VisitorPopover = ({ marker, journey, profileHref, left }: VisitorPr
         </div>
         {(showPage || clock) && (
           <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-            {showPage && <span className="truncate">{marker.page}</span>}
+            {showPage && (
+              <QuietLink href={marker.pageUrl} external className="truncate">
+                {marker.page}
+              </QuietLink>
+            )}
             {showPage && clock && <Dot />}
             {clock && <span className="shrink-0 tabular-nums text-faint">{clock} local</span>}
           </div>
@@ -164,7 +216,15 @@ export const VisitorPopover = ({ marker, journey, profileHref, left }: VisitorPr
       </div>
 
       {trail.length > 0 && (
-        <Section title="Session" meta={[span, `${journey.length} events`].filter(Boolean).join(' · ')}>
+        <Section
+          title="Session"
+          meta={
+            <>
+              {span && `${span} · `}
+              <QuietLink href={sessionLink}>{`${journey.length} events`}</QuietLink>
+            </>
+          }
+        >
           <ol className="space-y-1">
             {trail.map((event, i) => {
               const { kind, detail } = describeEvent(event)

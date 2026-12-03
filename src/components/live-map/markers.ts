@@ -9,6 +9,7 @@ import {
   eventIdentity,
   formatPagePath,
   type KindCount,
+  pageLinkUrl,
   resolveDeviceType,
 } from '@/components/live-map/live-visitors'
 import { resolveRegionCentroid } from '@/components/region-centroids'
@@ -18,21 +19,25 @@ import { tsToDate } from '@/lib/timestamp'
 
 export type VisitorMapMarker = {
   distinctId: string
-  // Who they are, resolved off the event's traits — the popover shows this instead of the raw id.
+  // Who they are, resolved off the event's traits: the popover shows this instead of the raw id.
   identity: EventIdentity
   iso: string
   region?: string
   city?: string
   page: string
+  // Where `page` links, on the visitor's own site; absent when it isn't a web page. See pageLinkUrl.
+  pageUrl?: string
+  // The latest event's session, absent for an event sent outside one.
+  sessionId?: string
   kind: string
-  // Headline for the latest event, same as the panel row's — see describeEvent.
+  // Headline for the latest event, same as the panel row's (see describeEvent).
   detail: string
   browser?: string
   browserVersion?: string
   os?: string
   osVersion?: string
   device: string
-  // 'web' or the native OS, straight off the SDK — the popover drops $browser when it isn't web.
+  // 'web' or the native OS, straight off the SDK. The popover drops $browser when it isn't web.
   platform?: string
   bot?: boolean
   referrer?: string
@@ -58,7 +63,7 @@ export type ClusterMapMarker = {
   city?: string
   count: number
   topKind: string
-  // Full kind mix, count-descending — the badge paints itself with the leader, the popover lists it.
+  // Full kind mix, count-descending: the badge paints itself with the leader, the popover lists it.
   kinds: KindCount[]
   lat: number
   lng: number
@@ -68,7 +73,7 @@ export type MapEntry = ({ type: 'visitor' } & VisitorMapMarker) | ({ type: 'clus
 
 /**
  * Gates whether an entry's React content is re-rendered, so it has to cover everything the marker
- * paints or reads — including iso/region, which feed its aria-label, and the theme revision, which
+ * paints or reads, including iso/region, which feed its aria-label, and the theme revision, which
  * sets its colours. Position is excluded: it's reapplied every reconcile via setLngLat.
  */
 export const entrySignature = (
@@ -93,7 +98,7 @@ export const entrySignature = (
 
 // Visitors who share a point (everyone in a city gets the same GeoIP coords) are fanned out with a
 // sunflower layout: even ~1-cell spacing between neighbours at any count, with no random collisions.
-// Offsets are in abstract "cells" — the map converts a cell to degrees per zoom so the on-screen gap
+// Offsets are in abstract "cells": the map converts a cell to degrees per zoom so the on-screen gap
 // stays constant. The whole group is rotated by a hash so different places don't all face the same way.
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 
@@ -127,7 +132,7 @@ type VisitorGroup = {
 }
 
 // Resolve a visitor to a real point: exact GeoIP coordinates when present, else the region
-// centroid, else the country centroid. (0,0) is GeoIP's "unknown" sentinel — treat it as absent.
+// centroid, else the country centroid. (0,0) is GeoIP's "unknown" sentinel, so it counts as absent.
 const placeVisitor = (event: ActivityEvent, iso: string, region: string | undefined): Placed | null => {
   const auto = event.autoProperties
   const lat = Number.parseFloat(structGet(auto, '$latitude') ?? '')
@@ -190,6 +195,7 @@ const visitorMarker = (placed: Placed, group: VisitorGroup, index: number): Visi
   const v = placed.event
   const auto = v.autoProperties
   const { kind, detail } = describeEvent(v)
+  const url = structGet(auto, '$url')
   // Fan out faces that share a point; a solo visitor stays exactly where they are.
   const [dLng, dLat] = sunflowerOffset(index, group.members.length, group.key)
   return {
@@ -198,7 +204,9 @@ const visitorMarker = (placed: Placed, group: VisitorGroup, index: number): Visi
     iso: group.iso,
     region: group.region,
     city: structGet(auto, '$city'),
-    page: formatPagePath(structGet(auto, '$url')),
+    page: formatPagePath(url),
+    pageUrl: pageLinkUrl(url),
+    sessionId: v.sessionId || undefined,
     kind,
     detail,
     browser: structGet(auto, '$browser'),
@@ -220,7 +228,7 @@ const visitorMarker = (placed: Placed, group: VisitorGroup, index: number): Visi
   }
 }
 
-// Where every visitor sits, clustered or not — the map flies to any of them by distinctId, including
+// Where every visitor sits, clustered or not: the map flies to any of them by distinctId, including
 // one currently collapsed inside a cluster badge. Points only: building whole markers here would
 // duplicate the per-visitor projection `groupsToEntries` already does.
 export const groupsToPoints = (groups: VisitorGroup[]) => {

@@ -184,6 +184,8 @@ const LiveVisitorsPage = () => {
 
   const focus = selectedVisitor ? describeEvent(selectedVisitor) : selectedSnapshot.current
   const profileHref = (distinctId: string) => `/p/${project.id}/profiles/${encodeURIComponent(distinctId)}`
+  const sessionHref = (distinctId: string, sessionId: string) =>
+    `${profileHref(distinctId)}/sessions/${encodeURIComponent(sessionId)}`
 
   // The map is already up by now, so the pre-first-response state is an overlay on it.
   const renderFirstLoad = () => {
@@ -241,6 +243,7 @@ const LiveVisitorsPage = () => {
           viewportPadding={LIVE_MAP_VIEWPORT_PADDING}
           onSelectVisitor={select}
           profileHref={profileHref}
+          sessionHref={sessionHref}
           journeyFor={journeyFor}
           highlightedDistinctId={rowHovered}
           onHoverVisitor={setMapHovered}
