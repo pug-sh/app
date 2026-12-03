@@ -10,6 +10,7 @@ import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { EventDetails } from '@/components/event-details'
 import { EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
+import type { FilterBuilderSort } from '@/components/event-filters/sort-options'
 import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import { InlineEventProps } from '@/components/inline-event-props'
@@ -18,6 +19,7 @@ import LoadingSpinner from '@/components/loading-spinner'
 import NoProject from '@/components/no-project'
 import { PlatformLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
+import { SortChip, SortHeader } from '@/components/sort-controls'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -38,7 +40,22 @@ import { structGet, structToEntries } from '@/lib/struct'
 import { formatDateTime, toProtoTimeRange, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
-import { DEFAULT_EVENT_SORT, EVENT_PAGE_SIZE, eventSortRequest, isTimeSort, SORTED_EVENTS_LIMIT } from './_sort'
+import {
+  columnHeaderSort,
+  DEFAULT_EVENT_SORT,
+  EVENT_PAGE_SIZE,
+  type EventSort,
+  type EventSortColumn,
+  eventSortLabel,
+  eventSortRequest,
+  eventSortValueKind,
+  flipEventSort,
+  isTimeSort,
+  SORTED_EVENTS_LIMIT,
+  sameEventSort,
+  sortedTableColumn,
+  toEventSort,
+} from './_sort'
 import { CrawlerLabel } from './crawler-label'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from './filter-schema.atoms'
 
@@ -199,7 +216,7 @@ const EventExplorer = () => {
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   // The list's one sort (see _sort.ts), restored from the link. Time pages on the server's tokens; any other
   // sort arrives whole, as its top SORTED_EVENTS_LIMIT, and pages here.
-  const [sort] = useState(initialFilterState.eventSort ?? DEFAULT_EVENT_SORT)
+  const [sort, setSort] = useState(initialFilterState.eventSort ?? DEFAULT_EVENT_SORT)
   const timeSort = isTimeSort(sort)
   const sortedProperty = sort.key.kind === 'property' ? sort.key.property : undefined
   // A sort by a bot-only property, like a filter on one, would list nothing with bots hidden.
@@ -323,6 +340,36 @@ const EventExplorer = () => {
     else setShown(n => n + EVENT_PAGE_SIZE)
   }
 
+  // Sorting: the headers, the chip and + Filter all change the sort through here.
+  const handleSort = (next: EventSort) => {
+    if (sameEventSort(next, sort)) return
+    trackFeature({ featureId: 'events.sort', featureName: 'Sort events' })
+    setSort(next)
+  }
+
+  // + Filter offers a sort only where toEventSort makes one, so it never asks for a sort the server refuses.
+  const filterSort: FilterBuilderSort = {
+    activity: [],
+    canSortProperty: (property, source) => toEventSort({ kind: 'property', property, source }, 'asc') !== undefined,
+    onSort: (target, direction) => {
+      const next = toEventSort(target, direction)
+      if (next) handleSort(next)
+    },
+  }
+
+  // The base schema, not the global one: that drops a property when the selected kinds change.
+  const sortKind = eventSortValueKind(sort, schema)
+  const sortedColumn = sortedTableColumn(sort)
+  const columnHeader = (column: EventSortColumn) => ({
+    direction: sortedColumn === column ? sort.direction : undefined,
+    onClick: () => handleSort(columnHeaderSort(sort, column)),
+  })
+  // Location and Platform show several fields, so each sorts only while one of its own is the sort.
+  const fieldsHeader = (column: 'location' | 'platform') => {
+    if (sortedColumn !== column) return { direction: undefined, onClick: undefined }
+    return { direction: sort.direction, onClick: () => handleSort(flipEventSort(sort)) }
+  }
+
   if (!project) return <NoProject title="Events" icon={List} />
 
   return (
@@ -396,11 +443,22 @@ const EventExplorer = () => {
           {propFilters.map((f, i) => (
             <FilterChip key={i} filter={f} onRemove={() => removeFilter(i)} onUpdate={next => updateFilter(i, next)} />
           ))}
+          {!sameEventSort(sort, DEFAULT_EVENT_SORT) && (
+            <SortChip
+              label={eventSortLabel(sort)}
+              mono={sort.key.kind === 'property'}
+              direction={sort.direction}
+              valueKind={sortKind}
+              onFlip={() => handleSort(flipEventSort(sort))}
+              onRemove={() => handleSort(DEFAULT_EVENT_SORT)}
+            />
+          )}
           <FilterBuilder
             schema={globalSchema}
             schemaError={globalSchemaError}
             onAdd={addFilter}
             onUserIdSet={userFilter ? undefined : setUserFilter}
+            sort={filterSort}
           />
           <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
           {visible.length > 0 && (
@@ -427,10 +485,10 @@ const EventExplorer = () => {
             <table className="w-full min-w-[960px] table-fixed">
               <thead className="static z-9 bg-background xl:sticky" style={{ top: filterH }}>
                 <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  <th className="py-2 pr-2 text-left font-medium w-24">Time</th>
-                  <th className="py-2 pr-2 text-left font-medium w-44">Event</th>
-                  <th className="py-2 pr-2 text-left font-medium w-32">Location</th>
-                  <th className="py-2 pr-2 text-left font-medium w-44">Platform</th>
+                  <SortHeader label="Time" {...columnHeader('time')} className="pr-2 w-24" />
+                  <SortHeader label="Event" {...columnHeader('event')} className="pr-2 w-44" />
+                  <SortHeader label="Location" {...fieldsHeader('location')} className="pr-2 w-32" />
+                  <SortHeader label="Platform" {...fieldsHeader('platform')} className="pr-2 w-44" />
                   <th className="py-2 pr-2 text-left font-medium">Properties</th>
                   <th className="py-2 pr-2 text-right font-medium w-36">User / Session</th>
                   <th className="w-5" />

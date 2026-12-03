@@ -1,8 +1,9 @@
 import { create, type JsonObject } from '@bufbuild/protobuf'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { trackFeature } from '@/analytics/pug'
 import {
   type GetFilterSchemaResponse,
   GetFilterSchemaResponseSchema,
@@ -14,6 +15,7 @@ import {
   ActivityEventSchema,
   EventExplorerSort,
   EventExplorerSortDirection,
+  type GetEventExplorerResponse,
   GetEventExplorerResponseSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { includeBotsAtom } from '@/data/bots.atoms'
@@ -64,6 +66,23 @@ const esParam = () => new URLSearchParams(window.location.search).get('es')
 const count = (n: number) => screen.findByText(`${n} events`)
 const loadMore = () => fireEvent.click(screen.getByRole('button', { name: 'Load more events' }))
 const END_LINE = 'Sorted lists stop at 200 events. Narrow the filters or the time range to see the rest.'
+
+const header = (name: string) => screen.getByRole('columnheader', { name })
+// Inside the header: the event filter bar has a button named Event too.
+const headerButton = (name: string) => within(header(name)).getByRole('button')
+// The chip's direction button is named by what it shows, then what a click changes it to.
+const chipDirection = (phrase: string) => screen.getByRole('button', { name: new RegExp(`^${phrase},`) })
+const removeSort = () => screen.getByRole('button', { name: 'Remove sort' })
+const requests = (n: number) => waitFor(() => expect(getEventExplorer).toHaveBeenCalledTimes(n))
+const SORT_EVENT = { featureId: 'events.sort', featureName: 'Sort events' }
+// A System option's name ends in its count, so a property is matched as the name's first word.
+const option = (property: string) =>
+  screen.findByRole('option', { name: new RegExp(`^${property.replace(/[$]/g, '\\$&')}(\\s|$)`) })
+const sortFromFilter = async (property: string, sortOption: string) => {
+  fireEvent.click(screen.getByText('Filter'))
+  fireEvent.click(await option(property))
+  fireEvent.click(screen.getByRole('button', { name: sortOption }))
+}
 
 const COUNTRY_ASCENDING = {
   sort: EventExplorerSort.PROPERTY,
@@ -197,5 +216,162 @@ describe('events sort', () => {
     await settle()
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(getEventExplorer).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('sorting from the page', () => {
+  beforeEach(() => {
+    vi.mocked(trackFeature).mockClear()
+    // The table, and with it every header, renders only with events to show.
+    getEventExplorer.mockResolvedValue(respond([eventOf('e1')]))
+    getFilterSchema.mockResolvedValue(
+      create(GetFilterSchemaResponseSchema, {
+        autoPropertyKeys: [
+          { name: '$country', valueType: PropertyValueType.STRING },
+          { name: '$screenWidth', valueType: PropertyValueType.INTEGER },
+        ],
+        customPropertyKeys: [{ name: 'amount', valueType: PropertyValueType.FLOAT }],
+      }),
+    )
+  })
+
+  it('flips the list to oldest first from the Time header', async () => {
+    render(<EventExplorer />)
+    await settle()
+    expect(header('Time').getAttribute('aria-sort')).toBe('descending')
+    expect(screen.queryByRole('button', { name: 'Remove sort' })).toBeNull()
+
+    fireEvent.click(headerButton('Time'))
+    await requests(2)
+    expect(request(1)).toMatchObject({
+      sort: EventExplorerSort.TIME,
+      sortDirection: EventExplorerSortDirection.ASCENDING,
+      pageSize: 100,
+    })
+    expect(header('Time').getAttribute('aria-sort')).toBe('ascending')
+    expect(chipDirection('Oldest first')).toBeTruthy()
+    await waitFor(() => expect(esParam()).toBe('{"column":"time","dir":"asc"}'))
+    expect(trackFeature).toHaveBeenCalledOnce()
+    expect(trackFeature).toHaveBeenCalledWith(SORT_EVENT)
+  })
+
+  it('sorts by event name from its header and flips it', async () => {
+    render(<EventExplorer />)
+    await settle()
+
+    fireEvent.click(headerButton('Event'))
+    await requests(2)
+    expect(request(1)).toMatchObject({
+      sort: EventExplorerSort.KIND,
+      sortDirection: EventExplorerSortDirection.ASCENDING,
+      pageSize: 200,
+    })
+    expect(header('Event').getAttribute('aria-sort')).toBe('ascending')
+    expect(header('Time').hasAttribute('aria-sort')).toBe(false)
+
+    fireEvent.click(headerButton('Event'))
+    await requests(3)
+    expect(request(2)).toMatchObject({
+      sort: EventExplorerSort.KIND,
+      sortDirection: EventExplorerSortDirection.DESCENDING,
+    })
+  })
+
+  it('shows a sort as a chip that flips and removes it', async () => {
+    render(<EventExplorer />)
+    await settle()
+    fireEvent.click(headerButton('Event'))
+    await requests(2)
+
+    fireEvent.click(chipDirection('A to Z'))
+    await requests(3)
+    expect(request(2)).toMatchObject({
+      sort: EventExplorerSort.KIND,
+      sortDirection: EventExplorerSortDirection.DESCENDING,
+    })
+    expect(chipDirection('Z to A')).toBeTruthy()
+
+    fireEvent.click(removeSort())
+    await requests(4)
+    expect(request(3)).not.toHaveProperty('sort')
+    expect(request(3).pageSize).toBe(100)
+    expect(screen.queryByRole('button', { name: 'Remove sort' })).toBeNull()
+    await waitFor(() => expect(esParam()).toBeNull())
+  })
+
+  it('sorts by a System property from + Filter', async () => {
+    render(<EventExplorer />)
+    await settle()
+
+    await sortFromFilter('$country', 'Sort A to Z')
+    await requests(2)
+    expect(request(1)).toMatchObject({ ...COUNTRY_ASCENDING, pageSize: 200 })
+    expect(removeSort().parentElement?.textContent).toContain('$country')
+    expect(trackFeature).toHaveBeenCalledOnce()
+  })
+
+  // A custom property, and a System one the server keeps in a map, have no column to sort by.
+  it.each(['amount', '$screenWidth'])('offers no sort for %s', async property => {
+    render(<EventExplorer />)
+    await settle()
+
+    fireEvent.click(screen.getByText('Filter'))
+    fireEvent.click(await option(property))
+    // The operator step has drawn, so a sort missing now is missing, not still to come.
+    await screen.findByText('is set')
+    expect(screen.queryAllByRole('button', { name: /^Sort / })).toHaveLength(0)
+  })
+
+  // Location and Platform each show several fields, so each sorts only while one of its own is the sort.
+  it.each([
+    ['$region', 'Location', 'Platform'],
+    ['$os', 'Platform', 'Location'],
+  ])('marks %s on %s and flips it there', async (property, marked, other) => {
+    openWith({ property, dir: 'asc' })
+    render(<EventExplorer />)
+    await settle()
+    expect(header(marked).getAttribute('aria-sort')).toBe('ascending')
+    expect(header(other).hasAttribute('aria-sort')).toBe(false)
+    expect(within(header(other)).queryByRole('button')).toBeNull()
+
+    fireEvent.click(headerButton(marked))
+    await requests(2)
+    expect(request(1)).toMatchObject({
+      sort: EventExplorerSort.PROPERTY,
+      sortDirection: EventExplorerSortDirection.DESCENDING,
+      sortProperty: { property, source: PropertySource.AUTO },
+    })
+  })
+
+  it('changes nothing when the current sort is picked again', async () => {
+    openWith({ property: '$country', dir: 'asc' })
+    render(<EventExplorer />)
+    await settle()
+
+    await sortFromFilter('$country', 'Sort A to Z')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(getEventExplorer).toHaveBeenCalledTimes(1)
+    expect(trackFeature).not.toHaveBeenCalled()
+  })
+
+  // A Load more asked under the old sort would append its page to the new list.
+  it('drops a Load more that lands after the sort changed', async () => {
+    let land: (response: GetEventExplorerResponse) => void = () => {}
+    getEventExplorer
+      .mockResolvedValueOnce(respond(many(100), 't1'))
+      .mockReturnValueOnce(new Promise<GetEventExplorerResponse>(resolve => (land = resolve)))
+      .mockResolvedValueOnce(respond([eventOf('fresh')]))
+    render(<EventExplorer />)
+    await settle()
+
+    loadMore()
+    await requests(2)
+    fireEvent.click(headerButton('Event'))
+    await requests(3)
+    await count(1)
+
+    land(respond(many(100)))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(screen.getByText('1 events')).toBeTruthy()
   })
 })
