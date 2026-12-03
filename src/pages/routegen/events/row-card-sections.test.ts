@@ -36,17 +36,15 @@ const WEB_PAGE_VIEW = {
 
 describe('propertiesCard', () => {
   it("lays a well-known event out by its schema: the cell's headline first, the other fields in schema order, then Custom", () => {
-    const custom = { sku: 'AC-1', zeta: 'z', currency: 'USD', alpha: 'a', amount: 49, product_id: 'p1' }
+    const custom = { zeta: 'z', priority: 'high', alpha: 'a', ticket_id: 'tkt-1', category: 'billing' }
 
-    expect(propertiesCard('purchase', custom, {})).toEqual({
+    expect(propertiesCard('support_ticket_created', custom, {})).toEqual({
       sections: [
         {
-          title: 'Properties',
           rows: [
-            ['amount', '49'],
-            ['currency', 'USD'],
-            ['product_id', 'p1'],
-            ['sku', 'AC-1'],
+            ['category', 'billing'],
+            ['priority', 'high'],
+            ['ticket_id', 'tkt-1'],
           ],
         },
         {
@@ -61,11 +59,37 @@ describe('propertiesCard', () => {
     })
   })
 
-  it('lists an event Pug has no schema for alphabetically, under one heading', () => {
+  it('leads with the hero a well-known event earns, and leaves its fields out of the rows', () => {
+    const custom = {
+      product_id: 'prod-0013',
+      product_name: 'Calming Soft Chews',
+      category: 'treats',
+      brand: 'The Barkery',
+      sku: 'PUG-TRE-013',
+      price: 22,
+      currency: 'USD',
+      page_type: 'Product',
+    }
+
+    expect(propertiesCard('product_viewed', custom, {})).toEqual({
+      hero: { type: 'product', name: 'Calming Soft Chews', price: '$22.00', detail: 'The Barkery · treats' },
+      sections: [
+        {
+          rows: [
+            ['product_id', 'prod-0013'],
+            ['sku', 'PUG-TRE-013'],
+          ],
+        },
+        { title: 'Custom', rows: [['page_type', 'Product']] },
+      ],
+      hidden: 0,
+    })
+  })
+
+  it('lists an event Pug has no schema for alphabetically, as one list', () => {
     expect(propertiesCard('report_exported', { format: 'csv', columns: 12, async: true }, {})).toEqual({
       sections: [
         {
-          title: 'Properties',
           rows: [
             ['async', 'true'],
             ['columns', '12'],
@@ -77,52 +101,37 @@ describe('propertiesCard', () => {
     })
   })
 
-  it('leads a page view with the full URL its cell shortens to a path', () => {
+  it('leads a page view with its page, in full where its cell shortens it to a path', () => {
     expect(propertiesCard('page_view', { section: 'plans' }, WEB_PAGE_VIEW)).toEqual({
-      sections: [
-        {
-          title: 'Properties',
-          rows: [
-            ['url', 'pug.sh/pricing?utm_source=newsletter'],
-            ['section', 'plans'],
-          ],
-        },
-      ],
+      hero: { type: 'page', title: 'Pricing', host: 'pug.sh', path: '/pricing?utm_source=newsletter' },
+      sections: [{ rows: [['section', 'plans']] }],
       hidden: 0,
     })
   })
 
   it('stops at ten rows, cutting Custom before any well-known field, and counts the rest', () => {
     const custom = {
+      g: '7',
       f: '6',
       e: '5',
       d: '4',
       c: '3',
       b: '2',
       a: '1',
-      sku: 'AC-1',
-      brand: 'Acme',
-      category: 'shoes',
-      quantity: 2,
-      order_id: 'o1',
-      currency: 'USD',
-      amount: 49,
-      product_id: 'p1',
+      size_bytes: '2048',
+      file_type: 'pdf',
+      file_id: 'file-1',
+      file_name: 'invoice.pdf',
     }
 
-    expect(propertiesCard('purchase', custom, {})).toEqual({
+    expect(propertiesCard('file_uploaded', custom, {})).toEqual({
       sections: [
         {
-          title: 'Properties',
           rows: [
-            ['amount', '49'],
-            ['currency', 'USD'],
-            ['product_id', 'p1'],
-            ['order_id', 'o1'],
-            ['quantity', '2'],
-            ['category', 'shoes'],
-            ['brand', 'Acme'],
-            ['sku', 'AC-1'],
+            ['file_name', 'invoice.pdf'],
+            ['file_id', 'file-1'],
+            ['file_type', 'pdf'],
+            ['size_bytes', '2048'],
           ],
         },
         {
@@ -130,10 +139,14 @@ describe('propertiesCard', () => {
           rows: [
             ['a', '1'],
             ['b', '2'],
+            ['c', '3'],
+            ['d', '4'],
+            ['e', '5'],
+            ['f', '6'],
           ],
         },
       ],
-      hidden: 4,
+      hidden: 1,
     })
   })
 
@@ -143,31 +156,37 @@ describe('propertiesCard', () => {
 })
 
 describe('originCard', () => {
-  it('groups the System properties the row does not show into Page, Source and Other', () => {
+  it('leads with the page, then lists the source and the rest of the context the row does not show', () => {
     expect(originCard('page_view', WEB_PAGE_VIEW)).toEqual({
+      hero: { type: 'page', title: 'Pricing', host: 'pug.sh', path: '/pricing?utm_source=newsletter' },
       sections: [
         {
-          title: 'Page',
           rows: [
-            ['url', 'pug.sh/pricing?utm_source=newsletter'],
-            ['pageTitle', 'Pricing'],
+            ['Referrer', 'www.google.com'],
+            ['Channel', 'Email'],
+            ['UTM source', 'newsletter'],
           ],
         },
         {
-          title: 'Source',
           rows: [
-            ['referrer', 'www.google.com'],
-            ['channel', 'Email'],
-            ['utmSource', 'newsletter'],
+            ['Language', 'English (United States)'],
+            ['Time zone', 'Asia/Kolkata'],
+            ['Screen', '1512x982'],
+            ['SDK version', '0.1.0'],
           ],
         },
+      ],
+      hidden: 0,
+    })
+  })
+
+  it('has no lead for an event from an app, which has no page', () => {
+    expect(originCard('screen_view', { $platform: 'android', $appVersion: '2.4.0', $locale: 'en-US' })).toEqual({
+      sections: [
         {
-          title: 'Other',
           rows: [
-            ['locale', 'English (United States)'],
-            ['timezone', 'Asia/Kolkata'],
-            ['screenSize', '1512x982'],
-            ['sdkVersion', '0.1.0'],
+            ['Language', 'English (United States)'],
+            ['App version', '2.4.0'],
           ],
         },
       ],
@@ -179,10 +198,9 @@ describe('originCard', () => {
     expect(originCard('signup', { $screenWidth: '390', $screenHeight: '844' })).toEqual({
       sections: [
         {
-          title: 'Other',
           rows: [
-            ['screenHeight', '844'],
-            ['screenWidth', '390'],
+            ['Screen height', '844'],
+            ['Screen width', '390'],
           ],
         },
       ],
@@ -190,27 +208,28 @@ describe('originCard', () => {
     })
   })
 
-  it('keeps why a visit was flagged as automated, after the context Pug knows', () => {
-    const auto = {
-      $url: 'https://pug.sh/',
-      $bot: 'true',
-      $bot_score: '90',
-      $bot_reason: 'datacenter',
-      $locale: 'en-US',
-    }
+  it('says why a visit was flagged as automated', () => {
+    const auto = { $url: 'https://pug.sh/', $bot: 'true', $bot_score: '3', $bot_reason: 'datacenter', $locale: 'en-US' }
 
     expect(originCard('page_view', auto)).toEqual({
+      hero: { type: 'page', host: 'pug.sh' },
       sections: [
-        { title: 'Page', rows: [['url', 'pug.sh']] },
         {
-          title: 'Other',
           rows: [
-            ['locale', 'English (United States)'],
-            ['bot_reason', 'datacenter'],
-            ['bot_score', '90'],
+            ['Language', 'English (United States)'],
+            ['Bot reason', 'datacenter'],
+            ['Bot score', '3'],
           ],
         },
       ],
+      hidden: 0,
+    })
+  })
+
+  it('leaves the bot score off a visit that was not flagged', () => {
+    expect(originCard('page_view', { $url: 'https://pug.sh/', $bot_score: '82', $locale: 'en-US' })).toEqual({
+      hero: { type: 'page', host: 'pug.sh' },
+      sections: [{ rows: [['Language', 'English (United States)']] }],
       hidden: 0,
     })
   })
@@ -227,15 +246,13 @@ describe('originCard', () => {
     }
 
     expect(originCard('crawler_request', auto)).toEqual({
-      sections: [
-        { title: 'Page', rows: [['url', 'pug.sh']] },
-        { title: 'Other', rows: [['status_code', '200']] },
-      ],
+      hero: { type: 'page', host: 'pug.sh' },
+      sections: [{ rows: [['Status code', '200']] }],
       hidden: 0,
     })
   })
 
-  it('stops at ten rows and counts the rest', () => {
+  it('stops at ten rows below the page and counts the rest', () => {
     const auto = {
       $url: 'https://pug.sh/',
       $pageTitle: 'Pug',
@@ -249,30 +266,31 @@ describe('originCard', () => {
       $locale: 'en-US',
       $timezone: 'UTC',
       $screenSize: '1512x982',
+      $appVersion: '2.4.0',
+      $sdkVersion: '0.1.0',
     }
 
     expect(originCard('page_view', auto)).toEqual({
+      hero: { type: 'page', title: 'Pug', host: 'pug.sh' },
       sections: [
         {
-          title: 'Page',
           rows: [
-            ['url', 'pug.sh'],
-            ['pageTitle', 'Pug'],
+            ['Referrer', 'news.ycombinator.com'],
+            ['Channel', 'Social'],
+            ['UTM source', 'hn'],
+            ['UTM medium', 'social'],
+            ['UTM campaign', 'launch'],
+            ['UTM term', 'analytics'],
+            ['UTM content', 'top'],
           ],
         },
         {
-          title: 'Source',
           rows: [
-            ['referrer', 'news.ycombinator.com'],
-            ['channel', 'Social'],
-            ['utmSource', 'hn'],
-            ['utmMedium', 'social'],
-            ['utmCampaign', 'launch'],
-            ['utmTerm', 'analytics'],
-            ['utmContent', 'top'],
+            ['Language', 'English (United States)'],
+            ['Time zone', 'UTC'],
+            ['Screen', '1512x982'],
           ],
         },
-        { title: 'Other', rows: [['locale', 'English (United States)']] },
       ],
       hidden: 2,
     })

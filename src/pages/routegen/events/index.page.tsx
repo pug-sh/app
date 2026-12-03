@@ -107,7 +107,7 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
         </td>
         <td className="py-2.5 pr-2 align-middle">
           <DetailTooltip
-            detail={origin.sections.length > 0 ? <RowCard card={origin} onExpand={expand} /> : undefined}
+            detail={origin.hero || origin.sections.length > 0 ? <RowCard card={origin} onExpand={expand} /> : undefined}
             contentClassName={tooltipPanelContent}
             delay={ROW_CARD_DELAY_MS}
           >
@@ -144,9 +144,13 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
           )}
         </td>
         <td className="py-2.5 pr-2 align-middle">
-          {/* The whole cell opens the card, not just its strip, which can be one short headline. */}
+          {/* The whole cell opens the card: its strip can be one short headline, too small to aim at. */}
           <DetailTooltip
-            detail={properties.sections.length > 0 ? <RowCard card={properties} onExpand={expand} /> : undefined}
+            detail={
+              properties.hero || properties.sections.length > 0 ? (
+                <RowCard card={properties} onExpand={expand} accent={colors.dot} />
+              ) : undefined
+            }
             contentClassName={tooltipPanelContent}
             delay={ROW_CARD_DELAY_MS}
             className="flex w-full"

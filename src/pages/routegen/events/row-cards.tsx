@@ -1,36 +1,53 @@
 import { Fragment } from 'react'
 import { cn } from '@/lib/utils'
-import type { propertiesCard } from './row-card-sections'
-
-type Card = ReturnType<typeof propertiesCard>
+import { Hero } from './row-card-hero-views'
+import type { Card } from './row-card-sections'
 
 // These cards are bigger than the row's one-line Location and Platform cards, so they wait for the cursor
 // to settle: moving down the table shouldn't open one on every row it crosses.
 export const ROW_CARD_DELAY_MS = 300
 
-// The Profiles page's properties card (profiles/_properties-tooltip.tsx), with a heading per section. Pair
-// with contentClassName={tooltipPanelContent} on the DetailTooltip so this panel owns its padding.
-export const RowCard = ({ card, onExpand }: { card: Card; onExpand: () => void }) => (
+// Names another kind of property, as the opened row's headings do: Custom after an event's own fields.
+const SectionTitle = ({ title, first }: { title: string; first: boolean }) => (
+  <div className={cn('col-span-2 flex items-center gap-2', !first && 'mt-1.5')}>
+    <span className="font-medium text-muted-foreground uppercase tracking-wider">{title}</span>
+    <div className="h-px flex-1 bg-border/60" />
+  </div>
+)
+
+// The Events table's hover card: a hero when the event has one, then key/value rows in one grid, so values line up
+// across sections. `accent` is the event's own colour, the badge's, which the heroes draw in. Pair with
+// contentClassName={tooltipPanelContent} on the DetailTooltip so this panel owns its padding.
+export const RowCard = ({
+  card,
+  onExpand,
+  accent = 'var(--link)',
+}: {
+  card: Card
+  onExpand: () => void
+  accent?: string
+}) => (
   // The card is portaled, but React still bubbles its clicks to the row, which would open or close it.
-  <div className="min-w-[9rem] max-w-[18rem] px-3 py-2" onClick={e => e.stopPropagation()}>
-    {card.sections.map(({ title, rows }, i) => (
-      <Fragment key={title}>
-        <div className={cn('text-xs font-medium text-muted-foreground uppercase tracking-wider', i > 0 && 'mt-3')}>
-          {title}
-        </div>
-        <div className="-mx-3 my-2 h-px bg-border/60" />
-        <div className="flex flex-col gap-1.5">
-          {rows.map(([key, value]) => (
-            <div key={key} className="flex items-baseline justify-between gap-4 text-xs">
-              <span className="max-w-[50%] shrink-0 truncate text-muted-foreground">{key}</span>
-              <span className="min-w-0 truncate text-right font-medium text-foreground">{value}</span>
-            </div>
-          ))}
-        </div>
-      </Fragment>
-    ))}
+  <div className="min-w-[10rem] max-w-[18rem] p-3" onClick={e => e.stopPropagation()}>
+    {card.hero && <Hero hero={card.hero} accent={accent} />}
+    {card.hero && card.sections.length > 0 && <div className="-mx-3 my-3 h-px bg-border/60" />}
+    {card.sections.length > 0 && (
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-xs">
+        {card.sections.map(({ title, rows }, i) => (
+          <Fragment key={title ?? i}>
+            {title ? <SectionTitle title={title} first={i === 0} /> : i > 0 && <div className="col-span-2 h-1" />}
+            {rows.map(([key, value]) => (
+              <Fragment key={key}>
+                <span className="max-w-[9rem] truncate text-muted-foreground">{key}</span>
+                <span className="truncate text-foreground">{value}</span>
+              </Fragment>
+            ))}
+          </Fragment>
+        ))}
+      </div>
+    )}
     {card.hidden > 0 && (
-      <button type="button" onClick={onExpand} className="mt-1.5 text-xs text-link underline-offset-4 hover:underline">
+      <button type="button" onClick={onExpand} className="mt-2.5 text-xs text-link underline-offset-4 hover:underline">
         +{card.hidden} more
       </button>
     )}
