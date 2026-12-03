@@ -90,6 +90,42 @@ describe('RowCard', () => {
       { type: 'billing', state: 'Payment failed', tone: 'negative', money: '$49.00', reason: 'Card declined' },
       'Payment failed: Card declined',
     ],
+    [
+      { type: 'message', action: 'failed', noun: 'a text', place: 'a group', thread: 'reply', reason: 'Rate limited' },
+      "Couldn't send a text",
+    ],
+    [{ type: 'message', action: 'sent', place: 'a group', thread: 'reply' }, 'In a group, replying in a thread'],
+    [{ type: 'reaction', removed: false, reaction: ':tada:' }, ':tada:'],
+    [{ type: 'typing', stopped: true, place: 'a DM' }, 'Stopped typing'],
+    [{ type: 'conversation', action: 'created', place: 'a group', people: 5 }, '5 people'],
+    [{ type: 'conversation', action: 'archived', place: 'a channel' }, 'Archived a channel'],
+    [{ type: 'member', change: 'muted', scope: 'chat', until: '8 hours' }, 'Muted for 8 hours'],
+    [{ type: 'member', change: 'role', scope: 'workspace', previous: 'Viewer', role: 'Editor' }, 'In the workspace'],
+    [{ type: 'call', action: 'left', medium: 'video', duration: '12:34' }, 'Left after 12:34'],
+    [
+      { type: 'file', direction: 'up', name: 'Q3 pupdate.pdf', format: 'PDF', size: '2.4 MB', attachment: false },
+      'Uploaded · 2.4 MB',
+    ],
+    // A format too long for the file's label says itself in the line instead.
+    [
+      { type: 'file', direction: 'down', format: 'Quarterly report', attachment: false },
+      'Downloaded · Quarterly report',
+    ],
+    [{ type: 'export', done: true, name: 'CSV export', size: '1.3 MB' }, 'Finished · 1.3 MB'],
+    [{ type: 'workspace', action: 'setting', setting: 'Billing email' }, 'Billing email'],
+    [{ type: 'invite', accepted: true, email: 'ada@example.com', role: 'Admin' }, 'Joined as Admin'],
+    [{ type: 'integration', connected: false, name: 'GitHub', reason: 'Token expired' }, 'Disconnected: Token expired'],
+    [{ type: 'api-key', revoked: false, name: 'CI deploys', scope: 'Write' }, 'Write'],
+    [{ type: 'mfa', enabled: false, method: 'Security key' }, 'Two-step sign-in turned off'],
+    [{ type: 'payment-method', removed: true, method: 'PayPal' }, 'PayPal'],
+    [
+      { type: 'ticket', resolved: false, category: 'Billing', priority: 'Urgent', level: 4, tone: 'negative' },
+      'Urgent priority',
+    ],
+    [{ type: 'ticket', resolved: true, resolution: 'Refunded the order' }, 'Refunded the order'],
+    [{ type: 'support-chat', topic: 'Late delivery' }, 'Started a chat with support'],
+    [{ type: 'survey', done: true, name: 'onboarding-q1', questions: 5 }, 'Answered 5 questions'],
+    [{ type: 'feature', name: 'Share chart', id: 'share_chart' }, 'share_chart'],
   ]
 
   it.each(EVERY_HERO)('draws a $type hero', (hero, words) => {
@@ -104,5 +140,21 @@ describe('RowCard', () => {
     expect(screen.getByText('Apply')).toBeTruthy()
     expect(screen.getByText('Nothing happened')).toBeTruthy()
     expect(document.querySelector('svg')).toBeNull()
+  })
+
+  // Only a failed send went wrong. A deletion's reason says why it was deleted, not that something failed.
+  it("draws a failed send's reason as an error and a deletion's as a note", () => {
+    renderInRow(heroCard({ type: 'message', action: 'failed', reason: 'Rate limited' }))
+    renderInRow(heroCard({ type: 'message', action: 'deleted', reason: 'Sent by mistake' }))
+
+    expect(screen.getByText('Rate limited').classList.contains('text-negative')).toBe(true)
+    expect(screen.getByText('Sent by mistake').classList.contains('text-negative')).toBe(false)
+  })
+
+  // A survey is known only by its id, and ids are set in mono.
+  it("sets a survey's id in mono", () => {
+    renderInRow(heroCard({ type: 'survey', done: false, name: 'onboarding-q1' }))
+
+    expect(screen.getByText('onboarding-q1').classList.contains('font-mono')).toBe(true)
   })
 })

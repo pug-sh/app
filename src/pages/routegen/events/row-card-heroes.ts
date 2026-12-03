@@ -13,6 +13,9 @@ type Spot = { left: number; top: number; aspect: number }
 
 export type Tone = 'neutral' | 'caution' | 'negative'
 type MediaAction = 'start' | 'play' | 'pause' | 'seek' | 'end'
+type MessageAction = 'sent' | 'received' | 'failed' | 'read' | 'deleted' | 'edited' | 'pinned' | 'unpinned'
+type MessageShape = 'text' | 'image' | 'video' | 'audio' | 'file' | 'system'
+type ConversationAction = 'created' | 'joined' | 'left' | 'deleted' | 'archived' | 'unarchived'
 
 export type CardHero =
   | { type: 'page'; title?: string; host?: string; path?: string }
@@ -81,6 +84,63 @@ export type CardHero =
       money?: string
       reason?: string
     }
+  | {
+      type: 'message'
+      action: MessageAction
+      shape?: MessageShape
+      noun?: string
+      place?: string
+      thread?: 'start' | 'reply' | 'in'
+      characters?: number
+      attachments?: number
+      reason?: string
+    }
+  | { type: 'reaction'; removed: boolean; reaction: string }
+  | { type: 'typing'; stopped: boolean; place: string }
+  | { type: 'conversation'; action: ConversationAction; place?: string; people?: number; reason?: string }
+  | {
+      type: 'member'
+      change: 'added' | 'removed' | 'role' | 'muted'
+      scope: 'chat' | 'workspace'
+      role?: string
+      previous?: string
+      reason?: string
+      until?: string
+    }
+  | {
+      type: 'call'
+      action: 'started' | 'joined' | 'left'
+      medium?: 'audio' | 'video' | 'screen'
+      label?: string
+      duration?: string
+    }
+  | { type: 'file'; direction: 'up' | 'down'; name?: string; format?: string; size?: string; attachment: boolean }
+  | { type: 'export'; done: boolean; name?: string; size?: string }
+  | {
+      type: 'workspace'
+      action: 'created' | 'joined' | 'deleted' | 'setting'
+      name?: string
+      role?: string
+      reason?: string
+      setting?: string
+    }
+  | { type: 'invite'; accepted: boolean; email?: string; role?: string }
+  | { type: 'integration'; connected: boolean; name: string; reason?: string }
+  | { type: 'api-key'; revoked: boolean; name?: string; scope?: string; reason?: string }
+  | { type: 'mfa'; enabled: boolean; method: string }
+  | { type: 'payment-method'; removed: boolean; method: string }
+  | {
+      type: 'ticket'
+      resolved: boolean
+      category?: string
+      priority?: string
+      level?: number
+      tone?: Tone
+      resolution?: string
+    }
+  | { type: 'support-chat'; topic: string }
+  | { type: 'survey'; done: boolean; name: string; questions?: number }
+  | { type: 'feature'; name: string; id?: string }
 
 // ── Reading properties ──────────────────────────────────────────────────────
 
@@ -115,17 +175,73 @@ const reader = (customProperties: JsonObject | undefined) => {
     return n
   }
   const peekNumber = (key: string) => numberOf(fields.get(key))
-  return { fields, keys, take, takeNumber, peekNumber }
+  // A count or a position: a whole number from zero, as the schemas validate them.
+  const takeCount = (key: string) => {
+    const n = indexOf(numberOf(fields.get(key)))
+    if (n !== undefined) keys.push(key)
+    return n
+  }
+  return { fields, keys, take, takeNumber, peekNumber, takeCount }
 }
 
 type Reader = ReturnType<typeof reader>
 
-// A code read as words: `changed_mind` reads "Changed mind". A value with spaces is someone's own wording, so only its
-// first letter changes.
+// A code read as lower-case words: `changed_mind` reads "changed mind". A value with spaces is someone's own wording,
+// so it stays as written.
+const wordsOf = (value: string) => (/\s/.test(value) ? value.trim() : value.replace(/[_-]+/g, ' ').trim().toLowerCase())
+
+// A code read as words, the first one capitalised: `changed_mind` reads "Changed mind".
 const humanize = (value: string) => {
-  const words = /\s/.test(value) ? value : value.replace(/[_-]+/g, ' ').trim().toLowerCase()
+  const words = wordsOf(value)
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
+
+const withArticle = (words: string) => `${/^[aeiou]/i.test(words) ? 'an' : 'a'} ${words}`
+
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB']
+
+// A size at the scale it reads best, in thousands as file browsers count them: one decimal under ten, whole numbers
+// past it.
+const formatBytes = (bytes: number) => {
+  let size = bytes
+  let unit = 0
+  while (unit < BYTE_UNITS.length - 1 && Math.round(size * 10) / 10 >= 1000) {
+    size /= 1000
+    unit += 1
+  }
+  const shown = unit === 0 || size >= 10 ? Math.round(size) : Math.round(size * 10) / 10
+  return `${formatNumber(shown)} ${BYTE_UNITS[unit]}`
+}
+
+const SPANS: [number, string, string][] = [
+  [604800, 'week', 'weeks'],
+  [86400, 'day', 'days'],
+  [3600, 'hour', 'hours'],
+  [60, 'minute', 'minutes'],
+  [1, 'second', 'seconds'],
+]
+
+// A length of time in the largest unit it fills exactly: 28800 seconds is "8 hours", 5400 is "90 minutes".
+const formatSpan = (seconds: number) => {
+  const whole = Math.round(seconds)
+  const [size, one, many] = SPANS.find(([unit]) => whole >= unit && whole % unit === 0) ?? SPANS[SPANS.length - 1]
+  const n = whole / size
+  return `${formatNumber(n)} ${n === 1 ? one : many}`
+}
+
+// Payment methods their makers spell in ways `humanize` can't guess.
+const PAYMENT_METHODS = new Map([
+  ['paypal', 'PayPal'],
+  ['apple_pay', 'Apple Pay'],
+  ['google_pay', 'Google Pay'],
+  ['upi', 'UPI'],
+  ['sepa_debit', 'SEPA Direct Debit'],
+  ['ach', 'ACH'],
+  ['ach_debit', 'ACH'],
+  ['ideal', 'iDEAL'],
+])
+
+const paymentName = (value: string) => PAYMENT_METHODS.get(value.toLowerCase()) ?? humanize(value)
 
 // A currency Intl can't format (it takes three-letter codes only) is printed beside the number instead.
 const formatMoney = (amount: number, currency: string | undefined) => {
@@ -233,7 +349,7 @@ const receiptHero = (r: Reader) => {
     quantity,
     detail: brandLine(r),
     total,
-    payment: payment && humanize(payment),
+    payment: payment && paymentName(payment),
     order: r.take('order_id'),
   }
 }
@@ -557,11 +673,337 @@ const BILLING = new Map<string, { state: string; tone?: Tone }>([
 
 const billingHero = (r: Reader, state: string, tone: Tone) => {
   const plan = r.take('plan_name') ?? r.take('new_plan_id') ?? r.take('plan_id')
-  const previous = r.take('previous_plan_id')
+  // A change is drawn as an arrow from one plan to the other, so the plan left needs one taken to point at.
+  const previous = plan ? r.take('previous_plan_id') : undefined
   const money = moneyOf(r, 'amount')
   if (!plan && !money) return undefined
   const reason = r.take('reason')
   return { type: 'billing' as const, state, tone, plan, previous, money, reason: reason && humanize(reason) }
+}
+
+// ── Chat ────────────────────────────────────────────────────────────────────
+// The schema documents the usual values of its free-form types: conversations are dm, group, channel or broadcast;
+// messages text, image, video, audio, file or system; calls audio, video or screen_share. Ids name nothing a person
+// can read, so they stay rows.
+
+const MESSAGE_ACTIONS = new Map<string, MessageAction>([
+  ['chat_message_sent', 'sent'],
+  ['chat_message_received', 'received'],
+  ['chat_message_failed', 'failed'],
+  ['chat_message_read', 'read'],
+  ['chat_message_deleted', 'deleted'],
+  ['chat_message_edited', 'edited'],
+  ['chat_message_pinned', 'pinned'],
+  ['chat_message_unpinned', 'unpinned'],
+])
+
+const MESSAGE_SHAPES = new Set<string>(['text', 'image', 'video', 'audio', 'file', 'system'])
+
+// What a message was, the way a person would say it: "an audio message", not "an audio".
+const MESSAGE_NOUNS = new Map([
+  ['audio', 'an audio message'],
+  ['system', 'a system message'],
+])
+
+const CONVERSATION_ACTIONS = new Map<string, ConversationAction>([
+  ['chat_created', 'created'],
+  ['chat_joined', 'joined'],
+  ['chat_left', 'left'],
+  ['chat_deleted', 'deleted'],
+  ['chat_archived', 'archived'],
+  ['chat_unarchived', 'unarchived'],
+])
+
+const CALL_MEDIA = new Map<string, 'audio' | 'video' | 'screen'>([
+  ['audio', 'audio'],
+  ['video', 'video'],
+  ['screen_share', 'screen'],
+])
+
+// Where a chat happened, as a phrase: "a group", "a DM".
+const placeOf = (r: Reader) => {
+  const type = r.take('conversation_type')
+  if (!type) return undefined
+  return type.toLowerCase() === 'dm' ? 'a DM' : withArticle(wordsOf(type))
+}
+
+// A threaded message carries its thread. A reply also carries the message it answers, and the one that starts the
+// thread carries none, but only a sent or received message's schema has that field: the rest are just in a thread.
+const threadOf = (r: Reader, knowsParent: boolean) => {
+  if (!r.fields.get('thread_id')) return undefined
+  if (!knowsParent) return 'in' as const
+  return r.fields.get('parent_message_id') ? ('reply' as const) : ('start' as const)
+}
+
+const messageHero = (r: Reader, action: MessageAction) => {
+  const place = placeOf(r)
+  const kind = r.take('message_type')
+  const characters = r.takeCount('character_count')
+  const attachments = r.takeCount('attachment_count')
+  const reason = r.take('reason')
+  const thread = threadOf(r, action === 'sent' || action === 'received')
+  if (!place && !kind && characters === undefined && attachments === undefined && !reason && !thread) return undefined
+  const lower = kind?.toLowerCase()
+  return {
+    type: 'message' as const,
+    action,
+    shape: lower && MESSAGE_SHAPES.has(lower) ? (lower as MessageShape) : undefined,
+    noun: kind && (MESSAGE_NOUNS.get(lower ?? '') ?? withArticle(wordsOf(kind))),
+    place,
+    thread,
+    characters,
+    attachments,
+    reason: reason && humanize(reason),
+  }
+}
+
+const reactionHero = (r: Reader, removed: boolean) => {
+  const reaction = r.take('reaction')
+  return reaction ? { type: 'reaction' as const, removed, reaction } : undefined
+}
+
+// Typing says nothing but where it happened, so a place is what it needs.
+const typingHero = (r: Reader, stopped: boolean) => {
+  const place = placeOf(r)
+  return place ? { type: 'typing' as const, stopped, place } : undefined
+}
+
+const conversationHero = (r: Reader, action: ConversationAction) => {
+  const place = placeOf(r)
+  const people = r.takeCount('participant_count')
+  const reason = r.take('reason')
+  if (!place && people === undefined && !reason) return undefined
+  return { type: 'conversation' as const, action, place, people, reason: reason && humanize(reason) }
+}
+
+const roleOf = (r: Reader, key: string) => {
+  const role = r.take(key)
+  return role && humanize(role)
+}
+
+const memberAddedHero = (r: Reader) => {
+  const role = roleOf(r, 'role')
+  return role ? { type: 'member' as const, change: 'added' as const, scope: 'chat' as const, role } : undefined
+}
+
+const memberRemovedHero = (r: Reader) => {
+  const reason = r.take('reason')
+  return reason
+    ? { type: 'member' as const, change: 'removed' as const, scope: 'chat' as const, reason: humanize(reason) }
+    : undefined
+}
+
+const roleChangedHero = (r: Reader, scope: 'chat' | 'workspace') => {
+  const role = roleOf(r, 'new_role')
+  if (!role) return undefined
+  return { type: 'member' as const, change: 'role' as const, scope, previous: roleOf(r, 'previous_role'), role }
+}
+
+// The schema leaves a mute's duration out when it lasts until someone lifts it, so a mute always has something to say.
+const mutedHero = (r: Reader) => {
+  const seconds = secondsOf(r.fields.get('mute_duration'))
+  if (seconds !== undefined) r.take('mute_duration')
+  const until = seconds === undefined ? undefined : formatSpan(seconds)
+  return { type: 'member' as const, change: 'muted' as const, scope: 'chat' as const, until }
+}
+
+const callHero = (r: Reader, action: 'started' | 'joined' | 'left') => {
+  const type = r.take('call_type')
+  const seconds = action === 'left' ? secondsOf(r.fields.get('duration')) : undefined
+  if (seconds !== undefined) r.take('duration')
+  if (!type && seconds === undefined) return undefined
+  const medium = type ? CALL_MEDIA.get(type.toLowerCase()) : undefined
+  return {
+    type: 'call' as const,
+    action,
+    medium,
+    label: type && !medium ? humanize(type) : undefined,
+    duration: seconds === undefined ? undefined : formatClock(seconds),
+  }
+}
+
+// ── Files and exports ───────────────────────────────────────────────────────
+
+const SHORT_FORMAT = /^[a-z][a-z0-9]{0,4}$/i
+
+const MIME_FAMILIES = new Map([
+  ['image', 'Image'],
+  ['video', 'Video'],
+  ['audio', 'Audio'],
+  ['text', 'Text'],
+])
+
+// A file's format as people name it: its extension, else the type it came with. A MIME type gives its subtype when
+// that is short (`image/png` is PNG), else its family; an application's long subtype is just a file.
+const formatOf = (name: string | undefined, type: string | undefined) => {
+  const extension = name?.match(/\.([a-z][a-z0-9]{0,4})$/i)?.[1]
+  if (extension) return extension.toUpperCase()
+  if (!type) return undefined
+  const bare = type.trim().replace(/^\./, '')
+  if (SHORT_FORMAT.test(bare)) return bare.toUpperCase()
+  const mime = bare.toLowerCase().match(/^([a-z]+)\/(?:x-)?([^;\s]+)/)
+  if (!mime) return humanize(type)
+  return SHORT_FORMAT.test(mime[2]) ? mime[2].toUpperCase() : (MIME_FAMILIES.get(mime[1]) ?? 'File')
+}
+
+const sizeOf = (r: Reader) => {
+  const bytes = r.takeCount('size_bytes')
+  return bytes === undefined ? undefined : formatBytes(bytes)
+}
+
+const fileHero = (r: Reader, direction: 'up' | 'down') => {
+  const name = r.take('file_name')
+  const format = formatOf(name, r.take('file_type'))
+  const size = sizeOf(r)
+  if (!name && !format && !size) return undefined
+  return { type: 'file' as const, direction, name, format, size, attachment: false }
+}
+
+// A chat attachment has no name, only the kind of thing it is.
+const attachmentHero = (r: Reader, direction: 'up' | 'down') => {
+  const kind = r.take('attachment_type')
+  const size = sizeOf(r)
+  if (!kind && !size) return undefined
+  return { type: 'file' as const, direction, format: kind && humanize(kind), size, attachment: true }
+}
+
+const exportHero = (r: Reader, done: boolean) => {
+  const kind = r.take('export_type')?.trim()
+  const size = done ? sizeOf(r) : undefined
+  if (!kind && !size) return undefined
+  const name = kind && (SHORT_FORMAT.test(kind) ? `${kind.toUpperCase()} export` : humanize(kind))
+  return { type: 'export' as const, done, name, size }
+}
+
+// ── Workspaces and access ───────────────────────────────────────────────────
+
+// Names their makers spell in ways `humanize` can't guess.
+const INTEGRATIONS = new Map([
+  ['github', 'GitHub'],
+  ['hubspot', 'HubSpot'],
+])
+
+// The schema's usual methods: totp, sms, email, webauthn and backup_codes.
+const MFA_METHODS = new Map([
+  ['totp', 'Authenticator app'],
+  ['sms', 'Text message'],
+  ['webauthn', 'Security key'],
+])
+
+const workspaceCreatedHero = (r: Reader) => {
+  const name = r.take('workspace_name')
+  return name ? { type: 'workspace' as const, action: 'created' as const, name } : undefined
+}
+
+const workspaceJoinedHero = (r: Reader) => {
+  const role = roleOf(r, 'role')
+  return role ? { type: 'workspace' as const, action: 'joined' as const, role } : undefined
+}
+
+const workspaceDeletedHero = (r: Reader) => {
+  const reason = r.take('reason')
+  return reason ? { type: 'workspace' as const, action: 'deleted' as const, reason: humanize(reason) } : undefined
+}
+
+const settingHero = (r: Reader) => {
+  const setting = r.take('setting')
+  return setting ? { type: 'workspace' as const, action: 'setting' as const, setting: humanize(setting) } : undefined
+}
+
+const inviteHero = (r: Reader, accepted: boolean) => {
+  const email = r.take('invitee_email')
+  const role = roleOf(r, 'role')
+  if (!email && !role) return undefined
+  return { type: 'invite' as const, accepted, email, role }
+}
+
+const integrationHero = (r: Reader, connected: boolean) => {
+  const kind = r.take('integration_type')
+  if (!kind) return undefined
+  const reason = connected ? undefined : r.take('reason')
+  const name = INTEGRATIONS.get(kind.toLowerCase()) ?? humanize(kind)
+  return { type: 'integration' as const, connected, name, reason: reason && humanize(reason) }
+}
+
+const apiKeyHero = (r: Reader, revoked: boolean) => {
+  const name = r.take('name')
+  const scope = revoked ? undefined : r.take('scope')
+  const reason = revoked ? r.take('reason') : undefined
+  if (!name && !scope && !reason) return undefined
+  return {
+    type: 'api-key' as const,
+    revoked,
+    name,
+    scope: scope && humanize(scope),
+    reason: reason && humanize(reason),
+  }
+}
+
+const mfaHero = (r: Reader, enabled: boolean) => {
+  const method = r.take('method')
+  if (!method) return undefined
+  return { type: 'mfa' as const, enabled, method: MFA_METHODS.get(method.toLowerCase()) ?? humanize(method) }
+}
+
+const paymentMethodHero = (r: Reader, removed: boolean) => {
+  const method = r.take('payment_method_type')
+  return method ? { type: 'payment-method' as const, removed, method: paymentName(method) } : undefined
+}
+
+// ── Support, surveys and features ───────────────────────────────────────────
+
+// How heavy a ticket's priority is, on four steps, and the tone of the top two.
+const PRIORITIES = new Map<string, { level: number; tone: Tone }>([
+  ['low', { level: 1, tone: 'neutral' }],
+  ['normal', { level: 2, tone: 'neutral' }],
+  ['medium', { level: 2, tone: 'neutral' }],
+  ['high', { level: 3, tone: 'caution' }],
+  ['urgent', { level: 4, tone: 'negative' }],
+  ['critical', { level: 4, tone: 'negative' }],
+  ['p0', { level: 4, tone: 'negative' }],
+  ['p1', { level: 3, tone: 'caution' }],
+  ['p2', { level: 2, tone: 'neutral' }],
+  ['p3', { level: 1, tone: 'neutral' }],
+  ['p4', { level: 1, tone: 'neutral' }],
+])
+
+const ticketHero = (r: Reader) => {
+  const category = r.take('category')
+  const priority = r.take('priority')
+  if (!category && !priority) return undefined
+  const weight = priority ? PRIORITIES.get(priority.toLowerCase()) : undefined
+  return {
+    type: 'ticket' as const,
+    resolved: false,
+    category: category && humanize(category),
+    priority: priority && (/^p\d$/i.test(priority) ? priority.toUpperCase() : humanize(priority)),
+    level: weight?.level,
+    tone: weight?.tone,
+  }
+}
+
+const resolvedHero = (r: Reader) => {
+  const resolution = r.take('resolution')
+  return resolution ? { type: 'ticket' as const, resolved: true, resolution } : undefined
+}
+
+const supportChatHero = (r: Reader) => {
+  const topic = r.take('topic')
+  return topic ? { type: 'support-chat' as const, topic } : undefined
+}
+
+// A survey's id is chosen by whoever wrote the survey, so it names it, as a form's does.
+const surveyHero = (r: Reader, done: boolean) => {
+  const name = r.take('survey_id')
+  if (!name) return undefined
+  return { type: 'survey' as const, done, name, questions: done ? r.takeCount('question_count') : undefined }
+}
+
+const featureHero = (r: Reader) => {
+  const id = r.take('feature_id')
+  const named = r.take('feature_name')
+  const name = named ?? id
+  return name ? { type: 'feature' as const, name, id: named ? id : undefined } : undefined
 }
 
 // ── Properties card ─────────────────────────────────────────────────────────
@@ -627,8 +1069,88 @@ const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined
     case 'app_install':
     case 'app_update':
       return releaseHero(r)
+    case 'chat_reaction_added':
+      return reactionHero(r, false)
+    case 'chat_reaction_removed':
+      return reactionHero(r, true)
+    case 'chat_typing_started':
+      return typingHero(r, false)
+    case 'chat_typing_stopped':
+      return typingHero(r, true)
+    case 'chat_member_added':
+      return memberAddedHero(r)
+    case 'chat_member_removed':
+      return memberRemovedHero(r)
+    case 'chat_member_role_changed':
+      return roleChangedHero(r, 'chat')
+    case 'chat_member_muted':
+      return mutedHero(r)
+    case 'chat_call_started':
+      return callHero(r, 'started')
+    case 'chat_call_joined':
+      return callHero(r, 'joined')
+    case 'chat_call_left':
+      return callHero(r, 'left')
+    case 'chat_attachment_uploaded':
+      return attachmentHero(r, 'up')
+    case 'chat_attachment_downloaded':
+      return attachmentHero(r, 'down')
+    case 'file_uploaded':
+      return fileHero(r, 'up')
+    case 'file_downloaded':
+      return fileHero(r, 'down')
+    case 'export_started':
+      return exportHero(r, false)
+    case 'export_completed':
+      return exportHero(r, true)
+    case 'workspace_created':
+      return workspaceCreatedHero(r)
+    case 'workspace_joined':
+      return workspaceJoinedHero(r)
+    case 'workspace_deleted':
+      return workspaceDeletedHero(r)
+    case 'workspace_role_changed':
+      return roleChangedHero(r, 'workspace')
+    case 'workspace_settings_updated':
+      return settingHero(r)
+    case 'invite_sent':
+      return inviteHero(r, false)
+    case 'invite_accepted':
+      return inviteHero(r, true)
+    case 'integration_connected':
+      return integrationHero(r, true)
+    case 'integration_disconnected':
+      return integrationHero(r, false)
+    case 'api_key_created':
+      return apiKeyHero(r, false)
+    case 'api_key_revoked':
+      return apiKeyHero(r, true)
+    case 'mfa_enabled':
+      return mfaHero(r, true)
+    case 'mfa_disabled':
+      return mfaHero(r, false)
+    case 'payment_method_added':
+      return paymentMethodHero(r, false)
+    case 'payment_method_removed':
+      return paymentMethodHero(r, true)
+    case 'support_ticket_created':
+      return ticketHero(r)
+    case 'support_ticket_resolved':
+      return resolvedHero(r)
+    case 'support_chat_started':
+      return supportChatHero(r)
+    case 'survey_started':
+      return surveyHero(r, false)
+    case 'survey_completed':
+      return surveyHero(r, true)
+    case 'feature_used':
+      return featureHero(r)
   }
 
+  const message = MESSAGE_ACTIONS.get(kind)
+  if (message) return messageHero(r, message)
+  const conversation = CONVERSATION_ACTIONS.get(kind)
+  if (conversation) return conversationHero(r, conversation)
   const click = CLICK_VARIANTS.get(kind)
   if (click) return clickHero(r, click, autoProperties)
   const notification = NOTIFICATION_STATES.get(kind)

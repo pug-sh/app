@@ -1,18 +1,40 @@
 import {
+  AlertCircle,
+  Archive,
+  ArchiveRestore,
   ArrowDownWideNarrow,
   ArrowRight,
   ArrowUpDown,
   ArrowUpNarrowWide,
+  BellOff,
   Check,
+  CheckCheck,
   CreditCard,
   Download,
+  Headset,
   Heart,
   ListFilter,
+  LogIn,
+  LogOut,
+  type LucideIcon,
+  Minus,
+  MonitorOff,
+  MonitorUp,
   MousePointer2,
+  Pencil,
+  Phone,
+  PhoneOff,
+  Pin,
+  PinOff,
+  Plus,
   RefreshCw,
   Search,
+  Settings,
+  Shield,
   ShoppingCart,
+  Trash2,
   Undo2,
+  Video,
 } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
@@ -57,8 +79,24 @@ const Code = ({ children, className }: { children: ReactNode; className?: string
   <span className={cn('truncate font-mono text-xs text-muted-foreground', className)}>{children}</span>
 )
 
+// A note that may take a second line: beside a drawing the words get about 13rem.
+const LongNote = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <span className={cn('line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]', className)}>
+    {children}
+  </span>
+)
+
 const Figure = ({ children, className }: { children: ReactNode; className?: string }) => (
   <span className={cn('text-base leading-snug text-foreground tabular-nums', className)}>{children}</span>
+)
+
+// A value that changed, the old one muted.
+const Change = ({ from, to, className }: { from: string; to: string; className?: string }) => (
+  <span className={cn('flex items-center gap-1.5 text-sm', className)}>
+    <span className="truncate text-muted-foreground">{from}</span>
+    <ArrowRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+    <span className="truncate text-foreground">{to}</span>
+  </span>
 )
 
 // A drawing beside the words about it.
@@ -67,6 +105,33 @@ const Beside = ({ glyph, children }: { glyph: ReactNode; children: ReactNode }) 
     {glyph}
     <div className="flex min-w-0 flex-col gap-0.5">{children}</div>
   </div>
+)
+
+// An icon on a tinted tile: square for a thing, round for a control or a person.
+const IconTile = ({
+  icon: Icon,
+  color,
+  round,
+  strength = 16,
+}: {
+  icon: LucideIcon
+  color: string
+  round?: boolean
+  strength?: number
+}) => (
+  <span
+    className={cn('flex size-9 shrink-0 items-center justify-center', round ? 'rounded-full' : 'rounded-[10px]')}
+    style={{ background: tint(color, strength) }}
+  >
+    <Icon aria-hidden className="size-4" style={{ color }} />
+  </span>
+)
+
+// A badge on a drawing's corner, saying what happened to it. The drawing's wrapper is `relative`.
+const Mark = ({ icon: Icon, color }: { icon: LucideIcon; color: string }) => (
+  <span className="absolute -top-1.5 -right-1.5 flex size-[18px] items-center justify-center rounded-full bg-popover shadow-[0_0_0_1px_var(--border)]">
+    <Icon aria-hidden className="size-3" style={{ color }} />
+  </span>
 )
 
 // The shared look of the miniature drawings: a muted outline, at the strength of the card's own hairlines.
@@ -79,6 +144,15 @@ const svgProps = (width: number, height: number) => ({
 })
 const OUTLINE = { fill: 'none', stroke: 'currentColor', strokeOpacity: 0.35 }
 const SKELETON = { fill: 'currentColor', fillOpacity: 0.18 }
+
+// A sheet with its corner folded, for anything that is a document: an article, a file, an export.
+const Page = ({ children }: { children?: ReactNode }) => (
+  <svg {...svgProps(30, 38)}>
+    <path d="M.5 3.5a3 3 0 0 1 3-3h15l11 11v23a3 3 0 0 1-3 3h-23a3 3 0 0 1-3-3Z" {...OUTLINE} />
+    <path d="M18.5.5v8a3 3 0 0 0 3 3h8" {...OUTLINE} />
+    {children}
+  </svg>
+)
 
 // ── Pages and screens ───────────────────────────────────────────────────────
 
@@ -113,7 +187,7 @@ const PageHero = ({ hero }: Drawn<'page'>) => (
   </div>
 )
 
-const Phone = ({ accent }: { accent: string }) => (
+const PhoneOutline = ({ accent }: { accent: string }) => (
   <svg {...svgProps(26, 44)}>
     <rect x={0.5} y={0.5} width={25} height={43} rx={5} {...OUTLINE} />
     <rect x={10} y={3} width={6} height={1.5} rx={0.75} {...SKELETON} />
@@ -126,7 +200,7 @@ const Phone = ({ accent }: { accent: string }) => (
 )
 
 const ScreenHero = ({ hero, accent }: Drawn<'screen'>) => (
-  <Beside glyph={<Phone accent={accent} />}>
+  <Beside glyph={<PhoneOutline accent={accent} />}>
     <Title>{hero.name}</Title>
     {hero.detail && <Code>{hero.detail}</Code>}
   </Beside>
@@ -307,16 +381,7 @@ const ReceiptHero = ({ hero }: Drawn<'receipt'>) => (
 )
 
 const RefundHero = ({ hero }: Drawn<'refund'>) => (
-  <Beside
-    glyph={
-      <span
-        className="flex size-9 shrink-0 items-center justify-center rounded-full"
-        style={{ background: tint('var(--negative)', 12) }}
-      >
-        <Undo2 aria-hidden className="size-4 text-negative" />
-      </span>
-    }
-  >
+  <Beside glyph={<IconTile icon={Undo2} color="var(--negative)" round strength={12} />}>
     <Figure className="text-negative">
       {MINUS}
       {hero.total}
@@ -522,14 +587,12 @@ const SortHero = ({ hero, accent }: Drawn<'sort'>) => (
 )
 
 const Doc = ({ accent }: { accent: string }) => (
-  <svg {...svgProps(30, 38)}>
-    <path d="M.5 3.5a3 3 0 0 1 3-3h15l11 11v23a3 3 0 0 1-3 3h-23a3 3 0 0 1-3-3Z" {...OUTLINE} />
-    <path d="M18.5.5v8a3 3 0 0 0 3 3h8" {...OUTLINE} />
+  <Page>
     <rect x={5} y={15} width={14} height={2.5} rx={1.25} style={{ fill: accent }} fillOpacity={0.6} />
     {[20, 16, 19].map((width, i) => (
       <rect key={width} x={5} y={21 + i * 4.5} width={width} height={2} rx={1} {...SKELETON} />
     ))}
-  </svg>
+  </Page>
 )
 
 const ArticleHero = ({ hero, accent }: Drawn<'article'>) => (
@@ -937,32 +1000,16 @@ const FeedbackHero = ({ hero }: Drawn<'feedback'>) => (
 
 // ── Apps and billing ────────────────────────────────────────────────────────
 
-const ReleaseHero = ({ hero, accent }: Drawn<'release'>) => {
-  const Icon = hero.previous ? RefreshCw : Download
-  return (
-    <Beside
-      glyph={
-        <span
-          className="flex size-9 shrink-0 items-center justify-center rounded-[10px]"
-          style={{ background: tint(accent, 16) }}
-        >
-          <Icon aria-hidden className="size-4" style={{ color: accent }} />
-        </span>
-      }
-    >
-      {hero.previous ? (
-        <span className="flex items-center gap-1.5 text-sm tabular-nums">
-          <span className="text-muted-foreground">{hero.previous}</span>
-          <ArrowRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="text-foreground">{hero.version ?? 'new'}</span>
-        </span>
-      ) : (
-        <Title className="tabular-nums">Version {hero.version}</Title>
-      )}
-      <Note>{hero.source ? `From ${hero.source}` : hero.previous ? 'Updated' : 'Installed'}</Note>
-    </Beside>
-  )
-}
+const ReleaseHero = ({ hero, accent }: Drawn<'release'>) => (
+  <Beside glyph={<IconTile icon={hero.previous ? RefreshCw : Download} color={accent} />}>
+    {hero.previous ? (
+      <Change from={hero.previous} to={hero.version ?? 'new'} className="tabular-nums" />
+    ) : (
+      <Title className="tabular-nums">Version {hero.version}</Title>
+    )}
+    <Note>{hero.source ? `From ${hero.source}` : hero.previous ? 'Updated' : 'Installed'}</Note>
+  </Beside>
+)
 
 // A card for anything billed: the plan on its face, the state in its tone.
 const PlanCard = ({ accent, tone }: { accent: string; tone: Tone }) => (
@@ -992,12 +1039,8 @@ const PlanCard = ({ accent, tone }: { accent: string; tone: Tone }) => (
 
 const BillingHero = ({ hero, accent }: Drawn<'billing'>) => (
   <Beside glyph={<PlanCard accent={accent} tone={hero.tone} />}>
-    {hero.previous ? (
-      <span className="flex items-center gap-1.5 text-sm">
-        <span className="truncate text-muted-foreground">{hero.previous}</span>
-        <ArrowRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="truncate text-foreground">{hero.plan}</span>
-      </span>
+    {hero.previous && hero.plan ? (
+      <Change from={hero.previous} to={hero.plan} />
     ) : (
       hero.plan && <Title>{hero.plan}</Title>
     )}
@@ -1005,6 +1048,847 @@ const BillingHero = ({ hero, accent }: Drawn<'billing'>) => (
       (hero.plan ? <Note className="text-foreground tabular-nums">{hero.money}</Note> : <Figure>{hero.money}</Figure>)}
     <Note className={TONE_TEXT[hero.tone]}>{hero.reason ? `${hero.state}: ${hero.reason}` : hero.state}</Note>
   </Beside>
+)
+
+// ── Chat ────────────────────────────────────────────────────────────────────
+
+type MessageHeroData = HeroOf<'message'>
+
+const BUBBLE_GREY = tint('var(--muted-foreground)', 16)
+
+// What a message held, drawn inside its bubble.
+const BubbleContent = ({ shape }: { shape?: MessageHeroData['shape'] }) => {
+  switch (shape) {
+    case 'image':
+      return (
+        <g fill="currentColor" fillOpacity={0.4}>
+          <path d="M8 20l6.5-7.5 4.5 4.5 3-3 6 6Z" />
+          <circle cx={25} cy={8.5} r={2.25} />
+        </g>
+      )
+    case 'video':
+      return <path d="M16.5 7.5v11l9-5.5Z" fill="currentColor" fillOpacity={0.45} />
+    case 'audio':
+      return (
+        <g fill="currentColor" fillOpacity={0.4}>
+          {[4, 9, 13, 7, 11, 5, 9, 4].map((height, i) => (
+            <rect key={`${i}-${height}`} x={7 + i * 3.5} y={13 - height / 2} width={2} height={height} rx={1} />
+          ))}
+        </g>
+      )
+    case 'file':
+      return (
+        <>
+          <path d="M7.5 6.5h6l3 3v10h-9Z" {...OUTLINE} strokeOpacity={0.55} />
+          <rect x={20} y={10} width={13} height={2} rx={1} fill="currentColor" fillOpacity={0.4} />
+          <rect x={20} y={14.5} width={8} height={2} rx={1} {...SKELETON} />
+        </>
+      )
+    default:
+      return (
+        <g fill="currentColor" fillOpacity={0.4}>
+          <rect x={7} y={8.5} width={24} height={2.5} rx={1.25} />
+          <rect x={7} y={14.5} width={16} height={2.5} rx={1.25} />
+        </g>
+      )
+  }
+}
+
+// One message in its bubble: someone else's on the left, the person's own on the right, tail at the bottom. A system
+// message is a pill in the middle, and a deleted one only its dashed outline.
+const Bubble = ({
+  own,
+  fill,
+  shape,
+  deleted,
+}: {
+  own: boolean
+  fill: string
+  shape?: MessageHeroData['shape']
+  deleted?: boolean
+}) => {
+  const left = own ? 0 : 4
+  if (deleted) {
+    return (
+      <svg {...svgProps(44, 30)}>
+        <rect x={left + 0.5} y={0.5} width={39} height={25} rx={7.5} {...OUTLINE} strokeDasharray="3 2" />
+      </svg>
+    )
+  }
+  if (shape === 'system') {
+    return (
+      <svg {...svgProps(44, 30)}>
+        <rect x={2} y={8} width={40} height={14} rx={7} style={{ fill }} />
+        <rect x={11} y={14} width={22} height={2} rx={1} fill="currentColor" fillOpacity={0.4} />
+      </svg>
+    )
+  }
+  return (
+    <svg {...svgProps(44, 30)}>
+      <g style={{ fill }}>
+        <rect x={left} y={0} width={40} height={26} rx={8} />
+        <path d={own ? 'M30 26c6 0 10 1.5 14 4-2.5-3-4-6.5-4-13Z' : 'M14 26c-6 0-10 1.5-14 4 2.5-3 4-6.5 4-13Z'} />
+      </g>
+      <g transform={own ? undefined : 'translate(4 0)'}>
+        <BubbleContent shape={shape} />
+      </g>
+    </svg>
+  )
+}
+
+const MESSAGE_VERBS = {
+  sent: 'Sent',
+  received: 'Received',
+  failed: "Couldn't send",
+  read: 'Read',
+  deleted: 'Deleted',
+  edited: 'Edited',
+  pinned: 'Pinned',
+  unpinned: 'Unpinned',
+}
+
+// The mark a chat app puts on a message for what happened to it.
+const MESSAGE_MARKS: Partial<Record<MessageHeroData['action'], LucideIcon>> = {
+  sent: Check,
+  read: CheckCheck,
+  failed: AlertCircle,
+  deleted: Trash2,
+  edited: Pencil,
+  pinned: Pin,
+  unpinned: PinOff,
+}
+
+const THREAD_PHRASES = { start: 'starting a thread', reply: 'replying in a thread' }
+
+// Where a message went, and where it sat in its thread.
+const whereLine = (place?: string, thread?: MessageHeroData['thread']) => {
+  if (thread === 'in') return place ? `In a thread in ${place}` : 'In a thread'
+  const line = [place && `in ${place}`, thread && THREAD_PHRASES[thread]].filter(Boolean).join(', ')
+  return line.charAt(0).toUpperCase() + line.slice(1)
+}
+
+const messageFill = (action: MessageHeroData['action'], accent: string) => {
+  if (action === 'received') return BUBBLE_GREY
+  if (action === 'failed') return tint('var(--negative)', 14)
+  return tint(accent, 22)
+}
+
+const markColor = (action: MessageHeroData['action'], accent: string) => {
+  if (action === 'failed') return 'var(--negative)'
+  if (action === 'deleted' || action === 'unpinned') return 'var(--muted-foreground)'
+  return accent
+}
+
+const MessageHero = ({ hero, accent }: Drawn<'message'>) => {
+  const mark = MESSAGE_MARKS[hero.action]
+  const where = whereLine(hero.place, hero.thread)
+  const counts = [
+    hero.characters !== undefined && plural(hero.characters, 'character', 'characters'),
+    hero.attachments !== undefined && plural(hero.attachments, 'attachment', 'attachments'),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <Beside
+      glyph={
+        <span className="relative flex shrink-0">
+          <Bubble
+            own={hero.action !== 'received'}
+            fill={messageFill(hero.action, accent)}
+            shape={hero.shape}
+            deleted={hero.action === 'deleted'}
+          />
+          {mark && <Mark icon={mark} color={markColor(hero.action, accent)} />}
+        </span>
+      }
+    >
+      <Title>{`${MESSAGE_VERBS[hero.action]} ${hero.noun ?? 'a message'}`}</Title>
+      {where && <LongNote>{where}</LongNote>}
+      {counts && <Note className="tabular-nums">{counts}</Note>}
+      {hero.reason && <Note className={cn(hero.action === 'failed' && 'text-negative')}>{hero.reason}</Note>}
+    </Beside>
+  )
+}
+
+// A reaction under the message it was left on, as chat apps show it: tinted while it stands, dashed and struck
+// through once removed.
+const ReactionHero = ({ hero, accent }: Drawn<'reaction'>) => (
+  <Beside
+    glyph={
+      <span className="flex shrink-0 flex-col items-start">
+        <Bubble own={false} fill={BUBBLE_GREY} />
+        <span
+          className={cn(
+            '-mt-2.5 ml-3 max-w-[7rem] truncate rounded-full border px-2 text-sm leading-6 text-foreground',
+            hero.removed && 'border-dashed text-muted-foreground line-through',
+          )}
+          style={
+            hero.removed
+              ? { borderColor: 'var(--muted-foreground)', background: 'var(--popover)' }
+              : { borderColor: accent, background: tint(accent, 14) }
+          }
+        >
+          {hero.reaction}
+        </span>
+      </span>
+    }
+  >
+    <Title>{hero.removed ? 'Removed the reaction' : 'Reacted to a message'}</Title>
+  </Beside>
+)
+
+// The bubble chat apps show while someone types: its dots lit while they type, grey once they stop.
+const TypingBubble = ({ stopped, accent }: { stopped: boolean; accent: string }) => (
+  <svg {...svgProps(40, 30)}>
+    <g style={{ fill: BUBBLE_GREY }}>
+      <circle cx={2.5} cy={27.5} r={2} />
+      <circle cx={8} cy={22.5} r={3} />
+      <rect x={6} y={0} width={34} height={22} rx={11} />
+    </g>
+    {[15, 23, 31].map((cx, i) => (
+      <circle
+        key={cx}
+        cx={cx}
+        cy={11}
+        r={2.75}
+        style={{ fill: stopped ? 'currentColor' : accent }}
+        fillOpacity={stopped ? 0.3 : 1 - i * 0.3}
+      />
+    ))}
+  </svg>
+)
+
+const TypingHero = ({ hero, accent }: Drawn<'typing'>) => (
+  <Beside glyph={<TypingBubble stopped={hero.stopped} accent={accent} />}>
+    <Title>{hero.stopped ? 'Stopped typing' : 'Started typing'}</Title>
+    <Note>In {hero.place}</Note>
+  </Beside>
+)
+
+// A person, as an avatar draws one: head and shoulders in a circle, ringed in the card's colour so a stack of them
+// stays apart.
+const Person = ({ cx, cy, r, fill }: { cx: number; cy: number; r: number; fill: string }) => (
+  <g>
+    <circle cx={cx} cy={cy} r={r + 1.25} fill="var(--popover)" />
+    <circle cx={cx} cy={cy} r={r} style={{ fill }} />
+    <g fill="currentColor" fillOpacity={0.55}>
+      <circle cx={cx} cy={cy - r * 0.25} r={r * 0.34} />
+      <path d={`M${cx - r * 0.56} ${cy + r * 0.75}a${r * 0.56} ${r * 0.56} 0 0 1 ${r * 1.12} 0Z`} />
+    </g>
+  </g>
+)
+
+const AVATAR_R = 10
+const AVATAR_STEP = 13
+
+// The people in a conversation as an avatar stack, one each up to three, so a mark on the corner clears the last
+// face. With no count, two: people talking.
+const Avatars = ({ count, accent }: { count?: number; accent: string }) => {
+  const drawn = Math.min(Math.max(count ?? 2, 1), 3)
+  const size = AVATAR_R * 2 + 3
+  return (
+    <svg {...svgProps(size + (drawn - 1) * AVATAR_STEP, size)}>
+      {Array.from({ length: drawn }, (_, i) => (
+        <Person
+          key={i}
+          cx={AVATAR_R + 1.5 + i * AVATAR_STEP}
+          cy={AVATAR_R + 1.5}
+          r={AVATAR_R}
+          fill={i === 0 ? tint(accent, 30) : BUBBLE_GREY}
+        />
+      ))}
+    </svg>
+  )
+}
+
+const CONVERSATION_MARKS = {
+  created: Plus,
+  joined: LogIn,
+  left: LogOut,
+  deleted: Trash2,
+  archived: Archive,
+  unarchived: ArchiveRestore,
+}
+
+const CONVERSATION_VERBS = {
+  created: 'Created',
+  joined: 'Joined',
+  left: 'Left',
+  deleted: 'Deleted',
+  archived: 'Archived',
+  unarchived: 'Unarchived',
+}
+
+const ConversationHero = ({ hero, accent }: Drawn<'conversation'>) => (
+  <Beside
+    glyph={
+      <span className="relative flex shrink-0">
+        <Avatars count={hero.people} accent={accent} />
+        <Mark icon={CONVERSATION_MARKS[hero.action]} color={accent} />
+      </span>
+    }
+  >
+    <Title>{`${CONVERSATION_VERBS[hero.action]} ${hero.place ?? 'a conversation'}`}</Title>
+    {hero.people !== undefined && <Note className="tabular-nums">{plural(hero.people, 'person', 'people')}</Note>}
+    {hero.reason && <Note>{hero.reason}</Note>}
+  </Beside>
+)
+
+const MEMBER_MARKS = { added: Plus, removed: Minus, role: Shield, muted: BellOff }
+
+// What happened to a member, in words: the role change is drawn as one.
+const MemberWords = ({ hero }: { hero: HeroOf<'member'> }) => {
+  const where = hero.scope === 'chat' ? 'the chat' : 'the workspace'
+  switch (hero.change) {
+    case 'added':
+      return (
+        <>
+          <Title>Added to {where}</Title>
+          {hero.role && <Note>As {hero.role}</Note>}
+        </>
+      )
+    case 'removed':
+      return (
+        <>
+          <Title>Removed from {where}</Title>
+          {hero.reason && <Note>{hero.reason}</Note>}
+        </>
+      )
+    case 'role':
+      return (
+        <>
+          {hero.previous && hero.role ? <Change from={hero.previous} to={hero.role} /> : <Title>Now {hero.role}</Title>}
+          <Note>{`In ${where}`}</Note>
+        </>
+      )
+    case 'muted':
+      return (
+        <>
+          <Title>{hero.until ? `Muted for ${hero.until}` : 'Muted indefinitely'}</Title>
+          <Note>{`In ${where}`}</Note>
+        </>
+      )
+  }
+}
+
+const MemberHero = ({ hero, accent }: Drawn<'member'>) => (
+  <Beside
+    glyph={
+      <span className="relative flex shrink-0">
+        <svg {...svgProps(30, 30)}>
+          <Person cx={15} cy={15} r={13} fill={tint(accent, 30)} />
+        </svg>
+        <Mark icon={MEMBER_MARKS[hero.change]} color={accent} />
+      </span>
+    }
+  >
+    <MemberWords hero={hero} />
+  </Beside>
+)
+
+const CALL_NAMES = { audio: 'Audio call', video: 'Video call', screen: 'Screen share' }
+const CALL_ICONS = { audio: Phone, video: Video, screen: MonitorUp }
+
+const callLine = (hero: HeroOf<'call'>) => {
+  if (hero.action === 'started') return 'Started'
+  if (hero.action === 'joined') return 'Joined'
+  return hero.duration ? `Left after ${hero.duration}` : 'Left'
+}
+
+// A call by its own button: the one that starts or joins it, or the red one that hangs up.
+const CallHero = ({ hero, accent }: Drawn<'call'>) => {
+  const left = hero.action === 'left'
+  const hangUp = hero.medium === 'screen' ? MonitorOff : PhoneOff
+  return (
+    <Beside
+      glyph={
+        left ? (
+          <IconTile icon={hangUp} color="var(--negative)" round strength={12} />
+        ) : (
+          <IconTile icon={CALL_ICONS[hero.medium ?? 'audio']} color={accent} round />
+        )
+      }
+    >
+      <Title>{hero.label ?? (hero.medium ? CALL_NAMES[hero.medium] : 'Call')}</Title>
+      <Note className="tabular-nums">{callLine(hero)}</Note>
+    </Beside>
+  )
+}
+
+// ── Files and exports ───────────────────────────────────────────────────────
+
+// The longest format that fits on a file's label; a longer one says itself in the line beside.
+const FORMAT_LABEL_MAX = 6
+
+// A file as a file manager draws one: the page with its format on a label, and an arrow for the way it went.
+const FileGlyph = ({ up, format, accent }: { up: boolean; format?: string; accent: string }) => (
+  <span className="relative flex shrink-0">
+    <Page>
+      <path
+        d={up ? 'M13 20V10m-4 4 4-4 4 4' : 'M13 10v10m-4-4 4 4 4-4'}
+        fill="none"
+        style={{ stroke: accent }}
+        strokeWidth={1.75}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Page>
+    {format && (
+      <span
+        className="absolute bottom-0 -left-2 rounded-[4px] px-1 text-xs leading-4 font-medium text-foreground"
+        style={{ background: tint(accent, 24) }}
+      >
+        {format}
+      </span>
+    )}
+  </span>
+)
+
+const FileHero = ({ hero, accent }: Drawn<'file'>) => {
+  const label = hero.format && hero.format.length <= FORMAT_LABEL_MAX ? hero.format : undefined
+  const line = [hero.direction === 'up' ? 'Uploaded' : 'Downloaded', !label && hero.format, hero.size]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <Beside glyph={<FileGlyph up={hero.direction === 'up'} format={label} accent={accent} />}>
+      {(hero.name || hero.attachment) && <Title>{hero.name ?? 'Chat attachment'}</Title>}
+      <Note className="tabular-nums">{line}</Note>
+    </Beside>
+  )
+}
+
+// An export as the file it is becoming: its bar part-way while it was being made, full once it was done.
+const ExportHero = ({ hero, accent }: Drawn<'export'>) => (
+  <Beside
+    glyph={
+      <Page>
+        {[14, 18, 11].map((width, i) => (
+          <rect key={width} x={5} y={14 + i * 4.5} width={width} height={2} rx={1} {...SKELETON} />
+        ))}
+        <rect x={5} y={30} width={20} height={3} rx={1.5} fill="currentColor" fillOpacity={0.15} />
+        <rect x={5} y={30} width={hero.done ? 20 : 8} height={3} rx={1.5} style={{ fill: accent }} />
+      </Page>
+    }
+  >
+    <Title>{hero.name ?? 'Export'}</Title>
+    <Note className="tabular-nums">{hero.done ? ['Finished', hero.size].filter(Boolean).join(' · ') : 'Started'}</Note>
+  </Beside>
+)
+
+// ── Workspaces and access ───────────────────────────────────────────────────
+
+// A workspace's initials, as a workspace switcher shows them: the first letter of its first two words.
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .map(word => word.match(/[\p{L}\p{N}]/u)?.[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
+
+const WORKSPACE_ICONS = { created: Plus, joined: LogIn, deleted: Trash2, setting: Settings }
+
+const WorkspaceTile = ({ hero, accent }: Drawn<'workspace'>) => {
+  const initials = hero.name && initialsOf(hero.name)
+  if (!initials) return <IconTile icon={WORKSPACE_ICONS[hero.action]} color={accent} />
+  return (
+    <span
+      className="flex size-9 shrink-0 items-center justify-center rounded-[10px] text-sm font-medium text-foreground"
+      style={{ background: tint(accent, 24) }}
+    >
+      {initials}
+    </span>
+  )
+}
+
+const WorkspaceWords = ({ hero }: { hero: HeroOf<'workspace'> }) => {
+  switch (hero.action) {
+    case 'created':
+      return (
+        <>
+          {hero.name && <Title>{hero.name}</Title>}
+          <Note>Created</Note>
+        </>
+      )
+    case 'joined':
+      return (
+        <>
+          <Title>Joined the workspace</Title>
+          {hero.role && <Note>As {hero.role}</Note>}
+        </>
+      )
+    case 'deleted':
+      return (
+        <>
+          <Title>Deleted the workspace</Title>
+          {hero.reason && <Note>{hero.reason}</Note>}
+        </>
+      )
+    case 'setting':
+      return (
+        <>
+          {hero.setting && <Title>{hero.setting}</Title>}
+          <Note>Setting changed</Note>
+        </>
+      )
+  }
+}
+
+const WorkspaceHero = ({ hero, accent }: Drawn<'workspace'>) => (
+  <Beside glyph={<WorkspaceTile hero={hero} accent={accent} />}>
+    <WorkspaceWords hero={hero} />
+  </Beside>
+)
+
+// An invitation as its envelope: sealed when sent, open with the card out once accepted.
+const Envelope = ({ open, accent }: { open: boolean; accent: string }) => (
+  <svg {...svgProps(40, 32)}>
+    {open ? (
+      <>
+        <path d="M.5 12.5 20 2l19.5 10.5" {...OUTLINE} />
+        <rect
+          x={6.5}
+          y={5.5}
+          width={27}
+          height={17}
+          rx={2}
+          fill="var(--popover)"
+          stroke="currentColor"
+          strokeOpacity={0.35}
+        />
+        <path
+          d="M15 13.5l3.5 3.5 7-7.5"
+          fill="none"
+          style={{ stroke: accent }}
+          strokeWidth={1.75}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M.5 12.5 20 24l19.5-11.5v16a3 3 0 0 1-3 3h-33a3 3 0 0 1-3-3Z"
+          fill="var(--popover)"
+          stroke="currentColor"
+          strokeOpacity={0.35}
+          strokeLinejoin="round"
+        />
+      </>
+    ) : (
+      <>
+        <rect x={0.5} y={6.5} width={39} height={25} rx={3} {...OUTLINE} />
+        <path d="M1.5 8 20 20.5 38.5 8" fill="none" style={{ stroke: accent }} strokeWidth={1.25} />
+        <circle cx={20} cy={20.5} r={2.75} style={{ fill: accent }} />
+      </>
+    )}
+  </svg>
+)
+
+const inviteLine = (hero: HeroOf<'invite'>) => {
+  if (hero.accepted) return hero.role ? `Joined as ${hero.role}` : 'Accepted'
+  return hero.role ? `Invited as ${hero.role}` : 'Invited'
+}
+
+const InviteHero = ({ hero, accent }: Drawn<'invite'>) => (
+  <Beside glyph={<Envelope open={hero.accepted} accent={accent} />}>
+    {hero.email && <Title>{hero.email}</Title>}
+    <Note>{inviteLine(hero)}</Note>
+  </Beside>
+)
+
+// The customer's app and the one connected to it, with the link between them: whole while connected, broken once
+// disconnected. The connected app is drawn by its initial; its own logo would be a request to someone else's host.
+const IntegrationGlyph = ({ name, connected, accent }: { name: string; connected: boolean; accent: string }) => (
+  <span className="flex shrink-0 items-center" aria-hidden>
+    <svg {...svgProps(24, 24)}>
+      <rect x={0.5} y={0.5} width={23} height={23} rx={5.5} {...OUTLINE} />
+      <rect x={5} y={8} width={12} height={2} rx={1} fill="currentColor" fillOpacity={0.4} />
+      <rect x={5} y={13} width={8} height={2} rx={1} {...SKELETON} />
+    </svg>
+    <svg {...svgProps(14, 24)}>
+      {connected ? (
+        <line x1={0} x2={14} y1={12} y2={12} style={{ stroke: accent }} strokeWidth={1.5} />
+      ) : (
+        <path
+          d="M1 12h3.5M9.5 12H13"
+          stroke="currentColor"
+          strokeOpacity={0.45}
+          strokeWidth={1.5}
+          strokeLinecap="round"
+        />
+      )}
+    </svg>
+    <span
+      className={cn(
+        'flex size-6 items-center justify-center rounded-md text-xs font-medium',
+        connected ? 'text-foreground' : 'text-muted-foreground',
+      )}
+      style={{ background: connected ? tint(accent, 24) : BUBBLE_GREY }}
+    >
+      {name.match(/[\p{L}\p{N}]/u)?.[0]?.toUpperCase()}
+    </span>
+  </span>
+)
+
+const IntegrationHero = ({ hero, accent }: Drawn<'integration'>) => (
+  <Beside glyph={<IntegrationGlyph name={hero.name} connected={hero.connected} accent={accent} />}>
+    <Title>{hero.name}</Title>
+    <LongNote>{hero.connected ? 'Connected' : hero.reason ? `Disconnected: ${hero.reason}` : 'Disconnected'}</LongNote>
+  </Beside>
+)
+
+// A key: whole when made, struck through once revoked.
+const KeyGlyph = ({ revoked, accent }: { revoked: boolean; accent: string }) => {
+  const ink = revoked ? 'currentColor' : accent
+  return (
+    <svg {...svgProps(36, 24)}>
+      <g
+        fill="none"
+        style={{ stroke: ink }}
+        strokeOpacity={revoked ? 0.45 : 1}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <circle cx={8} cy={12} r={6.5} />
+        <path d="M14.5 12H34M28 12v5M32.5 12v3.5" />
+      </g>
+      <circle cx={8} cy={12} r={2} style={{ fill: ink }} fillOpacity={revoked ? 0.3 : 0.5} />
+      {revoked && <line x1={4} x2={32} y1={22} y2={2} stroke="currentColor" strokeOpacity={0.7} strokeWidth={1.5} />}
+    </svg>
+  )
+}
+
+const ApiKeyHero = ({ hero, accent }: Drawn<'api-key'>) => (
+  <Beside glyph={<KeyGlyph revoked={hero.revoked} accent={accent} />}>
+    <Title>{hero.name ?? 'API key'}</Title>
+    {hero.revoked ? (
+      <Note>{hero.reason ? `Revoked: ${hero.reason}` : 'Revoked'}</Note>
+    ) : (
+      <span className="flex items-center gap-1.5">
+        <Note>Created</Note>
+        {hero.scope && (
+          <Badge variant="outline" className="text-muted-foreground">
+            {hero.scope}
+          </Badge>
+        )}
+      </span>
+    )}
+  </Beside>
+)
+
+// A shield: whole with a tick while two-step sign-in is on, dashed and struck through once it's off.
+const ShieldGlyph = ({ on, accent }: { on: boolean; accent: string }) => (
+  <svg {...svgProps(30, 34)}>
+    <path
+      d="M15 1.5 27.5 6v9c0 8-5.3 14.4-12.5 17.5C7.8 29.4 2.5 23 2.5 15V6Z"
+      style={on ? { fill: tint(accent, 14), stroke: accent } : { stroke: 'var(--caution)' }}
+      fill={on ? undefined : 'none'}
+      strokeDasharray={on ? undefined : '3 2'}
+      strokeWidth={1.25}
+      strokeLinejoin="round"
+    />
+    {on ? (
+      <path
+        d="M10 16.5l3.5 3.5 7-7.5"
+        fill="none"
+        style={{ stroke: accent }}
+        strokeWidth={1.75}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    ) : (
+      <path d="M9 23 21 9" style={{ stroke: 'var(--caution)' }} strokeWidth={1.5} strokeLinecap="round" />
+    )}
+  </svg>
+)
+
+const MfaHero = ({ hero, accent }: Drawn<'mfa'>) => (
+  <Beside glyph={<ShieldGlyph on={hero.enabled} accent={accent} />}>
+    <Title>{hero.method}</Title>
+    <Note className={hero.enabled ? undefined : 'text-caution'}>
+      {hero.enabled ? 'Two-step sign-in turned on' : 'Two-step sign-in turned off'}
+    </Note>
+  </Beside>
+)
+
+// A bank card, its chip lit while it's on file, dashed once removed.
+const BankCard = ({ removed, accent }: { removed: boolean; accent: string }) => (
+  <svg {...svgProps(40, 28)}>
+    <rect
+      x={0.5}
+      y={0.5}
+      width={39}
+      height={27}
+      rx={4}
+      style={removed ? undefined : { fill: tint(accent, 10) }}
+      fill={removed ? 'none' : undefined}
+      stroke="currentColor"
+      strokeOpacity={0.35}
+      strokeDasharray={removed ? '3 2' : undefined}
+    />
+    <rect
+      x={5}
+      y={7}
+      width={8}
+      height={6}
+      rx={1.5}
+      style={{ fill: removed ? 'currentColor' : accent }}
+      fillOpacity={removed ? 0.2 : 0.6}
+    />
+    {[5, 13.5, 22, 30.5].map(x => (
+      <rect key={x} x={x} y={19} width={5.5} height={2} rx={1} {...SKELETON} />
+    ))}
+  </svg>
+)
+
+const PaymentMethodHero = ({ hero, accent }: Drawn<'payment-method'>) => (
+  <Beside glyph={<BankCard removed={hero.removed} accent={accent} />}>
+    <Title>{hero.method}</Title>
+    <Note>{hero.removed ? 'Removed' : 'Added'}</Note>
+  </Beside>
+)
+
+// ── Support, surveys and features ───────────────────────────────────────────
+
+// A ticket as the stub it's named after, notched and perforated: lines of text while open, a tick once resolved.
+const TicketGlyph = ({ resolved, accent }: { resolved: boolean; accent: string }) => {
+  const color = resolved ? 'var(--positive)' : accent
+  return (
+    <svg {...svgProps(40, 28)}>
+      <path
+        d="M3.5 .5h33a3 3 0 0 1 3 3v6a4.5 4.5 0 0 0 0 9v6a3 3 0 0 1-3 3h-33a3 3 0 0 1-3-3v-6a4.5 4.5 0 0 0 0-9v-6a3 3 0 0 1 3-3Z"
+        style={{ fill: tint(color, 12) }}
+        stroke="currentColor"
+        strokeOpacity={0.35}
+      />
+      <line x1={29.5} x2={29.5} y1={4} y2={24} stroke="currentColor" strokeOpacity={0.3} strokeDasharray="2 2" />
+      {resolved ? (
+        <path
+          d="M10 14l4 4 8-8.5"
+          fill="none"
+          style={{ stroke: color }}
+          strokeWidth={1.75}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : (
+        <>
+          <rect x={7} y={9} width={16} height={2.5} rx={1.25} style={{ fill: color }} fillOpacity={0.6} />
+          <rect x={7} y={15} width={11} height={2} rx={1} {...SKELETON} />
+        </>
+      )}
+    </svg>
+  )
+}
+
+// Priority as signal bars, the way issue trackers draw it: as many lit as it is urgent, in its tone.
+const PriorityBars = ({ level, tone }: { level: number; tone: Tone }) => (
+  <svg {...svgProps(13, 12)}>
+    {[3, 5.5, 8, 10.5].map((height, i) => (
+      <rect
+        key={height}
+        x={i * 3.5}
+        y={12 - height}
+        width={2.25}
+        height={height}
+        rx={0.75}
+        style={{ fill: i < level ? TONE_COLOR[tone] : 'currentColor' }}
+        fillOpacity={i < level ? 0.9 : 0.2}
+      />
+    ))}
+  </svg>
+)
+
+const TicketHero = ({ hero, accent }: Drawn<'ticket'>) => {
+  const tone = hero.tone ?? 'neutral'
+  return (
+    <Beside glyph={<TicketGlyph resolved={hero.resolved} accent={accent} />}>
+      {hero.resolved ? (
+        <>
+          {hero.resolution && <Title>{hero.resolution}</Title>}
+          <Note className="text-positive">Resolved</Note>
+        </>
+      ) : (
+        <>
+          <Title>{hero.category ?? 'Support ticket'}</Title>
+          {hero.priority && (
+            <span className={cn('flex items-center gap-1.5 text-xs', TONE_TEXT[tone])}>
+              {hero.level !== undefined && <PriorityBars level={hero.level} tone={tone} />}
+              <span className="truncate">{`${hero.priority} priority`}</span>
+            </span>
+          )}
+        </>
+      )}
+    </Beside>
+  )
+}
+
+// Support's headset beside the topic the chat was opened about, as a call is drawn.
+const SupportChatHero = ({ hero, accent }: Drawn<'support-chat'>) => (
+  <Beside glyph={<IconTile icon={Headset} color={accent} round />}>
+    <Title>{hero.topic}</Title>
+    <Note>Started a chat with support</Note>
+  </Beside>
+)
+
+// A questionnaire with a choice on each question: the first in focus once begun, every one filled once complete.
+const Questionnaire = ({ done, questions, accent }: { done: boolean; questions?: number; accent: string }) => {
+  const rows = Math.min(Math.max(questions ?? 4, 1), 5)
+  return (
+    <svg {...svgProps(30, 38)}>
+      <rect x={0.5} y={0.5} width={29} height={37} rx={3} {...OUTLINE} />
+      {Array.from({ length: rows }, (_, i) => {
+        const y = 6 + i * 6.5
+        const focused = !done && i === 0
+        return (
+          <g key={y}>
+            <circle
+              cx={7}
+              cy={y + 1}
+              r={2.25}
+              style={done ? { fill: accent } : { stroke: focused ? accent : 'currentColor' }}
+              fill={done ? undefined : 'none'}
+              strokeOpacity={focused ? 1 : 0.45}
+            />
+            <rect x={12} y={y} width={i % 2 ? 10 : 13} height={2} rx={1} {...SKELETON} />
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+const surveyLine = (hero: HeroOf<'survey'>) => {
+  if (!hero.done) return 'Started'
+  return hero.questions === undefined ? 'Completed' : `Answered ${plural(hero.questions, 'question', 'questions')}`
+}
+
+// A survey is known only by its id.
+const SurveyHero = ({ hero, accent }: Drawn<'survey'>) => (
+  <Beside glyph={<Questionnaire done={hero.done} questions={hero.questions} accent={accent} />}>
+    <Title className="font-mono">{hero.name}</Title>
+    <Note className="tabular-nums">{surveyLine(hero)}</Note>
+  </Beside>
+)
+
+// A feature as the control it is used through, pressed.
+const FeatureHero = ({ hero, accent }: Drawn<'feature'>) => (
+  <div className="flex flex-col gap-2">
+    <span className="relative mr-2 mb-1 flex max-w-full self-start">
+      <span
+        className="truncate rounded-md border px-2.5 py-1 text-sm text-foreground"
+        style={{ background: tint(accent, 12), borderColor: tint(accent, 45) }}
+      >
+        {hero.name}
+      </span>
+      <MousePointer2
+        aria-hidden
+        className="absolute -right-2 -bottom-2 size-4"
+        style={{ color: accent, fill: accent }}
+      />
+    </span>
+    {hero.id && <Code>{hero.id}</Code>}
+  </div>
 )
 
 // ── Hero ────────────────────────────────────────────────────────────────────
@@ -1063,5 +1947,41 @@ export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
       return <ReleaseHero hero={hero} accent={accent} />
     case 'billing':
       return <BillingHero hero={hero} accent={accent} />
+    case 'message':
+      return <MessageHero hero={hero} accent={accent} />
+    case 'reaction':
+      return <ReactionHero hero={hero} accent={accent} />
+    case 'typing':
+      return <TypingHero hero={hero} accent={accent} />
+    case 'conversation':
+      return <ConversationHero hero={hero} accent={accent} />
+    case 'member':
+      return <MemberHero hero={hero} accent={accent} />
+    case 'call':
+      return <CallHero hero={hero} accent={accent} />
+    case 'file':
+      return <FileHero hero={hero} accent={accent} />
+    case 'export':
+      return <ExportHero hero={hero} accent={accent} />
+    case 'workspace':
+      return <WorkspaceHero hero={hero} accent={accent} />
+    case 'invite':
+      return <InviteHero hero={hero} accent={accent} />
+    case 'integration':
+      return <IntegrationHero hero={hero} accent={accent} />
+    case 'api-key':
+      return <ApiKeyHero hero={hero} accent={accent} />
+    case 'mfa':
+      return <MfaHero hero={hero} accent={accent} />
+    case 'payment-method':
+      return <PaymentMethodHero hero={hero} accent={accent} />
+    case 'ticket':
+      return <TicketHero hero={hero} accent={accent} />
+    case 'support-chat':
+      return <SupportChatHero hero={hero} accent={accent} />
+    case 'survey':
+      return <SurveyHero hero={hero} accent={accent} />
+    case 'feature':
+      return <FeatureHero hero={hero} accent={accent} />
   }
 }

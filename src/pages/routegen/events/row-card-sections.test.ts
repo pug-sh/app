@@ -34,17 +34,20 @@ const WEB_PAGE_VIEW = {
   $postalCode: '560001',
 }
 
+// A click is drawn where it landed, so one sent without its coordinates draws nothing: its fields stay rows. The
+// layout tests below lean on that, as nearly every other well-known kind now draws its headline.
 describe('propertiesCard', () => {
   it("lays a well-known event out by its schema: the cell's headline first, the other fields in schema order, then Custom", () => {
-    const custom = { zeta: 'z', priority: 'high', alpha: 'a', ticket_id: 'tkt-1', category: 'billing' }
+    const custom = { zeta: 'z', tag: 'BUTTON', alpha: 'a', id: 'buy', text: 'Buy now', class: 'btn primary' }
 
-    expect(propertiesCard('support_ticket_created', custom, {})).toEqual({
+    expect(propertiesCard('click', custom, {})).toEqual({
       sections: [
         {
           rows: [
-            ['category', 'billing'],
-            ['priority', 'high'],
-            ['ticket_id', 'tkt-1'],
+            ['text', 'Buy now'],
+            ['class', 'btn primary'],
+            ['id', 'buy'],
+            ['tag', 'BUTTON'],
           ],
         },
         {
@@ -118,20 +121,20 @@ describe('propertiesCard', () => {
       c: '3',
       b: '2',
       a: '1',
-      size_bytes: '2048',
-      file_type: 'pdf',
-      file_id: 'file-1',
-      file_name: 'invoice.pdf',
+      tag: 'BUTTON',
+      id: 'buy',
+      class: 'btn primary',
+      text: 'Buy now',
     }
 
-    expect(propertiesCard('file_uploaded', custom, {})).toEqual({
+    expect(propertiesCard('click', custom, {})).toEqual({
       sections: [
         {
           rows: [
-            ['file_name', 'invoice.pdf'],
-            ['file_id', 'file-1'],
-            ['file_type', 'pdf'],
-            ['size_bytes', '2048'],
+            ['text', 'Buy now'],
+            ['class', 'btn primary'],
+            ['id', 'buy'],
+            ['tag', 'BUTTON'],
           ],
         },
         {

@@ -123,7 +123,7 @@ describe('propertyHero: shopping', () => {
         quantity: 2,
         detail: 'Tailwind · gear',
         total: '$69.00',
-        payment: 'Apple pay',
+        payment: 'Apple Pay',
         order: 'ord-86ebc547',
       },
       keys: ['amount', 'brand', 'category', 'currency', 'order_id', 'payment_method', 'product_name', 'quantity'],
@@ -453,6 +453,317 @@ describe('propertyHero: apps and billing', () => {
       plan: 'pro',
       previous: 'basic',
     })
+  })
+
+  // A change is drawn from one plan to another, so the plan left alone has nothing to point at: it stays a row.
+  it('leaves the plan left as a row when no plan was taken', () => {
+    expect(draw('subscription_changed', { previous_plan_id: 'basic', amount: 19, currency: 'USD' })).toEqual({
+      hero: { type: 'billing', state: 'Changed plan', tone: 'neutral', money: '$19.00' },
+      keys: ['amount', 'currency'],
+    })
+  })
+})
+
+describe('propertyHero: chat', () => {
+  it('reads a message by what was sent, where, and how long it was', () => {
+    const custom = {
+      conversation_id: 'conv-7c1e9a',
+      message_id: 'msg-4b02f1',
+      conversation_type: 'group',
+      message_type: 'text',
+      character_count: 42,
+      attachment_count: 2,
+      thread_id: 'thr-91aa',
+      parent_message_id: 'msg-0001',
+    }
+
+    expect(draw('chat_message_sent', custom)).toEqual({
+      hero: {
+        type: 'message',
+        action: 'sent',
+        shape: 'text',
+        noun: 'a text',
+        place: 'a group',
+        thread: 'reply',
+        characters: 42,
+        attachments: 2,
+      },
+      keys: ['attachment_count', 'character_count', 'conversation_type', 'message_type'],
+    })
+  })
+
+  it('marks the message that starts a thread, and names a message type it has no drawing for', () => {
+    expect(
+      draw('chat_message_received', { conversation_type: 'dm', message_type: 'poll', thread_id: 't' })?.hero,
+    ).toEqual({ type: 'message', action: 'received', noun: 'a poll', place: 'a DM', thread: 'start' })
+  })
+
+  it('gives a failed message its reason, and keeps one it knows nothing about as rows', () => {
+    const failed = { conversation_type: 'channel', reason: 'rate_limited', thread_id: 't' }
+    expect(draw('chat_message_failed', failed)?.hero).toEqual({
+      type: 'message',
+      action: 'failed',
+      place: 'a channel',
+      thread: 'in',
+      reason: 'Rate limited',
+    })
+    expect(draw('chat_message_read', { conversation_id: 'c', message_id: 'm' })).toBeUndefined()
+  })
+
+  it('shows the reaction itself', () => {
+    expect(draw('chat_reaction_added', { conversation_id: 'c', message_id: 'm', reaction: ':tada:' })).toEqual({
+      hero: { type: 'reaction', removed: false, reaction: ':tada:' },
+      keys: ['reaction'],
+    })
+    expect(draw('chat_reaction_removed', { reaction: ':tada:' })?.hero).toMatchObject({ removed: true })
+  })
+
+  it('says where someone is typing, and nothing without a place', () => {
+    expect(draw('chat_typing_started', { conversation_id: 'c', conversation_type: 'dm' })).toEqual({
+      hero: { type: 'typing', stopped: false, place: 'a DM' },
+      keys: ['conversation_type'],
+    })
+    expect(draw('chat_typing_stopped', { conversation_id: 'c' })).toBeUndefined()
+  })
+
+  it('counts the people a conversation starts with, and reads a type it has no name for', () => {
+    expect(draw('chat_created', { conversation_id: 'c', conversation_type: 'group', participant_count: 5 })).toEqual({
+      hero: { type: 'conversation', action: 'created', place: 'a group', people: 5 },
+      keys: ['conversation_type', 'participant_count'],
+    })
+    expect(draw('chat_left', { conversation_type: 'support_room', reason: 'resolved' })?.hero).toEqual({
+      type: 'conversation',
+      action: 'left',
+      place: 'a support room',
+      reason: 'Resolved',
+    })
+    expect(draw('chat_archived', { conversation_type: 'event' })?.hero).toMatchObject({ place: 'an event' })
+  })
+
+  it("shows a member's role, a role change, and how long a mute lasts", () => {
+    expect(draw('chat_member_added', { conversation_id: 'c', member_id: 'mem-1', role: 'admin' })).toEqual({
+      hero: { type: 'member', change: 'added', scope: 'chat', role: 'Admin' },
+      keys: ['role'],
+    })
+    const changed = { workspace_id: 'w', member_id: 'mem-1', previous_role: 'viewer', new_role: 'editor' }
+    expect(draw('workspace_role_changed', changed)?.hero).toEqual({
+      type: 'member',
+      change: 'role',
+      scope: 'workspace',
+      previous: 'Viewer',
+      role: 'Editor',
+    })
+    expect(draw('chat_member_muted', { member_id: 'mem-1', mute_duration: '28800s' })?.hero).toEqual({
+      type: 'member',
+      change: 'muted',
+      scope: 'chat',
+      until: '8 hours',
+    })
+    // The schema leaves the duration out of a mute that lasts until someone lifts it.
+    expect(draw('chat_member_muted', { member_id: 'mem-1' })?.hero).toEqual({
+      type: 'member',
+      change: 'muted',
+      scope: 'chat',
+    })
+    expect(draw('chat_member_added', { conversation_id: 'c', member_id: 'mem-1' })).toBeUndefined()
+    expect(draw('chat_user_blocked', { user_id: 'u-1' })).toBeUndefined()
+  })
+
+  it('names a call by what it carried, and how long it ran', () => {
+    expect(draw('chat_call_left', { call_id: 'call-1', call_type: 'video', duration: '754s' })).toEqual({
+      hero: { type: 'call', action: 'left', medium: 'video', duration: '12:34' },
+      keys: ['call_type', 'duration'],
+    })
+    expect(draw('chat_call_started', { call_type: 'screen_share' })?.hero).toEqual({
+      type: 'call',
+      action: 'started',
+      medium: 'screen',
+    })
+    expect(draw('chat_call_joined', { call_type: 'huddle' })?.hero).toEqual({
+      type: 'call',
+      action: 'joined',
+      label: 'Huddle',
+    })
+    expect(draw('chat_call_joined', { call_id: 'call-1' })).toBeUndefined()
+  })
+})
+
+describe('propertyHero: files and exports', () => {
+  it('names a file, its format and its size', () => {
+    const custom = {
+      file_id: 'file-1',
+      file_name: 'Q3 pupdate.pdf',
+      file_type: 'application/pdf',
+      size_bytes: '2400000',
+    }
+
+    expect(draw('file_uploaded', custom)).toEqual({
+      hero: { type: 'file', direction: 'up', name: 'Q3 pupdate.pdf', format: 'PDF', size: '2.4 MB', attachment: false },
+      keys: ['file_name', 'file_type', 'size_bytes'],
+    })
+  })
+
+  it('reads the format from the type when the name has no extension', () => {
+    expect(draw('file_downloaded', { file_name: 'invoice', file_type: 'image/png' })?.hero).toMatchObject({
+      format: 'PNG',
+    })
+    expect(draw('file_downloaded', { file_type: 'application/vnd.ms-excel' })?.hero).toMatchObject({ format: 'File' })
+    expect(draw('file_downloaded', { file_type: 'csv', size_bytes: 512 })?.hero).toMatchObject({
+      format: 'CSV',
+      size: '512 B',
+    })
+    expect(draw('file_downloaded', { file_id: 'f', size_bytes: 'big' })).toBeUndefined()
+  })
+
+  it('draws a chat attachment as a file, by its type', () => {
+    const custom = { message_id: 'm', attachment_id: 'a', attachment_type: 'image', size_bytes: 640000 }
+
+    expect(draw('chat_attachment_uploaded', custom)).toEqual({
+      hero: { type: 'file', direction: 'up', format: 'Image', size: '640 KB', attachment: true },
+      keys: ['attachment_type', 'size_bytes'],
+    })
+  })
+
+  it('names an export, and its size once it is done', () => {
+    expect(draw('export_started', { export_id: 'exp-1', export_type: 'csv' })).toEqual({
+      hero: { type: 'export', done: false, name: 'CSV export' },
+      keys: ['export_type'],
+    })
+    expect(draw('export_completed', { export_type: 'events_report', size_bytes: 1250000 })?.hero).toEqual({
+      type: 'export',
+      done: true,
+      name: 'Events report',
+      size: '1.3 MB',
+    })
+  })
+})
+
+describe('propertyHero: workspaces and access', () => {
+  it('names a workspace when it is made, the role someone joined it as, and a setting changed in it', () => {
+    expect(draw('workspace_created', { workspace_id: 'ws-1', workspace_name: 'Pug & Pals' })).toEqual({
+      hero: { type: 'workspace', action: 'created', name: 'Pug & Pals' },
+      keys: ['workspace_name'],
+    })
+    expect(draw('workspace_joined', { workspace_id: 'ws-1', role: 'editor' })?.hero).toEqual({
+      type: 'workspace',
+      action: 'joined',
+      role: 'Editor',
+    })
+    expect(draw('workspace_settings_updated', { setting: 'billing_email' })?.hero).toEqual({
+      type: 'workspace',
+      action: 'setting',
+      setting: 'Billing email',
+    })
+    expect(draw('workspace_deleted', { workspace_id: 'ws-1' })).toBeUndefined()
+  })
+
+  it('addresses an invite to its invitee, with the role it offers', () => {
+    const custom = { invite_id: 'inv-1', workspace_id: 'ws-1', invitee_email: 'ada@example.com', role: 'admin' }
+
+    expect(draw('invite_sent', custom)).toEqual({
+      hero: { type: 'invite', accepted: false, email: 'ada@example.com', role: 'Admin' },
+      keys: ['invitee_email', 'role'],
+    })
+    expect(draw('invite_accepted', { invite_id: 'inv-1' })).toBeUndefined()
+  })
+
+  it('names an integration as its makers do, and why it was disconnected', () => {
+    expect(draw('integration_connected', { integration_id: 'int-1', integration_type: 'github' })).toEqual({
+      hero: { type: 'integration', connected: true, name: 'GitHub' },
+      keys: ['integration_type'],
+    })
+    expect(draw('integration_disconnected', { integration_type: 'pagerduty', reason: 'token_expired' })?.hero).toEqual({
+      type: 'integration',
+      connected: false,
+      name: 'Pagerduty',
+      reason: 'Token expired',
+    })
+  })
+
+  it('names an API key and its scope, and why it was revoked', () => {
+    expect(draw('api_key_created', { api_key_id: 'key-1', name: 'CI deploys', scope: 'write' })).toEqual({
+      hero: { type: 'api-key', revoked: false, name: 'CI deploys', scope: 'Write' },
+      keys: ['name', 'scope'],
+    })
+    expect(draw('api_key_revoked', { api_key_id: 'key-1', reason: 'leaked' })?.hero).toEqual({
+      type: 'api-key',
+      revoked: true,
+      reason: 'Leaked',
+    })
+    expect(draw('api_key_revoked', { api_key_id: 'key-1' })).toBeUndefined()
+  })
+
+  it('names the second step someone turned on or off', () => {
+    expect(draw('mfa_enabled', { method: 'webauthn' })).toEqual({
+      hero: { type: 'mfa', enabled: true, method: 'Security key' },
+      keys: ['method'],
+    })
+    expect(draw('mfa_disabled', { method: 'carrier_pigeon' })?.hero).toEqual({
+      type: 'mfa',
+      enabled: false,
+      method: 'Carrier pigeon',
+    })
+  })
+
+  it('names a payment method as its makers do', () => {
+    expect(draw('payment_method_added', { payment_method_id: 'pm-1', payment_method_type: 'paypal' })).toEqual({
+      hero: { type: 'payment-method', removed: false, method: 'PayPal' },
+      keys: ['payment_method_type'],
+    })
+    expect(draw('payment_method_removed', { payment_method_type: 'sepa_debit' })?.hero).toEqual({
+      type: 'payment-method',
+      removed: true,
+      method: 'SEPA Direct Debit',
+    })
+  })
+})
+
+describe('propertyHero: support, surveys and features', () => {
+  it("weighs a ticket's priority, and quotes how it was resolved", () => {
+    expect(draw('support_ticket_created', { ticket_id: 't-1', category: 'billing', priority: 'urgent' })).toEqual({
+      hero: { type: 'ticket', resolved: false, category: 'Billing', priority: 'Urgent', level: 4, tone: 'negative' },
+      keys: ['category', 'priority'],
+    })
+    expect(draw('support_ticket_created', { priority: 'p1' })?.hero).toEqual({
+      type: 'ticket',
+      resolved: false,
+      priority: 'P1',
+      level: 3,
+      tone: 'caution',
+    })
+    expect(draw('support_ticket_resolved', { ticket_id: 't-1', resolution: 'Refunded the order' })?.hero).toEqual({
+      type: 'ticket',
+      resolved: true,
+      resolution: 'Refunded the order',
+    })
+  })
+
+  it('opens a support chat on its topic', () => {
+    expect(draw('support_chat_started', { conversation_id: 'c', topic: 'Late delivery' })).toEqual({
+      hero: { type: 'support-chat', topic: 'Late delivery' },
+      keys: ['topic'],
+    })
+  })
+
+  it('names a survey, and counts the questions of a completed one', () => {
+    expect(draw('survey_started', { survey_id: 'onboarding-q1' })).toEqual({
+      hero: { type: 'survey', done: false, name: 'onboarding-q1' },
+      keys: ['survey_id'],
+    })
+    expect(draw('survey_completed', { survey_id: 'onboarding-q1', question_count: 5 })?.hero).toEqual({
+      type: 'survey',
+      done: true,
+      name: 'onboarding-q1',
+      questions: 5,
+    })
+  })
+
+  it('names the feature used, and gives its id beside a name', () => {
+    expect(draw('feature_used', { feature_id: 'share_chart', feature_name: 'Share chart' })).toEqual({
+      hero: { type: 'feature', name: 'Share chart', id: 'share_chart' },
+      keys: ['feature_id', 'feature_name'],
+    })
+    expect(draw('feature_used', { feature_id: 'share_chart' })?.hero).toEqual({ type: 'feature', name: 'share_chart' })
   })
 })
 
