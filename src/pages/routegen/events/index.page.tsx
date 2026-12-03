@@ -294,7 +294,7 @@ const EventExplorer = () => {
   const fetchEvents = useCallback(
     async (pageToken = '') => {
       const range = pageToken ? queryRangeRef.current : refreshTimeRange(timeRange)
-      // A preset resolves again here, so This month outgrows 14 days at midnight on the 15th. A sort that range
+      // A preset resolves again here, so This month can outgrow a sort's cap with the page open. A sort that range
       // is too wide for drops back to newest first before anything is sent, and the change asks again.
       const fitted = clampEventSort(sort, range)
       if (fitted !== sort) {
@@ -389,7 +389,7 @@ const EventExplorer = () => {
   const filterSort: FilterBuilderSort = {
     activity: [],
     canSortProperty: (property, source) => toEventSort({ kind: 'property', property, source }, 'asc') !== undefined,
-    // The range as the next request will resolve it, so This month greys these out once it passes 14 days.
+    // The range as the next request will resolve it, so This month greys these out once it outgrows the cap.
     sortDisabledReason: property => sortRangeReason(property, refreshTimeRange(timeRange)),
     onSort: (target, direction) => {
       const next = toEventSort(target, direction)

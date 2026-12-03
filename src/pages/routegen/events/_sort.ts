@@ -58,7 +58,7 @@ export const EVENT_SORT_PROPERTIES: Readonly<Record<string, 'location' | 'platfo
   $bot_reason: 'added',
 }
 
-// The fields whose values run long, which the server sorts by only over at most 14 days: over all time a sort
+// The fields whose values run long, which the server sorts by only over at most 361 hours: over all time a sort
 // by one took seconds. Its rule (event_explorer.sort_property_range) states the same list and the same span.
 const RANGE_CAPPED_PROPERTIES: ReadonlySet<string> = new Set([
   '$url',
@@ -69,7 +69,8 @@ const RANGE_CAPPED_PROPERTIES: ReadonlySet<string> = new Set([
   '$city',
   '$osVersion',
 ])
-const CAPPED_SORT_MAX_RANGE_MS = 14 * 24 * 60 * 60 * 1000
+// Last 14 days starts at a local midnight, so it runs up to 15 days, and an hour more on a day the clocks go back.
+const CAPPED_SORT_MAX_RANGE_MS = 361 * 60 * 60 * 1000
 
 // A time sort's page, as the server pages it.
 export const EVENT_PAGE_SIZE = 100
@@ -139,8 +140,8 @@ export const eventSortValueKind = ({ key }: EventSort, schema: GetFilterSchemaRe
   return sortValueKind(getPropertyMeta(schema, key.property, PropertySource.AUTO)?.valueType)
 }
 
-// Why the list can't sort by this property over the range, in the words granularity uses, or null when it can.
-// No range is all time, wider than any cap.
+// Why the list can't sort by this property over the range, or null when it can. It names the preset the cap is
+// sized for, in the words granularity uses: anything up to 14 days fits. No range is all time, wider than any cap.
 export const sortRangeReason = (property: string, range: TimeRange | undefined) => {
   if (!RANGE_CAPPED_PROPERTIES.has(property)) return null
   if (range && rangeDurationMs(range) <= CAPPED_SORT_MAX_RANGE_MS) return null
@@ -184,7 +185,7 @@ const parseJSON = (raw: string): unknown => {
 }
 
 // A value the list can't sort by reads as no sort, so the caller can report the link's sort as lost. It goes
-// through toEventSort, so a link can't carry a sort + Filter couldn't make. Nor one held to 14 days: the page
+// through toEventSort, so a link can't carry a sort + Filter couldn't make. Nor a capped one: the page
 // keeps its range out of the URL and opens on Last 30 days, so that sort could never apply.
 export const parseEventSortParam = (raw: string) => {
   const parsed = sortParamSchema.safeParse(parseJSON(raw))

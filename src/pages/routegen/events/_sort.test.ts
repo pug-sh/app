@@ -95,32 +95,43 @@ describe('the events sort', () => {
     expect(validity({ ...eventSortRequest(oldestFirst), pageSize: 1000, pageToken: 't1' })).toBe('valid')
   })
 
-  // The server keeps seven long-valued fields to 14 days. Read through its own rule, so the page greys out
+  // Which of the 28 sorts the server's own rule refuses over a range, and which the page greys out over it.
+  const names = Object.keys(EVENT_SORT_PROPERTIES)
+  const refused = (range: TimeRange | undefined) =>
+    names.filter(
+      name =>
+        validity({
+          ...eventSortRequest(property(name)),
+          pageSize: SORTED_EVENTS_LIMIT,
+          timeRange: toProtoTimeRange(range),
+        }) === 'invalid',
+    )
+  const reasoned = (range: TimeRange | undefined) => names.filter(name => sortRangeReason(name, range) !== null)
+
+  // The server holds seven long-valued fields to 361 hours. Read through its own rule, so the page greys out
   // exactly the sorts it would refuse, at exactly its boundary.
-  it('refuses exactly what the server holds to 14 days', () => {
-    const DAY = 24 * 60 * 60 * 1000
+  it('refuses exactly what the server holds to 361 hours', () => {
+    const HOUR = 60 * 60 * 1000
     const to = new Date('2026-12-04T12:00:00Z')
     const spanning = (ms: number) => ({ from: new Date(to.getTime() - ms), to })
-    const names = Object.keys(EVENT_SORT_PROPERTIES)
-    const refused = (range: TimeRange | undefined) =>
-      names.filter(
-        name =>
-          validity({
-            ...eventSortRequest(property(name)),
-            pageSize: SORTED_EVENTS_LIMIT,
-            timeRange: toProtoTimeRange(range),
-          }) === 'invalid',
-      )
-    const reasoned = (range: TimeRange | undefined) => names.filter(name => sortRangeReason(name, range) !== null)
     const seven = ['$url', '$pathname', '$referrer', '$pageTitle', '$browserVersion', '$city', '$osVersion'].sort()
 
     expect(refused(undefined).sort()).toEqual(seven)
     expect(reasoned(undefined).sort()).toEqual(seven)
-    expect(refused(spanning(14 * DAY))).toEqual([])
-    expect(reasoned(spanning(14 * DAY))).toEqual([])
-    expect(refused(spanning(14 * DAY + 1)).sort()).toEqual(seven)
-    expect(reasoned(spanning(14 * DAY + 1)).sort()).toEqual(seven)
+    expect(refused(spanning(361 * HOUR))).toEqual([])
+    expect(reasoned(spanning(361 * HOUR))).toEqual([])
+    expect(refused(spanning(361 * HOUR + 1)).sort()).toEqual(seven)
+    expect(reasoned(spanning(361 * HOUR + 1)).sort()).toEqual(seven)
+    // The reason names the preset the cap is sized for, in granularity's words, rather than 361 hours.
     expect(sortRangeReason('$url', undefined)).toBe('Needs a time range of at most 14 days')
+  })
+
+  // Last 14 days starts at a local midnight, so it runs longest late on a day the clocks go back: in New York on
+  // 2026-11-01, from midnight on Oct 18 (EDT) to the last millisecond of Nov 1 (EST), 361 hours less one.
+  it('sorts Last 14 days by any of the 28, even late on a day the clocks go back', () => {
+    const lastFourteenDays = { from: new Date('2026-10-18T04:00:00Z'), to: new Date('2026-11-02T04:59:59.999Z') }
+    expect(refused(lastFourteenDays)).toEqual([])
+    expect(reasoned(lastFourteenDays)).toEqual([])
   })
 
   // The page's range isn't in the link and every load starts at Last 30 days, so a capped sort can't come back.

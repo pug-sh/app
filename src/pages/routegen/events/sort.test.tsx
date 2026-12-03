@@ -477,13 +477,30 @@ describe('the 14-day cap', () => {
     expect(esParam()).toBeNull()
   })
 
-  // A preset resolves again at every request, so This month outgrows 14 days at midnight on the 15th with the
-  // page open. The sort drops back to newest first, as it does when a range is picked, instead of asking for
-  // what the server refuses on every request after. The clock is set in local time, as the preset reads it.
-  it('drops back to newest first when this month outgrows 14 days', async () => {
+  // Last 14 days starts at a local midnight, so late in the day it runs nearly 15 days. The cap is sized to hold it.
+  it('sorts Last 14 days by a text property late in the day', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
       vi.setSystemTime(new Date(2026, 11, 14, 23, 59))
+      render(<EventExplorer />)
+      await settle()
+      pickRange('Last 14 days')
+      await requests(2)
+      await sortFromFilter('$url', 'Sort A to Z')
+      await requests(3)
+      expect(request(2)).toMatchObject({ sort: EventExplorerSort.PROPERTY })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // A preset resolves again at every request, so This month outgrows the cap at 01:00 on the 16th, 361 hours in,
+  // with the page open. The sort drops back to newest first, as it does when a range is picked, instead of asking
+  // for what the server refuses on every request after. The clock is set in local time, as the preset reads it.
+  it('drops back to newest first when this month outgrows the cap', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 16, 0, 59))
       render(<EventExplorer />)
       await settle()
       pickRange('This month')
@@ -492,7 +509,7 @@ describe('the 14-day cap', () => {
       await requests(3)
       expect(request(2)).toMatchObject({ sort: EventExplorerSort.PROPERTY })
 
-      vi.setSystemTime(new Date(2026, 11, 15, 0, 1))
+      vi.setSystemTime(new Date(2026, 11, 16, 1, 1))
       fireEvent.click(refreshButton())
       await requests(4)
       expect(request(3)).not.toHaveProperty('sort')
@@ -502,16 +519,16 @@ describe('the 14-day cap', () => {
     }
   })
 
-  it('greys a text property once this month has outgrown 14 days', async () => {
+  it('greys a text property once this month has outgrown the cap', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
-      vi.setSystemTime(new Date(2026, 11, 14, 23, 59))
+      vi.setSystemTime(new Date(2026, 11, 16, 0, 59))
       render(<EventExplorer />)
       await settle()
       pickRange('This month')
       await requests(2)
 
-      vi.setSystemTime(new Date(2026, 11, 15, 0, 1))
+      vi.setSystemTime(new Date(2026, 11, 16, 1, 1))
       fireEvent.click(screen.getByText('Filter'))
       fireEvent.click(await option('$url'))
       const sorts = screen.getAllByRole('button', { name: /^Sort / })
