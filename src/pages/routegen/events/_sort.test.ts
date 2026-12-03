@@ -1,17 +1,31 @@
-import { create } from '@bufbuild/protobuf'
+import { create, createRegistry, getOption, type MessageInitShape } from '@bufbuild/protobuf'
+import { createValidator } from '@bufbuild/protovalidate'
 import { describe, expect, it } from 'vitest'
+import { field as fieldRules } from '@/api/genproto/buf/validate/validate_pb'
 import {
+  file_common_v1_filter_schema,
   GetFilterSchemaResponseSchema,
   PropertySource,
   PropertyValueType,
 } from '@/api/genproto/common/v1/filter_schema_pb'
+import { file_common_v1_filters } from '@/api/genproto/common/v1/filters_pb'
+import {
+  EventExplorerSort,
+  EventExplorerSortDirection,
+  EventExplorerSortPropertySchema,
+  file_shared_activity_v1_activity,
+  GetEventExplorerRequestSchema,
+} from '@/api/genproto/shared/activity/v1/activity_pb'
 import type { SortDirection, SortTarget } from '@/components/event-filters/sort-options'
 import {
   columnHeaderSort,
+  EVENT_SORT_PROPERTIES,
   type EventSort,
   eventSortParamValue,
+  eventSortRequest,
   eventSortValueKind,
   parseEventSortParam,
+  SORTED_EVENTS_LIMIT,
   sortedTableColumn,
   toEventSort,
 } from './_sort'
@@ -26,7 +40,57 @@ const eventAtoZ: EventSort = { key: { kind: 'column', column: 'event' }, directi
 const eventZtoA: EventSort = { key: { kind: 'column', column: 'event' }, direction: 'desc' }
 const country = property('$country')
 
+// GetEventExplorer is unary, so the transport runs these rules in the browser before sending: a request they
+// refuse never leaves, and the list shows an error instead.
+const validator = createValidator({
+  registry: createRegistry(file_shared_activity_v1_activity, file_common_v1_filters, file_common_v1_filter_schema),
+})
+const validity = (request: MessageInitShape<typeof GetEventExplorerRequestSchema>) =>
+  validator.validate(GetEventExplorerRequestSchema, create(GetEventExplorerRequestSchema, request)).kind
+
 describe('the events sort', () => {
+  // Read off the generated rule, so the page can't offer a name the server refuses or miss one it adds.
+  it('offers exactly the properties the server sorts by', () => {
+    const rules = getOption(EventExplorerSortPropertySchema.field.property, fieldRules)
+    const accepted = rules.type.case === 'string' ? rules.type.value.in : []
+    expect(Object.keys(EVENT_SORT_PROPERTIES).sort()).toEqual([...accepted].sort())
+  })
+
+  it('asks for newest first with no sort fields', () => {
+    expect(eventSortRequest(newestFirst)).toEqual({})
+  })
+
+  it.each([
+    [
+      'oldest first',
+      oldestFirst,
+      { sort: EventExplorerSort.TIME, sortDirection: EventExplorerSortDirection.ASCENDING },
+    ],
+    [
+      'the event name Z to A',
+      eventZtoA,
+      { sort: EventExplorerSort.KIND, sortDirection: EventExplorerSortDirection.DESCENDING },
+    ],
+    [
+      '$country A to Z',
+      country,
+      {
+        sort: EventExplorerSort.PROPERTY,
+        sortDirection: EventExplorerSortDirection.ASCENDING,
+        sortProperty: { property: '$country', source: PropertySource.AUTO },
+      },
+    ],
+  ])('asks for %s', (_, sort, request) => {
+    expect(eventSortRequest(sort)).toEqual(request)
+  })
+
+  it('asks a sort other than time for no more than the server returns', () => {
+    expect(validity({ ...eventSortRequest(eventAtoZ), pageSize: SORTED_EVENTS_LIMIT })).toBe('valid')
+    expect(validity({ ...eventSortRequest(eventAtoZ), pageSize: SORTED_EVENTS_LIMIT + 1 })).toBe('invalid')
+    // Time still pages on tokens, at any page size the server allows.
+    expect(validity({ ...eventSortRequest(oldestFirst), pageSize: 1000, pageToken: 't1' })).toBe('valid')
+  })
+
   it.each([
     ['$country', 'location'],
     ['$region', 'location'],

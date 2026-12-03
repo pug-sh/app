@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { type GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { EventExplorerSort, EventExplorerSortDirection } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { getPropertyMeta } from '@/components/event-filters/filter-operators'
 import {
   type SortDirection,
@@ -58,13 +59,13 @@ export const EVENT_SORT_PROPERTIES: Readonly<Record<string, 'location' | 'platfo
 // A time sort's page, as the server pages it.
 export const EVENT_PAGE_SIZE = 100
 
-// How many events any other sort loads, the server's largest page. A cursor on any other order would scan
-// the whole range again for every page, so the list stops here.
-export const SORTED_EVENTS_LIMIT = 1000
+// How many events any other sort loads: the most the server returns for one, which is all it returns. A
+// cursor on any other order would scan the whole range again for every page, so the list stops here.
+export const SORTED_EVENTS_LIMIT = 200
 
-const COLUMNS: Record<EventSortColumn, { label: string; valueKind: SortValueKind }> = {
-  time: { label: 'Time', valueKind: 'date' },
-  event: { label: 'Event', valueKind: 'text' },
+const COLUMNS: Record<EventSortColumn, { label: string; valueKind: SortValueKind; sort: EventExplorerSort }> = {
+  time: { label: 'Time', valueKind: 'date', sort: EventExplorerSort.TIME },
+  event: { label: 'Event', valueKind: 'text', sort: EventExplorerSort.KIND },
 }
 
 // Newest first, the only order the list had before it could sort.
@@ -121,6 +122,21 @@ export const eventSortLabel = ({ key }: EventSort) => (key.kind === 'column' ? C
 export const eventSortValueKind = ({ key }: EventSort, schema: GetFilterSchemaResponse | null) => {
   if (key.kind === 'column') return COLUMNS[key.column].valueKind
   return sortValueKind(getPropertyMeta(schema, key.property, PropertySource.AUTO)?.valueType)
+}
+
+// The request's sort fields. Newest first sends none, so the default request is the one the list always sent,
+// and an older server that drops the fields answers it the same. Any other sort states its direction.
+export const eventSortRequest = (sort: EventSort) => {
+  if (sameEventSort(sort, DEFAULT_EVENT_SORT)) return {}
+  const { key } = sort
+  const sortDirection =
+    sort.direction === 'asc' ? EventExplorerSortDirection.ASCENDING : EventExplorerSortDirection.DESCENDING
+  if (key.kind === 'column') return { sort: COLUMNS[key.column].sort, sortDirection }
+  return {
+    sort: EventExplorerSort.PROPERTY,
+    sortDirection,
+    sortProperty: { property: key.property, source: PropertySource.AUTO },
+  }
 }
 
 // The URL's `es` param. Profiles has `sort`, and every page reads and writes both.
