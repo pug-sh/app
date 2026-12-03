@@ -26,6 +26,7 @@ type Props = {
   selectedDistinctId?: string | null
   onSelectVisitor?: (distinctId: string) => void
   profileHref?: (distinctId: string) => string
+  sessionHref?: (distinctId: string, sessionId: string) => string
   journeyFor?: (distinctId: string) => ActivityEvent[]
   // The visitor under the panel's pointer; their marker gets a ring so the row can be found on the map.
   highlightedDistinctId?: string | null
@@ -104,6 +105,7 @@ const LiveVisitorMap = ({
   selectedDistinctId = null,
   onSelectVisitor,
   profileHref,
+  sessionHref,
   journeyFor,
   highlightedDistinctId = null,
   onHoverVisitor,
@@ -655,6 +657,7 @@ const LiveVisitorMap = ({
                     marker={rendered}
                     journey={journey}
                     profileHref={profileHref}
+                    sessionHref={sessionHref}
                     left={!visitorIndex.has(rendered.distinctId)}
                   />
                 )}

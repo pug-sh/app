@@ -103,9 +103,12 @@ export const deviceBreakdown = (visitors: ActivityEvent[]): DeviceBreakdown => {
   return counts
 }
 
+// Shared by the two below, so a line shows a path exactly when it links to one.
+const isWebUrl = (url: string) => url.startsWith('http://') || url.startsWith('https://')
+
 export const formatPagePath = (url: string | undefined): string => {
   if (!url) return '–'
-  if (url.startsWith('http://') || url.startsWith('https://')) {
+  if (isWebUrl(url)) {
     try {
       const pathname = new URL(url).pathname
       return pathname || '/'
@@ -114,6 +117,22 @@ export const formatPagePath = (url: string | undefined): string => {
     }
   }
   return url
+}
+
+/**
+ * The page line's link: the visitor's page on their own site, as far as the path the line shows. The
+ * query string and fragment stay behind, since either can carry a one-time token (a magic link, a
+ * password reset) that opening the page from the dashboard would spend. The value is the visitor's to
+ * set, so only a web address gets an href: never `javascript:`.
+ */
+export const pageLinkUrl = (url: string | undefined) => {
+  if (!url || !isWebUrl(url)) return undefined
+  try {
+    const { origin, pathname } = new URL(url)
+    return `${origin}${pathname}`
+  } catch {
+    return undefined
+  }
 }
 
 // Mobile only: the native desktop platforms already land in desktop by fallback, and adding them
