@@ -41,6 +41,7 @@ import { formatDateTime, toProtoTimeRange, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
 import {
+  clampEventSort,
   columnHeaderSort,
   DEFAULT_EVENT_SORT,
   EVENT_PAGE_SIZE,
@@ -54,6 +55,7 @@ import {
   SORTED_EVENTS_LIMIT,
   sameEventSort,
   sortedTableColumn,
+  sortRangeReason,
   toEventSort,
 } from './_sort'
 import { CrawlerLabel } from './crawler-label'
@@ -367,10 +369,18 @@ const EventExplorer = () => {
     setSort(next)
   }
 
-  // + Filter offers a sort only where toEventSort makes one, so it never asks for a sort the server refuses.
+  // A sort the new range is too wide for drops back to newest first, so the list never asks for one.
+  const handleRangeChange = (range: TimeRange | undefined) => {
+    setTimeRange(range)
+    setSort(current => clampEventSort(current, range))
+  }
+
+  // + Filter offers a sort only where toEventSort makes one, so it never asks for a sort the server refuses, and
+  // greys out one the range is too wide for.
   const filterSort: FilterBuilderSort = {
     activity: [],
     canSortProperty: (property, source) => toEventSort({ kind: 'property', property, source }, 'asc') !== undefined,
+    sortDisabledReason: property => sortRangeReason(property, timeRange),
     onSort: (target, direction) => {
       const next = toEventSort(target, direction)
       if (next) handleSort(next)
@@ -405,7 +415,7 @@ const EventExplorer = () => {
         className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter pt-4 pb-3 space-y-2 border-b border-border/50"
       >
         <div className="flex items-center gap-2 flex-wrap">
-          <DateRangePicker value={timeRange} onChange={setTimeRange} allowUnset />
+          <DateRangePicker value={timeRange} onChange={handleRangeChange} allowUnset />
           {/* Sits in the sticky bar, not the page header, so it stays reachable once you scroll. The
               ml-4 keeps the icon off the picker chip: butted straight against it, it reads as one of
               the chip's own controls rather than an action on the table. The timestamp is the only

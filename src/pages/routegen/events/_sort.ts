@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { type GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventExplorerSort, EventExplorerSortDirection } from '@/api/genproto/shared/activity/v1/activity_pb'
+import type { TimeRange } from '@/components/date-range-picker'
 import { getPropertyMeta } from '@/components/event-filters/filter-operators'
 import {
   type SortDirection,
@@ -9,6 +10,7 @@ import {
   sortDirections,
   sortValueKind,
 } from '@/components/event-filters/sort-options'
+import { rangeDurationMs } from '@/lib/granularity'
 
 // The page's one sort. The headers, the chip, + Filter and the URL all read and change this value, so they
 // can't disagree. The server does the sorting. A time sort pages on the server's tokens; any other sort
@@ -55,6 +57,19 @@ export const EVENT_SORT_PROPERTIES: Readonly<Record<string, 'location' | 'platfo
   $bot: 'added',
   $bot_reason: 'added',
 }
+
+// The fields whose values run long, which the server sorts by only over at most 14 days: over all time a sort
+// by one took seconds. Its rule (event_explorer.sort_property_range) states the same list and the same span.
+const RANGE_CAPPED_PROPERTIES: ReadonlySet<string> = new Set([
+  '$url',
+  '$pathname',
+  '$referrer',
+  '$pageTitle',
+  '$browserVersion',
+  '$city',
+  '$osVersion',
+])
+const CAPPED_SORT_MAX_RANGE_MS = 14 * 24 * 60 * 60 * 1000
 
 // A time sort's page, as the server pages it.
 export const EVENT_PAGE_SIZE = 100
@@ -124,6 +139,20 @@ export const eventSortValueKind = ({ key }: EventSort, schema: GetFilterSchemaRe
   return sortValueKind(getPropertyMeta(schema, key.property, PropertySource.AUTO)?.valueType)
 }
 
+// Why the list can't sort by this property over the range, in the words granularity uses, or null when it can.
+// No range is all time, wider than any cap.
+export const sortRangeReason = (property: string, range: TimeRange | undefined) => {
+  if (!RANGE_CAPPED_PROPERTIES.has(property)) return null
+  if (range && rangeDurationMs(range) <= CAPPED_SORT_MAX_RANGE_MS) return null
+  return 'Needs a time range of at most 14 days'
+}
+
+// The sort a new range leaves: one the range is too wide for drops back to newest first, which any range holds.
+export const clampEventSort = (sort: EventSort, range: TimeRange | undefined) => {
+  if (sort.key.kind === 'property' && sortRangeReason(sort.key.property, range)) return DEFAULT_EVENT_SORT
+  return sort
+}
+
 // The request's sort fields. Newest first sends none, so the default request is the one the list always sent,
 // and an older server that drops the fields answers it the same. Any other sort states its direction.
 export const eventSortRequest = (sort: EventSort) => {
@@ -155,12 +184,14 @@ const parseJSON = (raw: string): unknown => {
 }
 
 // A value the list can't sort by reads as no sort, so the caller can report the link's sort as lost. It goes
-// through toEventSort, so a link can't carry a sort + Filter couldn't make.
+// through toEventSort, so a link can't carry a sort + Filter couldn't make. Nor one held to 14 days: the page
+// keeps its range out of the URL and opens on Last 30 days, so that sort could never apply.
 export const parseEventSortParam = (raw: string) => {
   const parsed = sortParamSchema.safeParse(parseJSON(raw))
   if (!parsed.success) return undefined
   const value = parsed.data
   if ('column' in value) return toEventSort({ kind: 'activity', id: value.column }, value.dir)
+  if (RANGE_CAPPED_PROPERTIES.has(value.property)) return undefined
   return toEventSort({ kind: 'property', property: value.property, source: PropertySource.AUTO }, value.dir)
 }
 
@@ -170,5 +201,7 @@ export const eventSortParamValue = (sort: EventSort) => {
   if (sameEventSort(sort, DEFAULT_EVENT_SORT)) return undefined
   const { key, direction } = sort
   if (key.kind === 'column') return JSON.stringify({ column: key.column, dir: direction })
+  // Not written, as it isn't read: see parseEventSortParam.
+  if (RANGE_CAPPED_PROPERTIES.has(key.property)) return undefined
   return JSON.stringify({ property: key.property, dir: direction })
 }

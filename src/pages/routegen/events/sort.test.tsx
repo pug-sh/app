@@ -425,3 +425,65 @@ describe("the sorted field's column", () => {
     expect(container.querySelector('td[colspan]')?.getAttribute('colspan')).toBe('8')
   })
 })
+
+describe('the 14-day cap', () => {
+  const REASON = 'Needs a time range of at most 14 days'
+  const pickRange = (preset: string) => {
+    fireEvent.click(screen.getByText('time'))
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${preset}`) }))
+  }
+  // Within 14 days, sorted by $url: the request it sends is the third, after the first load and the range's.
+  const sortByUrlOverAWeek = async () => {
+    render(<EventExplorer />)
+    await settle()
+    pickRange('Last 7 days')
+    await requests(2)
+    await sortFromFilter('$url', 'Sort A to Z')
+    await requests(3)
+    expect(request(2)).toMatchObject({
+      sort: EventExplorerSort.PROPERTY,
+      sortProperty: { property: '$url', source: PropertySource.AUTO },
+    })
+    expect(request(2).timeRange).toBeDefined()
+  }
+
+  beforeEach(() => {
+    getEventExplorer.mockResolvedValue(respond([eventOf('e1')]))
+    getFilterSchema.mockResolvedValue(
+      create(GetFilterSchemaResponseSchema, {
+        autoPropertyKeys: [{ name: '$url', valueType: PropertyValueType.STRING }],
+      }),
+    )
+  })
+
+  it('greys out a text property over the default range', async () => {
+    render(<EventExplorer />)
+    await settle()
+
+    fireEvent.click(screen.getByText('Filter'))
+    fireEvent.click(await option('$url'))
+    const sorts = screen.getAllByRole('button', { name: /^Sort / })
+    expect(sorts.map(button => button.getAttribute('aria-disabled'))).toEqual(['true', 'true'])
+    expect(screen.getByText(REASON)).toBeTruthy()
+  })
+
+  it('sorts by a text property within 14 days, and drops back to newest first when the range widens', async () => {
+    await sortByUrlOverAWeek()
+
+    pickRange('Last 30 days')
+    await requests(4)
+    expect(request(3)).not.toHaveProperty('sort')
+    expect(screen.queryByRole('button', { name: 'Remove sort' })).toBeNull()
+    expect(esParam()).toBeNull()
+  })
+
+  it('drops back to newest first when the range is cleared', async () => {
+    await sortByUrlOverAWeek()
+
+    pickRange('All time')
+    await requests(4)
+    expect(request(3)).not.toHaveProperty('sort')
+    expect(request(3).timeRange).toBeUndefined()
+    expect(screen.queryByRole('button', { name: 'Remove sort' })).toBeNull()
+  })
+})

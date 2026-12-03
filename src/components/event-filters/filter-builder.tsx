@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronRight, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -83,6 +83,11 @@ export const FilterBuilder = ({
     [allowedOperators],
   )
   const sortTarget = sortTargetFor(sort, activity, prop, propSource)
+  const sortDisabledReason =
+    sortTarget?.kind === 'property'
+      ? (sort?.sortDisabledReason?.(sortTarget.property, sortTarget.source) ?? null)
+      : null
+  const sortReasonId = useId()
   const sortKind = activity ? activity.valueKind : sortValueKind(propertyMeta?.valueType)
   const crumb = breadcrumbParts(activity, valueMode, prop)
   const { suggestions, loaded, error } = useSuggestions(
@@ -114,7 +119,7 @@ export const FilterBuilder = ({
   }
 
   const pickSort = (direction: SortDirection) => {
-    if (!sort || !sortTarget) return
+    if (!sort || !sortTarget || sortDisabledReason) return
     sort.onSort(sortTarget, direction)
     setOpen(false)
     reset()
@@ -269,19 +274,35 @@ export const FilterBuilder = ({
               {sortDirections(sortKind).map(direction => {
                 const Arrow = direction === 'desc' ? ArrowDown : ArrowUp
                 return (
+                  // aria-disabled, not disabled, as OptionChip does: a greyed sort stays reachable and names its reason.
                   <button
                     key={direction}
                     type="button"
+                    aria-disabled={sortDisabledReason !== null}
+                    aria-describedby={sortDisabledReason ? sortReasonId : undefined}
                     onClick={() => pickSort(direction)}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted/50"
+                    className={cn(
+                      'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs',
+                      sortDisabledReason ? 'cursor-not-allowed text-faint' : 'hover:bg-muted/50',
+                    )}
                   >
-                    <span className="inline-flex h-4 w-5 shrink-0 items-center justify-center text-muted-foreground">
+                    <span
+                      className={cn(
+                        'inline-flex h-4 w-5 shrink-0 items-center justify-center',
+                        !sortDisabledReason && 'text-muted-foreground',
+                      )}
+                    >
                       <Arrow className="w-3 h-3" />
                     </span>
                     <span>{`Sort ${sortDirectionLabel(sortKind, direction)}`}</span>
                   </button>
                 )
               })}
+              {sortDisabledReason && (
+                <p id={sortReasonId} className="px-2 pt-0.5 pb-1 text-xs text-muted-foreground">
+                  {sortDisabledReason}
+                </p>
+              )}
             </div>
           </>
         )}

@@ -16,8 +16,11 @@ import {
   file_shared_activity_v1_activity,
   GetEventExplorerRequestSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
+import type { TimeRange } from '@/components/date-range-picker'
 import type { SortDirection, SortTarget } from '@/components/event-filters/sort-options'
+import { toProtoTimeRange } from '@/lib/timestamp'
 import {
+  clampEventSort,
   columnHeaderSort,
   EVENT_SORT_PROPERTIES,
   type EventSort,
@@ -27,6 +30,7 @@ import {
   parseEventSortParam,
   SORTED_EVENTS_LIMIT,
   sortedTableColumn,
+  sortRangeReason,
   toEventSort,
 } from './_sort'
 
@@ -89,6 +93,44 @@ describe('the events sort', () => {
     expect(validity({ ...eventSortRequest(eventAtoZ), pageSize: SORTED_EVENTS_LIMIT + 1 })).toBe('invalid')
     // Time still pages on tokens, at any page size the server allows.
     expect(validity({ ...eventSortRequest(oldestFirst), pageSize: 1000, pageToken: 't1' })).toBe('valid')
+  })
+
+  // The server keeps seven long-valued fields to 14 days. Read through its own rule, so the page greys out
+  // exactly the sorts it would refuse, at exactly its boundary.
+  it('refuses exactly what the server holds to 14 days', () => {
+    const DAY = 24 * 60 * 60 * 1000
+    const to = new Date('2026-12-04T12:00:00Z')
+    const spanning = (ms: number) => ({ from: new Date(to.getTime() - ms), to })
+    const names = Object.keys(EVENT_SORT_PROPERTIES)
+    const refused = (range: TimeRange | undefined) =>
+      names.filter(
+        name =>
+          validity({
+            ...eventSortRequest(property(name)),
+            pageSize: SORTED_EVENTS_LIMIT,
+            timeRange: toProtoTimeRange(range),
+          }) === 'invalid',
+      )
+    const reasoned = (range: TimeRange | undefined) => names.filter(name => sortRangeReason(name, range) !== null)
+    const seven = ['$url', '$pathname', '$referrer', '$pageTitle', '$browserVersion', '$city', '$osVersion'].sort()
+
+    expect(refused(undefined).sort()).toEqual(seven)
+    expect(reasoned(undefined).sort()).toEqual(seven)
+    expect(refused(spanning(14 * DAY))).toEqual([])
+    expect(reasoned(spanning(14 * DAY))).toEqual([])
+    expect(refused(spanning(14 * DAY + 1)).sort()).toEqual(seven)
+    expect(reasoned(spanning(14 * DAY + 1)).sort()).toEqual(seven)
+    expect(sortRangeReason('$url', undefined)).toBe('Needs a time range of at most 14 days')
+  })
+
+  // The page's range isn't in the link and every load starts at Last 30 days, so a capped sort can't come back.
+  it('keeps a capped sort out of the link', () => {
+    expect(eventSortParamValue(property('$url'))).toBeUndefined()
+    expect(parseEventSortParam('{"property":"$url","dir":"asc"}')).toBeUndefined()
+    expect(clampEventSort(property('$url'), undefined)).toEqual(newestFirst)
+    const week = { from: new Date('2026-11-27T00:00:00Z'), to: new Date('2026-12-04T00:00:00Z') }
+    expect(clampEventSort(property('$url'), week)).toEqual(property('$url'))
+    expect(clampEventSort(country, undefined)).toEqual(country)
   })
 
   it.each([
