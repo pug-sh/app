@@ -175,9 +175,11 @@ export const FilterBuilder = ({
     if (!next) reset()
   }
 
-  const activityGroup = sort && {
+  // Only a page that lists activity sorts gets the group: a heading over nothing reads as a list that failed.
+  const activityOptions = sort?.activity.length ? sort.activity : undefined
+  const activityGroup = activityOptions && {
     heading: 'Activity',
-    items: sort.activity.map(option => ({ label: option.label, onSelect: () => pickActivity(option) })),
+    items: activityOptions.map(option => ({ label: option.label, onSelect: () => pickActivity(option) })),
   }
 
   const breadcrumb = (

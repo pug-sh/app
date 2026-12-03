@@ -43,14 +43,16 @@ const activity: SortActivityOption[] = [
 const mount = ({
   sorting = true,
   initial = schema,
+  activitySorts = activity,
 }: {
   sorting?: boolean
   initial?: GetFilterSchemaResponse | null
+  activitySorts?: SortActivityOption[]
 } = {}) => {
   const onAdd = vi.fn()
   const onSort = vi.fn()
   const sort = sorting
-    ? { activity, canSortProperty: (property: string) => property !== 'first name', onSort }
+    ? { activity: activitySorts, canSortProperty: (property: string) => property !== 'first name', onSort }
     : undefined
   const view = (current: GetFilterSchemaResponse | null, schemaError: string | null) => (
     <Provider>
@@ -162,5 +164,12 @@ describe('the sort step in + Filter', () => {
 
     fail('boom')
     expect(screen.getByText('Failed to load')).toBeTruthy()
+  })
+
+  // Events sorts by properties alone, and a heading over an empty group reads as a list that failed to load.
+  it('draws no Activity group when the page lists no activity sorts', async () => {
+    mount({ activitySorts: [] })
+    await screen.findByRole('option', { name: 'plan' })
+    expect(screen.queryByText('Activity')).toBeNull()
   })
 })
