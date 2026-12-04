@@ -25,7 +25,9 @@ type ConversationAction = 'created' | 'joined' | 'left' | 'deleted' | 'archived'
 export type AccountAction = 'signup' | 'signin' | 'signout' | 'verified' | 'reset-requested' | 'reset-done'
 
 export type CardHero =
-  | { type: 'page'; title?: string; scheme?: string; host?: string; path?: string }
+  // `device` is what a page view's own page is drawn on. The page the other card leads with, which only says where an
+  // event came from, has none, like the app an app event came from.
+  | { type: 'page'; title?: string; scheme?: string; host?: string; path?: string; device?: DeviceKind }
   | { type: 'screen'; name: string; detail?: string; device: DeviceKind }
   | { type: 'app-state'; state: AppState; device: DeviceKind; name?: string; version?: string; build?: string }
   // `id` is the app's package, and `maker` the device's manufacturer.
@@ -1368,10 +1370,10 @@ export const propertyHero = (
   autoProperties: JsonObject | undefined,
 ) => {
   const canonical = resolveKind(kind)
-  // These are about a page, which their cell shortens to a path: the card shows it whole.
+  // These are about a page, which their cell shortens to a path: the card shows it whole, on a laptop.
   if (canonical === 'page_view' || canonical === CRAWLER_REQUEST_EVENT) {
     const hero = pageHero(autoProperties)
-    return hero && { hero, keys: [] }
+    return hero && { hero: { ...hero, device: 'desktop' as const }, keys: [] }
   }
   const r = reader(canonical, customProperties)
   const hero = heroFor(canonical, r, autoProperties)

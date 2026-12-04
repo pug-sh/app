@@ -128,6 +128,7 @@ describe('propertiesCard', () => {
         scheme: 'https://',
         host: 'pug.sh',
         path: '/pricing?utm_source=newsletter',
+        device: 'desktop',
       },
       sections: [{ rows: [['section', 'plans']] }],
       hidden: 0,

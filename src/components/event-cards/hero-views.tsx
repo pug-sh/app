@@ -188,20 +188,25 @@ const breakable = (text: string, after = ADDRESS_BREAKS) => {
   })
 }
 
-// The page an event happened on, as a browser shows it: the title, then the address bar, its host in body ink between
-// the quieter scheme and path.
-const PageHero = ({ hero }: Drawn<'page'>) => (
+// A page's address as a browser's bar shows it: its host in body ink between the quieter scheme and path.
+const AddressBar = ({ hero }: { hero: HeroOf<'page'> }) => {
+  if (!hero.host && !hero.path) return null
+  return (
+    <div className="rounded-md bg-muted/70 px-2 py-1 text-xs">
+      <span className="line-clamp-2 [overflow-wrap:anywhere]">
+        {hero.scheme && <span className="text-muted-foreground">{hero.scheme}</span>}
+        {hero.host && <span className="text-foreground">{hero.host}</span>}
+        {hero.path && <span className="text-muted-foreground">{breakable(hero.path)}</span>}
+      </span>
+    </div>
+  )
+}
+
+// The page an event happened on, as a browser shows it: the title, then the address bar.
+const PageWords = ({ hero }: { hero: HeroOf<'page'> }) => (
   <div className="flex flex-col gap-2">
     {hero.title && <Title>{hero.title}</Title>}
-    {(hero.host || hero.path) && (
-      <div className="rounded-md bg-muted/70 px-2 py-1 text-xs">
-        <span className="line-clamp-2 [overflow-wrap:anywhere]">
-          {hero.scheme && <span className="text-muted-foreground">{hero.scheme}</span>}
-          {hero.host && <span className="text-foreground">{hero.host}</span>}
-          {hero.path && <span className="text-muted-foreground">{breakable(hero.path)}</span>}
-        </span>
-      </div>
-    )}
+    <AddressBar hero={hero} />
   </div>
 )
 
@@ -256,23 +261,57 @@ const DEVICES: Record<DeviceKind, { width: number; height: number; screen: Area;
 // What was on a device's screen, drawn into its area.
 type Content = (a: Area, accent: string) => ReactNode
 
+// What a screen shows below its bar.
+const contentLines = (a: Area) =>
+  [0.74, 0.9, 0.58].map((width, i) => (
+    <rect
+      key={width}
+      x={a.x}
+      y={a.y + a.h * (0.36 + i * 0.2)}
+      width={a.w * width}
+      height={Math.max(1.6, a.h * 0.07)}
+      rx={0.8}
+      {...SKELETON}
+    />
+  ))
+
 // A screen of the app: its bar in the event's colour, then lines of content.
 const appScreen: Content = (a, accent) => (
   <>
     <rect x={a.x} y={a.y} width={a.w} height={a.h * 0.22} rx={1.5} style={{ fill: accent }} fillOpacity={0.3} />
-    {[0.74, 0.9, 0.58].map((width, i) => (
-      <rect
-        key={width}
-        x={a.x}
-        y={a.y + a.h * (0.36 + i * 0.2)}
-        width={a.w * width}
-        height={Math.max(1.6, a.h * 0.07)}
-        rx={0.8}
-        {...SKELETON}
-      />
-    ))}
+    {contentLines(a)}
   </>
 )
+
+// A page in a browser: the window's three buttons, its address bar in the event's colour, then lines of the page.
+const webPage: Content = (a, accent) => {
+  const bar = a.h * 0.22
+  const field = bar * 0.64
+  return (
+    <>
+      {[0, 1, 2].map(i => (
+        <circle
+          key={i}
+          cx={a.x + bar * (0.32 + i * 0.48)}
+          cy={a.y + bar / 2}
+          r={bar * 0.17}
+          fill="currentColor"
+          fillOpacity={0.35}
+        />
+      ))}
+      <rect
+        x={a.x + bar * 1.75}
+        y={a.y + (bar - field) / 2}
+        width={a.w - bar * 1.95}
+        height={field}
+        rx={field / 2}
+        style={{ fill: accent }}
+        fillOpacity={0.3}
+      />
+      {contentLines(a)}
+    </>
+  )
+}
 
 // A device the app ran on, with what was on its screen, and a mark on its corner for where the app went.
 const DeviceDrawing = ({
@@ -295,6 +334,30 @@ const DeviceDrawing = ({
       </svg>
       {mark && <Mark icon={mark} color={accent} />}
     </span>
+  )
+}
+
+// A page view's own page: the browser it was seen in beside the page's name, then its address under both, since beside
+// the drawing an ordinary host no longer fits a line. An untitled page goes by its host, as a browser tab names one.
+// The page the other card leads with is its words alone.
+const PageHero = ({ hero, accent }: Drawn<'page'>) => {
+  if (!hero.device) return <PageWords hero={hero} />
+  const browser = <DeviceDrawing device={hero.device} accent={accent} content={webPage} />
+  const name = hero.title ?? (hero.host && breakable(hero.host, CODE_BREAKS))
+  if (!name) {
+    return (
+      <Beside glyph={browser}>
+        <AddressBar hero={hero} />
+      </Beside>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <Beside glyph={browser}>
+        <Title>{name}</Title>
+      </Beside>
+      <AddressBar hero={hero} />
+    </div>
   )
 }
 

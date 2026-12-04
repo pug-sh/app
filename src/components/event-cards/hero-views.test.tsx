@@ -21,6 +21,32 @@ describe('Hero: screens', () => {
   })
 })
 
+describe('Hero: pages', () => {
+  const page = { type: 'page', title: 'Pricing', scheme: 'https://', host: 'pug.sh', path: '/pricing' } as const
+
+  // Beside the laptop, an ordinary host no longer fits a line and breaks inside a word, so the address sits under it.
+  it("draws a page view's own page on a laptop beside its title, with the address under both", () => {
+    const drawn = draw({ ...page, device: 'desktop' })
+    const laptop = drawn.querySelector('svg')
+    expect(laptop?.getAttribute('viewBox')).toBe('0 0 56 36')
+    expect(laptop?.closest('div')?.textContent).toBe('Pricing')
+    expect(drawn.textContent).toBe('Pricinghttps://pug.sh/pricing')
+  })
+
+  it('names an untitled page by its host beside the laptop, as a browser tab does', () => {
+    const drawn = draw({ type: 'page', scheme: 'https://', host: 'pug.sh', path: '/pricing', device: 'desktop' })
+    expect(drawn.querySelector('svg')?.closest('div')?.textContent).toBe('pug.sh')
+    expect(drawn.textContent).toBe('pug.shhttps://pug.sh/pricing')
+  })
+
+  // The other card leads with the page any web event came from, as its words, like the app an app event came from.
+  it('leaves the page a card leads with as its words alone', () => {
+    const drawn = draw(page)
+    expect(drawn.querySelector('svg')).toBeNull()
+    expect(drawn.textContent).toBe('Pricinghttps://pug.sh/pricing')
+  })
+})
+
 describe('Hero: app lifecycle', () => {
   it.each([
     ['open', 'Opened the app'],

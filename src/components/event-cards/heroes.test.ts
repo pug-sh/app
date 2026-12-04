@@ -18,12 +18,29 @@ const draw = (kind: string, custom: JsonObject, auto: JsonObject = {}) => {
 }
 
 describe('propertyHero: pages and screens', () => {
-  it('leads a page view with its page, split into its scheme, its host and the rest of the address', () => {
+  it('leads a page view with its page on a laptop, split into its scheme, its host and the rest of the address', () => {
     const auto = { $url: 'https://pug.sh/pricing?plan=team', $pageTitle: 'Pricing' }
 
     expect(draw('page_view', { section: 'plans' }, auto)).toEqual({
-      hero: { type: 'page', title: 'Pricing', scheme: 'https://', host: 'pug.sh', path: '/pricing?plan=team' },
+      hero: {
+        type: 'page',
+        title: 'Pricing',
+        scheme: 'https://',
+        host: 'pug.sh',
+        path: '/pricing?plan=team',
+        device: 'desktop',
+      },
       keys: [],
+    })
+  })
+
+  it("draws a crawler's request on the same laptop", () => {
+    expect(draw('crawler_request', {}, { $url: 'https://pug.sh/', $pageTitle: 'Pug' })?.hero).toEqual({
+      type: 'page',
+      title: 'Pug',
+      scheme: 'https://',
+      host: 'pug.sh',
+      device: 'desktop',
     })
   })
 
