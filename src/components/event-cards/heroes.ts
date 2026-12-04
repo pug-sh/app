@@ -17,6 +17,7 @@ type Spot = { left: number; top: number; aspect: number }
 export type Tone = 'neutral' | 'caution' | 'negative'
 // The device an app's drawings are framed in. A plain screen is for an event that doesn't say which.
 export type DeviceKind = 'phone' | 'tv' | 'desktop' | 'screen'
+export type AppState = 'open' | 'close' | 'background' | 'foreground'
 type MediaAction = 'start' | 'play' | 'pause' | 'seek' | 'end'
 type MessageAction = 'sent' | 'received' | 'failed' | 'read' | 'deleted' | 'edited' | 'pinned' | 'unpinned'
 type MessageShape = 'text' | 'image' | 'video' | 'audio' | 'file' | 'system'
@@ -25,6 +26,7 @@ type ConversationAction = 'created' | 'joined' | 'left' | 'deleted' | 'archived'
 export type CardHero =
   | { type: 'page'; title?: string; host?: string; path?: string }
   | { type: 'screen'; name: string; detail?: string; device: DeviceKind }
+  | { type: 'app-state'; state: AppState; device: DeviceKind; name?: string; version?: string; build?: string }
   | { type: 'product'; name?: string; id?: string; price?: string; detail?: string; saved?: 'added' | 'removed' }
   | {
       type: 'cart-line'
@@ -659,6 +661,47 @@ const feedbackHero = (r: Reader) => {
 
 // ── Apps and billing ────────────────────────────────────────────────────────
 
+// Reads an event's System properties for a drawing, noting each one drawn under its key, so the card's rows can leave
+// it out.
+const systemReader = (autoProperties: JsonObject | undefined) => {
+  const keys: string[] = []
+  const take = (key: string) => {
+    const value = structGet(autoProperties, key)?.trim()
+    if (!value) return undefined
+    keys.push(key)
+    return value
+  }
+  return { keys, take }
+}
+
+// The kinds an app's lifecycle sends, under any spelling `resolveKind` folds.
+const APP_STATES = new Map<string, AppState>([
+  ['app_open', 'open'],
+  ['app_close', 'close'],
+  ['app_backgrounded', 'background'],
+  ['app_foregrounded', 'foreground'],
+])
+
+export const appStateOf = (kind: string) => APP_STATES.get(resolveKind(kind))
+
+// A lifecycle event is about the app itself, which only its System properties name: the drawing shows its name,
+// version, build and device.
+export const appStateHero = (state: AppState, autoProperties: JsonObject | undefined) => {
+  const { keys, take } = systemReader(autoProperties)
+  const hero = {
+    type: 'app-state' as const,
+    state,
+    device: deviceKindOf(autoProperties),
+    name: take('$appName'),
+    // The seed's mobile sessions spell it the old way.
+    version: take('$appVersion') ?? take('$app_version'),
+    build: take('$appBuild'),
+  }
+  // A device drawn from the platform leaves that on the row, so only a declared one counts as drawn.
+  if (declaredDeviceOf(autoProperties)) keys.push('$deviceType')
+  return { hero, keys }
+}
+
 const STORES = new Map([
   ['app_store', 'App Store'],
   ['play_store', 'Google Play'],
@@ -1034,6 +1077,8 @@ const featureHero = (r: Reader) => {
 // ── Properties card ─────────────────────────────────────────────────────────
 
 const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined): CardHero | undefined => {
+  const state = appStateOf(kind)
+  if (state) return appStateHero(state, autoProperties).hero
   switch (kind) {
     case 'screen_view':
       return screenHero(r, autoProperties)

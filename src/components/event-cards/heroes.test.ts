@@ -1,6 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
-import { deviceKindOf, pageHero, propertyHero } from './heroes'
+import { appStateHero, deviceKindOf, pageHero, propertyHero } from './heroes'
 
 const LAPTOP = { $screenWidth: '1440', $screenHeight: '900' }
 
@@ -63,6 +63,55 @@ describe('deviceKindOf', () => {
     expect(deviceKindOf({ $deviceType: 'tablet', $platform: 'android' })).toBe('screen')
     expect(deviceKindOf({ $platform: 'web' })).toBe('screen')
     expect(deviceKindOf(undefined)).toBe('screen')
+  })
+})
+
+const PUG_TV = {
+  $appName: 'Pug TV',
+  $appPackage: 'sh.pug.tv',
+  $appVersion: '2.4.0',
+  $appBuild: '112',
+  $deviceType: 'tv',
+}
+
+describe('propertyHero: app lifecycle', () => {
+  it.each([
+    ['app_open', 'open'],
+    ['app_close', 'close'],
+    ['app_backgrounded', 'background'],
+    ['app_foregrounded', 'foreground'],
+  ])('draws %s as the app on its device', (kind, state) => {
+    expect(draw(kind, {}, PUG_TV)).toEqual({
+      hero: { type: 'app-state', state, name: 'Pug TV', version: '2.4.0', build: '112', device: 'tv' },
+      keys: [],
+    })
+  })
+
+  it('knows the kinds by any spelling', () => {
+    expect(propertyHero('appOpen', {}, PUG_TV)?.hero).toMatchObject({ type: 'app-state', state: 'open' })
+    expect(propertyHero('App Backgrounded', {}, PUG_TV)?.hero).toMatchObject({ state: 'background' })
+  })
+
+  // The seed's mobile sessions send no name, and the version under its old spelling.
+  it("draws an app that sends no name, with the seed's version", () => {
+    expect(draw('app_open', {}, { $app_version: '3.1.0' })?.hero).toEqual({
+      type: 'app-state',
+      state: 'open',
+      version: '3.1.0',
+      device: 'screen',
+    })
+  })
+})
+
+describe('appStateHero', () => {
+  it('lists the System properties its drawing shows, as sent', () => {
+    expect(appStateHero('open', { ...PUG_TV, $deviceManufacturer: 'NVIDIA' }).keys.sort()).toEqual([
+      '$appBuild',
+      '$appName',
+      '$appVersion',
+      '$deviceType',
+    ])
+    expect(appStateHero('close', { $app_version: '3.1.0', $deviceType: 'tablet' }).keys).toEqual(['$app_version'])
   })
 })
 

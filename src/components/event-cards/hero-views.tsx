@@ -2,8 +2,10 @@ import {
   AlertCircle,
   Archive,
   ArchiveRestore,
+  ArrowDown,
   ArrowDownWideNarrow,
   ArrowRight,
+  ArrowUp,
   ArrowUpDown,
   ArrowUpNarrowWide,
   BellOff,
@@ -39,7 +41,7 @@ import {
 import { Fragment, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import type { CardHero, DeviceKind, Tone } from './heroes'
+import type { AppState, CardHero, DeviceKind, Tone } from './heroes'
 
 // How each hero is drawn. The drawings are line work in the muted ink, with the event's own colour (`accent`, its
 // badge's) for the one thing that matters: what was bought, where the click landed, which result was picked. Type
@@ -259,14 +261,27 @@ const appScreen: Content = (a, accent) => (
   </>
 )
 
-// A device the app ran on, with what was on its screen.
-const DeviceDrawing = ({ device, accent, content }: { device: DeviceKind; accent: string; content: Content }) => {
+// A device the app ran on, with what was on its screen, and a mark on its corner for where the app went.
+const DeviceDrawing = ({
+  device,
+  accent,
+  content,
+  mark,
+}: {
+  device: DeviceKind
+  accent: string
+  content: Content
+  mark?: LucideIcon
+}) => {
   const { width, height, screen, body } = DEVICES[device]
   return (
-    <svg {...svgProps(width, height)}>
-      {body}
-      {content(screen, accent)}
-    </svg>
+    <span className="relative flex shrink-0">
+      <svg {...svgProps(width, height)}>
+        {body}
+        {content(screen, accent)}
+      </svg>
+      {mark && <Mark icon={mark} color={accent} />}
+    </span>
   )
 }
 
@@ -1070,6 +1085,126 @@ const FeedbackHero = ({ hero }: Drawn<'feedback'>) => (
 )
 
 // ── Apps and billing ────────────────────────────────────────────────────────
+
+const center = (a: Area) => ({ cx: a.x + a.w / 2, cy: a.y + a.h / 2 })
+
+// What an app's screen shows in each state its lifecycle events name.
+const STATE_CONTENT: Record<AppState, Content> = {
+  // Launching: the screen lit in the app's colour, its icon in the middle.
+  open: (a, accent) => {
+    const { cx, cy } = center(a)
+    const size = Math.min(a.w, a.h) * 0.4
+    const top = cy - size / 2 - a.h * 0.07
+    return (
+      <>
+        <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={1.5} style={{ fill: tint(accent, 16) }} />
+        <rect
+          x={cx - size / 2}
+          y={top}
+          width={size}
+          height={size}
+          rx={size * 0.28}
+          style={{ fill: accent }}
+          fillOpacity={0.6}
+        />
+        <rect x={cx - size * 0.6} y={top + size + 2} width={size * 1.2} height={1.6} rx={0.8} {...SKELETON} />
+      </>
+    )
+  },
+  // Switched off: the glass dark, a last line of light across it.
+  close: (a, accent) => {
+    const { cx, cy } = center(a)
+    return (
+      <>
+        <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={1.5} fill="currentColor" fillOpacity={0.3} />
+        <rect
+          x={cx - a.w * 0.22}
+          y={cy - 0.6}
+          width={a.w * 0.44}
+          height={1.2}
+          rx={0.6}
+          style={{ fill: accent }}
+          fillOpacity={0.85}
+        />
+      </>
+    )
+  },
+  // Out of sight: the device's other apps in front, this one shrunk to a card at the bottom.
+  background: (a, accent) => {
+    const tile = Math.min(a.w / 6, a.h / 4.4)
+    const gap = tile * 0.55
+    const cols = Math.max(2, Math.floor((a.w + gap) / (tile + gap)) - 1)
+    const left = a.x + (a.w - (cols * tile + (cols - 1) * gap)) / 2
+    const card = { w: a.w * 0.44, h: a.h * 0.3 }
+    return (
+      <>
+        {[0, 1].flatMap(row =>
+          Array.from({ length: cols }, (_, col) => (
+            <rect
+              key={`${row}-${col}`}
+              x={left + col * (tile + gap)}
+              y={a.y + 1.5 + row * (tile + gap)}
+              width={tile}
+              height={tile}
+              rx={tile * 0.28}
+              {...SKELETON}
+            />
+          )),
+        )}
+        <rect
+          x={a.x + (a.w - card.w) / 2}
+          y={a.y + a.h - card.h - 1}
+          width={card.w}
+          height={card.h}
+          rx={1.5}
+          style={{ fill: tint(accent, 24), stroke: accent }}
+          strokeOpacity={0.6}
+        />
+      </>
+    )
+  },
+  // Back in front: the app filling the screen again.
+  foreground: (a, accent) => (
+    <>
+      <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={1.5} style={{ fill: tint(accent, 10) }} />
+      {appScreen(a, accent)}
+    </>
+  ),
+}
+
+// Leaving and coming back look alike on the screen; the mark says which way the app went.
+const STATE_MARK: Partial<Record<AppState, LucideIcon>> = { background: ArrowDown, foreground: ArrowUp }
+
+// An app's version, then its build: "2.4.0 · build 112".
+const buildLine = (version?: string, build?: string) => [version, build && `build ${build}`].filter(Boolean).join(' · ')
+
+const AppStateHero = ({ hero, accent }: Drawn<'app-state'>) => {
+  // An app that sends no name is "the app" inside a sentence, and "The app" at its start.
+  const app = hero.name ?? 'the app'
+  const leading = hero.name ?? 'The app'
+  const title = {
+    open: `Opened ${app}`,
+    close: `Closed ${app}`,
+    background: `${leading} went to the background`,
+    foreground: `${leading} came back`,
+  }[hero.state]
+  const line = buildLine(hero.version, hero.build)
+  return (
+    <Beside
+      glyph={
+        <DeviceDrawing
+          device={hero.device}
+          accent={accent}
+          content={STATE_CONTENT[hero.state]}
+          mark={STATE_MARK[hero.state]}
+        />
+      }
+    >
+      <Title>{title}</Title>
+      {line && <Note className="tabular-nums">{line}</Note>}
+    </Beside>
+  )
+}
 
 const ReleaseHero = ({ hero, accent }: Drawn<'release'>) => (
   <Beside glyph={<IconTile icon={hero.previous ? RefreshCw : Download} color={accent} />}>
@@ -1970,6 +2105,8 @@ export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
       return <PageHero hero={hero} accent={accent} />
     case 'screen':
       return <ScreenHero hero={hero} accent={accent} />
+    case 'app-state':
+      return <AppStateHero hero={hero} accent={accent} />
     case 'product':
       return <ProductHero hero={hero} accent={accent} />
     case 'cart-line':
