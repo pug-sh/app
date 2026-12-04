@@ -414,6 +414,23 @@ describe('originCard', () => {
     ])
   })
 
+  // The browser SDK sends `window.location.href`, so a web app in a shell sends the shell's own scheme.
+  it.each([
+    ['capacitor://localhost/inbox', { type: 'page', host: 'localhost', path: '/inbox' }],
+    ['file:///Users/me/app/index.html', { type: 'page', path: '/Users/me/app/index.html' }],
+    ['tauri://localhost/inbox', { type: 'page', host: 'localhost', path: '/inbox' }],
+  ])('keeps the page of a web app in a shell, on %s', (url, hero) => {
+    expect(originCard('click', { $platform: 'web', $url: url })).toEqual({ hero, sections: [], hidden: 0 })
+  })
+
+  // A guard: it passes before the shells' fix too, and fails if an address is told apart by parsing it as a URL,
+  // which reads any word before a colon as a scheme.
+  it('keeps a screen named with a colon a screen', () => {
+    const card = originCard('playback_started', { ...ANDROID_TV, $url: 'Settings: Privacy' })
+    expect(card.hero).toMatchObject({ type: 'app' })
+    expect(card.sections[0].rows[0]).toEqual(['Current screen', 'Settings: Privacy'])
+  })
+
   it('keeps the screen a lifecycle event happened on as a row, with no lead', () => {
     const card = originCard('app_backgrounded', { ...ANDROID_TV, $url: '/player' })
     expect(card.hero).toBeUndefined()

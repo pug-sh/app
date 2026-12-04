@@ -11,7 +11,7 @@ import { resolveKind } from '@/lib/event-aliases'
 import { propertyValueLabel } from '@/lib/property-values'
 import { structToEntries } from '@/lib/struct'
 import { hasEventSchema, partitionEventProps, resolveInlineProps } from '@/lib/well-known-events'
-import { appHero, appStateHero, appStateOf, type CardHero, pageHero, propertyHero, shortUrl } from './heroes'
+import { appHero, appStateHero, appStateOf, type CardHero, isAddress, pageHero, propertyHero, shortUrl } from './heroes'
 
 // What an event row's two hover cards list: the Properties card (an event's own properties) and the
 // event card (where it came from, from the System properties the row doesn't show).
@@ -152,17 +152,6 @@ const systemLabel = (key: string) => {
 
 const originRow = (key: string, value: string): Row => [systemLabel(key), systemValue(key, value)]
 
-// A web address: an http(s) URL with a host, which is also what ingest needs before it derives a page from one. The
-// app SDKs send the screen an app is on as `$url` too (Android its name, Flutter its route), and that is no page.
-const isWebAddress = (url: string) => {
-  try {
-    const { protocol, hostname } = new URL(url)
-    return (protocol === 'http:' || protocol === 'https:') && hostname !== ''
-  } catch {
-    return false
-  }
-}
-
 // Where the event came from: the page it happened on, or the app it came from, then how the visitor got there and
 // the rest of the System properties the row doesn't already show.
 export const originCard = (kind: string, autoProperties: JsonObject | undefined) => {
@@ -173,7 +162,7 @@ export const originCard = (kind: string, autoProperties: JsonObject | undefined)
   // A page view's own card leads with its page whatever the address, so this one keeps it too.
   const url = values.get('$url')
   const aboutAPage = canonical === 'page_view' || canonical === CRAWLER_REQUEST_EVENT
-  const onAScreen = url !== undefined && !aboutAPage && !isWebAddress(url)
+  const onAScreen = url !== undefined && !aboutAPage && !isAddress(url)
   const page = onAScreen ? undefined : pageHero(autoProperties)
   // A lifecycle event's own card draws its app, so this one has no lead; any other app event leads with its app.
   const state = appStateOf(canonical)

@@ -290,9 +290,17 @@ const brandLine = (r: Reader) => {
 
 // ── Pages and screens ───────────────────────────────────────────────────────
 
+// A scheme and its slashes. A bare colon is no scheme: a screen can be called `Settings: Privacy`.
+const SCHEME = /^[a-z][a-z\d+.-]*:\/\//i
+
 // A card this narrow has no room for the scheme, or for the slash after a bare host. An app's root route (`/`) has no
 // host, so its slash stays.
-export const shortUrl = (url: string) => url.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').replace(/^([^/?#]+)\/$/, '$1')
+export const shortUrl = (url: string) => url.replace(SCHEME, '').replace(/^([^/?#]+)\/$/, '$1')
+
+// A page's address names its scheme, as the browser SDK's `window.location.href` always does: a web app in a shell
+// has its own (`capacitor://`, `file://`, `tauri://`). The app SDKs send the screen an app is on as `$url` too
+// (Android its name, Flutter its route), and that names none.
+export const isAddress = (url: string) => SCHEME.test(url)
 
 // The host leads an address bar; the rest of the address follows it, quieter.
 const splitUrl = (url: string) => {
