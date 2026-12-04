@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
-import { deviceBreakdown, eventIdentity, resolveDeviceType } from '@/components/live-map/live-visitors'
+import { describeEvent, deviceBreakdown, eventIdentity, resolveDeviceType } from '@/components/live-map/live-visitors'
 
 const event = (distinctId: string, auto?: Record<string, string>, custom?: Record<string, string>) => ({
   distinctId,
@@ -93,5 +93,20 @@ describe('deviceBreakdown', () => {
       event('d', { $mobile: 'false' }),
     ] as ActivityEvent[]
     expect(deviceBreakdown(visitors)).toEqual({ desktop: 1, mobile: 2, tv: 1 })
+  })
+})
+
+describe('describeEvent', () => {
+  const sent = (kind: string, custom: Record<string, string>) =>
+    ({ kind, customProperties: custom, autoProperties: {} }) as unknown as ActivityEvent
+
+  // The SDKs send camelCase (`productName`), so each name the line looks for is read in that spelling too.
+  it.each([
+    ['a product', 'product_viewed', { productName: 'Leash' }, 'Leash'],
+    ['a plan', 'subscription_started', { planName: 'Team' }, 'Team'],
+    ['a search', 'search', { searchTerm: 'harness' }, '“harness”'],
+    ['an order total', 'purchase', { orderValue: '42', currencyCode: 'EUR' }, 'EUR 42'],
+  ])('reads %s sent in camelCase', (_, kind, custom, detail) => {
+    expect(describeEvent(sent(kind, custom)).detail).toBe(detail)
   })
 })

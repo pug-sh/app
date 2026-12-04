@@ -167,10 +167,11 @@ export const liveTimeRange = (windowMs = LIVE_WINDOW_MS, now = new Date()) => ({
 // their latest event of any kind. These helpers turn an event into display text
 // and roll the live set up into the dimensions the filter bar offers.
 
-const AMOUNT_KEYS = ['amount', 'value', 'revenue', 'total', 'price', 'order_value']
-const SEARCH_KEYS = ['query', 'q', 'term', 'search_term', 'keyword']
-const NAME_KEYS = ['name', 'title', 'product_name', 'product', 'label', 'plan', 'plan_name']
-const CURRENCY_KEYS = ['currency', '$currency', 'currency_code']
+// Each snake_case key is followed by its camelCase spelling, which the SDKs send.
+const AMOUNT_KEYS = ['amount', 'value', 'revenue', 'total', 'price', 'order_value', 'orderValue']
+const SEARCH_KEYS = ['query', 'q', 'term', 'search_term', 'searchTerm', 'keyword']
+const NAME_KEYS = ['name', 'title', 'product_name', 'productName', 'product', 'label', 'plan', 'plan_name', 'planName']
+const CURRENCY_KEYS = ['currency', '$currency', 'currency_code', 'currencyCode']
 
 /** Latest-event headline: the most useful secondary text for a given event kind. */
 export const describeEvent = (event: ActivityEvent): { kind: string; detail: string } => {
