@@ -1,0 +1,173 @@
+import type { JsonObject } from '@bufbuild/protobuf'
+import { describe, expect, it } from 'vitest'
+import { type Chapter, type Row, storyOf } from './story'
+import { ev, feed } from './test-events'
+
+const view = (s: number, url: string, more: JsonObject = {}) => ev(s, 'page_view', { $url: url, ...more })
+const on = (s: number, kind: string, url: string, custom: JsonObject = {}) => ev(s, kind, { $url: url }, custom)
+const chaptersOf = (rows: Row[]) => rows.flatMap(row => (row.type === 'chapter' ? [row.chapter] : []))
+const kindsOf = (chapter: Chapter) => chapter.steps.map(step => step.event.kind)
+
+describe('chapters', () => {
+  it('reads the feed oldest first, a chapter for each page view', () => {
+    const rows = storyOf(
+      feed(
+        view(0, 'https://pug.sh/'),
+        on(4, 'scroll', 'https://pug.sh/', { percent: 40 }),
+        view(16, 'https://pug.sh/pricing'),
+        on(20, 'click', 'https://pug.sh/pricing', { x: 5, y: 5, text: 'Start' }),
+      ),
+    )
+    const [home, pricing] = chaptersOf(rows)
+    expect(rows.map(row => row.type === 'chapter' && row.number)).toEqual([1, 2])
+    expect(home).toMatchObject({ kind: 'page_view', start: 0, duration: 16_000, views: 1, back: false, firstStep: 1 })
+    expect(home.hero).toMatchObject({ type: 'page', host: 'pug.sh', device: 'desktop' })
+    expect(kindsOf(home)).toEqual(['scroll'])
+    expect(pricing).toMatchObject({ start: 16_000, firstStep: 2 })
+    expect(pricing.duration).toBeUndefined()
+    expect(kindsOf(pricing)).toEqual(['click'])
+  })
+
+  it('counts a repeat view of the open page, its query and plain fragment aside', () => {
+    const rows = storyOf(
+      feed(
+        view(0, 'https://app.pug.sh/insights'),
+        view(3, 'https://app.pug.sh/insights?range=7d'),
+        view(5, 'https://app.pug.sh/insights#chart'),
+      ),
+    )
+    expect(chaptersOf(rows).map(chapter => chapter.views)).toEqual([3])
+  })
+
+  it('tells routes in the fragment apart', () => {
+    expect(chaptersOf(storyOf(feed(view(0, 'https://x.io/app#/a'), view(3, 'https://x.io/app#/b'))))).toHaveLength(2)
+  })
+
+  it('opens a chapter where an event lands on another page with no view, headed by the page in words', () => {
+    const rows = storyOf(
+      feed(
+        view(0, 'https://pug.sh/a'),
+        on(2, 'click', 'https://pug.sh/a', { x: 1, y: 1, text: 'Go' }),
+        on(5, 'click', 'https://pug.sh/b', { x: 1, y: 1, text: 'Buy' }),
+      ),
+    )
+    const [, b] = chaptersOf(rows)
+    expect(b).toMatchObject({ kind: 'click', views: 0, back: false })
+    expect(b.hero).toMatchObject({ type: 'page', path: '/b' })
+    expect(b.hero).not.toHaveProperty('device')
+    expect(kindsOf(b)).toEqual(['click'])
+  })
+
+  it('reads a session without page views by its addresses, calling nothing a new tab', () => {
+    const rows = storyOf(
+      feed(
+        on(0, 'click', 'https://pug.sh/a', { x: 1, y: 1, text: 'Go' }),
+        on(3, 'click', 'https://pug.sh/b', { x: 1, y: 1, text: 'Buy' }),
+        on(6, 'scroll', 'https://pug.sh/a', { percent: 30 }),
+      ),
+    )
+    expect(chaptersOf(rows).map(chapter => [chapter.hero?.type === 'page' && chapter.hero.path, chapter.back])).toEqual(
+      [
+        ['/a', false],
+        ['/b', false],
+        ['/a', true],
+      ],
+    )
+    expect(chaptersOf(rows).some(chapter => chapter.steps.some(step => step.newTab))).toBe(false)
+  })
+
+  it('heads an app screen with no screen view by the screen', () => {
+    const [screen] = chaptersOf(storyOf(feed(ev(0, 'product_viewed', { $url: 'Product', $platform: 'ios' }))))
+    expect(screen.hero).toEqual({ type: 'screen', name: 'Product', device: 'phone' })
+  })
+
+  it('puts an event with no $url in the open chapter, and with none open the app heads it', () => {
+    expect(
+      kindsOf(chaptersOf(storyOf(feed(view(0, 'https://pug.sh/'), ev(2, 'signup', {}, { method: 'email' }))))[0]),
+    ).toEqual(['signup'])
+    expect(chaptersOf(storyOf(feed(ev(0, 'purchase', { $appName: 'Pug Market' }))))[0].hero).toMatchObject({
+      type: 'app',
+      name: 'Pug Market',
+    })
+    expect(chaptersOf(storyOf(feed(ev(0, 'purchase'))))[0].hero).toBeUndefined()
+  })
+
+  it('marks a page come back to without a view, under its first header', () => {
+    const rows = storyOf(
+      feed(
+        view(0, 'https://pug.sh/a'),
+        view(5, 'https://pug.sh/b'),
+        on(7, 'scroll', 'https://pug.sh/b', { percent: 50 }),
+        on(9, 'click', 'https://pug.sh/a', { x: 1, y: 1, text: 'Go' }),
+      ),
+    )
+    const [a, , back] = chaptersOf(rows)
+    expect(back.back).toBe(true)
+    expect(back.hero).toEqual(a.hero)
+  })
+
+  it('takes a view followed by activity on another page as a background tab', () => {
+    const rows = storyOf(
+      feed(
+        view(0, 'https://shop.io/results'),
+        on(2, 'click', 'https://shop.io/results', { x: 10, y: 10, text: 'A' }),
+        view(3, 'https://shop.io/a'),
+        on(4, 'click', 'https://shop.io/results', { x: 10, y: 90, text: 'B' }),
+        view(5, 'https://shop.io/b'),
+        on(20, 'scroll', 'https://shop.io/a', { percent: 60 }),
+        on(40, 'scroll', 'https://shop.io/b', { percent: 30 }),
+      ),
+    )
+    const [results, a, b] = chaptersOf(rows)
+    expect(chaptersOf(rows)).toHaveLength(3)
+    expect(results.steps.map(step => [step.event.kind, step.newTab ?? false])).toEqual([
+      ['click', false],
+      ['page_view', true],
+      ['click', false],
+      ['page_view', true],
+    ])
+    expect(a).toMatchObject({ openedAt: 3000, start: 20_000, back: false, views: 1 })
+    expect(a.hero).toMatchObject({ type: 'page', path: '/a', device: 'desktop' })
+    expect(b).toMatchObject({ openedAt: 5000, back: false })
+  })
+
+  it('keeps a view with nothing after it, or a view next, a plain chapter', () => {
+    const lastView = storyOf(
+      feed(
+        view(0, 'https://pug.sh/a'),
+        on(1, 'click', 'https://pug.sh/a', { x: 1, y: 1 }),
+        view(2, 'https://pug.sh/b'),
+      ),
+    )
+    expect(chaptersOf(lastView)).toHaveLength(2)
+    const views = storyOf(feed(view(0, 'https://pug.sh/a'), view(1, 'https://pug.sh/b'), view(2, 'https://pug.sh/c')))
+    expect(chaptersOf(views)).toHaveLength(3)
+  })
+
+  it('gives a view with no $url a chapter of its own', () => {
+    expect(chaptersOf(storyOf(feed(ev(0, 'page_view'), ev(5, 'page_view')))).map(chapter => chapter.views)).toEqual([
+      1, 1,
+    ])
+  })
+
+  it('treats an address the URL parser rejects as one page', () => {
+    const url = 'https://exa mple.com/a'
+    const [chapter, ...rest] = chaptersOf(storyOf(feed(view(0, url), on(2, 'click', url, { x: 1, y: 1, text: 'Go' }))))
+    expect(rest).toEqual([])
+    expect(kindsOf(chapter)).toEqual(['click'])
+  })
+
+  it('keeps a click with its page when the view it caused shares its millisecond', () => {
+    const a = view(0, 'https://pug.sh/a')
+    const click = on(10, 'click', 'https://pug.sh/a', { x: 1, y: 1, text: 'Next' })
+    const b = view(10, 'https://pug.sh/b')
+    for (const newestFirst of [
+      [b, click, a],
+      [click, b, a],
+    ]) {
+      const [first, second] = chaptersOf(storyOf(newestFirst))
+      expect(kindsOf(first)).toEqual(['click'])
+      expect(second.kind).toBe('page_view')
+    }
+  })
+})
