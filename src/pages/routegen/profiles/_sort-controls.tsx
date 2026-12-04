@@ -65,10 +65,9 @@ const columnLabel = (column: ProfileSortColumn) =>
   PROFILE_SORT_COLUMNS.find(option => option.id === column)?.label ?? column
 
 // A sort off the default, among the filter chips that also shape the list, and removed like them. The
-// default shows no chip: the Last Seen header's arrow already says it. The direction is the headers' arrow, on
-// a button that flips it. It is the chip's only mark of direction, so it is muted rather than faint like a
-// filter chip's operator: faint falls short of AA contrast. Its title says it in words, on hover and as the
-// button's name.
+// default shows no chip: the Last Seen header's arrow already says it. The direction is the headers' arrow,
+// faint like a filter chip's operator, on a button that flips it. Its title says it in words, on hover and as
+// the button's name.
 export const SortChip = ({
   sort,
   valueKind,
@@ -97,7 +96,7 @@ export const SortChip = ({
         type="button"
         title={`${phrase}, sort ${flippedPhrase} instead`}
         onClick={() => onSort(flipped)}
-        className="px-1.5 h-full flex items-center text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
+        className="px-1.5 h-full flex items-center text-faint hover:text-foreground hover:bg-muted/40 transition-colors"
       >
         <span aria-hidden="true">{ARROW[direction]}</span>
       </button>
