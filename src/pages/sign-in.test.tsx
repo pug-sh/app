@@ -640,11 +640,12 @@ describe('saved accounts', () => {
     expect(screen.queryByText('acme.com accounts sign in through SSO.')).toBeNull()
   })
 
+  // Addresses the backend's rule refuses too, so the examples hold if the form's check is ever brought in line with it.
   it.each([
-    ['an email-link', { customerId: 'c8', email: 'bo&co@acme.com', method: 'magic_link', usedAt: 2 }],
+    ['an email-link', { customerId: 'c8', email: 'bö@acme.com', method: 'magic_link', usedAt: 2 }],
     [
       'an SSO',
-      { customerId: 'c9', email: 'bö@acme.com', method: 'oidc', connectionId: acmeSSO.connectionId, usedAt: 2 },
+      { customerId: 'c9', email: 'cÿ@acme.com', method: 'oidc', connectionId: acmeSSO.connectionId, usedAt: 2 },
     ],
   ])("opens the form on the check's error for %s row whose address the form refuses", async (_kind, account) => {
     save(account)
@@ -713,11 +714,7 @@ describe('saved accounts', () => {
         state.providers = []
       },
     ],
-    [
-      'address the form refuses',
-      { customerId: 'c8', email: 'bo&co@acme.com', method: 'magic_link', usedAt: 2 },
-      () => {},
-    ],
+    ['address the form refuses', { customerId: 'c8', email: 'bö@acme.com', method: 'magic_link', usedAt: 2 }, () => {}],
     [
       'domain signs in through SSO',
       bo,
@@ -788,6 +785,43 @@ describe('saved accounts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with another account' }))
     expect(emailField()).toBeTruthy()
     expect(screen.queryByText('Google sign-in could not be started. Try again.')).toBeNull()
+  })
+
+  it('leaves nothing of a forgotten account in the form', async () => {
+    save(ana, ed)
+    renderSignIn()
+    fireEvent.click(await row('ed@acme.com'))
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'hunter22' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Forget ana@acme.com' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Forget ed@acme.com' }))
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with password' }))
+    expect(((await screen.findByLabelText('Password')) as HTMLInputElement).value).toBe('')
+  })
+
+  it("forgets a row's error with the row", async () => {
+    state.linkResult = { ok: false, error: 'Too many requests.' }
+    save(bo)
+    renderSignIn()
+    fireEvent.click(await row('bo@acme.com'))
+    await screen.findByText('Too many requests.')
+    fireEvent.click(screen.getByRole('button', { name: 'Forget bo@acme.com' }))
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('')
+    expect(screen.queryByText('Too many requests.')).toBeNull()
+  })
+
+  it('opens a password row on an empty password, not one typed for another address', async () => {
+    save(ed)
+    renderSignIn()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with another account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with password' }))
+    fireEvent.change(emailField(), { target: { value: 'me@typed.com' } })
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'hunter22' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
+    fireEvent.click(await row('ed@acme.com'))
+    expect(((await screen.findByLabelText('Password')) as HTMLInputElement).value).toBe('')
+    expect(emailField().value).toBe('ed@acme.com')
   })
 
   it('clears the error a row left when a row is clicked again', async () => {

@@ -223,7 +223,7 @@ const SignIn = () => {
     await followDiscovery(email, discovery)
   }
 
-  // Saved accounts. A row repeats how its account last signed in, and never goes where a typed address wouldn't.
+  // Saved accounts. A row repeats how its account last signed in.
 
   // The redirect leaves the page, so this returns only when it couldn't start.
   const redirectToProvider = async (provider: AuthProviderConfig, options: OIDCSignInOptions) => {
@@ -262,7 +262,9 @@ const SignIn = () => {
       return
     }
 
-    // Every other path reads the address from the form, and its guards compare the two.
+    // Every other path reads the address from the form, and its guards compare the two. The form holds this account
+    // and nothing else, so a password typed for another address isn't sent with this one.
+    authForm.reset()
     authForm.setValue('email', account.email)
     setMode(account.method === 'password' ? 'password' : 'link')
     const { connectionId } = account
@@ -289,7 +291,7 @@ const SignIn = () => {
     setFocusNext(0)
   }
 
-  // The page as it is with nothing saved, so nothing a row filled in carries over.
+  // The page as it is with nothing saved: an empty form, whatever a row or the person filled in before.
   const signInWithAnotherAccount = () => {
     authForm.reset()
     setError('')
@@ -300,6 +302,9 @@ const SignIn = () => {
   const forgetAccount = (account: SavedAccount) => {
     const index = accounts.indexOf(account)
     forget(account.customerId)
+    // On a shared computer that's the point: the form a row filled in, and any error it left, go with it.
+    authForm.reset()
+    setError('')
     // Its × had focus: the row now in its place takes it, or the one above, or the email field if none are left.
     setFocusNext(accounts.length > 1 ? Math.min(index, accounts.length - 2) : 'email')
   }
