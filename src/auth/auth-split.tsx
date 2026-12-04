@@ -42,10 +42,12 @@ export const AuthSplit = ({ children }: { children: ReactNode }) => {
               <img src="/logo.svg" alt="" className="h-8 w-8" />
               <span className="text-lg font-medium tracking-tight">Pug</span>
             </div>
-            {/* Reserved, because this column is vertically centred: without it a short state (a
-                spinner, an error) collapses the block and drops the logo ~170px on the way past.
-                Sized to the sign-in form, the tallest thing that routinely renders here. */}
-            <div className="min-h-88">{children}</div>
+            {/* Reserved, because this column is vertically centred: a view of another height would
+                move the logo on the way past. Sized to the tallest view that routinely renders
+                here, the password form with a sign-in provider, "Use a saved account" and the demo
+                link, so the logo holds still from the saved accounts to the form and on to the
+                workspace spinner. More providers, or an error, still lift it. */}
+            <div className="min-h-126">{children}</div>
           </div>
         </div>
       </div>
