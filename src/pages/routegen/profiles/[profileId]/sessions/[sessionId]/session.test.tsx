@@ -1,0 +1,122 @@
+import { create } from '@bufbuild/protobuf'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { type ActivityEvent, GetActivityFeedResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { ev, feed } from './test-events'
+
+const { getActivityFeed, trackFeature } = vi.hoisted(() => ({ getActivityFeed: vi.fn(), trackFeature: vi.fn() }))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { activityRPCAtom: atom({ getActivityFeed }) }
+})
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return {
+    ...actual,
+    activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
+    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+  }
+})
+vi.mock('@/lib/route-params', () => ({ useRouteParams: () => ({ profileId: 'user-1', sessionId: 's-1' }) }))
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackFeature,
+}))
+
+const SessionView = (await import('./index.page')).default
+
+const VIEW = ev(0, 'page_view', { $url: 'https://pug.sh/pricing', $pageTitle: 'Pricing' })
+const CLICK = ev(3, 'click', { $url: 'https://pug.sh/pricing' }, { x: 1, y: 1, text: 'Start free' })
+const respond = (events: ActivityEvent[], nextPageToken = '') =>
+  getActivityFeed.mockResolvedValueOnce(create(GetActivityFeedResponseSchema, { events, nextPageToken }))
+const open = (search = '') => {
+  window.history.replaceState(null, '', `/p/p1/profiles/user-1/sessions/s-1${search}`)
+  render(<SessionView />, { wrapper: TooltipProvider })
+}
+const mount = async (search = '') => {
+  open(search)
+  await screen.findByRole('group', { name: 'Session view' })
+}
+const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
+const CUT = "The start of this session isn't shown: only its last 5,000 events are."
+
+beforeEach(() => {
+  getActivityFeed.mockReset()
+  trackFeature.mockReset()
+})
+
+describe('session view', () => {
+  it('opens on Steps', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount()
+    expect(pressed('Steps')).toBe('true')
+    expect(screen.getByText('Pricing')).toBeTruthy()
+    expect(screen.queryByText('+3s')).toBeNull()
+  })
+
+  it('opens the timeline from ?view=timeline', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount('?view=timeline')
+    expect(pressed('Timeline')).toBe('true')
+    expect(screen.getByText('+3s')).toBeTruthy()
+  })
+
+  it("opens Steps for any other view, the spike's links included", async () => {
+    respond(feed(VIEW, CLICK))
+    await mount('?view=b')
+    expect(pressed('Steps')).toBe('true')
+  })
+
+  it('rewrites the address and reports the feature on a switch', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Timeline' }))
+    expect(window.location.search).toBe('?view=timeline')
+    expect(trackFeature).toHaveBeenLastCalledWith({ featureId: 'session.timeline', featureName: 'Session timeline' })
+    fireEvent.click(screen.getByRole('button', { name: 'Steps' }))
+    expect(window.location.search).toBe('')
+    expect(trackFeature).toHaveBeenLastCalledWith({ featureId: 'session.steps', featureName: 'Session steps' })
+  })
+
+  it('reads every page of the session', async () => {
+    respond([CLICK], 't2')
+    respond([VIEW])
+    await mount()
+    expect(getActivityFeed.mock.calls[1][0]).toMatchObject({
+      distinctId: 'user-1',
+      sessionId: 's-1',
+      pageSize: 1000,
+      pageToken: 't2',
+      includeBots: true,
+    })
+    expect(screen.getByText('Pricing')).toBeTruthy()
+  })
+
+  it('shows the error when a later page fails, and Retry starts over', async () => {
+    respond([CLICK], 't2')
+    getActivityFeed.mockRejectedValueOnce(new Error('offline'))
+    open()
+    await screen.findByText('Failed to load session')
+    respond(feed(VIEW, CLICK))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByRole('group', { name: 'Session view' })
+    expect(getActivityFeed.mock.calls[2][0].pageToken).toBe('')
+  })
+
+  it('says when the session is cut at 5,000 events', async () => {
+    getActivityFeed.mockImplementation(async () =>
+      create(GetActivityFeedResponseSchema, {
+        events: Array.from({ length: 1000 }, (_, i) =>
+          ev(5000 - i, 'scroll', { $url: 'https://pug.sh/' }, { percent: 10 }),
+        ),
+        nextPageToken: 'more',
+      }),
+    )
+    await mount()
+    expect(getActivityFeed).toHaveBeenCalledTimes(5)
+    expect(screen.getByText(CUT)).toBeTruthy()
+  })
+})

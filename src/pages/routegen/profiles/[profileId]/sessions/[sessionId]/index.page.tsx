@@ -1,6 +1,7 @@
 import { useAtomValue } from 'jotai'
 import { Calendar, Clock, Timer } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { trackFeature } from '@/analytics/pug'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom } from '@/api/rpc'
 import { BrandIcon } from '@/components/brand-icon'
@@ -27,6 +28,10 @@ import { getSeriesColor } from '@/lib/event-colors'
 import { useRouteParams } from '@/lib/route-params'
 import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, tsToDate } from '@/lib/timestamp'
+import { cn } from '@/lib/utils'
+import { loadSession } from './load'
+import { StepsView } from './steps'
+import { storyOf } from './story'
 import { formatDuration } from './time'
 
 // ── Session Summary ─────────────────────────────────────────────────────────
@@ -162,6 +167,34 @@ const SessionSummary = ({
   )
 }
 
+// ── View Switch ─────────────────────────────────────────────────────────────
+
+type SessionMode = 'steps' | 'timeline'
+
+const MODES: [SessionMode, string][] = [
+  ['steps', 'Steps'],
+  ['timeline', 'Timeline'],
+]
+
+const ViewSwitch = ({ view, onChange }: { view: SessionMode; onChange: (view: SessionMode) => void }) => (
+  <div role="group" aria-label="Session view" className="inline-flex rounded-lg border border-border p-0.5">
+    {MODES.map(([mode, label]) => (
+      <button
+        key={mode}
+        type="button"
+        aria-pressed={view === mode}
+        onClick={() => onChange(mode)}
+        className={cn(
+          'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+          view === mode ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+        )}
+      >
+        {label}
+      </button>
+    ))}
+  </div>
+)
+
 // ── Main Component ──────────────────────────────────────────────────────────
 
 const SessionView = () => {
@@ -171,27 +204,43 @@ const SessionView = () => {
   const activityRPC = useAtomValue(activityRPCAtom)
 
   const [events, setEvents] = useState<ActivityEvent[]>([])
+  const [truncated, setTruncated] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const requestRef = useRef(0)
 
+  // Steps unless the address asks for the timeline, so an old link with any other `view` opens on Steps.
+  const [view, setView] = useState<SessionMode>(() =>
+    new URLSearchParams(window.location.search).get('view') === 'timeline' ? 'timeline' : 'steps',
+  )
+
+  const chooseView = (mode: SessionMode) => {
+    setView(mode)
+    if (mode === 'timeline') trackFeature({ featureId: 'session.timeline', featureName: 'Session timeline' })
+    else trackFeature({ featureId: 'session.steps', featureName: 'Session steps' })
+    const url = new URL(window.location.href)
+    if (mode === 'timeline') url.searchParams.set('view', 'timeline')
+    else url.searchParams.delete('view')
+    window.history.replaceState(window.history.state, '', url)
+  }
+
+  // Every page of the session, up to the cap: Steps reads it oldest first, so a first page alone would start it at
+  // its last thousand events.
   const fetchEvents = useCallback(async () => {
     if (!profileId || !sessionId) return
     setLoading(true)
     setError(null)
     const seq = ++requestRef.current
     try {
-      const resp = await activityRPC.getActivityFeed(
-        {
-          distinctId: profileId,
-          sessionId,
-          pageSize: 1000,
-          includeBots: true,
-        },
-        { headers },
+      const session = await loadSession(pageToken =>
+        activityRPC.getActivityFeed(
+          { distinctId: profileId, sessionId, pageSize: 1000, pageToken, includeBots: true },
+          { headers },
+        ),
       )
       if (seq !== requestRef.current) return
-      setEvents(resp.events)
+      setEvents(session.events)
+      setTruncated(session.truncated)
     } catch (err) {
       if (seq !== requestRef.current) return
       console.error('Session feed failed:', err)
@@ -234,6 +283,8 @@ const SessionView = () => {
     return kinds
   }, [events])
 
+  const rows = useMemo(() => storyOf(events), [events])
+
   if (!project) return <NoProject title="Session" icon={Timer} />
 
   return (
@@ -252,27 +303,37 @@ const SessionView = () => {
         <>
           <SessionSummary sessionId={sessionId ?? ''} distinctId={profileId ?? ''} events={events} />
 
-          {/* Kind legend, sticky */}
-          <div className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter py-3 border-b border-border/50 flex flex-wrap gap-1.5">
-            {uniqueKinds.map(kind => (
-              <span key={kind} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: getSeriesColor(kind).dot }} />
-                {kind}
-              </span>
-            ))}
+          <div className="mb-5">
+            <ViewSwitch view={view} onChange={chooseView} />
           </div>
 
-          {/* Session timeline */}
-          {events.map((event, i) => {
-            const d = tsToDate(event.occurTime)
-            return (
-              <TimelineEventItem
-                key={event.eventId}
-                event={event}
-                timeLabel={d ? { primary: elapsedTimes[i], secondary: formatClock(d) } : null}
-              />
-            )
-          })}
+          {view === 'steps' ? (
+            <StepsView rows={rows} truncated={truncated} />
+          ) : (
+            <>
+              {/* Kind legend, sticky */}
+              <div className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter py-3 border-b border-border/50 flex flex-wrap gap-1.5">
+                {uniqueKinds.map(kind => (
+                  <span key={kind} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: getSeriesColor(kind).dot }} />
+                    {kind}
+                  </span>
+                ))}
+              </div>
+
+              {/* Session timeline */}
+              {events.map((event, i) => {
+                const d = tsToDate(event.occurTime)
+                return (
+                  <TimelineEventItem
+                    key={event.eventId}
+                    event={event}
+                    timeLabel={d ? { primary: elapsedTimes[i], secondary: formatClock(d) } : null}
+                  />
+                )
+              })}
+            </>
+          )}
         </>
       ) : (
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">

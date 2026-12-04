@@ -54,7 +54,7 @@ const ChapterRow = ({ number, chapter }: { number: number; chapter: Chapter }) =
   return (
     <li className="relative flex gap-3">
       <div className="flex w-6 shrink-0 justify-center">
-        <span className="flex size-6 items-center justify-center rounded-full border border-border bg-background text-xs tabular-nums text-muted-foreground">
+        <span className="flex size-6 items-center justify-center rounded-full border border-border bg-background text-xs tabular-nums text-muted-foreground dark:border-foreground/15">
           {number}
         </span>
       </div>
@@ -136,10 +136,11 @@ const AwayRow = ({ row }: { row: Away }) => {
       </MarkerRow>
     )
   return (
-    <li className="relative flex gap-3">
+    <li className="group/away relative flex gap-3">
+      {/* Over the rail from the row before to the row after, through the gaps between them. */}
       <div aria-hidden className="relative w-6 shrink-0">
-        <span className="absolute inset-y-0 left-2.5 w-[3px] bg-background" />
-        <span className="absolute inset-y-0 left-2.75 w-px border-l border-dashed border-border" />
+        <span className="absolute -top-6 -bottom-6 left-2.5 w-[3px] bg-background group-first/away:top-0 group-last/away:bottom-0" />
+        <span className="absolute -top-6 -bottom-6 left-2.75 w-px border-l border-dashed border-border group-first/away:top-0 group-last/away:bottom-0 dark:border-foreground/15" />
       </div>
       <div className="min-w-0 flex-1 py-1">
         <div className="flex flex-wrap items-start gap-x-6 gap-y-1">
@@ -253,7 +254,7 @@ const StepTiles = ({
 // A session read as chapters on a rail, oldest first: each page or screen with what happened there as steps, and the
 // app's comings and goings and changes of site between them.
 export const StepsView = ({ rows, truncated }: { rows: Row[]; truncated: boolean }) => (
-  <ol className="relative space-y-6 before:absolute before:inset-y-0 before:left-2.75 before:w-px before:bg-border">
+  <ol className="relative space-y-6 before:absolute before:top-3 before:bottom-0 before:left-2.75 before:w-px before:bg-border dark:before:bg-foreground/15">
     {truncated && (
       <li className="relative flex gap-3">
         <div className="w-6 shrink-0" />
