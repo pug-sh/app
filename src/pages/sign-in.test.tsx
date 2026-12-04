@@ -640,6 +640,22 @@ describe('saved accounts', () => {
     expect(screen.queryByText('acme.com accounts sign in through SSO.')).toBeNull()
   })
 
+  it.each([
+    ['an email-link', { customerId: 'c8', email: 'bo&co@acme.com', method: 'magic_link', usedAt: 2 }],
+    [
+      'an SSO',
+      { customerId: 'c9', email: 'bö@acme.com', method: 'oidc', connectionId: acmeSSO.connectionId, usedAt: 2 },
+    ],
+  ])("opens the form on the check's error for %s row whose address the form refuses", async (_kind, account) => {
+    save(account)
+    renderSignIn()
+    fireEvent.click(await row(account.email))
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe(account.email)
+    expect(screen.getByText('Invalid email address')).toBeTruthy()
+    expect(discover).not.toHaveBeenCalled()
+    expect(requestMagicLink).not.toHaveBeenCalled()
+  })
+
   it('opens the password form with the address filled and the cursor in the password field', async () => {
     save(ed)
     renderSignIn()

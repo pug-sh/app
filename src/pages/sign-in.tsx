@@ -88,6 +88,8 @@ const SignIn = () => {
   const forget = useSetAtom(forgetSavedAccountAtom)
   // The saved accounts lead while there are any, until the person asks for the form.
   const [view, setView] = useState<'saved' | 'form'>('saved')
+  // "Check your inbox" outranks them, as it does the form.
+  const savedViewShown = !magicLinkEmail && accounts.length > 0 && view === 'saved'
   // A saved password row opens the form, and the field it focuses mounts with it.
   const [focusPassword, setFocusPassword] = useState(false)
 
@@ -169,7 +171,11 @@ const SignIn = () => {
     setError('')
     authForm.clearErrors('password')
     const valid = await authForm.trigger('email')
-    if (!valid) return
+    if (!valid) {
+      // A saved row's address can fail too, and only the form shows why.
+      if (savedViewShown) setView('form')
+      return
+    }
     setPending(key)
     try {
       await action(authForm.getValues('email'))
@@ -320,8 +326,7 @@ const SignIn = () => {
     </div>
   )
 
-  // "Check your inbox" outranks it, as it does the form.
-  if (!magicLinkEmail && accounts.length > 0 && view === 'saved') {
+  if (savedViewShown) {
     return (
       <SavedAccountsScreen
         title={MODE_COPY.link.title}
