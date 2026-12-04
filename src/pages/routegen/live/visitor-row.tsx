@@ -54,8 +54,10 @@ const Journey = ({ events }: { events: ActivityEvent[] }) => (
     {events.slice(0, 8).map((event, i) => {
       const { kind, detail } = describeEvent(event)
       const at = tsToDate(event.occurTime)
+      // Keyed by the event alone: the visitor's next event lands at the top, and a key holding the line's place
+      // remounted every line under it, closing the card being read.
       return (
-        <li key={`${event.eventId || kind}-${i}`} className="group flex items-center justify-between gap-2 text-xs">
+        <li key={event.eventId || `${kind}-${i}`} className="group flex items-center justify-between gap-2 text-xs">
           <EventLine kind={kind} detail={detail} />
           {/* The icon is taller than a line of text: the negative margin keeps the lines as close as before. */}
           <span className="-my-0.5 flex shrink-0 items-center gap-1">
