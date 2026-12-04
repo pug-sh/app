@@ -191,7 +191,7 @@ describe('originCard', () => {
     })
   })
 
-  it('has no lead for an event from an app, which has no page', () => {
+  it('has no lead for an app known only by its version', () => {
     expect(originCard('screen_view', { $platform: 'android', $appVersion: '2.4.0', $locale: 'en-US' })).toEqual({
       sections: [
         {
@@ -312,5 +312,126 @@ describe('originCard', () => {
       sections: [],
       hidden: 0,
     })
+  })
+
+  // What the Android SDK sends from a TV app.
+  const ANDROID_TV = {
+    $platform: 'android',
+    $appName: 'Pug TV',
+    $appPackage: 'sh.pug.tv',
+    $appVersion: '2.4.0',
+    $appBuild: '112',
+    $deviceType: 'tv',
+    $deviceManufacturer: 'NVIDIA',
+    $deviceModel: 'SHIELD Android TV',
+    $locale: 'en-GB',
+    $timezone: 'Europe/London',
+    $sdkVersion: '0.1.1',
+    $networkType: 'ethernet',
+  }
+
+  it("leads an app's event with its app, and leaves what the lead shows out of the rows", () => {
+    expect(originCard('playback_started', ANDROID_TV)).toEqual({
+      hero: {
+        type: 'app',
+        name: 'Pug TV',
+        id: 'sh.pug.tv',
+        version: '2.4.0',
+        build: '112',
+        maker: 'NVIDIA',
+        device: 'tv',
+      },
+      sections: [
+        {
+          rows: [
+            ['Language', 'English (United Kingdom)'],
+            ['Time zone', 'Europe/London'],
+            ['SDK version', '0.1.1'],
+            ['Network type', 'ethernet'],
+          ],
+        },
+      ],
+      hidden: 0,
+    })
+  })
+
+  it('has no lead on a lifecycle event, and leaves out only what its drawing shows', () => {
+    expect(originCard('app_open', ANDROID_TV)).toEqual({
+      sections: [
+        {
+          rows: [
+            ['Language', 'English (United Kingdom)'],
+            ['Time zone', 'Europe/London'],
+            ['SDK version', '0.1.1'],
+            ['App package', 'sh.pug.tv'],
+            ['Device manufacturer', 'NVIDIA'],
+            ['Network type', 'ethernet'],
+          ],
+        },
+      ],
+      hidden: 0,
+    })
+    expect(originCard('appOpen', ANDROID_TV)).toEqual(originCard('app_open', ANDROID_TV))
+  })
+
+  it('keeps the page when an app event has one, and the app as rows', () => {
+    const card = originCard('click', {
+      $url: 'https://pug.sh/',
+      $pageTitle: 'Pug',
+      $appName: 'Pug',
+      $appVersion: '1.0.0',
+    })
+    expect(card.hero).toMatchObject({ type: 'page', title: 'Pug' })
+    expect(card.sections.flatMap(section => section.rows)).toEqual([
+      ['App version', '1.0.0'],
+      ['App name', 'Pug'],
+    ])
+  })
+
+  it('keeps a device type the lead cannot draw as a row', () => {
+    const card = originCard('playback_started', { ...ANDROID_TV, $deviceType: 'tablet' })
+    expect(card.hero).toMatchObject({ type: 'app', device: 'screen' })
+    expect(card.sections.flatMap(section => section.rows)).toContainEqual(['Device type', 'tablet'])
+  })
+
+  // The app SDKs send the screen an app is on as $url (Android its name, Flutter its route), and the one before as
+  // $referrer.
+  it('leads with the app over the screen it was on, which heads the rows', () => {
+    const card = originCard('playback_started', { ...ANDROID_TV, $url: 'Player', $referrer: 'Spotlight' })
+    expect(card.hero).toMatchObject({ type: 'app', name: 'Pug TV' })
+    expect(card.sections[0].rows).toEqual([
+      ['Current screen', 'Player'],
+      ['Referrer', 'Spotlight'],
+    ])
+  })
+
+  // Flutter names the first screen `/`, its root route.
+  it("shows an app's root route as sent", () => {
+    const card = originCard('playback_started', { ...ANDROID_TV, $url: '/', $referrer: '/' })
+    expect(card.sections[0].rows).toEqual([
+      ['Current screen', '/'],
+      ['Referrer', '/'],
+    ])
+  })
+
+  it('keeps the screen a lifecycle event happened on as a row, with no lead', () => {
+    const card = originCard('app_backgrounded', { ...ANDROID_TV, $url: '/player' })
+    expect(card.hero).toBeUndefined()
+    expect(card.sections[0].rows).toEqual([['Current screen', '/player']])
+  })
+
+  it("leaves the screen out of a screen view's card, whose drawing names it", () => {
+    const card = originCard('screen_view', { ...ANDROID_TV, $url: 'Player' })
+    expect(card.hero).toMatchObject({ type: 'app' })
+    expect(card.sections.flatMap(section => section.rows).map(([label]) => label)).not.toContain('Current screen')
+  })
+
+  // A guard: it passes before this task too, and fails if the page view's exception is left out. A Flutter web
+  // build's page view names a bare route, and its own card leads with it, so this card keeps the page for the peek
+  // to drop, and the app as rows.
+  it("keeps a page view's lead, whatever its address", () => {
+    const card = originCard('page_view', { $platform: 'web', $appName: 'Pug', $url: '/home' })
+    expect(card.hero).toEqual({ type: 'page', path: '/home' })
+    expect(card.sections.flatMap(section => section.rows)).toEqual([['App name', 'Pug']])
   })
 })

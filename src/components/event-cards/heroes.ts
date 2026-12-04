@@ -27,6 +27,16 @@ export type CardHero =
   | { type: 'page'; title?: string; host?: string; path?: string }
   | { type: 'screen'; name: string; detail?: string; device: DeviceKind }
   | { type: 'app-state'; state: AppState; device: DeviceKind; name?: string; version?: string; build?: string }
+  // `id` is the app's package, and `maker` the device's manufacturer.
+  | {
+      type: 'app'
+      device: DeviceKind
+      name?: string
+      id?: string
+      version?: string
+      build?: string
+      maker?: string
+    }
   | { type: 'product'; name?: string; id?: string; price?: string; detail?: string; saved?: 'added' | 'removed' }
   | {
       type: 'cart-line'
@@ -280,8 +290,9 @@ const brandLine = (r: Reader) => {
 
 // ── Pages and screens ───────────────────────────────────────────────────────
 
-// A card this narrow has no room for the scheme, or for the slash after a bare host.
-export const shortUrl = (url: string) => url.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').replace(/^([^/?#]*)\/$/, '$1')
+// A card this narrow has no room for the scheme, or for the slash after a bare host. An app's root route (`/`) has no
+// host, so its slash stays.
+export const shortUrl = (url: string) => url.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').replace(/^([^/?#]+)\/$/, '$1')
 
 // The host leads an address bar; the rest of the address follows it, quieter.
 const splitUrl = (url: string) => {
@@ -661,9 +672,9 @@ const feedbackHero = (r: Reader) => {
 
 // ── Apps and billing ────────────────────────────────────────────────────────
 
-// Reads an event's System properties for a drawing, noting each one drawn under its key, so the card's rows can leave
-// it out.
-const systemReader = (autoProperties: JsonObject | undefined) => {
+// The app an event came from, as its System properties name it, noting each one read under its key so the card's rows
+// can leave it out. A device drawn from the platform leaves that on the row, so only a declared one is noted.
+const appReader = (autoProperties: JsonObject | undefined) => {
   const keys: string[] = []
   const take = (key: string) => {
     const value = structGet(autoProperties, key)?.trim()
@@ -671,7 +682,15 @@ const systemReader = (autoProperties: JsonObject | undefined) => {
     keys.push(key)
     return value
   }
-  return { keys, take }
+  const app = {
+    device: deviceKindOf(autoProperties),
+    name: take('$appName'),
+    // The seed's mobile sessions spell it the old way.
+    version: take('$appVersion') ?? take('$app_version'),
+    build: take('$appBuild'),
+  }
+  if (declaredDeviceOf(autoProperties)) keys.push('$deviceType')
+  return { app, keys, take }
 }
 
 // The kinds an app's lifecycle sends, under any spelling `resolveKind` folds.
@@ -687,19 +706,17 @@ export const appStateOf = (kind: string) => APP_STATES.get(resolveKind(kind))
 // A lifecycle event is about the app itself, which only its System properties name: the drawing shows its name,
 // version, build and device.
 export const appStateHero = (state: AppState, autoProperties: JsonObject | undefined) => {
-  const { keys, take } = systemReader(autoProperties)
-  const hero = {
-    type: 'app-state' as const,
-    state,
-    device: deviceKindOf(autoProperties),
-    name: take('$appName'),
-    // The seed's mobile sessions spell it the old way.
-    version: take('$appVersion') ?? take('$app_version'),
-    build: take('$appBuild'),
-  }
-  // A device drawn from the platform leaves that on the row, so only a declared one counts as drawn.
-  if (declaredDeviceOf(autoProperties)) keys.push('$deviceType')
-  return { hero, keys }
+  const { app, keys } = appReader(autoProperties)
+  return { hero: { type: 'app-state' as const, state, ...app }, keys }
+}
+
+// What an app event came from, as the page is for a web one: the app, its package, its build and the device it ran on.
+// An app known only by its version has nothing to lead with.
+export const appHero = (autoProperties: JsonObject | undefined) => {
+  const { app, keys, take } = appReader(autoProperties)
+  const id = take('$appPackage')
+  if (!app.name && !id) return undefined
+  return { hero: { type: 'app' as const, ...app, id, maker: take('$deviceManufacturer') }, keys }
 }
 
 const STORES = new Map([

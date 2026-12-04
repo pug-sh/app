@@ -54,3 +54,11 @@ describe('Hero: app lifecycle', () => {
     expect(marks('close')).toEqual([false, false])
   })
 })
+
+describe('Hero: the app an event came from', () => {
+  it("sets the package where a page's address goes, breaking after its dots", () => {
+    const drawn = draw({ type: 'app', name: 'Debrify', id: 'com.debrify.android.tv', device: 'tv' })
+    expect(drawn.querySelectorAll('wbr')).toHaveLength(3)
+    expect(drawn.textContent).toBe('Debrifycom.debrify.android.tvTV')
+  })
+})

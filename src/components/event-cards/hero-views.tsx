@@ -1206,6 +1206,29 @@ const AppStateHero = ({ hero, accent }: Drawn<'app-state'>) => {
   )
 }
 
+// A plain screen names no device.
+const DEVICE_WORDS: Partial<Record<DeviceKind, string>> = { phone: 'phone', tv: 'TV', desktop: 'computer' }
+
+// What an app event came from, as the page is for a web one: the app's name, its package in the bar a page's address
+// takes, then its build and the device it ran on.
+const AppHero = ({ hero }: Drawn<'app'>) => {
+  const device = [hero.maker, DEVICE_WORDS[hero.device]].filter(Boolean).join(' ')
+  const line = [buildLine(hero.version, hero.build), device].filter(Boolean).join(' · ')
+  return (
+    <div className="flex flex-col gap-2">
+      {hero.name && <Title>{hero.name}</Title>}
+      {hero.id && (
+        <div className="rounded-md bg-muted/70 px-2 py-1 text-xs">
+          <span className="line-clamp-2 font-mono text-foreground [overflow-wrap:anywhere]">
+            {breakable(hero.id, CODE_BREAKS)}
+          </span>
+        </div>
+      )}
+      {line && <Note className="tabular-nums">{line}</Note>}
+    </div>
+  )
+}
+
 const ReleaseHero = ({ hero, accent }: Drawn<'release'>) => (
   <Beside glyph={<IconTile icon={hero.previous ? RefreshCw : Download} color={accent} />}>
     {hero.previous ? (
@@ -2107,6 +2130,8 @@ export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
       return <ScreenHero hero={hero} accent={accent} />
     case 'app-state':
       return <AppStateHero hero={hero} accent={accent} />
+    case 'app':
+      return <AppHero hero={hero} accent={accent} />
     case 'product':
       return <ProductHero hero={hero} accent={accent} />
     case 'cart-line':

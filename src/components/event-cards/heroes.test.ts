@@ -1,6 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
-import { appStateHero, deviceKindOf, pageHero, propertyHero } from './heroes'
+import { appHero, appStateHero, deviceKindOf, pageHero, propertyHero } from './heroes'
 
 const LAPTOP = { $screenWidth: '1440', $screenHeight: '900' }
 
@@ -112,6 +112,37 @@ describe('appStateHero', () => {
       '$deviceType',
     ])
     expect(appStateHero('close', { $app_version: '3.1.0', $deviceType: 'tablet' }).keys).toEqual(['$app_version'])
+  })
+})
+
+describe('appHero', () => {
+  it('names the app, its build and its device, with the System properties it shows', () => {
+    const lead = appHero({ ...PUG_TV, $deviceManufacturer: 'NVIDIA', $locale: 'en-GB' })
+    expect(lead?.hero).toEqual({
+      type: 'app',
+      name: 'Pug TV',
+      id: 'sh.pug.tv',
+      version: '2.4.0',
+      build: '112',
+      maker: 'NVIDIA',
+      device: 'tv',
+    })
+    expect(lead?.keys.sort()).toEqual([
+      '$appBuild',
+      '$appName',
+      '$appPackage',
+      '$appVersion',
+      '$deviceManufacturer',
+      '$deviceType',
+    ])
+  })
+
+  it('leads with the package when the app sends no name', () => {
+    expect(appHero({ $appPackage: 'sh.pug.tv' })?.hero).toEqual({ type: 'app', id: 'sh.pug.tv', device: 'screen' })
+  })
+
+  it('has no lead for an app known only by its version', () => {
+    expect(appHero({ $app_version: '3.1.0', $platform: 'android' })).toBeUndefined()
   })
 })
 
