@@ -2325,5 +2325,10 @@ export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
       return <SurveyHero hero={hero} accent={accent} />
     case 'feature':
       return <FeatureHero hero={hero} accent={accent} />
+    // JSX takes `undefined`, so a hero type with no case above would compile and draw an empty card. This fails the
+    // type check instead, naming the type.
+    default:
+      hero satisfies never
+      return null
   }
 }
