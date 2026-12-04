@@ -18,6 +18,9 @@ export type SortActivityOption = { id: string; label: string; valueKind: SortVal
 export type FilterBuilderSort = {
   activity: readonly SortActivityOption[]
   canSortProperty: (property: string, source: PropertySource) => boolean
+  // Why a sort the page offers can't run right now, or null when it can. With a reason, the sorts show greyed
+  // out and the reason sits under them.
+  sortDisabledReason?: (property: string, source: PropertySource) => string | null
   onSort: (target: SortTarget, direction: SortDirection) => void
 }
 

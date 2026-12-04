@@ -43,14 +43,23 @@ const activity: SortActivityOption[] = [
 const mount = ({
   sorting = true,
   initial = schema,
+  activitySorts = activity,
+  sortDisabledReason,
 }: {
   sorting?: boolean
   initial?: GetFilterSchemaResponse | null
+  activitySorts?: SortActivityOption[]
+  sortDisabledReason?: (property: string, source: PropertySource) => string | null
 } = {}) => {
   const onAdd = vi.fn()
   const onSort = vi.fn()
   const sort = sorting
-    ? { activity, canSortProperty: (property: string) => property !== 'first name', onSort }
+    ? {
+        activity: activitySorts,
+        canSortProperty: (property: string) => property !== 'first name',
+        sortDisabledReason,
+        onSort,
+      }
     : undefined
   const view = (current: GetFilterSchemaResponse | null, schemaError: string | null) => (
     <Provider>
@@ -81,6 +90,19 @@ describe('the sort step in + Filter', () => {
     expect(screen.queryByText('Activity')).toBeNull()
     expect(screen.getByText('equals')).toBeTruthy()
     expect(screen.queryAllByRole('button', { name: /^Sort / })).toHaveLength(0)
+  })
+
+  // A sort the page offers but can't run over its current range stays in the list, greyed, with the reason
+  // under it: hiding it would leave the member wondering why this property has none.
+  it('greys the sorts out with the reason the page gives', async () => {
+    const { onSort } = mount({ sortDisabledReason: () => 'Needs a time range of at most 14 days' })
+    fireEvent.click(await screen.findByRole('option', { name: 'plan' }))
+
+    const sorts = screen.getAllByRole('button', { name: /^Sort / })
+    expect(sorts.map(button => button.getAttribute('aria-disabled'))).toEqual(['true', 'true'])
+    expect(screen.getByText('Needs a time range of at most 14 days')).toBeTruthy()
+    fireEvent.click(sorts[0])
+    expect(onSort).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -162,5 +184,12 @@ describe('the sort step in + Filter', () => {
 
     fail('boom')
     expect(screen.getByText('Failed to load')).toBeTruthy()
+  })
+
+  // Events sorts by properties alone, and a heading over an empty group reads as a list that failed to load.
+  it('draws no Activity group when the page lists no activity sorts', async () => {
+    mount({ activitySorts: [] })
+    await screen.findByRole('option', { name: 'plan' })
+    expect(screen.queryByText('Activity')).toBeNull()
   })
 })
