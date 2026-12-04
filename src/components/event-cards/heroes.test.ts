@@ -1,6 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
-import { appHero, appStateHero, deviceKindOf, pageHero, propertyHero } from './heroes'
+import { appHero, appStateHero, deviceKindOf, familyHero, pageHero, propertyHero } from './heroes'
 
 const LAPTOP = { $screenWidth: '1440', $screenHeight: '900' }
 
@@ -18,12 +18,29 @@ const draw = (kind: string, custom: JsonObject, auto: JsonObject = {}) => {
 }
 
 describe('propertyHero: pages and screens', () => {
-  it('leads a page view with its page, split into its scheme, its host and the rest of the address', () => {
+  it('leads a page view with its page on a laptop, split into its scheme, its host and the rest of the address', () => {
     const auto = { $url: 'https://pug.sh/pricing?plan=team', $pageTitle: 'Pricing' }
 
     expect(draw('page_view', { section: 'plans' }, auto)).toEqual({
-      hero: { type: 'page', title: 'Pricing', scheme: 'https://', host: 'pug.sh', path: '/pricing?plan=team' },
+      hero: {
+        type: 'page',
+        title: 'Pricing',
+        scheme: 'https://',
+        host: 'pug.sh',
+        path: '/pricing?plan=team',
+        device: 'desktop',
+      },
       keys: [],
+    })
+  })
+
+  it("draws a crawler's request on the same laptop", () => {
+    expect(draw('crawler_request', {}, { $url: 'https://pug.sh/', $pageTitle: 'Pug' })?.hero).toEqual({
+      type: 'page',
+      title: 'Pug',
+      scheme: 'https://',
+      host: 'pug.sh',
+      device: 'desktop',
     })
   })
 
@@ -684,7 +701,14 @@ describe('propertyHero: chat', () => {
       scope: 'chat',
     })
     expect(draw('chat_member_added', { conversation_id: 'c', member_id: 'mem-1' })).toBeUndefined()
-    expect(draw('chat_user_blocked', { user_id: 'u-1' })).toBeUndefined()
+  })
+
+  it('names who was blocked, and draws a block that names no one', () => {
+    expect(draw('chat_user_blocked', { user_id: 'u-1' })).toEqual({
+      hero: { type: 'blocked', user: 'u-1' },
+      keys: ['user_id'],
+    })
+    expect(draw('chat_user_blocked', { user_id: '' })?.hero).toEqual({ type: 'blocked' })
   })
 
   it('names a call by what it carried, and how long it ran', () => {
@@ -703,6 +727,57 @@ describe('propertyHero: chat', () => {
       label: 'Huddle',
     })
     expect(draw('chat_call_joined', { call_id: 'call-1' })).toBeUndefined()
+  })
+
+  it("draws a screen share and a recording, leaving the call's ids as rows", () => {
+    const ids = { conversation_id: 'conv-1', call_id: 'call-1' }
+    expect(draw('chat_call_screen_shared', ids)).toEqual({
+      hero: { type: 'call', action: 'started', medium: 'screen' },
+      keys: [],
+    })
+    expect(draw('chat_call_recording_started', ids)).toEqual({ hero: { type: 'recording' }, keys: [] })
+  })
+})
+
+describe('propertyHero: accounts and sharing', () => {
+  it('draws every account event, even one that sends nothing', () => {
+    expect(draw('signup', {})).toEqual({ hero: { type: 'account', action: 'signup' }, keys: [] })
+    expect(draw('signout', {})?.hero).toEqual({ type: 'account', action: 'signout' })
+    expect(draw('email_verified', {})?.hero).toEqual({ type: 'account', action: 'verified' })
+    expect(draw('password_reset_requested', {})?.hero).toEqual({ type: 'account', action: 'reset-requested' })
+    expect(draw('password_reset_completed', {})?.hero).toEqual({ type: 'account', action: 'reset-done' })
+    expect(propertyHero('signin', undefined, undefined)?.hero).toEqual({ type: 'account', action: 'signin' })
+  })
+
+  it('names how someone signed up or in, under the names GA4 and Firebase send', () => {
+    expect(draw('signin', { method: 'magic_link' })).toEqual({
+      hero: { type: 'account', action: 'signin', method: 'magic link' },
+      keys: ['method'],
+    })
+    expect(draw('login', { method: 'google.com' })?.hero).toEqual({
+      type: 'account',
+      action: 'signin',
+      method: 'Google',
+    })
+    expect(draw('sign_up', { method: 'GitHub' })?.hero).toEqual({ type: 'account', action: 'signup', method: 'GitHub' })
+    expect(draw('signin', { method: 'oidc' })?.hero).toMatchObject({ method: 'OpenID Connect' })
+    expect(draw('signin', { method: 'Reddit' })?.hero).toMatchObject({ method: 'Reddit' })
+  })
+
+  it("keeps a method its drawing doesn't say as a row", () => {
+    expect(draw('signout', { method: 'google' })).toEqual({ hero: { type: 'account', action: 'signout' }, keys: [] })
+  })
+
+  it('says what was shared and how, and keeps the item as a row', () => {
+    expect(draw('share', { content_type: 'article', method: 'whatsapp', item_id: 'post-1' })).toEqual({
+      hero: { type: 'share', content: 'an article', method: 'WhatsApp' },
+      keys: ['content_type', 'method'],
+    })
+    expect(draw('share', { content_type: 'Summer sale banner' })?.hero).toEqual({
+      type: 'share',
+      content: 'a Summer sale banner',
+    })
+    expect(draw('share', {})?.hero).toEqual({ type: 'share' })
   })
 })
 
@@ -916,5 +991,28 @@ describe('pageHero', () => {
 
   it('has nothing to show for an event from an app', () => {
     expect(pageHero({ $platform: 'android' })).toBeUndefined()
+  })
+})
+
+describe('familyHero', () => {
+  it("names a well-known kind in words, beside its family's icon", () => {
+    expect(familyHero('add_to_cart')).toEqual({ type: 'family', family: 'commerce', name: 'Add to cart' })
+  })
+
+  it('sets the initialisms in kind names in capitals', () => {
+    expect(['api_key_created', 'mfa_enabled', 'nps_submitted'].map(kind => familyHero(kind)?.name)).toEqual([
+      'API key created',
+      'MFA enabled',
+      'NPS submitted',
+    ])
+  })
+
+  it('names a kind sent under another name by the kind Pug reads it as', () => {
+    expect(familyHero('pageView')).toEqual({ type: 'family', family: 'navigation', name: 'Page view' })
+    expect(familyHero('refund')).toEqual({ type: 'family', family: 'commerce', name: 'Order refunded' })
+  })
+
+  it("has nothing for the customer's own kinds", () => {
+    expect(familyHero('tab_selected')).toBeUndefined()
   })
 })

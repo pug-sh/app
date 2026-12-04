@@ -34,6 +34,8 @@ import {
   ChatAttachmentUploadedPropertiesSchema,
   ChatCallJoinedPropertiesSchema,
   ChatCallLeftPropertiesSchema,
+  ChatCallRecordingStartedPropertiesSchema,
+  ChatCallScreenSharedPropertiesSchema,
   ChatCallStartedPropertiesSchema,
   ChatCreatedPropertiesSchema,
   ChatDeletedPropertiesSchema,
@@ -543,6 +545,16 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
       if (!type && !dur) return null
       return [type, dur].filter(Boolean).join(' · ')
     },
+  },
+  chat_call_screen_shared: {
+    schema: ChatCallScreenSharedPropertiesSchema,
+    headlines: ['call_id'],
+    format: fmtField('call_id'),
+  },
+  chat_call_recording_started: {
+    schema: ChatCallRecordingStartedPropertiesSchema,
+    headlines: ['call_id'],
+    format: fmtField('call_id'),
   },
   chat_member_muted: {
     schema: ChatMemberMutedPropertiesSchema,

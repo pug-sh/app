@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  AppWindow,
   Archive,
   ArchiveRestore,
   ArrowDown,
@@ -8,17 +9,27 @@ import {
   ArrowUp,
   ArrowUpDown,
   ArrowUpNarrowWide,
+  Ban,
+  Bell,
   BellOff,
+  Building2,
   Check,
   CheckCheck,
+  ClipboardList,
+  Compass,
   CreditCard,
   Download,
+  FileText,
   Headset,
   Heart,
+  KeyRound,
+  LifeBuoy,
   ListFilter,
+  LockKeyhole,
   LogIn,
   LogOut,
   type LucideIcon,
+  MessageCircle,
   Minus,
   MonitorOff,
   MonitorUp,
@@ -28,20 +39,27 @@ import {
   PhoneOff,
   Pin,
   PinOff,
+  Play,
+  Plug,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Settings,
+  Share2,
   Shield,
   ShoppingCart,
   Trash2,
+  TriangleAlert,
   Undo2,
+  UserPlus,
   Video,
 } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import type { AppState, CardHero, DeviceKind, Tone } from './heroes'
+import type { EventFamily } from './families'
+import type { AccountAction, AppState, CardHero, DeviceKind, Tone } from './heroes'
 
 // How each hero is drawn. The drawings are line work in the muted ink, with the event's own colour (`accent`, its
 // badge's) for the one thing that matters: what was bought, where the click landed, which result was picked. Type
@@ -136,6 +154,14 @@ const Mark = ({ icon: Icon, color }: { icon: LucideIcon; color: string }) => (
   </span>
 )
 
+// A drawing with its badge on the corner.
+const Marked = ({ glyph, mark, color }: { glyph: ReactNode; mark: LucideIcon; color: string }) => (
+  <span className="relative flex shrink-0">
+    {glyph}
+    <Mark icon={mark} color={color} />
+  </span>
+)
+
 // The shared look of the miniature drawings: a muted outline, at the strength of the card's own hairlines.
 const svgProps = (width: number, height: number) => ({
   width,
@@ -177,20 +203,25 @@ const breakable = (text: string, after = ADDRESS_BREAKS) => {
   })
 }
 
-// The page an event happened on, as a browser shows it: the title, then the address bar, its host in body ink between
-// the quieter scheme and path.
-const PageHero = ({ hero }: Drawn<'page'>) => (
+// A page's address as a browser's bar shows it: its host in body ink between the quieter scheme and path.
+const AddressBar = ({ hero }: { hero: HeroOf<'page'> }) => {
+  if (!hero.host && !hero.path) return null
+  return (
+    <div className="rounded-md bg-muted/70 px-2 py-1 text-xs">
+      <span className="line-clamp-2 [overflow-wrap:anywhere]">
+        {hero.scheme && <span className="text-muted-foreground">{hero.scheme}</span>}
+        {hero.host && <span className="text-foreground">{hero.host}</span>}
+        {hero.path && <span className="text-muted-foreground">{breakable(hero.path)}</span>}
+      </span>
+    </div>
+  )
+}
+
+// The page an event happened on, as a browser shows it: the title, then the address bar.
+const PageWords = ({ hero }: { hero: HeroOf<'page'> }) => (
   <div className="flex flex-col gap-2">
     {hero.title && <Title>{hero.title}</Title>}
-    {(hero.host || hero.path) && (
-      <div className="rounded-md bg-muted/70 px-2 py-1 text-xs">
-        <span className="line-clamp-2 [overflow-wrap:anywhere]">
-          {hero.scheme && <span className="text-muted-foreground">{hero.scheme}</span>}
-          {hero.host && <span className="text-foreground">{hero.host}</span>}
-          {hero.path && <span className="text-muted-foreground">{breakable(hero.path)}</span>}
-        </span>
-      </div>
-    )}
+    <AddressBar hero={hero} />
   </div>
 )
 
@@ -245,23 +276,57 @@ const DEVICES: Record<DeviceKind, { width: number; height: number; screen: Area;
 // What was on a device's screen, drawn into its area.
 type Content = (a: Area, accent: string) => ReactNode
 
+// What a screen shows below its bar.
+const contentLines = (a: Area) =>
+  [0.74, 0.9, 0.58].map((width, i) => (
+    <rect
+      key={width}
+      x={a.x}
+      y={a.y + a.h * (0.36 + i * 0.2)}
+      width={a.w * width}
+      height={Math.max(1.6, a.h * 0.07)}
+      rx={0.8}
+      {...SKELETON}
+    />
+  ))
+
 // A screen of the app: its bar in the event's colour, then lines of content.
 const appScreen: Content = (a, accent) => (
   <>
     <rect x={a.x} y={a.y} width={a.w} height={a.h * 0.22} rx={1.5} style={{ fill: accent }} fillOpacity={0.3} />
-    {[0.74, 0.9, 0.58].map((width, i) => (
-      <rect
-        key={width}
-        x={a.x}
-        y={a.y + a.h * (0.36 + i * 0.2)}
-        width={a.w * width}
-        height={Math.max(1.6, a.h * 0.07)}
-        rx={0.8}
-        {...SKELETON}
-      />
-    ))}
+    {contentLines(a)}
   </>
 )
+
+// A page in a browser: the window's three buttons, its address bar in the event's colour, then lines of the page.
+const webPage: Content = (a, accent) => {
+  const bar = a.h * 0.22
+  const field = bar * 0.64
+  return (
+    <>
+      {[0, 1, 2].map(i => (
+        <circle
+          key={i}
+          cx={a.x + bar * (0.32 + i * 0.48)}
+          cy={a.y + bar / 2}
+          r={bar * 0.17}
+          fill="currentColor"
+          fillOpacity={0.35}
+        />
+      ))}
+      <rect
+        x={a.x + bar * 1.75}
+        y={a.y + (bar - field) / 2}
+        width={a.w - bar * 1.95}
+        height={field}
+        rx={field / 2}
+        style={{ fill: accent }}
+        fillOpacity={0.3}
+      />
+      {contentLines(a)}
+    </>
+  )
+}
 
 // A device the app ran on, with what was on its screen, and a mark on its corner for where the app went.
 const DeviceDrawing = ({
@@ -284,6 +349,30 @@ const DeviceDrawing = ({
       </svg>
       {mark && <Mark icon={mark} color={accent} />}
     </span>
+  )
+}
+
+// A page view's own page: the browser it was seen in beside the page's name, then its address under both, since beside
+// the drawing an ordinary host no longer fits a line. An untitled page goes by its host, as a browser tab names one.
+// The page the other card leads with is its words alone.
+const PageHero = ({ hero, accent }: Drawn<'page'>) => {
+  if (!hero.device) return <PageWords hero={hero} />
+  const browser = <DeviceDrawing device={hero.device} accent={accent} content={webPage} />
+  const name = hero.title ?? (hero.host && breakable(hero.host, CODE_BREAKS))
+  if (!name) {
+    return (
+      <Beside glyph={browser}>
+        <AddressBar hero={hero} />
+      </Beside>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <Beside glyph={browser}>
+        <Title>{name}</Title>
+      </Beside>
+      <AddressBar hero={hero} />
+    </div>
   )
 }
 
@@ -1510,6 +1599,13 @@ const Person = ({ cx, cy, r, fill }: { cx: number; cy: number; r: number; fill: 
   </g>
 )
 
+// One person, for what happens to someone's account or membership.
+const PersonGlyph = ({ accent }: { accent: string }) => (
+  <svg {...svgProps(30, 30)}>
+    <Person cx={15} cy={15} r={13} fill={tint(accent, 30)} />
+  </svg>
+)
+
 const AVATAR_R = 10
 const AVATAR_STEP = 13
 
@@ -1604,16 +1700,7 @@ const MemberWords = ({ hero }: { hero: HeroOf<'member'> }) => {
 }
 
 const MemberHero = ({ hero, accent }: Drawn<'member'>) => (
-  <Beside
-    glyph={
-      <span className="relative flex shrink-0">
-        <svg {...svgProps(30, 30)}>
-          <Person cx={15} cy={15} r={13} fill={tint(accent, 30)} />
-        </svg>
-        <Mark icon={MEMBER_MARKS[hero.change]} color={accent} />
-      </span>
-    }
-  >
+  <Beside glyph={<Marked glyph={<PersonGlyph accent={accent} />} mark={MEMBER_MARKS[hero.change]} color={accent} />}>
     <MemberWords hero={hero} />
   </Beside>
 )
@@ -1646,6 +1733,30 @@ const CallHero = ({ hero, accent }: Drawn<'call'>) => {
     </Beside>
   )
 }
+
+const BlockedHero = ({ hero, accent }: Drawn<'blocked'>) => (
+  <Beside glyph={<Marked glyph={<PersonGlyph accent={accent} />} mark={Ban} color={accent} />}>
+    <Title>Blocked a user</Title>
+    {hero.user && <Code>{hero.user}</Code>}
+  </Beside>
+)
+
+// A recording by its light, red as a recording light is everywhere, like the call drawing's hang-up.
+const RecordingHero = () => (
+  <Beside
+    glyph={
+      <span
+        className="flex size-9 shrink-0 items-center justify-center rounded-full"
+        style={{ background: tint('var(--negative)', 12) }}
+      >
+        <span className="size-2.5 rounded-full bg-negative" />
+      </span>
+    }
+  >
+    <Title>Recording</Title>
+    <Note>Started</Note>
+  </Beside>
+)
 
 // ── Files and exports ───────────────────────────────────────────────────────
 
@@ -1704,6 +1815,71 @@ const ExportHero = ({ hero, accent }: Drawn<'export'>) => (
   >
     <Title>{hero.name ?? 'Export'}</Title>
     <Note className="tabular-nums">{hero.done ? ['Finished', hero.size].filter(Boolean).join(' · ') : 'Started'}</Note>
+  </Beside>
+)
+
+// ── Accounts and sharing ────────────────────────────────────────────────────
+
+// A password field with its characters masked, for a reset.
+const PasswordField = ({ accent }: { accent: string }) => (
+  <svg {...svgProps(40, 22)}>
+    <rect x={0.5} y={0.5} width={39} height={21} rx={5} {...OUTLINE} />
+    <g style={{ fill: accent }}>
+      {[11, 17, 23, 29].map(cx => (
+        <circle key={cx} cx={cx} cy={11} r={2} />
+      ))}
+    </g>
+  </svg>
+)
+
+const ACCOUNT_MARKS = {
+  signup: Plus,
+  signin: LogIn,
+  signout: LogOut,
+  verified: Check,
+  'reset-requested': RotateCcw,
+  'reset-done': Check,
+}
+
+const ACCOUNT_TITLES = {
+  signup: 'Signed up',
+  signin: 'Signed in',
+  signout: 'Signed out',
+  verified: 'Email verified',
+  'reset-requested': 'Password reset',
+  'reset-done': 'Password reset',
+}
+
+// The person for signing up, in or out, the sealed envelope for an address, and the masked field for a password.
+const AccountGlyph = ({ action, accent }: { action: AccountAction; accent: string }) => {
+  if (action === 'verified') return <Envelope open={false} accent={accent} />
+  if (action === 'reset-requested' || action === 'reset-done') return <PasswordField accent={accent} />
+  return <PersonGlyph accent={accent} />
+}
+
+const accountLine = (hero: HeroOf<'account'>) => {
+  if (hero.method) return `With ${hero.method}`
+  if (hero.action === 'reset-requested') return 'Requested'
+  if (hero.action === 'reset-done') return 'Done'
+  return undefined
+}
+
+const AccountHero = ({ hero, accent }: Drawn<'account'>) => {
+  const line = accountLine(hero)
+  const glyph = <AccountGlyph action={hero.action} accent={accent} />
+  return (
+    <Beside glyph={<Marked glyph={glyph} mark={ACCOUNT_MARKS[hero.action]} color={accent} />}>
+      <Title>{ACCOUNT_TITLES[hero.action]}</Title>
+      {line && <Note>{line}</Note>}
+    </Beside>
+  )
+}
+
+// A share by the button that makes one.
+const ShareHero = ({ hero, accent }: Drawn<'share'>) => (
+  <Beside glyph={<IconTile icon={Share2} color={accent} round />}>
+    <Title>{hero.content ? `Shared ${hero.content}` : 'Shared'}</Title>
+    {hero.method && <Note>{`Via ${hero.method}`}</Note>}
   </Beside>
 )
 
@@ -2123,6 +2299,36 @@ const FeatureHero = ({ hero, accent }: Drawn<'feature'>) => (
   </div>
 )
 
+// ── A kind by its family ────────────────────────────────────────────────────
+
+// The icon a well-known event's card shows when the event didn't send what its own drawing needs.
+const FAMILY_ICONS: Record<EventFamily, LucideIcon> = {
+  api: KeyRound,
+  app: AppWindow,
+  auth: LockKeyhole,
+  billing: CreditCard,
+  chat: MessageCircle,
+  commerce: ShoppingCart,
+  discovery: Search,
+  error: TriangleAlert,
+  file: FileText,
+  form: ClipboardList,
+  integration: Plug,
+  invitation: UserPlus,
+  media: Play,
+  navigation: Compass,
+  notification: Bell,
+  social: Heart,
+  support: LifeBuoy,
+  workspace: Building2,
+}
+
+const FamilyHero = ({ hero, accent }: Drawn<'family'>) => (
+  <Beside glyph={<IconTile icon={FAMILY_ICONS[hero.family]} color={accent} />}>
+    <Title>{hero.name}</Title>
+  </Beside>
+)
+
 // ── Hero ────────────────────────────────────────────────────────────────────
 
 export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
@@ -2195,10 +2401,18 @@ export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
       return <MemberHero hero={hero} accent={accent} />
     case 'call':
       return <CallHero hero={hero} accent={accent} />
+    case 'blocked':
+      return <BlockedHero hero={hero} accent={accent} />
+    case 'recording':
+      return <RecordingHero />
     case 'file':
       return <FileHero hero={hero} accent={accent} />
     case 'export':
       return <ExportHero hero={hero} accent={accent} />
+    case 'account':
+      return <AccountHero hero={hero} accent={accent} />
+    case 'share':
+      return <ShareHero hero={hero} accent={accent} />
     case 'workspace':
       return <WorkspaceHero hero={hero} accent={accent} />
     case 'invite':
@@ -2219,5 +2433,12 @@ export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
       return <SurveyHero hero={hero} accent={accent} />
     case 'feature':
       return <FeatureHero hero={hero} accent={accent} />
+    case 'family':
+      return <FamilyHero hero={hero} accent={accent} />
+    // JSX takes `undefined`, so a hero type with no case above would compile and draw an empty card. This fails the
+    // type check instead, naming the type.
+    default:
+      hero satisfies never
+      return null
   }
 }

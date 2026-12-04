@@ -34,13 +34,16 @@ const WEB_PAGE_VIEW = {
   $postalCode: '560001',
 }
 
-// A click is drawn where it landed, so one sent without its coordinates draws nothing: its fields stay rows. The
-// layout tests below lean on that, as nearly every other well-known kind now draws its headline.
+// A click is drawn where it landed, so one sent without its coordinates draws only its family's icon: its fields stay
+// rows. The layout tests below lean on that, as nearly every other well-known kind now draws its headline.
 describe('propertiesCard', () => {
+  const CLICK = { type: 'family', family: 'navigation', name: 'Click' } as const
+
   it("lays a well-known event out by its schema: the cell's headline first, the other fields in schema order, then Custom", () => {
     const custom = { zeta: 'z', tag: 'BUTTON', alpha: 'a', id: 'buy', text: 'Buy now', class: 'btn primary' }
 
     expect(propertiesCard('click', custom, {})).toEqual({
+      hero: CLICK,
       sections: [
         {
           rows: [
@@ -128,6 +131,7 @@ describe('propertiesCard', () => {
         scheme: 'https://',
         host: 'pug.sh',
         path: '/pricing?utm_source=newsletter',
+        device: 'desktop',
       },
       sections: [{ rows: [['section', 'plans']] }],
       hidden: 0,
@@ -150,6 +154,7 @@ describe('propertiesCard', () => {
     }
 
     expect(propertiesCard('click', custom, {})).toEqual({
+      hero: CLICK,
       sections: [
         {
           rows: [
@@ -176,7 +181,48 @@ describe('propertiesCard', () => {
   })
 
   it('has nothing to show for an event without properties of its own', () => {
-    expect(propertiesCard('signup', {}, WEB_PAGE_VIEW)).toEqual({ sections: [], hidden: 0 })
+    expect(propertiesCard('tab_selected', {}, WEB_PAGE_VIEW)).toEqual({ sections: [], hidden: 0 })
+  })
+
+  it("leads a well-known event that sends nothing its drawing reads with its family's icon", () => {
+    expect(propertiesCard('add_to_cart', {}, {})).toEqual({
+      hero: { type: 'family', family: 'commerce', name: 'Add to cart' },
+      sections: [],
+      hidden: 0,
+    })
+  })
+
+  it('names a page view sent without its address by its family', () => {
+    expect(propertiesCard('page_view', {}, { $locale: 'en-US' })).toEqual({
+      hero: { type: 'family', family: 'navigation', name: 'Page view' },
+      sections: [],
+      hidden: 0,
+    })
+  })
+
+  it("sets a call event's ids apart from what the customer added", () => {
+    const custom = { mood: 'calm', call_id: 'call-1', conversation_id: 'conv-1' }
+    expect(propertiesCard('chat_call_recording_started', custom, {})).toEqual({
+      hero: { type: 'recording' },
+      sections: [
+        {
+          rows: [
+            ['conversation_id', 'conv-1'],
+            ['call_id', 'call-1'],
+          ],
+        },
+        { title: 'Custom', rows: [['mood', 'calm']] },
+      ],
+      hidden: 0,
+    })
+  })
+
+  it('leads an account event that sends nothing with its drawing', () => {
+    expect(propertiesCard('signin', {}, WEB_PAGE_VIEW)).toEqual({
+      hero: { type: 'account', action: 'signin' },
+      sections: [],
+      hidden: 0,
+    })
   })
 })
 

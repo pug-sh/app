@@ -11,7 +11,17 @@ import { resolveKind } from '@/lib/event-aliases'
 import { propertyValueLabel } from '@/lib/property-values'
 import { structToEntries } from '@/lib/struct'
 import { hasEventSchema, partitionEventProps, resolveInlineProps } from '@/lib/well-known-events'
-import { appHero, appStateHero, appStateOf, type CardHero, cardUrl, isAddress, pageHero, propertyHero } from './heroes'
+import {
+  appHero,
+  appStateHero,
+  appStateOf,
+  type CardHero,
+  cardUrl,
+  familyHero,
+  isAddress,
+  pageHero,
+  propertyHero,
+} from './heroes'
 
 // What an event row's two hover cards list: the Properties card (an event's own properties) and the
 // event card (where it came from, from the System properties the row doesn't show).
@@ -48,9 +58,9 @@ const systemValue = (key: string, value: string) =>
 
 // ── Properties card ─────────────────────────────────────────────────────────
 
-// Laid out by the event's well-known schema: its hero when the kind earns one, else the cell's headline first; then
-// the schema's other fields in its order, then what the customer added (Custom), as the opened row splits them. A
-// kind with no schema is one list.
+// Laid out by the event's well-known schema: its hero when the kind earns one, else its family's icon and the cell's
+// headline first; then the schema's other fields in its order, then what the customer added (Custom), as the opened
+// row splits them. A kind with no schema is one list.
 export const propertiesCard = (
   kind: string,
   customProperties: JsonObject | undefined,
@@ -71,7 +81,7 @@ export const propertiesCard = (
   const sections: CardSection[] = hasEventSchema(kind)
     ? [{ rows: fields }, { title: 'Custom', rows: extras }]
     : [{ rows: [...fields, ...extras] }]
-  return { hero: fit?.hero, ...fitToLimit(sections) }
+  return { hero: fit?.hero ?? familyHero(kind), ...fitToLimit(sections) }
 }
 
 // ── Event card ──────────────────────────────────────────────────────────────

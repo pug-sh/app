@@ -5,6 +5,7 @@ import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { resolveKind } from '@/lib/event-aliases'
 import { structGet, structToEntries } from '@/lib/struct'
 import { withProtoNames } from '@/lib/well-known-events'
+import { type EventFamily, familyOf } from './families'
 
 // The top of an event's hover card: what it is about, drawn for its kind. The event card leads with the page it
 // happened on. The Properties card leads with what a well-known event's own fields say, each kind in its own shape:
@@ -22,9 +23,12 @@ type MediaAction = 'start' | 'play' | 'pause' | 'seek' | 'end'
 type MessageAction = 'sent' | 'received' | 'failed' | 'read' | 'deleted' | 'edited' | 'pinned' | 'unpinned'
 type MessageShape = 'text' | 'image' | 'video' | 'audio' | 'file' | 'system'
 type ConversationAction = 'created' | 'joined' | 'left' | 'deleted' | 'archived' | 'unarchived'
+export type AccountAction = 'signup' | 'signin' | 'signout' | 'verified' | 'reset-requested' | 'reset-done'
 
 export type CardHero =
-  | { type: 'page'; title?: string; scheme?: string; host?: string; path?: string }
+  // `device` is what a page view's own page is drawn on. The page the other card leads with, which only says where an
+  // event came from, has none, like the app an app event came from.
+  | { type: 'page'; title?: string; scheme?: string; host?: string; path?: string; device?: DeviceKind }
   | { type: 'screen'; name: string; detail?: string; device: DeviceKind }
   | { type: 'app-state'; state: AppState; device: DeviceKind; name?: string; version?: string; build?: string }
   // `id` is the app's package, and `maker` the device's manufacturer.
@@ -131,8 +135,14 @@ export type CardHero =
       label?: string
       duration?: string
     }
+  // `user` is the blocked user's id.
+  | { type: 'blocked'; user?: string }
+  | { type: 'recording' }
   | { type: 'file'; direction: 'up' | 'down'; name?: string; format?: string; size?: string; attachment: boolean }
   | { type: 'export'; done: boolean; name?: string; size?: string }
+  | { type: 'account'; action: AccountAction; method?: string }
+  // `content` is what was shared, with its article ("an article"), and `method` how.
+  | { type: 'share'; content?: string; method?: string }
   | {
       type: 'workspace'
       action: 'created' | 'joined' | 'deleted' | 'setting'
@@ -158,6 +168,8 @@ export type CardHero =
   | { type: 'support-chat'; topic: string }
   | { type: 'survey'; done: boolean; name: string; questions?: number }
   | { type: 'feature'; name: string; id?: string }
+  // A well-known kind whose own drawing the event didn't send enough for: the kind in words, beside its family's icon.
+  | { type: 'family'; family: EventFamily; name: string }
 
 // ── Reading properties ──────────────────────────────────────────────────────
 
@@ -935,6 +947,9 @@ const callHero = (r: Reader, action: 'started' | 'joined' | 'left') => {
   }
 }
 
+// A block draws even when its id arrives empty: blocking someone is the whole event.
+const blockedHero = (r: Reader) => ({ type: 'blocked' as const, user: r.take('user_id') })
+
 // ── Files and exports ───────────────────────────────────────────────────────
 
 const SHORT_FORMAT = /^[a-z][a-z0-9]{0,4}$/i
@@ -986,6 +1001,67 @@ const exportHero = (r: Reader, done: boolean) => {
   if (!kind && !size) return undefined
   const name = kind && (SHORT_FORMAT.test(kind) ? `${kind.toUpperCase()} export` : humanize(kind))
   return { type: 'export' as const, done, name, size }
+}
+
+// ── Accounts and sharing ────────────────────────────────────────────────────
+
+// The account kinds carry no fields, so each draws from its kind alone.
+const ACCOUNT_ACTIONS = new Map<string, AccountAction>([
+  ['signup', 'signup'],
+  ['signin', 'signin'],
+  ['signout', 'signout'],
+  ['email_verified', 'verified'],
+  ['password_reset_requested', 'reset-requested'],
+  ['password_reset_completed', 'reset-done'],
+])
+
+// How someone signed in or shared, where `wordsOf` can't guess the spelling. GA4 and Firebase send a `method` on
+// `login`, `sign_up` and `share`.
+const METHOD_NAMES = new Map([
+  ['google', 'Google'],
+  ['github', 'GitHub'],
+  ['apple', 'Apple'],
+  ['microsoft', 'Microsoft'],
+  ['facebook', 'Facebook'],
+  ['twitter', 'Twitter'],
+  ['x', 'X'],
+  ['linkedin', 'LinkedIn'],
+  ['whatsapp', 'WhatsApp'],
+  ['sso', 'SSO'],
+  ['saml', 'SAML'],
+  ['oidc', 'OpenID Connect'],
+  ['sms', 'text message'],
+  ['copy_link', 'a copied link'],
+])
+
+// A method in the note's words. Firebase names a provider by its domain (`google.com`), and a value with a capital
+// letter is someone's own spelling (`Reddit`), so it stays as written.
+const methodName = (value: string) => {
+  const known = METHOD_NAMES.get(
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/\.com$/, ''),
+  )
+  if (known) return known
+  return /[A-Z]/.test(value) ? value.trim() : wordsOf(value)
+}
+
+// Only signing up and signing in say how; a method on anything else stays a row.
+const accountHero = (r: Reader, action: AccountAction) => {
+  const method = action === 'signup' || action === 'signin' ? r.take('method') : undefined
+  return { type: 'account' as const, action, method: method && methodName(method) }
+}
+
+// What was shared and how. The item's id stays a row.
+const shareHero = (r: Reader) => {
+  const content = r.take('content_type')
+  const method = r.take('method')
+  return {
+    type: 'share' as const,
+    content: content && withArticle(wordsOf(content)),
+    method: method && methodName(method),
+  }
 }
 
 // ── Workspaces and access ───────────────────────────────────────────────────
@@ -1206,6 +1282,13 @@ const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined
       return callHero(r, 'joined')
     case 'chat_call_left':
       return callHero(r, 'left')
+    case 'chat_user_blocked':
+      return blockedHero(r)
+    // Each sends only the call's ids, which stay rows: the kind alone says what happened.
+    case 'chat_call_screen_shared':
+      return { type: 'call', action: 'started', medium: 'screen' }
+    case 'chat_call_recording_started':
+      return { type: 'recording' }
     case 'chat_attachment_uploaded':
       return attachmentHero(r, 'up')
     case 'chat_attachment_downloaded':
@@ -1260,8 +1343,12 @@ const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined
       return surveyHero(r, true)
     case 'feature_used':
       return featureHero(r)
+    case 'share':
+      return shareHero(r)
   }
 
+  const account = ACCOUNT_ACTIONS.get(kind)
+  if (account) return accountHero(r, account)
   const message = MESSAGE_ACTIONS.get(kind)
   if (message) return messageHero(r, message)
   const conversation = CONVERSATION_ACTIONS.get(kind)
@@ -1278,6 +1365,19 @@ const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined
   return undefined
 }
 
+// Initialisms in kind names, which read in capitals.
+const INITIALISMS = new Set(['api', 'mfa', 'nps'])
+
+// The picture a well-known event's card falls back on when its own drawing can't use what it sent, named for the kind
+// Pug reads it as: `addToCart` reads "Add to cart", and `api_key_created` "API key created".
+export const familyHero = (kind: string) => {
+  const canonical = resolveKind(kind)
+  const family = familyOf(canonical)
+  if (!family) return undefined
+  const words = canonical.split('_').map(word => (INITIALISMS.has(word) ? word.toUpperCase() : word))
+  return { type: 'family' as const, family, name: humanize(words.join(' ')) }
+}
+
 // The hero a well-known event's own properties earn, and the properties it draws. Each kind reads the fields its schema
 // gives it, so an `amount` on an event Pug has no schema for (which could count anything) stays a plain row.
 export const propertyHero = (
@@ -1286,10 +1386,10 @@ export const propertyHero = (
   autoProperties: JsonObject | undefined,
 ) => {
   const canonical = resolveKind(kind)
-  // These are about a page, which their cell shortens to a path: the card shows it whole.
+  // These are about a page, which their cell shortens to a path: the card shows it whole, on a laptop.
   if (canonical === 'page_view' || canonical === CRAWLER_REQUEST_EVENT) {
     const hero = pageHero(autoProperties)
-    return hero && { hero, keys: [] }
+    return hero && { hero: { ...hero, device: 'desktop' as const }, keys: [] }
   }
   const r = reader(canonical, customProperties)
   const hero = heroFor(canonical, r, autoProperties)

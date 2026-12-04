@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { EVENT_FAMILY_FILES, type EventFamily } from './families'
 import { Hero } from './hero-views'
 import type { AppState, CardHero, DeviceKind } from './heroes'
 
@@ -18,6 +19,32 @@ describe('Hero: screens', () => {
     const drawn = draw({ type: 'screen', name: 'spotlight_hero_source.settings', device: 'tv' })
     expect(drawn.querySelectorAll('wbr')).toHaveLength(3)
     expect(drawn.textContent).toContain('spotlight_hero_source.settings')
+  })
+})
+
+describe('Hero: pages', () => {
+  const page = { type: 'page', title: 'Pricing', scheme: 'https://', host: 'pug.sh', path: '/pricing' } as const
+
+  // Beside the laptop, an ordinary host no longer fits a line and breaks inside a word, so the address sits under it.
+  it("draws a page view's own page on a laptop beside its title, with the address under both", () => {
+    const drawn = draw({ ...page, device: 'desktop' })
+    const laptop = drawn.querySelector('svg')
+    expect(laptop?.getAttribute('viewBox')).toBe('0 0 56 36')
+    expect(laptop?.closest('div')?.textContent).toBe('Pricing')
+    expect(drawn.textContent).toBe('Pricinghttps://pug.sh/pricing')
+  })
+
+  it('names an untitled page by its host beside the laptop, as a browser tab does', () => {
+    const drawn = draw({ type: 'page', scheme: 'https://', host: 'pug.sh', path: '/pricing', device: 'desktop' })
+    expect(drawn.querySelector('svg')?.closest('div')?.textContent).toBe('pug.sh')
+    expect(drawn.textContent).toBe('pug.shhttps://pug.sh/pricing')
+  })
+
+  // The other card leads with the page any web event came from, as its words, like the app an app event came from.
+  it('leaves the page a card leads with as its words alone', () => {
+    const drawn = draw(page)
+    expect(drawn.querySelector('svg')).toBeNull()
+    expect(drawn.textContent).toBe('Pricinghttps://pug.sh/pricing')
   })
 })
 
@@ -60,5 +87,71 @@ describe('Hero: the app an event came from', () => {
     const drawn = draw({ type: 'app', name: 'Debrify', id: 'com.debrify.android.tv', device: 'tv' })
     expect(drawn.querySelectorAll('wbr')).toHaveLength(3)
     expect(drawn.textContent).toBe('Debrifycom.debrify.android.tvTV')
+  })
+})
+
+describe('Hero: accounts and sharing', () => {
+  it.each([
+    ['signup', 'lucide-plus', 'Signed up'],
+    ['signin', 'lucide-log-in', 'Signed in'],
+    ['signout', 'lucide-log-out', 'Signed out'],
+    ['verified', 'lucide-check', 'Email verified'],
+    ['reset-requested', 'lucide-rotate-ccw', 'Password resetRequested'],
+    ['reset-done', 'lucide-check', 'Password resetDone'],
+  ] as const)('marks %s with its badge', (action, mark, words) => {
+    const drawn = draw({ type: 'account', action })
+    expect(drawn.querySelector(`.${mark}`)).not.toBeNull()
+    expect(drawn.textContent).toBe(words)
+  })
+
+  it('says how someone signed in under the title', () => {
+    expect(draw({ type: 'account', action: 'signin', method: 'magic link' }).textContent).toBe(
+      'Signed inWith magic link',
+    )
+  })
+
+  it('draws a person for signing in, the envelope for an address and a masked field for a password', () => {
+    const box = (action: 'signin' | 'verified' | 'reset-done') =>
+      draw({ type: 'account', action }).querySelector('svg')?.getAttribute('viewBox')
+    expect([box('signin'), box('verified'), box('reset-done')]).toEqual(['0 0 30 30', '0 0 40 32', '0 0 40 22'])
+  })
+
+  it('says what was shared and how, beside the share icon', () => {
+    const drawn = draw({ type: 'share', content: 'an article', method: 'WhatsApp' })
+    expect(drawn.textContent).toBe('Shared an articleVia WhatsApp')
+    expect(drawn.querySelector('.lucide-share-2')).not.toBeNull()
+    expect(draw({ type: 'share' }).textContent).toBe('Shared')
+  })
+})
+
+describe('Hero: blocks and recordings', () => {
+  it("sets a blocked user's id in mono beside a barred person, and no id line without one", () => {
+    const drawn = draw({ type: 'blocked', user: 'u-1' })
+    expect(drawn.textContent).toBe('Blocked a useru-1')
+    expect(drawn.querySelector('.lucide-ban')).not.toBeNull()
+    expect(drawn.querySelector('.font-mono')?.textContent).toBe('u-1')
+    expect(draw({ type: 'blocked' }).querySelector('.font-mono')).toBeNull()
+  })
+
+  it('lights a recording with a red dot', () => {
+    const drawn = draw({ type: 'recording' })
+    expect(drawn.textContent).toBe('RecordingStarted')
+    expect(drawn.querySelector('.bg-negative')).not.toBeNull()
+  })
+})
+
+describe('Hero: a kind by its family', () => {
+  it("draws a well-known kind its fields can't draw as its family's icon, beside its name", () => {
+    const drawn = draw({ type: 'family', family: 'commerce', name: 'Add to cart' })
+    expect(drawn.querySelector('.lucide-shopping-cart')).not.toBeNull()
+    expect(drawn.textContent).toBe('Add to cart')
+  })
+
+  it('gives each family an icon of its own', () => {
+    const families = Object.keys(EVENT_FAMILY_FILES) as EventFamily[]
+    const icons = families.map(family =>
+      draw({ type: 'family', family, name: family }).querySelector('svg')?.getAttribute('class'),
+    )
+    expect(new Set(icons).size).toBe(families.length)
   })
 })
