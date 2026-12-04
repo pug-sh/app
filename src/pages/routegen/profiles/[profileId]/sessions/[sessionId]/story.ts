@@ -28,7 +28,17 @@ export type Row =
   | { type: 'chapter'; key: string; number: number; chapter: Chapter }
   | { type: 'site'; key: string; host: string }
   | { type: 'marker'; key: string; at: number; kind: string; hero?: CardHero }
-  | { type: 'away'; key: string; at: number; duration?: number; hero?: CardHero; steps: Step[]; firstStep: number }
+  // A trip out of the app. `kind` is the close or background that began it, for its accent.
+  | {
+      type: 'away'
+      key: string
+      at: number
+      kind: string
+      duration?: number
+      hero?: CardHero
+      steps: Step[]
+      firstStep: number
+    }
 
 // The kinds that say a page or screen is showing.
 const VIEWS = new Set(['page_view', 'screen_view', CRAWLER_REQUEST_EVENT])
@@ -105,7 +115,7 @@ type Draft = {
 type Marker = Extract<Row, { type: 'marker' }>
 
 // A trip out of the app, holding what arrived while it was away.
-type Break = { type: 'away'; key: string; at: number; duration?: number; hero?: CardHero; events: ActivityEvent[] }
+type Break = Omit<Extract<Row, { type: 'away' }>, 'steps' | 'firstStep'> & { events: ActivityEvent[] }
 
 // The story in reading order, before its steps are folded and numbered.
 type Entry = { type: 'chapter'; draft: Draft } | Marker | Break
@@ -179,7 +189,7 @@ export const storyOf = (events: ActivityEvent[]) => {
     if (state === 'close' || state === 'background') {
       if (!away) {
         end(at)
-        away = { type: 'away', key: event.eventId, at, hero: cardHero(event), events: [] }
+        away = { type: 'away', key: event.eventId, at, kind: event.kind, hero: cardHero(event), events: [] }
         entries.push(away)
       }
       continue
@@ -318,8 +328,8 @@ export const storyOf = (events: ActivityEvent[]) => {
     if (entry.type === 'marker') {
       rows.push(entry)
     } else if (entry.type === 'away') {
-      const { key, at, duration, hero, events } = entry
-      rows.push({ type: 'away', key, at, duration, hero, ...stepsOf(events) })
+      const { key, at, kind, duration, hero, events } = entry
+      rows.push({ type: 'away', key, at, kind, duration, hero, ...stepsOf(events) })
     } else {
       const { draft } = entry
       if (divided && draft.site && draft.site !== site)

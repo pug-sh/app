@@ -349,7 +349,7 @@ describe('apps', () => {
   it('ends a session left in the background with a closing row', () => {
     const last = storyOf(feed(screenView(0, 'Home'), at(40, 'app_close'))).at(-1)
     expect(last?.type === 'away' && last.duration).toBeUndefined()
-    expect(last).toMatchObject({ type: 'away', hero: { type: 'app-state', state: 'close' } })
+    expect(last).toMatchObject({ type: 'away', kind: 'app_close', hero: { type: 'app-state', state: 'close' } })
   })
 
   it('marks an install', () => {

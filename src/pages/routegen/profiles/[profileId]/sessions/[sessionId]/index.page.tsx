@@ -27,18 +27,7 @@ import { getSeriesColor } from '@/lib/event-colors'
 import { useRouteParams } from '@/lib/route-params'
 import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, tsToDate } from '@/lib/timestamp'
-
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
-const formatDuration = (ms: number) => {
-  if (ms < 1000) return '< 1s'
-  const s = Math.floor(ms / 1000)
-  if (s < 60) return `${s}s`
-  const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m ${s % 60}s`
-  const h = Math.floor(m / 60)
-  return `${h}h ${m % 60}m`
-}
+import { formatDuration } from './time'
 
 // ── Session Summary ─────────────────────────────────────────────────────────
 // Events are sorted newest-first from the API
