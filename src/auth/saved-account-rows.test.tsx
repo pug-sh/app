@@ -90,7 +90,10 @@ describe('SavedAccountRows', () => {
   it('keeps a long address whole in its title, with the forget button beside it', () => {
     const email = 'a.very.long.address.for.someone@subsidiary.example-company.co.uk'
     renderRows({ accounts: [{ customerId: 'c7', email, method: 'password', usedAt: 1 }] })
+    // happy-dom lays nothing out, so this pins the classes that do. Without the row's min-w-0 it can't shrink below
+    // its address, which pushes the × off the row in Chrome; truncate's hidden overflow lets the address shrink.
     expect(screen.getByTitle(email).className).toContain('truncate')
+    expect(screen.getByRole('button', { name: /^Continue as a\.very/ }).classList).toContain('min-w-0')
     expect(screen.getByRole('button', { name: `Forget ${email}` })).toBeTruthy()
   })
 })

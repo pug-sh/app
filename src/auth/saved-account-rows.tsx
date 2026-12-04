@@ -53,7 +53,8 @@ export const SavedAccountRows = ({
         if (lastUsed) name += ', last used'
         return (
           <li key={key} className="flex items-center gap-2">
-            {/* min-w-0 here and on the address is what lets a long one truncate instead of pushing the × out. */}
+            {/* min-w-0 lets the row shrink below a long address, which truncate then cuts short. Without it the
+                address pushes the × off the row. */}
             <Button
               ref={button => {
                 rowButtons.current[index] = button
@@ -66,7 +67,7 @@ export const SavedAccountRows = ({
               onClick={() => onUse(account)}
             >
               {pending === key ? <Loader2 className="animate-spin" /> : mark}
-              <span className="min-w-0 truncate" title={account.email}>
+              <span className="truncate" title={account.email}>
                 {account.email}
               </span>
               {lastUsed && (
