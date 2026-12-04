@@ -156,6 +156,9 @@ describe('RowCard', () => {
     [{ type: 'support-chat', topic: 'Late delivery' }, 'Started a chat with support'],
     [{ type: 'survey', done: true, name: 'onboarding-q1', questions: 5 }, 'Answered 5 questions'],
     [{ type: 'feature', name: 'Share chart', id: 'share_chart' }, 'share_chart'],
+    [{ type: 'account', action: 'signin', method: 'magic link' }, 'With magic link'],
+    [{ type: 'account', action: 'reset-requested' }, 'Requested'],
+    [{ type: 'share', content: 'an article', method: 'WhatsApp' }, 'Via WhatsApp'],
   ]
 
   it.each(EVERY_HERO)('draws a $type hero', (hero, words) => {
@@ -284,5 +287,18 @@ describe('EventPeek', () => {
 
     expect(await screen.findByText('Pricing', undefined, { timeout: 2000 })).toBeTruthy()
     expect(screen.getByText('English (United States)')).toBeTruthy()
+  })
+
+  it("opens a well-known event's drawing when the event sent nothing else", async () => {
+    const signin = create(ActivityEventSchema, {
+      kind: 'signin',
+      distinctId: 'user_42',
+      autoProperties: PAGE_VIEW.autoProperties,
+    })
+    render(<EventPeek event={signin} onExpand={vi.fn()} />, { wrapper: TooltipProvider })
+
+    restOn(icon())
+
+    expect(await screen.findByText('Signed in', undefined, { timeout: 2000 })).toBeTruthy()
   })
 })

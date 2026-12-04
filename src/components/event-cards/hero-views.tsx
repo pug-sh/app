@@ -30,8 +30,10 @@ import {
   PinOff,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Settings,
+  Share2,
   Shield,
   ShoppingCart,
   Trash2,
@@ -41,7 +43,7 @@ import {
 import { Fragment, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import type { AppState, CardHero, DeviceKind, Tone } from './heroes'
+import type { AccountAction, AppState, CardHero, DeviceKind, Tone } from './heroes'
 
 // How each hero is drawn. The drawings are line work in the muted ink, with the event's own colour (`accent`, its
 // badge's) for the one thing that matters: what was bought, where the click landed, which result was picked. Type
@@ -133,6 +135,14 @@ const IconTile = ({
 const Mark = ({ icon: Icon, color }: { icon: LucideIcon; color: string }) => (
   <span className="absolute -top-1.5 -right-1.5 flex size-[18px] items-center justify-center rounded-full bg-popover shadow-[0_0_0_1px_var(--border)]">
     <Icon aria-hidden className="size-3" style={{ color }} />
+  </span>
+)
+
+// A drawing with its badge on the corner.
+const Marked = ({ glyph, mark, color }: { glyph: ReactNode; mark: LucideIcon; color: string }) => (
+  <span className="relative flex shrink-0">
+    {glyph}
+    <Mark icon={mark} color={color} />
   </span>
 )
 
@@ -1510,6 +1520,13 @@ const Person = ({ cx, cy, r, fill }: { cx: number; cy: number; r: number; fill: 
   </g>
 )
 
+// One person, for what happens to someone's account or membership.
+const PersonGlyph = ({ accent }: { accent: string }) => (
+  <svg {...svgProps(30, 30)}>
+    <Person cx={15} cy={15} r={13} fill={tint(accent, 30)} />
+  </svg>
+)
+
 const AVATAR_R = 10
 const AVATAR_STEP = 13
 
@@ -1604,16 +1621,7 @@ const MemberWords = ({ hero }: { hero: HeroOf<'member'> }) => {
 }
 
 const MemberHero = ({ hero, accent }: Drawn<'member'>) => (
-  <Beside
-    glyph={
-      <span className="relative flex shrink-0">
-        <svg {...svgProps(30, 30)}>
-          <Person cx={15} cy={15} r={13} fill={tint(accent, 30)} />
-        </svg>
-        <Mark icon={MEMBER_MARKS[hero.change]} color={accent} />
-      </span>
-    }
-  >
+  <Beside glyph={<Marked glyph={<PersonGlyph accent={accent} />} mark={MEMBER_MARKS[hero.change]} color={accent} />}>
     <MemberWords hero={hero} />
   </Beside>
 )
@@ -1704,6 +1712,71 @@ const ExportHero = ({ hero, accent }: Drawn<'export'>) => (
   >
     <Title>{hero.name ?? 'Export'}</Title>
     <Note className="tabular-nums">{hero.done ? ['Finished', hero.size].filter(Boolean).join(' · ') : 'Started'}</Note>
+  </Beside>
+)
+
+// ── Accounts and sharing ────────────────────────────────────────────────────
+
+// A password field with its characters masked, for a reset.
+const PasswordField = ({ accent }: { accent: string }) => (
+  <svg {...svgProps(40, 22)}>
+    <rect x={0.5} y={0.5} width={39} height={21} rx={5} {...OUTLINE} />
+    <g style={{ fill: accent }}>
+      {[11, 17, 23, 29].map(cx => (
+        <circle key={cx} cx={cx} cy={11} r={2} />
+      ))}
+    </g>
+  </svg>
+)
+
+const ACCOUNT_MARKS = {
+  signup: Plus,
+  signin: LogIn,
+  signout: LogOut,
+  verified: Check,
+  'reset-requested': RotateCcw,
+  'reset-done': Check,
+}
+
+const ACCOUNT_TITLES = {
+  signup: 'Signed up',
+  signin: 'Signed in',
+  signout: 'Signed out',
+  verified: 'Email verified',
+  'reset-requested': 'Password reset',
+  'reset-done': 'Password reset',
+}
+
+// The person for signing up, in or out, the sealed envelope for an address, and the masked field for a password.
+const AccountGlyph = ({ action, accent }: { action: AccountAction; accent: string }) => {
+  if (action === 'verified') return <Envelope open={false} accent={accent} />
+  if (action === 'reset-requested' || action === 'reset-done') return <PasswordField accent={accent} />
+  return <PersonGlyph accent={accent} />
+}
+
+const accountLine = (hero: HeroOf<'account'>) => {
+  if (hero.method) return `With ${hero.method}`
+  if (hero.action === 'reset-requested') return 'Requested'
+  if (hero.action === 'reset-done') return 'Done'
+  return undefined
+}
+
+const AccountHero = ({ hero, accent }: Drawn<'account'>) => {
+  const line = accountLine(hero)
+  const glyph = <AccountGlyph action={hero.action} accent={accent} />
+  return (
+    <Beside glyph={<Marked glyph={glyph} mark={ACCOUNT_MARKS[hero.action]} color={accent} />}>
+      <Title>{ACCOUNT_TITLES[hero.action]}</Title>
+      {line && <Note>{line}</Note>}
+    </Beside>
+  )
+}
+
+// A share by the button that makes one.
+const ShareHero = ({ hero, accent }: Drawn<'share'>) => (
+  <Beside glyph={<IconTile icon={Share2} color={accent} round />}>
+    <Title>{hero.content ? `Shared ${hero.content}` : 'Shared'}</Title>
+    {hero.method && <Note>{`Via ${hero.method}`}</Note>}
   </Beside>
 )
 
@@ -2199,6 +2272,10 @@ export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
       return <FileHero hero={hero} accent={accent} />
     case 'export':
       return <ExportHero hero={hero} accent={accent} />
+    case 'account':
+      return <AccountHero hero={hero} accent={accent} />
+    case 'share':
+      return <ShareHero hero={hero} accent={accent} />
     case 'workspace':
       return <WorkspaceHero hero={hero} accent={accent} />
     case 'invite':

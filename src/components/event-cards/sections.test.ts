@@ -176,7 +176,15 @@ describe('propertiesCard', () => {
   })
 
   it('has nothing to show for an event without properties of its own', () => {
-    expect(propertiesCard('signup', {}, WEB_PAGE_VIEW)).toEqual({ sections: [], hidden: 0 })
+    expect(propertiesCard('tab_selected', {}, WEB_PAGE_VIEW)).toEqual({ sections: [], hidden: 0 })
+  })
+
+  it('leads an account event that sends nothing with its drawing', () => {
+    expect(propertiesCard('signin', {}, WEB_PAGE_VIEW)).toEqual({
+      hero: { type: 'account', action: 'signin' },
+      sections: [],
+      hidden: 0,
+    })
   })
 })
 

@@ -706,6 +706,48 @@ describe('propertyHero: chat', () => {
   })
 })
 
+describe('propertyHero: accounts and sharing', () => {
+  it('draws every account event, even one that sends nothing', () => {
+    expect(draw('signup', {})).toEqual({ hero: { type: 'account', action: 'signup' }, keys: [] })
+    expect(draw('signout', {})?.hero).toEqual({ type: 'account', action: 'signout' })
+    expect(draw('email_verified', {})?.hero).toEqual({ type: 'account', action: 'verified' })
+    expect(draw('password_reset_requested', {})?.hero).toEqual({ type: 'account', action: 'reset-requested' })
+    expect(draw('password_reset_completed', {})?.hero).toEqual({ type: 'account', action: 'reset-done' })
+    expect(propertyHero('signin', undefined, undefined)?.hero).toEqual({ type: 'account', action: 'signin' })
+  })
+
+  it('names how someone signed up or in, under the names GA4 and Firebase send', () => {
+    expect(draw('signin', { method: 'magic_link' })).toEqual({
+      hero: { type: 'account', action: 'signin', method: 'magic link' },
+      keys: ['method'],
+    })
+    expect(draw('login', { method: 'google.com' })?.hero).toEqual({
+      type: 'account',
+      action: 'signin',
+      method: 'Google',
+    })
+    expect(draw('sign_up', { method: 'GitHub' })?.hero).toEqual({ type: 'account', action: 'signup', method: 'GitHub' })
+    expect(draw('signin', { method: 'oidc' })?.hero).toMatchObject({ method: 'OpenID Connect' })
+    expect(draw('signin', { method: 'Reddit' })?.hero).toMatchObject({ method: 'Reddit' })
+  })
+
+  it("keeps a method its drawing doesn't say as a row", () => {
+    expect(draw('signout', { method: 'google' })).toEqual({ hero: { type: 'account', action: 'signout' }, keys: [] })
+  })
+
+  it('says what was shared and how, and keeps the item as a row', () => {
+    expect(draw('share', { content_type: 'article', method: 'whatsapp', item_id: 'post-1' })).toEqual({
+      hero: { type: 'share', content: 'an article', method: 'WhatsApp' },
+      keys: ['content_type', 'method'],
+    })
+    expect(draw('share', { content_type: 'Summer sale banner' })?.hero).toEqual({
+      type: 'share',
+      content: 'a Summer sale banner',
+    })
+    expect(draw('share', {})?.hero).toEqual({ type: 'share' })
+  })
+})
+
 describe('propertyHero: files and exports', () => {
   it('names a file, its format and its size', () => {
     const custom = {

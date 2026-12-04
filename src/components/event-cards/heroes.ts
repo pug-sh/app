@@ -22,6 +22,7 @@ type MediaAction = 'start' | 'play' | 'pause' | 'seek' | 'end'
 type MessageAction = 'sent' | 'received' | 'failed' | 'read' | 'deleted' | 'edited' | 'pinned' | 'unpinned'
 type MessageShape = 'text' | 'image' | 'video' | 'audio' | 'file' | 'system'
 type ConversationAction = 'created' | 'joined' | 'left' | 'deleted' | 'archived' | 'unarchived'
+export type AccountAction = 'signup' | 'signin' | 'signout' | 'verified' | 'reset-requested' | 'reset-done'
 
 export type CardHero =
   | { type: 'page'; title?: string; scheme?: string; host?: string; path?: string }
@@ -133,6 +134,9 @@ export type CardHero =
     }
   | { type: 'file'; direction: 'up' | 'down'; name?: string; format?: string; size?: string; attachment: boolean }
   | { type: 'export'; done: boolean; name?: string; size?: string }
+  | { type: 'account'; action: AccountAction; method?: string }
+  // `content` is what was shared, with its article ("an article"), and `method` how.
+  | { type: 'share'; content?: string; method?: string }
   | {
       type: 'workspace'
       action: 'created' | 'joined' | 'deleted' | 'setting'
@@ -988,6 +992,67 @@ const exportHero = (r: Reader, done: boolean) => {
   return { type: 'export' as const, done, name, size }
 }
 
+// ── Accounts and sharing ────────────────────────────────────────────────────
+
+// The account kinds carry no fields, so each draws from its kind alone.
+const ACCOUNT_ACTIONS = new Map<string, AccountAction>([
+  ['signup', 'signup'],
+  ['signin', 'signin'],
+  ['signout', 'signout'],
+  ['email_verified', 'verified'],
+  ['password_reset_requested', 'reset-requested'],
+  ['password_reset_completed', 'reset-done'],
+])
+
+// How someone signed in or shared, where `wordsOf` can't guess the spelling. GA4 and Firebase send a `method` on
+// `login`, `sign_up` and `share`.
+const METHOD_NAMES = new Map([
+  ['google', 'Google'],
+  ['github', 'GitHub'],
+  ['apple', 'Apple'],
+  ['microsoft', 'Microsoft'],
+  ['facebook', 'Facebook'],
+  ['twitter', 'Twitter'],
+  ['x', 'X'],
+  ['linkedin', 'LinkedIn'],
+  ['whatsapp', 'WhatsApp'],
+  ['sso', 'SSO'],
+  ['saml', 'SAML'],
+  ['oidc', 'OpenID Connect'],
+  ['sms', 'text message'],
+  ['copy_link', 'a copied link'],
+])
+
+// A method in the note's words. Firebase names a provider by its domain (`google.com`), and a value with a capital
+// letter is someone's own spelling (`Reddit`), so it stays as written.
+const methodName = (value: string) => {
+  const known = METHOD_NAMES.get(
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/\.com$/, ''),
+  )
+  if (known) return known
+  return /[A-Z]/.test(value) ? value.trim() : wordsOf(value)
+}
+
+// Only signing up and signing in say how; a method on anything else stays a row.
+const accountHero = (r: Reader, action: AccountAction) => {
+  const method = action === 'signup' || action === 'signin' ? r.take('method') : undefined
+  return { type: 'account' as const, action, method: method && methodName(method) }
+}
+
+// What was shared and how. The item's id stays a row.
+const shareHero = (r: Reader) => {
+  const content = r.take('content_type')
+  const method = r.take('method')
+  return {
+    type: 'share' as const,
+    content: content && withArticle(wordsOf(content)),
+    method: method && methodName(method),
+  }
+}
+
 // ── Workspaces and access ───────────────────────────────────────────────────
 
 // Names their makers spell in ways `humanize` can't guess.
@@ -1260,8 +1325,12 @@ const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined
       return surveyHero(r, true)
     case 'feature_used':
       return featureHero(r)
+    case 'share':
+      return shareHero(r)
   }
 
+  const account = ACCOUNT_ACTIONS.get(kind)
+  if (account) return accountHero(r, account)
   const message = MESSAGE_ACTIONS.get(kind)
   if (message) return messageHero(r, message)
   const conversation = CONVERSATION_ACTIONS.get(kind)

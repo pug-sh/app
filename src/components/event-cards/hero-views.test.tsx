@@ -62,3 +62,37 @@ describe('Hero: the app an event came from', () => {
     expect(drawn.textContent).toBe('Debrifycom.debrify.android.tvTV')
   })
 })
+
+describe('Hero: accounts and sharing', () => {
+  it.each([
+    ['signup', 'lucide-plus', 'Signed up'],
+    ['signin', 'lucide-log-in', 'Signed in'],
+    ['signout', 'lucide-log-out', 'Signed out'],
+    ['verified', 'lucide-check', 'Email verified'],
+    ['reset-requested', 'lucide-rotate-ccw', 'Password resetRequested'],
+    ['reset-done', 'lucide-check', 'Password resetDone'],
+  ] as const)('marks %s with its badge', (action, mark, words) => {
+    const drawn = draw({ type: 'account', action })
+    expect(drawn.querySelector(`.${mark}`)).not.toBeNull()
+    expect(drawn.textContent).toBe(words)
+  })
+
+  it('says how someone signed in under the title', () => {
+    expect(draw({ type: 'account', action: 'signin', method: 'magic link' }).textContent).toBe(
+      'Signed inWith magic link',
+    )
+  })
+
+  it('draws a person for signing in, the envelope for an address and a masked field for a password', () => {
+    const box = (action: 'signin' | 'verified' | 'reset-done') =>
+      draw({ type: 'account', action }).querySelector('svg')?.getAttribute('viewBox')
+    expect([box('signin'), box('verified'), box('reset-done')]).toEqual(['0 0 30 30', '0 0 40 32', '0 0 40 22'])
+  })
+
+  it('says what was shared and how, beside the share icon', () => {
+    const drawn = draw({ type: 'share', content: 'an article', method: 'WhatsApp' })
+    expect(drawn.textContent).toBe('Shared an articleVia WhatsApp')
+    expect(drawn.querySelector('.lucide-share-2')).not.toBeNull()
+    expect(draw({ type: 'share' }).textContent).toBe('Shared')
+  })
+})
