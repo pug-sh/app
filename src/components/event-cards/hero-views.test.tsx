@@ -1,5 +1,6 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { EVENT_FAMILY_FILES, type EventFamily } from './families'
 import { Hero } from './hero-views'
 import type { AppState, CardHero, DeviceKind } from './heroes'
 
@@ -136,5 +137,21 @@ describe('Hero: blocks and recordings', () => {
     const drawn = draw({ type: 'recording' })
     expect(drawn.textContent).toBe('RecordingStarted')
     expect(drawn.querySelector('.bg-negative')).not.toBeNull()
+  })
+})
+
+describe('Hero: a kind by its family', () => {
+  it("draws a well-known kind its fields can't draw as its family's icon, beside its name", () => {
+    const drawn = draw({ type: 'family', family: 'commerce', name: 'Add to cart' })
+    expect(drawn.querySelector('.lucide-shopping-cart')).not.toBeNull()
+    expect(drawn.textContent).toBe('Add to cart')
+  })
+
+  it('gives each family an icon of its own', () => {
+    const families = Object.keys(EVENT_FAMILY_FILES) as EventFamily[]
+    const icons = families.map(family =>
+      draw({ type: 'family', family, name: family }).querySelector('svg')?.getAttribute('class'),
+    )
+    expect(new Set(icons).size).toBe(families.length)
   })
 })

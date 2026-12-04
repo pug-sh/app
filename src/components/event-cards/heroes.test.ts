@@ -1,6 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
-import { appHero, appStateHero, deviceKindOf, pageHero, propertyHero } from './heroes'
+import { appHero, appStateHero, deviceKindOf, familyHero, pageHero, propertyHero } from './heroes'
 
 const LAPTOP = { $screenWidth: '1440', $screenHeight: '900' }
 
@@ -991,5 +991,28 @@ describe('pageHero', () => {
 
   it('has nothing to show for an event from an app', () => {
     expect(pageHero({ $platform: 'android' })).toBeUndefined()
+  })
+})
+
+describe('familyHero', () => {
+  it("names a well-known kind in words, beside its family's icon", () => {
+    expect(familyHero('add_to_cart')).toEqual({ type: 'family', family: 'commerce', name: 'Add to cart' })
+  })
+
+  it('sets the initialisms in kind names in capitals', () => {
+    expect(['api_key_created', 'mfa_enabled', 'nps_submitted'].map(kind => familyHero(kind)?.name)).toEqual([
+      'API key created',
+      'MFA enabled',
+      'NPS submitted',
+    ])
+  })
+
+  it('names a kind sent under another name by the kind Pug reads it as', () => {
+    expect(familyHero('pageView')).toEqual({ type: 'family', family: 'navigation', name: 'Page view' })
+    expect(familyHero('refund')).toEqual({ type: 'family', family: 'commerce', name: 'Order refunded' })
+  })
+
+  it("has nothing for the customer's own kinds", () => {
+    expect(familyHero('tab_selected')).toBeUndefined()
   })
 })

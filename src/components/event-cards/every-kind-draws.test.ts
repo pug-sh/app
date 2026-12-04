@@ -4,6 +4,7 @@ import { type DescField, type DescFile, type DescMessage, getOption, hasOption, 
 import { describe, expect, it } from 'vitest'
 import { kind as kindOption } from '@/api/genproto/common/events/v1/options_pb'
 import { propertyHero } from './heroes'
+import { propertiesCard } from './sections'
 
 // Every kind the protos define, read from the generated descriptors, so a kind the backend adds is checked as soon as
 // `bun run generate` brings it in. Not import.meta.glob: knip would read every generated file as used, and flag its
@@ -53,5 +54,10 @@ describe('every well-known event kind', () => {
 
   it.each(KINDS)('draws %s', (name, message) => {
     expect(propertyHero(name, sample(message), AUTO)?.hero).toBeDefined()
+  })
+
+  // An event that sends none of what its drawing reads still opens to a picture: its family's icon, if nothing else.
+  it.each(KINDS)('opens %s to a picture when it sends nothing', name => {
+    expect(propertiesCard(name, {}, {}).hero).toBeDefined()
   })
 })

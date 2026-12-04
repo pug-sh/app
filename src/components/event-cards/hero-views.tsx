@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  AppWindow,
   Archive,
   ArchiveRestore,
   ArrowDown,
@@ -9,17 +10,26 @@ import {
   ArrowUpDown,
   ArrowUpNarrowWide,
   Ban,
+  Bell,
   BellOff,
+  Building2,
   Check,
   CheckCheck,
+  ClipboardList,
+  Compass,
   CreditCard,
   Download,
+  FileText,
   Headset,
   Heart,
+  KeyRound,
+  LifeBuoy,
   ListFilter,
+  LockKeyhole,
   LogIn,
   LogOut,
   type LucideIcon,
+  MessageCircle,
   Minus,
   MonitorOff,
   MonitorUp,
@@ -29,6 +39,8 @@ import {
   PhoneOff,
   Pin,
   PinOff,
+  Play,
+  Plug,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -38,12 +50,15 @@ import {
   Shield,
   ShoppingCart,
   Trash2,
+  TriangleAlert,
   Undo2,
+  UserPlus,
   Video,
 } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
+import type { EventFamily } from './families'
 import type { AccountAction, AppState, CardHero, DeviceKind, Tone } from './heroes'
 
 // How each hero is drawn. The drawings are line work in the muted ink, with the event's own colour (`accent`, its
@@ -2284,6 +2299,36 @@ const FeatureHero = ({ hero, accent }: Drawn<'feature'>) => (
   </div>
 )
 
+// ── A kind by its family ────────────────────────────────────────────────────
+
+// The icon a well-known event's card shows when the event didn't send what its own drawing needs.
+const FAMILY_ICONS: Record<EventFamily, LucideIcon> = {
+  api: KeyRound,
+  app: AppWindow,
+  auth: LockKeyhole,
+  billing: CreditCard,
+  chat: MessageCircle,
+  commerce: ShoppingCart,
+  discovery: Search,
+  error: TriangleAlert,
+  file: FileText,
+  form: ClipboardList,
+  integration: Plug,
+  invitation: UserPlus,
+  media: Play,
+  navigation: Compass,
+  notification: Bell,
+  social: Heart,
+  support: LifeBuoy,
+  workspace: Building2,
+}
+
+const FamilyHero = ({ hero, accent }: Drawn<'family'>) => (
+  <Beside glyph={<IconTile icon={FAMILY_ICONS[hero.family]} color={accent} />}>
+    <Title>{hero.name}</Title>
+  </Beside>
+)
+
 // ── Hero ────────────────────────────────────────────────────────────────────
 
 export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
@@ -2388,6 +2433,8 @@ export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
       return <SurveyHero hero={hero} accent={accent} />
     case 'feature':
       return <FeatureHero hero={hero} accent={accent} />
+    case 'family':
+      return <FamilyHero hero={hero} accent={accent} />
     // JSX takes `undefined`, so a hero type with no case above would compile and draw an empty card. This fails the
     // type check instead, naming the type.
     default:

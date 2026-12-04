@@ -5,6 +5,7 @@ import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { resolveKind } from '@/lib/event-aliases'
 import { structGet, structToEntries } from '@/lib/struct'
 import { withProtoNames } from '@/lib/well-known-events'
+import { type EventFamily, familyOf } from './families'
 
 // The top of an event's hover card: what it is about, drawn for its kind. The event card leads with the page it
 // happened on. The Properties card leads with what a well-known event's own fields say, each kind in its own shape:
@@ -167,6 +168,8 @@ export type CardHero =
   | { type: 'support-chat'; topic: string }
   | { type: 'survey'; done: boolean; name: string; questions?: number }
   | { type: 'feature'; name: string; id?: string }
+  // A well-known kind whose own drawing the event didn't send enough for: the kind in words, beside its family's icon.
+  | { type: 'family'; family: EventFamily; name: string }
 
 // ── Reading properties ──────────────────────────────────────────────────────
 
@@ -1360,6 +1363,19 @@ const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined
   const action = media && MEDIA_ACTIONS.get(media[2])
   if (media && action) return mediaHero(r, media[1] as 'video' | 'audio', action)
   return undefined
+}
+
+// Initialisms in kind names, which read in capitals.
+const INITIALISMS = new Set(['api', 'mfa', 'nps'])
+
+// The picture a well-known event's card falls back on when its own drawing can't use what it sent, named for the kind
+// Pug reads it as: `addToCart` reads "Add to cart", and `api_key_created` "API key created".
+export const familyHero = (kind: string) => {
+  const canonical = resolveKind(kind)
+  const family = familyOf(canonical)
+  if (!family) return undefined
+  const words = canonical.split('_').map(word => (INITIALISMS.has(word) ? word.toUpperCase() : word))
+  return { type: 'family' as const, family, name: humanize(words.join(' ')) }
 }
 
 // The hero a well-known event's own properties earn, and the properties it draws. Each kind reads the fields its schema
