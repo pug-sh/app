@@ -122,7 +122,13 @@ describe('propertiesCard', () => {
 
   it('leads a page view with its page, in full where its cell shortens it to a path', () => {
     expect(propertiesCard('page_view', { section: 'plans' }, WEB_PAGE_VIEW)).toEqual({
-      hero: { type: 'page', title: 'Pricing', host: 'pug.sh', path: '/pricing?utm_source=newsletter' },
+      hero: {
+        type: 'page',
+        title: 'Pricing',
+        scheme: 'https://',
+        host: 'pug.sh',
+        path: '/pricing?utm_source=newsletter',
+      },
       sections: [{ rows: [['section', 'plans']] }],
       hidden: 0,
     })
@@ -177,11 +183,17 @@ describe('propertiesCard', () => {
 describe('originCard', () => {
   it('leads with the page, then lists the source and the rest of the context the row does not show', () => {
     expect(originCard('page_view', WEB_PAGE_VIEW)).toEqual({
-      hero: { type: 'page', title: 'Pricing', host: 'pug.sh', path: '/pricing?utm_source=newsletter' },
+      hero: {
+        type: 'page',
+        title: 'Pricing',
+        scheme: 'https://',
+        host: 'pug.sh',
+        path: '/pricing?utm_source=newsletter',
+      },
       sections: [
         {
           rows: [
-            ['Referrer', 'www.google.com'],
+            ['Referrer', 'https://www.google.com'],
             ['Channel', 'Email'],
             ['UTM source', 'newsletter'],
           ],
@@ -231,7 +243,7 @@ describe('originCard', () => {
     const auto = { $url: 'https://pug.sh/', $bot: 'true', $bot_score: '3', $bot_reason: 'datacenter', $locale: 'en-US' }
 
     expect(originCard('page_view', auto)).toEqual({
-      hero: { type: 'page', host: 'pug.sh' },
+      hero: { type: 'page', scheme: 'https://', host: 'pug.sh' },
       sections: [
         {
           rows: [
@@ -247,7 +259,7 @@ describe('originCard', () => {
 
   it('leaves the bot score off a visit that was not flagged', () => {
     expect(originCard('page_view', { $url: 'https://pug.sh/', $bot_score: '82', $locale: 'en-US' })).toEqual({
-      hero: { type: 'page', host: 'pug.sh' },
+      hero: { type: 'page', scheme: 'https://', host: 'pug.sh' },
       sections: [{ rows: [['Language', 'English (United States)']] }],
       hidden: 0,
     })
@@ -265,7 +277,7 @@ describe('originCard', () => {
     }
 
     expect(originCard('crawler_request', auto)).toEqual({
-      hero: { type: 'page', host: 'pug.sh' },
+      hero: { type: 'page', scheme: 'https://', host: 'pug.sh' },
       sections: [{ rows: [['Status code', '200']] }],
       hidden: 0,
     })
@@ -290,11 +302,11 @@ describe('originCard', () => {
     }
 
     expect(originCard('page_view', auto)).toEqual({
-      hero: { type: 'page', title: 'Pug', host: 'pug.sh' },
+      hero: { type: 'page', title: 'Pug', scheme: 'https://', host: 'pug.sh' },
       sections: [
         {
           rows: [
-            ['Referrer', 'news.ycombinator.com'],
+            ['Referrer', 'https://news.ycombinator.com'],
             ['Channel', 'Social'],
             ['UTM source', 'hn'],
             ['UTM medium', 'social'],
@@ -445,11 +457,21 @@ describe('originCard', () => {
 
   // The browser SDK sends `window.location.href`, so a web app in a shell sends the shell's own scheme.
   it.each([
-    ['capacitor://localhost/inbox', { type: 'page', host: 'localhost', path: '/inbox' }],
-    ['file:///Users/me/app/index.html', { type: 'page', path: '/Users/me/app/index.html' }],
-    ['tauri://localhost/inbox', { type: 'page', host: 'localhost', path: '/inbox' }],
+    ['capacitor://localhost/inbox', { type: 'page', scheme: 'capacitor://', host: 'localhost', path: '/inbox' }],
+    ['file:///Users/me/app/index.html', { type: 'page', scheme: 'file://', path: '/Users/me/app/index.html' }],
+    ['tauri://localhost/inbox', { type: 'page', scheme: 'tauri://', host: 'localhost', path: '/inbox' }],
   ])('keeps the page of a web app in a shell, on %s', (url, hero) => {
     expect(originCard('click', { $platform: 'web', $url: url })).toEqual({ hero, sections: [], hidden: 0 })
+  })
+
+  // Its scheme is what tells a deep link from a web page, so it stays.
+  it('shows a deep link whole', () => {
+    expect(originCard('playback_started', { ...ANDROID_TV, $url: 'pugtv://player/42' }).hero).toEqual({
+      type: 'page',
+      scheme: 'pugtv://',
+      host: 'player',
+      path: '/42',
+    })
   })
 
   // A guard: it passes before the shells' fix too, and fails if an address is told apart by parsing it as a URL,

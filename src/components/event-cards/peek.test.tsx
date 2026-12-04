@@ -70,6 +70,14 @@ describe('RowCard', () => {
     expect(screen.getByText('/pricing')).toBeTruthy()
   })
 
+  it("shows the address's scheme before its host, as quiet as its path", () => {
+    renderInRow(heroCard({ type: 'page', scheme: 'https://', host: 'pug.sh', path: '/pricing' }))
+
+    const scheme = screen.getByText('https://')
+    expect(scheme.compareDocumentPosition(screen.getByText('pug.sh')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(scheme.classList.contains('text-muted-foreground')).toBe(true)
+  })
+
   // One of each, with the words that say each one was drawn whole.
   const EVERY_HERO: [CardHero, string][] = [
     [{ type: 'screen', name: 'Home', detail: 'HomeViewController', device: 'phone' }, 'HomeViewController'],

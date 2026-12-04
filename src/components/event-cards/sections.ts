@@ -11,7 +11,7 @@ import { resolveKind } from '@/lib/event-aliases'
 import { propertyValueLabel } from '@/lib/property-values'
 import { structToEntries } from '@/lib/struct'
 import { hasEventSchema, partitionEventProps, resolveInlineProps } from '@/lib/well-known-events'
-import { appHero, appStateHero, appStateOf, type CardHero, isAddress, pageHero, propertyHero, shortUrl } from './heroes'
+import { appHero, appStateHero, appStateOf, type CardHero, cardUrl, isAddress, pageHero, propertyHero } from './heroes'
 
 // What an event row's two hover cards list: the Properties card (an event's own properties) and the
 // event card (where it came from, from the System properties the row doesn't show).
@@ -44,7 +44,7 @@ const URL_PROPERTIES = new Set(['$url', '$referrer'])
 
 // Coded values ($locale) read as names, as they do in filters.
 const systemValue = (key: string, value: string) =>
-  URL_PROPERTIES.has(key) ? shortUrl(value) : propertyValueLabel(key, value)
+  URL_PROPERTIES.has(key) ? cardUrl(value) : propertyValueLabel(key, value)
 
 // ── Properties card ─────────────────────────────────────────────────────────
 

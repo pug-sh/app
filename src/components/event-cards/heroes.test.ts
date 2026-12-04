@@ -18,11 +18,11 @@ const draw = (kind: string, custom: JsonObject, auto: JsonObject = {}) => {
 }
 
 describe('propertyHero: pages and screens', () => {
-  it('leads a page view with its page, split into the host and the rest of the address', () => {
+  it('leads a page view with its page, split into its scheme, its host and the rest of the address', () => {
     const auto = { $url: 'https://pug.sh/pricing?plan=team', $pageTitle: 'Pricing' }
 
     expect(draw('page_view', { section: 'plans' }, auto)).toEqual({
-      hero: { type: 'page', title: 'Pricing', host: 'pug.sh', path: '/pricing?plan=team' },
+      hero: { type: 'page', title: 'Pricing', scheme: 'https://', host: 'pug.sh', path: '/pricing?plan=team' },
       keys: [],
     })
   })
@@ -909,6 +909,7 @@ describe('pageHero', () => {
     expect(pageHero({ $url: 'https://pug.sh/', $pageTitle: 'Pug' })).toEqual({
       type: 'page',
       title: 'Pug',
+      scheme: 'https://',
       host: 'pug.sh',
     })
   })

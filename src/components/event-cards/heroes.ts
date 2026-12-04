@@ -24,7 +24,7 @@ type MessageShape = 'text' | 'image' | 'video' | 'audio' | 'file' | 'system'
 type ConversationAction = 'created' | 'joined' | 'left' | 'deleted' | 'archived' | 'unarchived'
 
 export type CardHero =
-  | { type: 'page'; title?: string; host?: string; path?: string }
+  | { type: 'page'; title?: string; scheme?: string; host?: string; path?: string }
   | { type: 'screen'; name: string; detail?: string; device: DeviceKind }
   | { type: 'app-state'; state: AppState; device: DeviceKind; name?: string; version?: string; build?: string }
   // `id` is the app's package, and `maker` the device's manufacturer.
@@ -300,21 +300,34 @@ const brandLine = (r: Reader) => {
 // A scheme and its slashes. A bare colon is no scheme: a screen can be called `Settings: Privacy`.
 const SCHEME = /^[a-z][a-z\d+.-]*:\/\//i
 
-// A card this narrow has no room for the scheme, or for the slash after a bare host. An app's root route (`/`) has no
-// host, so its slash stays.
-export const shortUrl = (url: string) => url.replace(SCHEME, '').replace(/^([^/?#]+)\/$/, '$1')
+// An address's scheme, and the rest of it without the slash after a bare host. An app's root route (`/`) has no host,
+// so its slash stays.
+const schemeAndRest = (url: string) => {
+  const scheme = url.match(SCHEME)?.[0] ?? ''
+  return { scheme, rest: url.slice(scheme.length).replace(/^([^/?#]+)\/$/, '$1') }
+}
+
+// An address as a card shows it, scheme and all: the scheme is what tells a web page from a deep link (`pugtv://`).
+export const cardUrl = (url: string) => {
+  const { scheme, rest } = schemeAndRest(url)
+  return scheme + rest
+}
 
 // A page's address names its scheme, as the browser SDK's `window.location.href` always does: a web app in a shell
 // has its own (`capacitor://`, `file://`, `tauri://`). The app SDKs send the screen an app is on as `$url` too
 // (Android its name, Flutter its route), and that names none.
 export const isAddress = (url: string) => SCHEME.test(url)
 
-// The host leads an address bar; the rest of the address follows it, quieter.
+// The host leads an address bar; its scheme comes before it and the rest of the address after it, both quieter.
 const splitUrl = (url: string) => {
-  const short = shortUrl(url)
-  const cut = short.search(/[/?#]/)
-  if (cut === -1) return { host: short }
-  return { host: short.slice(0, cut) || undefined, path: short.slice(cut) }
+  const { scheme, rest } = schemeAndRest(url)
+  const cut = rest.search(/[/?#]/)
+  const host = cut === -1 ? rest : rest.slice(0, cut)
+  return {
+    ...(scheme ? { scheme } : {}),
+    ...(host ? { host } : {}),
+    ...(cut === -1 ? {} : { path: rest.slice(cut) }),
+  }
 }
 
 export const pageHero = (autoProperties: JsonObject | undefined) => {

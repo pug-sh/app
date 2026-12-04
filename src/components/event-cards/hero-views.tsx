@@ -177,13 +177,15 @@ const breakable = (text: string, after = ADDRESS_BREAKS) => {
   })
 }
 
-// The page an event happened on, as a browser shows it: the title, then the address bar, host first.
+// The page an event happened on, as a browser shows it: the title, then the address bar, its host in body ink between
+// the quieter scheme and path.
 const PageHero = ({ hero }: Drawn<'page'>) => (
   <div className="flex flex-col gap-2">
     {hero.title && <Title>{hero.title}</Title>}
     {(hero.host || hero.path) && (
       <div className="rounded-md bg-muted/70 px-2 py-1 text-xs">
         <span className="line-clamp-2 [overflow-wrap:anywhere]">
+          {hero.scheme && <span className="text-muted-foreground">{hero.scheme}</span>}
           {hero.host && <span className="text-foreground">{hero.host}</span>}
           {hero.path && <span className="text-muted-foreground">{breakable(hero.path)}</span>}
         </span>
