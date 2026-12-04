@@ -526,7 +526,7 @@ Sign-up and checkout send the affiliate referral this browser arrived with (`aff
 
 Forms use Zod schemas (via `zodResolver` from `@hookform/resolvers/zod`) for client-side validation. Define constraints in the Zod schema (required fields, string lengths, formats) so errors surface immediately in the UI before any RPC call. The protovalidate interceptor still runs as a safety net but is not the primary validation layer for forms.
 
-- **An address is checked with `EMAIL_PATTERN` (`lib/email.ts`), never zod's `.email()`.** The backend's `string.email` is the HTML standard's rule, and zod's own refuses addresses it takes (`bo&co@acme.com`) and passes some it refuses (`bo@acme-.com`). The pattern adds one rule, a dot after the @, so `you@gmail` stays a typo the form catches. A `type="email"` field gets the standard's rule from the browser too, but only on submit: Forgot? and a saved row send without one, so there the pattern is the only check. `email.test.ts` checks it against the generated rules case by case.
+- **An address is checked with `EMAIL_PATTERN` (`lib/email.ts`), never zod's `.email()`.** The backend's `string.email` is the HTML standard's rule, and zod's own refuses addresses it takes (`bo&co@acme.com`) and passes some it refuses (`bo@acme-.com`). The pattern adds one rule, a dot after the @, so `you@gmail` stays a typo the form catches. A `type="email"` field gets the standard's rule from the browser too, but only when its form submits: Forgot? and a saved row send without submitting, and the invite field has no form, so there the pattern is the only check. `email.test.ts` checks it against the generated rules case by case.
 
 ### Dogfooding (`src/analytics/`)
 

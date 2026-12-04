@@ -31,7 +31,7 @@ const dotAfterAt = (email: string) => email.slice(email.lastIndexOf('@') + 1).in
 describe('EMAIL_PATTERN', () => {
   it.each([
     'bo@acme.com',
-    // The characters the HTML standard allows before the @, which zod's own check refused.
+    // The characters the HTML standard allows before the @. Zod's own check took ' and +, and refused the rest.
     'bo&co@acme.com',
     "o'neil+pug@acme.com",
     'j!m#1$%*/=?^_`{|}~@corp.example',

@@ -31,7 +31,7 @@ export const AuthStatus = ({
       <div className={`mx-auto mb-5 flex size-10 items-center justify-center rounded-lg ${tile}`}>
         <Icon className={`size-5 ${icon}`} aria-hidden />
       </div>
-      {/* Focusable only from script, and drawn without a ring: it's a heading, not a control. */}
+      {/* Out of the tab order, and drawn without a ring: it's a heading, not a control. */}
       <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="text-2xl tracking-tight outline-none">
         {title}
       </h1>
