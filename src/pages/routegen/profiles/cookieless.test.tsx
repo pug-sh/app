@@ -59,7 +59,7 @@ const { TrafficStatTile } = await import('../overview/traffic-stat-tile')
 const DOCS = 'https://docs.pug.sh/sdks/web/#cookieless-mode'
 const GENERIC = "Profiles appear here once visitors who've accepted tracking send events."
 const countLine = (n: string, noun = 'visits') =>
-  `${n} ${noun} in the last 30 days, all from visitors who haven't accepted tracking, so none has a profile.`
+  `${n} ${noun} in the last 30 days, all from visitors who haven't accepted tracking, so none of them have a profile.`
 
 const page = (profiles: string[], nextPageToken: string) =>
   (async function* () {

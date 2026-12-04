@@ -64,7 +64,7 @@ const CookielessCount = ({ nav }: { nav: NavEvent }) => {
     <EmptyFrame title="No profiles yet">
       <p className="max-w-sm text-center text-xs">
         {total.toLocaleString('en-US')} {total === 1 ? 'visit' : 'visits'} in the last 30 days, all from visitors who
-        haven't accepted tracking, so none has a profile.
+        haven't accepted tracking, so none of them have a profile.
       </p>
       <div className="mt-2 flex items-center gap-2 text-xs">
         <ProjectLink href={`/overview?${overview}`} className={LINK_CLASS}>

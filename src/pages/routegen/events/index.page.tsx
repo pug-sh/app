@@ -40,6 +40,8 @@ import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
 import { CrawlerLabel } from './crawler-label'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from './filter-schema.atoms'
+import { originCard, propertiesCard } from './row-card-sections'
+import { RowPeek } from './row-cards'
 
 // ── Event Row ───────────────────────────────────────────────────────────────
 
@@ -85,6 +87,10 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
   const country = structGet(event.autoProperties, '$country')
   const region = structGet(event.autoProperties, '$region')
   const profileBase = `/profiles/${encodeURIComponent(event.distinctId)}`
+  const origin = originCard(event.kind, event.autoProperties)
+  const properties = propertiesCard(event.kind, event.customProperties, event.autoProperties)
+  // A card's "+N more" opens the row, which lists everything.
+  const expand = () => setExpanded(true)
 
   return (
     <>
@@ -154,13 +160,16 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
             )}
           </div>
         </td>
-        <td className="py-2.5 w-5 align-middle text-right">
-          {hasMore &&
-            (expanded ? (
-              <ChevronDown className="inline w-3.5 h-3.5 text-muted-foreground" />
-            ) : (
-              <ChevronRight className="inline w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-            ))}
+        <td className="py-2.5 align-middle text-right">
+          <div className="flex items-center justify-end gap-1">
+            <RowPeek origin={origin} properties={properties} accent={colors.dot} onExpand={expand} />
+            {hasMore &&
+              (expanded ? (
+                <ChevronDown className="inline w-3.5 h-3.5 text-muted-foreground" />
+              ) : (
+                <ChevronRight className="inline w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+              ))}
+          </div>
         </td>
       </tr>
       {expanded && (
@@ -410,7 +419,7 @@ const EventExplorer = () => {
                   <th className="py-2 pr-2 text-left font-medium w-44">Platform</th>
                   <th className="py-2 pr-2 text-left font-medium">Properties</th>
                   <th className="py-2 pr-2 text-right font-medium w-36">User / Session</th>
-                  <th className="w-5" />
+                  <th className="w-11" />
                 </tr>
               </thead>
               <tbody>
