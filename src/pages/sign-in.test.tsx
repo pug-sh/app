@@ -745,6 +745,61 @@ describe('saved accounts', () => {
     expect(((await screen.findByLabelText('Password')) as HTMLInputElement).value).toBe('')
   })
 
+  it("comes back to the saved accounts without the form's error, and leaves the form on email links", async () => {
+    state.passwordResult = { ok: false, error: 'Incorrect email or password.' }
+    save(ana)
+    renderSignIn()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with another account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with password' }))
+    fireEvent.change(emailField(), { target: { value: 'ed@acme.com' } })
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'hunter22' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Incorrect email or password.')
+    fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
+    await row('ana@acme.com')
+    expect(screen.queryByText('Incorrect email or password.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with another account' }))
+    expect(screen.queryByLabelText('Password')).toBeNull()
+  })
+
+  it('holds "Sign in with another account" while a row is signing in', async () => {
+    let answer = (_discovery: DiscoverSignInResponse | null) => {}
+    discover.mockImplementationOnce(
+      () =>
+        new Promise<DiscoverSignInResponse | null>(resolve => {
+          answer = resolve
+        }),
+    )
+    save(bo)
+    renderSignIn()
+    fireEvent.click(await row('bo@acme.com'))
+    const another = screen.getByRole('button', { name: 'Sign in with another account' }) as HTMLButtonElement
+    await waitFor(() => expect(another.disabled).toBe(true))
+    await act(async () => answer(null))
+    await screen.findByText('Check your inbox')
+  })
+
+  it('starts another account without the error a row left', async () => {
+    startOIDC.mockRejectedValueOnce(new Error('metadata fetch failed'))
+    save(ana)
+    renderSignIn()
+    fireEvent.click(await row('ana@acme.com'))
+    await screen.findByText('Google sign-in could not be started. Try again.')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with another account' }))
+    expect(emailField()).toBeTruthy()
+    expect(screen.queryByText('Google sign-in could not be started. Try again.')).toBeNull()
+  })
+
+  it('clears the error a row left when a row is clicked again', async () => {
+    startOIDC.mockRejectedValueOnce(new Error('metadata fetch failed'))
+    save(ana)
+    renderSignIn()
+    fireEvent.click(await row('ana@acme.com'))
+    await screen.findByText('Google sign-in could not be started. Try again.')
+    fireEvent.click(await row('ana@acme.com'))
+    expect(screen.queryByText('Google sign-in could not be started. Try again.')).toBeNull()
+  })
+
   it('asks for another address from the inbox', async () => {
     save(bo)
     renderSignIn()
