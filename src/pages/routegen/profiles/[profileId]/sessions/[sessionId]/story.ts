@@ -69,13 +69,20 @@ const itemOf = (event: ActivityEvent) => {
 
 type Item = ReturnType<typeof itemOf>
 
-// Oldest first. Within one millisecond a view goes last: a single-page app that changes route in a click handler sends
-// the click and the view together, and the click belongs to the page it was clicked on.
-const orderOf = (events: ActivityEvent[]) =>
-  events
-    .toReversed()
-    .map(itemOf)
-    .sort((a, b) => a.ms - b.ms || Number(a.view) - Number(b.view))
+// Oldest first. Within one millisecond a view goes after what other pages sent and before what its own page sent: a
+// single-page app that changes route in a click handler sends the click and the view together, and the click belongs
+// to the page it was clicked on, while what the new page sends as it opens belongs to the new page.
+const orderOf = (events: ActivityEvent[]) => {
+  const items = events.toReversed().map(itemOf)
+  const viewed = new Set(
+    items.flatMap(item => (item.view && item.page !== undefined ? [`${item.ms}\n${item.page}`] : [])),
+  )
+  const rank = (item: Item) => {
+    if (item.view) return 1
+    return item.page !== undefined && viewed.has(`${item.ms}\n${item.page}`) ? 2 : 0
+  }
+  return items.sort((a, b) => a.ms - b.ms || rank(a) - rank(b))
+}
 
 // For each item, the next one that names a page.
 const nextNamed = (items: Item[]) => {
@@ -135,8 +142,8 @@ export const storyOf = (events: ActivityEvent[]) => {
   let open: Draft | undefined
   let away: Break | undefined
   let openMarked = false
-  // A page's first header, for a return to it.
-  const seen = new Map<string, Head>()
+  // The chapter whose header a return to a page takes: the page's first, or the first one a view of it headed.
+  const seen = new Map<string, Draft>()
   // Views of pages opened in a background tab, waiting for something to happen there.
   const waiting = new Map<string, Item>()
   const newTabs = new Set<string>()
@@ -172,8 +179,7 @@ export const storyOf = (events: ActivityEvent[]) => {
     }
     drafts.push(draft)
     entries.push({ type: 'chapter', draft })
-    if (item.page !== undefined && !seen.has(item.page))
-      seen.set(item.page, { kind: head.kind, hero: head.hero, views: 0 })
+    if (item.page !== undefined && !seen.has(item.page)) seen.set(item.page, draft)
     return draft
   }
 
@@ -229,9 +235,18 @@ export const storyOf = (events: ActivityEvent[]) => {
       continue
     }
 
-    // Another view of the page already open.
+    // Another view of the page already open. A chapter that something on the page opened before its view (sent as the
+    // page loaded: an app's screen runs its own code before the SDK sees it showing) takes the view's header, as if the
+    // view had opened it.
     if (item.view && page !== undefined && page === open?.page) {
       open.chapter.views += 1
+      if (!open.byView) {
+        open.byView = true
+        open.referrer = textOf(event, '$referrer')
+        open.chapter.kind = event.kind
+        open.chapter.hero = cardHero(event)
+        if (!seen.get(page)?.byView) seen.set(page, open)
+      }
       continue
     }
     // A page view, then something on another page before any view: the browser SDK reads `$url` from the address bar
@@ -257,7 +272,8 @@ export const storyOf = (events: ActivityEvent[]) => {
         waiting.delete(page)
         open = begin(item, { kind: tab.event.kind, hero: cardHero(tab.event), views: 1, openedAt: tab.ms - start })
       } else if (before) {
-        open = begin(item, { ...before, back: true })
+        const { kind, hero } = before.chapter
+        open = begin(item, { kind, hero, views: 0, back: true })
       } else if (!isAddress(url)) {
         const hero = { type: 'screen' as const, name: url, device: deviceKindOf(event.autoProperties) }
         open = begin(item, { kind: event.kind, hero, views: 0 })

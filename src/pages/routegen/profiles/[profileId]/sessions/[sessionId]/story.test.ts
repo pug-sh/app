@@ -170,6 +170,60 @@ describe('chapters', () => {
       expect(second.kind).toBe('page_view')
     }
   })
+
+  it('heads a chapter with its view when something on the page shares its millisecond', () => {
+    const a = view(0, 'https://pug.sh/a')
+    const google = { $referrer: 'https://www.google.com/' }
+    const seen = ev(10, 'pricing_seen', { $url: 'https://pug.sh/pricing', ...google })
+    const pricing = view(10, 'https://pug.sh/pricing', { $pageTitle: 'Pricing', ...google })
+    for (const newestFirst of [
+      [pricing, seen, a],
+      [seen, pricing, a],
+    ]) {
+      const chapter = chaptersOf(storyOf(newestFirst))[1]
+      expect(chapter).toMatchObject({ kind: 'page_view', hero: { title: 'Pricing' }, views: 1, from: 'google.com' })
+      expect(kindsOf(chapter)).toEqual(['pricing_seen'])
+    }
+  })
+
+  it('heads a chapter with the view that comes after what its page sent first', () => {
+    const rows = storyOf(
+      feed(
+        ev(0, 'signup_started', { $url: 'https://pug.sh/pricing' }),
+        view(1, 'https://pug.sh/pricing', { $pageTitle: 'Pricing' }),
+      ),
+    )
+    expect(chaptersOf(rows)[0]).toMatchObject({ kind: 'page_view', hero: { title: 'Pricing' }, start: 0, views: 1 })
+  })
+
+  it('puts what a page sends in the millisecond of its view after the view, the page before keeping its chapter', () => {
+    const rows = storyOf(
+      feed(
+        view(0, 'https://pug.sh/a'),
+        view(5, 'https://pug.sh/b'),
+        on(9, 'a_seen', 'https://pug.sh/a'),
+        view(9, 'https://pug.sh/a'),
+      ),
+    )
+    expect(chaptersOf(rows).map(chapter => [chapter.kind, chapter.back, kindsOf(chapter)])).toEqual([
+      ['page_view', false, []],
+      ['page_view', false, []],
+      ['page_view', false, ['a_seen']],
+    ])
+  })
+
+  it('gives a return the header its page took from its view', () => {
+    const rows = storyOf(
+      feed(
+        ev(0, 'signup_started', { $url: 'https://pug.sh/pricing' }),
+        view(1, 'https://pug.sh/pricing', { $pageTitle: 'Pricing' }),
+        view(5, 'https://pug.sh/b'),
+        on(7, 'scroll', 'https://pug.sh/b', { percent: 50 }),
+        on(9, 'click', 'https://pug.sh/pricing', { x: 1, y: 1, text: 'Go' }),
+      ),
+    )
+    expect(chaptersOf(rows)[2]).toMatchObject({ kind: 'page_view', back: true, hero: { title: 'Pricing' } })
+  })
 })
 
 const sitesOf = (rows: Row[]) => rows.flatMap(row => (row.type === 'site' ? [row.host] : []))
@@ -290,6 +344,17 @@ describe('apps', () => {
     const rows = storyOf(feed(at(0, 'app_open'), screenView(1, 'Home'), at(4, 'product_list_viewed', 'Home')))
     expect(typesOf(rows)).toEqual(['marker', 'chapter'])
     expect(chaptersOf(rows)[0].hero).toMatchObject({ type: 'screen', name: 'Home' })
+  })
+
+  it('heads a screen with its view when the screen sends something in the same millisecond', () => {
+    const checkout = { screen_name: 'Checkout', screen_class: 'CheckoutActivity' }
+    const rows = storyOf(
+      feed(screenView(0, 'Home'), at(5, 'checkout_started', 'Checkout'), at(5, 'screen_view', 'Checkout', checkout)),
+    )
+    expect(chaptersOf(rows)[1]).toMatchObject({
+      kind: 'screen_view',
+      hero: { type: 'screen', name: 'Checkout', detail: 'CheckoutActivity' },
+    })
   })
 
   it('draws a close then an open as one break, charged to no screen', () => {
