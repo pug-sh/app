@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { originCard, propertiesCard } from './row-card-sections'
+import { originCard, propertiesCard } from './sections'
 
 // What the web SDK sends on a page view, plus what ingest derives from it (geo, user agent, attribution).
 const WEB_PAGE_VIEW = {

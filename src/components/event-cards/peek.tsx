@@ -1,10 +1,12 @@
 import { Info } from 'lucide-react'
 import { Fragment } from 'react'
+import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { tooltipPanelContent } from '@/components/detail-tooltip'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { getSeriesColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
-import { Hero } from './row-card-hero-views'
-import type { Card } from './row-card-sections'
+import { Hero } from './hero-views'
+import { type Card, originCard, propertiesCard } from './sections'
 
 // The cards open only from the icon at the end of the row, once the cursor rests on it. Opened from the badge and the
 // Properties cell they came up on nearly every row the cursor crossed, which is too much for a table people scan.
@@ -18,7 +20,18 @@ const SectionTitle = ({ title, first }: { title: string; first: boolean }) => (
   </div>
 )
 
-// One of an Events row's cards: a hero when the event has one, then key/value rows in one grid, so values line up
+// What a card leaves out. It opens the row where there is one to open; a Live journey line has none, and a button
+// there would do nothing.
+const Remainder = ({ hidden, onExpand }: { hidden: number; onExpand?: () => void }) => {
+  if (!onExpand) return <p className="mt-2.5 text-xs text-muted-foreground">+{hidden} more</p>
+  return (
+    <button type="button" onClick={onExpand} className="mt-2.5 text-xs text-link underline-offset-4 hover:underline">
+      +{hidden} more
+    </button>
+  )
+}
+
+// One of an event row's cards: a hero when the event has one, then key/value rows in one grid, so values line up
 // across sections. `accent` is the event's own colour, the badge's, which the heroes draw in.
 export const RowCard = ({
   card,
@@ -26,7 +39,7 @@ export const RowCard = ({
   accent = 'var(--link)',
 }: {
   card: Card
-  onExpand: () => void
+  onExpand?: () => void
   accent?: string
 }) => (
   // The card is portaled, but React still bubbles its clicks to the row, which would open or close it.
@@ -48,17 +61,13 @@ export const RowCard = ({
         ))}
       </div>
     )}
-    {card.hidden > 0 && (
-      <button type="button" onClick={onExpand} className="mt-2.5 text-xs text-link underline-offset-4 hover:underline">
-        +{card.hidden} more
-      </button>
-    )}
+    {card.hidden > 0 && <Remainder hidden={card.hidden} onExpand={onExpand} />}
   </div>
 )
 
 const hasContent = (card: Card) => Boolean(card.hero) || card.sections.length > 0
 
-// The icon at the end of an Events row, shown while the row is hovered. It opens the row's two cards side by side,
+// The icon at the end of an event row, shown while the row is hovered. It opens the row's two cards side by side,
 // the event's own properties and then where it came from, to its left: over the row's own end, not the rows below.
 export const RowPeek = ({
   origin,
@@ -69,7 +78,7 @@ export const RowPeek = ({
   origin: Card
   properties: Card
   accent: string
-  onExpand: () => void
+  onExpand?: () => void
 }) => {
   // A page view's own hero is the page it came from, so beside it the origin card keeps only its rows.
   const from = properties.hero?.type === 'page' ? { ...origin, hero: undefined } : origin
@@ -110,3 +119,14 @@ export const RowPeek = ({
     </Tooltip>
   )
 }
+
+// An event's icon and both of its cards, built from the event, for any list that shows events. `onExpand` opens the
+// event's row; a list whose rows don't open leaves it out.
+export const EventPeek = ({ event, onExpand }: { event: ActivityEvent; onExpand?: () => void }) => (
+  <RowPeek
+    origin={originCard(event.kind, event.autoProperties)}
+    properties={propertiesCard(event.kind, event.customProperties, event.autoProperties)}
+    accent={getSeriesColor(event.kind).dot}
+    onExpand={onExpand}
+  />
+)
