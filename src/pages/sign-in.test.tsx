@@ -633,10 +633,28 @@ describe('saved accounts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
     await row('bo@acme.com')
     expect(screen.queryByText('acme.com accounts sign in through SSO.')).toBeNull()
-    // The address the step was for is still in the field, so only clearing the step keeps it off the form.
+    // The step shows for the address it was found for, so typing that address back in would bring it back
+    // unless going back cleared it.
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with another account' }))
-    expect(emailField().value).toBe('bo@acme.com')
+    fireEvent.change(emailField(), { target: { value: 'bo@acme.com' } })
     expect(screen.queryByText('acme.com accounts sign in through SSO.')).toBeNull()
+  })
+
+  // Addresses the backend's rule refuses too, so the examples hold if the form's check is ever brought in line with it.
+  it.each([
+    ['an email-link', { customerId: 'c8', email: 'bö@acme.com', method: 'magic_link', usedAt: 2 }],
+    [
+      'an SSO',
+      { customerId: 'c9', email: 'cÿ@acme.com', method: 'oidc', connectionId: acmeSSO.connectionId, usedAt: 2 },
+    ],
+  ])("opens the form on the check's error for %s row whose address the form refuses", async (_kind, account) => {
+    save(account)
+    renderSignIn()
+    fireEvent.click(await row(account.email))
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe(account.email)
+    expect(screen.getByText('Invalid email address')).toBeTruthy()
+    expect(discover).not.toHaveBeenCalled()
+    expect(requestMagicLink).not.toHaveBeenCalled()
   })
 
   it('opens the password form with the address filled and the cursor in the password field', async () => {
@@ -659,6 +677,17 @@ describe('saved accounts', () => {
     await screen.findByLabelText('Email')
   })
 
+  it('hands focus to the next row when one is forgotten, and to the email field when the last one goes', async () => {
+    save(ana, bo, ed)
+    renderSignIn()
+    fireEvent.click(await screen.findByRole('button', { name: 'Forget bo@acme.com' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Continue as ed@/ })))
+    fireEvent.click(screen.getByRole('button', { name: 'Forget ed@acme.com' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Continue as ana@/ })))
+    fireEvent.click(screen.getByRole('button', { name: 'Forget ana@acme.com' }))
+    await waitFor(() => expect(document.activeElement).toBe(emailField()))
+  })
+
   it('switches between the saved accounts and the form', async () => {
     save(ana)
     renderSignIn()
@@ -668,13 +697,150 @@ describe('saved accounts', () => {
     await row('ana@acme.com')
   })
 
+  it('takes focus to the email field on the way to the form, and to the first row on the way back', async () => {
+    save(ana, bo)
+    renderSignIn()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with another account' }))
+    await waitFor(() => expect(document.activeElement).toBe(emailField()))
+    fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Continue as ana@/ })))
+  })
+
+  it.each([
+    [
+      'provider is gone',
+      ana,
+      () => {
+        state.providers = []
+      },
+    ],
+    ['address the form refuses', { customerId: 'c8', email: 'bö@acme.com', method: 'magic_link', usedAt: 2 }, () => {}],
+    [
+      'domain signs in through SSO',
+      bo,
+      () => {
+        state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
+      },
+    ],
+  ])('puts the cursor in the email field when a row whose %s opens the form', async (_why, account, arrange) => {
+    arrange()
+    save(account)
+    renderSignIn()
+    fireEvent.click(await row(account.email))
+    await waitFor(() => expect(document.activeElement).toBe(emailField()))
+  })
+
+  it('starts another account on an empty form, whatever a row filled in', async () => {
+    save(ed)
+    renderSignIn()
+    fireEvent.click(await row('ed@acme.com'))
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'hunter22' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with another account' }))
+    expect(emailField().value).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with password' }))
+    expect(((await screen.findByLabelText('Password')) as HTMLInputElement).value).toBe('')
+  })
+
+  it("comes back to the saved accounts without the form's error, and leaves the form on email links", async () => {
+    state.passwordResult = { ok: false, error: 'Incorrect email or password.' }
+    save(ana)
+    renderSignIn()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with another account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with password' }))
+    fireEvent.change(emailField(), { target: { value: 'ed@acme.com' } })
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'hunter22' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Incorrect email or password.')
+    fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
+    await row('ana@acme.com')
+    expect(screen.queryByText('Incorrect email or password.')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with another account' }))
+    expect(screen.queryByLabelText('Password')).toBeNull()
+  })
+
+  it('holds "Sign in with another account" while a row is signing in', async () => {
+    let answer = (_discovery: DiscoverSignInResponse | null) => {}
+    discover.mockImplementationOnce(
+      () =>
+        new Promise<DiscoverSignInResponse | null>(resolve => {
+          answer = resolve
+        }),
+    )
+    save(bo)
+    renderSignIn()
+    fireEvent.click(await row('bo@acme.com'))
+    const another = screen.getByRole('button', { name: 'Sign in with another account' }) as HTMLButtonElement
+    await waitFor(() => expect(another.disabled).toBe(true))
+    await act(async () => answer(null))
+    await screen.findByText('Check your inbox')
+  })
+
+  it('starts another account without the error a row left', async () => {
+    startOIDC.mockRejectedValueOnce(new Error('metadata fetch failed'))
+    save(ana)
+    renderSignIn()
+    fireEvent.click(await row('ana@acme.com'))
+    await screen.findByText('Google sign-in could not be started. Try again.')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with another account' }))
+    expect(emailField()).toBeTruthy()
+    expect(screen.queryByText('Google sign-in could not be started. Try again.')).toBeNull()
+  })
+
+  it('leaves nothing of a forgotten account in the form', async () => {
+    save(ana, ed)
+    renderSignIn()
+    fireEvent.click(await row('ed@acme.com'))
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'hunter22' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Forget ana@acme.com' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Forget ed@acme.com' }))
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with password' }))
+    expect(((await screen.findByLabelText('Password')) as HTMLInputElement).value).toBe('')
+  })
+
+  it("forgets a row's error with the row", async () => {
+    state.linkResult = { ok: false, error: 'Too many requests.' }
+    save(bo)
+    renderSignIn()
+    fireEvent.click(await row('bo@acme.com'))
+    await screen.findByText('Too many requests.')
+    fireEvent.click(screen.getByRole('button', { name: 'Forget bo@acme.com' }))
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('')
+    expect(screen.queryByText('Too many requests.')).toBeNull()
+  })
+
+  it('opens a password row on an empty password, not one typed for another address', async () => {
+    save(ed)
+    renderSignIn()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with another account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with password' }))
+    fireEvent.change(emailField(), { target: { value: 'me@typed.com' } })
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'hunter22' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
+    fireEvent.click(await row('ed@acme.com'))
+    expect(((await screen.findByLabelText('Password')) as HTMLInputElement).value).toBe('')
+    expect(emailField().value).toBe('ed@acme.com')
+  })
+
+  it('clears the error a row left when a row is clicked again', async () => {
+    startOIDC.mockRejectedValueOnce(new Error('metadata fetch failed'))
+    save(ana)
+    renderSignIn()
+    fireEvent.click(await row('ana@acme.com'))
+    await screen.findByText('Google sign-in could not be started. Try again.')
+    fireEvent.click(await row('ana@acme.com'))
+    expect(screen.queryByText('Google sign-in could not be started. Try again.')).toBeNull()
+  })
+
   it('asks for another address from the inbox', async () => {
     save(bo)
     renderSignIn()
     fireEvent.click(await row('bo@acme.com'))
     await screen.findByText('Check your inbox')
     fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }))
-    expect(await screen.findByLabelText('Email')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(emailField()))
   })
 
   it('asks for another address from the SSO-required screen', async () => {
@@ -684,6 +850,6 @@ describe('saved accounts', () => {
     fireEvent.click(await row('bo@acme.com'))
     await screen.findByText('Passwords and email links are turned off for acme.com.')
     fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }))
-    expect(await screen.findByLabelText('Email')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(emailField()))
   })
 })
