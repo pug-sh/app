@@ -1,6 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
-import { pageHero, propertyHero } from './row-card-heroes'
+import { pageHero, propertyHero } from './heroes'
 
 const LAPTOP = { $screenWidth: '1440', $screenHeight: '900' }
 

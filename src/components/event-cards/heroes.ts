@@ -5,7 +5,7 @@ import { resolveKind } from '@/lib/event-aliases'
 import { structGet, structToEntries } from '@/lib/struct'
 import { withProtoNames } from '@/lib/well-known-events'
 
-// The top of an Events hover card: what an event is about, drawn for its kind. The event card leads with the page it
+// The top of an event's hover card: what it is about, drawn for its kind. The event card leads with the page it
 // happened on. The Properties card leads with what a well-known event's own fields say, each kind in its own shape:
 // a receipt for a purchase, a ticket for a coupon, a search box for a search, where on the page a click landed. What a
 // hero draws is left out of the rows under it.

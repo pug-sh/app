@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import type { CardHero } from './row-card-heroes'
-import type { Card } from './row-card-sections'
-import { RowCard, RowPeek } from './row-cards'
+import type { CardHero } from './heroes'
+import { RowCard, RowPeek } from './peek'
+import type { Card } from './sections'
 
 const CARD: Card = {
   sections: [

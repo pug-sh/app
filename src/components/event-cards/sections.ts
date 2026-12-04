@@ -10,9 +10,9 @@ import {
 import { propertyValueLabel } from '@/lib/property-values'
 import { structToEntries } from '@/lib/struct'
 import { hasEventSchema, partitionEventProps, resolveInlineProps } from '@/lib/well-known-events'
-import { type CardHero, pageHero, propertyHero, shortUrl } from './row-card-heroes'
+import { type CardHero, pageHero, propertyHero, shortUrl } from './heroes'
 
-// What the Events page's two hover cards list: the Properties card (an event's own properties) and the
+// What an event row's two hover cards list: the Properties card (an event's own properties) and the
 // event card (where it came from, from the System properties the row doesn't show).
 
 type Row = [string, string]

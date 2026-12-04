@@ -3,8 +3,8 @@ import { Fragment } from 'react'
 import { tooltipPanelContent } from '@/components/detail-tooltip'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { Hero } from './row-card-hero-views'
-import type { Card } from './row-card-sections'
+import { Hero } from './hero-views'
+import type { Card } from './sections'
 
 // The cards open only from the icon at the end of the row, once the cursor rests on it. Opened from the badge and the
 // Properties cell they came up on nearly every row the cursor crossed, which is too much for a table people scan.
@@ -18,7 +18,7 @@ const SectionTitle = ({ title, first }: { title: string; first: boolean }) => (
   </div>
 )
 
-// One of an Events row's cards: a hero when the event has one, then key/value rows in one grid, so values line up
+// One of an event row's cards: a hero when the event has one, then key/value rows in one grid, so values line up
 // across sections. `accent` is the event's own colour, the badge's, which the heroes draw in.
 export const RowCard = ({
   card,
@@ -58,7 +58,7 @@ export const RowCard = ({
 
 const hasContent = (card: Card) => Boolean(card.hero) || card.sections.length > 0
 
-// The icon at the end of an Events row, shown while the row is hovered. It opens the row's two cards side by side,
+// The icon at the end of an event row, shown while the row is hovered. It opens the row's two cards side by side,
 // the event's own properties and then where it came from, to its left: over the row's own end, not the rows below.
 export const RowPeek = ({
   origin,

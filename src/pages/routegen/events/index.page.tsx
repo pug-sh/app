@@ -7,6 +7,8 @@ import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_p
 import { activityRPCAtom } from '@/api/rpc'
 import { LocationLabel } from '@/components/country-flag'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
+import { RowPeek } from '@/components/event-cards/peek'
+import { originCard, propertiesCard } from '@/components/event-cards/sections'
 import { EventDetails } from '@/components/event-details'
 import { EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
@@ -40,8 +42,6 @@ import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
 import { CrawlerLabel } from './crawler-label'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from './filter-schema.atoms'
-import { originCard, propertiesCard } from './row-card-sections'
-import { RowPeek } from './row-cards'
 
 // ── Event Row ───────────────────────────────────────────────────────────────
 
