@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
+import { EventPeek } from '@/components/event-cards/peek'
 import { EventDetails } from '@/components/event-details'
 import HoverSwap from '@/components/hover-swap'
 import { InlineEventProps } from '@/components/inline-event-props'
@@ -52,15 +53,16 @@ const TimelineEventItem = ({
           <div className="min-w-0 flex-1">
             <InlineEventProps {...inlineResult} />
           </div>
-          {hasMore && (
-            <span className="ml-auto shrink-0">
-              {expanded ? (
+          <span className="ml-auto flex shrink-0 items-center gap-1">
+            {/* A card's "+N more" opens the row, which lists everything. */}
+            <EventPeek event={event} onExpand={() => setExpanded(true)} />
+            {hasMore &&
+              (expanded ? (
                 <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
               ) : (
                 <ChevronRight className="w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-              )}
-            </span>
-          )}
+              ))}
+          </span>
         </div>
 
         {expanded && (
