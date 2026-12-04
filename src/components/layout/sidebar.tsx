@@ -21,6 +21,7 @@ import { isDemoSessionAtom } from '@/auth/demo'
 import UsageMeter from '@/components/billing/usage-meter'
 import { WhatsNew } from '@/components/changelog/whats-new'
 import { AccountMenu } from '@/components/layout/account-menu'
+import { SECTION_LABELS } from '@/components/layout/sections'
 import { ThemeModeSwitch } from '@/components/layout/theme-mode-switch'
 import { NameChip } from '@/components/name-chip'
 import { Input } from '@/components/ui/input'
@@ -54,24 +55,24 @@ const navGroups = [
   {
     label: null,
     items: [
-      { path: 'overview', label: 'Overview', icon: LayoutDashboard },
-      { path: 'live', label: 'Live', icon: Radio },
-      { path: 'dashboards', label: 'Dashboards', icon: PanelsTopLeft },
-      { path: 'insights', label: 'Insights', icon: TrendingUp },
+      { path: 'overview', label: SECTION_LABELS.overview, icon: LayoutDashboard },
+      { path: 'live', label: SECTION_LABELS.live, icon: Radio },
+      { path: 'dashboards', label: SECTION_LABELS.dashboards, icon: PanelsTopLeft },
+      { path: 'insights', label: SECTION_LABELS.insights, icon: TrendingUp },
     ],
   },
   {
     label: 'Data',
     items: [
-      { path: 'profiles', label: 'Profiles', icon: ContactRound },
-      { path: 'events', label: 'Events', icon: BookOpen },
+      { path: 'profiles', label: SECTION_LABELS.profiles, icon: ContactRound },
+      { path: 'events', label: SECTION_LABELS.events, icon: BookOpen },
     ],
   },
   {
     label: 'Workspace',
     items: [
-      { path: 'members', label: 'Members', icon: Users },
-      { path: 'settings', label: 'Settings', icon: Settings },
+      { path: 'members', label: SECTION_LABELS.members, icon: Users },
+      { path: 'settings', label: SECTION_LABELS.settings, icon: Settings },
     ],
   },
 ]

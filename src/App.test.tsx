@@ -1243,6 +1243,30 @@ describe('signing in as someone else in this tab', () => {
   }, 10_000)
 })
 
+// Through the real App: the signed-in shell sets the title, so only a workspace that is up gets named.
+describe('the tab title', () => {
+  beforeEach(() => {
+    orgsGet.mockResolvedValue({ org: orgA })
+    orgsList.mockResolvedValue({ orgs: [orgA] })
+    batchGet.mockResolvedValue({ projects })
+  })
+
+  it('names the open project and its org', async () => {
+    mountApp('/')
+
+    await waitFor(() => expect(document.title).toBe('First · Org A · Overview · Pug'))
+  })
+
+  it('goes back to Pug when the session ends', async () => {
+    const { store } = mountApp('/')
+    await waitFor(() => expect(document.title).toBe('First · Org A · Overview · Pug'))
+
+    act(() => store.set(refreshTokenAtom, ''))
+
+    await waitFor(() => expect(document.title).toBe('Pug'))
+  })
+})
+
 describe('the demo', () => {
   const demoOrg = create(OrgSchema, { id: 'org-demo', displayName: 'Demo' })
   const demoProject = create(ProjectSchema, { id: 'p-demo', displayName: 'Demo project' })
