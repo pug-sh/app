@@ -223,7 +223,7 @@ const SignIn = () => {
     await followDiscovery(email, discovery)
   }
 
-  // Saved accounts. A row does what typing its address would.
+  // Saved accounts. A row repeats how its account last signed in, and never goes where a typed address wouldn't.
 
   // The redirect leaves the page, so this returns only when it couldn't start.
   const redirectToProvider = async (provider: AuthProviderConfig, options: OIDCSignInOptions) => {
