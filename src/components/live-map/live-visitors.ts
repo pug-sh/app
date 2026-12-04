@@ -1,6 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
-import { platformOf } from '@/lib/auto-properties'
+import { declaredDeviceOf, platformOf } from '@/lib/auto-properties'
 import { resolveAvatarUrl } from '@/lib/avatar-traits'
 import { resolveTraitEmail, resolveTraitName } from '@/lib/identity-traits'
 import { structFirst, structGet } from '@/lib/struct'
@@ -139,14 +139,14 @@ export const pageLinkUrl = (url: string | undefined) => {
 // here would claim the bucket for 'server' and 'fuchsia' too, which name no device class.
 const MOBILE_PLATFORMS = new Set(['android', 'ios'])
 
-// Three rungs, because no single key covers the family. $deviceType is the Flutter SDK's own answer
-// and the only TV signal anywhere in the stack (Android leanback). $platform catches the React Native
+// Three rungs, because no single key covers the family. $deviceType is the app SDKs' own answer, read
+// as the event cards read it, and the only TV signal anywhere in the stack (Android leanback). $platform catches the React Native
 // SDK, which sends no $deviceType at all. $mobile is last and web-only: navigator.userAgentData, or
 // the backend's UA parse, which on a native app reads the HTTP client and always says false, so
 // reaching it from a native event is what put every Flutter and RN phone in desktop.
 export const resolveDeviceType = (auto: JsonObject | undefined): VisitorDeviceType => {
-  const declared = structGet(auto, '$deviceType')?.trim().toLowerCase()
-  if (declared === 'mobile' || declared === 'desktop' || declared === 'tv') return declared
+  const declared = declaredDeviceOf(auto)
+  if (declared) return declared
   if (MOBILE_PLATFORMS.has(platformOf(auto)?.trim().toLowerCase() ?? '')) return 'mobile'
   return structGet(auto, '$mobile') === 'true' ? 'mobile' : 'desktop'
 }
