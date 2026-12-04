@@ -12,6 +12,7 @@ import { customerIdAtom } from '@/auth/jwt.atoms'
 import UsageBanner from '@/components/billing/usage-banner'
 import { ChangelogUnreadMark } from '@/components/changelog/whats-new'
 import { DemoBanner } from '@/components/demo-banner'
+import { DocumentTitle } from '@/components/layout/document-title'
 import LoadingSpinner from '@/components/loading-spinner'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
@@ -369,6 +370,7 @@ const AuthenticatedApp = () => {
   const [fullBleed] = useRoute('/p/:projectId/live')
   return (
     <SidebarProvider className="md:h-svh">
+      <DocumentTitle />
       <Suspense fallback={null}>
         <AppSidebar />
       </Suspense>

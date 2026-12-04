@@ -1,4 +1,5 @@
-// URL redaction for the SDK's `$url` / `$referrer` / form-action capture, wired through `beforeSend`.
+// Redaction for what the SDK reads off the page, wired through `beforeSend`: its `$url` / `$referrer` /
+// form-action capture, and the page title.
 //
 // This dashboard is not a normal integration: almost everything it renders belongs to someone
 // else. A profileId is a *customer's* end-user distinct ID, frequently their email, so an
@@ -67,11 +68,11 @@ export const sanitizeUrl = (raw: string) => {
   }
 }
 
-// Every URL the SDK sends. The first two are auto-properties present on every event; a form's
-// action is a custom property on form_submit, whose values are typed as the caller's own, hence
-// the typeof narrowing. The SDK's own `redactUrlParams` pass has already run, but it only blanks
-// known-sensitive param *values*; the structural masking above is ours alone.
-export const maskEventUrls = (event: BeforeSendEvent) => {
+// Every URL the SDK sends, and the page title. The first two URLs are auto-properties present on
+// every event; a form's action is a custom property on form_submit, whose values are typed as the
+// caller's own, hence the typeof narrowing. The SDK's own `redactUrlParams` pass has already run,
+// but it only blanks known-sensitive param *values*; the structural masking above is ours alone.
+export const maskEvent = (event: BeforeSendEvent) => {
   event.autoProperties.$url = sanitizeUrl(event.autoProperties.$url)
   event.autoProperties.$referrer = sanitizeUrl(event.autoProperties.$referrer)
 
@@ -79,6 +80,11 @@ export const maskEventUrls = (event: BeforeSendEvent) => {
   if (event.kind === 'form_submit' && typeof action === 'string') {
     event.customProperties.action = sanitizeUrl(action)
   }
+
+  // The tab title names the project and its org (DocumentTitle), and the SDK sends it with every page
+  // view, so it goes out as what index.html ships, the value every page view has carried. It would
+  // name the wrong page anyway: the SDK reads it at pushState, before React sets the new page's title.
+  if ('$pageTitle' in event.autoProperties) event.autoProperties.$pageTitle = 'Pug'
 
   return event
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { maskEventUrls } from './sanitize-url'
+import { maskEvent } from './sanitize-url'
 
 const event = (autoProperties: Record<string, string>, customProperties = {}, kind = 'page_view') => ({
   kind,
@@ -7,9 +7,9 @@ const event = (autoProperties: Record<string, string>, customProperties = {}, ki
   customProperties,
 })
 
-describe('maskEventUrls', () => {
+describe('maskEvent', () => {
   it('masks path IDs and drops the query on both URL auto-properties', () => {
-    const masked = maskEventUrls(
+    const masked = maskEvent(
       event({
         $url: 'https://app.pug.sh/profiles/jane@example.com/sessions/01J2?ef=%5B%7B%22value%22%3A%22jane%22%7D%5D',
         $referrer: 'https://app.pug.sh/shared/tok_live_abc#x',
@@ -21,7 +21,7 @@ describe('maskEventUrls', () => {
   })
 
   it('masks path IDs under a /p/:projectId prefix', () => {
-    const masked = maskEventUrls(
+    const masked = maskEvent(
       event({
         $url: 'https://app.pug.sh/p/42/profiles/jane@example.com/sessions/01J2',
         $referrer: 'https://app.pug.sh/p/42/dashboards/d1',
@@ -33,13 +33,13 @@ describe('maskEventUrls', () => {
   })
 
   it('keeps /dashboards/new under a /p/:projectId prefix', () => {
-    const masked = maskEventUrls(event({ $url: 'https://app.pug.sh/p/42/dashboards/new', $referrer: '' }))
+    const masked = maskEvent(event({ $url: 'https://app.pug.sh/p/42/dashboards/new', $referrer: '' }))
 
     expect(masked.autoProperties.$url).toBe('https://app.pug.sh/p/42/dashboards/new')
   })
 
   it('masks the SSO connection an OAuth callback returns to, and drops the code it carries', () => {
-    const masked = maskEventUrls(
+    const masked = maskEvent(
       event({ $url: 'https://app.pug.sh/oauth/callback/d3uqa6s1m7j9b2c4e5f0?code=live&state=s', $referrer: '' }),
     )
 
@@ -49,13 +49,11 @@ describe('maskEventUrls', () => {
   // A direct visit reports ''; resolving that against the origin would report the landing page as
   // its own referrer, i.e. invent a navigation that never happened.
   it('leaves a referrer-less page view empty', () => {
-    expect(maskEventUrls(event({ $url: 'https://app.pug.sh/overview', $referrer: '' })).autoProperties.$referrer).toBe(
-      '',
-    )
+    expect(maskEvent(event({ $url: 'https://app.pug.sh/overview', $referrer: '' })).autoProperties.$referrer).toBe('')
   })
 
   it('masks a form action, which is a custom property rather than an auto one', () => {
-    const masked = maskEventUrls(
+    const masked = maskEvent(
       event({ $url: 'https://app.pug.sh/sign-in', $referrer: '' }, { action: '/magic-link?token=live' }, 'form_submit'),
     )
 
@@ -64,7 +62,7 @@ describe('maskEventUrls', () => {
 
   // customProperties values are the caller's own types, so `action` is not necessarily a URL string.
   it('leaves a non-string action alone', () => {
-    const masked = maskEventUrls(event({ $url: 'https://app.pug.sh/', $referrer: '' }, { action: 42 }, 'form_submit'))
+    const masked = maskEvent(event({ $url: 'https://app.pug.sh/', $referrer: '' }, { action: 42 }, 'form_submit'))
 
     expect(masked.customProperties).toEqual({ action: 42 })
   })
@@ -72,12 +70,28 @@ describe('maskEventUrls', () => {
   // `form.action` reflects raw attribute text when the browser can't parse it, so this is reachable
   // and a throw here costs the whole event, not just the one URL.
   it('blanks a URL too malformed to parse', () => {
-    const masked = maskEventUrls(
+    const masked = maskEvent(
       event({ $url: 'http://[', $referrer: 'https://%' }, { action: 'http://a b' }, 'form_submit'),
     )
 
     expect(masked.autoProperties.$url).toBe('')
     expect(masked.autoProperties.$referrer).toBe('')
     expect(masked.customProperties).toEqual({ action: '' })
+  })
+
+  // The tab title names the project and its org, and the SDK reads it off the page for every page view.
+  it("pins a page view's title to Pug", () => {
+    const masked = maskEvent(
+      event({ $url: 'https://app.pug.sh/p/42/insights', $referrer: '', $pageTitle: 'First · Org A · Insights · Pug' }),
+    )
+
+    expect(masked.autoProperties.$pageTitle).toBe('Pug')
+  })
+
+  // Only page views carry a title, so adding one to a click would change what every click sends.
+  it('gives no title to an event that came without one', () => {
+    const masked = maskEvent(event({ $url: 'https://app.pug.sh/p/42/insights', $referrer: '' }, {}, 'click'))
+
+    expect(masked.autoProperties).not.toHaveProperty('$pageTitle')
   })
 })
