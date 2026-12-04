@@ -70,6 +70,12 @@ const protovalidate: Interceptor = next => async req => {
   return next(req)
 }
 
+// Fetch rejects with a bare TypeError when no answer gets through, and never says why: the visitor's connection, an
+// extension, or an error page from Cloudflare or a load balancer, which has no CORS headers, so the page can't read
+// it. Sentry groups on the stack, which runs out to the caller, so one fingerprint keeps them in one issue: a trickle
+// there is visitors' networks, a spike is an outage. Renaming it starts a new issue.
+const NO_ANSWER = ['rpc-no-answer']
+
 // Innermost, so it sees what fetch and the server return and not protovalidate's refusals. Fetch's own errors
 // arrive raw: converting here hands the caller the object Sentry has marked, so a screen's report adds nothing.
 const reportFaults: Interceptor = next => async req => {
@@ -79,7 +85,9 @@ const reportFaults: Interceptor = next => async req => {
     let error = ConnectError.from(err)
     // Read off the signal, as Connect does: a deadline that fires mid-body rejects with a bare AbortError.
     if (req.signal.aborted) error = ConnectError.from(getAbortSignalReason(req.signal), Code.Canceled)
-    reportError(error, rpcTag(req))
+    // The raw error, not the cause: Connect wraps every rejection, so further out a bug's TypeError looks the same.
+    const unanswered = err instanceof TypeError && !req.signal.aborted
+    reportError(error, rpcTag(req), unanswered ? NO_ANSWER : undefined)
     throw error
   }
 }

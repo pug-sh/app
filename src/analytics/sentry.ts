@@ -12,10 +12,10 @@ const FAULTS = new Set([Code.Unknown, Code.Internal, Code.Unavailable, Code.Dead
 
 // The transport reports requests; this is for a generic failure that can come from anything else. Sentry marks
 // what it captured, so reporting the transport's error again sends nothing.
-export const reportError = (error: unknown, tags?: Record<string, string>) => {
+export const reportError = (error: unknown, tags?: Record<string, string>, fingerprint?: string[]) => {
   if (!navigator.onLine) return
   if (error instanceof ConnectError && !FAULTS.has(error.code)) return
-  captureException(error, { tags })
+  captureException(error, { tags, fingerprint })
 }
 
 // Frames also hold '<anonymous>' and 'native', which sanitizeUrl would resolve against the origin.

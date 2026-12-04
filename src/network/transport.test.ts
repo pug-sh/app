@@ -138,7 +138,48 @@ describe('the request check', () => {
     expect(captureException.mock.calls[0][0]).toBe(error)
     expect(captureException.mock.calls[0][1]).toEqual({
       tags: { rpc: 'shared.insights.v1.InsightsService/GetPropertyValues' },
+      fingerprint: ['rpc-no-answer'],
     })
+  })
+
+  // Sentry groups on the stack, which runs out to the caller: without a fingerprint each call site opens an issue.
+  it('files every request that got no answer under one issue, whichever method it called', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Failed to fetch')
+      }),
+    )
+    const schema = () =>
+      store.get(transportAtom).unary(InsightsService.method.getFilterSchema, undefined, undefined, undefined, {})
+
+    await lookup().catch(() => {})
+    await schema().catch(() => {})
+
+    expect(captureException.mock.calls.map(([, context]) => context)).toEqual([
+      { tags: { rpc: 'shared.insights.v1.InsightsService/GetPropertyValues' }, fingerprint: ['rpc-no-answer'] },
+      { tags: { rpc: 'shared.insights.v1.InsightsService/GetFilterSchema' }, fingerprint: ['rpc-no-answer'] },
+    ])
+  })
+
+  // connect-go answers a plain Go error as unknown: a server bug, which Sentry's grouping keeps apart from the rest.
+  it("leaves an answer the page could read to Sentry's grouping, unknown included", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ code: 'unknown', message: 'boom' }), {
+            status: 500,
+            headers: { 'content-type': 'application/json' },
+          }),
+      ),
+    )
+
+    const error = await lookup().catch((e: unknown) => e)
+
+    expect(error).toMatchObject({ code: Code.Unknown })
+    expect(captureException).toHaveBeenCalledTimes(1)
+    expect(captureException.mock.calls[0][1].fingerprint).toBeUndefined()
   })
 
   it.each([
