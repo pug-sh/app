@@ -758,7 +758,8 @@ if (import.meta.env.DEV) {
 /**
  * An event's custom properties with each of its kind's fields under the field's proto name. The SDKs send a field
  * under its JSON name (`screenName` for `screen_name`) and ingest stores keys as sent, so a field arrives under either.
- * `sentKey` gives the key a field came under: the one to show, and the one filters use.
+ * Where both carry a value, the camelCase one is the field. `sentKey` gives the key a field came under: the one to
+ * show, and the one filters use.
  */
 export const withProtoNames = (kind: string, customProperties: JsonObject | undefined) => {
   const sent = new Map<string, string>()
@@ -767,8 +768,8 @@ export const withProtoNames = (kind: string, customProperties: JsonObject | unde
   if (!aliases || !customProperties) return { props: customProperties, sentKey }
   const props = { ...customProperties }
   for (const [alias, name] of aliases) {
-    // The proto name wins when it carries a value; an absent or empty one takes the other spelling's.
-    if (structGet(props, name) || !structGet(props, alias)) continue
+    // The camelCase spelling wins when it carries a value; an absent or empty one leaves the proto name's.
+    if (!structGet(props, alias)) continue
     props[name] = props[alias]
     sent.set(name, alias)
   }

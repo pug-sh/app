@@ -885,6 +885,25 @@ describe('propertyHero: support, surveys and features', () => {
   })
 })
 
+// A customer can send their own snake_case beside the SDK's camelCase. The camelCase one is the field, and both are
+// noted as drawn, so neither stays a row.
+describe('propertyHero: a field sent both ways', () => {
+  it("draws a schema's field by its camelCase spelling", () => {
+    const fit = propertyHero('screen_view', { screen_name: 'Home', screenName: 'Settings' }, {})
+
+    expect(fit?.hero).toMatchObject({ type: 'screen', name: 'Settings' })
+    expect(fit && [...fit.keys].sort()).toEqual(['screenName', 'screen_name'])
+  })
+
+  it('draws a field read outside its schema by its camelCase spelling', () => {
+    const custom = { product_name: 'Leash', productName: 'No-Pull Harness', amount: 69, currency: 'USD' }
+    const fit = propertyHero('purchase', custom, {})
+
+    expect(fit?.hero).toMatchObject({ type: 'receipt', item: 'No-Pull Harness' })
+    expect(fit && [...fit.keys].sort()).toEqual(['amount', 'currency', 'productName', 'product_name'])
+  })
+})
+
 describe('pageHero', () => {
   it('reads the page an event happened on, without the slash after a bare host', () => {
     expect(pageHero({ $url: 'https://pug.sh/', $pageTitle: 'Pug' })).toEqual({

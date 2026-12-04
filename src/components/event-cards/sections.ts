@@ -152,10 +152,17 @@ const systemLabel = (key: string) => {
 
 const originRow = (key: string, value: string): Row => [systemLabel(key), systemValue(key, value)]
 
+// A System key's camelCase spelling: `$app_version` reads `$appVersion`.
+const camelCaseOf = (key: string) => key.replace(/_([a-z\d])/g, (_, c: string) => c.toUpperCase())
+
 // Where the event came from: the page it happened on, or the app it came from, then how the visitor got there and
 // the rest of the System properties the row doesn't already show.
 export const originCard = (kind: string, autoProperties: JsonObject | undefined) => {
-  const entries = structToEntries(autoProperties)
+  const sent = structToEntries(autoProperties)
+  const sentKeys = new Set(sent.map(([key]) => key))
+  // Where a System property arrives under both spellings (the seed's mobile sessions spell the app version the old
+  // way), the camelCase one is it, as for an event's own fields, and the other stays off the card.
+  const entries = sent.filter(([key]) => camelCaseOf(key) === key || !sentKeys.has(camelCaseOf(key)))
   const values = new Map(entries)
   const canonical = resolveKind(kind)
 

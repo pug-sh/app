@@ -97,6 +97,14 @@ describe('propertiesCard', () => {
     })
   })
 
+  it('leaves no row for the other spelling of a field its drawing shows', () => {
+    const custom = { product_name: 'Leash', productName: 'No-Pull Harness', amount: 69, currency: 'USD' }
+    const card = propertiesCard('purchase', custom, undefined)
+
+    expect(card.hero).toMatchObject({ type: 'receipt', item: 'No-Pull Harness' })
+    expect(card.sections).toEqual([])
+  })
+
   it('lists an event Pug has no schema for alphabetically, as one list', () => {
     expect(propertiesCard('report_exported', { format: 'csv', columns: 12, async: true }, {})).toEqual({
       sections: [
@@ -315,6 +323,23 @@ describe('originCard', () => {
   })
 
   // What the Android SDK sends from a TV app.
+  // The seed's mobile sessions spell the version the old way. Where both spellings arrive, the camelCase one is it.
+  it('shows the app version by its camelCase spelling when both arrive', () => {
+    const auto = { $platform: 'android', $appVersion: '2.4.0', $app_version: '2.3.0', $locale: 'en-US' }
+
+    expect(originCard('screen_view', auto)).toEqual({
+      sections: [
+        {
+          rows: [
+            ['Language', 'English (United States)'],
+            ['App version', '2.4.0'],
+          ],
+        },
+      ],
+      hidden: 0,
+    })
+  })
+
   const ANDROID_TV = {
     $platform: 'android',
     $appName: 'Pug TV',
@@ -353,6 +378,10 @@ describe('originCard', () => {
       ],
       hidden: 0,
     })
+  })
+
+  it.each(['playback_started', 'app_open'])("leaves the version's old spelling off the %s card", kind => {
+    expect(originCard(kind, { ...ANDROID_TV, $app_version: '2.3.0' })).toEqual(originCard(kind, ANDROID_TV))
   })
 
   it('has no lead on a lifecycle event, and leaves out only what its drawing shows', () => {

@@ -22,10 +22,19 @@ describe('partitionEventProps', () => {
     })
   })
 
-  it('keeps the proto name when both spellings carry a value, and lists the other as Custom', () => {
+  // A customer's own snake_case beside the SDK's camelCase is the one field twice: the camelCase one is it, and the other
+  // is left out here (the opened row's JSON still shows it).
+  it('takes the camelCase value when both spellings carry a value, and leaves the other out', () => {
     expect(partitionEventProps('screen_view', { screen_name: 'Home', screenName: 'Settings' })).toEqual({
+      schemaProps: [['screenName', 'Settings']],
+      extraProps: [],
+    })
+  })
+
+  it('keeps the proto name when the camelCase one came empty', () => {
+    expect(partitionEventProps('screen_view', { screen_name: 'Home', screenName: '' })).toEqual({
       schemaProps: [['screen_name', 'Home']],
-      extraProps: [['screenName', 'Settings']],
+      extraProps: [],
     })
   })
 
@@ -61,6 +70,24 @@ describe('partitionEventProps', () => {
 describe('resolveInlineProps', () => {
   it('headlines an event whose fields arrive in camelCase', () => {
     expect(resolveInlineProps('app_update', { previousVersion: '3.0.2', appVersion: '3.1.0' })).toEqual({
+      headline: '3.0.2 → 3.1.0',
+      headlinePairs: [
+        ['previousVersion', '3.0.2'],
+        ['appVersion', '3.1.0'],
+      ],
+      props: [],
+    })
+  })
+
+  it('headlines a field sent both ways by its camelCase value, and lists neither spelling again', () => {
+    expect(
+      resolveInlineProps('app_update', {
+        previous_version: '2.9.0',
+        previousVersion: '3.0.2',
+        app_version: '3.0.0',
+        appVersion: '3.1.0',
+      }),
+    ).toEqual({
       headline: '3.0.2 → 3.1.0',
       headlinePairs: [
         ['previousVersion', '3.0.2'],

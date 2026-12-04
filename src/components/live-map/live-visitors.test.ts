@@ -109,4 +109,19 @@ describe('describeEvent', () => {
   ])('reads %s sent in camelCase', (_, kind, custom, detail) => {
     expect(describeEvent(sent(kind, custom)).detail).toBe(detail)
   })
+
+  // A customer's own snake_case beside the SDK's camelCase: the camelCase one wins.
+  it.each([
+    ['a product', 'product_viewed', { product_name: 'Lead', productName: 'Leash' }, 'Leash'],
+    ['a plan', 'subscription_started', { plan_name: 'Solo', planName: 'Team' }, 'Team'],
+    ['a search', 'search', { search_term: 'collar', searchTerm: 'harness' }, '“harness”'],
+    [
+      'an order total',
+      'purchase',
+      { order_value: '7', orderValue: '42', currency_code: 'USD', currencyCode: 'EUR' },
+      'EUR 42',
+    ],
+  ])('reads %s by its camelCase spelling when both arrive', (_, kind, custom, detail) => {
+    expect(describeEvent(sent(kind, custom)).detail).toBe(detail)
+  })
 })

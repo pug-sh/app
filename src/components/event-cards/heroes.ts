@@ -176,32 +176,39 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n))
 const formatNumber = (n: number) => n.toLocaleString('en-US')
 
 // Reads an event's properties for a hero by their proto names, whichever spelling they came under, and notes each one
-// drawn under the key it came with, so the card's rows can leave it out.
+// drawn under the keys it came with, so the card's rows can leave it out.
 const reader = (kind: string, customProperties: JsonObject | undefined) => {
   const { props, sentKey } = withProtoNames(kind, customProperties)
   const values = new Map(structToEntries(props))
+  const sent = new Set(structToEntries(customProperties).map(([key]) => key))
   // A drawing can read a key its kind's schema lacks, such as a purchase's `product_name`. A customer on a camelCase
-  // SDK sends that one camelCased too, by the rule that names every field's JSON spelling.
-  const fields = { get: (key: string) => values.get(key) ?? values.get(protoCamelCase(key)) }
-  const keyOf = (key: string) => (values.has(key) ? sentKey(key) : protoCamelCase(key))
+  // SDK sends that one camelCased too, by the rule that names every field's JSON spelling, and where both spellings
+  // arrive the camelCase one wins, as it does for a schema's own fields.
+  const fields = { get: (key: string) => values.get(protoCamelCase(key)) ?? values.get(key) }
   const keys: string[] = []
+  // Both spellings of a drawn field are the one property, so neither stays a row.
+  const note = (key: string) => {
+    for (const spelling of new Set([sentKey(key), protoCamelCase(key), key])) {
+      if (sent.has(spelling)) keys.push(spelling)
+    }
+  }
   const take = (key: string) => {
     const value = fields.get(key)
     if (!value) return undefined
-    keys.push(keyOf(key))
+    note(key)
     return value
   }
   // A number is drawn only when it is one; anything else stays a row.
   const takeNumber = (key: string) => {
     const n = numberOf(fields.get(key))
-    if (n !== undefined) keys.push(keyOf(key))
+    if (n !== undefined) note(key)
     return n
   }
   const peekNumber = (key: string) => numberOf(fields.get(key))
   // A count or a position: a whole number from zero, as the schemas validate them.
   const takeCount = (key: string) => {
     const n = indexOf(numberOf(fields.get(key)))
-    if (n !== undefined) keys.push(keyOf(key))
+    if (n !== undefined) note(key)
     return n
   }
   return { fields, keys, take, takeNumber, peekNumber, takeCount }
