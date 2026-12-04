@@ -1,17 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { DetailTooltip } from './detail-tooltip'
 
 describe('DetailTooltip', () => {
   // The card is portaled out of <main> and its no-capture marker, and it shows customer data: a click on a value
   // inside it would hand that value's text to our own click capture.
   it('keeps its card out of click capture', async () => {
+    // The app's provider, which opens a detail card at once.
     render(
-      <main data-pug-no-capture>
-        <DetailTooltip detail={<span>ada@example.com</span>} delay={0}>
-          Ada
-        </DetailTooltip>
-      </main>,
+      <TooltipProvider>
+        <main data-pug-no-capture>
+          <DetailTooltip detail={<span>ada@example.com</span>}>Ada</DetailTooltip>
+        </main>
+      </TooltipProvider>,
     )
 
     fireEvent.mouseEnter(screen.getByText('Ada'))

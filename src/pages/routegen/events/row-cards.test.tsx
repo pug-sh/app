@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import type { CardHero } from './row-card-heroes'
 import type { Card } from './row-card-sections'
-import { RowCard } from './row-cards'
+import { RowCard, RowPeek } from './row-cards'
 
 const CARD: Card = {
   sections: [
@@ -156,5 +157,79 @@ describe('RowCard', () => {
     renderInRow(heroCard({ type: 'survey', done: false, name: 'onboarding-q1' }))
 
     expect(screen.getByText('onboarding-q1').classList.contains('font-mono')).toBe(true)
+  })
+})
+
+const PRICING: CardHero = { type: 'page', title: 'Pricing', host: 'pug.sh', path: '/pricing' }
+const ORIGIN: Card = { hero: PRICING, sections: [{ rows: [['Language', 'English (United States)']] }], hidden: 0 }
+const EMPTY: Card = { sections: [], hidden: 0 }
+
+// Inside the clickable row, under <main>'s no-capture marker, in the app's tooltip provider (which opens every
+// other tooltip at once).
+const renderPeek = (properties: Card, origin: Card = ORIGIN) => {
+  const toggleRow = vi.fn()
+  render(
+    // biome-ignore lint/a11y/noStaticElementInteractions: stands in for the event row's clickable <tr>
+    // biome-ignore lint/a11y/useKeyWithClickEvents: as above
+    <main data-pug-no-capture onClick={toggleRow}>
+      <RowPeek origin={origin} properties={properties} accent="var(--link)" onExpand={vi.fn()} />
+    </main>,
+    { wrapper: TooltipProvider },
+  )
+  return { toggleRow }
+}
+
+const icon = () => screen.getByRole('button', { name: 'Event details' })
+// Base UI's open delay is a rest delay: it counts from the pointer's last move over the trigger, so entering isn't enough.
+const restOn = (element: HTMLElement) => {
+  fireEvent.mouseEnter(element)
+  fireEvent.mouseMove(element)
+}
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+describe('RowPeek', () => {
+  it('opens both cards from its icon, once the cursor has rested on it', async () => {
+    renderPeek(CARD)
+
+    restOn(icon())
+    await sleep(300)
+    expect(screen.queryByText('USD')).toBeNull()
+
+    expect(await screen.findByText('USD', undefined, { timeout: 2000 })).toBeTruthy()
+    expect(screen.getByText('Pricing')).toBeTruthy()
+  })
+
+  it("shows a page view's page once", async () => {
+    renderPeek(heroCard(PRICING))
+
+    restOn(icon())
+
+    expect(await screen.findByText('English (United States)', undefined, { timeout: 2000 })).toBeTruthy()
+    expect(screen.getAllByText('Pricing')).toHaveLength(1)
+  })
+
+  it('leaves the row alone when its icon is clicked', () => {
+    const { toggleRow } = renderPeek(CARD)
+
+    fireEvent.click(icon())
+
+    expect(toggleRow).not.toHaveBeenCalled()
+  })
+
+  // The cards are portaled out of <main> and its no-capture marker, and they show customer data.
+  it('keeps its cards out of click capture', async () => {
+    renderPeek(CARD)
+
+    restOn(icon())
+
+    const value = await screen.findByText('USD', undefined, { timeout: 2000 })
+    expect(value.closest('main')).toBeNull()
+    expect(value.closest('[data-pug-no-capture]')).not.toBeNull()
+  })
+
+  it('draws no icon when neither card has anything to show', () => {
+    renderPeek(EMPTY, EMPTY)
+
+    expect(screen.queryByRole('button', { name: 'Event details' })).toBeNull()
   })
 })

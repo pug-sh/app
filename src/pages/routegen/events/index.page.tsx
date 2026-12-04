@@ -7,7 +7,6 @@ import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_p
 import { activityRPCAtom } from '@/api/rpc'
 import { LocationLabel } from '@/components/country-flag'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
-import { DetailTooltip, tooltipPanelContent } from '@/components/detail-tooltip'
 import { EventDetails } from '@/components/event-details'
 import { EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
@@ -42,7 +41,7 @@ import { resolveInlineProps } from '@/lib/well-known-events'
 import { CrawlerLabel } from './crawler-label'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from './filter-schema.atoms'
 import { originCard, propertiesCard } from './row-card-sections'
-import { ROW_CARD_DELAY_MS, RowCard } from './row-cards'
+import { RowPeek } from './row-cards'
 
 // ── Event Row ───────────────────────────────────────────────────────────────
 
@@ -106,19 +105,13 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
           {d && <HoverSwap primary={formatRelative(d)} secondary={formatDateTime(d)} />}
         </td>
         <td className="py-2.5 pr-2 align-middle">
-          <DetailTooltip
-            detail={origin.hero || origin.sections.length > 0 ? <RowCard card={origin} onExpand={expand} /> : undefined}
-            contentClassName={tooltipPanelContent}
-            delay={ROW_CARD_DELAY_MS}
+          <Badge
+            variant="secondary"
+            className="text-xs font-medium px-2 py-0.5"
+            style={{ backgroundColor: colors.fill, color: colors.dot }}
           >
-            <Badge
-              variant="secondary"
-              className="text-xs font-medium px-2 py-0.5"
-              style={{ backgroundColor: colors.fill, color: colors.dot }}
-            >
-              {event.kind}
-            </Badge>
-          </DetailTooltip>
+            {event.kind}
+          </Badge>
         </td>
         <td className="pt-[0.8rem] pb-[0.45rem] pr-2 text-xs text-muted-foreground align-middle">
           {city || country ? (
@@ -144,21 +137,7 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
           )}
         </td>
         <td className="py-2.5 pr-2 align-middle">
-          {/* The whole cell opens the card: its strip can be one short headline, too small to aim at. */}
-          <DetailTooltip
-            detail={
-              properties.hero || properties.sections.length > 0 ? (
-                <RowCard card={properties} onExpand={expand} accent={colors.dot} />
-              ) : undefined
-            }
-            contentClassName={tooltipPanelContent}
-            delay={ROW_CARD_DELAY_MS}
-            className="flex w-full"
-          >
-            <div className="min-w-0 flex-1">
-              <InlineEventProps {...inlineResult} titles={false} />
-            </div>
-          </DetailTooltip>
+          <InlineEventProps {...inlineResult} />
         </td>
         <td className="py-2.5 pr-2 align-middle overflow-hidden">
           <div className="flex items-center justify-end">
@@ -181,13 +160,16 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
             )}
           </div>
         </td>
-        <td className="py-2.5 w-5 align-middle text-right">
-          {hasMore &&
-            (expanded ? (
-              <ChevronDown className="inline w-3.5 h-3.5 text-muted-foreground" />
-            ) : (
-              <ChevronRight className="inline w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-            ))}
+        <td className="py-2.5 align-middle text-right">
+          <div className="flex items-center justify-end gap-1">
+            <RowPeek origin={origin} properties={properties} accent={colors.dot} onExpand={expand} />
+            {hasMore &&
+              (expanded ? (
+                <ChevronDown className="inline w-3.5 h-3.5 text-muted-foreground" />
+              ) : (
+                <ChevronRight className="inline w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+              ))}
+          </div>
         </td>
       </tr>
       {expanded && (
@@ -437,7 +419,7 @@ const EventExplorer = () => {
                   <th className="py-2 pr-2 text-left font-medium w-44">Platform</th>
                   <th className="py-2 pr-2 text-left font-medium">Properties</th>
                   <th className="py-2 pr-2 text-right font-medium w-36">User / Session</th>
-                  <th className="w-5" />
+                  <th className="w-11" />
                 </tr>
               </thead>
               <tbody>
