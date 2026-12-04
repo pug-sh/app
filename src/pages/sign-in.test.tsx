@@ -86,11 +86,14 @@ vi.mock('@/auth/oidc-sign-in-button', () => ({
   OIDCSignInButton: (props: {
     provider: AuthProviderConfig
     options?: OIDCSignInOptions
+    disabled?: boolean
+    loading?: boolean
     onError: (message: string) => void
   }) => {
     renderedButton(props)
+    // Disabled when the real one is, since a disabled button can't take focus.
     return (
-      <button type="button" data-testid="oidc-provider">
+      <button type="button" data-testid="oidc-provider" disabled={props.disabled || props.loading}>
         {props.provider.displayName}
       </button>
     )
@@ -382,6 +385,39 @@ describe('email-first sign-in', () => {
 
     expect(screen.queryByTestId('oidc-provider')).toBeNull()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy()
+  })
+
+  // Chrome drops focus from the button the request disables. A browser that keeps it there loses it when the step
+  // takes the button's place.
+  it.each([
+    ['dropped when the request disabled it', true],
+    ['kept on it until the step replaced it', false],
+  ])("takes focus to the SSO step's first button from Continue, with focus %s", async (_, dropped) => {
+    state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
+    renderSignIn()
+
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'bob@acme.com' } })
+    const continueButton = screen.getByRole('button', { name: 'Continue' })
+    continueButton.focus()
+    fireEvent.click(continueButton)
+    if (dropped) continueButton.blur()
+
+    const sso = await screen.findByTestId('oidc-provider')
+    await waitFor(() => expect(document.activeElement).toBe(sso))
+  })
+
+  it('keeps focus in the email field when Enter there leads to the SSO step', async () => {
+    state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
+    renderSignIn()
+
+    const field = await screen.findByLabelText('Email')
+    fireEvent.change(field, { target: { value: 'bob@acme.com' } })
+    field.focus()
+    fireEvent.submit(field.closest('form') as HTMLFormElement)
+
+    await screen.findByTestId('oidc-provider')
+    await act(async () => {})
+    expect(document.activeElement).toBe(field)
   })
 
   it('drops the answer for an email edited while it was asked', async () => {
@@ -788,19 +824,22 @@ describe('saved accounts', () => {
       },
     ],
     ['address the form refuses', { customerId: 'c8', email: 'bö@acme.com', method: 'magic_link', usedAt: 2 }, () => {}],
-    [
-      'domain signs in through SSO',
-      bo,
-      () => {
-        state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
-      },
-    ],
   ])('puts the cursor in the email field when a row whose %s opens the form', async (_why, account, arrange) => {
     arrange()
     save(account)
     renderSignIn()
     fireEvent.click(await row(account.email))
     await waitFor(() => expect(document.activeElement).toBe(emailField()))
+  })
+
+  it("takes focus to the SSO step's first button when a row's domain signs in through SSO", async () => {
+    state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
+    save(bo)
+    renderSignIn()
+    fireEvent.click(await row('bo@acme.com'))
+
+    const sso = await screen.findByRole('button', { name: 'Acme SSO' })
+    await waitFor(() => expect(document.activeElement).toBe(sso))
   })
 
   it('starts another account on an empty form, whatever a row filled in', async () => {
