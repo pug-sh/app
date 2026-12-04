@@ -137,6 +137,15 @@ describe('rememberSignedInAccountAtom', () => {
     expect(stored().map((account: { customerId: string }) => account.customerId)).toEqual(['a', 'x'])
   })
 
+  it('reads the sign-in record storage holds now, not the one read when the page loaded', () => {
+    const store = createStore()
+    store.get(sessionSignInAtom)
+    // Another tab's sign-in.
+    localStorage.setItem(SESSION_SIGN_IN_KEY, JSON.stringify({ customerId: 'a', method: 'password', at: 7 }))
+    store.set(rememberSignedInAccountAtom, { customerId: 'a', email: 'a@acme.com' })
+    expect(stored()).toEqual([{ customerId: 'a', email: 'a@acme.com', method: 'password', usedAt: 7 }])
+  })
+
   it("doesn't throw when storage refuses the writes", () => {
     const store = createStore()
     store.set(sessionSignInAtom, { customerId: 'a', method: 'password', at: 7 })
@@ -166,5 +175,13 @@ describe('forgetSavedAccountAtom', () => {
       featureId: 'saved_account_forget',
       featureName: 'Forget a saved account',
     })
+  })
+
+  it('still drops the row from the page when storage refuses the write', () => {
+    localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify([link('a', 2), link('b', 1)]))
+    const store = createStore()
+    refuseWrites()
+    expect(() => store.set(forgetSavedAccountAtom, 'a')).not.toThrow()
+    expect(store.get(savedAccountsAtom)).toEqual([link('b', 1)])
   })
 })
