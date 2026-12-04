@@ -1,12 +1,13 @@
 import type { ReactNode, Ref } from 'react'
 import type { AuthProviderConfig } from '@/api/genproto/public/auth/v1/auth_pb'
-import { SavedAccountRows } from './saved-account-rows'
+import { SavedAccountRows, type SavedAccountRowsHandle } from './saved-account-rows'
 import type { SavedAccount } from './saved-accounts'
 
 // The sign-in page while it leads with saved accounts. The page owns every action and the one Turnstile widget,
 // which renders into whichever view's container is mounted, so this view needs a container of its own.
 export const SavedAccountsScreen = ({
   title,
+  rowsRef,
   accounts,
   providers,
   pending,
@@ -18,6 +19,7 @@ export const SavedAccountsScreen = ({
   onAnotherAccount,
 }: {
   title: string
+  rowsRef?: Ref<SavedAccountRowsHandle>
   accounts: SavedAccount[]
   providers: AuthProviderConfig[]
   pending: string | null
@@ -32,7 +34,14 @@ export const SavedAccountsScreen = ({
   <div data-pug-no-capture>
     <h1 className="mb-6 text-center text-3xl tracking-tight">{title}</h1>
     <div className="space-y-4">
-      <SavedAccountRows accounts={accounts} providers={providers} pending={pending} onUse={onUse} onForget={onForget} />
+      <SavedAccountRows
+        ref={rowsRef}
+        accounts={accounts}
+        providers={providers}
+        pending={pending}
+        onUse={onUse}
+        onForget={onForget}
+      />
       {/* Empty until Cloudflare wants a click, so it adds no gap. */}
       {turnstileRef && <div ref={turnstileRef} />}
       {error && <p className="rounded-md bg-destructive/5 px-3 py-2 text-sm text-negative">{error}</p>}

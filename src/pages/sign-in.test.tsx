@@ -676,6 +676,17 @@ describe('saved accounts', () => {
     await screen.findByLabelText('Email')
   })
 
+  it('hands focus to the next row when one is forgotten, and to the email field when the last one goes', async () => {
+    save(ana, bo, ed)
+    renderSignIn()
+    fireEvent.click(await screen.findByRole('button', { name: 'Forget bo@acme.com' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Continue as ed@/ })))
+    fireEvent.click(screen.getByRole('button', { name: 'Forget ed@acme.com' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Continue as ana@/ })))
+    fireEvent.click(screen.getByRole('button', { name: 'Forget ana@acme.com' }))
+    await waitFor(() => expect(document.activeElement).toBe(emailField()))
+  })
+
   it('switches between the saved accounts and the form', async () => {
     save(ana)
     renderSignIn()
@@ -683,6 +694,43 @@ describe('saved accounts', () => {
     expect(emailField()).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
     await row('ana@acme.com')
+  })
+
+  it('takes focus to the email field on the way to the form, and to the first row on the way back', async () => {
+    save(ana, bo)
+    renderSignIn()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with another account' }))
+    await waitFor(() => expect(document.activeElement).toBe(emailField()))
+    fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Continue as ana@/ })))
+  })
+
+  it.each([
+    [
+      'provider is gone',
+      ana,
+      () => {
+        state.providers = []
+      },
+    ],
+    [
+      'address the form refuses',
+      { customerId: 'c8', email: 'bo&co@acme.com', method: 'magic_link', usedAt: 2 },
+      () => {},
+    ],
+    [
+      'domain signs in through SSO',
+      bo,
+      () => {
+        state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
+      },
+    ],
+  ])('puts the cursor in the email field when a row whose %s opens the form', async (_why, account, arrange) => {
+    arrange()
+    save(account)
+    renderSignIn()
+    fireEvent.click(await row(account.email))
+    await waitFor(() => expect(document.activeElement).toBe(emailField()))
   })
 
   it('starts another account on an empty form, whatever a row filled in', async () => {
@@ -703,7 +751,7 @@ describe('saved accounts', () => {
     fireEvent.click(await row('bo@acme.com'))
     await screen.findByText('Check your inbox')
     fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }))
-    expect(await screen.findByLabelText('Email')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(emailField()))
   })
 
   it('asks for another address from the SSO-required screen', async () => {
@@ -713,6 +761,6 @@ describe('saved accounts', () => {
     fireEvent.click(await row('bo@acme.com'))
     await screen.findByText('Passwords and email links are turned off for acme.com.')
     fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }))
-    expect(await screen.findByLabelText('Email')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(emailField()))
   })
 })

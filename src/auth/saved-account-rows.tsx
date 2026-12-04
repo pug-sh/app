@@ -1,4 +1,5 @@
 import { ArrowRight, KeyRound, Loader2, Lock, Mail, X } from 'lucide-react'
+import { type Ref, useImperativeHandle, useRef } from 'react'
 import type { AuthProviderConfig } from '@/api/genproto/public/auth/v1/auth_pb'
 import { Button } from '@/components/ui/button'
 import { isGoogleProvider } from './oidc'
@@ -20,62 +21,75 @@ const signInVia = (account: SavedAccount, providers: AuthProviderConfig[]) => {
   return { via: provider?.displayName, mark: <KeyRound aria-hidden /> }
 }
 
+// For the page to put focus on a row once the control that had it has gone.
+export type SavedAccountRowsHandle = { focusRow: (index: number) => void }
+
 export const SavedAccountRows = ({
+  ref,
   accounts,
   providers,
   pending,
   onUse,
   onForget,
 }: {
+  ref?: Ref<SavedAccountRowsHandle>
   accounts: SavedAccount[]
   providers: AuthProviderConfig[]
   pending: string | null
   onUse: (account: SavedAccount) => void
   onForget: (account: SavedAccount) => void
-}) => (
-  <ul className="space-y-2">
-    {accounts.map((account, index) => {
-      const key = savedAccountKey(account)
-      const { via, mark } = signInVia(account, providers)
-      const lastUsed = index === 0
-      let name = `Continue as ${account.email}`
-      if (via) name += ` with ${via}`
-      if (lastUsed) name += ', last used'
-      return (
-        <li key={key} className="flex items-center gap-2">
-          {/* min-w-0 here and on the address is what lets a long one truncate instead of pushing the × out. */}
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 min-w-0 flex-1 justify-start gap-2.5 px-3"
-            aria-label={name}
-            disabled={pending !== null}
-            onClick={() => onUse(account)}
-          >
-            {pending === key ? <Loader2 className="animate-spin" /> : mark}
-            <span className="min-w-0 truncate" title={account.email}>
-              {account.email}
-            </span>
-            {lastUsed && (
-              <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-link">
-                Last used
+}) => {
+  const rowButtons = useRef<(HTMLButtonElement | null)[]>([])
+  useImperativeHandle(ref, () => ({ focusRow: index => rowButtons.current[index]?.focus() }), [])
+
+  return (
+    <ul className="space-y-2">
+      {accounts.map((account, index) => {
+        const key = savedAccountKey(account)
+        const { via, mark } = signInVia(account, providers)
+        const lastUsed = index === 0
+        let name = `Continue as ${account.email}`
+        if (via) name += ` with ${via}`
+        if (lastUsed) name += ', last used'
+        return (
+          <li key={key} className="flex items-center gap-2">
+            {/* min-w-0 here and on the address is what lets a long one truncate instead of pushing the × out. */}
+            <Button
+              ref={button => {
+                rowButtons.current[index] = button
+              }}
+              type="button"
+              variant="outline"
+              className="h-10 min-w-0 flex-1 justify-start gap-2.5 px-3"
+              aria-label={name}
+              disabled={pending !== null}
+              onClick={() => onUse(account)}
+            >
+              {pending === key ? <Loader2 className="animate-spin" /> : mark}
+              <span className="min-w-0 truncate" title={account.email}>
+                {account.email}
               </span>
-            )}
-            <ArrowRight aria-hidden className="ml-auto text-muted-foreground" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="text-faint hover:text-foreground"
-            aria-label={`Forget ${account.email}`}
-            disabled={pending !== null}
-            onClick={() => onForget(account)}
-          >
-            <X aria-hidden />
-          </Button>
-        </li>
-      )
-    })}
-  </ul>
-)
+              {lastUsed && (
+                <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-link">
+                  Last used
+                </span>
+              )}
+              <ArrowRight aria-hidden className="ml-auto text-muted-foreground" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="text-faint hover:text-foreground"
+              aria-label={`Forget ${account.email}`}
+              disabled={pending !== null}
+              onClick={() => onForget(account)}
+            >
+              <X aria-hidden />
+            </Button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}

@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Eye, EyeOff, Loader2, Lock, Mail, MailCheck } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useLocation } from 'wouter'
 import { z } from 'zod'
@@ -24,7 +24,7 @@ import {
 import { AuthStatus } from '@/auth/auth-status'
 import { type OIDCSignInOptions, oidcStartError, providerKey, startOIDCSignIn } from '@/auth/oidc'
 import { OIDCSignInButton } from '@/auth/oidc-sign-in-button'
-import { savedAccountKey } from '@/auth/saved-account-rows'
+import { type SavedAccountRowsHandle, savedAccountKey } from '@/auth/saved-account-rows'
 import { forgetSavedAccountAtom, type SavedAccount, savedAccountsAtom } from '@/auth/saved-accounts'
 import { SavedAccountsScreen } from '@/auth/saved-accounts-screen'
 import { ssoBlockAtom } from '@/auth/sso-required'
@@ -90,8 +90,10 @@ const SignIn = () => {
   const [view, setView] = useState<'saved' | 'form'>('saved')
   // "Check your inbox" outranks them, as it does the form.
   const savedViewShown = !magicLinkEmail && accounts.length > 0 && view === 'saved'
-  // A saved password row opens the form, and the field it focuses mounts with it.
-  const [focusPassword, setFocusPassword] = useState(false)
+  // A control that had focus can go with its view or its row, so whatever removed it names what takes focus next:
+  // a field, or a saved row by its index.
+  const [focusNext, setFocusNext] = useState<'email' | 'password' | number | null>(null)
+  const savedRows = useRef<SavedAccountRowsHandle>(null)
 
   const oidcProviders = config?.providers.filter(provider => provider.type === AuthProviderType.OIDC) ?? []
   const siteKey = config?.turnstileSiteKey ?? ''
@@ -112,12 +114,13 @@ const SignIn = () => {
     defaultValues: { email: '', password: '' },
   })
 
-  // Runs after the commit that mounted the password field, so setFocus finds it.
+  // Runs after the commit that mounted the target, so it's there to focus.
   useEffect(() => {
-    if (!focusPassword) return
-    authForm.setFocus('password')
-    setFocusPassword(false)
-  }, [focusPassword, authForm])
+    if (focusNext === null) return
+    if (typeof focusNext === 'number') savedRows.current?.focusRow(focusNext)
+    else authForm.setFocus(focusNext)
+    setFocusNext(null)
+  }, [focusNext, authForm])
 
   // Derived from the current email, so editing it hides the step.
   const step = mode === 'link' && ssoStep?.email === authForm.watch('email') ? ssoStep : null
@@ -173,7 +176,10 @@ const SignIn = () => {
     const valid = await authForm.trigger('email')
     if (!valid) {
       // A saved row's address can fail too, and only the form shows why.
-      if (savedViewShown) setView('form')
+      if (savedViewShown) {
+        setView('form')
+        setFocusNext('email')
+      }
       return
     }
     setPending(key)
@@ -204,6 +210,8 @@ const SignIn = () => {
     if (discovery && providers.length > 0 && viaSSO) {
       setSSOStep({ email, domain: discovery.domain, providers, requireSso: discovery.requireSso })
       setView('form')
+      // A saved row that led here went with the saved view, and took focus with it.
+      if (savedViewShown) setFocusNext('email')
       return
     }
     await sendLink(email)
@@ -260,7 +268,7 @@ const SignIn = () => {
     const { connectionId } = account
     if (account.method === 'password') {
       setView('form')
-      setFocusPassword(true)
+      setFocusNext('password')
     } else if (account.method === 'magic_link') {
       void withEmail(continueWithEmail, key)
     } else if (connectionId) {
@@ -268,6 +276,7 @@ const SignIn = () => {
     } else {
       // A provider the config doesn't list, removed or not loaded: the form, with the address in it.
       setView('form')
+      setFocusNext('email')
     }
   }
 
@@ -277,6 +286,7 @@ const SignIn = () => {
     setError('')
     setMode('link')
     authForm.clearErrors()
+    setFocusNext(0)
   }
 
   // The page as it is with nothing saved, so nothing a row filled in carries over.
@@ -284,6 +294,14 @@ const SignIn = () => {
     authForm.reset()
     setError('')
     setView('form')
+    setFocusNext('email')
+  }
+
+  const forgetAccount = (account: SavedAccount) => {
+    const index = accounts.indexOf(account)
+    forget(account.customerId)
+    // Its × had focus: the row now in its place takes it, or the one above, or the email field if none are left.
+    setFocusNext(accounts.length > 1 ? Math.min(index, accounts.length - 2) : 'email')
   }
 
   const toggleMode = () => {
@@ -308,6 +326,7 @@ const SignIn = () => {
         onUseDifferentEmail={() => {
           setSSOBlock(null)
           setView('form')
+          setFocusNext('email')
         }}
       />
     )
@@ -330,6 +349,7 @@ const SignIn = () => {
     return (
       <SavedAccountsScreen
         title={MODE_COPY.link.title}
+        rowsRef={savedRows}
         accounts={accounts}
         providers={oidcProviders}
         pending={pending}
@@ -337,7 +357,7 @@ const SignIn = () => {
         turnstileRef={siteKey ? turnstile.ref : undefined}
         footer={demoLink}
         onUse={continueWithSavedAccount}
-        onForget={account => forget(account.customerId)}
+        onForget={forgetAccount}
         onAnotherAccount={signInWithAnotherAccount}
       />
     )
@@ -367,6 +387,7 @@ const SignIn = () => {
                 setMagicLinkEmail('')
                 setError('')
                 setView('form')
+                setFocusNext('email')
               }}
             >
               Use a different email
