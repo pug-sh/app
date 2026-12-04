@@ -132,6 +132,9 @@ export type CardHero =
       label?: string
       duration?: string
     }
+  // `user` is the blocked user's id.
+  | { type: 'blocked'; user?: string }
+  | { type: 'recording' }
   | { type: 'file'; direction: 'up' | 'down'; name?: string; format?: string; size?: string; attachment: boolean }
   | { type: 'export'; done: boolean; name?: string; size?: string }
   | { type: 'account'; action: AccountAction; method?: string }
@@ -939,6 +942,9 @@ const callHero = (r: Reader, action: 'started' | 'joined' | 'left') => {
   }
 }
 
+// A block draws even when its id arrives empty: blocking someone is the whole event.
+const blockedHero = (r: Reader) => ({ type: 'blocked' as const, user: r.take('user_id') })
+
 // ── Files and exports ───────────────────────────────────────────────────────
 
 const SHORT_FORMAT = /^[a-z][a-z0-9]{0,4}$/i
@@ -1271,6 +1277,13 @@ const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined
       return callHero(r, 'joined')
     case 'chat_call_left':
       return callHero(r, 'left')
+    case 'chat_user_blocked':
+      return blockedHero(r)
+    // Each sends only the call's ids, which stay rows: the kind alone says what happened.
+    case 'chat_call_screen_shared':
+      return { type: 'call', action: 'started', medium: 'screen' }
+    case 'chat_call_recording_started':
+      return { type: 'recording' }
     case 'chat_attachment_uploaded':
       return attachmentHero(r, 'up')
     case 'chat_attachment_downloaded':

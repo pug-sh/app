@@ -179,6 +179,23 @@ describe('propertiesCard', () => {
     expect(propertiesCard('tab_selected', {}, WEB_PAGE_VIEW)).toEqual({ sections: [], hidden: 0 })
   })
 
+  it("sets a call event's ids apart from what the customer added", () => {
+    const custom = { mood: 'calm', call_id: 'call-1', conversation_id: 'conv-1' }
+    expect(propertiesCard('chat_call_recording_started', custom, {})).toEqual({
+      hero: { type: 'recording' },
+      sections: [
+        {
+          rows: [
+            ['conversation_id', 'conv-1'],
+            ['call_id', 'call-1'],
+          ],
+        },
+        { title: 'Custom', rows: [['mood', 'calm']] },
+      ],
+      hidden: 0,
+    })
+  })
+
   it('leads an account event that sends nothing with its drawing', () => {
     expect(propertiesCard('signin', {}, WEB_PAGE_VIEW)).toEqual({
       hero: { type: 'account', action: 'signin' },

@@ -96,3 +96,19 @@ describe('Hero: accounts and sharing', () => {
     expect(draw({ type: 'share' }).textContent).toBe('Shared')
   })
 })
+
+describe('Hero: blocks and recordings', () => {
+  it("sets a blocked user's id in mono beside a barred person, and no id line without one", () => {
+    const drawn = draw({ type: 'blocked', user: 'u-1' })
+    expect(drawn.textContent).toBe('Blocked a useru-1')
+    expect(drawn.querySelector('.lucide-ban')).not.toBeNull()
+    expect(drawn.querySelector('.font-mono')?.textContent).toBe('u-1')
+    expect(draw({ type: 'blocked' }).querySelector('.font-mono')).toBeNull()
+  })
+
+  it('lights a recording with a red dot', () => {
+    const drawn = draw({ type: 'recording' })
+    expect(drawn.textContent).toBe('RecordingStarted')
+    expect(drawn.querySelector('.bg-negative')).not.toBeNull()
+  })
+})

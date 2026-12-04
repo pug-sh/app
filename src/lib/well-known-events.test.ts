@@ -68,6 +68,12 @@ describe('partitionEventProps', () => {
 })
 
 describe('resolveInlineProps', () => {
+  it("leads a screen share's or a recording's cell with its call", () => {
+    const ids = { conversationId: 'conv-1', callId: 'call-1' }
+    expect(resolveInlineProps('chat_call_screen_shared', ids).headline).toBe('call-1')
+    expect(resolveInlineProps('chat_call_recording_started', ids).headline).toBe('call-1')
+  })
+
   it('headlines an event whose fields arrive in camelCase', () => {
     expect(resolveInlineProps('app_update', { previousVersion: '3.0.2', appVersion: '3.1.0' })).toEqual({
       headline: '3.0.2 → 3.1.0',

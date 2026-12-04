@@ -159,6 +159,8 @@ describe('RowCard', () => {
     [{ type: 'account', action: 'signin', method: 'magic link' }, 'With magic link'],
     [{ type: 'account', action: 'reset-requested' }, 'Requested'],
     [{ type: 'share', content: 'an article', method: 'WhatsApp' }, 'Via WhatsApp'],
+    [{ type: 'blocked', user: 'u-1' }, 'Blocked a user'],
+    [{ type: 'recording' }, 'Recording'],
   ]
 
   it.each(EVERY_HERO)('draws a $type hero', (hero, words) => {

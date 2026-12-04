@@ -684,7 +684,14 @@ describe('propertyHero: chat', () => {
       scope: 'chat',
     })
     expect(draw('chat_member_added', { conversation_id: 'c', member_id: 'mem-1' })).toBeUndefined()
-    expect(draw('chat_user_blocked', { user_id: 'u-1' })).toBeUndefined()
+  })
+
+  it('names who was blocked, and draws a block that names no one', () => {
+    expect(draw('chat_user_blocked', { user_id: 'u-1' })).toEqual({
+      hero: { type: 'blocked', user: 'u-1' },
+      keys: ['user_id'],
+    })
+    expect(draw('chat_user_blocked', { user_id: '' })?.hero).toEqual({ type: 'blocked' })
   })
 
   it('names a call by what it carried, and how long it ran', () => {
@@ -703,6 +710,15 @@ describe('propertyHero: chat', () => {
       label: 'Huddle',
     })
     expect(draw('chat_call_joined', { call_id: 'call-1' })).toBeUndefined()
+  })
+
+  it("draws a screen share and a recording, leaving the call's ids as rows", () => {
+    const ids = { conversation_id: 'conv-1', call_id: 'call-1' }
+    expect(draw('chat_call_screen_shared', ids)).toEqual({
+      hero: { type: 'call', action: 'started', medium: 'screen' },
+      keys: [],
+    })
+    expect(draw('chat_call_recording_started', ids)).toEqual({ hero: { type: 'recording' }, keys: [] })
   })
 })
 

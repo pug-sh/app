@@ -8,6 +8,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   ArrowUpNarrowWide,
+  Ban,
   BellOff,
   Check,
   CheckCheck,
@@ -1655,6 +1656,30 @@ const CallHero = ({ hero, accent }: Drawn<'call'>) => {
   )
 }
 
+const BlockedHero = ({ hero, accent }: Drawn<'blocked'>) => (
+  <Beside glyph={<Marked glyph={<PersonGlyph accent={accent} />} mark={Ban} color={accent} />}>
+    <Title>Blocked a user</Title>
+    {hero.user && <Code>{hero.user}</Code>}
+  </Beside>
+)
+
+// A recording by its light, red as a recording light is everywhere, like the call drawing's hang-up.
+const RecordingHero = () => (
+  <Beside
+    glyph={
+      <span
+        className="flex size-9 shrink-0 items-center justify-center rounded-full"
+        style={{ background: tint('var(--negative)', 12) }}
+      >
+        <span className="size-2.5 rounded-full bg-negative" />
+      </span>
+    }
+  >
+    <Title>Recording</Title>
+    <Note>Started</Note>
+  </Beside>
+)
+
 // ── Files and exports ───────────────────────────────────────────────────────
 
 // The longest format that fits on a file's label; a longer one says itself in the line beside.
@@ -2268,6 +2293,10 @@ export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
       return <MemberHero hero={hero} accent={accent} />
     case 'call':
       return <CallHero hero={hero} accent={accent} />
+    case 'blocked':
+      return <BlockedHero hero={hero} accent={accent} />
+    case 'recording':
+      return <RecordingHero />
     case 'file':
       return <FileHero hero={hero} accent={accent} />
     case 'export':
