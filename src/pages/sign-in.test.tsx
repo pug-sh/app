@@ -384,6 +384,39 @@ describe('email-first sign-in', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy()
   })
 
+  // Chrome drops focus from the button the request disables. A browser that keeps it there loses it when the step
+  // takes the button's place.
+  it.each([
+    ['dropped when the request disabled it', true],
+    ['kept on it until the step replaced it', false],
+  ])("takes focus to the SSO step's first button from Continue, with focus %s", async (_, dropped) => {
+    state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
+    renderSignIn()
+
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'bob@acme.com' } })
+    const continueButton = screen.getByRole('button', { name: 'Continue' })
+    continueButton.focus()
+    fireEvent.click(continueButton)
+    if (dropped) continueButton.blur()
+
+    const sso = await screen.findByTestId('oidc-provider')
+    await waitFor(() => expect(document.activeElement).toBe(sso))
+  })
+
+  it('keeps focus in the email field when Enter there leads to the SSO step', async () => {
+    state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
+    renderSignIn()
+
+    const field = await screen.findByLabelText('Email')
+    fireEvent.change(field, { target: { value: 'bob@acme.com' } })
+    field.focus()
+    fireEvent.submit(field.closest('form') as HTMLFormElement)
+
+    await screen.findByTestId('oidc-provider')
+    await act(async () => {})
+    expect(document.activeElement).toBe(field)
+  })
+
   it('drops the answer for an email edited while it was asked', async () => {
     let answer: (discovery: DiscoverSignInResponse) => void = () => {}
     discover.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
