@@ -65,9 +65,10 @@ const columnLabel = (column: ProfileSortColumn) =>
   PROFILE_SORT_COLUMNS.find(option => option.id === column)?.label ?? column
 
 // A sort off the default, among the filter chips that also shape the list, and removed like them. The
-// default shows no chip: the Last Seen header's arrow already says it. The direction is the headers' arrow,
-// faint like a filter chip's operator, on a button that flips it. Its title says it in words, on hover and as
-// the button's name.
+// default shows no chip: the Last Seen header's arrow already says it. The chip leads with the headers'
+// arrow, faint like a filter chip's operator, in the shaded slot where a filter chip names its property: the
+// arrow alone says it is a sort. It flips the direction, and its title says the direction in words, on hover
+// and as its name.
 export const SortChip = ({
   sort,
   valueKind,
@@ -86,20 +87,19 @@ export const SortChip = ({
 
   return (
     <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
-      <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">sort</span>
+      <button
+        type="button"
+        title={`${phrase}, sort ${flippedPhrase} instead`}
+        onClick={() => onSort(flipped)}
+        className="px-2 h-full flex items-center text-faint bg-muted/50 hover:text-foreground hover:bg-muted transition-colors"
+      >
+        <span aria-hidden="true">{ARROW[direction]}</span>
+      </button>
       {key.kind === 'property' ? (
         <span className="px-2 h-full flex items-center font-mono">{key.property}</span>
       ) : (
         <span className="px-2 h-full flex items-center">{columnLabel(key.column)}</span>
       )}
-      <button
-        type="button"
-        title={`${phrase}, sort ${flippedPhrase} instead`}
-        onClick={() => onSort(flipped)}
-        className="px-1.5 h-full flex items-center text-faint hover:text-foreground hover:bg-muted/40 transition-colors"
-      >
-        <span aria-hidden="true">{ARROW[direction]}</span>
-      </button>
       <button
         type="button"
         aria-label="Remove sort"
