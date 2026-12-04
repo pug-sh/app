@@ -307,6 +307,27 @@ describe('email-first sign-in', () => {
     expect(await screen.findByText('Check your inbox')).toBeTruthy()
   })
 
+  it("sends an address the backend takes that zod's own check refused", async () => {
+    renderSignIn()
+
+    await continueAs('bo&co@acme.com')
+
+    expect(await screen.findByText('Check your inbox')).toBeTruthy()
+    expect(requestMagicLink).toHaveBeenCalledWith({ email: 'bo&co@acme.com', turnstileToken: '' })
+  })
+
+  // Forgot? sends without submitting the form, so the browser's own check for type="email" never runs.
+  it('refuses an address the backend would, without asking it', async () => {
+    renderSignIn()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with password' }))
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'bo@acme-.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot?' }))
+
+    expect(await screen.findByText('Invalid email address')).toBeTruthy()
+    expect(requestMagicLink).not.toHaveBeenCalled()
+  })
+
   it('drops the SSO step when the email changes', async () => {
     state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
     renderSignIn()
@@ -640,7 +661,7 @@ describe('saved accounts', () => {
     expect(screen.queryByText('acme.com accounts sign in through SSO.')).toBeNull()
   })
 
-  // Addresses the backend's rule refuses too, so the examples hold if the form's check is ever brought in line with it.
+  // The backend refuses these too: its rule takes ASCII only.
   it.each([
     ['an email-link', { customerId: 'c8', email: 'bö@acme.com', method: 'magic_link', usedAt: 2 }],
     [
@@ -655,6 +676,14 @@ describe('saved accounts', () => {
     expect(screen.getByText('Invalid email address')).toBeTruthy()
     expect(discover).not.toHaveBeenCalled()
     expect(requestMagicLink).not.toHaveBeenCalled()
+  })
+
+  it("sends the link for an email-link row whose address zod's own check refused", async () => {
+    save({ customerId: 'c8', email: 'bo&co@acme.com', method: 'magic_link', usedAt: 2 })
+    renderSignIn()
+    fireEvent.click(await row('bo&co@acme.com'))
+    await screen.findByText('Check your inbox')
+    expect(requestMagicLink).toHaveBeenCalledWith({ email: 'bo&co@acme.com', turnstileToken: '' })
   })
 
   it('opens the password form with the address filled and the cursor in the password field', async () => {

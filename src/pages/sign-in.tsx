@@ -33,9 +33,10 @@ import { useTurnstile } from '@/auth/use-turnstile'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { EMAIL_PATTERN } from '@/lib/email'
 
 const authSchema = z.object({
-  email: z.string().min(1, 'Email is required').email('Invalid email address'),
+  email: z.string().min(1, 'Email is required').regex(EMAIL_PATTERN, 'Invalid email address'),
   password: z.string().min(1, 'Password is required').min(6, 'Password must be at least 6 characters'),
 })
 

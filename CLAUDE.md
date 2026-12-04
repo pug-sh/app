@@ -526,6 +526,8 @@ Sign-up and checkout send the affiliate referral this browser arrived with (`aff
 
 Forms use Zod schemas (via `zodResolver` from `@hookform/resolvers/zod`) for client-side validation. Define constraints in the Zod schema (required fields, string lengths, formats) so errors surface immediately in the UI before any RPC call. The protovalidate interceptor still runs as a safety net but is not the primary validation layer for forms.
 
+- **An address is checked with `EMAIL_PATTERN` (`lib/email.ts`), never zod's `.email()`.** The backend's `string.email` is the HTML standard's rule, and zod's own refuses addresses it takes (`bo&co@acme.com`) and passes some it refuses (`bo@acme-.com`). The pattern adds one rule, a dot after the @, so `you@gmail` stays a typo the form catches. A `type="email"` field gets the standard's rule from the browser too, but only on submit: Forgot? and a saved row send without one, so there the pattern is the only check. `email.test.ts` checks it against the generated rules case by case.
+
 ### Dogfooding (`src/analytics/`)
 
 The dashboard reports its own usage into Pug through `@pug-sh/browser`, the same public-key ingest path customers use. Off unless `VITE_PUG_PROJECT_ID` + `VITE_PUG_PUBLIC_KEY` are both set, so dev sends nothing by default. `initAnalytics()` runs at module scope in `main.tsx` (not an effect: StrictMode would double-fire the first `page_view`). `pug.sh` (repo `../pug-site`) is instrumented the same way and **must stay on the same project + public key**: `crossSubdomainTracking` shares identity through a cookie keyed by project ID, so a mismatch splits every visitor into two profiles and the signup funnel stops resolving.
