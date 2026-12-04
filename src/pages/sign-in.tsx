@@ -24,8 +24,9 @@ import {
 import { AuthStatus } from '@/auth/auth-status'
 import { type OIDCSignInOptions, oidcStartError, providerKey, startOIDCSignIn } from '@/auth/oidc'
 import { OIDCSignInButton } from '@/auth/oidc-sign-in-button'
-import { SavedAccountRows, savedAccountKey } from '@/auth/saved-account-rows'
+import { savedAccountKey } from '@/auth/saved-account-rows'
 import { forgetSavedAccountAtom, type SavedAccount, savedAccountsAtom } from '@/auth/saved-accounts'
+import { SavedAccountsScreen } from '@/auth/saved-accounts-screen'
 import { ssoBlockAtom } from '@/auth/sso-required'
 import { SSORequiredScreen } from '@/auth/sso-required-screen'
 import { useTurnstile } from '@/auth/use-turnstile'
@@ -315,41 +316,21 @@ const SignIn = () => {
   // "Check your inbox" outranks it, as it does the form.
   if (!magicLinkEmail && accounts.length > 0 && view === 'saved') {
     return (
-      // Click autocapture sends the clicked element's innerText, and every row names an address.
-      <div data-pug-no-capture>
-        <h1 className="mb-6 text-center text-3xl tracking-tight">{MODE_COPY.link.title}</h1>
-        <div className="space-y-4">
-          <SavedAccountRows
-            accounts={accounts}
-            providers={oidcProviders}
-            pending={pending}
-            onUse={continueWithSavedAccount}
-            onForget={account => forget(account.customerId)}
-          />
-          {/* Empty until Cloudflare wants a click, so it adds no gap. */}
-          {siteKey && <div ref={turnstile.ref} />}
-          {error && <p className="rounded-md bg-destructive/5 px-3 py-2 text-sm text-negative">{error}</p>}
-        </div>
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-border" />
-          <span className="text-xs text-muted-foreground">or</span>
-          <div className="h-px flex-1 bg-border" />
-        </div>
-        <div className="text-center">
-          <button
-            type="button"
-            onClick={() => {
-              setView('form')
-              setError('')
-            }}
-            disabled={authBusy}
-            className="text-sm font-medium text-link underline-offset-4 hover:underline disabled:opacity-50"
-          >
-            Sign in with another account
-          </button>
-        </div>
-        {demoLink}
-      </div>
+      <SavedAccountsScreen
+        title={MODE_COPY.link.title}
+        accounts={accounts}
+        providers={oidcProviders}
+        pending={pending}
+        error={error}
+        turnstileRef={siteKey ? turnstile.ref : undefined}
+        footer={demoLink}
+        onUse={continueWithSavedAccount}
+        onForget={account => forget(account.customerId)}
+        onAnotherAccount={() => {
+          setView('form')
+          setError('')
+        }}
+      />
     )
   }
 
