@@ -7,8 +7,7 @@ import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_p
 import { activityRPCAtom } from '@/api/rpc'
 import { LocationLabel } from '@/components/country-flag'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
-import { RowPeek } from '@/components/event-cards/peek'
-import { originCard, propertiesCard } from '@/components/event-cards/sections'
+import { EventPeek } from '@/components/event-cards/peek'
 import { EventDetails } from '@/components/event-details'
 import { EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
@@ -87,8 +86,6 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
   const country = structGet(event.autoProperties, '$country')
   const region = structGet(event.autoProperties, '$region')
   const profileBase = `/profiles/${encodeURIComponent(event.distinctId)}`
-  const origin = originCard(event.kind, event.autoProperties)
-  const properties = propertiesCard(event.kind, event.customProperties, event.autoProperties)
   // A card's "+N more" opens the row, which lists everything.
   const expand = () => setExpanded(true)
 
@@ -162,7 +159,7 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
         </td>
         <td className="py-2.5 align-middle text-right">
           <div className="flex items-center justify-end gap-1">
-            <RowPeek origin={origin} properties={properties} accent={colors.dot} onExpand={expand} />
+            <EventPeek event={event} onExpand={expand} />
             {hasMore &&
               (expanded ? (
                 <ChevronDown className="inline w-3.5 h-3.5 text-muted-foreground" />

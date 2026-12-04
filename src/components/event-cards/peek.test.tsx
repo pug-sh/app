@@ -1,8 +1,10 @@
+import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { ActivityEventSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { CardHero } from './heroes'
-import { RowCard, RowPeek } from './peek'
+import { EventPeek, RowCard, RowPeek } from './peek'
 import type { Card } from './sections'
 
 const CARD: Card = {
@@ -49,6 +51,14 @@ describe('RowCard', () => {
     fireEvent.click(screen.getByText('USD'))
 
     expect(toggleRow).not.toHaveBeenCalled()
+  })
+
+  // Live's journey lines have no row to open, and a button there would do nothing.
+  it('counts what it leaves out as text when there is no row to open', () => {
+    render(<RowCard card={CARD} />)
+
+    expect(screen.getByText('+3 more')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '+3 more' })).toBeNull()
   })
 
   it("leads with the page's title above its address", () => {
@@ -231,5 +241,29 @@ describe('RowPeek', () => {
     renderPeek(EMPTY, EMPTY)
 
     expect(screen.queryByRole('button', { name: 'Event details' })).toBeNull()
+  })
+})
+
+// A page view with what the web SDK sends about the page, so both of its cards have something to show.
+const PAGE_VIEW = create(ActivityEventSchema, {
+  kind: 'page_view',
+  distinctId: 'user_42',
+  autoProperties: {
+    $url: 'https://pug.sh/pricing',
+    $pathname: '/pricing',
+    $hostname: 'pug.sh',
+    $pageTitle: 'Pricing',
+    $locale: 'en-US',
+  },
+})
+
+describe('EventPeek', () => {
+  it('builds both cards from the event alone', async () => {
+    render(<EventPeek event={PAGE_VIEW} onExpand={vi.fn()} />, { wrapper: TooltipProvider })
+
+    restOn(icon())
+
+    expect(await screen.findByText('Pricing', undefined, { timeout: 2000 })).toBeTruthy()
+    expect(screen.getByText('English (United States)')).toBeTruthy()
   })
 })
