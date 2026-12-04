@@ -278,3 +278,130 @@ describe('sites and sources', () => {
     ])
   })
 })
+
+const app = { $appName: 'Pug Market', $platform: 'android' }
+const at = (s: number, kind: string, screen?: string, custom: JsonObject = {}) =>
+  ev(s, kind, { ...app, ...(screen ? { $url: screen } : {}) }, custom)
+const screenView = (s: number, name: string) => at(s, 'screen_view', name, { screen_name: name })
+const typesOf = (rows: Row[]) => rows.map(row => row.type)
+
+describe('apps', () => {
+  it('marks the first open, and gives each screen a chapter', () => {
+    const rows = storyOf(feed(at(0, 'app_open'), screenView(1, 'Home'), at(4, 'product_list_viewed', 'Home')))
+    expect(typesOf(rows)).toEqual(['marker', 'chapter'])
+    expect(chaptersOf(rows)[0].hero).toMatchObject({ type: 'screen', name: 'Home' })
+  })
+
+  it('draws a close then an open as one break, charged to no screen', () => {
+    const rows = storyOf(
+      feed(
+        screenView(10, 'Product'),
+        at(20, 'add_to_cart', 'Product'),
+        at(30, 'app_close', 'Product'),
+        at(282, 'app_open', 'Product'),
+        at(290, 'cart_viewed', 'Product'),
+      ),
+    )
+    expect(typesOf(rows)).toEqual(['chapter', 'away', 'chapter'])
+    expect(chaptersOf(rows)[0].duration).toBe(20_000)
+    expect(rows[1]).toMatchObject({ type: 'away', at: 20_000, duration: 252_000 })
+    expect(chaptersOf(rows)[1].back).toBe(true)
+  })
+
+  it('makes one break of a close and a background, and of an open and a foreground', () => {
+    const rows = storyOf(
+      feed(
+        screenView(0, 'Home'),
+        at(30, 'app_backgrounded'),
+        at(30.1, 'app_close'),
+        at(100, 'app_open'),
+        at(100.1, 'app_foregrounded'),
+        at(101, 'search', 'Home'),
+      ),
+    )
+    expect(typesOf(rows)).toEqual(['chapter', 'away', 'chapter'])
+    expect(rows[1]).toMatchObject({ duration: 70_000 })
+  })
+
+  it('lists what came while away inside the break', () => {
+    const rows = storyOf(
+      feed(screenView(0, 'Home'), at(30, 'app_close'), at(60, 'notification_received'), at(90, 'app_open')),
+    )
+    const away = rows.find(row => row.type === 'away')
+    expect(away?.type === 'away' && away.steps.map(step => step.event.kind)).toEqual(['notification_received'])
+  })
+
+  it('ends a break at a view when its return never came', () => {
+    const rows = storyOf(
+      feed(
+        screenView(0, 'Home'),
+        at(30, 'app_backgrounded', 'Home'),
+        at(60, 'notification_received', 'Home'),
+        screenView(90, 'Cart'),
+        at(95, 'checkout_started', 'Cart'),
+      ),
+    )
+    expect(typesOf(rows)).toEqual(['chapter', 'away', 'chapter'])
+    expect(rows[1]).toMatchObject({ duration: 60_000 })
+    expect(kindsOf(chaptersOf(rows)[1])).toEqual(['checkout_started'])
+  })
+
+  it('ends a session left in the background with a closing row', () => {
+    const last = storyOf(feed(screenView(0, 'Home'), at(40, 'app_close'))).at(-1)
+    expect(last?.type === 'away' && last.duration).toBeUndefined()
+    expect(last).toMatchObject({ type: 'away', hero: { type: 'app-state', state: 'close' } })
+  })
+
+  it('marks an install', () => {
+    expect(typesOf(storyOf(feed(at(0, 'app_install'), at(1, 'app_open'), screenView(2, 'Home'))))).toEqual([
+      'marker',
+      'marker',
+      'chapter',
+    ])
+  })
+
+  it('takes a tapped notification as the way in, at the start or to end a break', () => {
+    const first = storyOf(
+      feed(
+        at(0, 'notification_clicked', undefined, { campaign_id: 'winter-sale' }),
+        at(1, 'app_open'),
+        screenView(2, 'Home'),
+      ),
+    )
+    expect(typesOf(first)).toEqual(['marker', 'marker', 'chapter'])
+    const back = storyOf(
+      feed(
+        screenView(0, 'Home'),
+        at(10, 'app_close'),
+        at(70, 'notification_clicked'),
+        at(71, 'app_open'),
+        at(72, 'search', 'Home'),
+      ),
+    )
+    expect(typesOf(back)).toEqual(['chapter', 'away', 'marker', 'chapter'])
+    expect(back[1]).toMatchObject({ duration: 60_000 })
+  })
+
+  it('keeps a notification tapped on a screen, and a crash, as steps', () => {
+    const rows = storyOf(
+      feed(screenView(0, 'Home'), at(5, 'notification_clicked', 'Home'), at(9, 'app_crashed', 'Home')),
+    )
+    expect(kindsOf(chaptersOf(rows)[0])).toEqual(['notification_clicked', 'app_crashed'])
+  })
+
+  it('numbers the steps of a break with the rest', () => {
+    const rows = storyOf(
+      feed(
+        screenView(0, 'Home'),
+        at(2, 'search', 'Home'),
+        at(30, 'app_close'),
+        at(60, 'notification_received'),
+        at(90, 'app_open'),
+        at(95, 'search', 'Home'),
+      ),
+    )
+    expect(
+      rows.map(row => (row.type === 'chapter' ? row.chapter.firstStep : row.type === 'away' && row.firstStep)),
+    ).toEqual([1, 2, 3])
+  })
+})

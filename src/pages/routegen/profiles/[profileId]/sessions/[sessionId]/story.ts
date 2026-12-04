@@ -1,5 +1,5 @@
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
-import { appHero, type CardHero, deviceKindOf, isAddress } from '@/components/event-cards/heroes'
+import { appHero, appStateOf, type CardHero, deviceKindOf, isAddress } from '@/components/event-cards/heroes'
 import { originCard, propertiesCard } from '@/components/event-cards/sections'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { resolveKind } from '@/lib/event-aliases'
@@ -102,6 +102,14 @@ type Draft = {
   chapter: Omit<Chapter, 'steps' | 'firstStep'>
 }
 
+type Marker = Extract<Row, { type: 'marker' }>
+
+// A trip out of the app, holding what arrived while it was away.
+type Break = { type: 'away'; key: string; at: number; duration?: number; hero?: CardHero; events: ActivityEvent[] }
+
+// The story in reading order, before its steps are folded and numbered.
+type Entry = { type: 'chapter'; draft: Draft } | Marker | Break
+
 const cardHero = (event: ActivityEvent) => propertiesCard(event.kind, event.customProperties, event.autoProperties).hero
 
 // Reads a session, as the feed serves it (newest first), into the rows the Steps view draws: a chapter for each page or
@@ -112,13 +120,33 @@ export const storyOf = (events: ActivityEvent[]) => {
   const start = items[0].ms
   const ahead = nextNamed(items)
 
+  const entries: Entry[] = []
   const drafts: Draft[] = []
   let open: Draft | undefined
+  let away: Break | undefined
+  let openMarked = false
   // A page's first header, for a return to it.
   const seen = new Map<string, Head>()
   // Views of pages opened in a background tab, waiting for something to happen there.
   const waiting = new Map<string, Item>()
   const newTabs = new Set<string>()
+
+  // Ends the open chapter, as the app leaving or a marker does.
+  const end = (at: number) => {
+    if (open) open.chapter.duration = at - open.chapter.start
+    open = undefined
+  }
+
+  // Ends a trip out of the app.
+  const endBreak = (at: number) => {
+    if (away) away.duration = at - away.at
+    away = undefined
+  }
+
+  const mark = (item: Item) => {
+    const { event } = item
+    entries.push({ type: 'marker', key: event.eventId, at: item.ms - start, kind: event.kind, hero: cardHero(event) })
+  }
 
   const begin = (item: Item, head: Head) => {
     const at = item.ms - start
@@ -133,6 +161,7 @@ export const storyOf = (events: ActivityEvent[]) => {
       chapter: { back: false, ...head, start: at },
     }
     drafts.push(draft)
+    entries.push({ type: 'chapter', draft })
     if (item.page !== undefined && !seen.has(item.page))
       seen.set(item.page, { kind: head.kind, hero: head.hero, views: 0 })
     return draft
@@ -141,6 +170,54 @@ export const storyOf = (events: ActivityEvent[]) => {
   for (const [i, item] of items.entries()) {
     const { event, url, page } = item
     const next = ahead[i]
+    const at = item.ms - start
+    const state = appStateOf(item.kind)
+
+    // The app SDKs send an open each time the app comes to the foreground and a close each time it leaves (the
+    // background pair only when an app calls them), so the lifecycle frames the chapters rather than joining them.
+    // Leaving ends the open chapter and starts a break; one trip can send both a close and a background.
+    if (state === 'close' || state === 'background') {
+      if (!away) {
+        end(at)
+        away = { type: 'away', key: event.eventId, at, hero: cardHero(event), events: [] }
+        entries.push(away)
+      }
+      continue
+    }
+    // Coming back ends the break. The session's first open, before any chapter, is marked, a tapped notification's
+    // included; any other says nothing new: the second of a pair sent for one return, or the open after a notification
+    // tapped to come back.
+    if (state === 'open' || state === 'foreground') {
+      if (away) {
+        endBreak(at)
+      } else if (item.kind === 'app_open' && !openMarked && drafts.length === 0) {
+        openMarked = true
+        mark(item)
+      }
+      continue
+    }
+    // A notification tapped while away ends the break there, and is the way back in.
+    if (item.kind === 'notification_clicked' && away) {
+      endBreak(at)
+      mark(item)
+      continue
+    }
+    if (away) {
+      // Anything else that arrives while away is listed in the break: a notification received, an event a server sent.
+      if (!item.view) {
+        away.events.push(event)
+        continue
+      }
+      // A screen is tracked only while it shows, so a view ends a break whose return was never sent: an app that sends
+      // the background pair itself may send one half.
+      endBreak(at)
+    }
+    // An install or an update sits between chapters, and so does a notification tapped with no chapter open: the way in.
+    if (item.kind === 'app_install' || item.kind === 'app_update' || (item.kind === 'notification_clicked' && !open)) {
+      end(at)
+      mark(item)
+      continue
+    }
 
     // Another view of the page already open.
     if (item.view && page !== undefined && page === open?.page) {
@@ -225,17 +302,33 @@ export const storyOf = (events: ActivityEvent[]) => {
 
   // ── Rows ──
 
-  const rows: Row[] = []
+  // Steps are numbered through the whole session in reading order, a break's included; chapters on their own.
   let firstStep = 1
-  let site: string | undefined
-  for (const [i, draft] of drafts.entries()) {
-    const steps = foldSteps(draft.events, start).map(step => (newTabs.has(step.key) ? { ...step, newTab: true } : step))
-    if (divided && draft.site && draft.site !== site)
-      rows.push({ type: 'site', key: `site-${draft.id}`, host: draft.site })
-    site = draft.site ?? site
-    const chapter = { ...draft.chapter, hero: heroOf(draft), steps, firstStep }
-    rows.push({ type: 'chapter', key: draft.id, number: i + 1, chapter })
+  const stepsOf = (events: ActivityEvent[]) => {
+    const steps = foldSteps(events, start).map(step => (newTabs.has(step.key) ? { ...step, newTab: true } : step))
+    const first = firstStep
     firstStep += steps.length
+    return { steps, firstStep: first }
+  }
+
+  const rows: Row[] = []
+  let number = 0
+  let site: string | undefined
+  for (const entry of entries) {
+    if (entry.type === 'marker') {
+      rows.push(entry)
+    } else if (entry.type === 'away') {
+      const { key, at, duration, hero, events } = entry
+      rows.push({ type: 'away', key, at, duration, hero, ...stepsOf(events) })
+    } else {
+      const { draft } = entry
+      if (divided && draft.site && draft.site !== site)
+        rows.push({ type: 'site', key: `site-${draft.id}`, host: draft.site })
+      site = draft.site ?? site
+      number += 1
+      const chapter = { ...draft.chapter, hero: heroOf(draft), ...stepsOf(draft.events) }
+      rows.push({ type: 'chapter', key: draft.id, number, chapter })
+    }
   }
   return rows
 }
