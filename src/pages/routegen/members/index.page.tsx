@@ -17,9 +17,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { activeOrgAtom } from '@/data/workspace.atoms'
+import { EMAIL_PATTERN } from '@/lib/email'
 import { toastRPCError } from '@/lib/rpc-error'
 
-const inviteEmail = z.string().trim().email()
+const inviteEmail = z.string().trim().regex(EMAIL_PATTERN)
 
 const omitKey = <T,>(obj: Record<string, T>, key: string): Record<string, T> => {
   const { [key]: _, ...rest } = obj
@@ -65,7 +66,7 @@ const Members = () => {
     if (!org) return
     setLoading(true)
     setError(null)
-    // Invitations are admin-only (invitation:read) — a plain member would get
+    // Invitations are admin-only (invitation:read). A plain member would get
     // PermissionDenied, so skip the call entirely instead of toasting an error.
     const canReadInvites = can('read', 'invitation')
     const [membersResult, invitesResult] = await Promise.allSettled([
@@ -135,7 +136,7 @@ const Members = () => {
     try {
       await orgsRPC.updateMemberRole({ orgId: org.id, customerId, role })
       setRoleStatus(s => ({ ...s, [customerId]: 'saved' }))
-      // Clear the check after a beat — but only if a newer change hasn't put this
+      // Clear the check after a beat, but only if a newer change hasn't put this
       // row back into 'saving', so a stale timer can't wipe an in-flight save.
       setTimeout(() => setRoleStatus(s => (s[customerId] === 'saved' ? omitKey(s, customerId) : s)), 1500)
     } catch (err) {

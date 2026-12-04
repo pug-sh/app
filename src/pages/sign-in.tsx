@@ -33,9 +33,10 @@ import { useTurnstile } from '@/auth/use-turnstile'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { EMAIL_PATTERN } from '@/lib/email'
 
 const authSchema = z.object({
-  email: z.string().min(1, 'Email is required').email('Invalid email address'),
+  email: z.string().min(1, 'Email is required').regex(EMAIL_PATTERN, 'Invalid email address'),
   password: z.string().min(1, 'Password is required').min(6, 'Password must be at least 6 characters'),
 })
 
@@ -91,9 +92,13 @@ const SignIn = () => {
   // "Check your inbox" outranks them, as it does the form.
   const savedViewShown = !magicLinkEmail && accounts.length > 0 && view === 'saved'
   // A control that had focus can go with its view or its row, so whatever removed it names what takes focus next:
-  // a field, or a saved row by its index.
-  const [focusNext, setFocusNext] = useState<'email' | 'password' | number | null>(null)
+  // a field, a saved row by its index, or the heading of a screen that took the form's place. The page opens on the
+  // SSO screen when a refresh is refused mid-session, and whatever had focus went with the app.
+  const [focusNext, setFocusNext] = useState<'email' | 'password' | 'title' | number | null>(() =>
+    ssoBlock ? 'title' : null,
+  )
   const savedRows = useRef<SavedAccountRowsHandle>(null)
+  const statusTitle = useRef<HTMLHeadingElement>(null)
 
   const oidcProviders = config?.providers.filter(provider => provider.type === AuthProviderType.OIDC) ?? []
   const siteKey = config?.turnstileSiteKey ?? ''
@@ -118,6 +123,7 @@ const SignIn = () => {
   useEffect(() => {
     if (focusNext === null) return
     if (typeof focusNext === 'number') savedRows.current?.focusRow(focusNext)
+    else if (focusNext === 'title') statusTitle.current?.focus()
     else authForm.setFocus(focusNext)
     setFocusNext(null)
   }, [focusNext, authForm])
@@ -156,8 +162,12 @@ const SignIn = () => {
       if (turnstileToken === null) return
       const result = await signIn({ ...data, turnstileToken })
       if (result.ok) return
-      if (result.ssoRequired) setSSOBlock({ detail: result.ssoRequired, email: data.email })
-      else await showFailure(result)
+      if (result.ssoRequired) {
+        setSSOBlock({ detail: result.ssoRequired, email: data.email })
+        setFocusNext('title')
+      } else {
+        await showFailure(result)
+      }
     } catch (err) {
       console.error('sign-in submit failed', err)
       reportError(err)
@@ -198,9 +208,16 @@ const SignIn = () => {
     const turnstileToken = await verify()
     if (turnstileToken === null || authForm.getValues('email') !== email) return
     const res = await requestMagicLink({ email, turnstileToken })
-    if (res.ok) setMagicLinkEmail(email)
-    else if (res.ssoRequired) setSSOBlock({ detail: res.ssoRequired, email })
-    else await showFailure(res)
+    // The inbox, or the SSO screen, takes the place of the control that asked for the link.
+    if (res.ok) {
+      setMagicLinkEmail(email)
+      setFocusNext('title')
+    } else if (res.ssoRequired) {
+      setSSOBlock({ detail: res.ssoRequired, email })
+      setFocusNext('title')
+    } else {
+      await showFailure(res)
+    }
   }
 
   // Only a connection or Require SSO skips the link, not Google listed for a domain like gmail.com.
@@ -327,6 +344,7 @@ const SignIn = () => {
         detail={ssoBlock.detail}
         email={ssoBlock.email}
         description={description}
+        titleRef={statusTitle}
         // Like the inbox's, it asks for another address, and the saved view has no field for one.
         onUseDifferentEmail={() => {
           setSSOBlock(null)
@@ -377,6 +395,7 @@ const SignIn = () => {
           <AuthStatus
             icon={MailCheck}
             title="Check your inbox"
+            titleRef={statusTitle}
             description={
               <>
                 We sent a sign-in link to{' '}
