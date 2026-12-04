@@ -1,5 +1,5 @@
 import { ShieldCheck } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { type Ref, useEffect, useState } from 'react'
 import { AuthProviderType, type SSORequired } from '@/api/genproto/public/auth/v1/auth_pb'
 import { AuthStatus } from './auth-status'
 import { isGoogleProvider, providerKey } from './oidc'
@@ -19,12 +19,14 @@ export const SSORequiredScreen = ({
   description,
   email,
   inviteToken,
+  titleRef,
   onUseDifferentEmail,
 }: {
   detail: SSORequired
   description?: string
   email?: string
   inviteToken?: string
+  titleRef?: Ref<HTMLHeadingElement>
   onUseDifferentEmail: () => void
 }) => {
   const [pending, setPending] = useState<string | null>(null)
@@ -47,6 +49,7 @@ export const SSORequiredScreen = ({
       <AuthStatus
         icon={ShieldCheck}
         title={`${detail.domain} accounts sign in with ${names.length > 0 ? orList.format(names) : 'SSO'}`}
+        titleRef={titleRef}
         description={names.length > 0 ? description : 'Ask your administrator how to sign in.'}
       >
         <div className="mt-6 space-y-2">
