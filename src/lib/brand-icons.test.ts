@@ -3,6 +3,7 @@ import {
   formatBrowserLabel,
   formatOsLabel,
   formatOsName,
+  formatOsVersion,
   resolveBrowserIcon,
   resolveDeviceIcon,
   resolveDeviceModelIcon,
@@ -286,5 +287,38 @@ describe('formatOsName', () => {
     expect(formatOsName('toString')).toBe('toString')
     expect(formatOsName('constructor')).toBe('constructor')
     expect(formatOsLabel('valueOf', '14')).toBe('valueOf 14')
+  })
+})
+
+// Flutter's desktop targets send Dart's Platform.operatingSystemVersion, which names the OS again and
+// adds a build. On Linux it is the whole uname line, so the platform tooltip read "Linux Linux
+// 7.0.12-arch1-Watanare-T2-1-t2 #1 SMP PREEMPT_DYNAMIC Sat, 13 Jun 2026 07:11:51 +0000".
+describe('formatOsVersion', () => {
+  it('reads a Flutter desktop version down to its release', () => {
+    expect(
+      formatOsVersion(
+        'linux',
+        'Linux 7.0.12-arch1-Watanare-T2-1-t2 #1 SMP PREEMPT_DYNAMIC Sat, 13 Jun 2026 07:11:51 +0000',
+      ),
+    ).toBe('7.0.12-arch1-Watanare-T2-1-t2')
+    expect(formatOsVersion('macos', 'Version 14.5 (Build 23F79)')).toBe('14.5')
+    expect(formatOsVersion('windows', '"Windows 10 Pro" 10.0 (Build 22631)')).toBe('10.0.22631')
+  })
+
+  it('passes any other version through', () => {
+    expect(formatOsVersion('Linux', '6.8.0')).toBe('6.8.0')
+    expect(formatOsVersion('macOS', '15.1.1')).toBe('15.1.1')
+    expect(formatOsVersion('Windows', '10')).toBe('10')
+    // Android runs a Linux kernel, but the kernel's release is not Android's: read down, this row
+    // would claim Android 5.10.
+    expect(formatOsVersion('android', 'Linux 5.10.43-android12-9 #1 SMP PREEMPT Mon Jan 1 00:00:00 UTC 2024')).toBe(
+      'Linux 5.10.43-android12-9 #1 SMP PREEMPT Mon Jan 1 00:00:00 UTC 2024',
+    )
+  })
+
+  it('reaches the OS label, so the OS is named once', () => {
+    expect(
+      formatOsLabel('linux', 'Linux 6.8.0-45-generic #45-Ubuntu SMP PREEMPT_DYNAMIC Fri Aug 30 12:02:04 UTC 2024'),
+    ).toBe('Linux 6.8.0-45-generic')
   })
 })

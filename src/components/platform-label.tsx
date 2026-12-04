@@ -7,6 +7,7 @@ import {
   formatDeviceLabel,
   formatOsLabel,
   formatOsName,
+  formatOsVersion,
   formatPlatformPrimary,
   resolveBrowserIcon,
   resolveDeviceIcon,
@@ -73,7 +74,7 @@ export const PlatformTooltip = ({
         // span, so an always-rendered BrandIcon would cost an empty span and a stray gap.
         icon={osIcon ? <BrandIcon name={osIcon} size={16} /> : undefined}
         label={formatOsName(os)}
-        version={osVersion}
+        version={formatOsVersion(os, osVersion)}
       />,
     )
   }
