@@ -1,6 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
-import { pageHero, propertyHero } from './heroes'
+import { deviceKindOf, pageHero, propertyHero } from './heroes'
 
 const LAPTOP = { $screenWidth: '1440', $screenHeight: '900' }
 
@@ -29,9 +29,40 @@ describe('propertyHero: pages and screens', () => {
 
   it('names the screen an app showed, and the class that drew it', () => {
     expect(draw('screen_view', { screen_name: 'Home', screen_class: 'HomeViewController' })).toEqual({
-      hero: { type: 'screen', name: 'Home', detail: 'HomeViewController' },
+      hero: { type: 'screen', name: 'Home', detail: 'HomeViewController', device: 'screen' },
       keys: ['screen_class', 'screen_name'],
     })
+  })
+
+  it('draws a screen on the device the app ran on', () => {
+    expect(draw('screen_view', { screen_name: 'Home' }, { $deviceType: 'tv' })?.hero).toEqual({
+      type: 'screen',
+      name: 'Home',
+      device: 'tv',
+    })
+  })
+})
+
+describe('deviceKindOf', () => {
+  it('takes the device the app SDK declared over its platform', () => {
+    expect(deviceKindOf({ $deviceType: 'tv', $platform: 'android' })).toBe('tv')
+    expect(deviceKindOf({ $deviceType: 'mobile' })).toBe('phone')
+    expect(deviceKindOf({ $deviceType: 'desktop' })).toBe('desktop')
+  })
+
+  it('reads a desktop platform as a computer and iOS as a phone', () => {
+    expect(deviceKindOf({ $platform: 'macos' })).toBe('desktop')
+    expect(deviceKindOf({ $platform: 'Windows' })).toBe('desktop')
+    expect(deviceKindOf({ $platform: 'linux' })).toBe('desktop')
+    expect(deviceKindOf({ $platform: 'ios' })).toBe('phone')
+  })
+
+  // React Native, and Flutter before 0.0.4, say only `android`, which is as likely a TV as a phone.
+  it('draws a plain screen for a device it cannot name', () => {
+    expect(deviceKindOf({ $platform: 'android' })).toBe('screen')
+    expect(deviceKindOf({ $deviceType: 'tablet', $platform: 'android' })).toBe('screen')
+    expect(deviceKindOf({ $platform: 'web' })).toBe('screen')
+    expect(deviceKindOf(undefined)).toBe('screen')
   })
 })
 

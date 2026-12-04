@@ -39,7 +39,7 @@ import {
 import { Fragment, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import type { CardHero, Tone } from './heroes'
+import type { CardHero, DeviceKind, Tone } from './heroes'
 
 // How each hero is drawn. The drawings are line work in the muted ink, with the event's own colour (`accent`, its
 // badge's) for the one thing that matters: what was bought, where the click landed, which result was picked. Type
@@ -158,9 +158,12 @@ const Page = ({ children }: { children?: ReactNode }) => (
 
 // An address is one long word to the line breaker, which then cuts it anywhere it runs out of room. Offering a break
 // after each slash and separator wraps it between its parts instead; a part longer than the line still breaks inside.
-const breakable = (text: string) => {
+// A name written in code (`spotlight_hero_source_settings`, an Android package) breaks after its underscores and dots.
+const ADDRESS_BREAKS = /(?<=[/?&])/
+const CODE_BREAKS = /(?<=[_.])/
+const breakable = (text: string, after = ADDRESS_BREAKS) => {
   let offset = 0
-  return text.split(/(?<=[/?&])/).map(part => {
+  return text.split(after).map(part => {
     const at = offset
     offset += part.length
     return (
@@ -187,21 +190,89 @@ const PageHero = ({ hero }: Drawn<'page'>) => (
   </div>
 )
 
-const PhoneOutline = ({ accent }: { accent: string }) => (
-  <svg {...svgProps(26, 44)}>
-    <rect x={0.5} y={0.5} width={25} height={43} rx={5} {...OUTLINE} />
-    <rect x={10} y={3} width={6} height={1.5} rx={0.75} {...SKELETON} />
-    <rect x={3.5} y={7.5} width={19} height={6} rx={1.5} style={{ fill: accent }} fillOpacity={0.3} />
-    {[14, 17, 11, 15].map((width, i) => (
-      <rect key={width} x={3.5} y={17 + i * 4.5} width={width} height={2} rx={1} {...SKELETON} />
+// The part of a device's outline the app draws in.
+type Area = { x: number; y: number; w: number; h: number }
+
+// Each device the app SDKs name, at the size of the other drawings, and where its screen is.
+const DEVICES: Record<DeviceKind, { width: number; height: number; screen: Area; body: ReactNode }> = {
+  phone: {
+    width: 26,
+    height: 44,
+    screen: { x: 3.5, y: 6.5, w: 19, h: 31 },
+    body: (
+      <>
+        <rect x={0.5} y={0.5} width={25} height={43} rx={5} {...OUTLINE} />
+        <rect x={10} y={3} width={6} height={1.5} rx={0.75} {...SKELETON} />
+        <rect x={9} y={39.5} width={8} height={1.5} rx={0.75} {...SKELETON} />
+      </>
+    ),
+  },
+  tv: {
+    width: 54,
+    height: 38,
+    screen: { x: 3, y: 3, w: 48, h: 26 },
+    body: (
+      <>
+        <rect x={0.5} y={0.5} width={53} height={31} rx={2} {...OUTLINE} />
+        <path d="M13 32l-3 5.5M41 32l3 5.5" {...OUTLINE} strokeLinecap="round" />
+      </>
+    ),
+  },
+  desktop: {
+    width: 56,
+    height: 36,
+    screen: { x: 9, y: 3, w: 38, h: 24.5 },
+    body: (
+      <>
+        <rect x={6.5} y={0.5} width={43} height={29} rx={2.5} {...OUTLINE} />
+        <path d="M.5 30.5h55v1.5a2 2 0 0 1-2 2h-51a2 2 0 0 1-2-2Z" {...OUTLINE} />
+        <rect x={24} y={30.5} width={8} height={1.2} rx={0.6} {...SKELETON} />
+      </>
+    ),
+  },
+  screen: {
+    width: 44,
+    height: 32,
+    screen: { x: 3, y: 3, w: 38, h: 26 },
+    body: <rect x={0.5} y={0.5} width={43} height={31} rx={3.5} {...OUTLINE} />,
+  },
+}
+
+// What was on a device's screen, drawn into its area.
+type Content = (a: Area, accent: string) => ReactNode
+
+// A screen of the app: its bar in the event's colour, then lines of content.
+const appScreen: Content = (a, accent) => (
+  <>
+    <rect x={a.x} y={a.y} width={a.w} height={a.h * 0.22} rx={1.5} style={{ fill: accent }} fillOpacity={0.3} />
+    {[0.74, 0.9, 0.58].map((width, i) => (
+      <rect
+        key={width}
+        x={a.x}
+        y={a.y + a.h * (0.36 + i * 0.2)}
+        width={a.w * width}
+        height={Math.max(1.6, a.h * 0.07)}
+        rx={0.8}
+        {...SKELETON}
+      />
     ))}
-    <rect x={9} y={39.5} width={8} height={1.5} rx={0.75} {...SKELETON} />
-  </svg>
+  </>
 )
 
+// A device the app ran on, with what was on its screen.
+const DeviceDrawing = ({ device, accent, content }: { device: DeviceKind; accent: string; content: Content }) => {
+  const { width, height, screen, body } = DEVICES[device]
+  return (
+    <svg {...svgProps(width, height)}>
+      {body}
+      {content(screen, accent)}
+    </svg>
+  )
+}
+
 const ScreenHero = ({ hero, accent }: Drawn<'screen'>) => (
-  <Beside glyph={<PhoneOutline accent={accent} />}>
-    <Title>{hero.name}</Title>
+  <Beside glyph={<DeviceDrawing device={hero.device} accent={accent} content={appScreen} />}>
+    <Title>{breakable(hero.name, CODE_BREAKS)}</Title>
     {hero.detail && <Code>{hero.detail}</Code>}
   </Beside>
 )

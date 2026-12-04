@@ -91,7 +91,7 @@ describe('propertiesCard', () => {
 
   it('draws a screen sent in camelCase, and keeps the rest as Custom', () => {
     expect(propertiesCard('screen_view', { screenName: 'Home', screenClass: 'HomeScreen', tab: 'tv' }, {})).toEqual({
-      hero: { type: 'screen', name: 'Home', detail: 'HomeScreen' },
+      hero: { type: 'screen', name: 'Home', detail: 'HomeScreen', device: 'screen' },
       sections: [{ title: 'Custom', rows: [['tab', 'tv']] }],
       hidden: 0,
     })

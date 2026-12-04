@@ -72,7 +72,7 @@ describe('RowCard', () => {
 
   // One of each, with the words that say each one was drawn whole.
   const EVERY_HERO: [CardHero, string][] = [
-    [{ type: 'screen', name: 'Home', detail: 'HomeViewController' }, 'HomeViewController'],
+    [{ type: 'screen', name: 'Home', detail: 'HomeViewController', device: 'phone' }, 'HomeViewController'],
     [{ type: 'product', name: 'Fetch Stick', price: '$8.00', saved: 'added' }, 'Saved to the wishlist'],
     [{ type: 'cart-line', change: 'add', quantity: 5, total: '$130.00', each: '$26.00' }, '5 × $26.00'],
     [{ type: 'cart', stage: 'checkout', items: 1, total: '$26.00' }, '1 item at checkout'],

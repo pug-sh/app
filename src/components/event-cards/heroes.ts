@@ -1,5 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { protoCamelCase } from '@bufbuild/protobuf/reflect'
+import { declaredDeviceOf, platformOf } from '@/lib/auto-properties'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { resolveKind } from '@/lib/event-aliases'
 import { structGet, structToEntries } from '@/lib/struct'
@@ -14,6 +15,8 @@ import { withProtoNames } from '@/lib/well-known-events'
 type Spot = { left: number; top: number; aspect: number }
 
 export type Tone = 'neutral' | 'caution' | 'negative'
+// The device an app's drawings are framed in. A plain screen is for an event that doesn't say which.
+export type DeviceKind = 'phone' | 'tv' | 'desktop' | 'screen'
 type MediaAction = 'start' | 'play' | 'pause' | 'seek' | 'end'
 type MessageAction = 'sent' | 'received' | 'failed' | 'read' | 'deleted' | 'edited' | 'pinned' | 'unpinned'
 type MessageShape = 'text' | 'image' | 'video' | 'audio' | 'file' | 'system'
@@ -21,7 +24,7 @@ type ConversationAction = 'created' | 'joined' | 'left' | 'deleted' | 'archived'
 
 export type CardHero =
   | { type: 'page'; title?: string; host?: string; path?: string }
-  | { type: 'screen'; name: string; detail?: string }
+  | { type: 'screen'; name: string; detail?: string; device: DeviceKind }
   | { type: 'product'; name?: string; id?: string; price?: string; detail?: string; saved?: 'added' | 'removed' }
   | {
       type: 'cart-line'
@@ -293,10 +296,24 @@ export const pageHero = (autoProperties: JsonObject | undefined) => {
   return { type: 'page' as const, title: title || undefined, ...(url ? splitUrl(url) : {}) }
 }
 
-const screenHero = (r: Reader) => {
+const DESKTOP_PLATFORMS = new Set(['macos', 'windows', 'linux'])
+
+// The device an app ran on: the one its SDK declared, else the one its platform implies. Android alone implies none,
+// since it runs TVs as well as phones: React Native never declares one, nor Flutter before 0.0.4.
+export const deviceKindOf = (autoProperties: JsonObject | undefined): DeviceKind => {
+  const declared = declaredDeviceOf(autoProperties)
+  if (declared === 'mobile') return 'phone'
+  if (declared) return declared
+  const platform = platformOf(autoProperties)?.trim().toLowerCase() ?? ''
+  if (DESKTOP_PLATFORMS.has(platform)) return 'desktop'
+  if (platform === 'ios') return 'phone'
+  return 'screen'
+}
+
+const screenHero = (r: Reader, autoProperties: JsonObject | undefined) => {
   const name = r.take('screen_name')
   if (!name) return undefined
-  return { type: 'screen' as const, name, detail: r.take('screen_class') }
+  return { type: 'screen' as const, name, detail: r.take('screen_class'), device: deviceKindOf(autoProperties) }
 }
 
 // ── Shopping ────────────────────────────────────────────────────────────────
@@ -1019,7 +1036,7 @@ const featureHero = (r: Reader) => {
 const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined): CardHero | undefined => {
   switch (kind) {
     case 'screen_view':
-      return screenHero(r)
+      return screenHero(r, autoProperties)
     case 'product_viewed':
       return productHero(r)
     case 'wishlist_added':
