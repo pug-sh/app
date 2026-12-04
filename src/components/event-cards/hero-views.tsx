@@ -1111,12 +1111,13 @@ const STATE_CONTENT: Record<AppState, Content> = {
       </>
     )
   },
-  // Switched off: the glass dark, a last line of light across it.
+  // Switched off: the glass dark, a last line of light across it. On a dark card the muted ink would light the glass up,
+  // so there it takes the page's own ground, which sits below the card in every dark theme.
   close: (a, accent) => {
     const { cx, cy } = center(a)
     return (
       <>
-        <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={1.5} fill="currentColor" fillOpacity={0.3} />
+        <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={1.5} className="fill-current/30 dark:fill-background" />
         <rect
           x={cx - a.w * 0.22}
           y={cy - 0.6}
