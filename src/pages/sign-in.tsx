@@ -92,15 +92,14 @@ const SignIn = () => {
   // "Check your inbox" outranks them, as it does the form.
   const savedViewShown = !magicLinkEmail && accounts.length > 0 && view === 'saved'
   // A control that had focus can go with its view or its row, so whatever removed it names what takes focus next:
-  // a field, a saved row by its index, the heading of a screen that took the form's place, or the first button of
-  // the SSO step that took Continue's. The page opens on the SSO screen when a refresh is refused mid-session, and
-  // whatever had focus went with the app.
+  // a field, a saved row by its index, the heading of a screen that took the form's place, or the SSO step's first
+  // button. The page opens on the SSO screen when a refresh is refused mid-session, and whatever had focus went with
+  // the app.
   const [focusNext, setFocusNext] = useState<'email' | 'password' | 'title' | 'step' | number | null>(() =>
     ssoBlock ? 'title' : null,
   )
   const savedRows = useRef<SavedAccountRowsHandle>(null)
   const statusTitle = useRef<HTMLHeadingElement>(null)
-  const continueButton = useRef<HTMLButtonElement>(null)
   const stepButtons = useRef<HTMLDivElement>(null)
 
   const oidcProviders = config?.providers.filter(provider => provider.type === AuthProviderType.OIDC) ?? []
@@ -125,12 +124,16 @@ const SignIn = () => {
   // Runs after the commit that mounted the target, so it's there to focus.
   useEffect(() => {
     if (focusNext === null) return
+    // The step's buttons stay disabled until the request that brought them ends, and a disabled button can't take
+    // focus.
+    if (focusNext === 'step' && pending !== null) return
     if (typeof focusNext === 'number') savedRows.current?.focusRow(focusNext)
     else if (focusNext === 'title') statusTitle.current?.focus()
-    else if (focusNext === 'step') stepButtons.current?.querySelector('button')?.focus()
-    else authForm.setFocus(focusNext)
+    else if (focusNext !== 'step') authForm.setFocus(focusNext)
+    // Only focus that was dropped: Enter in the field leaves it there, and the field stays.
+    else if (document.activeElement === document.body) stepButtons.current?.querySelector('button')?.focus()
     setFocusNext(null)
-  }, [focusNext, authForm])
+  }, [focusNext, authForm, pending])
 
   // Derived from the current email, so editing it hides the step.
   const step = mode === 'link' && ssoStep?.email === authForm.watch('email') ? ssoStep : null
@@ -231,13 +234,10 @@ const SignIn = () => {
     if (discovery && providers.length > 0 && viaSSO) {
       setSSOStep({ email, domain: discovery.domain, providers, requireSso: discovery.requireSso })
       setView('form')
-      // A saved row that led here went with the saved view, and took focus with it. Continue goes with the step:
-      // Chrome drops focus from it while the request has it disabled, another browser when the step replaces it.
-      // Enter in the field leaves focus there, and the field stays.
-      if (savedViewShown) setFocusNext('email')
-      else if (document.activeElement === document.body || document.activeElement === continueButton.current) {
-        setFocusNext('step')
-      }
+      // The step's first button is the next thing to press, from Continue or from a saved row. Either one is gone by
+      // then: Chrome drops focus from Continue while the request has it disabled, and every browser when the step
+      // takes its place or the form takes the saved view's.
+      setFocusNext('step')
       return
     }
     await sendLink(email)
@@ -568,7 +568,7 @@ const SignIn = () => {
                 })}
               </div>
             ) : (
-              <Button ref={continueButton} type="submit" className={`${controlHeight} w-full`} disabled={authBusy}>
+              <Button type="submit" className={`${controlHeight} w-full`} disabled={authBusy}>
                 {pending === mode && <Loader2 className="animate-spin" />}
                 {copy.submit}
               </Button>

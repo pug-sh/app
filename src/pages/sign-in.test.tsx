@@ -86,11 +86,14 @@ vi.mock('@/auth/oidc-sign-in-button', () => ({
   OIDCSignInButton: (props: {
     provider: AuthProviderConfig
     options?: OIDCSignInOptions
+    disabled?: boolean
+    loading?: boolean
     onError: (message: string) => void
   }) => {
     renderedButton(props)
+    // Disabled when the real one is, since a disabled button can't take focus.
     return (
-      <button type="button" data-testid="oidc-provider">
+      <button type="button" data-testid="oidc-provider" disabled={props.disabled || props.loading}>
         {props.provider.displayName}
       </button>
     )
@@ -821,19 +824,22 @@ describe('saved accounts', () => {
       },
     ],
     ['address the form refuses', { customerId: 'c8', email: 'bö@acme.com', method: 'magic_link', usedAt: 2 }, () => {}],
-    [
-      'domain signs in through SSO',
-      bo,
-      () => {
-        state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
-      },
-    ],
   ])('puts the cursor in the email field when a row whose %s opens the form', async (_why, account, arrange) => {
     arrange()
     save(account)
     renderSignIn()
     fireEvent.click(await row(account.email))
     await waitFor(() => expect(document.activeElement).toBe(emailField()))
+  })
+
+  it("takes focus to the SSO step's first button when a row's domain signs in through SSO", async () => {
+    state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
+    save(bo)
+    renderSignIn()
+    fireEvent.click(await row('bo@acme.com'))
+
+    const sso = await screen.findByRole('button', { name: 'Acme SSO' })
+    await waitFor(() => expect(document.activeElement).toBe(sso))
   })
 
   it('starts another account on an empty form, whatever a row filled in', async () => {
