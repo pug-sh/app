@@ -1,7 +1,9 @@
 import type { JsonObject } from '@bufbuild/protobuf'
+import { protoCamelCase } from '@bufbuild/protobuf/reflect'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { resolveKind } from '@/lib/event-aliases'
 import { structGet, structToEntries } from '@/lib/struct'
+import { withProtoNames } from '@/lib/well-known-events'
 
 // The top of an Events hover card: what an event is about, drawn for its kind. The event card leads with the page it
 // happened on. The Properties card leads with what a well-known event's own fields say, each kind in its own shape:
@@ -158,27 +160,33 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n))
 // Figures read in en-US, as the dashboard's others do.
 const formatNumber = (n: number) => n.toLocaleString('en-US')
 
-// Reads an event's properties for a hero, noting each one drawn, so the card's rows can leave it out.
-const reader = (customProperties: JsonObject | undefined) => {
-  const fields = new Map(structToEntries(customProperties))
+// Reads an event's properties for a hero by their proto names, whichever spelling they came under, and notes each one
+// drawn under the key it came with, so the card's rows can leave it out.
+const reader = (kind: string, customProperties: JsonObject | undefined) => {
+  const { props, sentKey } = withProtoNames(kind, customProperties)
+  const values = new Map(structToEntries(props))
+  // A drawing can read a key its kind's schema lacks, such as a purchase's `product_name`. A customer on a camelCase
+  // SDK sends that one camelCased too, by the rule that names every field's JSON spelling.
+  const fields = { get: (key: string) => values.get(key) ?? values.get(protoCamelCase(key)) }
+  const keyOf = (key: string) => (values.has(key) ? sentKey(key) : protoCamelCase(key))
   const keys: string[] = []
   const take = (key: string) => {
     const value = fields.get(key)
     if (!value) return undefined
-    keys.push(key)
+    keys.push(keyOf(key))
     return value
   }
   // A number is drawn only when it is one; anything else stays a row.
   const takeNumber = (key: string) => {
     const n = numberOf(fields.get(key))
-    if (n !== undefined) keys.push(key)
+    if (n !== undefined) keys.push(keyOf(key))
     return n
   }
   const peekNumber = (key: string) => numberOf(fields.get(key))
   // A count or a position: a whole number from zero, as the schemas validate them.
   const takeCount = (key: string) => {
     const n = indexOf(numberOf(fields.get(key)))
-    if (n !== undefined) keys.push(key)
+    if (n !== undefined) keys.push(keyOf(key))
     return n
   }
   return { fields, keys, take, takeNumber, peekNumber, takeCount }
@@ -1176,7 +1184,7 @@ export const propertyHero = (
     const hero = pageHero(autoProperties)
     return hero && { hero, keys: [] }
   }
-  const r = reader(customProperties)
+  const r = reader(canonical, customProperties)
   const hero = heroFor(canonical, r, autoProperties)
   return hero && { hero, keys: r.keys }
 }

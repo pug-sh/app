@@ -89,6 +89,14 @@ describe('propertiesCard', () => {
     })
   })
 
+  it('draws a screen sent in camelCase, and keeps the rest as Custom', () => {
+    expect(propertiesCard('screen_view', { screenName: 'Home', screenClass: 'HomeScreen', tab: 'tv' }, {})).toEqual({
+      hero: { type: 'screen', name: 'Home', detail: 'HomeScreen' },
+      sections: [{ title: 'Custom', rows: [['tab', 'tv']] }],
+      hidden: 0,
+    })
+  })
+
   it('lists an event Pug has no schema for alphabetically, as one list', () => {
     expect(propertiesCard('report_exported', { format: 'csv', columns: 12, async: true }, {})).toEqual({
       sections: [

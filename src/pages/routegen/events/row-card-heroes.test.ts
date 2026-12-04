@@ -4,9 +4,16 @@ import { pageHero, propertyHero } from './row-card-heroes'
 
 const LAPTOP = { $screenWidth: '1440', $screenHeight: '900' }
 
+// The SDKs send fields camelCased (`screenName`), so each event here is drawn again with its keys camelCased, and must
+// draw the same, with the drawn keys as sent.
+const camelCase = (key: string) => key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase())
+
 // The hero, and the properties it drew in any order: the card's rows only ask whether a key was drawn.
 const draw = (kind: string, custom: JsonObject, auto: JsonObject = {}) => {
   const fit = propertyHero(kind, custom, auto)
+  const camel = propertyHero(kind, Object.fromEntries(Object.entries(custom).map(([k, v]) => [camelCase(k), v])), auto)
+  expect(camel?.hero).toEqual(fit?.hero)
+  expect(camel && [...camel.keys].sort()).toEqual(fit && fit.keys.map(camelCase).sort())
   return fit && { hero: fit.hero, keys: [...fit.keys].sort() }
 }
 
