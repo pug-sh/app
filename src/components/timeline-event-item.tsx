@@ -14,9 +14,13 @@ import { resolveInlineProps } from '@/lib/well-known-events'
 const TimelineEventItem = ({
   event,
   timeLabel,
+  rail = true,
 }: {
   event: ActivityEvent
   timeLabel: { primary: string; secondary: string } | null
+  // The line and dot that join a timeline's rows. A short list of recent events, like the profile overview's, has no
+  // timeline to draw.
+  rail?: boolean
 }) => {
   const [expanded, setExpanded] = useState(false)
   const autoProps = structToEntries(event.autoProperties)
@@ -27,14 +31,18 @@ const TimelineEventItem = ({
 
   return (
     <div
-      className={cn('group relative pl-8 border-b border-border/50', hasMore && 'cursor-pointer')}
+      className={cn('group relative border-b border-border/50', rail && 'pl-8', hasMore && 'cursor-pointer')}
       onClick={() => hasMore && setExpanded(!expanded)}
     >
-      <div className="absolute left-2.75 top-0 bottom-0 w-px bg-border" />
-      <div
-        className="absolute left-1.5 top-3.5 w-3 h-3 rounded-full border-2 border-background"
-        style={{ backgroundColor: colors.dot }}
-      />
+      {rail && (
+        <>
+          <div className="absolute left-2.75 top-0 bottom-0 w-px bg-border" />
+          <div
+            className="absolute left-1.5 top-3.5 w-3 h-3 rounded-full border-2 border-background"
+            style={{ backgroundColor: colors.dot }}
+          />
+        </>
+      )}
 
       <div className={cn('py-2.5 pr-3 transition-colors', hasMore && 'hover:bg-muted/40')}>
         <div className="flex items-center gap-3">
