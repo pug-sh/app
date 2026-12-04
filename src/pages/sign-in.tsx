@@ -273,6 +273,13 @@ const SignIn = () => {
     authForm.clearErrors()
   }
 
+  // The page as it is with nothing saved, so nothing a row filled in carries over.
+  const signInWithAnotherAccount = () => {
+    authForm.reset()
+    setError('')
+    setView('form')
+  }
+
   const toggleMode = () => {
     setMode(m => (m === 'link' ? 'password' : 'link'))
     setError('')
@@ -326,10 +333,7 @@ const SignIn = () => {
         footer={demoLink}
         onUse={continueWithSavedAccount}
         onForget={account => forget(account.customerId)}
-        onAnotherAccount={() => {
-          setView('form')
-          setError('')
-        }}
+        onAnotherAccount={signInWithAnotherAccount}
       />
     )
   }

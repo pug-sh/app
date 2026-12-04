@@ -633,9 +633,10 @@ describe('saved accounts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
     await row('bo@acme.com')
     expect(screen.queryByText('acme.com accounts sign in through SSO.')).toBeNull()
-    // The address the step was for is still in the field, so only clearing the step keeps it off the form.
+    // The step shows for the address it was found for, so typing that address back in would bring it back
+    // unless going back cleared it.
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with another account' }))
-    expect(emailField().value).toBe('bo@acme.com')
+    fireEvent.change(emailField(), { target: { value: 'bo@acme.com' } })
     expect(screen.queryByText('acme.com accounts sign in through SSO.')).toBeNull()
   })
 
@@ -666,6 +667,18 @@ describe('saved accounts', () => {
     expect(emailField()).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
     await row('ana@acme.com')
+  })
+
+  it('starts another account on an empty form, whatever a row filled in', async () => {
+    save(ed)
+    renderSignIn()
+    fireEvent.click(await row('ed@acme.com'))
+    fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'hunter22' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with another account' }))
+    expect(emailField().value).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with password' }))
+    expect(((await screen.findByLabelText('Password')) as HTMLInputElement).value).toBe('')
   })
 
   it('asks for another address from the inbox', async () => {
