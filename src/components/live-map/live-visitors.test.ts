@@ -36,7 +36,7 @@ describe('eventIdentity', () => {
     expect(eventIdentity(event('u_1')).label).toBe('u_1')
   })
 
-  // A distinct id that is an email is a name, not an opaque handle — it stays whole and un-mono'd.
+  // A distinct id that is an email is a name, not an opaque handle: it stays whole and un-mono'd.
   it('treats an email distinct id as an identity', () => {
     expect(eventIdentity(event('someone.long@example.com'))).toEqual({
       label: 'someone.long@example.com',
@@ -51,8 +51,8 @@ describe('eventIdentity', () => {
 
 describe('resolveDeviceType', () => {
   // The native SDKs send no $mobile at all, and the backend fills it from the Dart HTTP client's
-  // User-Agent — always false. Falling through to it put every Flutter phone in desktop.
-  it('takes the native SDK’s $deviceType over an absent or contradicting $mobile', () => {
+  // User-Agent: always false. Falling through to it put every Flutter phone in desktop.
+  it("takes the native SDK's $deviceType over an absent or contradicting $mobile", () => {
     expect(resolveDeviceType({ $deviceType: 'mobile' })).toBe('mobile')
     expect(resolveDeviceType({ $deviceType: 'mobile', $mobile: 'false' })).toBe('mobile')
     expect(resolveDeviceType({ $deviceType: 'tv', $mobile: 'false' })).toBe('tv')
@@ -69,13 +69,13 @@ describe('resolveDeviceType', () => {
   })
 
   // The React Native SDK sends $platform and $deviceModel but no $deviceType, so before this rung it
-  // fell to $mobile and every RN phone counted as desktop — the same bug, one SDK over.
+  // fell to $mobile and every RN phone counted as desktop: the same bug, one SDK over.
   it('reads a mobile $platform when the SDK sent no $deviceType', () => {
     expect(resolveDeviceType({ $platform: 'android' })).toBe('mobile')
     expect(resolveDeviceType({ $platform: 'ios', $mobile: 'false' })).toBe('mobile')
   })
 
-  // Neither names a device class, and both would land in desktop anyway — claiming the mobile
+  // Neither names a device class, and both would land in desktop anyway. Claiming the mobile
   // bucket for them is the guess this ladder exists to avoid.
   it('leaves the desktop, server and web platforms to the rungs below', () => {
     expect(resolveDeviceType({ $platform: 'macos' })).toBe('desktop')

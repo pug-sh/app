@@ -43,7 +43,7 @@ describe('partitionEventProps', () => {
     })
   })
 
-  it('matches only the fields of the event’s own kind', () => {
+  it("matches only the fields of the event's own kind", () => {
     expect(partitionEventProps('click', { clickCount: '2' })).toEqual({
       schemaProps: [],
       extraProps: [['clickCount', '2']],
@@ -70,7 +70,7 @@ describe('resolveInlineProps', () => {
     })
   })
 
-  it('lists the rest of the fields under their sent keys, ahead of the customer’s own', () => {
+  it("lists the rest of the fields under their sent keys, ahead of the customer's own", () => {
     expect(
       resolveInlineProps('app_crashed', {
         errorMessage: 'cart was null',
