@@ -7,6 +7,7 @@ import {
   formatDeviceLabel,
   formatOsLabel,
   formatOsName,
+  formatOsVersion,
   formatPlatformPrimary,
   resolveBrowserIcon,
   resolveDeviceIcon,
@@ -30,9 +31,9 @@ type PlatformTooltipProps = {
   bot?: boolean
 }
 
-// Bespoke platform tooltip: a single inline spec line, ordered browser → device →
-// OS (each with icon + mono version), separated by hairline dividers. An unrecognised
-// browser falls back to a neutral glyph; an unrecognised OS stays iconless.
+// Bespoke platform tooltip: an inline spec line ordered browser, device, then OS (each
+// with icon and mono version), between hairline dividers. An unrecognised browser falls
+// back to a neutral glyph; an unrecognised OS stays iconless.
 export const PlatformTooltip = ({
   browser,
   browserVersion,
@@ -73,7 +74,7 @@ export const PlatformTooltip = ({
         // span, so an always-rendered BrandIcon would cost an empty span and a stray gap.
         icon={osIcon ? <BrandIcon name={osIcon} size={16} /> : undefined}
         label={formatOsName(os)}
-        version={osVersion}
+        version={formatOsVersion(os, osVersion)}
       />,
     )
   }
