@@ -33,23 +33,28 @@ export type Row =
 // The kinds that say a page or screen is showing.
 const VIEWS = new Set(['page_view', 'screen_view', CRAWLER_REQUEST_EVENT])
 
-// Two addresses are one page when their host (`www.` aside) and path match. The query is left out, since an app that
-// writes its filters into the address sends a view on every change, and so is a fragment unless it is a route (`#/`,
-// `#!/`). A screen name, or an address the parser rejects, is its own key.
-const pageKeyOf = (url: string) => {
-  if (!isAddress(url)) return url
+// Where a `$url` is. Two addresses are one page when their host (`www.` aside) and path match: the query is left out,
+// since an app that writes its filters into the address sends a view on every change, and so is a fragment unless it
+// is a route (`#/`, `#!/`). The host names the site. A screen name, or an address the parser rejects, is a page of its
+// own on no site, and so is an address with no host (`file:///`).
+const placeOf = (url: string) => {
+  if (!isAddress(url)) return { page: url }
   try {
     const { host, pathname, hash } = new URL(url)
-    return host.replace(/^www\./, '') + pathname + (/^#!?\//.test(hash) ? hash : '')
+    const site = host.replace(/^www\./, '')
+    return { page: site + pathname + (/^#!?\//.test(hash) ? hash : ''), site: site || undefined }
   } catch {
-    return url
+    return { page: url }
   }
 }
 
+const textOf = (event: ActivityEvent, key: string) => structGet(event.autoProperties, key) || undefined
+
 const itemOf = (event: ActivityEvent) => {
   const kind = resolveKind(event.kind)
-  const url = structGet(event.autoProperties, '$url') || undefined
-  return { event, kind, ms: msOf(event), url, page: url && pageKeyOf(url), view: VIEWS.has(kind) }
+  const url = textOf(event, '$url')
+  const place = url === undefined ? undefined : placeOf(url)
+  return { event, kind, ms: msOf(event), url, page: place?.page, site: place?.site, view: VIEWS.has(kind) }
 }
 
 type Item = ReturnType<typeof itemOf>
@@ -73,8 +78,29 @@ const nextNamed = (items: Item[]) => {
   return next
 }
 
+// How the visit arrived, as the backend attributes every event (`internal/attribution`) and the Overview's Referrers
+// and Channels count it: the channel, with the referrer's domain or, for a tagged link without one, the campaign's
+// source and name.
+const wayInOf = (event: ActivityEvent) => {
+  const channel = textOf(event, '$channel')
+  const domain = textOf(event, '$referrerDomain')
+  const source = textOf(event, '$utmSource')
+  const campaign = textOf(event, '$utmCampaign')
+  if (!channel && !domain && !source && !campaign) return undefined
+  return { channel, source: domain ?? source, campaign: domain ? undefined : campaign }
+}
+
 type Head = Pick<Chapter, 'kind' | 'hero' | 'views'> & Partial<Pick<Chapter, 'back' | 'openedAt'>>
-type Draft = { id: string; page?: string; events: ActivityEvent[]; chapter: Omit<Chapter, 'steps' | 'firstStep'> }
+
+type Draft = {
+  id: string
+  page?: string
+  site?: string
+  byView: boolean
+  referrer?: string // the `$referrer` of the event that opened it
+  events: ActivityEvent[]
+  chapter: Omit<Chapter, 'steps' | 'firstStep'>
+}
 
 const cardHero = (event: ActivityEvent) => propertiesCard(event.kind, event.customProperties, event.autoProperties).hero
 
@@ -97,7 +123,15 @@ export const storyOf = (events: ActivityEvent[]) => {
   const begin = (item: Item, head: Head) => {
     const at = item.ms - start
     if (open) open.chapter.duration = at - open.chapter.start
-    const draft = { id: item.event.eventId, page: item.page, events: [], chapter: { back: false, ...head, start: at } }
+    const draft = {
+      id: item.event.eventId,
+      page: item.page,
+      site: item.site,
+      byView: item.view,
+      referrer: textOf(item.event, '$referrer'),
+      events: [],
+      chapter: { back: false, ...head, start: at },
+    }
     drafts.push(draft)
     if (item.page !== undefined && !seen.has(item.page))
       seen.set(item.page, { kind: head.kind, hero: head.hero, views: 0 })
@@ -151,11 +185,57 @@ export const storyOf = (events: ActivityEvent[]) => {
     open.events.push(event)
   }
 
+  // ── Sites and sources ──
+
+  // The session's own sites: cross-subdomain tracking keeps one session across the hosts of a domain.
+  const sites = new Set(items.flatMap(item => (item.site ? [item.site] : [])))
+  const divided = sites.size > 1
+
+  if (drafts.length > 0) drafts[0].chapter.wayIn = wayInOf(items[0].event)
+
+  // A new page load from outside the session's sites says where it came from, once for each site and referrer: the
+  // browser sends a load's referrer on every event after it, single-page navigations included, and the first chapter's
+  // is told by the way in. A chapter opened without a view carries its tab's old referrer, so it says nothing.
+  const told = new Set<string>()
+  for (const [i, draft] of drafts.entries()) {
+    if (!draft.referrer || !draft.site || (i > 0 && !draft.byView)) continue
+    const key = `${draft.site}\n${draft.referrer}`
+    const from = placeOf(draft.referrer).site
+    if (i > 0 && !told.has(key) && from && !sites.has(from)) draft.chapter.from = from
+    told.add(key)
+  }
+
+  // A title that covers two or more pages of a site names the site, not the page (every page of Pug's own dashboard is
+  // titled "Pug"), so those chapters lead with their address.
+  const pagesByTitle = new Map<string, Set<string>>()
+  for (const { chapter, site, page } of drafts) {
+    if (chapter.hero?.type !== 'page' || !chapter.hero.title || !site || page === undefined) continue
+    const key = `${site}\n${chapter.hero.title}`
+    pagesByTitle.set(key, (pagesByTitle.get(key) ?? new Set<string>()).add(page))
+  }
+
+  const heroOf = ({ chapter: { hero }, site }: Draft) => {
+    if (hero?.type !== 'page' || !site) return hero
+    const naming = (pagesByTitle.get(`${site}\n${hero.title}`)?.size ?? 0) > 1
+    const title = naming ? undefined : hero.title
+    // Under its site's divider, an address shows its path alone.
+    if (!divided) return { ...hero, title }
+    return { ...hero, title, scheme: undefined, host: undefined, path: hero.path ?? '/' }
+  }
+
+  // ── Rows ──
+
+  const rows: Row[] = []
   let firstStep = 1
-  return drafts.map((draft, i) => {
+  let site: string | undefined
+  for (const [i, draft] of drafts.entries()) {
     const steps = foldSteps(draft.events, start).map(step => (newTabs.has(step.key) ? { ...step, newTab: true } : step))
-    const chapter = { ...draft.chapter, steps, firstStep }
+    if (divided && draft.site && draft.site !== site)
+      rows.push({ type: 'site', key: `site-${draft.id}`, host: draft.site })
+    site = draft.site ?? site
+    const chapter = { ...draft.chapter, hero: heroOf(draft), steps, firstStep }
+    rows.push({ type: 'chapter', key: draft.id, number: i + 1, chapter })
     firstStep += steps.length
-    return { type: 'chapter' as const, key: draft.id, number: i + 1, chapter }
-  })
+  }
+  return rows
 }

@@ -171,3 +171,110 @@ describe('chapters', () => {
     }
   })
 })
+
+const sitesOf = (rows: Row[]) => rows.flatMap(row => (row.type === 'site' ? [row.host] : []))
+const addressOf = (chapter: Chapter) => chapter.hero?.type === 'page' && [chapter.hero.host, chapter.hero.path]
+
+describe('sites and sources', () => {
+  it('heads each run of chapters on one site with its host, and shows paths alone', () => {
+    const rows = storyOf(
+      feed(
+        view(0, 'https://pug.sh/'),
+        view(10, 'https://app.pug.sh/sign-in', { $referrer: 'https://pug.sh/pricing' }),
+        view(20, 'https://docs.pug.sh/sdks', { $referrer: 'https://app.pug.sh/sign-in' }),
+        view(30, 'https://app.pug.sh/p/1/overview', { $referrer: 'https://docs.pug.sh/sdks' }),
+      ),
+    )
+    expect(rows.map(row => row.type)).toEqual([
+      'site',
+      'chapter',
+      'site',
+      'chapter',
+      'site',
+      'chapter',
+      'site',
+      'chapter',
+    ])
+    expect(sitesOf(rows)).toEqual(['pug.sh', 'app.pug.sh', 'docs.pug.sh', 'app.pug.sh'])
+    expect(chaptersOf(rows).map(addressOf)).toEqual([
+      [undefined, '/'],
+      [undefined, '/sign-in'],
+      [undefined, '/sdks'],
+      [undefined, '/p/1/overview'],
+    ])
+  })
+
+  it('leaves a session on one site undivided, with full addresses', () => {
+    const rows = storyOf(feed(view(0, 'https://pug.sh/'), view(5, 'https://www.pug.sh/pricing')))
+    expect(sitesOf(rows)).toEqual([])
+    expect(addressOf(chaptersOf(rows)[1])).toEqual(['www.pug.sh', '/pricing'])
+  })
+
+  it("reads the way in from the first event's channel, with its referrer domain or campaign", () => {
+    const wayIn = (auto: JsonObject) => chaptersOf(storyOf(feed(view(0, 'https://pug.sh/', auto))))[0].wayIn
+    expect(wayIn({ $channel: 'Organic Search', $referrerDomain: 'google.com', $utmCampaign: 'x' })).toEqual({
+      channel: 'Organic Search',
+      source: 'google.com',
+    })
+    expect(wayIn({ $channel: 'Email', $utmSource: 'newsletter', $utmCampaign: 'winter-sale' })).toEqual({
+      channel: 'Email',
+      source: 'newsletter',
+      campaign: 'winter-sale',
+    })
+    expect(wayIn({ $channel: 'Direct' })).toEqual({ channel: 'Direct' })
+    expect(wayIn({})).toBeUndefined()
+  })
+
+  it('says where a new page load came from outside, once for each host and referrer', () => {
+    const rows = storyOf(
+      feed(
+        view(0, 'https://pug.sh/', { $referrer: 'https://www.google.com/' }),
+        view(10, 'https://app.pug.sh/sign-in', { $referrer: 'https://pug.sh/' }),
+        view(30, 'https://app.pug.sh/oauth/callback', { $referrer: 'https://accounts.google.com/' }),
+        view(31, 'https://app.pug.sh/p/1/overview', { $referrer: 'https://accounts.google.com/' }),
+        view(50, 'https://docs.pug.sh/sdks', { $referrer: 'https://app.pug.sh/p/1/overview' }),
+        view(70, 'https://app.pug.sh/p/1/settings', { $referrer: 'https://accounts.google.com/' }),
+        view(80, 'https://pug.sh/blog', { $referrer: 'https://www.google.com/' }),
+      ),
+    )
+    expect(chaptersOf(rows).map(chapter => chapter.from)).toEqual([
+      undefined,
+      undefined,
+      'accounts.google.com',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ])
+  })
+
+  it('never says from on a chapter opened without a view', () => {
+    const rows = storyOf(
+      feed(
+        view(0, 'https://pug.sh/a', { $referrer: 'https://www.google.com/' }),
+        view(5, 'https://pug.sh/b', { $referrer: 'https://pug.sh/a' }),
+        on(6, 'scroll', 'https://pug.sh/b', { percent: 10 }),
+        ev(9, 'click', { $url: 'https://pug.sh/a', $referrer: 'https://news.ycombinator.com/' }, { x: 1, y: 1 }),
+      ),
+    )
+    const back = chaptersOf(rows)[2]
+    expect(back.back).toBe(true)
+    expect(back.from).toBeUndefined()
+  })
+
+  it('leaves out a title that covers several paths on one host', () => {
+    const rows = storyOf(
+      feed(
+        view(0, 'https://app.pug.sh/p/1/overview', { $pageTitle: 'Pug' }),
+        view(5, 'https://app.pug.sh/p/1/insights', { $pageTitle: 'Pug' }),
+        view(9, 'https://app.pug.sh/p/1/insights?x=1', { $pageTitle: 'Pug' }),
+        view(12, 'https://pug.sh/pricing', { $pageTitle: 'Pricing' }),
+      ),
+    )
+    expect(chaptersOf(rows).map(chapter => chapter.hero?.type === 'page' && chapter.hero.title)).toEqual([
+      undefined,
+      undefined,
+      'Pricing',
+    ])
+  })
+})
