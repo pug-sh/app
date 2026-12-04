@@ -171,6 +171,10 @@ const SessionSummary = ({
 
 type SessionMode = 'steps' | 'timeline'
 
+// The timeline draws a long session this many events at a time, newest first: as many as the page drew before it read
+// a whole session, so a slow machine is never asked to lay out all 5,000 at once.
+const EVENTS_PER_BATCH = 1000
+
 const MODES: [SessionMode, string][] = [
   ['steps', 'Steps'],
   ['timeline', 'Timeline'],
@@ -205,6 +209,7 @@ const SessionView = () => {
 
   const [events, setEvents] = useState<ActivityEvent[]>([])
   const [truncated, setTruncated] = useState(false)
+  const [timelineShown, setTimelineShown] = useState(EVENTS_PER_BATCH)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const requestRef = useRef(0)
@@ -322,7 +327,7 @@ const SessionView = () => {
               </div>
 
               {/* Session timeline */}
-              {events.map((event, i) => {
+              {events.slice(0, timelineShown).map((event, i) => {
                 const d = tsToDate(event.occurTime)
                 return (
                   <TimelineEventItem
@@ -332,6 +337,18 @@ const SessionView = () => {
                   />
                 )
               })}
+              {timelineShown < events.length && (
+                <div className="my-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => setTimelineShown(count => count + EVENTS_PER_BATCH)}
+                  >
+                    Show more events
+                  </Button>
+                </div>
+              )}
             </>
           )}
         </>

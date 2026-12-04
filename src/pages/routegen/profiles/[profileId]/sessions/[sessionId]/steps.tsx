@@ -6,6 +6,7 @@ import { EventPeek } from '@/components/event-cards/peek'
 import { propertiesCard } from '@/components/event-cards/sections'
 import { InlineEventProps } from '@/components/inline-event-props'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { getSeriesColor } from '@/lib/event-colors'
 import { resolveInlineProps } from '@/lib/well-known-events'
 import type { Step } from './fold'
@@ -251,29 +252,71 @@ const StepTiles = ({
 
 // ── View ──
 
+// A long session is drawn in batches of about this many steps, so a slow machine never lays out thousands of drawings in
+// one go: on a CPU four times slower than a current laptop's, 5,000 took four seconds, and 1,000 under one, as long as
+// the page took to draw the 1,000 events it showed before Steps.
+const STEPS_PER_BATCH = 1000
+
+// What a row costs to draw: the steps it shows before its own "Show N more", and its own line.
+const weightOf = (row: Row) => {
+  if (row.type === 'chapter') return Math.min(row.chapter.steps.length, STEPS_SHOWN) + 1
+  if (row.type === 'away') return Math.min(row.steps.length, STEPS_SHOWN) + 1
+  return 1
+}
+
+// Where the first `batches` batches end. Each takes rows while they fit, and at least one, and leaves a change of site
+// for the next, with the chapter it heads.
+const batchesEnd = (rows: Row[], batches: number) => {
+  let end = 0
+  for (let batch = 0; batch < batches && end < rows.length; batch++) {
+    const from = end
+    let weight = 0
+    while (end < rows.length && (end === from || weight + weightOf(rows[end]) <= STEPS_PER_BATCH)) {
+      weight += weightOf(rows[end])
+      end += 1
+    }
+    while (end > from + 1 && rows[end - 1].type === 'site') end -= 1
+  }
+  return end
+}
+
 // A session read as chapters on a rail, oldest first: each page or screen with what happened there as steps, and the
 // app's comings and goings and changes of site between them.
-export const StepsView = ({ rows, truncated }: { rows: Row[]; truncated: boolean }) => (
-  <ol className="relative space-y-6 before:absolute before:top-3 before:bottom-0 before:left-2.75 before:w-px before:bg-border dark:before:bg-foreground/15">
-    {truncated && (
-      <li className="relative flex gap-3">
-        <div className="w-6 shrink-0" />
-        <p className="text-xs text-muted-foreground">
-          The start of this session isn't shown: only its last {SESSION_EVENT_CAP.toLocaleString('en-US')} events are.
-        </p>
-      </li>
-    )}
-    {rows.map(row => {
-      switch (row.type) {
-        case 'chapter':
-          return <ChapterRow key={row.key} number={row.number} chapter={row.chapter} />
-        case 'site':
-          return <SiteRow key={row.key} host={row.host} />
-        case 'marker':
-          return <MarkerRow key={row.key} at={row.at} kind={row.kind} hero={row.hero} />
-        case 'away':
-          return <AwayRow key={row.key} row={row} />
-      }
-    })}
-  </ol>
-)
+export const StepsView = ({ rows, truncated }: { rows: Row[]; truncated: boolean }) => {
+  const [batches, setBatches] = useState(1)
+  const end = batchesEnd(rows, batches)
+  return (
+    <>
+      <ol className="relative space-y-6 before:absolute before:top-3 before:bottom-0 before:left-2.75 before:w-px before:bg-border dark:before:bg-foreground/15">
+        {truncated && (
+          <li className="relative flex gap-3">
+            <div className="w-6 shrink-0" />
+            <p className="text-xs text-muted-foreground">
+              The start of this session isn't shown: only its last {SESSION_EVENT_CAP.toLocaleString('en-US')} events
+              are.
+            </p>
+          </li>
+        )}
+        {rows.slice(0, end).map(row => {
+          switch (row.type) {
+            case 'chapter':
+              return <ChapterRow key={row.key} number={row.number} chapter={row.chapter} />
+            case 'site':
+              return <SiteRow key={row.key} host={row.host} />
+            case 'marker':
+              return <MarkerRow key={row.key} at={row.at} kind={row.kind} hero={row.hero} />
+            case 'away':
+              return <AwayRow key={row.key} row={row} />
+          }
+        })}
+      </ol>
+      {end < rows.length && (
+        <div className="my-4">
+          <Button variant="outline" size="sm" className="w-full" onClick={() => setBatches(count => count + 1)}>
+            Show more steps
+          </Button>
+        </div>
+      )}
+    </>
+  )
+}

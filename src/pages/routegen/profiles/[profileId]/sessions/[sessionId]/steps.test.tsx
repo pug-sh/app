@@ -12,6 +12,15 @@ const show = (events: ActivityEvent[], truncated = false) =>
 const view = (s: number, url: string, more: JsonObject = {}) => ev(s, 'page_view', { $url: url, ...more })
 const on = (s: number, kind: string, url: string, custom: JsonObject = {}) => ev(s, kind, { $url: url }, custom)
 const details = () => screen.getAllByRole('button', { name: 'Event details' })
+// The same count, without a role query's cost over a thousand steps.
+const peeks = () => document.querySelectorAll('[aria-label="Event details"]').length
+// `count` chapters of 21 steps each, none of which fold.
+const chapters = (origin: string, count: number, from = 0) =>
+  Array.from({ length: count }, (_, i) => {
+    const url = `${origin}/${from + i}`
+    const s = (from + i) * 100
+    return [view(s, url), ...Array.from({ length: 21 }, (_, k) => on(s + k + 1, `step_${k}`, url))]
+  }).flat()
 
 describe('StepsView', () => {
   it("draws a chapter's page, and every drawing on the page's own ground", () => {
@@ -89,6 +98,22 @@ describe('StepsView', () => {
     expect(details()).toHaveLength(24)
     fireEvent.click(screen.getByRole('button', { name: 'Show 6 more' }))
     expect(details()).toHaveLength(30)
+  })
+
+  it('draws a long session about a thousand steps at a time, and the rest on request', () => {
+    show(chapters('https://pug.sh', 50))
+    const first = peeks()
+    expect(first).toBeGreaterThan(900)
+    expect(first).toBeLessThanOrEqual(1000)
+    fireEvent.click(screen.getByRole('button', { name: 'Show more steps' }))
+    expect(peeks()).toBe(50 * 21)
+    expect(screen.queryByRole('button', { name: 'Show more steps' })).toBeNull()
+  })
+
+  it('keeps a change of site with the chapter after it when a batch ends between them', () => {
+    show([...chapters('https://pug.sh', 45), ...chapters('https://docs.pug.sh', 1, 45)])
+    expect(screen.getByRole('button', { name: 'Show more steps' })).toBeTruthy()
+    expect(screen.queryByText('docs.pug.sh')).toBeNull()
   })
 
   it("says when a session's start is cut", () => {

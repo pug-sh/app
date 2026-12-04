@@ -106,6 +106,17 @@ describe('session view', () => {
     expect(getActivityFeed.mock.calls[2][0].pageToken).toBe('')
   })
 
+  it('draws the timeline a thousand events at a time, and the rest on request', async () => {
+    const newestFirst = Array.from({ length: 1500 }, (_, i) => ev(1500 - i, 'scroll', { $url: 'https://pug.sh/' }))
+    respond(newestFirst.slice(0, 1000), 't2')
+    respond(newestFirst.slice(1000))
+    await mount('?view=timeline')
+    const peeks = () => document.querySelectorAll('[aria-label="Event details"]').length
+    expect(peeks()).toBe(1000)
+    fireEvent.click(screen.getByRole('button', { name: 'Show more events' }))
+    expect(peeks()).toBe(1500)
+  })
+
   it('says when the session is cut at 5,000 events', async () => {
     getActivityFeed.mockImplementation(async () =>
       create(GetActivityFeedResponseSchema, {
