@@ -672,13 +672,7 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
   audio_completed: { schema: AudioCompletedPropertiesSchema, headlines: ['audio_id'], format: fmtField('audio_id') },
 
   // navigation (additional)
-  // Both spellings: the proto field is screen_name, but the Flutter and React Native SDKs send
-  // screenName and ingest passes custom-property keys through unmapped.
-  screen_view: {
-    schema: ScreenViewPropertiesSchema,
-    headlines: ['screenName', 'screen_name'],
-    format: fmtFirst('screenName', 'screen_name'),
-  },
+  screen_view: { schema: ScreenViewPropertiesSchema, headlines: ['screen_name'], format: fmtField('screen_name') },
 
   // support
   feedback_submitted: {
@@ -738,7 +732,13 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
 const fieldCache = new Map(
   Object.entries(WELL_KNOWN).map(([kind, { schema, headlines }]) => {
     const fields = schema.fields.map(f => f.name)
-    return [kind, { fields, fieldSet: new Set(fields), headlineSet: new Set(headlines) }] as const
+    // Each field's other spellings, to its proto name: its JSON name and its TypeScript name, the same camelCase today.
+    const aliases = new Map(
+      schema.fields.flatMap(f =>
+        [f.jsonName, f.localName].filter(other => other !== f.name).map(other => [other, f.name] as const),
+      ),
+    )
+    return [kind, { fields, headlineSet: new Set(headlines), aliases }] as const
   }),
 )
 
@@ -755,14 +755,45 @@ if (import.meta.env.DEV) {
   }
 }
 
+/**
+ * An event's custom properties with each of its kind's fields under the field's proto name. The SDKs send a field
+ * under its JSON name (`screenName` for `screen_name`) and ingest stores keys as sent, so a field arrives under either.
+ * `sentKey` gives the key a field came under: the one to show, and the one filters use.
+ */
+export const withProtoNames = (kind: string, customProperties: JsonObject | undefined) => {
+  const sent = new Map<string, string>()
+  const sentKey = (name: string) => sent.get(name) ?? name
+  const aliases = fieldCache.get(resolveKind(kind))?.aliases
+  if (!aliases || !customProperties) return { props: customProperties, sentKey }
+  const props = { ...customProperties }
+  for (const [alias, name] of aliases) {
+    // The proto name wins when it carries a value; an absent or empty one takes the other spelling's.
+    if (structGet(props, name) || !structGet(props, alias)) continue
+    props[name] = props[alias]
+    sent.set(name, alias)
+  }
+  return { props, sentKey }
+}
+
+// The fields among keys that carry a value, each under the key it was sent with.
+const pickFields = (props: JsonObject | undefined, keys: string[], sentKey: (name: string) => string) =>
+  pickEntries(props, keys).map(([key, value]): [string, string] => [sentKey(key), value])
+
+// Every key a kind's fields can sit under on this event: their proto names, and the other spelling of each field
+// that came that way. Anything else is the customer's own.
+const fieldKeysOf = (fields: string[], sentKey: (name: string) => string) =>
+  new Set([...fields, ...fields.map(sentKey)])
+
 /** Split custom properties into well-known schema fields vs extra custom fields. */
 export const partitionEventProps = (kind: string, customProperties: JsonObject | undefined) => {
   const cached = fieldCache.get(resolveKind(kind))
   if (!cached) {
     return { schemaProps: [] as [string, string][], extraProps: structToEntries(customProperties) }
   }
-  const schemaProps = pickEntries(customProperties, cached.fields)
-  const extraProps = structToEntries(customProperties).filter(([k]) => !cached.fieldSet.has(k))
+  const { props, sentKey } = withProtoNames(kind, customProperties)
+  const fieldKeys = fieldKeysOf(cached.fields, sentKey)
+  const schemaProps = pickFields(props, cached.fields, sentKey)
+  const extraProps = structToEntries(customProperties).filter(([k]) => !fieldKeys.has(k))
   return { schemaProps, extraProps }
 }
 
@@ -797,10 +828,11 @@ export const resolveInlineProps = (
   const entry = WELL_KNOWN[canonical]
   const cached = fieldCache.get(canonical)
   const headlineFields = entry?.headlines ?? []
+  const { props, sentKey } = withProtoNames(canonical, customProperties)
 
   // Always resolve raw headline pairs (used for tooltips); formatted headline takes display priority
-  let headlinePairs = pickEntries(customProperties, headlineFields)
-  let headline = entry?.format?.(customProperties) ?? null
+  let headlinePairs = pickFields(props, headlineFields, sentKey)
+  let headline = entry?.format?.(props) ?? null
 
   // Fallback: kinds whose summary lives in an auto-property (page_view's is its $url)
   if (!headline && headlinePairs.length === 0) {
@@ -817,11 +849,13 @@ export const resolveInlineProps = (
 
   let remaining: [string, string][]
   if (cached) {
-    const wellKnown = pickEntries(
-      customProperties,
+    const wellKnown = pickFields(
+      props,
       cached.fields.filter(k => !cached.headlineSet.has(k)),
+      sentKey,
     )
-    const extras = customEntries.filter(([k]) => !cached.fieldSet.has(k))
+    const fieldKeys = fieldKeysOf(cached.fields, sentKey)
+    const extras = customEntries.filter(([k]) => !fieldKeys.has(k))
     remaining = [...wellKnown, ...extras]
   } else {
     remaining = customEntries
