@@ -2,17 +2,17 @@ import type { JsonObject } from '@bufbuild/protobuf'
 import { structFirst } from '@/lib/struct'
 
 // No backend contract defines these: a customer picks whichever key they send on identify() or on
-// an event.
+// an event. A camelCase key comes before its snake_case spelling, so it wins where both arrive.
 const AVATAR_KEYS = [
   'avatar',
-  'avatar_url',
   'avatarUrl',
-  'profile_image_uri',
+  'avatar_url',
   'profileImageUri',
+  'profile_image_uri',
   '$avatar',
   'picture',
-  'photo_url',
   'photoUrl',
+  'photo_url',
 ]
 
 // The value is customer-controlled and lands in an <img src>, so only absolute https passes.

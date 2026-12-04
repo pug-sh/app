@@ -1,6 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
-import { pageHero, propertyHero } from './heroes'
+import { appHero, appStateHero, deviceKindOf, pageHero, propertyHero } from './heroes'
 
 const LAPTOP = { $screenWidth: '1440', $screenHeight: '900' }
 
@@ -18,20 +18,131 @@ const draw = (kind: string, custom: JsonObject, auto: JsonObject = {}) => {
 }
 
 describe('propertyHero: pages and screens', () => {
-  it('leads a page view with its page, split into the host and the rest of the address', () => {
+  it('leads a page view with its page, split into its scheme, its host and the rest of the address', () => {
     const auto = { $url: 'https://pug.sh/pricing?plan=team', $pageTitle: 'Pricing' }
 
     expect(draw('page_view', { section: 'plans' }, auto)).toEqual({
-      hero: { type: 'page', title: 'Pricing', host: 'pug.sh', path: '/pricing?plan=team' },
+      hero: { type: 'page', title: 'Pricing', scheme: 'https://', host: 'pug.sh', path: '/pricing?plan=team' },
       keys: [],
     })
   })
 
   it('names the screen an app showed, and the class that drew it', () => {
     expect(draw('screen_view', { screen_name: 'Home', screen_class: 'HomeViewController' })).toEqual({
-      hero: { type: 'screen', name: 'Home', detail: 'HomeViewController' },
+      hero: { type: 'screen', name: 'Home', detail: 'HomeViewController', device: 'screen' },
       keys: ['screen_class', 'screen_name'],
     })
+  })
+
+  it('draws a screen on the device the app ran on', () => {
+    expect(draw('screen_view', { screen_name: 'Home' }, { $deviceType: 'tv' })?.hero).toEqual({
+      type: 'screen',
+      name: 'Home',
+      device: 'tv',
+    })
+  })
+})
+
+describe('deviceKindOf', () => {
+  it('takes the device the app SDK declared over its platform', () => {
+    expect(deviceKindOf({ $deviceType: 'tv', $platform: 'android' })).toBe('tv')
+    expect(deviceKindOf({ $deviceType: 'mobile' })).toBe('phone')
+    expect(deviceKindOf({ $deviceType: 'desktop' })).toBe('desktop')
+  })
+
+  it('reads a desktop platform as a computer and iOS as a phone', () => {
+    expect(deviceKindOf({ $platform: 'macos' })).toBe('desktop')
+    expect(deviceKindOf({ $platform: 'Windows' })).toBe('desktop')
+    expect(deviceKindOf({ $platform: 'linux' })).toBe('desktop')
+    expect(deviceKindOf({ $platform: 'ios' })).toBe('phone')
+  })
+
+  // React Native, and Flutter before 0.0.4, say only `android`, which is as likely a TV as a phone.
+  it('draws a plain screen for a device it cannot name', () => {
+    expect(deviceKindOf({ $platform: 'android' })).toBe('screen')
+    expect(deviceKindOf({ $deviceType: 'tablet', $platform: 'android' })).toBe('screen')
+    expect(deviceKindOf({ $platform: 'web' })).toBe('screen')
+    expect(deviceKindOf(undefined)).toBe('screen')
+  })
+})
+
+const PUG_TV = {
+  $appName: 'Pug TV',
+  $appPackage: 'sh.pug.tv',
+  $appVersion: '2.4.0',
+  $appBuild: '112',
+  $deviceType: 'tv',
+}
+
+describe('propertyHero: app lifecycle', () => {
+  it.each([
+    ['app_open', 'open'],
+    ['app_close', 'close'],
+    ['app_backgrounded', 'background'],
+    ['app_foregrounded', 'foreground'],
+  ])('draws %s as the app on its device', (kind, state) => {
+    expect(draw(kind, {}, PUG_TV)).toEqual({
+      hero: { type: 'app-state', state, name: 'Pug TV', version: '2.4.0', build: '112', device: 'tv' },
+      keys: [],
+    })
+  })
+
+  it('knows the kinds by any spelling', () => {
+    expect(propertyHero('appOpen', {}, PUG_TV)?.hero).toMatchObject({ type: 'app-state', state: 'open' })
+    expect(propertyHero('App Backgrounded', {}, PUG_TV)?.hero).toMatchObject({ state: 'background' })
+  })
+
+  // The seed's mobile sessions send no name, and the version under its old spelling.
+  it("draws an app that sends no name, with the seed's version", () => {
+    expect(draw('app_open', {}, { $app_version: '3.1.0' })?.hero).toEqual({
+      type: 'app-state',
+      state: 'open',
+      version: '3.1.0',
+      device: 'screen',
+    })
+  })
+})
+
+describe('appStateHero', () => {
+  it('lists the System properties its drawing shows, as sent', () => {
+    expect(appStateHero('open', { ...PUG_TV, $deviceManufacturer: 'NVIDIA' }).keys.sort()).toEqual([
+      '$appBuild',
+      '$appName',
+      '$appVersion',
+      '$deviceType',
+    ])
+    expect(appStateHero('close', { $app_version: '3.1.0', $deviceType: 'tablet' }).keys).toEqual(['$app_version'])
+  })
+})
+
+describe('appHero', () => {
+  it('names the app, its build and its device, with the System properties it shows', () => {
+    const lead = appHero({ ...PUG_TV, $deviceManufacturer: 'NVIDIA', $locale: 'en-GB' })
+    expect(lead?.hero).toEqual({
+      type: 'app',
+      name: 'Pug TV',
+      id: 'sh.pug.tv',
+      version: '2.4.0',
+      build: '112',
+      maker: 'NVIDIA',
+      device: 'tv',
+    })
+    expect(lead?.keys.sort()).toEqual([
+      '$appBuild',
+      '$appName',
+      '$appPackage',
+      '$appVersion',
+      '$deviceManufacturer',
+      '$deviceType',
+    ])
+  })
+
+  it('leads with the package when the app sends no name', () => {
+    expect(appHero({ $appPackage: 'sh.pug.tv' })?.hero).toEqual({ type: 'app', id: 'sh.pug.tv', device: 'screen' })
+  })
+
+  it('has no lead for an app known only by its version', () => {
+    expect(appHero({ $app_version: '3.1.0', $platform: 'android' })).toBeUndefined()
   })
 })
 
@@ -774,11 +885,31 @@ describe('propertyHero: support, surveys and features', () => {
   })
 })
 
+// A customer can send their own snake_case beside the SDK's camelCase. The camelCase one is the field, and both are
+// noted as drawn, so neither stays a row.
+describe('propertyHero: a field sent both ways', () => {
+  it("draws a schema's field by its camelCase spelling", () => {
+    const fit = propertyHero('screen_view', { screen_name: 'Home', screenName: 'Settings' }, {})
+
+    expect(fit?.hero).toMatchObject({ type: 'screen', name: 'Settings' })
+    expect(fit && [...fit.keys].sort()).toEqual(['screenName', 'screen_name'])
+  })
+
+  it('draws a field read outside its schema by its camelCase spelling', () => {
+    const custom = { product_name: 'Leash', productName: 'No-Pull Harness', amount: 69, currency: 'USD' }
+    const fit = propertyHero('purchase', custom, {})
+
+    expect(fit?.hero).toMatchObject({ type: 'receipt', item: 'No-Pull Harness' })
+    expect(fit && [...fit.keys].sort()).toEqual(['amount', 'currency', 'productName', 'product_name'])
+  })
+})
+
 describe('pageHero', () => {
   it('reads the page an event happened on, without the slash after a bare host', () => {
     expect(pageHero({ $url: 'https://pug.sh/', $pageTitle: 'Pug' })).toEqual({
       type: 'page',
       title: 'Pug',
+      scheme: 'https://',
       host: 'pug.sh',
     })
   })

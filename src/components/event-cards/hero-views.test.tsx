@@ -1,0 +1,64 @@
+import { render } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { Hero } from './hero-views'
+import type { AppState, CardHero, DeviceKind } from './heroes'
+
+const draw = (hero: CardHero) => render(<Hero hero={hero} accent="#2563eb" />).container
+
+describe('Hero: screens', () => {
+  it('draws each device in a frame of its own', () => {
+    const devices: DeviceKind[] = ['phone', 'tv', 'desktop', 'screen']
+    const frames = devices.map(device =>
+      draw({ type: 'screen', name: 'Home', device }).querySelector('svg')?.getAttribute('viewBox'),
+    )
+    expect(new Set(frames).size).toBe(4)
+  })
+
+  it('breaks a screen name written in code after its underscores and dots', () => {
+    const drawn = draw({ type: 'screen', name: 'spotlight_hero_source.settings', device: 'tv' })
+    expect(drawn.querySelectorAll('wbr')).toHaveLength(3)
+    expect(drawn.textContent).toContain('spotlight_hero_source.settings')
+  })
+})
+
+describe('Hero: app lifecycle', () => {
+  it.each([
+    ['open', 'Opened the app'],
+    ['close', 'Closed the app'],
+    ['background', 'The app went to the background'],
+    ['foreground', 'The app came back'],
+  ] as const)('calls an app that sent no name "the app" (%s)', (state, title) => {
+    expect(draw({ type: 'app-state', state, device: 'screen' }).textContent).toBe(title)
+  })
+
+  it('puts the version and build under the title', () => {
+    const drawn = draw({
+      type: 'app-state',
+      state: 'open',
+      name: 'Pug TV',
+      version: '2.4.0',
+      build: '112',
+      device: 'tv',
+    })
+    expect(drawn.textContent).toBe('Opened Pug TV2.4.0 · build 112')
+  })
+
+  it('marks the app leaving with a down arrow and coming back with an up arrow', () => {
+    const marks = (state: AppState) => {
+      const drawn = draw({ type: 'app-state', state, device: 'tv' })
+      return [!!drawn.querySelector('.lucide-arrow-down'), !!drawn.querySelector('.lucide-arrow-up')]
+    }
+    expect(marks('background')).toEqual([true, false])
+    expect(marks('foreground')).toEqual([false, true])
+    expect(marks('open')).toEqual([false, false])
+    expect(marks('close')).toEqual([false, false])
+  })
+})
+
+describe('Hero: the app an event came from', () => {
+  it("sets the package where a page's address goes, breaking after its dots", () => {
+    const drawn = draw({ type: 'app', name: 'Debrify', id: 'com.debrify.android.tv', device: 'tv' })
+    expect(drawn.querySelectorAll('wbr')).toHaveLength(3)
+    expect(drawn.textContent).toBe('Debrifycom.debrify.android.tvTV')
+  })
+})

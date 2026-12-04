@@ -70,9 +70,28 @@ describe('RowCard', () => {
     expect(screen.getByText('/pricing')).toBeTruthy()
   })
 
+  it("shows the address's scheme before its host, as quiet as its path", () => {
+    renderInRow(heroCard({ type: 'page', scheme: 'https://', host: 'pug.sh', path: '/pricing' }))
+
+    const scheme = screen.getByText('https://')
+    expect(scheme.compareDocumentPosition(screen.getByText('pug.sh')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(scheme.classList.contains('text-muted-foreground')).toBe(true)
+  })
+
   // One of each, with the words that say each one was drawn whole.
   const EVERY_HERO: [CardHero, string][] = [
-    [{ type: 'screen', name: 'Home', detail: 'HomeViewController' }, 'HomeViewController'],
+    [{ type: 'screen', name: 'Home', detail: 'HomeViewController', device: 'phone' }, 'HomeViewController'],
+    [
+      { type: 'app-state', state: 'open', name: 'Pug TV', version: '2.4.0', build: '112', device: 'tv' },
+      'Opened Pug TV',
+    ],
+    [{ type: 'app-state', state: 'close', name: 'Pug TV', device: 'tv' }, 'Closed Pug TV'],
+    [{ type: 'app-state', state: 'background', name: 'Pug', device: 'phone' }, 'Pug went to the background'],
+    [{ type: 'app-state', state: 'foreground', name: 'Pug Desktop', device: 'desktop' }, 'Pug Desktop came back'],
+    [
+      { type: 'app', name: 'Pug TV', id: 'sh.pug.tv', version: '2.4.0', build: '112', maker: 'NVIDIA', device: 'tv' },
+      '2.4.0 · build 112 · NVIDIA TV',
+    ],
     [{ type: 'product', name: 'Fetch Stick', price: '$8.00', saved: 'added' }, 'Saved to the wishlist'],
     [{ type: 'cart-line', change: 'add', quantity: 5, total: '$130.00', each: '$26.00' }, '5 × $26.00'],
     [{ type: 'cart', stage: 'checkout', items: 1, total: '$26.00' }, '1 item at checkout'],

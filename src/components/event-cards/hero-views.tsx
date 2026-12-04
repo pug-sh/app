@@ -2,8 +2,10 @@ import {
   AlertCircle,
   Archive,
   ArchiveRestore,
+  ArrowDown,
   ArrowDownWideNarrow,
   ArrowRight,
+  ArrowUp,
   ArrowUpDown,
   ArrowUpNarrowWide,
   BellOff,
@@ -39,7 +41,7 @@ import {
 import { Fragment, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import type { CardHero, Tone } from './heroes'
+import type { AppState, CardHero, DeviceKind, Tone } from './heroes'
 
 // How each hero is drawn. The drawings are line work in the muted ink, with the event's own colour (`accent`, its
 // badge's) for the one thing that matters: what was bought, where the click landed, which result was picked. Type
@@ -158,9 +160,12 @@ const Page = ({ children }: { children?: ReactNode }) => (
 
 // An address is one long word to the line breaker, which then cuts it anywhere it runs out of room. Offering a break
 // after each slash and separator wraps it between its parts instead; a part longer than the line still breaks inside.
-const breakable = (text: string) => {
+// A name written in code (`spotlight_hero_source_settings`, an Android package) breaks after its underscores and dots.
+const ADDRESS_BREAKS = /(?<=[/?&])/
+const CODE_BREAKS = /(?<=[_.])/
+const breakable = (text: string, after = ADDRESS_BREAKS) => {
   let offset = 0
-  return text.split(/(?<=[/?&])/).map(part => {
+  return text.split(after).map(part => {
     const at = offset
     offset += part.length
     return (
@@ -172,13 +177,15 @@ const breakable = (text: string) => {
   })
 }
 
-// The page an event happened on, as a browser shows it: the title, then the address bar, host first.
+// The page an event happened on, as a browser shows it: the title, then the address bar, its host in body ink between
+// the quieter scheme and path.
 const PageHero = ({ hero }: Drawn<'page'>) => (
   <div className="flex flex-col gap-2">
     {hero.title && <Title>{hero.title}</Title>}
     {(hero.host || hero.path) && (
       <div className="rounded-md bg-muted/70 px-2 py-1 text-xs">
         <span className="line-clamp-2 [overflow-wrap:anywhere]">
+          {hero.scheme && <span className="text-muted-foreground">{hero.scheme}</span>}
           {hero.host && <span className="text-foreground">{hero.host}</span>}
           {hero.path && <span className="text-muted-foreground">{breakable(hero.path)}</span>}
         </span>
@@ -187,21 +194,102 @@ const PageHero = ({ hero }: Drawn<'page'>) => (
   </div>
 )
 
-const PhoneOutline = ({ accent }: { accent: string }) => (
-  <svg {...svgProps(26, 44)}>
-    <rect x={0.5} y={0.5} width={25} height={43} rx={5} {...OUTLINE} />
-    <rect x={10} y={3} width={6} height={1.5} rx={0.75} {...SKELETON} />
-    <rect x={3.5} y={7.5} width={19} height={6} rx={1.5} style={{ fill: accent }} fillOpacity={0.3} />
-    {[14, 17, 11, 15].map((width, i) => (
-      <rect key={width} x={3.5} y={17 + i * 4.5} width={width} height={2} rx={1} {...SKELETON} />
+// The part of a device's outline the app draws in.
+type Area = { x: number; y: number; w: number; h: number }
+
+// Each device the app SDKs name, at the size of the other drawings, and where its screen is.
+const DEVICES: Record<DeviceKind, { width: number; height: number; screen: Area; body: ReactNode }> = {
+  phone: {
+    width: 26,
+    height: 44,
+    screen: { x: 3.5, y: 6.5, w: 19, h: 31 },
+    body: (
+      <>
+        <rect x={0.5} y={0.5} width={25} height={43} rx={5} {...OUTLINE} />
+        <rect x={10} y={3} width={6} height={1.5} rx={0.75} {...SKELETON} />
+        <rect x={9} y={39.5} width={8} height={1.5} rx={0.75} {...SKELETON} />
+      </>
+    ),
+  },
+  tv: {
+    width: 54,
+    height: 38,
+    screen: { x: 3, y: 3, w: 48, h: 26 },
+    body: (
+      <>
+        <rect x={0.5} y={0.5} width={53} height={31} rx={2} {...OUTLINE} />
+        <path d="M13 32l-3 5.5M41 32l3 5.5" {...OUTLINE} strokeLinecap="round" />
+      </>
+    ),
+  },
+  desktop: {
+    width: 56,
+    height: 36,
+    screen: { x: 9, y: 3, w: 38, h: 24.5 },
+    body: (
+      <>
+        <rect x={6.5} y={0.5} width={43} height={29} rx={2.5} {...OUTLINE} />
+        <path d="M.5 30.5h55v1.5a2 2 0 0 1-2 2h-51a2 2 0 0 1-2-2Z" {...OUTLINE} />
+        <rect x={24} y={30.5} width={8} height={1.2} rx={0.6} {...SKELETON} />
+      </>
+    ),
+  },
+  screen: {
+    width: 44,
+    height: 32,
+    screen: { x: 3, y: 3, w: 38, h: 26 },
+    body: <rect x={0.5} y={0.5} width={43} height={31} rx={3.5} {...OUTLINE} />,
+  },
+}
+
+// What was on a device's screen, drawn into its area.
+type Content = (a: Area, accent: string) => ReactNode
+
+// A screen of the app: its bar in the event's colour, then lines of content.
+const appScreen: Content = (a, accent) => (
+  <>
+    <rect x={a.x} y={a.y} width={a.w} height={a.h * 0.22} rx={1.5} style={{ fill: accent }} fillOpacity={0.3} />
+    {[0.74, 0.9, 0.58].map((width, i) => (
+      <rect
+        key={width}
+        x={a.x}
+        y={a.y + a.h * (0.36 + i * 0.2)}
+        width={a.w * width}
+        height={Math.max(1.6, a.h * 0.07)}
+        rx={0.8}
+        {...SKELETON}
+      />
     ))}
-    <rect x={9} y={39.5} width={8} height={1.5} rx={0.75} {...SKELETON} />
-  </svg>
+  </>
 )
 
+// A device the app ran on, with what was on its screen, and a mark on its corner for where the app went.
+const DeviceDrawing = ({
+  device,
+  accent,
+  content,
+  mark,
+}: {
+  device: DeviceKind
+  accent: string
+  content: Content
+  mark?: LucideIcon
+}) => {
+  const { width, height, screen, body } = DEVICES[device]
+  return (
+    <span className="relative flex shrink-0">
+      <svg {...svgProps(width, height)}>
+        {body}
+        {content(screen, accent)}
+      </svg>
+      {mark && <Mark icon={mark} color={accent} />}
+    </span>
+  )
+}
+
 const ScreenHero = ({ hero, accent }: Drawn<'screen'>) => (
-  <Beside glyph={<PhoneOutline accent={accent} />}>
-    <Title>{hero.name}</Title>
+  <Beside glyph={<DeviceDrawing device={hero.device} accent={accent} content={appScreen} />}>
+    <Title>{breakable(hero.name, CODE_BREAKS)}</Title>
     {hero.detail && <Code>{hero.detail}</Code>}
   </Beside>
 )
@@ -999,6 +1087,150 @@ const FeedbackHero = ({ hero }: Drawn<'feedback'>) => (
 )
 
 // ── Apps and billing ────────────────────────────────────────────────────────
+
+const center = (a: Area) => ({ cx: a.x + a.w / 2, cy: a.y + a.h / 2 })
+
+// What an app's screen shows in each state its lifecycle events name.
+const STATE_CONTENT: Record<AppState, Content> = {
+  // Launching: the screen lit in the app's colour, its icon in the middle.
+  open: (a, accent) => {
+    const { cx, cy } = center(a)
+    const size = Math.min(a.w, a.h) * 0.4
+    const top = cy - size / 2 - a.h * 0.07
+    return (
+      <>
+        <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={1.5} style={{ fill: tint(accent, 16) }} />
+        <rect
+          x={cx - size / 2}
+          y={top}
+          width={size}
+          height={size}
+          rx={size * 0.28}
+          style={{ fill: accent }}
+          fillOpacity={0.6}
+        />
+        <rect x={cx - size * 0.6} y={top + size + 2} width={size * 1.2} height={1.6} rx={0.8} {...SKELETON} />
+      </>
+    )
+  },
+  // Switched off: the glass dark, a last line of light across it. On a dark card the muted ink would light the glass up,
+  // so there it takes the page's own ground, which sits below the card in every dark theme.
+  close: (a, accent) => {
+    const { cx, cy } = center(a)
+    return (
+      <>
+        <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={1.5} className="fill-current/30 dark:fill-background" />
+        <rect
+          x={cx - a.w * 0.22}
+          y={cy - 0.6}
+          width={a.w * 0.44}
+          height={1.2}
+          rx={0.6}
+          style={{ fill: accent }}
+          fillOpacity={0.85}
+        />
+      </>
+    )
+  },
+  // Out of sight: the device's other apps in front, this one shrunk to a card at the bottom.
+  background: (a, accent) => {
+    const tile = Math.min(a.w / 6, a.h / 4.4)
+    const gap = tile * 0.55
+    const cols = Math.max(2, Math.floor((a.w + gap) / (tile + gap)) - 1)
+    const left = a.x + (a.w - (cols * tile + (cols - 1) * gap)) / 2
+    const card = { w: a.w * 0.44, h: a.h * 0.3 }
+    return (
+      <>
+        {[0, 1].flatMap(row =>
+          Array.from({ length: cols }, (_, col) => (
+            <rect
+              key={`${row}-${col}`}
+              x={left + col * (tile + gap)}
+              y={a.y + 1.5 + row * (tile + gap)}
+              width={tile}
+              height={tile}
+              rx={tile * 0.28}
+              {...SKELETON}
+            />
+          )),
+        )}
+        <rect
+          x={a.x + (a.w - card.w) / 2}
+          y={a.y + a.h - card.h - 1}
+          width={card.w}
+          height={card.h}
+          rx={1.5}
+          style={{ fill: tint(accent, 24), stroke: accent }}
+          strokeOpacity={0.6}
+        />
+      </>
+    )
+  },
+  // Back in front: the app filling the screen again.
+  foreground: (a, accent) => (
+    <>
+      <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={1.5} style={{ fill: tint(accent, 10) }} />
+      {appScreen(a, accent)}
+    </>
+  ),
+}
+
+// Leaving and coming back look alike on the screen; the mark says which way the app went.
+const STATE_MARK: Partial<Record<AppState, LucideIcon>> = { background: ArrowDown, foreground: ArrowUp }
+
+// An app's version, then its build: "2.4.0 · build 112".
+const buildLine = (version?: string, build?: string) => [version, build && `build ${build}`].filter(Boolean).join(' · ')
+
+const AppStateHero = ({ hero, accent }: Drawn<'app-state'>) => {
+  // An app that sends no name is "the app" inside a sentence, and "The app" at its start.
+  const app = hero.name ?? 'the app'
+  const leading = hero.name ?? 'The app'
+  const title = {
+    open: `Opened ${app}`,
+    close: `Closed ${app}`,
+    background: `${leading} went to the background`,
+    foreground: `${leading} came back`,
+  }[hero.state]
+  const line = buildLine(hero.version, hero.build)
+  return (
+    <Beside
+      glyph={
+        <DeviceDrawing
+          device={hero.device}
+          accent={accent}
+          content={STATE_CONTENT[hero.state]}
+          mark={STATE_MARK[hero.state]}
+        />
+      }
+    >
+      <Title>{title}</Title>
+      {line && <Note className="tabular-nums">{line}</Note>}
+    </Beside>
+  )
+}
+
+// A plain screen names no device.
+const DEVICE_WORDS: Partial<Record<DeviceKind, string>> = { phone: 'phone', tv: 'TV', desktop: 'computer' }
+
+// What an app event came from, as the page is for a web one: the app's name, its package in the bar a page's address
+// takes, then its build and the device it ran on.
+const AppHero = ({ hero }: Drawn<'app'>) => {
+  const device = [hero.maker, DEVICE_WORDS[hero.device]].filter(Boolean).join(' ')
+  const line = [buildLine(hero.version, hero.build), device].filter(Boolean).join(' · ')
+  return (
+    <div className="flex flex-col gap-2">
+      {hero.name && <Title>{hero.name}</Title>}
+      {hero.id && (
+        <div className="rounded-md bg-muted/70 px-2 py-1 text-xs">
+          <span className="line-clamp-2 font-mono text-foreground [overflow-wrap:anywhere]">
+            {breakable(hero.id, CODE_BREAKS)}
+          </span>
+        </div>
+      )}
+      {line && <Note className="tabular-nums">{line}</Note>}
+    </div>
+  )
+}
 
 const ReleaseHero = ({ hero, accent }: Drawn<'release'>) => (
   <Beside glyph={<IconTile icon={hero.previous ? RefreshCw : Download} color={accent} />}>
@@ -1899,6 +2131,10 @@ export const Hero = ({ hero, accent }: { hero: CardHero; accent: string }) => {
       return <PageHero hero={hero} accent={accent} />
     case 'screen':
       return <ScreenHero hero={hero} accent={accent} />
+    case 'app-state':
+      return <AppStateHero hero={hero} accent={accent} />
+    case 'app':
+      return <AppHero hero={hero} accent={accent} />
     case 'product':
       return <ProductHero hero={hero} accent={accent} />
     case 'cart-line':

@@ -1,6 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
-import { platformOf } from '@/lib/auto-properties'
+import { declaredDeviceOf, platformOf } from '@/lib/auto-properties'
 import { resolveAvatarUrl } from '@/lib/avatar-traits'
 import { resolveTraitEmail, resolveTraitName } from '@/lib/identity-traits'
 import { structFirst, structGet } from '@/lib/struct'
@@ -139,14 +139,14 @@ export const pageLinkUrl = (url: string | undefined) => {
 // here would claim the bucket for 'server' and 'fuchsia' too, which name no device class.
 const MOBILE_PLATFORMS = new Set(['android', 'ios'])
 
-// Three rungs, because no single key covers the family. $deviceType is the Flutter SDK's own answer
-// and the only TV signal anywhere in the stack (Android leanback). $platform catches the React Native
+// Three rungs, because no single key covers the family. $deviceType is the app SDKs' own answer, read
+// as the event cards read it, and the only TV signal anywhere in the stack (Android leanback). $platform catches the React Native
 // SDK, which sends no $deviceType at all. $mobile is last and web-only: navigator.userAgentData, or
 // the backend's UA parse, which on a native app reads the HTTP client and always says false, so
 // reaching it from a native event is what put every Flutter and RN phone in desktop.
 export const resolveDeviceType = (auto: JsonObject | undefined): VisitorDeviceType => {
-  const declared = structGet(auto, '$deviceType')?.trim().toLowerCase()
-  if (declared === 'mobile' || declared === 'desktop' || declared === 'tv') return declared
+  const declared = declaredDeviceOf(auto)
+  if (declared) return declared
   if (MOBILE_PLATFORMS.has(platformOf(auto)?.trim().toLowerCase() ?? '')) return 'mobile'
   return structGet(auto, '$mobile') === 'true' ? 'mobile' : 'desktop'
 }
@@ -167,11 +167,11 @@ export const liveTimeRange = (windowMs = LIVE_WINDOW_MS, now = new Date()) => ({
 // their latest event of any kind. These helpers turn an event into display text
 // and roll the live set up into the dimensions the filter bar offers.
 
-// Each snake_case key is followed by its camelCase spelling, which the SDKs send.
-const AMOUNT_KEYS = ['amount', 'value', 'revenue', 'total', 'price', 'order_value', 'orderValue']
-const SEARCH_KEYS = ['query', 'q', 'term', 'search_term', 'searchTerm', 'keyword']
-const NAME_KEYS = ['name', 'title', 'product_name', 'productName', 'product', 'label', 'plan', 'plan_name', 'planName']
-const CURRENCY_KEYS = ['currency', '$currency', 'currency_code', 'currencyCode']
+// Each camelCase key, which the SDKs send, comes before its snake_case spelling, so it wins where both arrive.
+const AMOUNT_KEYS = ['amount', 'value', 'revenue', 'total', 'price', 'orderValue', 'order_value']
+const SEARCH_KEYS = ['query', 'q', 'term', 'searchTerm', 'search_term', 'keyword']
+const NAME_KEYS = ['name', 'title', 'productName', 'product_name', 'product', 'label', 'plan', 'planName', 'plan_name']
+const CURRENCY_KEYS = ['currency', '$currency', 'currencyCode', 'currency_code']
 
 /** Latest-event headline: the most useful secondary text for a given event kind. */
 export const describeEvent = (event: ActivityEvent): { kind: string; detail: string } => {

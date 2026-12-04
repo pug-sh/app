@@ -1,5 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { protoCamelCase } from '@bufbuild/protobuf/reflect'
+import { declaredDeviceOf, platformOf } from '@/lib/auto-properties'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { resolveKind } from '@/lib/event-aliases'
 import { structGet, structToEntries } from '@/lib/struct'
@@ -14,14 +15,28 @@ import { withProtoNames } from '@/lib/well-known-events'
 type Spot = { left: number; top: number; aspect: number }
 
 export type Tone = 'neutral' | 'caution' | 'negative'
+// The device an app's drawings are framed in. A plain screen is for an event that doesn't say which.
+export type DeviceKind = 'phone' | 'tv' | 'desktop' | 'screen'
+export type AppState = 'open' | 'close' | 'background' | 'foreground'
 type MediaAction = 'start' | 'play' | 'pause' | 'seek' | 'end'
 type MessageAction = 'sent' | 'received' | 'failed' | 'read' | 'deleted' | 'edited' | 'pinned' | 'unpinned'
 type MessageShape = 'text' | 'image' | 'video' | 'audio' | 'file' | 'system'
 type ConversationAction = 'created' | 'joined' | 'left' | 'deleted' | 'archived' | 'unarchived'
 
 export type CardHero =
-  | { type: 'page'; title?: string; host?: string; path?: string }
-  | { type: 'screen'; name: string; detail?: string }
+  | { type: 'page'; title?: string; scheme?: string; host?: string; path?: string }
+  | { type: 'screen'; name: string; detail?: string; device: DeviceKind }
+  | { type: 'app-state'; state: AppState; device: DeviceKind; name?: string; version?: string; build?: string }
+  // `id` is the app's package, and `maker` the device's manufacturer.
+  | {
+      type: 'app'
+      device: DeviceKind
+      name?: string
+      id?: string
+      version?: string
+      build?: string
+      maker?: string
+    }
   | { type: 'product'; name?: string; id?: string; price?: string; detail?: string; saved?: 'added' | 'removed' }
   | {
       type: 'cart-line'
@@ -161,32 +176,39 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n))
 const formatNumber = (n: number) => n.toLocaleString('en-US')
 
 // Reads an event's properties for a hero by their proto names, whichever spelling they came under, and notes each one
-// drawn under the key it came with, so the card's rows can leave it out.
+// drawn under the keys it came with, so the card's rows can leave it out.
 const reader = (kind: string, customProperties: JsonObject | undefined) => {
   const { props, sentKey } = withProtoNames(kind, customProperties)
   const values = new Map(structToEntries(props))
+  const sent = new Set(structToEntries(customProperties).map(([key]) => key))
   // A drawing can read a key its kind's schema lacks, such as a purchase's `product_name`. A customer on a camelCase
-  // SDK sends that one camelCased too, by the rule that names every field's JSON spelling.
-  const fields = { get: (key: string) => values.get(key) ?? values.get(protoCamelCase(key)) }
-  const keyOf = (key: string) => (values.has(key) ? sentKey(key) : protoCamelCase(key))
+  // SDK sends that one camelCased too, by the rule that names every field's JSON spelling, and where both spellings
+  // arrive the camelCase one wins, as it does for a schema's own fields.
+  const fields = { get: (key: string) => values.get(protoCamelCase(key)) ?? values.get(key) }
   const keys: string[] = []
+  // Both spellings of a drawn field are the one property, so neither stays a row.
+  const note = (key: string) => {
+    for (const spelling of new Set([sentKey(key), protoCamelCase(key), key])) {
+      if (sent.has(spelling)) keys.push(spelling)
+    }
+  }
   const take = (key: string) => {
     const value = fields.get(key)
     if (!value) return undefined
-    keys.push(keyOf(key))
+    note(key)
     return value
   }
   // A number is drawn only when it is one; anything else stays a row.
   const takeNumber = (key: string) => {
     const n = numberOf(fields.get(key))
-    if (n !== undefined) keys.push(keyOf(key))
+    if (n !== undefined) note(key)
     return n
   }
   const peekNumber = (key: string) => numberOf(fields.get(key))
   // A count or a position: a whole number from zero, as the schemas validate them.
   const takeCount = (key: string) => {
     const n = indexOf(numberOf(fields.get(key)))
-    if (n !== undefined) keys.push(keyOf(key))
+    if (n !== undefined) note(key)
     return n
   }
   return { fields, keys, take, takeNumber, peekNumber, takeCount }
@@ -275,15 +297,37 @@ const brandLine = (r: Reader) => {
 
 // ── Pages and screens ───────────────────────────────────────────────────────
 
-// A card this narrow has no room for the scheme, or for the slash after a bare host.
-export const shortUrl = (url: string) => url.replace(/^[a-z][a-z\d+.-]*:\/\//i, '').replace(/^([^/?#]*)\/$/, '$1')
+// A scheme and its slashes. A bare colon is no scheme: a screen can be called `Settings: Privacy`.
+const SCHEME = /^[a-z][a-z\d+.-]*:\/\//i
 
-// The host leads an address bar; the rest of the address follows it, quieter.
+// An address's scheme, and the rest of it without the slash after a bare host. An app's root route (`/`) has no host,
+// so its slash stays.
+const schemeAndRest = (url: string) => {
+  const scheme = url.match(SCHEME)?.[0] ?? ''
+  return { scheme, rest: url.slice(scheme.length).replace(/^([^/?#]+)\/$/, '$1') }
+}
+
+// An address as a card shows it, scheme and all: the scheme is what tells a web page from a deep link (`pugtv://`).
+export const cardUrl = (url: string) => {
+  const { scheme, rest } = schemeAndRest(url)
+  return scheme + rest
+}
+
+// A page's address names its scheme, as the browser SDK's `window.location.href` always does: a web app in a shell
+// has its own (`capacitor://`, `file://`, `tauri://`). The app SDKs send the screen an app is on as `$url` too
+// (Android its name, Flutter its route), and that names none.
+export const isAddress = (url: string) => SCHEME.test(url)
+
+// The host leads an address bar; its scheme comes before it and the rest of the address after it, both quieter.
 const splitUrl = (url: string) => {
-  const short = shortUrl(url)
-  const cut = short.search(/[/?#]/)
-  if (cut === -1) return { host: short }
-  return { host: short.slice(0, cut) || undefined, path: short.slice(cut) }
+  const { scheme, rest } = schemeAndRest(url)
+  const cut = rest.search(/[/?#]/)
+  const host = cut === -1 ? rest : rest.slice(0, cut)
+  return {
+    ...(scheme ? { scheme } : {}),
+    ...(host ? { host } : {}),
+    ...(cut === -1 ? {} : { path: rest.slice(cut) }),
+  }
 }
 
 export const pageHero = (autoProperties: JsonObject | undefined) => {
@@ -293,10 +337,24 @@ export const pageHero = (autoProperties: JsonObject | undefined) => {
   return { type: 'page' as const, title: title || undefined, ...(url ? splitUrl(url) : {}) }
 }
 
-const screenHero = (r: Reader) => {
+const DESKTOP_PLATFORMS = new Set(['macos', 'windows', 'linux'])
+
+// The device an app ran on: the one its SDK declared, else the one its platform implies. Android alone implies none,
+// since it runs TVs as well as phones: React Native never declares one, nor Flutter before 0.0.4.
+export const deviceKindOf = (autoProperties: JsonObject | undefined): DeviceKind => {
+  const declared = declaredDeviceOf(autoProperties)
+  if (declared === 'mobile') return 'phone'
+  if (declared) return declared
+  const platform = platformOf(autoProperties)?.trim().toLowerCase() ?? ''
+  if (DESKTOP_PLATFORMS.has(platform)) return 'desktop'
+  if (platform === 'ios') return 'phone'
+  return 'screen'
+}
+
+const screenHero = (r: Reader, autoProperties: JsonObject | undefined) => {
   const name = r.take('screen_name')
   if (!name) return undefined
-  return { type: 'screen' as const, name, detail: r.take('screen_class') }
+  return { type: 'screen' as const, name, detail: r.take('screen_class'), device: deviceKindOf(autoProperties) }
 }
 
 // ── Shopping ────────────────────────────────────────────────────────────────
@@ -641,6 +699,53 @@ const feedbackHero = (r: Reader) => {
 }
 
 // ── Apps and billing ────────────────────────────────────────────────────────
+
+// The app an event came from, as its System properties name it, noting each one read under its key so the card's rows
+// can leave it out. A device drawn from the platform leaves that on the row, so only a declared one is noted.
+const appReader = (autoProperties: JsonObject | undefined) => {
+  const keys: string[] = []
+  const take = (key: string) => {
+    const value = structGet(autoProperties, key)?.trim()
+    if (!value) return undefined
+    keys.push(key)
+    return value
+  }
+  const app = {
+    device: deviceKindOf(autoProperties),
+    name: take('$appName'),
+    // The seed's mobile sessions spell it the old way.
+    version: take('$appVersion') ?? take('$app_version'),
+    build: take('$appBuild'),
+  }
+  if (declaredDeviceOf(autoProperties)) keys.push('$deviceType')
+  return { app, keys, take }
+}
+
+// The kinds an app's lifecycle sends, under any spelling `resolveKind` folds.
+const APP_STATES = new Map<string, AppState>([
+  ['app_open', 'open'],
+  ['app_close', 'close'],
+  ['app_backgrounded', 'background'],
+  ['app_foregrounded', 'foreground'],
+])
+
+export const appStateOf = (kind: string) => APP_STATES.get(resolveKind(kind))
+
+// A lifecycle event is about the app itself, which only its System properties name: the drawing shows its name,
+// version, build and device.
+export const appStateHero = (state: AppState, autoProperties: JsonObject | undefined) => {
+  const { app, keys } = appReader(autoProperties)
+  return { hero: { type: 'app-state' as const, state, ...app }, keys }
+}
+
+// What an app event came from, as the page is for a web one: the app, its package, its build and the device it ran on.
+// An app known only by its version has nothing to lead with.
+export const appHero = (autoProperties: JsonObject | undefined) => {
+  const { app, keys, take } = appReader(autoProperties)
+  const id = take('$appPackage')
+  if (!app.name && !id) return undefined
+  return { hero: { type: 'app' as const, ...app, id, maker: take('$deviceManufacturer') }, keys }
+}
 
 const STORES = new Map([
   ['app_store', 'App Store'],
@@ -1017,9 +1122,11 @@ const featureHero = (r: Reader) => {
 // ── Properties card ─────────────────────────────────────────────────────────
 
 const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined): CardHero | undefined => {
+  const state = appStateOf(kind)
+  if (state) return appStateHero(state, autoProperties).hero
   switch (kind) {
     case 'screen_view':
-      return screenHero(r)
+      return screenHero(r, autoProperties)
     case 'product_viewed':
       return productHero(r)
     case 'wishlist_added':
