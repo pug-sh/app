@@ -585,12 +585,24 @@ Text updates are out of its reach. React writes changed text into the original n
 
 ### Turnstile
 
-`RequestMagicLink` and `SignInWithEmail` carry a Cloudflare Turnstile token when `GetAuthConfig` returns a `turnstileSiteKey`. Without a key nothing changes: no script, no widget, an empty token. `auth/turnstile.ts` loads the API and `auth/use-turnstile.ts` drives the one widget on the sign-in form.
+`RequestMagicLink` and `SignInWithEmail` carry a Cloudflare Turnstile token when `GetAuthConfig` returns a `turnstileSiteKey`. Without a key nothing changes: no script, no widget, an empty token. `auth/turnstile.ts` loads the API and `auth/use-turnstile.ts` drives the one widget on the sign-in page.
 
 - **`api.js` loads from `challenges.cloudflare.com`, never from a bundled or self-hosted copy.** Cloudflare breaks a proxied or cached one. It loads only on the sign-in page and only with a key, so a deployment with the check off never contacts Cloudflare. A Content-Security-Policy added later must allow that origin for scripts and frames.
 - **With a key, `take()` never lets a request go out without a token.** It waits for one that isn't ready. It resets the widget as it hands one out, because a token works once and a wrong password spends it too. It returns `null` when the widget errors or can't load.
 - **The refusals are mapped on the code, like OAuth's, but only on an error that carries a detail.** On these two RPCs only the check answers `PermissionDenied` (`TURNSTILE_FAILED`) or `Unavailable` (`TURNSTILE_UNAVAILABLE`), but Connect turns a proxy's bare 403 or 429/502/503/504 into the same codes. The server's own refusal always carries an `ErrorInfo` detail, and a status-derived error never does. A `PermissionDenied` fetches the config again. That covers a page opened before the keys were set or rotated, and a failed first fetch.
 - **The widget is `interaction-only`**, an empty box until Cloudflare wants a click, and an empty box adds no gap to the form's `space-y` stack. Cloudflare's test site keys work on localhost with the dummy secrets in the backend's `.env.example`, since a real secret refuses their tokens: `1x00000000000000000000AA` always passes, `3x00000000000000000000FF` forces the click.
+
+### Saved accounts
+
+The sign-in page leads with the accounts that signed in on this browser, one row each, as Cloudflare's does: the newest marked Last used, a click to sign in again, an × to forget it. `auth/saved-accounts.ts` keeps them (at most 5, in localStorage) and `auth/saved-account-rows.tsx` draws them.
+
+- **Two keys, because a sign-in doesn't know its email.** `pug:session-sign-in` records how this session was made and for which customer; `pug:saved-accounts` holds the rows. Only GetMe returns the address, so `fetchMeAtom` saves the row once a GetMe for that customer lands. Sign-out and a refused refresh drop the record and keep the row.
+- **The sign-in atoms start their own GetMe.** The account menu isn't mounted on a phone and analytics may be off, so nothing else is sure to ask. It sets `loading` first, which makes it the menu's request rather than a second one.
+- **The write atoms read storage fresh.** Nothing keeps the stored atoms mounted while someone is signed in, and another tab may have saved an account since. A refused write (a full quota) never fails a sign-in; the row just isn't saved.
+- **An invite keeps a saved method.** It arrives as an email link whatever the account normally uses, so it moves a saved row to the top without switching it to links, which would mail a Google account on every later click.
+- **A row does what typing its address would.** A provider row goes straight to its provider with the address as `login_hint` and no `domain`, so a gmail.com address never gets Google's `hd`. An SSO row finds its connection again through DiscoverSignIn, and takes the email path when it's gone. An email-link row runs Continue, with its discovery, Turnstile and every refusal. A password row opens the form with the address set and the password focused. A provider the config no longer lists, or a config that didn't load, opens the form with the address and sends nothing.
+- **The saved view carries `data-pug-no-capture`**, since it sits outside `<main>` and every row names an address.
+- **The demo is never saved.** It signs everyone in as one shared viewer, and its sign-in drops any earlier record.
 
 ### MCP connections
 

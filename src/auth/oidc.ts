@@ -50,6 +50,14 @@ const clientFor = (provider: AuthProviderConfig) => new OidcClient(settingsFor(p
 
 export class UnsafeProviderError extends Error {}
 
+// What a sign-in control says when startOIDCSignIn throws.
+export const oidcStartError = (provider: AuthProviderConfig, error: unknown) => {
+  if (error instanceof UnsafeProviderError) {
+    return `${provider.displayName} isn't set up correctly, so sign-in can't start. Ask your administrator.`
+  }
+  return `${provider.displayName} sign-in could not be started. Try again.`
+}
+
 // The issuer's host controls this URL, and a javascript: one would run here. Read through the
 // manager's cache, so signinRedirect navigates to exactly the value checked.
 const assertSafeAuthorizationEndpoint = async (manager: UserManager) => {

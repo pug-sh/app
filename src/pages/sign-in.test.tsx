@@ -32,6 +32,8 @@ const signIn = vi.hoisted(() => vi.fn())
 const reloadConfig = vi.hoisted(() => vi.fn(async () => state.reloadedConfig))
 const discover = vi.hoisted(() => vi.fn(async () => state.discovery))
 const renderedButton = vi.hoisted(() => vi.fn())
+const startOIDC = vi.hoisted(() => vi.fn(async () => {}))
+const trackFeature = vi.hoisted(() => vi.fn())
 
 vi.mock('@/auth/auth.atoms', async () => {
   const { atom } = await import('jotai')
@@ -93,6 +95,16 @@ vi.mock('@/auth/oidc-sign-in-button', () => ({
       </button>
     )
   },
+}))
+
+vi.mock('@/auth/oidc', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/auth/oidc')>()),
+  startOIDCSignIn: startOIDC,
+}))
+
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackFeature,
 }))
 
 const SignIn = (await import('./sign-in')).default
@@ -498,5 +510,180 @@ describe('Turnstile', () => {
       ),
     ).toBeTruthy()
     expect(send).not.toHaveBeenCalled()
+  })
+})
+
+describe('saved accounts', () => {
+  const ana = { customerId: 'c1', email: 'ana@acme.com', method: 'oidc', providerId: 'google', usedAt: 5 }
+  const bo = { customerId: 'c2', email: 'bo@acme.com', method: 'magic_link', usedAt: 4 }
+  const cy = { customerId: 'c3', email: 'cy@acme.com', method: 'oidc', connectionId: acmeSSO.connectionId, usedAt: 3 }
+  const ed = { customerId: 'c5', email: 'ed@acme.com', method: 'password', usedAt: 1 }
+  const save = (...accounts: object[]) => localStorage.setItem('pug:saved-accounts', JSON.stringify(accounts))
+  const row = (email: string) => screen.findByRole('button', { name: new RegExp(`^Continue as ${email}`) })
+  const emailField = () => screen.getByLabelText('Email') as HTMLInputElement
+
+  beforeEach(() => {
+    state.providers = [google]
+    state.discovery = null
+    state.linkResult = { ok: true }
+    startOIDC.mockReset()
+    requestMagicLink.mockReset()
+    discover.mockClear()
+    trackFeature.mockReset()
+  })
+
+  it('shows the form when nothing is saved', () => {
+    renderSignIn()
+    expect(emailField()).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Sign in with another account' })).toBeNull()
+  })
+
+  it('leads with saved accounts, outside click capture', async () => {
+    save(ana, bo)
+    renderSignIn()
+    expect((await row('ana@acme.com')).closest('[data-pug-no-capture]')).not.toBeNull()
+    expect(screen.queryByLabelText('Email')).toBeNull()
+  })
+
+  it('takes a provider row straight to its provider, with the address as the hint', async () => {
+    save(ana)
+    renderSignIn()
+    fireEvent.click(await row('ana@acme.com'))
+    await waitFor(() => expect(startOIDC).toHaveBeenCalledWith(google, { loginHint: 'ana@acme.com' }))
+    expect(trackFeature).toHaveBeenCalledWith({
+      featureId: 'saved_account_sign_in',
+      featureName: 'Sign in with a saved account',
+    })
+  })
+
+  it("says so when a provider row can't start, and frees the row", async () => {
+    startOIDC.mockRejectedValueOnce(new Error('metadata fetch failed'))
+    save(ana)
+    renderSignIn()
+    fireEvent.click(await row('ana@acme.com'))
+    await screen.findByText('Google sign-in could not be started. Try again.')
+    expect(((await row('ana@acme.com')) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it.each([
+    [
+      'removed',
+      () => {
+        state.providers = []
+      },
+    ],
+    [
+      'not loaded',
+      () => {
+        state.providers = null
+      },
+    ],
+  ])('opens the form with the address when its provider is %s', async (_why, arrange) => {
+    arrange()
+    save(ana)
+    renderSignIn()
+    fireEvent.click(await row('ana@acme.com'))
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('ana@acme.com')
+    expect(startOIDC).not.toHaveBeenCalled()
+    expect(discover).not.toHaveBeenCalled()
+    expect(requestMagicLink).not.toHaveBeenCalled()
+  })
+
+  it('takes an SSO row to its connection', async () => {
+    state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
+    save(cy)
+    renderSignIn()
+    fireEvent.click(await row('cy@acme.com'))
+    await waitFor(() =>
+      expect(startOIDC).toHaveBeenCalledWith(acmeSSO, { loginHint: 'cy@acme.com', domain: 'acme.com' }),
+    )
+  })
+
+  it('sends the link for an SSO row whose connection is gone', async () => {
+    state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [] })
+    save(cy)
+    renderSignIn()
+    fireEvent.click(await row('cy@acme.com'))
+    await screen.findByText('Check your inbox')
+    expect(requestMagicLink).toHaveBeenCalledWith({ email: 'cy@acme.com', turnstileToken: '' })
+  })
+
+  it('waits for verification, then sends one link from an email-link row', async () => {
+    state.siteKey = 'site-key'
+    save(bo)
+    renderSignIn()
+    await waitFor(() => expect(turnstile.params).toBeDefined())
+    fireEvent.click(await row('bo@acme.com'))
+    await waitFor(() => expect(discover).toHaveBeenCalled())
+    expect(requestMagicLink).not.toHaveBeenCalled()
+    act(() => turnstile.params?.callback?.('turnstile-token'))
+    await screen.findByText('Check your inbox')
+    expect(requestMagicLink).toHaveBeenCalledExactlyOnceWith({
+      email: 'bo@acme.com',
+      turnstileToken: 'turnstile-token',
+    })
+  })
+
+  it('shows the SSO step for an email-link row whose domain has a connection, and goes back', async () => {
+    state.discovery = create(DiscoverSignInResponseSchema, { domain: 'acme.com', providers: [acmeSSO] })
+    save(bo)
+    renderSignIn()
+    fireEvent.click(await row('bo@acme.com'))
+    await screen.findByText('acme.com accounts sign in through SSO.')
+    fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
+    await row('bo@acme.com')
+    expect(screen.queryByText('acme.com accounts sign in through SSO.')).toBeNull()
+    // The address the step was for is still in the field, so only clearing the step keeps it off the form.
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with another account' }))
+    expect(emailField().value).toBe('bo@acme.com')
+    expect(screen.queryByText('acme.com accounts sign in through SSO.')).toBeNull()
+  })
+
+  it('opens the password form with the address filled and the cursor in the password field', async () => {
+    save(ed)
+    renderSignIn()
+    fireEvent.click(await row('ed@acme.com'))
+    const password = await screen.findByLabelText('Password')
+    expect(emailField().value).toBe('ed@acme.com')
+    await waitFor(() => expect(document.activeElement).toBe(password))
+  })
+
+  it('forgets an account, and shows the form when the last one goes', async () => {
+    save(ana, bo)
+    renderSignIn()
+    fireEvent.click(await screen.findByRole('button', { name: 'Forget ana@acme.com' }))
+    expect((await row('bo@acme.com')).getAttribute('aria-label')).toBe(
+      'Continue as bo@acme.com with an email link, last used',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Forget bo@acme.com' }))
+    await screen.findByLabelText('Email')
+  })
+
+  it('switches between the saved accounts and the form', async () => {
+    save(ana)
+    renderSignIn()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with another account' }))
+    expect(emailField()).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Use a saved account' }))
+    await row('ana@acme.com')
+  })
+
+  it('asks for another address from the inbox', async () => {
+    save(bo)
+    renderSignIn()
+    fireEvent.click(await row('bo@acme.com'))
+    await screen.findByText('Check your inbox')
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }))
+    expect(await screen.findByLabelText('Email')).toBeTruthy()
+  })
+
+  it('asks for another address from the SSO-required screen', async () => {
+    state.linkResult = { ok: false, error: 'acme.com accounts sign in through SSO.', ssoRequired: acmeRequiresSSO }
+    save(bo)
+    renderSignIn()
+    fireEvent.click(await row('bo@acme.com'))
+    await screen.findByText('Passwords and email links are turned off for acme.com.')
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }))
+    expect(await screen.findByLabelText('Email')).toBeTruthy()
   })
 })

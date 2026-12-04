@@ -13,6 +13,7 @@ import { browserTimezone } from '@/lib/timezone'
 import { isDemoEnabled, isDemoSessionAtom } from './demo'
 import { customerIdAtom, jwtAtom, refreshTokenAtom } from './jwt.atoms'
 import { mapOAuthConnectError } from './oauth'
+import { rememberSignedInAccountAtom, sessionSignInAtom } from './saved-accounts'
 import { ssoBlockAtom, ssoRequiredOf } from './sso-required'
 
 // Result shape shared by every auth write atom: `error` is present iff the call failed.
@@ -78,7 +79,7 @@ export const signInAtom = atom(
     const authRPC = get(authRPCAtom)
     try {
       const resp = await authRPC.signInWithEmail({ email, password, turnstileToken })
-      set(applySessionAtom, { token: resp.token, refreshToken: resp.refreshToken, method: 'password' })
+      set(applySessionAtom, { token: resp.token, refreshToken: resp.refreshToken, source: { method: 'password' } })
       return { ok: true }
     } catch (error) {
       const refused = ssoRefusal(error) ?? turnstileRefusal(error)
@@ -114,34 +115,6 @@ const clearMe = (set: Setter) => {
   set(meCustomerAtom, undefined)
 }
 
-// How the session was obtained. Threaded in rather than inferred so every path that mints a
-// session has to say which it is: a new one is a type error until it answers.
-export type SignInMethod = 'password' | 'magic_link' | 'oidc' | 'demo'
-
-// Applies a freshly issued session token pair: password sign-in, magic link, OIDC, and the demo
-// all funnel here. The token alone decides identity (the server ignores any caller session). Always
-// clear the me state: email isn't in the JWT and must be refetched for the new identity.
-//
-// An account switch resets the workspace in this same pass: sign-in pages navigate into the app in the
-// same tick, and a workspace left standing sends the new account to the old one's project.
-const applySessionAtom = atom(
-  null,
-  (get, set, { token, refreshToken, method }: { token: string; refreshToken: string; method: SignInMethod }) => {
-    const prior = get(customerIdAtom)
-    set(jwtAtom, token)
-    set(refreshTokenAtom, refreshToken)
-    if (prior && prior !== get(customerIdAtom)) set(resetWorkspaceAtom)
-    clearMe(set)
-    // The demo marker is derived from the method and written in the same pass as the token, so a
-    // real login clears a prior demo's banner and a demo login sets it. Deriving it (rather than
-    // clearing here and letting demoSignInAtom set it true afterwards) removes the window where a
-    // demo JWT is live while this still reads false: analytics identity keys off this flag, and
-    // identifying the shared demo account would fuse every demo visitor into one profile.
-    set(isDemoSessionAtom, method === 'demo')
-    trackEvent('signin', { method })
-  },
-)
-
 // Connect applies no deadline of its own, so without this a hung call parks the status on 'loading'
 // for the life of the page. Surfaces as DeadlineExceeded through the catch below.
 const GET_ME_DEADLINE_MS = 10_000
@@ -173,6 +146,7 @@ export const fetchMeAtom = atom(null, async (get, set) => {
     const me = { customerId: resp.customerId, email: resp.email, emailVerified: resp.emailVerified }
     set(meResultAtom, me)
     set(meStatusRawAtom, 'ready')
+    set(rememberSignedInAccountAtom, me)
     return me
   } catch (err) {
     // Logged whatever the type, unlike the sign-in atoms above: both callers discard the return, so
@@ -184,6 +158,62 @@ export const fetchMeAtom = atom(null, async (get, set) => {
     return null
   }
 })
+
+// How the session was obtained, with what a saved account needs to repeat it. Threaded in rather than
+// inferred so every path that mints a session has to say which it is: a new one is a type error until it
+// answers.
+export type SignInSource =
+  | { method: 'password' }
+  | { method: 'magic_link'; invite: boolean }
+  | { method: 'oidc'; provider: AuthProviderConfig }
+  | { method: 'demo' }
+
+// The provider or connection an OIDC sign-in went through, and whether an email link came by invite.
+const signInFields = (source: Exclude<SignInSource, { method: 'demo' }>) => {
+  if (source.method === 'oidc') {
+    const { connectionId, id } = source.provider
+    return connectionId ? { method: source.method, connectionId } : { method: source.method, providerId: id }
+  }
+  if (source.method === 'magic_link' && source.invite) return { method: source.method, invite: true }
+  return { method: source.method }
+}
+
+// Applies a freshly issued session token pair: password sign-in, magic link, OIDC, and the demo
+// all funnel here. The token alone decides identity (the server ignores any caller session). Always
+// clear the me state: email isn't in the JWT and must be refetched for the new identity.
+//
+// An account switch resets the workspace in this same pass: sign-in pages navigate into the app in the
+// same tick, and a workspace left standing sends the new account to the old one's project.
+//
+// It also records how the session was made, for the saved account fetchMeAtom writes once GetMe answers, and
+// asks for the account itself: the account menu isn't mounted on a phone, where the sidebar is a closed sheet,
+// and the analytics identity sync doesn't ask when analytics is off.
+const applySessionAtom = atom(
+  null,
+  (get, set, { token, refreshToken, source }: { token: string; refreshToken: string; source: SignInSource }) => {
+    const prior = get(customerIdAtom)
+    set(jwtAtom, token)
+    set(refreshTokenAtom, refreshToken)
+    const customerId = get(customerIdAtom)
+    if (prior && prior !== customerId) set(resetWorkspaceAtom)
+    clearMe(set)
+    // The demo marker is derived from the method and written in the same pass as the token, so a
+    // real login clears a prior demo's banner and a demo login sets it. Deriving it (rather than
+    // clearing here and letting demoSignInAtom set it true afterwards) removes the window where a
+    // demo JWT is live while this still reads false: analytics identity keys off this flag, and
+    // identifying the shared demo account would fuse every demo visitor into one profile.
+    set(isDemoSessionAtom, source.method === 'demo')
+    trackEvent('signin', { method: source.method })
+
+    // The demo's shared viewer is never saved, and a token naming no customer can't be matched to a GetMe.
+    if (source.method === 'demo' || !customerId) {
+      set(sessionSignInAtom, null)
+      return
+    }
+    set(sessionSignInAtom, { customerId, ...signInFields(source), at: Date.now() })
+    void set(fetchMeAtom)
+  },
+)
 
 export const requestMagicLinkAtom = atom(
   null,
@@ -226,7 +256,8 @@ export const completeMagicLinkAtom = atom(null, async (get, set, { token }: { to
       timezone: browserTimezone(),
       affiliateReferral: affiliateReferral(),
     })
-    set(applySessionAtom, { token: resp.token, refreshToken: resp.refreshToken, method: 'magic_link' })
+    const source = { method: 'magic_link', invite: resp.joinedOrgIds.length > 0 } as const
+    set(applySessionAtom, { token: resp.token, refreshToken: resp.refreshToken, source })
     set(openJoinedOrgsAtom, resp.joinedOrgIds)
     return { ok: true }
   } catch (error) {
@@ -278,7 +309,11 @@ export const completeOIDCAtom = atom(
         inviteToken,
         affiliateReferral: affiliateReferral(),
       })
-      set(applySessionAtom, { token: resp.token, refreshToken: resp.refreshToken, method: 'oidc' })
+      set(applySessionAtom, {
+        token: resp.token,
+        refreshToken: resp.refreshToken,
+        source: { method: 'oidc', provider },
+      })
       set(openJoinedOrgsAtom, resp.joinedOrgIds)
       return { ok: true }
     } catch (error) {
@@ -327,7 +362,7 @@ export const demoSignInAtom = atom(null, async (get, set): Promise<AuthResult> =
   try {
     const resp = await authRPC.demoSignIn({})
     // method: 'demo' is what sets isDemoSessionAtom (see applySessionAtom).
-    set(applySessionAtom, { token: resp.token, refreshToken: resp.refreshToken, method: 'demo' })
+    set(applySessionAtom, { token: resp.token, refreshToken: resp.refreshToken, source: { method: 'demo' } })
     return { ok: true }
   } catch (error) {
     // Unavailable is the server's demo switch (PUG_DEMO_ENABLED off, or no demo account), but a proxy's 502/503
@@ -373,6 +408,7 @@ export const signOutAtom = atom(null, async (get, set) => {
   set(refreshTokenAtom, '')
   clearMe(set)
   set(isDemoSessionAtom, false)
+  set(sessionSignInAtom, null)
   set(ssoBlockAtom, null)
   set(resetWorkspaceAtom)
   // Only matters when the next account lands on the SAME org: a shared workspace, which is exactly

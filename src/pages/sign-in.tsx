@@ -5,8 +5,13 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useLocation } from 'wouter'
 import { z } from 'zod'
+import { trackFeature } from '@/analytics/pug'
 import { reportError } from '@/analytics/sentry'
-import { type AuthProviderConfig, AuthProviderType } from '@/api/genproto/public/auth/v1/auth_pb'
+import {
+  type AuthProviderConfig,
+  AuthProviderType,
+  type DiscoverSignInResponse,
+} from '@/api/genproto/public/auth/v1/auth_pb'
 import {
   type AuthResult,
   authConfigAtom,
@@ -17,8 +22,10 @@ import {
   signInAtom,
 } from '@/auth/auth.atoms'
 import { AuthStatus } from '@/auth/auth-status'
-import { providerKey } from '@/auth/oidc'
+import { type OIDCSignInOptions, oidcStartError, providerKey, startOIDCSignIn } from '@/auth/oidc'
 import { OIDCSignInButton } from '@/auth/oidc-sign-in-button'
+import { SavedAccountRows, savedAccountKey } from '@/auth/saved-account-rows'
+import { forgetSavedAccountAtom, type SavedAccount, savedAccountsAtom } from '@/auth/saved-accounts'
 import { ssoBlockAtom } from '@/auth/sso-required'
 import { SSORequiredScreen } from '@/auth/sso-required-screen'
 import { useTurnstile } from '@/auth/use-turnstile'
@@ -76,6 +83,12 @@ const SignIn = () => {
   const [ssoBlock, setSSOBlock] = useAtom(ssoBlockAtom)
   const [ssoStep, setSSOStep] = useState<SSOStep | null>(null)
   const [config, setConfig] = useState(authConfig)
+  const accounts = useAtomValue(savedAccountsAtom)
+  const forget = useSetAtom(forgetSavedAccountAtom)
+  // The saved accounts lead while there are any, until the person asks for the form.
+  const [view, setView] = useState<'saved' | 'form'>('saved')
+  // A saved password row opens the form, and the field it focuses mounts with it.
+  const [focusPassword, setFocusPassword] = useState(false)
 
   const oidcProviders = config?.providers.filter(provider => provider.type === AuthProviderType.OIDC) ?? []
   const siteKey = config?.turnstileSiteKey ?? ''
@@ -95,6 +108,13 @@ const SignIn = () => {
     resolver: zodResolver(authSchema),
     defaultValues: { email: '', password: '' },
   })
+
+  // Runs after the commit that mounted the password field, so setFocus finds it.
+  useEffect(() => {
+    if (!focusPassword) return
+    authForm.setFocus('password')
+    setFocusPassword(false)
+  }, [focusPassword, authForm])
 
   // Derived from the current email, so editing it hides the step.
   const step = mode === 'link' && ssoStep?.email === authForm.watch('email') ? ssoStep : null
@@ -141,14 +161,15 @@ const SignIn = () => {
     }
   }
 
-  // Both email actions only need the email. Validate that field alone so an empty
-  // password (link mode never renders one) can't block the request.
-  const withEmail = async (action: (email: string) => Promise<void>) => {
+  // The email actions only need the email. Validate that field alone so an empty
+  // password (link mode never renders one) can't block the request. key is what spins:
+  // Continue, or the saved row that started it.
+  const withEmail = async (action: (email: string) => Promise<void>, key = 'link') => {
     setError('')
     authForm.clearErrors('password')
     const valid = await authForm.trigger('email')
     if (!valid) return
-    setPending('link')
+    setPending(key)
     try {
       await action(authForm.getValues('email'))
     } catch (err) {
@@ -170,16 +191,85 @@ const SignIn = () => {
   }
 
   // Only a connection or Require SSO skips the link, not Google listed for a domain like gmail.com.
-  const continueWithEmail = async (email: string) => {
-    const discovery = await discoverSignIn({ email })
-    if (authForm.getValues('email') !== email) return
+  const followDiscovery = async (email: string, discovery: DiscoverSignInResponse | null) => {
     const providers = discovery?.providers.filter(provider => provider.type === AuthProviderType.OIDC) ?? []
     const viaSSO = discovery?.requireSso || providers.some(provider => provider.connectionId)
     if (discovery && providers.length > 0 && viaSSO) {
       setSSOStep({ email, domain: discovery.domain, providers, requireSso: discovery.requireSso })
+      setView('form')
       return
     }
     await sendLink(email)
+  }
+
+  const continueWithEmail = async (email: string) => {
+    const discovery = await discoverSignIn({ email })
+    if (authForm.getValues('email') !== email) return
+    await followDiscovery(email, discovery)
+  }
+
+  // Saved accounts. A row does what typing its address would.
+
+  // The redirect leaves the page, so this returns only when it couldn't start.
+  const redirectToProvider = async (provider: AuthProviderConfig, options: OIDCSignInOptions) => {
+    try {
+      await startOIDCSignIn(provider, options)
+    } catch (error) {
+      console.error('OIDC sign-in redirect failed', error)
+      setPending(null)
+      setError(oidcStartError(provider, error))
+    }
+  }
+
+  // DiscoverSignIn finds the connection again, as for a typed address. One that's gone takes the email path.
+  const continueWithConnection = async (email: string, connectionId: string) => {
+    const discovery = await discoverSignIn({ email })
+    if (authForm.getValues('email') !== email) return
+    const connection = discovery?.providers.find(
+      provider => provider.type === AuthProviderType.OIDC && provider.connectionId === connectionId,
+    )
+    if (discovery && connection) {
+      await redirectToProvider(connection, { loginHint: email, domain: discovery.domain })
+      return
+    }
+    await followDiscovery(email, discovery)
+  }
+
+  const continueWithSavedAccount = (account: SavedAccount) => {
+    trackFeature({ featureId: 'saved_account_sign_in', featureName: 'Sign in with a saved account' })
+    setError('')
+    const key = savedAccountKey(account)
+    // No domain, so a gmail.com address never gets Google's hd.
+    const provider = oidcProviders.find(candidate => candidate.id === account.providerId)
+    if (provider) {
+      setPending(key)
+      void redirectToProvider(provider, { loginHint: account.email })
+      return
+    }
+
+    // Every other path reads the address from the form, and its guards compare the two.
+    authForm.setValue('email', account.email)
+    setMode(account.method === 'password' ? 'password' : 'link')
+    const { connectionId } = account
+    if (account.method === 'password') {
+      setView('form')
+      setFocusPassword(true)
+    } else if (account.method === 'magic_link') {
+      void withEmail(continueWithEmail, key)
+    } else if (connectionId) {
+      void withEmail(email => continueWithConnection(email, connectionId), key)
+    } else {
+      // A provider the config doesn't list, removed or not loaded: the form, with the address in it.
+      setView('form')
+    }
+  }
+
+  const showSavedAccounts = () => {
+    setView('saved')
+    setSSOStep(null)
+    setError('')
+    setMode('link')
+    authForm.clearErrors()
   }
 
   const toggleMode = () => {
@@ -200,8 +290,66 @@ const SignIn = () => {
         detail={ssoBlock.detail}
         email={ssoBlock.email}
         description={description}
-        onUseDifferentEmail={() => setSSOBlock(null)}
+        // Like the inbox's, it asks for another address, and the saved view has no field for one.
+        onUseDifferentEmail={() => {
+          setSSOBlock(null)
+          setView('form')
+        }}
       />
+    )
+  }
+
+  const demoLink = demoEnabled && (
+    <div className="mt-3 text-center">
+      <button
+        type="button"
+        onClick={() => navigate('/demo')}
+        disabled={authBusy}
+        className="text-xs font-medium text-link underline-offset-4 hover:underline disabled:opacity-50"
+      >
+        Explore the live demo →
+      </button>
+    </div>
+  )
+
+  // "Check your inbox" outranks it, as it does the form.
+  if (!magicLinkEmail && accounts.length > 0 && view === 'saved') {
+    return (
+      // Click autocapture sends the clicked element's innerText, and every row names an address.
+      <div data-pug-no-capture>
+        <h1 className="mb-6 text-center text-3xl tracking-tight">{MODE_COPY.link.title}</h1>
+        <div className="space-y-4">
+          <SavedAccountRows
+            accounts={accounts}
+            providers={oidcProviders}
+            pending={pending}
+            onUse={continueWithSavedAccount}
+            onForget={account => forget(account.customerId)}
+          />
+          {/* Empty until Cloudflare wants a click, so it adds no gap. */}
+          {siteKey && <div ref={turnstile.ref} />}
+          {error && <p className="rounded-md bg-destructive/5 px-3 py-2 text-sm text-negative">{error}</p>}
+        </div>
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-xs text-muted-foreground">or</span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+        <div className="text-center">
+          <button
+            type="button"
+            onClick={() => {
+              setView('form')
+              setError('')
+            }}
+            disabled={authBusy}
+            className="text-sm font-medium text-link underline-offset-4 hover:underline disabled:opacity-50"
+          >
+            Sign in with another account
+          </button>
+        </div>
+        {demoLink}
+      </div>
     )
   }
 
@@ -228,6 +376,7 @@ const SignIn = () => {
               onClick={() => {
                 setMagicLinkEmail('')
                 setError('')
+                setView('form')
               }}
             >
               Use a different email
@@ -395,18 +544,21 @@ const SignIn = () => {
             </div>
           )}
 
-          {demoEnabled && (
-            <div className="mt-3 text-center">
+          {/* Outside the toggle's block, so a step that hides the toggle still has a way back. */}
+          {accounts.length > 0 && (
+            <div className={`${step?.requireSso ? 'mt-6' : 'mt-3'} text-center`}>
               <button
                 type="button"
-                onClick={() => navigate('/demo')}
+                onClick={showSavedAccounts}
                 disabled={authBusy}
-                className="text-xs font-medium text-link underline-offset-4 hover:underline disabled:opacity-50"
+                className="text-sm font-medium text-link underline-offset-4 hover:underline disabled:opacity-50"
               >
-                Explore the live demo →
+                Use a saved account
               </button>
             </div>
           )}
+
+          {demoLink}
         </div>
       )}
     </>
