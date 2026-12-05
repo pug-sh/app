@@ -7,8 +7,8 @@ import { StepsView } from './steps'
 import { storyOf } from './story'
 import { ev, feed } from './test-events'
 
-const show = (events: ActivityEvent[], truncated = false) =>
-  render(<StepsView rows={storyOf(feed(...events))} truncated={truncated} />, { wrapper: TooltipProvider })
+const show = (events: ActivityEvent[]) =>
+  render(<StepsView rows={storyOf(feed(...events))} />, { wrapper: TooltipProvider })
 const view = (s: number, url: string, more: JsonObject = {}) => ev(s, 'page_view', { $url: url, ...more })
 const on = (s: number, kind: string, url: string, custom: JsonObject = {}) => ev(s, kind, { $url: url }, custom)
 const details = () => screen.getAllByRole('button', { name: 'Event details' })
@@ -114,11 +114,6 @@ describe('StepsView', () => {
     show([...chapters('https://pug.sh', 45), ...chapters('https://docs.pug.sh', 1, 45)])
     expect(screen.getByRole('button', { name: 'Show more steps' })).toBeTruthy()
     expect(screen.queryByText('docs.pug.sh')).toBeNull()
-  })
-
-  it("says when a session's start is cut", () => {
-    show([view(0, 'https://pug.sh/')], true)
-    expect(screen.getByText("The start of this session isn't shown: only its last 5,000 events are.")).toBeTruthy()
   })
 
   it('says when no page or screen was recorded', () => {

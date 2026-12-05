@@ -49,12 +49,11 @@ beforeEach(() => {
 })
 
 describe('session view', () => {
-  it('opens on Steps', async () => {
+  it('opens on Timeline by default', async () => {
     respond(feed(VIEW, CLICK))
     await mount()
-    expect(pressed('Steps')).toBe('true')
-    expect(screen.getByText('Pricing')).toBeTruthy()
-    expect(screen.queryByText('+3s')).toBeNull()
+    expect(pressed('Timeline')).toBe('true')
+    expect(screen.getByText('+3s')).toBeTruthy()
   })
 
   it('opens the timeline from ?view=timeline', async () => {
@@ -64,27 +63,35 @@ describe('session view', () => {
     expect(screen.getByText('+3s')).toBeTruthy()
   })
 
-  it("opens Steps for any other view, the spike's links included", async () => {
+  it('opens Steps from ?view=steps', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount('?view=steps')
+    expect(pressed('Steps')).toBe('true')
+    expect(screen.getByText('Pricing')).toBeTruthy()
+    expect(screen.queryByText('+3s')).toBeNull()
+  })
+
+  it('falls back to Timeline for an unknown view', async () => {
     respond(feed(VIEW, CLICK))
     await mount('?view=b')
-    expect(pressed('Steps')).toBe('true')
+    expect(pressed('Timeline')).toBe('true')
   })
 
   it('rewrites the address and reports the feature on a switch', async () => {
     respond(feed(VIEW, CLICK))
-    await mount()
-    fireEvent.click(screen.getByRole('button', { name: 'Timeline' }))
-    expect(window.location.search).toBe('?view=timeline')
-    expect(trackFeature).toHaveBeenLastCalledWith({ featureId: 'session.timeline', featureName: 'Session timeline' })
+    await mount('?source=profile')
     fireEvent.click(screen.getByRole('button', { name: 'Steps' }))
-    expect(window.location.search).toBe('')
+    expect(window.location.search).toBe('?source=profile&view=steps')
     expect(trackFeature).toHaveBeenLastCalledWith({ featureId: 'session.steps', featureName: 'Session steps' })
+    fireEvent.click(screen.getByRole('button', { name: 'Timeline' }))
+    expect(window.location.search).toBe('?source=profile')
+    expect(trackFeature).toHaveBeenLastCalledWith({ featureId: 'session.timeline', featureName: 'Session timeline' })
   })
 
-  it('reads every page of the session', async () => {
+  it('reads every page of the session for Steps', async () => {
     respond([CLICK], 't2')
     respond([VIEW])
-    await mount()
+    await mount('?view=steps')
     expect(getActivityFeed.mock.calls[1][0]).toMatchObject({
       distinctId: 'user-1',
       sessionId: 's-1',
@@ -117,7 +124,7 @@ describe('session view', () => {
     expect(peeks()).toBe(1500)
   })
 
-  it('says when the session is cut at 5,000 events', async () => {
+  it('says in both views when the session is cut at 5,000 events', async () => {
     getActivityFeed.mockImplementation(async () =>
       create(GetActivityFeedResponseSchema, {
         events: Array.from({ length: 1000 }, (_, i) =>
@@ -128,6 +135,8 @@ describe('session view', () => {
     )
     await mount()
     expect(getActivityFeed).toHaveBeenCalledTimes(5)
+    expect(screen.getByText(CUT)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Steps' }))
     expect(screen.getByText(CUT)).toBeTruthy()
   })
 })

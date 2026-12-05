@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button'
 import { getSeriesColor } from '@/lib/event-colors'
 import { resolveInlineProps } from '@/lib/well-known-events'
 import type { Step } from './fold'
-import { SESSION_EVENT_CAP } from './load'
 import type { Chapter, Row, WayIn } from './story'
 import { formatDuration, replayClock } from './time'
 
@@ -282,21 +281,12 @@ const batchesEnd = (rows: Row[], batches: number) => {
 
 // A session read as chapters on a rail, oldest first: each page or screen with what happened there as steps, and the
 // app's comings and goings and changes of site between them.
-export const StepsView = ({ rows, truncated }: { rows: Row[]; truncated: boolean }) => {
+export const StepsView = ({ rows }: { rows: Row[] }) => {
   const [batches, setBatches] = useState(1)
   const end = batchesEnd(rows, batches)
   return (
     <>
       <ol className="relative space-y-6 before:absolute before:top-3 before:bottom-0 before:left-2.75 before:w-px before:bg-border dark:before:bg-foreground/15">
-        {truncated && (
-          <li className="relative flex gap-3">
-            <div className="w-6 shrink-0" />
-            <p className="text-xs text-muted-foreground">
-              The start of this session isn't shown: only its last {SESSION_EVENT_CAP.toLocaleString('en-US')} events
-              are.
-            </p>
-          </li>
-        )}
         {rows.slice(0, end).map(row => {
           switch (row.type) {
             case 'chapter':

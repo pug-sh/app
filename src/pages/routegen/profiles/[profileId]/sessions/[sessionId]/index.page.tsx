@@ -29,7 +29,7 @@ import { useRouteParams } from '@/lib/route-params'
 import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import { loadSession } from './load'
+import { loadSession, SESSION_EVENT_CAP } from './load'
 import { StepsView } from './steps'
 import { storyOf } from './story'
 import { formatDuration } from './time'
@@ -176,8 +176,8 @@ type SessionMode = 'steps' | 'timeline'
 const EVENTS_PER_BATCH = 1000
 
 const MODES: [SessionMode, string][] = [
-  ['steps', 'Steps'],
   ['timeline', 'Timeline'],
+  ['steps', 'Steps'],
 ]
 
 const ViewSwitch = ({ view, onChange }: { view: SessionMode; onChange: (view: SessionMode) => void }) => (
@@ -214,9 +214,8 @@ const SessionView = () => {
   const [error, setError] = useState<string | null>(null)
   const requestRef = useRef(0)
 
-  // Steps unless the address asks for the timeline, so an old link with any other `view` opens on Steps.
   const [view, setView] = useState<SessionMode>(() =>
-    new URLSearchParams(window.location.search).get('view') === 'timeline' ? 'timeline' : 'steps',
+    new URLSearchParams(window.location.search).get('view') === 'steps' ? 'steps' : 'timeline',
   )
 
   const chooseView = (mode: SessionMode) => {
@@ -224,7 +223,7 @@ const SessionView = () => {
     if (mode === 'timeline') trackFeature({ featureId: 'session.timeline', featureName: 'Session timeline' })
     else trackFeature({ featureId: 'session.steps', featureName: 'Session steps' })
     const url = new URL(window.location.href)
-    if (mode === 'timeline') url.searchParams.set('view', 'timeline')
+    if (mode === 'steps') url.searchParams.set('view', 'steps')
     else url.searchParams.delete('view')
     window.history.replaceState(window.history.state, '', url)
   }
@@ -312,8 +311,15 @@ const SessionView = () => {
             <ViewSwitch view={view} onChange={chooseView} />
           </div>
 
+          {truncated && (
+            <p className="mb-4 text-xs text-muted-foreground">
+              The start of this session isn't shown: only its last {SESSION_EVENT_CAP.toLocaleString('en-US')} events
+              are.
+            </p>
+          )}
+
           {view === 'steps' ? (
-            <StepsView rows={rows} truncated={truncated} />
+            <StepsView rows={rows} />
           ) : (
             <>
               {/* Kind legend, sticky */}
