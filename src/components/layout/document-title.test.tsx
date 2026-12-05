@@ -39,6 +39,14 @@ describe('the tab title', () => {
     expect(document.title).toBe('First · Org A · Insights · Pug')
   })
 
+  it.each(['First', 'FIRST', ' first '])('shows the project name once when its org is named %j', displayName => {
+    const { store } = mount('/p/p1/insights')
+
+    act(() => store.set(activeOrgAtom, { ...org, displayName }))
+
+    expect(document.title).toBe('First · Insights · Pug')
+  })
+
   // A profile's ID is often an end-user's email, which has no place in browser history.
   it('names a page inside a section after the section', () => {
     mount('/p/p1/profiles/u1/sessions/s1')
