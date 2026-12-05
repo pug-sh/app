@@ -1,6 +1,8 @@
 import { useAtomValue } from 'jotai'
 import { Calendar, Clock, Timer } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearch } from 'wouter/use-browser-location'
+import { trackFeature } from '@/analytics/pug'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom } from '@/api/rpc'
 import { BrandIcon } from '@/components/brand-icon'
@@ -27,18 +29,11 @@ import { getSeriesColor } from '@/lib/event-colors'
 import { useRouteParams } from '@/lib/route-params'
 import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, tsToDate } from '@/lib/timestamp'
-
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
-const formatDuration = (ms: number) => {
-  if (ms < 1000) return '< 1s'
-  const s = Math.floor(ms / 1000)
-  if (s < 60) return `${s}s`
-  const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m ${s % 60}s`
-  const h = Math.floor(m / 60)
-  return `${h}h ${m % 60}m`
-}
+import { cn } from '@/lib/utils'
+import { loadSession, SESSION_EVENT_CAP } from './load'
+import { StepsView } from './steps'
+import { storyOf } from './story'
+import { formatDuration } from './time'
 
 // ── Session Summary ─────────────────────────────────────────────────────────
 // Events are sorted newest-first from the API
@@ -173,6 +168,38 @@ const SessionSummary = ({
   )
 }
 
+// ── View Switch ─────────────────────────────────────────────────────────────
+
+type SessionMode = 'steps' | 'timeline'
+
+// The timeline draws a long session this many events at a time, newest first: as many as the page drew before it read
+// a whole session, so a slow machine is never asked to lay out all 5,000 at once.
+const EVENTS_PER_BATCH = 1000
+
+const MODES: [SessionMode, string][] = [
+  ['timeline', 'Timeline'],
+  ['steps', 'Steps'],
+]
+
+const ViewSwitch = ({ view, onChange }: { view: SessionMode; onChange: (view: SessionMode) => void }) => (
+  <div role="group" aria-label="Session view" className="inline-flex rounded-lg border border-border p-0.5">
+    {MODES.map(([mode, label]) => (
+      <button
+        key={mode}
+        type="button"
+        aria-pressed={view === mode}
+        onClick={() => onChange(mode)}
+        className={cn(
+          'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+          view === mode ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+        )}
+      >
+        {label}
+      </button>
+    ))}
+  </div>
+)
+
 // ── Main Component ──────────────────────────────────────────────────────────
 
 const SessionView = () => {
@@ -182,27 +209,42 @@ const SessionView = () => {
   const activityRPC = useAtomValue(activityRPCAtom)
 
   const [events, setEvents] = useState<ActivityEvent[]>([])
+  const [truncated, setTruncated] = useState(false)
+  const [timelineShown, setTimelineShown] = useState(EVENTS_PER_BATCH)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const requestRef = useRef(0)
 
+  const search = useSearch()
+  const view = new URLSearchParams(search).get('view') === 'steps' ? 'steps' : 'timeline'
+
+  const chooseView = (mode: SessionMode) => {
+    if (mode === 'timeline') trackFeature({ featureId: 'session.timeline', featureName: 'Session timeline' })
+    else trackFeature({ featureId: 'session.steps', featureName: 'Session steps' })
+    const url = new URL(window.location.href)
+    if (mode === 'steps') url.searchParams.set('view', 'steps')
+    else url.searchParams.delete('view')
+    window.history.replaceState(window.history.state, '', url)
+  }
+
+  // Every page of the session, up to the cap: Steps reads it oldest first, so a first page alone would start it at
+  // its last thousand events.
   const fetchEvents = useCallback(async () => {
     if (!profileId || !sessionId) return
     setLoading(true)
     setError(null)
+    setTimelineShown(EVENTS_PER_BATCH)
     const seq = ++requestRef.current
     try {
-      const resp = await activityRPC.getActivityFeed(
-        {
-          distinctId: profileId,
-          sessionId,
-          pageSize: 1000,
-          includeBots: true,
-        },
-        { headers },
+      const session = await loadSession((pageToken, pageSize) =>
+        activityRPC.getActivityFeed(
+          { distinctId: profileId, sessionId, pageSize, pageToken, includeBots: true },
+          { headers },
+        ),
       )
       if (seq !== requestRef.current) return
-      setEvents(resp.events)
+      setEvents(session.events)
+      setTruncated(session.truncated)
     } catch (err) {
       if (seq !== requestRef.current) return
       console.error('Session feed failed:', err)
@@ -245,6 +287,8 @@ const SessionView = () => {
     return kinds
   }, [events])
 
+  const rows = useMemo(() => storyOf(events), [events])
+
   if (!project) return <NoProject title="Session" icon={Timer} />
 
   return (
@@ -263,27 +307,56 @@ const SessionView = () => {
         <>
           <SessionSummary sessionId={sessionId ?? ''} distinctId={profileId ?? ''} events={events} />
 
-          {/* Kind legend, sticky */}
-          <div className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter py-3 border-b border-border/50 flex flex-wrap gap-1.5">
-            {uniqueKinds.map(kind => (
-              <span key={kind} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: getSeriesColor(kind).dot }} />
-                {kind}
-              </span>
-            ))}
+          <div className="mb-5">
+            <ViewSwitch view={view} onChange={chooseView} />
           </div>
 
-          {/* Session timeline */}
-          {events.map((event, i) => {
-            const d = tsToDate(event.occurTime)
-            return (
-              <TimelineEventItem
-                key={event.eventId}
-                event={event}
-                timeLabel={d ? { primary: elapsedTimes[i], secondary: formatClock(d) } : null}
-              />
-            )
-          })}
+          {truncated && (
+            <p className="mb-4 text-xs text-muted-foreground">
+              The start of this session isn't shown: only its last {SESSION_EVENT_CAP.toLocaleString('en-US')} events
+              are.
+            </p>
+          )}
+
+          {view === 'steps' ? (
+            <StepsView rows={rows} />
+          ) : (
+            <>
+              {/* Kind legend, sticky */}
+              <div className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter py-3 border-b border-border/50 flex flex-wrap gap-1.5">
+                {uniqueKinds.map(kind => (
+                  <span key={kind} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: getSeriesColor(kind).dot }} />
+                    {kind}
+                  </span>
+                ))}
+              </div>
+
+              {/* Session timeline */}
+              {events.slice(0, timelineShown).map((event, i) => {
+                const d = tsToDate(event.occurTime)
+                return (
+                  <TimelineEventItem
+                    key={event.eventId}
+                    event={event}
+                    timeLabel={d ? { primary: elapsedTimes[i], secondary: formatClock(d) } : null}
+                  />
+                )
+              })}
+              {timelineShown < events.length && (
+                <div className="my-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => setTimelineShown(count => count + EVENTS_PER_BATCH)}
+                  >
+                    Show more events
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
         </>
       ) : (
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">

@@ -1,0 +1,151 @@
+import { create } from '@bufbuild/protobuf'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { type ActivityEvent, GetActivityFeedResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { ev, feed } from './test-events'
+
+const { getActivityFeed, trackFeature } = vi.hoisted(() => ({ getActivityFeed: vi.fn(), trackFeature: vi.fn() }))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { activityRPCAtom: atom({ getActivityFeed }) }
+})
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return {
+    ...actual,
+    activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
+    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+  }
+})
+vi.mock('@/lib/route-params', () => ({ useRouteParams: () => ({ profileId: 'user-1', sessionId: 's-1' }) }))
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackFeature,
+}))
+
+const SessionView = (await import('./index.page')).default
+
+const VIEW = ev(0, 'page_view', { $url: 'https://pug.sh/pricing', $pageTitle: 'Pricing' })
+const CLICK = ev(3, 'click', { $url: 'https://pug.sh/pricing' }, { x: 1, y: 1, text: 'Start free' })
+const respond = (events: ActivityEvent[], nextPageToken = '') =>
+  getActivityFeed.mockResolvedValueOnce(create(GetActivityFeedResponseSchema, { events, nextPageToken }))
+const open = (search = '') => {
+  window.history.replaceState(null, '', `/p/p1/profiles/user-1/sessions/s-1${search}`)
+  render(<SessionView />, { wrapper: TooltipProvider })
+}
+const mount = async (search = '') => {
+  open(search)
+  await screen.findByRole('group', { name: 'Session view' })
+}
+const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
+const CUT = "The start of this session isn't shown: only its last 5,000 events are."
+
+beforeEach(() => {
+  getActivityFeed.mockReset()
+  trackFeature.mockReset()
+})
+
+describe('session view', () => {
+  it('opens on Timeline by default', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount()
+    expect(pressed('Timeline')).toBe('true')
+    expect(screen.getByText('+3s')).toBeTruthy()
+  })
+
+  it('opens the timeline from ?view=timeline', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount('?view=timeline')
+    expect(pressed('Timeline')).toBe('true')
+    expect(screen.getByText('+3s')).toBeTruthy()
+  })
+
+  it('opens Steps from ?view=steps', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount('?view=steps')
+    expect(pressed('Steps')).toBe('true')
+    expect(screen.getByText('Pricing')).toBeTruthy()
+    expect(screen.queryByText('+3s')).toBeNull()
+  })
+
+  it('falls back to Timeline for an unknown view', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount('?view=b')
+    expect(pressed('Timeline')).toBe('true')
+  })
+
+  it('follows the requested view on navigation within the session', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount('?view=steps')
+    act(() => window.history.pushState(null, '', window.location.pathname))
+    expect(pressed('Timeline')).toBe('true')
+    act(() => window.history.pushState(null, '', '?view=steps'))
+    expect(pressed('Steps')).toBe('true')
+  })
+
+  it('rewrites the address and reports the feature on a switch', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount('?source=profile')
+    fireEvent.click(screen.getByRole('button', { name: 'Steps' }))
+    expect(window.location.search).toBe('?source=profile&view=steps')
+    expect(trackFeature).toHaveBeenLastCalledWith({ featureId: 'session.steps', featureName: 'Session steps' })
+    fireEvent.click(screen.getByRole('button', { name: 'Timeline' }))
+    expect(window.location.search).toBe('?source=profile')
+    expect(trackFeature).toHaveBeenLastCalledWith({ featureId: 'session.timeline', featureName: 'Session timeline' })
+  })
+
+  it('reads every page of the session for Steps', async () => {
+    respond([CLICK], 't2')
+    respond([VIEW])
+    await mount('?view=steps')
+    expect(getActivityFeed.mock.calls[1][0]).toMatchObject({
+      distinctId: 'user-1',
+      sessionId: 's-1',
+      pageSize: 1000,
+      pageToken: 't2',
+      includeBots: true,
+    })
+    expect(screen.getByText('Pricing')).toBeTruthy()
+  })
+
+  it('shows the error when a later page fails, and Retry starts over', async () => {
+    respond([CLICK], 't2')
+    getActivityFeed.mockRejectedValueOnce(new Error('offline'))
+    open()
+    await screen.findByText('Failed to load session')
+    respond(feed(VIEW, CLICK))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByRole('group', { name: 'Session view' })
+    expect(getActivityFeed.mock.calls[2][0].pageToken).toBe('')
+  })
+
+  it('draws the timeline a thousand events at a time, and the rest on request', async () => {
+    const newestFirst = Array.from({ length: 1500 }, (_, i) => ev(1500 - i, 'scroll', { $url: 'https://pug.sh/' }))
+    respond(newestFirst.slice(0, 1000), 't2')
+    respond(newestFirst.slice(1000))
+    await mount('?view=timeline')
+    const peeks = () => document.querySelectorAll('[aria-label="Event details"]').length
+    expect(peeks()).toBe(1000)
+    fireEvent.click(screen.getByRole('button', { name: 'Show more events' }))
+    expect(peeks()).toBe(1500)
+  })
+
+  it('says in both views when the session is cut at 5,000 events', async () => {
+    getActivityFeed.mockImplementation(async ({ pageSize }) =>
+      create(GetActivityFeedResponseSchema, {
+        events: Array.from({ length: pageSize }, (_, i) =>
+          ev(5000 - i, 'scroll', { $url: 'https://pug.sh/' }, { percent: 10 }),
+        ),
+        nextPageToken: 'more',
+      }),
+    )
+    await mount()
+    expect(getActivityFeed).toHaveBeenCalledTimes(6)
+    expect(screen.getByText(CUT)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Steps' }))
+    expect(screen.getByText(CUT)).toBeTruthy()
+  })
+})
