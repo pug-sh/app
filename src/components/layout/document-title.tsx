@@ -24,8 +24,12 @@ const chosenName = (name: string | undefined) => {
   return trimmed && trimmed.toLowerCase() !== 'default' ? trimmed : undefined
 }
 
-const titleOf = (project: string, org: string | undefined, section: string | undefined) =>
-  [chosenName(project), chosenName(org), section, APP_TITLE].filter(Boolean).join(' · ')
+const titleOf = (project: string, org: string | undefined, section: string | undefined) => {
+  const projectName = chosenName(project)
+  const orgName = chosenName(org)
+  const sameName = projectName?.toLowerCase() === orgName?.toLowerCase()
+  return [projectName, sameName ? undefined : orgName, section, APP_TITLE].filter(Boolean).join(' · ')
+}
 
 // Names the open project, its org and the section in the tab title, in that order: a crowded tab strip
 // shows only the first twenty or so characters, and two tabs in one org differ only by project.
