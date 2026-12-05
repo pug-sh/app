@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type ActivityEvent, GetActivityFeedResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -77,6 +77,15 @@ describe('session view', () => {
     expect(pressed('Timeline')).toBe('true')
   })
 
+  it('follows the requested view on navigation within the session', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount('?view=steps')
+    act(() => window.history.pushState(null, '', window.location.pathname))
+    expect(pressed('Timeline')).toBe('true')
+    act(() => window.history.pushState(null, '', '?view=steps'))
+    expect(pressed('Steps')).toBe('true')
+  })
+
   it('rewrites the address and reports the feature on a switch', async () => {
     respond(feed(VIEW, CLICK))
     await mount('?source=profile')
@@ -125,16 +134,16 @@ describe('session view', () => {
   })
 
   it('says in both views when the session is cut at 5,000 events', async () => {
-    getActivityFeed.mockImplementation(async () =>
+    getActivityFeed.mockImplementation(async ({ pageSize }) =>
       create(GetActivityFeedResponseSchema, {
-        events: Array.from({ length: 1000 }, (_, i) =>
+        events: Array.from({ length: pageSize }, (_, i) =>
           ev(5000 - i, 'scroll', { $url: 'https://pug.sh/' }, { percent: 10 }),
         ),
         nextPageToken: 'more',
       }),
     )
     await mount()
-    expect(getActivityFeed).toHaveBeenCalledTimes(5)
+    expect(getActivityFeed).toHaveBeenCalledTimes(6)
     expect(screen.getByText(CUT)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Steps' }))
     expect(screen.getByText(CUT)).toBeTruthy()

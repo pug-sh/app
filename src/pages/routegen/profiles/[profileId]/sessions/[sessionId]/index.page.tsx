@@ -1,6 +1,7 @@
 import { useAtomValue } from 'jotai'
 import { Calendar, Clock, Timer } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearch } from 'wouter/use-browser-location'
 import { trackFeature } from '@/analytics/pug'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom } from '@/api/rpc'
@@ -214,12 +215,10 @@ const SessionView = () => {
   const [error, setError] = useState<string | null>(null)
   const requestRef = useRef(0)
 
-  const [view, setView] = useState<SessionMode>(() =>
-    new URLSearchParams(window.location.search).get('view') === 'steps' ? 'steps' : 'timeline',
-  )
+  const search = useSearch()
+  const view = new URLSearchParams(search).get('view') === 'steps' ? 'steps' : 'timeline'
 
   const chooseView = (mode: SessionMode) => {
-    setView(mode)
     if (mode === 'timeline') trackFeature({ featureId: 'session.timeline', featureName: 'Session timeline' })
     else trackFeature({ featureId: 'session.steps', featureName: 'Session steps' })
     const url = new URL(window.location.href)
@@ -234,11 +233,12 @@ const SessionView = () => {
     if (!profileId || !sessionId) return
     setLoading(true)
     setError(null)
+    setTimelineShown(EVENTS_PER_BATCH)
     const seq = ++requestRef.current
     try {
-      const session = await loadSession(pageToken =>
+      const session = await loadSession((pageToken, pageSize) =>
         activityRPC.getActivityFeed(
-          { distinctId: profileId, sessionId, pageSize: 1000, pageToken, includeBots: true },
+          { distinctId: profileId, sessionId, pageSize, pageToken, includeBots: true },
           { headers },
         ),
       )

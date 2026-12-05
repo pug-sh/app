@@ -73,7 +73,7 @@ type Item = ReturnType<typeof itemOf>
 // single-page app that changes route in a click handler sends the click and the view together, and the click belongs
 // to the page it was clicked on, while what the new page sends as it opens belongs to the new page.
 const orderOf = (events: ActivityEvent[]) => {
-  const items = events.toReversed().map(itemOf)
+  const items = events.map(itemOf).reverse()
   const viewed = new Set(
     items.flatMap(item => (item.view && item.page !== undefined ? [`${item.ms}\n${item.page}`] : [])),
   )
@@ -261,6 +261,7 @@ export const storyOf = (events: ActivityEvent[]) => {
     }
     // Any other view opens a chapter, headed by its own card's drawing.
     if (item.view) {
+      if (page !== undefined) waiting.delete(page)
       open = begin(item, { kind: event.kind, hero: cardHero(event), views: 1 })
       continue
     }
@@ -287,6 +288,9 @@ export const storyOf = (events: ActivityEvent[]) => {
     open ??= begin(item, { kind: event.kind, hero: appHero(event.autoProperties)?.hero, views: 0 })
     open.events.push(event)
   }
+
+  // A foreground event may be the only record of a visit.
+  if (entries.length === 0) mark(items[0])
 
   // ── Sites and sources ──
 

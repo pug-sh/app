@@ -144,6 +144,26 @@ describe('chapters', () => {
     expect(chaptersOf(views)).toHaveLength(3)
   })
 
+  it('returns to a tab after a new view has already opened its chapter', () => {
+    const home = 'https://shop.io/'
+    const checkout = 'https://shop.io/checkout'
+    const rows = storyOf(
+      feed(
+        view(0, home),
+        view(1, checkout),
+        on(2, 'search', home),
+        view(3, checkout),
+        on(4, 'checkout_started', checkout),
+        view(5, home),
+        on(6, 'search', home),
+        on(7, 'checkout_started', checkout),
+      ),
+    )
+    const lastChapter = chaptersOf(rows).at(-1)
+    expect(lastChapter).toMatchObject({ start: 7000, back: true, views: 0 })
+    expect(lastChapter?.openedAt).toBeUndefined()
+  })
+
   it('gives a view with no $url a chapter of its own', () => {
     expect(chaptersOf(storyOf(feed(ev(0, 'page_view'), ev(5, 'page_view')))).map(chapter => chapter.views)).toEqual([
       1, 1,
@@ -344,6 +364,12 @@ describe('apps', () => {
     const rows = storyOf(feed(at(0, 'app_open'), screenView(1, 'Home'), at(4, 'product_list_viewed', 'Home')))
     expect(typesOf(rows)).toEqual(['marker', 'chapter'])
     expect(chaptersOf(rows)[0].hero).toMatchObject({ type: 'screen', name: 'Home' })
+  })
+
+  it('shows a foreground event when it is the only event in the session', () => {
+    const rows = storyOf(feed(at(0, 'app_foregrounded')))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ type: 'marker', kind: 'app_foregrounded', at: 0 })
   })
 
   it('heads a screen with its view when the screen sends something in the same millisecond', () => {
