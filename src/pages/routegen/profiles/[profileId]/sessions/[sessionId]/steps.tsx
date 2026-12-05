@@ -190,7 +190,7 @@ const StepTile = ({ step, number }: { step: Step; number: number }) => {
   const inline = hero ? undefined : resolveInlineProps(event.kind, event.customProperties, event.autoProperties)
   const valued = inline && (inline.headline || inline.headlinePairs.length > 0 || inline.props.length > 0)
   return (
-    <div className="group relative w-60 rounded-lg border border-border bg-background p-3 dark:border-foreground/15">
+    <div className="group relative w-60 max-w-full rounded-lg border border-border bg-background p-3 dark:border-foreground/15">
       <div className="flex items-center gap-2">
         <span className="text-xs tabular-nums text-faint">{number}</span>
         <KindBadge kind={event.kind} />
@@ -232,7 +232,7 @@ const StepTiles = ({
   const shown = showAll ? steps : steps.slice(0, STEPS_SHOWN)
   const hidden = steps.length - shown.length
   return (
-    <div className="mt-3 flex flex-wrap items-start gap-2">
+    <div className="mt-3 flex flex-wrap gap-2">
       {shown.map((step, i) => (
         <StepTile key={step.key} step={step} number={firstStep + i} />
       ))}
