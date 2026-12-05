@@ -525,7 +525,7 @@ const StepHero = ({ hero, accent }: Drawn<'step'>) => {
 
 // A purchase as its receipt: the line bought, a tear, the total, then how it was paid and the order it made.
 const ReceiptHero = ({ hero }: Drawn<'receipt'>) => (
-  <div className="flex min-w-[13rem] flex-col gap-2 text-xs">
+  <div className="flex min-w-[min(13rem,100%)] flex-col gap-2 text-xs">
     {(hero.item || hero.detail) && (
       <div className="flex flex-col gap-0.5">
         {hero.item && (
@@ -636,7 +636,7 @@ const ListHero = ({ hero, accent }: Drawn<'list'>) => (
 // ── Finding things ──────────────────────────────────────────────────────────
 
 const SearchBox = ({ query }: { query: string }) => (
-  <div className="flex min-w-[13rem] items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5">
+  <div className="flex min-w-[min(13rem,100%)] items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5">
     <Search aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
     <Title className="min-w-0">{query}</Title>
   </div>
@@ -1137,8 +1137,12 @@ const npsBand = (score: number) => {
 const NpsHero = ({ hero }: Drawn<'nps'>) => {
   const band = npsBand(hero.score)
   return (
-    <div className="flex min-w-[15rem] flex-col gap-2">
-      <div className="flex gap-0.5" role="img" aria-label={`Scored ${hero.score} out of 10`}>
+    <div className="flex w-[15rem] max-w-full flex-col gap-2">
+      <div
+        className="grid grid-cols-[repeat(auto-fit,minmax(1rem,1fr))] gap-0.5"
+        role="img"
+        aria-label={`Scored ${hero.score} out of 10`}
+      >
         {Array.from({ length: 11 }, (_, n) => {
           const chosen = n === hero.score
           const color = npsBand(n).color
@@ -1146,7 +1150,7 @@ const NpsHero = ({ hero }: Drawn<'nps'>) => {
             <span
               key={n}
               className={cn(
-                'flex h-6 min-w-0 flex-1 items-center justify-center rounded-[4px] text-xs tabular-nums',
+                'flex h-6 items-center justify-center rounded-[4px] text-xs tabular-nums',
                 chosen ? 'text-foreground' : 'text-faint',
               )}
               style={{
@@ -1160,7 +1164,9 @@ const NpsHero = ({ hero }: Drawn<'nps'>) => {
         })}
       </div>
       <span className={cn('text-xs font-medium', band.text)}>{band.label}</span>
-      {hero.comment && <span className="line-clamp-3 text-xs text-foreground">“{hero.comment}”</span>}
+      {hero.comment && (
+        <span className="line-clamp-3 text-xs text-foreground [overflow-wrap:anywhere]">“{hero.comment}”</span>
+      )}
     </div>
   )
 }
