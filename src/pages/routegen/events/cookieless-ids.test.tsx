@@ -21,7 +21,7 @@ describe('cookieless ids in the events table', () => {
   it('links both ids for a visitor that resolves to a profile', () => {
     renderRow('user_42')
     expect(hrefOf('user_42')).toBe('/profiles/user_42/events')
-    expect(hrefOf('0af31c9e')).toBe(`/profiles/user_42/sessions/${SESSION_ID}`)
+    expect(hrefOf('0af31c9e')).toBe(`/profiles/user_42/sessions/${SESSION_ID}/journey`)
   })
 
   it('links a cookieless visitor to its visitor page', () => {
@@ -32,6 +32,6 @@ describe('cookieless ids in the events table', () => {
 
   it("links a cookieless visitor's session", () => {
     renderRow('cookieless-9f21c0de')
-    expect(hrefOf('0af31c9e')).toBe(`/profiles/cookieless-9f21c0de/sessions/${SESSION_ID}`)
+    expect(hrefOf('0af31c9e')).toBe(`/profiles/cookieless-9f21c0de/sessions/${SESSION_ID}/journey`)
   })
 })

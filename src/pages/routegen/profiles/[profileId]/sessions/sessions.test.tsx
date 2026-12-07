@@ -62,6 +62,13 @@ describe('profile sessions', () => {
     expect(argOf(0).sort).toBe(ProfileSessionSort.STARTED_AT)
   })
 
+  it('opens a session at its journey', async () => {
+    respond([session('aaaaaaaa-1', 2)])
+    render(<ProfileSessions />)
+    const link = (await screen.findByText('aaaaaaaa')).closest('a')
+    expect(link?.getAttribute('href')).toMatch(/\/profiles\/user-1\/sessions\/aaaaaaaa-1\/journey$/)
+  })
+
   it('refetches from the first page when the sort changes', async () => {
     respond([session('aaaaaaaa-1', 2)], 'T1')
     render(<ProfileSessions />)

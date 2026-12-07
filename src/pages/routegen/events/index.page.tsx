@@ -148,7 +148,7 @@ export const EventRow = ({ event }: { event: ActivityEvent }) => {
               <>
                 <span className="shrink-0 text-muted-foreground/40"> / </span>
                 <IdCell
-                  href={`${profileBase}/sessions/${encodeURIComponent(event.sessionId)}`}
+                  href={`${profileBase}/sessions/${encodeURIComponent(event.sessionId)}/journey`}
                   label={event.sessionId.slice(0, 8)}
                   title={event.sessionId}
                   className="shrink-0"
