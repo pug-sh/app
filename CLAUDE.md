@@ -98,6 +98,7 @@ Pages live in `src/pages/routegen/<name>/index.page.tsx`. Vite's `import.meta.gl
 - `routegen/campaigns/index.page.tsx` serves `/campaigns`
 - `routegen/campaigns/[id]/index.page.tsx` serves `/campaigns/:id` (dynamic segments)
 - Co-located files (atoms, helpers) next to `index.page.tsx` are not routed
+- A page that draws more than one view under its own address lists itself in `VIEW_TAILS` (`pages/routes.ts`), which adds an optional segment to its route: a session's Journey is `/sessions/:sessionId/journey`. A child page of its own would be a second route, and moving between them would remount the page and load the session again.
 
 Feature-local modules should stay with the owning feature:
 

@@ -29,14 +29,21 @@ const compareRouteKeys = (a: string, b: string) => {
   return a.localeCompare(b)
 }
 
+// A page that draws more than one view under its own address, as one route, so moving between its views keeps it
+// mounted with what it loaded: a session draws its journey at `/journey`.
+const VIEW_TAILS: Record<string, string> = {
+  '/p/:projectId/profiles/:profileId/sessions/:sessionId': '/:view?',
+}
+
 for (const [key, loader] of Object.entries(pages).sort(([a], [b]) => compareRouteKeys(a, b))) {
-  const path =
+  const page =
     '/p/:projectId/' +
     key
       .split('/')
       .slice(2, -1)
       .map(s => (isDynamicSegment(s) ? ':' + s.slice(1, -1) : s))
       .join('/')
+  const path = page + (VIEW_TAILS[page] ?? '')
 
   routes[path] = { component: lazyWithRetry(loader, path) }
 }
