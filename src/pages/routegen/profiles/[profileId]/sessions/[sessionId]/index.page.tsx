@@ -30,9 +30,10 @@ import { useRouteParams } from '@/lib/route-params'
 import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
+import { CopyForAI } from './copy-for-ai'
 import { loadSession, SESSION_EVENT_CAP } from './load'
 import { StepsView } from './steps'
-import { storyOf } from './story'
+import { type Row, storyOf } from './story'
 import { formatDuration } from './time'
 
 // ── Session Summary ─────────────────────────────────────────────────────────
@@ -42,10 +43,14 @@ const SessionSummary = ({
   sessionId,
   distinctId,
   events,
+  rows,
+  truncated,
 }: {
   sessionId: string
   distinctId: string
   events: ActivityEvent[]
+  rows: Row[]
+  truncated: boolean
 }) => {
   const startTime = events.length > 0 ? tsToDate(events[events.length - 1].occurTime) : null
   const endTime = events.length > 0 ? tsToDate(events[0].occurTime) : null
@@ -76,11 +81,11 @@ const SessionSummary = ({
   return (
     <div className="mb-5 pb-4 border-b border-border space-y-4">
       {/* Header row */}
-      <div className="flex items-start gap-4">
+      <div className="flex flex-wrap items-start gap-4">
         <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
           <Timer className="w-5 h-5 text-link" />
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 grow basis-56">
           <div className="flex items-center gap-2">
             <p className="text-sm font-medium">Session</p>
             <Badge variant="secondary" className="font-mono text-xs">
@@ -95,6 +100,9 @@ const SessionSummary = ({
               {distinctId}
             </ProjectLink>
           </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2 print:hidden">
+          <CopyForAI sessionId={sessionId} profileId={distinctId} events={events} rows={rows} truncated={truncated} />
         </div>
       </div>
 
@@ -305,7 +313,13 @@ const SessionView = () => {
         </div>
       ) : events.length > 0 ? (
         <>
-          <SessionSummary sessionId={sessionId ?? ''} distinctId={profileId ?? ''} events={events} />
+          <SessionSummary
+            sessionId={sessionId ?? ''}
+            distinctId={profileId ?? ''}
+            events={events}
+            rows={rows}
+            truncated={truncated}
+          />
 
           <div className="mb-5">
             <ViewSwitch view={view} onChange={chooseView} />

@@ -149,3 +149,55 @@ describe('session view', () => {
     expect(screen.getByText(CUT)).toBeTruthy()
   })
 })
+
+const BOX = 'Leave out details that could identify the visitor'
+const openCopy = () => fireEvent.click(screen.getByRole('button', { name: 'Copy for AI' }))
+const box = () => screen.getByRole('checkbox', { name: BOX })
+
+describe('copy for AI', () => {
+  it('copies the session without the profile id, the box ticked to begin with', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    respond(feed(VIEW, CLICK))
+    await mount()
+    openCopy()
+    expect(box().getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByText(/KB\. That may be more/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }))
+    await screen.findByRole('button', { name: 'Copied' })
+    const text = writeText.mock.calls[0][0]
+    const copied = JSON.parse(text)
+    expect(text).toBe(JSON.stringify(copied, null, 2))
+    expect(copied.session.id).toBe('s-1')
+    expect(copied.session).not.toHaveProperty('profile')
+    expect(text).not.toContain('user-1')
+    expect(trackFeature).toHaveBeenLastCalledWith({
+      featureId: 'session.copy_for_ai',
+      featureName: 'Session copy for AI',
+    })
+  })
+
+  it('names the profile once the box is unticked, and ticks it again on the next open', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    respond(feed(VIEW, CLICK))
+    await mount()
+    openCopy()
+    fireEvent.click(box())
+    expect(box().getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }))
+    await screen.findByRole('button', { name: 'Copied' })
+    expect(JSON.parse(writeText.mock.calls[0][0]).session.profile).toBe('user-1')
+    openCopy()
+    openCopy()
+    expect(box().getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('says how big a large copy is', async () => {
+    const searches = Array.from({ length: 600 }, (_, i) =>
+      ev(i + 1, 'search', { $url: 'https://pug.sh/' }, { query: `${'x'.repeat(400)} ${i}` }),
+    )
+    respond(feed(VIEW, ...searches))
+    await mount()
+    openCopy()
+    expect(screen.getByText(/^\d[\d,]* KB\. That may be more than your AI chat takes in one message\.$/)).toBeTruthy()
+  })
+})
