@@ -64,10 +64,9 @@ const holding = (target: string, library: LibraryEntry[], themes = catalog) =>
     held: { target, family: library.find(entry => entry.id === target)?.family ?? null },
     library,
     catalog: themes,
-    shared: false,
   })
 
-const listed = (...themes: CatalogTheme[]) => galleryThemes({ held: null, shared: false, library: [], catalog: themes })
+const listed = (...themes: CatalogTheme[]) => galleryThemes({ held: null, library: [], catalog: themes })
 
 const names = (themes: GalleryTheme[]) => themes.map(theme => theme.name)
 
@@ -181,18 +180,12 @@ describe('galleryThemes', () => {
   it('compiles a library theme under its own id', () => {
     const text = JSON.stringify({ version: 1, name: 'Sloe', variants: { dark: { colors: { background: '#20141f' } } } })
     const library = buildLibrary([{ ...grape, id: 'installed-sloe', hash: 'sloe', text }])
-    const sloe = galleryThemes({ held: null, shared: false, library, catalog: [] }).find(t => t.name === 'Sloe')
+    const sloe = galleryThemes({ held: null, library, catalog: [] }).find(t => t.name === 'Sloe')
     if (!sloe?.family) throw new Error('refused')
     expect(compiledTheme({ ...sloe, family: sloe.family }, 'dark', STANDARD_ACCESS)).toMatchObject({
       id: 'installed-sloe',
       builtin: false,
     })
-  })
-
-  it('leaves installed themes out of a shared list', () => {
-    const themes = galleryThemes({ held: null, shared: true, library: buildLibrary([grape]), catalog: [] })
-    expect(names(themes)).not.toContain('Grape')
-    expect(names(themes)).toContain('Pug')
   })
 
   it('keeps an installed theme it can’t use', () => {
@@ -243,7 +236,6 @@ describe('groupThemes', () => {
   const everything = (held: string) =>
     galleryThemes({
       held: { target: held, family: null },
-      shared: false,
       library: buildLibrary([grape, MOSS]),
       catalog: [catalog[0]],
     })
@@ -254,7 +246,7 @@ describe('groupThemes', () => {
   })
 
   it('leaves out a group with nothing in it', () => {
-    const themes = galleryThemes({ held: null, shared: false, library: buildLibrary([]), catalog: [] })
+    const themes = galleryThemes({ held: null, library: buildLibrary([]), catalog: [] })
     expect(groupThemes(themes, [repository]).map(group => group.source)).toEqual(['builtin'])
   })
 

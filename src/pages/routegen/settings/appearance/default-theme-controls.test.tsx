@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
@@ -67,8 +67,11 @@ afterEach(() => {
 describe('DefaultThemeControls', () => {
   it('pins the saved default to a mode, saving at once', () => {
     const { onSave } = mount({ current: 'pug' })
-    expect(pressed('Follow each member’s mode')).toBe('true')
-    fireEvent.click(button('Always dark'))
+    const forEveryone = within(screen.getByRole('group', { name: 'Mode for everyone' }))
+    expect(forEveryone.getByRole('button', { name: 'Follow each member’s mode' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    fireEvent.click(forEveryone.getByRole('button', { name: 'Always dark' }))
     expect(onSave).toHaveBeenCalledWith('pug#dark')
   })
 
@@ -179,8 +182,8 @@ describe('DefaultThemeControls', () => {
       }),
     )
     mount({ current: CLAY_1 })
-    expect(screen.queryByRole('group', { name: 'Updates' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Project default updates' })).toBeNull()
     await act(async () => answer(fakeResponse(CLAY_LIST)))
-    expect(await screen.findByRole('group', { name: 'Updates' })).toBeTruthy()
+    expect(await screen.findByRole('group', { name: 'Project default updates' })).toBeTruthy()
   })
 })

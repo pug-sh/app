@@ -39,7 +39,7 @@ import {
 import ThemePanel, { type ThemeActions } from '@/pages/routegen/settings/theme-panel'
 import ThemeTile from '@/pages/routegen/settings/theme-tile'
 import { segment } from '@/pages/routegen/settings/theme-updates'
-import type { CheckedFile } from '@/pages/routegen/settings/theme-url-field'
+import type { CheckedFile, SharedUse } from '@/pages/routegen/settings/theme-url-field'
 import { defaultRepository } from '@/theme/repository'
 import type { Polarity } from '@/theme/tokens'
 
@@ -55,15 +55,15 @@ const ORDERS: [ThemeFilters['order'], string][] = [
 const ThemeGallery = ({
   held,
   requires,
-  shared = false,
   fileLabel,
+  sharedUse,
   actions,
   onUseFile,
 }: {
   held: Held | null
   requires?: Polarity
-  shared?: boolean
   fileLabel: string
+  sharedUse?: SharedUse
   actions: (theme: GalleryTheme) => ThemeActions
   onUseFile: (file: CheckedFile) => void
 }) => {
@@ -83,7 +83,7 @@ const ThemeGallery = ({
   const addButton = useRef<HTMLButtonElement>(null)
   const panelId = useId()
 
-  const themes = galleryThemes({ held, shared, library, catalog: catalog.themes })
+  const themes = galleryThemes({ held, library, catalog: catalog.themes })
   // Read through liveFilters, never the state: a filter whose control has gone mustn't go on hiding themes.
   const filters = liveFilters(themes, { query, source, order })
   const repository = defaultRepository()
@@ -248,7 +248,7 @@ const ThemeGallery = ({
           Add a theme
         </Button>
       </div>
-      {adding && <AddTheme shared={shared} requires={requires} fileLabel={fileLabel} onUseFile={onUseFile} />}
+      {adding && <AddTheme requires={requires} fileLabel={fileLabel} sharedUse={sharedUse} onUseFile={onUseFile} />}
       {!repository && <p className="mb-3 text-xs text-muted-foreground">No theme repositories here yet.</p>}
       <div role="group" aria-label="Theme list" className="space-y-4">
         {isFlat(filters) ? flatList() : groups()}

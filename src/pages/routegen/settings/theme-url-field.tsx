@@ -1,5 +1,5 @@
 import { Loader2 } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { IssueList, warningSummary } from '@/pages/routegen/settings/theme-issues'
@@ -12,6 +12,17 @@ import { defaultRepository, repositoryLabel } from '@/theme/repository'
 import { POLARITIES, type Polarity } from '@/theme/tokens'
 
 export type CheckedFile = { url: RemoteId; pin?: Polarity; family: ThemeFamily }
+
+/** A second use for a checked file, shared with every member: it discloses the host, and holds once `holds` is
+ * the file. */
+export type SharedUse = {
+  label: string
+  heldLabel: string
+  holds: string | undefined
+  disabled: boolean
+  note?: ReactNode
+  onUse: (file: CheckedFile) => void
+}
 
 type Failure = Extract<PastedTheme, { ok: false }>
 
@@ -36,15 +47,15 @@ const failureMessage = (failure: Failure) => {
 
 const Report = ({
   result,
-  disclosure,
   requires,
   useLabel,
+  sharedUse,
   onUse,
 }: {
   result: PastedTheme
-  disclosure: boolean
   requires?: Polarity
   useLabel: string
+  sharedUse?: SharedUse
   onUse: (file: CheckedFile) => void
 }) => {
   if (!result.ok) return <p className="text-xs text-negative">{failureMessage(result)}</p>
@@ -58,6 +69,9 @@ const Report = ({
     )
   }
   const { family, issues } = check
+  // The mode a split asks of the main use. A shared one has no such need: a default may lack a mode, and says so.
+  const lacks = requires && !family.variants[requires]
+  const held = sharedUse?.holds === url
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-3">
@@ -78,34 +92,52 @@ const Report = ({
           <IssueList issues={issues} />
         </div>
       )}
-      {disclosure && (
+      {sharedUse && (
         <p className="text-xs text-muted-foreground">Members’ browsers will load this file from {new URL(url).host}.</p>
       )}
-      {requires && !family.variants[requires] ? (
+      {lacks && (
         <p className="text-xs text-muted-foreground">
           {family.name} has no {requires} variant.
         </p>
-      ) : (
-        <Button size="sm" variant="outline" onClick={() => onUse({ url, pin, family })}>
-          {useLabel}
-        </Button>
       )}
+      {(!lacks || sharedUse) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {!lacks && (
+            <Button size="sm" variant="outline" onClick={() => onUse({ url, pin, family })}>
+              {useLabel}
+            </Button>
+          )}
+          {sharedUse && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={held || sharedUse.disabled}
+              focusableWhenDisabled
+              onClick={() => sharedUse.onUse({ url, pin, family })}
+              className="aria-disabled:opacity-50"
+            >
+              {held ? sharedUse.heldLabel : sharedUse.label}
+            </Button>
+          )}
+        </div>
+      )}
+      {held && sharedUse.note}
     </div>
   )
 }
 
 // Checks a pasted URL from this browser, the origin members' browsers fetch from too, and reports it.
 const ThemeUrlField = ({
-  disclosure,
   label = 'Theme URL',
   requires,
   useLabel,
+  sharedUse,
   onUse,
 }: {
-  disclosure: boolean
   label?: string
   requires?: Polarity
   useLabel: string
+  sharedUse?: SharedUse
   onUse: (file: CheckedFile) => void
 }) => {
   const [input, setInput] = useState('')
@@ -141,7 +173,7 @@ const ThemeUrlField = ({
       </form>
       {result && (
         <div role="status">
-          <Report result={result} disclosure={disclosure} requires={requires} useLabel={useLabel} onUse={onUse} />
+          <Report result={result} requires={requires} useLabel={useLabel} sharedUse={sharedUse} onUse={onUse} />
         </div>
       )}
     </div>

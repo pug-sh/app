@@ -5,9 +5,10 @@ import { installedThemesAtom, themeContrastAtom, themeVisionAtom } from '@/data/
 import { themeCatalogAtom } from '@/data/theme-catalog.atoms'
 import { serveByUrl } from '@/test/serve'
 import { applyTheme, findTile, MOSS, openTheme, panel, themeList, tile, tileNames } from '@/test/theme-gallery'
-import { LIST_URL, listOf } from '@/test/theme-repository'
+import { CLAY_LIST, LIST_URL, listOf } from '@/test/theme-repository'
 import type { InstalledTheme } from '@/theme/library'
 import ThemeGallery from './theme-gallery'
+import type { SharedUse } from './theme-url-field'
 
 const light = (name: string) => ({
   slug: name.toLowerCase(),
@@ -100,6 +101,22 @@ describe('ThemeGallery tiles', () => {
 })
 
 describe('ThemeGallery groups', () => {
+  it('shows every theme list.json names and no other, so a new theme needs no change here', async () => {
+    serve(listing('Moss', 'Slate', 'Ember'))
+    mount()
+    await findTile('Moss, Light only')
+    expect(tileNames()).toEqual(['Pug', 'Moss, Light only', 'Slate, Light only', 'Ember, Light only'])
+  })
+
+  it('lists them after the built-ins, with who made them and when', async () => {
+    serve(CLAY_LIST)
+    mount()
+    await openTheme('Clay')
+    expect(tileNames()).toEqual(['Pug', 'Clay'])
+    expect(within(panel()).getByText('· by Pug · created Oct 2026 · themes.pug.sh')).toBeTruthy()
+    expect(within(panel()).getByText('Warm linen paper.')).toBeTruthy()
+  })
+
   it('names each group for a screen reader', async () => {
     serve(EIGHT)
     mount()
@@ -234,11 +251,11 @@ describe('ThemeGallery panel', () => {
 
   it('names a checked link’s button as its host asks', async () => {
     serveByUrl({ 'https://example.com/moss.json': MOSS.text })
-    mount({ fileLabel: 'Set as project default' })
+    mount({ fileLabel: 'Use in this project' })
     fireEvent.click(screen.getByRole('button', { name: 'Add a theme' }))
     fireEvent.change(screen.getByLabelText('Theme URL'), { target: { value: 'example.com/moss.json' } })
     fireEvent.click(screen.getByRole('button', { name: 'Check' }))
-    expect(await screen.findByRole('button', { name: 'Set as project default' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Use in this project' })).toBeTruthy()
   })
 })
 
@@ -251,12 +268,63 @@ describe('ThemeGallery add a theme', () => {
     expect(screen.getByLabelText('Theme URL')).toBeTruthy()
     expect(screen.getByLabelText('Theme file')).toBeTruthy()
   })
+})
 
-  it('offers a shared list only the link', () => {
-    serveByUrl({})
-    mount({ shared: true })
+describe('ThemeGallery shared use', () => {
+  const sharedUse = (overrides: Partial<SharedUse> = {}): SharedUse => ({
+    label: 'Set as project default',
+    heldLabel: 'Project default',
+    holds: undefined,
+    disabled: false,
+    onUse: vi.fn(),
+    ...overrides,
+  })
+  const checkLink = (value: string) => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a theme' }))
-    expect(screen.getByLabelText('Theme URL')).toBeTruthy()
-    expect(screen.queryByLabelText('Theme file')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Theme URL'), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+  }
+
+  it('offers a checked link a second use, and says whose browsers load the file', async () => {
+    serveByUrl({ 'https://example.com/moss.json': MOSS.text })
+    const use = sharedUse()
+    mount({ sharedUse: use })
+    checkLink('example.com/moss.json')
+    fireEvent.click(await screen.findByRole('button', { name: 'Set as project default' }))
+    expect(screen.getByText('Members’ browsers will load this file from example.com.')).toBeTruthy()
+    expect(use.onUse).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://example.com/moss.json' }))
+  })
+
+  it('holds the second use once it holds the file, keeping its element, with its note', async () => {
+    serveByUrl({ 'https://example.com/moss.json': MOSS.text })
+    const { rerender } = mount({ sharedUse: sharedUse() })
+    checkLink('example.com/moss.json')
+    const button = await screen.findByRole('button', { name: 'Set as project default' })
+    rerender({ sharedUse: sharedUse({ holds: 'https://example.com/moss.json', note: <p>under it</p> }) })
+    expect(button.textContent).toBe('Project default')
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByText('under it')).toBeTruthy()
+  })
+
+  it('offers the second use when the file lacks the mode the first one requires', async () => {
+    serveByUrl({
+      'https://example.com/linen.json': JSON.stringify({
+        version: 1,
+        name: 'Linen',
+        variants: { light: { colors: { background: '#f3eee4' } } },
+      }),
+    })
+    mount({ requires: 'dark', sharedUse: sharedUse() })
+    checkLink('example.com/linen.json')
+    expect(await screen.findByText('Linen has no dark variant.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Set as project default' })).toBeTruthy()
+  })
+
+  it('says nothing about whose browsers load a file without a second use', async () => {
+    serveByUrl({ 'https://example.com/moss.json': MOSS.text })
+    mount()
+    checkLink('example.com/moss.json')
+    await screen.findByRole('button', { name: 'Use this theme' })
+    expect(screen.queryByText(/Members’ browsers will load/)).toBeNull()
   })
 })
