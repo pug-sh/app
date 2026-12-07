@@ -234,7 +234,7 @@ export type GetEventExplorerRequest = Message<"shared.activity.v1.GetEventExplor
 
   /**
    * 0 means server default (100). Max 1000, or 200 under any order but time,
-   * where the response holds the first page_size events and there is no next
+   * where the response holds up to page_size events and there is no next
    * page.
    *
    * @generated from field: int32 page_size = 5;
@@ -306,7 +306,8 @@ export type GetEventExplorerResponse = Message<"shared.activity.v1.GetEventExplo
   events: ActivityEvent[];
 
   /**
-   * Empty when there are no more pages.
+   * Empty when there are no more pages, and always under a sort other than
+   * time.
    *
    * @generated from field: string next_page_token = 2;
    */
@@ -751,7 +752,7 @@ export const GetProfileStatsResponseSchema: GenMessage<GetProfileStatsResponse> 
 /**
  * EventExplorerSort names the column GetEventExplorer orders by.
  * GetEventExplorerRequest.sort_direction picks the direction, descending unless
- * set. Only the time order pages: every other order returns its first page_size
+ * set. Only the time order pages: every other order returns up to page_size
  * events and no next_page_token.
  *
  * @generated from enum shared.activity.v1.EventExplorerSort
@@ -786,8 +787,9 @@ export enum EventExplorerSort {
    * case-insensitively, with the exact value breaking ties. Ascending puts
    * numbers before text and descending reverses the whole order, but events
    * with no value come last in both directions. Values sort as stored, so
-   * $country sorts by its two-letter code and a flag such as $mobile as the
-   * text false or true. Ties are newest first.
+   * $country sorts by its two-letter code and a flag as the text false or
+   * true. $mobile and $bot are stored as false when an event does not set
+   * them, so such an event sorts as false. Ties are newest first.
    *
    * @generated from enum value: EVENT_EXPLORER_SORT_PROPERTY = 3;
    */
@@ -897,14 +899,15 @@ export const ActivityService: GenService<{
   /**
    * GetEventExplorer returns a paginated, filterable list of events across all users
    * in a project. Does not resolve aliases.
-   * Newest first unless sort says otherwise. Only the time order pages: a sort
-   * by event name or by a system property returns its first page_size events,
-   * at most 200, and no next_page_token. A property sort names a system
-   * property stored in its own column, such as $country or $browser, with
-   * source PROPERTY_SOURCE_AUTO. Sorting by $url, $pathname, $referrer,
-   * $pageTitle, $browserVersion, $city or $osVersion also needs a time_range
-   * of at most 361 hours, long enough for the last 14 days counted from a
-   * local midnight.
+   * Newest first unless sort or sort_direction says otherwise. Every sort is
+   * descending unless sort_direction is ascending, so an event-name sort runs
+   * from z to a. Only the time order pages: a sort by event name or by a
+   * system property returns up to page_size events, which must then be 200 or
+   * less, and no next_page_token. A property sort names a system property
+   * stored in its own column, such as $country or $browser, with source
+   * PROPERTY_SOURCE_AUTO. Sorting by $url, $pathname, $referrer, $pageTitle,
+   * $browserVersion, $city or $osVersion also needs a time_range of at most
+   * 361 hours, long enough for the last 14 days counted from a local midnight.
    * Traffic tagged as a bot at ingest is excluded unless include_bots is true.
    *
    * @generated from rpc shared.activity.v1.ActivityService.GetEventExplorer
