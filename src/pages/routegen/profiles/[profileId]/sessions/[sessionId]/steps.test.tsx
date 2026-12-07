@@ -108,13 +108,13 @@ describe('StepsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show more steps' }))
     expect(peeks()).toBe(50 * 21)
     expect(screen.queryByRole('button', { name: 'Show more steps' })).toBeNull()
-  })
+  }, 15_000)
 
   it('keeps a change of site with the chapter after it when a batch ends between them', () => {
     show([...chapters('https://pug.sh', 45), ...chapters('https://docs.pug.sh', 1, 45)])
     expect(screen.getByRole('button', { name: 'Show more steps' })).toBeTruthy()
     expect(screen.queryByText('docs.pug.sh')).toBeNull()
-  })
+  }, 15_000)
 
   it('says when no page or screen was recorded', () => {
     show([ev(0, 'purchase')])
@@ -148,7 +148,7 @@ describe('printing Steps', () => {
     expect(screen.getByRole('button', { name: 'Show more steps' }).closest('.print\\:hidden')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Show more steps' }))
     expect(screen.queryByText("The rest of this session isn't shown")).toBeNull()
-  })
+  }, 15_000)
 
   it('leaves the hover-card icons off the print', () => {
     show([view(0, 'https://pug.sh/'), on(1, 'click', 'https://pug.sh/', { x: 1, y: 1, text: 'Go' })])

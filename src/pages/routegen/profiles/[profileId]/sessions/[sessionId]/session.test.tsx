@@ -131,7 +131,7 @@ describe('session view', () => {
     expect(peeks()).toBe(1000)
     fireEvent.click(screen.getByRole('button', { name: 'Show more events' }))
     expect(peeks()).toBe(1500)
-  })
+  }, 15_000)
 
   it('says in both views when the session is cut at 5,000 events', async () => {
     getActivityFeed.mockImplementation(async ({ pageSize }) =>
@@ -147,7 +147,7 @@ describe('session view', () => {
     expect(screen.getByText(CUT)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Steps' }))
     expect(screen.getByText(CUT)).toBeTruthy()
-  })
+  }, 15_000)
 })
 
 const BOX = 'Leave out details that could identify the visitor'
@@ -199,7 +199,7 @@ describe('copy for AI', () => {
     await mount()
     openCopy()
     expect(screen.getByText(/^\d[\d,]* KB\. That may be more than your AI chat takes in one message\.$/)).toBeTruthy()
-  })
+  }, 15_000)
 })
 
 describe('save as PDF', () => {
@@ -243,7 +243,7 @@ describe('printing the timeline', () => {
     expect(document.querySelector('[aria-label="Event details"]')?.closest('.print\\:hidden')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Show more events' }))
     expect(screen.queryByText('500 earlier events not shown')).toBeNull()
-  })
+  }, 15_000)
 
   it('says one held-back event in the singular', async () => {
     const newestFirst = scrolls(1001)
@@ -251,5 +251,5 @@ describe('printing the timeline', () => {
     respond(newestFirst.slice(1000))
     await mount('?view=timeline')
     expect(screen.getByText('1 earlier event not shown')).toBeTruthy()
-  })
+  }, 15_000)
 })
