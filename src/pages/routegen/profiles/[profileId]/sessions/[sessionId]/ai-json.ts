@@ -1,4 +1,4 @@
-import type { JsonObject } from '@bufbuild/protobuf'
+import type { JsonObject, JsonValue } from '@bufbuild/protobuf'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { type CardHero, isAddress } from '@/components/event-cards/heroes'
 import type { Step } from './fold'
@@ -44,14 +44,24 @@ const withoutQuery = (url: string) => {
   return (at === -1 ? url : url.slice(0, at)).split('?')[0] + route
 }
 
-// Auto properties without what could identify the visitor. A value that names no scheme, an app's screen name, is
-// left alone.
+// The query cut from an address, or from a path: the route an app's SDK sends where a browser sends an address (the
+// Flutter SDK's `/reset?token=abc`, in `$url`, `$referrer` and a screen view's `screenName`). Other text is a name, an
+// app's screen name `Search?q` for one, and is left alone.
+const cutQuery = (text: string) => (isAddress(text) || text.startsWith('/') ? withoutQuery(text) : text)
+
+// The same for every string in a value, however deep: an app's own properties can hold addresses in lists and objects.
+const cutQueries = (value: JsonValue): JsonValue => {
+  if (typeof value === 'string') return cutQuery(value)
+  if (Array.isArray(value)) return value.map(cutQueries)
+  if (value !== null && typeof value === 'object') return cutQueriesOf(value)
+  return value
+}
+const cutQueriesOf = (object: JsonObject) =>
+  Object.fromEntries(Object.entries(object).map(([key, value]) => [key, cutQueries(value)]))
+
+// Auto properties without what could identify the visitor.
 const leaveOut = (auto: JsonObject) =>
-  Object.fromEntries(
-    Object.entries(auto)
-      .filter(([key]) => !IDENTIFYING.has(key))
-      .map(([key, value]) => [key, typeof value === 'string' && isAddress(value) ? withoutQuery(value) : value]),
-  )
+  cutQueriesOf(Object.fromEntries(Object.entries(auto).filter(([key]) => !IDENTIFYING.has(key))))
 
 // Where a chapter is, from its header. In a session across sites a page's header holds its path alone, under the
 // site's entry, so its address is cut with no scheme to go by.
@@ -62,7 +72,7 @@ const placeOf = (hero: CardHero | undefined, identifying: boolean) => {
       return { type: 'page' as const, title: hero.title, url: (identifying ? url : withoutQuery(url)) || undefined }
     }
     case 'screen':
-      return { type: 'screen' as const, name: hero.name }
+      return { type: 'screen' as const, name: identifying ? hero.name : cutQuery(hero.name) }
     case 'app':
     case 'app-state':
       return { type: 'app' as const, name: hero.name, version: hero.version }
@@ -144,8 +154,10 @@ export const sessionForAI = ({ sessionId, profileId, events, rows, truncated, id
   }
 
   // An event's own: its custom properties, then the auto ones neither context holds. A custom key keeps its value.
+  // With the details left out, the custom ones lose their queries too: an SDK fills some of them with an address.
   const propertiesOf = (event: ActivityEvent, group: JsonObject) => {
-    const custom = event.customProperties ?? {}
+    const sent = event.customProperties ?? {}
+    const custom = identifying ? sent : cutQueriesOf(sent)
     const left = Object.entries(autoOf(event)).filter(
       ([key]) => !Object.hasOwn(custom, key) && !Object.hasOwn(context, key) && !Object.hasOwn(group, key),
     )

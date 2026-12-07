@@ -317,4 +317,42 @@ describe('leaving out what could identify the visitor', () => {
     const chapters = out.story.filter((entry: { type: string }) => entry.type === 'chapter')
     expect(chapters.map((chapter: { place: { url: string } }) => chapter.place.url)).toEqual(['/', '/sdks'])
   })
+
+  // The Flutter SDK sends an app's route, which can hold a query, as `$url` and `$referrer`, and as a screen view's
+  // `screenName`.
+  const ROUTE = '/reset?token=abc&email=bo@acme.com'
+
+  it("cuts the query from an app's route in a web app", () => {
+    const out = build([ev(0, 'page_view', { $url: ROUTE }), ev(4, 'page_view', { $url: '/home', $referrer: ROUTE })], {
+      identifying: false,
+    })
+    expect(JSON.stringify(out)).not.toContain('token=')
+    expect(out.story[0].properties).toEqual({ $url: '/reset' })
+    expect(out.story[1].properties).toEqual({ $url: '/home', $referrer: '/reset' })
+  })
+
+  it("cuts the query from an app's route on a screen", () => {
+    const out = build([ev(0, 'screen_view', { $url: ROUTE }, { screenName: ROUTE })], { identifying: false })
+    expect(JSON.stringify(out)).not.toContain('token=')
+    expect(out.session.context.$url).toBe('/reset')
+    expect(out.story[0].place).toEqual({ type: 'screen', name: '/reset' })
+    expect(out.story[0].properties).toEqual({ screenName: '/reset' })
+  })
+
+  it("cuts the query from every address and path in the app's own properties, and leaves other text alone", () => {
+    const custom = {
+      action: 'https://shop.io/session?next=/account&email=bo@acme.com',
+      links: ['/r?code=1', 'plain?text'],
+      meta: { back: 'https://shop.io/a?b=c#frag' },
+      note: 'spring?x=1',
+    }
+    const events = [ev(0, 'page_view', { $url: A }), ev(2, 'form_submit', { $url: A }, custom)]
+    expect(build(events, { identifying: false }).story[0].steps[0].properties).toEqual({
+      action: 'https://shop.io/session',
+      links: ['/r', 'plain?text'],
+      meta: { back: 'https://shop.io/a' },
+      note: 'spring?x=1',
+    })
+    expect(build(events).story[0].steps[0].properties).toEqual(custom)
+  })
 })

@@ -570,7 +570,7 @@ Text updates are out of its reach. React writes changed text into the original n
 The shell prints the page panel as one flowing page, edge to edge, through `print:` classes on `App.tsx`'s wrapper and inset (with `!`, since the inset's `peer-data` and responsive variants outrank a plain class) and the unlayered `@media print` block at the end of `src/index.css`. That block hides the sidebar by its `data-slot` and every portal through `body > :not(#root)`, sets `print-color-adjust: exact` so a dark theme prints dark, and sets `@page { margin: 0 }`.
 
 - A control takes `print:hidden`. A part the page holds back prints a line saying what is missing, as the session page's `6 more steps not shown` does.
-- The session page's Copy for AI leaves out details that could identify the visitor unless the person unticks its box, which is ticked again every time it opens. An auto property the SDKs add that could identify a visitor belongs in `IDENTIFYING` in `ai-json.ts`.
+- The session page's Copy for AI leaves out details that could identify the visitor unless the person unticks its box, which is ticked again every time it opens. An auto property the SDKs add that could identify a visitor belongs in `IDENTIFYING` in `ai-json.ts`. With the box ticked, every address or path loses its query, custom properties' included: an SDK puts some there (a form's action, a Flutter screen's route), and Flutter sends a route, not an address, as `$url`.
 - happy-dom has no print and no layout, so a print change is checked in Chrome's print preview, or with `page.pdf()`, not by tests alone.
 
 ### Source maps
