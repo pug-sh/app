@@ -131,7 +131,7 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
               <tr key={s.sessionId} className="border-b border-border/50 transition-colors hover:bg-muted/40">
                 <td className="py-2.5 pr-4">
                   <ProjectLink
-                    href={`/profiles/${encodeURIComponent(profileId)}/sessions/${encodeURIComponent(s.sessionId)}`}
+                    href={`/profiles/${encodeURIComponent(profileId)}/sessions/${encodeURIComponent(s.sessionId)}/journey`}
                     className="text-xs font-mono text-link hover:underline underline-offset-4"
                   >
                     {s.sessionId.slice(0, 8)}

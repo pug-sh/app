@@ -1,7 +1,7 @@
 import { useAtomValue } from 'jotai'
 import { Calendar, Clock, Timer } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { usePathname, useSearch } from 'wouter/use-browser-location'
+import { usePathname } from 'wouter/use-browser-location'
 import { trackFeature } from '@/analytics/pug'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom } from '@/api/rpc'
@@ -230,28 +230,16 @@ const SessionView = () => {
   // Timeline at the session's address, Journey at its `/journey`. The route takes any one segment after the session
   // (routes.ts), and one that isn't `journey` draws the timeline.
   const pathname = usePathname()
-  const search = useSearch()
   const view: SessionMode = pathname.endsWith('/journey') ? 'journey' : 'timeline'
-
-  const showView = useCallback((mode: SessionMode) => {
-    const url = new URL(window.location.href)
-    const session = url.pathname.replace(/\/journey$/, '')
-    url.pathname = mode === 'journey' ? `${session}/journey` : session
-    url.searchParams.delete('view')
-    window.history.replaceState(window.history.state, '', url)
-  }, [])
 
   const chooseView = (mode: SessionMode) => {
     if (mode === 'timeline') trackFeature({ featureId: 'session.timeline', featureName: 'Session timeline' })
     else trackFeature({ featureId: 'session.journey', featureName: 'Session journey' })
-    showView(mode)
+    const url = new URL(window.location.href)
+    const session = url.pathname.replace(/\/journey$/, '')
+    url.pathname = mode === 'journey' ? `${session}/journey` : session
+    window.history.replaceState(window.history.state, '', url)
   }
-
-  // Journey was Steps, at `?view=steps`, and links to it are out there.
-  const oldJourneyLink = new URLSearchParams(search).get('view') === 'steps'
-  useEffect(() => {
-    if (oldJourneyLink) showView('journey')
-  }, [oldJourneyLink, showView])
 
   // Every page of the session, up to the cap: Journey reads it oldest first, so a first page alone would start it at
   // its last thousand events.

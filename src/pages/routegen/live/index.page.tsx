@@ -185,7 +185,7 @@ const LiveVisitorsPage = () => {
   const focus = selectedVisitor ? describeEvent(selectedVisitor) : selectedSnapshot.current
   const profileHref = (distinctId: string) => `/p/${project.id}/profiles/${encodeURIComponent(distinctId)}`
   const sessionHref = (distinctId: string, sessionId: string) =>
-    `${profileHref(distinctId)}/sessions/${encodeURIComponent(sessionId)}`
+    `${profileHref(distinctId)}/sessions/${encodeURIComponent(sessionId)}/journey`
 
   // The map is already up by now, so the pre-first-response state is an overlay on it.
   const renderFirstLoad = () => {
