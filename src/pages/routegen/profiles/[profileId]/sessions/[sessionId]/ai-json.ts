@@ -1,6 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
-import type { CardHero } from '@/components/event-cards/heroes'
+import { type CardHero, isAddress } from '@/components/event-cards/heroes'
 import type { Step } from './fold'
 import { SESSION_EVENT_CAP } from './load'
 import type { Chapter, Row, WayIn } from './story'
@@ -17,16 +17,50 @@ const ABOUT = [
 
 const TRUNCATED = `Only its last ${SESSION_EVENT_CAP.toLocaleString('en-US')} events are included; its start is missing.`
 
+const LEFT_OUT =
+  'Details that could identify the visitor were left out on purpose: the profile id, IP address, location finer than the city, ad-click ids and URL query strings.'
+
+// Where the visitor is, finer than the city, and the ids an ad click carries. The backend strips `$ip` at ingest, but
+// older events still hold it.
+const IDENTIFYING = new Set([
+  '$ip',
+  '$latitude',
+  '$longitude',
+  '$postalCode',
+  '$metroCode',
+  '$gclid',
+  '$fbclid',
+  '$msclkid',
+  '$ttclid',
+])
+
+// An address without its query, where a reset link keeps its token and a sign-up link an email. A fragment stays only
+// when it is a route (`#/`, `#!/`), which names the page as story.ts reads it, and loses the route's own query; any
+// other can carry a token (`#access_token=`).
+const withoutQuery = (url: string) => {
+  const at = url.indexOf('#')
+  const fragment = at === -1 ? '' : url.slice(at)
+  const route = /^#!?\//.test(fragment) ? fragment.split('?')[0] : ''
+  return (at === -1 ? url : url.slice(0, at)).split('?')[0] + route
+}
+
+// Auto properties without what could identify the visitor. A value that names no scheme, an app's screen name, is
+// left alone.
+const leaveOut = (auto: JsonObject) =>
+  Object.fromEntries(
+    Object.entries(auto)
+      .filter(([key]) => !IDENTIFYING.has(key))
+      .map(([key, value]) => [key, typeof value === 'string' && isAddress(value) ? withoutQuery(value) : value]),
+  )
+
 // Where a chapter is, from its header. In a session across sites a page's header holds its path alone, under the
-// site's entry.
-const placeOf = (hero: CardHero | undefined) => {
+// site's entry, so its address is cut with no scheme to go by.
+const placeOf = (hero: CardHero | undefined, identifying: boolean) => {
   switch (hero?.type) {
-    case 'page':
-      return {
-        type: 'page' as const,
-        title: hero.title,
-        url: [hero.scheme, hero.host, hero.path].join('') || undefined,
-      }
+    case 'page': {
+      const url = [hero.scheme, hero.host, hero.path].join('')
+      return { type: 'page' as const, title: hero.title, url: (identifying ? url : withoutQuery(url)) || undefined }
+    }
     case 'screen':
       return { type: 'screen' as const, name: hero.name }
     case 'app':
@@ -89,11 +123,13 @@ type Session = {
 
 // A session as JSON for an AI chat: the session, then its story as the Steps view tells it, each property said once,
 // at the widest level where it holds.
-export const sessionForAI = ({ sessionId, profileId, events, rows, truncated }: Session) => {
-  // Each event's auto properties, read once.
+export const sessionForAI = ({ sessionId, profileId, events, rows, truncated, identifying }: Session) => {
+  // Each event's auto properties, read once and prepared before anything is shared, so two addresses that differ only
+  // in a query left out are one.
+  const prepare = identifying ? (auto: JsonObject) => auto : leaveOut
   const autos = new Map<ActivityEvent, JsonObject>()
   const autoOf = (event: ActivityEvent) => {
-    const read = autos.get(event) ?? event.autoProperties ?? {}
+    const read = autos.get(event) ?? prepare(event.autoProperties ?? {})
     autos.set(event, read)
     return read
   }
@@ -135,7 +171,7 @@ export const sessionForAI = ({ sessionId, profileId, events, rows, truncated }: 
       number,
       at: replayClock(chapter.start),
       time_here: chapter.duration === undefined ? undefined : formatDuration(chapter.duration),
-      place: placeOf(chapter.hero),
+      place: placeOf(chapter.hero, identifying),
       views: chapter.views > 1 ? chapter.views : undefined,
       back: chapter.back || undefined,
       opened_in_new_tab_at: chapter.openedAt === undefined ? undefined : replayClock(chapter.openedAt),
@@ -171,10 +207,10 @@ export const sessionForAI = ({ sessionId, profileId, events, rows, truncated }: 
   const oldest = events[events.length - 1]
   const newest = events[0]
   return {
-    about: truncated ? `${ABOUT} ${TRUNCATED}` : ABOUT,
+    about: [ABOUT, truncated && TRUNCATED, !identifying && LEFT_OUT].filter(Boolean).join(' '),
     session: {
       id: sessionId,
-      profile: profileId,
+      profile: identifying ? profileId : undefined,
       start: new Date(msOf(oldest)).toISOString(),
       end: new Date(msOf(newest)).toISOString(),
       duration: formatDuration(msOf(newest) - msOf(oldest)),

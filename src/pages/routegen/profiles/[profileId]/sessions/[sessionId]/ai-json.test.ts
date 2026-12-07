@@ -229,3 +229,92 @@ describe('the story', () => {
     ])
   })
 })
+
+describe('leaving out what could identify the visitor', () => {
+  const tracking = {
+    $ip: '81.2.69.160',
+    $latitude: 50.9,
+    $longitude: -1.4,
+    $postalCode: 'SO14',
+    $metroCode: '0',
+    $gclid: 'g1',
+    $fbclid: 'f1',
+    $msclkid: 'm1',
+    $ttclid: 't1',
+  }
+  const RESET = 'https://shop.io/reset?token=abc&email=bo@acme.com'
+  const events = () => [
+    ev(
+      0,
+      'page_view',
+      {
+        ...tracking,
+        $city: 'Southampton',
+        $url: RESET,
+        $referrer: 'https://mail.example.com/inbox?id=7#msg',
+        $pageTitle: 'Reset',
+      },
+      { note: 'spring?x=1' },
+    ),
+    ev(3, 'password_reset', { ...tracking, $city: 'Southampton', $url: RESET }, { method: 'link' }),
+  ]
+  const keysDeep = (value: unknown): string[] => {
+    if (Array.isArray(value)) return value.flatMap(keysDeep)
+    if (value && typeof value === 'object') return Object.entries(value).flatMap(([key, v]) => [key, ...keysDeep(v)])
+    return []
+  }
+
+  it('leaves them out by default', () => {
+    const out = build(events(), { identifying: false })
+    const keys = keysDeep(out)
+    for (const key of Object.keys(tracking)) expect(keys).not.toContain(key)
+    expect(out.session).not.toHaveProperty('profile')
+    expect(JSON.stringify(out)).not.toContain('bo@acme.com')
+    expect(JSON.stringify(out)).not.toContain('token=')
+    expect(out.session.context).toEqual({ $city: 'Southampton', $url: 'https://shop.io/reset' })
+    expect(out.story[0].place.url).toBe('https://shop.io/reset')
+    expect(out.story[0].properties).toEqual({
+      note: 'spring?x=1',
+      $referrer: 'https://mail.example.com/inbox',
+      $pageTitle: 'Reset',
+    })
+    expect(out.story[0].steps[0].properties).toEqual({ method: 'link' })
+    expect(out.about).toContain('Details that could identify the visitor were left out on purpose')
+  })
+
+  it('keeps them, and names the profile, when the person includes them', () => {
+    const out = build(events())
+    expect(out.session.profile).toBe('bo@acme.com')
+    expect(out.session.context).toMatchObject({ ...tracking, $url: RESET })
+    expect(out.story[0].place.url).toBe(RESET)
+    expect(out.about).not.toContain('left out')
+  })
+
+  it('keeps a route without its query, and drops any other fragment', () => {
+    const cases = [
+      ['https://app.io/#/orders/42?token=abc', 'https://app.io/#/orders/42'],
+      ['https://app.io/#!/orders?x=1', 'https://app.io/#!/orders'],
+      ['https://app.io/callback#access_token=abc', 'https://app.io/callback'],
+      ['https://shop.io/a', 'https://shop.io/a'],
+    ]
+    for (const [url, kept] of cases) {
+      const out = build([ev(0, 'page_view', { $url: url })], { identifying: false })
+      expect(out.session.context.$url).toBe(kept)
+      expect(out.story[0].place.url).toBe(kept)
+    }
+  })
+
+  it('leaves a screen name alone, and cuts a page address shown as a path', () => {
+    const screen = build([ev(0, 'search', { $url: 'Search?q' })], { identifying: false })
+    expect(screen.session.context.$url).toBe('Search?q')
+    const out = build(
+      [
+        ev(0, 'page_view', { $url: 'https://pug.sh/?ref=x' }),
+        ev(5, 'page_view', { $url: 'https://docs.pug.sh/sdks?utm=1', $referrer: 'https://pug.sh/?ref=x' }),
+      ],
+      { identifying: false },
+    )
+    const chapters = out.story.filter((entry: { type: string }) => entry.type === 'chapter')
+    expect(chapters.map((chapter: { place: { url: string } }) => chapter.place.url)).toEqual(['/', '/sdks'])
+  })
+})
