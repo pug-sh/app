@@ -39,7 +39,7 @@ import {
 import ThemePanel, { type ThemeActions } from '@/pages/routegen/settings/theme-panel'
 import ThemeTile from '@/pages/routegen/settings/theme-tile'
 import { segment } from '@/pages/routegen/settings/theme-updates'
-import type { CheckedFile } from '@/pages/routegen/settings/theme-url-field'
+import type { CheckedFile, SharedUse } from '@/pages/routegen/settings/theme-url-field'
 import { defaultRepository } from '@/theme/repository'
 import type { Polarity } from '@/theme/tokens'
 
@@ -57,6 +57,7 @@ const ThemeGallery = ({
   requires,
   shared = false,
   fileLabel,
+  sharedUse,
   actions,
   onUseFile,
 }: {
@@ -64,6 +65,7 @@ const ThemeGallery = ({
   requires?: Polarity
   shared?: boolean
   fileLabel: string
+  sharedUse?: SharedUse
   actions: (theme: GalleryTheme) => ThemeActions
   onUseFile: (file: CheckedFile) => void
 }) => {
@@ -248,7 +250,15 @@ const ThemeGallery = ({
           Add a theme
         </Button>
       </div>
-      {adding && <AddTheme shared={shared} requires={requires} fileLabel={fileLabel} onUseFile={onUseFile} />}
+      {adding && (
+        <AddTheme
+          shared={shared}
+          requires={requires}
+          fileLabel={fileLabel}
+          sharedUse={sharedUse}
+          onUseFile={onUseFile}
+        />
+      )}
       {!repository && <p className="mb-3 text-xs text-muted-foreground">No theme repositories here yet.</p>}
       <div role="group" aria-label="Theme list" className="space-y-4">
         {isFlat(filters) ? flatList() : groups()}

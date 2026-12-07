@@ -1160,6 +1160,91 @@ describe('Project default', () => {
     })
   })
 
+  describe('a checked link', () => {
+    const lightClay = JSON.stringify({
+      version: 1,
+      name: 'Clay',
+      variants: { light: { colors: { background: '#f3eee4' } } },
+    })
+
+    it('sets it as the project default, saying who loads it, with its one mode', async () => {
+      saves()
+      serveByUrl({ 'https://raw.githubusercontent.com/acme/brand/main/clay.json': lightClay })
+      asAdmin('')
+      check('raw.githubusercontent.com/acme/brand/main/clay.json')
+      expect(
+        await screen.findByText('Members’ browsers will load this file from raw.githubusercontent.com.'),
+      ).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Set as project default' }))
+      await waitFor(() =>
+        expect(updateMeta).toHaveBeenCalledWith(
+          { defaultTheme: 'https://raw.githubusercontent.com/acme/brand/main/clay.json#light' },
+          headers,
+        ),
+      )
+      expect(await screen.findByRole('button', { name: 'Project default' })).toBeTruthy()
+    })
+
+    it('drops a pasted pin the file has no variant for', async () => {
+      saves()
+      serveByUrl({ 'https://example.com/clay.json': lightClay })
+      asAdmin('')
+      check('example.com/clay.json#dark')
+      fireEvent.click(await screen.findByRole('button', { name: 'Set as project default' }))
+      await waitFor(() =>
+        expect(updateMeta).toHaveBeenCalledWith({ defaultTheme: 'https://example.com/clay.json#light' }, headers),
+      )
+    })
+
+    it('saves a pasted official link on the pasted track', async () => {
+      saves()
+      serveByUrl({ [LIST_URL]: CLAY_LIST, [CLAY_1]: JSON.stringify(clayFile('1.1.0')) })
+      asAdmin('')
+      await findTile('Clay')
+      check('themes.pug.sh/clay/1')
+      fireEvent.click(await screen.findByRole('button', { name: 'Set as project default' }))
+      await waitFor(() => expect(updateMeta).toHaveBeenCalledWith({ defaultTheme: CLAY_1 }, headers))
+    })
+
+    // Review Focus 2: a link outside the catalog has no tile, so the field is the only place the click was made.
+    it('says under the link when your own pick for this project hides the new default', async () => {
+      saves()
+      serveByUrl({ 'https://example.com/clay.json': lightClay })
+      const store = asAdmin('', 'pug')
+      check('example.com/clay.json')
+      fireEvent.click(await screen.findByRole('button', { name: 'Set as project default' }))
+      const note = 'You picked Pug for this project, so that’s what you see.'
+      expect(await within(screen.getByRole('status')).findByText(note, { exact: false })).toBeTruthy()
+      fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: 'Show the default' }))
+      expect(store.get(projectOverridesAtom)).toEqual({})
+    })
+
+    it('offers nothing to save from a link that fails its check', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          throw new TypeError('Failed to fetch')
+        }),
+      )
+      asAdmin('')
+      check('cdn.example.com/brand.json')
+      expect(
+        await screen.findByText('Couldn’t reach the host, or it doesn’t let other sites read the file (CORS).'),
+      ).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Set as project default' })).toBeNull()
+    })
+
+    // Review Focus 5.
+    it('offers a viewer no default button, and no word about who loads the file', async () => {
+      serveByUrl({ 'https://example.com/clay.json': lightClay })
+      asRole(OrgRole.VIEWER, '')
+      check('example.com/clay.json')
+      await screen.findByRole('button', { name: 'Use this theme' })
+      expect(screen.queryByRole('button', { name: 'Set as project default' })).toBeNull()
+      expect(screen.queryByText(/Members’ browsers will load/)).toBeNull()
+    })
+  })
+
   describe('the In use strip', () => {
     it('drops its own Mode and Updates for an admin while it holds the default', async () => {
       serveByUrl({ [LIST_URL]: CLAY_LIST })

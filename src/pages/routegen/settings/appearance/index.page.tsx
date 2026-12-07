@@ -201,6 +201,21 @@ const Appearance = () => {
         held={held}
         requires={!own && split ? mode : undefined}
         fileLabel={mainLabel(placement)}
+        sharedUse={
+          admin
+            ? {
+                label: 'Set as project default',
+                heldLabel: 'Project default',
+                holds: defaultTarget,
+                disabled: saving,
+                note: hiddenDefault,
+                onUse: file =>
+                  void saveDefault(
+                    formatReference({ target: file.url, pin: pinOf(modeFor(file.family, file.pin ?? null)) }),
+                  ),
+              }
+            : undefined
+        }
         actions={actions}
         onUseFile={file => apply(mainDestination(placement), file.url, file.family, file.pin)}
       />

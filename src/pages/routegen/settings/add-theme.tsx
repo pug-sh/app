@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { installedThemesAtom, installThemeAtom, STORAGE_REFUSED } from '@/data/theme.atoms'
 import { IssueList, warningSummary } from '@/pages/routegen/settings/theme-issues'
-import ThemeUrlField, { type CheckedFile } from '@/pages/routegen/settings/theme-url-field'
+import ThemeUrlField, { type CheckedFile, type SharedUse } from '@/pages/routegen/settings/theme-url-field'
 import { MAX_THEME_BYTES, tooLargeIssue } from '@/theme/format'
 import { checkInstall, type InstallCheck } from '@/theme/library'
 import type { Polarity } from '@/theme/tokens'
@@ -52,11 +52,13 @@ const AddTheme = ({
   shared,
   requires,
   fileLabel,
+  sharedUse,
   onUseFile,
 }: {
   shared: boolean
   requires?: Polarity
   fileLabel: string
+  sharedUse?: SharedUse
   onUseFile: (file: CheckedFile) => void
 }) => {
   const installed = useAtomValue(installedThemesAtom)
@@ -97,7 +99,13 @@ const AddTheme = ({
 
   return (
     <div className="mb-4 space-y-3">
-      <ThemeUrlField disclosure={shared} requires={requires} useLabel={fileLabel} onUse={onUseFile} />
+      <ThemeUrlField
+        disclosure={shared}
+        requires={requires}
+        useLabel={fileLabel}
+        sharedUse={sharedUse}
+        onUse={onUseFile}
+      />
       {!shared && (
         <div>
           <input
