@@ -300,6 +300,7 @@ const SessionView = () => {
   }, [events])
 
   const rows = useMemo(() => storyOf(events), [events])
+  const heldBack = events.length - timelineShown
 
   if (!project) return <NoProject title="Session" icon={Timer} />
 
@@ -325,7 +326,7 @@ const SessionView = () => {
             truncated={truncated}
           />
 
-          <div className="mb-5">
+          <div className="mb-5 print:hidden">
             <ViewSwitch view={view} onChange={chooseView} />
           </div>
 
@@ -341,7 +342,7 @@ const SessionView = () => {
           ) : (
             <>
               {/* Kind legend, sticky */}
-              <div className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter py-3 border-b border-border/50 flex flex-wrap gap-1.5">
+              <div className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter py-3 border-b border-border/50 flex flex-wrap gap-1.5 print:static">
                 {uniqueKinds.map(kind => (
                   <span key={kind} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: getSeriesColor(kind).dot }} />
@@ -362,16 +363,21 @@ const SessionView = () => {
                 )
               })}
               {timelineShown < events.length && (
-                <div className="my-4">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => setTimelineShown(count => count + EVENTS_PER_BATCH)}
-                  >
-                    Show more events
-                  </Button>
-                </div>
+                <>
+                  <div className="my-4 print:hidden">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => setTimelineShown(count => count + EVENTS_PER_BATCH)}
+                    >
+                      Show more events
+                    </Button>
+                  </div>
+                  <p className="my-4 hidden text-xs text-muted-foreground print:block">
+                    {heldBack === 1 ? '1 earlier event not shown' : `${heldBack} earlier events not shown`}
+                  </p>
+                </>
               )}
             </>
           )}

@@ -31,7 +31,11 @@ const TimelineEventItem = ({
 
   return (
     <div
-      className={cn('group relative border-b border-border/50', rail && 'pl-8', hasMore && 'cursor-pointer')}
+      className={cn(
+        'group relative border-b border-border/50 print:break-inside-avoid',
+        rail && 'pl-8',
+        hasMore && 'cursor-pointer',
+      )}
       onClick={() => hasMore && setExpanded(!expanded)}
     >
       {rail && (
@@ -61,7 +65,7 @@ const TimelineEventItem = ({
           <div className="min-w-0 flex-1">
             <InlineEventProps {...inlineResult} />
           </div>
-          <span className="ml-auto flex shrink-0 items-center gap-1">
+          <span className="ml-auto flex shrink-0 items-center gap-1 print:hidden">
             {/* A card's "+N more" opens the row, which lists everything. */}
             <EventPeek event={event} onExpand={() => setExpanded(true)} />
             {hasMore &&

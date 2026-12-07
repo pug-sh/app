@@ -227,3 +227,29 @@ describe('save as PDF', () => {
     expect(line.className.split(' ')).toEqual(expect.arrayContaining(['hidden', 'print:block']))
   })
 })
+
+describe('printing the timeline', () => {
+  const scrolls = (count: number) =>
+    Array.from({ length: count }, (_, i) => ev(count - i, 'scroll', { $url: 'https://pug.sh/' }))
+
+  it('prints what the timeline holds back as a line, and leaves the switch and the icons off', async () => {
+    const newestFirst = scrolls(1500)
+    respond(newestFirst.slice(0, 1000), 't2')
+    respond(newestFirst.slice(1000))
+    await mount('?view=timeline')
+    const line = screen.getByText('500 earlier events not shown')
+    expect(line.className.split(' ')).toEqual(expect.arrayContaining(['hidden', 'print:block']))
+    expect(screen.getByRole('group', { name: 'Session view' }).closest('.print\\:hidden')).toBeTruthy()
+    expect(document.querySelector('[aria-label="Event details"]')?.closest('.print\\:hidden')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Show more events' }))
+    expect(screen.queryByText('500 earlier events not shown')).toBeNull()
+  })
+
+  it('says one held-back event in the singular', async () => {
+    const newestFirst = scrolls(1001)
+    respond(newestFirst.slice(0, 1000), 't2')
+    respond(newestFirst.slice(1000))
+    await mount('?view=timeline')
+    expect(screen.getByText('1 earlier event not shown')).toBeTruthy()
+  })
+})
