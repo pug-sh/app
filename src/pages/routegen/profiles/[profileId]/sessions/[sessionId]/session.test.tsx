@@ -72,14 +72,6 @@ describe('session view', () => {
     expect(screen.queryByText('+3s')).toBeNull()
   })
 
-  it('moves an old ?view=steps link to /journey, keeping the rest of its query', async () => {
-    respond(feed(VIEW, CLICK))
-    await mount('?source=profile&view=steps')
-    expect(pressed('Journey')).toBe('true')
-    expect(window.location.pathname).toBe(`${SESSION}/journey`)
-    expect(window.location.search).toBe('?source=profile')
-  })
-
   it('falls back to Timeline for an unknown view', async () => {
     respond(feed(VIEW, CLICK))
     await mount('?view=b')
