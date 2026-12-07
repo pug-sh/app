@@ -32,6 +32,7 @@ import { formatClock, formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { CopyForAI } from './copy-for-ai'
 import { loadSession, SESSION_EVENT_CAP } from './load'
+import { SavedOn, SavePdfButton } from './save-pdf'
 import { StepsView } from './steps'
 import { type Row, storyOf } from './story'
 import { formatDuration } from './time'
@@ -80,6 +81,8 @@ const SessionSummary = ({
 
   return (
     <div className="mb-5 pb-4 border-b border-border space-y-4">
+      <SavedOn />
+
       {/* Header row */}
       <div className="flex flex-wrap items-start gap-4">
         <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -102,6 +105,7 @@ const SessionSummary = ({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 print:hidden">
+          <SavePdfButton />
           <CopyForAI sessionId={sessionId} profileId={distinctId} events={events} rows={rows} truncated={truncated} />
         </div>
       </div>

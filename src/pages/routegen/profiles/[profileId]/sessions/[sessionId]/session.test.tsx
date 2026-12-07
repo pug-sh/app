@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type ActivityEvent, GetActivityFeedResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ev, feed } from './test-events'
@@ -199,5 +199,31 @@ describe('copy for AI', () => {
     await mount()
     openCopy()
     expect(screen.getByText(/^\d[\d,]* KB\. That may be more than your AI chat takes in one message\.$/)).toBeTruthy()
+  })
+})
+
+describe('save as PDF', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('reports the feature, then opens the print dialog', async () => {
+    const print = vi.fn()
+    vi.stubGlobal('print', print)
+    respond(feed(VIEW, CLICK))
+    await mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Save as PDF' }))
+    expect(print).toHaveBeenCalledOnce()
+    expect(trackFeature).toHaveBeenLastCalledWith({ featureId: 'session.pdf', featureName: 'Session PDF' })
+    expect(trackFeature.mock.invocationCallOrder.at(-1)).toBeLessThan(print.mock.invocationCallOrder[0])
+  })
+
+  it('dates the print as it starts, whatever started it', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount()
+    expect(screen.queryByText(/^Saved from Pug on /)).toBeNull()
+    act(() => {
+      window.dispatchEvent(new Event('beforeprint'))
+    })
+    const line = screen.getByText(/^Saved from Pug on \w{3} \d{1,2}, \d{4}, \d{2}:\d{2} GMT/)
+    expect(line.className.split(' ')).toEqual(expect.arrayContaining(['hidden', 'print:block']))
   })
 })
