@@ -51,6 +51,7 @@ const LIVE = '2099-01-01T00:00:00Z'
 
 beforeEach(() => {
   listInvitations.mockResolvedValue({ invitations: [] })
+  inviteMember.mockClear()
 })
 
 describe('inviting a member', () => {
@@ -66,6 +67,19 @@ describe('inviting a member', () => {
 
     await waitFor(() => expect(error).toHaveBeenCalledWith('Enter a valid email address'))
     expect(inviteMember).not.toHaveBeenCalled()
+  })
+
+  it("sends an address the backend takes that zod's own check refused", async () => {
+    renderMembers()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Invite member' }))
+    const input = screen.getByPlaceholderText('colleague@company.com')
+    fireEvent.change(input, { target: { value: 'bo&co@acme.com' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    await waitFor(() =>
+      expect(inviteMember).toHaveBeenCalledWith({ orgId: 'org-a', email: 'bo&co@acme.com', role: OrgRole.MEMBER }),
+    )
   })
 
   it('points an address whose invitation expired to resend instead', async () => {

@@ -1,12 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Eye, EyeOff, Loader2, Lock, Mail, MailCheck } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useLocation } from 'wouter'
 import { z } from 'zod'
+import { trackFeature } from '@/analytics/pug'
 import { reportError } from '@/analytics/sentry'
-import { type AuthProviderConfig, AuthProviderType } from '@/api/genproto/public/auth/v1/auth_pb'
+import {
+  type AuthProviderConfig,
+  AuthProviderType,
+  type DiscoverSignInResponse,
+} from '@/api/genproto/public/auth/v1/auth_pb'
 import {
   type AuthResult,
   authConfigAtom,
@@ -17,17 +22,21 @@ import {
   signInAtom,
 } from '@/auth/auth.atoms'
 import { AuthStatus } from '@/auth/auth-status'
-import { providerKey } from '@/auth/oidc'
+import { type OIDCSignInOptions, oidcStartError, providerKey, startOIDCSignIn } from '@/auth/oidc'
 import { OIDCSignInButton } from '@/auth/oidc-sign-in-button'
+import { type SavedAccountRowsHandle, savedAccountKey } from '@/auth/saved-account-rows'
+import { forgetSavedAccountAtom, type SavedAccount, savedAccountsAtom } from '@/auth/saved-accounts'
+import { SavedAccountsScreen } from '@/auth/saved-accounts-screen'
 import { ssoBlockAtom } from '@/auth/sso-required'
 import { SSORequiredScreen } from '@/auth/sso-required-screen'
 import { useTurnstile } from '@/auth/use-turnstile'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { EMAIL_PATTERN } from '@/lib/email'
 
 const authSchema = z.object({
-  email: z.string().min(1, 'Email is required').email('Invalid email address'),
+  email: z.string().min(1, 'Email is required').regex(EMAIL_PATTERN, 'Invalid email address'),
   password: z.string().min(1, 'Password is required').min(6, 'Password must be at least 6 characters'),
 })
 
@@ -76,6 +85,22 @@ const SignIn = () => {
   const [ssoBlock, setSSOBlock] = useAtom(ssoBlockAtom)
   const [ssoStep, setSSOStep] = useState<SSOStep | null>(null)
   const [config, setConfig] = useState(authConfig)
+  const accounts = useAtomValue(savedAccountsAtom)
+  const forget = useSetAtom(forgetSavedAccountAtom)
+  // The saved accounts lead while there are any, until the person asks for the form.
+  const [view, setView] = useState<'saved' | 'form'>('saved')
+  // "Check your inbox" outranks them, as it does the form.
+  const savedViewShown = !magicLinkEmail && accounts.length > 0 && view === 'saved'
+  // A control that had focus can go with its view or its row, so whatever removed it names what takes focus next:
+  // a field, a saved row by its index, the heading of a screen that took the form's place, or the SSO step's first
+  // button. The page opens on the SSO screen when a refresh is refused mid-session, and whatever had focus went with
+  // the app.
+  const [focusNext, setFocusNext] = useState<'email' | 'password' | 'title' | 'step' | number | null>(() =>
+    ssoBlock ? 'title' : null,
+  )
+  const savedRows = useRef<SavedAccountRowsHandle>(null)
+  const statusTitle = useRef<HTMLHeadingElement>(null)
+  const stepButtons = useRef<HTMLDivElement>(null)
 
   const oidcProviders = config?.providers.filter(provider => provider.type === AuthProviderType.OIDC) ?? []
   const siteKey = config?.turnstileSiteKey ?? ''
@@ -95,6 +120,20 @@ const SignIn = () => {
     resolver: zodResolver(authSchema),
     defaultValues: { email: '', password: '' },
   })
+
+  // Runs after the commit that mounted the target, so it's there to focus.
+  useEffect(() => {
+    if (focusNext === null) return
+    // The step's buttons stay disabled until the request that brought them ends, and a disabled button can't take
+    // focus.
+    if (focusNext === 'step' && pending !== null) return
+    if (typeof focusNext === 'number') savedRows.current?.focusRow(focusNext)
+    else if (focusNext === 'title') statusTitle.current?.focus()
+    else if (focusNext !== 'step') authForm.setFocus(focusNext)
+    // Only focus that was dropped: Enter in the field leaves it there, and the field stays.
+    else if (document.activeElement === document.body) stepButtons.current?.querySelector('button')?.focus()
+    setFocusNext(null)
+  }, [focusNext, authForm, pending])
 
   // Derived from the current email, so editing it hides the step.
   const step = mode === 'link' && ssoStep?.email === authForm.watch('email') ? ssoStep : null
@@ -130,8 +169,12 @@ const SignIn = () => {
       if (turnstileToken === null) return
       const result = await signIn({ ...data, turnstileToken })
       if (result.ok) return
-      if (result.ssoRequired) setSSOBlock({ detail: result.ssoRequired, email: data.email })
-      else await showFailure(result)
+      if (result.ssoRequired) {
+        setSSOBlock({ detail: result.ssoRequired, email: data.email })
+        setFocusNext('title')
+      } else {
+        await showFailure(result)
+      }
     } catch (err) {
       console.error('sign-in submit failed', err)
       reportError(err)
@@ -141,14 +184,22 @@ const SignIn = () => {
     }
   }
 
-  // Both email actions only need the email. Validate that field alone so an empty
-  // password (link mode never renders one) can't block the request.
-  const withEmail = async (action: (email: string) => Promise<void>) => {
+  // The email actions only need the email. Validate that field alone so an empty
+  // password (link mode never renders one) can't block the request. key is what spins:
+  // Continue, or the saved row that started it.
+  const withEmail = async (action: (email: string) => Promise<void>, key = 'link') => {
     setError('')
     authForm.clearErrors('password')
     const valid = await authForm.trigger('email')
-    if (!valid) return
-    setPending('link')
+    if (!valid) {
+      // A saved row's address can fail too, and only the form shows why.
+      if (savedViewShown) {
+        setView('form')
+        setFocusNext('email')
+      }
+      return
+    }
+    setPending(key)
     try {
       await action(authForm.getValues('email'))
     } catch (err) {
@@ -164,22 +215,124 @@ const SignIn = () => {
     const turnstileToken = await verify()
     if (turnstileToken === null || authForm.getValues('email') !== email) return
     const res = await requestMagicLink({ email, turnstileToken })
-    if (res.ok) setMagicLinkEmail(email)
-    else if (res.ssoRequired) setSSOBlock({ detail: res.ssoRequired, email })
-    else await showFailure(res)
+    // The inbox, or the SSO screen, takes the place of the control that asked for the link.
+    if (res.ok) {
+      setMagicLinkEmail(email)
+      setFocusNext('title')
+    } else if (res.ssoRequired) {
+      setSSOBlock({ detail: res.ssoRequired, email })
+      setFocusNext('title')
+    } else {
+      await showFailure(res)
+    }
   }
 
   // Only a connection or Require SSO skips the link, not Google listed for a domain like gmail.com.
-  const continueWithEmail = async (email: string) => {
-    const discovery = await discoverSignIn({ email })
-    if (authForm.getValues('email') !== email) return
+  const followDiscovery = async (email: string, discovery: DiscoverSignInResponse | null) => {
     const providers = discovery?.providers.filter(provider => provider.type === AuthProviderType.OIDC) ?? []
     const viaSSO = discovery?.requireSso || providers.some(provider => provider.connectionId)
     if (discovery && providers.length > 0 && viaSSO) {
       setSSOStep({ email, domain: discovery.domain, providers, requireSso: discovery.requireSso })
+      setView('form')
+      // The step's first button is the next thing to press, from Continue or from a saved row. Either one is gone by
+      // then: Chrome drops focus from Continue while the request has it disabled, and every browser when the step
+      // takes its place or the form takes the saved view's.
+      setFocusNext('step')
       return
     }
     await sendLink(email)
+  }
+
+  const continueWithEmail = async (email: string) => {
+    const discovery = await discoverSignIn({ email })
+    if (authForm.getValues('email') !== email) return
+    await followDiscovery(email, discovery)
+  }
+
+  // Saved accounts. A row repeats how its account last signed in.
+
+  // The redirect leaves the page, so this returns only when it couldn't start.
+  const redirectToProvider = async (provider: AuthProviderConfig, options: OIDCSignInOptions) => {
+    try {
+      await startOIDCSignIn(provider, options)
+    } catch (error) {
+      console.error('OIDC sign-in redirect failed', error)
+      setPending(null)
+      setError(oidcStartError(provider, error))
+    }
+  }
+
+  // DiscoverSignIn finds the connection again, as for a typed address. One that's gone takes the email path.
+  const continueWithConnection = async (email: string, connectionId: string) => {
+    const discovery = await discoverSignIn({ email })
+    if (authForm.getValues('email') !== email) return
+    const connection = discovery?.providers.find(
+      provider => provider.type === AuthProviderType.OIDC && provider.connectionId === connectionId,
+    )
+    if (discovery && connection) {
+      await redirectToProvider(connection, { loginHint: email, domain: discovery.domain })
+      return
+    }
+    await followDiscovery(email, discovery)
+  }
+
+  const continueWithSavedAccount = (account: SavedAccount) => {
+    trackFeature({ featureId: 'saved_account_sign_in', featureName: 'Sign in with a saved account' })
+    setError('')
+    const key = savedAccountKey(account)
+    // No domain, so a gmail.com address never gets Google's hd.
+    const provider = oidcProviders.find(candidate => candidate.id === account.providerId)
+    if (provider) {
+      setPending(key)
+      void redirectToProvider(provider, { loginHint: account.email })
+      return
+    }
+
+    // Every other path reads the address from the form, and its guards compare the two. The form holds this account
+    // and nothing else, so a password typed for another address isn't sent with this one.
+    authForm.reset()
+    authForm.setValue('email', account.email)
+    setMode(account.method === 'password' ? 'password' : 'link')
+    const { connectionId } = account
+    if (account.method === 'password') {
+      setView('form')
+      setFocusNext('password')
+    } else if (account.method === 'magic_link') {
+      void withEmail(continueWithEmail, key)
+    } else if (connectionId) {
+      void withEmail(email => continueWithConnection(email, connectionId), key)
+    } else {
+      // A provider the config doesn't list, removed or not loaded: the form, with the address in it.
+      setView('form')
+      setFocusNext('email')
+    }
+  }
+
+  const showSavedAccounts = () => {
+    setView('saved')
+    setSSOStep(null)
+    setError('')
+    setMode('link')
+    authForm.clearErrors()
+    setFocusNext(0)
+  }
+
+  // The page as it is with nothing saved: an empty form, whatever a row or the person filled in before.
+  const signInWithAnotherAccount = () => {
+    authForm.reset()
+    setError('')
+    setView('form')
+    setFocusNext('email')
+  }
+
+  const forgetAccount = (account: SavedAccount) => {
+    const index = accounts.indexOf(account)
+    forget(account.customerId)
+    // On a shared computer that's the point: the form a row filled in, and any error it left, go with it.
+    authForm.reset()
+    setError('')
+    // Its × had focus: the row now in its place takes it, or the one above, or the email field if none are left.
+    setFocusNext(accounts.length > 1 ? Math.min(index, accounts.length - 2) : 'email')
   }
 
   const toggleMode = () => {
@@ -200,7 +353,44 @@ const SignIn = () => {
         detail={ssoBlock.detail}
         email={ssoBlock.email}
         description={description}
-        onUseDifferentEmail={() => setSSOBlock(null)}
+        titleRef={statusTitle}
+        // Like the inbox's, it asks for another address, and the saved view has no field for one.
+        onUseDifferentEmail={() => {
+          setSSOBlock(null)
+          setView('form')
+          setFocusNext('email')
+        }}
+      />
+    )
+  }
+
+  const demoLink = demoEnabled && (
+    <div className="mt-3 text-center">
+      <button
+        type="button"
+        onClick={() => navigate('/demo')}
+        disabled={authBusy}
+        className="text-xs font-medium text-link underline-offset-4 hover:underline disabled:opacity-50"
+      >
+        Explore the live demo →
+      </button>
+    </div>
+  )
+
+  if (savedViewShown) {
+    return (
+      <SavedAccountsScreen
+        title={MODE_COPY.link.title}
+        rowsRef={savedRows}
+        accounts={accounts}
+        providers={oidcProviders}
+        pending={pending}
+        error={error}
+        turnstileRef={siteKey ? turnstile.ref : undefined}
+        footer={demoLink}
+        onUse={continueWithSavedAccount}
+        onForget={forgetAccount}
+        onAnotherAccount={signInWithAnotherAccount}
       />
     )
   }
@@ -214,6 +404,7 @@ const SignIn = () => {
           <AuthStatus
             icon={MailCheck}
             title="Check your inbox"
+            titleRef={statusTitle}
             description={
               <>
                 We sent a sign-in link to{' '}
@@ -228,6 +419,8 @@ const SignIn = () => {
               onClick={() => {
                 setMagicLinkEmail('')
                 setError('')
+                setView('form')
+                setFocusNext('email')
               }}
             >
               Use a different email
@@ -351,7 +544,7 @@ const SignIn = () => {
             {error && <p className="rounded-md bg-destructive/5 px-3 py-2 text-sm text-negative">{error}</p>}
 
             {step ? (
-              <div className="space-y-2">
+              <div ref={stepButtons} className="space-y-2">
                 {step.providers.map(provider => {
                   // Its own key, so a provider also listed above doesn't spin both buttons.
                   const key = `step:${providerKey(provider)}`
@@ -395,18 +588,21 @@ const SignIn = () => {
             </div>
           )}
 
-          {demoEnabled && (
-            <div className="mt-3 text-center">
+          {/* Outside the toggle's block, so a step that hides the toggle still has a way back. */}
+          {accounts.length > 0 && (
+            <div className={`${step?.requireSso ? 'mt-6' : 'mt-3'} text-center`}>
               <button
                 type="button"
-                onClick={() => navigate('/demo')}
+                onClick={showSavedAccounts}
                 disabled={authBusy}
-                className="text-xs font-medium text-link underline-offset-4 hover:underline disabled:opacity-50"
+                className="text-sm font-medium text-link underline-offset-4 hover:underline disabled:opacity-50"
               >
-                Explore the live demo →
+                Use a saved account
               </button>
             </div>
           )}
+
+          {demoLink}
         </div>
       )}
     </>

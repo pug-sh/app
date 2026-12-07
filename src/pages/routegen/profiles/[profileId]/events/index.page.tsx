@@ -354,7 +354,7 @@ const UserActivity = () => {
                                     style={{ left: x + 10 }}
                                   >
                                     <ProjectLink
-                                      href={`/profiles/${encodeURIComponent(profileId!)}/sessions/${encodeURIComponent(lane.sessionId)}`}
+                                      href={`/profiles/${encodeURIComponent(profileId!)}/sessions/${encodeURIComponent(lane.sessionId)}/journey`}
                                       className="text-xs font-mono text-link hover:underline underline-offset-4 whitespace-nowrap"
                                     >
                                       {lane.sessionId.slice(0, 8)}

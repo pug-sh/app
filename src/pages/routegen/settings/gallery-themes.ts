@@ -57,17 +57,15 @@ export const isTheme = (theme: GalleryTheme, target: string | undefined) =>
 // theme that can't be used stays, so it stays removable.
 export const galleryThemes = ({
   held,
-  shared,
   library,
   catalog,
 }: {
   held: Held | null
-  shared: boolean
   library: LibraryEntry[]
   catalog: CatalogTheme[]
 }): GalleryTheme[] => {
   const own = library
-    .filter(entry => !isRemoteId(entry.id) && (entry.builtin || !shared))
+    .filter(entry => !isRemoteId(entry.id))
     .map(entry => ({
       key: entry.id,
       id: entry.id,

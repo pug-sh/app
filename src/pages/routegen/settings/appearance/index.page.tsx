@@ -1,6 +1,7 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { useCan } from '@/auth/can'
 import {
   activeOverrideAtom,
   fetchStatusAtom,
@@ -13,20 +14,31 @@ import {
   themeChoiceAtom,
   themeSelectionAtom,
 } from '@/data/theme.atoms'
-import { activeProjectAtom } from '@/data/workspace.atoms'
+import { activeProjectAtom, saveProjectThemeAtom } from '@/data/workspace.atoms'
+import { toastRPCError } from '@/lib/rpc-error'
 import { type GalleryTheme, isTheme, startingFile } from '@/pages/routegen/settings/gallery-themes'
 import ThemeGallery from '@/pages/routegen/settings/theme-gallery'
 import type { ThemeActions } from '@/pages/routegen/settings/theme-panel'
-import { FetchStatusLine, statusOf } from '@/pages/routegen/settings/theme-status'
+import { describeReference, FetchStatusLine, statusOf } from '@/pages/routegen/settings/theme-status'
 import { modeFor, pinOf } from '@/pages/routegen/settings/theme-target'
+import type { CheckedFile } from '@/pages/routegen/settings/theme-url-field'
 import type { ThemeFamily } from '@/theme/format'
 import { isRemoteId } from '@/theme/library'
 import { formatReference, parseReference } from '@/theme/reference'
 import type { Polarity } from '@/theme/tokens'
-import { applyButtons, type Destination, mainDestination, mainLabel, type Placement, unseenHint } from './apply'
+import {
+  applyButtons,
+  type Destination,
+  defaultButton,
+  mainDestination,
+  mainLabel,
+  type Placement,
+  unseenHint,
+} from './apply'
 import HowYouSeeIt from './how-you-see-it'
 import InUse from './in-use'
 import PersonalStrip from './personal-strip'
+import ProjectDefault from './project-default'
 import ProjectStrip from './project-strip'
 import { projectTheme } from './project-theme'
 
@@ -41,6 +53,10 @@ const Appearance = () => {
   const selectTheme = useSetAtom(selectThemeAtom)
   const setOverride = useSetAtom(setProjectOverrideAtom)
   const refresh = useSetAtom(refreshFetchedThemeAtom)
+  const saveProjectTheme = useSetAtom(saveProjectThemeAtom)
+  const can = useCan()
+  const admin = Boolean(project) && can('update', 'project')
+  const [saving, setSaving] = useState(false)
   // Once the two differ, the split stays until the page reloads, so it doesn't vanish under the cursor when both match.
   const [keptSplit, setKeptSplit] = useState(false)
   const differ = selection.light !== selection.dark
@@ -78,6 +94,42 @@ const Appearance = () => {
     }
     applyToProject(formatReference({ target, pin: pinOf(modeFor(family, pin ?? null)) }))
   }
+  // The project's default is everyone's, so it saves to the server, and one save at a time across the page.
+  const saveDefault = async (reference: string) => {
+    setSaving(true)
+    try {
+      await saveProjectTheme(reference)
+    } catch (err) {
+      toastRPCError(err, 'Couldn’t save the default theme')
+    } finally {
+      setSaving(false)
+    }
+  }
+  // This browser's own pick for the project paints over the default, so an admin who sets one may not see it.
+  const defaultTarget = project ? parseReference(project.defaultTheme)?.target : undefined
+  const hiddenDefault = choice.source === 'override' && override !== undefined && (
+    <p className="text-xs text-muted-foreground">
+      You picked {describeReference(override, library)?.name ?? 'another theme'} for this project, so that’s what you
+      see.{' '}
+      <button
+        type="button"
+        onClick={() => applyToProject(null)}
+        className="text-link hover:underline underline-offset-4"
+      >
+        Show the default
+      </button>
+    </p>
+  )
+  // An admin's second button on a checked link saves the file as the default, in its only mode when it has one.
+  const linkAsDefault = {
+    label: 'Set as project default',
+    heldLabel: 'Project default',
+    holds: defaultTarget,
+    disabled: saving,
+    note: hiddenDefault,
+    onUse: (file: CheckedFile) =>
+      void saveDefault(formatReference({ target: file.url, pin: pinOf(modeFor(file.family, file.pin ?? null)) })),
+  }
   const toggleSplit = () => {
     if (!split) {
       setKeptSplit(true)
@@ -96,13 +148,25 @@ const Appearance = () => {
     const painting = isTheme(chosen, choice.selection[mode])
     const paints = library.find(entry => entry.id === choice.selection[mode])?.family
     const lacking = painting && paints && !paints.variants[mode]
+    // Last, so the filled button never changes everyone's theme. A new pick starts on the newest major line.
+    const forEveryone = admin ? defaultButton(chosen, defaultTarget) : null
+    const setDefault = forEveryone && {
+      id: forEveryone.id,
+      label: forEveryone.label,
+      disabled: forEveryone.held || saving,
+      onClick: () =>
+        void saveDefault(formatReference({ target: startingFile(chosen), pin: pinOf(modeFor(family, null)) })),
+    }
     return {
-      buttons: buttons.map(button => ({
-        id: button.id,
-        label: button.label,
-        disabled: button.held,
-        onClick: () => apply(button.id, startingFile(chosen), family),
-      })),
+      buttons: [
+        ...buttons.map(button => ({
+          id: button.id,
+          label: button.label,
+          disabled: button.held,
+          onClick: () => apply(button.id, startingFile(chosen), family),
+        })),
+        ...(setDefault ? [setDefault] : []),
+      ],
       note: (
         <>
           {lacking && (
@@ -117,6 +181,12 @@ const Appearance = () => {
             />
           )}
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+          {forEveryone?.held && hiddenDefault}
+          {admin && chosen.source === 'installed' && (
+            <p className="text-xs text-muted-foreground">
+              Installed themes stay in this browser, so one can’t be the project default.
+            </p>
+          )}
         </>
       ),
     }
@@ -134,12 +204,15 @@ const Appearance = () => {
         </InUse>
       </section>
 
+      {admin && <ProjectDefault saving={saving} onSave={reference => void saveDefault(reference)} />}
+
       <HowYouSeeIt />
 
       <ThemeGallery
         held={held}
         requires={!own && split ? mode : undefined}
         fileLabel={mainLabel(placement)}
+        sharedUse={admin ? linkAsDefault : undefined}
         actions={actions}
         onUseFile={file => apply(mainDestination(placement), file.url, file.family, file.pin)}
       />

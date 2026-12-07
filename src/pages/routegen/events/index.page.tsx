@@ -7,6 +7,7 @@ import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_p
 import { activityRPCAtom } from '@/api/rpc'
 import { LocationLabel } from '@/components/country-flag'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
+import { EventPeek } from '@/components/event-cards/peek'
 import { EventDetails } from '@/components/event-details'
 import { EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
@@ -113,6 +114,8 @@ export const EventRow = ({
   const region = structGet(event.autoProperties, '$region')
   const profileBase = `/profiles/${encodeURIComponent(event.distinctId)}`
   const sortedValue = sortedField && structGet(event.autoProperties, sortedField.property)
+  // A card's "+N more" opens the row, which lists everything.
+  const expand = () => setExpanded(true)
 
   return (
     <>
@@ -185,7 +188,7 @@ export const EventRow = ({
               <>
                 <span className="shrink-0 text-muted-foreground/40"> / </span>
                 <IdCell
-                  href={`${profileBase}/sessions/${encodeURIComponent(event.sessionId)}`}
+                  href={`${profileBase}/sessions/${encodeURIComponent(event.sessionId)}/journey`}
                   label={event.sessionId.slice(0, 8)}
                   title={event.sessionId}
                   className="shrink-0"
@@ -194,13 +197,16 @@ export const EventRow = ({
             )}
           </div>
         </td>
-        <td className="py-2.5 w-5 align-middle text-right">
-          {hasMore &&
-            (expanded ? (
-              <ChevronDown className="inline w-3.5 h-3.5 text-muted-foreground" />
-            ) : (
-              <ChevronRight className="inline w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-            ))}
+        <td className="py-2.5 align-middle text-right">
+          <div className="flex items-center justify-end gap-1">
+            <EventPeek event={event} onExpand={expand} />
+            {hasMore &&
+              (expanded ? (
+                <ChevronDown className="inline w-3.5 h-3.5 text-muted-foreground" />
+              ) : (
+                <ChevronRight className="inline w-3.5 h-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+              ))}
+          </div>
         </td>
       </tr>
       {expanded && (
@@ -552,7 +558,7 @@ const EventExplorer = () => {
                   )}
                   <th className="py-2 pr-2 text-left font-medium">Properties</th>
                   <th className="py-2 pr-2 text-right font-medium w-36">User / Session</th>
-                  <th className="w-5" />
+                  <th className="w-11" />
                 </tr>
               </thead>
               <tbody>

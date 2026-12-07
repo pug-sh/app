@@ -28,6 +28,7 @@ vi.mock('oidc-client-ts', () => ({
 import {
   clearPendingOIDCProvider,
   completeOIDCRedirect,
+  oidcStartError,
   pendingOIDCConnection,
   pendingOIDCInviteToken,
   pendingOIDCProviderID,
@@ -333,5 +334,16 @@ describe('returning to the consent page', () => {
     sessionStorage.setItem('pug.oidc.pending-return', JSON.stringify({ path, savedAt: Date.now() }))
 
     expect(pendingOIDCReturn()).toBeNull()
+  })
+})
+
+describe('oidcStartError', () => {
+  it('sends an unsafe provider to an administrator, and anything else to try again', () => {
+    expect(oidcStartError(provider, new UnsafeProviderError('javascript: endpoint'))).toBe(
+      "Company SSO isn't set up correctly, so sign-in can't start. Ask your administrator.",
+    )
+    expect(oidcStartError(provider, new Error('metadata fetch failed'))).toBe(
+      'Company SSO sign-in could not be started. Try again.',
+    )
   })
 })

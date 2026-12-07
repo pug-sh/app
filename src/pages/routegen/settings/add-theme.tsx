@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { installedThemesAtom, installThemeAtom, STORAGE_REFUSED } from '@/data/theme.atoms'
 import { IssueList, warningSummary } from '@/pages/routegen/settings/theme-issues'
-import ThemeUrlField, { type CheckedFile } from '@/pages/routegen/settings/theme-url-field'
+import ThemeUrlField, { type CheckedFile, type SharedUse } from '@/pages/routegen/settings/theme-url-field'
 import { MAX_THEME_BYTES, tooLargeIssue } from '@/theme/format'
 import { checkInstall, type InstallCheck } from '@/theme/library'
 import type { Polarity } from '@/theme/tokens'
@@ -46,17 +46,16 @@ const InstallReport = ({
   )
 }
 
-// One way in for a theme from elsewhere: a link, which applies to the current target, and, unless the list is shared,
-// a file, which adds to Installed.
+// One way in for a theme from elsewhere: a link, whose buttons are the host's, and a file, which adds to Installed.
 const AddTheme = ({
-  shared,
   requires,
   fileLabel,
+  sharedUse,
   onUseFile,
 }: {
-  shared: boolean
   requires?: Polarity
   fileLabel: string
+  sharedUse?: SharedUse
   onUseFile: (file: CheckedFile) => void
 }) => {
   const installed = useAtomValue(installedThemesAtom)
@@ -97,30 +96,24 @@ const AddTheme = ({
 
   return (
     <div className="mb-4 space-y-3">
-      <ThemeUrlField disclosure={shared} requires={requires} useLabel={fileLabel} onUse={onUseFile} />
-      {!shared && (
-        <div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".json,application/json"
-            aria-label="Theme file"
-            className="hidden"
-            onChange={event => onFile(event.target.files?.[0])}
-          />
-          <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-            <Upload />
-            Install from file…
-          </Button>
-          {pending && (
-            <InstallReport
-              pending={pending}
-              onInstall={() => commit(pending.text)}
-              onDismiss={() => setPending(null)}
-            />
-          )}
-        </div>
-      )}
+      <ThemeUrlField requires={requires} useLabel={fileLabel} sharedUse={sharedUse} onUse={onUseFile} />
+      <div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          aria-label="Theme file"
+          className="hidden"
+          onChange={event => onFile(event.target.files?.[0])}
+        />
+        <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+          <Upload />
+          Install from file…
+        </Button>
+        {pending && (
+          <InstallReport pending={pending} onInstall={() => commit(pending.text)} onDismiss={() => setPending(null)} />
+        )}
+      </div>
     </div>
   )
 }

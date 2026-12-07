@@ -3,22 +3,18 @@ import { AlertCircle, User } from 'lucide-react'
 import { useEffect, useState, useTransition } from 'react'
 import type { ActivityEvent, HeatmapDay } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom } from '@/api/rpc'
-import HoverSwap from '@/components/hover-swap'
-import { InlineEventProps } from '@/components/inline-event-props'
 import LoadingSpinner from '@/components/loading-spinner'
 import NoProject from '@/components/no-project'
 import ProjectLink from '@/components/project-link'
-import { Badge } from '@/components/ui/badge'
+import TimelineEventItem from '@/components/timeline-event-item'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { formatRelative } from '@/hooks/use-relative-time'
-import { getSeriesColor } from '@/lib/event-colors'
 import { useRouteParams } from '@/lib/route-params'
 import { toastRPCError } from '@/lib/rpc-error'
 import { structToEntries } from '@/lib/struct'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import { resolveInlineProps } from '@/lib/well-known-events'
 import { profileFamilyAtom, profileStatsFamilyAtom } from './_data'
 
 const SectionHeader = ({ title, right }: { title: string; right?: React.ReactNode }) => (
@@ -32,7 +28,7 @@ const SectionHeader = ({ title, right }: { title: string; right?: React.ReactNod
 const HEATMAP_DAYS = 60
 const DAY_MS = 86_400_000
 
-// The server omits days with no events, so fill the window in — a column's position is its date,
+// The server omits days with no events, so fill the window in: a column's position is its date,
 // and unfilled gaps collapse. Keyed in UTC to match the server's toDate() buckets.
 const densifyHeatmap = (days: HeatmapDay[]) => {
   const counts = new Map(days.map(d => [d.date, d.count]))
@@ -207,28 +203,17 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
             )}
           </div>
         ) : (
-          <ul className="divide-y divide-border/50">
+          // The Events tab's rows without its timeline rail: they open on click, and their cards' "+N more" opens them.
+          <ul>
             {recent.map(e => {
               const d = tsToDate(e.occurTime)
-              const colors = getSeriesColor(e.kind)
-              const inline = resolveInlineProps(e.kind, e.customProperties, e.autoProperties)
               return (
-                <li key={e.eventId} className="flex items-center gap-3 py-2.5 text-xs">
-                  <Badge
-                    variant="secondary"
-                    className="text-xs font-medium px-2 py-0.5 shrink-0"
-                    style={{ backgroundColor: colors.fill, color: colors.dot }}
-                  >
-                    {e.kind}
-                  </Badge>
-                  {d && (
-                    <span className="text-muted-foreground tabular-nums whitespace-nowrap shrink-0">
-                      <HoverSwap primary={formatRelative(d)} secondary={formatDateTime(d)} />
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <InlineEventProps {...inline} />
-                  </div>
+                <li key={e.eventId}>
+                  <TimelineEventItem
+                    event={e}
+                    timeLabel={d ? { primary: formatRelative(d), secondary: formatDateTime(d) } : null}
+                    rail={false}
+                  />
                 </li>
               )
             })}

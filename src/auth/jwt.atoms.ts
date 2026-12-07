@@ -1,15 +1,16 @@
 import { atom, getDefaultStore } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import { isDemoSessionAtom } from './demo'
+import { sessionSignInAtom } from './saved-accounts'
 
-// Shared with transport.ts — both read the same localStorage keys.
+// Shared with transport.ts: both read the same localStorage keys.
 export const JWT_KEY = 'pug:jwt'
 // The long-lived refresh token. The access JWT (JWT_KEY) is short-lived (24h);
 // the refresh token is exchanged for a fresh pair via AuthService.RefreshSession.
 export const REFRESH_KEY = 'pug:refresh'
 
 // Read synchronously so the first render already knows the auth state (no sign-in flash), and so the
-// customer id is resolved before the default project pick runs — deferring to onMount would reopen
+// customer id is resolved before the default project pick runs: deferring to onMount would reopen
 // the race lastProjectByOrgAtom's getOnInit exists to close (see workspace.atoms).
 const readStored = (key: string): string => {
   try {
@@ -54,11 +55,11 @@ export const jwtDataAtom = atom(get => {
 
 // The signed-in customer, as a primitive. jwtDataAtom rebuilds its object on every recompute, so a
 // subscriber that only cares about identity would re-render on each daily token refresh, and an
-// effect keyed on it would refire — a refresh re-mints the same `sub`, so this stays put across one.
+// effect keyed on it would refire. A refresh re-mints the same `sub`, so this stays put across one.
 //
 // Deliberately expiry-*independent*: jwtDataAtom parses `sub` without consulting `exp`, so a cold
 // load holding a stale access token still resolves an identity. The last-project restore keys on
-// this, and runs before the transport has re-minted anything — hardening either atom to reject an
+// this, and runs before the transport has re-minted anything, so hardening either atom to reject an
 // expired token would break that restore silently.
 export const customerIdAtom = atom(get => get(jwtDataAtom)?.customerId)
 
@@ -71,12 +72,13 @@ export const setSessionTokens = ({ accessToken, refreshToken }: { accessToken: s
   store.set(refreshTokenAtom, refreshToken)
 }
 
-// Clear the whole session (both tokens + the demo marker). Called when a refresh ultimately fails
-// or on explicit sign-out — the demo marker must die with the session so it can't bleed into the
-// next login (parity with signOutAtom / applySessionAtom).
+// Clear the whole session: both tokens, the demo marker, and the record of how the session was made.
+// Called when a refresh ultimately fails or on explicit sign-out. Both markers die with the session so
+// neither can bleed into the next login (parity with signOutAtom / applySessionAtom). A saved account stays.
 export const clearSession = () => {
   const store = getDefaultStore()
   store.set(jwtAtom, '')
   store.set(refreshTokenAtom, '')
   store.set(isDemoSessionAtom, false)
+  store.set(sessionSignInAtom, null)
 }

@@ -16,6 +16,14 @@ export const deviceModelOf = (auto: JsonObject | undefined) => structFirst(auto,
 // because ingest promotes it to a column and the read path merges it back.
 export const platformOf = (auto: JsonObject | undefined) => structGet(auto, '$platform')
 
+// What an app says it runs on. The Android SDK always sends $deviceType, Flutter's from 0.0.4 and never on web, React
+// Native's never. Read in any case or spacing; a value no SDK sends counts as unsent.
+const DECLARED_DEVICES = ['mobile', 'desktop', 'tv'] as const
+export const declaredDeviceOf = (auto: JsonObject | undefined) => {
+  const declared = structGet(auto, '$deviceType')?.trim().toLowerCase()
+  return DECLARED_DEVICES.find(device => device === declared)
+}
+
 // Server-derived, already www-stripped, and blanked on self-referral: don't fall back to parsing the
 // raw `$referrer`, which would re-expose the referrers the backend deliberately counts as Direct.
 export const referrerDomain = (auto: JsonObject | undefined) => structGet(auto, '$referrerDomain')?.trim() || undefined

@@ -12,6 +12,7 @@ import { customerIdAtom } from '@/auth/jwt.atoms'
 import UsageBanner from '@/components/billing/usage-banner'
 import { ChangelogUnreadMark } from '@/components/changelog/whats-new'
 import { DemoBanner } from '@/components/demo-banner'
+import { DocumentTitle } from '@/components/layout/document-title'
 import LoadingSpinner from '@/components/loading-spinner'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
@@ -368,14 +369,17 @@ export const WorkspaceBootstrap = () => {
 const AuthenticatedApp = () => {
   const [fullBleed] = useRoute('/p/:projectId/live')
   return (
-    <SidebarProvider className="md:h-svh">
+    <SidebarProvider className="md:h-svh print:h-auto! print:bg-background!">
+      <DocumentTitle />
       <Suspense fallback={null}>
         <AppSidebar />
       </Suspense>
-      <SidebarInset className="min-h-0 md:overflow-y-auto md:border md:peer-data-[variant=inset]:shadow-xs">
-        <DemoBanner />
-        <UsageBanner />
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-page-gutter md:hidden">
+      <SidebarInset className="min-h-0 md:overflow-y-auto md:border md:peer-data-[variant=inset]:shadow-xs print:m-0! print:overflow-visible! print:rounded-none! print:border-0! print:shadow-none!">
+        <div className="contents print:hidden">
+          <DemoBanner />
+          <UsageBanner />
+        </div>
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-page-gutter md:hidden print:hidden">
           <span className="relative -ml-1">
             <SidebarTrigger />
             <ChangelogUnreadMark on="page" className="absolute top-1 right-1" />
@@ -386,7 +390,7 @@ const AuthenticatedApp = () => {
         {!fullBleed && (
           <div
             aria-hidden
-            className="pointer-events-none sticky top-0 z-10 -mb-6 hidden h-6 shrink-0 bg-gradient-to-b from-background to-transparent md:block"
+            className="pointer-events-none sticky top-0 z-10 -mb-6 hidden h-6 shrink-0 bg-gradient-to-b from-background to-transparent md:block print:hidden!"
           />
         )}
         {/*
@@ -410,7 +414,7 @@ const AuthenticatedApp = () => {
         {!fullBleed && (
           <div
             aria-hidden
-            className="pointer-events-none sticky bottom-0 z-10 -mt-6 hidden h-6 shrink-0 bg-gradient-to-t from-background to-transparent md:block"
+            className="pointer-events-none sticky bottom-0 z-10 -mt-6 hidden h-6 shrink-0 bg-gradient-to-t from-background to-transparent md:block print:hidden!"
           />
         )}
       </SidebarInset>

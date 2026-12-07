@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deviceModelOf, platformOf, referrerDomain } from '@/lib/auto-properties'
+import { declaredDeviceOf, deviceModelOf, platformOf, referrerDomain } from '@/lib/auto-properties'
 
 describe('deviceModelOf', () => {
   it('reads the web $device and the Flutter $deviceModel', () => {
@@ -21,6 +21,20 @@ describe('platformOf', () => {
   it('reads the SDK target the read path merges back off the promoted column', () => {
     expect(platformOf({ $platform: 'android' })).toBe('android')
     expect(platformOf({})).toBeUndefined()
+  })
+})
+
+describe('declaredDeviceOf', () => {
+  it("reads the app SDKs' $deviceType, whatever its case or spacing", () => {
+    expect(declaredDeviceOf({ $deviceType: 'tv' })).toBe('tv')
+    expect(declaredDeviceOf({ $deviceType: ' Mobile ' })).toBe('mobile')
+    expect(declaredDeviceOf({ $deviceType: 'DESKTOP' })).toBe('desktop')
+  })
+
+  it('is undefined for a value no SDK sends, or when none was sent', () => {
+    expect(declaredDeviceOf({ $deviceType: 'watch' })).toBeUndefined()
+    expect(declaredDeviceOf({ $platform: 'android' })).toBeUndefined()
+    expect(declaredDeviceOf(undefined)).toBeUndefined()
   })
 })
 

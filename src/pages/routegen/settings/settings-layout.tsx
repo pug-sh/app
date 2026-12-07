@@ -16,14 +16,14 @@ import { grantsAtom, loadGrantsAtom } from './ai-connections/grants.atoms'
 // is reached through, so each carries its own description. AI connections is last, so dropping it
 // moves no other tab.
 const SETTINGS_TABS = [
-  { path: 'general', label: 'General', description: 'Name, timezone and theme for this project' },
+  { path: 'general', label: 'General', description: 'Name and timezone for this project' },
   { path: 'api-keys', label: 'API keys', description: 'SDK keys for this project' },
   { path: 'organization', label: 'Organization', description: 'Organizations you belong to' },
   { path: 'sso', label: 'SSO & domains', description: 'Verified domains and who joins this organization' },
   { path: 'usage', label: 'Usage', description: 'Event usage across this organization' },
   { path: 'billing', label: 'Billing', description: 'Plan and billed usage for this organization' },
   { path: 'account', label: 'Account', description: 'Your personal account settings' },
-  { path: 'appearance', label: 'Appearance', description: 'Theme and colours for this browser' },
+  { path: 'appearance', label: 'Appearance', description: 'Theme and colours for you and this project' },
   {
     path: 'ai-connections',
     label: 'AI connections',

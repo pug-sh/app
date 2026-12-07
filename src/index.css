@@ -308,3 +308,23 @@
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* The PDF a session page saves, and Cmd+P anywhere: the page panel as shown, edge to edge, in the theme's colours.
+   Every portal (popovers, tooltips, hover cards, the mobile sidebar) is left off, and so are toasts, which sonner draws
+   inside #root, fixed, so a printed one would land on every page. */
+@media print {
+  :root {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  @page {
+    margin: 0;
+  }
+
+  [data-slot="sidebar"],
+  [data-sonner-toaster],
+  body > :not(#root) {
+    display: none !important;
+  }
+}

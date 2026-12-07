@@ -1,18 +1,14 @@
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Router, Switch } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { type Project, ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
-import { fakeResponse } from '@/test/fake-response'
 import { jwtFor } from '@/test/jwt'
-import { serveByUrl } from '@/test/serve'
-import { applyTheme, openTheme, panel, tile } from '@/test/theme-gallery'
-import { CLAY_LIST, clayFile, LIST_URL } from '@/test/theme-repository'
 
 const { batchGet, deleteProject, updateMeta } = vi.hoisted(() => ({
   batchGet: vi.fn(),
@@ -38,7 +34,6 @@ const { WorkspaceBootstrap } = await import('@/App')
 const { ProjectRedirect, ProjectSync } = await import('@/pages/router')
 const { jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 const { activeOrgAtom, activeProjectAtom, bootstrapStatusAtom, projectsAtom } = await import('@/data/workspace.atoms')
-const { projectOverridesAtom, refreshFetchedThemeAtom } = await import('@/data/theme.atoms')
 const General = (await import('./index.page')).default
 
 const orgAs = (role: OrgRole) => create(OrgSchema, { id: 'org-a', displayName: 'Org A', role })
@@ -207,206 +202,11 @@ describe('deleting a project', () => {
   })
 })
 
-describe('the default theme', () => {
-  const themed = (defaultTheme: string) =>
-    create(ProjectSchema, { id: 'doomed', displayName: 'Doomed', orgId: 'org-a', defaultTheme })
-  const mountWith = (role: OrgRole, defaultTheme = '', override?: string) => {
-    const store = createStore()
-    store.set(activeOrgAtom, orgAs(role))
-    store.set(projectsAtom, [themed(defaultTheme)])
-    store.set(activeProjectAtom, themed(defaultTheme))
-    if (override) store.set(projectOverridesAtom, { doomed: override })
-    render(
-      <Provider store={store}>
-        <General />
-      </Provider>,
-    )
-    return store
-  }
-  const choose = (name: string) => applyTheme(name, 'Set as project default')
-  const saves = () =>
-    updateMeta.mockImplementation(async ({ defaultTheme }: { defaultTheme: string }) => ({
-      project: themed(defaultTheme),
-    }))
-
-  afterEach(() => vi.unstubAllGlobals())
-
-  it('shows everyone what the default is, and only admins the controls', () => {
-    mountWith(OrgRole.VIEWER, 'pug#dark')
-    expect(screen.getByText('Pug, always dark')).toBeTruthy()
+describe('themes', () => {
+  it('leaves the project’s default theme to Appearance', () => {
+    mountPage(OrgRole.ADMIN)
+    expect(screen.queryByText('Default theme')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Add a theme' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Clear default' })).toBeNull()
-  })
-
-  // Review Focus 1: project defaults are live, so one can name a theme that's now a mode of Pug.
-  it('reads a default saved before the modes as Pug, and saves it as Pug', async () => {
-    saves()
-    mountWith(OrgRole.ADMIN, 'pug-colourblind#dark')
-    expect(screen.getByText('Pug, always dark')).toBeTruthy()
-    expect(screen.queryByText(/can’t be used/)).toBeNull()
-    expect(tile('Pug').getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: 'Follow each member’s mode' }))
-    await waitFor(() =>
-      expect(updateMeta).toHaveBeenCalledWith({ defaultTheme: 'pug' }, { headers: { 'x-project-id': 'doomed' } }),
-    )
-  })
-
-  it('saves a theme from its own button, and puts the stored project back into the workspace', async () => {
-    saves()
-    const store = mountWith(OrgRole.ADMIN)
-    await choose('Pug')
-    await waitFor(() => expect(store.get(activeProjectAtom)?.defaultTheme).toBe('pug'))
-    expect(updateMeta).toHaveBeenCalledWith({ defaultTheme: 'pug' }, { headers: { 'x-project-id': 'doomed' } })
-    expect(store.get(projectsAtom)[0].defaultTheme).toBe('pug')
-    expect(within(panel()).getByRole('button', { name: 'Project default' })).toBeTruthy()
-  })
-
-  it('pins the saved default to a mode at once', async () => {
-    saves()
-    const store = mountWith(OrgRole.ADMIN, 'pug')
-    fireEvent.click(screen.getByRole('button', { name: 'Always dark' }))
-    await waitFor(() => expect(store.get(activeProjectAtom)?.defaultTheme).toBe('pug#dark'))
-    expect(screen.getByText('Pug, always dark')).toBeTruthy()
-  })
-
-  // Your own pick for the project paints over the default, so saving one used to change nothing on your screen.
-  it('says when your own pick for this project hides the default, and shows the default on request', async () => {
-    saves()
-    const store = mountWith(OrgRole.ADMIN, '', 'pug#dark')
-    expect(screen.queryByText(/so that’s what you see/)).toBeNull()
-    await choose('Pug')
-    const note = 'You picked Pug for this project in Appearance, so that’s what you see.'
-    expect(await within(panel()).findByText(note, { exact: false })).toBeTruthy()
-    fireEvent.click(within(panel()).getByRole('button', { name: 'Show the default' }))
-    expect(store.get(projectOverridesAtom)).toEqual({})
-    expect(screen.queryByText(/so that’s what you see/)).toBeNull()
-  })
-
-  it('says so to anyone whose own pick hides the default', () => {
-    mountWith(OrgRole.VIEWER, 'pug', 'pug#dark')
-    expect(screen.getByText(/You picked Pug for this project in Appearance/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Show the default' })).toBeTruthy()
-  })
-
-  // An id this build doesn't have, or a URL the URL parser refuses: never a crash, and the admin can clear it.
-  it.each(['pug-colorblind', 'https://themes.pug.sh:99999/t.json'])(
-    'says %j can’t be used, and offers to clear it',
-    value => {
-      mountWith(OrgRole.ADMIN, value)
-      expect(screen.getByText('The saved default can’t be used. Members see their own theme.')).toBeTruthy()
-      expect(screen.getByRole('button', { name: 'Clear default' })).toBeTruthy()
-    },
-  )
-
-  // The page says why, and the workspace keeps what it had.
-  it('keeps the project as it was when the save is refused', async () => {
-    const toastError = vi.spyOn(toast, 'error').mockImplementation(() => '')
-    updateMeta.mockRejectedValue(
-      new ConnectError('default_theme: the host can’t be localhost or an IP address', Code.InvalidArgument),
-    )
-    const store = mountWith(OrgRole.ADMIN)
-    await choose('Pug')
-    await waitFor(() => expect(toastError).toHaveBeenCalled())
-    expect(store.get(activeProjectAtom)?.defaultTheme).toBe('')
-    expect(within(panel()).getByRole('button', { name: 'Set as project default' })).toBeTruthy()
-  })
-
-  it('clears the default on a second click', async () => {
-    saves()
-    const store = mountWith(OrgRole.ADMIN, 'pug')
-    fireEvent.click(screen.getByRole('button', { name: 'Clear default' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Clear the default?' }))
-    await waitFor(() => expect(store.get(activeProjectAtom)?.defaultTheme).toBe(''))
-    expect(updateMeta).toHaveBeenCalledWith({ defaultTheme: '' }, { headers: { 'x-project-id': 'doomed' } })
-  })
-
-  // A dead file is reported where it can be fixed.
-  it('tells the admin why the default’s file failed its last check', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => fakeResponse('', { status: 404 })),
-    )
-    const url = 'https://themes.pug.sh/gone/theme.json'
-    const store = mountWith(OrgRole.ADMIN, url)
-    await act(() => store.set(refreshFetchedThemeAtom, url))
-    expect(screen.getByText('gone, latest (themes.pug.sh), follows each member’s mode')).toBeTruthy()
-    expect(screen.getByText('Last check failed: the host answered 404.')).toBeTruthy()
-  })
-
-  it('warns that members in a mode the file lacks see Pug', async () => {
-    const linen = JSON.stringify({
-      version: 1,
-      name: 'Linen',
-      variants: { light: { colors: { background: '#f3eee4' } } },
-    })
-    const url = 'https://cdn.example.com/linen/theme.json'
-    serveByUrl({ [url]: linen })
-    const store = mountWith(OrgRole.VIEWER, url)
-    await act(() => store.set(refreshFetchedThemeAtom, url))
-    expect(screen.getByText('Linen has no dark variant, so members in dark see Pug.')).toBeTruthy()
-  })
-
-  it('leaves that to the pin warning when a pin is what went wrong', async () => {
-    const linen = JSON.stringify({
-      version: 1,
-      name: 'Linen',
-      variants: { light: { colors: { background: '#f3eee4' } } },
-    })
-    const url = 'https://cdn.example.com/linen/theme.json'
-    serveByUrl({ [url]: linen })
-    const store = mountWith(OrgRole.VIEWER, `${url}#dark`)
-    await act(() => store.set(refreshFetchedThemeAtom, url))
-    expect(screen.getByText(/Pinned to dark, but the file has no dark variant/)).toBeTruthy()
-    expect(screen.queryByText(/members in dark see Pug/)).toBeNull()
-  })
-
-  it('keeps the default’s track when an admin opens its theme, and says what it won’t reach', async () => {
-    const url = 'https://themes.pug.sh/clay/1/theme.json'
-    serveByUrl({ [LIST_URL]: CLAY_LIST, [url]: JSON.stringify(clayFile('1.1.0')) })
-    mountWith(OrgRole.ADMIN, url)
-    expect(await screen.findByText('2.0.0 is out. You stay on 1.x until you switch.')).toBeTruthy()
-    await openTheme('Clay')
-    expect(within(panel()).getByRole('button', { name: 'Project default' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Follow 1.x' }).getAttribute('aria-pressed')).toBe('true')
-  })
-
-  it('names the default’s file and its host once it has loaded', async () => {
-    const linen = JSON.stringify({
-      version: 1,
-      name: 'Linen',
-      variants: { light: { colors: { background: '#f3eee4' } } },
-    })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => fakeResponse(linen)),
-    )
-    const url = 'https://cdn.example.com/linen/theme.json'
-    const store = mountWith(OrgRole.VIEWER, `${url}#light`)
-    await act(() => store.set(refreshFetchedThemeAtom, url))
-    expect(screen.getByText('Linen (cdn.example.com), always light')).toBeTruthy()
-  })
-
-  it('reads an official default by how it follows and what it is now', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => fakeResponse(JSON.stringify(clayFile('1.1.0')))),
-    )
-    const url = 'https://themes.pug.sh/clay/1/theme.json'
-    const store = mountWith(OrgRole.VIEWER, `${url}#light`)
-    await act(() => store.set(refreshFetchedThemeAtom, url))
-    expect(screen.getByText('Clay, following 1.x (now 1.1.0), always light')).toBeTruthy()
-  })
-
-  it('lists the errors of a default whose file broke', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => fakeResponse('{"version":1,"name":"Linen","variants":{}}')),
-    )
-    const url = 'https://themes.pug.sh/linen/theme.json'
-    const store = mountWith(OrgRole.ADMIN, url)
-    await act(() => store.set(refreshFetchedThemeAtom, url))
-    expect(screen.getByText('Last check failed: the file has errors.')).toBeTruthy()
-    expect(screen.getByText('A theme needs a light or a dark variant')).toBeTruthy()
   })
 })
 

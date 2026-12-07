@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
-import { deviceBreakdown, eventIdentity, resolveDeviceType } from '@/components/live-map/live-visitors'
+import { describeEvent, deviceBreakdown, eventIdentity, resolveDeviceType } from '@/components/live-map/live-visitors'
 
 const event = (distinctId: string, auto?: Record<string, string>, custom?: Record<string, string>) => ({
   distinctId,
@@ -36,7 +36,7 @@ describe('eventIdentity', () => {
     expect(eventIdentity(event('u_1')).label).toBe('u_1')
   })
 
-  // A distinct id that is an email is a name, not an opaque handle — it stays whole and un-mono'd.
+  // A distinct id that is an email is a name, not an opaque handle: it stays whole and un-mono'd.
   it('treats an email distinct id as an identity', () => {
     expect(eventIdentity(event('someone.long@example.com'))).toEqual({
       label: 'someone.long@example.com',
@@ -51,8 +51,8 @@ describe('eventIdentity', () => {
 
 describe('resolveDeviceType', () => {
   // The native SDKs send no $mobile at all, and the backend fills it from the Dart HTTP client's
-  // User-Agent — always false. Falling through to it put every Flutter phone in desktop.
-  it('takes the native SDK’s $deviceType over an absent or contradicting $mobile', () => {
+  // User-Agent: always false. Falling through to it put every Flutter phone in desktop.
+  it("takes the native SDK's $deviceType over an absent or contradicting $mobile", () => {
     expect(resolveDeviceType({ $deviceType: 'mobile' })).toBe('mobile')
     expect(resolveDeviceType({ $deviceType: 'mobile', $mobile: 'false' })).toBe('mobile')
     expect(resolveDeviceType({ $deviceType: 'tv', $mobile: 'false' })).toBe('tv')
@@ -69,13 +69,13 @@ describe('resolveDeviceType', () => {
   })
 
   // The React Native SDK sends $platform and $deviceModel but no $deviceType, so before this rung it
-  // fell to $mobile and every RN phone counted as desktop — the same bug, one SDK over.
+  // fell to $mobile and every RN phone counted as desktop: the same bug, one SDK over.
   it('reads a mobile $platform when the SDK sent no $deviceType', () => {
     expect(resolveDeviceType({ $platform: 'android' })).toBe('mobile')
     expect(resolveDeviceType({ $platform: 'ios', $mobile: 'false' })).toBe('mobile')
   })
 
-  // Neither names a device class, and both would land in desktop anyway — claiming the mobile
+  // Neither names a device class, and both would land in desktop anyway. Claiming the mobile
   // bucket for them is the guess this ladder exists to avoid.
   it('leaves the desktop, server and web platforms to the rungs below', () => {
     expect(resolveDeviceType({ $platform: 'macos' })).toBe('desktop')
@@ -93,5 +93,35 @@ describe('deviceBreakdown', () => {
       event('d', { $mobile: 'false' }),
     ] as ActivityEvent[]
     expect(deviceBreakdown(visitors)).toEqual({ desktop: 1, mobile: 2, tv: 1 })
+  })
+})
+
+describe('describeEvent', () => {
+  const sent = (kind: string, custom: Record<string, string>) =>
+    ({ kind, customProperties: custom, autoProperties: {} }) as unknown as ActivityEvent
+
+  // The SDKs send camelCase (`productName`), so each name the line looks for is read in that spelling too.
+  it.each([
+    ['a product', 'product_viewed', { productName: 'Leash' }, 'Leash'],
+    ['a plan', 'subscription_started', { planName: 'Team' }, 'Team'],
+    ['a search', 'search', { searchTerm: 'harness' }, '“harness”'],
+    ['an order total', 'purchase', { orderValue: '42', currencyCode: 'EUR' }, 'EUR 42'],
+  ])('reads %s sent in camelCase', (_, kind, custom, detail) => {
+    expect(describeEvent(sent(kind, custom)).detail).toBe(detail)
+  })
+
+  // A customer's own snake_case beside the SDK's camelCase: the camelCase one wins.
+  it.each([
+    ['a product', 'product_viewed', { product_name: 'Lead', productName: 'Leash' }, 'Leash'],
+    ['a plan', 'subscription_started', { plan_name: 'Solo', planName: 'Team' }, 'Team'],
+    ['a search', 'search', { search_term: 'collar', searchTerm: 'harness' }, '“harness”'],
+    [
+      'an order total',
+      'purchase',
+      { order_value: '7', orderValue: '42', currency_code: 'USD', currencyCode: 'EUR' },
+      'EUR 42',
+    ],
+  ])('reads %s by its camelCase spelling when both arrive', (_, kind, custom, detail) => {
+    expect(describeEvent(sent(kind, custom)).detail).toBe(detail)
   })
 })

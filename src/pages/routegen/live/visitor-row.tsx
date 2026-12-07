@@ -2,6 +2,7 @@ import { Laptop, Monitor, Smartphone, Tv } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { CountryFlag } from '@/components/country-flag'
+import { EventPeek } from '@/components/event-cards/peek'
 import IdentityAvatar from '@/components/identity-avatar'
 import {
   activeSpan,
@@ -46,15 +47,23 @@ const rowTone = (selected: boolean, highlighted: boolean) => {
   return 'hover:bg-muted/50'
 }
 
+// Each line opens its event's cards from the icon at its end. A line has no row to open, so a card counts what it
+// leaves out instead of offering it.
 const Journey = ({ events }: { events: ActivityEvent[] }) => (
   <ol className="mt-1 space-y-1 border-l border-border/40 pl-3">
     {events.slice(0, 8).map((event, i) => {
       const { kind, detail } = describeEvent(event)
       const at = tsToDate(event.occurTime)
+      // Keyed by the event alone: the visitor's next event lands at the top, and a key holding the line's place
+      // remounted every line under it, closing the card being read.
       return (
-        <li key={`${event.eventId || kind}-${i}`} className="flex items-center justify-between gap-2 text-xs">
+        <li key={event.eventId || `${kind}-${i}`} className="group flex items-center justify-between gap-2 text-xs">
           <EventLine kind={kind} detail={detail} />
-          {at && <span className="shrink-0 tabular-nums text-xs text-faint">{formatClock(at)}</span>}
+          {/* The icon is taller than a line of text: the negative margin keeps the lines as close as before. */}
+          <span className="-my-0.5 flex shrink-0 items-center gap-1">
+            {at && <span className="tabular-nums text-xs text-faint">{formatClock(at)}</span>}
+            <EventPeek event={event} />
+          </span>
         </li>
       )
     })}
@@ -93,14 +102,15 @@ const VisitorRow = ({ visitor, journey, stat, selected, highlighted, onClick, on
   }, [highlighted])
 
   return (
-    <li ref={ref}>
-      <button
-        type="button"
-        onClick={onClick}
-        onMouseEnter={() => onHover(visitor.distinctId)}
-        onMouseLeave={() => onHover(null)}
-        className={`group flex w-full gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors ${rowTone(selected, highlighted)}`}
-      >
+    // The visitor's journey sits outside its button but is still the visitor: the map keeps it highlighted while the
+    // pointer is anywhere on the two.
+    <li
+      ref={ref}
+      onMouseEnter={() => onHover(visitor.distinctId)}
+      onMouseLeave={() => onHover(null)}
+      className={`rounded-lg transition-colors ${rowTone(selected, highlighted)}`}
+    >
+      <button type="button" onClick={onClick} className="flex w-full gap-2.5 rounded-lg px-2 py-1.5 text-left">
         <IdentityAvatar
           id={visitor.distinctId}
           src={eventAvatarUrl(visitor)}
@@ -132,15 +142,17 @@ const VisitorRow = ({ visitor, journey, stat, selected, highlighted, onClick, on
             </span>
             {localTime && <span className="shrink-0 tabular-nums">{localTime}</span>}
           </div>
-
-          {selected && journey.length > 0 && (
-            <div className="mt-2">
-              <div className="text-xs font-medium text-faint uppercase tracking-wider">Recent activity</div>
-              <Journey events={journey} />
-            </div>
-          )}
         </div>
       </button>
+
+      {/* Outside the button, which can't hold the icon each line opens its cards from. Indented to the text column
+          (the button's padding, the avatar and the gap), and 8px under it, as when it sat inside. */}
+      {selected && journey.length > 0 && (
+        <div className="pt-0.5 pr-2 pb-1.5 pl-12.5">
+          <div className="text-xs font-medium text-faint uppercase tracking-wider">Recent activity</div>
+          <Journey events={journey} />
+        </div>
+      )}
     </li>
   )
 }

@@ -32,7 +32,7 @@ const clayTheme: InstalledTheme = { ...grape, id: 'installed-clay', text: JSON.s
 
 const themeNamed = (name: string, held: Held | null = null) => {
   const library = buildLibrary([grape, midnight, muddy, clayTheme])
-  const theme = galleryThemes({ held, shared: false, library, catalog: [] }).find(t => t.name === name)
+  const theme = galleryThemes({ held, library, catalog: [] }).find(t => t.name === name)
   if (!theme) throw new Error(`no ${name}`)
   return theme
 }

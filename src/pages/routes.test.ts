@@ -16,3 +16,14 @@ describe('llms.txt', () => {
     expect(paths.filter(path => !Object.keys(routes).some(route => matchRoute(parser, route, path)[0]))).toEqual([])
   })
 })
+
+// One route serves both views of a session, so switching between them keeps the page, and the session it loaded.
+describe('a session', () => {
+  it('draws its journey on the route that draws the session', () => {
+    const { parser } = renderHook(() => useRouter()).result.current
+    const routeOf = (path: string) => Object.keys(routes).filter(route => matchRoute(parser, route, path)[0])
+    const session = routeOf('/p/p1/profiles/u1/sessions/s1')
+    expect(session).toHaveLength(1)
+    expect(routeOf('/p/p1/profiles/u1/sessions/s1/journey')).toEqual(session)
+  })
+})

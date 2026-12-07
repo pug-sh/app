@@ -180,8 +180,31 @@ const isNativePlatform = (platform?: string) => {
 export const browserForPlatform = (browser?: string, platform?: string) =>
   isNativePlatform(platform) ? undefined : browser
 
+// Flutter's desktop targets send Dart's Platform.operatingSystemVersion, which Dart calls free-form
+// but builds the same way per OS, naming the OS again and adding a build:
+//   Linux    `Linux 6.8.0-45-generic #45-Ubuntu SMP PREEMPT_DYNAMIC Fri Aug 30 12:02:04 UTC 2024`
+//            (uname's name, release and build)
+//   macOS    `Version 14.5 (Build 23F79)`
+//   Windows  `"Windows 10 Pro" 10.0 (Build 22631)`
+// Each is read down to the release the other SDKs send. Keyed on the OS as well as the shape:
+// Android runs a Linux kernel, and its kernel's release is not Android's.
+const dartRelease = (osName: string | undefined, version: string) => {
+  if (osName === 'Linux') return version.match(/^Linux (\S+) #/)?.[1]
+  if (osName === 'macOS') return version.match(/^Version (\S+) \(Build \S+\)$/)?.[1]
+  if (osName === 'Windows') {
+    const windows = version.match(/^"[^"]*" (\d+\.\d+) \(Build (\d+)\)$/)
+    return windows ? `${windows[1]}.${windows[2]}` : undefined
+  }
+  return undefined
+}
+
+export const formatOsVersion = (os?: string, osVersion?: string) => {
+  if (!osVersion) return osVersion
+  return dartRelease(formatOsName(os), osVersion) ?? osVersion
+}
+
 export const formatOsLabel = (os?: string, osVersion?: string) =>
-  [formatOsName(os), osVersion].filter(Boolean).join(' ')
+  [formatOsName(os), formatOsVersion(os, osVersion)].filter(Boolean).join(' ')
 
 export const formatPlatformPrimary = (browser?: string, os?: string) =>
   [browser, formatOsName(os)].filter(Boolean).join(' · ')

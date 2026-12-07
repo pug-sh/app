@@ -61,6 +61,7 @@ const DefaultThemeControls = ({
         value={reference.pin && (!family || family.variants[reference.pin]) ? reference.pin : 'follow'}
         family={family}
         followLabel="Follow each member’s mode"
+        label="Mode for everyone"
         disabled={saving}
         onChange={next => onSave(formatReference({ target: reference.target, pin: pinOf(next) }))}
       />
@@ -70,7 +71,13 @@ const DefaultThemeControls = ({
         </p>
       )}
       {listing && (
-        <ThemeUpdates releases={listing.theme.releases} track={listing.track} disabled={saving} onChange={follow} />
+        <ThemeUpdates
+          label="Project default updates"
+          releases={listing.theme.releases}
+          track={listing.track}
+          disabled={saving}
+          onChange={follow}
+        />
       )}
       {readingStatus && <FetchStatusLine status={readingStatus} />}
     </div>

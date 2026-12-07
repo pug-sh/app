@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { createValidator } from '@bufbuild/protovalidate'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { createStore } from 'jotai'
+import { createStore, getDefaultStore } from 'jotai'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   AuthProviderConfigSchema,
@@ -12,28 +12,49 @@ import {
 } from '@/api/genproto/public/auth/v1/auth_pb'
 import { jwtFor } from '@/test/jwt'
 
-const { completeOIDCSignIn, completeMagicLink, signInWithEmail, requestMagicLink, discoverSignIn } = vi.hoisted(() => ({
-  completeOIDCSignIn: vi.fn(),
-  completeMagicLink: vi.fn(),
-  signInWithEmail: vi.fn(),
-  requestMagicLink: vi.fn(),
-  discoverSignIn: vi.fn(),
-}))
+const { completeOIDCSignIn, completeMagicLink, signInWithEmail, requestMagicLink, discoverSignIn, demoSignIn, getMe } =
+  vi.hoisted(() => ({
+    completeOIDCSignIn: vi.fn(),
+    completeMagicLink: vi.fn(),
+    signInWithEmail: vi.fn(),
+    requestMagicLink: vi.fn(),
+    discoverSignIn: vi.fn(),
+    demoSignIn: vi.fn(),
+    // Every sign-in with a customer now asks for the account, so the older tests get an answer too.
+    getMe: vi.fn(async () => ({ customerId: 'cust-1', email: 'ana@acme.com', emailVerified: true })),
+  }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return {
-    authRPCAtom: atom({ completeOIDCSignIn, completeMagicLink, signInWithEmail, requestMagicLink, discoverSignIn }),
-    customersRPCAtom: atom({ getMe: vi.fn() }),
+    authRPCAtom: atom({
+      completeOIDCSignIn,
+      completeMagicLink,
+      signInWithEmail,
+      requestMagicLink,
+      discoverSignIn,
+      demoSignIn,
+    }),
+    customersRPCAtom: atom({ getMe }),
   }
 })
 
-vi.mock('@/analytics/pug', () => ({ trackEvent: vi.fn() }))
+vi.mock('@/analytics/pug', () => ({ trackEvent: vi.fn(), trackFeature: vi.fn() }))
 
-const { completeMagicLinkAtom, completeOIDCAtom, discoverSignInAtom, requestMagicLinkAtom, signInAtom, signOutAtom } =
-  await import('./auth.atoms')
+const {
+  completeMagicLinkAtom,
+  completeOIDCAtom,
+  demoSignInAtom,
+  discoverSignInAtom,
+  fetchMeAtom,
+  meStatusAtom,
+  requestMagicLinkAtom,
+  signInAtom,
+  signOutAtom,
+} = await import('./auth.atoms')
 const { ssoBlockAtom } = await import('./sso-required')
-const { jwtAtom, refreshTokenAtom } = await import('./jwt.atoms')
+const { clearSession, jwtAtom, refreshTokenAtom } = await import('./jwt.atoms')
+const { sessionSignInAtom } = await import('./saved-accounts')
 const { bootstrapStatusAtom, joinedOrgIdsAtom } = await import('@/data/workspace.atoms')
 const { isDemoSessionAtom } = await import('./demo')
 
@@ -368,5 +389,126 @@ describe('signOutAtom', () => {
     await store.set(signOutAtom)
 
     expect(store.get(ssoBlockAtom)).toBeNull()
+  })
+})
+
+describe('saved accounts', () => {
+  const token = jwtFor('cust-1')
+  const recorded = () => JSON.parse(localStorage.getItem('pug:session-sign-in') ?? 'null')
+  const saved = () => JSON.parse(localStorage.getItem('pug:saved-accounts') ?? 'null')
+  const signInWithPassword = (store = createStore()) => {
+    signInWithEmail.mockResolvedValue({ token, refreshToken: 'refresh' })
+    return store.set(signInAtom, { email: 'ana@acme.com', password: 'secret1', turnstileToken: '' })
+  }
+
+  // Back to the hoisted answer, after a test that changed it.
+  beforeEach(() => getMe.mockReset())
+
+  it.each([
+    ['a password', () => signInWithPassword(), { method: 'password' }],
+    [
+      'an email link',
+      () => {
+        completeMagicLink.mockResolvedValue({ token, refreshToken: 'refresh', joinedOrgIds: [] })
+        return createStore().set(completeMagicLinkAtom, { token: 'link' })
+      },
+      { method: 'magic_link' },
+    ],
+    [
+      'an invite link',
+      () => {
+        completeMagicLink.mockResolvedValue({ token, refreshToken: 'refresh', joinedOrgIds: ['org-1'] })
+        return createStore().set(completeMagicLinkAtom, { token: 'link' })
+      },
+      { method: 'magic_link', invite: true },
+    ],
+    [
+      'a provider',
+      () => {
+        completeOIDCSignIn.mockResolvedValue({ token, refreshToken: 'refresh', joinedOrgIds: [] })
+        return createStore().set(completeOIDCAtom, { provider, ...authorization })
+      },
+      { method: 'oidc', providerId: 'company_sso' },
+    ],
+    [
+      'an SSO connection',
+      () => {
+        completeOIDCSignIn.mockResolvedValue({ token, refreshToken: 'refresh', joinedOrgIds: [] })
+        return createStore().set(completeOIDCAtom, { provider: connection, ...authorization })
+      },
+      { method: 'oidc', connectionId: 'd3uqa6s1m7j9b2c4e5f0' },
+    ],
+  ])('records how %s sign-in was made, and asks for the account', async (_kind, signIn, expected) => {
+    await expect(signIn()).resolves.toEqual({ ok: true })
+    expect(recorded()).toEqual({ customerId: 'cust-1', ...expected, at: expect.any(Number) })
+    expect(getMe).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves the account once GetMe answers', async () => {
+    await signInWithPassword()
+    await vi.waitFor(() =>
+      expect(saved()).toEqual([
+        { customerId: 'cust-1', email: 'ana@acme.com', method: 'password', usedAt: recorded().at },
+      ]),
+    )
+  })
+
+  it('saves the account on a later GetMe when the first one fails', async () => {
+    getMe.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+    const store = createStore()
+    await signInWithPassword(store)
+    await vi.waitFor(() => expect(store.get(meStatusAtom)).toBe('error'))
+    expect(saved()).toBeNull()
+    await store.set(fetchMeAtom)
+    expect(saved()).toEqual([expect.objectContaining({ customerId: 'cust-1', email: 'ana@acme.com' })])
+  })
+
+  it('saves nothing for a GetMe about another customer', async () => {
+    const store = createStore()
+    store.set(sessionSignInAtom, { customerId: 'cust-1', method: 'password', at: 1 })
+    store.set(jwtAtom, jwtFor('cust-2'))
+    getMe.mockResolvedValue({ customerId: 'cust-2', email: 'bo@acme.com', emailVerified: true })
+    await store.set(fetchMeAtom)
+    expect(saved()).toBeNull()
+  })
+
+  it('never records the demo, and drops an earlier record', async () => {
+    const store = createStore()
+    store.set(sessionSignInAtom, { customerId: 'cust-0', method: 'password', at: 1 })
+    demoSignIn.mockResolvedValue({ token: jwtFor('demo-viewer'), refreshToken: 'refresh' })
+    await store.set(demoSignInAtom)
+    expect(recorded()).toBeNull()
+    expect(getMe).not.toHaveBeenCalled()
+  })
+
+  it('drops the record at sign-out and keeps the saved account', async () => {
+    const row = { customerId: 'cust-1', email: 'ana@acme.com', method: 'password', usedAt: 1 }
+    localStorage.setItem('pug:saved-accounts', JSON.stringify([row]))
+    const store = createStore()
+    store.set(sessionSignInAtom, { customerId: 'cust-1', method: 'password', at: 1 })
+    await store.set(signOutAtom)
+    expect(recorded()).toBeNull()
+    expect(saved()).toEqual([row])
+  })
+
+  it('drops the record when a refresh is refused', () => {
+    getDefaultStore().set(sessionSignInAtom, { customerId: 'cust-1', method: 'password', at: 1 })
+    clearSession()
+    expect(recorded()).toBeNull()
+  })
+
+  it('signs in when storage refuses the saved-account writes', async () => {
+    const setItem = localStorage.setItem.bind(localStorage)
+    const refusal = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === 'pug:session-sign-in' || key === 'pug:saved-accounts') {
+        throw new DOMException('full', 'QuotaExceededError')
+      }
+      setItem(key, value)
+    })
+    onTestFinished(() => refusal.mockRestore())
+    const store = createStore()
+    await expect(signInWithPassword(store)).resolves.toEqual({ ok: true })
+    expect(store.get(jwtAtom)).toBe(token)
+    await vi.waitFor(() => expect(store.get(meStatusAtom)).toBe('ready'))
   })
 })
