@@ -130,7 +130,7 @@ type Entry = { type: 'chapter'; draft: Draft } | Marker | Break
 
 const cardHero = (event: ActivityEvent) => propertiesCard(event.kind, event.customProperties, event.autoProperties).hero
 
-// Reads a session, as the feed serves it (newest first), into the rows the Steps view draws: a chapter for each page or
+// Reads a session, as the feed serves it (newest first), into the rows the Journey view draws: a chapter for each page or
 // screen in the order they were seen, holding what happened there as steps.
 export const storyOf = (events: ActivityEvent[]) => {
   const items = orderOf(events)

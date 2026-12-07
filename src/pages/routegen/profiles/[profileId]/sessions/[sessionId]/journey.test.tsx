@@ -3,12 +3,12 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { StepsView } from './steps'
+import { JourneyView } from './journey'
 import { storyOf } from './story'
 import { ev, feed } from './test-events'
 
 const show = (events: ActivityEvent[]) =>
-  render(<StepsView rows={storyOf(feed(...events))} />, { wrapper: TooltipProvider })
+  render(<JourneyView rows={storyOf(feed(...events))} />, { wrapper: TooltipProvider })
 const view = (s: number, url: string, more: JsonObject = {}) => ev(s, 'page_view', { $url: url, ...more })
 const on = (s: number, kind: string, url: string, custom: JsonObject = {}) => ev(s, kind, { $url: url }, custom)
 const details = () => screen.getAllByRole('button', { name: 'Event details' })
@@ -22,7 +22,7 @@ const chapters = (origin: string, count: number, from = 0) =>
     return [view(s, url), ...Array.from({ length: 21 }, (_, k) => on(s + k + 1, `step_${k}`, url))]
   }).flat()
 
-describe('StepsView', () => {
+describe('JourneyView', () => {
   it("draws a chapter's page, and every drawing on the page's own ground", () => {
     const { container } = show([
       view(0, 'https://pug.sh/pricing', { $pageTitle: 'Pricing' }),
@@ -122,7 +122,7 @@ describe('StepsView', () => {
   })
 })
 
-describe('printing Steps', () => {
+describe('printing Journey', () => {
   const classesOf = (text: string) => screen.getByText(text).className.split(' ')
   const clicks = (count: number) =>
     Array.from({ length: count }, (_, i) =>

@@ -258,7 +258,7 @@ const StepTiles = ({
 
 // A long session is drawn in batches of about this many steps, so a slow machine never lays out thousands of drawings in
 // one go: on a CPU four times slower than a current laptop's, 5,000 took four seconds, and 1,000 under one, as long as
-// the page took to draw the 1,000 events it showed before Steps.
+// the page took to draw the 1,000 events it showed before Journey.
 const STEPS_PER_BATCH = 1000
 
 // What a row costs to draw: the steps it shows before its own "Show N more", and its own line.
@@ -286,7 +286,7 @@ const batchesEnd = (rows: Row[], batches: number) => {
 
 // A session read as chapters on a rail, oldest first: each page or screen with what happened there as steps, and the
 // app's comings and goings and changes of site between them.
-export const StepsView = ({ rows }: { rows: Row[] }) => {
+export const JourneyView = ({ rows }: { rows: Row[] }) => {
   const [batches, setBatches] = useState(1)
   const end = batchesEnd(rows, batches)
   return (

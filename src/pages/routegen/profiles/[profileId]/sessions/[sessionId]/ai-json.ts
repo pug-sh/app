@@ -88,7 +88,7 @@ type StepEntry = {
   properties: JsonObject
 }
 
-// One entry per Steps row. A key left undefined is left out of the copy, as JSON.stringify leaves it out.
+// One entry per Journey row. A key left undefined is left out of the copy, as JSON.stringify leaves it out.
 type StoryEntry =
   | {
       type: 'chapter'
@@ -131,7 +131,7 @@ type Session = {
   identifying: boolean // keep what could identify the visitor
 }
 
-// A session as JSON for an AI chat: the session, then its story as the Steps view tells it, each property said once,
+// A session as JSON for an AI chat: the session, then its story as the Journey view tells it, each property said once,
 // at the widest level where it holds.
 export const sessionForAI = ({ sessionId, profileId, events, rows, truncated, identifying }: Session) => {
   // Each event's auto properties, read once and prepared before anything is shared, so two addresses that differ only

@@ -32,12 +32,13 @@ const VIEW = ev(0, 'page_view', { $url: 'https://pug.sh/pricing', $pageTitle: 'P
 const CLICK = ev(3, 'click', { $url: 'https://pug.sh/pricing' }, { x: 1, y: 1, text: 'Start free' })
 const respond = (events: ActivityEvent[], nextPageToken = '') =>
   getActivityFeed.mockResolvedValueOnce(create(GetActivityFeedResponseSchema, { events, nextPageToken }))
-const open = (search = '') => {
-  window.history.replaceState(null, '', `/p/p1/profiles/user-1/sessions/s-1${search}`)
+const SESSION = '/p/p1/profiles/user-1/sessions/s-1'
+const open = (address = '') => {
+  window.history.replaceState(null, '', `${SESSION}${address}`)
   render(<SessionView />, { wrapper: TooltipProvider })
 }
-const mount = async (search = '') => {
-  open(search)
+const mount = async (address = '') => {
+  open(address)
   await screen.findByRole('group', { name: 'Session view' })
 }
 const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
@@ -63,12 +64,20 @@ describe('session view', () => {
     expect(screen.getByText('+3s')).toBeTruthy()
   })
 
-  it('opens Steps from ?view=steps', async () => {
+  it('opens Journey at /journey', async () => {
     respond(feed(VIEW, CLICK))
-    await mount('?view=steps')
-    expect(pressed('Steps')).toBe('true')
+    await mount('/journey')
+    expect(pressed('Journey')).toBe('true')
     expect(screen.getByText('Pricing')).toBeTruthy()
     expect(screen.queryByText('+3s')).toBeNull()
+  })
+
+  it('moves an old ?view=steps link to /journey, keeping the rest of its query', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount('?source=profile&view=steps')
+    expect(pressed('Journey')).toBe('true')
+    expect(window.location.pathname).toBe(`${SESSION}/journey`)
+    expect(window.location.search).toBe('?source=profile')
   })
 
   it('falls back to Timeline for an unknown view', async () => {
@@ -79,28 +88,30 @@ describe('session view', () => {
 
   it('follows the requested view on navigation within the session', async () => {
     respond(feed(VIEW, CLICK))
-    await mount('?view=steps')
-    act(() => window.history.pushState(null, '', window.location.pathname))
+    await mount('/journey')
+    act(() => window.history.pushState(null, '', SESSION))
     expect(pressed('Timeline')).toBe('true')
-    act(() => window.history.pushState(null, '', '?view=steps'))
-    expect(pressed('Steps')).toBe('true')
+    act(() => window.history.pushState(null, '', `${SESSION}/journey`))
+    expect(pressed('Journey')).toBe('true')
   })
 
   it('rewrites the address and reports the feature on a switch', async () => {
     respond(feed(VIEW, CLICK))
     await mount('?source=profile')
-    fireEvent.click(screen.getByRole('button', { name: 'Steps' }))
-    expect(window.location.search).toBe('?source=profile&view=steps')
-    expect(trackFeature).toHaveBeenLastCalledWith({ featureId: 'session.steps', featureName: 'Session steps' })
+    fireEvent.click(screen.getByRole('button', { name: 'Journey' }))
+    expect(window.location.pathname).toBe(`${SESSION}/journey`)
+    expect(window.location.search).toBe('?source=profile')
+    expect(trackFeature).toHaveBeenLastCalledWith({ featureId: 'session.journey', featureName: 'Session journey' })
     fireEvent.click(screen.getByRole('button', { name: 'Timeline' }))
+    expect(window.location.pathname).toBe(SESSION)
     expect(window.location.search).toBe('?source=profile')
     expect(trackFeature).toHaveBeenLastCalledWith({ featureId: 'session.timeline', featureName: 'Session timeline' })
   })
 
-  it('reads every page of the session for Steps', async () => {
+  it('reads every page of the session for Journey', async () => {
     respond([CLICK], 't2')
     respond([VIEW])
-    await mount('?view=steps')
+    await mount('/journey')
     expect(getActivityFeed.mock.calls[1][0]).toMatchObject({
       distinctId: 'user-1',
       sessionId: 's-1',
@@ -145,7 +156,7 @@ describe('session view', () => {
     await mount()
     expect(getActivityFeed).toHaveBeenCalledTimes(6)
     expect(screen.getByText(CUT)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Steps' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Journey' }))
     expect(screen.getByText(CUT)).toBeTruthy()
   }, 15_000)
 })

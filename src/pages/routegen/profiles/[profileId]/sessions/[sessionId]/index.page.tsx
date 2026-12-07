@@ -1,7 +1,7 @@
 import { useAtomValue } from 'jotai'
 import { Calendar, Clock, Timer } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearch } from 'wouter/use-browser-location'
+import { usePathname, useSearch } from 'wouter/use-browser-location'
 import { trackFeature } from '@/analytics/pug'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom } from '@/api/rpc'
@@ -31,9 +31,9 @@ import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { CopyForAI } from './copy-for-ai'
+import { JourneyView } from './journey'
 import { loadSession, SESSION_EVENT_CAP } from './load'
 import { SavedOn, SavePdfButton } from './save-pdf'
-import { StepsView } from './steps'
 import { type Row, storyOf } from './story'
 import { formatDuration } from './time'
 
@@ -182,7 +182,7 @@ const SessionSummary = ({
 
 // ── View Switch ─────────────────────────────────────────────────────────────
 
-type SessionMode = 'steps' | 'timeline'
+type SessionMode = 'journey' | 'timeline'
 
 // The timeline draws a long session this many events at a time, newest first: as many as the page drew before it read
 // a whole session, so a slow machine is never asked to lay out all 5,000 at once.
@@ -190,7 +190,7 @@ const EVENTS_PER_BATCH = 1000
 
 const MODES: [SessionMode, string][] = [
   ['timeline', 'Timeline'],
-  ['steps', 'Steps'],
+  ['journey', 'Journey'],
 ]
 
 const ViewSwitch = ({ view, onChange }: { view: SessionMode; onChange: (view: SessionMode) => void }) => (
@@ -227,19 +227,33 @@ const SessionView = () => {
   const [error, setError] = useState<string | null>(null)
   const requestRef = useRef(0)
 
+  // Timeline at the session's address, Journey at its `/journey`. The route takes any one segment after the session
+  // (routes.ts), and one that isn't `journey` draws the timeline.
+  const pathname = usePathname()
   const search = useSearch()
-  const view = new URLSearchParams(search).get('view') === 'steps' ? 'steps' : 'timeline'
+  const view: SessionMode = pathname.endsWith('/journey') ? 'journey' : 'timeline'
+
+  const showView = useCallback((mode: SessionMode) => {
+    const url = new URL(window.location.href)
+    const session = url.pathname.replace(/\/journey$/, '')
+    url.pathname = mode === 'journey' ? `${session}/journey` : session
+    url.searchParams.delete('view')
+    window.history.replaceState(window.history.state, '', url)
+  }, [])
 
   const chooseView = (mode: SessionMode) => {
     if (mode === 'timeline') trackFeature({ featureId: 'session.timeline', featureName: 'Session timeline' })
-    else trackFeature({ featureId: 'session.steps', featureName: 'Session steps' })
-    const url = new URL(window.location.href)
-    if (mode === 'steps') url.searchParams.set('view', 'steps')
-    else url.searchParams.delete('view')
-    window.history.replaceState(window.history.state, '', url)
+    else trackFeature({ featureId: 'session.journey', featureName: 'Session journey' })
+    showView(mode)
   }
 
-  // Every page of the session, up to the cap: Steps reads it oldest first, so a first page alone would start it at
+  // Journey was Steps, at `?view=steps`, and links to it are out there.
+  const oldJourneyLink = new URLSearchParams(search).get('view') === 'steps'
+  useEffect(() => {
+    if (oldJourneyLink) showView('journey')
+  }, [oldJourneyLink, showView])
+
+  // Every page of the session, up to the cap: Journey reads it oldest first, so a first page alone would start it at
   // its last thousand events.
   const fetchEvents = useCallback(async () => {
     if (!profileId || !sessionId) return
@@ -337,8 +351,8 @@ const SessionView = () => {
             </p>
           )}
 
-          {view === 'steps' ? (
-            <StepsView rows={rows} />
+          {view === 'journey' ? (
+            <JourneyView rows={rows} />
           ) : (
             <>
               {/* Kind legend, sticky */}
