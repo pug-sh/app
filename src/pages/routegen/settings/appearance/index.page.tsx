@@ -21,6 +21,7 @@ import ThemeGallery from '@/pages/routegen/settings/theme-gallery'
 import type { ThemeActions } from '@/pages/routegen/settings/theme-panel'
 import { describeReference, FetchStatusLine, statusOf } from '@/pages/routegen/settings/theme-status'
 import { modeFor, pinOf } from '@/pages/routegen/settings/theme-target'
+import type { CheckedFile } from '@/pages/routegen/settings/theme-url-field'
 import type { ThemeFamily } from '@/theme/format'
 import { isRemoteId } from '@/theme/library'
 import { formatReference, parseReference } from '@/theme/reference'
@@ -119,6 +120,16 @@ const Appearance = () => {
       </button>
     </p>
   )
+  // An admin's second button on a checked link saves the file as the default, in its only mode when it has one.
+  const linkAsDefault = {
+    label: 'Set as project default',
+    heldLabel: 'Project default',
+    holds: defaultTarget,
+    disabled: saving,
+    note: hiddenDefault,
+    onUse: (file: CheckedFile) =>
+      void saveDefault(formatReference({ target: file.url, pin: pinOf(modeFor(file.family, file.pin ?? null)) })),
+  }
   const toggleSplit = () => {
     if (!split) {
       setKeptSplit(true)
@@ -201,21 +212,7 @@ const Appearance = () => {
         held={held}
         requires={!own && split ? mode : undefined}
         fileLabel={mainLabel(placement)}
-        sharedUse={
-          admin
-            ? {
-                label: 'Set as project default',
-                heldLabel: 'Project default',
-                holds: defaultTarget,
-                disabled: saving,
-                note: hiddenDefault,
-                onUse: file =>
-                  void saveDefault(
-                    formatReference({ target: file.url, pin: pinOf(modeFor(file.family, file.pin ?? null)) }),
-                  ),
-              }
-            : undefined
-        }
+        sharedUse={admin ? linkAsDefault : undefined}
         actions={actions}
         onUseFile={file => apply(mainDestination(placement), file.url, file.family, file.pin)}
       />
