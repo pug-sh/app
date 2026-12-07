@@ -15,6 +15,8 @@ export type Placement = {
 }
 
 export type ApplyButton = { id: Destination; label: string; held: boolean }
+/** An admin's button that changes what everyone in the project sees. */
+export type DefaultButton = { id: 'default'; label: string; held: boolean }
 
 const otherMode = (mode: Polarity): Polarity => (mode === 'light' ? 'dark' : 'light')
 const label = (held: boolean, use: string, done: string) => (held ? done : use)
@@ -61,6 +63,14 @@ export const applyButtons = (theme: GalleryTheme & { family: ThemeFamily }, plac
   const personal = split ? modes.filter(polarity => theme.family.variants[polarity]).map(perMode) : [both]
   if (own) return [project, ...personal]
   return hasProject ? [...personal, project] : personal
+}
+
+/** The project default's button, for any track the default follows. An installed theme lives in one browser. */
+export const defaultButton = (theme: GalleryTheme, defaultTarget: string | undefined) => {
+  if (theme.source === 'installed') return null
+  const held = isTheme(theme, defaultTarget)
+  const button: DefaultButton = { id: 'default', label: label(held, 'Set as project default', 'Project default'), held }
+  return button
 }
 
 /** Where a theme went that the screen can't show, once one of its buttons holds it there. */

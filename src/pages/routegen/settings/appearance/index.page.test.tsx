@@ -1011,6 +1011,155 @@ describe('Project default', () => {
     expect(within(updates).getByRole('button', { name: 'Follow 1.x' }).getAttribute('aria-pressed')).toBe('true')
   })
 
+  describe('a theme’s panel', () => {
+    it('saves a theme for everyone from its own button, keeping the focus as it holds', async () => {
+      saves()
+      const store = asAdmin('')
+      await openTheme('Pug')
+      const button = within(panel()).getByRole('button', { name: 'Set as project default' })
+      button.focus()
+      fireEvent.click(button)
+      await waitFor(() => expect(store.get(activeProjectAtom)?.defaultTheme).toBe('pug'))
+      expect(updateMeta).toHaveBeenCalledWith({ defaultTheme: 'pug' }, headers)
+      expect(store.get(projectsAtom)[0].defaultTheme).toBe('pug')
+      expect(document.activeElement).toBe(button)
+      expect(button.textContent).toBe('Project default')
+      expect(button.getAttribute('aria-disabled')).toBe('true')
+    })
+
+    // Clay, not Pug: Pug is already your theme, so its main button reads In use.
+    it('puts the default button after every other, so it’s never the main one', async () => {
+      serveByUrl({ [LIST_URL]: CLAY_LIST })
+      asAdmin('')
+      await openTheme('Clay')
+      const labels = within(panel())
+        .getAllByRole('button')
+        .map(button => button.textContent)
+      expect(labels).toContain('Use this theme')
+      expect(labels.at(-1)).toBe('Set as project default')
+    })
+
+    // Review Focus 1.
+    it('holds the button while a save is in flight, and sends one save for a double click', async () => {
+      let finish: (value: unknown) => void = () => {}
+      updateMeta.mockImplementation(
+        () =>
+          new Promise(resolve => {
+            finish = resolve
+          }),
+      )
+      asAdmin('')
+      await openTheme('Pug')
+      const button = within(panel()).getByRole('button', { name: 'Set as project default' })
+      fireEvent.click(button)
+      fireEvent.click(button)
+      expect(button.getAttribute('aria-disabled')).toBe('true')
+      expect(updateMeta).toHaveBeenCalledTimes(1)
+      await act(async () => finish({ project: projectWith('pug') }))
+    })
+
+    // Review Focus 2.
+    it('says when your own pick for this project hides the default, and shows the default on request', async () => {
+      saves()
+      const store = asAdmin('', 'pug#dark')
+      await applyTheme('Pug', 'Set as project default')
+      const note = 'You picked Pug for this project, so that’s what you see.'
+      expect(await within(panel()).findByText(note, { exact: false })).toBeTruthy()
+      fireEvent.click(within(panel()).getByRole('button', { name: 'Show the default' }))
+      expect(store.get(projectOverridesAtom)).toEqual({})
+      expect(screen.queryByText(note, { exact: false })).toBeNull()
+    })
+
+    // Review Focus 3.
+    it('keeps the button when a save from it is refused', async () => {
+      updateMeta.mockRejectedValue(
+        new ConnectError('This server can’t store a default theme yet.', Code.FailedPrecondition),
+      )
+      const store = asAdmin('')
+      await applyTheme('Pug', 'Set as project default')
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      expect(store.get(activeProjectAtom)?.defaultTheme).toBe('')
+      const button = within(panel()).getByRole('button', { name: 'Set as project default' })
+      expect(button.getAttribute('aria-disabled')).not.toBe('true')
+    })
+
+    it('offers no default button on an installed theme, and says why', async () => {
+      asAdmin('', undefined, [MOSS])
+      await openTheme('Moss')
+      expect(within(panel()).queryByRole('button', { name: 'Set as project default' })).toBeNull()
+      expect(
+        within(panel()).getByText('Installed themes stay in this browser, so one can’t be the project default.'),
+      ).toBeTruthy()
+    })
+
+    // Review Focus 5.
+    it('offers a viewer no default button, and no word about one', async () => {
+      asRole(OrgRole.VIEWER, '', undefined, [MOSS])
+      await openTheme('Pug')
+      expect(within(panel()).queryByRole('button', { name: 'Set as project default' })).toBeNull()
+      await openTheme('Moss')
+      expect(screen.queryByText(/can’t be the project default/)).toBeNull()
+    })
+
+    // Review Focus 5.
+    it('offers nothing for the project default before a project is active', async () => {
+      const store = createStore()
+      store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'Org A', role: OrgRole.ADMIN }))
+      render(
+        <Provider store={store}>
+          <Appearance />
+        </Provider>,
+      )
+      await openTheme('Pug')
+      expect(within(panel()).queryByRole('button', { name: 'Set as project default' })).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Project default' })).toBeNull()
+    })
+
+    it('keeps the default’s track and mode when its theme is opened, and saves nothing from it', async () => {
+      serveByUrl({ [LIST_URL]: CLAY_LIST, [CLAY_1]: JSON.stringify(clayFile('1.1.0')) })
+      asAdmin(`${CLAY_1}#dark`)
+      await openTheme('Clay')
+      const held = within(panel()).getByRole('button', { name: 'Project default' })
+      expect(held.getAttribute('aria-disabled')).toBe('true')
+      fireEvent.click(held)
+      expect(updateMeta).not.toHaveBeenCalled()
+    })
+
+    it('starts a repository theme on its newest major line, with no read', async () => {
+      saves()
+      const fetcher = serveByUrl({ [LIST_URL]: CLAY_LIST })
+      asAdmin('')
+      await applyTheme('Clay', 'Set as project default')
+      await waitFor(() => expect(updateMeta).toHaveBeenCalledWith({ defaultTheme: CLAY_2 }, headers))
+      expect(fetcher).toHaveBeenCalledTimes(1)
+    })
+
+    it('saves a named repository’s own address', async () => {
+      saves()
+      vi.stubEnv('VITE_THEME_REPOSITORY', 'https://themes.acme.com')
+      serveByUrl({ 'https://themes.acme.com/list.json': CLAY_LIST })
+      asAdmin('')
+      await applyTheme('Clay', 'Set as project default')
+      await waitFor(() =>
+        expect(updateMeta).toHaveBeenCalledWith({ defaultTheme: 'https://themes.acme.com/clay/2/theme.json' }, headers),
+      )
+    })
+
+    it('pins a single-variant theme to its one mode', async () => {
+      saves()
+      const lightOnly = { version: 1, name: 'Linen', variants: { light: { colors: { background: '#f3eee4' } } } }
+      serveByUrl({ [LIST_URL]: listOf({ slug: 'linen', releases: ['1.0.0'], latest: lightOnly }) })
+      asAdmin('')
+      await applyTheme('Linen, Light only', 'Set as project default')
+      await waitFor(() =>
+        expect(updateMeta).toHaveBeenCalledWith(
+          { defaultTheme: 'https://themes.pug.sh/linen/1/theme.json#light' },
+          headers,
+        ),
+      )
+    })
+  })
+
   describe('the In use strip', () => {
     it('drops its own Mode and Updates for an admin while it holds the default', async () => {
       serveByUrl({ [LIST_URL]: CLAY_LIST })

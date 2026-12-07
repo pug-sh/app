@@ -19,13 +19,21 @@ import { toastRPCError } from '@/lib/rpc-error'
 import { type GalleryTheme, isTheme, startingFile } from '@/pages/routegen/settings/gallery-themes'
 import ThemeGallery from '@/pages/routegen/settings/theme-gallery'
 import type { ThemeActions } from '@/pages/routegen/settings/theme-panel'
-import { FetchStatusLine, statusOf } from '@/pages/routegen/settings/theme-status'
+import { describeReference, FetchStatusLine, statusOf } from '@/pages/routegen/settings/theme-status'
 import { modeFor, pinOf } from '@/pages/routegen/settings/theme-target'
 import type { ThemeFamily } from '@/theme/format'
 import { isRemoteId } from '@/theme/library'
 import { formatReference, parseReference } from '@/theme/reference'
 import type { Polarity } from '@/theme/tokens'
-import { applyButtons, type Destination, mainDestination, mainLabel, type Placement, unseenHint } from './apply'
+import {
+  applyButtons,
+  type Destination,
+  defaultButton,
+  mainDestination,
+  mainLabel,
+  type Placement,
+  unseenHint,
+} from './apply'
 import HowYouSeeIt from './how-you-see-it'
 import InUse from './in-use'
 import PersonalStrip from './personal-strip'
@@ -96,6 +104,21 @@ const Appearance = () => {
       setSaving(false)
     }
   }
+  // This browser's own pick for the project paints over the default, so an admin who sets one may not see it.
+  const defaultTarget = project ? parseReference(project.defaultTheme)?.target : undefined
+  const hiddenDefault = choice.source === 'override' && override !== undefined && (
+    <p className="text-xs text-muted-foreground">
+      You picked {describeReference(override, library)?.name ?? 'another theme'} for this project, so that’s what you
+      see.{' '}
+      <button
+        type="button"
+        onClick={() => applyToProject(null)}
+        className="text-link hover:underline underline-offset-4"
+      >
+        Show the default
+      </button>
+    </p>
+  )
   const toggleSplit = () => {
     if (!split) {
       setKeptSplit(true)
@@ -114,13 +137,25 @@ const Appearance = () => {
     const painting = isTheme(chosen, choice.selection[mode])
     const paints = library.find(entry => entry.id === choice.selection[mode])?.family
     const lacking = painting && paints && !paints.variants[mode]
+    // Last, so the filled button never changes everyone's theme. A new pick starts on the newest major line.
+    const forEveryone = admin ? defaultButton(chosen, defaultTarget) : null
+    const setDefault = forEveryone && {
+      id: forEveryone.id,
+      label: forEveryone.label,
+      disabled: forEveryone.held || saving,
+      onClick: () =>
+        void saveDefault(formatReference({ target: startingFile(chosen), pin: pinOf(modeFor(family, null)) })),
+    }
     return {
-      buttons: buttons.map(button => ({
-        id: button.id,
-        label: button.label,
-        disabled: button.held,
-        onClick: () => apply(button.id, startingFile(chosen), family),
-      })),
+      buttons: [
+        ...buttons.map(button => ({
+          id: button.id,
+          label: button.label,
+          disabled: button.held,
+          onClick: () => apply(button.id, startingFile(chosen), family),
+        })),
+        ...(setDefault ? [setDefault] : []),
+      ],
       note: (
         <>
           {lacking && (
@@ -135,6 +170,12 @@ const Appearance = () => {
             />
           )}
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+          {forEveryone?.held && hiddenDefault}
+          {admin && chosen.source === 'installed' && (
+            <p className="text-xs text-muted-foreground">
+              Installed themes stay in this browser, so one can’t be the project default.
+            </p>
+          )}
         </>
       ),
     }

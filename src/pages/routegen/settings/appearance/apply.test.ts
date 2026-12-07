@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { galleryThemes } from '@/pages/routegen/settings/gallery-themes'
 import { MOSS } from '@/test/theme-gallery'
-import { buildLibrary, type InstalledTheme } from '@/theme/library'
-import { applyButtons, mainDestination, mainLabel, type Placement, unseenHint } from './apply'
+import { clayFile } from '@/test/theme-repository'
+import type { CatalogTheme } from '@/theme/catalog'
+import { parseThemeObject } from '@/theme/format'
+import { buildLibrary, type InstalledTheme, type RemoteId } from '@/theme/library'
+import { OFFICIAL_REPOSITORY } from '@/theme/repository'
+import { applyButtons, defaultButton, mainDestination, mainLabel, type Placement, unseenHint } from './apply'
 
 const GRAPE: InstalledTheme = {
   ...MOSS,
@@ -111,5 +115,53 @@ describe('unseenHint', () => {
   it('says when you’ll see a mode you aren’t in', () => {
     expect(hint(place({ split: true, selection: { light: 'pug', dark: MOSS.id } }))).toBe('You’ll see it in dark mode.')
     expect(hint(place({ split: true, mode: 'dark', selection: { light: 'pug', dark: MOSS.id } }))).toBeNull()
+  })
+})
+
+describe('defaultButton', () => {
+  const familyOf = (file: unknown) => {
+    const parsed = parseThemeObject(file)
+    if (!parsed.ok) throw new Error('refused')
+    return parsed.family
+  }
+  // Clay as a repository lists it: its latest is 2.0.0, and 1.x is still published.
+  const clayIn = (repository: CatalogTheme['repository']) => {
+    const listed: CatalogTheme = {
+      slug: 'clay',
+      releases: ['2.0.0', '1.1.0'],
+      family: familyOf(clayFile('2.0.0')),
+      repository,
+    }
+    const theme = galleryThemes({ held: null, shared: false, library: [], catalog: [listed] }).find(
+      t => t.name === 'Clay',
+    )
+    if (!theme) throw new Error('no Clay')
+    return theme
+  }
+  const clay = clayIn(OFFICIAL_REPOSITORY)
+  const acmeClay = clayIn('https://themes.acme.com' as RemoteId)
+
+  it('offers Set as project default on a theme the default doesn’t hold', () => {
+    expect(defaultButton(themeNamed('Pug'), undefined)).toEqual({
+      id: 'default',
+      label: 'Set as project default',
+      held: false,
+    })
+  })
+
+  it('reads Project default on the theme the default holds', () => {
+    expect(defaultButton(themeNamed('Pug'), 'pug')).toEqual({ id: 'default', label: 'Project default', held: true })
+  })
+
+  it('holds a repository theme on any track the default follows', () => {
+    expect(defaultButton(clay, 'https://themes.pug.sh/clay/1/theme.json')?.held).toBe(true)
+  })
+
+  it('doesn’t take another repository’s file for the theme of that name', () => {
+    expect(defaultButton(acmeClay, 'https://themes.pug.sh/clay/1/theme.json')?.held).toBe(false)
+  })
+
+  it('offers an installed theme none', () => {
+    expect(defaultButton(themeNamed('Moss'), undefined)).toBeNull()
   })
 })
