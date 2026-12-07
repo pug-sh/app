@@ -16,7 +16,7 @@ const GRAPE: InstalledTheme = {
 }
 
 const themeNamed = (name: string) => {
-  const theme = galleryThemes({ held: null, shared: false, library: buildLibrary([MOSS, GRAPE]), catalog: [] }).find(
+  const theme = galleryThemes({ held: null, library: buildLibrary([MOSS, GRAPE]), catalog: [] }).find(
     t => t.name === name,
   )
   if (!theme?.family) throw new Error(`no ${name}`)
@@ -132,9 +132,7 @@ describe('defaultButton', () => {
       family: familyOf(clayFile('2.0.0')),
       repository,
     }
-    const theme = galleryThemes({ held: null, shared: false, library: [], catalog: [listed] }).find(
-      t => t.name === 'Clay',
-    )
+    const theme = galleryThemes({ held: null, library: [], catalog: [listed] }).find(t => t.name === 'Clay')
     if (!theme) throw new Error('no Clay')
     return theme
   }

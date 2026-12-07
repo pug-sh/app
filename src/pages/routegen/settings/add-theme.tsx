@@ -46,16 +46,13 @@ const InstallReport = ({
   )
 }
 
-// One way in for a theme from elsewhere: a link, which applies to the current target, and, unless the list is shared,
-// a file, which adds to Installed.
+// One way in for a theme from elsewhere: a link, whose buttons are the host's, and a file, which adds to Installed.
 const AddTheme = ({
-  shared,
   requires,
   fileLabel,
   sharedUse,
   onUseFile,
 }: {
-  shared: boolean
   requires?: Polarity
   fileLabel: string
   sharedUse?: SharedUse
@@ -99,36 +96,24 @@ const AddTheme = ({
 
   return (
     <div className="mb-4 space-y-3">
-      <ThemeUrlField
-        disclosure={shared}
-        requires={requires}
-        useLabel={fileLabel}
-        sharedUse={sharedUse}
-        onUse={onUseFile}
-      />
-      {!shared && (
-        <div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".json,application/json"
-            aria-label="Theme file"
-            className="hidden"
-            onChange={event => onFile(event.target.files?.[0])}
-          />
-          <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-            <Upload />
-            Install from file…
-          </Button>
-          {pending && (
-            <InstallReport
-              pending={pending}
-              onInstall={() => commit(pending.text)}
-              onDismiss={() => setPending(null)}
-            />
-          )}
-        </div>
-      )}
+      <ThemeUrlField requires={requires} useLabel={fileLabel} sharedUse={sharedUse} onUse={onUseFile} />
+      <div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          aria-label="Theme file"
+          className="hidden"
+          onChange={event => onFile(event.target.files?.[0])}
+        />
+        <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+          <Upload />
+          Install from file…
+        </Button>
+        {pending && (
+          <InstallReport pending={pending} onInstall={() => commit(pending.text)} onDismiss={() => setPending(null)} />
+        )}
+      </div>
     </div>
   )
 }

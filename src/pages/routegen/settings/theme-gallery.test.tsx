@@ -5,7 +5,7 @@ import { installedThemesAtom, themeContrastAtom, themeVisionAtom } from '@/data/
 import { themeCatalogAtom } from '@/data/theme-catalog.atoms'
 import { serveByUrl } from '@/test/serve'
 import { applyTheme, findTile, MOSS, openTheme, panel, themeList, tile, tileNames } from '@/test/theme-gallery'
-import { LIST_URL, listOf } from '@/test/theme-repository'
+import { CLAY_LIST, LIST_URL, listOf } from '@/test/theme-repository'
 import type { InstalledTheme } from '@/theme/library'
 import ThemeGallery from './theme-gallery'
 import type { SharedUse } from './theme-url-field'
@@ -101,6 +101,22 @@ describe('ThemeGallery tiles', () => {
 })
 
 describe('ThemeGallery groups', () => {
+  it('shows every theme list.json names and no other, so a new theme needs no change here', async () => {
+    serve(listing('Moss', 'Slate', 'Ember'))
+    mount()
+    await findTile('Moss, Light only')
+    expect(tileNames()).toEqual(['Pug', 'Moss, Light only', 'Slate, Light only', 'Ember, Light only'])
+  })
+
+  it('lists them after the built-ins, with who made them and when', async () => {
+    serve(CLAY_LIST)
+    mount()
+    await openTheme('Clay')
+    expect(tileNames()).toEqual(['Pug', 'Clay'])
+    expect(within(panel()).getByText('· by Pug · created Oct 2026 · themes.pug.sh')).toBeTruthy()
+    expect(within(panel()).getByText('Warm linen paper.')).toBeTruthy()
+  })
+
   it('names each group for a screen reader', async () => {
     serve(EIGHT)
     mount()
@@ -235,11 +251,11 @@ describe('ThemeGallery panel', () => {
 
   it('names a checked link’s button as its host asks', async () => {
     serveByUrl({ 'https://example.com/moss.json': MOSS.text })
-    mount({ fileLabel: 'Set as project default' })
+    mount({ fileLabel: 'Use in this project' })
     fireEvent.click(screen.getByRole('button', { name: 'Add a theme' }))
     fireEvent.change(screen.getByLabelText('Theme URL'), { target: { value: 'example.com/moss.json' } })
     fireEvent.click(screen.getByRole('button', { name: 'Check' }))
-    expect(await screen.findByRole('button', { name: 'Set as project default' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Use in this project' })).toBeTruthy()
   })
 })
 
@@ -251,14 +267,6 @@ describe('ThemeGallery add a theme', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a theme' }))
     expect(screen.getByLabelText('Theme URL')).toBeTruthy()
     expect(screen.getByLabelText('Theme file')).toBeTruthy()
-  })
-
-  it('offers a shared list only the link', () => {
-    serveByUrl({})
-    mount({ shared: true })
-    fireEvent.click(screen.getByRole('button', { name: 'Add a theme' }))
-    expect(screen.getByLabelText('Theme URL')).toBeTruthy()
-    expect(screen.queryByLabelText('Theme file')).toBeNull()
   })
 })
 

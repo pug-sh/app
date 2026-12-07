@@ -55,7 +55,6 @@ const ORDERS: [ThemeFilters['order'], string][] = [
 const ThemeGallery = ({
   held,
   requires,
-  shared = false,
   fileLabel,
   sharedUse,
   actions,
@@ -63,7 +62,6 @@ const ThemeGallery = ({
 }: {
   held: Held | null
   requires?: Polarity
-  shared?: boolean
   fileLabel: string
   sharedUse?: SharedUse
   actions: (theme: GalleryTheme) => ThemeActions
@@ -85,7 +83,7 @@ const ThemeGallery = ({
   const addButton = useRef<HTMLButtonElement>(null)
   const panelId = useId()
 
-  const themes = galleryThemes({ held, shared, library, catalog: catalog.themes })
+  const themes = galleryThemes({ held, library, catalog: catalog.themes })
   // Read through liveFilters, never the state: a filter whose control has gone mustn't go on hiding themes.
   const filters = liveFilters(themes, { query, source, order })
   const repository = defaultRepository()
@@ -250,15 +248,7 @@ const ThemeGallery = ({
           Add a theme
         </Button>
       </div>
-      {adding && (
-        <AddTheme
-          shared={shared}
-          requires={requires}
-          fileLabel={fileLabel}
-          sharedUse={sharedUse}
-          onUseFile={onUseFile}
-        />
-      )}
+      {adding && <AddTheme requires={requires} fileLabel={fileLabel} sharedUse={sharedUse} onUseFile={onUseFile} />}
       {!repository && <p className="mb-3 text-xs text-muted-foreground">No theme repositories here yet.</p>}
       <div role="group" aria-label="Theme list" className="space-y-4">
         {isFlat(filters) ? flatList() : groups()}

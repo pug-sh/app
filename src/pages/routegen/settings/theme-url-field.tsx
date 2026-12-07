@@ -47,14 +47,12 @@ const failureMessage = (failure: Failure) => {
 
 const Report = ({
   result,
-  disclosure,
   requires,
   useLabel,
   sharedUse,
   onUse,
 }: {
   result: PastedTheme
-  disclosure: boolean
   requires?: Polarity
   useLabel: string
   sharedUse?: SharedUse
@@ -94,7 +92,7 @@ const Report = ({
           <IssueList issues={issues} />
         </div>
       )}
-      {(disclosure || sharedUse) && (
+      {sharedUse && (
         <p className="text-xs text-muted-foreground">Members’ browsers will load this file from {new URL(url).host}.</p>
       )}
       {lacks && (
@@ -130,14 +128,12 @@ const Report = ({
 
 // Checks a pasted URL from this browser, the origin members' browsers fetch from too, and reports it.
 const ThemeUrlField = ({
-  disclosure,
   label = 'Theme URL',
   requires,
   useLabel,
   sharedUse,
   onUse,
 }: {
-  disclosure: boolean
   label?: string
   requires?: Polarity
   useLabel: string
@@ -177,14 +173,7 @@ const ThemeUrlField = ({
       </form>
       {result && (
         <div role="status">
-          <Report
-            result={result}
-            disclosure={disclosure}
-            requires={requires}
-            useLabel={useLabel}
-            sharedUse={sharedUse}
-            onUse={onUse}
-          />
+          <Report result={result} requires={requires} useLabel={useLabel} sharedUse={sharedUse} onUse={onUse} />
         </div>
       )}
     </div>
