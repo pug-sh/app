@@ -222,9 +222,11 @@ describe('save as PDF', () => {
     expect(screen.queryByText(/^Saved from Pug on /)).toBeNull()
     act(() => {
       window.dispatchEvent(new Event('beforeprint'))
+      // Read before the act ends, which flushes what React scheduled: the browser lays the print out as soon as the
+      // listeners return, so the line has to be in the page by then.
+      const line = screen.getByText(/^Saved from Pug on \w{3} \d{1,2}, \d{4}, \d{2}:\d{2} GMT/)
+      expect(line.className.split(' ')).toEqual(expect.arrayContaining(['hidden', 'print:block']))
     })
-    const line = screen.getByText(/^Saved from Pug on \w{3} \d{1,2}, \d{4}, \d{2}:\d{2} GMT/)
-    expect(line.className.split(' ')).toEqual(expect.arrayContaining(['hidden', 'print:block']))
   })
 })
 
