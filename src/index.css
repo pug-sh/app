@@ -308,3 +308,21 @@
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
+
+/* The PDF a session page saves, and Cmd+P anywhere: the page panel as shown, edge to edge, in the theme's colours.
+   Every portal (popovers, tooltips, hover cards, the mobile sidebar) is left off. */
+@media print {
+  :root {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  @page {
+    margin: 0;
+  }
+
+  [data-slot="sidebar"],
+  body > :not(#root) {
+    display: none !important;
+  }
+}
