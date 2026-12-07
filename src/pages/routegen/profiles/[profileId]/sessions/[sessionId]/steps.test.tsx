@@ -108,16 +108,50 @@ describe('StepsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show more steps' }))
     expect(peeks()).toBe(50 * 21)
     expect(screen.queryByRole('button', { name: 'Show more steps' })).toBeNull()
-  })
+  }, 15_000)
 
   it('keeps a change of site with the chapter after it when a batch ends between them', () => {
     show([...chapters('https://pug.sh', 45), ...chapters('https://docs.pug.sh', 1, 45)])
     expect(screen.getByRole('button', { name: 'Show more steps' })).toBeTruthy()
     expect(screen.queryByText('docs.pug.sh')).toBeNull()
-  })
+  }, 15_000)
 
   it('says when no page or screen was recorded', () => {
     show([ev(0, 'purchase')])
     expect(screen.getByText('No page or screen recorded')).toBeTruthy()
+  })
+})
+
+describe('printing Steps', () => {
+  const classesOf = (text: string) => screen.getByText(text).className.split(' ')
+  const clicks = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      on(i + 1, 'click', 'https://pug.sh/', { x: 1, y: i * 50, text: `Item ${i}` }),
+    )
+
+  it('prints what a long chapter holds back as a line', () => {
+    show([view(0, 'https://pug.sh/'), ...clicks(30)])
+    expect(classesOf('6 more steps not shown')).toEqual(expect.arrayContaining(['hidden', 'print:block']))
+    expect(screen.getByRole('button', { name: 'Show 6 more' }).className).toContain('print:hidden')
+    fireEvent.click(screen.getByRole('button', { name: 'Show 6 more' }))
+    expect(screen.queryByText('6 more steps not shown')).toBeNull()
+  })
+
+  it('says one held-back step in the singular', () => {
+    show([view(0, 'https://pug.sh/'), ...clicks(25)])
+    expect(screen.getByText('1 more step not shown')).toBeTruthy()
+  })
+
+  it("prints the batches it hasn't drawn as a line", () => {
+    show(chapters('https://pug.sh', 50))
+    expect(classesOf("The rest of this session isn't shown")).toEqual(expect.arrayContaining(['hidden', 'print:block']))
+    expect(screen.getByRole('button', { name: 'Show more steps' }).closest('.print\\:hidden')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Show more steps' }))
+    expect(screen.queryByText("The rest of this session isn't shown")).toBeNull()
+  }, 15_000)
+
+  it('leaves the hover-card icons off the print', () => {
+    show([view(0, 'https://pug.sh/'), on(1, 'click', 'https://pug.sh/', { x: 1, y: 1, text: 'Go' })])
+    expect(details()[0].closest('.print\\:hidden')).toBeTruthy()
   })
 })

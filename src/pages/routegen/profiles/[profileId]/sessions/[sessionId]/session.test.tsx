@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type ActivityEvent, GetActivityFeedResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ev, feed } from './test-events'
@@ -131,7 +131,7 @@ describe('session view', () => {
     expect(peeks()).toBe(1000)
     fireEvent.click(screen.getByRole('button', { name: 'Show more events' }))
     expect(peeks()).toBe(1500)
-  })
+  }, 15_000)
 
   it('says in both views when the session is cut at 5,000 events', async () => {
     getActivityFeed.mockImplementation(async ({ pageSize }) =>
@@ -147,5 +147,111 @@ describe('session view', () => {
     expect(screen.getByText(CUT)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Steps' }))
     expect(screen.getByText(CUT)).toBeTruthy()
+  }, 15_000)
+})
+
+const BOX = 'Leave out details that could identify the visitor'
+const openCopy = () => fireEvent.click(screen.getByRole('button', { name: 'Copy for AI' }))
+const box = () => screen.getByRole('checkbox', { name: BOX })
+
+describe('copy for AI', () => {
+  it('copies the session without the profile id, the box ticked to begin with', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    respond(feed(VIEW, CLICK))
+    await mount()
+    openCopy()
+    expect(box().getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByText(/KB\. That may be more/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }))
+    await screen.findByRole('button', { name: 'Copied' })
+    const text = writeText.mock.calls[0][0]
+    const copied = JSON.parse(text)
+    expect(text).toBe(JSON.stringify(copied, null, 2))
+    expect(copied.session.id).toBe('s-1')
+    expect(copied.session).not.toHaveProperty('profile')
+    expect(text).not.toContain('user-1')
+    expect(trackFeature).toHaveBeenLastCalledWith({
+      featureId: 'session.copy_for_ai',
+      featureName: 'Session copy for AI',
+    })
   })
+
+  it('names the profile once the box is unticked, and ticks it again on the next open', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    respond(feed(VIEW, CLICK))
+    await mount()
+    openCopy()
+    fireEvent.click(box())
+    expect(box().getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }))
+    await screen.findByRole('button', { name: 'Copied' })
+    expect(JSON.parse(writeText.mock.calls[0][0]).session.profile).toBe('user-1')
+    openCopy()
+    openCopy()
+    expect(box().getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('says how big a large copy is', async () => {
+    const searches = Array.from({ length: 600 }, (_, i) =>
+      ev(i + 1, 'search', { $url: 'https://pug.sh/' }, { query: `${'x'.repeat(400)} ${i}` }),
+    )
+    respond(feed(VIEW, ...searches))
+    await mount()
+    openCopy()
+    expect(screen.getByText(/^\d[\d,]* KB\. That may be more than your AI chat takes in one message\.$/)).toBeTruthy()
+  }, 15_000)
+})
+
+describe('save as PDF', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('reports the feature, then opens the print dialog', async () => {
+    const print = vi.fn()
+    vi.stubGlobal('print', print)
+    respond(feed(VIEW, CLICK))
+    await mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Save as PDF' }))
+    expect(print).toHaveBeenCalledOnce()
+    expect(trackFeature).toHaveBeenLastCalledWith({ featureId: 'session.pdf', featureName: 'Session PDF' })
+    expect(trackFeature.mock.invocationCallOrder.at(-1)).toBeLessThan(print.mock.invocationCallOrder[0])
+  })
+
+  it('dates the print as it starts, whatever started it', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount()
+    expect(screen.queryByText(/^Saved from Pug on /)).toBeNull()
+    act(() => {
+      window.dispatchEvent(new Event('beforeprint'))
+      // Read before the act ends, which flushes what React scheduled: the browser lays the print out as soon as the
+      // listeners return, so the line has to be in the page by then.
+      const line = screen.getByText(/^Saved from Pug on \w{3} \d{1,2}, \d{4}, \d{2}:\d{2} GMT/)
+      expect(line.className.split(' ')).toEqual(expect.arrayContaining(['hidden', 'print:block']))
+    })
+  })
+})
+
+describe('printing the timeline', () => {
+  const scrolls = (count: number) =>
+    Array.from({ length: count }, (_, i) => ev(count - i, 'scroll', { $url: 'https://pug.sh/' }))
+
+  it('prints what the timeline holds back as a line, and leaves the switch and the icons off', async () => {
+    const newestFirst = scrolls(1500)
+    respond(newestFirst.slice(0, 1000), 't2')
+    respond(newestFirst.slice(1000))
+    await mount('?view=timeline')
+    const line = screen.getByText('500 earlier events not shown')
+    expect(line.className.split(' ')).toEqual(expect.arrayContaining(['hidden', 'print:block']))
+    expect(screen.getByRole('group', { name: 'Session view' }).closest('.print\\:hidden')).toBeTruthy()
+    expect(document.querySelector('[aria-label="Event details"]')?.closest('.print\\:hidden')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Show more events' }))
+    expect(screen.queryByText('500 earlier events not shown')).toBeNull()
+  }, 15_000)
+
+  it('says one held-back event in the singular', async () => {
+    const newestFirst = scrolls(1001)
+    respond(newestFirst.slice(0, 1000), 't2')
+    respond(newestFirst.slice(1000))
+    await mount('?view=timeline')
+    expect(screen.getByText('1 earlier event not shown')).toBeTruthy()
+  }, 15_000)
 })

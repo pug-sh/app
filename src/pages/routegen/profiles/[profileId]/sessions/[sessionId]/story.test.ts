@@ -496,3 +496,46 @@ describe('apps', () => {
     ).toEqual([1, 2, 3])
   })
 })
+
+describe('the events behind headers', () => {
+  it('keeps the view that opened a chapter, the first through repeat views', () => {
+    const first = view(0, 'https://pug.sh/a')
+    const later = view(9, 'https://pug.sh/b')
+    const [a, b] = chaptersOf(storyOf(feed(first, view(4, 'https://pug.sh/a?x=1'), later)))
+    expect(a.views).toBe(2)
+    expect(a.view).toBe(first)
+    expect(b.view).toBe(later)
+  })
+
+  it('keeps the view that took over a chapter its page opened first', () => {
+    const pricing = view(1, 'https://pug.sh/pricing', { $pageTitle: 'Pricing' })
+    const rows = storyOf(feed(ev(0, 'signup_started', { $url: 'https://pug.sh/pricing' }), pricing))
+    expect(chaptersOf(rows)[0].view).toBe(pricing)
+  })
+
+  it('keeps none for a background tab, a return, a screen with no view, or a chapter nothing named', () => {
+    const rows = storyOf(
+      feed(
+        view(0, 'https://shop.io/results'),
+        on(2, 'click', 'https://shop.io/results', { x: 1, y: 1, text: 'A' }),
+        view(3, 'https://shop.io/a'),
+        on(4, 'click', 'https://shop.io/results', { x: 1, y: 90, text: 'B' }),
+        on(20, 'scroll', 'https://shop.io/a', { percent: 60 }),
+        on(30, 'click', 'https://shop.io/results', { x: 1, y: 1, text: 'A' }),
+      ),
+    )
+    const [, tab, back] = chaptersOf(rows)
+    expect(tab.openedAt).toBe(3000)
+    expect(tab.view).toBeUndefined()
+    expect(back.back).toBe(true)
+    expect(back.view).toBeUndefined()
+    expect(chaptersOf(storyOf(feed(ev(0, 'search', { $url: 'Home' }))))[0].view).toBeUndefined()
+    expect(chaptersOf(storyOf(feed(ev(0, 'purchase'))))[0].view).toBeUndefined()
+  })
+
+  it('keeps the event a marker stands for', () => {
+    const open = ev(0, 'app_open', { $platform: 'android' })
+    const rows = storyOf(feed(open, ev(1, 'screen_view', { $platform: 'android', $url: 'Home' })))
+    expect(rows[0]).toMatchObject({ type: 'marker', event: open })
+  })
+})

@@ -56,7 +56,7 @@ const ShellTabs = ({ tabs, base }: { tabs: Tab[]; base: string }) => {
   const activeTab = tabs.find(t => isOnTab(tail, t.suffix)) ?? tabs[0]
 
   return (
-    <div className="-mt-2 mb-6 border-b border-border">
+    <div className="-mt-2 mb-6 border-b border-border print:hidden">
       <nav className="-mb-px flex gap-6">
         {tabs.map(tab => {
           const isActive = tab.suffix === activeTab.suffix

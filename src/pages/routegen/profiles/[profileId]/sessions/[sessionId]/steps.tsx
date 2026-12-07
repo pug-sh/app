@@ -59,7 +59,7 @@ const ChapterRow = ({ number, chapter }: { number: number; chapter: Chapter }) =
         </span>
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-2 print:break-inside-avoid print:break-after-avoid">
           <Lead>
             {chapter.back && <p className="mb-1.5 text-xs text-muted-foreground">Back on</p>}
             {chapter.hero ? (
@@ -103,7 +103,7 @@ const MarkerRow = ({
 }) => {
   const accent = getSeriesColor(kind).dot
   return (
-    <li className="relative flex gap-3">
+    <li className="relative flex gap-3 print:break-inside-avoid">
       <div className="flex w-6 shrink-0 justify-center pt-2">
         <span className="size-2.5 rounded-full ring-4 ring-background" style={{ backgroundColor: accent }} />
       </div>
@@ -143,7 +143,7 @@ const AwayRow = ({ row }: { row: Away }) => {
         <span className="absolute -top-6 -bottom-6 left-2.75 w-px border-l border-dashed border-border group-first/away:top-0 group-last/away:bottom-0 dark:border-foreground/15" />
       </div>
       <div className="min-w-0 flex-1 py-1">
-        <div className="flex flex-wrap items-start gap-x-6 gap-y-1">
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-1 print:break-inside-avoid print:break-after-avoid">
           <Lead>
             <p className="text-xs text-muted-foreground">Away from the app for {formatDuration(row.duration)}</p>
           </Lead>
@@ -159,7 +159,7 @@ const AwayRow = ({ row }: { row: Away }) => {
 
 // A change of site, in a session that crosses several (CLAUDE.md's section divider).
 const SiteRow = ({ host }: { host: string }) => (
-  <li className="relative flex items-center gap-3">
+  <li className="relative flex items-center gap-3 print:break-after-avoid">
     <div className="flex w-6 shrink-0 justify-center">
       <span className="bg-background py-1">
         <Globe className="size-3.5 text-muted-foreground" />
@@ -190,7 +190,7 @@ const StepTile = ({ step, number }: { step: Step; number: number }) => {
   const inline = hero ? undefined : resolveInlineProps(event.kind, event.customProperties, event.autoProperties)
   const valued = inline && (inline.headline || inline.headlinePairs.length > 0 || inline.props.length > 0)
   return (
-    <div className="group relative w-60 max-w-full rounded-lg border border-border bg-background p-3 dark:border-foreground/15">
+    <div className="group relative w-60 max-w-full rounded-lg border border-border bg-background p-3 print:break-inside-avoid dark:border-foreground/15">
       <div className="flex items-center gap-2">
         <span className="text-xs tabular-nums text-faint">{number}</span>
         <KindBadge kind={event.kind} />
@@ -210,7 +210,7 @@ const StepTile = ({ step, number }: { step: Step; number: number }) => {
           <InlineEventProps {...inline} />
         </div>
       )}
-      <span className="absolute right-1.5 bottom-1.5">
+      <span className="absolute right-1.5 bottom-1.5 print:hidden">
         <EventPeek event={event} />
       </span>
     </div>
@@ -237,13 +237,18 @@ const StepTiles = ({
         <StepTile key={step.key} step={step} number={firstStep + i} />
       ))}
       {hidden > 0 && (
-        <button
-          type="button"
-          className="self-center px-2 text-xs text-link hover:underline underline-offset-4"
-          onClick={onShowAll}
-        >
-          Show {hidden} more
-        </button>
+        <>
+          <button
+            type="button"
+            className="self-center px-2 text-xs text-link hover:underline underline-offset-4 print:hidden"
+            onClick={onShowAll}
+          >
+            Show {hidden} more
+          </button>
+          <p className="hidden self-center px-2 text-xs text-muted-foreground print:block">
+            {hidden === 1 ? '1 more step not shown' : `${hidden} more steps not shown`}
+          </p>
+        </>
       )}
     </div>
   )
@@ -301,11 +306,14 @@ export const StepsView = ({ rows }: { rows: Row[] }) => {
         })}
       </ol>
       {end < rows.length && (
-        <div className="my-4">
-          <Button variant="outline" size="sm" className="w-full" onClick={() => setBatches(count => count + 1)}>
-            Show more steps
-          </Button>
-        </div>
+        <>
+          <div className="my-4 print:hidden">
+            <Button variant="outline" size="sm" className="w-full" onClick={() => setBatches(count => count + 1)}>
+              Show more steps
+            </Button>
+          </div>
+          <p className="my-4 hidden text-xs text-muted-foreground print:block">The rest of this session isn't shown</p>
+        </>
       )}
     </>
   )

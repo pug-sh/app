@@ -20,6 +20,7 @@ export type Chapter = {
   openedAt?: number // a page first opened in a background tab: when its view came
   wayIn?: WayIn // the first chapter's: how the visit arrived
   from?: string // a later chapter's: the outside host a new page load came from
+  view?: ActivityEvent // the view that heads it; unset for a background tab's, a return, and a page named without one
   steps: Step[]
   firstStep: number // the number of its first step
 }
@@ -27,7 +28,7 @@ export type Chapter = {
 export type Row =
   | { type: 'chapter'; key: string; number: number; chapter: Chapter }
   | { type: 'site'; key: string; host: string }
-  | { type: 'marker'; key: string; at: number; kind: string; hero?: CardHero }
+  | { type: 'marker'; key: string; at: number; kind: string; hero?: CardHero; event: ActivityEvent }
   // A trip out of the app. `kind` is the close or background that began it, for its accent.
   | {
       type: 'away'
@@ -107,7 +108,7 @@ const wayInOf = (event: ActivityEvent) => {
   return { channel, source: domain ?? source, campaign: domain ? undefined : campaign }
 }
 
-type Head = Pick<Chapter, 'kind' | 'hero' | 'views'> & Partial<Pick<Chapter, 'back' | 'openedAt'>>
+type Head = Pick<Chapter, 'kind' | 'hero' | 'views'> & Partial<Pick<Chapter, 'back' | 'openedAt' | 'view'>>
 
 type Draft = {
   id: string
@@ -162,7 +163,14 @@ export const storyOf = (events: ActivityEvent[]) => {
 
   const mark = (item: Item) => {
     const { event } = item
-    entries.push({ type: 'marker', key: event.eventId, at: item.ms - start, kind: event.kind, hero: cardHero(event) })
+    entries.push({
+      type: 'marker',
+      key: event.eventId,
+      at: item.ms - start,
+      kind: event.kind,
+      hero: cardHero(event),
+      event,
+    })
   }
 
   const begin = (item: Item, head: Head) => {
@@ -245,6 +253,7 @@ export const storyOf = (events: ActivityEvent[]) => {
         open.referrer = textOf(event, '$referrer')
         open.chapter.kind = event.kind
         open.chapter.hero = cardHero(event)
+        open.chapter.view = event
         if (!seen.get(page)?.byView) seen.set(page, open)
       }
       continue
@@ -262,7 +271,7 @@ export const storyOf = (events: ActivityEvent[]) => {
     // Any other view opens a chapter, headed by its own card's drawing.
     if (item.view) {
       if (page !== undefined) waiting.delete(page)
-      open = begin(item, { kind: event.kind, hero: cardHero(event), views: 1 })
+      open = begin(item, { kind: event.kind, hero: cardHero(event), views: 1, view: event })
       continue
     }
     // Something on another page: another tab, or a screen with no screen view.
