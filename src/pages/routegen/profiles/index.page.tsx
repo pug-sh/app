@@ -20,6 +20,7 @@ import LoadingSpinner from '@/components/loading-spinner'
 import NoProject from '@/components/no-project'
 import { PlatformStackLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
+import { SortChip, SortHeader } from '@/components/sort-controls'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filter-query-params'
@@ -42,13 +43,13 @@ import {
   PROFILE_SORT_COLUMNS,
   type ProfileSort,
   type ProfileSortColumn,
+  profileSortLabel,
   profileSortRequest,
   profileSortValueKind,
   sameProfileSort,
   sortedTableColumn,
   toProfileSort,
 } from './_sort'
-import { SortChip, SortHeader } from './_sort-controls'
 import StatusDot from './_status-dot'
 import { traitValueText } from './_trait-value'
 
@@ -316,7 +317,16 @@ const Profiles = () => {
               onRemove={() => removeFilter(idx)}
             />
           ))}
-          <SortChip sort={sort} valueKind={sortKind} onSort={handleSort} />
+          {!sameProfileSort(sort, DEFAULT_PROFILE_SORT) && (
+            <SortChip
+              label={profileSortLabel(sort)}
+              mono={sort.key.kind === 'property'}
+              direction={sort.direction}
+              valueKind={sortKind}
+              onFlip={() => handleSort(flipProfileSort(sort))}
+              onRemove={() => handleSort(DEFAULT_PROFILE_SORT)}
+            />
+          )}
           <FilterBuilder schema={profileSchema} schemaError={schemaError} onAdd={addFilter} sort={filterSort} />
           <IncludeBotsToggle includeBots={includeBots} onChange={setIncludeBots} />
           {/* Sits in the sticky bar, not the page header, so it stays reachable once you scroll. The

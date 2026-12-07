@@ -5,6 +5,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry, serializeEntry } from '@/hooks/use-event-filters'
+import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
 import { type MapState, normalizeMapState } from '@/pages/routegen/insights/map'
 import { normalizeTopKState, type TopKState } from '@/pages/routegen/insights/top-k'
 import {
@@ -63,6 +64,8 @@ const MAP_PARAM = 'mp'
 const INCLUDE_BOTS_PARAM = 'bots'
 const INCLUDE_COOKIELESS_PARAM = 'cookieless'
 const PROFILE_SORT_PARAM = 'sort'
+// The events list's sort. Not `sort`: every page reads that one as a profile sort and drops it when it has none.
+const EVENT_SORT_PARAM = 'es'
 
 export const BREAKDOWN_MAX = 5
 export const BREAKDOWN_RESPONSE_LIMIT = 25
@@ -295,6 +298,9 @@ export const readFilterQueryParams = (search = window.location.search) => {
   const rawProfileSort = params.get(PROFILE_SORT_PARAM)
   const profileSort = rawProfileSort ? parseProfileSortParam(rawProfileSort) : undefined
   if (rawProfileSort && profileSort === undefined) warnings.push('sort')
+  const rawEventSort = params.get(EVENT_SORT_PARAM)
+  const eventSort = rawEventSort ? parseEventSortParam(rawEventSort) : undefined
+  if (rawEventSort && eventSort === undefined && !warnings.includes('sort')) warnings.push('sort')
 
   const parseWarning = warnings.length > 0 ? `Could not restore ${warnings.join(' and ')} from URL` : null
 
@@ -310,6 +316,7 @@ export const readFilterQueryParams = (search = window.location.search) => {
     map,
     includeCookieless: params.get(INCLUDE_COOKIELESS_PARAM) === '1',
     profileSort,
+    eventSort,
     parseWarning,
   }
 }
@@ -327,6 +334,7 @@ export const writeFilterQueryParams = (
     map?: MapState
     includeCookieless?: boolean
     profileSort?: ProfileSort
+    eventSort?: EventSort
   },
 ) => {
   const url = new URL(window.location.href)
@@ -353,6 +361,8 @@ export const writeFilterQueryParams = (
   setOrDelete(url, INCLUDE_COOKIELESS_PARAM, opts?.includeCookieless ? '1' : undefined)
   const profileSort = opts?.profileSort
   setOrDelete(url, PROFILE_SORT_PARAM, profileSort === undefined ? undefined : profileSortParamValue(profileSort))
+  const eventSort = opts?.eventSort
+  setOrDelete(url, EVENT_SORT_PARAM, eventSort === undefined ? undefined : eventSortParamValue(eventSort))
   setTimeGranularityParams(url, opts)
 
   replaceUrlIfChanged(url)

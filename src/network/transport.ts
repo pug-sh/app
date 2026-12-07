@@ -17,6 +17,7 @@ import { file_common_v1_filter_schema } from '@/api/genproto/common/v1/filter_sc
 import { file_common_v1_filters } from '@/api/genproto/common/v1/filters_pb'
 import { AuthService } from '@/api/genproto/public/auth/v1/auth_pb'
 import { file_public_dashboards_v1_dashboards } from '@/api/genproto/public/dashboards/v1/dashboards_pb'
+import { file_shared_activity_v1_activity } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { file_shared_insights_v1_insights } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { file_shared_profiles_v1_profiles } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { isDemoHost } from '@/auth/demo'
@@ -38,6 +39,7 @@ export const validationRegistry = createRegistry(
   file_common_v1_filter_schema,
   file_shared_insights_v1_insights,
   file_shared_profiles_v1_profiles,
+  file_shared_activity_v1_activity,
   file_public_dashboards_v1_dashboards,
 )
 

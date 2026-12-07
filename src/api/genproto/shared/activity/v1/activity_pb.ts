@@ -19,7 +19,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file shared/activity/v1/activity.proto.
  */
 export const file_shared_activity_v1_activity: GenFile = /*@__PURE__*/
-  fileDesc("CiFzaGFyZWQvYWN0aXZpdHkvdjEvYWN0aXZpdHkucHJvdG8SEnNoYXJlZC5hY3Rpdml0eS52MSL7AwoWR2V0QWN0aXZpdHlGZWVkUmVxdWVzdBIbCgtkaXN0aW5jdF9pZBgBIAEoCUIGukgDyAEBEhIKCnNlc3Npb25faWQYAiABKAkSKAoKdGltZV9yYW5nZRgDIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2USPQoQcHJvcGVydHlfZmlsdGVycxgEIAMoCzIZLmNvbW1vbi52MS5Qcm9wZXJ0eUZpbHRlckIIukgFkgECEBQSHQoJcGFnZV9zaXplGAUgASgFQgq6SAcaBRjoBygAEhIKCnBhZ2VfdG9rZW4YBiABKAkSMAoGZXZlbnRzGAcgAygLMhYuY29tbW9uLnYxLkV2ZW50RmlsdGVyQgi6SAWSAQIQMhIUCgxpbmNsdWRlX2JvdHMYCCABKAg6ywG6SMcBGsQBCidhY3Rpdml0eV9mZWVkLmV2ZW50c19ub25fZW1wdHlfaW5fbXVsdGkSRWVhY2ggZXZlbnQgZmlsdGVyIG11c3Qgc3BlY2lmeSBhIGtpbmQgb3IgYXQgbGVhc3Qgb25lIHByb3BlcnR5IGZpbHRlchpSdGhpcy5ldmVudHMuc2l6ZSgpIDw9IDF8fCB0aGlzLmV2ZW50cy5hbGwoZSwgZS5raW5kICE9ICcnIHx8IGUuZmlsdGVycy5zaXplKCkgPiAwKSLuAQoNQWN0aXZpdHlFdmVudBIQCghldmVudF9pZBgBIAEoCRIMCgRraW5kGAIgASgJEhMKC2Rpc3RpbmN0X2lkGAMgASgJEi4KCm9jY3VyX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNlc3Npb25faWQYBSABKAkSMAoPYXV0b19wcm9wZXJ0aWVzGAYgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIyChFjdXN0b21fcHJvcGVydGllcxgHIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QiZQoXR2V0QWN0aXZpdHlGZWVkUmVzcG9uc2USMQoGZXZlbnRzGAEgAygLMiEuc2hhcmVkLmFjdGl2aXR5LnYxLkFjdGl2aXR5RXZlbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIvUDChdHZXRFdmVudEV4cGxvcmVyUmVxdWVzdBITCgtkaXN0aW5jdF9pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEigKCnRpbWVfcmFuZ2UYAyABKAsyFC5jb21tb24udjEuVGltZVJhbmdlEj0KEHByb3BlcnR5X2ZpbHRlcnMYBCADKAsyGS5jb21tb24udjEuUHJvcGVydHlGaWx0ZXJCCLpIBZIBAhAUEh0KCXBhZ2Vfc2l6ZRgFIAEoBUIKukgHGgUY6AcoABISCgpwYWdlX3Rva2VuGAYgASgJEjAKBmV2ZW50cxgHIAMoCzIWLmNvbW1vbi52MS5FdmVudEZpbHRlckIIukgFkgECEDISFAoMaW5jbHVkZV9ib3RzGAggASgIOswBukjIARrFAQooZXZlbnRfZXhwbG9yZXIuZXZlbnRzX25vbl9lbXB0eV9pbl9tdWx0aRJFZWFjaCBldmVudCBmaWx0ZXIgbXVzdCBzcGVjaWZ5IGEga2luZCBvciBhdCBsZWFzdCBvbmUgcHJvcGVydHkgZmlsdGVyGlJ0aGlzLmV2ZW50cy5zaXplKCkgPD0gMXx8IHRoaXMuZXZlbnRzLmFsbChlLCBlLmtpbmQgIT0gJycgfHwgZS5maWx0ZXJzLnNpemUoKSA+IDApImYKGEdldEV2ZW50RXhwbG9yZXJSZXNwb25zZRIxCgZldmVudHMYASADKAsyIS5zaGFyZWQuYWN0aXZpdHkudjEuQWN0aXZpdHlFdmVudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiqwMKGEdldFByb3BlcnR5VmFsdWVzUmVxdWVzdBJGCgxwcm9wZXJ0eV9rZXkYASABKAlCMLpILcgBAXIoMiZeXCQ/W2EtekEtWjAtOV8tXSsoXC5bYS16QS1aMC05Xy1dKykqJBI4CgZzb3VyY2UYAiABKA4yGS5jb21tb24udjEuUHJvcGVydHlTb3VyY2VCDbpICsgBAYIBBBABIAASLAoKZXZlbnRfa2luZBgDIAEoCUIYukgVchMyEV5bYS16QS1aMC05Xy4tXSokOt4BukjaARrXAQoyZ2V0X3Byb3BlcnR5X3ZhbHVlc19yZXF1ZXN0LmF1dG9fa2V5X2RvbGxhcl9wcmVmaXgSP2F1dG8gcHJvcGVydHkga2V5cyBtdXN0IHN0YXJ0IHdpdGggJyQnIChmb3IgZXhhbXBsZSAnJGJyb3dzZXInKRpgdGhpcy5zb3VyY2UgIT0gY29tbW9uLnYxLlByb3BlcnR5U291cmNlLlBST1BFUlRZX1NPVVJDRV9BVVRPfHwgdGhpcy5wcm9wZXJ0eV9rZXkuc3RhcnRzV2l0aCgnJCcpIisKGUdldFByb3BlcnR5VmFsdWVzUmVzcG9uc2USDgoGdmFsdWVzGAEgAygJIngKGUdldEFjdGl2aXR5SGVhdG1hcFJlcXVlc3QSGwoLZGlzdGluY3RfaWQYASABKAlCBrpIA8gBARIoCgp0aW1lX3JhbmdlGAIgASgLMhQuY29tbW9uLnYxLlRpbWVSYW5nZRIUCgxpbmNsdWRlX2JvdHMYAyABKAgiKQoKSGVhdG1hcERheRIMCgRkYXRlGAEgASgJEg0KBWNvdW50GAIgASgDIkoKGkdldEFjdGl2aXR5SGVhdG1hcFJlc3BvbnNlEiwKBGRheXMYASADKAsyHi5zaGFyZWQuYWN0aXZpdHkudjEuSGVhdG1hcERheSLvAQoZR2V0UHJvZmlsZVNlc3Npb25zUmVxdWVzdBIfCgtkaXN0aW5jdF9pZBgBIAEoCUIKukgHyAEBcgIQARIdCglwYWdlX3NpemUYAiABKAVCCrpIBxoFGOgHKAASEgoKcGFnZV90b2tlbhgDIAEoCRI+CgRzb3J0GAQgASgOMiYuc2hhcmVkLmFjdGl2aXR5LnYxLlByb2ZpbGVTZXNzaW9uU29ydEIIukgFggECEAESFAoMaW5jbHVkZV9ib3RzGAUgASgIEigKCnRpbWVfcmFuZ2UYBiABKAsyFC5jb21tb24udjEuVGltZVJhbmdlIuMBCg5Qcm9maWxlU2Vzc2lvbhISCgpzZXNzaW9uX2lkGAEgASgJEi4KCnN0YXJ0ZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBITCgtldmVudF9jb3VudBgEIAEoAxIPCgdicm93c2VyGAUgASgJEgoKAm9zGAYgASgJEg4KBmRldmljZRgHIAEoCRIQCghwbGF0Zm9ybRgIIAEoCRILCgNib3QYCSABKAgiawoaR2V0UHJvZmlsZVNlc3Npb25zUmVzcG9uc2USNAoIc2Vzc2lvbnMYASADKAsyIi5zaGFyZWQuYWN0aXZpdHkudjEuUHJvZmlsZVNlc3Npb24SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIksKFkdldFByb2ZpbGVTdGF0c1JlcXVlc3QSGwoLZGlzdGluY3RfaWQYASABKAlCBrpIA8gBARIUCgxpbmNsdWRlX2JvdHMYAiABKAgi/AEKDFByb2ZpbGVTdGF0cxIuCgpmaXJzdF9zZWVuGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCglsYXN0X3NlZW4YAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHRvdGFsX2V2ZW50cxgDIAEoAxIPCgdicm93c2VyGAQgASgJEhcKD2Jyb3dzZXJfdmVyc2lvbhgFIAEoCRIKCgJvcxgGIAEoCRISCgpvc192ZXJzaW9uGAcgASgJEg4KBmRldmljZRgIIAEoCRIPCgdjb3VudHJ5GAkgASgJEgwKBGNpdHkYCiABKAkiqAEKF0dldFByb2ZpbGVTdGF0c1Jlc3BvbnNlEi8KBXN0YXRzGAEgASgLMiAuc2hhcmVkLmFjdGl2aXR5LnYxLlByb2ZpbGVTdGF0cxIvCgdoZWF0bWFwGAIgAygLMh4uc2hhcmVkLmFjdGl2aXR5LnYxLkhlYXRtYXBEYXkSKwoKcHJvcGVydGllcxgDIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QqqAEKElByb2ZpbGVTZXNzaW9uU29ydBIkCiBQUk9GSUxFX1NFU1NJT05fU09SVF9VTlNQRUNJRklFRBAAEiMKH1BST0ZJTEVfU0VTU0lPTl9TT1JUX1NUQVJURURfQVQQARIhCh1QUk9GSUxFX1NFU1NJT05fU09SVF9EVVJBVElPThACEiQKIFBST0ZJTEVfU0VTU0lPTl9TT1JUX0VWRU5UX0NPVU5UEAMyjgYKD0FjdGl2aXR5U2VydmljZRJqCg9HZXRBY3Rpdml0eUZlZWQSKi5zaGFyZWQuYWN0aXZpdHkudjEuR2V0QWN0aXZpdHlGZWVkUmVxdWVzdBorLnNoYXJlZC5hY3Rpdml0eS52MS5HZXRBY3Rpdml0eUZlZWRSZXNwb25zZRJtChBHZXRFdmVudEV4cGxvcmVyEisuc2hhcmVkLmFjdGl2aXR5LnYxLkdldEV2ZW50RXhwbG9yZXJSZXF1ZXN0Giwuc2hhcmVkLmFjdGl2aXR5LnYxLkdldEV2ZW50RXhwbG9yZXJSZXNwb25zZRJYCg9HZXRGaWx0ZXJTY2hlbWESIS5jb21tb24udjEuR2V0RmlsdGVyU2NoZW1hUmVxdWVzdBoiLmNvbW1vbi52MS5HZXRGaWx0ZXJTY2hlbWFSZXNwb25zZRJwChFHZXRQcm9wZXJ0eVZhbHVlcxIsLnNoYXJlZC5hY3Rpdml0eS52MS5HZXRQcm9wZXJ0eVZhbHVlc1JlcXVlc3QaLS5zaGFyZWQuYWN0aXZpdHkudjEuR2V0UHJvcGVydHlWYWx1ZXNSZXNwb25zZRJzChJHZXRBY3Rpdml0eUhlYXRtYXASLS5zaGFyZWQuYWN0aXZpdHkudjEuR2V0QWN0aXZpdHlIZWF0bWFwUmVxdWVzdBouLnNoYXJlZC5hY3Rpdml0eS52MS5HZXRBY3Rpdml0eUhlYXRtYXBSZXNwb25zZRJzChJHZXRQcm9maWxlU2Vzc2lvbnMSLS5zaGFyZWQuYWN0aXZpdHkudjEuR2V0UHJvZmlsZVNlc3Npb25zUmVxdWVzdBouLnNoYXJlZC5hY3Rpdml0eS52MS5HZXRQcm9maWxlU2Vzc2lvbnNSZXNwb25zZRJqCg9HZXRQcm9maWxlU3RhdHMSKi5zaGFyZWQuYWN0aXZpdHkudjEuR2V0UHJvZmlsZVN0YXRzUmVxdWVzdBorLnNoYXJlZC5hY3Rpdml0eS52MS5HZXRQcm9maWxlU3RhdHNSZXNwb25zZUJIWkZnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3NoYXJlZC9hY3Rpdml0eS92MTthY3Rpdml0eXYxYghlZGl0aW9uc3DoBw", [file_buf_validate_validate, file_common_v1_filter_schema, file_common_v1_filters, file_common_v1_time, file_google_protobuf_struct, file_google_protobuf_timestamp]);
+  fileDesc("CiFzaGFyZWQvYWN0aXZpdHkvdjEvYWN0aXZpdHkucHJvdG8SEnNoYXJlZC5hY3Rpdml0eS52MSL7AwoWR2V0QWN0aXZpdHlGZWVkUmVxdWVzdBIbCgtkaXN0aW5jdF9pZBgBIAEoCUIGukgDyAEBEhIKCnNlc3Npb25faWQYAiABKAkSKAoKdGltZV9yYW5nZRgDIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2USPQoQcHJvcGVydHlfZmlsdGVycxgEIAMoCzIZLmNvbW1vbi52MS5Qcm9wZXJ0eUZpbHRlckIIukgFkgECEBQSHQoJcGFnZV9zaXplGAUgASgFQgq6SAcaBRjoBygAEhIKCnBhZ2VfdG9rZW4YBiABKAkSMAoGZXZlbnRzGAcgAygLMhYuY29tbW9uLnYxLkV2ZW50RmlsdGVyQgi6SAWSAQIQMhIUCgxpbmNsdWRlX2JvdHMYCCABKAg6ywG6SMcBGsQBCidhY3Rpdml0eV9mZWVkLmV2ZW50c19ub25fZW1wdHlfaW5fbXVsdGkSRWVhY2ggZXZlbnQgZmlsdGVyIG11c3Qgc3BlY2lmeSBhIGtpbmQgb3IgYXQgbGVhc3Qgb25lIHByb3BlcnR5IGZpbHRlchpSdGhpcy5ldmVudHMuc2l6ZSgpIDw9IDF8fCB0aGlzLmV2ZW50cy5hbGwoZSwgZS5raW5kICE9ICcnIHx8IGUuZmlsdGVycy5zaXplKCkgPiAwKSLuAQoNQWN0aXZpdHlFdmVudBIQCghldmVudF9pZBgBIAEoCRIMCgRraW5kGAIgASgJEhMKC2Rpc3RpbmN0X2lkGAMgASgJEi4KCm9jY3VyX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNlc3Npb25faWQYBSABKAkSMAoPYXV0b19wcm9wZXJ0aWVzGAYgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIyChFjdXN0b21fcHJvcGVydGllcxgHIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QiZQoXR2V0QWN0aXZpdHlGZWVkUmVzcG9uc2USMQoGZXZlbnRzGAEgAygLMiEuc2hhcmVkLmFjdGl2aXR5LnYxLkFjdGl2aXR5RXZlbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIrsDChlFdmVudEV4cGxvcmVyU29ydFByb3BlcnR5EuUCCghwcm9wZXJ0eRgBIAEoCULSArpIzgLIAQFyyAIyFF5cJD9bYS16QS1aMC05Xy4tXSskUgokYm90X3Njb3JlUg0kdmVyaWZpZWRfYm90UgckbW9iaWxlUggkY291bnRyeVIHJHJlZ2lvblIFJGNpdHlSCCRicm93c2VyUg8kYnJvd3NlclZlcnNpb25SAyRvc1IKJG9zVmVyc2lvblIHJGRldmljZVIJJHBsYXRmb3JtUgQkdXJsUgokdXRtU291cmNlUgokdXRtTWVkaXVtUgwkdXRtQ2FtcGFpZ25SCSRwYXRobmFtZVIJJGhvc3RuYW1lUgkkcmVmZXJyZXJSDyRyZWZlcnJlckRvbWFpblIIJGNoYW5uZWxSByRsb2NhbGVSCyRzY3JlZW5TaXplUggkdXRtVGVybVILJHV0bUNvbnRlbnRSCiRwYWdlVGl0bGVSBCRib3RSCyRib3RfcmVhc29uEjYKBnNvdXJjZRgCIAEoDjIZLmNvbW1vbi52MS5Qcm9wZXJ0eVNvdXJjZUILukgIyAEBggECGAEiqw8KF0dldEV2ZW50RXhwbG9yZXJSZXF1ZXN0EhMKC2Rpc3RpbmN0X2lkGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSKAoKdGltZV9yYW5nZRgDIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2USPQoQcHJvcGVydHlfZmlsdGVycxgEIAMoCzIZLmNvbW1vbi52MS5Qcm9wZXJ0eUZpbHRlckIIukgFkgECEBQSHQoJcGFnZV9zaXplGAUgASgFQgq6SAcaBRjoBygAEhIKCnBhZ2VfdG9rZW4YBiABKAkSMAoGZXZlbnRzGAcgAygLMhYuY29tbW9uLnYxLkV2ZW50RmlsdGVyQgi6SAWSAQIQMhIUCgxpbmNsdWRlX2JvdHMYCCABKAgSPQoEc29ydBgJIAEoDjIlLnNoYXJlZC5hY3Rpdml0eS52MS5FdmVudEV4cGxvcmVyU29ydEIIukgFggECEAESUAoOc29ydF9kaXJlY3Rpb24YCiABKA4yLi5zaGFyZWQuYWN0aXZpdHkudjEuRXZlbnRFeHBsb3JlclNvcnREaXJlY3Rpb25CCLpIBYIBAhABEkQKDXNvcnRfcHJvcGVydHkYCyABKAsyLS5zaGFyZWQuYWN0aXZpdHkudjEuRXZlbnRFeHBsb3JlclNvcnRQcm9wZXJ0eTqrC7pIpwsaxQEKKGV2ZW50X2V4cGxvcmVyLmV2ZW50c19ub25fZW1wdHlfaW5fbXVsdGkSRWVhY2ggZXZlbnQgZmlsdGVyIG11c3Qgc3BlY2lmeSBhIGtpbmQgb3IgYXQgbGVhc3Qgb25lIHByb3BlcnR5IGZpbHRlchpSdGhpcy5ldmVudHMuc2l6ZSgpIDw9IDF8fCB0aGlzLmV2ZW50cy5hbGwoZSwgZS5raW5kICE9ICcnIHx8IGUuZmlsdGVycy5zaXplKCkgPiAwKRrhAQocZXZlbnRfZXhwbG9yZXIuc29ydF9wcm9wZXJ0eRJUc29ydF9wcm9wZXJ0eSBpcyByZXF1aXJlZCB3aXRoIEVWRU5UX0VYUExPUkVSX1NPUlRfUFJPUEVSVFkgYW5kIGFsbG93ZWQgb25seSB3aXRoIGl0GmtoYXModGhpcy5zb3J0X3Byb3BlcnR5KSA9PSAodGhpcy5zb3J0ID09IHNoYXJlZC5hY3Rpdml0eS52MS5FdmVudEV4cGxvcmVyU29ydC5FVkVOVF9FWFBMT1JFUl9TT1JUX1BST1BFUlRZKRqsAgojZXZlbnRfZXhwbG9yZXIucGFnZV90b2tlbl90aW1lX3NvcnQSTG9ubHkgdGhlIHRpbWUgc29ydCBwYWdlczogc2VuZCBwYWdlX3Rva2VuIG9ubHkgd2l0aCBFVkVOVF9FWFBMT1JFUl9TT1JUX1RJTUUatgF0aGlzLnBhZ2VfdG9rZW4gPT0gJyd8fCB0aGlzLnNvcnQgPT0gc2hhcmVkLmFjdGl2aXR5LnYxLkV2ZW50RXhwbG9yZXJTb3J0LkVWRU5UX0VYUExPUkVSX1NPUlRfVU5TUEVDSUZJRUR8fCB0aGlzLnNvcnQgPT0gc2hhcmVkLmFjdGl2aXR5LnYxLkV2ZW50RXhwbG9yZXJTb3J0LkVWRU5UX0VYUExPUkVSX1NPUlRfVElNRRqpAgodZXZlbnRfZXhwbG9yZXIuc29ydF9wYWdlX3NpemUST2Egc29ydCBvdGhlciB0aGFuIHRpbWUgcmV0dXJucyBhdCBtb3N0IDIwMCBldmVudHM6IHNldCBwYWdlX3NpemUgdG8gMjAwIG9yIGxlc3MatgF0aGlzLnNvcnQgPT0gc2hhcmVkLmFjdGl2aXR5LnYxLkV2ZW50RXhwbG9yZXJTb3J0LkVWRU5UX0VYUExPUkVSX1NPUlRfVU5TUEVDSUZJRUR8fCB0aGlzLnNvcnQgPT0gc2hhcmVkLmFjdGl2aXR5LnYxLkV2ZW50RXhwbG9yZXJTb3J0LkVWRU5UX0VYUExPUkVSX1NPUlRfVElNRXx8IHRoaXMucGFnZV9zaXplIDw9IDIwMBqdAwoiZXZlbnRfZXhwbG9yZXIuc29ydF9wcm9wZXJ0eV9yYW5nZRKCAXNvcnRpbmcgYnkgJHVybCwgJHBhdGhuYW1lLCAkcmVmZXJyZXIsICRwYWdlVGl0bGUsICRicm93c2VyVmVyc2lvbiwgJGNpdHkgb3IgJG9zVmVyc2lvbiByZXF1aXJlcyBhIHRpbWUgcmFuZ2Ugb2YgYXQgbW9zdCAzNjEgaG91cnMa8QEhaGFzKHRoaXMuc29ydF9wcm9wZXJ0eSl8fCAhKHRoaXMuc29ydF9wcm9wZXJ0eS5wcm9wZXJ0eSBpbiBbJyR1cmwnLCAnJHBhdGhuYW1lJywgJyRyZWZlcnJlcicsICckcGFnZVRpdGxlJywgJyRicm93c2VyVmVyc2lvbicsICckY2l0eScsICckb3NWZXJzaW9uJ10pfHwgKGhhcyh0aGlzLnRpbWVfcmFuZ2UpICYmIHRoaXMudGltZV9yYW5nZS50byA8PSB0aGlzLnRpbWVfcmFuZ2UuZnJvbSArIGR1cmF0aW9uKCczNjFoJykpImYKGEdldEV2ZW50RXhwbG9yZXJSZXNwb25zZRIxCgZldmVudHMYASADKAsyIS5zaGFyZWQuYWN0aXZpdHkudjEuQWN0aXZpdHlFdmVudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiqwMKGEdldFByb3BlcnR5VmFsdWVzUmVxdWVzdBJGCgxwcm9wZXJ0eV9rZXkYASABKAlCMLpILcgBAXIoMiZeXCQ/W2EtekEtWjAtOV8tXSsoXC5bYS16QS1aMC05Xy1dKykqJBI4CgZzb3VyY2UYAiABKA4yGS5jb21tb24udjEuUHJvcGVydHlTb3VyY2VCDbpICsgBAYIBBBABIAASLAoKZXZlbnRfa2luZBgDIAEoCUIYukgVchMyEV5bYS16QS1aMC05Xy4tXSokOt4BukjaARrXAQoyZ2V0X3Byb3BlcnR5X3ZhbHVlc19yZXF1ZXN0LmF1dG9fa2V5X2RvbGxhcl9wcmVmaXgSP2F1dG8gcHJvcGVydHkga2V5cyBtdXN0IHN0YXJ0IHdpdGggJyQnIChmb3IgZXhhbXBsZSAnJGJyb3dzZXInKRpgdGhpcy5zb3VyY2UgIT0gY29tbW9uLnYxLlByb3BlcnR5U291cmNlLlBST1BFUlRZX1NPVVJDRV9BVVRPfHwgdGhpcy5wcm9wZXJ0eV9rZXkuc3RhcnRzV2l0aCgnJCcpIisKGUdldFByb3BlcnR5VmFsdWVzUmVzcG9uc2USDgoGdmFsdWVzGAEgAygJIngKGUdldEFjdGl2aXR5SGVhdG1hcFJlcXVlc3QSGwoLZGlzdGluY3RfaWQYASABKAlCBrpIA8gBARIoCgp0aW1lX3JhbmdlGAIgASgLMhQuY29tbW9uLnYxLlRpbWVSYW5nZRIUCgxpbmNsdWRlX2JvdHMYAyABKAgiKQoKSGVhdG1hcERheRIMCgRkYXRlGAEgASgJEg0KBWNvdW50GAIgASgDIkoKGkdldEFjdGl2aXR5SGVhdG1hcFJlc3BvbnNlEiwKBGRheXMYASADKAsyHi5zaGFyZWQuYWN0aXZpdHkudjEuSGVhdG1hcERheSLvAQoZR2V0UHJvZmlsZVNlc3Npb25zUmVxdWVzdBIfCgtkaXN0aW5jdF9pZBgBIAEoCUIKukgHyAEBcgIQARIdCglwYWdlX3NpemUYAiABKAVCCrpIBxoFGOgHKAASEgoKcGFnZV90b2tlbhgDIAEoCRI+CgRzb3J0GAQgASgOMiYuc2hhcmVkLmFjdGl2aXR5LnYxLlByb2ZpbGVTZXNzaW9uU29ydEIIukgFggECEAESFAoMaW5jbHVkZV9ib3RzGAUgASgIEigKCnRpbWVfcmFuZ2UYBiABKAsyFC5jb21tb24udjEuVGltZVJhbmdlIuMBCg5Qcm9maWxlU2Vzc2lvbhISCgpzZXNzaW9uX2lkGAEgASgJEi4KCnN0YXJ0ZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKCGVuZGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBITCgtldmVudF9jb3VudBgEIAEoAxIPCgdicm93c2VyGAUgASgJEgoKAm9zGAYgASgJEg4KBmRldmljZRgHIAEoCRIQCghwbGF0Zm9ybRgIIAEoCRILCgNib3QYCSABKAgiawoaR2V0UHJvZmlsZVNlc3Npb25zUmVzcG9uc2USNAoIc2Vzc2lvbnMYASADKAsyIi5zaGFyZWQuYWN0aXZpdHkudjEuUHJvZmlsZVNlc3Npb24SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIksKFkdldFByb2ZpbGVTdGF0c1JlcXVlc3QSGwoLZGlzdGluY3RfaWQYASABKAlCBrpIA8gBARIUCgxpbmNsdWRlX2JvdHMYAiABKAgi/AEKDFByb2ZpbGVTdGF0cxIuCgpmaXJzdF9zZWVuGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCglsYXN0X3NlZW4YAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHRvdGFsX2V2ZW50cxgDIAEoAxIPCgdicm93c2VyGAQgASgJEhcKD2Jyb3dzZXJfdmVyc2lvbhgFIAEoCRIKCgJvcxgGIAEoCRISCgpvc192ZXJzaW9uGAcgASgJEg4KBmRldmljZRgIIAEoCRIPCgdjb3VudHJ5GAkgASgJEgwKBGNpdHkYCiABKAkiqAEKF0dldFByb2ZpbGVTdGF0c1Jlc3BvbnNlEi8KBXN0YXRzGAEgASgLMiAuc2hhcmVkLmFjdGl2aXR5LnYxLlByb2ZpbGVTdGF0cxIvCgdoZWF0bWFwGAIgAygLMh4uc2hhcmVkLmFjdGl2aXR5LnYxLkhlYXRtYXBEYXkSKwoKcHJvcGVydGllcxgDIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QqlgEKEUV2ZW50RXhwbG9yZXJTb3J0EiMKH0VWRU5UX0VYUExPUkVSX1NPUlRfVU5TUEVDSUZJRUQQABIcChhFVkVOVF9FWFBMT1JFUl9TT1JUX1RJTUUQARIcChhFVkVOVF9FWFBMT1JFUl9TT1JUX0tJTkQQAhIgChxFVkVOVF9FWFBMT1JFUl9TT1JUX1BST1BFUlRZEAMqpgEKGkV2ZW50RXhwbG9yZXJTb3J0RGlyZWN0aW9uEi0KKUVWRU5UX0VYUExPUkVSX1NPUlRfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASLAooRVZFTlRfRVhQTE9SRVJfU09SVF9ESVJFQ1RJT05fREVTQ0VORElORxABEisKJ0VWRU5UX0VYUExPUkVSX1NPUlRfRElSRUNUSU9OX0FTQ0VORElORxACKqgBChJQcm9maWxlU2Vzc2lvblNvcnQSJAogUFJPRklMRV9TRVNTSU9OX1NPUlRfVU5TUEVDSUZJRUQQABIjCh9QUk9GSUxFX1NFU1NJT05fU09SVF9TVEFSVEVEX0FUEAESIQodUFJPRklMRV9TRVNTSU9OX1NPUlRfRFVSQVRJT04QAhIkCiBQUk9GSUxFX1NFU1NJT05fU09SVF9FVkVOVF9DT1VOVBADMo4GCg9BY3Rpdml0eVNlcnZpY2USagoPR2V0QWN0aXZpdHlGZWVkEiouc2hhcmVkLmFjdGl2aXR5LnYxLkdldEFjdGl2aXR5RmVlZFJlcXVlc3QaKy5zaGFyZWQuYWN0aXZpdHkudjEuR2V0QWN0aXZpdHlGZWVkUmVzcG9uc2USbQoQR2V0RXZlbnRFeHBsb3JlchIrLnNoYXJlZC5hY3Rpdml0eS52MS5HZXRFdmVudEV4cGxvcmVyUmVxdWVzdBosLnNoYXJlZC5hY3Rpdml0eS52MS5HZXRFdmVudEV4cGxvcmVyUmVzcG9uc2USWAoPR2V0RmlsdGVyU2NoZW1hEiEuY29tbW9uLnYxLkdldEZpbHRlclNjaGVtYVJlcXVlc3QaIi5jb21tb24udjEuR2V0RmlsdGVyU2NoZW1hUmVzcG9uc2UScAoRR2V0UHJvcGVydHlWYWx1ZXMSLC5zaGFyZWQuYWN0aXZpdHkudjEuR2V0UHJvcGVydHlWYWx1ZXNSZXF1ZXN0Gi0uc2hhcmVkLmFjdGl2aXR5LnYxLkdldFByb3BlcnR5VmFsdWVzUmVzcG9uc2UScwoSR2V0QWN0aXZpdHlIZWF0bWFwEi0uc2hhcmVkLmFjdGl2aXR5LnYxLkdldEFjdGl2aXR5SGVhdG1hcFJlcXVlc3QaLi5zaGFyZWQuYWN0aXZpdHkudjEuR2V0QWN0aXZpdHlIZWF0bWFwUmVzcG9uc2UScwoSR2V0UHJvZmlsZVNlc3Npb25zEi0uc2hhcmVkLmFjdGl2aXR5LnYxLkdldFByb2ZpbGVTZXNzaW9uc1JlcXVlc3QaLi5zaGFyZWQuYWN0aXZpdHkudjEuR2V0UHJvZmlsZVNlc3Npb25zUmVzcG9uc2USagoPR2V0UHJvZmlsZVN0YXRzEiouc2hhcmVkLmFjdGl2aXR5LnYxLkdldFByb2ZpbGVTdGF0c1JlcXVlc3QaKy5zaGFyZWQuYWN0aXZpdHkudjEuR2V0UHJvZmlsZVN0YXRzUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9wdWctc2gvcHVnL2ludGVybmFsL2dlbi9wcm90by9zaGFyZWQvYWN0aXZpdHkvdjE7YWN0aXZpdHl2MWIIZWRpdGlvbnNw6Ac", [file_buf_validate_validate, file_common_v1_filter_schema, file_common_v1_filters, file_common_v1_time, file_google_protobuf_struct, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message shared.activity.v1.GetActivityFeedRequest
@@ -169,6 +169,36 @@ export const GetActivityFeedResponseSchema: GenMessage<GetActivityFeedResponse> 
   messageDesc(file_shared_activity_v1_activity, 2);
 
 /**
+ * EventExplorerSortProperty names the property EVENT_EXPLORER_SORT_PROPERTY
+ * orders by: a system property stored in a column of its own. Properties held
+ * in the auto_properties or custom_properties maps cannot be sorted on.
+ *
+ * @generated from message shared.activity.v1.EventExplorerSortProperty
+ */
+export type EventExplorerSortProperty = Message<"shared.activity.v1.EventExplorerSortProperty"> & {
+  /**
+   * One of the system properties stored in a column of its own.
+   *
+   * @generated from field: string property = 1;
+   */
+  property: string;
+
+  /**
+   * PROPERTY_SOURCE_AUTO.
+   *
+   * @generated from field: common.v1.PropertySource source = 2;
+   */
+  source: PropertySource;
+};
+
+/**
+ * Describes the message shared.activity.v1.EventExplorerSortProperty.
+ * Use `create(EventExplorerSortPropertySchema)` to create a new message.
+ */
+export const EventExplorerSortPropertySchema: GenMessage<EventExplorerSortProperty> = /*@__PURE__*/
+  messageDesc(file_shared_activity_v1_activity, 3);
+
+/**
  * @generated from message shared.activity.v1.GetEventExplorerRequest
  */
 export type GetEventExplorerRequest = Message<"shared.activity.v1.GetEventExplorerRequest"> & {
@@ -187,7 +217,9 @@ export type GetEventExplorerRequest = Message<"shared.activity.v1.GetEventExplor
   sessionId: string;
 
   /**
-   * Optional. Restrict to events within this time window.
+   * Optional. Restrict to events within this time window. Sorting by one of
+   * the properties event_explorer.sort_property_range names requires one of
+   * at most 361 hours.
    *
    * @generated from field: common.v1.TimeRange time_range = 3;
    */
@@ -201,7 +233,9 @@ export type GetEventExplorerRequest = Message<"shared.activity.v1.GetEventExplor
   propertyFilters: PropertyFilter[];
 
   /**
-   * 0 means server default (100). Max 1000.
+   * 0 means server default (100). Max 1000, or 200 under any order but time,
+   * where the response holds up to page_size events and there is no next
+   * page.
    *
    * @generated from field: int32 page_size = 5;
    */
@@ -209,6 +243,9 @@ export type GetEventExplorerRequest = Message<"shared.activity.v1.GetEventExplor
 
   /**
    * Opaque cursor from a previous response's next_page_token. Empty for the first page.
+   * Only the time order pages. A token is bound to the direction it was issued
+   * under; send the same sort_direction back, or restart from an empty token
+   * to change it.
    *
    * @generated from field: string page_token = 6;
    */
@@ -229,6 +266,27 @@ export type GetEventExplorerRequest = Message<"shared.activity.v1.GetEventExplor
    * @generated from field: bool include_bots = 8;
    */
   includeBots: boolean;
+
+  /**
+   * Optional. Defaults to EVENT_EXPLORER_SORT_TIME.
+   *
+   * @generated from field: shared.activity.v1.EventExplorerSort sort = 9;
+   */
+  sort: EventExplorerSort;
+
+  /**
+   * Optional. Defaults to EVENT_EXPLORER_SORT_DIRECTION_DESCENDING.
+   *
+   * @generated from field: shared.activity.v1.EventExplorerSortDirection sort_direction = 10;
+   */
+  sortDirection: EventExplorerSortDirection;
+
+  /**
+   * Required with EVENT_EXPLORER_SORT_PROPERTY, and allowed only with it.
+   *
+   * @generated from field: shared.activity.v1.EventExplorerSortProperty sort_property = 11;
+   */
+  sortProperty?: EventExplorerSortProperty | undefined;
 };
 
 /**
@@ -236,7 +294,7 @@ export type GetEventExplorerRequest = Message<"shared.activity.v1.GetEventExplor
  * Use `create(GetEventExplorerRequestSchema)` to create a new message.
  */
 export const GetEventExplorerRequestSchema: GenMessage<GetEventExplorerRequest> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 3);
+  messageDesc(file_shared_activity_v1_activity, 4);
 
 /**
  * @generated from message shared.activity.v1.GetEventExplorerResponse
@@ -248,7 +306,8 @@ export type GetEventExplorerResponse = Message<"shared.activity.v1.GetEventExplo
   events: ActivityEvent[];
 
   /**
-   * Empty when there are no more pages.
+   * Empty when there are no more pages, and always under a sort other than
+   * time.
    *
    * @generated from field: string next_page_token = 2;
    */
@@ -260,7 +319,7 @@ export type GetEventExplorerResponse = Message<"shared.activity.v1.GetEventExplo
  * Use `create(GetEventExplorerResponseSchema)` to create a new message.
  */
 export const GetEventExplorerResponseSchema: GenMessage<GetEventExplorerResponse> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 4);
+  messageDesc(file_shared_activity_v1_activity, 5);
 
 /**
  * @generated from message shared.activity.v1.GetPropertyValuesRequest
@@ -287,7 +346,7 @@ export type GetPropertyValuesRequest = Message<"shared.activity.v1.GetPropertyVa
  * Use `create(GetPropertyValuesRequestSchema)` to create a new message.
  */
 export const GetPropertyValuesRequestSchema: GenMessage<GetPropertyValuesRequest> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 5);
+  messageDesc(file_shared_activity_v1_activity, 6);
 
 /**
  * @generated from message shared.activity.v1.GetPropertyValuesResponse
@@ -304,7 +363,7 @@ export type GetPropertyValuesResponse = Message<"shared.activity.v1.GetPropertyV
  * Use `create(GetPropertyValuesResponseSchema)` to create a new message.
  */
 export const GetPropertyValuesResponseSchema: GenMessage<GetPropertyValuesResponse> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 6);
+  messageDesc(file_shared_activity_v1_activity, 7);
 
 /**
  * @generated from message shared.activity.v1.GetActivityHeatmapRequest
@@ -337,7 +396,7 @@ export type GetActivityHeatmapRequest = Message<"shared.activity.v1.GetActivityH
  * Use `create(GetActivityHeatmapRequestSchema)` to create a new message.
  */
 export const GetActivityHeatmapRequestSchema: GenMessage<GetActivityHeatmapRequest> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 7);
+  messageDesc(file_shared_activity_v1_activity, 8);
 
 /**
  * HeatmapDay holds the event count for a single calendar day.
@@ -363,7 +422,7 @@ export type HeatmapDay = Message<"shared.activity.v1.HeatmapDay"> & {
  * Use `create(HeatmapDaySchema)` to create a new message.
  */
 export const HeatmapDaySchema: GenMessage<HeatmapDay> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 8);
+  messageDesc(file_shared_activity_v1_activity, 9);
 
 /**
  * @generated from message shared.activity.v1.GetActivityHeatmapResponse
@@ -380,7 +439,7 @@ export type GetActivityHeatmapResponse = Message<"shared.activity.v1.GetActivity
  * Use `create(GetActivityHeatmapResponseSchema)` to create a new message.
  */
 export const GetActivityHeatmapResponseSchema: GenMessage<GetActivityHeatmapResponse> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 9);
+  messageDesc(file_shared_activity_v1_activity, 10);
 
 /**
  * @generated from message shared.activity.v1.GetProfileSessionsRequest
@@ -404,7 +463,7 @@ export type GetProfileSessionsRequest = Message<"shared.activity.v1.GetProfileSe
    * Opaque cursor from a previous response's next_page_token. Empty for the first page.
    * A token is bound to the sort it was issued under, since the seek predicate is
    * built from the ordering column; send the same sort back, or restart from an
-   * empty token to change it. It is not bound to the other fields — changing
+   * empty token to change it. It is not bound to the other fields: changing
    * time_range or include_bots mid-pagination gives undefined paging.
    *
    * @generated from field: string page_token = 3;
@@ -442,7 +501,7 @@ export type GetProfileSessionsRequest = Message<"shared.activity.v1.GetProfileSe
  * Use `create(GetProfileSessionsRequestSchema)` to create a new message.
  */
 export const GetProfileSessionsRequestSchema: GenMessage<GetProfileSessionsRequest> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 10);
+  messageDesc(file_shared_activity_v1_activity, 11);
 
 /**
  * ProfileSession is one session of a profile, aggregated over every event in it.
@@ -519,7 +578,7 @@ export type ProfileSession = Message<"shared.activity.v1.ProfileSession"> & {
  * Use `create(ProfileSessionSchema)` to create a new message.
  */
 export const ProfileSessionSchema: GenMessage<ProfileSession> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 11);
+  messageDesc(file_shared_activity_v1_activity, 12);
 
 /**
  * @generated from message shared.activity.v1.GetProfileSessionsResponse
@@ -543,7 +602,7 @@ export type GetProfileSessionsResponse = Message<"shared.activity.v1.GetProfileS
  * Use `create(GetProfileSessionsResponseSchema)` to create a new message.
  */
 export const GetProfileSessionsResponseSchema: GenMessage<GetProfileSessionsResponse> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 12);
+  messageDesc(file_shared_activity_v1_activity, 13);
 
 /**
  * @generated from message shared.activity.v1.GetProfileStatsRequest
@@ -569,7 +628,7 @@ export type GetProfileStatsRequest = Message<"shared.activity.v1.GetProfileStats
  * Use `create(GetProfileStatsRequestSchema)` to create a new message.
  */
 export const GetProfileStatsRequestSchema: GenMessage<GetProfileStatsRequest> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 13);
+  messageDesc(file_shared_activity_v1_activity, 14);
 
 /**
  * ProfileStats holds aggregate event statistics and device/location context
@@ -654,7 +713,7 @@ export type ProfileStats = Message<"shared.activity.v1.ProfileStats"> & {
  * Use `create(ProfileStatsSchema)` to create a new message.
  */
 export const ProfileStatsSchema: GenMessage<ProfileStats> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 14);
+  messageDesc(file_shared_activity_v1_activity, 15);
 
 /**
  * @generated from message shared.activity.v1.GetProfileStatsResponse
@@ -688,11 +747,98 @@ export type GetProfileStatsResponse = Message<"shared.activity.v1.GetProfileStat
  * Use `create(GetProfileStatsResponseSchema)` to create a new message.
  */
 export const GetProfileStatsResponseSchema: GenMessage<GetProfileStatsResponse> = /*@__PURE__*/
-  messageDesc(file_shared_activity_v1_activity, 15);
+  messageDesc(file_shared_activity_v1_activity, 16);
+
+/**
+ * EventExplorerSort names the column GetEventExplorer orders by.
+ * GetEventExplorerRequest.sort_direction picks the direction, descending unless
+ * set. Only the time order pages: every other order returns up to page_size
+ * events and no next_page_token.
+ *
+ * @generated from enum shared.activity.v1.EventExplorerSort
+ */
+export enum EventExplorerSort {
+  /**
+   * Defaults to EVENT_EXPLORER_SORT_TIME.
+   *
+   * @generated from enum value: EVENT_EXPLORER_SORT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * occur_time, with event_id breaking ties in the same direction. The only
+   * order that pages with page_token.
+   *
+   * @generated from enum value: EVENT_EXPLORER_SORT_TIME = 1;
+   */
+  TIME = 1,
+
+  /**
+   * kind, the event name: case-insensitively, then exactly. Ties are newest
+   * first.
+   *
+   * @generated from enum value: EVENT_EXPLORER_SORT_KIND = 2;
+   */
+  KIND = 2,
+
+  /**
+   * The system property sort_property names. A value that reads as a finite
+   * number sorts as a number. Any other value sorts as text,
+   * case-insensitively, with the exact value breaking ties. Ascending puts
+   * numbers before text and descending reverses the whole order, but events
+   * with no value come last in both directions. Values sort as stored, so
+   * $country sorts by its two-letter code and a flag as the text false or
+   * true. $mobile and $bot are stored as false when an event does not set
+   * them, so such an event sorts as false. Ties are newest first.
+   *
+   * @generated from enum value: EVENT_EXPLORER_SORT_PROPERTY = 3;
+   */
+  PROPERTY = 3,
+}
+
+/**
+ * Describes the enum shared.activity.v1.EventExplorerSort.
+ */
+export const EventExplorerSortSchema: GenEnum<EventExplorerSort> = /*@__PURE__*/
+  enumDesc(file_shared_activity_v1_activity, 0);
+
+/**
+ * EventExplorerSortDirection is the direction of GetEventExplorer's order.
+ *
+ * @generated from enum shared.activity.v1.EventExplorerSortDirection
+ */
+export enum EventExplorerSortDirection {
+  /**
+   * Defaults to EVENT_EXPLORER_SORT_DIRECTION_DESCENDING.
+   *
+   * @generated from enum value: EVENT_EXPLORER_SORT_DIRECTION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Newest, highest, or last alphabetically first.
+   *
+   * @generated from enum value: EVENT_EXPLORER_SORT_DIRECTION_DESCENDING = 1;
+   */
+  DESCENDING = 1,
+
+  /**
+   * Oldest, lowest, or first alphabetically first.
+   *
+   * @generated from enum value: EVENT_EXPLORER_SORT_DIRECTION_ASCENDING = 2;
+   */
+  ASCENDING = 2,
+}
+
+/**
+ * Describes the enum shared.activity.v1.EventExplorerSortDirection.
+ */
+export const EventExplorerSortDirectionSchema: GenEnum<EventExplorerSortDirection> = /*@__PURE__*/
+  enumDesc(file_shared_activity_v1_activity, 1);
 
 /**
  * ProfileSessionSort names the ordering of GetProfileSessions. Ordering is always
- * descending — newest, longest, or busiest first — with the session id breaking ties.
+ * descending (newest, longest, or busiest first), with the session id breaking ties.
  *
  * @generated from enum shared.activity.v1.ProfileSessionSort
  */
@@ -730,7 +876,7 @@ export enum ProfileSessionSort {
  * Describes the enum shared.activity.v1.ProfileSessionSort.
  */
 export const ProfileSessionSortSchema: GenEnum<ProfileSessionSort> = /*@__PURE__*/
-  enumDesc(file_shared_activity_v1_activity, 0);
+  enumDesc(file_shared_activity_v1_activity, 2);
 
 /**
  * ActivityService provides paginated access to raw event data and aggregated activity insights for user profiles.
@@ -753,6 +899,15 @@ export const ActivityService: GenService<{
   /**
    * GetEventExplorer returns a paginated, filterable list of events across all users
    * in a project. Does not resolve aliases.
+   * Newest first unless sort or sort_direction says otherwise. Every sort is
+   * descending unless sort_direction is ascending, so an event-name sort runs
+   * from z to a. Only the time order pages: a sort by event name or by a
+   * system property returns up to page_size events, which must then be 200 or
+   * less, and no next_page_token. A property sort names a system property
+   * stored in its own column, such as $country or $browser, with source
+   * PROPERTY_SOURCE_AUTO. Sorting by $url, $pathname, $referrer, $pageTitle,
+   * $browserVersion, $city or $osVersion also needs a time_range of at most
+   * 361 hours, long enough for the last 14 days counted from a local midnight.
    * Traffic tagged as a bot at ingest is excluded unless include_bots is true.
    *
    * @generated from rpc shared.activity.v1.ActivityService.GetEventExplorer
@@ -802,14 +957,14 @@ export const ActivityService: GenService<{
   /**
    * GetProfileSessions returns a paginated list of one user profile's sessions,
    * newest first unless sort says otherwise. Requires that user's distinct_id (the
-   * pug profile id a profile lookup gives you). Sessions are aggregated server-side
-   * — one row per session with its start, end, event count and device context — so
+   * pug profile id a profile lookup gives you). Sessions are aggregated server-side,
+   * one row per session with its start, end, event count and device context, so
    * a profile with more events than any one page can hold still lists every
    * session, with exact durations and counts. Resolves profile aliases so merged anonymous events are
    * included.
    * To page, send the previous response's next_page_token back as page_token; an
    * empty next_page_token means there are no more pages. A token is only valid for
-   * the sort it was issued under — to change sort, start again with no page_token.
+   * the sort it was issued under: to change sort, start again with no page_token.
    * sort defaults to PROFILE_SESSION_SORT_STARTED_AT and every sort is descending,
    * so DURATION lists the longest sessions first and EVENT_COUNT the busiest.
    * Traffic tagged as a bot at ingest is excluded unless include_bots is true, and
@@ -829,7 +984,7 @@ export const ActivityService: GenService<{
    * Resolves aliases so merged anonymous events are included.
    * Traffic tagged as a bot at ingest is excluded unless include_bots is true, so a
    * profile whose events are all bot-tagged omits stats entirely and returns no heatmap
-   * days — not a NotFound, and profile properties are still returned.
+   * days. That is not a NotFound, and profile properties are still returned.
    *
    * @generated from rpc shared.activity.v1.ActivityService.GetProfileStats
    */
