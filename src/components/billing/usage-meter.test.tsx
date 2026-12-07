@@ -73,6 +73,13 @@ describe('the sidebar usage meter', () => {
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('24')
   })
 
+  // It sits under the open project's nav, so a bare "Events" reads as that project's count when it is
+  // every project's in the org.
+  it("labels the count as the whole org's", async () => {
+    renderMeter()
+    expect(await screen.findByText('Org events')).toBeTruthy()
+  })
+
   // Past the allowance a subscriber is billed by tier, not warned: a bar turning red at 100K would flag
   // every subscriber past it, which is the plan working as sold.
   it('renders nothing for a subscriber', async () => {
@@ -115,7 +122,11 @@ describe('the sidebar usage meter', () => {
   // in the DOM and are merely clipped), so without a name of its own the link is announced unnamed.
   it('names the link independently of the span the collapsed sidebar hides', async () => {
     renderMeter()
-    expect(await screen.findByRole('link', { name: '120,000 of 500,000 free events' })).toBeTruthy()
+    expect(
+      await screen.findByRole('link', {
+        name: '120,000 of 500,000 free events this period, across every project in Org A',
+      }),
+    ).toBeTruthy()
   })
 
   // Billing off resolves FREE on the server, and the allowance is added anyway, so the flag is the only

@@ -25,6 +25,7 @@ const bannerAlert = (
   pastDue: boolean,
   graceEndsAt: Date | null,
   usage: Usage | null,
+  orgName: string,
 ): { tone: BannerTone; message: string } | null => {
   if (pastDue) {
     const by = graceEndsAt ? ` by ${formatDateTime(graceEndsAt)}` : ''
@@ -32,16 +33,18 @@ const bannerAlert = (
   }
   if (!usage || usage.tone === 'normal') return null
   // Nothing is enforced, so the over message says nothing is dropped, or "past your free events" reads
-  // as an outage.
+  // as an outage. Both name the org, since the banner shows above every project's pages and the count
+  // is the whole org's.
+  const scope = `across every project in ${orgName}`
   if (usage.tone === 'over') {
     return {
       tone: 'over',
-      message: `You're past your ${formatEvents(usage.included)} free events (${formatEvents(usage.used)} so far this period). Nothing is being dropped.`,
+      message: `You're past your ${formatEvents(usage.included)} free events (${formatEvents(usage.used)} so far this period, ${scope}). Nothing is being dropped.`,
     }
   }
   return {
     tone: 'caution',
-    message: `You've used ${usage.percent}% of your ${formatEvents(usage.included)} free events this period.`,
+    message: `You've used ${usage.percent}% of your ${formatEvents(usage.included)} free events this period, ${scope}.`,
   }
 }
 
@@ -58,7 +61,7 @@ const UsageBanner = () => {
   if (isDemo || !org || !status?.billingEnabled || !can('read', 'billing')) return null
 
   const pastDue = isPastDue(status)
-  const alert = bannerAlert(pastDue, graceDeadline(status), usage)
+  const alert = bannerAlert(pastDue, graceDeadline(status), usage, org.displayName)
   if (!alert) return null
 
   const key = usageBannerKey(status, alert.tone)

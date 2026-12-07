@@ -84,10 +84,15 @@ describe('the free allowance banner', () => {
     expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
   })
 
+  // It shows above every project's pages, so the count has to say it is the whole org's.
   it('warns near the allowance', async () => {
     getUsage.mockResolvedValue(used(460_000))
     renderBanner()
-    expect(await screen.findByText(/You've used 92% of your 500,000 free events/)).toBeTruthy()
+    expect(
+      await screen.findByText(
+        "You've used 92% of your 500,000 free events this period, across every project in Org A.",
+      ),
+    ).toBeTruthy()
   })
 
   // Nothing is enforced, so "past your free events" alone reads as an outage they are already having.
@@ -96,7 +101,7 @@ describe('the free allowance banner', () => {
     renderBanner()
     expect(
       await screen.findByText(
-        "You're past your 500,000 free events (600,000 so far this period). Nothing is being dropped.",
+        "You're past your 500,000 free events (600,000 so far this period, across every project in Org A). Nothing is being dropped.",
       ),
     ).toBeTruthy()
   })
