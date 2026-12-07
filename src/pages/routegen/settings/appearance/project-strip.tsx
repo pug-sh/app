@@ -1,6 +1,7 @@
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { useEffect, useRef, useState } from 'react'
 import type { Project } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { useCan } from '@/auth/can'
 import { Button } from '@/components/ui/button'
 import {
   activeOverrideAtom,
@@ -47,6 +48,7 @@ const ProjectStrip = ({
   const refresh = useSetAtom(refreshFetchedThemeAtom)
   const readFile = useSetAtom(readThemeFileAtom)
   const store = useStore()
+  const can = useCan()
   const [reading, setReading] = useState<RemoteId | null>(null)
   const turn = useRef(0)
   // A write to this project's theme ends any read in flight, so its line goes with it.
@@ -61,6 +63,9 @@ const ProjectStrip = ({
   const status = theme.holds ? statusOf(theme.holds, statuses) : undefined
   const readingStatus = reading && reading !== target ? statusOf(reading, statuses) : undefined
   const skipped = skippedOverride({ override, choice, library, statuses })
+  // With no override the strip holds the default, and an admin changes that in Project default, right below: a mode
+  // or track here would write a personal copy of it, two rows for one theme. Members keep theirs.
+  const ownControls = override !== undefined || !can('update', 'project')
 
   // The sentence names the theme in use, which isn't what paints in a mode its file doesn't have.
   const painting = choice.source === 'override' ? override : project.defaultTheme
@@ -104,7 +109,7 @@ const ProjectStrip = ({
           name={copy && isInstalledId(copy.id) ? fileName(copy) : undefined}
         />
       )}
-      {reference && (
+      {reference && ownControls && (
         <div className="space-y-1">
           <ThemeModeControl
             value={reference.pin && (!family || family.variants[reference.pin]) ? reference.pin : 'follow'}
@@ -119,7 +124,7 @@ const ProjectStrip = ({
           )}
         </div>
       )}
-      {listing && (
+      {listing && ownControls && (
         <ThemeUpdates
           label="This project updates"
           releases={listing.theme.releases}

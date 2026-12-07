@@ -7,12 +7,14 @@ const ThemeModeControl = ({
   value,
   family,
   followLabel,
+  label = 'Mode for this theme',
   disabled = false,
   onChange,
 }: {
   value: ModeChoice
   family: ThemeFamily | null
   followLabel: string
+  label?: string
   disabled?: boolean
   onChange: (mode: ModeChoice) => void
 }) => {
@@ -23,8 +25,8 @@ const ThemeModeControl = ({
   ]
 
   return (
-    <div role="group" aria-label="Mode for this theme" className="inline-flex rounded-lg border border-border p-0.5">
-      {choices.map(([choice, label]) => (
+    <div role="group" aria-label={label} className="inline-flex rounded-lg border border-border p-0.5">
+      {choices.map(([choice, text]) => (
         <button
           key={choice}
           type="button"
@@ -36,7 +38,7 @@ const ThemeModeControl = ({
             value === choice ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
         >
-          {label}
+          {text}
         </button>
       ))}
     </div>

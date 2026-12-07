@@ -1,6 +1,7 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { useCan } from '@/auth/can'
 import {
   activeOverrideAtom,
   fetchStatusAtom,
@@ -13,7 +14,8 @@ import {
   themeChoiceAtom,
   themeSelectionAtom,
 } from '@/data/theme.atoms'
-import { activeProjectAtom } from '@/data/workspace.atoms'
+import { activeProjectAtom, saveProjectThemeAtom } from '@/data/workspace.atoms'
+import { toastRPCError } from '@/lib/rpc-error'
 import { type GalleryTheme, isTheme, startingFile } from '@/pages/routegen/settings/gallery-themes'
 import ThemeGallery from '@/pages/routegen/settings/theme-gallery'
 import type { ThemeActions } from '@/pages/routegen/settings/theme-panel'
@@ -27,6 +29,7 @@ import { applyButtons, type Destination, mainDestination, mainLabel, type Placem
 import HowYouSeeIt from './how-you-see-it'
 import InUse from './in-use'
 import PersonalStrip from './personal-strip'
+import ProjectDefault from './project-default'
 import ProjectStrip from './project-strip'
 import { projectTheme } from './project-theme'
 
@@ -41,6 +44,10 @@ const Appearance = () => {
   const selectTheme = useSetAtom(selectThemeAtom)
   const setOverride = useSetAtom(setProjectOverrideAtom)
   const refresh = useSetAtom(refreshFetchedThemeAtom)
+  const saveProjectTheme = useSetAtom(saveProjectThemeAtom)
+  const can = useCan()
+  const admin = Boolean(project) && can('update', 'project')
+  const [saving, setSaving] = useState(false)
   // Once the two differ, the split stays until the page reloads, so it doesn't vanish under the cursor when both match.
   const [keptSplit, setKeptSplit] = useState(false)
   const differ = selection.light !== selection.dark
@@ -77,6 +84,17 @@ const Appearance = () => {
       return
     }
     applyToProject(formatReference({ target, pin: pinOf(modeFor(family, pin ?? null)) }))
+  }
+  // The project's default is everyone's, so it saves to the server, and one save at a time across the page.
+  const saveDefault = async (reference: string) => {
+    setSaving(true)
+    try {
+      await saveProjectTheme(reference)
+    } catch (err) {
+      toastRPCError(err, 'Couldn’t save the default theme')
+    } finally {
+      setSaving(false)
+    }
   }
   const toggleSplit = () => {
     if (!split) {
@@ -133,6 +151,8 @@ const Appearance = () => {
           )}
         </InUse>
       </section>
+
+      {admin && <ProjectDefault saving={saving} onSave={reference => void saveDefault(reference)} />}
 
       <HowYouSeeIt />
 

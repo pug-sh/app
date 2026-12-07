@@ -15,11 +15,11 @@ import {
 import { activeProjectAtom, saveProjectThemeAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
+import DefaultThemeControls from '@/pages/routegen/settings/appearance/default-theme-controls'
 import ThemePicker from '@/pages/routegen/settings/theme-picker'
 import { describeReference, FetchStatusLine, fileName, statusOf } from '@/pages/routegen/settings/theme-status'
 import { ignoredPin, missingMode } from '@/theme/choice'
 import { parseReference } from '@/theme/reference'
-import DefaultThemeControls from './default-theme-controls'
 
 // Everyone sees the project's default theme; admins (project:update) set it, and every change saves at once.
 const DefaultTheme = () => {
