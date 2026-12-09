@@ -9,10 +9,7 @@ export const JWT_KEY = 'pug:jwt'
 // the refresh token is exchanged for a fresh pair via AuthService.RefreshSession.
 export const REFRESH_KEY = 'pug:refresh'
 
-// Read synchronously so the first render already knows the auth state (no sign-in flash), and so the
-// customer id is resolved before the default project pick runs: deferring to onMount would reopen
-// the race lastProjectByOrgAtom's getOnInit exists to close (see workspace.atoms).
-const readStored = (key: string): string => {
+export const readStored = (key: string): string => {
   try {
     const raw = localStorage.getItem(key)
     return raw ? (JSON.parse(raw) as string) : ''
@@ -22,6 +19,9 @@ const readStored = (key: string): string => {
   }
 }
 
+// Read synchronously so the first render already knows the auth state (no sign-in flash), and so the
+// customer id is resolved before the default project pick runs: deferring to onMount would reopen
+// the race lastProjectByOrgAtom's getOnInit exists to close (see workspace.atoms).
 export const jwtAtom = atomWithStorage(JWT_KEY, readStored(JWT_KEY))
 export const refreshTokenAtom = atomWithStorage(REFRESH_KEY, readStored(REFRESH_KEY))
 

@@ -72,7 +72,7 @@ State only one page reads is not shared state and stays in `useState` (see Page 
 
 `src/network/transport.ts` builds three transports: `transportAtom`, `publicTransportAtom` (no credentials: the auth service and shared dashboards) and the refresh client's own. Interceptors, outermost first:
 
-1. **authBearer** (`transportAtom` only): sets the Authorization header from the JWT, refreshing an expired one first. No per-call `{ headers }` needed for auth.
+1. **authBearer** (`transportAtom` only): sets the Authorization header from the JWT, refreshing an expired one first. No per-call `{ headers }` needed for auth. A refresh holds the `pug-refresh` Web Lock and reads both tokens from storage once it has it, so a tab that waited takes the pair the tab before it stored instead of presenting the token that tab spent. The server forgives one repeat of a refresh token, within a minute of its rotation, and revokes the whole session on any other: the lock is what keeps a third tab, or a long wait, from ending it. The forgiven repeat covers an answer lost on the way, so a refresh times out at 15 s and asks once more, inside the lock, after a failure that may have reached the server. It also covers a tab whose storage read runs ahead of the previous tab's write, which the lock alone can't rule out. Without a secure context (a self-hosted build on plain http) there is no lock, and tabs rely on that one repeat.
 2. **protovalidate**: validates outgoing unary messages (streams are skipped) against their buf.validate constraints before sending. A violation throws `Code.Unknown`, which `rpcErrorMessage` swaps for the caller's wording.
 3. **reportFaults**: innermost, so it sees what fetch and the server return, and reports a failure (see Error reporting).
 

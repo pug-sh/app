@@ -27,7 +27,7 @@ vi.mock('@connectrpc/connect', async importOriginal => ({
 }))
 
 const { transportAtom, validationRegistry } = await import('./transport')
-const { jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
+const { JWT_KEY, jwtAtom, readStored, REFRESH_KEY, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 const { ssoBlockAtom } = await import('@/auth/sso-required')
 
 const store = getDefaultStore()
@@ -40,6 +40,31 @@ const lookup = (propertyKey = 'plan', { signal, timeoutMs }: { signal?: AbortSig
     propertyKey,
     source: PropertySource.CUSTOM,
   })
+
+// The payload is all the transport reads.
+const jwtExpiringIn = (seconds: number) =>
+  `e30.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + seconds, sub: 'customer' }))}.signature`
+
+const answered = () => new Response('{}', { headers: { 'content-type': 'application/json' } })
+
+const lapsed = jwtExpiringIn(-60)
+const fresh = jwtExpiringIn(3600)
+
+// The other tab's refresh lands in storage while this one waits for the lock.
+const waitBehind = (otherTab: { access: string; refresh: string }) => {
+  const lock = { releasedWith: '' }
+  const requestLock = async (_: string, granted: () => Promise<unknown>) => {
+    localStorage.setItem(JWT_KEY, JSON.stringify(otherTab.access))
+    localStorage.setItem(REFRESH_KEY, JSON.stringify(otherTab.refresh))
+    try {
+      return await granted()
+    } finally {
+      lock.releasedWith = readStored(REFRESH_KEY)
+    }
+  }
+  vi.spyOn(navigator, 'locks', 'get').mockReturnValue({ request: requestLock } as unknown as LockManager)
+  return lock
+}
 
 // A body that stalls until the call is aborted, then fails as Chromium's does: a bare AbortError, not the reason.
 const stalledBody = async (_: string, { signal }: RequestInit) => {
@@ -95,6 +120,103 @@ describe('a refused session refresh', () => {
 
     expect(store.get(refreshTokenAtom)).toBe('')
     expect(error).not.toHaveBeenCalled()
+  })
+})
+
+describe('a refresh another tab got to first', () => {
+  beforeEach(() => {
+    store.set(jwtAtom, lapsed)
+    store.set(refreshTokenAtom, 'spent')
+    refreshSession.mockReset()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('takes the pair it left instead of spending the token again', async () => {
+    waitBehind({ access: fresh, refresh: 'rotated' })
+    const fetch = vi.fn(async (_: string, _init: RequestInit) => answered())
+    vi.stubGlobal('fetch', fetch)
+
+    await request()
+
+    expect(refreshSession).not.toHaveBeenCalled()
+    expect(new Headers(fetch.mock.calls[0][1].headers).get('authorization')).toBe(`Bearer ${fresh}`)
+    expect(store.get(refreshTokenAtom)).toBe('rotated')
+  })
+
+  it('refreshes with the token in storage, holding the lock, once the access token there has lapsed too', async () => {
+    const lock = waitBehind({ access: lapsed, refresh: 'rotated' })
+    refreshSession.mockResolvedValue({ token: fresh, refreshToken: 'next' })
+    vi.stubGlobal('fetch', vi.fn(answered))
+
+    await request()
+
+    expect(refreshSession).toHaveBeenCalledExactlyOnceWith({ refreshToken: 'rotated' })
+    expect(lock.releasedWith).toBe('next')
+  })
+
+  it('sends nothing once another tab has ended the session', async () => {
+    waitBehind({ access: '', refresh: '' })
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(request()).rejects.toMatchObject({ code: Code.Unauthenticated })
+
+    expect(refreshSession).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('a refresh whose answer is lost', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('asks once more before letting the next tab in, while the server still forgives the token', async () => {
+    store.set(jwtAtom, lapsed)
+    store.set(refreshTokenAtom, 'current')
+    refreshSession.mockReset()
+    refreshSession
+      .mockRejectedValueOnce(new ConnectError('upstream connect error', Code.Unavailable))
+      .mockResolvedValueOnce({ token: fresh, refreshToken: 'next' })
+    const lock = waitBehind({ access: lapsed, refresh: 'current' })
+    vi.stubGlobal('fetch', vi.fn(answered))
+
+    await request()
+
+    expect(refreshSession.mock.calls).toEqual([[{ refreshToken: 'current' }], [{ refreshToken: 'current' }]])
+    expect(lock.releasedWith).toBe('next')
+  })
+})
+
+describe('a token the server refuses before it lapses here', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  // A clock behind the server's, or a new signing key.
+  it('refreshes rather than sending the refused token again', async () => {
+    const renewed = jwtExpiringIn(7200)
+    store.set(jwtAtom, fresh)
+    store.set(refreshTokenAtom, 'current')
+    refreshSession.mockReset()
+    refreshSession.mockResolvedValue({ token: renewed, refreshToken: 'next' })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_: string, init: RequestInit) => {
+        if (new Headers(init.headers).get('authorization') !== `Bearer ${fresh}`) return answered()
+        return new Response(JSON.stringify({ code: 'unauthenticated', message: 'token expired' }), {
+          status: 401,
+          headers: { 'content-type': 'application/json' },
+        })
+      }),
+    )
+
+    await request()
+
+    expect(refreshSession).toHaveBeenCalledExactlyOnceWith({ refreshToken: 'current' })
   })
 })
 
