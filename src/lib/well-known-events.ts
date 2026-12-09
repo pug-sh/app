@@ -9,7 +9,12 @@ import {
   AppUpdatePropertiesSchema,
   FeatureUsedPropertiesSchema,
 } from '@/api/genproto/common/events/v1/app_events_pb'
-import { MfaDisabledPropertiesSchema, MfaEnabledPropertiesSchema } from '@/api/genproto/common/events/v1/auth_events_pb'
+import {
+  MfaDisabledPropertiesSchema,
+  MfaEnabledPropertiesSchema,
+  SigninPropertiesSchema,
+  SignupPropertiesSchema,
+} from '@/api/genproto/common/events/v1/auth_events_pb'
 import {
   InvoiceFailedPropertiesSchema,
   InvoicePaidPropertiesSchema,
@@ -123,6 +128,7 @@ import {
   NotificationDismissedPropertiesSchema,
   NotificationReceivedPropertiesSchema,
 } from '@/api/genproto/common/events/v1/notification_events_pb'
+import { SharePropertiesSchema } from '@/api/genproto/common/events/v1/social_events_pb'
 import {
   FeedbackSubmittedPropertiesSchema,
   HelpArticleViewedPropertiesSchema,
@@ -145,7 +151,7 @@ import { structGet, structToEntries } from '@/lib/struct'
 
 type Formatter = (props: JsonObject | undefined) => string | null
 
-// ── Formatting helpers ───────────────────────────────────────────────────────
+// --- Formatting helpers ------------------------------------------------------
 
 const fmtField =
   (key: string): Formatter =>
@@ -190,7 +196,8 @@ const pickEntries = (props: JsonObject | undefined, keys: string[]): [string, st
     return v !== undefined && v !== '' ? [[k, v] as [string, string]] : []
   })
 
-// Join the first present value of each key with a separator (e.g. "pro → enterprise", "billing · high").
+// Join the first present value of each key with a separator: a middle dot ("billing" and "high"), unless the caller
+// passes another, such as the arrow between two versions.
 const fmtJoin =
   (keys: string[], sep = ' · '): Formatter =>
   p => {
@@ -227,7 +234,7 @@ const fmtAmountReason: Formatter = p => {
   return [amt, reason].filter(Boolean).join(' · ')
 }
 
-// ── Well-known event registry ────────────────────────────────────────────────
+// --- Well-known event registry -----------------------------------------------
 
 // Curated subset of event kinds with custom inline headlines. Other kinds
 // fall through to generic custom-property rendering; expand this map as
@@ -381,8 +388,20 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
   },
 
   // auth
+  signup: { schema: SignupPropertiesSchema, headlines: ['method'], format: fmtField('method') },
+  signin: { schema: SigninPropertiesSchema, headlines: ['method'], format: fmtField('method') },
   mfa_enabled: { schema: MfaEnabledPropertiesSchema, headlines: ['method'], format: fmtField('method') },
   mfa_disabled: { schema: MfaDisabledPropertiesSchema, headlines: ['method'], format: fmtField('method') },
+
+  // social
+  share: {
+    schema: SharePropertiesSchema,
+    headlines: ['content_type', 'method'],
+    format: p => {
+      const method = structGet(p, 'method')
+      return [structGet(p, 'content_type'), method && `via ${method}`].filter(Boolean).join(' ') || null
+    },
+  },
 
   // billing (additional)
   subscription_changed: {
@@ -813,7 +832,7 @@ export const partitionEventProps = (kind: string, customProperties: JsonObject |
 /** Whether Pug knows the kind's fields, so that anything else on the event is the customer's own. */
 export const hasEventSchema = (kind: string) => fieldCache.has(resolveKind(kind))
 
-// ── Auto-property headlines ──────────────────────────────────────────────────
+// --- Auto-property headlines -------------------------------------------------
 // Kinds whose inline summary lives in an auto-property ($-prefixed) rather than
 // custom props (e.g. page_view's meaning is its $url). Keyed by canonical kind.
 const AUTO_HEADLINE: Record<string, string> = { page_view: '$url', crawler_request: '$url' }

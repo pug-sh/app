@@ -65,6 +65,29 @@ describe('partitionEventProps', () => {
       extraProps: [['playerName', 'tv']],
     })
   })
+
+  it("files how someone signed up or in with their schemas, apart from the customer's own", () => {
+    expect(partitionEventProps('signup', { method: 'google', plan: 'pro' })).toEqual({
+      schemaProps: [['method', 'google']],
+      extraProps: [['plan', 'pro']],
+    })
+    expect(partitionEventProps('signin', { method: 'sso' })).toEqual({
+      schemaProps: [['method', 'sso']],
+      extraProps: [],
+    })
+  })
+
+  it("files what was shared, how and which item with the share's schema", () => {
+    const shared = { contentType: 'article', method: 'whatsapp', itemId: 'post-1', campaign: 'spring' }
+    expect(partitionEventProps('share', shared)).toEqual({
+      schemaProps: [
+        ['contentType', 'article'],
+        ['method', 'whatsapp'],
+        ['itemId', 'post-1'],
+      ],
+      extraProps: [['campaign', 'spring']],
+    })
+  })
 })
 
 describe('resolveInlineProps', () => {
@@ -118,6 +141,19 @@ describe('resolveInlineProps', () => {
         ['build', 'beta'],
       ],
     })
+  })
+
+  it('headlines how someone signed up or in', () => {
+    expect(resolveInlineProps('signup', { method: 'google' }).headline).toBe('google')
+    expect(resolveInlineProps('signin', { method: 'sso' }).headline).toBe('sso')
+  })
+
+  it('headlines what was shared and how', () => {
+    expect(resolveInlineProps('share', { contentType: 'article', method: 'whatsapp' }).headline).toBe(
+      'article via whatsapp',
+    )
+    expect(resolveInlineProps('share', { content_type: 'image' }).headline).toBe('image')
+    expect(resolveInlineProps('share', { method: 'copy_link' }).headline).toBe('via copy_link')
   })
 
   it('reads a number sent under the camelCase name', () => {
