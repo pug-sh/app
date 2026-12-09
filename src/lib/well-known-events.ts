@@ -308,13 +308,13 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
   },
   payment_succeeded: {
     schema: PaymentSucceededPropertiesSchema,
-    headlines: ['plan_name', 'amount', 'currency'],
-    format: fmtJoin(['plan_name', fmtAmount]),
+    headlines: ['plan_name', 'plan_id', 'amount', 'currency'],
+    format: fmtJoin([fmtPlan, fmtAmount]),
   },
   payment_failed: {
     schema: PaymentFailedPropertiesSchema,
-    headlines: ['plan_name', 'amount', 'reason'],
-    format: fmtJoin(['plan_name', fmtAmount, 'reason']),
+    headlines: ['plan_name', 'plan_id', 'amount', 'reason'],
+    format: fmtJoin([fmtPlan, fmtAmount, 'reason']),
   },
 
   // forms
@@ -434,13 +434,13 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
   },
   invoice_paid: {
     schema: InvoicePaidPropertiesSchema,
-    headlines: ['plan_name', 'amount', 'currency'],
-    format: fmtJoin(['plan_name', fmtAmount]),
+    headlines: ['plan_name', 'plan_id', 'amount', 'currency'],
+    format: fmtJoin([fmtPlan, fmtAmount]),
   },
   invoice_failed: {
     schema: InvoiceFailedPropertiesSchema,
-    headlines: ['plan_name', 'amount', 'reason'],
-    format: fmtJoin(['plan_name', fmtAmount, 'reason']),
+    headlines: ['plan_name', 'plan_id', 'amount', 'reason'],
+    format: fmtJoin([fmtPlan, fmtAmount, 'reason']),
   },
   payment_method_added: {
     schema: PaymentMethodAddedPropertiesSchema,

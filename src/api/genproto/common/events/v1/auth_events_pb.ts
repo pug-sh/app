@@ -17,7 +17,7 @@ export const file_common_events_v1_auth_events: GenFile = /*@__PURE__*/
 
 /**
  * `method` is how the person signed up. Common values: "email", "google",
- * "github", "apple", "sso", "saml", "oidc".
+ * "github", "apple", "sso" (an organization's SAML or OIDC identity provider).
  *
  * @generated from message common.events.v1.SignupProperties
  */
@@ -37,7 +37,7 @@ export const SignupPropertiesSchema: GenMessage<SignupProperties> = /*@__PURE__*
 
 /**
  * `method` is how the person signed in. Common values: "email", "google",
- * "github", "apple", "sso", "saml", "oidc".
+ * "github", "apple", "sso" (an organization's SAML or OIDC identity provider).
  *
  * @generated from message common.events.v1.SigninProperties
  */

@@ -16,12 +16,10 @@ export const file_common_events_v1_social_events: GenFile = /*@__PURE__*/
   fileDesc("CiRjb21tb24vZXZlbnRzL3YxL3NvY2lhbF9ldmVudHMucHJvdG8SEGNvbW1vbi5ldmVudHMudjEiUwoPU2hhcmVQcm9wZXJ0aWVzEhQKDGNvbnRlbnRfdHlwZRgBIAEoCRIOCgZtZXRob2QYAiABKAkSDwoHaXRlbV9pZBgDIAEoCToJgrUYBXNoYXJlQlhaSGdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vY29tbW9uL2V2ZW50cy92MTtjb21tb25ldmVudHN2MZIDCzgDQALCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_common_events_v1_options]);
 
 /**
- * What was shared, how, and which item. Common values for the freeform
- * fields (not enforced, document only):
- *   content_type: "article", "product", "image", "video", "link"
- *   method:       "copy_link", "email", "sms", "whatsapp", "facebook", "x",
- *                 "linkedin"
- * `item_id` is the shared item's own identifier, such as a product or post id.
+ * Common `content_type` values: "article", "product", "image", "video",
+ * "link". Common `method` values: "copy_link", "email", "sms", "whatsapp",
+ * "facebook", "x", "linkedin". `item_id` is the shared item's own
+ * identifier, such as a product or post id.
  *
  * @generated from message common.events.v1.ShareProperties
  */

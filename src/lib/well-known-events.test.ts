@@ -167,6 +167,10 @@ describe('resolveInlineProps', () => {
     'subscription_trial_will_end',
     'trial_started',
     'trial_converted',
+    'invoice_paid',
+    'invoice_failed',
+    'payment_succeeded',
+    'payment_failed',
   ])('headlines %s by its plan name, then its plan id', kind => {
     expect(resolveInlineProps(kind, { planName: 'Pro', planId: 'price_1Nx' })).toEqual({
       headline: 'Pro',
@@ -214,8 +218,7 @@ describe('resolveInlineProps', () => {
     expect(byIds).toMatch(/^Basic \S+ Pro$/)
   })
 
-  // An invoice or a payment names its plan beside its amount, as a subscription's start does. Its schema has a plan
-  // name and no plan id, so the name is all it reads.
+  // An invoice or a payment names its plan beside its amount, as a subscription's start does.
   it.each(['invoice_paid', 'payment_succeeded'])('headlines %s by its plan name beside its amount', kind => {
     const paid = resolveInlineProps(kind, { planName: 'Pro', amount: 20, currency: 'USD', invoiceId: 'in_1Nx' })
     expect(paid.headline).toMatch(/^Pro \S+ USD 20$/)

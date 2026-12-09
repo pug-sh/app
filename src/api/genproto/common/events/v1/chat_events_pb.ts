@@ -477,6 +477,8 @@ export const ChatMessageDeletedPropertiesSchema: GenMessage<ChatMessageDeletedPr
   messageDesc(file_common_events_v1_chat_events, 13);
 
 /**
+ * `character_count` is the message's length after the edit.
+ *
  * @generated from message common.events.v1.ChatMessageEditedProperties
  */
 export type ChatMessageEditedProperties = Message<"common.events.v1.ChatMessageEditedProperties"> & {
