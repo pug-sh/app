@@ -66,8 +66,7 @@ describe('allowanceApplies', () => {
     expect(allowanceApplies(withStatus(BillingStatus.FREE))).toBe(true)
   })
 
-  // A subscriber's events past it are billed by tier, over the provider's period rather than the
-  // usage period the count covers, so "over" would flag every subscriber past it.
+  // A subscriber's events past it are billed by tier, so "over" would flag every subscriber past it.
   it('leaves a subscriber to the tiers', () => {
     expect(allowanceApplies(withStatus(BillingStatus.ACTIVE))).toBe(false)
   })
@@ -113,7 +112,7 @@ describe('labels', () => {
 })
 
 describe('usageBannerKey', () => {
-  // An Invalid Date is truthy, so getTime() is NaN and the key freezes at "NaN:over" — a dismissal
+  // An Invalid Date is truthy, so getTime() is NaN and the key freezes at "NaN:over", a dismissal
   // that never expires.
   it('does not freeze the key when the period end is unreadable', () => {
     const status = create(GetBillingStatusResponseSchema, {

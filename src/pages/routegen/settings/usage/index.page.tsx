@@ -29,6 +29,8 @@ import {
   type UsageRange,
   unmeteredTailDays,
   usageSeriesColors,
+  type WindowState,
+  windowState,
 } from './usage-helpers'
 
 // Carried with the response: derived from the picker, a pending pick would re-window and relabel it.
@@ -43,25 +45,6 @@ const LOAD_TIMEOUT_MS = 20_000
 const BILLING_WAIT_MS = 3_000
 
 const EMPTY_STATE_CLASS = 'flex flex-col items-center justify-center py-16 text-muted-foreground'
-
-// Only `metered` shows a number or any rows: a sum of no rows reads as a measured zero.
-type WindowState =
-  | { kind: 'never' }
-  | { kind: 'pending'; meteredAt: Date }
-  | { kind: 'unreadable'; meteredAt: Date }
-  | { kind: 'metered'; meteredAt: Date }
-
-const windowState = ({ usage, range }: Loaded, readable: boolean): WindowState => {
-  const meteredAt = validDate(tsToDate(usage.usageComputedAt))
-  if (!meteredAt) return { kind: 'never' }
-  // `counted` speaks only for the usage period; any other window is judged by the meter's last pass.
-  const usagePeriod = validDate(tsToDate(usage.periodStart))?.getTime() === range.from.getTime()
-  if ((usagePeriod && !usage.counted) || meteredAt.getTime() < range.from.getTime()) {
-    return { kind: 'pending', meteredAt }
-  }
-  if (!readable) return { kind: 'unreadable', meteredAt }
-  return { kind: 'metered', meteredAt }
-}
 
 const WindowTotal = ({ state, total }: { state: WindowState; total: number }) => {
   if (state.kind === 'metered') return <span className="text-4xl tabular-nums">{formatEvents(total)}</span>
@@ -244,7 +227,7 @@ const Usage = () => {
   }
 
   const unusable = series.malformed + series.outOfWindow
-  const state = windowState(loaded, series.projectTotals.length > 0 || unusable === 0)
+  const state = windowState(loaded.usage, loaded.range, series.projectTotals.length > 0 || unusable === 0)
   const metered = state.kind === 'metered'
   const unmeteredDays = metered ? unmeteredTailDays(loaded.range, state.meteredAt) : 0
 

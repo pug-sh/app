@@ -87,6 +87,7 @@ const subscribed = (extra: StatusFields = {}) =>
     subscriptionStatus: SubscriptionStatus.ACTIVE,
     manageable: true,
     includedEvents: 100_000n,
+    currentPeriodStart: timestampFromDate(new Date(renewsAt.getTime() - 30 * DAY_MS)),
     currentPeriodEnd: timestampFromDate(renewsAt),
     ...extra,
   } as StatusFields)
@@ -256,6 +257,30 @@ describe('the plan section', () => {
 })
 
 describe('the usage section', () => {
+  // Bought at noon: the meter counts it in whole UTC days, from Dec 8 up to Jan 8.
+  const december = (extra: StatusFields = {}) =>
+    subscribed({
+      currentPeriodStart: timestampFromDate(new Date('2026-12-08T12:00:04Z')),
+      currentPeriodEnd: timestampFromDate(new Date('2027-01-08T12:00:04Z')),
+      ...extra,
+    })
+  const DEC_8 = timestampFromDate(new Date('2026-12-08T00:00:00Z'))
+  const JAN_8 = timestampFromDate(new Date('2027-01-08T00:00:00Z'))
+  const forDecember = (req: { range?: { from?: { seconds: bigint } } }) => req.range?.from?.seconds === DEC_8.seconds
+
+  // A day's count per element from Dec 8 on, beside a usage-period total that must never be the one drawn.
+  const decemberUsage = (...counts: bigint[]) =>
+    create(GetUsageResponseSchema, {
+      usedEvents: 317_062n,
+      counted: true,
+      usageComputedAt: timestampFromDate(new Date('2026-12-09T07:05:00Z')),
+      daily: counts.map((eventCount, i) => ({
+        day: timestampFromDate(new Date(Date.UTC(2026, 11, 8 + i))),
+        projectId: 'p',
+        eventCount,
+      })),
+    })
+
   // CI runs in UTC, where a local formatter and a UTC one print the same day, so only a zone west of
   // it can tell which one dated these.
   it('keeps the usage period and its reset in UTC', () =>
@@ -291,8 +316,7 @@ describe('the usage section', () => {
     },
   )
 
-  // A subscriber's billed usage runs over the provider's period, so this total says which window it
-  // counts; two undated "this period" figures invite a subtraction across different windows.
+  // An org's usage period turns over on its anniversary, so an undated total names no window at all.
   it('dates the usage period it counts', async () => {
     getBillingStatus.mockResolvedValue(status({ periodStart: timestampFromDate(new Date('2026-06-10T00:00:00Z')) }))
     renderPage()
@@ -339,17 +363,94 @@ describe('the usage section', () => {
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('100')
   })
 
-  // A subscriber past the allowance is billed by tier over the provider's period, which is not the
-  // window this count covers, so a bar against the allowance would read as a breach, when past it is
-  // simply billed.
+  // A subscriber past the allowance is simply billed by tier, so a bar against it would read as a breach.
   it("counts a subscriber's events without measuring them against the allowance", async () => {
-    getBillingStatus.mockResolvedValue(subscribed())
-    getUsage.mockResolvedValue(create(GetUsageResponseSchema, { usedEvents: 1_234_567n, counted: true }))
+    getBillingStatus.mockResolvedValue(december())
+    getUsage.mockResolvedValue(decemberUsage(1_234_567n))
     renderPage()
     expect(await screen.findByText('1,234,567')).toBeTruthy()
     expect(screen.queryByText('/ 100,000')).toBeNull()
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.queryByText(/every event is still collected/)).toBeNull()
+  })
+
+  describe("a subscriber's count", () => {
+    it('counts the billing period, the days the billed usage is summed over', async () => {
+      getBillingStatus.mockResolvedValue(december())
+      getUsage.mockResolvedValue(decemberUsage(1_093_723n, 317_062n))
+      renderPage()
+      expect(await screen.findByText('1,410,785')).toBeTruthy()
+      expect(screen.queryByText('317,062')).toBeNull()
+      expect(screen.getByText(/^Dec 8, 2026 – Jan 7, 2027 \(UTC\)/)).toBeTruthy()
+      expect(getUsage).toHaveBeenCalledWith({ orgId: 'org-a', range: { from: DEC_8, to: JAN_8 } })
+    })
+
+    it('does not depend on the shared usage-period read', async () => {
+      getBillingStatus.mockResolvedValue(december())
+      getUsage.mockImplementation(req =>
+        forDecember(req)
+          ? Promise.resolve(decemberUsage(1_093_723n, 317_062n))
+          : Promise.reject(new ConnectError('down', Code.Unavailable)),
+      )
+      renderPage()
+      expect(await screen.findByText('1,410,785')).toBeTruthy()
+      expect(screen.queryByText('Count unavailable')).toBeNull()
+    })
+
+    it('says the count is unavailable when the billing period could not be read, and keeps the plan', async () => {
+      getBillingStatus.mockResolvedValue(december())
+      getUsage.mockImplementation(req =>
+        forDecember(req)
+          ? Promise.reject(new ConnectError('down', Code.Unavailable))
+          : Promise.resolve(decemberUsage()),
+      )
+      renderPage()
+      expect(await screen.findByText('Count unavailable')).toBeTruthy()
+      expect(screen.getByText('Pay as you go')).toBeTruthy()
+    })
+
+    const orgB = create(OrgSchema, { id: 'org-b', displayName: 'Org B', role: OrgRole.ADMIN })
+
+    it("drops one org's count as soon as another's is asked for", async () => {
+      getBillingStatus.mockResolvedValue(december())
+      getUsage.mockImplementation(req =>
+        forDecember(req) && req.orgId === 'org-b' ? new Promise(() => {}) : Promise.resolve(decemberUsage(111n)),
+      )
+      const { store } = renderPage()
+      expect(await screen.findByText('111')).toBeTruthy()
+      act(() => store.set(activeOrgAtom, orgB))
+      await waitFor(() => expect(getUsage).toHaveBeenCalledWith({ orgId: 'org-b', range: { from: DEC_8, to: JAN_8 } }))
+      expect(screen.queryByText('111')).toBeNull()
+    })
+
+    it("keeps a late answer for the last org from replacing this one's", async () => {
+      let answerOrgA: ((usage: unknown) => void) | undefined
+      getBillingStatus.mockResolvedValue(december())
+      getUsage.mockImplementation(req => {
+        if (!forDecember(req)) return Promise.resolve(decemberUsage())
+        if (req.orgId === 'org-a') return new Promise(resolve => (answerOrgA = resolve))
+        return Promise.resolve(decemberUsage(222n))
+      })
+      const { store } = renderPage()
+      await waitFor(() => expect(answerOrgA).toBeDefined())
+      act(() => store.set(activeOrgAtom, orgB))
+      expect(await screen.findByText('222')).toBeTruthy()
+
+      await act(async () => answerOrgA?.(decemberUsage(111n)))
+      expect(screen.getByText('222')).toBeTruthy()
+      expect(screen.queryByText('111')).toBeNull()
+    })
+
+    // The provider can report a live subscription without its start, which leaves no billing period to count.
+    it('falls back to the dated usage period without a billing period to count', async () => {
+      getBillingStatus.mockResolvedValue(
+        subscribed({ currentPeriodStart: undefined, periodStart: timestampFromDate(new Date('2026-06-10T00:00:00Z')) }),
+      )
+      getUsage.mockResolvedValue(create(GetUsageResponseSchema, { usedEvents: 1_234_567n, counted: true }))
+      renderPage()
+      expect(await screen.findByText('1,234,567')).toBeTruthy()
+      expect(screen.getByText(/^Jun 10 – Jul 9, 2026 \(UTC\)/)).toBeTruthy()
+    })
   })
 })
 
@@ -407,7 +508,6 @@ describe('billed usage', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  // The provider's period, not the usage period the section above counts.
   it('dates the billing period the tiers cover', async () => {
     getBillingStatus.mockResolvedValue(subscribed({ tierUsage: statedTiers }))
     renderPage()

@@ -11,7 +11,7 @@ import {
   type GetBillingStatusResponse,
   type PlanOption,
 } from '@/api/genproto/dashboard/billing/v1/billing_pb'
-import { billingRPCAtom } from '@/api/rpc'
+import { billingRPCAtom, usageRPCAtom } from '@/api/rpc'
 import { Can, useCan } from '@/auth/can'
 import LoadingSpinner from '@/components/loading-spinner'
 import SectionHeader from '@/components/section-header'
@@ -41,9 +41,9 @@ import {
 } from '@/lib/billing'
 import { useRouteParams } from '@/lib/route-params'
 import { toastRPCError } from '@/lib/rpc-error'
-import { formatDateTime, formatLocalDate, formatUTCDate, tsToDate, validDate } from '@/lib/timestamp'
+import { formatDateTime, formatLocalDate, formatUTCDate, toProtoTimeRange, tsToDate, validDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import { formatPeriod } from '../usage/usage-helpers'
+import { billingWindow, formatPeriod, windowEvents } from '../usage/usage-helpers'
 import BilledUsage from './billed-usage'
 import {
   clearCheckoutPending,
@@ -114,13 +114,39 @@ const periodLine = (status: GetBillingStatusResponse, now = new Date()) => {
   return ''
 }
 
-// Dated, in the UTC the usage period turns over in: a subscriber's billed usage below runs over the
-// provider's period instead, and two undated totals invite a subtraction across different windows.
-const usagePeriodNote = (status: GetBillingStatusResponse) => {
-  const start = validDate(tsToDate(status.periodStart))
-  const end = validDate(tsToDate(status.periodEnd))
+// Must date the days the figure counts: a live subscriber's billing period, anyone else's usage period.
+const countedPeriodNote = (status: GetBillingStatusResponse) => {
+  const billing = billingWindow(status)
+  const start = billing ? billing.from : validDate(tsToDate(status.periodStart))
+  const end = billing ? billing.to : validDate(tsToDate(status.periodEnd))
   if (!start || !end) return 'Across every project in this organization.'
   return `${formatPeriod(start, end)} (UTC), across every project in this organization.`
+}
+
+type Count = { usedEvents: number | null; meterError: boolean }
+
+const periodKey = (orgId: string, period: { from: Date; to: Date }) =>
+  `${orgId}:${period.from.getTime()}:${period.to.getTime()}`
+
+// A live subscriber's figure is this page's own count of their billing period, null until it lands; keyed, so
+// another org's or an older period's never stands in for it.
+const shownCount = (
+  status: GetBillingStatusResponse,
+  orgId: string | undefined,
+  own: (Count & { key: string }) | null,
+  shared: Count,
+) => {
+  const period = billingWindow(status)
+  if (!period || !orgId) return shared
+  return own?.key === periodKey(orgId, period) ? own : null
+}
+
+const CountFigure = ({ count }: { count: Count | null }) => {
+  if (!count) return <Loader2 className="inline size-5 animate-spin text-muted-foreground" />
+  if (count.usedEvents === null) {
+    return <span className="text-muted-foreground">{count.meterError ? 'Count unavailable' : 'Not measured yet'}</span>
+  }
+  return <>{formatEvents(count.usedEvents)}</>
 }
 
 // A denylist: guessing wrong here toasts a failure at someone who just paid.
@@ -141,6 +167,7 @@ const plansNote = (subscribed: boolean, canBuy: boolean) => {
 const Billing = () => {
   const org = useAtomValue(activeOrgAtom)
   const billingRPC = useAtomValue(billingRPCAtom)
+  const usageRPC = useAtomValue(usageRPCAtom)
   // Resolved, because the stored preference can be 'system', which is not a theme to open in.
   const resolvedTheme = useAtomValue(resolvedThemeAtom)
   const { status, usedEvents, meterError, error, unsupported, loaded } = useBilling()
@@ -157,6 +184,7 @@ const Billing = () => {
   const [planAttempt, setPlanAttempt] = useState(0)
   const [checkingOut, setCheckingOut] = useState<string | null>(null)
   const [openingPortal, setOpeningPortal] = useState(false)
+  const [periodCount, setPeriodCount] = useState<(Count & { key: string }) | null>(null)
 
   const orgId = org?.id
   const enabled = !!status?.billingEnabled
@@ -198,6 +226,34 @@ const Billing = () => {
       cancelled = true
     }
   }, [orgId, enabled, canBrowsePlans, billingRPC, planAttempt, planKey])
+
+  // Asked here, not in the shared billing load: only this page shows it, and there every page would wait on it.
+  useEffect(() => {
+    const period = billingWindow(status)
+    if (!orgId || !period || !canReadBilling) return
+    const key = periodKey(orgId, period)
+    let cancelled = false
+    ;(async () => {
+      try {
+        const usage = await usageRPC.getUsage({ orgId, range: toProtoTimeRange(period) })
+        const counted = windowEvents(usage, period)
+        if (counted.meterError) {
+          console.error('getUsage returned days the billing period cannot be summed from:', {
+            orgId,
+            period,
+            rows: usage.daily.length,
+          })
+        }
+        if (!cancelled) setPeriodCount({ key, ...counted })
+      } catch (err) {
+        console.error('getUsage failed for the billing period:', err)
+        if (!cancelled) setPeriodCount({ key, usedEvents: null, meterError: true })
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [orgId, status, canReadBilling, usageRPC])
 
   const confirmCheckout = useCallback(
     async (org: string, before: string, sessionId: string) => {
@@ -315,6 +371,7 @@ const Billing = () => {
   if (!status?.billingEnabled || !canReadBilling) return null
 
   const usage = allowanceUsage(status, usedEvents)
+  const count = shownCount(status, orgId, periodCount, { usedEvents, meterError })
   const period = periodLine(status)
   // The free plan is named after its own state, so the label would repeat the plan name.
   const planStatus = statusLabel(status.status)
@@ -387,15 +444,11 @@ const Billing = () => {
       {upgradeFirst && plansSection}
 
       <section>
-        <SectionHeader title="Events this period" description={usagePeriodNote(status)} />
+        <SectionHeader title="Events this period" description={countedPeriodNote(status)} />
         <div className="text-2xl tabular-nums">
-          {usedEvents === null ? (
-            <span className="text-muted-foreground">{meterError ? 'Count unavailable' : 'Not measured yet'}</span>
-          ) : (
-            formatEvents(usedEvents)
-          )}
+          <CountFigure count={count} />
           {usage && <span className="text-muted-foreground"> / {formatEvents(usage.included)}</span>}
-          {usedEvents !== null && <span className="ml-2 text-sm text-muted-foreground">events</span>}
+          {typeof count?.usedEvents === 'number' && <span className="ml-2 text-sm text-muted-foreground">events</span>}
         </div>
         {usage && (
           <div
