@@ -186,6 +186,18 @@ describe('resolveInlineProps', () => {
     expect(resolveInlineProps('subscription_started', started).headline).toMatch(/^Pro \S+ USD 20$/)
   })
 
+  it('headlines a converted trial by its plan beside what it paid, as a subscription start', () => {
+    const converted = { planName: 'Pro', planId: 'price_1Nx', amount: 20, currency: 'USD', trialId: 'trial_1Nx' }
+    const result = resolveInlineProps('trial_converted', converted)
+    expect(result.headline).toMatch(/^Pro \S+ USD 20$/)
+    expect(result.headlinePairs).toEqual([
+      ['planName', 'Pro'],
+      ['planId', 'price_1Nx'],
+      ['amount', '20'],
+    ])
+    expect(resolveInlineProps('trial_converted', { amount: 20, currency: 'USD' }).headline).toBe('USD 20')
+  })
+
   it('headlines a plan change by the names of its plans, the way it reads their ids', () => {
     const byIds = resolveInlineProps('subscription_changed', { previousPlanId: 'Basic', newPlanId: 'Pro' }).headline
     const change = { previousPlanName: 'Basic', previousPlanId: 'basic', newPlanName: 'Pro', newPlanId: 'pro' }

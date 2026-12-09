@@ -453,7 +453,11 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
     format: fmtField('payment_method_type'),
   },
   trial_started: { schema: TrialStartedPropertiesSchema, headlines: ['plan_name', 'plan_id'], format: fmtPlan },
-  trial_converted: { schema: TrialConvertedPropertiesSchema, headlines: ['plan_name', 'plan_id'], format: fmtPlan },
+  trial_converted: {
+    schema: TrialConvertedPropertiesSchema,
+    headlines: ['plan_name', 'plan_id', 'amount'],
+    format: fmtJoin([fmtPlan, fmtAmount]),
+  },
   refund_failed: { schema: RefundFailedPropertiesSchema, headlines: ['amount', 'reason'], format: fmtAmountReason },
 
   // chat
