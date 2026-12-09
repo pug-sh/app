@@ -85,10 +85,9 @@ const billedUsageNote = (status: GetBillingStatusResponse, now = new Date()) => 
   return `Events past your free allowance in ${period}, as last reported to the payment provider: a running count, not an invoice. ${CARRY_NOTE}`
 }
 
-// What the billing pass last stated to the provider's per-tier meters for the provider's billing
-// period, not the usage period counted above. The provider bills each tier the most it was told by the
-// period's end, and the last statement may not be acknowledged yet, so this is a running count, never an
-// invoice — and quantities only, since no rate reaches here.
+// What the billing pass last stated to the provider's per-tier meters. The provider bills each tier the most it
+// was told by the period's end, and the last statement may not be acknowledged yet, so this is a running count,
+// never an invoice, and quantities only, since no rate reaches here.
 const BilledUsage = ({ status }: { status: GetBillingStatusResponse }) => (
   <section>
     <SectionHeader title="Billed usage" description={billedUsageNote(status)} />

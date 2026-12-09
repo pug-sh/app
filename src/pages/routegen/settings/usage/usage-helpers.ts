@@ -1,4 +1,6 @@
-import type { UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
+import type { GetBillingStatusResponse } from '@/api/genproto/dashboard/billing/v1/billing_pb'
+import type { GetUsageResponse, UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
+import { hasLiveSubscription } from '@/lib/billing'
 import { getIndexedColor } from '@/lib/event-colors'
 import { tsToDate, validDate } from '@/lib/timestamp'
 import type { ChartPoint } from '../../insights/charts/types'
@@ -47,6 +49,15 @@ export const orgPeriod = (startMs: number | undefined, endMs: number | undefined
   return { from, to, label: billing ? 'Current billing period' : 'Current period' }
 }
 
+// A live subscription's period in the meter's whole UTC days, except that after a change of subscription the
+// meter skips the days the previous one counted.
+export const billingWindow = (status: GetBillingStatusResponse | null) => {
+  if (!status || !hasLiveSubscription(status)) return null
+  const start = validDate(tsToDate(status.currentPeriodStart))
+  const end = validDate(tsToDate(status.currentPeriodEnd))
+  return orgPeriod(start?.getTime(), end?.getTime(), true)
+}
+
 export const resolveUsageWindow = (picked: UsageRange, period: OrgPeriod | null) => {
   if (picked !== CURRENT_PERIOD) return { key: picked, range: lastNUtcDays(picked) }
   if (period) return { key: picked, range: { from: period.from, to: period.to }, periodLabel: period.label }
@@ -55,6 +66,25 @@ export const resolveUsageWindow = (picked: UsageRange, period: OrgPeriod | null)
 
 // The backend's MaxDailyRows; a response this long may have lost its newest days.
 export const DAILY_ROW_CAP = 10_000
+
+// Only `metered` shows a number or any rows: a sum of no rows reads as a measured zero.
+export type WindowState =
+  | { kind: 'never' }
+  | { kind: 'pending'; meteredAt: Date }
+  | { kind: 'unreadable'; meteredAt: Date }
+  | { kind: 'metered'; meteredAt: Date }
+
+export const windowState = (usage: GetUsageResponse, range: { from: Date }, readable: boolean): WindowState => {
+  const meteredAt = validDate(tsToDate(usage.usageComputedAt))
+  if (!meteredAt) return { kind: 'never' }
+  // `counted` speaks only for the usage period; any other window is judged by the meter's last pass.
+  const usagePeriod = validDate(tsToDate(usage.periodStart))?.getTime() === range.from.getTime()
+  if ((usagePeriod && !usage.counted) || meteredAt.getTime() < range.from.getTime()) {
+    return { kind: 'pending', meteredAt }
+  }
+  if (!readable) return { kind: 'unreadable', meteredAt }
+  return { kind: 'metered', meteredAt }
+}
 
 const utcFormat = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { ...opts, timeZone: 'UTC' })
 
@@ -203,6 +233,16 @@ export const buildUsageSeries = (
     rejected,
     windowTotal: projectTotals.reduce((sum, p) => sum + p.total, 0),
   }
+}
+
+// A lone figure has no caution line to carry, so a dropped row or a capped response fails it rather than
+// understating it.
+export const windowEvents = (usage: GetUsageResponse, range: { from: Date; to: Date }) => {
+  const series = buildUsageSeries(usage.daily, range, id => id)
+  const complete = series.malformed + series.outOfWindow === 0 && usage.daily.length < DAILY_ROW_CAP
+  const state = windowState(usage, range, complete)
+  if (state.kind === 'metered') return { usedEvents: series.windowTotal, meterError: false }
+  return { usedEvents: null, meterError: state.kind === 'unreadable' }
 }
 
 // Colored by index, as a breakdown. ProjectTotal.seriesIndex indexes into this array.

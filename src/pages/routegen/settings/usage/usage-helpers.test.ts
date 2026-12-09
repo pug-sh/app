@@ -1,10 +1,14 @@
+import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
+import { GetBillingStatusResponseSchema, SubscriptionStatus } from '@/api/genproto/dashboard/billing/v1/billing_pb'
+import { GetUsageResponseSchema, type UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
 import { inZone, inZoneAsync } from '@/test/timezone'
 import {
+  billingWindow,
   buildUsageSeries,
   CURRENT_PERIOD,
+  DAILY_ROW_CAP,
   DAY_MS,
   DEFAULT_RANGE_DAYS,
   formatPeriod,
@@ -14,6 +18,7 @@ import {
   RANGE_OPTIONS,
   resolveUsageWindow,
   unmeteredTailDays,
+  windowEvents,
 } from './usage-helpers'
 
 // Run the UTC assertions outside UTC, where a local-midnight implementation lands on a different
@@ -147,6 +152,28 @@ describe('orgPeriod', () => {
 
   it("is null past the request's 400-day cap, which no window could load", () => {
     expect(orgPeriod(ms('2026-10-08T09:30:00Z'), ms('2027-11-20T09:30:00Z'), true)).toBeNull()
+  })
+})
+
+describe('billingWindow', () => {
+  const subscription = (subscriptionStatus: SubscriptionStatus, currentPeriodStart?: string) =>
+    create(GetBillingStatusResponseSchema, {
+      subscriptionStatus,
+      currentPeriodStart: currentPeriodStart ? timestampFromDate(new Date(currentPeriodStart)) : undefined,
+      currentPeriodEnd: timestampFromDate(new Date('2027-01-08T12:00:04Z')),
+    })
+
+  // Bought at noon, so the hours before it are in: the meter bills whole UTC days.
+  it('covers the whole UTC days a live subscription is billed over', () => {
+    const window = billingWindow(subscription(SubscriptionStatus.PAST_DUE, '2026-12-08T12:00:04Z'))
+    expect(window?.from.toISOString()).toBe('2026-12-08T00:00:00.000Z')
+    expect(window?.to.toISOString()).toBe('2027-01-08T00:00:00.000Z')
+  })
+
+  it('is null without a live subscription, or without its period', () => {
+    expect(billingWindow(subscription(SubscriptionStatus.CANCELLED, '2026-12-08T12:00:04Z'))).toBeNull()
+    expect(billingWindow(subscription(SubscriptionStatus.ACTIVE))).toBeNull()
+    expect(billingWindow(null)).toBeNull()
   })
 })
 
@@ -431,6 +458,42 @@ describe('buildUsageSeries: unreadable cells', () => {
     expect(series.malformed).toBe(0)
     expect(series.outOfWindow).toBe(0)
     expect(series.rejected).toEqual([])
+  })
+})
+
+describe('windowEvents', () => {
+  const december = range('2026-12-08T00:00:00Z', '2027-01-08T00:00:00Z')
+  const metered = (daily: UsageDay[], usageComputedAt = '2026-12-09T07:05:00Z') =>
+    create(GetUsageResponseSchema, { daily, usageComputedAt: timestampFromDate(new Date(usageComputedAt)) })
+
+  it('sums every project and day in the window', () => {
+    const usage = metered([
+      cell('2026-12-08T00:00:00Z', 'a', 1_093_000),
+      cell('2026-12-08T00:00:00Z', 'b', 723),
+      cell('2026-12-09T00:00:00Z', 'a', 317_062),
+    ])
+    expect(windowEvents(usage, december)).toEqual({ usedEvents: 1_410_785, meterError: false })
+  })
+
+  // Zero would claim a count nobody made.
+  it('has no figure before the meter reaches the window, and calls that no failure', () => {
+    expect(windowEvents(metered([], '2026-12-07T23:05:00Z'), december)).toEqual({ usedEvents: null, meterError: false })
+    expect(windowEvents(create(GetUsageResponseSchema, {}), december)).toEqual({ usedEvents: null, meterError: false })
+  })
+
+  it('fails rather than understate when a row had to be dropped', () => {
+    const usage = metered([cell('2026-12-08T00:00:00Z', 'a', 10), rawCell(undefined, 'b', 5)])
+    expect(windowEvents(usage, december)).toEqual({ usedEvents: null, meterError: true })
+  })
+
+  it('fails on a row outside the window it was asked for', () => {
+    const usage = metered([cell('2026-12-08T00:00:00Z', 'a', 10), cell('2027-01-08T00:00:00Z', 'a', 5)])
+    expect(windowEvents(usage, december)).toEqual({ usedEvents: null, meterError: true })
+  })
+
+  it('fails a response cut off at the row cap, which may have lost its newest days', () => {
+    const usage = metered(Array.from({ length: DAILY_ROW_CAP }, (_, i) => cell('2026-12-08T00:00:00Z', `p${i}`, 1)))
+    expect(windowEvents(usage, december)).toEqual({ usedEvents: null, meterError: true })
   })
 })
 
