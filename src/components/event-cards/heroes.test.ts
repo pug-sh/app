@@ -985,12 +985,13 @@ describe('propertyHero: a field sent both ways', () => {
     expect(fit && [...fit.keys].sort()).toEqual(['screenName', 'screen_name'])
   })
 
+  // A failed refund has no plan in its schema, but the billing card reads one wherever an event sends it.
   it('draws a field read outside its schema by its camelCase spelling', () => {
-    const custom = { product_name: 'Leash', productName: 'No-Pull Harness', amount: 69, currency: 'USD' }
-    const fit = propertyHero('purchase', custom, {})
+    const custom = { plan_name: 'Basic', planName: 'Pro', amount: 49, currency: 'USD', reason: 'card_declined' }
+    const fit = propertyHero('refund_failed', custom, {})
 
-    expect(fit?.hero).toMatchObject({ type: 'receipt', item: 'No-Pull Harness' })
-    expect(fit && [...fit.keys].sort()).toEqual(['amount', 'currency', 'productName', 'product_name'])
+    expect(fit?.hero).toMatchObject({ type: 'billing', state: 'Refund failed', plan: 'Pro' })
+    expect(fit && [...fit.keys].sort()).toEqual(['amount', 'currency', 'planName', 'plan_name', 'reason'])
   })
 })
 

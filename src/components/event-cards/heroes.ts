@@ -193,7 +193,7 @@ const reader = (kind: string, customProperties: JsonObject | undefined) => {
   const { props, sentKey } = withProtoNames(kind, customProperties)
   const values = new Map(structToEntries(props))
   const sent = new Set(structToEntries(customProperties).map(([key]) => key))
-  // A drawing can read a key its kind's schema lacks, such as a paid invoice's `plan_name`. A customer on a camelCase
+  // A drawing can read a key its kind's schema lacks, such as a failed refund's `plan_name`. A customer on a camelCase
   // SDK sends that one camelCased too, by the rule that names every field's JSON spelling, and where both spellings
   // arrive the camelCase one wins, as it does for a schema's own fields.
   const fields = { get: (key: string) => values.get(protoCamelCase(key)) ?? values.get(key) }
