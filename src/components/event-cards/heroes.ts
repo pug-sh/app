@@ -171,7 +171,7 @@ export type CardHero =
   // A well-known kind whose own drawing the event didn't send enough for: the kind in words, beside its family's icon.
   | { type: 'family'; family: EventFamily; name: string }
 
-// ── Reading properties ──────────────────────────────────────────────────────
+// --- Reading properties -----------------------------------------------------
 
 const numberOf = (value: string | undefined) => {
   if (value === undefined || value.trim() === '') return undefined
@@ -193,7 +193,7 @@ const reader = (kind: string, customProperties: JsonObject | undefined) => {
   const { props, sentKey } = withProtoNames(kind, customProperties)
   const values = new Map(structToEntries(props))
   const sent = new Set(structToEntries(customProperties).map(([key]) => key))
-  // A drawing can read a key its kind's schema lacks, such as a purchase's `product_name`. A customer on a camelCase
+  // A drawing can read a key its kind's schema lacks, such as a failed refund's `plan_name`. A customer on a camelCase
   // SDK sends that one camelCased too, by the rule that names every field's JSON spelling, and where both spellings
   // arrive the camelCase one wins, as it does for a schema's own fields.
   const fields = { get: (key: string) => values.get(protoCamelCase(key)) ?? values.get(key) }
@@ -307,7 +307,7 @@ const brandLine = (r: Reader) => {
   return parts.length > 0 ? parts.join(' · ') : undefined
 }
 
-// ── Pages and screens ───────────────────────────────────────────────────────
+// --- Pages and screens ------------------------------------------------------
 
 // A scheme and its slashes. A bare colon is no scheme: a screen can be called `Settings: Privacy`.
 const SCHEME = /^[a-z][a-z\d+.-]*:\/\//i
@@ -369,7 +369,7 @@ const screenHero = (r: Reader, autoProperties: JsonObject | undefined) => {
   return { type: 'screen' as const, name, detail: r.take('screen_class'), device: deviceKindOf(autoProperties) }
 }
 
-// ── Shopping ────────────────────────────────────────────────────────────────
+// --- Shopping ---------------------------------------------------------------
 
 const productHero = (r: Reader, saved?: 'added' | 'removed') => {
   const name = r.take('product_name')
@@ -462,7 +462,7 @@ const listHero = (r: Reader) => {
   return { type: 'list' as const, name, items, detail }
 }
 
-// ── Finding things ──────────────────────────────────────────────────────────
+// --- Finding things ---------------------------------------------------------
 
 const searchHero = (r: Reader) => {
   const query = r.take('query')
@@ -510,7 +510,7 @@ const articleHero = (r: Reader) => {
   return title ? { type: 'article' as const, title, detail: r.take('category') } : undefined
 }
 
-// ── Media ───────────────────────────────────────────────────────────────────
+// --- Media ------------------------------------------------------------------
 
 const MEDIA_ACTIONS = new Map<string, MediaAction>([
   ['started', 'start'],
@@ -556,7 +556,7 @@ const mediaHero = (r: Reader, medium: 'video' | 'audio', action: MediaAction) =>
   return { type: 'media' as const, medium, action, at, from, forward, id }
 }
 
-// ── Scroll depth ────────────────────────────────────────────────────────────
+// --- Scroll depth -----------------------------------------------------------
 
 const depthHero = (r: Reader) => {
   const percent = r.takeNumber('percent')
@@ -569,7 +569,7 @@ const depthHero = (r: Reader) => {
   }
 }
 
-// ── Clicks ──────────────────────────────────────────────────────────────────
+// --- Clicks -----------------------------------------------------------------
 
 const CLICK_VARIANTS = new Map<string, 'click' | 'rage' | 'dead'>([
   ['click', 'click'],
@@ -616,7 +616,7 @@ const clickHero = (r: Reader, variant: 'click' | 'rage' | 'dead', autoProperties
   return { type: 'click' as const, variant, spot, text, selector, count }
 }
 
-// ── Forms ───────────────────────────────────────────────────────────────────
+// --- Forms ------------------------------------------------------------------
 
 const formHero = (r: Reader, stage: 'start' | 'submit') => {
   const name = r.take('form_name') ?? r.take('form_id')
@@ -624,7 +624,7 @@ const formHero = (r: Reader, stage: 'start' | 'submit') => {
   return { type: 'form' as const, stage, name, action: stage === 'submit' ? r.take('action') : undefined }
 }
 
-// ── Errors ──────────────────────────────────────────────────────────────────
+// --- Errors -----------------------------------------------------------------
 
 const SEVERITY_TONES = new Map<string, Tone>([
   ['fatal', 'negative'],
@@ -675,7 +675,7 @@ const crashHero = (r: Reader) => {
   return { type: 'error' as const, tone: 'negative' as const, label: 'Crash', code, message }
 }
 
-// ── Messages and feedback ───────────────────────────────────────────────────
+// --- Messages and feedback --------------------------------------------------
 
 const NOTIFICATION_STATES = new Map<string, 'received' | 'clicked' | 'dismissed'>([
   ['notification_received', 'received'],
@@ -710,7 +710,7 @@ const feedbackHero = (r: Reader) => {
   return comment ? { type: 'feedback' as const, comment, detail: r.take('category') } : undefined
 }
 
-// ── Apps and billing ────────────────────────────────────────────────────────
+// --- Apps and billing -------------------------------------------------------
 
 // The app an event came from, as its System properties name it, noting each one read under its key so the card's rows
 // can leave it out. A device drawn from the platform leaves that on the row, so only a declared one is noted.
@@ -797,16 +797,17 @@ const BILLING = new Map<string, { state: string; tone?: Tone }>([
 ])
 
 const billingHero = (r: Reader, state: string, tone: Tone) => {
-  const plan = r.take('plan_name') ?? r.take('new_plan_id') ?? r.take('plan_id')
+  // A plan reads by its name where the event sends one, and by its id where it doesn't.
+  const plan = r.take('plan_name') ?? r.take('new_plan_name') ?? r.take('new_plan_id') ?? r.take('plan_id')
   // A change is drawn as an arrow from one plan to the other, so the plan left needs one taken to point at.
-  const previous = plan ? r.take('previous_plan_id') : undefined
+  const previous = plan ? (r.take('previous_plan_name') ?? r.take('previous_plan_id')) : undefined
   const money = moneyOf(r, 'amount')
   if (!plan && !money) return undefined
   const reason = r.take('reason')
   return { type: 'billing' as const, state, tone, plan, previous, money, reason: reason && humanize(reason) }
 }
 
-// ── Chat ────────────────────────────────────────────────────────────────────
+// --- Chat -------------------------------------------------------------------
 // The schema documents the usual values of its free-form types: conversations are dm, group, channel or broadcast;
 // messages text, image, video, audio, file or system; calls audio, video or screen_share. Ids name nothing a person
 // can read, so they stay rows.
@@ -950,7 +951,7 @@ const callHero = (r: Reader, action: 'started' | 'joined' | 'left') => {
 // A block draws even when its id arrives empty: blocking someone is the whole event.
 const blockedHero = (r: Reader) => ({ type: 'blocked' as const, user: r.take('user_id') })
 
-// ── Files and exports ───────────────────────────────────────────────────────
+// --- Files and exports ------------------------------------------------------
 
 const SHORT_FORMAT = /^[a-z][a-z0-9]{0,4}$/i
 
@@ -1003,7 +1004,7 @@ const exportHero = (r: Reader, done: boolean) => {
   return { type: 'export' as const, done, name, size }
 }
 
-// ── Accounts and sharing ────────────────────────────────────────────────────
+// --- Accounts and sharing ---------------------------------------------------
 
 // The account kinds carry no fields, so each draws from its kind alone.
 const ACCOUNT_ACTIONS = new Map<string, AccountAction>([
@@ -1064,7 +1065,7 @@ const shareHero = (r: Reader) => {
   }
 }
 
-// ── Workspaces and access ───────────────────────────────────────────────────
+// --- Workspaces and access --------------------------------------------------
 
 // Names their makers spell in ways `humanize` can't guess.
 const INTEGRATIONS = new Map([
@@ -1139,7 +1140,7 @@ const paymentMethodHero = (r: Reader, removed: boolean) => {
   return method ? { type: 'payment-method' as const, removed, method: paymentName(method) } : undefined
 }
 
-// ── Support, surveys and features ───────────────────────────────────────────
+// --- Support, surveys and features ------------------------------------------
 
 // How heavy a ticket's priority is, on four steps, and the tone of the top two.
 const PRIORITIES = new Map<string, { level: number; tone: Tone }>([
@@ -1195,7 +1196,7 @@ const featureHero = (r: Reader) => {
   return name ? { type: 'feature' as const, name, id: named ? id : undefined } : undefined
 }
 
-// ── Properties card ─────────────────────────────────────────────────────────
+// --- Properties card --------------------------------------------------------
 
 const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined): CardHero | undefined => {
   const state = appStateOf(kind)

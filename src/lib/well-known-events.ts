@@ -9,7 +9,12 @@ import {
   AppUpdatePropertiesSchema,
   FeatureUsedPropertiesSchema,
 } from '@/api/genproto/common/events/v1/app_events_pb'
-import { MfaDisabledPropertiesSchema, MfaEnabledPropertiesSchema } from '@/api/genproto/common/events/v1/auth_events_pb'
+import {
+  MfaDisabledPropertiesSchema,
+  MfaEnabledPropertiesSchema,
+  SigninPropertiesSchema,
+  SignupPropertiesSchema,
+} from '@/api/genproto/common/events/v1/auth_events_pb'
 import {
   InvoiceFailedPropertiesSchema,
   InvoicePaidPropertiesSchema,
@@ -123,6 +128,7 @@ import {
   NotificationDismissedPropertiesSchema,
   NotificationReceivedPropertiesSchema,
 } from '@/api/genproto/common/events/v1/notification_events_pb'
+import { SharePropertiesSchema } from '@/api/genproto/common/events/v1/social_events_pb'
 import {
   FeedbackSubmittedPropertiesSchema,
   HelpArticleViewedPropertiesSchema,
@@ -145,7 +151,7 @@ import { structGet, structToEntries } from '@/lib/struct'
 
 type Formatter = (props: JsonObject | undefined) => string | null
 
-// ── Formatting helpers ───────────────────────────────────────────────────────
+// --- Formatting helpers ------------------------------------------------------
 
 const fmtField =
   (key: string): Formatter =>
@@ -190,11 +196,13 @@ const pickEntries = (props: JsonObject | undefined, keys: string[]): [string, st
     return v !== undefined && v !== '' ? [[k, v] as [string, string]] : []
   })
 
-// Join the first present value of each key with a separator (e.g. "pro → enterprise", "billing · high").
+// Join what each part says with a separator: a middle dot ("billing" and "high"), unless the caller passes another,
+// such as the arrow between two versions. A part is a key, or a formatter of its own where one key can't say it, such
+// as an amount with its currency. A part that says nothing is left out.
 const fmtJoin =
-  (keys: string[], sep = ' · '): Formatter =>
+  (parts: (string | Formatter)[], sep = ' · '): Formatter =>
   p => {
-    const vals = keys.map(k => structGet(p, k)).filter(Boolean)
+    const vals = parts.map(part => (typeof part === 'string' ? structGet(p, part) : part(p))).filter(Boolean)
     return vals.length ? vals.join(sep) : null
   }
 
@@ -227,7 +235,11 @@ const fmtAmountReason: Formatter = p => {
   return [amt, reason].filter(Boolean).join(' · ')
 }
 
-// ── Well-known event registry ────────────────────────────────────────────────
+// A plan by its name, and by its id where the event sends no name, as the billing card reads it. A kind that sends
+// both lists both among its headlines, so the id the summary skips never follows it as a property of its own.
+const fmtPlan = fmtFirst('plan_name', 'plan_id')
+
+// --- Well-known event registry -----------------------------------------------
 
 // Curated subset of event kinds with custom inline headlines. Other kinds
 // fall through to generic custom-property rendering; expand this map as
@@ -291,28 +303,18 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
   // billing
   subscription_started: {
     schema: SubscriptionStartedPropertiesSchema,
-    headlines: ['plan_id', 'amount'],
-    format: p => {
-      const plan = structGet(p, 'plan_id')
-      const amt = fmtAmount(p)
-      if (!plan && !amt) return null
-      return [plan, amt].filter(Boolean).join(' · ')
-    },
+    headlines: ['plan_name', 'plan_id', 'amount'],
+    format: fmtJoin([fmtPlan, fmtAmount]),
   },
   payment_succeeded: {
     schema: PaymentSucceededPropertiesSchema,
-    headlines: ['amount', 'currency'],
-    format: fmtAmount,
+    headlines: ['plan_name', 'plan_id', 'amount', 'currency'],
+    format: fmtJoin([fmtPlan, fmtAmount]),
   },
   payment_failed: {
     schema: PaymentFailedPropertiesSchema,
-    headlines: ['amount', 'reason'],
-    format: p => {
-      const amt = fmtAmount(p)
-      const reason = structGet(p, 'reason')
-      if (!amt && !reason) return null
-      return [amt, reason].filter(Boolean).join(' · ')
-    },
+    headlines: ['plan_name', 'plan_id', 'amount', 'reason'],
+    format: fmtJoin([fmtPlan, fmtAmount, 'reason']),
   },
 
   // forms
@@ -381,47 +383,65 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
   },
 
   // auth
+  signup: { schema: SignupPropertiesSchema, headlines: ['method'], format: fmtField('method') },
+  signin: { schema: SigninPropertiesSchema, headlines: ['method'], format: fmtField('method') },
   mfa_enabled: { schema: MfaEnabledPropertiesSchema, headlines: ['method'], format: fmtField('method') },
   mfa_disabled: { schema: MfaDisabledPropertiesSchema, headlines: ['method'], format: fmtField('method') },
+
+  // social
+  share: {
+    schema: SharePropertiesSchema,
+    headlines: ['content_type', 'method'],
+    format: p => {
+      const method = structGet(p, 'method')
+      return [structGet(p, 'content_type'), method && `via ${method}`].filter(Boolean).join(' ') || null
+    },
+  },
 
   // billing (additional)
   subscription_changed: {
     schema: SubscriptionChangedPropertiesSchema,
-    headlines: ['previous_plan_id', 'new_plan_id'],
-    format: fmtJoin(['previous_plan_id', 'new_plan_id'], ' → '),
+    headlines: ['previous_plan_name', 'previous_plan_id', 'new_plan_name', 'new_plan_id'],
+    format: fmtJoin(
+      [fmtFirst('previous_plan_name', 'previous_plan_id'), fmtFirst('new_plan_name', 'new_plan_id')],
+      ' → ',
+    ),
   },
   subscription_canceled: {
     schema: SubscriptionCanceledPropertiesSchema,
-    headlines: ['plan_id', 'reason'],
-    format: fmtJoin(['plan_id', 'reason']),
+    headlines: ['plan_name', 'plan_id', 'reason'],
+    format: fmtJoin([fmtPlan, 'reason']),
   },
   subscription_renewed: {
     schema: SubscriptionRenewedPropertiesSchema,
-    headlines: ['plan_id', 'amount'],
-    format: p => {
-      const plan = structGet(p, 'plan_id')
-      const amt = fmtAmount(p)
-      if (!plan && !amt) return null
-      return [plan, amt].filter(Boolean).join(' · ')
-    },
+    headlines: ['plan_name', 'plan_id', 'amount'],
+    format: fmtJoin([fmtPlan, fmtAmount]),
   },
   subscription_paused: {
     schema: SubscriptionPausedPropertiesSchema,
-    headlines: ['plan_id', 'reason'],
-    format: fmtJoin(['plan_id', 'reason']),
+    headlines: ['plan_name', 'plan_id', 'reason'],
+    format: fmtJoin([fmtPlan, 'reason']),
   },
   subscription_resumed: {
     schema: SubscriptionResumedPropertiesSchema,
-    headlines: ['plan_id'],
-    format: fmtField('plan_id'),
+    headlines: ['plan_name', 'plan_id'],
+    format: fmtPlan,
   },
   subscription_trial_will_end: {
     schema: SubscriptionTrialWillEndPropertiesSchema,
-    headlines: ['plan_id'],
-    format: fmtField('plan_id'),
+    headlines: ['plan_name', 'plan_id'],
+    format: fmtPlan,
   },
-  invoice_paid: { schema: InvoicePaidPropertiesSchema, headlines: ['amount', 'currency'], format: fmtAmount },
-  invoice_failed: { schema: InvoiceFailedPropertiesSchema, headlines: ['amount', 'reason'], format: fmtAmountReason },
+  invoice_paid: {
+    schema: InvoicePaidPropertiesSchema,
+    headlines: ['plan_name', 'plan_id', 'amount', 'currency'],
+    format: fmtJoin([fmtPlan, fmtAmount]),
+  },
+  invoice_failed: {
+    schema: InvoiceFailedPropertiesSchema,
+    headlines: ['plan_name', 'plan_id', 'amount', 'reason'],
+    format: fmtJoin([fmtPlan, fmtAmount, 'reason']),
+  },
   payment_method_added: {
     schema: PaymentMethodAddedPropertiesSchema,
     headlines: ['payment_method_type'],
@@ -432,8 +452,12 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
     headlines: ['payment_method_type'],
     format: fmtField('payment_method_type'),
   },
-  trial_started: { schema: TrialStartedPropertiesSchema, headlines: ['plan_id'], format: fmtField('plan_id') },
-  trial_converted: { schema: TrialConvertedPropertiesSchema, headlines: ['plan_id'], format: fmtField('plan_id') },
+  trial_started: { schema: TrialStartedPropertiesSchema, headlines: ['plan_name', 'plan_id'], format: fmtPlan },
+  trial_converted: {
+    schema: TrialConvertedPropertiesSchema,
+    headlines: ['plan_name', 'plan_id', 'amount'],
+    format: fmtJoin([fmtPlan, fmtAmount]),
+  },
   refund_failed: { schema: RefundFailedPropertiesSchema, headlines: ['amount', 'reason'], format: fmtAmountReason },
 
   // chat
@@ -813,7 +837,7 @@ export const partitionEventProps = (kind: string, customProperties: JsonObject |
 /** Whether Pug knows the kind's fields, so that anything else on the event is the customer's own. */
 export const hasEventSchema = (kind: string) => fieldCache.has(resolveKind(kind))
 
-// ── Auto-property headlines ──────────────────────────────────────────────────
+// --- Auto-property headlines -------------------------------------------------
 // Kinds whose inline summary lives in an auto-property ($-prefixed) rather than
 // custom props (e.g. page_view's meaning is its $url). Keyed by canonical kind.
 const AUTO_HEADLINE: Record<string, string> = { page_view: '$url', crawler_request: '$url' }

@@ -590,6 +590,21 @@ describe('propertyHero: apps and billing', () => {
     })
   })
 
+  it("names a change's plans by their names where the event gives them", () => {
+    const change = { previous_plan_name: 'Basic', new_plan_name: 'Pro', previous_plan_id: 'basic', new_plan_id: 'pro' }
+    expect(draw('subscription_changed', change)).toEqual({
+      hero: { type: 'billing', state: 'Changed plan', tone: 'neutral', plan: 'Pro', previous: 'Basic' },
+      keys: ['new_plan_name', 'previous_plan_name'],
+    })
+    expect(draw('subscription_changed', { previous_plan_name: 'Basic', new_plan_name: 'Pro' })?.hero).toEqual({
+      type: 'billing',
+      state: 'Changed plan',
+      tone: 'neutral',
+      plan: 'Pro',
+      previous: 'Basic',
+    })
+  })
+
   // A change is drawn from one plan to another, so the plan left alone has nothing to point at: it stays a row.
   it('leaves the plan left as a row when no plan was taken', () => {
     expect(draw('subscription_changed', { previous_plan_id: 'basic', amount: 19, currency: 'USD' })).toEqual({
@@ -970,12 +985,13 @@ describe('propertyHero: a field sent both ways', () => {
     expect(fit && [...fit.keys].sort()).toEqual(['screenName', 'screen_name'])
   })
 
+  // A failed refund has no plan in its schema, but the billing card reads one wherever an event sends it.
   it('draws a field read outside its schema by its camelCase spelling', () => {
-    const custom = { product_name: 'Leash', productName: 'No-Pull Harness', amount: 69, currency: 'USD' }
-    const fit = propertyHero('purchase', custom, {})
+    const custom = { plan_name: 'Basic', planName: 'Pro', amount: 49, currency: 'USD', reason: 'card_declined' }
+    const fit = propertyHero('refund_failed', custom, {})
 
-    expect(fit?.hero).toMatchObject({ type: 'receipt', item: 'No-Pull Harness' })
-    expect(fit && [...fit.keys].sort()).toEqual(['amount', 'currency', 'productName', 'product_name'])
+    expect(fit?.hero).toMatchObject({ type: 'billing', state: 'Refund failed', plan: 'Pro' })
+    expect(fit && [...fit.keys].sort()).toEqual(['amount', 'currency', 'planName', 'plan_name', 'reason'])
   })
 })
 

@@ -65,6 +65,29 @@ describe('partitionEventProps', () => {
       extraProps: [['playerName', 'tv']],
     })
   })
+
+  it("files how someone signed up or in with their schemas, apart from the customer's own", () => {
+    expect(partitionEventProps('signup', { method: 'google', plan: 'pro' })).toEqual({
+      schemaProps: [['method', 'google']],
+      extraProps: [['plan', 'pro']],
+    })
+    expect(partitionEventProps('signin', { method: 'sso' })).toEqual({
+      schemaProps: [['method', 'sso']],
+      extraProps: [],
+    })
+  })
+
+  it("files what was shared, how and which item with the share's schema", () => {
+    const shared = { contentType: 'article', method: 'whatsapp', itemId: 'post-1', campaign: 'spring' }
+    expect(partitionEventProps('share', shared)).toEqual({
+      schemaProps: [
+        ['contentType', 'article'],
+        ['method', 'whatsapp'],
+        ['itemId', 'post-1'],
+      ],
+      extraProps: [['campaign', 'spring']],
+    })
+  })
 })
 
 describe('resolveInlineProps', () => {
@@ -118,6 +141,99 @@ describe('resolveInlineProps', () => {
         ['build', 'beta'],
       ],
     })
+  })
+
+  it('headlines how someone signed up or in', () => {
+    expect(resolveInlineProps('signup', { method: 'google' }).headline).toBe('google')
+    expect(resolveInlineProps('signin', { method: 'sso' }).headline).toBe('sso')
+  })
+
+  it('headlines what was shared and how', () => {
+    expect(resolveInlineProps('share', { contentType: 'article', method: 'whatsapp' }).headline).toBe(
+      'article via whatsapp',
+    )
+    expect(resolveInlineProps('share', { content_type: 'image' }).headline).toBe('image')
+    expect(resolveInlineProps('share', { method: 'copy_link' }).headline).toBe('via copy_link')
+  })
+
+  // A plan reads by its name, as the billing card names it, and by its id only when the event sends no name. A plan sent
+  // both ways shows once: both fields are the headline's, so the id never follows it as a property of its own.
+  it.each([
+    'subscription_started',
+    'subscription_renewed',
+    'subscription_canceled',
+    'subscription_paused',
+    'subscription_resumed',
+    'subscription_trial_will_end',
+    'trial_started',
+    'trial_converted',
+    'invoice_paid',
+    'invoice_failed',
+    'payment_succeeded',
+    'payment_failed',
+  ])('headlines %s by its plan name, then its plan id', kind => {
+    expect(resolveInlineProps(kind, { planName: 'Pro', planId: 'price_1Nx' })).toEqual({
+      headline: 'Pro',
+      headlinePairs: [
+        ['planName', 'Pro'],
+        ['planId', 'price_1Nx'],
+      ],
+      props: [],
+    })
+    expect(resolveInlineProps(kind, { plan_id: 'price_1Nx' }).headline).toBe('price_1Nx')
+  })
+
+  it('puts the plan name ahead of what else a headline says, and leaves the id out', () => {
+    const canceled = { planName: 'Pro', planId: 'price_1Nx', reason: 'too_expensive' }
+    expect(resolveInlineProps('subscription_canceled', canceled).headline).toMatch(/^Pro \S+ too_expensive$/)
+    const started = { planName: 'Pro', planId: 'price_1Nx', amount: 20, currency: 'USD' }
+    expect(resolveInlineProps('subscription_started', started).headline).toMatch(/^Pro \S+ USD 20$/)
+  })
+
+  it('headlines a converted trial by its plan beside what it paid, as a subscription start', () => {
+    const converted = { planName: 'Pro', planId: 'price_1Nx', amount: 20, currency: 'USD', trialId: 'trial_1Nx' }
+    const result = resolveInlineProps('trial_converted', converted)
+    expect(result.headline).toMatch(/^Pro \S+ USD 20$/)
+    expect(result.headlinePairs).toEqual([
+      ['planName', 'Pro'],
+      ['planId', 'price_1Nx'],
+      ['amount', '20'],
+    ])
+    expect(resolveInlineProps('trial_converted', { amount: 20, currency: 'USD' }).headline).toBe('USD 20')
+  })
+
+  it('headlines a plan change by the names of its plans, the way it reads their ids', () => {
+    const byIds = resolveInlineProps('subscription_changed', { previousPlanId: 'Basic', newPlanId: 'Pro' }).headline
+    const change = { previousPlanName: 'Basic', previousPlanId: 'basic', newPlanName: 'Pro', newPlanId: 'pro' }
+    expect(resolveInlineProps('subscription_changed', change)).toEqual({
+      headline: byIds,
+      headlinePairs: [
+        ['previousPlanName', 'Basic'],
+        ['previousPlanId', 'basic'],
+        ['newPlanName', 'Pro'],
+        ['newPlanId', 'pro'],
+      ],
+      props: [],
+    })
+    expect(byIds).toMatch(/^Basic \S+ Pro$/)
+  })
+
+  // An invoice or a payment names its plan beside its amount, as a subscription's start does.
+  it.each(['invoice_paid', 'payment_succeeded'])('headlines %s by its plan name beside its amount', kind => {
+    const paid = resolveInlineProps(kind, { planName: 'Pro', amount: 20, currency: 'USD', invoiceId: 'in_1Nx' })
+    expect(paid.headline).toMatch(/^Pro \S+ USD 20$/)
+    expect(paid.headlinePairs).toContainEqual(['planName', 'Pro'])
+    expect(paid.props.map(([key]) => key)).not.toContain('planName')
+    expect(resolveInlineProps(kind, { amount: 20, currency: 'USD' }).headline).toBe('USD 20')
+  })
+
+  it.each(['invoice_failed', 'payment_failed'])('headlines %s by its plan name, its amount and why it failed', kind => {
+    const failed = { planName: 'Pro', amount: 20, currency: 'USD', reason: 'card_declined', invoiceId: 'in_1Nx' }
+    const result = resolveInlineProps(kind, failed)
+    expect(result.headline).toMatch(/^Pro \S+ USD 20 \S+ card_declined$/)
+    expect(result.headlinePairs).toContainEqual(['planName', 'Pro'])
+    expect(result.props.map(([key]) => key)).not.toContain('planName')
+    expect(resolveInlineProps(kind, { reason: 'card_declined' }).headline).toBe('card_declined')
   })
 
   it('reads a number sent under the camelCase name', () => {
