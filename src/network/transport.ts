@@ -27,6 +27,7 @@ import {
   jwtAtom,
   REFRESH_KEY,
   readJWT,
+  readStored,
   refreshTokenAtom,
   setSessionTokens,
 } from '@/auth/jwt.atoms'
@@ -101,19 +102,8 @@ if (!apiBaseUrl) {
 
 const store = getDefaultStore()
 
-// Read a token from the Jotai store, falling back to localStorage for the first
-// request before atomWithStorage hydrates. atomWithStorage JSON-serializes values,
-// so the raw localStorage value is e.g. '"abc..."'.
-const readToken = (atomRef: typeof jwtAtom, key: string): string => {
-  const inMemory = store.get(atomRef)
-  if (inMemory) return inMemory
-  try {
-    const raw = localStorage.getItem(key)
-    return raw ? (JSON.parse(raw) as string) : ''
-  } catch {
-    return ''
-  }
-}
+// Storage covers a sign-in in another tab whose storage event hasn't reached this tab yet.
+const readToken = (atomRef: typeof jwtAtom, key: string) => store.get(atomRef) || readStored(key)
 
 const getAccessToken = () => readToken(jwtAtom, JWT_KEY)
 const getRefreshToken = () => readToken(refreshTokenAtom, REFRESH_KEY)
@@ -132,43 +122,63 @@ const accessTokenExpired = (token: string): boolean => {
 // refresh call can't recurse into the refresh logic.
 const refreshClient = createClient(
   AuthService,
-  // Deadline matters most here: the refresh is single-flight, so a stall holds this request and every
-  // authenticated request queued behind it.
+  // Well inside the server's one-minute grace for a repeated token, so asking again after a lost answer lands in it.
+  // A stall holds every authenticated request queued behind the refresh, in every tab.
   createConnectTransport({
     baseUrl: apiBaseUrl,
     interceptors: [protovalidate, reportFaults],
-    defaultTimeoutMs: 60_000,
+    defaultTimeoutMs: 15_000,
   }),
 )
 
-// Single-flight: concurrent requests that all see an expired token share ONE
-// refresh call. Critical for reuse-detection: firing two RefreshSession calls
-// with the same refresh token would trip the server's family revocation and log
-// the user out. The promise is cleared once settled so the next window refreshes.
+// Requests in this tab share one refresh (refreshInTurn takes turns across tabs): the server forgives one repeat of a
+// refresh token, within a minute, and ends the session on any other.
 let refreshInFlight: Promise<string | null> | null = null
 
 const refreshAccessToken = (): Promise<string | null> => {
   if (!refreshInFlight) {
-    refreshInFlight = doRefresh().finally(() => {
+    refreshInFlight = refreshInTurn(getRefreshToken()).finally(() => {
       refreshInFlight = null
     })
   }
   return refreshInFlight
 }
 
+// Tabs share one refresh token, so they take turns. Inside the lock, read storage, not the store: the pair the tab
+// before stored can be there before its storage event reaches this tab.
+const refreshInTurn = (held: string) => {
+  const refresh = async () => takeRefreshedPair(held) ?? doRefresh(readStored(REFRESH_KEY))
+  // Web Locks needs a secure context; without one, refreshes are single-flight within the tab only.
+  return navigator.locks ? navigator.locks.request('pug-refresh', refresh) : refresh()
+}
+
+// Another tab has refreshed, so the token this tab held is spent.
+const takeRefreshedPair = (held: string) => {
+  const refreshToken = readStored(REFRESH_KEY)
+  const accessToken = readStored(JWT_KEY)
+  if (!refreshToken || refreshToken === held || accessTokenExpired(accessToken)) return null
+  setSessionTokens({ accessToken, refreshToken })
+  return accessToken
+}
+
+// After these the server may have rotated the token anyway, and it forgives a repeat only within a minute.
+const MAYBE_ROTATED = [Code.Unknown, Code.Internal, Code.Unavailable, Code.DeadlineExceeded]
+
 // doRefresh is the SOLE authority on session death. It clears the session ONLY
 // when RefreshSession returns Unauthenticated, i.e. the server authoritatively
 // rejected the refresh token (expired / revoked / reused). Every other failure
-// (offline, 5xx during a deploy, timeout) is transient: the refresh token is
-// almost certainly still valid, so we keep the session and return null, letting
-// the caller's request fail normally and retry later. Conflating the two would
-// log active users out on infrastructure noise, the exact failure this whole
-// feature exists to avoid.
-const doRefresh = async (): Promise<string | null> => {
-  const refreshToken = getRefreshToken()
+// (offline, 5xx during a deploy, timeout) is transient, so we keep the session
+// and return null, letting the caller's request fail normally and retry later.
+// Conflating the two would log active users out on infrastructure noise, the
+// exact failure this whole feature exists to avoid.
+const doRefresh = async (refreshToken: string): Promise<string | null> => {
   if (!refreshToken) return null
+  const ask = () => refreshClient.refreshSession({ refreshToken })
   try {
-    const resp = await refreshClient.refreshSession({ refreshToken })
+    const resp = await ask().catch(err => {
+      if (err instanceof ConnectError && MAYBE_ROTATED.includes(err.code)) return ask()
+      throw err
+    })
     setSessionTokens({ accessToken: resp.token, refreshToken: resp.refreshToken })
     return resp.token
   } catch (err) {
