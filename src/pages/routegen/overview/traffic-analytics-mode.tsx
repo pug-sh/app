@@ -114,7 +114,7 @@ const TrafficAnalyticsView = ({
 
   const addFilter = useCallback(
     (property: string, value: string) => {
-      // Id predates the web → traffic rename; renaming it would end the shipped series and restart it
+      // Id predates the rename from web to traffic; renaming it would end the shipped series and restart it
       // at zero with no backfill.
       trackFeature({ featureId: 'overview.web.filter', featureName: 'Filter traffic analytics' })
       setFilters(prev =>

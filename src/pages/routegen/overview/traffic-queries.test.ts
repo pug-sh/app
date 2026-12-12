@@ -33,7 +33,7 @@ describe('resolveNavEvent', () => {
     expect(resolveNavEvent(events(['screen_view'], ['page_view']))?.kind).toBe('page_view')
   })
 
-  // One stray page_view — a retired landing page, a Flutter web build — used to pin a mobile project
+  // One stray page_view (a retired landing page, a Flutter web build) used to pin a mobile project
   // to page_view, scoping every tile to an event it has three of.
   it('lets the busier navigation event win', () => {
     expect(resolveNavEvent(events(['page_view', 3], ['screen_view', 4_000_000]))?.kind).toBe('screen_view')

@@ -26,7 +26,7 @@ import type { TopKState } from './top-k'
 // identities, so a range-wide unique total can't be recovered from them at any price; it would take
 // its own query. A caller that shows an averaged number should name it as one.
 //
-// Total over AggregationType (`satisfies Record<…>`, as GRANULARITY_MAX_RANGE_MS does for
+// Total over AggregationType (`satisfies Record<...>`, as GRANULARITY_MAX_RANGE_MS does for
 // Granularity): a new member without an entry is a compile error rather than a silent 'sum', which
 // is the wrong answer for everything here that isn't already a count.
 export type SeriesCollapse = 'sum' | 'avg' | 'min' | 'max'
