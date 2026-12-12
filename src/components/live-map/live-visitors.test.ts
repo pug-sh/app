@@ -97,7 +97,7 @@ describe('deviceBreakdown', () => {
 })
 
 describe('describeEvent', () => {
-  const sent = (kind: string, custom: Record<string, string>) =>
+  const sent = (kind: string, custom: Record<string, string | number>) =>
     ({ kind, customProperties: custom, autoProperties: {} }) as unknown as ActivityEvent
 
   // The SDKs send camelCase (`productName`), so each name the line looks for is read in that spelling too.
@@ -105,7 +105,7 @@ describe('describeEvent', () => {
     ['a product', 'product_viewed', { productName: 'Leash' }, 'Leash'],
     ['a plan', 'subscription_started', { planName: 'Team' }, 'Team'],
     ['a search', 'search', { searchTerm: 'harness' }, '“harness”'],
-    ['an order total', 'purchase', { orderValue: '42', currencyCode: 'EUR' }, 'EUR 42'],
+    ['an order total', 'purchase', { orderValue: '42', currencyCode: 'EUR' }, '€42.00'],
   ])('reads %s sent in camelCase', (_, kind, custom, detail) => {
     expect(describeEvent(sent(kind, custom)).detail).toBe(detail)
   })
@@ -119,9 +119,23 @@ describe('describeEvent', () => {
       'an order total',
       'purchase',
       { order_value: '7', orderValue: '42', currency_code: 'USD', currencyCode: 'EUR' },
-      'EUR 42',
+      '€42.00',
     ],
   ])('reads %s by its camelCase spelling when both arrive', (_, kind, custom, detail) => {
     expect(describeEvent(sent(kind, custom)).detail).toBe(detail)
+  })
+
+  // The visitor's line sits beside the event's card, which draws its money in the currency's own sign.
+  it.each([
+    ['in its currency', { amount: 1250, currency: 'USD' }, '$1,250.00'],
+    ['beside a currency Intl cannot format', { amount: 1250, currency: 'dollars' }, '1,250 dollars'],
+  ])('writes an amount %s, as its card does', (_, custom, detail) => {
+    expect(describeEvent(sent('purchase', custom)).detail).toBe(detail)
+  })
+
+  // The line reads these keys on any event, where a `value` or a `total` may be no money at all.
+  it('keeps an amount as it was sent when it is not a number, or comes with no currency', () => {
+    expect(describeEvent(sent('purchase', { amount: 'lots', currency: 'USD' })).detail).toBe('lots USD')
+    expect(describeEvent(sent('level_completed', { value: '1.10' })).detail).toBe('1.10')
   })
 })

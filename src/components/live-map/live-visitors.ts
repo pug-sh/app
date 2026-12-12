@@ -2,6 +2,7 @@ import type { JsonObject } from '@bufbuild/protobuf'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { declaredDeviceOf, platformOf } from '@/lib/auto-properties'
 import { resolveAvatarUrl } from '@/lib/avatar-traits'
+import { formatSentMoney } from '@/lib/format'
 import { resolveTraitEmail, resolveTraitName } from '@/lib/identity-traits'
 import { structFirst, structGet } from '@/lib/struct'
 import { tsToDate } from '@/lib/timestamp'
@@ -185,10 +186,7 @@ export const describeEvent = (event: ActivityEvent): { kind: string; detail: str
   if (search) return { kind, detail: `“${search}”` }
 
   const amount = structFirst(custom, AMOUNT_KEYS)
-  if (amount) {
-    const currency = structFirst(custom, CURRENCY_KEYS)
-    return { kind, detail: currency ? `${currency} ${amount}` : amount }
-  }
+  if (amount) return { kind, detail: formatSentMoney(amount, structFirst(custom, CURRENCY_KEYS)) }
 
   const name = structFirst(custom, NAME_KEYS)
   if (name) return { kind, detail: name }
