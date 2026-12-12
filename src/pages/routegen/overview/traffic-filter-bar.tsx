@@ -24,8 +24,10 @@ const watchStuck = (bar: HTMLDivElement) => {
 //
 // Sticks to the top of the page for as long as its parent is on screen, so a caller gives it a parent
 // that holds exactly the panels its filters narrow. z-30 keeps it over the ranked lists' own sticky
-// headers (z-20) as they scroll under it. The -mt-3 takes back the top padding, so unstuck the chips
-// sit where a bare row would, and the line under the row shows only while it's stuck.
+// headers (z-20) as they scroll under it. The negative margins take back its padding and line, so
+// unstuck the chips sit where a bare row would, and the line shows only while it's stuck. The bottom
+// padding is 2px less than the top, so the row's box ends a few pixels above the panel under it, clear
+// of a focused tile's ring. Stuck, its top pixel is off screen, so the chips sit 11px from either edge.
 export const TrafficFilterBar = ({
   filters,
   onRemove,
@@ -40,7 +42,7 @@ export const TrafficFilterBar = ({
   return (
     <div
       ref={watchStuck}
-      className="sticky -top-px z-30 -mx-page-gutter -mt-3 flex flex-wrap items-center gap-2 border-b border-transparent bg-background px-page-gutter py-3 data-stuck:border-border/50 print:static"
+      className="sticky -top-px z-30 -mx-page-gutter -mt-3 -mb-[calc(--spacing(2.5)+1px)] flex flex-wrap items-center gap-2 border-b border-transparent bg-background px-page-gutter pt-3 pb-2.5 data-stuck:border-border/50 print:static"
     >
       <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Filters</span>
       {filterChips(filters).map(({ property, value }) => (
