@@ -1,5 +1,5 @@
 import { defineConfig, mergeConfig } from 'vitest/config'
-import viteConfig from './vite.config'
+import viteConfig from './vite.config.ts'
 
 // Extends the app's vite config rather than restating it, so tests resolve '@/...' through the same
 // alias the app builds with: a second copy would drift the day someone adds one.
