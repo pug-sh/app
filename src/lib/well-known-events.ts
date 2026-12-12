@@ -147,6 +147,7 @@ import {
   WorkspaceSettingsUpdatedPropertiesSchema,
 } from '@/api/genproto/common/events/v1/workspace_events_pb'
 import { resolveKind } from '@/lib/event-aliases'
+import { formatSentMoney } from '@/lib/format'
 import { structGet, structToEntries } from '@/lib/struct'
 
 type Formatter = (props: JsonObject | undefined) => string | null
@@ -161,8 +162,7 @@ const fmtField =
 const fmtAmount: Formatter = p => {
   const v = structGet(p, 'amount')
   if (!v) return null
-  const c = structGet(p, 'currency')
-  return c ? `${c} ${v}` : v
+  return formatSentMoney(v, structGet(p, 'currency'))
 }
 
 const fmtMedia =
@@ -282,8 +282,7 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
     format: p => {
       const pid = structGet(p, 'product_id')
       const price = structGet(p, 'price')
-      const currency = structGet(p, 'currency')
-      const money = price ? (currency ? `${currency} ${price}` : price) : null
+      const money = price ? formatSentMoney(price, structGet(p, 'currency')) : null
       if (!pid && !money) return null
       return [pid, money].filter(Boolean).join(' · ')
     },
@@ -609,8 +608,7 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
     format: p => {
       const pid = structGet(p, 'product_id')
       const price = structGet(p, 'price')
-      const currency = structGet(p, 'currency')
-      const money = price ? (currency ? `${currency} ${price}` : price) : null
+      const money = price ? formatSentMoney(price, structGet(p, 'currency')) : null
       if (!pid && !money) return null
       return [pid, money].filter(Boolean).join(' · ')
     },

@@ -3,6 +3,7 @@ import { protoCamelCase } from '@bufbuild/protobuf/reflect'
 import { declaredDeviceOf, platformOf } from '@/lib/auto-properties'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { resolveKind } from '@/lib/event-aliases'
+import { formatMoney } from '@/lib/format'
 import { structGet, structToEntries } from '@/lib/struct'
 import { withProtoNames } from '@/lib/well-known-events'
 import { type EventFamily, familyOf } from './families'
@@ -284,16 +285,6 @@ const PAYMENT_METHODS = new Map([
 ])
 
 const paymentName = (value: string) => PAYMENT_METHODS.get(value.toLowerCase()) ?? humanize(value)
-
-// A currency Intl can't format (it takes three-letter codes only) is printed beside the number instead.
-const formatMoney = (amount: number, currency: string | undefined) => {
-  if (!currency) return formatNumber(amount)
-  try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount)
-  } catch {
-    return `${formatNumber(amount)} ${currency}`
-  }
-}
 
 // The money in a field, in the event's currency.
 const moneyOf = (r: Reader, key: string) => {

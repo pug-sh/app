@@ -2,6 +2,7 @@ import type { JsonObject } from '@bufbuild/protobuf'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { declaredDeviceOf, platformOf } from '@/lib/auto-properties'
 import { resolveAvatarUrl } from '@/lib/avatar-traits'
+import { formatSentMoney } from '@/lib/format'
 import { resolveTraitEmail, resolveTraitName } from '@/lib/identity-traits'
 import { structFirst, structGet } from '@/lib/struct'
 import { tsToDate } from '@/lib/timestamp'
@@ -184,16 +185,11 @@ export const describeEvent = (event: ActivityEvent): { kind: string; detail: str
   const search = structFirst(custom, SEARCH_KEYS)
   if (search) return { kind, detail: `“${search}”` }
 
-  const amount = structFirst(custom, AMOUNT_KEYS)
-  if (amount) {
-    const currency = structFirst(custom, CURRENCY_KEYS)
-    return { kind, detail: currency ? `${currency} ${amount}` : amount }
-  }
-
+  // What the event is about, then what it cost, as a row's headline reads them: `Travel Water Bottle · $22.00`.
   const name = structFirst(custom, NAME_KEYS)
-  if (name) return { kind, detail: name }
-
-  return { kind, detail: path }
+  const amount = structFirst(custom, AMOUNT_KEYS)
+  const money = amount && formatSentMoney(amount, structFirst(custom, CURRENCY_KEYS))
+  return { kind, detail: [name, money].filter(Boolean).join(' · ') || path }
 }
 
 const formatPagePathOrEmpty = (url: string | undefined) => (url ? formatPagePath(url) : '')

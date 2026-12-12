@@ -187,19 +187,19 @@ describe('resolveInlineProps', () => {
     const canceled = { planName: 'Pro', planId: 'price_1Nx', reason: 'too_expensive' }
     expect(resolveInlineProps('subscription_canceled', canceled).headline).toMatch(/^Pro \S+ too_expensive$/)
     const started = { planName: 'Pro', planId: 'price_1Nx', amount: 20, currency: 'USD' }
-    expect(resolveInlineProps('subscription_started', started).headline).toMatch(/^Pro \S+ USD 20$/)
+    expect(resolveInlineProps('subscription_started', started).headline).toMatch(/^Pro \S+ \$20\.00$/)
   })
 
   it('headlines a converted trial by its plan beside what it paid, as a subscription start', () => {
     const converted = { planName: 'Pro', planId: 'price_1Nx', amount: 20, currency: 'USD', trialId: 'trial_1Nx' }
     const result = resolveInlineProps('trial_converted', converted)
-    expect(result.headline).toMatch(/^Pro \S+ USD 20$/)
+    expect(result.headline).toMatch(/^Pro \S+ \$20\.00$/)
     expect(result.headlinePairs).toEqual([
       ['planName', 'Pro'],
       ['planId', 'price_1Nx'],
       ['amount', '20'],
     ])
-    expect(resolveInlineProps('trial_converted', { amount: 20, currency: 'USD' }).headline).toBe('USD 20')
+    expect(resolveInlineProps('trial_converted', { amount: 20, currency: 'USD' }).headline).toBe('$20.00')
   })
 
   it('headlines a plan change by the names of its plans, the way it reads their ids', () => {
@@ -221,19 +221,31 @@ describe('resolveInlineProps', () => {
   // An invoice or a payment names its plan beside its amount, as a subscription's start does.
   it.each(['invoice_paid', 'payment_succeeded'])('headlines %s by its plan name beside its amount', kind => {
     const paid = resolveInlineProps(kind, { planName: 'Pro', amount: 20, currency: 'USD', invoiceId: 'in_1Nx' })
-    expect(paid.headline).toMatch(/^Pro \S+ USD 20$/)
+    expect(paid.headline).toMatch(/^Pro \S+ \$20\.00$/)
     expect(paid.headlinePairs).toContainEqual(['planName', 'Pro'])
     expect(paid.props.map(([key]) => key)).not.toContain('planName')
-    expect(resolveInlineProps(kind, { amount: 20, currency: 'USD' }).headline).toBe('USD 20')
+    expect(resolveInlineProps(kind, { amount: 20, currency: 'USD' }).headline).toBe('$20.00')
   })
 
   it.each(['invoice_failed', 'payment_failed'])('headlines %s by its plan name, its amount and why it failed', kind => {
     const failed = { planName: 'Pro', amount: 20, currency: 'USD', reason: 'card_declined', invoiceId: 'in_1Nx' }
     const result = resolveInlineProps(kind, failed)
-    expect(result.headline).toMatch(/^Pro \S+ USD 20 \S+ card_declined$/)
+    expect(result.headline).toMatch(/^Pro \S+ \$20\.00 \S+ card_declined$/)
     expect(result.headlinePairs).toContainEqual(['planName', 'Pro'])
     expect(result.props.map(([key]) => key)).not.toContain('planName')
     expect(resolveInlineProps(kind, { reason: 'card_declined' }).headline).toBe('card_declined')
+  })
+
+  // A row's headline sits beside the event's card, which draws its money in the currency's own sign.
+  it('writes an amount in its currency, as the card beside it does', () => {
+    expect(resolveInlineProps('purchase', { amount: 49.99, currency: 'USD' }).headline).toBe('$49.99')
+    expect(resolveInlineProps('cart_viewed', { amount: 1250, currency: 'EUR' }).headline).toBe('€1,250.00')
+  })
+
+  it.each(['add_to_cart', 'remove_from_cart'])('writes the price of %s in its currency, after the product', kind => {
+    expect(resolveInlineProps(kind, { productId: 'prod-1', price: 24, currency: 'USD' }).headline).toBe(
+      'prod-1 · $24.00',
+    )
   })
 
   it('reads a number sent under the camelCase name', () => {
