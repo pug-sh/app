@@ -5,7 +5,7 @@ Dashboard frontend for **Pug** — an analytics + communication platform. Built 
 ## Stack
 
 - React + TypeScript + Vite
-- ConnectRPC (binary protobuf)
+- ConnectRPC (JSON)
 - Jotai (state management)
 - shadcn/ui + Tailwind CSS
 
