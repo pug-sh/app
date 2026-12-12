@@ -4,7 +4,7 @@ import { sentryVitePlugin } from '@sentry/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
-import { preconnectLinks } from './scripts/preconnect-links'
+import { preconnectLinks } from './scripts/preconnect-links.ts'
 
 // Generated from logo.svg rather than committed alongside it, so the artwork has one
 // source. It can't be logo.svg itself: that file's <img> sites sit on app-themed
