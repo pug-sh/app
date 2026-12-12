@@ -185,13 +185,11 @@ export const describeEvent = (event: ActivityEvent): { kind: string; detail: str
   const search = structFirst(custom, SEARCH_KEYS)
   if (search) return { kind, detail: `“${search}”` }
 
-  const amount = structFirst(custom, AMOUNT_KEYS)
-  if (amount) return { kind, detail: formatSentMoney(amount, structFirst(custom, CURRENCY_KEYS)) }
-
+  // What the event is about, then what it cost, as a row's headline reads them: `Travel Water Bottle · $22.00`.
   const name = structFirst(custom, NAME_KEYS)
-  if (name) return { kind, detail: name }
-
-  return { kind, detail: path }
+  const amount = structFirst(custom, AMOUNT_KEYS)
+  const money = amount && formatSentMoney(amount, structFirst(custom, CURRENCY_KEYS))
+  return { kind, detail: [name, money].filter(Boolean).join(' · ') || path }
 }
 
 const formatPagePathOrEmpty = (url: string | undefined) => (url ? formatPagePath(url) : '')

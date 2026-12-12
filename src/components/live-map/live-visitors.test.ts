@@ -138,4 +138,32 @@ describe('describeEvent', () => {
     expect(describeEvent(sent('purchase', { amount: 'lots', currency: 'USD' })).detail).toBe('lots USD')
     expect(describeEvent(sent('level_completed', { value: '1.10' })).detail).toBe('1.10')
   })
+
+  // A name says what the event is about and its amount what it cost, so neither replaces the other.
+  it.each([
+    [
+      'a viewed product',
+      'product_viewed',
+      { productName: 'Travel Water Bottle', price: 22, currency: 'USD' },
+      'Travel Water Bottle · $22.00',
+    ],
+    [
+      'a purchase',
+      'purchase',
+      { productName: 'No-Pull Harness', amount: 69, currency: 'USD' },
+      'No-Pull Harness · $69.00',
+    ],
+    ['a plan', 'subscription_started', { planName: 'Pro', amount: 20, currency: 'USD' }, 'Pro · $20.00'],
+  ])('names %s before its amount', (_, kind, custom, detail) => {
+    expect(describeEvent(sent(kind, custom)).detail).toBe(detail)
+  })
+
+  it('falls back to the page an event happened on when it names nothing and costs nothing', () => {
+    const click = {
+      kind: 'click',
+      customProperties: { text: 'Buy' },
+      autoProperties: { $url: 'https://shop.example/pricing' },
+    }
+    expect(describeEvent(click as unknown as ActivityEvent).detail).toBe('/pricing')
+  })
 })
