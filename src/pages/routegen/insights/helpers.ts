@@ -26,7 +26,7 @@ import type { TopKState } from './top-k'
 // identities, so a range-wide unique total can't be recovered from them at any price; it would take
 // its own query. A caller that shows an averaged number should name it as one.
 //
-// Total over AggregationType (`satisfies Record<…>`, as GRANULARITY_MAX_RANGE_MS does for
+// Total over AggregationType (`satisfies Record<...>`, as GRANULARITY_MAX_RANGE_MS does for
 // Granularity): a new member without an entry is a compile error rather than a silent 'sum', which
 // is the wrong answer for everything here that isn't already a count.
 export type SeriesCollapse = 'sum' | 'avg' | 'min' | 'max'
@@ -150,6 +150,11 @@ export const emptyReadsAsZero = (spec: InsightQuerySpec | undefined) => {
     : (spec?.events ?? []).map(entry => entry.aggregation)
   return aggregations.length > 0 && aggregations.every(aggregation => ZERO_WHEN_EMPTY.has(aggregation))
 }
+
+// The same for one session metric, as a SESSION_STATS answer carries several: its spec sets no single metric, which
+// emptyReadsAsZero would read as a count.
+export const sessionMetricReadsAsZero = (metric: SessionMetric) =>
+  ZERO_WHEN_EMPTY.has(SESSION_METRIC_AGGREGATION[metric])
 
 // A result stays up while the next one loads, so it carries the granularity it was asked for and, where an empty
 // bucket reads as zero, the range its axis is filled out to.

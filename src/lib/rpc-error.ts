@@ -23,6 +23,36 @@ export const errorReason = (err: unknown) => {
   return undefined
 }
 
+// The fields the server's google.rpc.BadRequest detail names, read off the wire like the reason above: field 1 of
+// each field violation (1).
+export const violatedFields = (err: unknown) => {
+  if (!(err instanceof ConnectError)) return []
+  return err.details.flatMap(detail => {
+    if (!('type' in detail) || detail.type !== 'google.rpc.BadRequest') return []
+    try {
+      const fields: string[] = []
+      const reader = new BinaryReader(detail.value)
+      while (reader.pos < reader.len) {
+        const [field, wireType] = reader.tag()
+        if (field !== 1 || wireType !== WireType.LengthDelimited) {
+          reader.skip(wireType, field)
+          continue
+        }
+        const violation = new BinaryReader(reader.bytes())
+        while (violation.pos < violation.len) {
+          const [inner, innerType] = violation.tag()
+          if (inner === 1 && innerType === WireType.LengthDelimited) fields.push(violation.string())
+          else violation.skip(innerType, inner)
+        }
+      }
+      return fields
+    } catch (decodeError) {
+      console.error('Unreadable BadRequest detail', decodeError)
+      return []
+    }
+  })
+}
+
 const extractRPCErrorMessage = (err: ConnectError) => {
   const raw = err.rawMessage || err.message
 

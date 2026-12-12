@@ -29,10 +29,9 @@ import {
   getTrafficStat,
   type NavEvent,
   resolveNavEvent,
-  TRAFFIC_STATS,
   type TrafficStatId,
 } from './traffic-queries'
-import { TrafficStatTile } from './traffic-stat-tile'
+import { TrafficStatStrip } from './traffic-stat-strip'
 import { resolveOverviewDefaultRange } from './url-state'
 
 type Props = GlobalOverrides & {
@@ -114,7 +113,7 @@ const TrafficAnalyticsView = ({
 
   const addFilter = useCallback(
     (property: string, value: string) => {
-      // Id predates the web → traffic rename; renaming it would end the shipped series and restart it
+      // Id predates the rename from web to traffic; renaming it would end the shipped series and restart it
       // at zero with no backfill.
       trackFeature({ featureId: 'overview.web.filter', featureName: 'Filter traffic analytics' })
       setFilters(prev =>
@@ -155,20 +154,14 @@ const TrafficAnalyticsView = ({
 
         <div className="flex flex-col gap-9">
           <section className="flex flex-col gap-3.5">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {TRAFFIC_STATS.map(stat => (
-                <TrafficStatTile
-                  key={stat.id}
-                  statId={stat.id}
-                  nav={nav}
-                  selected={stat.id === selectedStat}
-                  onSelect={onSelectStat}
-                  range={range}
-                  granularity={granularity}
-                  filters={filters}
-                />
-              ))}
-            </div>
+            <TrafficStatStrip
+              nav={nav}
+              selectedStat={selectedStat}
+              onSelectStat={onSelectStat}
+              range={range}
+              granularity={granularity}
+              filters={filters}
+            />
 
             <TrafficChartTile
               statLabel={statLabel}

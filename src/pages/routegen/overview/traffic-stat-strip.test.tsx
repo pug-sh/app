@@ -1,0 +1,387 @@
+import { create } from '@bufbuild/protobuf'
+import { type Timestamp, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { Code, ConnectError } from '@connectrpc/connect'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import {
+  DataPointSchema,
+  Granularity,
+  InsightType,
+  type QueryRequest,
+  SessionMetric,
+  SessionMetricStatsSchema,
+  TrendSeriesSchema,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { TimeRange } from '@/components/date-range-picker'
+import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
+import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { errorFromBody, refusedOn } from '@/test/rpc-errors'
+import refusal from './__fixtures__/session-stats-unknown-type.json'
+import { buildTrafficStatQuery, type TrafficStatId } from './traffic-queries'
+
+const { query } = vi.hoisted(() => ({ query: vi.fn() }))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { insightsRPCAtom: atom({ query }) }
+})
+
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return { ...actual, projectHeaderAtom: atom({ 'x-project-id': 'p1' }), activeProjectTimezoneAtom: atom('UTC') }
+})
+
+// happy-dom reports the container as 0x0, and an unsized chart renders nothing at all.
+vi.mock('@/components/charts/chart-parent-size', () => ({
+  ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
+    children({ width: 200, height: 40 }),
+}))
+
+const { TrafficStatStrip } = await import('./traffic-stat-strip')
+
+afterEach(() => vi.useRealTimers())
+
+const at = (month: number, d: number, hour = 0, minute = 0, year = 2026) =>
+  new Date(Date.UTC(year, month - 1, d, hour, minute))
+const day = (d: number) => at(7, d)
+
+const points = (entries: [number, number][]) =>
+  entries.map(([d, value]) => create(DataPointSchema, { time: timestampFromDate(day(d)), value }))
+
+const entry = (metric: SessionMetric, total: number, prior: number, pts: [number, number][] = []) =>
+  create(SessionMetricStatsSchema, { metric, total, comparisonTotal: prior, points: points(pts) })
+const sessionStats = (...metrics: ReturnType<typeof entry>[]) => ({
+  result: { case: 'sessionStats', value: { metrics } },
+})
+const segmentation = (total: number) => ({ result: { case: 'segmentation', value: { total } } })
+const trends = () => ({ result: { case: 'trends', value: { series: [create(TrendSeriesSchema)] } } })
+
+// Captured from a server that predates SESSION_STATS.
+const olderServerRefusal = () => errorFromBody(refusal)
+
+// SESSION_STATS gets `stats`. Every other question, the event tiles' and any a session tile asks on its own, gets
+// `perTile`, with an empty trend.
+const serve = ({
+  stats,
+  perTile = () => segmentation(0),
+}: {
+  stats: (req: QueryRequest) => unknown
+  perTile?: (req: QueryRequest) => unknown
+}) =>
+  query.mockImplementation(async (req: QueryRequest) => {
+    if (req.spec?.insightType === InsightType.SESSION_STATS) return stats(req)
+    if (req.spec?.insightType === InsightType.TRENDS) return trends()
+    return perTile(req)
+  })
+
+const sent = () => query.mock.calls.map(([req]) => req as QueryRequest)
+const statsRequests = () => sent().filter(req => req.spec?.insightType === InsightType.SESSION_STATS)
+// A session tile asking its own questions, as it did before SESSION_STATS.
+const perTileSessionRequests = () =>
+  sent().filter(req => req.spec?.session && req.spec.insightType !== InsightType.SESSION_STATS)
+
+const period = (range: { from?: Timestamp; to?: Timestamp } | undefined) => ({
+  from: range?.from && timestampDate(range.from),
+  to: range?.to && timestampDate(range.to),
+})
+
+// A new store by default, as a page load has one: the fallback to per-tile questions lasts as long as its store.
+const mount = ({
+  range = { from: day(1), to: day(4) } as TimeRange,
+  granularity = Granularity.DAY,
+  filters = [] as ActiveFilter[],
+  onSelectStat = (_: TrafficStatId) => {},
+  store = createStore(),
+} = {}) => {
+  const strip = (shown: TimeRange) => (
+    <Provider store={store}>
+      <TrafficStatStrip
+        nav={{ kind: 'page_view', name: 'page_view' }}
+        selectedStat="users"
+        onSelectStat={onSelectStat}
+        range={shown}
+        granularity={granularity}
+        filters={filters}
+      />
+    </Provider>
+  )
+  const view = render(strip(range))
+  return { ...view, showRange: (shown: TimeRange) => view.rerender(strip(shown)) }
+}
+
+// The label's parent is the tile, whether it drew its figures or failed.
+const tile = (label: string) => screen.getByText(label).parentElement as HTMLElement
+const sparklineOf = (label: string) => tile(label).querySelector('svg[role="img"]') as SVGSVGElement | null
+
+const SESSION_LABELS = ['Sessions', 'Pages / session', 'Bounce rate', 'Visit duration']
+
+const last12Months = () => {
+  const preset = TIME_RANGE_PRESETS.find(candidate => candidate.label === 'Last 12 months')
+  if (!preset) throw new Error('no Last 12 months preset')
+  return preset.resolve()
+}
+
+describe('TrafficStatStrip on a server that knows SESSION_STATS', () => {
+  it('draws the four session tiles from one request', async () => {
+    serve({
+      stats: () =>
+        sessionStats(
+          entry(SessionMetric.SESSIONS, 12, 10, [
+            [1, 5],
+            [3, 7],
+          ]),
+          entry(SessionMetric.AVG_EVENTS_PER_SESSION, 2.5, 2, [
+            [1, 2],
+            [3, 3],
+          ]),
+          entry(SessionMetric.BOUNCE_RATE, 40, 50, [
+            [1, 30],
+            [3, 50],
+          ]),
+          entry(SessionMetric.AVG_DURATION, 90, 60, [
+            [1, 60],
+            [3, 120],
+          ]),
+        ),
+    })
+    mount()
+
+    for (const [label, value, delta] of [
+      ['Sessions', '12', '20.0%'],
+      ['Pages / session', '2.5', '25.0%'],
+      ['Bounce rate', '40.0%', '20.0%'],
+      ['Visit duration', '1m 30s', '50.0%'],
+    ]) {
+      await waitFor(() => expect(within(tile(label)).getByText(delta)).toBeTruthy())
+      expect(within(tile(label)).getByText(value)).toBeTruthy()
+      await waitFor(() => expect(sparklineOf(label)).toBeTruthy())
+    }
+    expect(statsRequests()).toHaveLength(1)
+    expect(perTileSessionRequests()).toHaveLength(0)
+  })
+
+  it('asks for the aligned window and the period before it', async () => {
+    serve({ stats: () => sessionStats() })
+    mount({ range: { from: at(7, 1, 12), to: at(7, 4, 12) } })
+
+    await waitFor(() => expect(statsRequests()).toHaveLength(1))
+    const [request] = statsRequests()
+    expect(request.granularity).toBe(Granularity.DAY)
+    expect(period(request.timeRange)).toEqual({ from: day(1), to: at(7, 4, 12) })
+    expect(period(request.comparisonTimeRange)).toEqual({ from: at(6, 27, 12), to: day(1) })
+  })
+
+  it('compares today so far with the same hours of yesterday', async () => {
+    serve({ stats: () => sessionStats() })
+    mount({ range: { from: day(10), to: at(7, 10, 9, 17) }, granularity: Granularity.HOUR })
+
+    await waitFor(() => expect(statsRequests()).toHaveLength(1))
+    expect(period(statsRequests()[0].comparisonTimeRange)).toEqual({ from: day(9), to: at(7, 9, 9, 17) })
+  })
+
+  // An average over a day with no session has no value, and a count of none is zero.
+  it("leaves an average's empty days out of its sparkline, and draws a count's as zero", async () => {
+    serve({
+      stats: () =>
+        sessionStats(
+          entry(SessionMetric.SESSIONS, 12, 10, [
+            [1, 5],
+            [3, 7],
+          ]),
+          entry(SessionMetric.AVG_DURATION, 56, 50, [
+            [1, 52],
+            [3, 61],
+          ]),
+        ),
+    })
+    mount()
+
+    await waitFor(() => expect(sparklineOf('Sessions')).toBeTruthy())
+    fireEvent.pointerMove(sparklineOf('Sessions') as SVGSVGElement, { clientX: 100 })
+    expect(within(tile('Sessions')).getByText(/^Jul\s2$/)).toBeTruthy()
+    expect(within(tile('Sessions')).getByText('0')).toBeTruthy()
+
+    await waitFor(() => expect(sparklineOf('Visit duration')).toBeTruthy())
+    fireEvent.pointerMove(sparklineOf('Visit duration') as SVGSVGElement, { clientX: 100 })
+    expect(within(tile('Visit duration')).getByText(/^Jul\s[13]$/)).toBeTruthy()
+  })
+
+  it('narrows the request with the filters, as a tile of its own would', async () => {
+    const filters = [createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, 'IN')]
+    serve({ stats: () => sessionStats() })
+    mount({ filters })
+
+    await waitFor(() => expect(statsRequests()).toHaveLength(1))
+    const own = buildTrafficStatQuery('page_view', 'sessions', InsightType.SEGMENTATION, filters).spec
+    expect(statsRequests()[0].spec?.filterGroups).toEqual(own?.filterGroups)
+    expect(statsRequests()[0].spec?.filterGroups[0].filters[0].property).toBe('$country')
+  })
+
+  // As a tile of its own does: the delta waits for the new range's answer, while the last figure stays up.
+  it('holds the deltas back while a new range loads', async () => {
+    let land = (_: unknown) => {}
+    serve({
+      stats: req =>
+        period(req.timeRange).from?.getTime() === day(1).getTime()
+          ? sessionStats(entry(SessionMetric.SESSIONS, 12, 10))
+          : new Promise(resolve => {
+              land = resolve
+            }),
+    })
+    const view = mount()
+    await waitFor(() => expect(within(tile('Sessions')).getByText('20.0%')).toBeTruthy())
+
+    view.showRange({ from: day(10), to: day(13) })
+    await waitFor(() => expect(statsRequests()).toHaveLength(2))
+    expect(within(tile('Sessions')).queryByText('20.0%')).toBeNull()
+    expect(within(tile('Sessions')).getByText('12')).toBeTruthy()
+
+    await act(async () => land(sessionStats(entry(SessionMetric.SESSIONS, 30, 20))))
+    await waitFor(() => expect(within(tile('Sessions')).getByText('50.0%')).toBeTruthy())
+    expect(within(tile('Sessions')).getByText('30')).toBeTruthy()
+  })
+
+  it('selects the stat a session tile shows', async () => {
+    const onSelectStat = vi.fn()
+    serve({ stats: () => sessionStats(entry(SessionMetric.BOUNCE_RATE, 40, 50)) })
+    mount({ onSelectStat })
+
+    await waitFor(() => expect(within(tile('Bounce rate')).getByText('40.0%')).toBeTruthy())
+    fireEvent.click(tile('Bounce rate'))
+    expect(onSelectStat).toHaveBeenCalledWith('bounceRate')
+  })
+
+  it('asks in one request for Last 12 months by day, whose prior period the server accepts', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(at(7, 20, 10))
+    serve({ stats: () => sessionStats() })
+    mount({ range: last12Months(), granularity: Granularity.DAY })
+
+    await waitFor(() => expect(statsRequests()).toHaveLength(1))
+    expect(perTileSessionRequests()).toHaveLength(0)
+  })
+
+  // Not a limit of ours: the server refuses a prior period starting more than 370 days before the window
+  // (comparison_within_a_year). By month this window starts on the 1st and runs 384 days, and so does its prior period.
+  it('asks per tile for Last 12 months by month, whose prior period the server would refuse', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(at(7, 20, 10))
+    serve({ stats: () => sessionStats(), perTile: req => segmentation(req.spec?.session ? 12 : 3) })
+    mount({ range: last12Months(), granularity: Granularity.MONTH })
+
+    await waitFor(() => expect(within(tile('Sessions')).getByText('12')).toBeTruthy())
+    expect(statsRequests()).toHaveLength(0)
+  })
+})
+
+describe('TrafficStatStrip on a server that predates SESSION_STATS', () => {
+  it('asks per tile instead, until the page loads again', async () => {
+    serve({
+      stats: () => Promise.reject(olderServerRefusal()),
+      perTile: req => segmentation(req.spec?.session ? 12 : 3),
+    })
+    const store = createStore()
+    const view = mount({ store })
+
+    await waitFor(() => expect(within(tile('Sessions')).getByText('12')).toBeTruthy())
+    expect(screen.queryByText('Failed to load')).toBeNull()
+    expect(statsRequests()).toHaveLength(1)
+
+    view.showRange({ from: day(2), to: day(5) })
+    await waitFor(() =>
+      expect(perTileSessionRequests().some(req => period(req.timeRange).from?.getTime() === day(2).getTime())).toBe(
+        true,
+      ),
+    )
+    expect(statsRequests()).toHaveLength(1)
+
+    // Leaving Overview's traffic view and coming back, in the same page load.
+    view.unmount()
+    const again = mount({ store })
+    await waitFor(() => expect(within(tile('Sessions')).getByText('12')).toBeTruthy())
+    expect(statsRequests()).toHaveLength(1)
+
+    again.unmount()
+    mount()
+    await waitFor(() => expect(statsRequests()).toHaveLength(2))
+  })
+})
+
+// The tiles before SESSION_STATS are the reference: an older server gets the same expectations through them.
+describe.each([
+  ['knows SESSION_STATS', false],
+  ['predates SESSION_STATS', true],
+])('an empty period on a server that %s', (_, older) => {
+  const serveTotals = (sessions: [number, number], duration: [number, number]) => {
+    const totals: Partial<Record<SessionMetric, [number, number]>> = {
+      [SessionMetric.SESSIONS]: sessions,
+      [SessionMetric.AVG_DURATION]: duration,
+    }
+    if (!older) {
+      serve({
+        stats: () =>
+          sessionStats(
+            ...Object.entries(totals).map(([metric, [current, prior]]) => entry(Number(metric), current, prior)),
+          ),
+      })
+      return
+    }
+    serve({
+      stats: () => Promise.reject(olderServerRefusal()),
+      perTile: req => {
+        const pair = totals[req.spec?.session?.metric ?? SessionMetric.UNSPECIFIED]
+        if (!pair) return segmentation(0)
+        return segmentation(period(req.timeRange).from?.getTime() === day(1).getTime() ? pair[0] : pair[1])
+      },
+    })
+  }
+
+  it('reads a window with no sessions as zero, down on the prior period', async () => {
+    serveTotals([0, 40], [0, 60])
+    mount()
+
+    await waitFor(() => expect(within(tile('Sessions')).getByText('100.0%')).toBeTruthy())
+    expect(within(tile('Sessions')).getByText('0')).toBeTruthy()
+    await waitFor(() => expect(within(tile('Visit duration')).getByText('100.0%')).toBeTruthy())
+    expect(within(tile('Visit duration')).getByText('0s')).toBeTruthy()
+  })
+
+  it('draws no change against a prior period with no sessions', async () => {
+    serveTotals([40, 0], [60, 0])
+    mount()
+
+    await waitFor(() => expect(within(tile('Sessions')).getByText('40')).toBeTruthy())
+    await waitFor(() => expect(within(tile('Visit duration')).getByText('1m')).toBeTruthy())
+    expect(within(tile('Sessions')).queryByText(/%$/)).toBeNull()
+    expect(within(tile('Visit duration')).queryByText(/%$/)).toBeNull()
+  })
+})
+
+describe('TrafficStatStrip when SESSION_STATS fails', () => {
+  it.each([
+    ['refuses another part of the request', () => refusedOn(Code.InvalidArgument, 'comparison_time_range')],
+    ['is unavailable', () => new ConnectError('HTTP 503', Code.Unavailable)],
+  ])('says so on the four tiles when the server %s, and one Retry asks once', async (_, failure) => {
+    // useDebouncedQuery logs every failed query.
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    let failing = true
+    serve({
+      stats: () => (failing ? Promise.reject(failure()) : sessionStats(entry(SessionMetric.SESSIONS, 12, 10))),
+    })
+    mount()
+
+    await waitFor(() => expect(screen.getAllByText('Failed to load')).toHaveLength(4))
+    for (const label of SESSION_LABELS) expect(within(tile(label)).getByText('Failed to load')).toBeTruthy()
+    expect(perTileSessionRequests()).toHaveLength(0)
+
+    failing = false
+    fireEvent.click(within(tile('Sessions')).getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(within(tile('Sessions')).getByText('12')).toBeTruthy())
+    expect(statsRequests()).toHaveLength(2)
+  })
+})
