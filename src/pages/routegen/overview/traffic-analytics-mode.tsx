@@ -148,58 +148,72 @@ const TrafficAnalyticsView = ({
 
   return (
     <div className="flex flex-col gap-9">
-      <section className="flex flex-col gap-3.5">
+      {/* The filter bar sticks while this parent is on screen, so it holds the panels the filters narrow
+          and ends before the crawler section, which they don't. */}
+      <div className="flex flex-col gap-3.5">
         <TrafficFilterBar filters={filters} onRemove={removeFilter} onClear={clearFilters} />
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {TRAFFIC_STATS.map(stat => (
-            <TrafficStatTile
-              key={stat.id}
-              statId={stat.id}
-              nav={nav}
-              selected={stat.id === selectedStat}
-              onSelect={onSelectStat}
+        <div className="flex flex-col gap-9">
+          <section className="flex flex-col gap-3.5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+              {TRAFFIC_STATS.map(stat => (
+                <TrafficStatTile
+                  key={stat.id}
+                  statId={stat.id}
+                  nav={nav}
+                  selected={stat.id === selectedStat}
+                  onSelect={onSelectStat}
+                  range={range}
+                  granularity={granularity}
+                  filters={filters}
+                />
+              ))}
+            </div>
+
+            <TrafficChartTile
+              statLabel={statLabel}
+              navName={nav.name}
+              query={chartQuery}
               range={range}
               granularity={granularity}
-              filters={filters}
+              queryKeyPrefix={`overview-traffic-chart-${selectedStat}`}
             />
-          ))}
-        </div>
+          </section>
 
-        <TrafficChartTile
-          statLabel={statLabel}
-          navName={nav.name}
-          query={chartQuery}
-          range={range}
-          granularity={granularity}
-          queryKeyPrefix={`overview-traffic-chart-${selectedStat}`}
-        />
-      </section>
-
-      <section className="flex flex-col gap-4">
-        <OverviewSectionHeader title="Breakdowns" description="Click any value to filter the whole view." />
-        <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-          <TrafficBreakdownPanel
-            config={panels.destinations}
-            queryKeyPrefix="overview-traffic-destinations"
-            {...panelProps}
-          />
-          <TrafficBreakdownPanel config={panels.sources} queryKeyPrefix="overview-traffic-sources" {...panelProps} />
-          <TrafficMapPanel footer={panels.mapFooter} queryKeyPrefix="overview-traffic-map" {...panelProps} />
-          <TrafficBreakdownPanel
-            config={panels.locations}
-            queryKeyPrefix="overview-traffic-locations"
-            {...panelProps}
-          />
-          <TrafficBreakdownPanel config={panels.devices} queryKeyPrefix="overview-traffic-devices" {...panelProps} />
-          <TrafficBreakdownPanel
-            config={panels.events}
-            queryKeyPrefix="overview-traffic-events"
-            onEventClick={openEventInInsights}
-            {...panelProps}
-          />
+          <section className="flex flex-col gap-4">
+            <OverviewSectionHeader title="Breakdowns" description="Click any value to filter the whole view." />
+            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+              <TrafficBreakdownPanel
+                config={panels.destinations}
+                queryKeyPrefix="overview-traffic-destinations"
+                {...panelProps}
+              />
+              <TrafficBreakdownPanel
+                config={panels.sources}
+                queryKeyPrefix="overview-traffic-sources"
+                {...panelProps}
+              />
+              <TrafficMapPanel footer={panels.mapFooter} queryKeyPrefix="overview-traffic-map" {...panelProps} />
+              <TrafficBreakdownPanel
+                config={panels.locations}
+                queryKeyPrefix="overview-traffic-locations"
+                {...panelProps}
+              />
+              <TrafficBreakdownPanel
+                config={panels.devices}
+                queryKeyPrefix="overview-traffic-devices"
+                {...panelProps}
+              />
+              <TrafficBreakdownPanel
+                config={panels.events}
+                queryKeyPrefix="overview-traffic-events"
+                onEventClick={openEventInInsights}
+                {...panelProps}
+              />
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
 
       {crawlers}
     </div>
