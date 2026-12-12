@@ -151,6 +151,20 @@ export const buildTrafficStatQuery = (
     ...filterGroupFields(filters),
   })
 
+// The session stats' metrics, in tile order.
+const SESSION_STAT_METRICS = TRAFFIC_STATS.flatMap(stat =>
+  stat.measure.source === 'session' ? [stat.measure.metric] : [],
+)
+
+// One SESSION_STATS query answers every session tile: its total, the prior period's and its points.
+export const buildSessionStatsQuery = (navEvent: string, filters: readonly ActiveFilter[] = []) =>
+  trafficQuery({
+    insightType: InsightType.SESSION_STATS,
+    // A copy: create() keeps the array it's given, so every request would share this one.
+    session: create(SessionQuerySchema, { scope: navScope(navEvent), metrics: [...SESSION_STAT_METRICS] }),
+    ...filterGroupFields(filters),
+  })
+
 // --- Breakdown panel queries -------------------------------------------------
 
 const DEFAULT_BREAKDOWN_LIMIT = 50

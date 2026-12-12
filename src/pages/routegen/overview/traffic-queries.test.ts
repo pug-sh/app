@@ -13,6 +13,7 @@ import {
   buildCountryMapQuery,
   buildEventKindTopKQuery,
   buildSessionBreakdownQuery,
+  buildSessionStatsQuery,
   buildTopKBreakdownQuery,
   buildTrafficStatQuery,
   formatTrafficStatValue,
@@ -88,6 +89,30 @@ describe('buildTrafficStatQuery', () => {
 
     const session = buildTrafficStatQuery('screen_view', 'bounceRate', InsightType.SEGMENTATION).spec!
     expect(session.session?.scope?.kind).toBe('screen_view')
+  })
+})
+
+describe('buildSessionStatsQuery', () => {
+  it('asks for every session stat in one spec, in tile order, scoped to the navigation event', () => {
+    const spec = buildSessionStatsQuery('page_view').spec!
+    expect(spec.insightType).toBe(InsightType.SESSION_STATS)
+    expect(spec.session?.scope?.kind).toBe('page_view')
+    expect(spec.session?.metrics).toEqual([
+      SessionMetric.SESSIONS,
+      SessionMetric.AVG_EVENTS_PER_SESSION,
+      SessionMetric.BOUNCE_RATE,
+      SessionMetric.AVG_DURATION,
+    ])
+    expect(spec.events).toHaveLength(0)
+  })
+
+  // The server refuses a SESSION_STATS spec that also sets the single metric.
+  it('leaves the single metric unset', () => {
+    expect(buildSessionStatsQuery('page_view').spec?.session?.metric).toBe(SessionMetric.UNSPECIFIED)
+  })
+
+  it('scopes to screen_view for a mobile project', () => {
+    expect(buildSessionStatsQuery('screen_view').spec?.session?.scope?.kind).toBe('screen_view')
   })
 })
 
@@ -167,8 +192,13 @@ describe('cross-filters reach every query', () => {
     expect(groupOf(buildCountryMapQuery('page_view', filters))?.[0].filters[0].property).toBe('$country')
   })
 
+  it('the session stats query carries them', () => {
+    expect(groupOf(buildSessionStatsQuery('page_view', filters))?.[0].filters[0].property).toBe('$country')
+  })
+
   it('no filters means no groups, not an empty group', () => {
     expect(groupOf(buildTrafficStatQuery('page_view', 'users', InsightType.SEGMENTATION))).toHaveLength(0)
+    expect(groupOf(buildSessionStatsQuery('page_view'))).toHaveLength(0)
   })
 })
 
@@ -194,6 +224,10 @@ describe('cookieless visitors reach every query', () => {
 
   it('the country map includes them', () => {
     expect(included(buildCountryMapQuery('page_view'))).toBe(true)
+  })
+
+  it('the session stats query includes them', () => {
+    expect(included(buildSessionStatsQuery('page_view'))).toBe(true)
   })
 })
 

@@ -18,6 +18,10 @@ const storedOverviewModeAtom = atomWithStorage('pug:overviewMode', 'traffic', un
   getOnInit: true,
 })
 
+// Set once the server refuses SESSION_STATS, as one that predates it does. The stat tiles then ask per stat, as they
+// did before it, until the page loads again.
+export const sessionStatsRefusedAtom = atom(false)
+
 const isOverviewMode = (value: string): value is OverviewMode => value === 'traffic' || value === 'product'
 
 // Ids predate the rename from web to traffic; renaming one would end the shipped series and restart it at
