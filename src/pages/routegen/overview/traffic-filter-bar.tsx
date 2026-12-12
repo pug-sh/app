@@ -3,6 +3,21 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { propertyValueLabel } from '@/lib/property-values'
 import { filterChips, filterPropertyLabel } from './traffic-filters'
 
+// Marks the bar data-stuck while it's stuck, which draws the line under it. It sticks a pixel above the
+// top (-top-px), so stuck, it isn't wholly on screen. The observer reports each time the bar stops or
+// starts being wholly on screen, and the bar is stuck when what's cut off is its top edge.
+const watchStuck = (bar: HTMLDivElement) => {
+  const observer = new IntersectionObserver(
+    entries => {
+      const entry = entries.at(-1)
+      if (entry) bar.toggleAttribute('data-stuck', entry.intersectionRect.top > entry.boundingClientRect.top)
+    },
+    { threshold: 1 },
+  )
+  observer.observe(bar)
+  return () => observer.disconnect()
+}
+
 // Active cross-filters, shown as removable chips (one per selected value, so a multi-value IN filter
 // expands to several). Clicking a chip clears that value; "Clear all" resets the view. Renders
 // nothing when unfiltered.
@@ -10,7 +25,7 @@ import { filterChips, filterPropertyLabel } from './traffic-filters'
 // Sticks to the top of the page for as long as its parent is on screen, so a caller gives it a parent
 // that holds exactly the panels its filters narrow. z-30 keeps it over the ranked lists' own sticky
 // headers (z-20) as they scroll under it. The -mt-3 takes back the top padding, so unstuck the chips
-// sit where a bare row would.
+// sit where a bare row would, and the line under the row shows only while it's stuck.
 export const TrafficFilterBar = ({
   filters,
   onRemove,
@@ -23,7 +38,10 @@ export const TrafficFilterBar = ({
   if (filters.length === 0) return null
 
   return (
-    <div className="sticky top-0 z-30 -mx-page-gutter -mt-3 flex flex-wrap items-center gap-2 border-b border-border/50 bg-background px-page-gutter py-3 print:static">
+    <div
+      ref={watchStuck}
+      className="sticky -top-px z-30 -mx-page-gutter -mt-3 flex flex-wrap items-center gap-2 border-b border-transparent bg-background px-page-gutter py-3 data-stuck:border-border/50 print:static"
+    >
       <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Filters</span>
       {filterChips(filters).map(({ property, value }) => (
         <button
