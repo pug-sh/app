@@ -172,6 +172,8 @@ export type Event = Message<"sdk.events.v1.Event"> & {
   eventId: string;
 
   /**
+   * Every pug SDK sets $lib and $sdkVersion here; see docs/architecture/ingestion.md.
+   *
    * @generated from field: map<string, common.v1.PropertyValue> auto_properties = 2;
    */
   autoProperties: { [key: string]: PropertyValue };
