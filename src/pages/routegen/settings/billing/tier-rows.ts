@@ -14,17 +14,18 @@ const boundLabel = (n: bigint) => {
 
 // Numbered in the server's order, the tier meters' keys (t1, t2, …), so Tier k is always the provider's
 // tk meter, the line to reconcile an invoice against. A tier the allowance covers (from_events reaching
-// up_to_events) holds nothing, so its row is dropped and the rest keep their numbers — unless it holds
+// up_to_events) holds nothing, so its row is dropped and the rest keep their numbers, unless it holds
 // events anyway, which the billing pass keeps when an allowance is raised mid-period. Those are billed,
 // so the row stays, under the tier's own bounds (the previous tier's upper one, or 0), since from_events
 // would print it backwards. An absent bound is the unbounded last tier, never a 0.
 export const tierRows = (tiers: TierUsage[]) =>
   tiers.flatMap((t, i) => {
-    if (t.upToEvents === undefined) return [{ tier: i + 1, range: `${boundLabel(t.fromEvents)}+`, events: t.events }]
+    const row = { tier: i + 1, events: t.events, amountCents: t.amountCents }
+    if (t.upToEvents === undefined) return [{ ...row, range: `${boundLabel(t.fromEvents)}+` }]
     let from = t.fromEvents
     if (from >= t.upToEvents) {
       if (t.events === 0n) return []
       from = i === 0 ? 0n : (tiers[i - 1].upToEvents ?? 0n)
     }
-    return [{ tier: i + 1, range: `${boundLabel(from)} – ${boundLabel(t.upToEvents)}`, events: t.events }]
+    return [{ ...row, range: `${boundLabel(from)} – ${boundLabel(t.upToEvents)}` }]
   })

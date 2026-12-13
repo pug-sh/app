@@ -500,6 +500,54 @@ describe('billed usage', () => {
     expect(total && within(total).getByText('249,912,345')).toBeTruthy()
   })
 
+  const priced = (extra: StatusFields = {}) =>
+    subscribed({
+      tierUsage: [
+        create(TierUsageSchema, {
+          fromEvents: 100_000n,
+          upToEvents: 2_000_000n,
+          events: 1_234_567n,
+          amountCents: 135_802n,
+        }),
+        create(TierUsageSchema, { fromEvents: 2_000_000n, events: 0n, amountCents: 0n }),
+      ],
+      fixedFeeCents: 900n,
+      currentPeriodAmountCents: 136_702n,
+      ...extra,
+    })
+
+  it('prices the period so far, tier by tier', async () => {
+    getBillingStatus.mockResolvedValue(priced())
+    renderPage()
+
+    const table = await screen.findByRole('table')
+    const row = (label: string) => within(table).getByText(label).closest('tr') as HTMLElement
+    expect(within(row('100K – 2M')).getByText('$1,358.02')).toBeTruthy()
+    expect(within(row('2M+')).getByText('$0.00')).toBeTruthy()
+    expect(within(row('Fixed fee')).getByText('$9.00')).toBeTruthy()
+    expect(within(row('Total')).getByText('$1,367.02')).toBeTruthy()
+    expect(screen.getByText('so far, before tax').parentElement?.textContent).toBe('$1,367.02so far, before tax')
+  })
+
+  // Nothing is stated past a period's end, so its figure is no longer running.
+  it('drops "so far" from an ended period', async () => {
+    getBillingStatus.mockResolvedValue(
+      priced({ currentPeriodEnd: timestampFromDate(new Date(Date.now() - 2 * DAY_MS)) }),
+    )
+    renderPage()
+    expect((await screen.findByText('before tax')).parentElement?.textContent).toBe('$1,367.02before tax')
+  })
+
+  // Absent is a subscription the server holds no rates for, so a $0 would state a bill it never claimed.
+  it('keeps to counts when the server sent no amount', async () => {
+    getBillingStatus.mockResolvedValue(subscribed({ tierUsage: statedTiers }))
+    renderPage()
+    const table = await screen.findByRole('table')
+    expect(within(table).queryByText('Amount')).toBeNull()
+    expect(screen.queryByText('Fixed fee')).toBeNull()
+    expect(screen.queryByText(/\$/)).toBeNull()
+  })
+
   // Until the period's first statement nothing has been reported, which is not a tier at 0.
   it('says nothing has been reported yet rather than drawing zeros', async () => {
     getBillingStatus.mockResolvedValue(subscribed({ tierUsage: [] }))
