@@ -174,4 +174,16 @@ describe('AnnotationLayer', () => {
     expect(screen.getByText(/Former member/)).toBeTruthy()
     expect(screen.getByText('usually at most 3 from this setup in a half hour')).toBeTruthy()
   })
+
+  // The card opens the moment the pointer reaches a marker and slides up over the 14 px rail, so for its first
+  // frames its arrow covers the marker: a card that took the pointer would swallow a quick click there.
+  it('keeps the hover card from taking a click meant for the marker', async () => {
+    renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-02T11:00:00Z')])
+
+    fireEvent.mouseEnter(await screen.findByRole('button', { name: /^1 note/ }))
+
+    const card = (await screen.findByText('Launch')).closest('[data-slot="tooltip-content"]')
+    expect(card).toBeTruthy()
+    expect(card?.classList.contains('pointer-events-none')).toBe(true)
+  })
 })

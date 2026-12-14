@@ -158,7 +158,10 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
           const notes = payload === undefined ? undefined : buckets.get(payload)
           if (!notes) return null
           return (
-            <TooltipContent side="top" className="flex-col items-start gap-2" {...ISOLATED}>
+            // Takes no pointer, like the chart's own hover cards. It opens the moment the pointer reaches a
+            // marker and slides up over the rail, so for its first frames its arrow covers the marker, where a
+            // quick click would otherwise land. With no pointer it needs no ISOLATED either.
+            <TooltipContent side="top" className="pointer-events-none flex-col items-start gap-2">
               {notes.map(note => (
                 <div key={note.id} className="flex flex-col gap-0.5">
                   <NoteBody note={note} formatTime={formatTime} />
