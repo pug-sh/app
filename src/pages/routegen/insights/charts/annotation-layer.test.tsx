@@ -1,0 +1,183 @@
+import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  type Annotation,
+  AnnotationSchema,
+  BurstDetailsSchema,
+  ListResponseSchema,
+  Origin,
+} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
+import type { SeriesColor } from '@/lib/event-colors'
+import { AnnotationsProvider } from './annotations-context'
+import { LineChart } from './line-chart'
+import type { ChartPoint } from './types'
+
+const { list } = vi.hoisted(() => ({ list: vi.fn() }))
+
+vi.mock('@/api/rpc', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/api/rpc')>()
+  const { atom } = await import('jotai')
+  return { ...actual, annotationsRPCAtom: atom({ list, create: vi.fn(), update: vi.fn(), delete: vi.fn() }) }
+})
+
+// The vendored charts size themselves off the DOM, which happy-dom reports as 0x0; without a real
+// size they render nothing, and every assertion that finds no marker would pass vacuously.
+vi.mock('@/components/charts/chart-parent-size', () => ({
+  ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
+    children({ width: 800, height: 400 }),
+}))
+
+const COLORS: SeriesColor[] = [{ line: '#4c8dff', fill: '#4c8dff1a', dot: '#4c8dff' }]
+
+// Three daily buckets in UTC.
+const DATA: ChartPoint[] = [
+  { date: new Date('2026-05-01T00:00:00Z'), values: [1] },
+  { date: new Date('2026-05-02T00:00:00Z'), values: [2] },
+  { date: new Date('2026-05-03T00:00:00Z'), values: [3] },
+]
+const FROM = new Date('2026-05-01T00:00:00Z')
+const TO = new Date('2026-05-04T00:00:00Z')
+
+const personNote = (text: string, start: string, author = 'Ada') =>
+  create(AnnotationSchema, {
+    id: text,
+    text,
+    origin: Origin.PERSON,
+    authorDisplayName: author,
+    startTime: timestampFromDate(new Date(start)),
+  })
+
+const burstNote = (text: string, start: string) =>
+  create(AnnotationSchema, {
+    id: text,
+    text,
+    origin: Origin.BURST,
+    startTime: timestampFromDate(new Date(start)),
+    endTime: timestampFromDate(new Date(new Date(start).getTime() + 30 * 60_000)),
+    burst: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n }),
+  })
+
+const settle = async () => {
+  for (let i = 0; i < 10; i++) {
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20))
+    })
+  }
+}
+
+// Renders the line chart for a member or a viewer, inside a provider holding notes, or with no
+// provider at all when notes is undefined.
+const renderChart = (role: OrgRole, notes?: Annotation[]) => {
+  list.mockResolvedValue(create(ListResponseSchema, { annotations: notes ?? [] }))
+  const store = createStore()
+  store.set(activeOrgAtom, create(OrgSchema, { id: 'o1', role }))
+  store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone: 'UTC' }))
+  const chart = (
+    <LineChart
+      data={DATA}
+      seriesNames={['page_view']}
+      seriesColors={COLORS}
+      granularity={Granularity.DAY}
+      timeZone="UTC"
+    />
+  )
+  return render(
+    <Provider store={store}>
+      <TooltipProvider>
+        {notes ? (
+          <AnnotationsProvider from={FROM} to={TO}>
+            {chart}
+          </AnnotationsProvider>
+        ) : (
+          chart
+        )}
+      </TooltipProvider>
+    </Provider>,
+  )
+}
+
+const noteRow = (text: string) => {
+  const row = screen.getByText(text).closest('li')
+  if (!row) throw new Error(`no row holds ${text}`)
+  return row
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+})
+
+describe('AnnotationLayer', () => {
+  it('draws nothing without a provider', async () => {
+    const { container } = renderChart(OrgRole.MEMBER)
+    await settle()
+
+    expect(container.querySelector('svg')).not.toBeNull()
+    expect(screen.queryAllByTestId('annotation-marker')).toHaveLength(0)
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  it('draws a marker on each bucket that holds notes', async () => {
+    renderChart(OrgRole.VIEWER, [
+      personNote('Launch', '2026-05-01T09:00:00Z'),
+      personNote('Price change', '2026-05-03T09:00:00Z'),
+    ])
+
+    expect(await screen.findAllByTestId('annotation-marker')).toHaveLength(2)
+  })
+
+  it("lists a bucket's notes to a viewer with no way to change them", async () => {
+    renderChart(OrgRole.VIEWER, [
+      personNote('Launch', '2026-05-02T09:00:00Z'),
+      burstNote('Bots', '2026-05-02T10:00:00Z'),
+    ])
+
+    fireEvent.click(await screen.findByRole('button', { name: /^2 notes/ }))
+
+    expect(await screen.findByText('Launch')).toBeTruthy()
+    expect(screen.getByText('Bots')).toBeTruthy()
+    for (const name of ['Add note', 'Edit', 'Delete', 'Dismiss']) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
+  })
+
+  it("lets a member edit and delete a person's note, dismiss a burst note, and add one", async () => {
+    renderChart(OrgRole.MEMBER, [
+      personNote('Launch', '2026-05-02T09:00:00Z'),
+      burstNote('Bots', '2026-05-02T10:00:00Z'),
+    ])
+
+    fireEvent.click(await screen.findByRole('button', { name: /^2 notes/ }))
+
+    await screen.findByText('Launch')
+    const person = within(noteRow('Launch'))
+    expect(person.getByRole('button', { name: 'Edit' })).toBeTruthy()
+    expect(person.getByRole('button', { name: 'Delete' })).toBeTruthy()
+    expect(person.queryByRole('button', { name: 'Dismiss' })).toBeNull()
+    const burst = within(noteRow('Bots'))
+    expect(burst.getByRole('button', { name: 'Dismiss' })).toBeTruthy()
+    expect(burst.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add note' })).toBeTruthy()
+  })
+
+  it('names who wrote each note on hover', async () => {
+    renderChart(OrgRole.VIEWER, [
+      burstNote('Bots', '2026-05-02T10:00:00Z'),
+      personNote('Old', '2026-05-02T11:00:00Z', ''),
+    ])
+
+    fireEvent.mouseEnter(await screen.findByRole('button', { name: /^2 notes/ }))
+
+    expect(await screen.findByText(/pug/)).toBeTruthy()
+    expect(screen.getByText(/Former member/)).toBeTruthy()
+    expect(screen.getByText('usually at most 3 from this setup in a half hour')).toBeTruthy()
+  })
+})

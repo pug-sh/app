@@ -1,0 +1,448 @@
+import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
+import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
+import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { useAtomValue } from 'jotai'
+import { Plus } from 'lucide-react'
+import {
+  type CSSProperties,
+  memo,
+  type ReactNode,
+  type SyntheticEvent,
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { createPortal } from 'react-dom'
+import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { useChartHover, useChartPortalContainer, useChartStable } from '@/components/charts/chart-context'
+import { Button } from '@/components/ui/button'
+import { PopoverContent } from '@/components/ui/popover'
+import { Textarea } from '@/components/ui/textarea'
+import { TooltipContent } from '@/components/ui/tooltip'
+import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
+import { cn } from '@/lib/utils'
+import { bucketNotes } from './annotation-buckets'
+import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
+
+// The height of the rail of hit cells along the top of the plot, in px.
+const RAIL_HEIGHT = 14
+// The longest note the server takes, in characters.
+const MAX_NOTE_LENGTH = 500
+
+type FormatTime = (d: Date) => string
+
+const stop = (e: SyntheticEvent) => e.stopPropagation()
+
+// React bubbles a portal's events up the component tree, so a pointer on the rail or in a popup
+// would otherwise reach the chart's own handlers: moving its crosshair, or starting a drag
+// selection.
+const ISOLATED = {
+  onMouseDown: stop,
+  onMouseUp: stop,
+  onMouseMove: stop,
+  onTouchStart: stop,
+  onTouchMove: stop,
+  onTouchEnd: stop,
+}
+
+// Draws the notes of the nearest AnnotationsProvider on a time-series chart: a marker on each
+// bucket that holds notes, a hover card, and on click a popover listing them. Renders nothing
+// without a provider.
+export const AnnotationLayer = memo(function AnnotationLayer({ bucketStarts }: { bucketStarts: Date[] }) {
+  const annotations = use(ChartAnnotationsContext)
+  if (!annotations || bucketStarts.length === 0) return null
+  return <Rail annotations={annotations} bucketStarts={bucketStarts} />
+})
+
+// The chart shell draws a child flagged this way after its interaction overlay and outside its
+// reveal clip, as it does its own markers.
+AnnotationLayer.displayName = 'AnnotationLayer'
+Object.assign(AnnotationLayer, { __isPostOverlay: true })
+
+function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bucketStarts: Date[] }) {
+  const { xScale, margin, innerWidth, innerHeight, containerRef } = useChartStable()
+  const container = useChartPortalContainer(containerRef)
+  const timeZone = useAtomValue(activeProjectTimezoneAtom)
+  const formatTime = useMemo(() => timeFormatter(timeZone), [timeZone])
+  // One popover and one hover card per chart, moved between its cells, rather than one per bucket.
+  const [handles] = useState(() => ({
+    popover: PopoverPrimitive.createHandle<number>(),
+    tooltip: TooltipPrimitive.createHandle<number>(),
+  }))
+  const [popoverOpen, setPopoverOpen] = useState(false)
+  const buckets = useMemo(
+    () => bucketNotes(bucketStarts, annotations.windowEnd, annotations.notes),
+    [bucketStarts, annotations.windowEnd, annotations.notes],
+  )
+  const cells = useMemo(() => cellBounds(bucketStarts, xScale, innerWidth), [bucketStarts, xScale, innerWidth])
+
+  if (!container || cells.length === 0) return null
+
+  return createPortal(
+    <>
+      {cells.map((cell, i) =>
+        buckets.has(i) ? (
+          <div
+            key={i}
+            aria-hidden
+            className="pointer-events-none absolute border-l border-dashed border-foreground/20"
+            style={{
+              left: margin.left + cell.x,
+              top: margin.top + RAIL_HEIGHT,
+              height: Math.max(0, innerHeight - RAIL_HEIGHT),
+            }}
+          />
+        ) : null,
+      )}
+      <RailStrip style={{ left: margin.left, top: margin.top, width: innerWidth, height: RAIL_HEIGHT }}>
+        {cells.map((cell, i) => {
+          const notes = buckets.get(i)
+          const style = { left: cell.left, width: cell.right - cell.left }
+          const when = formatTime(bucketStarts[i])
+          if (notes) {
+            return (
+              <TooltipPrimitive.Trigger
+                key={i}
+                handle={handles.tooltip}
+                payload={i}
+                render={<PopoverPrimitive.Trigger handle={handles.popover} payload={i} />}
+                aria-label={`${notes.length} ${notes.length === 1 ? 'note' : 'notes'}, ${when}`}
+                className={CELL_CLASS}
+                style={style}
+              >
+                <Marker notes={notes} left={cell.x - cell.left} />
+              </TooltipPrimitive.Trigger>
+            )
+          }
+          if (!annotations.canWrite) return null
+          // Out of the tab order: a chart has a cell per bucket, and keyboard users reach notes
+          // through the cells that hold some.
+          return (
+            <PopoverPrimitive.Trigger
+              key={i}
+              handle={handles.popover}
+              payload={i}
+              tabIndex={-1}
+              aria-label={`Add a note, ${when}`}
+              className={CELL_CLASS}
+              style={style}
+            >
+              <Plus
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                style={{ left: cell.x - cell.left }}
+              />
+            </PopoverPrimitive.Trigger>
+          )
+        })}
+      </RailStrip>
+      <PopoverPrimitive.Root handle={handles.popover} onOpenChange={setPopoverOpen}>
+        {({ payload }) =>
+          payload === undefined ? null : (
+            <PopoverContent side="bottom" className="w-80" {...ISOLATED}>
+              <BucketPanel
+                key={payload}
+                start={bucketStarts[payload]}
+                notes={buckets.get(payload) ?? []}
+                annotations={annotations}
+                formatTime={formatTime}
+              />
+            </PopoverContent>
+          )
+        }
+      </PopoverPrimitive.Root>
+      <TooltipPrimitive.Root handle={handles.tooltip} disabled={popoverOpen}>
+        {({ payload }) => {
+          const notes = payload === undefined ? undefined : buckets.get(payload)
+          if (!notes) return null
+          return (
+            <TooltipContent side="top" className="flex-col items-start gap-2" {...ISOLATED}>
+              {notes.map(note => (
+                <div key={note.id} className="flex flex-col gap-0.5">
+                  <NoteBody note={note} formatTime={formatTime} />
+                </div>
+              ))}
+            </TooltipContent>
+          )
+        }}
+      </TooltipPrimitive.Root>
+    </>,
+    container,
+  )
+}
+
+const CELL_CLASS =
+  'group absolute inset-y-0 cursor-pointer rounded-sm outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50'
+
+// The strip the cells sit in. The pointer is the rail's while over it: the chart's own tooltip
+// hides rather than freezing at the last bucket the plot saw. The plot below keeps its pointer.
+function RailStrip({ style, children }: { style: CSSProperties; children: ReactNode }) {
+  const { setTooltipData } = useChartHover()
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the handlers only keep the chart's own pointer handling off the rail
+    <div
+      className="absolute"
+      style={style}
+      {...ISOLATED}
+      onMouseEnter={() => setTooltipData(null)}
+      onMouseMove={e => {
+        e.stopPropagation()
+        setTooltipData(null)
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+
+// Each bucket's cell runs halfway to its neighbours, and to the plot's edge past the first and
+// the last. Empty while the scale can't place a bucket.
+function cellBounds(bucketStarts: Date[], xScale: (d: Date) => number, width: number) {
+  const xs = bucketStarts.map(d => xScale(d))
+  if (xs.some(x => !Number.isFinite(x))) return []
+  return xs.map((x, i) => ({
+    x,
+    left: Math.max(0, i === 0 ? 0 : (xs[i - 1] + x) / 2),
+    right: Math.min(width, i === xs.length - 1 ? width : (x + xs[i + 1]) / 2),
+  }))
+}
+
+function Marker({ notes, left }: { notes: Annotation[]; left: number }) {
+  const burstsOnly = notes.every(n => n.origin === Origin.BURST)
+  return (
+    <span
+      data-testid="annotation-marker"
+      aria-hidden
+      className={cn(
+        'pointer-events-none absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full ring-2 ring-background',
+        notes.length > 1 ? 'h-3 min-w-3 px-1 text-[9px] leading-none font-medium tabular-nums' : 'size-2.5',
+        burstsOnly ? 'bg-warning text-background' : 'bg-foreground text-background',
+      )}
+      style={{ left }}
+    >
+      {notes.length > 1 ? notes.length : null}
+    </span>
+  )
+}
+
+// A note's text, who wrote it and when, in the project's time zone.
+function NoteBody({ note, formatTime }: { note: Annotation; formatTime: FormatTime }) {
+  const burst = note.origin === Origin.BURST
+  const author = burst ? 'pug' : note.authorDisplayName || 'Former member'
+  const peak = note.burst?.setupPeakVisitorCount
+  return (
+    <>
+      <p className="break-words whitespace-pre-wrap">{note.text}</p>
+      <p className="flex items-center gap-1.5 text-muted-foreground">
+        <span>{author}</span>
+        {note.startTime ? (
+          <>
+            <span aria-hidden className="size-0.5 rounded-full bg-current" />
+            <span>{formatTime(timestampDate(note.startTime))}</span>
+          </>
+        ) : null}
+      </p>
+      {burst && peak !== undefined ? (
+        <p className="text-muted-foreground">{`usually at most ${peak.toLocaleString('en-US')} from this setup in a half hour`}</p>
+      ) : null}
+    </>
+  )
+}
+
+function BucketPanel({
+  start,
+  notes,
+  annotations,
+  formatTime,
+}: {
+  start: Date
+  notes: Annotation[]
+  annotations: ChartAnnotations
+  formatTime: FormatTime
+}) {
+  const [adding, setAdding] = useState(false)
+  return (
+    <div className="flex flex-col gap-2 text-xs">
+      <p className="font-medium text-muted-foreground">{formatTime(start)}</p>
+      {notes.length > 0 ? (
+        <ul className="flex flex-col divide-y divide-border">
+          {notes.map(note => (
+            <NoteItem key={note.id} note={note} annotations={annotations} formatTime={formatTime} />
+          ))}
+        </ul>
+      ) : null}
+      {annotations.canWrite &&
+        (adding ? (
+          <NoteForm initialText="" onSave={text => annotations.create(start, text)} onClose={() => setAdding(false)} />
+        ) : (
+          <Button variant="outline" size="xs" className="self-start" onClick={() => setAdding(true)}>
+            <Plus aria-hidden />
+            Add note
+          </Button>
+        ))}
+    </div>
+  )
+}
+
+function NoteItem({
+  note,
+  annotations,
+  formatTime,
+}: {
+  note: Annotation
+  annotations: ChartAnnotations
+  formatTime: FormatTime
+}) {
+  const [mode, setMode] = useState<'view' | 'edit' | 'confirmDelete'>('view')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const burst = note.origin === Origin.BURST
+
+  const remove = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      await annotations.remove(note.id)
+    } catch {
+      setError(burst ? "Couldn't dismiss the note." : "Couldn't delete the note.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (mode === 'edit' && note.startTime) {
+    const start = timestampDate(note.startTime)
+    return (
+      <li className="py-2 first:pt-0 last:pb-0">
+        <NoteForm
+          initialText={note.text}
+          onSave={text => annotations.update(note.id, start, text)}
+          onClose={() => setMode('view')}
+        />
+      </li>
+    )
+  }
+
+  return (
+    <li className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
+      <NoteBody note={note} formatTime={formatTime} />
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {!annotations.canWrite ? null : mode === 'confirmDelete' ? (
+        <div className="flex items-center gap-1">
+          <span className="text-muted-foreground">Delete this note?</span>
+          <Button variant="destructive" size="xs" disabled={busy} onClick={remove}>
+            Delete
+          </Button>
+          <Button variant="ghost" size="xs" disabled={busy} onClick={() => setMode('view')}>
+            Cancel
+          </Button>
+        </div>
+      ) : burst ? (
+        <div className="flex gap-1">
+          <Button variant="ghost" size="xs" disabled={busy} onClick={remove}>
+            Dismiss
+          </Button>
+        </div>
+      ) : (
+        <div className="flex gap-1">
+          <Button variant="ghost" size="xs" onClick={() => setMode('edit')}>
+            Edit
+          </Button>
+          <Button variant="ghost" size="xs" onClick={() => setMode('confirmDelete')}>
+            Delete
+          </Button>
+        </div>
+      )}
+    </li>
+  )
+}
+
+function NoteForm({
+  initialText,
+  onSave,
+  onClose,
+}: {
+  initialText: string
+  onSave: (text: string) => Promise<void>
+  onClose: () => void
+}) {
+  const [text, setText] = useState(initialText)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const textRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    textRef.current?.focus()
+  }, [])
+  const trimmed = text.trim()
+
+  const save = async () => {
+    if (!trimmed || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await onSave(trimmed)
+      onClose()
+    } catch {
+      setError("Couldn't save the note.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-1.5"
+      onSubmit={e => {
+        e.preventDefault()
+        void save()
+      }}
+    >
+      <Textarea
+        ref={textRef}
+        aria-label="Note"
+        placeholder="What happened?"
+        rows={3}
+        maxLength={MAX_NOTE_LENGTH}
+        value={text}
+        onChange={e => setText(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault()
+            void save()
+          }
+        }}
+      />
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex justify-end gap-1">
+        <Button type="button" variant="ghost" size="xs" disabled={busy} onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" size="xs" disabled={!trimmed || busy}>
+          Save
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+const timeFormatter = (timeZone: string): FormatTime => {
+  const format = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone,
+  })
+  return d => format.format(d)
+}

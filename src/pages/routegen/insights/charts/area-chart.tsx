@@ -8,6 +8,7 @@ import { resolvedThemeAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { AnnotationLayer } from './annotation-layer'
 import {
   type ChartComparison,
   COMPARE_KEY,
@@ -79,6 +80,7 @@ export const AreaChart = memo(function AreaChart({
         ))}
         {/* Last, to match the row order in the prep. compare-series.tsx says why not a bare Area. */}
         {comparison ? <CompareArea dataKey={COMPARE_KEY} stroke={comparison.color.line} /> : null}
+        <AnnotationLayer bucketStarts={data.map(p => p.date)} />
         <ChartTooltip rows={tooltipRows} />
       </VendoredAreaChart>
     </DateLabelProvider>

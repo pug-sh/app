@@ -1,0 +1,100 @@
+import { create } from '@bufbuild/protobuf'
+import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { act, render, waitFor } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import { use } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { activeProjectAtom } from '@/data/workspace.atoms'
+import { AnnotationsProvider, ChartAnnotationsContext } from './annotations-context'
+
+const { list } = vi.hoisted(() => ({ list: vi.fn() }))
+
+vi.mock('@/api/rpc', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/api/rpc')>()
+  const { atom } = await import('jotai')
+  return { ...actual, annotationsRPCAtom: atom({ list, create: vi.fn(), update: vi.fn(), delete: vi.fn() }) }
+})
+
+const FROM = new Date('2026-05-01T00:00:00Z')
+const TO = new Date('2026-05-08T00:00:00Z')
+
+const notesPage = (...texts: string[]) =>
+  create(ListResponseSchema, { annotations: texts.map(text => create(AnnotationSchema, { id: text, text })) })
+
+const projectStore = () => {
+  const store = createStore()
+  store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1' }))
+  return store
+}
+
+// Lists the notes the provider hands its charts.
+function Notes() {
+  const annotations = use(ChartAnnotationsContext)
+  return (
+    <ul>
+      {annotations?.notes.map(n => (
+        <li key={n.id}>{n.text}</li>
+      ))}
+    </ul>
+  )
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+})
+
+describe('AnnotationsProvider', () => {
+  it("lists the notes over the provider's window", async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const { findByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider from={FROM} to={TO}>
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    await findByText('Launch')
+    const req = list.mock.calls[0][0]
+    expect(timestampDate(req.startTime)).toEqual(FROM)
+    expect(timestampDate(req.endTime)).toEqual(TO)
+  })
+
+  it('fetches once for two providers over the same window', async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const { findAllByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider from={FROM} to={TO}>
+          <Notes />
+        </AnnotationsProvider>
+        <AnnotationsProvider from={new Date(FROM)} to={new Date(TO)}>
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    expect(await findAllByText('Launch')).toHaveLength(2)
+    expect(list).toHaveBeenCalledTimes(1)
+  })
+
+  // A live window moves every minute; its markers must not blink out while the next one loads.
+  it('keeps the notes it has while the next window loads', async () => {
+    list.mockResolvedValueOnce(notesPage('Launch')).mockReturnValue(new Promise(() => {}))
+    const store = projectStore()
+    const tree = (to: Date) => (
+      <Provider store={store}>
+        <AnnotationsProvider from={FROM} to={to}>
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>
+    )
+    const { findByText, getByText, rerender } = render(tree(TO))
+    await findByText('Launch')
+
+    await act(async () => rerender(tree(new Date(TO.getTime() + 60_000))))
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+    expect(getByText('Launch')).toBeTruthy()
+  })
+})

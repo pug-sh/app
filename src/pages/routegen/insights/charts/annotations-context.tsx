@@ -1,0 +1,95 @@
+import { atom, useAtomValue, useSetAtom } from 'jotai'
+import { unwrap } from 'jotai/utils'
+import { createContext, type ReactNode, useMemo, useState } from 'react'
+import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { canAtom } from '@/auth/permissions'
+import {
+  annotationsAtom,
+  createAnnotationAtom,
+  deleteAnnotationAtom,
+  updateAnnotationAtom,
+} from '@/data/annotations.atoms'
+import { activeProjectAtom } from '@/data/workspace.atoms'
+
+// What a page's time-series charts draw their notes from.
+export interface ChartAnnotations {
+  notes: Annotation[]
+  // The end of the window the notes were read over: a note at or after it goes on no bucket.
+  windowEnd: Date
+  // Whether the person may add, change and remove notes; a viewer may only read them.
+  canWrite: boolean
+  create(startTime: Date, text: string): Promise<void>
+  update(id: string, startTime: Date, text: string): Promise<void>
+  remove(id: string): Promise<void>
+}
+
+// Null outside an AnnotationsProvider, where charts draw no notes: the usage page and shared
+// dashboard links have none to draw.
+export const ChartAnnotationsContext = createContext<ChartAnnotations | null>(null)
+
+const NO_NOTES: Annotation[] = []
+
+// Reads the active project's notes over [from, to) once for every chart inside it. Charts over the
+// same window share one fetch, and a write fetches them all again.
+export function AnnotationsProvider({ from, to, children }: { from: Date; to: Date; children: ReactNode }) {
+  const projectId = useAtomValue(activeProjectAtom)?.id
+  if (!projectId) return <>{children}</>
+  return (
+    <ProjectAnnotations projectId={projectId} fromMs={from.getTime()} toMs={to.getTime()}>
+      {children}
+    </ProjectAnnotations>
+  )
+}
+
+function ProjectAnnotations({
+  projectId,
+  fromMs,
+  toMs,
+  children,
+}: {
+  projectId: string
+  fromMs: number
+  toMs: number
+  children: ReactNode
+}) {
+  // Undefined until the window's notes load, and when they fail to: a chart never suspends, or
+  // fails, on its notes.
+  const notesAtom = useMemo(() => {
+    const settled = atom(async get => {
+      try {
+        return await get(annotationsAtom({ projectId, fromMs, toMs }))
+      } catch {
+        return undefined
+      }
+    })
+    return unwrap(settled, () => undefined)
+  }, [projectId, fromMs, toMs])
+  const loaded = useAtomValue(notesAtom)
+
+  // A window that moved, as a live one does every minute, loads its notes while the charts keep
+  // drawing the project's last ones; dropping them would make every marker blink. React's
+  // "storing information from previous renders": set during render, guarded so it settles.
+  const [shown, setShown] = useState({ projectId, notes: NO_NOTES })
+  if (loaded && (shown.projectId !== projectId || shown.notes !== loaded)) {
+    setShown({ projectId, notes: loaded })
+  }
+  const notes = shown.projectId === projectId ? shown.notes : NO_NOTES
+
+  const canWrite = useAtomValue(canAtom)('create', 'annotation')
+  const createNote = useSetAtom(createAnnotationAtom)
+  const updateNote = useSetAtom(updateAnnotationAtom)
+  const deleteNote = useSetAtom(deleteAnnotationAtom)
+  const value = useMemo<ChartAnnotations>(
+    () => ({
+      notes,
+      windowEnd: new Date(toMs),
+      canWrite,
+      create: (startTime, text) => createNote({ text, startTime }),
+      update: (id, startTime, text) => updateNote({ id, text, startTime }),
+      remove: id => deleteNote({ id }),
+    }),
+    [notes, toMs, canWrite, createNote, updateNote, deleteNote],
+  )
+
+  return <ChartAnnotationsContext value={value}>{children}</ChartAnnotationsContext>
+}
