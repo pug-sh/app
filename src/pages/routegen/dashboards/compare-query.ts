@@ -14,6 +14,12 @@ const CALENDAR_UNITS = ['day', 'week', 'month', 'year'] as const
 type CalendarUnit = (typeof CALENDAR_UNITS)[number]
 type PriorUnit = CalendarUnit | 'duration'
 
+// What a comparison runs against: the previous period, the same window a fixed offset back, or nothing.
+export const COMPARE_TO = ['prior', '1w', '4w', '1m', '1y', 'off'] as const
+
+export type CompareTo = (typeof COMPARE_TO)[number]
+export type CompareOffset = Exclude<CompareTo, 'prior' | 'off'>
+
 // The window actually sent beside the one the user picked, read in the project's reporting zone.
 export interface CompareWindow {
   queried: TimeRange
@@ -85,20 +91,44 @@ export const priorPeriodRange = (compareWindow: CompareWindow): TimeRange => {
   return { from: new Date(queried.from.getTime() - durationMs), to: new Date(queried.from) }
 }
 
+const OFFSETS: Record<CompareOffset, { unit: CalendarUnit; steps: number; text: string }> = {
+  '1w': { unit: 'week', steps: 1, text: '1 week' },
+  '4w': { unit: 'week', steps: 4, text: '4 weeks' },
+  '1m': { unit: 'month', steps: 1, text: '1 month' },
+  '1y': { unit: 'year', steps: 1, text: '1 year' },
+}
+
+export const compareOffsetText = (offset: CompareOffset) => OFFSETS[offset].text
+
+// An offset moves the start back in the reporting zone's calendar and keeps the current window's
+// length. Moving the end by a month as well would empty a month-end window: Mar 30 and Mar 31 both
+// land on Feb 28.
+export const comparisonRange = (compareWindow: CompareWindow, compareTo: Exclude<CompareTo, 'off'>): TimeRange => {
+  if (compareTo === 'prior') return priorPeriodRange(compareWindow)
+  const { queried, timeZone } = compareWindow
+  const { unit, steps } = OFFSETS[compareTo]
+  const from = shiftCalendar(queried.from, unit, -steps, timeZone)
+  return { from, to: new Date(from.getTime() + queried.to.getTime() - queried.from.getTime()) }
+}
+
+// A dashboard tile stores its setting as the proto enum, which offers only none and the previous period.
+export const compareToFromPeriod = (period: ComparePeriod | undefined): CompareTo =>
+  period === ComparePeriod.PRIOR ? 'prior' : 'off'
+
 export const buildComparisonQuery = (
   query: QueryRequest | undefined,
   compareWindow: CompareWindow,
-  compare: ComparePeriod,
+  compareTo: CompareTo,
 ): QueryRequest | undefined => {
   if (!query) return undefined
-  if (compare !== ComparePeriod.PRIOR) return undefined
+  if (compareTo === 'off') return undefined
   const { queried } = compareWindow
-  // A zero/negative-length window has no meaningful prior period.
+  // A zero or negative-length window has nothing to compare against.
   if (queried.to.getTime() <= queried.from.getTime()) return undefined
 
   return create(QueryRequestSchema, {
     ...query,
-    timeRange: create(TimeRangeSchema, toProtoTimeRange(priorPeriodRange(compareWindow))),
+    timeRange: create(TimeRangeSchema, toProtoTimeRange(comparisonRange(compareWindow, compareTo))),
   })
 }
 
@@ -121,3 +151,7 @@ export const formatComparePeriodLabel = (compareWindow: CompareWindow) => {
   if (days < 60) return `vs prior ${Math.round(days / 7)}w`
   return `vs prior ${Math.round(days / 30)}mo`
 }
+
+// Names the window comparisonRange queries, so the label can't name a period the query didn't use.
+export const formatCompareLabel = (compareWindow: CompareWindow, compareTo: Exclude<CompareTo, 'off'>) =>
+  compareTo === 'prior' ? formatComparePeriodLabel(compareWindow) : `vs ${compareOffsetText(compareTo)} ago`
