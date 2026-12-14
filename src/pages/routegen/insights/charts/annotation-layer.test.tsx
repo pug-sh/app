@@ -175,6 +175,19 @@ describe('AnnotationLayer', () => {
     expect(screen.getByText('usually at most 3 from this setup in a half hour')).toBeTruthy()
   })
 
+  // A daily chart names its buckets by day, as its own hover does, rather than by the midnight each starts at.
+  // The year shows once the date falls outside the current one.
+  it('names each bucket the way the chart does', async () => {
+    renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-02T09:00:00Z')])
+
+    fireEvent.click(await screen.findByRole('button', { name: /^1 note, May\s2(,\s2026)?$/ }))
+
+    const panel = await screen.findByRole('dialog')
+    expect(within(panel).getByText(/^May\s2(,\s2026)?$/)).toBeTruthy()
+    // A note keeps its own moment.
+    expect(within(panel).getByText(/May 2, 09:00/)).toBeTruthy()
+  })
+
   // The card opens the moment the pointer reaches a marker and slides up over the 14 px rail, so for its first
   // frames its arrow covers the marker: a card that took the pointer would swallow a quick click there.
   it('keeps the hover card from taking a click meant for the marker', async () => {

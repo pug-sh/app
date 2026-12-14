@@ -25,6 +25,7 @@ import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { cn } from '@/lib/utils'
 import { bucketNotes } from './annotation-buckets'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
+import { useBucketLabel } from './date-labels'
 
 // The height of the rail of hit cells along the top of the plot, in px.
 const RAIL_HEIGHT = 14
@@ -66,6 +67,9 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
   const container = useChartPortalContainer(containerRef)
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const formatTime = useMemo(() => timeFormatter(timeZone), [timeZone])
+  // A bucket is named as the chart's hover names it (a day as "May 2", not the midnight it starts at); a note
+  // keeps its own moment, through formatTime.
+  const bucketLabel = useBucketLabel() ?? formatTime
   // One popover and one hover card per chart, moved between its cells, rather than one per bucket.
   const [handles] = useState(() => ({
     popover: PopoverPrimitive.createHandle<number>(),
@@ -100,7 +104,7 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
         {cells.map((cell, i) => {
           const notes = buckets.get(i)
           const style = { left: cell.left, width: cell.right - cell.left }
-          const when = formatTime(bucketStarts[i])
+          const when = bucketLabel(bucketStarts[i])
           if (notes) {
             return (
               <TooltipPrimitive.Trigger
@@ -145,6 +149,7 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
               <BucketPanel
                 key={payload}
                 start={bucketStarts[payload]}
+                label={bucketLabel(bucketStarts[payload])}
                 notes={buckets.get(payload) ?? []}
                 annotations={annotations}
                 formatTime={formatTime}
@@ -256,11 +261,13 @@ function NoteBody({ note, formatTime }: { note: Annotation; formatTime: FormatTi
 
 function BucketPanel({
   start,
+  label,
   notes,
   annotations,
   formatTime,
 }: {
   start: Date
+  label: string
   notes: Annotation[]
   annotations: ChartAnnotations
   formatTime: FormatTime
@@ -268,7 +275,7 @@ function BucketPanel({
   const [adding, setAdding] = useState(false)
   return (
     <div className="flex flex-col gap-2 text-xs">
-      <p className="font-medium text-muted-foreground">{formatTime(start)}</p>
+      <p className="font-medium text-muted-foreground">{label}</p>
       {notes.length > 0 ? (
         <ul className="flex flex-col divide-y divide-border">
           {notes.map(note => (

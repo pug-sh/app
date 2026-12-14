@@ -28,6 +28,10 @@ const FormatDateLabelContext = createContext<DateLabelFormatters | null>(null)
 
 export const DateLabelProvider = FormatDateLabelContext.Provider
 
+// How the chart's own hover names a bucket, by granularity and in the reporting zone, for a child drawn inside
+// the chart. Undefined outside a chart wrapper.
+export const useBucketLabel = () => useContext(FormatDateLabelContext)?.tooltip
+
 const useDateLabelledContext = (surface: keyof DateLabelFormatters) => {
   const formatters = useContext(FormatDateLabelContext)
   const stable = useChartStable()
