@@ -80,6 +80,25 @@ const segmentationStarts = () =>
 // Requests go out on a timer, so one that shouldn't exist may not have been sent yet.
 const nextTick = () => act(() => new Promise(resolve => setTimeout(resolve, 0)))
 
+// Pageviews over Jul 8 to 11, with a probe that notes whether `delta` is on the page in each commit that
+// changes compare. It reads in the layout phase, before the commit's effects run.
+const deltaProbe = (delta: string) => {
+  const shown: boolean[] = []
+  const Probe = ({ compareTo }: { compareTo: CompareTo }) => {
+    useLayoutEffect(() => {
+      shown.push(document.body.textContent?.includes(delta) ?? false)
+    }, [compareTo])
+    return null
+  }
+  const view = (compareTo: CompareTo) => (
+    <>
+      {pageviews({ from: day(8), to: day(11) }, compareTo)}
+      <Probe compareTo={compareTo} />
+    </>
+  )
+  return { shown, view }
+}
+
 // Only the live window starts on day 1, so the delta reads 12 against the prior window's 10.
 const segmentation = (req: QueryRequest) => ({
   result: {
@@ -195,6 +214,30 @@ describe('TrafficStatTile', () => {
     await waitFor(() => expect(screen.getByText('25.0%')).toBeTruthy())
   })
 
+  // The mirror: here the earlier window lands first, beside the total the hook kept from the old range.
+  it('shows no delta for a new range until its own total lands', async () => {
+    const total = (value: number) => ({ result: { case: 'segmentation', value: { total: value } } })
+    let landCurrent = (_value: number) => {}
+    query.mockImplementation(async (req: QueryRequest) => {
+      if (req.spec?.insightType === InsightType.TRENDS) return trends([])
+      const from = req.timeRange?.from?.seconds
+      if (from === timestampFromDate(day(1)).seconds) return total(12)
+      if (from !== timestampFromDate(day(10)).seconds) return total(10)
+      return new Promise(resolve => {
+        landCurrent = value => resolve(total(value))
+      })
+    })
+    const { rerender } = render(pageviews({ from: day(1), to: day(4) }))
+    await waitFor(() => expect(screen.getByText('20.0%')).toBeTruthy())
+
+    rerender(pageviews({ from: day(10), to: day(13) }))
+    await nextTick()
+    expect(screen.queryByText(/%$/)).toBeNull()
+
+    await act(async () => landCurrent(15))
+    await waitFor(() => expect(screen.getByText('50.0%')).toBeTruthy())
+  })
+
   it('compares against the same window a week earlier', async () => {
     query.mockImplementation(byStart)
     render(pageviews({ from: day(8), to: day(11) }, '1w'))
@@ -214,26 +257,27 @@ describe('TrafficStatTile', () => {
   // rerender returns. So the probe reads the page in the commit that switched, before any effect.
   it('drops the delta in the same render when compare turns off', async () => {
     query.mockImplementation(byStart)
-    const deltaShown: boolean[] = []
-    const Probe = ({ compareTo }: { compareTo: CompareTo }) => {
-      useLayoutEffect(() => {
-        deltaShown.push(document.body.textContent?.includes('20.0%') ?? false)
-      }, [compareTo])
-      return null
-    }
-    const view = (compareTo: CompareTo) => (
-      <>
-        {pageviews({ from: day(8), to: day(11) }, compareTo)}
-        <Probe compareTo={compareTo} />
-      </>
-    )
+    const { shown, view } = deltaProbe('20.0%')
     const { rerender } = render(view('1w'))
     await waitFor(() => expect(screen.getByText('20.0%')).toBeTruthy())
     const asked = query.mock.calls.length
 
     rerender(view('off'))
-    expect(deltaShown.at(-1)).toBe(false)
+    expect(shown.at(-1)).toBe(false)
     await nextTick()
     expect(query.mock.calls.length).toBe(asked)
+  })
+
+  // The hook keeps the earlier window's answer when the window changes, and sets loading in an effect, so the
+  // commit that switches still holds the old pair.
+  it('drops the old delta in the render that switches to another window', async () => {
+    query.mockImplementation(byStart)
+    const { shown, view } = deltaProbe('20.0%')
+    const { rerender } = render(view('1w'))
+    await waitFor(() => expect(screen.getByText('20.0%')).toBeTruthy())
+
+    rerender(view('4w'))
+    expect(shown.at(-1)).toBe(false)
+    await waitFor(() => expect(screen.getByText('98.8%')).toBeTruthy())
   })
 })

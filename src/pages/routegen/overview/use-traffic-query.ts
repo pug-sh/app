@@ -66,7 +66,7 @@ export const useTrafficQuery = (
     [queryKeyPrefix, projectId, query],
   )
 
-  const { data, error, retry, loading } = useDebouncedQuery(
+  const { data, dataKey, error, retry, loading } = useDebouncedQuery(
     queryKey,
     async signal => ({ ...resultFor(query, await queryInsights(insightsRPC, query, headers, signal)), queryKeyPrefix }),
     { enabled: !!headers && enabled, debounceMs: 0 },
@@ -74,5 +74,8 @@ export const useTrafficQuery = (
 
   // Kept across a new window or filter, not a new prefix: a panel's other tab is another question.
   const answered = data?.queryKeyPrefix === queryKeyPrefix ? data : undefined
-  return { result: answered?.result ?? EMPTY_RESULT, answered, error, retry, loading }
+  // Whether `answered` is this request's own answer, not one kept from an earlier window. `loading` can't say:
+  // it flips in an effect, so the render that changes the request still reads false.
+  const fresh = answered !== undefined && dataKey === queryKey
+  return { result: answered?.result ?? EMPTY_RESULT, answered, fresh, error, retry, loading }
 }

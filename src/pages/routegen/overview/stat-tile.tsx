@@ -55,12 +55,12 @@ export const StatTile = ({
     return comparisonRange({ queried: alignedRange, selected: range, timeZone }, compareTo)
   }, [alignedRange, range, timeZone, compareTo])
 
-  const { result, error, retry, loading } = useTrafficQuery(scalarQuery, range, granularity, queryKeyPrefix)
+  const { result, fresh, error, retry, loading } = useTrafficQuery(scalarQuery, range, granularity, queryKeyPrefix)
   const {
     result: priorResult,
+    fresh: priorFresh,
     error: priorError,
     retry: retryPrior,
-    loading: priorLoading,
   } = useTrafficQuery(scalarQuery, priorRange, granularity, `${queryKeyPrefix}-prev`, {
     align: false,
     enabled: compareTo !== 'off',
@@ -112,10 +112,10 @@ export const StatTile = ({
 
   const value = result.case === 'segmentation' ? result.value.total : undefined
   const priorValue = priorResult.case === 'segmentation' ? priorResult.value.total : undefined
-  // Both windows reload on a new range, and either can land first: a delta waits for the pair. Off is
-  // read off the setting, since the hook drops the earlier window's answer a render later.
-  const settled = !loading && !priorLoading
-  const comparable = compareTo !== 'off' && settled && value !== undefined && priorValue !== undefined
+  // Both windows reload on a new range or comparison, and either can land first, so a delta waits until both
+  // answers are the current requests' own. Off is read off the setting, since the hook drops the earlier
+  // window's answer a render later.
+  const comparable = compareTo !== 'off' && fresh && priorFresh && value !== undefined && priorValue !== undefined
   const delta = comparable ? formatDelta(value, priorValue) : null
   const hovered = hover.index !== null ? sparkPoints[hover.index] : undefined
   const shown = hovered?.values[0] ?? value
