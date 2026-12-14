@@ -1,0 +1,22 @@
+{
+  "code": "invalid_argument",
+  "message": "validation errors:\n - spec: session is only valid for trends and segmentation insight types\n - spec.insight_type: value is required\n - spec.session.metric: value is required",
+  "details": [
+    {
+      "type": "google.rpc.ErrorInfo",
+      "value": "ChBJTlZBTElEX0FSR1VNRU5UEgZwdWcuc2g",
+      "debug": { "reason": "INVALID_ARGUMENT", "domain": "pug.sh" }
+    },
+    {
+      "type": "google.rpc.BadRequest",
+      "value": "CkcKBHNwZWMSP3Nlc3Npb24gaXMgb25seSB2YWxpZCBmb3IgdHJlbmRzIGFuZCBzZWdtZW50YXRpb24gaW5zaWdodCB0eXBlcwomChFzcGVjLmluc2lnaHRfdHlwZRIRdmFsdWUgaXMgcmVxdWlyZWQKKAoTc3BlYy5zZXNzaW9uLm1ldHJpYxIRdmFsdWUgaXMgcmVxdWlyZWQ",
+      "debug": {
+        "fieldViolations": [
+          { "field": "spec", "description": "session is only valid for trends and segmentation insight types" },
+          { "field": "spec.insight_type", "description": "value is required" },
+          { "field": "spec.session.metric", "description": "value is required" }
+        ]
+      }
+    }
+  ]
+}

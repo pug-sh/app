@@ -1,0 +1,147 @@
+import { create } from '@bufbuild/protobuf'
+import { useAtomValue, useSetAtom } from 'jotai'
+import { useMemo } from 'react'
+import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
+import { type Granularity, QueryRequestSchema, type SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { queryInsights } from '@/api/insights-query'
+import { insightsRPCAtom } from '@/api/rpc'
+import type { TimeRange } from '@/components/date-range-picker'
+import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
+import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
+import { alignRangeStart } from '@/lib/granularity'
+import { toProtoTimeRange } from '@/lib/timestamp'
+import { priorPeriodRange } from '../dashboards/compare-query'
+import { sessionMetricReadsAsZero } from '../insights/helpers'
+import { sessionStatsRefusedAtom } from './overview.atoms'
+import { comparisonFits, refusesSessionStats } from './session-stats'
+import { StatTileView, sparkPoints } from './stat-tile'
+import {
+  buildSessionStatsQuery,
+  formatTrafficStatValue,
+  type NavEvent,
+  TRAFFIC_STATS,
+  type TrafficStatId,
+} from './traffic-queries'
+import { TrafficStatTile } from './traffic-stat-tile'
+
+// The six stat tiles. The four session stats share one SESSION_STATS request, which carries the prior period's
+// totals too, where a tile of its own asks three questions. Visitors and Pageviews are event stats and ask their own.
+export const TrafficStatStrip = ({
+  nav,
+  selectedStat,
+  onSelectStat,
+  range,
+  granularity,
+  filters,
+}: {
+  nav: NavEvent
+  selectedStat: TrafficStatId
+  onSelectStat: (id: TrafficStatId) => void
+  range: TimeRange
+  granularity: Granularity
+  filters: readonly ActiveFilter[]
+}) => {
+  const headers = useAtomValue(projectHeaderAtom)
+  const insightsRPC = useAtomValue(insightsRPCAtom)
+  const timeZone = useAtomValue(activeProjectTimezoneAtom)
+  const refused = useAtomValue(sessionStatsRefusedAtom)
+  const setRefused = useSetAtom(sessionStatsRefusedAtom)
+
+  // The window and prior period a tile of its own compares (StatTile).
+  const queried = useMemo(
+    () => ({ from: alignRangeStart(range, granularity, timeZone), to: range.to }),
+    [range, granularity, timeZone],
+  )
+  const prior = useMemo(() => priorPeriodRange({ queried, selected: range, timeZone }), [queried, range, timeZone])
+  // The server refuses a prior period that starts more than 370 days before the window (comparison_within_a_year),
+  // which is where a longer window's prior period starts. Such a range asks per tile, as before: the limit is the
+  // server's rule, not one of ours.
+  const together = !refused && comparisonFits(queried, prior)
+
+  const query = useMemo(
+    () =>
+      create(QueryRequestSchema, {
+        ...buildSessionStatsQuery(nav.name, filters),
+        granularity,
+        timeRange: create(TimeRangeSchema, toProtoTimeRange(queried)),
+        comparisonTimeRange: create(TimeRangeSchema, toProtoTimeRange(prior)),
+      }),
+    [nav.name, filters, granularity, queried, prior],
+  )
+  const projectId = headers?.['x-project-id'] ?? ''
+  const queryKey = useMemo(
+    () => stringifyQueryKey({ prefix: 'overview-traffic-session-stats', projectId, query }),
+    [projectId, query],
+  )
+
+  const { data, error, retry, loading } = useDebouncedQuery(
+    queryKey,
+    async signal => {
+      try {
+        const { result } = await queryInsights(insightsRPC, query, headers, signal)
+        const metrics = result.case === 'sessionStats' ? result.value.metrics : []
+        return { metrics, granularity: query.granularity, queried }
+      } catch (err) {
+        // Read here, since the hook keeps only the message. An older server's refusal is no failure: the tiles ask
+        // it their own questions instead.
+        if (!refusesSessionStats(err)) throw err
+        setRefused(true)
+        return undefined
+      }
+    },
+    { enabled: !!headers && together, debounceMs: 0 },
+  )
+
+  // Not resultFor's fill: the request names no single metric, which it reads as a count, so the averages would be
+  // zero-filled too.
+  const sparks = useMemo(() => {
+    const byMetric = new Map<SessionMetric, ReturnType<typeof sparkPoints>>()
+    for (const entry of data?.metrics ?? []) {
+      const fillRange = sessionMetricReadsAsZero(entry.metric) ? data?.queried : undefined
+      byMetric.set(entry.metric, sparkPoints(entry.points, data?.granularity ?? granularity, timeZone, fillRange))
+    }
+    return byMetric
+  }, [data, granularity, timeZone])
+
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {TRAFFIC_STATS.map(stat => {
+        if (stat.measure.source === 'event' || !together) {
+          return (
+            <TrafficStatTile
+              key={stat.id}
+              statId={stat.id}
+              nav={nav}
+              selected={stat.id === selectedStat}
+              onSelect={onSelectStat}
+              range={range}
+              granularity={granularity}
+              filters={filters}
+            />
+          )
+        }
+        const metric = stat.measure.metric
+        const entry = data?.metrics.find(candidate => candidate.metric === metric)
+        return (
+          <StatTileView
+            key={stat.id}
+            label={stat.label[nav.kind]}
+            formatValue={value => formatTrafficStatValue(stat.id, value)}
+            lowerIsBetter={stat.lowerIsBetter}
+            selected={stat.id === selectedStat}
+            onSelect={() => onSelectStat(stat.id)}
+            value={entry?.total}
+            priorValue={entry?.comparisonTotal}
+            loading={loading}
+            settled={!loading}
+            spark={sparks.get(metric) ?? []}
+            sparkGranularity={data?.granularity ?? granularity}
+            failed={error}
+            onRetry={retry}
+          />
+        )
+      })}
+    </div>
+  )
+}

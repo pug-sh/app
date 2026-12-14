@@ -1,7 +1,8 @@
 import { BinaryWriter, WireType } from '@bufbuild/protobuf/wire'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { describe, expect, it, vi } from 'vitest'
-import { errorReason, rpcErrorMessage } from './rpc-error'
+import { badRequest } from '@/test/rpc-errors'
+import { errorReason, rpcErrorMessage, violatedFields } from './rpc-error'
 
 describe('rpcErrorMessage', () => {
   it("shows the server's reason", () => {
@@ -55,5 +56,26 @@ describe('errorReason', () => {
     const truncated = new Uint8Array([0x0a, 0x10, 0x41])
 
     expect(errorReason(refused('google.rpc.ErrorInfo', truncated))).toBeUndefined()
+  })
+})
+
+describe('violatedFields', () => {
+  it('lists the fields a BadRequest names, in order', () => {
+    expect(violatedFields(refused('google.rpc.BadRequest', badRequest('spec', 'spec.insight_type')))).toEqual([
+      'spec',
+      'spec.insight_type',
+    ])
+  })
+
+  it('reads only a BadRequest, and only off a ConnectError', () => {
+    expect(violatedFields(refused('google.rpc.ErrorInfo', badRequest('spec')))).toEqual([])
+    expect(violatedFields(new Error('spec.insight_type'))).toEqual([])
+  })
+
+  it('reads nothing from a BadRequest it cannot decode', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const truncated = new Uint8Array([0x0a, 0x10, 0x41])
+
+    expect(violatedFields(refused('google.rpc.BadRequest', truncated))).toEqual([])
   })
 })
