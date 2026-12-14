@@ -13,6 +13,7 @@ const resolvePreset = (label: string) => {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
@@ -142,6 +143,32 @@ describe('refreshTimeRange', () => {
     at(2026, 7, 19, 0, 0, 30)
     const picked = pick('Yesterday')
     expect(refreshTimeRange(picked, { exactEnd: true })?.to).toEqual(new Date(2026, 7, 18, 23, 59, 59, 999))
+  })
+
+  // Last 24 hours starts 24 hours before its end, so the exact end moves its start too.
+  it('keeps a rolling preset its whole length when asked for the exact end', () => {
+    at(2026, 7, 19, 10)
+    const picked = pick('Last 24 hours')
+
+    at(2026, 7, 19, 14, 37, 42, 123)
+    expect(refreshTimeRange(picked, { exactEnd: true })).toEqual({
+      from: new Date(2026, 7, 18, 14, 37, 42, 123),
+      to: new Date(2026, 7, 19, 14, 37, 42, 123),
+      label: 'Last 24 hours',
+    })
+  })
+
+  // Midnight passes between two reads of the clock: Date.now reads 23:59:59.999, a later read the next day. Resolved
+  // from either reading, Yesterday is a whole day that has ended, never one running into the 20th.
+  it('keeps a closed preset closed when midnight passes during the refresh', () => {
+    at(2026, 7, 19, 10)
+    const picked = pick('Yesterday')
+
+    at(2026, 7, 20, 0, 0, 0, 1)
+    vi.spyOn(Date, 'now').mockReturnValueOnce(new Date(2026, 7, 19, 23, 59, 59, 999).getTime())
+    expect([new Date(2026, 7, 18, 23, 59, 59, 999), new Date(2026, 7, 19, 23, 59, 59, 999)]).toContainEqual(
+      refreshTimeRange(picked, { exactEnd: true })?.to,
+    )
   })
 
   // The label is refreshTimeRange's only handle; without it the events page re-queries its load window.
