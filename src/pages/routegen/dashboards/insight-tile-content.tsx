@@ -23,7 +23,13 @@ import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
-import { buildComparisonQuery, type CompareTo, compareToFromPeriod, formatCompareLabel } from './compare-query'
+import {
+  buildComparisonQuery,
+  type CompareTo,
+  compareToFromPeriod,
+  drawsByBucket,
+  formatCompareLabel,
+} from './compare-query'
 import { InsightTileView } from './insight-tile-view'
 import type { KpiCompare } from './kpi-tile'
 import { getInitialGranularity, getProtoRange, specHasIncompleteNumericAggregation, specHasNoSubject } from './query'
@@ -200,18 +206,20 @@ export const DashboardInsightContent = ({
     compareSetting,
   ])
 
+  const drawnGranularity = data?.granularity ?? effectiveGranularity
+
   return (
     <InsightTileView
       tile={tile}
       viewMode={viewMode}
       spec={effectiveQuery?.spec}
       result={data?.result ?? { case: undefined, value: undefined }}
-      granularity={data?.granularity ?? effectiveGranularity}
+      granularity={drawnGranularity}
       fillRange={data?.fillRange}
       error={error}
       onRetry={retry}
       compare={compare}
-      comparePrior={compareTo !== undefined && compareTo !== 'off'}
+      comparePrior={compareTo !== undefined && compareTo !== 'off' && drawsByBucket(compareTo, drawnGranularity)}
       compact={compact}
       kpiMetadata={kpiMetadata}
       lightMetrics={lightMetrics}

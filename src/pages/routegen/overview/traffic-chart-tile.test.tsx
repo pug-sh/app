@@ -56,13 +56,13 @@ const trends = (values: number[]) => ({
   },
 })
 
-const tile = (compareTo: CompareTo = 'prior') => (
+const tile = (compareTo: CompareTo = 'prior', granularity = Granularity.HOUR) => (
   <TrafficChartTile
     statLabel="Visitors"
     navName="page_view"
     query={buildTrafficStatQuery('page_view', 'users', InsightType.TRENDS)}
     range={{ from: at(0), to: at(3) }}
-    granularity={Granularity.HOUR}
+    granularity={granularity}
     queryKeyPrefix="test"
     compareTo={compareTo}
   />
@@ -157,5 +157,20 @@ describe('TrafficChartTile footer', () => {
 
     await act(async () => release(trends([2, 3, 2, 3])))
     await waitFor(() => expect(footer()).toBe('via page_view · dashed line is 4 weeks earlier'))
+  })
+
+  // Points pair up by position, so on monthly buckets a week back would draw the month before.
+  it('draws no dashed line for an offset shorter than a bucket', async () => {
+    query.mockResolvedValue(trends([4, 9, 6, 7]))
+    render(tile('1w', Granularity.MONTH))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(footer()).toBe('via page_view')
+  })
+
+  it('still draws an offset as long as a bucket', async () => {
+    query.mockResolvedValue(trends([4, 9, 6, 7]))
+    render(tile('1m', Granularity.MONTH))
+    await waitFor(() => expect(footer()).toBe('via page_view · dashed line is 1 month earlier'))
   })
 })

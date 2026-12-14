@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import { ComparePeriod } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { type QueryRequest, QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { Granularity, type QueryRequest, QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { civilToInstant, type ZonedCivil, zonedCivil } from '@/lib/timezone'
@@ -92,14 +92,31 @@ export const priorPeriodRange = (compareWindow: CompareWindow): TimeRange => {
   return { from: new Date(queried.from.getTime() - durationMs), to: new Date(queried.from) }
 }
 
-const OFFSETS: Record<CompareOffset, { unit: CalendarUnit; steps: number; text: string }> = {
-  '1w': { unit: 'week', steps: 1, text: '1 week' },
-  '4w': { unit: 'week', steps: 4, text: '4 weeks' },
-  '1m': { unit: 'month', steps: 1, text: '1 month' },
-  '1y': { unit: 'year', steps: 1, text: '1 year' },
+// `days` is the fewest days the offset spans: a month back from Mar 1 is 28.
+const OFFSETS: Record<CompareOffset, { unit: CalendarUnit; steps: number; days: number; text: string }> = {
+  '1w': { unit: 'week', steps: 1, days: 7, text: '1 week' },
+  '4w': { unit: 'week', steps: 4, days: 28, text: '4 weeks' },
+  '1m': { unit: 'month', steps: 1, days: 28, text: '1 month' },
+  '1y': { unit: 'year', steps: 1, days: 365, text: '1 year' },
 }
 
 export const compareOffsetText = (offset: CompareOffset) => OFFSETS[offset].text
+
+// The fewest days a bucket spans. Total over Granularity, so a new size has to say how long it is.
+const BUCKET_DAYS = {
+  [Granularity.UNSPECIFIED]: 0,
+  [Granularity.MINUTE]: 0,
+  [Granularity.HOUR]: 0,
+  [Granularity.DAY]: 1,
+  [Granularity.WEEK]: 7,
+  [Granularity.MONTH]: 28,
+} as const satisfies Record<Granularity, number>
+
+// A dashed line pairs its points with the chart's by position. An offset shorter than a bucket starts
+// its window inside the bucket before, so each point would show the bucket before, not the offset: a
+// month back under "1 week ago" on monthly buckets. The previous period names no offset, so it draws.
+export const drawsByBucket = (compareTo: Exclude<CompareTo, 'off'>, granularity: Granularity) =>
+  compareTo === 'prior' || OFFSETS[compareTo].days >= BUCKET_DAYS[granularity]
 
 // An offset moves the start back in the reporting zone's calendar and keeps the current window's
 // length. Moving the end by a month as well would empty a month-end window: Mar 30 and Mar 31 both
