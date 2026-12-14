@@ -11,7 +11,7 @@ import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.a
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
-import { type CompareTo, priorPeriodRange } from '../dashboards/compare-query'
+import { type CompareTo, comparisonRange } from '../dashboards/compare-query'
 import { sessionMetricReadsAsZero } from '../insights/helpers'
 import { sessionStatsRefusedAtom } from './overview.atoms'
 import { comparisonFits, refusesSessionStats } from './session-stats'
@@ -25,8 +25,8 @@ import {
 } from './traffic-queries'
 import { TrafficStatTile } from './traffic-stat-tile'
 
-// The six stat tiles. The four session stats share one SESSION_STATS request, which carries the prior period's
-// totals too, where a tile of its own asks three questions. Visitors and Pageviews are event stats and ask their own.
+// The six stat tiles. The four session stats share one SESSION_STATS request, which carries the comparison's totals
+// too, where a tile of its own asks three questions. Visitors and Pageviews are event stats and ask their own.
 export const TrafficStatStrip = ({
   nav,
   selectedStat,
@@ -50,16 +50,19 @@ export const TrafficStatStrip = ({
   const refused = useAtomValue(sessionStatsRefusedAtom)
   const setRefused = useSetAtom(sessionStatsRefusedAtom)
 
-  // The window and prior period a tile of its own compares (StatTile).
+  // The window and the comparison a tile of its own would ask about (StatTile). Off compares with nothing.
   const queried = useMemo(
     () => ({ from: alignRangeStart(range, granularity, timeZone), to: range.to }),
     [range, granularity, timeZone],
   )
-  const prior = useMemo(() => priorPeriodRange({ queried, selected: range, timeZone }), [queried, range, timeZone])
-  // The server refuses a prior period that starts more than 370 days before the window (comparison_within_a_year),
-  // which is where a longer window's prior period starts. Such a range asks per tile, as before: the limit is the
-  // server's rule, not one of ours.
-  const together = !refused && comparisonFits(queried, prior)
+  const comparison = useMemo(() => {
+    if (compareTo === 'off') return undefined
+    return comparisonRange({ queried, selected: range, timeZone }, compareTo)
+  }, [queried, range, timeZone, compareTo])
+  // The server refuses a comparison that overlaps the window (comparison_before_window), as a week back does on a
+  // month, or that starts more than 370 days before it (comparison_within_a_year), as the prior period of a longer
+  // window does. Such a comparison asks per tile, as before: the limits are the server's rules, not ours.
+  const together = !refused && (comparison === undefined || comparisonFits(queried, comparison))
 
   const query = useMemo(
     () =>
@@ -67,9 +70,9 @@ export const TrafficStatStrip = ({
         ...buildSessionStatsQuery(nav.name, filters),
         granularity,
         timeRange: create(TimeRangeSchema, toProtoTimeRange(queried)),
-        comparisonTimeRange: create(TimeRangeSchema, toProtoTimeRange(prior)),
+        comparisonTimeRange: comparison ? create(TimeRangeSchema, toProtoTimeRange(comparison)) : undefined,
       }),
-    [nav.name, filters, granularity, queried, prior],
+    [nav.name, filters, granularity, queried, comparison],
   )
   const projectId = headers?.['x-project-id'] ?? ''
   const queryKey = useMemo(
@@ -77,7 +80,7 @@ export const TrafficStatStrip = ({
     [projectId, query],
   )
 
-  const { data, error, retry, loading } = useDebouncedQuery(
+  const { data, dataKey, error, retry, loading } = useDebouncedQuery(
     queryKey,
     async signal => {
       try {
@@ -137,7 +140,9 @@ export const TrafficStatStrip = ({
             value={entry?.total}
             priorValue={entry?.comparisonTotal}
             loading={loading}
-            settled={!loading}
+            // The hook keeps its last answer when the request changes and marks it loading only in an effect, so a
+            // delta waits for this request's own answer. Off draws none.
+            settled={compareTo !== 'off' && dataKey === queryKey}
             spark={sparks.get(metric) ?? []}
             sparkGranularity={data?.granularity ?? granularity}
             failed={error}
