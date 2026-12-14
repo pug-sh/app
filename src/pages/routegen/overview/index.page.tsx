@@ -111,7 +111,7 @@ const Overview = () => {
         globalGranularity={tileGranularityOverride}
       />
     ) : (
-      <AnalyticsMode globalTimeRange={globalTimeRange} globalGranularity={tileGranularityOverride} />
+      <AnalyticsMode globalTimeRange={globalTimeRange} globalGranularity={tileGranularityOverride} compareTo="prior" />
     )
 
   const pageActions = hasEvents ? (

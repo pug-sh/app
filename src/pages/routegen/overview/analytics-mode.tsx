@@ -3,6 +3,7 @@ import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import ProjectLink from '@/components/project-link'
+import type { CompareTo } from '../dashboards/compare-query'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import { ActivityMapTile } from './activity-map-tile'
 import { buildTopEventsQuery, buildTrendsQuery } from './analytics-queries'
@@ -45,9 +46,9 @@ const GRANULARITY_ADVERB = {
 // as these do — so DAY is the honest default here too.
 const perBucketAdverb = (granularity: Granularity | undefined) => GRANULARITY_ADVERB[granularity ?? Granularity.DAY]
 
-type Props = GlobalOverrides
+type Props = GlobalOverrides & { compareTo: CompareTo }
 
-const AnalyticsMode = ({ globalTimeRange, globalGranularity }: Props) => {
+const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props) => {
   const schema = useAtomValue(overviewSchemaAtom)
   const bindings = useAtomValue(overviewBindingsAtom)
   if (!schema || !bindings) return null
@@ -72,6 +73,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity }: Props) => {
               globalTimeRange={globalTimeRange}
               globalGranularity={globalGranularity}
               queryKeyPrefix="overview-kpi-active"
+              compareTo={compareTo}
             />
             <KpiTile
               title="Event volume"
@@ -80,6 +82,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity }: Props) => {
               globalTimeRange={globalTimeRange}
               globalGranularity={globalGranularity}
               queryKeyPrefix="overview-kpi-volume"
+              compareTo={compareTo}
             />
             <KpiTile
               title={`Avg ${perBucketAdverb(globalGranularity)} events per user`}
@@ -88,6 +91,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity }: Props) => {
               globalTimeRange={globalTimeRange}
               globalGranularity={globalGranularity}
               queryKeyPrefix="overview-kpi-avg-per-user"
+              compareTo={compareTo}
             />
             {bindings.signinLike ? (
               <KpiTile
@@ -100,6 +104,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity }: Props) => {
                 globalTimeRange={globalTimeRange}
                 globalGranularity={globalGranularity}
                 queryKeyPrefix="overview-kpi-signups"
+                compareTo={compareTo}
               />
             ) : null}
             {bindings.conversionLike ? (
@@ -110,6 +115,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity }: Props) => {
                 globalTimeRange={globalTimeRange}
                 globalGranularity={globalGranularity}
                 queryKeyPrefix="overview-kpi-conversions"
+                compareTo={compareTo}
               />
             ) : null}
           </div>
