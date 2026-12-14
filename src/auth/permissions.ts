@@ -3,14 +3,14 @@ import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 
 // Client-side mirror of the backend Casbin policy (pug: internal/core/authz/policy.go +
-// resources.go). The server is the real enforcer — every guarded RPC re-checks the caller's
-// role fresh from the DB — so this map only drives show/hide in the UI. Keep it in sync with
+// resources.go). The server is the real enforcer: every guarded RPC re-checks the caller's
+// role fresh from the DB, so this map only drives show/hide in the UI. Keep it in sync with
 // policy.go; any drift is cosmetic-only (a hidden action that would have worked, or a visible
 // one that returns PermissionDenied), never a security hole.
 //
 // Extending:
 //  - New role: add it to the OrgRole proto enum + regenerate, then give it grants below. The
-//    `Record<OrgRole, …>` on ROLE_GRANTS makes a missing role a compile error (deny-by-default
+//    `Record<OrgRole, Grants>` on ROLE_GRANTS makes a missing role a compile error (deny-by-default
 //    would otherwise silently hide everything for it). Wire inheritance in INHERITS.
 //  - New resource/action: add it to the unions below, then grant it per role.
 //  - Outgrowing a static mirror (dynamic/per-resource rules): swap the body of `grantsForRole`
@@ -26,6 +26,7 @@ export type Resource =
   | 'project'
   | 'domain'
   | 'api_key'
+  | 'annotation'
   | 'dashboard'
   | 'insight'
   | 'activity'
@@ -37,8 +38,8 @@ export type Resource =
 const ACTIONS = ['create', 'read', 'update', 'delete'] as const
 export type Action = (typeof ACTIONS)[number]
 
-// A role's DIRECT grants: resource → permitted actions (`'all'` = full CRUD). Inherited
-// grants are not repeated here — they come from INHERITS, mirroring Casbin's `g` rules.
+// A role's DIRECT grants: each resource's permitted actions (`'all'` = full CRUD). Inherited
+// grants are not repeated here; they come from INHERITS, mirroring Casbin's `g` rules.
 type Grants = Partial<Record<Resource, readonly Action[] | 'all'>>
 
 // Role hierarchy, mirroring the `g` grouping in policy.go (admin inherits member, member
@@ -53,19 +54,20 @@ const INHERITS: Partial<Record<OrgRole, OrgRole>> = {
 const ROLE_GRANTS: Record<OrgRole, Grants> = {
   [OrgRole.UNSPECIFIED]: {},
   // Read-only role: sees everything a member can read (org, members, projects, API keys, and
-  // all analytics objects) but authors nothing. No INHERITS entry — VIEWER is the floor.
+  // all analytics objects) but authors nothing. No INHERITS entry: VIEWER is the floor.
   [OrgRole.VIEWER]: {
     org: ['read'],
     member: ['read'],
     project: ['read'],
-    // Every role reads the key list — it is what the settings page shows, and a private key
+    // Every role reads the key list: it is what the settings page shows, and a private key
     // is only ever returned masked.
     api_key: ['read'],
+    annotation: ['read'],
     dashboard: ['read'],
     insight: ['read'],
     activity: ['read'],
     profile: ['read'],
-    // Read-only for every role: the meter writes the usage tables, no RPC does — UsageService
+    // Read-only for every role: the meter writes the usage tables, no RPC does, and UsageService
     // exposes GetUsage alone. Mirrors the backend registry, which puts it on the viewer floor.
     // Nothing in the UI reads this grant yet; the Usage tab renders for every role.
     usage: ['read'],
@@ -76,6 +78,7 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
   // Inherits VIEWER's reads (org/member/project + analytics) via INHERITS; adds full CRUD on
   // the analytics objects.
   [OrgRole.MEMBER]: {
+    annotation: 'all',
     dashboard: 'all',
     insight: 'all',
     activity: 'all',
@@ -91,10 +94,10 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
     domain: 'all',
     // Minting a credential for a whole project is an administrative act, so create/delete sit
     // here rather than with MEMBER (read comes from VIEWER via INHERITS). Not `'all'`: the
-    // backend defines no update action for a key — it is created and revoked, never edited.
+    // backend defines no update action for a key, which is created and revoked, never edited.
     api_key: ['create', 'delete'],
     // Checkout spends money and the portal reaches invoices. Not `'all'`: the backend defines no
-    // update or delete on billing — an entitlement is written by `pug billing`, never over the wire.
+    // update or delete on billing, since an entitlement is written by `pug billing`, never over the wire.
     billing: ['create'],
   },
 }
@@ -102,7 +105,7 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
 const grantKey = (action: Action, resource: Resource) => `${resource}:${action}`
 
 // Flatten a role's direct + inherited grants into a set of "resource:action" keys. Roles are
-// static, so resolve once per role and memoize. `current` must be `OrgRole | undefined` —
+// static, so resolve once per role and memoize. `current` must be `OrgRole | undefined`:
 // INHERITS lookups end the walk with undefined.
 const resolvedCache = new Map<OrgRole, ReadonlySet<string>>()
 
@@ -110,8 +113,8 @@ const resolveGrants = (role: OrgRole) => {
   const keys = new Set<string>()
   const seen = new Set<OrgRole>()
   let current: OrgRole | undefined = role
-  // `seen` guards against an accidental INHERITS cycle (e.g. a future A→B→A edit), which would
-  // otherwise spin forever at module load.
+  // `seen` guards against an accidental INHERITS cycle (a future edit making A inherit B and B
+  // inherit A), which would otherwise spin forever at module load.
   while (current !== undefined && !seen.has(current)) {
     seen.add(current)
     const grants = ROLE_GRANTS[current]
@@ -129,7 +132,7 @@ const grantsForRole = (role: OrgRole) => {
   let cached = resolvedCache.get(role)
   if (!cached) {
     // proto3 enums are open: a role value off the wire may not be a declared key (e.g. a role
-    // shipped backend-first). Unknown role → no grants (deny-by-default), never a throw in
+    // shipped backend-first). An unknown role gets no grants (deny-by-default), never a throw in
     // resolveGrants's Object.keys.
     cached = ROLE_GRANTS[role] ? resolveGrants(role) : new Set<string>()
     resolvedCache.set(role, cached)
@@ -138,11 +141,11 @@ const grantsForRole = (role: OrgRole) => {
 }
 
 // The signed-in user's role in the active org. The role rides on the Org message
-// (OrgsService.List/Get) and is already in activeOrgAtom — there is no role in the JWT.
+// (OrgsService.List/Get) and is already in activeOrgAtom; there is no role in the JWT.
 // Falls back to UNSPECIFIED (no grants) before an org is loaded.
 export const currentRoleAtom = atom(get => get(activeOrgAtom)?.role ?? OrgRole.UNSPECIFIED)
 
-// can(action, resource) — the single authorization predicate the UI gates on. Re-derives
+// can(action, resource): the single authorization predicate the UI gates on. Re-derives
 // when the active org changes; stable across unrelated re-renders.
 export const canAtom = atom(get => {
   const grants = grantsForRole(get(currentRoleAtom))
@@ -151,7 +154,7 @@ export const canAtom = atom(get => {
 
 // Human-readable role names for badges and role pickers. Total over OrgRole so a new role
 // must declare a label (same compile-safety as ROLE_GRANTS). UNSPECIFIED (and any
-// unrecognized role off the wire) has no label — call sites treat the empty string as
+// unrecognized role off the wire) has no label; call sites treat the empty string as
 // "show no badge".
 export const ROLE_LABEL: Record<OrgRole, string> = {
   [OrgRole.UNSPECIFIED]: '',

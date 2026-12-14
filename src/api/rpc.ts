@@ -1,6 +1,7 @@
 import { createClient } from '@connectrpc/connect'
 import { atom } from 'jotai'
 import { publicTransportAtom, transportAtom } from '@/network/transport'
+import { AnnotationsService } from './genproto/dashboard/annotations/v1/annotations_pb'
 import { BillingService } from './genproto/dashboard/billing/v1/billing_pb'
 import { CustomersService } from './genproto/dashboard/customers/v1/customers_pb'
 import { DashboardsService } from './genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -38,3 +39,4 @@ export const dashboardsRPCAtom = atom(get => createClient(DashboardsService, get
 export const insightsRPCAtom = atom(get => createClient(InsightsService, get(transportAtom)))
 export const activityRPCAtom = atom(get => createClient(ActivityService, get(transportAtom)))
 export const profilesRPCAtom = atom(get => createClient(ProfilesService, get(transportAtom)))
+export const annotationsRPCAtom = atom(get => createClient(AnnotationsService, get(transportAtom)))
