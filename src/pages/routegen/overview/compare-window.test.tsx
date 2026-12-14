@@ -68,14 +68,20 @@ const view = (compareTo: CompareTo) => (
 
 // Six traffic badges, four crawler purposes and the visits from AI.
 const BADGES = 11
+// The traffic chart and the crawler chart.
+const DASHED_LINES = 2
 
-// Every badge runs its own comparison query, so each could drift to a window of its own.
+// Every badge and dashed line runs its own comparison query, so each could drift to a window of its own.
 describe('one compare setting', () => {
-  it('moves every badge on the page to the same window', async () => {
+  it('moves both dashed lines and every badge on the page to the same window', async () => {
     query.mockImplementation(answer)
     render(view('1w'))
-    await waitFor(() => expect(earlier(InsightType.SEGMENTATION)).toHaveLength(BADGES))
-    expect(new Set(earlier(InsightType.SEGMENTATION).map(startOf))).toEqual(new Set([day(1).getTime()]))
+    await waitFor(() => {
+      expect(earlier(InsightType.SEGMENTATION)).toHaveLength(BADGES)
+      expect(earlier(InsightType.TRENDS)).toHaveLength(DASHED_LINES)
+    })
+    const windows = [...earlier(InsightType.SEGMENTATION), ...earlier(InsightType.TRENDS)].map(startOf)
+    expect(new Set(windows)).toEqual(new Set([day(1).getTime()]))
   })
 
   it('asks for no earlier window when compare is off', async () => {
@@ -84,5 +90,6 @@ describe('one compare setting', () => {
     await waitFor(() => expect(sent(InsightType.SEGMENTATION).length).toBeGreaterThanOrEqual(BADGES))
     await act(() => new Promise(resolve => setTimeout(resolve, 0)))
     expect(earlier(InsightType.SEGMENTATION)).toEqual([])
+    expect(earlier(InsightType.TRENDS)).toEqual([])
   })
 })

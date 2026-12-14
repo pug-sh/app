@@ -6,6 +6,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { compiledThemeAtom } from '@/data/theme.atoms'
 import { toHex } from '@/lib/color/oklch'
 import { seriesColor } from '@/theme/data-palette'
+import { type CompareTo, compareOffsetText } from '../dashboards/compare-query'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import { COMPARE_CAPTION } from '../insights/content'
 import { OverviewTileShell } from './overview-tile-shell'
@@ -17,22 +18,36 @@ type Props = {
   range: TimeRange
   granularity: Granularity
   queryKeyPrefix: string
+  compareTo: CompareTo
 }
+
+const compareCaption = (compareTo: Exclude<CompareTo, 'off'>) =>
+  compareTo === 'prior' ? COMPARE_CAPTION.toLowerCase() : `dashed line is ${compareOffsetText(compareTo)} earlier`
 
 // Its own component so the compare caption's state flip re-renders this tile alone, held one level
 // up it also re-rendered the six stat tiles, both breakdown panels and the MapLibre map beside it.
-export const TrafficChartTile = ({ statLabel, navName, query, range, granularity, queryKeyPrefix }: Props) => {
+export const TrafficChartTile = ({
+  statLabel,
+  navName,
+  query,
+  range,
+  granularity,
+  queryKeyPrefix,
+  compareTo,
+}: Props) => {
   // The chart reports whether it drew the dashed series; the caption rides the shell's own footer
   // rather than stacking under the chart as a second faint line.
   const [drawsCompare, setDrawsCompare] = useState(false)
   // The selected stat tile's blue: page_view's own colour is fitted duller than it on light.
   const chartOne = useAtomValue(compiledThemeAtom).tokens['chart-1']
   const color = useMemo(() => seriesColor(toHex(chartOne)), [chartOne])
+  // Off is read off the setting too: the chart reports the dashed line gone a render later.
+  const caption = drawsCompare && compareTo !== 'off' ? ` · ${compareCaption(compareTo)}` : ''
 
   return (
     <OverviewTileShell
       title={statLabel}
-      footer={`via ${navName}${drawsCompare ? ` · ${COMPARE_CAPTION.toLowerCase()}` : ''}`}
+      footer={`via ${navName}${caption}`}
       contentClassName="flex flex-col"
       className="h-[420px]"
     >
@@ -44,7 +59,7 @@ export const TrafficChartTile = ({ statLabel, navName, query, range, granularity
           granularityOverride={granularity}
           viewMode={DashboardTileViewMode.AREA}
           queryKeyPrefix={queryKeyPrefix}
-          comparePrior
+          compareTo={compareTo}
           onComparisonCaption={setDrawsCompare}
           compact
           lightMetrics

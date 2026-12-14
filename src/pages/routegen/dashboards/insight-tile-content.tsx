@@ -23,7 +23,7 @@ import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
-import { buildComparisonQuery, compareToFromPeriod, formatCompareLabel } from './compare-query'
+import { buildComparisonQuery, type CompareTo, compareToFromPeriod, formatCompareLabel } from './compare-query'
 import { InsightTileView } from './insight-tile-view'
 import type { KpiCompare } from './kpi-tile'
 import { getInitialGranularity, getProtoRange, specHasIncompleteNumericAggregation, specHasNoSubject } from './query'
@@ -55,7 +55,7 @@ export const DashboardInsightContent = ({
   timeRangeOverride,
   granularityOverride,
   queryKeyPrefix,
-  comparePrior = false,
+  compareTo,
   compact = false,
   kpiMetadata,
   lightMetrics = false,
@@ -74,9 +74,9 @@ export const DashboardInsightContent = ({
   timeRangeOverride?: TimeRange
   granularityOverride?: Granularity
   queryKeyPrefix: string
-  // Run the prior-period query and draw it dashed. Overrides any tile.compare; used by tile-less
-  // callers (the overview traffic chart) that have no ComparePeriod setting of their own.
-  comparePrior?: boolean
+  // What to compare against, drawn dashed on a chart. Overrides any tile.compare; used by the Overview,
+  // whose compare setting is the page's, not a tile's.
+  compareTo?: CompareTo
   compact?: boolean
   kpiMetadata?: string
   lightMetrics?: boolean
@@ -150,7 +150,7 @@ export const DashboardInsightContent = ({
     { enabled: !!effectiveQuery && !!headers && queryReady(effectiveQuery), debounceMs: 0 },
   )
 
-  const compareSetting = comparePrior ? 'prior' : compareToFromPeriod(tile?.compare)
+  const compareSetting = compareTo ?? compareToFromPeriod(tile?.compare)
   const comparisonQuery = useMemo(
     () => buildComparisonQuery(effectiveQuery, compareWindow, compareSetting),
     [effectiveQuery, compareWindow, compareSetting],
@@ -194,7 +194,7 @@ export const DashboardInsightContent = ({
       error={error}
       onRetry={retry}
       compare={compare}
-      comparePrior={comparePrior}
+      comparePrior={compareTo !== undefined && compareTo !== 'off'}
       compact={compact}
       kpiMetadata={kpiMetadata}
       lightMetrics={lightMetrics}

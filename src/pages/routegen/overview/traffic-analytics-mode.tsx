@@ -182,6 +182,7 @@ const TrafficAnalyticsView = ({
               range={range}
               granularity={granularity}
               queryKeyPrefix={`overview-traffic-chart-${selectedStat}`}
+              compareTo={compareTo}
             />
           </section>
 

@@ -341,6 +341,7 @@ export const CrawlerSection = ({
             navName={visitsNav || CRAWLER_REQUEST_EVENT}
             query={chartQuery}
             queryKeyPrefix={`overview-crawlers-chart-${visitsNav ? AI_VISITS : chartPurpose}`}
+            compareTo={compareTo}
             {...period}
           />
           <CrawlerTable filters={filters} reportsStatusCodes={reportsStatusCodes} onAddFilter={addFilter} {...period} />
