@@ -66,7 +66,7 @@ type TrafficStat = {
   readonly lowerIsBetter?: boolean
 }
 
-// `satisfies Record<TrafficStatId, …>` makes this table total: a new id without an entry is a
+// `satisfies Record<TrafficStatId, ...>` makes this table total: a new id without an entry is a
 // compile error, not a tile rendering Visitors' numbers under the new label.
 const TRAFFIC_STAT_BY_ID = {
   users: {
@@ -151,11 +151,25 @@ export const buildTrafficStatQuery = (
     ...filterGroupFields(filters),
   })
 
+// The session stats' metrics, in tile order.
+const SESSION_STAT_METRICS = TRAFFIC_STATS.flatMap(stat =>
+  stat.measure.source === 'session' ? [stat.measure.metric] : [],
+)
+
+// One SESSION_STATS query answers every session tile: its total, the prior period's and its points.
+export const buildSessionStatsQuery = (navEvent: string, filters: readonly ActiveFilter[] = []) =>
+  trafficQuery({
+    insightType: InsightType.SESSION_STATS,
+    // A copy: create() keeps the array it's given, so every request would share this one.
+    session: create(SessionQuerySchema, { scope: navScope(navEvent), metrics: [...SESSION_STAT_METRICS] }),
+    ...filterGroupFields(filters),
+  })
+
 // --- Breakdown panel queries -------------------------------------------------
 
 const DEFAULT_BREAKDOWN_LIMIT = 50
 
-// Ranked top-K over a property (Countries, Browsers, Pages by $pathname, Screens by screenName, …),
+// Ranked top-K over a property (Countries, Browsers, Pages by $pathname, Screens by screenName, ...),
 // scoped to the navigation event so the counts are navigation-grain.
 export const buildTopKBreakdownQuery = (
   navEvent: string,
@@ -228,7 +242,7 @@ const formatDuration = (seconds: number) => {
   return remMinutes ? `${hours}h ${remMinutes}m` : `${hours}h`
 }
 
-// Format a stat value for display. Bounce rate arrives 0–100 (backend already scales ×100),
+// Format a stat value for display. Bounce rate arrives from 0 to 100 (the backend has multiplied it by 100),
 // duration in seconds, pages/session as a fractional average.
 export const formatTrafficStatValue = (id: TrafficStatId, value: number) => {
   const format = getTrafficStat(id).format

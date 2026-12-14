@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, type RenderResult, render, screen, waitFor } from '@testing-library/react'
 import { getDefaultStore } from 'jotai'
@@ -11,7 +11,13 @@ import {
   PropertySource,
 } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
-import { Granularity, InsightType, type QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  Granularity,
+  InsightType,
+  type QueryRequest,
+  QueryRequestSchema,
+  SessionMetric,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ProfileSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { includeBotsAtom } from '@/data/bots.atoms'
 import { readTimeGranularityQueryParams, writePropFiltersParam } from '@/hooks/use-filter-query-params'
@@ -55,6 +61,7 @@ vi.mock('@/analytics/pug', () => ({
 
 const Profiles = (await import('./index.page')).default
 const { TrafficStatTile } = await import('../overview/traffic-stat-tile')
+const { TrafficStatStrip } = await import('../overview/traffic-stat-strip')
 
 const DOCS = 'https://docs.pug.sh/sdks/web/#cookieless-mode'
 const GENERIC = "Profiles appear here once visitors who've accepted tracking send events."
@@ -184,6 +191,52 @@ describe('an empty profiles page', () => {
       return found
     })
     expect(fromOverview).toEqual(fromProfiles)
+  })
+
+  // On a server that knows SESSION_STATS, Overview draws the tile from the stat strip's one request instead, whose
+  // total for Sessions is the count a SEGMENTATION of Sessions alone gives: so that request must match this page's
+  // in everything else. Mutation: build the strip's window without alignRangeStart.
+  it('links to Overview on a window whose stat strip asks for the same count', async () => {
+    getFilterSchema.mockResolvedValue(schemaWith('screen_view'))
+    const view = await mount(<Profiles />)
+    const link = await screen.findByRole('link', { name: 'See their traffic in Overview' })
+    const search = new URL(link.getAttribute('href') ?? '', 'http://localhost').search
+    const { timeRange, granularity } = readTimeGranularityQueryParams(search)
+    const nav = resolveNavEvent(schemaWith('screen_view').events)
+    if (!timeRange || !nav) throw new Error('the link carries no window')
+    expect(query).toHaveBeenCalledOnce()
+    const fromProfiles: QueryRequest = query.mock.calls[0][0]
+    view.unmount()
+    query.mockClear()
+
+    const tileGranularity =
+      resolveTileGranularity(granularity ?? Granularity.UNSPECIFIED, timeRange) ?? autoGranularity(timeRange)
+    await mount(
+      <TrafficStatStrip
+        nav={nav}
+        selectedStat="sessions"
+        onSelectStat={() => {}}
+        range={timeRange}
+        granularity={tileGranularity}
+        filters={[]}
+      />,
+    )
+    const stats = await waitFor(() => {
+      const found = query.mock.calls
+        .map(([req]) => req as QueryRequest)
+        .find(req => req.spec?.insightType === InsightType.SESSION_STATS)
+      if (!found) throw new Error('the strip has not asked yet')
+      return found
+    })
+    // Read as the question it answers for Sessions: no comparison, and the one metric in place of the list.
+    const sessionsAlone = clone(QueryRequestSchema, stats)
+    sessionsAlone.comparisonTimeRange = undefined
+    const spec = sessionsAlone.spec
+    if (!spec?.session) throw new Error('the strip asked about no sessions')
+    spec.insightType = InsightType.SEGMENTATION
+    spec.session.metric = SessionMetric.SESSIONS
+    spec.session.metrics = []
+    expect(sessionsAlone).toEqual(fromProfiles)
   })
 
   // Mutation 1: read settled as `!loading` alone. Mutation 2: draw the generic state while `schema` is null.
