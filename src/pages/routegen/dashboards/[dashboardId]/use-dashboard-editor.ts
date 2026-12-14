@@ -26,7 +26,7 @@ import { clearDraftKey, draftAtomFamily } from '../draft-storage'
 import { buildDuplicateTileInput } from '../duplicate-tile'
 import type { DashboardLayouts } from '../grid'
 import { buildTemplateContext, type TileTemplate } from '../templates'
-import { buildUpsertRequest } from '../upsert-dashboard'
+import { buildUpsertRequest, tileMissingAggregationProperty } from '../upsert-dashboard'
 import { useEditorShortcuts } from '../use-editor-shortcuts'
 
 // Undo/redo history caps: bound the snapshot stack so a long edit session can't grow
@@ -50,7 +50,7 @@ export const useDashboardEditor = ({
 }) => {
   const upsertDashboard = useSetAtom(upsertDashboardAtom)
   // Editing is gated to dashboard:update (UX-only; the server re-checks on save). Guarding
-  // every entry point here — not just the buttons — keeps a viewer out of edit mode even via
+  // every entry point here, not just the buttons, keeps a viewer out of edit mode even via
   // the auto-edit-on-open and resume-draft paths.
   const canEdit = useAtomValue(canAtom)('update', 'dashboard')
   const [mode, setMode] = useState<'view' | 'edit'>('view')
@@ -91,7 +91,7 @@ export const useDashboardEditor = ({
   // collapses a rapid burst of edits to the same target (typing a title fires per
   // keystroke) into one step; structural actions (add/remove/duplicate/layout) pass
   // no key, so each is its own step. The snapshot push happens here in the event
-  // handler — never inside the setStoredDraft updater — so StrictMode's
+  // handler, never inside the setStoredDraft updater, so StrictMode's
   // double-invoked updaters can't double-record.
   const commitDraft = useCallback(
     (updater: (draft: Dashboard) => Dashboard, coalesceKey?: string) => {
@@ -134,7 +134,7 @@ export const useDashboardEditor = ({
 
   // Resolve the project's events so suggested templates can seed real,
   // project-specific events (and gate tiles like Revenue). activeProjectAtom
-  // starts null and resolves asynchronously, so the fetch is keyed on it — a
+  // starts null and resolves asynchronously, so the fetch is keyed on it: a
   // one-shot mount guard would latch before the project arrived and never fetch,
   // leaving every suggested template seeding an empty tile. Fetch only when the
   // project is known and the schema isn't already loaded.
@@ -199,6 +199,15 @@ export const useDashboardEditor = ({
       toast.error('Dashboard name is required')
       return
     }
+    const incomplete = tileMissingAggregationProperty(storedDraft.draft)
+    if (incomplete) {
+      toast.error(
+        `Select a numeric property for the aggregation in ${incomplete.displayName.trim() || 'Untitled tile'}`,
+      )
+      setSelectedTileId(incomplete.id)
+      setRailCollapsed(false)
+      return
+    }
     setSaving(true)
     try {
       const response = await upsertDashboard(buildUpsertRequest(storedDraft.draft))
@@ -218,7 +227,7 @@ export const useDashboardEditor = ({
     exitEditMode()
   }, [exitEditMode])
 
-  // viewSnapshot equal to current dashboard → safe resume; otherwise the
+  // A viewSnapshot equal to the current dashboard is a safe resume; otherwise the
   // dashboard changed externally and we surface a conflict prompt.
   const resumeBanner = useMemo<'none' | 'resume' | 'conflict'>(() => {
     if (!canEdit || mode !== 'view' || !dashboard || !storedDraft) return 'none'
@@ -270,7 +279,7 @@ export const useDashboardEditor = ({
 
   // The Data tab keeps its own local editor state that only re-seeds on a tile switch
   // (see data-tab.tsx), so an undo that reverted the insight spec would leave the open
-  // panel out of sync — and its next edit would clobber the undo. Data-tab edits therefore
+  // panel out of sync, and its next edit would clobber the undo. Data-tab edits therefore
   // apply silently: they mutate the draft (so they still save) and invalidate redo, but
   // record no undo step, so undo simply steps over them. The equals guard drops the no-op
   // spec the tab re-emits on mount, so selecting a tile neither writes nor clears redo.
