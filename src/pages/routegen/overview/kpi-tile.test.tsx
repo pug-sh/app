@@ -29,19 +29,22 @@ const KpiTile = (await import('./kpi-tile')).default
 
 const day = (d: number, year = 2026) => new Date(Date.UTC(year, 6, d))
 
-const trends = {
+const totalOf = (value: number) => ({
   result: {
     case: 'trends',
     value: {
       series: [
         create(TrendSeriesSchema, {
           eventKind: 'page_view',
-          points: [create(DataPointSchema, { time: timestampFromDate(day(8)), value: 5 })],
+          points: [create(DataPointSchema, { time: timestampFromDate(day(8)), value })],
         }),
       ],
     },
   },
-}
+})
+const trends = totalOf(5)
+
+const startOf = (req: QueryRequest) => (req.timeRange?.from ? timestampDate(req.timeRange.from).getTime() : undefined)
 
 const starts = () =>
   query.mock.calls.map(([req]) => {
@@ -77,5 +80,25 @@ describe('the Overview KPI tile', () => {
     await act(() => new Promise(resolve => setTimeout(resolve, 0)))
     expect(query).toHaveBeenCalledTimes(1)
     expect(screen.queryByText(/^vs /)).toBeNull()
+  })
+
+  // The hook keeps a window's answer when the window changes, so the old delta would sit under the new name.
+  it('shows no delta under a new window until that window lands', async () => {
+    let release: (value: unknown) => void = () => {}
+    const fourWeeksBack = new Promise(resolve => {
+      release = resolve
+    })
+    query.mockImplementation(async (req: QueryRequest) => {
+      if (startOf(req) === Date.UTC(2026, 5, 10)) return fourWeeksBack
+      return startOf(req) === day(1).getTime() ? totalOf(5) : totalOf(10)
+    })
+    const { rerender } = render(kpi('1w'))
+    expect(await screen.findByText('100.0%')).toBeTruthy()
+
+    rerender(kpi('4w'))
+    expect(screen.queryByText('100.0%')).toBeNull()
+
+    await act(async () => release(totalOf(8)))
+    expect(await screen.findByText('25.0%')).toBeTruthy()
   })
 })

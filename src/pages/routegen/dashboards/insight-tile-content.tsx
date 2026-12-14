@@ -160,7 +160,11 @@ export const DashboardInsightContent = ({
     projectId,
     query: comparisonQuery,
   })
-  const { data: comparisonData, error: comparisonError } = useDebouncedQuery(
+  const {
+    data: comparisonData,
+    dataKey: comparisonDataKey,
+    error: comparisonError,
+  } = useDebouncedQuery(
     comparisonQueryKey,
     async signal => {
       if (!comparisonQuery) throw new Error('Missing comparison query')
@@ -176,12 +180,25 @@ export const DashboardInsightContent = ({
     const compareLabel = formatCompareLabel(compareWindow, compareSetting)
     if (comparisonError) return { error: true, label: compareLabel }
     // Until both windows land: a comparison alone has no delta, and its fallback row is a different height.
-    if (!comparisonData || !(data || error)) return { pending: true, label: compareLabel }
+    // The hook keeps the last answer when the window changes, and that answer is the old window's.
+    if (!comparisonData || comparisonDataKey !== comparisonQueryKey || !(data || error)) {
+      return { pending: true, label: compareLabel }
+    }
     const { result, granularity, fillRange } = comparisonData
     if (result.case === 'trends')
       return { series: [...result.value.series], label: compareLabel, granularity, fillRange }
     return undefined
-  }, [comparisonQuery, comparisonError, comparisonData, data, error, compareWindow, compareSetting])
+  }, [
+    comparisonQuery,
+    comparisonError,
+    comparisonData,
+    comparisonDataKey,
+    comparisonQueryKey,
+    data,
+    error,
+    compareWindow,
+    compareSetting,
+  ])
 
   return (
     <InsightTileView

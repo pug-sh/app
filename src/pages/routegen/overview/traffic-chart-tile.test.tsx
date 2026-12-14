@@ -74,6 +74,9 @@ const starts = () =>
     return from ? timestampDate(from) : undefined
   })
 
+const startOf = (req: QueryRequest) => (req.timeRange?.from ? timestampDate(req.timeRange.from).getTime() : undefined)
+const footer = () => document.querySelector('p.text-faint')?.textContent
+
 // The bug this tile exists to fix: the caption and the "via <event>" footer were two separate faint lines
 // stacked on each other. Only one <p> may carry both, and only while a dashed line is drawn.
 describe('TrafficChartTile footer', () => {
@@ -135,5 +138,24 @@ describe('TrafficChartTile footer', () => {
 
     rerender(view('off'))
     expect(footers.at(-1)).toBe('via page_view')
+  })
+
+  // The hook keeps a window's answer when the window changes, so the old line would sit under the new name.
+  it('draws no dashed line under a new window until that window lands', async () => {
+    let release: (value: unknown) => void = () => {}
+    const fourWeeksBack = new Promise(resolve => {
+      release = resolve
+    })
+    query.mockImplementation(async (req: QueryRequest) =>
+      startOf(req) === Date.UTC(2026, 5, 22) ? fourWeeksBack : trends([4, 9, 6, 7]),
+    )
+    const { rerender } = render(tile('1w'))
+    await waitFor(() => expect(footer()).toBe('via page_view · dashed line is 1 week earlier'))
+
+    rerender(tile('4w'))
+    expect(footer()).toBe('via page_view')
+
+    await act(async () => release(trends([2, 3, 2, 3])))
+    await waitFor(() => expect(footer()).toBe('via page_view · dashed line is 4 weeks earlier'))
   })
 })
