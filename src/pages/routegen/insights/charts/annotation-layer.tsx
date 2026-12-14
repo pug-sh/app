@@ -103,42 +103,36 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
       <RailStrip style={{ left: margin.left, top: margin.top, width: innerWidth, height: RAIL_HEIGHT }}>
         {cells.map((cell, i) => {
           const notes = buckets.get(i)
-          const style = { left: cell.left, width: cell.right - cell.left }
+          if (!notes && !annotations.canWrite) return null
           const when = bucketLabel(bucketStarts[i])
-          if (notes) {
-            return (
-              <TooltipPrimitive.Trigger
-                key={i}
-                handle={handles.tooltip}
-                payload={i}
-                render={<PopoverPrimitive.Trigger handle={handles.popover} payload={i} />}
-                aria-label={`${notes.length} ${notes.length === 1 ? 'note' : 'notes'}, ${when}`}
-                className={CELL_CLASS}
-                style={style}
-              >
-                <Marker notes={notes} left={cell.x - cell.left} />
-              </TooltipPrimitive.Trigger>
-            )
-          }
-          if (!annotations.canWrite) return null
-          // Out of the tab order: a chart has a cell per bucket, and keyboard users reach notes
-          // through the cells that hold some.
+          // One element per bucket, with notes or without: the open list hangs off it, so swapping it
+          // for another when a bucket's last note goes would leave the list in the page's corner. An
+          // empty bucket has no hover card, and sits out of the tab order: a chart has a cell per
+          // bucket, and keyboard users reach notes through the cells that hold some.
           return (
-            <PopoverPrimitive.Trigger
+            <TooltipPrimitive.Trigger
               key={i}
-              handle={handles.popover}
+              handle={handles.tooltip}
               payload={i}
-              tabIndex={-1}
-              aria-label={`Add a note, ${when}`}
+              disabled={!notes}
+              render={<PopoverPrimitive.Trigger handle={handles.popover} payload={i} />}
+              tabIndex={notes ? undefined : -1}
+              aria-label={
+                notes ? `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}, ${when}` : `Add a note, ${when}`
+              }
               className={CELL_CLASS}
-              style={style}
+              style={{ left: cell.left, width: cell.right - cell.left }}
             >
-              <Plus
-                aria-hidden
-                className="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                style={{ left: cell.x - cell.left }}
-              />
-            </PopoverPrimitive.Trigger>
+              {notes ? (
+                <Marker notes={notes} left={cell.x - cell.left} />
+              ) : (
+                <Plus
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                  style={{ left: cell.x - cell.left }}
+                />
+              )}
+            </TooltipPrimitive.Trigger>
           )
         })}
       </RailStrip>

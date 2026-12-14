@@ -175,6 +175,21 @@ describe('AnnotationLayer', () => {
     expect(screen.getByText('usually at most 3 from this setup in a half hour')).toBeTruthy()
   })
 
+  // The open list hangs off its bucket's cell, so the cell must stay the same element when the bucket's last
+  // note goes: a new element in its place leaves the list stranded in the page's corner.
+  it("keeps a bucket's cell when its last note is deleted", async () => {
+    renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T09:00:00Z')])
+    const cell = await screen.findByRole('button', { name: /^1 note/ })
+    fireEvent.click(cell)
+    await screen.findByText('Launch')
+    list.mockResolvedValue(create(ListResponseSchema, { annotations: [] }))
+
+    fireEvent.click(within(noteRow('Launch')).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(noteRow('Launch')).getByRole('button', { name: 'Delete' }))
+
+    expect(await screen.findByRole('button', { name: /^Add a note, May\s2/ })).toBe(cell)
+  })
+
   // A daily chart names its buckets by day, as its own hover does, rather than by the midnight each starts at.
   // The year shows once the date falls outside the current one.
   it('names each bucket the way the chart does', async () => {
