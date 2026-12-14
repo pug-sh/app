@@ -1,4 +1,4 @@
-import { atom, useAtomValue, useSetAtom } from 'jotai'
+import { type Atom, atom, useAtomValue, useSetAtom } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { createContext, type ReactNode, useMemo, useState } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -28,33 +28,28 @@ export interface ChartAnnotations {
 export const ChartAnnotationsContext = createContext<ChartAnnotations | null>(null)
 
 const NO_NOTES: Annotation[] = []
+// What a provider reads with no project or no window: nothing, and never loading.
+const NOTHING: Atom<Annotation[] | undefined> = atom<Annotation[] | undefined>(undefined)
 
-// Reads the active project's notes over [from, to) once for every chart inside it. Charts over the
-// same window share one fetch, and a write fetches them all again.
-export function AnnotationsProvider({ from, to, children }: { from: Date; to: Date; children: ReactNode }) {
-  const projectId = useAtomValue(activeProjectAtom)?.id
-  if (!projectId) return <>{children}</>
-  return (
-    <ProjectAnnotations projectId={projectId} fromMs={from.getTime()} toMs={to.getTime()}>
-      {children}
-    </ProjectAnnotations>
-  )
-}
-
-function ProjectAnnotations({
-  projectId,
-  fromMs,
-  toMs,
+// Reads the active project's notes over [range.from, range.to) once for every chart inside it.
+// Charts over the same window share one fetch, and a write fetches them all again. With no range,
+// as when a page leaves each chart on its own window, the charts draw no notes. The provider keeps
+// one shape either way, so a range that comes or goes never mounts its charts again.
+export function AnnotationsProvider({
+  range,
   children,
 }: {
-  projectId: string
-  fromMs: number
-  toMs: number
+  range: { from: Date; to: Date } | undefined
   children: ReactNode
 }) {
+  const projectId = useAtomValue(activeProjectAtom)?.id
+  const fromMs = range?.from.getTime()
+  const toMs = range?.to.getTime()
+
   // Undefined until the window's notes load, and when they fail to: a chart never suspends, or
   // fails, on its notes.
   const notesAtom = useMemo(() => {
+    if (!projectId || fromMs === undefined || toMs === undefined) return NOTHING
     const settled = atom(async get => {
       try {
         return await get(annotationsAtom({ projectId, fromMs, toMs }))
@@ -79,16 +74,19 @@ function ProjectAnnotations({
   const createNote = useSetAtom(createAnnotationAtom)
   const updateNote = useSetAtom(updateAnnotationAtom)
   const deleteNote = useSetAtom(deleteAnnotationAtom)
-  const value = useMemo<ChartAnnotations>(
-    () => ({
-      notes,
-      windowEnd: new Date(toMs),
-      canWrite,
-      create: (startTime, text) => createNote({ text, startTime }),
-      update: (id, startTime, text) => updateNote({ id, text, startTime }),
-      remove: id => deleteNote({ id }),
-    }),
-    [notes, toMs, canWrite, createNote, updateNote, deleteNote],
+  const value = useMemo<ChartAnnotations | null>(
+    () =>
+      !projectId || toMs === undefined
+        ? null
+        : {
+            notes,
+            windowEnd: new Date(toMs),
+            canWrite,
+            create: (startTime, text) => createNote({ text, startTime }),
+            update: (id, startTime, text) => updateNote({ id, text, startTime }),
+            remove: id => deleteNote({ id }),
+          },
+    [projectId, notes, toMs, canWrite, createNote, updateNote, deleteNote],
   )
 
   return <ChartAnnotationsContext value={value}>{children}</ChartAnnotationsContext>

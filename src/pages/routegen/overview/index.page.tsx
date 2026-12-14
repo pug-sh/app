@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readTimeGranularityQueryParams, writeTimeGranularityQueryParams } from '@/hooks/use-filter-query-params'
 import { clampGranularity, clampRange, granularityDisabledReason, resolveTileGranularity } from '@/lib/granularity'
+import { AnnotationsProvider } from '../insights/charts/annotations-context'
 import { GRANULARITIES } from '../insights/constants'
 import AnalyticsMode from './analytics-mode'
 import {
@@ -94,6 +95,10 @@ const Overview = () => {
     setGlobalGranularity(g => clampGranularity(g, clamped))
   }
 
+  // The window every traffic panel draws: the picked range, else the last 24 hours. Resolved here
+  // rather than in each panel, so the panels and the notes on them read one window.
+  const trafficRange = useMemo(() => globalTimeRange ?? resolveOverviewDefaultRange(), [globalTimeRange])
+
   if (!project) return <NoProject title="Overview" icon={LayoutDashboard} />
 
   const hasEvents = (schema?.events.length ?? 0) > 0
@@ -106,7 +111,7 @@ const Overview = () => {
         schema={loadedSchema}
         selectedStat={trafficStat}
         onSelectStat={setTrafficStat}
-        globalTimeRange={globalTimeRange}
+        globalTimeRange={trafficRange}
         globalGranularity={tileGranularityOverride}
       />
     ) : (
@@ -136,7 +141,7 @@ const Overview = () => {
     </div>
   ) : null
 
-  // Null schema is the only "not answered yet" signal — don't reintroduce an in-flight flag, which
+  // Null schema is the only "not answered yet" signal: don't reintroduce an in-flight flag, which
   // reads false on the first commit and flashes the setup screen over a project that has events.
   return (
     <Page title="Overview" description="A starter view auto-built from your events" actions={pageActions}>
@@ -151,7 +156,11 @@ const Overview = () => {
       ) : !schema ? (
         <LoadingSpinner />
       ) : hasEvents ? (
-        renderAnalyticsBody(schema)
+        // Product tiles with no range each keep their own window, which no one window matches, so
+        // they draw no notes.
+        <AnnotationsProvider range={mode === 'traffic' ? trafficRange : globalTimeRange}>
+          {renderAnalyticsBody(schema)}
+        </AnnotationsProvider>
       ) : (
         <SetupMode project={project} />
       )}

@@ -47,6 +47,7 @@ import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
 import type { ChartPoint } from './charts'
+import { AnnotationsProvider } from './charts/annotations-context'
 import {
   EMPTY_ARRAY,
   EMPTY_RESULT,
@@ -474,7 +475,7 @@ const Insights = () => {
   }, [result.case, retentionCohorts, trendSeries])
 
   const seriesColors = useMemo(() => {
-    // Breakdown splits (by $os, $utmSource, …) have no semantic palette identity,
+    // Breakdown splits (by $os, $utmSource, ...) have no semantic palette identity,
     // so color them by index for guaranteed distinctness. Coloring by the
     // "event · value" label instead made every split inherit the event's family
     // hue (e.g. all page_view-by-$os bars came out blue). Without a breakdown,
@@ -684,41 +685,43 @@ const Insights = () => {
           object, so it sits on the card surface rather than flush on the canvas. */}
       <div className="rounded-lg border border-border bg-background p-4 dark:border-foreground/15">
         <div ref={chartRef}>
-          <InsightsContent
-            error={error}
-            retry={retry}
-            unknownResultCase={unknownResultCase}
-            resultCase={result.case}
-            resultSeriesCount={resultSeriesCount}
-            isRetention={isRetention}
-            isTrends={isTrends}
-            isUserFlow={isUserFlow}
-            hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}
-            chartData={chartData}
-            seriesNames={seriesNames}
-            seriesColors={seriesColors}
-            seriesAggregations={seriesAggregations}
-            viewMode={viewMode}
-            granularity={resultGranularity}
-            breakdowns={breakdowns}
-            breakdownResponseLimit={BREAKDOWN_RESPONSE_LIMIT}
-            retentionSeriesList={retentionSeriesList}
-            retentionLabels={retentionLabels}
-            retentionCohorts={retentionCohorts}
-            funnelSeriesData={funnelSeriesData}
-            userFlowResult={userFlowResult}
-            userFlowProperty={userFlowNodeProperty(userFlowConfig)}
-            isMap={isMap}
-            mapIncompleteReason={mapIncomplete}
-            isTopK={isTopK}
-            topKRows={topKRows}
-            topKDimension={topK.dimension}
-            topKProperty={topK.property}
-            topKMetric={topK.metric}
-            topKOmitOthers={topK.omitOthers}
-            topKIncompleteReason={topKIncomplete}
-            userFlowIncompleteReason={userFlowIncomplete}
-          />
+          <AnnotationsProvider range={timeRange}>
+            <InsightsContent
+              error={error}
+              retry={retry}
+              unknownResultCase={unknownResultCase}
+              resultCase={result.case}
+              resultSeriesCount={resultSeriesCount}
+              isRetention={isRetention}
+              isTrends={isTrends}
+              isUserFlow={isUserFlow}
+              hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}
+              chartData={chartData}
+              seriesNames={seriesNames}
+              seriesColors={seriesColors}
+              seriesAggregations={seriesAggregations}
+              viewMode={viewMode}
+              granularity={resultGranularity}
+              breakdowns={breakdowns}
+              breakdownResponseLimit={BREAKDOWN_RESPONSE_LIMIT}
+              retentionSeriesList={retentionSeriesList}
+              retentionLabels={retentionLabels}
+              retentionCohorts={retentionCohorts}
+              funnelSeriesData={funnelSeriesData}
+              userFlowResult={userFlowResult}
+              userFlowProperty={userFlowNodeProperty(userFlowConfig)}
+              isMap={isMap}
+              mapIncompleteReason={mapIncomplete}
+              isTopK={isTopK}
+              topKRows={topKRows}
+              topKDimension={topK.dimension}
+              topKProperty={topK.property}
+              topKMetric={topK.metric}
+              topKOmitOthers={topK.omitOthers}
+              topKIncompleteReason={topKIncomplete}
+              userFlowIncompleteReason={userFlowIncomplete}
+            />
+          </AnnotationsProvider>
         </div>
       </div>
     </Page>

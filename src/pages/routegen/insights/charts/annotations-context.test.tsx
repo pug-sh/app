@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { act, render, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { use } from 'react'
+import { use, useEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
@@ -41,6 +41,11 @@ function Notes() {
   )
 }
 
+// Says whether the charts inside have notes to draw at all.
+function Shown() {
+  return <p>{use(ChartAnnotationsContext) ? 'notes context' : 'no notes context'}</p>
+}
+
 beforeEach(() => {
   vi.resetAllMocks()
 })
@@ -50,7 +55,7 @@ describe('AnnotationsProvider', () => {
     list.mockResolvedValue(notesPage('Launch'))
     const { findByText } = render(
       <Provider store={projectStore()}>
-        <AnnotationsProvider from={FROM} to={TO}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }}>
           <Notes />
         </AnnotationsProvider>
       </Provider>,
@@ -66,10 +71,10 @@ describe('AnnotationsProvider', () => {
     list.mockResolvedValue(notesPage('Launch'))
     const { findAllByText } = render(
       <Provider store={projectStore()}>
-        <AnnotationsProvider from={FROM} to={TO}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }}>
           <Notes />
         </AnnotationsProvider>
-        <AnnotationsProvider from={new Date(FROM)} to={new Date(TO)}>
+        <AnnotationsProvider range={{ from: new Date(FROM), to: new Date(TO) }}>
           <Notes />
         </AnnotationsProvider>
       </Provider>,
@@ -85,7 +90,7 @@ describe('AnnotationsProvider', () => {
     const store = projectStore()
     const tree = (to: Date) => (
       <Provider store={store}>
-        <AnnotationsProvider from={FROM} to={to}>
+        <AnnotationsProvider range={{ from: FROM, to }}>
           <Notes />
         </AnnotationsProvider>
       </Provider>
@@ -96,5 +101,43 @@ describe('AnnotationsProvider', () => {
     await act(async () => rerender(tree(new Date(TO.getTime() + 60_000))))
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
     expect(getByText('Launch')).toBeTruthy()
+  })
+
+  // A page with no window leaves each chart on its own range, which no one window matches.
+  it('draws no notes without a window', async () => {
+    const { findByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={undefined}>
+          <Shown />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    await findByText('no notes context')
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  // A dashboard with no saved range gets one at its first pick; its tiles must not mount again.
+  it('keeps its charts mounted when the window comes and goes', async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const mounted = vi.fn()
+    function Chart() {
+      useEffect(() => mounted(), [])
+      return <Notes />
+    }
+    const store = projectStore()
+    const tree = (range: { from: Date; to: Date } | undefined) => (
+      <Provider store={store}>
+        <AnnotationsProvider range={range}>
+          <Chart />
+        </AnnotationsProvider>
+      </Provider>
+    )
+    const { findByText, rerender } = render(tree(undefined))
+    await act(async () => rerender(tree({ from: FROM, to: TO })))
+    await findByText('Launch')
+    await act(async () => rerender(tree(undefined)))
+
+    expect(mounted).toHaveBeenCalledTimes(1)
   })
 })

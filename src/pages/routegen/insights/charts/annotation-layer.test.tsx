@@ -93,13 +93,7 @@ const renderChart = (role: OrgRole, notes?: Annotation[]) => {
   return render(
     <Provider store={store}>
       <TooltipProvider>
-        {notes ? (
-          <AnnotationsProvider from={FROM} to={TO}>
-            {chart}
-          </AnnotationsProvider>
-        ) : (
-          chart
-        )}
+        {notes ? <AnnotationsProvider range={{ from: FROM, to: TO }}>{chart}</AnnotationsProvider> : chart}
       </TooltipProvider>
     </Provider>,
   )
