@@ -1,4 +1,5 @@
 import { createRegistry } from '@bufbuild/protobuf'
+import { pathToString } from '@bufbuild/protobuf/reflect'
 import { createValidator } from '@bufbuild/protovalidate'
 import {
   Code,
@@ -53,7 +54,7 @@ const protovalidate: Interceptor = next => async req => {
     const result = validator.validate(req.method.input, req.message)
     if (result.kind === 'invalid') {
       // Reported: forms check their input first, so a refusal here is a form that let bad input through.
-      const error = new ConnectError(result.violations.map(v => `${v.field}: ${v.message}`).join('; '))
+      const error = new ConnectError(result.violations.map(v => `${pathToString(v.field)}: ${v.message}`).join('; '))
       reportError(error, rpcTag(req))
       throw error
     }
