@@ -83,7 +83,7 @@ export const StatTile = ({
   }, [trend, timeZone])
   const sparkValues = useMemo(() => sparkPoints.map(point => ({ value: point.values[0] })), [sparkPoints])
 
-  // A bare '–' would read as an empty window. A <div>, since Retry can't nest in the tile's <button>; it re-runs
+  // A bare en dash would read as an empty window. A <div>, since Retry can't nest in the tile's <button>; it re-runs
   // all three queries, which fail together.
   const failed = error ?? priorError ?? trendError
   if (failed) {
