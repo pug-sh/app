@@ -50,13 +50,10 @@ export const StatTile = ({
     [range, granularity, timeZone],
   )
   // Off still hands the hook a window, which it never sends.
-  const priorRange = useMemo(
-    () =>
-      compareTo === 'off'
-        ? alignedRange
-        : comparisonRange({ queried: alignedRange, selected: range, timeZone }, compareTo),
-    [alignedRange, range, timeZone, compareTo],
-  )
+  const priorRange = useMemo(() => {
+    if (compareTo === 'off') return alignedRange
+    return comparisonRange({ queried: alignedRange, selected: range, timeZone }, compareTo)
+  }, [alignedRange, range, timeZone, compareTo])
 
   const { result, error, retry, loading } = useTrafficQuery(scalarQuery, range, granularity, queryKeyPrefix)
   const {
@@ -118,10 +115,8 @@ export const StatTile = ({
   // Both windows reload on a new range, and either can land first: a delta waits for the pair. Off is
   // read off the setting, since the hook drops the earlier window's answer a render later.
   const settled = !loading && !priorLoading
-  const delta =
-    compareTo !== 'off' && settled && value !== undefined && priorValue !== undefined
-      ? formatDelta(value, priorValue)
-      : null
+  const comparable = compareTo !== 'off' && settled && value !== undefined && priorValue !== undefined
+  const delta = comparable ? formatDelta(value, priorValue) : null
   const hovered = hover.index !== null ? sparkPoints[hover.index] : undefined
   const shown = hovered?.values[0] ?? value
 

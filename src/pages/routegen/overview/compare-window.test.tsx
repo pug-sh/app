@@ -44,10 +44,10 @@ const sent = (type: InsightType) =>
 const startOf = (req: QueryRequest) => (req.timeRange?.from ? timestampDate(req.timeRange.from).getTime() : NaN)
 const earlier = (type: InsightType) => sent(type).filter(req => startOf(req) < day(8).getTime())
 
-const answer = async (req: QueryRequest) =>
-  req.spec?.insightType === InsightType.TRENDS
-    ? { result: { case: 'trends', value: { series: [] } } }
-    : { result: { case: 'segmentation', value: { total: 10 } } }
+const answer = async (req: QueryRequest) => {
+  if (req.spec?.insightType === InsightType.TRENDS) return { result: { case: 'trends', value: { series: [] } } }
+  return { result: { case: 'segmentation', value: { total: 10 } } }
+}
 
 // A website with crawler requests, so the crawler section draws its badges too.
 const view = (compareTo: CompareTo) => (
