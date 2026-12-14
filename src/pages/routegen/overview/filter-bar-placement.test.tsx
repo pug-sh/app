@@ -33,6 +33,7 @@ const renderFiltered = () => {
       onSelectStat={() => {}}
       globalTimeRange={undefined}
       globalGranularity={undefined}
+      compareTo="prior"
     />,
   )
 }

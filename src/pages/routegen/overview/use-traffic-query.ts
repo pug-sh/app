@@ -28,9 +28,10 @@ export const useTrafficQuery = (
   range: TimeRange,
   granularity: Granularity,
   queryKeyPrefix: string,
-  // An already-aligned window (the compare-vs-prior period) opts out: re-flooring would push its
-  // start back another bucket, making it longer than the window it's compared against.
-  align = true,
+  // An already-aligned window (a comparison window) opts out of `align`: re-flooring would push its
+  // start back another bucket, making it longer than the window it's compared against. A comparison
+  // that's switched off passes `enabled` false and sends nothing.
+  { align = true, enabled = true }: { align?: boolean; enabled?: boolean } = {},
 ) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -68,7 +69,7 @@ export const useTrafficQuery = (
   const { data, error, retry, loading } = useDebouncedQuery(
     queryKey,
     async signal => ({ ...resultFor(query, await queryInsights(insightsRPC, query, headers, signal)), queryKeyPrefix }),
-    { enabled: !!headers, debounceMs: 0 },
+    { enabled: !!headers && enabled, debounceMs: 0 },
   )
 
   // Kept across a new window or filter, not a new prefix: a panel's other tab is another question.

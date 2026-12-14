@@ -1,0 +1,88 @@
+import { create } from '@bufbuild/protobuf'
+import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { act, render, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { Granularity, InsightType, type QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { CompareTo } from '../dashboards/compare-query'
+
+const { query } = vi.hoisted(() => ({ query: vi.fn() }))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { insightsRPCAtom: atom({ query }) }
+})
+
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return { ...actual, projectHeaderAtom: atom({ 'x-project-id': 'p1' }), activeProjectTimezoneAtom: atom('UTC') }
+})
+
+// happy-dom reports the container as 0x0, and an unsized chart renders nothing at all.
+vi.mock('@/components/charts/chart-parent-size', () => ({
+  ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
+    children({ width: 800, height: 300 }),
+}))
+
+// None of these compares anything, and the map loads MapLibre. The crawler section reuses the
+// breakdown panel's parts, so only the panel itself is stubbed.
+vi.mock('./traffic-breakdown-panel', async importOriginal => ({
+  ...(await importOriginal<typeof import('./traffic-breakdown-panel')>()),
+  TrafficBreakdownPanel: () => null,
+}))
+vi.mock('./traffic-map-panel', () => ({ TrafficMapPanel: () => null }))
+vi.mock('./crawler-table', () => ({ CrawlerTable: () => null }))
+
+const TrafficAnalyticsMode = (await import('./traffic-analytics-mode')).default
+
+const day = (d: number) => new Date(Date.UTC(2026, 6, d))
+
+const sent = (type: InsightType) =>
+  query.mock.calls.map(([req]) => req as QueryRequest).filter(req => req.spec?.insightType === type)
+const startOf = (req: QueryRequest) => (req.timeRange?.from ? timestampDate(req.timeRange.from).getTime() : NaN)
+const earlier = (type: InsightType) => sent(type).filter(req => startOf(req) < day(8).getTime())
+
+const answer = async (req: QueryRequest) =>
+  req.spec?.insightType === InsightType.TRENDS
+    ? { result: { case: 'trends', value: { series: [] } } }
+    : { result: { case: 'segmentation', value: { total: 10 } } }
+
+// A website with crawler requests, so the crawler section draws its badges too.
+const view = (compareTo: CompareTo) => (
+  <TrafficAnalyticsMode
+    schema={create(GetFilterSchemaResponseSchema, {
+      events: [
+        { name: 'page_view', count: BigInt(10) },
+        { name: 'crawler_request', count: BigInt(10) },
+      ],
+    })}
+    selectedStat="users"
+    onSelectStat={() => {}}
+    globalTimeRange={{ from: day(8), to: day(11) }}
+    globalGranularity={Granularity.DAY}
+    compareTo={compareTo}
+  />
+)
+
+// Six traffic badges, four crawler purposes and the visits from AI.
+const BADGES = 11
+
+// Every badge runs its own comparison query, so each could drift to a window of its own.
+describe('one compare setting', () => {
+  it('moves every badge on the page to the same window', async () => {
+    query.mockImplementation(answer)
+    render(view('1w'))
+    await waitFor(() => expect(earlier(InsightType.SEGMENTATION)).toHaveLength(BADGES))
+    expect(new Set(earlier(InsightType.SEGMENTATION).map(startOf))).toEqual(new Set([day(1).getTime()]))
+  })
+
+  it('asks for no earlier window when compare is off', async () => {
+    query.mockImplementation(answer)
+    render(view('off'))
+    await waitFor(() => expect(sent(InsightType.SEGMENTATION).length).toBeGreaterThanOrEqual(BADGES))
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(earlier(InsightType.SEGMENTATION)).toEqual([])
+  })
+})

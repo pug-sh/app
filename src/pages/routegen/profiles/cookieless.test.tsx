@@ -169,6 +169,7 @@ describe('an empty profiles page', () => {
         range={timeRange}
         granularity={tileGranularity}
         filters={[]}
+        compareTo="prior"
       />,
     )
     // The tile also asks for the prior window and a trend; its headline is the segmentation over this window.

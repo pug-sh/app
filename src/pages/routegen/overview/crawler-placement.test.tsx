@@ -38,6 +38,7 @@ const renderWith = (kinds: string[], autoKeys: string[] = []) =>
       onSelectStat={() => {}}
       globalTimeRange={undefined}
       globalGranularity={undefined}
+      compareTo="prior"
     />,
   )
 
@@ -84,6 +85,7 @@ describe('where the crawler section shows', () => {
         onSelectStat={() => {}}
         globalTimeRange={undefined}
         globalGranularity={undefined}
+        compareTo="prior"
       />,
     )
     expect(screen.getByTestId('crawlers').dataset.nav).toBe('page_view')

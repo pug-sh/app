@@ -10,6 +10,7 @@ import { CRAWLER_REQUEST_EVENT, STATUS_CODE_PROPERTY } from '@/lib/crawlers'
 import { autoGranularity } from '@/lib/granularity'
 import { useProjectNavigate } from '@/lib/project-path'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
+import type { CompareTo } from '../dashboards/compare-query'
 import { CrawlerSection } from './crawler-section'
 import type { GlobalOverrides } from './global-overrides'
 import OverviewSectionHeader from './overview-section-header'
@@ -39,6 +40,7 @@ type Props = GlobalOverrides & {
   schema: GetFilterSchemaResponse
   selectedStat: TrafficStatId
   onSelectStat: (id: TrafficStatId) => void
+  compareTo: CompareTo
 }
 
 const TrafficAnalyticsMode = ({ schema, ...props }: Props) => {
@@ -68,6 +70,7 @@ const TrafficAnalyticsMode = ({ schema, ...props }: Props) => {
       navName={pageView?.name}
       globalTimeRange={props.globalTimeRange}
       globalGranularity={props.globalGranularity}
+      compareTo={props.compareTo}
     />
   )
 
@@ -99,6 +102,7 @@ const TrafficAnalyticsView = ({
   onSelectStat,
   globalTimeRange,
   globalGranularity,
+  compareTo,
   crawlers,
 }: Omit<Props, 'schema'> & {
   nav: NavEvent
@@ -166,6 +170,7 @@ const TrafficAnalyticsView = ({
                   range={range}
                   granularity={granularity}
                   filters={filters}
+                  compareTo={compareTo}
                 />
               ))}
             </div>

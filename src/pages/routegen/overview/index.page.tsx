@@ -103,6 +103,7 @@ const Overview = () => {
   const renderAnalyticsBody = (loadedSchema: NonNullable<typeof schema>) =>
     mode === 'traffic' ? (
       <TrafficAnalyticsMode
+        compareTo="prior"
         schema={loadedSchema}
         selectedStat={trafficStat}
         onSelectStat={setTrafficStat}
