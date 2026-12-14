@@ -4,13 +4,28 @@ import type { DatePreset, TimeRange } from '@/components/date-range-picker'
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
 const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999)
 
+const MINUTE_MS = 60 * 1000
+
+// A live window ends at the start of the current minute, so loads within a minute send the same query and the
+// server's 60 s query cache answers the repeats. The server reads a `to` up to 2 minutes behind its clock as live
+// (rollup30mLiveSlack in pug); further back, a live window's last partial half hour is read from raw events instead
+// of the rollup. Keep the floor under that.
+const presetNow = () => new Date(Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS)
+
+// In a period's first minute the floor is the period's start, an empty window, so end there at the exact time.
+const endingNow = (from: Date, now: Date) => (now.getTime() > from.getTime() ? now : new Date())
+
 const fromPreset = (preset: DatePreset): TimeRange => ({ ...preset.resolve(), label: preset.label })
 
-export const todayRange = (): TimeRange => ({ from: startOfDay(new Date()), to: new Date() })
+export const todayRange = (): TimeRange => {
+  const now = presetNow()
+  const from = startOfDay(now)
+  return { from, to: endingNow(from, now) }
+}
 
 // Elapsed hours, not wall-clock: setHours is an hour off across a DST change.
 const lastNHours = (n: number): TimeRange => {
-  const now = new Date()
+  const now = presetNow()
   return { from: new Date(now.getTime() - n * 60 * 60 * 1000), to: now }
 }
 
@@ -20,17 +35,17 @@ const LAST_24_HOURS_PRESET: DatePreset = { label: 'Last 24 hours', resolve: () =
 export const last24HoursRange = () => fromPreset(LAST_24_HOURS_PRESET)
 
 const lastNDays = (n: number): TimeRange => {
-  const now = new Date()
+  const now = presetNow()
   const from = new Date(now)
   from.setDate(from.getDate() - n)
   return { from: startOfDay(from), to: now }
 }
 
 const lastNMonths = (n: number): TimeRange => {
-  const now = new Date()
+  const now = presetNow()
   const from = new Date(now)
   from.setMonth(from.getMonth() - n)
-  // setMonth overflows forward when the target month is shorter (May 31 → Feb 31 → Mar 3).
+  // setMonth overflows when the target month is shorter: three months before May 31 is Feb 31, which is Mar 3.
   if (from.getDate() !== now.getDate()) from.setDate(0)
   // +1 day keeps "Last 12 months" within the backend's 365-day cap for Day granularity.
   from.setDate(from.getDate() + 1)
@@ -51,7 +66,11 @@ const startOfWeek = (d: Date) => {
   return startOfDay(monday)
 }
 
-const thisWeek = (): TimeRange => ({ from: startOfWeek(new Date()), to: new Date() })
+const thisWeek = (): TimeRange => {
+  const now = presetNow()
+  const from = startOfWeek(now)
+  return { from, to: endingNow(from, now) }
+}
 
 const lastWeek = (): TimeRange => {
   const thisMonday = startOfWeek(new Date())
@@ -63,8 +82,9 @@ const lastWeek = (): TimeRange => {
 }
 
 const thisMonth = (): TimeRange => {
-  const now = new Date()
-  return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: now }
+  const now = presetNow()
+  const from = new Date(now.getFullYear(), now.getMonth(), 1)
+  return { from, to: endingNow(from, now) }
 }
 
 const lastMonth = (): TimeRange => {
@@ -75,8 +95,9 @@ const lastMonth = (): TimeRange => {
 }
 
 const thisYear = (): TimeRange => {
-  const now = new Date()
-  return { from: new Date(now.getFullYear(), 0, 1), to: now }
+  const now = presetNow()
+  const from = new Date(now.getFullYear(), 0, 1)
+  return { from, to: endingNow(from, now) }
 }
 
 const LAST_30_DAYS_PRESET: DatePreset = { label: 'Last 30 days', resolve: () => lastNDays(30) }
@@ -99,11 +120,17 @@ export const TIME_RANGE_PRESETS: DatePreset[] = [
   { label: 'This year', resolve: thisYear },
 ]
 
-// A stored preset is stale by the next query, so re-resolve it by label; anything else passes through.
-export const refreshTimeRange = (range: TimeRange | undefined) => {
+// A stored preset is stale by the next query, so re-resolve it by label; anything else passes through. exactEnd ends a
+// live preset at the exact time, not the minute's start: the events lists read the activity API, whose queries skip the
+// query cache, so there the floor would only hold back the newest minute.
+export const refreshTimeRange = (range: TimeRange | undefined, { exactEnd = false } = {}) => {
   if (!range?.label) return range
   const preset = TIME_RANGE_PRESETS.find(item => item.label === range.label)
-  return preset ? fromPreset(preset) : range
+  if (!preset) return range
+  // Floored before the preset resolves, so a minute turning in between can't make a live end look closed.
+  const floor = presetNow()
+  const refreshed = fromPreset(preset)
+  return exactEnd && refreshed.to.getTime() >= floor.getTime() ? { ...refreshed, to: new Date() } : refreshed
 }
 
 // Named, not TIME_RANGE_PRESETS[0], so reordering the list can't move Insights' landing window.

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { inZone } from '@/test/timezone'
-import { defaultRange, refreshTimeRange, TIME_RANGE_PRESETS } from './date-presets'
+import { defaultRange, refreshTimeRange, resolveDashboardTimeRangePreset, TIME_RANGE_PRESETS } from './date-presets'
 import { GRANULARITY_MAX_RANGE_MS } from './granularity'
 
 // lastNMonths is module-private, so these go through the preset list.
@@ -57,7 +58,7 @@ describe('lastNMonths', () => {
     at(2026, 6, 20, 23, 47, 13, 500)
     const range = resolvePreset('Last 6 months')
     expect(range.from).toEqual(new Date(2026, 0, 21))
-    expect(range.to).toEqual(new Date(2026, 6, 20, 23, 47, 13, 500))
+    expect(range.to).toEqual(new Date(2026, 6, 20, 23, 47))
   })
 })
 
@@ -114,6 +115,35 @@ describe('refreshTimeRange', () => {
     expect(refreshTimeRange(renamed)).toBe(renamed)
   })
 
+  it('floors a live preset to the minute by default', () => {
+    at(2026, 7, 19, 10)
+    const picked = pick('Last 7 days')
+
+    at(2026, 7, 19, 14, 37, 42, 123)
+    expect(refreshTimeRange(picked)?.to).toEqual(new Date(2026, 7, 19, 14, 37))
+  })
+
+  // The events lists read the activity API, whose queries skip the query cache, so a floored end would only hold
+  // back the newest minute.
+  it('ends a live preset at the exact time when asked to', () => {
+    at(2026, 7, 19, 10)
+    const picked = pick('Last 7 days')
+
+    at(2026, 7, 19, 14, 37, 42, 123)
+    expect(refreshTimeRange(picked, { exactEnd: true })).toEqual({
+      from: new Date(2026, 7, 12),
+      to: new Date(2026, 7, 19, 14, 37, 42, 123),
+      label: 'Last 7 days',
+    })
+  })
+
+  // Half a minute into the day, Yesterday ended less than a minute ago, yet its end is not now.
+  it('leaves a closed preset ending at its own day when asked for the exact end', () => {
+    at(2026, 7, 19, 0, 0, 30)
+    const picked = pick('Yesterday')
+    expect(refreshTimeRange(picked, { exactEnd: true })?.to).toEqual(new Date(2026, 7, 18, 23, 59, 59, 999))
+  })
+
   // The label is refreshTimeRange's only handle; without it the events page re-queries its load window.
   it('re-resolves the events page default', () => {
     at(2026, 7, 19, 10)
@@ -129,5 +159,95 @@ describe('defaultRange', () => {
   it('does not shrink on the 1st of the month', () => {
     at(2026, 10, 1, 0, 42)
     expect(defaultRange().from).toEqual(new Date(2026, 9, 2))
+  })
+})
+
+// A live window once ended at the request's millisecond, so no two loads sent the same query and the
+// server's 60 s query cache never answered one.
+describe('minute floor', () => {
+  it('ends Last 24 hours at the start of the minute, 24 hours after its start', () => {
+    at(2026, 7, 19, 14, 37, 42, 123)
+    expect(resolvePreset('Last 24 hours')).toEqual({
+      from: new Date(2026, 7, 18, 14, 37),
+      to: new Date(2026, 7, 19, 14, 37),
+    })
+  })
+
+  it('ends day and calendar presets at the start of the minute, keeping their start', () => {
+    at(2026, 7, 19, 9, 15, 42)
+    expect(resolvePreset('Today')).toEqual({ from: new Date(2026, 7, 19), to: new Date(2026, 7, 19, 9, 15) })
+
+    at(2026, 7, 19, 14, 37, 42, 123)
+    const to = new Date(2026, 7, 19, 14, 37)
+    expect(resolvePreset('Last 7 days')).toEqual({ from: new Date(2026, 7, 12), to })
+    expect(resolvePreset('This week')).toEqual({ from: new Date(2026, 7, 17), to })
+    expect(resolvePreset('This month')).toEqual({ from: new Date(2026, 7, 1), to })
+    expect(resolvePreset('This year')).toEqual({ from: new Date(2026, 0, 1), to })
+  })
+
+  it('floors the dashboard presets too', () => {
+    at(2026, 7, 19, 14, 37, 42, 123)
+    expect(resolveDashboardTimeRangePreset(TimeRangePreset.LAST_1_HOUR)).toEqual({
+      from: new Date(2026, 7, 19, 13, 37),
+      to: new Date(2026, 7, 19, 14, 37),
+    })
+  })
+
+  it('resolves the same window throughout a minute', () => {
+    const resolveAll = () => [
+      resolvePreset('Last 30 days'),
+      resolvePreset('Last 24 hours'),
+      resolveDashboardTimeRangePreset(TimeRangePreset.LAST_7_DAYS),
+    ]
+    at(2026, 7, 19, 14, 37, 5)
+    const early = resolveAll()
+
+    at(2026, 7, 19, 14, 37, 55)
+    expect(resolveAll()).toEqual(early)
+  })
+
+  // There the floor lands on the period's own start: an empty window, which validation refuses.
+  it('ends at the exact time in the first minute of a period', () => {
+    at(2026, 7, 19, 0, 0, 30, 500)
+    expect(resolvePreset('Today')).toEqual({ from: new Date(2026, 7, 19), to: new Date(2026, 7, 19, 0, 0, 30, 500) })
+
+    at(2026, 7, 17, 0, 0, 45)
+    expect(resolvePreset('This week')).toEqual({ from: new Date(2026, 7, 17), to: new Date(2026, 7, 17, 0, 0, 45) })
+
+    at(2026, 7, 1, 0, 0, 20)
+    expect(resolvePreset('This month')).toEqual({ from: new Date(2026, 7, 1), to: new Date(2026, 7, 1, 0, 0, 20) })
+
+    at(2026, 0, 1, 0, 0, 10)
+    expect(resolvePreset('This year')).toEqual({ from: new Date(2026, 0, 1), to: new Date(2026, 0, 1, 0, 0, 10) })
+  })
+
+  it('leaves a closed preset ending at the end of its day', () => {
+    at(2026, 7, 19, 14, 37, 42)
+    expect(resolvePreset('Yesterday')).toEqual({
+      from: new Date(2026, 7, 18),
+      to: new Date(2026, 7, 18, 23, 59, 59, 999),
+    })
+  })
+
+  it('keeps a time already on the minute', () => {
+    at(2026, 7, 19, 14, 37)
+    expect(resolvePreset('Last 24 hours').to).toEqual(new Date(2026, 7, 19, 14, 37))
+  })
+
+  // The floor is on the UTC minute. Every zone's offset is whole minutes, so that is the local minute too.
+  it('floors to the local minute at an offset of 5:45', () => {
+    inZone('Asia/Kathmandu', () => {
+      at(2026, 7, 19, 14, 37, 42, 123)
+      expect(resolvePreset('Last 24 hours').to).toEqual(new Date(2026, 7, 19, 14, 37))
+    })
+  })
+
+  it('keeps 24 elapsed hours back from a floored end across the fall-back transition', () => {
+    inZone('America/Los_Angeles', () => {
+      at(2025, 10, 2, 10, 17, 33, 250)
+      const range = resolvePreset('Last 24 hours')
+      expect(range.to).toEqual(new Date(2025, 10, 2, 10, 17))
+      expect(range.to.getTime() - range.from.getTime()).toBe(24 * HOUR_MS)
+    })
   })
 })
