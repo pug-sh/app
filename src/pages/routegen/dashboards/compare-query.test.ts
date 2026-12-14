@@ -72,7 +72,7 @@ describe('priorPeriodRange', () => {
     expect(prior.to).toEqual(at(2026, 1, 5))
   })
 
-  // Only within an ordinary day — a civil shift changes length across DST or a shorter month.
+  // Only within an ordinary day: a civil shift changes length across DST or a shorter month.
   it('preserves the elapsed offset within an ordinary day', () => {
     const range = { from: at(2026, 6, 22), to: at(2026, 6, 22, 9, 37) }
     const prior = priorPeriodRange(win(range))
@@ -112,7 +112,7 @@ describe('priorPeriodRange across DST', () => {
 })
 
 // Classifying the queried window turned "Last 24 hours" into a week or a month for the hour after
-// midnight — silently, since the Overview badge never names the period.
+// midnight, and nothing showed it: the Overview badge never names the period.
 describe('priorPeriodRange ignores the alignment that produced its queried window', () => {
   it('keeps a rolling day rolling when its queried start floors onto a Monday', () => {
     // Jul 20 2026 is a Monday, so "Last 24 hours" read at 00:30 on the 21st floors to Monday 00:00.
@@ -153,7 +153,7 @@ describe('priorPeriodRange reads the calendar in the reporting zone', () => {
 
   it("shifts by the reporting zone's DST rather than the host's", () => {
     inZone('UTC', () => {
-      // Nov 2 2025 00:00–23:59 in Los Angeles — a 25-hour day the host zone knows nothing about.
+      // Nov 2 2025, 00:00 to 23:59 in Los Angeles: a 25-hour day the host zone knows nothing about.
       const range = { from: new Date('2025-11-02T07:00:00Z'), to: new Date('2025-11-03T07:59:00Z') }
       const w = { queried: range, selected: range, timeZone: 'America/Los_Angeles' }
 

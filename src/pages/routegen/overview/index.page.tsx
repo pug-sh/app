@@ -171,7 +171,7 @@ const Overview = () => {
     </div>
   ) : null
 
-  // Null schema is the only "not answered yet" signal — don't reintroduce an in-flight flag, which
+  // Null schema is the only "not answered yet" signal. Don't reintroduce an in-flight flag, which
   // reads false on the first commit and flashes the setup screen over a project that has events.
   return (
     <Page title="Overview" description="A starter view auto-built from your events" actions={pageActions}>

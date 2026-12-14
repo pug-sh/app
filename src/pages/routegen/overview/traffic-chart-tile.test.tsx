@@ -74,7 +74,7 @@ const starts = () =>
     return from ? timestampDate(from) : undefined
   })
 
-// The bug this tile exists to fix: the caption and the "via …" footer were two separate faint lines
+// The bug this tile exists to fix: the caption and the "via <event>" footer were two separate faint lines
 // stacked on each other. Only one <p> may carry both, and only while a dashed line is drawn.
 describe('TrafficChartTile footer', () => {
   it('names the dashed line on the tile footer once the prior window lands', async () => {

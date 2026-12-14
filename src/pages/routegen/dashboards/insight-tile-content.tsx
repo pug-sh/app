@@ -92,8 +92,8 @@ export const DashboardInsightContent = ({
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
   // Key the memo on the embedded range's *content* (primitive millis), not on `query`'s
   // identity. Callers rebuild `query` inline each render; keying on identity re-ran the
-  // preset resolver → new Date() every render, advancing timeRange.to → the stringified
-  // queryKey changed → useDebouncedQuery refetched in an infinite loop.
+  // preset resolver, so new Date() advanced timeRange.to on every render, the stringified
+  // queryKey changed, and useDebouncedQuery refetched in an infinite loop.
   const embeddedRange = query ? getProtoRange(query.timeRange) : undefined
   const embeddedFromMs = embeddedRange?.from.getTime()
   const embeddedToMs = embeddedRange?.to.getTime()

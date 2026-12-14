@@ -17,17 +17,17 @@ import { OverviewTileShell } from './overview-tile-shell'
 import { composeFunnelSteps } from './tile-bindings'
 
 // Device/acquisition auto-properties are queried literally rather than resolved from
-// schema.autoPropertyKeys — that rollup is sparse and omits keys (e.g. $os) the raw
+// schema.autoPropertyKeys: that rollup is sparse and omits keys (e.g. $os) the raw
 // events still carry. The Query RPC reads raw events, so these breakdowns populate.
 const OS_PROPERTY = '$os'
 const UTM_SOURCE_PROPERTY = '$utmSource'
 
-// A KPI over a series that isn't a count is an average across buckets, never a sum (SERIES_COLLAPSE)
-// — a daily regular is one user, not thirty. So the title names the bucket, and moves with the
+// A KPI over a series that isn't a count is an average across buckets, never a sum (SERIES_COLLAPSE):
+// a daily regular is one user, not thirty. So the title names the bucket, and moves with the
 // granularity chip: an average over hours is not an average over days.
 //
-// Total over Granularity, like GRANULARITY_MAX_RANGE_MS and unlike GRANULARITY_MAX_RANGE_LABEL —
-// that one's Partial is fine because a miss degrades to a generic message, whereas a miss here would
+// Total over Granularity, like GRANULARITY_MAX_RANGE_MS and unlike GRANULARITY_MAX_RANGE_LABEL.
+// That one's Partial is fine because a miss degrades to a generic message, whereas a miss here would
 // assert a specific and false one.
 const GRANULARITY_ADVERB = {
   // Never reached: resolveTileGranularity hands down a concrete value or undefined, and the
@@ -42,8 +42,8 @@ const GRANULARITY_ADVERB = {
 
 // globalGranularity arrives already resolved (resolveTileGranularity, in index.page.tsx), and is
 // undefined only when the user has picked neither a range nor a granularity. The tiles then fall
-// back to getInitialGranularity, which answers DAY for a query carrying no granularity of its own —
-// as these do — so DAY is the honest default here too.
+// back to getInitialGranularity, which answers DAY for a query carrying no granularity of its own
+// (these carry none), so DAY is the honest default here too.
 const perBucketAdverb = (granularity: Granularity | undefined) => GRANULARITY_ADVERB[granularity ?? Granularity.DAY]
 
 type Props = GlobalOverrides & { compareTo: CompareTo }

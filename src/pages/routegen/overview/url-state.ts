@@ -4,11 +4,10 @@ import { COMPARE_TO, type CompareTo } from '../dashboards/compare-query'
 import { isTrafficStatId, type TrafficStatId } from './traffic-queries'
 
 // Overview-local URL state: in traffic mode, which stat drives the chart, and in both modes what the
-// page compares against. The Traffic vs Product view
-// mode is a persisted preference, not URL state — see overviewModeAtom in overview.atoms.ts. Kept out
-// of the shared insights filter-params hook (that's for the Insights page's filter grammar) since this
-// is specific to this page. Time range + granularity still ride the shared
-// readTimeGranularityQueryParams helpers.
+// page compares against. The Traffic vs Product view mode is a persisted preference, not URL state
+// (see overviewModeAtom in overview.atoms.ts). Kept out of the shared insights filter-params hook
+// (that's for the Insights page's filter grammar) since this is specific to this page. Time range and
+// granularity still ride the shared readTimeGranularityQueryParams helpers.
 export type OverviewMode = 'traffic' | 'product'
 
 const STAT_PARAM = 'stat'

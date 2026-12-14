@@ -56,7 +56,8 @@ const shiftCalendar = (d: Date, unit: CalendarUnit, steps: number, timeZone: str
   cal.setUTCDate(cal.getUTCDate() + days * steps)
   if (months) {
     cal.setUTCMonth(cal.getUTCMonth() + months * steps)
-    // Month and year overflow forward out of a shorter target (Mar 31 → Feb 31 → Mar 3).
+    // Month and year overflow forward out of a shorter target: Mar 31 back a month is Feb 31, which Date
+    // reads as Mar 3.
     if (cal.getUTCDate() !== c.day) cal.setUTCDate(0)
   }
   const shifted = { ...c, year: cal.getUTCFullYear(), month: cal.getUTCMonth() + 1, day: cal.getUTCDate() }
@@ -75,7 +76,7 @@ const priorUnit = ({ selected, timeZone }: CompareWindow): PriorUnit => {
 }
 
 // The same elapsed slice of the previous period: a 09:00 "Today" compares against yesterday
-// 00:00–09:00. The unit comes off `selected`, since flooring can park a rolling start on a boundary.
+// 00:00 to 09:00. The unit comes off `selected`, since flooring can park a rolling start on a boundary.
 export const priorPeriodRange = (compareWindow: CompareWindow): TimeRange => {
   const { queried, timeZone } = compareWindow
   const unit = priorUnit(compareWindow)
