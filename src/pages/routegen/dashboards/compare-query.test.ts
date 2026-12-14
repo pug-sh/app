@@ -186,7 +186,8 @@ describe('comparisonRange', () => {
     expect(comparisonRange(win(LAST_14), 'prior')).toEqual({ from: at(2026, 10, 15, 3, 3), to: at(2026, 10, 30) })
   })
 
-  // The spec's table for this window. Lengths, not ends, so a host zone's DST can't move the answer.
+  // Each offset starts at the same civil time that far back. The end is checked as a length, so a host zone's
+  // DST can't move the answer.
   it.each([
     ['1w', at(2026, 10, 23)],
     ['4w', at(2026, 10, 2)],
