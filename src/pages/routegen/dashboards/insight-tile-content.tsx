@@ -147,7 +147,7 @@ export const DashboardInsightContent = ({
     projectId,
     query: effectiveQuery,
   })
-  const { data, error, retry } = useDebouncedQuery(
+  const { data, dataKey, error, retry } = useDebouncedQuery(
     queryKey,
     async signal => {
       if (!effectiveQuery) throw new Error('Missing tile query')
@@ -186,8 +186,10 @@ export const DashboardInsightContent = ({
     const compareLabel = formatCompareLabel(compareWindow, compareSetting)
     if (comparisonError) return { error: true, label: compareLabel }
     // Until both windows land: a comparison alone has no delta, and its fallback row is a different height.
-    // The hook keeps the last answer when the window changes, and that answer is the old window's.
-    if (!comparisonData || comparisonDataKey !== comparisonQueryKey || !(data || error)) {
+    // Each hook keeps its last answer when the window changes, so an answer counts only under its own key:
+    // a new range's comparison can land first, beside the old range's total.
+    const currentAnswered = (data !== undefined && dataKey === queryKey) || error !== null
+    if (!comparisonData || comparisonDataKey !== comparisonQueryKey || !currentAnswered) {
       return { pending: true, label: compareLabel }
     }
     const { result, granularity, fillRange } = comparisonData
@@ -201,6 +203,8 @@ export const DashboardInsightContent = ({
     comparisonDataKey,
     comparisonQueryKey,
     data,
+    dataKey,
+    queryKey,
     error,
     compareWindow,
     compareSetting,

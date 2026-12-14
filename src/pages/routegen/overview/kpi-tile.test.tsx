@@ -52,12 +52,12 @@ const starts = () =>
     return from ? timestampDate(from) : undefined
   })
 
-const kpi = (compareTo: CompareTo) => (
+const kpi = (compareTo: CompareTo, range = { from: day(8), to: day(11) }) => (
   <KpiTile
     title="Event volume"
     via="page_view"
     query={buildTrendsQuery('page_view', AggregationType.TOTAL)}
-    globalTimeRange={{ from: day(8), to: day(11) }}
+    globalTimeRange={range}
     globalGranularity={Granularity.DAY}
     queryKeyPrefix="test-kpi"
     compareTo={compareTo}
@@ -100,5 +100,29 @@ describe('the Overview KPI tile', () => {
 
     await act(async () => release(totalOf(8)))
     expect(await screen.findByText('25.0%')).toBeTruthy()
+  })
+
+  // A new range asks for both windows again, and the earlier one can land first, beside the total the hook
+  // kept from the old range.
+  it('shows no delta for a new range until its own total lands', async () => {
+    let release: (value: unknown) => void = () => {}
+    const newTotal = new Promise(resolve => {
+      release = resolve
+    })
+    query.mockImplementation(async (req: QueryRequest) => {
+      if (startOf(req) === day(22).getTime()) return newTotal
+      if (startOf(req) === day(15).getTime()) return totalOf(4)
+      return startOf(req) === day(1).getTime() ? totalOf(5) : totalOf(10)
+    })
+    const { rerender } = render(kpi('1w'))
+    expect(await screen.findByText('100.0%')).toBeTruthy()
+
+    rerender(kpi('1w', { from: day(22), to: day(25) }))
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(starts()).toContainEqual(day(15))
+    expect(screen.queryByText('150.0%')).toBeNull()
+
+    await act(async () => release(totalOf(20)))
+    expect(await screen.findByText('400.0%')).toBeTruthy()
   })
 })
