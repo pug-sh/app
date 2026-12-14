@@ -1,7 +1,13 @@
+import { create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useAtomValue } from 'jotai'
 import { useMemo } from 'react'
-import type { Granularity, QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  type DataPoint,
+  type Granularity,
+  type QueryRequest,
+  TrendSeriesSchema,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { useSparklineHover } from '@/components/charts/sparkline'
 import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
@@ -13,6 +19,20 @@ import { DeltaBadge, formatDelta, Sparkline } from '../dashboards/kpi-tile'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { buildChartData } from '../insights/helpers'
 import { useTrafficQuery } from './use-traffic-query'
+
+// Trends drop empty buckets: a count's are real zeros, gridded like the charts over `fillRange`, but an average's
+// have no value.
+export const sparkPoints = (
+  points: readonly DataPoint[],
+  granularity: Granularity,
+  timeZone: string,
+  fillRange: TimeRange | undefined,
+) => {
+  if (fillRange) {
+    return buildChartData([create(TrendSeriesSchema, { points: [...points] })], granularity, timeZone, fillRange)
+  }
+  return points.flatMap(point => (point.time ? [{ date: timestampDate(point.time), values: [point.value] }] : []))
+}
 
 export const StatTile = ({
   label,
@@ -70,22 +90,79 @@ export const StatTile = ({
     error: trendError,
     retry: retryTrend,
   } = useTrafficQuery(trendQuery, range, granularity, `${queryKeyPrefix}-spark`)
-  const hover = useSparklineHover()
 
-  // Trends drop empty buckets: a count's are real zeros, gridded like the charts, but an average's have no value.
-  const sparkPoints = useMemo(() => {
+  const spark = useMemo(() => {
     if (trend?.result.case !== 'trends') return []
-    const series = trend.result.value.series.slice(0, 1)
-    if (trend.fillRange) return buildChartData(series, trend.granularity, timeZone, trend.fillRange)
-    return (series[0]?.points ?? []).flatMap(point =>
-      point.time ? [{ date: timestampDate(point.time), values: [point.value] }] : [],
-    )
+    return sparkPoints(trend.result.value.series[0]?.points ?? [], trend.granularity, timeZone, trend.fillRange)
   }, [trend, timeZone])
-  const sparkValues = useMemo(() => sparkPoints.map(point => ({ value: point.values[0] })), [sparkPoints])
 
-  // A bare en dash would read as an empty window. A <div>, since Retry can't nest in the tile's <button>; it re-runs
-  // all three queries, which fail together.
-  const failed = error ?? priorError ?? trendError
+  return (
+    <StatTileView
+      label={label}
+      description={description}
+      formatValue={formatValue}
+      lowerIsBetter={lowerIsBetter}
+      selected={selected}
+      onSelect={onSelect}
+      value={result.case === 'segmentation' ? result.value.total : undefined}
+      priorValue={priorResult.case === 'segmentation' ? priorResult.value.total : undefined}
+      loading={loading}
+      // Both windows reload on a new range or comparison, and either can land first, so a delta waits until both
+      // answers are the current requests' own. Off is read off the setting, since the hook drops the earlier
+      // window's answer a render later.
+      settled={compareTo !== 'off' && fresh && priorFresh}
+      spark={spark}
+      sparkGranularity={trend?.granularity ?? granularity}
+      // Retry re-runs all three queries, which fail together.
+      failed={error ?? priorError ?? trendError}
+      onRetry={() => {
+        retry()
+        retryPrior()
+        retryTrend()
+      }}
+    />
+  )
+}
+
+// A stat tile as drawn, from figures fetched elsewhere: StatTile's three queries, or the one SESSION_STATS
+// answer the session tiles share.
+export const StatTileView = ({
+  label,
+  description,
+  formatValue,
+  lowerIsBetter,
+  selected,
+  onSelect,
+  value,
+  priorValue,
+  loading,
+  settled,
+  spark,
+  sparkGranularity,
+  failed,
+  onRetry,
+}: {
+  label: string
+  description?: string
+  formatValue: (value: number) => string
+  lowerIsBetter?: boolean
+  selected: boolean
+  onSelect: () => void
+  value: number | undefined
+  priorValue: number | undefined
+  loading: boolean
+  // Both figures answer the question now on screen, so the delta between them means something.
+  settled: boolean
+  spark: ReturnType<typeof sparkPoints>
+  sparkGranularity: Granularity
+  failed: string | null
+  onRetry: () => void
+}) => {
+  const timeZone = useAtomValue(activeProjectTimezoneAtom)
+  const hover = useSparklineHover()
+  const sparkValues = useMemo(() => spark.map(point => ({ value: point.values[0] })), [spark])
+
+  // A bare en dash would read as an empty window. A <div>, since Retry can't nest in the tile's <button>.
   if (failed) {
     return (
       <div className="flex h-[9.25rem] min-h-0 flex-col rounded-lg border border-border bg-background px-4 py-3 text-left dark:border-foreground/15">
@@ -94,15 +171,7 @@ export const StatTile = ({
           <span className="text-xs text-muted-foreground" title={failed}>
             Failed to load
           </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              retry()
-              retryPrior()
-              retryTrend()
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={onRetry}>
             Retry
           </Button>
         </div>
@@ -110,14 +179,8 @@ export const StatTile = ({
     )
   }
 
-  const value = result.case === 'segmentation' ? result.value.total : undefined
-  const priorValue = priorResult.case === 'segmentation' ? priorResult.value.total : undefined
-  // Both windows reload on a new range or comparison, and either can land first, so a delta waits until both
-  // answers are the current requests' own. Off is read off the setting, since the hook drops the earlier
-  // window's answer a render later.
-  const comparable = compareTo !== 'off' && fresh && priorFresh && value !== undefined && priorValue !== undefined
-  const delta = comparable ? formatDelta(value, priorValue) : null
-  const hovered = hover.index !== null ? sparkPoints[hover.index] : undefined
+  const delta = settled && value !== undefined && priorValue !== undefined ? formatDelta(value, priorValue) : null
+  const hovered = hover.index !== null ? spark[hover.index] : undefined
   const shown = hovered?.values[0] ?? value
 
   return (
@@ -143,9 +206,9 @@ export const StatTile = ({
         {shown !== undefined ? formatValue(shown) : '–'}
       </span>
       <div className="mt-1 flex h-5 items-center">
-        {hovered && trend ? (
+        {hovered ? (
           <span className="text-xs tabular-nums text-muted-foreground">
-            {formatTooltipDate(hovered.date, trend.granularity, timeZone)}
+            {formatTooltipDate(hovered.date, sparkGranularity, timeZone)}
           </span>
         ) : (
           delta && <DeltaBadge pct={delta.pct} label={delta.label} lowerIsBetter={lowerIsBetter} />

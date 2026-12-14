@@ -30,10 +30,9 @@ import {
   getTrafficStat,
   type NavEvent,
   resolveNavEvent,
-  TRAFFIC_STATS,
   type TrafficStatId,
 } from './traffic-queries'
-import { TrafficStatTile } from './traffic-stat-tile'
+import { TrafficStatStrip } from './traffic-stat-strip'
 import { resolveOverviewDefaultRange } from './url-state'
 
 type Props = GlobalOverrides & {
@@ -159,21 +158,15 @@ const TrafficAnalyticsView = ({
 
         <div className="flex flex-col gap-9">
           <section className="flex flex-col gap-3.5">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {TRAFFIC_STATS.map(stat => (
-                <TrafficStatTile
-                  key={stat.id}
-                  statId={stat.id}
-                  nav={nav}
-                  selected={stat.id === selectedStat}
-                  onSelect={onSelectStat}
-                  range={range}
-                  granularity={granularity}
-                  filters={filters}
-                  compareTo={compareTo}
-                />
-              ))}
-            </div>
+            <TrafficStatStrip
+              nav={nav}
+              selectedStat={selectedStat}
+              onSelectStat={onSelectStat}
+              range={range}
+              granularity={granularity}
+              filters={filters}
+              compareTo={compareTo}
+            />
 
             <TrafficChartTile
               statLabel={statLabel}

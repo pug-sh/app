@@ -23,7 +23,7 @@ vi.mock('./crawler-section', () => ({
 vi.mock('./traffic-breakdown-panel', () => ({ TrafficBreakdownPanel: () => null }))
 vi.mock('./traffic-chart-tile', () => ({ TrafficChartTile: () => null }))
 vi.mock('./traffic-map-panel', () => ({ TrafficMapPanel: () => null }))
-vi.mock('./traffic-stat-tile', () => ({ TrafficStatTile: () => null }))
+vi.mock('./traffic-stat-strip', () => ({ TrafficStatStrip: () => null }))
 
 const TrafficAnalyticsMode = (await import('./traffic-analytics-mode')).default
 
