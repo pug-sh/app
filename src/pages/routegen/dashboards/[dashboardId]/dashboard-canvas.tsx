@@ -53,6 +53,7 @@ export const DashboardCanvas = ({
     highlightTileId,
     railCollapsed,
     setRailCollapsed,
+    dataTabRequests,
     showPicker,
     setShowPicker,
     handleLayoutsChange,
@@ -144,6 +145,7 @@ export const DashboardCanvas = ({
               key={selectedTile?.id ?? '__none__'}
               tile={selectedTile}
               collapsed={railCollapsed}
+              dataTabRequests={dataTabRequests}
               onToggleCollapse={() => setRailCollapsed(value => !value)}
               onClose={deselectTile}
               onPatch={patchSelectedTile}
