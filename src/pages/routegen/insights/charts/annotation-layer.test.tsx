@@ -244,6 +244,28 @@ describe('AnnotationLayer', () => {
     expect(within(panel).getByText('Launch')).toBeTruthy()
   })
 
+  // A chart with no notes has only empty cells, so the keyboard needs one of them to add the first note. The
+  // rail is one tab stop, with the arrow keys moving along it, rather than a stop on every bucket.
+  it('lets the keyboard reach an empty chart and move along it', async () => {
+    renderChart(OrgRole.MEMBER, [])
+    const cells = await screen.findAllByRole('button', { name: /^Add a note/ })
+    const stops = cells.filter(cell => cell.tabIndex === 0)
+    expect(stops).toHaveLength(1)
+
+    act(() => stops[0].focus())
+    fireEvent.keyDown(stops[0], { key: 'ArrowRight' })
+
+    // Base UI moves the focus a microtask after the key.
+    await waitFor(() => expect(document.activeElement).toBe(cells[cells.indexOf(stops[0]) + 1]))
+  })
+
+  it('gives a viewer no cell where no notes are', async () => {
+    renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-02T09:00:00Z')])
+
+    expect(await screen.findByRole('button', { name: /^1 note/ })).toBeTruthy()
+    expect(screen.queryAllByRole('button', { name: /^Add a note/ })).toHaveLength(0)
+  })
+
   // A daily chart names its buckets by day, as its own hover does, rather than by the midnight each starts at.
   // The year shows once the date falls outside the current one.
   it('names each bucket the way the chart does', async () => {

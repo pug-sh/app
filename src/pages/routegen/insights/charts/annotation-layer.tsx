@@ -1,4 +1,5 @@
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
+import { Toolbar as ToolbarPrimitive } from '@base-ui/react/toolbar'
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useAtomValue } from 'jotai'
@@ -113,16 +114,18 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
           // One element per bucket, keyed by its start, with notes or without: the open list hangs off
           // it, so swapping it for another, when a bucket's last note goes or the buckets around it
           // change, would leave the list in the page's corner or on another bucket. An empty bucket has
-          // no hover card, and sits out of the tab order: a chart has a cell per bucket, and keyboard
-          // users reach notes through the cells that hold some.
+          // no hover card.
           return (
             <TooltipPrimitive.Trigger
               key={start}
               handle={handles.tooltip}
               payload={start}
               disabled={!notes}
-              render={<PopoverPrimitive.Trigger handle={handles.popover} payload={start} />}
-              tabIndex={notes ? undefined : -1}
+              render={
+                <ToolbarPrimitive.Button
+                  render={<PopoverPrimitive.Trigger handle={handles.popover} payload={start} />}
+                />
+              }
               aria-label={
                 notes ? `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}, ${when}` : `Add a note, ${when}`
               }
@@ -189,11 +192,13 @@ const CELL_CLASS =
 
 // The strip the cells sit in. The pointer is the rail's while over it: the chart's own tooltip
 // hides rather than freezing at the last bucket the plot saw. The plot below keeps its pointer.
+// It is one tab stop, and the arrow keys move along its cells: a stop on every bucket would put
+// dozens in each chart's way, and a chart with no notes still has a cell to add the first.
 function RailStrip({ style, children }: { style: CSSProperties; children: ReactNode }) {
   const { setTooltipData } = useChartHover()
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the handlers only keep the chart's own pointer handling off the rail
-    <div
+    <ToolbarPrimitive.Root
+      aria-label="Notes"
       className="absolute"
       style={style}
       {...ISOLATED}
@@ -204,7 +209,7 @@ function RailStrip({ style, children }: { style: CSSProperties; children: ReactN
       }}
     >
       {children}
-    </div>
+    </ToolbarPrimitive.Root>
   )
 }
 
