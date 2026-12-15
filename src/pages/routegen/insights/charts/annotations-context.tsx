@@ -1,4 +1,4 @@
-import { type Atom, atom, useAtomValue, useSetAtom } from 'jotai'
+import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { createContext, type ReactNode, useMemo, useState } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -21,6 +21,7 @@ export interface ChartAnnotations {
   windowEnd: Date
   // Whether the person may add, change and remove notes; a viewer may only read them.
   canWrite: boolean
+  // Each write ends once the notes are read again, so whatever waits for one finds its change in them.
   create(startTime: Date, text: string): Promise<void>
   update(id: string, startTime: Date, text: string): Promise<void>
   remove(id: string): Promise<void>
@@ -32,7 +33,7 @@ export const ChartAnnotationsContext = createContext<ChartAnnotations | null>(nu
 
 const NO_NOTES: Annotation[] = []
 // What a provider reads with no project or no window: nothing, and never loading.
-const NOTHING: Atom<Annotation[] | null | undefined> = atom<Annotation[] | null | undefined>(undefined)
+const NOTHING = atom(undefined)
 
 // Reads the active project's notes over the window its charts draw, once for every chart inside it.
 // Charts over the same window share one fetch, and a write fetches them all again. With no range,
@@ -58,11 +59,11 @@ export function AnnotationsProvider({
 
   // Undefined until the window's notes load, and null when they fail to: a chart never suspends, or
   // fails, on its notes.
-  const notesAtom = useMemo(() => {
+  const settled = useMemo(() => {
     if (!projectId || fromMs === undefined || toMs === undefined) return NOTHING
     const wanted = { projectId, fromMs, toMs }
     const wantedAtom = annotationsAtom(wanted)
-    const settled = atom(async get => {
+    return atom(async get => {
       try {
         return await get(wantedAtom)
       } catch (err) {
@@ -72,9 +73,8 @@ export function AnnotationsProvider({
         return null
       }
     })
-    return unwrap(settled, () => undefined)
   }, [projectId, fromMs, toMs])
-  const read = useAtomValue(notesAtom)
+  const read = useAtomValue(unwrap(settled))
   // A failed read draws no notes, as a failed first read does. Keeping the last ones would leave what a
   // write just changed on the chart as it was.
   const loaded = read === null ? NO_NOTES : read
@@ -88,6 +88,7 @@ export function AnnotationsProvider({
   }
   const notes = shown.projectId === projectId ? shown.notes : NO_NOTES
 
+  const store = useStore()
   const canWrite = useAtomValue(canAtom)('create', 'annotation')
   const createNote = useSetAtom(createAnnotationAtom)
   const updateNote = useSetAtom(updateAnnotationAtom)
@@ -100,11 +101,20 @@ export function AnnotationsProvider({
             notes,
             windowEnd: new Date(toMs),
             canWrite,
-            create: (startTime, text) => createNote({ text, startTime }),
-            update: (id, startTime, text) => updateNote({ id, text, startTime }),
-            remove: id => deleteNote({ id }),
+            create: async (startTime, text) => {
+              await createNote({ text, startTime })
+              await store.get(settled)
+            },
+            update: async (id, startTime, text) => {
+              await updateNote({ id, text, startTime })
+              await store.get(settled)
+            },
+            remove: async id => {
+              await deleteNote({ id })
+              await store.get(settled)
+            },
           },
-    [projectId, notes, toMs, canWrite, createNote, updateNote, deleteNote],
+    [projectId, notes, toMs, canWrite, createNote, updateNote, deleteNote, store, settled],
   )
 
   return <ChartAnnotationsContext value={value}>{children}</ChartAnnotationsContext>

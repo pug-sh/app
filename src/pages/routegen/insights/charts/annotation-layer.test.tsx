@@ -178,6 +178,12 @@ const noteRow = (text: string) => {
   return row
 }
 
+const deleteNote = (text: string) => {
+  const row = within(noteRow(text))
+  fireEvent.click(row.getByRole('button', { name: 'Delete note' }))
+  fireEvent.click(row.getByRole('button', { name: 'Delete?' }))
+}
+
 const openList = async (name: RegExp) => {
   fireEvent.click(await marker(name))
   return screen.findByRole('dialog')
@@ -603,18 +609,44 @@ describe("a bucket's notes", () => {
 
   // The open list hangs off its bucket's marker, so the marker must stay the same element when the last note
   // goes: a new element in its place leaves the list stranded in the page's corner.
-  it('keep their marker when the last one is deleted', async () => {
+  it('keep their marker when the last one is deleted, which closes their list', async () => {
     await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T09:00:00Z')])
     const button = await marker(/^1 note/)
     fireEvent.click(button)
     await screen.findByText('Launch')
     serveNotes([])
 
-    fireEvent.click(within(noteRow('Launch')).getByRole('button', { name: 'Delete note' }))
-    fireEvent.click(within(noteRow('Launch')).getByRole('button', { name: 'Delete?' }))
+    deleteNote('Launch')
 
     expect(await marker(/^Add a note, May\s2/)).toBe(button)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(rpc.delete).toHaveBeenCalledExactlyOnceWith({ id: 'id-Launch' }, { headers: { 'x-project-id': 'p1' } })
+  })
+
+  it('keep the last one in their list while it fades out', async () => {
+    await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T09:00:00Z')])
+    const panel = await openList(/^1 note/)
+    keepFading()
+    serveNotes([])
+
+    deleteNote('Launch')
+
+    await waitFor(() => expect(panel.hasAttribute('data-open')).toBe(false))
+    expect(within(panel).getByText('Launch')).toBeTruthy()
+  })
+
+  it('stay in their list when one of them is deleted', async () => {
+    await renderChart(OrgRole.MEMBER, TWO)
+    await openList(/^2 notes/)
+    serveNotes([TWO[0]])
+
+    deleteNote('Launch')
+
+    await marker(/^1 note/)
+    await settle()
+    const panel = within(screen.getByRole('dialog'))
+    expect(panel.getByText('Bots')).toBeTruthy()
+    expect(panel.queryByText('Launch')).toBeNull()
   })
 
   it('say when one could not be deleted, and let it be tried again', async () => {
@@ -623,11 +655,11 @@ describe("a bucket's notes", () => {
     await openList(/^2 notes/)
     const person = within(noteRow('Launch'))
 
-    fireEvent.click(person.getByRole('button', { name: 'Delete note' }))
-    fireEvent.click(person.getByRole('button', { name: 'Delete?' }))
+    deleteNote('Launch')
 
     expect((await person.findByRole('alert')).textContent).toBe("Couldn't delete the note.")
-    await waitFor(() => expect(person.getByRole('button', { name: 'Delete?' }).hasAttribute('disabled')).toBe(false))
+    const button = person.getByRole('button', { name: 'Delete?' })
+    await waitFor(() => expect(button.getAttribute('aria-disabled')).toBe('false'))
   })
 
   it('say when one could not be deleted after their list closed', async () => {
@@ -640,8 +672,7 @@ describe("a bucket's notes", () => {
     )
     await renderChart(OrgRole.MEMBER, TWO)
     const panel = await openList(/^2 notes/)
-    fireEvent.click(within(noteRow('Launch')).getByRole('button', { name: 'Delete note' }))
-    fireEvent.click(within(noteRow('Launch')).getByRole('button', { name: 'Delete?' }))
+    deleteNote('Launch')
 
     fireEvent.keyDown(panel, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -736,7 +767,7 @@ describe('adding a note', () => {
     expect(await screen.findByRole('dialog', { name: /^May\s2(,\s2026)?$/ })).toBeTruthy()
   })
 
-  it('takes one click to the text box, and saves to that bucket', async () => {
+  it("takes one click to the text box, saves to that bucket, and shows the note in the bucket's list", async () => {
     const { container } = await renderChart(OrgRole.MEMBER, [])
     hover(container, 2)
     const button = await marker(/^Add a note, May\s2/)
@@ -746,9 +777,12 @@ describe('adding a note', () => {
     serveNotes([personNote('Launch', '2026-05-02T00:00:00Z')])
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    // The bucket's marker stays, so the popover closes where it opened.
+    // The bucket's marker stays, so the popover stays where it opened.
     expect(await marker(/^1 note, May\s2/)).toBe(button)
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await settle()
+    const panel = within(screen.getByRole('dialog'))
+    expect(panel.getByText('Launch')).toBeTruthy()
+    expect(panel.queryByRole('textbox')).toBeNull()
     const [{ text, startTime }] = rpc.create.mock.calls[0]
     expect(text).toBe('Launch')
     expect(timestampDate(startTime)).toEqual(new Date('2026-05-02T00:00:00Z'))

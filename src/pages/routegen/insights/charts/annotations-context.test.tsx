@@ -5,11 +5,15 @@ import { createStore, Provider } from 'jotai'
 import { use, useEffect } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import {
+  AnnotationSchema,
+  type ListResponse,
+  ListResponseSchema,
+} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
-import { AnnotationsProvider, ChartAnnotationsContext } from './annotations-context'
+import { AnnotationsProvider, type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
 
 const { list } = vi.hoisted(() => ({ list: vi.fn() }))
 
@@ -46,6 +50,13 @@ function Notes() {
 // Says whether the charts inside have notes to draw at all.
 function Shown() {
   return <p>{use(ChartAnnotationsContext) ? 'notes context' : 'no notes context'}</p>
+}
+
+// Hands a test the provider's writes.
+let annotations: ChartAnnotations | null = null
+function Writer() {
+  annotations = use(ChartAnnotationsContext)
+  return null
 }
 
 beforeEach(() => {
@@ -146,15 +157,42 @@ describe('AnnotationsProvider', () => {
     expect(getByText('Launch')).toBeTruthy()
   })
 
+  // What waits for a write looks for its change in the notes: the popover shows a new one, and closes on the last.
+  it.each<[string, (notes: ChartAnnotations) => Promise<void>]>([
+    ['a new note', notes => notes.create(FROM, 'Ship')],
+    ['an edit', notes => notes.update('Launch', FROM, 'Ship')],
+    ['a deletion', notes => notes.remove('Launch')],
+  ])('ends %s only once the notes are read again', async (_name, write) => {
+    let answer: (read: ListResponse) => void = () => {}
+    list.mockResolvedValueOnce(notesPage('Launch')).mockReturnValue(
+      new Promise(resolve => {
+        answer = resolve
+      }),
+    )
+    const { findByText, getByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+          <Writer />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+    await findByText('Launch')
+    const ended = vi.fn()
+
+    await act(async () => void (annotations && write(annotations).then(ended)))
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(ended).not.toHaveBeenCalled()
+
+    await act(async () => answer(notesPage('Ship')))
+    expect(ended).toHaveBeenCalledOnce()
+    expect(getByText('Ship')).toBeTruthy()
+  })
+
   // A write reads the notes again. A read that fails must not leave the notes from before the write, as if it
   // never happened: it draws none, as a failed first read does.
   it('draws no notes when the read after a write fails', async () => {
     list.mockResolvedValueOnce(notesPage('Launch')).mockRejectedValue(new Error('unavailable'))
-    let remove: ((id: string) => Promise<void>) | undefined
-    function Writer() {
-      remove = use(ChartAnnotationsContext)?.remove
-      return null
-    }
     const { findByText, queryByText } = render(
       <Provider store={projectStore()}>
         <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
@@ -165,7 +203,7 @@ describe('AnnotationsProvider', () => {
     )
     await findByText('Launch')
 
-    await act(async () => remove?.('Launch'))
+    await act(async () => annotations?.remove('Launch'))
 
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(queryByText('Launch')).toBeNull())
@@ -193,11 +231,6 @@ describe('AnnotationsProvider', () => {
   it('reads the window again, once, when a note is written after a failed read', async () => {
     const error = vi.spyOn(toast, 'error')
     list.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(notesPage('Launch'))
-    let write: ((startTime: Date, text: string) => Promise<void>) | undefined
-    function Writer() {
-      write = use(ChartAnnotationsContext)?.create
-      return null
-    }
     const { findByText } = render(
       <Provider store={projectStore()}>
         <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
@@ -208,7 +241,7 @@ describe('AnnotationsProvider', () => {
     )
     await waitFor(() => expect(error).toHaveBeenCalledTimes(1))
 
-    await act(async () => write?.(FROM, 'Launch'))
+    await act(async () => annotations?.create(FROM, 'Launch'))
 
     expect(await findByText('Launch')).toBeTruthy()
     expect(list).toHaveBeenCalledTimes(2)

@@ -9,12 +9,15 @@ const draw = (text: string) => {
 }
 
 describe('NoteText', () => {
-  // Most notes are plain text, which Markdown would read a list, a heading or a dead link into.
+  // Most notes are plain text, which Markdown would read a heading, a list or a dead link into.
   it.each([
     '[EU] Search paused',
     '#1 on Product Hunt',
-    '1. Launch',
-    '- Launch',
+    '-5% signups',
+    '+ 10% signups',
+    '3.5 is out',
+    '>50% from ads',
+    '*****',
     'utm_source and utm_medium',
     '2 * 3 * 4',
     '2 ** 3 ** 4',
@@ -62,6 +65,47 @@ describe('NoteText', () => {
     expect(container.querySelector('strong a')?.textContent).toBe('live')
     expect(container.querySelector('em')?.textContent).toBe('really')
     expect(container.querySelector('code')?.textContent).toBe('v2')
+  })
+
+  it('draws the other marks for bold, strikethrough and both at once', () => {
+    const { container } = draw('__Sale__ ~~Monday~~ ***now***, *a **big** one*')
+    expect(container.querySelector('p')?.innerHTML).toBe(
+      '<strong>Sale</strong> <s>Monday</s> <strong><em>now</em></strong>, <em>a <strong>big</strong> one</em>',
+    )
+  })
+
+  it('draws headings, lists, quotes and code blocks, and the text between them', () => {
+    const { container } = draw(
+      '# **Launch** day\nWent out at noon\n- Tweet\n- Mail\n \n3. Third\n4. Fourth\n> Nice\n> one\n```sql\n- 1\n```\nDone',
+    )
+    const blocks = [...(container.firstElementChild?.children ?? [])]
+    expect(blocks.map(el => [el.localName, el.textContent])).toEqual([
+      ['h4', 'Launch day'],
+      ['p', 'Went out at noon'],
+      ['ul', 'TweetMail'],
+      ['ol', 'ThirdFourth'],
+      ['blockquote', 'Nice\none'],
+      ['pre', '- 1'],
+      ['p', 'Done'],
+    ])
+    expect(container.querySelector('h4 strong')?.textContent).toBe('Launch')
+    expect([...container.querySelectorAll('ul > li')].map(li => li.textContent)).toEqual(['Tweet', 'Mail'])
+    expect(container.querySelector('ol')?.start).toBe(3)
+  })
+
+  it.each([
+    ['spaces', '  '],
+    ['a tab', '\t'],
+  ])('nests a list indented with %s', (_name, indent) => {
+    const { container } = draw(`- Tweet\n${indent}1. Reply\n${indent}2. Pin\n- Mail`)
+    expect([...container.querySelectorAll('ul > li')].map(li => li.firstElementChild?.textContent)).toEqual([
+      'Tweet',
+      'Mail',
+    ])
+    expect([...container.querySelectorAll('ul > li:first-child > ol > li')].map(li => li.textContent)).toEqual([
+      'Reply',
+      'Pin',
+    ])
   })
 
   it('marks up a single character too', () => {

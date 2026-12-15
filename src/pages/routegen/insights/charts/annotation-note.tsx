@@ -3,36 +3,52 @@ import type { CSSProperties, ReactNode } from 'react'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { cn } from '@/lib/utils'
 
+const either = (parts: RegExp[], flags: string) => new RegExp(parts.map(part => part.source).join('|'), flags)
+
 // Not lib/markdown: snarkdown reads Markdown into plain text too, and most notes are plain text. "[EU] Search" became a
 // dead link, "#1 on Product Hunt" a heading, and a pasted x.com/some_handle lost its underscore.
-const MARKUP = new RegExp(
+const BLOCKS = either(
+  [
+    /^```.*\n(?<fence>[^]*?)\n```$/,
+    /^#{1,6} +(?<heading>.+)$/,
+    // With the indented lines under each item.
+    /^(?<bullets> *[-*] +\S.*(?:\n[-*]? +\S.*)*)/,
+    /^(?<numbers> *\d{1,2}\. +\S.*(?:\n(?:\d{1,2}\.)? +\S.*)*)/,
+    /^(?<quote>>(?: .*)?(?:\n>(?: .*)?)*)$/,
+  ],
+  'gm',
+)
+
+const MARKUP = either(
   [
     /`(?<code>[^`\n]+)`/,
     /!?\[(?<label>[^[\]\n]+)\]\((?<href>https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/,
     // A bare address, without the punctuation that ends its sentence.
     /(?<url>https?:\/\/(?:[^\s<>"()]|\([^\s<>"()]*\))*(?:[^\s<>"().,;:!?'\]]|\([^\s<>"()]*\)))/,
-    /\*\*(?<bold>[^\s*](?:.*?[^\s*])??)\*\*/,
-    /(?<![\p{L}\p{N}])(?<mark>[*_])(?<italic>[^\s*_](?:.*?[^\s*_])??)\k<mark>(?![\p{L}\p{N}])/u,
-  ]
-    .map(part => part.source)
-    .join('|'),
+    /\*\*(?<bold>\*?[^\s*](?:.*?[^\s*])??\*?)\*\*/,
+    /(?<![\p{L}\p{N}])__(?<strong>[^\s_](?:.*?[^\s_])??)__(?![\p{L}\p{N}])/u,
+    /~~(?<struck>[^\s~](?:.*?[^\s~])??)~~/,
+    /(?<![\p{L}\p{N}])(?<mark>[*_])(?<italic>[^\s*_](?:.*?[^\s*_])??)\k<mark>(?!\k<mark>|[\p{L}\p{N}])/u,
+  ],
   'giu',
 )
 
+// Not bg-muted, which is the popover's own tone in dark.
+const CODE = 'rounded bg-accent px-1 font-mono'
 const LINK = 'text-link underline-offset-4 hover:underline'
 
 const markUp = (text: string): ReactNode[] => {
   const nodes: ReactNode[] = []
   let end = 0
   for (const match of text.matchAll(MARKUP)) {
-    const { code, label, href, url, bold, italic } = match.groups ?? {}
+    const { code, label, href, url, bold, strong, struck, italic } = match.groups ?? {}
     const key = match.index
     nodes.push(text.slice(end, key))
     end = key + match[0].length
 
     if (code) {
       nodes.push(
-        <code key={key} className="rounded bg-muted px-1 font-mono">
+        <code key={key} className={CODE}>
           {code}
         </code>,
       )
@@ -55,8 +71,10 @@ const markUp = (text: string): ReactNode[] => {
           {url.replace(/^https?:\/\/(?:www\.)?/i, '')}
         </a>,
       )
-    } else if (bold) {
-      nodes.push(<strong key={key}>{markUp(bold)}</strong>)
+    } else if (bold || strong) {
+      nodes.push(<strong key={key}>{markUp(bold || strong)}</strong>)
+    } else if (struck) {
+      nodes.push(<s key={key}>{markUp(struck)}</s>)
     } else {
       nodes.push(<em key={key}>{markUp(italic)}</em>)
     }
@@ -65,9 +83,70 @@ const markUp = (text: string): ReactNode[] => {
   return nodes
 }
 
-// A note's text, with the Markdown a line of text can hold: links, bold, italics and code.
+const drawItems = (list: string) =>
+  // A line indented further than the first belongs to the item above it.
+  list
+    .split(new RegExp(`\\n(?! {${list.search(/\S/) + 1}})`))
+    .map((item, i) => <li key={i}>{drawBlocks(item.replace(/^ *(?:[-*]|\d{1,2}\.) +/, ''))}</li>)
+
+// Every line of text is 16 px tall, as hoverNoteLines counts them.
+const drawBlocks = (text: string) => {
+  const nodes: ReactNode[] = []
+  let end = 0
+  const addText = (until?: number) => {
+    const between = text.slice(end, until).replace(/^\n+|\n+$/g, '')
+    if (!between.trim()) return
+    nodes.push(
+      <p key={`text ${end}`} className="whitespace-pre-wrap">
+        {markUp(between)}
+      </p>,
+    )
+  }
+  for (const match of text.matchAll(BLOCKS)) {
+    const { fence, heading, bullets, numbers, quote } = match.groups ?? {}
+    const key = match.index
+    addText(key)
+    end = key + match[0].length
+
+    if (heading) {
+      nodes.push(
+        <h4 key={key} className="text-sm/4">
+          {markUp(heading)}
+        </h4>,
+      )
+    } else if (bullets) {
+      nodes.push(
+        <ul key={key} className="list-disc pl-4">
+          {drawItems(bullets)}
+        </ul>,
+      )
+    } else if (numbers) {
+      nodes.push(
+        <ol key={key} start={Number.parseInt(numbers, 10)} className="list-decimal pl-5">
+          {drawItems(numbers)}
+        </ol>,
+      )
+    } else if (quote) {
+      nodes.push(
+        <blockquote key={key} className="border-l-2 pl-2 text-muted-foreground">
+          {drawBlocks(quote.replace(/^> ?/gm, ''))}
+        </blockquote>,
+      )
+    } else {
+      nodes.push(
+        <pre key={key} className={cn(CODE, 'whitespace-pre-wrap')}>
+          {fence}
+        </pre>,
+      )
+    }
+  }
+  addText()
+  return nodes
+}
+
+// A note's text, with its Markdown drawn. An image is only linked to, never loaded.
 export const NoteText = ({ text }: { text: string }) => (
-  <p className="break-words whitespace-pre-wrap">{markUp(text)}</p>
+  <div className="space-y-1 break-words">{drawBlocks(text.replaceAll('\t', '    '))}</div>
 )
 
 // The site of a text's first link, as favicons are named.

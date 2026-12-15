@@ -63,7 +63,8 @@ const NOTED_CLASS = 'z-2 hover:z-3'
 // Waits for the pointer to settle, so it doesn't flash along the line, and stays once a finger lifts. Until then
 // it is see-through, not `invisible`, which would take it from the keyboard too.
 const ADD_CLASS = cn(
-  'z-1 text-muted-foreground delay-150 fill-mode-backwards hover:animate-none hover:text-foreground focus-visible:animate-none print:hidden',
+  // Under the pointer it drops the delay, not the animation, which would play again once the pointer leaves.
+  'z-1 text-muted-foreground delay-150 fill-mode-backwards hover:text-foreground hover:delay-0 focus-visible:delay-0 print:hidden',
   'opacity-0 focus-visible:opacity-100 data-hovered:opacity-100 data-popup-open:opacity-100 pointer-coarse:data-last:opacity-100',
   'pointer-events-none data-hovered:pointer-events-auto data-popup-open:pointer-events-auto pointer-coarse:data-last:pointer-events-auto',
 )
@@ -210,7 +211,7 @@ function Markers({ annotations, labels }: { annotations: ChartAnnotations; label
                     // Hidden, not dropped, once its marker is gone: Base UI never finishes closing a popup that isn't
                     // there, and would show it again when the bucket comes back.
                     className={cn(
-                      'max-h-(--available-height) w-80 overflow-y-auto',
+                      'max-h-(--available-height) w-64 overflow-y-auto',
                       !markers.some(({ ms }) => ms === payload) && 'hidden',
                     )}
                     data-pug-no-capture
@@ -300,15 +301,22 @@ function BucketPanel({
   onClose: () => void
 }) {
   const [adding, setAdding] = useState(notes.length === 0)
+  const empty = notes.length === 0 && !adding
+  // It closes with its last note, and shows that one until it has faded out.
+  const [shown, setShown] = useState(notes)
+  if (!empty && shown !== notes) setShown(notes)
+  useEffect(() => {
+    if (empty) onClose()
+  })
   return (
     <div className="relative flex flex-col gap-2 text-xs">
       {/* Names the dialog. A label rather than a heading, so it keeps a label's weight. */}
       <PopoverTitle render={<p />} className="text-muted-foreground">
         {labels.tooltip(start)}
       </PopoverTitle>
-      {notes.length > 0 ? (
+      {shown.length > 0 ? (
         <ul className="flex flex-col divide-y divide-border">
-          {notes.map(note => (
+          {shown.map(note => (
             <NoteItem
               key={note.id}
               note={note}
@@ -322,8 +330,11 @@ function BucketPanel({
         (adding ? (
           <NoteForm
             initialText=""
-            onSave={text => annotations.create(start, text)}
-            onClose={notes.length > 0 ? () => setAdding(false) : onClose}
+            onSave={async text => {
+              await annotations.create(start, text)
+              setAdding(false)
+            }}
+            onCancel={notes.length > 0 ? () => setAdding(false) : onClose}
           />
         ) : (
           <Button variant="outline" size="xs" className="self-start" onClick={() => setAdding(true)}>
@@ -364,7 +375,6 @@ function NoteItem({
       const message = `Couldn't ${verb.toLowerCase()} the note.`
       if (isShowing(rowRef.current)) setError(message)
       else toastRPCError(err, message)
-    } finally {
       setBusy(false)
     }
   }
@@ -375,8 +385,11 @@ function NoteItem({
       <li className="py-2 first:pt-0 last:pb-0">
         <NoteForm
           initialText={note.text}
-          onSave={text => annotations.update(note.id, start, text)}
-          onClose={() => setEditing(false)}
+          onSave={async text => {
+            await annotations.update(note.id, start, text)
+            setEditing(false)
+          }}
+          onCancel={() => setEditing(false)}
         />
       </li>
     )
@@ -405,6 +418,8 @@ function NoteItem({
             size={armed ? 'xs' : 'icon-xs'}
             aria-label={armed ? undefined : `${verb} note`}
             disabled={busy}
+            focusableWhenDisabled
+            className="aria-disabled:opacity-50"
             onClick={() => (armed ? void remove() : setArmed(true))}
             onBlur={() => setArmed(false)}
             onMouseLeave={() => setArmed(false)}
@@ -420,11 +435,11 @@ function NoteItem({
 function NoteForm({
   initialText,
   onSave,
-  onClose,
+  onCancel,
 }: {
   initialText: string
   onSave: (text: string) => Promise<void>
-  onClose: () => void
+  onCancel: () => void
 }) {
   const [text, setText] = useState(initialText)
   const [busy, setBusy] = useState(false)
@@ -441,8 +456,6 @@ function NoteForm({
     setError('')
     try {
       await onSave(trimmed)
-      // By now the open panel can be another bucket's.
-      if (isShowing(textRef.current)) onClose()
     } catch (err) {
       const message = "Couldn't save the note."
       if (isShowing(textRef.current)) setError(message)
@@ -489,10 +502,16 @@ function NoteForm({
         </p>
       ) : null}
       <div className="flex justify-end gap-1">
-        <Button type="button" variant="ghost" size="xs" disabled={busy} onClick={onClose}>
+        <Button type="button" variant="ghost" size="xs" disabled={busy} onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" size="xs" disabled={!trimmed || busy}>
+        <Button
+          type="submit"
+          size="xs"
+          disabled={!trimmed || busy}
+          focusableWhenDisabled
+          className="aria-disabled:opacity-50"
+        >
           Save
         </Button>
       </div>
