@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, getConfig, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { Router } from 'wouter'
@@ -48,10 +48,19 @@ const hold = <T,>(...calls: Mock[]) => {
   })
   for (const call of calls) call.mockReset().mockReturnValue(answer)
   return {
+    resolve,
     give: (value: T) => act(async () => resolve(value)),
     fail: (err: unknown) => act(async () => reject(err)),
   }
 }
+
+// Gives an answer outside act(), as a browser does: there React holds whatever replaces a Suspense fallback until 300ms
+// after the last fallback showed. Waits turns of the event loop, not time, so a slow machine can't fail a test.
+const land = (answer: () => void) =>
+  getConfig().asyncWrapper(async () => {
+    answer()
+    for (let i = 0; i < 20; i++) await new Promise(resolve => setTimeout(resolve))
+  })
 
 // The app's own router, so the shell, its Suspense boundaries and the error screen are the real ones.
 const visit = async (path: string) => {
@@ -84,7 +93,7 @@ const feed = (kind: string) => create(GetActivityFeedResponseSchema, { events: [
 
 const tabs = () => screen.queryAllByRole('link').map(a => a.textContent)
 const placeholder = () => screen.queryByRole('status', { name: 'Loading profile' })
-const strip = () => screen.findByRole('img', { name: 'Activity over the last 60 days: 3 events' })
+const STRIP = 'Activity over the last 60 days: 3 events'
 
 let lookup: ReturnType<typeof hold<GetResponse>>
 let events: ReturnType<typeof hold<GetActivityFeedResponse>>
@@ -100,6 +109,18 @@ beforeEach(() => {
 })
 
 describe('a person page while the person is looked up', () => {
+  // A fallback here would start React's 300ms over for the tab too. First in the file, since React.lazy only suspends
+  // the first time it is drawn.
+  it('draws the avatar with the rest of the header', async () => {
+    await visit('user_42')
+    await vi.dynamicImportSettled()
+
+    await land(() => lookup.resolve(ada))
+
+    expect(placeholder()).toBeNull()
+    expect(document.querySelector('img[src^="data:image/svg"]')).toBeTruthy()
+  })
+
   it.each([
     ["the Overview's stats", '', rpc.getProfileStats],
     ["the Overview's recent events", '', rpc.getActivityFeed],
@@ -164,9 +185,9 @@ describe('the overview while the person is looked up', () => {
     await visit('user_42')
     await waitFor(() => expect(rpc.getProfileStats).toHaveBeenCalledOnce())
 
-    await stats.give(threeToday)
+    await land(() => stats.resolve(threeToday))
 
-    expect(await strip()).toBeTruthy()
+    expect(screen.queryByRole('img', { name: STRIP })).toBeTruthy()
     expect(placeholder()).toBeTruthy()
   })
 
@@ -214,6 +235,6 @@ describe('the overview while the person is looked up', () => {
     expect(screen.getByText('first_visit')).toBeTruthy()
 
     await stats.give(threeToday)
-    expect(await strip()).toBeTruthy()
+    expect(await screen.findByRole('img', { name: STRIP })).toBeTruthy()
   })
 })

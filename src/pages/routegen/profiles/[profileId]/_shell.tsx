@@ -1,7 +1,7 @@
-import { useAtomValue, useSetAtom } from 'jotai'
+import { atom, useAtomValue, useSetAtom } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { Bot, Copy, UserX } from 'lucide-react'
-import { lazy, type ReactNode, Suspense } from 'react'
+import type { ReactNode } from 'react'
 import { Redirect, useLocation } from 'wouter'
 import type { Profile } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { LocationLabel } from '@/components/country-flag'
@@ -25,7 +25,8 @@ import StatusDot from '../_status-dot'
 import { crawlerFamilyAtom, profileFamilyAtom, visitorFamilyAtom } from './_data'
 
 // The router imports this shell eagerly, so a static avatar import puts DiceBear on every route's first load.
-const ProfileAvatar = lazy(() => import('../_avatar').then(module => ({ default: module.ProfileAvatar })))
+// Not React.lazy, which shows its fallback even with the code loaded: React then holds the tab's content for 300ms.
+const avatarAtom = unwrap(atom(() => import('../_avatar').then(module => module.ProfileAvatar)))
 
 type Tab = { suffix: string; label: string }
 
@@ -117,24 +118,29 @@ const IdChip = ({ label, value, children }: { label?: string; value: string; chi
   </span>
 )
 
-const AvatarPlaceholder = () => <div className="size-10 shrink-0 rounded-md bg-foreground/10" />
-
+// Without an identity while the person is looked up: a grey block, with the avatar's code loading meanwhile.
 const HeaderAvatar = ({
   identity,
   bot,
   children,
 }: {
-  identity: ProfileIdentity
+  identity?: ProfileIdentity
   bot?: boolean
   children?: ReactNode
-}) => (
-  <div className="relative shrink-0">
-    <Suspense fallback={<AvatarPlaceholder />}>
-      <ProfileAvatar identity={identity} bot={bot} className="size-10 rounded-md" />
-    </Suspense>
-    {children && <span className="absolute -bottom-0.5 -right-0.5">{children}</span>}
-  </div>
-)
+}) => {
+  const ProfileAvatar = useAtomValue(avatarAtom)
+
+  return (
+    <div className="relative shrink-0">
+      {identity && ProfileAvatar ? (
+        <ProfileAvatar identity={identity} bot={bot} className="size-10 rounded-md" />
+      ) : (
+        <div className="size-10 rounded-md bg-foreground/10" />
+      )}
+      {children && <span className="absolute -bottom-0.5 -right-0.5">{children}</span>}
+    </div>
+  )
+}
 
 type Activity = {
   bot?: boolean
@@ -263,7 +269,7 @@ const PersonHeaderPlaceholder = () => (
   <div role="status" aria-label="Loading profile" className="space-y-3">
     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
       <div className="flex min-w-0 grow basis-[15rem] items-start gap-3">
-        <AvatarPlaceholder />
+        <HeaderAvatar />
         <div className="min-w-0 space-y-1">
           <TextPlaceholder line="h-7" block="h-5 w-40" />
           <div className="flex flex-wrap gap-x-3 gap-y-1">

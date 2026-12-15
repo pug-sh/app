@@ -1,7 +1,7 @@
-import { useAtomValue, useSetAtom } from 'jotai'
+import { type ExtractAtomValue, useAtom, useAtomValue } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { AlertCircle, User } from 'lucide-react'
-import { Suspense, useEffect, useState, useTransition } from 'react'
+import { useEffect, useState } from 'react'
 import type { ActivityEvent, HeatmapDay } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom } from '@/api/rpc'
 import LoadingSpinner from '@/components/loading-spinner'
@@ -90,19 +90,23 @@ const Heatmap = ({ days, failed, error, onRetry, retrying }: HeatmapProps) => {
   )
 }
 
+type ProfileStats = Awaited<ExtractAtomValue<ReturnType<typeof profileStatsFamilyAtom>>>
+
+// What the strip has while its request runs: nothing at first, and on a retry the failure it started from.
+const whileLoading = (last?: ProfileStats) => last && { ...last, retrying: true }
+
+// Unwrapped, not suspended on: React holds whatever replaces a Suspense fallback until 300ms after the fallback showed.
 const ActivityStrip = ({ profileId }: { profileId: string }) => {
-  const stats = useAtomValue(profileStatsFamilyAtom(profileId))
-  const refreshStats = useSetAtom(profileStatsFamilyAtom(profileId))
-  // Transition keeps the failure on screen while it retries; a bare refresh would blank the strip.
-  const [retrying, startRetry] = useTransition()
+  const [stats, refreshStats] = useAtom(unwrap(profileStatsFamilyAtom(profileId), whileLoading))
+  if (!stats) return <div className="h-8" />
 
   return (
     <Heatmap
       days={stats.resp?.heatmap ?? []}
       failed={stats.failed}
       error={stats.error}
-      onRetry={() => startRetry(() => refreshStats())}
-      retrying={retrying}
+      onRetry={() => refreshStats()}
+      retrying={'retrying' in stats}
     />
   )
 }
@@ -162,9 +166,7 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
     <div className="space-y-8">
       <section>
         <SectionHeader title="Activity" right="last 60 days" />
-        <Suspense fallback={<div className="h-8" />}>
-          <ActivityStrip profileId={profileId} />
-        </Suspense>
+        <ActivityStrip profileId={profileId} />
       </section>
 
       {topProps.length > 0 && (
