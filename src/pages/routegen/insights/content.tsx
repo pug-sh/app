@@ -36,19 +36,30 @@ import { countryCountsFromTopKRows } from './map'
 import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
 
 // Rendered standalone here, or lowercased into a tile shell's footer by a hoisting caller:
-// one literal so the two can't drift apart.
-export const COMPARE_CAPTION = 'Dashed line is the previous period'
+// one literal each so the two can't drift apart.
+export const COMPARE_CAPTIONS = {
+  line: 'Dashed line is the previous period',
+  empty: 'No data in the previous period',
+} as const
+
+export type CompareCaption = keyof typeof COMPARE_CAPTIONS
 
 // Reports from the caption's own slot rather than the top of InsightsContent, so the early returns
 // above it unmount this and tell the caller for free; a boolean computed up there has to mirror
 // each by hand, and silently captions error and empty states when it drifts.
-const ComparisonCaption = ({ report }: { report?: (draws: boolean) => void }) => {
+const ComparisonCaption = ({
+  caption,
+  report,
+}: {
+  caption: CompareCaption
+  report?: (caption: CompareCaption | undefined) => void
+}) => {
   useEffect(() => {
-    report?.(true)
-    return () => report?.(false)
-  }, [report])
+    report?.(caption)
+    return () => report?.(undefined)
+  }, [report, caption])
   if (report) return null
-  return <p className="shrink-0 text-xs text-faint">{COMPARE_CAPTION}</p>
+  return <p className="shrink-0 text-xs text-faint">{COMPARE_CAPTIONS[caption]}</p>
 }
 
 export const InsightsContent = memo(function InsightsContent({
@@ -80,6 +91,7 @@ export const InsightsContent = memo(function InsightsContent({
   showPieLabels = true,
   yTickFormatter,
   comparison,
+  comparisonEmpty = false,
   onComparisonCaption,
   isMap = false,
   mapIncompleteReason = null,
@@ -133,11 +145,13 @@ export const InsightsContent = memo(function InsightsContent({
   // The compare-vs-prior window, drawn as a dashed reference series. Only the two line-shaped views
   // take it; bars and the table read the live series alone.
   comparison?: ChartComparison
+  // The earlier window answered and held no data. There is no line to draw, and the caption says why.
+  comparisonEmpty?: boolean
   // Hands the caption up instead of drawing it, so a shell rendering around this can fold it into
   // its own footer. Passing it suppresses the caption here, and the identity has to be stable.
-  // Silence means no line: a caller seeds its own state false, since nothing reports on a view
-  // that never draws one.
-  onComparisonCaption?: (draws: boolean) => void
+  // Silence means no caption: a caller seeds its own state empty, since nothing reports on a view
+  // that never draws a comparison.
+  onComparisonCaption?: (caption: CompareCaption | undefined) => void
   // A map reads the same top-k rows, keyed by country. Dispatched on the insight type, so a map
   // never falls through to the ranked list its result shape would otherwise select.
   isMap?: boolean
@@ -164,11 +178,14 @@ export const InsightsContent = memo(function InsightsContent({
   const projectTimeZone = useAtomValue(activeProjectTimezoneAtom)
   const timeZone = timeZoneProp ?? projectTimeZone
   // Only the line-shaped views draw the comparison, so only they may let it stand in for live data.
-  const drawableComparison = comparison && (viewMode === 'line' || viewMode === 'area') ? comparison : undefined
+  const drawsLines = viewMode === 'line' || viewMode === 'area'
+  const drawableComparison = drawsLines ? comparison : undefined
   // A zero window still draws when the prior one isn't: a collapse to zero is what compare is for.
   const allZero = chartData.every(d => d.values.every(v => v === 0)) && !drawableComparison?.values.some(v => v !== 0)
   const hasFunnelData = funnelSeriesData.some(s => s.steps.some(step => step.count > 0))
-  const drawsComparison = !!drawableComparison && !allZero
+  let compareCaption: CompareCaption | undefined
+  if (drawableComparison) compareCaption = 'line'
+  else if (drawsLines && comparisonEmpty) compareCaption = 'empty'
   // Cartesian charts keep a small readable floor. A pie must instead honor both dimensions of a
   // user-resized dashboard tile; forcing 120px can make its square SVG overflow and get clipped.
   const chartClassName = compact ? cn('h-full w-full', viewMode !== 'pie' && 'min-h-[120px]') : undefined
@@ -538,7 +555,9 @@ export const InsightsContent = memo(function InsightsContent({
             <div className={cn('min-h-0 min-w-0', compact && 'h-full overflow-y-auto')}>{renderLegend()}</div>
           </div>
         )}
-        {drawsComparison ? <ComparisonCaption report={onComparisonCaption} /> : null}
+        {compareCaption && !allZero ? (
+          <ComparisonCaption caption={compareCaption} report={onComparisonCaption} />
+        ) : null}
       </div>
     )
   }

@@ -308,6 +308,43 @@ describe('TrafficStatStrip with a comparison picked', () => {
     expect(within(tile('Sessions')).queryByText(/%$/)).toBeNull()
   })
 
+  it('says so on every session tile when the window picked had no sessions', async () => {
+    serve({
+      stats: () =>
+        sessionStats(
+          entry(SessionMetric.SESSIONS, 12, 0),
+          entry(SessionMetric.AVG_EVENTS_PER_SESSION, 2.5, 0),
+          entry(SessionMetric.BOUNCE_RATE, 40, 0),
+          entry(SessionMetric.AVG_DURATION, 90, 0),
+        ),
+    })
+    mount({ compareTo: '1y' })
+
+    for (const label of SESSION_LABELS) {
+      await waitFor(() => expect(tile(label).textContent).toContain('no data 1 year ago'))
+    }
+  })
+
+  // 0 is also what a real 0% bounce rate reads as, and the session count tells the two apart.
+  it('does not call a 0% bounce rate no data when the window had sessions', async () => {
+    serve({
+      stats: () => sessionStats(entry(SessionMetric.SESSIONS, 12, 10), entry(SessionMetric.BOUNCE_RATE, 40, 0)),
+    })
+    mount({ compareTo: '1y' })
+
+    await waitFor(() => expect(within(tile('Sessions')).getByText('20.0%')).toBeTruthy())
+    expect(within(tile('Bounce rate')).getByText('40.0%')).toBeTruthy()
+    for (const label of SESSION_LABELS) expect(tile(label).textContent).not.toContain('no data')
+  })
+
+  it('stays quiet when the previous period had no sessions', async () => {
+    serve({ stats: () => sessionStats(entry(SessionMetric.SESSIONS, 12, 0)) })
+    mount()
+
+    await waitFor(() => expect(within(tile('Sessions')).getByText('12')).toBeTruthy())
+    expect(document.body.textContent).not.toContain('no data')
+  })
+
   // The server refuses a comparison that overlaps the window (comparison_before_window), as a week back does on ten
   // days. The tiles then ask their own questions, against the same week back.
   it('asks per tile when the comparison overlaps the window', async () => {
