@@ -83,6 +83,16 @@ describe('events refresh', () => {
     expect(windowOf(1).from).toEqual(new Date(2026, 6, 20))
   })
 
+  // Dashboards floor a live preset to the minute for the query cache, which the activity API doesn't use, so here the
+  // floor would only hold back the newest minute's events.
+  it('queries up to the exact time, not the start of the minute', async () => {
+    const midMinute = new Date(2026, 7, 19, 14, 37, 42, 123)
+    vi.setSystemTime(midMinute)
+    render(<EventExplorer />)
+    await settle()
+    expect(windowOf(0).to).toEqual(midMinute)
+  })
+
   // The page-two cursor belongs to page one's window, so paging must not re-resolve it.
   it('holds the window still across "Load more"', async () => {
     getEventExplorer.mockResolvedValueOnce(respond([create(ActivityEventSchema, { eventId: 'e1' })], 'tok2'))

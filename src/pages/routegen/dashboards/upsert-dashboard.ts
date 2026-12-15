@@ -9,6 +9,7 @@ import {
   InsightTileContentSchema,
   MarkdownTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { isIncompleteNumericAggregation } from '../insights/constants'
 import { tilePosition } from './draft-state'
 
 // Strip server-assigned fields and copy the rest into a DashboardTileInput.
@@ -32,6 +33,18 @@ export const tileToInput = (tile: DashboardTile): DashboardTileInput =>
     header: tile.header,
     visualization: tile.visualization,
   })
+
+// The first tile with an event whose Sum, Average, Min or Max has no property. The request validator refuses
+// those in any insight type, and the editor can leave one behind (a measure picked before its property), so
+// a save checks the draft first and points at the tile instead of sending a request that can only fail.
+export const tileMissingAggregationProperty = (draft: Dashboard) =>
+  draft.tiles.find(
+    tile =>
+      tile.content.case === 'insight' &&
+      (tile.content.value.spec?.events ?? []).some(event =>
+        isIncompleteNumericAggregation(event.aggregation, event.aggregationProperty),
+      ),
+  )
 
 export const buildUpsertRequest = (draft: Dashboard): DashboardsServiceUpsertRequest =>
   create(DashboardsServiceUpsertRequestSchema, {

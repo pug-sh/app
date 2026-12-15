@@ -1,5 +1,5 @@
 import { PanelRightClose, PanelRightOpen, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Button } from '@/components/ui/button'
 import { InlineEditableText } from './editor-shared'
@@ -12,6 +12,8 @@ type Tab = 'data' | 'display' | 'format'
 export type TileConfigPanelProps = {
   tile: DashboardTile | null
   collapsed: boolean
+  // Goes up when a refused save needs the Data tab: the tile may already be open on Display or Format.
+  dataTabRequests: number
   onToggleCollapse: () => void
   onClose: () => void
   onPatch: (patch: Partial<DashboardTile>) => void
@@ -25,6 +27,7 @@ export type TileConfigPanelProps = {
 export const TileConfigPanel = ({
   tile,
   collapsed,
+  dataTabRequests,
   onToggleCollapse,
   onClose,
   onPatch,
@@ -33,6 +36,9 @@ export const TileConfigPanel = ({
   onDuplicate,
 }: TileConfigPanelProps) => {
   const [tab, setTab] = useState<Tab>('data')
+  useEffect(() => {
+    if (dataTabRequests > 0) setTab('data')
+  }, [dataTabRequests])
 
   if (collapsed) {
     return (
