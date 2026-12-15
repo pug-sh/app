@@ -264,6 +264,33 @@ describe('AnnotationLayer', () => {
     expect(await screen.findByText('Ship')).toBeTruthy()
   })
 
+  // A page keeps its last result on screen while the next one loads, so for a moment the notes can be another
+  // window's. A note goes on a bucket the chart draws or on none, never onto the last one for being later.
+  it("keeps a note off a chart that doesn't draw its bucket", async () => {
+    const { redraw } = renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-11T09:00:00Z')], {
+      range: { from: new Date('2026-05-10T00:00:00Z'), to: new Date('2026-05-13T00:00:00Z') },
+    })
+    await waitFor(() => expect(list).toHaveBeenCalled())
+    await settle()
+
+    expect(screen.getAllByRole('button', { name: /^Add a note,/ })).toHaveLength(3)
+
+    await act(async () => redraw(bucketsOn('2026-05-10', '2026-05-11', '2026-05-12')))
+    expect(screen.getByRole('button', { name: /^1 note, May\s11/ })).toBeTruthy()
+  })
+
+  // The last bucket runs to its own end, by the chart's granularity: a weekly chart keeps a note from late in
+  // its last week.
+  it('keeps a note from late in the last bucket on it', async () => {
+    renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-22T09:00:00Z')], {
+      data: bucketsOn('2026-05-03', '2026-05-10', '2026-05-17'),
+      granularity: Granularity.WEEK,
+      range: { from: new Date('2026-05-03T00:00:00Z'), to: new Date('2026-05-24T00:00:00Z') },
+    })
+
+    expect(await screen.findByRole('button', { name: /^1 note/ })).toBeTruthy()
+  })
+
   // A chart with no notes has only empty cells, so the keyboard needs one of them to add the first note. The
   // rail is one tab stop, with the arrow keys moving along it, rather than a stop on every bucket.
   it('lets the keyboard reach an empty chart and move along it', async () => {

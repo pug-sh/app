@@ -104,7 +104,7 @@ export const BarChart = memo(function BarChart({
           <SeriesBar key={si} dataKey={`series${si}`} fill={seriesColors[si]?.line} radius={stacked ? 0 : 3} />
         ))}
         <SnapPaddingHover />
-        <AnnotationLayer bucketStarts={data.map(p => p.date)} />
+        <AnnotationLayer bucketStarts={data.map(p => p.date)} granularity={granularity} />
         <ChartTooltip rows={tooltipRows} showCrosshair={false} />
       </ComposedChart>
     </DateLabelProvider>

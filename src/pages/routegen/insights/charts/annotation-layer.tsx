@@ -17,12 +17,14 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { useChartHover, useChartPortalContainer, useChartStable } from '@/components/charts/chart-context'
 import { Button } from '@/components/ui/button'
 import { PopoverContent } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import { TooltipContent } from '@/components/ui/tooltip'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
+import { nextZoneBucket } from '@/lib/timezone'
 import { cn } from '@/lib/utils'
 import { bucketNotes } from './annotation-buckets'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
@@ -52,10 +54,17 @@ const ISOLATED = {
 // Draws the notes of the nearest AnnotationsProvider on a time-series chart: a marker on each
 // bucket that holds notes, a hover card, and on click a popover listing them. Renders nothing
 // without a provider.
-export const AnnotationLayer = memo(function AnnotationLayer({ bucketStarts }: { bucketStarts: Date[] }) {
+// granularity is the one the chart draws its buckets by.
+export const AnnotationLayer = memo(function AnnotationLayer({
+  bucketStarts,
+  granularity,
+}: {
+  bucketStarts: Date[]
+  granularity: Granularity
+}) {
   const annotations = use(ChartAnnotationsContext)
   if (!annotations || bucketStarts.length === 0) return null
-  return <Rail annotations={annotations} bucketStarts={bucketStarts} />
+  return <Rail annotations={annotations} bucketStarts={bucketStarts} granularity={granularity} />
 })
 
 // The chart shell draws a child flagged this way after its interaction overlay and outside its
@@ -63,7 +72,15 @@ export const AnnotationLayer = memo(function AnnotationLayer({ bucketStarts }: {
 AnnotationLayer.displayName = 'AnnotationLayer'
 Object.assign(AnnotationLayer, { __isPostOverlay: true })
 
-function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bucketStarts: Date[] }) {
+function Rail({
+  annotations,
+  bucketStarts,
+  granularity,
+}: {
+  annotations: ChartAnnotations
+  bucketStarts: Date[]
+  granularity: Granularity
+}) {
   const { xScale, margin, innerWidth, innerHeight, containerRef } = useChartStable()
   const container = useChartPortalContainer(containerRef)
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
@@ -81,9 +98,15 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
   const [popoverOpen, setPopoverOpen] = useState(false)
   // The cell the open list hangs off, as Base UI names it when the list opens.
   const listCell = useRef<Element | undefined>(undefined)
+  // A note goes on a bucket the chart draws, or on none. A page keeps its last result on screen while the next
+  // one loads, so for a moment the notes can be another window's, and a note past the last bucket would land on it.
+  const end = useMemo(() => {
+    const next = nextZoneBucket(bucketStarts[bucketStarts.length - 1], granularity, timeZone)
+    return next && next.getTime() < annotations.windowEnd.getTime() ? next : annotations.windowEnd
+  }, [bucketStarts, granularity, timeZone, annotations.windowEnd])
   const buckets = useMemo(
-    () => bucketNotes(bucketStarts, annotations.windowEnd, annotations.notes),
-    [bucketStarts, annotations.windowEnd, annotations.notes],
+    () => bucketNotes(bucketStarts, end, annotations.notes),
+    [bucketStarts, end, annotations.notes],
   )
   const cells = useMemo(() => cellBounds(bucketStarts, xScale, innerWidth), [bucketStarts, xScale, innerWidth])
   const indexOf = useMemo(() => new Map(bucketStarts.map((d, i) => [d.getTime(), i])), [bucketStarts])
