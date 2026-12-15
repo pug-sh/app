@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -75,29 +75,42 @@ const settle = async () => {
 }
 
 // Renders the line chart for a member or a viewer, inside a provider holding notes, or with no
-// provider at all when notes is undefined.
-const renderChart = (role: OrgRole, notes?: Annotation[]) => {
+// provider at all when notes is undefined. Three daily buckets unless told otherwise; redraw gives
+// the same chart other buckets.
+const renderChart = (
+  role: OrgRole,
+  notes?: Annotation[],
+  { data = DATA, granularity = Granularity.DAY, range = { from: FROM, to: TO } } = {},
+) => {
   list.mockResolvedValue(create(ListResponseSchema, { annotations: notes ?? [] }))
   const store = createStore()
   store.set(activeOrgAtom, create(OrgSchema, { id: 'o1', role }))
   store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone: 'UTC' }))
-  const chart = (
-    <LineChart
-      data={DATA}
-      seriesNames={['page_view']}
-      seriesColors={COLORS}
-      granularity={Granularity.DAY}
-      timeZone="UTC"
-    />
-  )
-  return render(
-    <Provider store={store}>
-      <TooltipProvider>
-        {notes ? <AnnotationsProvider range={{ from: FROM, to: TO }}>{chart}</AnnotationsProvider> : chart}
-      </TooltipProvider>
-    </Provider>,
-  )
+  const tree = (points: ChartPoint[]) => {
+    const chart = (
+      <LineChart
+        data={points}
+        seriesNames={['page_view']}
+        seriesColors={COLORS}
+        granularity={granularity}
+        timeZone="UTC"
+      />
+    )
+    return (
+      <Provider store={store}>
+        <TooltipProvider>
+          {notes ? <AnnotationsProvider range={range}>{chart}</AnnotationsProvider> : chart}
+        </TooltipProvider>
+      </Provider>
+    )
+  }
+  const result = render(tree(data))
+  return { ...result, redraw: (points: ChartPoint[]) => result.rerender(tree(points)) }
 }
+
+// Buckets starting on each of the given days, a value apiece.
+const bucketsOn = (...days: string[]): ChartPoint[] =>
+  days.map((day, i) => ({ date: new Date(`${day}T00:00:00Z`), values: [i + 1] }))
 
 const noteRow = (text: string) => {
   const row = screen.getByText(text).closest('li')
@@ -188,6 +201,41 @@ describe('AnnotationLayer', () => {
     fireEvent.click(within(noteRow('Launch')).getByRole('button', { name: 'Delete' }))
 
     expect(await screen.findByRole('button', { name: /^Add a note, May\s2/ })).toBe(cell)
+  })
+
+  // Base UI keeps a popover's payload once it closes and still renders the root's content with it. A weekly
+  // chart that narrowed below the remembered bucket named a week that wasn't there, and its label threw,
+  // taking the page down.
+  it('forgets a closed list whose bucket the chart no longer draws', async () => {
+    const weeks = ['2026-05-03', '2026-05-10', '2026-05-17', '2026-05-24', '2026-05-31']
+    const { redraw } = renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-25T09:00:00Z')], {
+      data: bucketsOn(...weeks),
+      granularity: Granularity.WEEK,
+      range: { from: new Date('2026-05-03T00:00:00Z'), to: new Date('2026-06-07T00:00:00Z') },
+    })
+    const cell = await screen.findByRole('button', { name: /^1 note/ })
+    fireEvent.click(cell)
+    await screen.findByText('Launch')
+    fireEvent.click(cell)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    await act(async () => redraw(bucketsOn(...weeks.slice(0, 3))))
+
+    expect(screen.getAllByRole('button', { name: /^(Add a note|1 note),/ })).toHaveLength(3)
+  })
+
+  // An open list belongs to its bucket, not to a place on the axis: when the buckets change under it, it
+  // keeps naming the one it was opened on, along with any note being typed into it.
+  it('keeps an open list on its bucket when the buckets change under it', async () => {
+    const { redraw } = renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-03T09:00:00Z')])
+    fireEvent.click(await screen.findByRole('button', { name: /^1 note, May\s3/ }))
+    const panel = await screen.findByRole('dialog')
+    expect(within(panel).getByText(/^May\s3(,\s2026)?$/)).toBeTruthy()
+
+    await act(async () => redraw(bucketsOn('2026-05-02', '2026-05-03', '2026-05-04')))
+
+    expect(within(panel).getByText(/^May\s3(,\s2026)?$/)).toBeTruthy()
+    expect(within(panel).getByText('Launch')).toBeTruthy()
   })
 
   // A daily chart names its buckets by day, as its own hover does, rather than by the midnight each starts at.

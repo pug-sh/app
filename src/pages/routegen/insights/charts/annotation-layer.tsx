@@ -70,7 +70,9 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
   // A bucket is named as the chart's hover names it (a day as "May 2", not the midnight it starts at); a note
   // keeps its own moment, through formatTime.
   const bucketLabel = useBucketLabel() ?? formatTime
-  // One popover and one hover card per chart, moved between its cells, rather than one per bucket.
+  // One popover and one hover card per chart, moved between its cells, rather than one per bucket. Each
+  // carries its bucket's start, not its place: Base UI keeps a payload after its popup closes, and a place
+  // names another bucket, or none, once the buckets change.
   const [handles] = useState(() => ({
     popover: PopoverPrimitive.createHandle<number>(),
     tooltip: TooltipPrimitive.createHandle<number>(),
@@ -81,6 +83,8 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
     [bucketStarts, annotations.windowEnd, annotations.notes],
   )
   const cells = useMemo(() => cellBounds(bucketStarts, xScale, innerWidth), [bucketStarts, xScale, innerWidth])
+  const indexOf = useMemo(() => new Map(bucketStarts.map((d, i) => [d.getTime(), i])), [bucketStarts])
+  const bucketAt = (start: number | undefined) => (start === undefined ? undefined : indexOf.get(start))
 
   if (!container || cells.length === 0) return null
 
@@ -104,18 +108,20 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
         {cells.map((cell, i) => {
           const notes = buckets.get(i)
           if (!notes && !annotations.canWrite) return null
+          const start = bucketStarts[i].getTime()
           const when = bucketLabel(bucketStarts[i])
-          // One element per bucket, with notes or without: the open list hangs off it, so swapping it
-          // for another when a bucket's last note goes would leave the list in the page's corner. An
-          // empty bucket has no hover card, and sits out of the tab order: a chart has a cell per
-          // bucket, and keyboard users reach notes through the cells that hold some.
+          // One element per bucket, keyed by its start, with notes or without: the open list hangs off
+          // it, so swapping it for another, when a bucket's last note goes or the buckets around it
+          // change, would leave the list in the page's corner or on another bucket. An empty bucket has
+          // no hover card, and sits out of the tab order: a chart has a cell per bucket, and keyboard
+          // users reach notes through the cells that hold some.
           return (
             <TooltipPrimitive.Trigger
-              key={i}
+              key={start}
               handle={handles.tooltip}
-              payload={i}
+              payload={start}
               disabled={!notes}
-              render={<PopoverPrimitive.Trigger handle={handles.popover} payload={i} />}
+              render={<PopoverPrimitive.Trigger handle={handles.popover} payload={start} />}
               tabIndex={notes ? undefined : -1}
               aria-label={
                 notes ? `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}, ${when}` : `Add a note, ${when}`
@@ -137,24 +143,27 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
         })}
       </RailStrip>
       <PopoverPrimitive.Root handle={handles.popover} onOpenChange={setPopoverOpen}>
-        {({ payload }) =>
-          payload === undefined ? null : (
+        {({ payload }) => {
+          const i = bucketAt(payload)
+          if (i === undefined) return null
+          return (
             <PopoverContent side="bottom" className="w-80" {...ISOLATED}>
               <BucketPanel
                 key={payload}
-                start={bucketStarts[payload]}
-                label={bucketLabel(bucketStarts[payload])}
-                notes={buckets.get(payload) ?? []}
+                start={bucketStarts[i]}
+                label={bucketLabel(bucketStarts[i])}
+                notes={buckets.get(i) ?? []}
                 annotations={annotations}
                 formatTime={formatTime}
               />
             </PopoverContent>
           )
-        }
+        }}
       </PopoverPrimitive.Root>
       <TooltipPrimitive.Root handle={handles.tooltip} disabled={popoverOpen}>
         {({ payload }) => {
-          const notes = payload === undefined ? undefined : buckets.get(payload)
+          const i = bucketAt(payload)
+          const notes = i === undefined ? undefined : buckets.get(i)
           if (!notes) return null
           return (
             // Takes no pointer, like the chart's own hover cards. It opens the moment the pointer reaches a
