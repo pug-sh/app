@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { Router } from 'wouter'
@@ -11,6 +11,8 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
   type GetActivityFeedResponse,
   GetActivityFeedResponseSchema,
+  type GetProfileStatsResponse,
+  GetProfileStatsResponseSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { type GetResponse, GetResponseSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -20,6 +22,7 @@ const rpc = vi.hoisted(() => ({
   getByExternalId: vi.fn(),
   getActivityFeed: vi.fn(),
   getProfileSessions: vi.fn(),
+  getProfileStats: vi.fn(),
   getFilterSchema: vi.fn(),
 }))
 
@@ -31,7 +34,7 @@ vi.mock('@/api/rpc', async () => {
 const AppRouter = (await import('@/pages/router')).default
 const { activeOrgAtom, activeProjectAtom, commitProjectsAtom } = await import('@/data/workspace.atoms')
 // Loaded up front, so no test waits for a tab's code.
-await Promise.all([import('./events/index.page'), import('./sessions/index.page')])
+await Promise.all([import('./index.page'), import('./events/index.page'), import('./sessions/index.page')])
 
 const project = create(ProjectSchema, { id: 'p1', displayName: 'Test', orgId: 'o1' })
 
@@ -74,27 +77,35 @@ const visit = async (path: string) => {
 const ada = create(GetResponseSchema, {
   profile: { id: 'd5kq0prof', externalId: 'user_42', properties: { name: 'Ada' } },
 })
+const threeToday = create(GetProfileStatsResponseSchema, {
+  heatmap: [{ date: new Date().toISOString().slice(0, 10), count: 3n }],
+})
 const feed = (kind: string) => create(GetActivityFeedResponseSchema, { events: [{ eventId: 'e1', kind }] })
 
 const tabs = () => screen.queryAllByRole('link').map(a => a.textContent)
 const placeholder = () => screen.queryByRole('status', { name: 'Loading profile' })
+const strip = () => screen.findByRole('img', { name: 'Activity over the last 60 days: 3 events' })
 
 let lookup: ReturnType<typeof hold<GetResponse>>
 let events: ReturnType<typeof hold<GetActivityFeedResponse>>
+let stats: ReturnType<typeof hold<GetProfileStatsResponse>>
 
 beforeEach(() => {
   // Both lookups, so no test depends on which one the page asks first.
   lookup = hold(rpc.get, rpc.getByExternalId)
   events = hold(rpc.getActivityFeed)
+  stats = hold(rpc.getProfileStats)
   hold(rpc.getProfileSessions)
   rpc.getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema, {}))
 })
 
 describe('a person page while the person is looked up', () => {
   it.each([
-    ['/events', rpc.getActivityFeed],
-    ['/sessions', rpc.getProfileSessions],
-  ])('loads %s under its tabs', async (tab, request) => {
+    ["the Overview's stats", '', rpc.getProfileStats],
+    ["the Overview's recent events", '', rpc.getActivityFeed],
+    ['the Events tab', '/events', rpc.getActivityFeed],
+    ['the Sessions tab', '/sessions', rpc.getProfileSessions],
+  ])('draws the tabs and loads %s', async (_, tab, request) => {
     await visit(`user_42${tab}`)
 
     await waitFor(() => expect(request.mock.calls.map(([req]) => req.distinctId)).toEqual(['user_42']))
@@ -145,5 +156,64 @@ describe('a person page while the person is looked up', () => {
 
     expect(await screen.findByText('Something went wrong on this page')).toBeTruthy()
     expect(tabs()).toEqual([])
+  })
+})
+
+describe('the overview while the person is looked up', () => {
+  it('shows the activity strip as soon as the stats land', async () => {
+    await visit('user_42')
+    await waitFor(() => expect(rpc.getProfileStats).toHaveBeenCalledOnce())
+
+    await stats.give(threeToday)
+
+    expect(await strip()).toBeTruthy()
+    expect(placeholder()).toBeTruthy()
+  })
+
+  // The traits sit above the events, so drawing the events first would push them down.
+  it('brings the recent events in with the traits, not before', async () => {
+    await visit('user_42')
+    await waitFor(() => expect(rpc.getActivityFeed).toHaveBeenCalledOnce())
+    await events.give(feed('first_visit'))
+    expect(screen.queryByText('first_visit')).toBeNull()
+
+    await lookup.give(ada)
+
+    expect(await screen.findByText('Identified properties')).toBeTruthy()
+    expect(screen.getByText('first_visit')).toBeTruthy()
+    expect(rpc.getActivityFeed).toHaveBeenCalledOnce()
+  })
+
+  it('says the recent events failed once the traits are in', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await visit('user_42')
+    await waitFor(() => expect(rpc.getActivityFeed).toHaveBeenCalledOnce())
+    await events.fail(new ConnectError('down', Code.Unavailable))
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+
+    await lookup.give(ada)
+
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
+  })
+
+  it('keeps a failed activity strip, and its retry, to itself', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await visit('user_42')
+    await waitFor(() => expect(rpc.getProfileStats).toHaveBeenCalledOnce())
+    await stats.fail(new ConnectError('down', Code.Unavailable))
+    const retry = await screen.findByRole('button', { name: 'Retry' })
+    await lookup.give(ada)
+    await events.give(feed('first_visit'))
+    expect(await screen.findByText('first_visit')).toBeTruthy()
+
+    stats = hold(rpc.getProfileStats)
+    await act(async () => fireEvent.click(retry))
+
+    expect(rpc.getProfileStats).toHaveBeenCalledOnce()
+    expect(retry.textContent).toMatch(/^Retrying/)
+    expect(screen.getByText('first_visit')).toBeTruthy()
+
+    await stats.give(threeToday)
+    expect(await strip()).toBeTruthy()
   })
 })

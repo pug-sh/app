@@ -1,6 +1,7 @@
 import { useAtomValue, useSetAtom } from 'jotai'
+import { unwrap } from 'jotai/utils'
 import { AlertCircle, User } from 'lucide-react'
-import { useEffect, useState, useTransition } from 'react'
+import { Suspense, useEffect, useState, useTransition } from 'react'
 import type { ActivityEvent, HeatmapDay } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom } from '@/api/rpc'
 import LoadingSpinner from '@/components/loading-spinner'
@@ -89,6 +90,23 @@ const Heatmap = ({ days, failed, error, onRetry, retrying }: HeatmapProps) => {
   )
 }
 
+const ActivityStrip = ({ profileId }: { profileId: string }) => {
+  const stats = useAtomValue(profileStatsFamilyAtom(profileId))
+  const refreshStats = useSetAtom(profileStatsFamilyAtom(profileId))
+  // Transition keeps the failure on screen while it retries; a bare refresh would blank the strip.
+  const [retrying, startRetry] = useTransition()
+
+  return (
+    <Heatmap
+      days={stats.resp?.heatmap ?? []}
+      failed={stats.failed}
+      error={stats.error}
+      onRetry={() => startRetry(() => refreshStats())}
+      retrying={retrying}
+    />
+  )
+}
+
 const ProfileOverview = () => {
   const { profileId } = useRouteParams<{ profileId: string }>()
   const project = useAtomValue(activeProjectAtom)
@@ -98,11 +116,8 @@ const ProfileOverview = () => {
 }
 
 const OverviewBody = ({ profileId }: { profileId: string }) => {
-  const profile = useAtomValue(profileFamilyAtom(profileId))
-  const stats = useAtomValue(profileStatsFamilyAtom(profileId))
-  const refreshStats = useSetAtom(profileStatsFamilyAtom(profileId))
-  // Transition keeps the current body on screen; a bare refresh re-suspends the whole tab.
-  const [retrying, startRetry] = useTransition()
+  // Unwrapped, as in the shell: suspending here would hold back the requests below.
+  const profile = useAtomValue(unwrap(profileFamilyAtom(profileId)))
   const project = useAtomValue(activeProjectAtom)
   const activityRPC = useAtomValue(activityRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
@@ -147,13 +162,9 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
     <div className="space-y-8">
       <section>
         <SectionHeader title="Activity" right="last 60 days" />
-        <Heatmap
-          days={stats.resp?.heatmap ?? []}
-          failed={stats.failed}
-          error={stats.error}
-          onRetry={() => startRetry(() => refreshStats())}
-          retrying={retrying}
-        />
+        <Suspense fallback={<div className="h-8" />}>
+          <ActivityStrip profileId={profileId} />
+        </Suspense>
       </section>
 
       {topProps.length > 0 && (
@@ -180,52 +191,57 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
         </section>
       )}
 
-      <section>
-        <SectionHeader title="Recent activity" right="last 10 events" />
-        {loadingRecent ? (
-          <LoadingSpinner />
-        ) : recentError && recent.length === 0 ? (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <AlertCircle className="w-3.5 h-3.5" />
-            <span>{recentError}</span>
-            <Button variant="outline" size="sm" className="h-6 text-xs" onClick={() => setReloadKey(k => k + 1)}>
-              Retry
-            </Button>
-          </div>
-        ) : recent.length === 0 ? (
-          <div className="space-y-1">
-            <p className="text-xs text-muted-foreground">No events yet for this profile.</p>
-            {project && (
-              <p className="text-xs text-faint">
-                Project <span className="font-mono">{project.id}</span>
-                {project.displayName && <> · {project.displayName}</>}
-              </p>
-            )}
-          </div>
-        ) : (
-          // The Events tab's rows without its timeline rail: they open on click, and their cards' "+N more" opens them.
-          <ul>
-            {recent.map(e => {
-              const d = tsToDate(e.occurTime)
-              return (
-                <li key={e.eventId}>
-                  <TimelineEventItem
-                    event={e}
-                    timeLabel={d ? { primary: formatRelative(d), secondary: formatDateTime(d) } : null}
-                    rail={false}
-                  />
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        <ProjectLink
-          href={`/profiles/${encodeURIComponent(profileId)}/events`}
-          className="mt-3 inline-block text-xs text-link hover:underline underline-offset-4"
-        >
-          See all events →
-        </ProjectLink>
-      </section>
+      {/* The events are on their way too, but the traits land above them and would push them down, so both wait. */}
+      {profile === undefined ? (
+        <LoadingSpinner />
+      ) : (
+        <section>
+          <SectionHeader title="Recent activity" right="last 10 events" />
+          {loadingRecent ? (
+            <LoadingSpinner />
+          ) : recentError && recent.length === 0 ? (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <AlertCircle className="w-3.5 h-3.5" />
+              <span>{recentError}</span>
+              <Button variant="outline" size="sm" className="h-6 text-xs" onClick={() => setReloadKey(k => k + 1)}>
+                Retry
+              </Button>
+            </div>
+          ) : recent.length === 0 ? (
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">No events yet for this profile.</p>
+              {project && (
+                <p className="text-xs text-faint">
+                  Project <span className="font-mono">{project.id}</span>
+                  {project.displayName && <> · {project.displayName}</>}
+                </p>
+              )}
+            </div>
+          ) : (
+            // The Events tab's rows without its timeline rail: they open on click, and their cards' "+N more" opens them.
+            <ul>
+              {recent.map(e => {
+                const d = tsToDate(e.occurTime)
+                return (
+                  <li key={e.eventId}>
+                    <TimelineEventItem
+                      event={e}
+                      timeLabel={d ? { primary: formatRelative(d), secondary: formatDateTime(d) } : null}
+                      rail={false}
+                    />
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <ProjectLink
+            href={`/profiles/${encodeURIComponent(profileId)}/events`}
+            className="mt-3 inline-block text-xs text-link hover:underline underline-offset-4"
+          >
+            See all events →
+          </ProjectLink>
+        </section>
+      )}
     </div>
   )
 }
