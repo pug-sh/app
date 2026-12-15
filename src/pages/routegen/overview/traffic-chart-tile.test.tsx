@@ -118,7 +118,7 @@ describe('TrafficChartTile footer', () => {
 
   // The chart reports that its dashed line went in an effect, a commit later, and RTL runs effects
   // before rerender returns. So the probe reads the footer in the commit that switched.
-  it('drops the caption in the same render when compare turns off', async () => {
+  it.each(['off', '1w'] as const)('drops the caption in the same render when compare turns to %s', async next => {
     query.mockResolvedValue(trends([4, 9, 6, 7]))
     const footers: (string | null | undefined)[] = []
     const Probe = ({ compareTo }: { compareTo: CompareTo }) => {
@@ -136,7 +136,7 @@ describe('TrafficChartTile footer', () => {
     const { rerender } = render(view('4w'))
     await waitFor(() => expect(screen.getByText('via page_view · dashed line is 4 weeks earlier')).toBeTruthy())
 
-    rerender(view('off'))
+    rerender(view(next))
     expect(footers.at(-1)).toBe('via page_view')
   })
 
