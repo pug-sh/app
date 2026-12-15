@@ -18,14 +18,14 @@ export const TrafficRankedList = <Row extends RankedRow>({
   metricControl,
 }: {
   rows: Row[]
-  // The caller's promise that the rows sum to a meaningful total: true for top-K (the $others bucket
-  // captures the tail), false for session breakdowns (top-N sliced, so a share would mean % of shown).
+  // The caller's promise that the rows add up to the whole, the tail in an $others row: over a cut list, a
+  // share would mean % of shown.
   showShare?: boolean
   onRowClick?: (row: Row) => void
   isActive?: (row: Row) => boolean
   // Fixed-size slot before the label; return a same-size spacer for glyph-less rows so labels align.
   renderLeading?: (row: Row) => ReactNode
-  // Display-only override (e.g. country code → name); the raw label stays the filter/query key.
+  // Display-only override (e.g. a country's name for its code); the raw label stays the filter/query key.
   formatLabel?: (row: Row) => string
   dimensionLabel?: string
   metricControl?: ReactNode

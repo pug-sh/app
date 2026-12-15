@@ -25,8 +25,6 @@ import { TrafficRankedList } from './traffic-ranked-list'
 import { useTrafficQuery } from './use-traffic-query'
 import { utmSourceDomain } from './utm-source-domains'
 
-const SESSION_BREAKDOWN_LIMIT = 50
-
 const OS_LABELS: Record<string, string> = {
   ios: 'iOS',
   android: 'Android',
@@ -46,7 +44,14 @@ export type BreakdownTab = { id: string; label: string } & (
       valueKind?: 'domain' | 'source' | 'country' | BrandValueKind
     }
   | { source: 'eventKind' }
-  | { source: 'session'; metric: SessionMetric.ENTRY | SessionMetric.EXIT; property: string }
+  | {
+      source: 'session'
+      metric: SessionMetric.ENTRY | SessionMetric.EXIT
+      property: string
+      // Domains only: a session row carries its display label, so a coded value such as $country would
+      // filter by its name, which matches nothing.
+      valueKind?: 'domain'
+    }
 )
 
 export type BreakdownPanelConfig = {
@@ -204,7 +209,6 @@ export const TrafficBreakdownPanel = ({
 }) => {
   const [activeId, setActiveId] = useState(config.tabs[0].id)
   const tab = config.tabs.find(candidate => candidate.id === activeId) ?? config.tabs[0]
-  const isTopK = tab.source !== 'session'
   const selfProperty = tabFilterProperty(tab)
 
   // Property tabs remember their own visitor/pageview choice (keyed by tab id); session and event-kind
@@ -230,7 +234,7 @@ export const TrafficBreakdownPanel = ({
 
   const rows = useMemo<RankedRow[]>(() => {
     if (tab.source === 'session') {
-      return result.case === 'trends' ? rankSessionBreakdown(result.value.series, SESSION_BREAKDOWN_LIMIT) : []
+      return result.case === 'trends' ? rankSessionBreakdown(result.value.series) : []
     }
     return result.case === 'topK' ? topKToRankedRows(result.value.rows, emptyValueLabel(selfProperty ?? '')) : []
   }, [tab.source, selfProperty, result])
@@ -246,7 +250,7 @@ export const TrafficBreakdownPanel = ({
 
   // A `valueKind`-tagged tab leads each row with a glyph and, for countries, a friendlier label; the
   // raw value stays the filter/query key. Muted buckets and unresolved values fall back to a spacer.
-  const valueKind = tab.source === 'property' ? tab.valueKind : undefined
+  const valueKind = tab.source === 'eventKind' ? undefined : tab.valueKind
   let renderLeading: ((row: RankedRow) => ReactNode) | undefined
   let formatLabel: ((row: RankedRow) => string) | undefined
   if (valueKind === 'domain' || valueKind === 'source') {
@@ -301,7 +305,7 @@ export const TrafficBreakdownPanel = ({
         <PanelBody error={error} retry={retry} pending={pending}>
           <TrafficRankedList
             rows={rows}
-            showShare={isTopK}
+            showShare
             onRowClick={onRowClick}
             isActive={isActive}
             renderLeading={renderLeading}

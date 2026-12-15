@@ -2,8 +2,8 @@ import type { TopKRow, TrendSeries } from '@/api/genproto/shared/insights/v1/ins
 import { breakdownLabel, collapseValues, isOthersBreakdown, OTHERS_LABEL } from '../insights/helpers'
 
 // One row of a traffic breakdown list, already resolved to a display label and a single value.
-// Produced from either a top-K result (event-grain) or a collapsed session breakdown (Entry/Exit),
-// so the list renderer never has to know which query fed it.
+// Produced from either a top-K result (event-grain) or a collapsed session breakdown (Referrer,
+// Entry/Exit), so the list renderer never has to know which query fed it.
 export type RankedRow = {
   key: string
   label: string
@@ -26,20 +26,24 @@ export const topKToRankedRows = (rows: readonly TopKRow[], emptyLabel: string) =
 // Collapse a session ENTRY/EXIT breakdown result into ranked rows. The query is TRENDS with one
 // breakdown, so it returns one series per entry/exit value; each series' per-bucket session counts
 // SUM to that value's total (sessions are keyed by start and land in exactly one bucket, so summing
-// never double-counts). Sorted descending and capped at `limit`.
-export const rankSessionBreakdown = (series: readonly TrendSeries[], limit: number) =>
+// never double-counts). Sorted descending and never cut: the server folds the values past its limit
+// into one $others series, so the rows add up to every session and a share of them is exact. That
+// series goes last, where a top-K's does.
+export const rankSessionBreakdown = (series: readonly TrendSeries[]) =>
   series
     .map((entry, index) => {
       const label = breakdownLabel(entry.breakdown, '')
-      return {
+      const others = isOthersBreakdown(entry.breakdown)
+      const row: RankedRow = {
         key: `${index}-${label}`,
         label,
         value: collapseValues(
           entry.points.map(point => point.value),
           'sum',
         ),
-        muted: Object.values(entry.breakdown).every(value => !value) || isOthersBreakdown(entry.breakdown),
+        muted: others || Object.values(entry.breakdown).every(value => !value),
       }
+      return { row, others }
     })
-    .sort((a, b) => b.value - a.value)
-    .slice(0, limit)
+    .sort((a, b) => Number(a.others) - Number(b.others) || b.row.value - a.row.value)
+    .map(({ row }) => row)
