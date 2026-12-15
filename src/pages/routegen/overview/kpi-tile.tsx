@@ -1,12 +1,12 @@
 import { create } from '@bufbuild/protobuf'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import {
-  ComparePeriod,
   DashboardTileSchema,
   DashboardTileViewMode,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { CompareTo } from '../dashboards/compare-query'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import type { GlobalOverrides } from './global-overrides'
 
@@ -15,18 +15,18 @@ type Props = GlobalOverrides & {
   via: string
   query: QueryRequest
   queryKeyPrefix: string
+  compareTo: CompareTo
 }
 
 // Overview KPIs aren't real dashboard tiles, but DashboardInsightContent's KPI
-// path (big number + delta-vs-prior + sparkline) needs a tile. Hand it this
-// shared, immutable render config; compare:PRIOR drives the delta.
+// path (big number, delta and sparkline) needs a tile. Hand it this shared,
+// immutable render config; the page's compare setting drives the delta.
 const KPI_TILE = create(DashboardTileSchema, {
   viewMode: DashboardTileViewMode.KPI,
-  compare: ComparePeriod.PRIOR,
   visualization: create(VisualizationOptionsSchema, { hideSparkline: true }),
 })
 
-const KpiTile = ({ title, via, query, globalTimeRange, globalGranularity, queryKeyPrefix }: Props) => (
+const KpiTile = ({ title, via, query, globalTimeRange, globalGranularity, queryKeyPrefix, compareTo }: Props) => (
   <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-background px-4 py-3 dark:border-foreground/15">
     <h3 className="truncate text-sm text-muted-foreground">{title}</h3>
     <div className="mt-1 min-h-0">
@@ -37,6 +37,7 @@ const KpiTile = ({ title, via, query, globalTimeRange, globalGranularity, queryK
         timeRangeOverride={globalTimeRange}
         granularityOverride={globalGranularity}
         queryKeyPrefix={queryKeyPrefix}
+        compareTo={compareTo}
         kpiMetadata={via}
         lightMetrics
       />

@@ -28,9 +28,10 @@ export const useTrafficQuery = (
   range: TimeRange,
   granularity: Granularity,
   queryKeyPrefix: string,
-  // An already-aligned window (the compare-vs-prior period) opts out: re-flooring would push its
-  // start back another bucket, making it longer than the window it's compared against.
-  align = true,
+  // An already-aligned window (a comparison window) opts out of `align`: re-flooring would push its
+  // start back another bucket, making it longer than the window it's compared against. A comparison
+  // that's switched off passes `enabled` false and sends nothing.
+  { align = true, enabled = true }: { align?: boolean; enabled?: boolean } = {},
 ) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -65,13 +66,16 @@ export const useTrafficQuery = (
     [queryKeyPrefix, projectId, query],
   )
 
-  const { data, error, retry, loading } = useDebouncedQuery(
+  const { data, dataKey, error, retry, loading } = useDebouncedQuery(
     queryKey,
     async signal => ({ ...resultFor(query, await queryInsights(insightsRPC, query, headers, signal)), queryKeyPrefix }),
-    { enabled: !!headers, debounceMs: 0 },
+    { enabled: !!headers && enabled, debounceMs: 0 },
   )
 
   // Kept across a new window or filter, not a new prefix: a panel's other tab is another question.
   const answered = data?.queryKeyPrefix === queryKeyPrefix ? data : undefined
-  return { result: answered?.result ?? EMPTY_RESULT, answered, error, retry, loading }
+  // Whether `answered` is this request's own answer, not one kept from an earlier window. `loading` can't say:
+  // it flips in an effect, so the render that changes the request still reads false.
+  const fresh = answered !== undefined && dataKey === queryKey
+  return { result: answered?.result ?? EMPTY_RESULT, answered, fresh, error, retry, loading }
 }

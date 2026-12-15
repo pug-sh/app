@@ -8,8 +8,9 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type FieldRules, field as fieldRules, message as messageRules } from '@/api/genproto/buf/validate/validate_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { DashboardsService } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AuthService, SSORequiredSchema } from '@/api/genproto/public/auth/v1/auth_pb'
-import { InsightsService } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { AggregationType, InsightsService } from '@/api/genproto/shared/insights/v1/insights_pb'
 
 const refreshSession = vi.hoisted(() => vi.fn())
 const captureException = vi.hoisted(() => vi.fn())
@@ -376,6 +377,29 @@ describe('the request check', () => {
     expect(captureException.mock.calls[0][1]).toEqual({
       tags: { rpc: 'shared.insights.v1.InsightsService/GetPropertyValues' },
     })
+  })
+
+  // The message is the Sentry issue's title, so it has to say which field, list entries included.
+  it('names a refused field by its path', async () => {
+    vi.stubGlobal('fetch', vi.fn())
+
+    const error = await store
+      .get(transportAtom)
+      .unary(DashboardsService.method.upsert, undefined, undefined, undefined, {
+        tiles: [
+          {
+            content: {
+              case: 'insight',
+              value: { spec: { events: [{ event: { kind: 'purchase' }, aggregation: AggregationType.SUM }] } },
+            },
+          },
+        ],
+      })
+      .catch((e: unknown) => e)
+
+    expect((error as ConnectError).rawMessage.split('; ')).toContainEqual(
+      expect.stringMatching(/^tiles\[0\]\.insight\.spec\.events\[0\]: /),
+    )
   })
 
   it('can resolve every enum a rule names', async () => {

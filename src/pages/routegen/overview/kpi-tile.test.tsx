@@ -1,0 +1,128 @@
+import { create } from '@bufbuild/protobuf'
+import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { act, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  AggregationType,
+  DataPointSchema,
+  Granularity,
+  type QueryRequest,
+  TrendSeriesSchema,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { CompareTo } from '../dashboards/compare-query'
+
+const { query } = vi.hoisted(() => ({ query: vi.fn() }))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { insightsRPCAtom: atom({ query }) }
+})
+
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return { ...actual, projectHeaderAtom: atom({ 'x-project-id': 'p1' }), activeProjectTimezoneAtom: atom('UTC') }
+})
+
+const { buildTrendsQuery } = await import('./analytics-queries')
+const KpiTile = (await import('./kpi-tile')).default
+
+const day = (d: number, year = 2026) => new Date(Date.UTC(year, 6, d))
+
+const totalOf = (value: number) => ({
+  result: {
+    case: 'trends',
+    value: {
+      series: [
+        create(TrendSeriesSchema, {
+          eventKind: 'page_view',
+          points: [create(DataPointSchema, { time: timestampFromDate(day(8)), value })],
+        }),
+      ],
+    },
+  },
+})
+const trends = totalOf(5)
+
+const startOf = (req: QueryRequest) => (req.timeRange?.from ? timestampDate(req.timeRange.from).getTime() : undefined)
+
+const starts = () =>
+  query.mock.calls.map(([req]) => {
+    const from = (req as QueryRequest).timeRange?.from
+    return from ? timestampDate(from) : undefined
+  })
+
+const kpi = (compareTo: CompareTo, range = { from: day(8), to: day(11) }) => (
+  <KpiTile
+    title="Event volume"
+    via="page_view"
+    query={buildTrendsQuery('page_view', AggregationType.TOTAL)}
+    globalTimeRange={range}
+    globalGranularity={Granularity.DAY}
+    queryKeyPrefix="test-kpi"
+    compareTo={compareTo}
+  />
+)
+
+describe('the Overview KPI tile', () => {
+  it('compares against the window the page picked', async () => {
+    query.mockResolvedValue(trends)
+    render(kpi('1y'))
+    expect(await screen.findByText('vs 1 year ago · page_view')).toBeTruthy()
+    expect(starts()).toContainEqual(day(8, 2025))
+  })
+
+  it('names no comparison and asks for one window when compare is off', async () => {
+    query.mockResolvedValue(trends)
+    render(kpi('off'))
+    expect(await screen.findByText('page_view')).toBeTruthy()
+    // Requests go out on a timer, so a comparison that shouldn't exist may not have been sent yet.
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(query).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(/^vs /)).toBeNull()
+  })
+
+  // The hook keeps a window's answer when the window changes, so the old delta would sit under the new name.
+  it('shows no delta under a new window until that window lands', async () => {
+    let release: (value: unknown) => void = () => {}
+    const fourWeeksBack = new Promise(resolve => {
+      release = resolve
+    })
+    query.mockImplementation(async (req: QueryRequest) => {
+      if (startOf(req) === Date.UTC(2026, 5, 10)) return fourWeeksBack
+      return startOf(req) === day(1).getTime() ? totalOf(5) : totalOf(10)
+    })
+    const { rerender } = render(kpi('1w'))
+    expect(await screen.findByText('100.0%')).toBeTruthy()
+
+    rerender(kpi('4w'))
+    expect(screen.queryByText('100.0%')).toBeNull()
+
+    await act(async () => release(totalOf(8)))
+    expect(await screen.findByText('25.0%')).toBeTruthy()
+  })
+
+  // A new range asks for both windows again, and the earlier one can land first, beside the total the hook
+  // kept from the old range.
+  it('shows no delta for a new range until its own total lands', async () => {
+    let release: (value: unknown) => void = () => {}
+    const newTotal = new Promise(resolve => {
+      release = resolve
+    })
+    query.mockImplementation(async (req: QueryRequest) => {
+      if (startOf(req) === day(22).getTime()) return newTotal
+      if (startOf(req) === day(15).getTime()) return totalOf(4)
+      return startOf(req) === day(1).getTime() ? totalOf(5) : totalOf(10)
+    })
+    const { rerender } = render(kpi('1w'))
+    expect(await screen.findByText('100.0%')).toBeTruthy()
+
+    rerender(kpi('1w', { from: day(22), to: day(25) }))
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(starts()).toContainEqual(day(15))
+    expect(screen.queryByText('150.0%')).toBeNull()
+
+    await act(async () => release(totalOf(20)))
+    expect(await screen.findByText('400.0%')).toBeTruthy()
+  })
+})

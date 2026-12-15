@@ -3,7 +3,7 @@ import { type Timestamp, timestampDate, timestampFromDate } from '@bufbuild/prot
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import type { ReactNode } from 'react'
+import { type ReactNode, useLayoutEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -20,6 +20,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { errorFromBody, refusedOn } from '@/test/rpc-errors'
+import type { CompareTo } from '../dashboards/compare-query'
 import refusal from './__fixtures__/session-stats-unknown-type.json'
 import { buildTrafficStatQuery, type TrafficStatId } from './traffic-queries'
 
@@ -91,14 +92,17 @@ const period = (range: { from?: Timestamp; to?: Timestamp } | undefined) => ({
 })
 
 // A new store by default, as a page load has one: the fallback to per-tile questions lasts as long as its store.
+// `probe` renders after the strip, with the comparison the strip was handed.
 const mount = ({
   range = { from: day(1), to: day(4) } as TimeRange,
   granularity = Granularity.DAY,
   filters = [] as ActiveFilter[],
   onSelectStat = (_: TrafficStatId) => {},
   store = createStore(),
+  compareTo = 'prior' as CompareTo,
+  probe = (_: CompareTo): ReactNode => null,
 } = {}) => {
-  const strip = (shown: TimeRange) => (
+  const strip = (shown: TimeRange, compared: CompareTo) => (
     <Provider store={store}>
       <TrafficStatStrip
         nav={{ kind: 'page_view', name: 'page_view' }}
@@ -107,11 +111,17 @@ const mount = ({
         range={shown}
         granularity={granularity}
         filters={filters}
+        compareTo={compared}
       />
+      {probe(compared)}
     </Provider>
   )
-  const view = render(strip(range))
-  return { ...view, showRange: (shown: TimeRange) => view.rerender(strip(shown)) }
+  const view = render(strip(range, compareTo))
+  return {
+    ...view,
+    showRange: (shown: TimeRange) => view.rerender(strip(shown, compareTo)),
+    showCompare: (compared: CompareTo) => view.rerender(strip(range, compared)),
+  }
 }
 
 // The label's parent is the tile, whether it drew its figures or failed.
@@ -276,6 +286,75 @@ describe('TrafficStatStrip on a server that knows SESSION_STATS', () => {
 
     await waitFor(() => expect(within(tile('Sessions')).getByText('12')).toBeTruthy())
     expect(statsRequests()).toHaveLength(0)
+  })
+})
+
+describe('TrafficStatStrip with a comparison picked', () => {
+  it('compares the one request with the window the comparison names', async () => {
+    serve({ stats: () => sessionStats() })
+    mount({ range: { from: at(7, 1, 12), to: at(7, 4, 12) }, compareTo: '1w' })
+
+    await waitFor(() => expect(statsRequests()).toHaveLength(1))
+    expect(period(statsRequests()[0].comparisonTimeRange)).toEqual({ from: at(6, 24), to: at(6, 27, 12) })
+  })
+
+  it('asks without a comparison when compare is off, and draws no delta', async () => {
+    serve({ stats: req => sessionStats(entry(SessionMetric.SESSIONS, 12, req.comparisonTimeRange ? 10 : 0)) })
+    mount({ compareTo: 'off' })
+
+    await waitFor(() => expect(within(tile('Sessions')).getByText('12')).toBeTruthy())
+    expect(statsRequests()).toHaveLength(1)
+    expect(statsRequests()[0].comparisonTimeRange).toBeUndefined()
+    expect(within(tile('Sessions')).queryByText(/%$/)).toBeNull()
+  })
+
+  // The server refuses a comparison that overlaps the window (comparison_before_window), as a week back does on ten
+  // days. The tiles then ask their own questions, against the same week back.
+  it('asks per tile when the comparison overlaps the window', async () => {
+    serve({ stats: () => sessionStats(), perTile: req => segmentation(req.spec?.session ? 12 : 3) })
+    mount({ range: { from: day(1), to: day(11) }, compareTo: '1w' })
+
+    await waitFor(() =>
+      expect(perTileSessionRequests().map(req => period(req.timeRange))).toContainEqual({
+        from: at(6, 24),
+        to: day(4),
+      }),
+    )
+    expect(statsRequests()).toHaveLength(0)
+  })
+
+  // With no comparison there is no prior period for the server to refuse.
+  it('asks in one request for Last 12 months by month when compare is off', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(at(7, 20, 10))
+    serve({ stats: () => sessionStats() })
+    mount({ range: last12Months(), granularity: Granularity.MONTH, compareTo: 'off' })
+
+    await waitFor(() => expect(statsRequests()).toHaveLength(1))
+    expect(perTileSessionRequests()).toHaveLength(0)
+  })
+
+  // The hook keeps its last answer when the request changes and marks it loading only in an effect, so the commit
+  // that switches still holds the old comparison's figures. The probe reads the tile in that commit, before its
+  // effects run.
+  it('drops the old delta in the render that switches comparison', async () => {
+    // 12 sessions, against 10 a week back and 999 four weeks back.
+    const comparedWith = (req: QueryRequest) =>
+      period(req.comparisonTimeRange).from?.getTime() === at(6, 24).getTime() ? 10 : 999
+    serve({ stats: req => sessionStats(entry(SessionMetric.SESSIONS, 12, comparedWith(req))) })
+    const shown: boolean[] = []
+    const Probe = ({ compareTo }: { compareTo: CompareTo }) => {
+      useLayoutEffect(() => {
+        shown.push(tile('Sessions').textContent?.includes('20.0%') ?? false)
+      }, [compareTo])
+      return null
+    }
+    const view = mount({ compareTo: '1w', probe: compareTo => <Probe compareTo={compareTo} /> })
+    await waitFor(() => expect(within(tile('Sessions')).getByText('20.0%')).toBeTruthy())
+
+    view.showCompare('4w')
+    expect(shown.at(-1)).toBe(false)
+    await waitFor(() => expect(within(tile('Sessions')).getByText('98.8%')).toBeTruthy())
   })
 })
 

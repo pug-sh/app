@@ -31,7 +31,7 @@ import { formatClock, formatDateTime, toProtoTimeRange, tsToDate } from '@/lib/t
 import { cn } from '@/lib/utils'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../../events/filter-schema.atoms'
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
+// Helpers
 
 const formatDateHeader = (d: Date) => {
   const now = new Date()
@@ -43,7 +43,7 @@ const formatDateHeader = (d: Date) => {
   return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 }
 
-// ── Session Lanes ───────────────────────────────────────────────────────────
+// Session Lanes
 
 type SessionLane = {
   sessionId: string
@@ -82,7 +82,7 @@ export function computeSessionLanes(events: ActivityEvent[]): SessionLane[] {
     const os = structGet(auto, '$os')
     const device = deviceModelOf(auto)
     const platform = platformOf(auto)
-    // Feed is newest-first, so a lane's entry is its highest index — the oldest event loaded for it.
+    // Feed is newest-first, so a lane's entry is its highest index: the oldest event loaded for it.
     const referrer = referrerDomain(events[range.last].autoProperties)
     lanes.push({
       sessionId: sid,
@@ -125,7 +125,7 @@ export function computeSessionLanes(events: ActivityEvent[]): SessionLane[] {
   return lanes
 }
 
-// ── Main Component ──────────────────────────────────────────────────────────
+// Main Component
 
 const UserActivity = () => {
   const { profileId } = useRouteParams<{ profileId: string }>()
@@ -180,7 +180,7 @@ const UserActivity = () => {
       const seq = ++requestRef.current
       try {
         const protoEvents = toProtoEventFilters(eventFilters.entries)
-        const range = pageToken ? queryRangeRef.current : refreshTimeRange(timeRange)
+        const range = pageToken ? queryRangeRef.current : refreshTimeRange(timeRange, { exactEnd: true })
         queryRangeRef.current = range
         const resp = await activityRPC.getActivityFeed(
           {

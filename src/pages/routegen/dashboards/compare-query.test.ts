@@ -1,7 +1,19 @@
+import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
+import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
+import { ComparePeriod } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { toProtoTimeRange } from '@/lib/timestamp'
 import { inZone } from '@/test/timezone'
-import { formatComparePeriodLabel, priorPeriodRange } from './compare-query'
+import {
+  buildComparisonQuery,
+  compareToFromPeriod,
+  comparisonRange,
+  formatCompareLabel,
+  formatComparePeriodLabel,
+  priorPeriodRange,
+} from './compare-query'
 
 // Local-time constructors throughout, so the zone cancels out against a host reporting zone.
 const at = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo, d, h, mi)
@@ -60,7 +72,7 @@ describe('priorPeriodRange', () => {
     expect(prior.to).toEqual(at(2026, 1, 5))
   })
 
-  // Only within an ordinary day — a civil shift changes length across DST or a shorter month.
+  // Only within an ordinary day: a civil shift changes length across DST or a shorter month.
   it('preserves the elapsed offset within an ordinary day', () => {
     const range = { from: at(2026, 6, 22), to: at(2026, 6, 22, 9, 37) }
     const prior = priorPeriodRange(win(range))
@@ -100,7 +112,7 @@ describe('priorPeriodRange across DST', () => {
 })
 
 // Classifying the queried window turned "Last 24 hours" into a week or a month for the hour after
-// midnight — silently, since the Overview badge never names the period.
+// midnight, and nothing showed it: the Overview badge never names the period.
 describe('priorPeriodRange ignores the alignment that produced its queried window', () => {
   it('keeps a rolling day rolling when its queried start floors onto a Monday', () => {
     // Jul 20 2026 is a Monday, so "Last 24 hours" read at 00:30 on the 21st floors to Monday 00:00.
@@ -141,7 +153,7 @@ describe('priorPeriodRange reads the calendar in the reporting zone', () => {
 
   it("shifts by the reporting zone's DST rather than the host's", () => {
     inZone('UTC', () => {
-      // Nov 2 2025 00:00–23:59 in Los Angeles — a 25-hour day the host zone knows nothing about.
+      // Nov 2 2025, 00:00 to 23:59 in Los Angeles: a 25-hour day the host zone knows nothing about.
       const range = { from: new Date('2025-11-02T07:00:00Z'), to: new Date('2025-11-03T07:59:00Z') }
       const w = { queried: range, selected: range, timeZone: 'America/Los_Angeles' }
 
@@ -161,5 +173,87 @@ describe('formatComparePeriodLabel', () => {
   it('keeps the length phrasing for rolling windows', () => {
     expect(formatComparePeriodLabel(win({ from: at(2026, 6, 21, 9), to: at(2026, 6, 22, 9) }))).toBe('vs prior 24h')
     expect(formatComparePeriodLabel(win({ from: at(2026, 6, 15), to: at(2026, 6, 22, 9) }))).toBe('vs prior 7d')
+  })
+})
+
+// "Last 14 days" read at 20:57 on Mon Dec 14 2026: 14 days plus today's partial day.
+const LAST_14 = { from: at(2026, 10, 30), to: at(2026, 11, 14, 20, 57) }
+const length = (range: TimeRange) => range.to.getTime() - range.from.getTime()
+
+describe('comparisonRange', () => {
+  // The rolling rule: back by the window's own length, so it starts at 03:03 on a Sunday.
+  it('leaves the previous period to priorPeriodRange', () => {
+    expect(comparisonRange(win(LAST_14), 'prior')).toEqual({ from: at(2026, 10, 15, 3, 3), to: at(2026, 10, 30) })
+  })
+
+  // Each offset starts at the same civil time that far back. The end is checked as a length, so a host zone's
+  // DST can't move the answer.
+  it.each([
+    ['1w', at(2026, 10, 23)],
+    ['4w', at(2026, 10, 2)],
+    ['1m', at(2026, 9, 30)],
+    ['1y', at(2025, 10, 30)],
+  ] as const)('starts %s back and runs as long as the current window', (offset, from) => {
+    const range = comparisonRange(win(LAST_14), offset)
+    expect(range.from).toEqual(from)
+    expect(length(range)).toBe(length(LAST_14))
+  })
+
+  // Moving both ends by a month clamps both to Feb 28 20:00: an empty window.
+  it('keeps a month-end window whole', () => {
+    const last24 = { from: at(2026, 2, 30, 20), to: at(2026, 2, 31, 20) }
+    const range = comparisonRange(win(last24), '1m')
+    expect(range.from).toEqual(at(2026, 1, 28, 20))
+    expect(length(range)).toBe(length(last24))
+  })
+
+  // Feb 29 2028 has no twin a year back, so the window starts on Feb 28.
+  it('starts a leap day a year back on Feb 28', () => {
+    const leapDay = { from: at(2028, 1, 29), to: at(2028, 1, 29, 9) }
+    const range = comparisonRange(win(leapDay), '1y')
+    expect(range.from).toEqual(at(2027, 1, 28))
+    expect(length(range)).toBe(length(leapDay))
+  })
+
+  // Mon Mar 9 2026 00:00 in Los Angeles, the day after its clocks went forward, read from a zone with no DST.
+  it('moves civil days in the reporting zone, across its DST change', () => {
+    inZone('Asia/Kolkata', () => {
+      const day = { from: new Date('2026-03-09T07:00:00Z'), to: new Date('2026-03-10T07:00:00Z') }
+      const range = comparisonRange({ queried: day, selected: day, timeZone: 'America/Los_Angeles' }, '1w')
+      expect(range.from).toEqual(new Date('2026-03-02T08:00:00Z'))
+    })
+  })
+})
+
+describe('formatCompareLabel', () => {
+  it('names an offset by how far back it reaches', () => {
+    expect(formatCompareLabel(win(LAST_14), '1w')).toBe('vs 1 week ago')
+    expect(formatCompareLabel(win(LAST_14), '4w')).toBe('vs 4 weeks ago')
+    expect(formatCompareLabel(win(LAST_14), '1m')).toBe('vs 1 month ago')
+    expect(formatCompareLabel(win(LAST_14), '1y')).toBe('vs 1 year ago')
+  })
+
+  it("keeps the previous period's own label", () => {
+    expect(formatCompareLabel(win(LAST_14), 'prior')).toBe('vs prior 2w')
+  })
+})
+
+describe('buildComparisonQuery', () => {
+  const query = create(QueryRequestSchema, {})
+
+  it('sends nothing when compare is off', () => {
+    expect(buildComparisonQuery(query, win(LAST_14), 'off')).toBeUndefined()
+  })
+
+  it('queries the offset window', () => {
+    expect(buildComparisonQuery(query, win(LAST_14), '4w')?.timeRange).toEqual(
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 10, 2), to: at(2026, 10, 16, 20, 57) })),
+    )
+  })
+
+  it("reads a dashboard tile's stored setting", () => {
+    expect(compareToFromPeriod(ComparePeriod.PRIOR)).toBe('prior')
+    expect(compareToFromPeriod(ComparePeriod.UNSPECIFIED)).toBe('off')
+    expect(compareToFromPeriod(undefined)).toBe('off')
   })
 })

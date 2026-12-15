@@ -3,6 +3,7 @@ import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import ProjectLink from '@/components/project-link'
+import type { CompareTo } from '../dashboards/compare-query'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import { ActivityMapTile } from './activity-map-tile'
 import { buildTopEventsQuery, buildTrendsQuery } from './analytics-queries'
@@ -16,17 +17,17 @@ import { OverviewTileShell } from './overview-tile-shell'
 import { composeFunnelSteps } from './tile-bindings'
 
 // Device/acquisition auto-properties are queried literally rather than resolved from
-// schema.autoPropertyKeys — that rollup is sparse and omits keys (e.g. $os) the raw
+// schema.autoPropertyKeys: that rollup is sparse and omits keys (e.g. $os) the raw
 // events still carry. The Query RPC reads raw events, so these breakdowns populate.
 const OS_PROPERTY = '$os'
 const UTM_SOURCE_PROPERTY = '$utmSource'
 
-// A KPI over a series that isn't a count is an average across buckets, never a sum (SERIES_COLLAPSE)
-// — a daily regular is one user, not thirty. So the title names the bucket, and moves with the
+// A KPI over a series that isn't a count is an average across buckets, never a sum (SERIES_COLLAPSE):
+// a daily regular is one user, not thirty. So the title names the bucket, and moves with the
 // granularity chip: an average over hours is not an average over days.
 //
-// Total over Granularity, like GRANULARITY_MAX_RANGE_MS and unlike GRANULARITY_MAX_RANGE_LABEL —
-// that one's Partial is fine because a miss degrades to a generic message, whereas a miss here would
+// Total over Granularity, like GRANULARITY_MAX_RANGE_MS and unlike GRANULARITY_MAX_RANGE_LABEL.
+// That one's Partial is fine because a miss degrades to a generic message, whereas a miss here would
 // assert a specific and false one.
 const GRANULARITY_ADVERB = {
   // Never reached: resolveTileGranularity hands down a concrete value or undefined, and the
@@ -41,13 +42,13 @@ const GRANULARITY_ADVERB = {
 
 // globalGranularity arrives already resolved (resolveTileGranularity, in index.page.tsx), and is
 // undefined only when the user has picked neither a range nor a granularity. The tiles then fall
-// back to getInitialGranularity, which answers DAY for a query carrying no granularity of its own —
-// as these do — so DAY is the honest default here too.
+// back to getInitialGranularity, which answers DAY for a query carrying no granularity of its own
+// (these carry none), so DAY is the honest default here too.
 const perBucketAdverb = (granularity: Granularity | undefined) => GRANULARITY_ADVERB[granularity ?? Granularity.DAY]
 
-type Props = GlobalOverrides
+type Props = GlobalOverrides & { compareTo: CompareTo }
 
-const AnalyticsMode = ({ globalTimeRange, globalGranularity }: Props) => {
+const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props) => {
   const schema = useAtomValue(overviewSchemaAtom)
   const bindings = useAtomValue(overviewBindingsAtom)
   if (!schema || !bindings) return null
@@ -72,6 +73,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity }: Props) => {
               globalTimeRange={globalTimeRange}
               globalGranularity={globalGranularity}
               queryKeyPrefix="overview-kpi-active"
+              compareTo={compareTo}
             />
             <KpiTile
               title="Event volume"
@@ -80,6 +82,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity }: Props) => {
               globalTimeRange={globalTimeRange}
               globalGranularity={globalGranularity}
               queryKeyPrefix="overview-kpi-volume"
+              compareTo={compareTo}
             />
             <KpiTile
               title={`Avg ${perBucketAdverb(globalGranularity)} events per user`}
@@ -88,6 +91,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity }: Props) => {
               globalTimeRange={globalTimeRange}
               globalGranularity={globalGranularity}
               queryKeyPrefix="overview-kpi-avg-per-user"
+              compareTo={compareTo}
             />
             {bindings.signinLike ? (
               <KpiTile
@@ -100,6 +104,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity }: Props) => {
                 globalTimeRange={globalTimeRange}
                 globalGranularity={globalGranularity}
                 queryKeyPrefix="overview-kpi-signups"
+                compareTo={compareTo}
               />
             ) : null}
             {bindings.conversionLike ? (
@@ -110,6 +115,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity }: Props) => {
                 globalTimeRange={globalTimeRange}
                 globalGranularity={globalGranularity}
                 queryKeyPrefix="overview-kpi-conversions"
+                compareTo={compareTo}
               />
             ) : null}
           </div>

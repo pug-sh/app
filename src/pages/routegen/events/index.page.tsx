@@ -62,7 +62,7 @@ import {
 import { CrawlerLabel } from './crawler-label'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from './filter-schema.atoms'
 
-// ── Event Row ───────────────────────────────────────────────────────────────
+// Event Row
 
 const IdCell = ({
   href,
@@ -220,7 +220,7 @@ export const EventRow = ({
   )
 }
 
-// ── Main Component ──────────────────────────────────────────────────────────
+// Main Component
 
 const EventExplorer = () => {
   const project = useAtomValue(activeProjectAtom)
@@ -299,7 +299,7 @@ const EventExplorer = () => {
 
   const fetchEvents = useCallback(
     async (pageToken = '') => {
-      const range = pageToken ? queryRangeRef.current : refreshTimeRange(timeRange)
+      const range = pageToken ? queryRangeRef.current : refreshTimeRange(timeRange, { exactEnd: true })
       // A preset resolves again here, so This month can outgrow a sort's cap with the page open. A sort that range
       // is too wide for drops back to newest first before anything is sent, and the change asks again.
       const fitted = clampEventSort(sort, range)
@@ -396,7 +396,7 @@ const EventExplorer = () => {
     activity: [],
     canSortProperty: (property, source) => toEventSort({ kind: 'property', property, source }, 'asc') !== undefined,
     // The range as the next request will resolve it, so This month greys these out once it outgrows the cap.
-    sortDisabledReason: property => sortRangeReason(property, refreshTimeRange(timeRange)),
+    sortDisabledReason: property => sortRangeReason(property, refreshTimeRange(timeRange, { exactEnd: true })),
     onSort: (target, direction) => {
       const next = toEventSort(target, direction)
       if (next) handleSort(next)

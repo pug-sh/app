@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { alignRangeStart } from '@/lib/granularity'
 import { cn } from '@/lib/utils'
-import { priorPeriodRange } from '../dashboards/compare-query'
+import { type CompareTo, comparisonRange } from '../dashboards/compare-query'
 import { DeltaBadge, formatDelta, Sparkline } from '../dashboards/kpi-tile'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { buildChartData } from '../insights/helpers'
@@ -46,6 +46,7 @@ export const StatTile = ({
   range,
   granularity,
   queryKeyPrefix,
+  compareTo,
 }: {
   label: string
   description?: string
@@ -59,26 +60,31 @@ export const StatTile = ({
   range: TimeRange
   granularity: Granularity
   queryKeyPrefix: string
+  compareTo: CompareTo
 }) => {
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
   // Derived from the window useTrafficQuery actually sends, not the raw one, so the delta compares two
-  // equal-length adjacent periods (see DashboardInsightContent).
+  // equal-length periods (see DashboardInsightContent).
   const alignedRange = useMemo(
     () => ({ from: alignRangeStart(range, granularity, timeZone), to: range.to }),
     [range, granularity, timeZone],
   )
-  const priorRange = useMemo(
-    () => priorPeriodRange({ queried: alignedRange, selected: range, timeZone }),
-    [alignedRange, range, timeZone],
-  )
+  // Off still hands the hook a window, which it never sends.
+  const priorRange = useMemo(() => {
+    if (compareTo === 'off') return alignedRange
+    return comparisonRange({ queried: alignedRange, selected: range, timeZone }, compareTo)
+  }, [alignedRange, range, timeZone, compareTo])
 
-  const { result, error, retry, loading } = useTrafficQuery(scalarQuery, range, granularity, queryKeyPrefix)
+  const { result, fresh, error, retry, loading } = useTrafficQuery(scalarQuery, range, granularity, queryKeyPrefix)
   const {
     result: priorResult,
+    fresh: priorFresh,
     error: priorError,
     retry: retryPrior,
-    loading: priorLoading,
-  } = useTrafficQuery(scalarQuery, priorRange, granularity, `${queryKeyPrefix}-prev`, false)
+  } = useTrafficQuery(scalarQuery, priorRange, granularity, `${queryKeyPrefix}-prev`, {
+    align: false,
+    enabled: compareTo !== 'off',
+  })
   const {
     answered: trend,
     error: trendError,
@@ -101,8 +107,10 @@ export const StatTile = ({
       value={result.case === 'segmentation' ? result.value.total : undefined}
       priorValue={priorResult.case === 'segmentation' ? priorResult.value.total : undefined}
       loading={loading}
-      // Both windows reload on a new range, and either can land first: a delta waits for the pair.
-      settled={!loading && !priorLoading}
+      // Both windows reload on a new range or comparison, and either can land first, so a delta waits until both
+      // answers are the current requests' own. Off is read off the setting, since the hook drops the earlier
+      // window's answer a render later.
+      settled={compareTo !== 'off' && fresh && priorFresh}
       spark={spark}
       sparkGranularity={trend?.granularity ?? granularity}
       // Retry re-runs all three queries, which fail together.
