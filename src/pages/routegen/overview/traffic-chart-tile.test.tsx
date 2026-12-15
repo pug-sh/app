@@ -56,6 +56,9 @@ const trends = (values: number[]) => ({
   },
 })
 
+// What the server answers for a window that holds no events.
+const nothing = { result: { case: 'trends', value: { series: [] } } }
+
 const tile = (compareTo: CompareTo = 'prior', granularity = Granularity.HOUR) => (
   <TrafficChartTile
     statLabel="Visitors"
@@ -77,8 +80,12 @@ const starts = () =>
 const startOf = (req: QueryRequest) => (req.timeRange?.from ? timestampDate(req.timeRange.from).getTime() : undefined)
 const footer = () => document.querySelector('p.text-faint')?.textContent
 
+// Data in the window on screen (Jul 20) and none in any window before it.
+const nothingBefore = async (req: QueryRequest) =>
+  (startOf(req) ?? 0) < Date.UTC(2026, 6, 19) ? nothing : trends([4, 9, 6, 7])
+
 // The bug this tile exists to fix: the caption and the "via <event>" footer were two separate faint lines
-// stacked on each other. Only one <p> may carry both, and only while a dashed line is drawn.
+// stacked on each other. Only one <p> may carry both, and only while the comparison has something to say.
 describe('TrafficChartTile footer', () => {
   it('names the dashed line on the tile footer once the prior window lands', async () => {
     query.mockResolvedValue(trends([4, 9, 6, 7]))
@@ -104,6 +111,48 @@ describe('TrafficChartTile footer', () => {
     render(tile('1w'))
     await waitFor(() => expect(screen.getByText('via page_view · dashed line is 1 week earlier')).toBeTruthy())
     expect(starts()).toContainEqual(new Date(Date.UTC(2026, 6, 13)))
+  })
+
+  it.each([
+    ['1y', Granularity.HOUR, 'no data 1 year ago'],
+    ['1y', Granularity.WEEK, 'no data 52 weeks ago'],
+    ['1w', Granularity.HOUR, 'no data 1 week ago'],
+  ] as const)('says so when the %s window held no data (granularity %i)', async (compareTo, granularity, text) => {
+    query.mockImplementation(nothingBefore)
+    render(tile(compareTo, granularity))
+    await waitFor(() => expect(footer()).toBe(`via page_view · ${text}`))
+  })
+
+  it('says so when the previous period held no data', async () => {
+    query.mockImplementation(async (req: QueryRequest) => (startOf(req) === at(0).getTime() ? trends([4, 9]) : nothing))
+    render(tile())
+    await waitFor(() => expect(footer()).toBe('via page_view · no data in the previous period'))
+  })
+
+  it('says nothing of an earlier window until it has answered', async () => {
+    let release: (value: unknown) => void = () => {}
+    const yearBack = new Promise(resolve => {
+      release = resolve
+    })
+    query.mockImplementation(async (req: QueryRequest) =>
+      startOf(req) === at(0).getTime() ? trends([4, 9, 6, 7]) : yearBack,
+    )
+    render(tile('1y'))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(footer()).toBe('via page_view')
+
+    await act(async () => release(nothing))
+    await waitFor(() => expect(footer()).toBe('via page_view · no data 1 year ago'))
+  })
+
+  // The chart says its own window is empty, so there is nothing to compare.
+  it('leaves the footer alone when neither window holds data', async () => {
+    query.mockResolvedValue(nothing)
+    render(tile('1y'))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(footer()).toBe('via page_view')
   })
 
   it('draws no dashed line and sends one query when compare is off', async () => {
@@ -138,6 +187,30 @@ describe('TrafficChartTile footer', () => {
 
     rerender(view(next))
     expect(footers.at(-1)).toBe('via page_view')
+  })
+
+  // Named off the setting alone, the old answer would call a window that hasn't loaded yet empty.
+  it('drops "no data" in the same render when compare turns to another window', async () => {
+    query.mockImplementation(nothingBefore)
+    const footers: (string | null | undefined)[] = []
+    const Probe = ({ compareTo }: { compareTo: CompareTo }) => {
+      useLayoutEffect(() => {
+        footers.push(footer())
+      }, [compareTo])
+      return null
+    }
+    const view = (compareTo: CompareTo) => (
+      <>
+        {tile(compareTo)}
+        <Probe compareTo={compareTo} />
+      </>
+    )
+    const { rerender } = render(view('1y'))
+    await waitFor(() => expect(footer()).toBe('via page_view · no data 1 year ago'))
+
+    rerender(view('1w'))
+    expect(footers.at(-1)).toBe('via page_view')
+    await waitFor(() => expect(footer()).toBe('via page_view · no data 1 week ago'))
   })
 
   // The hook keeps a window's answer when the window changes, so the old line would sit under the new name.

@@ -19,6 +19,7 @@ import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import type { SeriesColor } from '@/lib/event-colors'
 import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
+import type { CompareCaption } from '../insights/content'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { topKSpecIncompleteReason } from '../insights/top-k'
@@ -91,7 +92,7 @@ export const DashboardInsightContent = ({
   hideSummary?: boolean
   seriesLabel?: string
   seriesColor?: SeriesColor
-  onComparisonCaption?: (draws: boolean) => void
+  onComparisonCaption?: (caption: CompareCaption | undefined) => void
   emptyQualifier?: string
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
