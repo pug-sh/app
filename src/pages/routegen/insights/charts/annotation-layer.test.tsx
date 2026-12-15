@@ -350,6 +350,8 @@ describe('AnnotationLayer', () => {
 
     fireEvent.click(first)
     expect(await screen.findByRole('dialog', { name: /^May\s1(,\s2026)?$/ })).toBeTruthy()
+    // The date is a label, at a label's weight. The app's headings carry none.
+    expect(screen.queryByRole('heading')).toBeNull()
 
     fireEvent.click(second)
     expect(await screen.findByRole('dialog', { name: /^May\s2(,\s2026)?$/ })).toBeTruthy()
