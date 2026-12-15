@@ -6,9 +6,9 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { compiledThemeAtom } from '@/data/theme.atoms'
 import { toHex } from '@/lib/color/oklch'
 import { seriesColor } from '@/theme/data-palette'
-import { type CompareTo, compareOffsetText, lineCompareTo } from '../dashboards/compare-query'
+import { type CompareTo, compareOffsetText, lineCompareTo, noDataText } from '../dashboards/compare-query'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
-import { COMPARE_CAPTION } from '../insights/content'
+import { COMPARE_CAPTIONS, type CompareCaption } from '../insights/content'
 import { OverviewTileShell } from './overview-tile-shell'
 
 type Props = {
@@ -21,8 +21,10 @@ type Props = {
   compareTo: CompareTo
 }
 
-const compareCaption = (compareTo: Exclude<CompareTo, 'off'>) =>
-  compareTo === 'prior' ? COMPARE_CAPTION.toLowerCase() : `dashed line is ${compareOffsetText(compareTo)} earlier`
+const compareText = (compareTo: Exclude<CompareTo, 'off'>, caption: CompareCaption) => {
+  if (compareTo === 'prior') return COMPARE_CAPTIONS[caption].toLowerCase()
+  return caption === 'empty' ? noDataText(compareTo) : `dashed line is ${compareOffsetText(compareTo)} earlier`
+}
 
 // Its own component so the compare caption's state flip re-renders this tile alone, held one level
 // up it also re-rendered the six stat tiles, both breakdown panels and the MapLibre map beside it.
@@ -35,16 +37,20 @@ export const TrafficChartTile = ({
   queryKeyPrefix,
   compareTo,
 }: Props) => {
-  // The chart reports whether it drew the dashed series; the caption rides the shell's own footer
-  // rather than stacking under the chart as a second faint line.
-  const [drawnTo, setDrawnTo] = useState<CompareTo>()
+  // The chart reports what its caption says, a line it drew or a window with no data; the caption rides
+  // the shell's own footer rather than stacking under the chart as a second faint line.
+  const [reported, setReported] = useState<{ request: object; caption: CompareCaption }>()
   // The selected stat tile's blue: page_view's own colour is fitted duller than it on light.
   const chartOne = useAtomValue(compiledThemeAtom).tokens['chart-1']
   const color = useMemo(() => seriesColor(toHex(chartOne)), [chartOne])
   const lineTo = lineCompareTo(compareTo, granularity)
-  const reportDrawn = useCallback((draws: boolean) => setDrawnTo(draws ? lineTo : undefined), [lineTo])
-  // Matched to the setting: the chart reports a switched line gone a render later.
-  const caption = lineTo !== 'off' && drawnTo === lineTo ? ` · ${compareCaption(lineTo)}` : ''
+  const request = useMemo(() => ({ query, range, granularity, lineTo }), [query, range, granularity, lineTo])
+  const reportCaption = useCallback(
+    (caption: CompareCaption | undefined) => setReported(caption && { request, caption }),
+    [request],
+  )
+  // Matched to the request: the chart reports a replaced comparison gone a render later.
+  const caption = lineTo !== 'off' && reported?.request === request ? ` · ${compareText(lineTo, reported.caption)}` : ''
 
   return (
     <OverviewTileShell
@@ -62,7 +68,7 @@ export const TrafficChartTile = ({
           viewMode={DashboardTileViewMode.AREA}
           queryKeyPrefix={queryKeyPrefix}
           compareTo={lineTo}
-          onComparisonCaption={reportDrawn}
+          onComparisonCaption={reportCaption}
           compact
           lightMetrics
           hideSummary

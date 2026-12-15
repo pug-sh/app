@@ -13,6 +13,8 @@ import { evaluateThresholds } from './thresholds'
 
 export type KpiCompare =
   | { series: TrendSeries[]; label: string; granularity: Granularity; fillRange: TimeRange | undefined }
+  // The window answered and held nothing, and the label says so.
+  | { empty: true; label: string }
   | { error: true; label: string }
   | { pending: true; label: string }
 
@@ -147,7 +149,7 @@ export const KpiTile = ({
     ) : compare && 'pending' in compare ? (
       // Holds the row's space while the comparison loads, so the tile doesn't grow when it lands.
       deltaRow(<DeltaBadge pct={0} label="0.0%" />, 'invisible')
-    ) : compare && 'series' in compare ? (
+    ) : compare ? (
       deltaRow(delta && <DeltaBadge pct={delta.pct} label={delta.label} />)
     ) : contextParts.length > 0 ? (
       <span className="text-xs text-muted-foreground">{contextParts.join(' · ')}</span>
