@@ -31,7 +31,7 @@ export const ChartAnnotationsContext = createContext<ChartAnnotations | null>(nu
 
 const NO_NOTES: Annotation[] = []
 // What a provider reads with no project or no window: nothing, and never loading.
-const NOTHING: Atom<Annotation[] | undefined> = atom<Annotation[] | undefined>(undefined)
+const NOTHING: Atom<Annotation[] | null | undefined> = atom<Annotation[] | null | undefined>(undefined)
 
 // Reads the active project's notes over the window its charts draw, once for every chart inside it.
 // Charts over the same window share one fetch, and a write fetches them all again. With no range,
@@ -54,7 +54,7 @@ export function AnnotationsProvider({
     range && (granularity === undefined ? range.from : alignRangeStart(range, granularity, timeZone)).getTime()
   const toMs = range?.to.getTime()
 
-  // Undefined until the window's notes load, and when they fail to: a chart never suspends, or
+  // Undefined until the window's notes load, and null when they fail to: a chart never suspends, or
   // fails, on its notes.
   const notesAtom = useMemo(() => {
     if (!projectId || fromMs === undefined || toMs === undefined) return NOTHING
@@ -62,12 +62,15 @@ export function AnnotationsProvider({
       try {
         return await get(annotationsAtom({ projectId, fromMs, toMs }))
       } catch {
-        return undefined
+        return null
       }
     })
     return unwrap(settled, () => undefined)
   }, [projectId, fromMs, toMs])
-  const loaded = useAtomValue(notesAtom)
+  const read = useAtomValue(notesAtom)
+  // A failed read draws no notes, as a failed first read does. Keeping the last ones would leave what a
+  // write just changed on the chart as it was.
+  const loaded = read === null ? NO_NOTES : read
 
   // A window that moved, as a live one does every minute, loads its notes while the charts keep
   // drawing the project's last ones; dropping them would make every marker blink. React's

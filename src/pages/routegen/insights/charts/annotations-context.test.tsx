@@ -123,6 +123,31 @@ describe('AnnotationsProvider', () => {
     expect(getByText('Launch')).toBeTruthy()
   })
 
+  // A write reads the notes again. A read that fails must not leave the notes from before the write, as if it
+  // never happened: it draws none, as a failed first read does.
+  it('draws no notes when the read after a write fails', async () => {
+    list.mockResolvedValueOnce(notesPage('Launch')).mockRejectedValue(new Error('unavailable'))
+    let remove: ((id: string) => Promise<void>) | undefined
+    function Writer() {
+      remove = use(ChartAnnotationsContext)?.remove
+      return null
+    }
+    const { findByText, queryByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+          <Writer />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+    await findByText('Launch')
+
+    await act(async () => remove?.('Launch'))
+
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(queryByText('Launch')).toBeNull())
+  })
+
   // A page with no window leaves each chart on its own range, which no one window matches.
   it('draws no notes without a window', async () => {
     const { findByText } = render(
