@@ -5,6 +5,7 @@ import { atomFamily } from 'jotai-family'
 import { ProfileSessionSort } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom, profilesRPCAtom } from '@/api/rpc'
 import { eventAvatarUrl } from '@/components/live-map/live-visitors'
+import { pageRetryAtom } from '@/data/page-retry.atoms'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { isCookielessId } from '@/lib/cookieless'
 import { crawlerOf, isCrawlerId } from '@/lib/crawlers'
@@ -27,6 +28,7 @@ export const profileFamilyAtom = atomFamily((profileId: string) =>
     const rpc = get(profilesRPCAtom)
     // Above the first await: jotai only tracks a dependency read synchronously.
     const headers = get(projectHeaderAtom)
+    get(pageRetryAtom)
     if (!headers) return null
 
     try {
@@ -55,6 +57,7 @@ export const profileStatsFamilyAtom = atomFamily((profileId: string) =>
   atomWithRefresh(async get => {
     const rpc = get(activityRPCAtom)
     const headers = get(projectHeaderAtom)
+    get(pageRetryAtom)
     if (!headers) return { resp: null, failed: true as const, error: null }
     try {
       const resp = await rpc.getProfileStats({ distinctId: profileId, includeBots: true }, { headers })
@@ -74,6 +77,7 @@ export const crawlerFamilyAtom = atomFamily((crawlerId: string) =>
   atomWithRefresh(async get => {
     const rpc = get(activityRPCAtom)
     const headers = get(projectHeaderAtom)
+    get(pageRetryAtom)
     if (!headers) return { crawler: null, failed: false }
 
     try {
@@ -103,6 +107,7 @@ export const visitorFamilyAtom = atomFamily((visitorId: string) =>
   atomWithRefresh(async get => {
     const rpc = get(activityRPCAtom)
     const headers = get(projectHeaderAtom)
+    get(pageRetryAtom)
     if (!headers) return { visitor: null, failed: false }
 
     try {
