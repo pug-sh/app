@@ -16,7 +16,8 @@ export interface TimeRange {
 
 export interface DatePreset {
   label: string
-  resolve: () => TimeRange
+  // now is the one clock reading the preset resolves from; each preset reads its own when it isn't given.
+  resolve: (now?: Date) => TimeRange
 }
 
 export function DateRangePicker({
