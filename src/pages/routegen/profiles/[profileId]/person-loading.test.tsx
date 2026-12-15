@@ -1,0 +1,149 @@
+import { create } from '@bufbuild/protobuf'
+import { Code, ConnectError } from '@connectrpc/connect'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { Router } from 'wouter'
+import { memoryLocation } from 'wouter/memory-location'
+import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import {
+  type GetActivityFeedResponse,
+  GetActivityFeedResponseSchema,
+} from '@/api/genproto/shared/activity/v1/activity_pb'
+import { type GetResponse, GetResponseSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import { TooltipProvider } from '@/components/ui/tooltip'
+
+const rpc = vi.hoisted(() => ({
+  get: vi.fn(),
+  getByExternalId: vi.fn(),
+  getActivityFeed: vi.fn(),
+  getProfileSessions: vi.fn(),
+  getFilterSchema: vi.fn(),
+}))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { profilesRPCAtom: atom(rpc), activityRPCAtom: atom(rpc), insightsRPCAtom: atom(rpc) }
+})
+
+const AppRouter = (await import('@/pages/router')).default
+const { activeOrgAtom, activeProjectAtom, commitProjectsAtom } = await import('@/data/workspace.atoms')
+// Loaded up front, so no test waits for a tab's code.
+await Promise.all([import('./events/index.page'), import('./sessions/index.page')])
+
+const project = create(ProjectSchema, { id: 'p1', displayName: 'Test', orgId: 'o1' })
+
+// Makes the calls wait for one answer, given when the test says so.
+const hold = <T,>(...calls: Mock[]) => {
+  let resolve!: (value: T) => void
+  let reject!: (err: unknown) => void
+  const answer = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  for (const call of calls) call.mockReset().mockReturnValue(answer)
+  return {
+    give: (value: T) => act(async () => resolve(value)),
+    fail: (err: unknown) => act(async () => reject(err)),
+  }
+}
+
+// The app's own router, so the shell, its Suspense boundaries and the error screen are the real ones.
+const visit = async (path: string) => {
+  const store = createStore()
+  store.set(activeOrgAtom, create(OrgSchema, { id: 'o1' }))
+  store.set(commitProjectsAtom, { orgId: 'o1', projects: [project] })
+  store.set(activeProjectAtom, project)
+  const { hook, navigate } = memoryLocation({ path: `/p/p1/profiles/${path}` })
+  await act(async () => {
+    render(
+      <Provider store={store}>
+        <TooltipProvider>
+          <Router hook={hook}>
+            <AppRouter />
+          </Router>
+        </TooltipProvider>
+      </Provider>,
+    )
+  })
+  return (next: string) => act(async () => navigate(`/p/p1/profiles/${next}`))
+}
+
+const ada = create(GetResponseSchema, {
+  profile: { id: 'd5kq0prof', externalId: 'user_42', properties: { name: 'Ada' } },
+})
+const feed = (kind: string) => create(GetActivityFeedResponseSchema, { events: [{ eventId: 'e1', kind }] })
+
+const tabs = () => screen.queryAllByRole('link').map(a => a.textContent)
+const placeholder = () => screen.queryByRole('status', { name: 'Loading profile' })
+
+let lookup: ReturnType<typeof hold<GetResponse>>
+let events: ReturnType<typeof hold<GetActivityFeedResponse>>
+
+beforeEach(() => {
+  // Both lookups, so no test depends on which one the page asks first.
+  lookup = hold(rpc.get, rpc.getByExternalId)
+  events = hold(rpc.getActivityFeed)
+  hold(rpc.getProfileSessions)
+  rpc.getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema, {}))
+})
+
+describe('a person page while the person is looked up', () => {
+  it.each([
+    ['/events', rpc.getActivityFeed],
+    ['/sessions', rpc.getProfileSessions],
+  ])('loads %s under its tabs', async (tab, request) => {
+    await visit(`user_42${tab}`)
+
+    await waitFor(() => expect(request.mock.calls.map(([req]) => req.distinctId)).toEqual(['user_42']))
+    expect(tabs()).toEqual(['Overview', 'Events', 'Sessions', 'Properties'])
+    expect(placeholder()).toBeTruthy()
+  })
+
+  it('fills the header in without restarting the tab', async () => {
+    await visit('user_42/events')
+    await waitFor(() => expect(rpc.getActivityFeed).toHaveBeenCalledOnce())
+
+    await lookup.give(ada)
+
+    expect(await screen.findByText('Ada')).toBeTruthy()
+    expect(placeholder()).toBeNull()
+    expect(rpc.getActivityFeed).toHaveBeenCalledOnce()
+  })
+
+  it("shows none of one person's events under the next", async () => {
+    const goTo = await visit('user_42/events')
+    await waitFor(() => expect(rpc.getActivityFeed).toHaveBeenCalledOnce())
+    await events.give(feed('first_visit'))
+    expect(await screen.findByText('first_visit')).toBeTruthy()
+
+    events = hold(rpc.getActivityFeed)
+    await goTo('user_43/events')
+
+    await waitFor(() => expect(rpc.getActivityFeed).toHaveBeenCalledOnce())
+    expect(screen.queryByText('first_visit')).toBeNull()
+  })
+
+  it('replaces the tabs when nobody has that id', async () => {
+    await visit('nobody/events')
+    await waitFor(() => expect(tabs()).toHaveLength(4))
+
+    await lookup.fail(new ConnectError('profile not found', Code.NotFound))
+
+    expect(await screen.findByText('No profile found')).toBeTruthy()
+    expect(tabs()).toEqual([])
+  })
+
+  it('replaces the tabs with the error screen when the lookup fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await visit('user_42/events')
+    await waitFor(() => expect(tabs()).toHaveLength(4))
+
+    await lookup.fail(new ConnectError('down', Code.Unavailable))
+
+    expect(await screen.findByText('Something went wrong on this page')).toBeTruthy()
+    expect(tabs()).toEqual([])
+  })
+})

@@ -1,7 +1,9 @@
 import { useAtomValue, useSetAtom } from 'jotai'
+import { unwrap } from 'jotai/utils'
 import { Bot, Copy, UserX } from 'lucide-react'
 import { lazy, type ReactNode, Suspense } from 'react'
 import { Redirect, useLocation } from 'wouter'
+import type { Profile } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { LocationLabel } from '@/components/country-flag'
 import HoverSwap from '@/components/hover-swap'
 import Page from '@/components/layout/page'
@@ -115,6 +117,8 @@ const IdChip = ({ label, value, children }: { label?: string; value: string; chi
   </span>
 )
 
+const AvatarPlaceholder = () => <div className="size-10 shrink-0 rounded-md bg-foreground/10" />
+
 const HeaderAvatar = ({
   identity,
   bot,
@@ -125,7 +129,7 @@ const HeaderAvatar = ({
   children?: ReactNode
 }) => (
   <div className="relative shrink-0">
-    <Suspense fallback={<div className="size-10 rounded-md bg-muted" />}>
+    <Suspense fallback={<AvatarPlaceholder />}>
       <ProfileAvatar identity={identity} bot={bot} className="size-10 rounded-md" />
     </Suspense>
     {children && <span className="absolute -bottom-0.5 -right-0.5">{children}</span>}
@@ -210,15 +214,12 @@ const EmptyShell = ({ title, id, message }: { title: string; id: string; message
   </Page>
 )
 
-const PersonShell = ({ profileId, base, children }: { profileId: string; base: string; children: ReactNode }) => {
-  const profile = useAtomValue(profileFamilyAtom(profileId))
-  if (!profile) return <EmptyShell title="Profile" id={profileId} message="No profile found" />
-
+const PersonHeader = ({ profile }: { profile: Profile }) => {
   const identity = resolveIdentity(profile)
   const firstSeen = tsToDate(profile.activity?.firstSeen)
   const lastSeen = tsToDate(profile.activity?.lastSeen)
 
-  const header = (
+  return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div className="flex min-w-0 grow basis-[15rem] items-start gap-3">
@@ -248,9 +249,55 @@ const PersonShell = ({ profileId, base, children }: { profileId: string; base: s
       <ActivityMeta activity={{ ...profile.activity, firstSeen, lastSeen }} created={tsToDate(profile.createTime)} />
     </div>
   )
+}
+
+// A grey block centred in a line as tall as the text it stands for.
+const TextPlaceholder = ({ line = 'h-4', block }: { line?: string; block: string }) => (
+  <div className={cn('flex items-center', line)}>
+    <div className={cn('rounded-sm bg-foreground/10', block)} />
+  </div>
+)
+
+// Sized and wrapped like a typical PersonHeader, so the tabs don't move when the person lands.
+const PersonHeaderPlaceholder = () => (
+  <div role="status" aria-label="Loading profile" className="space-y-3">
+    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+      <div className="flex min-w-0 grow basis-[15rem] items-start gap-3">
+        <AvatarPlaceholder />
+        <div className="min-w-0 space-y-1">
+          <TextPlaceholder line="h-7" block="h-5 w-40" />
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            <TextPlaceholder block="h-3 w-28" />
+            <TextPlaceholder block="h-3 w-40" />
+          </div>
+        </div>
+      </div>
+      <div className="flex shrink-0 gap-8">
+        {['events', 'sessions', 'pageviews'].map(stat => (
+          <div key={stat} className="flex flex-col items-end">
+            <TextPlaceholder line="h-8" block="h-6 w-12" />
+            <TextPlaceholder block="h-3 w-16" />
+          </div>
+        ))}
+      </div>
+    </div>
+    <div className="flex flex-wrap gap-x-5 gap-y-1">
+      <TextPlaceholder block="h-3 w-32" />
+      <TextPlaceholder block="h-3 w-36" />
+      <TextPlaceholder block="h-3 w-36" />
+      <TextPlaceholder block="h-3 w-28" />
+      <TextPlaceholder block="h-3 w-20" />
+    </div>
+  </div>
+)
+
+const PersonShell = ({ profileId, base, children }: { profileId: string; base: string; children: ReactNode }) => {
+  // Unwrapped, not suspended on: the tabs load by the id alone, and suspending here would hold them back.
+  const profile = useAtomValue(unwrap(profileFamilyAtom(profileId)))
+  if (profile === null) return <EmptyShell title="Profile" id={profileId} message="No profile found" />
 
   return (
-    <Page header={header} title={identity.name}>
+    <Page header={profile ? <PersonHeader profile={profile} /> : <PersonHeaderPlaceholder />} title="Profile">
       <ShellTabs tabs={TABS} base={base} />
       {children}
     </Page>
@@ -381,8 +428,9 @@ const ProfileShell = ({ children }: { children: ReactNode }) => {
 
   if (!projectsLoaded) return <LoadingSpinner />
   if (!isCookielessId(profileId) && !isCrawlerId(profileId)) {
+    // Keyed, or a tab keeps the last person's rows while the next one's load.
     return (
-      <PersonShell profileId={profileId} base={base}>
+      <PersonShell key={profileId} profileId={profileId} base={base}>
         {children}
       </PersonShell>
     )
