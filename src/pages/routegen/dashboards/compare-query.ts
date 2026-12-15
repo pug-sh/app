@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import { ComparePeriod } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { type QueryRequest, QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { Granularity, type QueryRequest, QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { civilToInstant, type ZonedCivil, zonedCivil } from '@/lib/timezone'
@@ -13,6 +13,13 @@ const CALENDAR_UNITS = ['day', 'week', 'month', 'year'] as const
 
 type CalendarUnit = (typeof CALENDAR_UNITS)[number]
 type PriorUnit = CalendarUnit | 'duration'
+
+// What a comparison runs against: the previous period, the same window a fixed offset back, or nothing.
+export const COMPARE_TO = ['prior', '1w', '4w', '1m', '1y', 'off'] as const
+
+// 52w is never picked: a weekly line draws it for 1y (see lineCompareTo).
+export type CompareTo = (typeof COMPARE_TO)[number] | '52w'
+export type CompareOffset = Exclude<CompareTo, 'prior' | 'off'>
 
 // The window actually sent beside the one the user picked, read in the project's reporting zone.
 export interface CompareWindow {
@@ -50,7 +57,8 @@ const shiftCalendar = (d: Date, unit: CalendarUnit, steps: number, timeZone: str
   cal.setUTCDate(cal.getUTCDate() + days * steps)
   if (months) {
     cal.setUTCMonth(cal.getUTCMonth() + months * steps)
-    // Month and year overflow forward out of a shorter target (Mar 31 → Feb 31 → Mar 3).
+    // Month and year overflow forward out of a shorter target: Mar 31 back a month is Feb 31, which Date
+    // reads as Mar 3.
     if (cal.getUTCDate() !== c.day) cal.setUTCDate(0)
   }
   const shifted = { ...c, year: cal.getUTCFullYear(), month: cal.getUTCMonth() + 1, day: cal.getUTCDate() }
@@ -69,7 +77,7 @@ const priorUnit = ({ selected, timeZone }: CompareWindow): PriorUnit => {
 }
 
 // The same elapsed slice of the previous period: a 09:00 "Today" compares against yesterday
-// 00:00–09:00. The unit comes off `selected`, since flooring can park a rolling start on a boundary.
+// 00:00 to 09:00. The unit comes off `selected`, since flooring can park a rolling start on a boundary.
 export const priorPeriodRange = (compareWindow: CompareWindow): TimeRange => {
   const { queried, timeZone } = compareWindow
   const unit = priorUnit(compareWindow)
@@ -85,20 +93,72 @@ export const priorPeriodRange = (compareWindow: CompareWindow): TimeRange => {
   return { from: new Date(queried.from.getTime() - durationMs), to: new Date(queried.from) }
 }
 
+// `days` is the most days the offset spans: a month back from Apr 1 is 31.
+const OFFSETS: Record<CompareOffset, { unit: CalendarUnit; steps: number; days: number; text: string }> = {
+  '1w': { unit: 'week', steps: 1, days: 7, text: '1 week' },
+  '4w': { unit: 'week', steps: 4, days: 28, text: '4 weeks' },
+  '1m': { unit: 'month', steps: 1, days: 31, text: '1 month' },
+  '1y': { unit: 'year', steps: 1, days: 366, text: '1 year' },
+  '52w': { unit: 'week', steps: 52, days: 364, text: '52 weeks' },
+}
+
+export const compareOffsetText = (offset: CompareOffset) => OFFSETS[offset].text
+
+// The most days a bucket spans, so 4 weeks is shorter than a month. Total over Granularity, so a new size
+// has to say how long it is.
+const BUCKET_DAYS = {
+  [Granularity.UNSPECIFIED]: 0,
+  [Granularity.MINUTE]: 0,
+  [Granularity.HOUR]: 0,
+  [Granularity.DAY]: 1,
+  [Granularity.WEEK]: 7,
+  [Granularity.MONTH]: 31,
+} as const satisfies Record<Granularity, number>
+
+// A dashed line pairs its points with the chart's by position. An offset shorter than a bucket starts
+// its window inside the bucket before, so each point would show the bucket before, not the offset: a
+// month back under "1 week ago" on monthly buckets. The previous period names no offset, so it draws.
+export const drawsByBucket = (compareTo: Exclude<CompareTo, 'off'>, granularity: Granularity) =>
+  compareTo === 'prior' || OFFSETS[compareTo].days >= BUCKET_DAYS[granularity]
+
+// A month or a year back from a Sunday is rarely a Sunday, so a weekly line's first point would hold part
+// of a week. It goes back the nearest whole weeks instead.
+export const lineCompareTo = (compareTo: CompareTo, granularity: Granularity) => {
+  if (granularity !== Granularity.WEEK) return compareTo
+  if (compareTo === '1m') return '4w'
+  if (compareTo === '1y') return '52w'
+  return compareTo
+}
+
+// An offset moves the start back in the reporting zone's calendar and keeps the current window's
+// length. Moving the end by a month as well would empty a month-end window: Mar 30 and Mar 31 both
+// land on Feb 28.
+export const comparisonRange = (compareWindow: CompareWindow, compareTo: Exclude<CompareTo, 'off'>): TimeRange => {
+  if (compareTo === 'prior') return priorPeriodRange(compareWindow)
+  const { queried, timeZone } = compareWindow
+  const { unit, steps } = OFFSETS[compareTo]
+  const from = shiftCalendar(queried.from, unit, -steps, timeZone)
+  return { from, to: new Date(from.getTime() + queried.to.getTime() - queried.from.getTime()) }
+}
+
+// A dashboard tile stores its setting as the proto enum, which offers only none and the previous period.
+export const compareToFromPeriod = (period: ComparePeriod | undefined): CompareTo =>
+  period === ComparePeriod.PRIOR ? 'prior' : 'off'
+
 export const buildComparisonQuery = (
   query: QueryRequest | undefined,
   compareWindow: CompareWindow,
-  compare: ComparePeriod,
+  compareTo: CompareTo,
 ): QueryRequest | undefined => {
   if (!query) return undefined
-  if (compare !== ComparePeriod.PRIOR) return undefined
+  if (compareTo === 'off') return undefined
   const { queried } = compareWindow
-  // A zero/negative-length window has no meaningful prior period.
+  // A zero or negative-length window has nothing to compare against.
   if (queried.to.getTime() <= queried.from.getTime()) return undefined
 
   return create(QueryRequestSchema, {
     ...query,
-    timeRange: create(TimeRangeSchema, toProtoTimeRange(priorPeriodRange(compareWindow))),
+    timeRange: create(TimeRangeSchema, toProtoTimeRange(comparisonRange(compareWindow, compareTo))),
   })
 }
 
@@ -121,3 +181,7 @@ export const formatComparePeriodLabel = (compareWindow: CompareWindow) => {
   if (days < 60) return `vs prior ${Math.round(days / 7)}w`
   return `vs prior ${Math.round(days / 30)}mo`
 }
+
+// Names the window comparisonRange queries, so the label can't name a period the query didn't use.
+export const formatCompareLabel = (compareWindow: CompareWindow, compareTo: Exclude<CompareTo, 'off'>) =>
+  compareTo === 'prior' ? formatComparePeriodLabel(compareWindow) : `vs ${compareOffsetText(compareTo)} ago`

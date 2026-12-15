@@ -3,11 +3,7 @@ import { useAtomValue } from 'jotai'
 import { useMemo } from 'react'
 import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
-import {
-  ComparePeriod,
-  type DashboardTile,
-  type DashboardTileViewMode,
-} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import type { DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   type Granularity,
   InsightType,
@@ -27,7 +23,13 @@ import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
-import { buildComparisonQuery, formatComparePeriodLabel } from './compare-query'
+import {
+  buildComparisonQuery,
+  type CompareTo,
+  compareToFromPeriod,
+  drawsByBucket,
+  formatCompareLabel,
+} from './compare-query'
 import { InsightTileView } from './insight-tile-view'
 import type { KpiCompare } from './kpi-tile'
 import { getInitialGranularity, getProtoRange, specHasIncompleteNumericAggregation, specHasNoSubject } from './query'
@@ -59,7 +61,7 @@ export const DashboardInsightContent = ({
   timeRangeOverride,
   granularityOverride,
   queryKeyPrefix,
-  comparePrior = false,
+  compareTo,
   compact = false,
   kpiMetadata,
   lightMetrics = false,
@@ -78,9 +80,9 @@ export const DashboardInsightContent = ({
   timeRangeOverride?: TimeRange
   granularityOverride?: Granularity
   queryKeyPrefix: string
-  // Run the prior-period query and draw it dashed. Overrides any tile.compare; used by tile-less
-  // callers (the overview traffic chart) that have no ComparePeriod setting of their own.
-  comparePrior?: boolean
+  // What to compare against, drawn dashed on a chart. Overrides any tile.compare; used by the Overview,
+  // whose compare setting is the page's, not a tile's.
+  compareTo?: CompareTo
   compact?: boolean
   kpiMetadata?: string
   lightMetrics?: boolean
@@ -96,8 +98,8 @@ export const DashboardInsightContent = ({
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
   // Key the memo on the embedded range's *content* (primitive millis), not on `query`'s
   // identity. Callers rebuild `query` inline each render; keying on identity re-ran the
-  // preset resolver → new Date() every render, advancing timeRange.to → the stringified
-  // queryKey changed → useDebouncedQuery refetched in an infinite loop.
+  // preset resolver, so new Date() advanced timeRange.to on every render, the stringified
+  // queryKey changed, and useDebouncedQuery refetched in an infinite loop.
   const embeddedRange = query ? getProtoRange(query.timeRange) : undefined
   const embeddedFromMs = embeddedRange?.from.getTime()
   const embeddedToMs = embeddedRange?.to.getTime()
@@ -145,7 +147,7 @@ export const DashboardInsightContent = ({
     projectId,
     query: effectiveQuery,
   })
-  const { data, error, retry } = useDebouncedQuery(
+  const { data, dataKey, error, retry } = useDebouncedQuery(
     queryKey,
     async signal => {
       if (!effectiveQuery) throw new Error('Missing tile query')
@@ -154,7 +156,7 @@ export const DashboardInsightContent = ({
     { enabled: !!effectiveQuery && !!headers && queryReady(effectiveQuery), debounceMs: 0 },
   )
 
-  const compareSetting = comparePrior ? ComparePeriod.PRIOR : (tile?.compare ?? ComparePeriod.UNSPECIFIED)
+  const compareSetting = compareTo ?? compareToFromPeriod(tile?.compare)
   const comparisonQuery = useMemo(
     () => buildComparisonQuery(effectiveQuery, compareWindow, compareSetting),
     [effectiveQuery, compareWindow, compareSetting],
@@ -164,7 +166,11 @@ export const DashboardInsightContent = ({
     projectId,
     query: comparisonQuery,
   })
-  const { data: comparisonData, error: comparisonError } = useDebouncedQuery(
+  const {
+    data: comparisonData,
+    dataKey: comparisonDataKey,
+    error: comparisonError,
+  } = useDebouncedQuery(
     comparisonQueryKey,
     async signal => {
       if (!comparisonQuery) throw new Error('Missing comparison query')
@@ -176,16 +182,35 @@ export const DashboardInsightContent = ({
   // Gated on the query rather than the view mode, so both readers (the KPI delta and the dashed
   // chart series) get it, and neither can be handed a window that wasn't queried.
   const compare = useMemo<KpiCompare | undefined>(() => {
-    if (!comparisonQuery) return undefined
-    const compareLabel = formatComparePeriodLabel(compareWindow)
+    if (compareSetting === 'off' || !comparisonQuery) return undefined
+    const compareLabel = formatCompareLabel(compareWindow, compareSetting)
     if (comparisonError) return { error: true, label: compareLabel }
     // Until both windows land: a comparison alone has no delta, and its fallback row is a different height.
-    if (!comparisonData || !(data || error)) return { pending: true, label: compareLabel }
+    // Each hook keeps its last answer when the window changes, so an answer counts only under its own key:
+    // a new range's comparison can land first, beside the old range's total.
+    const currentAnswered = (data !== undefined && dataKey === queryKey) || error !== null
+    if (!comparisonData || comparisonDataKey !== comparisonQueryKey || !currentAnswered) {
+      return { pending: true, label: compareLabel }
+    }
     const { result, granularity, fillRange } = comparisonData
     if (result.case === 'trends')
       return { series: [...result.value.series], label: compareLabel, granularity, fillRange }
     return undefined
-  }, [comparisonQuery, comparisonError, comparisonData, data, error, compareWindow])
+  }, [
+    comparisonQuery,
+    comparisonError,
+    comparisonData,
+    comparisonDataKey,
+    comparisonQueryKey,
+    data,
+    dataKey,
+    queryKey,
+    error,
+    compareWindow,
+    compareSetting,
+  ])
+
+  const drawnGranularity = data?.granularity ?? effectiveGranularity
 
   return (
     <InsightTileView
@@ -193,12 +218,12 @@ export const DashboardInsightContent = ({
       viewMode={viewMode}
       spec={effectiveQuery?.spec}
       result={data?.result ?? { case: undefined, value: undefined }}
-      granularity={data?.granularity ?? effectiveGranularity}
+      granularity={drawnGranularity}
       fillRange={data?.fillRange}
       error={error}
       onRetry={retry}
       compare={compare}
-      comparePrior={comparePrior}
+      comparePrior={compareTo !== undefined && compareTo !== 'off' && drawsByBucket(compareTo, drawnGranularity)}
       compact={compact}
       kpiMetadata={kpiMetadata}
       lightMetrics={lightMetrics}

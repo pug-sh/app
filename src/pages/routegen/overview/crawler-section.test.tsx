@@ -129,6 +129,7 @@ const renderSection = ({ hasRequests = true, reportsStatusCodes = true, nav = 'p
       navName={nav ?? undefined}
       globalTimeRange={RANGE}
       globalGranularity={Granularity.HOUR}
+      compareTo="prior"
     />,
   )
 

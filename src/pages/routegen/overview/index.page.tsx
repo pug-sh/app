@@ -1,5 +1,5 @@
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { Clock, LayoutDashboard } from 'lucide-react'
+import { Clock, HistoryIcon, LayoutDashboard } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readTimeGranularityQueryParams, writeTimeGranularityQueryParams } from '@/hooks/use-filter-query-params'
 import { clampGranularity, clampRange, granularityDisabledReason, resolveTileGranularity } from '@/lib/granularity'
+import type { CompareTo } from '../dashboards/compare-query'
 import { GRANULARITIES } from '../insights/constants'
 import AnalyticsMode from './analytics-mode'
 import {
@@ -22,7 +23,14 @@ import {
 } from './overview.atoms'
 import SetupMode from './setup-mode'
 import TrafficAnalyticsMode from './traffic-analytics-mode'
-import { type OverviewMode, readTrafficStat, resolveOverviewDefaultRange, writeTrafficStatParam } from './url-state'
+import {
+  type OverviewMode,
+  readCompareTo,
+  readTrafficStat,
+  resolveOverviewDefaultRange,
+  writeCompareParam,
+  writeTrafficStatParam,
+} from './url-state'
 
 const GLOBAL_GRANULARITIES = [{ label: 'Auto', value: Granularity.UNSPECIFIED }, ...GRANULARITIES] as const
 
@@ -30,6 +38,15 @@ const MODE_OPTIONS = [
   { label: 'Traffic analytics', value: 'traffic' },
   { label: 'Product analytics', value: 'product' },
 ] as const satisfies readonly { label: string; value: OverviewMode }[]
+
+const COMPARE_OPTIONS = [
+  { label: 'Previous period', value: 'prior' },
+  { label: '1 week ago', value: '1w' },
+  { label: '4 weeks ago', value: '4w' },
+  { label: '1 month ago', value: '1m' },
+  { label: '1 year ago', value: '1y' },
+  { label: 'Off', value: 'off' },
+] as const satisfies readonly { label: string; value: CompareTo }[]
 
 const Overview = () => {
   const project = useAtomValue(activeProjectAtom)
@@ -40,6 +57,8 @@ const Overview = () => {
   const initialOverrides = useMemo(() => readTimeGranularityQueryParams(), [])
   const [mode, setMode] = useAtom(overviewModeAtom)
   const [trafficStat, setTrafficStat] = useState(() => readTrafficStat())
+  // One setting for every dashed line and delta on the page, in both modes.
+  const [compareTo, setCompareTo] = useState(() => readCompareTo())
   // Both modes land on the last 24 hours when no window is pinned. An untouched default stays out of
   // the URL (see rangeIsDefault below), so a reload and a mode toggle restore the same window instead
   // of dropping product to its tiles' own longer ranges only after a reload.
@@ -70,6 +89,10 @@ const Overview = () => {
   useEffect(() => {
     writeTrafficStatParam(mode, trafficStat)
   }, [mode, trafficStat])
+
+  useEffect(() => {
+    writeCompareParam(compareTo)
+  }, [compareTo])
 
   // Both modes default to the last 24 hours, so a toggle just carries the current window over. The
   // one exception: entering traffic with the range explicitly unset re-pins the default, so the picker
@@ -108,9 +131,14 @@ const Overview = () => {
         onSelectStat={setTrafficStat}
         globalTimeRange={globalTimeRange}
         globalGranularity={tileGranularityOverride}
+        compareTo={compareTo}
       />
     ) : (
-      <AnalyticsMode globalTimeRange={globalTimeRange} globalGranularity={tileGranularityOverride} />
+      <AnalyticsMode
+        globalTimeRange={globalTimeRange}
+        globalGranularity={tileGranularityOverride}
+        compareTo={compareTo}
+      />
     )
 
   const pageActions = hasEvents ? (
@@ -130,13 +158,20 @@ const Overview = () => {
         onChange={setGlobalGranularity}
         isOptionDisabled={v => granularityDisabledReason(v, globalTimeRange)}
       />
+      <OptionChip
+        label="compare"
+        icon={HistoryIcon}
+        options={COMPARE_OPTIONS}
+        value={compareTo}
+        onChange={setCompareTo}
+      />
       <ProjectLink href="/dashboards" className="ml-1 text-xs text-link hover:underline underline-offset-4">
         Build your own →
       </ProjectLink>
     </div>
   ) : null
 
-  // Null schema is the only "not answered yet" signal — don't reintroduce an in-flight flag, which
+  // Null schema is the only "not answered yet" signal. Don't reintroduce an in-flight flag, which
   // reads false on the first commit and flashes the setup screen over a project that has events.
   return (
     <Page title="Overview" description="A starter view auto-built from your events" actions={pageActions}>

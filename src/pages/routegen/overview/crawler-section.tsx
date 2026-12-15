@@ -10,6 +10,7 @@ import { compactNumber } from '@/lib/format'
 import { autoGranularity } from '@/lib/granularity'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
+import type { CompareTo } from '../dashboards/compare-query'
 import { isOthersBreakdown, OTHERS_LABEL } from '../insights/helpers'
 import {
   buildAiVisitsBreakdownQuery,
@@ -62,11 +63,13 @@ const PurposeTile = ({
   filters,
   range,
   granularity,
+  compareTo,
 }: Period & {
   purpose: CrawlerPurpose
   selected: boolean
   onSelect: (id: TileId) => void
   filters: readonly ActiveFilter[]
+  compareTo: CompareTo
 }) => {
   const scalarQuery = useMemo(
     () => buildCrawlerPurposeQuery(purpose, InsightType.SEGMENTATION, filters),
@@ -85,6 +88,7 @@ const PurposeTile = ({
       range={range}
       granularity={granularity}
       queryKeyPrefix={`overview-crawlers-stat-${purpose}`}
+      compareTo={compareTo}
     />
   )
 }
@@ -96,7 +100,8 @@ const AiVisitsTile = ({
   onSelect,
   range,
   granularity,
-}: Period & { navName: string; selected: boolean; onSelect: (id: TileId) => void }) => {
+  compareTo,
+}: Period & { navName: string; selected: boolean; onSelect: (id: TileId) => void; compareTo: CompareTo }) => {
   const scalarQuery = useMemo(() => buildAiVisitsQuery(navName, InsightType.SEGMENTATION), [navName])
   const trendQuery = useMemo(() => buildAiVisitsQuery(navName, InsightType.TRENDS), [navName])
   return (
@@ -111,6 +116,7 @@ const AiVisitsTile = ({
       range={range}
       granularity={granularity}
       queryKeyPrefix="overview-crawlers-stat-ai-visits"
+      compareTo={compareTo}
     />
   )
 }
@@ -271,7 +277,8 @@ export const CrawlerSection = ({
   navName,
   globalTimeRange,
   globalGranularity,
-}: GlobalOverrides & { hasRequests: boolean; reportsStatusCodes: boolean; navName?: string }) => {
+  compareTo,
+}: GlobalOverrides & { hasRequests: boolean; reportsStatusCodes: boolean; navName?: string; compareTo: CompareTo }) => {
   const range = useMemo(() => globalTimeRange ?? resolveOverviewDefaultRange(), [globalTimeRange])
   const granularity = globalGranularity ?? autoGranularity(range)
 
@@ -315,16 +322,26 @@ export const CrawlerSection = ({
                 selected={!visitsNav && purpose === chartPurpose}
                 onSelect={setSelected}
                 filters={filters}
+                compareTo={compareTo}
                 {...period}
               />
             ))}
-            {navName && <AiVisitsTile navName={navName} selected={!!visitsNav} onSelect={setSelected} {...period} />}
+            {navName && (
+              <AiVisitsTile
+                navName={navName}
+                selected={!!visitsNav}
+                onSelect={setSelected}
+                compareTo={compareTo}
+                {...period}
+              />
+            )}
           </div>
           <TrafficChartTile
             statLabel={visitsNav ? AI_VISITS_LABEL : purposeLabel(chartPurpose)}
             navName={visitsNav || CRAWLER_REQUEST_EVENT}
             query={chartQuery}
             queryKeyPrefix={`overview-crawlers-chart-${visitsNav ? AI_VISITS : chartPurpose}`}
+            compareTo={compareTo}
             {...period}
           />
           <CrawlerTable filters={filters} reportsStatusCodes={reportsStatusCodes} onAddFilter={addFilter} {...period} />

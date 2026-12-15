@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { type Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import type { CompareTo } from '../dashboards/compare-query'
 import { StatTile } from './stat-tile'
 import {
   buildTrafficStatQuery,
@@ -19,6 +20,7 @@ export const TrafficStatTile = ({
   range,
   granularity,
   filters,
+  compareTo,
 }: {
   statId: TrafficStatId
   nav: NavEvent
@@ -27,6 +29,7 @@ export const TrafficStatTile = ({
   range: TimeRange
   granularity: Granularity
   filters: readonly ActiveFilter[]
+  compareTo: CompareTo
 }) => {
   const stat = getTrafficStat(statId)
   const scalarQuery = useMemo(
@@ -50,6 +53,7 @@ export const TrafficStatTile = ({
       range={range}
       granularity={granularity}
       queryKeyPrefix={`overview-traffic-stat-${statId}`}
+      compareTo={compareTo}
     />
   )
 }
