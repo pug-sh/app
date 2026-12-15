@@ -59,6 +59,7 @@ export const useDashboardEditor = ({
   const [autoFocusName, setAutoFocusName] = useState(false)
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null)
   const [railCollapsed, setRailCollapsed] = useState(false)
+  const [dataTabRequests, setDataTabRequests] = useState(0)
   const [highlightTileId, setHighlightTileId] = useState<string | null>(null)
   const draftAtom = useMemo(() => draftAtomFamily(dashboardId ?? '__no-dashboard__'), [dashboardId])
   const [storedDraft, setStoredDraft] = useAtom(draftAtom)
@@ -206,6 +207,7 @@ export const useDashboardEditor = ({
       )
       setSelectedTileId(incomplete.id)
       setRailCollapsed(false)
+      setDataTabRequests(count => count + 1)
       return
     }
     setSaving(true)
@@ -400,6 +402,7 @@ export const useDashboardEditor = ({
     selectedTile,
     railCollapsed,
     setRailCollapsed,
+    dataTabRequests,
     highlightTileId,
     storedDraft,
     effectiveDashboard,
