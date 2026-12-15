@@ -23,7 +23,9 @@ import { Button } from '@/components/ui/button'
 import { PopoverContent, PopoverTitle } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import { TooltipContent } from '@/components/ui/tooltip'
+import { compiledThemeAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
+import { composite, contrast } from '@/lib/color/contrast'
 import { nextZoneBucket } from '@/lib/timezone'
 import { cn } from '@/lib/utils'
 import { bucketNotes } from './annotation-buckets'
@@ -34,6 +36,8 @@ import { useBucketLabel } from './date-labels'
 const RAIL_HEIGHT = 14
 // The longest note the server takes, in characters.
 const MAX_NOTE_LENGTH = 500
+const BLACK = { l: 0, c: 0, h: 0, alpha: 1 }
+const WHITE = { l: 1, c: 0, h: 0, alpha: 1 }
 
 type FormatTime = (d: Date) => string
 
@@ -265,6 +269,10 @@ function cellBounds(bucketStarts: Date[], xScale: (d: Date) => number, width: nu
 
 function Marker({ notes, left }: { notes: Annotation[]; left: number }) {
   const burstsOnly = notes.every(n => n.origin === Origin.BURST)
+  // A theme sets the warning fill but no ink for it, so the count takes the one that reads better: black on Pug's.
+  const { warning, background } = useAtomValue(compiledThemeAtom).tokens
+  const fill = composite(warning, background)
+  const inkOnWarning = contrast(BLACK, fill) >= contrast(WHITE, fill) ? 'text-black' : 'text-white'
   return (
     <span
       data-testid="annotation-marker"
@@ -272,8 +280,7 @@ function Marker({ notes, left }: { notes: Annotation[]; left: number }) {
       className={cn(
         'pointer-events-none absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full ring-2 ring-background',
         notes.length > 1 ? 'h-3.5 min-w-3.5 px-1 text-xs leading-none font-medium tabular-nums' : 'size-2.5',
-        // The theme has no ink for this yellow. Black reads on it in both modes.
-        burstsOnly ? 'bg-warning text-black' : 'bg-foreground text-background',
+        burstsOnly ? `bg-warning ${inkOnWarning}` : 'bg-foreground text-background',
       )}
       style={{ left }}
     >

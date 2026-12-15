@@ -15,6 +15,7 @@ import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { installedThemesAtom, themeSelectionAtom } from '@/data/theme.atoms'
 import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { AnnotationsProvider } from './annotations-context'
@@ -111,7 +112,7 @@ const renderChart = (
     )
   }
   const result = render(tree(data))
-  return { ...result, redraw: (points: ChartPoint[]) => result.rerender(tree(points)) }
+  return { ...result, store, redraw: (points: ChartPoint[]) => result.rerender(tree(points)) }
 }
 
 // Buckets starting on each of the given days, a value apiece.
@@ -126,6 +127,7 @@ const noteRow = (text: string) => {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  localStorage.clear()
 })
 
 describe('AnnotationLayer', () => {
@@ -161,6 +163,26 @@ describe('AnnotationLayer', () => {
     expect([people.textContent, bursts.textContent]).toEqual(['2', '2'])
     expect([...people.classList]).toEqual(expect.arrayContaining(['text-xs', 'bg-foreground', 'text-background']))
     expect([...bursts.classList]).toEqual(expect.arrayContaining(['text-xs', 'bg-warning', 'text-black']))
+  })
+
+  // The theme sets this fill but no ink for it, so a theme can make it dark, or let the page show through.
+  it.each([
+    ['white on a dark fill', 'oklch(0.1 0 0)', 'text-white'],
+    ['black on a dark fill that lets a light page through', 'oklch(0.1 0 0 / 0.1)', 'text-black'],
+  ])("writes a burst's count in %s", async (_, warning, ink) => {
+    const { store } = renderChart(OrgRole.VIEWER, [
+      burstNote('First burst', '2026-05-03T09:00:00Z'),
+      burstNote('Second burst', '2026-05-03T10:00:00Z'),
+    ])
+    const marker = await screen.findByTestId('annotation-marker')
+    const text = JSON.stringify({ version: 1, name: 'Dusk', variants: { light: { colors: { warning } } } })
+
+    act(() => {
+      store.set(installedThemesAtom, [{ id: 'installed-dusk', text, hash: 'dusk', installedAt: 0, source: 'file' }])
+      store.set(themeSelectionAtom, { light: 'installed-dusk', dark: 'pug' })
+    })
+
+    expect([...marker.classList]).toContain(ink)
   })
 
   it("lists a bucket's notes to a viewer with no way to change them", async () => {
