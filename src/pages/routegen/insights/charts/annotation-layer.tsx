@@ -271,8 +271,9 @@ function Marker({ notes, left }: { notes: Annotation[]; left: number }) {
       aria-hidden
       className={cn(
         'pointer-events-none absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full ring-2 ring-background',
-        notes.length > 1 ? 'h-3 min-w-3 px-1 text-[9px] leading-none font-medium tabular-nums' : 'size-2.5',
-        burstsOnly ? 'bg-warning text-background' : 'bg-foreground text-background',
+        notes.length > 1 ? 'h-3.5 min-w-3.5 px-1 text-xs leading-none font-medium tabular-nums' : 'size-2.5',
+        // The theme has no ink for this yellow. Black reads on it in both modes.
+        burstsOnly ? 'bg-warning text-black' : 'bg-foreground text-background',
       )}
       style={{ left }}
     >

@@ -147,6 +147,22 @@ describe('AnnotationLayer', () => {
     expect(await screen.findAllByTestId('annotation-marker')).toHaveLength(2)
   })
 
+  // A count is text, so it is never smaller than the app's 12px. Black reads on a burst's yellow in both modes; the
+  // page's own colour, which the other markers use, is near-white in light.
+  it("writes a marker's count in 12px, and in black on a burst's yellow", async () => {
+    renderChart(OrgRole.VIEWER, [
+      personNote('Launch', '2026-05-01T09:00:00Z'),
+      personNote('Price change', '2026-05-01T10:00:00Z'),
+      burstNote('First burst', '2026-05-03T09:00:00Z'),
+      burstNote('Second burst', '2026-05-03T10:00:00Z'),
+    ])
+
+    const [people, bursts] = await screen.findAllByTestId('annotation-marker')
+    expect([people.textContent, bursts.textContent]).toEqual(['2', '2'])
+    expect([...people.classList]).toEqual(expect.arrayContaining(['text-xs', 'bg-foreground', 'text-background']))
+    expect([...bursts.classList]).toEqual(expect.arrayContaining(['text-xs', 'bg-warning', 'text-black']))
+  })
+
   it("lists a bucket's notes to a viewer with no way to change them", async () => {
     renderChart(OrgRole.VIEWER, [
       personNote('Launch', '2026-05-02T09:00:00Z'),
