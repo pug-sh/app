@@ -1,42 +1,36 @@
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
-import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
-import { useAtomValue } from 'jotai'
-import { Plus } from 'lucide-react'
-import {
-  type CSSProperties,
-  memo,
-  type ReactNode,
-  type SyntheticEvent,
-  use,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { atom, useAtomValue } from 'jotai'
+import { Pencil, Plus, StickyNote, StickyNotePlus, Trash2 } from 'lucide-react'
+import { memo, type SyntheticEvent, use, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { useChartHover, useChartPortalContainer, useChartStable } from '@/components/charts/chart-context'
+import {
+  type ChartStableContextValue,
+  useChartHover,
+  useChartPortalContainer,
+  useChartStable,
+} from '@/components/charts/chart-context'
+import { isChartInteractionPhase } from '@/components/charts/chart-phase'
 import { Button } from '@/components/ui/button'
 import { PopoverContent } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
-import { TooltipContent } from '@/components/ui/tooltip'
-import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { cn } from '@/lib/utils'
-import { bucketNotes } from './annotation-buckets'
+import { useBucketNotes } from './annotation-buckets'
+import { linkedSite, NoteBody } from './annotation-note'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
-import { useBucketLabel } from './date-labels'
+import { COMPARE_KEY, edgeBucketHover, PAD_ROW_KEY } from './common'
+import { type DateLabelFormatters, useDateLabels } from './date-labels'
+import { siteIconAtom } from './site-icon'
 
-// The height of the rail of hit cells along the top of the plot, in px.
-const RAIL_HEIGHT = 14
+// A marker's height, and its width while it holds one icon, in px.
+const MARKER_SIZE = 24
 // The longest note the server takes, in characters.
 const MAX_NOTE_LENGTH = 500
 
-type FormatTime = (d: Date) => string
-
 const stop = (e: SyntheticEvent) => e.stopPropagation()
 
-// React bubbles a portal's events up the component tree, so a pointer on the rail or in a popup
+// React bubbles a portal's events up the component tree, so a pointer on a marker or in the popover
 // would otherwise reach the chart's own handlers: moving its crosshair, or starting a drag
 // selection.
 const ISOLATED = {
@@ -48,13 +42,13 @@ const ISOLATED = {
   onTouchEnd: stop,
 }
 
-// Draws the notes of the nearest AnnotationsProvider on a time-series chart: a marker on each
-// bucket that holds notes, a hover card, and on click a popover listing them. Renders nothing
-// without a provider.
-export const AnnotationLayer = memo(function AnnotationLayer({ bucketStarts }: { bucketStarts: Date[] }) {
+// Draws the notes of the nearest AnnotationsProvider on a time-series chart: a marker on the line at each
+// bucket that holds notes and, for a member, one at the hovered bucket that adds a note. Clicking either
+// opens a popover. Renders nothing without a provider.
+export const AnnotationLayer = memo(function AnnotationLayer() {
   const annotations = use(ChartAnnotationsContext)
-  if (!annotations || bucketStarts.length === 0) return null
-  return <Rail annotations={annotations} bucketStarts={bucketStarts} />
+  const labels = useDateLabels()
+  return annotations && labels ? <Markers annotations={annotations} labels={labels} /> : null
 })
 
 // The chart shell draws a child flagged this way after its interaction overlay and outside its
@@ -62,224 +56,180 @@ export const AnnotationLayer = memo(function AnnotationLayer({ bucketStarts }: {
 AnnotationLayer.displayName = 'AnnotationLayer'
 Object.assign(AnnotationLayer, { __isPostOverlay: true })
 
-function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bucketStarts: Date[] }) {
-  const { xScale, margin, innerWidth, innerHeight, containerRef } = useChartStable()
+const MARKER_CLASS =
+  'absolute flex w-max cursor-pointer items-center justify-center gap-1 rounded-full border bg-background px-1 animate-in fade-in outline-none dark:border-foreground/15 focus-visible:ring-2 focus-visible:ring-ring/50'
+// Above a marker that adds, so in a dense chart a note stays in reach as the pointer nears it.
+const NOTED_CLASS = 'z-2 hover:z-3'
+// Waits for the pointer to settle, so it doesn't flash along the line, and stays once a finger lifts.
+const ADD_CLASS =
+  'invisible z-1 text-muted-foreground delay-150 fill-mode-backwards hover:animate-none hover:text-foreground data-hovered:visible data-popup-open:visible pointer-coarse:visible print:hidden'
+
+function Markers({ annotations, labels }: { annotations: ChartAnnotations; labels: DateLabelFormatters }) {
+  const stable = useChartStable()
+  const { data, xAccessor, xScale, margin, width, containerRef, chartPhase } = stable
   const container = useChartPortalContainer(containerRef)
-  const timeZone = useAtomValue(activeProjectTimezoneAtom)
-  const formatTime = useMemo(() => timeFormatter(timeZone), [timeZone])
-  // A bucket is named as the chart's hover names it (a day as "May 2", not the midnight it starts at); a note
-  // keeps its own moment, through formatTime.
-  const bucketLabel = useBucketLabel() ?? formatTime
-  // One popover and one hover card per chart, moved between its cells, rather than one per bucket.
-  const [handles] = useState(() => ({
-    popover: PopoverPrimitive.createHandle<number>(),
-    tooltip: TooltipPrimitive.createHandle<number>(),
-  }))
-  const [popoverOpen, setPopoverOpen] = useState(false)
-  const buckets = useMemo(
-    () => bucketNotes(bucketStarts, annotations.windowEnd, annotations.notes),
-    [bucketStarts, annotations.windowEnd, annotations.notes],
-  )
-  const cells = useMemo(() => cellBounds(bucketStarts, xScale, innerWidth), [bucketStarts, xScale, innerWidth])
+  const { tooltipData } = useChartHover()
+  const buckets = useBucketNotes()
+  // One popover per chart, moved between its markers, rather than one per bucket.
+  const [popover] = useState(() => PopoverPrimitive.createHandle<number>())
 
-  if (!container || cells.length === 0) return null
+  const hoveredRow = edgeBucketHover(tooltipData, stable)?.point
+  const hovered = hoveredRow && xAccessor(hoveredRow).getTime()
+  const [lastHovered, setLastHovered] = useState(hovered)
+  if (hovered !== undefined && hovered !== lastHovered) setLastHovered(hovered)
 
-  return createPortal(
-    <>
-      {cells.map((cell, i) =>
-        buckets.has(i) ? (
-          <div
-            key={i}
-            aria-hidden
-            className="pointer-events-none absolute border-l border-dashed border-foreground/20"
-            style={{
-              left: margin.left + cell.x,
-              top: margin.top + RAIL_HEIGHT,
-              height: Math.max(0, innerHeight - RAIL_HEIGHT),
-            }}
-          />
-        ) : null,
-      )}
-      <RailStrip style={{ left: margin.left, top: margin.top, width: innerWidth, height: RAIL_HEIGHT }}>
-        {cells.map((cell, i) => {
-          const notes = buckets.get(i)
-          if (!notes && !annotations.canWrite) return null
-          const when = bucketLabel(bucketStarts[i])
-          // One element per bucket, with notes or without: the open list hangs off it, so swapping it
-          // for another when a bucket's last note goes would leave the list in the page's corner. An
-          // empty bucket has no hover card, and sits out of the tab order: a chart has a cell per
-          // bucket, and keyboard users reach notes through the cells that hold some.
-          return (
-            <TooltipPrimitive.Trigger
-              key={i}
-              handle={handles.tooltip}
-              payload={i}
-              disabled={!notes}
-              render={<PopoverPrimitive.Trigger handle={handles.popover} payload={i} />}
-              tabIndex={notes ? undefined : -1}
-              aria-label={
-                notes ? `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}, ${when}` : `Add a note, ${when}`
-              }
-              className={CELL_CLASS}
-              style={{ left: cell.left, width: cell.right - cell.left }}
-            >
-              {notes ? (
-                <Marker notes={notes} left={cell.x - cell.left} />
-              ) : (
-                <Plus
-                  aria-hidden
-                  className="pointer-events-none absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
-                  style={{ left: cell.x - cell.left }}
-                />
-              )}
-            </TooltipPrimitive.Trigger>
-          )
-        })}
-      </RailStrip>
-      <PopoverPrimitive.Root handle={handles.popover} onOpenChange={setPopoverOpen}>
-        {({ payload }) =>
-          payload === undefined ? null : (
-            <PopoverContent side="bottom" className="w-80" {...ISOLATED}>
-              <BucketPanel
-                key={payload}
-                start={bucketStarts[payload]}
-                label={bucketLabel(bucketStarts[payload])}
-                notes={buckets.get(payload) ?? []}
-                annotations={annotations}
-                formatTime={formatTime}
-              />
-            </PopoverContent>
-          )
-        }
-      </PopoverPrimitive.Root>
-      <TooltipPrimitive.Root handle={handles.tooltip} disabled={popoverOpen}>
-        {({ payload }) => {
-          const notes = payload === undefined ? undefined : buckets.get(payload)
-          if (!notes) return null
-          return (
-            // Takes no pointer, like the chart's own hover cards. It opens the moment the pointer reaches a
-            // marker and slides up over the rail, so for its first frames its arrow covers the marker, where a
-            // quick click would otherwise land. With no pointer it needs no ISOLATED either.
-            <TooltipContent side="top" className="pointer-events-none flex-col items-start gap-2">
-              {notes.map(note => (
-                <div key={note.id} className="flex flex-col gap-0.5">
-                  <NoteBody note={note} formatTime={formatTime} />
-                </div>
+  // The chart reads its hover off its own plot, so a pointer on a marker is handed to it as one on the plot.
+  const plotRef = useRef<SVGGElement>(null)
+  const hoverPlot = (clientX: number) =>
+    plotRef.current?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX }))
+  const leavePlot = () =>
+    plotRef.current?.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: container }))
+
+  if (!container || !isChartInteractionPhase(chartPhase)) return null
+
+  // `open` is the bucket the popover last opened on. It keeps its marker, notes or not, because the popover hangs
+  // off it until it has faded out.
+  const markersFor = (open: number | undefined) =>
+    data.flatMap(row => {
+      const start = xAccessor(row)
+      const ms = start.getTime()
+      const notes = buckets.get(ms)
+      const adds = annotations.canWrite && (ms === lastHovered || ms === open)
+      if (row[PAD_ROW_KEY] || !(notes || adds)) return []
+      // The line can peak closer to the chart's top than half a marker.
+      const top = Math.max(MARKER_SIZE / 2, margin.top + lineY(row, stable))
+      return [{ ms, notes, left: margin.left + xScale(start), top, when: labels.tooltip(start) }]
+    })
+
+  return (
+    <g ref={plotRef}>
+      {createPortal(
+        <PopoverPrimitive.Root handle={popover}>
+          {({ payload }) => (
+            <>
+              {markersFor(payload).map(({ ms, notes, left, top, when }) => (
+                <PopoverPrimitive.Trigger
+                  key={ms}
+                  payload={ms}
+                  // A chart has a bucket per hour or day, so the keyboard stops only at those that hold notes.
+                  tabIndex={notes ? undefined : -1}
+                  aria-label={
+                    notes ? `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}, ${when}` : `Add a note, ${when}`
+                  }
+                  className={cn(MARKER_CLASS, notes ? NOTED_CLASS : ADD_CLASS)}
+                  style={{
+                    left,
+                    top,
+                    height: MARKER_SIZE,
+                    minWidth: MARKER_SIZE,
+                    // Centred on the line, but kept inside the chart, where a tile would cut a count off.
+                    translate: `min(-50%, ${width - left}px - 100%) -50%`,
+                  }}
+                  data-hovered={ms === hovered || undefined}
+                  {...ISOLATED}
+                  onPointerMove={e => {
+                    // A press keeps its bucket: a move to the next one would take the marker from under the click.
+                    if (e.buttons !== 0 || popover.isOpen) return
+                    hoverPlot(notes ? container.getBoundingClientRect().left + left : e.clientX)
+                  }}
+                  onClick={leavePlot}
+                >
+                  <MarkerIcon notes={notes} />
+                </PopoverPrimitive.Trigger>
               ))}
-            </TooltipContent>
-          )
-        }}
-      </TooltipPrimitive.Root>
-    </>,
-    container,
-  )
-}
-
-const CELL_CLASS =
-  'group absolute inset-y-0 cursor-pointer rounded-sm outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50'
-
-// The strip the cells sit in. The pointer is the rail's while over it: the chart's own tooltip
-// hides rather than freezing at the last bucket the plot saw. The plot below keeps its pointer.
-function RailStrip({ style, children }: { style: CSSProperties; children: ReactNode }) {
-  const { setTooltipData } = useChartHover()
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the handlers only keep the chart's own pointer handling off the rail
-    <div
-      className="absolute"
-      style={style}
-      {...ISOLATED}
-      onMouseEnter={() => setTooltipData(null)}
-      onMouseMove={e => {
-        e.stopPropagation()
-        setTooltipData(null)
-      }}
-    >
-      {children}
-    </div>
-  )
-}
-
-// Each bucket's cell runs halfway to its neighbours, and to the plot's edge past the first and
-// the last. Empty while the scale can't place a bucket.
-function cellBounds(bucketStarts: Date[], xScale: (d: Date) => number, width: number) {
-  const xs = bucketStarts.map(d => xScale(d))
-  if (xs.some(x => !Number.isFinite(x))) return []
-  return xs.map((x, i) => ({
-    x,
-    left: Math.max(0, i === 0 ? 0 : (xs[i - 1] + x) / 2),
-    right: Math.min(width, i === xs.length - 1 ? width : (x + xs[i + 1]) / 2),
-  }))
-}
-
-function Marker({ notes, left }: { notes: Annotation[]; left: number }) {
-  const burstsOnly = notes.every(n => n.origin === Origin.BURST)
-  return (
-    <span
-      data-testid="annotation-marker"
-      aria-hidden
-      className={cn(
-        'pointer-events-none absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full ring-2 ring-background',
-        notes.length > 1 ? 'h-3 min-w-3 px-1 text-[9px] leading-none font-medium tabular-nums' : 'size-2.5',
-        burstsOnly ? 'bg-warning text-background' : 'bg-foreground text-background',
+              {payload === undefined ? null : (
+                <PopoverContent
+                  side="bottom"
+                  className="max-h-(--available-height) w-80 overflow-y-auto"
+                  data-pug-no-capture
+                  {...ISOLATED}
+                  // To the chart the popover is still its plot, so its hover would stay on underneath.
+                  onMouseEnter={leavePlot}
+                >
+                  <BucketPanel
+                    key={payload}
+                    start={new Date(payload)}
+                    labels={labels}
+                    notes={buckets.get(payload) ?? []}
+                    annotations={annotations}
+                    onClose={() => popover.close()}
+                  />
+                </PopoverContent>
+              )}
+            </>
+          )}
+        </PopoverPrimitive.Root>,
+        container,
       )}
-      style={{ left }}
-    >
-      {notes.length > 1 ? notes.length : null}
-    </span>
+    </g>
   )
 }
 
-// A note's text, who wrote it and when, in the project's time zone.
-function NoteBody({ note, formatTime }: { note: Annotation; formatTime: FormatTime }) {
-  const burst = note.origin === Origin.BURST
-  const author = burst ? 'pug' : note.authorDisplayName || 'Former member'
-  const peak = note.burst?.setupPeakVisitorCount
+// Where the chart's line is at a row, in the plot's px: its highest series, or the top of its stacked bars. The
+// comparison's dashed line is another period's, so it doesn't count.
+const lineY = (row: Record<string, unknown>, { lines, yScale, composedStacked }: ChartStableContextValue) => {
+  const values = lines.filter(line => line.dataKey !== COMPARE_KEY).map(line => Number(row[line.dataKey]))
+  return yScale(composedStacked ? values.reduce((sum, value) => sum + value, 0) : Math.max(...values))
+}
+
+const NO_SITE = atom(null)
+
+// A note, or the icon of the first site the notes link to.
+function MarkerIcon({ notes }: { notes: Annotation[] | undefined }) {
+  const site = notes?.map(note => linkedSite(note.text)).find(Boolean)
+  const siteIcon = useAtomValue(site ? siteIconAtom(site) : NO_SITE)
+  if (!notes) return <StickyNotePlus aria-hidden className="size-3.5" />
   return (
     <>
-      <p className="break-words whitespace-pre-wrap">{note.text}</p>
-      <p className="flex items-center gap-1.5 text-muted-foreground">
-        <span>{author}</span>
-        {note.startTime ? (
-          <>
-            <span aria-hidden className="size-0.5 rounded-full bg-current" />
-            <span>{formatTime(timestampDate(note.startTime))}</span>
-          </>
-        ) : null}
-      </p>
-      {burst && peak !== undefined ? (
-        <p className="text-muted-foreground">{`usually at most ${peak.toLocaleString('en-US')} from this setup in a half hour`}</p>
-      ) : null}
+      {siteIcon ? (
+        <img src={siteIcon} alt="" draggable={false} className="size-3.5 rounded-[3px] object-contain" />
+      ) : (
+        <StickyNote
+          aria-hidden
+          className={cn('size-3.5', notes.every(n => n.origin === Origin.BURST) && 'text-warning')}
+        />
+      )}
+      {notes.length > 1 ? <span className="pr-0.5 text-xs tabular-nums">{notes.length}</span> : null}
     </>
   )
 }
 
 function BucketPanel({
   start,
-  label,
+  labels,
   notes,
   annotations,
-  formatTime,
+  onClose,
 }: {
   start: Date
-  label: string
+  labels: DateLabelFormatters
   notes: Annotation[]
   annotations: ChartAnnotations
-  formatTime: FormatTime
+  onClose: () => void
 }) {
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(notes.length === 0)
   return (
-    <div className="flex flex-col gap-2 text-xs">
-      <p className="font-medium text-muted-foreground">{label}</p>
+    <div className="relative flex flex-col gap-2 text-xs">
+      <p className="font-medium text-muted-foreground">{labels.tooltip(start)}</p>
       {notes.length > 0 ? (
         <ul className="flex flex-col divide-y divide-border">
           {notes.map(note => (
-            <NoteItem key={note.id} note={note} annotations={annotations} formatTime={formatTime} />
+            <NoteItem
+              key={note.id}
+              note={note}
+              formatTime={date => labels.within(date, start)}
+              annotations={annotations}
+            />
           ))}
         </ul>
       ) : null}
       {annotations.canWrite &&
         (adding ? (
-          <NoteForm initialText="" onSave={text => annotations.create(start, text)} onClose={() => setAdding(false)} />
+          <NoteForm
+            initialText=""
+            onSave={text => annotations.create(start, text)}
+            onClose={notes.length > 0 ? () => setAdding(false) : onClose}
+          />
         ) : (
           <Button variant="outline" size="xs" className="self-start" onClick={() => setAdding(true)}>
             <Plus aria-hidden />
@@ -292,17 +242,19 @@ function BucketPanel({
 
 function NoteItem({
   note,
-  annotations,
   formatTime,
+  annotations,
 }: {
   note: Annotation
+  formatTime: (date: Date) => string
   annotations: ChartAnnotations
-  formatTime: FormatTime
 }) {
-  const [mode, setMode] = useState<'view' | 'edit' | 'confirmDelete'>('view')
+  const [editing, setEditing] = useState(false)
+  const [armed, setArmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const burst = note.origin === Origin.BURST
+  const verb = burst ? 'Dismiss' : 'Delete'
 
   const remove = async () => {
     setBusy(true)
@@ -310,59 +262,56 @@ function NoteItem({
     try {
       await annotations.remove(note.id)
     } catch {
-      setError(burst ? "Couldn't dismiss the note." : "Couldn't delete the note.")
+      setError(`Couldn't ${verb.toLowerCase()} the note.`)
     } finally {
       setBusy(false)
     }
   }
 
-  if (mode === 'edit' && note.startTime) {
+  if (editing && note.startTime) {
     const start = timestampDate(note.startTime)
     return (
       <li className="py-2 first:pt-0 last:pb-0">
         <NoteForm
           initialText={note.text}
           onSave={text => annotations.update(note.id, start, text)}
-          onClose={() => setMode('view')}
+          onClose={() => setEditing(false)}
         />
       </li>
     )
   }
 
   return (
-    <li className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
-      <NoteBody note={note} formatTime={formatTime} />
-      {error ? (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
+    <li className="flex gap-2 py-2 first:pt-0 last:pb-0">
+      <div className="min-w-0 flex-1 space-y-1">
+        <NoteBody note={note} formatTime={formatTime} />
+        {error ? (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      {annotations.canWrite ? (
+        // In the note's corner, or the popover's when it holds no other note.
+        <div className="top-0 right-0 -mt-1 -mr-1 flex self-start text-muted-foreground in-[li:only-child]:absolute">
+          {burst || armed ? null : (
+            <Button variant="ghost" size="icon-xs" aria-label="Edit note" onClick={() => setEditing(true)}>
+              <Pencil aria-hidden />
+            </Button>
+          )}
+          <Button
+            variant={armed ? 'destructive' : 'ghost'}
+            size={armed ? 'xs' : 'icon-xs'}
+            aria-label={armed ? undefined : `${verb} note`}
+            disabled={busy}
+            onClick={() => (armed ? void remove() : setArmed(true))}
+            onBlur={() => setArmed(false)}
+            onMouseLeave={() => setArmed(false)}
+          >
+            {armed ? `${verb}?` : <Trash2 aria-hidden />}
+          </Button>
+        </div>
       ) : null}
-      {!annotations.canWrite ? null : mode === 'confirmDelete' ? (
-        <div className="flex items-center gap-1">
-          <span className="text-muted-foreground">Delete this note?</span>
-          <Button variant="destructive" size="xs" disabled={busy} onClick={remove}>
-            Delete
-          </Button>
-          <Button variant="ghost" size="xs" disabled={busy} onClick={() => setMode('view')}>
-            Cancel
-          </Button>
-        </div>
-      ) : burst ? (
-        <div className="flex gap-1">
-          <Button variant="ghost" size="xs" disabled={busy} onClick={remove}>
-            Dismiss
-          </Button>
-        </div>
-      ) : (
-        <div className="flex gap-1">
-          <Button variant="ghost" size="xs" onClick={() => setMode('edit')}>
-            Edit
-          </Button>
-          <Button variant="ghost" size="xs" onClick={() => setMode('confirmDelete')}>
-            Delete
-          </Button>
-        </div>
-      )}
     </li>
   )
 }
@@ -410,7 +359,7 @@ function NoteForm({
       <Textarea
         ref={textRef}
         aria-label="Note"
-        placeholder="What happened?"
+        placeholder="What happened? Link the tweet, launch or campaign. Supports Markdown."
         rows={3}
         maxLength={MAX_NOTE_LENGTH}
         value={text}
@@ -437,16 +386,4 @@ function NoteForm({
       </div>
     </form>
   )
-}
-
-const timeFormatter = (timeZone: string): FormatTime => {
-  const format = new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone,
-  })
-  return d => format.format(d)
 }

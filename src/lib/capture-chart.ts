@@ -255,6 +255,8 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
 
   const clone = node.cloneNode(true) as HTMLElement
   inlineComputedStyles(node, clone, unclip)
+  // A control, which print leaves out too.
+  for (const control of clone.querySelectorAll('.print\\:hidden')) control.remove()
   clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml')
   clone.style.margin = '0'
   clone.style.width = `${width}px`

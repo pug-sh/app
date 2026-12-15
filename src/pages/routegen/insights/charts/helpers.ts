@@ -134,5 +134,13 @@ export const formatTooltipDate = (d: Date, granularity: Granularity, timeZone?: 
   return asTickerLabel(fmtDay(d, timeZone))
 }
 
+// A moment in a bucket, as only what the bucket's own formatTooltipDate label leaves out.
+export const formatWithinBucket = (d: Date, start: Date, granularity: Granularity, timeZone?: string) => {
+  if (d.getTime() === start.getTime()) return ''
+  const clock = fmtInZone(d, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false })
+  const spansDays = granularity === Granularity.WEEK || granularity === Granularity.MONTH
+  return spansDays ? `${fmtDay(d, timeZone)}, ${clock}` : clock
+}
+
 export const formatTooltipTitle = (d: Date, timeZone?: string) =>
   fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric' })

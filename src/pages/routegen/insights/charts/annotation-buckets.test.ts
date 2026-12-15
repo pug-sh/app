@@ -19,8 +19,8 @@ const note = (id: string, start: string, end?: string) =>
 
 // The bucket bucketNotes puts n in, or undefined when it puts n nowhere.
 const bucketOf = (n: Annotation) => {
-  for (const [i, notes] of bucketNotes(STARTS, WINDOW_END, [n])) {
-    if (notes.includes(n)) return i
+  for (const [start, notes] of bucketNotes(STARTS, WINDOW_END, [n])) {
+    if (notes.includes(n)) return STARTS.findIndex(s => s.getTime() === start)
   }
   return undefined
 }
@@ -44,7 +44,7 @@ describe('bucketNotes', () => {
     const earlier = note('earlier', '2026-05-12T20:00:00Z')
     expect(
       bucketNotes(STARTS, WINDOW_END, [later, earlier])
-        .get(1)
+        .get(STARTS[1].getTime())
         ?.map(n => n.id),
     ).toEqual(['earlier', 'later'])
   })

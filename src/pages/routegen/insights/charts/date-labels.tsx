@@ -13,6 +13,8 @@ import type { ChartTooltipProps } from '@/components/charts/tooltip/chart-toolti
 import { DateTicker } from '@/components/charts/tooltip/date-ticker'
 import { TooltipContent } from '@/components/charts/tooltip/tooltip-content'
 import { XAxis as VendoredXAxis, type XAxisProps } from '@/components/charts/x-axis'
+import { useBucketNotes } from './annotation-buckets'
+import { HoverNotes, hoverNoteLines } from './annotation-note'
 import { edgeBucketHover, PAD_ROW_KEY } from './common'
 import { AXIS_LABEL_PX_PER_CHAR, pickAxisTicks } from './helpers'
 
@@ -22,18 +24,18 @@ export type DateLabelFormatters = {
   axis: (date: Date) => string
   tooltip: (date: Date) => string
   title: (date: Date) => string
+  within: (date: Date, start: Date) => string
 }
 
 const FormatDateLabelContext = createContext<DateLabelFormatters | null>(null)
 
 export const DateLabelProvider = FormatDateLabelContext.Provider
 
-// How the chart's own hover names a bucket, by granularity and in the reporting zone, for a child drawn inside
-// the chart. Undefined outside a chart wrapper.
-export const useBucketLabel = () => useContext(FormatDateLabelContext)?.tooltip
+// For a child drawn inside the chart, to name buckets as the chart's own hover does. Null outside a chart wrapper.
+export const useDateLabels = () => useContext(FormatDateLabelContext)
 
-const useDateLabelledContext = (surface: keyof DateLabelFormatters) => {
-  const formatters = useContext(FormatDateLabelContext)
+const useDateLabelledContext = (surface: 'axis' | 'tooltip') => {
+  const formatters = useDateLabels()
   const stable = useChartStable()
 
   return useMemo(() => {
@@ -117,13 +119,14 @@ export const PILL_SCALING =
   '[&_.overflow-hidden.rounded-full]:px-[calc(var(--pill-scale,1)*1rem)] [&_.overflow-hidden.rounded-full]:py-[calc((var(--pill-scale,1)_-_0.75)*1rem)] [&_.overflow-hidden.rounded-full_span]:text-[length:max(0.75rem,calc(var(--pill-scale,1)*0.875rem))]'
 
 // Draws the box's content itself because upstream titles it browser-local, a day off the bucket's in some zones.
-export function ChartTooltip({ rows, children, ...props }: Omit<ChartTooltipProps, 'content' | 'dateLabels'>) {
-  const formatters = useContext(FormatDateLabelContext)
+export function ChartTooltip({ rows, ...props }: Omit<ChartTooltipProps, 'children' | 'content' | 'dateLabels'>) {
+  const formatters = useDateLabels()
   const value = useDateLabelledContext('tooltip')
   const hover = useChartHover()
   // Mapped here too: the bar chart's snap lands a commit late, after these springs would have started at the padding.
   const tooltipData = edgeBucketHover(hover.tooltipData, value)
   const { containerRef, width, height } = value
+  const buckets = useBucketNotes()
 
   // Reuses the chart's own measurement instead of observing the container again.
   useEffect(() => {
@@ -134,11 +137,24 @@ export function ChartTooltip({ rows, children, ...props }: Omit<ChartTooltipProp
     <ChartProvider value={{ ...value, ...hover, tooltipData }}>
       <VendoredTooltip
         {...props}
-        content={({ point }) => (
-          <TooltipContent rows={rows?.(point) ?? []} title={formatters?.title(value.xAccessor(point))}>
-            {children}
-          </TooltipContent>
-        )}
+        content={({ point }) => {
+          const start = value.xAccessor(point)
+          const values = rows?.(point) ?? []
+          const notes = buckets.get(start.getTime())
+          const lines = hoverNoteLines(height, values.length)
+          return (
+            <TooltipContent rows={values} title={formatters?.title(start)}>
+              {notes && formatters && lines > 0 ? (
+                <HoverNotes
+                  notes={notes}
+                  formatTime={date => formatters.within(date, start)}
+                  lines={lines}
+                  chartWidth={width}
+                />
+              ) : null}
+            </TooltipContent>
+          )
+        }}
         rows={rows}
         showDatePill={false}
       />

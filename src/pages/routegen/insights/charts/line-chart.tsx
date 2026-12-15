@@ -75,7 +75,7 @@ export const LineChart = memo(function LineChart({
         ))}
         {/* Last, to match the row order in the prep. compare-series.tsx says why not a bare Line. */}
         {comparison ? <CompareLine dataKey={COMPARE_KEY} stroke={comparison.color.line} /> : null}
-        <AnnotationLayer bucketStarts={data.map(p => p.date)} />
+        <AnnotationLayer />
         <ChartTooltip rows={tooltipRows} />
       </VendoredLineChart>
     </DateLabelProvider>
