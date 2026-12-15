@@ -302,7 +302,10 @@ function BucketPanel({
   const [adding, setAdding] = useState(notes.length === 0)
   return (
     <div className="relative flex flex-col gap-2 text-xs">
-      <PopoverTitle className="text-muted-foreground">{labels.tooltip(start)}</PopoverTitle>
+      {/* Names the dialog. A label rather than a heading, so it keeps a label's weight. */}
+      <PopoverTitle render={<p />} className="text-muted-foreground">
+        {labels.tooltip(start)}
+      </PopoverTitle>
       {notes.length > 0 ? (
         <ul className="flex flex-col divide-y divide-border">
           {notes.map(note => (

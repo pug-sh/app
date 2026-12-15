@@ -728,6 +728,8 @@ describe('adding a note', () => {
     hover(container, 1)
     fireEvent.click(await marker(/^Add a note, May\s1/))
     expect(await screen.findByRole('dialog', { name: /^May\s1(,\s2026)?$/ })).toBeTruthy()
+    // The date is a label, at a label's weight. The app's headings carry none.
+    expect(screen.queryByRole('heading')).toBeNull()
 
     hover(container, 2)
     fireEvent.click(await marker(/^Add a note, May\s2/))
