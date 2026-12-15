@@ -126,6 +126,10 @@ const Overview = () => {
 
   const hasEvents = (schema?.events.length ?? 0) > 0
   const tileGranularityOverride = resolveTileGranularity(globalGranularity, globalTimeRange)
+  // The window the mode's charts draw, and their granularity: the traffic panels resolve "Auto"
+  // against their window, the product tiles get the override.
+  const notesRange = mode === 'traffic' ? trafficRange : globalTimeRange
+  const notesGranularity = resolveTileGranularity(globalGranularity, notesRange)
 
   // Traffic vs product analytics body, once the schema has loaded (the caller narrows it non-null).
   const renderAnalyticsBody = (loadedSchema: NonNullable<typeof schema>) =>
@@ -193,7 +197,7 @@ const Overview = () => {
       ) : hasEvents ? (
         // Product tiles with no range each keep their own window, which no one window matches, so
         // they draw no notes.
-        <AnnotationsProvider range={mode === 'traffic' ? trafficRange : globalTimeRange}>
+        <AnnotationsProvider range={notesRange} granularity={notesGranularity}>
           {renderAnalyticsBody(schema)}
         </AnnotationsProvider>
       ) : (

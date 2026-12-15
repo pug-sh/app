@@ -99,7 +99,13 @@ const renderChart = (
     return (
       <Provider store={store}>
         <TooltipProvider>
-          {notes ? <AnnotationsProvider range={range}>{chart}</AnnotationsProvider> : chart}
+          {notes ? (
+            <AnnotationsProvider range={range} granularity={granularity}>
+              {chart}
+            </AnnotationsProvider>
+          ) : (
+            chart
+          )}
         </TooltipProvider>
       </Provider>
     )
