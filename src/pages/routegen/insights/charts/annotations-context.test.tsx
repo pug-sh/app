@@ -6,6 +6,7 @@ import { use, useEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { AnnotationsProvider, ChartAnnotationsContext } from './annotations-context'
 
@@ -55,7 +56,7 @@ describe('AnnotationsProvider', () => {
     list.mockResolvedValue(notesPage('Launch'))
     const { findByText } = render(
       <Provider store={projectStore()}>
-        <AnnotationsProvider range={{ from: FROM, to: TO }}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
           <Notes />
         </AnnotationsProvider>
       </Provider>,
@@ -67,14 +68,55 @@ describe('AnnotationsProvider', () => {
     expect(timestampDate(req.endTime)).toEqual(TO)
   })
 
+  // A chart starts at its window's start floored to a whole bucket in the project's zone, so a note saved to
+  // its first bucket sits before the window: listing from the window's own start never read it back.
+  it("lists from the start of its charts' first bucket", async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const store = projectStore()
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone: 'Asia/Kolkata' }))
+    const { findByText } = render(
+      <Provider store={store}>
+        <AnnotationsProvider range={{ from: new Date('2026-05-01T10:30:00Z'), to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    await findByText('Launch')
+    // 16:00 on May 1 in Kolkata, floored to that day's midnight there.
+    expect(timestampDate(list.mock.calls[0][0].startTime)).toEqual(new Date('2026-04-30T18:30:00Z'))
+  })
+
+  // A chart's query keeps its window's own start when flooring it would pass the granularity's cap, but the
+  // chart still draws the whole first bucket, so its notes start there.
+  it("lists from the first bucket's start at the query's cap", async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const store = projectStore()
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone: 'UTC' }))
+    const { findByText } = render(
+      <Provider store={store}>
+        <AnnotationsProvider
+          range={{ from: new Date('2025-05-01T12:00:00Z'), to: new Date('2026-05-01T12:00:00Z') }}
+          granularity={Granularity.DAY}
+        >
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    await findByText('Launch')
+    // A year by the day: from midnight the query would run past its 365 days, and the chart starts there anyway.
+    expect(timestampDate(list.mock.calls[0][0].startTime)).toEqual(new Date('2025-05-01T00:00:00Z'))
+  })
+
   it('fetches once for two providers over the same window', async () => {
     list.mockResolvedValue(notesPage('Launch'))
     const { findAllByText } = render(
       <Provider store={projectStore()}>
-        <AnnotationsProvider range={{ from: FROM, to: TO }}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
           <Notes />
         </AnnotationsProvider>
-        <AnnotationsProvider range={{ from: new Date(FROM), to: new Date(TO) }}>
+        <AnnotationsProvider range={{ from: new Date(FROM), to: new Date(TO) }} granularity={Granularity.DAY}>
           <Notes />
         </AnnotationsProvider>
       </Provider>,
@@ -90,7 +132,7 @@ describe('AnnotationsProvider', () => {
     const store = projectStore()
     const tree = (to: Date) => (
       <Provider store={store}>
-        <AnnotationsProvider range={{ from: FROM, to }}>
+        <AnnotationsProvider range={{ from: FROM, to }} granularity={Granularity.DAY}>
           <Notes />
         </AnnotationsProvider>
       </Provider>
@@ -103,11 +145,36 @@ describe('AnnotationsProvider', () => {
     expect(getByText('Launch')).toBeTruthy()
   })
 
+  // A write reads the notes again. A read that fails must not leave the notes from before the write, as if it
+  // never happened: it draws none, as a failed first read does.
+  it('draws no notes when the read after a write fails', async () => {
+    list.mockResolvedValueOnce(notesPage('Launch')).mockRejectedValue(new Error('unavailable'))
+    let remove: ((id: string) => Promise<void>) | undefined
+    function Writer() {
+      remove = use(ChartAnnotationsContext)?.remove
+      return null
+    }
+    const { findByText, queryByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+          <Writer />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+    await findByText('Launch')
+
+    await act(async () => remove?.('Launch'))
+
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(queryByText('Launch')).toBeNull())
+  })
+
   // A page with no window leaves each chart on its own range, which no one window matches.
   it('draws no notes without a window', async () => {
     const { findByText } = render(
       <Provider store={projectStore()}>
-        <AnnotationsProvider range={undefined}>
+        <AnnotationsProvider range={undefined} granularity={undefined}>
           <Shown />
         </AnnotationsProvider>
       </Provider>,
@@ -128,7 +195,7 @@ describe('AnnotationsProvider', () => {
     const store = projectStore()
     const tree = (range: { from: Date; to: Date } | undefined) => (
       <Provider store={store}>
-        <AnnotationsProvider range={range}>
+        <AnnotationsProvider range={range} granularity={Granularity.DAY}>
           <Chart />
         </AnnotationsProvider>
       </Provider>

@@ -25,6 +25,8 @@ export type DateLabelFormatters = {
   tooltip: (date: Date) => string
   title: (date: Date) => string
   within: (date: Date, start: Date) => string
+  // Where the bucket that starts then ends, or null when that can't be told.
+  bucketEnd: (start: Date) => Date | null
 }
 
 const FormatDateLabelContext = createContext<DateLabelFormatters | null>(null)
@@ -126,7 +128,7 @@ export function ChartTooltip({ rows, ...props }: Omit<ChartTooltipProps, 'childr
   // Mapped here too: the bar chart's snap lands a commit late, after these springs would have started at the padding.
   const tooltipData = edgeBucketHover(hover.tooltipData, value)
   const { containerRef, width, height } = value
-  const buckets = useBucketNotes()
+  const buckets = useBucketNotes(formatters)
 
   // Reuses the chart's own measurement instead of observing the container again.
   useEffect(() => {

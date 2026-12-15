@@ -3,7 +3,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { atom, useAtomValue } from 'jotai'
 import { Pencil, Plus, StickyNote, StickyNotePlus, Trash2 } from 'lucide-react'
 import { memo, type SyntheticEvent, use, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
   type ChartStableContextValue,
@@ -13,7 +13,7 @@ import {
 } from '@/components/charts/chart-context'
 import { isChartInteractionPhase } from '@/components/charts/chart-phase'
 import { Button } from '@/components/ui/button'
-import { PopoverContent } from '@/components/ui/popover'
+import { PopoverContent, PopoverTitle } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { useBucketNotes } from './annotation-buckets'
@@ -60,23 +60,37 @@ const MARKER_CLASS =
   'absolute flex w-max cursor-pointer items-center justify-center gap-1 rounded-full border bg-background px-1 animate-in fade-in outline-none dark:border-foreground/15 focus-visible:ring-2 focus-visible:ring-ring/50'
 // Above a marker that adds, so in a dense chart a note stays in reach as the pointer nears it.
 const NOTED_CLASS = 'z-2 hover:z-3'
-// Waits for the pointer to settle, so it doesn't flash along the line, and stays once a finger lifts.
-const ADD_CLASS =
-  'invisible z-1 text-muted-foreground delay-150 fill-mode-backwards hover:animate-none hover:text-foreground data-hovered:visible data-popup-open:visible pointer-coarse:visible print:hidden'
+// Waits for the pointer to settle, so it doesn't flash along the line, and stays once a finger lifts. Until then
+// it is see-through, not `invisible`, which would take it from the keyboard too.
+const ADD_CLASS = cn(
+  'z-1 text-muted-foreground delay-150 fill-mode-backwards hover:animate-none hover:text-foreground focus-visible:animate-none print:hidden',
+  'opacity-0 focus-visible:opacity-100 data-hovered:opacity-100 data-popup-open:opacity-100 pointer-coarse:data-last:opacity-100',
+  'pointer-events-none data-hovered:pointer-events-auto data-popup-open:pointer-events-auto pointer-coarse:data-last:pointer-events-auto',
+)
 
 function Markers({ annotations, labels }: { annotations: ChartAnnotations; labels: DateLabelFormatters }) {
   const stable = useChartStable()
   const { data, xAccessor, xScale, margin, width, containerRef, chartPhase } = stable
   const container = useChartPortalContainer(containerRef)
   const { tooltipData } = useChartHover()
-  const buckets = useBucketNotes()
+  const buckets = useBucketNotes(labels)
   // One popover per chart, moved between its markers, rather than one per bucket.
   const [popover] = useState(() => PopoverPrimitive.createHandle<number>())
+  // The marker the open popover hangs off.
+  const openMarker = useRef<Element>(undefined)
+  // Base UI keeps a popover open when its marker goes, as it does once the chart stops drawing its bucket.
+  useEffect(() => {
+    if (openMarker.current?.isConnected === false && popover.isOpen) popover.close()
+  })
 
+  const starts = data.filter(row => !row[PAD_ROW_KEY]).map(row => xAccessor(row).getTime())
   const hoveredRow = edgeBucketHover(tooltipData, stable)?.point
   const hovered = hoveredRow && xAccessor(hoveredRow).getTime()
-  const [lastHovered, setLastHovered] = useState(hovered)
-  if (hovered !== undefined && hovered !== lastHovered) setLastHovered(hovered)
+  // The bucket last hovered, or moved to with the arrow keys.
+  const [last, setLast] = useState(hovered)
+  if (hovered !== undefined && hovered !== last) setLast(hovered)
+  // Never nowhere, or the keyboard couldn't add a chart's first note.
+  const addsAt = last !== undefined && starts.includes(last) ? last : starts.at(-1)
 
   // The chart reads its hover off its own plot, so a pointer on a marker is handed to it as one on the plot.
   const plotRef = useRef<SVGGElement>(null)
@@ -87,6 +101,19 @@ function Markers({ annotations, labels }: { annotations: ChartAnnotations; label
 
   if (!container || !isChartInteractionPhase(chartPhase)) return null
 
+  // The arrow keys go along the buckets, since a tab stop on each would put dozens in a chart's way. A viewer has
+  // only those that hold notes.
+  const focusNext = (ms: number, step: number) => {
+    const stops = annotations.canWrite ? starts : starts.filter(start => buckets.has(start))
+    const next = stops[stops.indexOf(ms) + step]
+    if (next === undefined) return
+    flushSync(() => {
+      leavePlot()
+      setLast(next)
+    })
+    container.querySelector<HTMLElement>(`[data-bucket="${next}"]`)?.focus()
+  }
+
   // `open` is the bucket the popover last opened on. It keeps its marker, notes or not, because the popover hangs
   // off it until it has faded out.
   const markersFor = (open: number | undefined) =>
@@ -94,7 +121,7 @@ function Markers({ annotations, labels }: { annotations: ChartAnnotations; label
       const start = xAccessor(row)
       const ms = start.getTime()
       const notes = buckets.get(ms)
-      const adds = annotations.canWrite && (ms === lastHovered || ms === open)
+      const adds = annotations.canWrite && (ms === addsAt || ms === open)
       if (row[PAD_ROW_KEY] || !(notes || adds)) return []
       // The line can peak closer to the chart's top than half a marker.
       const top = Math.max(MARKER_SIZE / 2, margin.top + lineY(row, stable))
@@ -104,43 +131,64 @@ function Markers({ annotations, labels }: { annotations: ChartAnnotations; label
   return (
     <g ref={plotRef}>
       {createPortal(
-        <PopoverPrimitive.Root handle={popover}>
+        <PopoverPrimitive.Root
+          handle={popover}
+          onOpenChange={(open, { trigger }) => {
+            openMarker.current = open ? trigger : undefined
+          }}
+        >
           {({ payload }) => (
             <>
-              {markersFor(payload).map(({ ms, notes, left, top, when }) => (
-                <PopoverPrimitive.Trigger
-                  key={ms}
-                  payload={ms}
-                  // A chart has a bucket per hour or day, so the keyboard stops only at those that hold notes.
-                  tabIndex={notes ? undefined : -1}
-                  aria-label={
-                    notes ? `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}, ${when}` : `Add a note, ${when}`
-                  }
-                  className={cn(MARKER_CLASS, notes ? NOTED_CLASS : ADD_CLASS)}
-                  style={{
-                    left,
-                    top,
-                    height: MARKER_SIZE,
-                    minWidth: MARKER_SIZE,
-                    // Centred on the line, but kept inside the chart, where a tile would cut a count off.
-                    translate: `min(-50%, ${width - left}px - 100%) -50%`,
-                  }}
-                  data-hovered={ms === hovered || undefined}
-                  {...ISOLATED}
-                  onPointerMove={e => {
-                    // A press keeps its bucket: a move to the next one would take the marker from under the click.
-                    if (e.buttons !== 0 || popover.isOpen) return
-                    hoverPlot(notes ? container.getBoundingClientRect().left + left : e.clientX)
-                  }}
-                  onClick={leavePlot}
-                >
-                  <MarkerIcon notes={notes} />
-                </PopoverPrimitive.Trigger>
-              ))}
+              {/* A toolbar, so a screen reader hands it the arrow keys. */}
+              <div role="toolbar" aria-label="Notes">
+                {markersFor(payload).map(({ ms, notes, left, top, when }) => (
+                  <PopoverPrimitive.Trigger
+                    key={ms}
+                    payload={ms}
+                    aria-label={
+                      notes
+                        ? `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}, ${when}`
+                        : `Add a note, ${when}`
+                    }
+                    className={cn(MARKER_CLASS, notes ? NOTED_CLASS : ADD_CLASS)}
+                    style={{
+                      left,
+                      top,
+                      height: MARKER_SIZE,
+                      minWidth: MARKER_SIZE,
+                      // Centred on the line, but kept inside the chart, where a tile would cut a count off.
+                      translate: `min(-50%, ${width - left}px - 100%) -50%`,
+                    }}
+                    data-bucket={ms}
+                    data-hovered={ms === hovered || undefined}
+                    data-last={ms === last || undefined}
+                    {...ISOLATED}
+                    onPointerMove={e => {
+                      // A press keeps its bucket: a move to the next one would take the marker from under the click.
+                      if (e.buttons !== 0 || popover.isOpen) return
+                      hoverPlot(notes ? container.getBoundingClientRect().left + left : e.clientX)
+                    }}
+                    onClick={leavePlot}
+                    onKeyDown={e => {
+                      const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+                      if (step === 0) return
+                      e.preventDefault()
+                      focusNext(ms, step)
+                    }}
+                  >
+                    <MarkerIcon notes={notes} />
+                  </PopoverPrimitive.Trigger>
+                ))}
+              </div>
               {payload === undefined ? null : (
                 <PopoverContent
                   side="bottom"
-                  className="max-h-(--available-height) w-80 overflow-y-auto"
+                  // Hidden, not dropped, once its marker is gone: Base UI never finishes closing a popup that isn't
+                  // there, and would show it again when the bucket comes back.
+                  className={cn(
+                    'max-h-(--available-height) w-80 overflow-y-auto',
+                    !starts.includes(payload) && 'hidden',
+                  )}
                   data-pug-no-capture
                   {...ISOLATED}
                   // To the chart the popover is still its plot, so its hover would stay on underneath.
@@ -210,7 +258,7 @@ function BucketPanel({
   const [adding, setAdding] = useState(notes.length === 0)
   return (
     <div className="relative flex flex-col gap-2 text-xs">
-      <p className="font-medium text-muted-foreground">{labels.tooltip(start)}</p>
+      <PopoverTitle className="text-muted-foreground">{labels.tooltip(start)}</PopoverTitle>
       {notes.length > 0 ? (
         <ul className="flex flex-col divide-y divide-border">
           {notes.map(note => (

@@ -52,6 +52,14 @@ const NAMES = ['page_view', 'signup', 'purchase', 'search', 'share', 'refund']
 const daily = (...values: number[][]): ChartPoint[] =>
   values.map((v, i) => ({ date: new Date(Date.UTC(2026, 4, 1 + i)), values: v }))
 const RISING = daily([1], [2], [3])
+// Buckets starting on the given days of May 2026.
+const startingOn = (...days: number[]): ChartPoint[] =>
+  days.map((day, i) => ({ date: new Date(Date.UTC(2026, 4, day)), values: [i + 1] }))
+// From the start of one day of May 2026 to the start of another.
+const may = (from: number, to: number) => ({
+  from: new Date(Date.UTC(2026, 4, from)),
+  to: new Date(Date.UTC(2026, 4, to)),
+})
 
 const lineChart = (data: ChartPoint[], comparison?: ChartComparison, granularity = Granularity.DAY) => (
   <LineChart
@@ -98,22 +106,33 @@ const serveNotes = (notes: Annotation[]) =>
   rpc.list.mockResolvedValue(create(ListResponseSchema, { annotations: notes }))
 
 // Renders a chart for a member or a viewer, past its reveal, inside a provider holding notes, or with no provider
-// at all when notes is undefined.
-const renderChart = async (role: OrgRole, notes: Annotation[] | undefined, chart: ReactElement = lineChart(RISING)) => {
+// at all when notes is undefined. redraw puts another chart in its place.
+const renderChart = async (
+  role: OrgRole,
+  notes: Annotation[] | undefined,
+  chart: ReactElement = lineChart(RISING),
+  range = may(1, 4),
+) => {
   serveNotes(notes ?? [])
   const store = createStore()
   store.set(activeOrgAtom, create(OrgSchema, { id: 'o1', role }))
   store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone: 'UTC' }))
-  const range = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-04T00:00:00Z') }
-  const view = render(
+  const tree = (drawn: ReactElement) => (
     <Provider store={store}>
       <StaticChartPreviewProvider>
-        {notes ? <AnnotationsProvider range={range}>{chart}</AnnotationsProvider> : chart}
+        {notes ? (
+          <AnnotationsProvider range={range} granularity={Granularity.DAY}>
+            {drawn}
+          </AnnotationsProvider>
+        ) : (
+          drawn
+        )}
       </StaticChartPreviewProvider>
-    </Provider>,
+    </Provider>
   )
+  const view = render(tree(chart))
   await act(async () => {})
-  return view
+  return { ...view, redraw: (next: ReactElement) => act(async () => view.rerender(tree(next))) }
 }
 
 const marker = (name: RegExp) => screen.findByRole('button', { name })
@@ -201,6 +220,33 @@ describe('where the markers go', () => {
     expect(within(panel).getByText(/^May\s2(,\s2026)?$/)).toBeTruthy()
   })
 
+  // A page keeps its last result on screen while the next one loads, so for a moment the notes can be another
+  // window's. A note goes on a bucket the chart draws or on none, never onto the last one for being later.
+  it("keeps a note off a chart that doesn't draw its bucket", async () => {
+    const { container, redraw } = await renderChart(
+      OrgRole.VIEWER,
+      [personNote('Launch', '2026-05-11T09:00:00Z')],
+      lineChart(RISING),
+      may(10, 13),
+    )
+    hover(container, 3)
+
+    await screen.findByText('Sun, May 3')
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(screen.queryByText('Launch')).toBeNull()
+
+    await redraw(lineChart(startingOn(10, 11, 12)))
+    expect(await marker(/^1 note, May\s11/)).toBeTruthy()
+  })
+
+  // The last bucket runs to its own end, by the chart's granularity.
+  it('keeps a note from late in the last week on it', async () => {
+    const weekly = lineChart(startingOn(3, 10, 17), undefined, Granularity.WEEK)
+    await renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-22T09:00:00Z')], weekly, may(3, 24))
+
+    expect(await marker(/^1 note/)).toBeTruthy()
+  })
+
   it("draws the icon of the first site a bucket's notes link to", async () => {
     const fetcher = vi.fn(async () => new Response(new Blob(['icon'], { type: 'image/png' })))
     vi.stubGlobal('fetch', fetcher)
@@ -278,6 +324,40 @@ describe("a bucket's notes", () => {
     expect(screen.getAllByText('Launch')).toHaveLength(1)
   })
 
+  // An open list belongs to its bucket, not to a place on the axis: when the buckets change under it, it keeps
+  // naming the one it was opened on, along with any note being typed into it.
+  it('stay in their list when the buckets change under it', async () => {
+    const { redraw } = await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-03T09:00:00Z')])
+    fireEvent.click(await marker(/^1 note, May\s3/))
+    const panel = await screen.findByRole('dialog')
+
+    await redraw(lineChart(startingOn(2, 3, 4)))
+
+    expect((await marker(/^1 note, May\s3/)).getAttribute('aria-expanded')).toBe('true')
+    expect(within(panel).getByText(/^May\s3(,\s2026)?$/)).toBeTruthy()
+    expect(within(panel).getByText('Launch')).toBeTruthy()
+  })
+
+  // Base UI keeps a popover open when its trigger unmounts, and the markers pass no hover on while one is.
+  it('close their list when the chart stops drawing the bucket', async () => {
+    const { redraw } = await renderChart(OrgRole.VIEWER, [
+      personNote('Launch', '2026-05-01T09:00:00Z'),
+      personNote('Ship', '2026-05-03T09:00:00Z'),
+    ])
+    fireEvent.click(await marker(/^1 note, May\s1/))
+    await screen.findByRole('dialog')
+
+    await redraw(lineChart(startingOn(2, 3, 4)))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    fireEvent.pointerMove(await marker(/^1 note, May\s3/), { ...pointerAt(2), buttons: 0 })
+    expect(await screen.findByText('Ship')).toBeTruthy()
+
+    await redraw(lineChart(RISING))
+    await settle()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it("open in a list where a member can change a person's note, dismiss a burst note and add one", async () => {
     await renderChart(OrgRole.MEMBER, TWO)
 
@@ -335,6 +415,51 @@ describe('adding a note', () => {
     hover(viewer.container, 2)
     await screen.findByText('Sat, May 2')
     expect(screen.queryAllByRole('button')).toHaveLength(0)
+  })
+
+  // A chart with no notes still needs a place for the keyboard to add its first, and a tab stop on every bucket
+  // would put dozens in each chart's way.
+  it('takes the keyboard to any bucket, from one tab stop', async () => {
+    await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-01T09:00:00Z')])
+    const button = await marker(/^Add a note, May\s3/)
+    // A button that isn't drawn can't be focused, which happy-dom doesn't know.
+    expect(button.className).not.toMatch(/(^|\s)(invisible|hidden)(\s|$)/)
+    expect(screen.getAllByRole('button').filter(b => b.tabIndex === 0)).toHaveLength(2)
+
+    button.focus()
+    fireEvent.keyDown(button, { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Add a note, May\s2/ }))
+
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^1 note, May\s1/ }))
+
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Add a note, May\s2/ }))
+  })
+
+  it('takes the keyboard along the chart with the pointer at rest on it', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    hover(container, 2)
+    await screen.findByText('Sat, May 2')
+    const button = await marker(/^Add a note, May\s2/)
+
+    button.focus()
+    fireEvent.keyDown(button, { key: 'ArrowRight' })
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Add a note, May\s3/ }))
+  })
+
+  // A screen reader says the form's name as it opens, so the name is the bucket's, and it changes with the bucket
+  // when another is picked while the form is open.
+  it('names the form after its bucket', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    hover(container, 1)
+    fireEvent.click(await marker(/^Add a note, May\s1/))
+    expect(await screen.findByRole('dialog', { name: /^May\s1(,\s2026)?$/ })).toBeTruthy()
+
+    hover(container, 2)
+    fireEvent.click(await marker(/^Add a note, May\s2/))
+    expect(await screen.findByRole('dialog', { name: /^May\s2(,\s2026)?$/ })).toBeTruthy()
   })
 
   it('takes one click to the text box, and saves to that bucket', async () => {

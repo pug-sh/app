@@ -6,6 +6,7 @@ import type { ChartStableContextValue, TooltipData } from '@/components/charts/c
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from '@/components/charts/chart-phase'
 import { niceYDomain, resolveTimeSeriesYDomain } from '@/components/charts/y-domain-utils'
 import type { SeriesColor } from '@/lib/event-colors'
+import { nextZoneBucket } from '@/lib/timezone'
 import {
   formatAxisDate,
   formatTooltipDate,
@@ -175,6 +176,7 @@ export const useVendoredChartPrep = (
       tooltip: (date: Date) => formatTooltipDate(date, granularity, timeZone),
       title: (date: Date) => formatTooltipTitle(date, timeZone),
       within: (date: Date, start: Date) => formatWithinBucket(date, start, granularity, timeZone),
+      bucketEnd: (start: Date) => nextZoneBucket(start, granularity, timeZone),
     }),
     [granularity, timeZone, axisNeedsDay],
   )

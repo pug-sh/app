@@ -4,32 +4,38 @@ import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotat
 import { useChartStable } from '@/components/charts/chart-context'
 import { ChartAnnotationsContext } from './annotations-context'
 import { PAD_ROW_KEY } from './common'
+import type { DateLabelFormatters } from './date-labels'
 
 const NO_NOTES = new Map<number, Annotation[]>()
 
 // The notes on each bucket of the chart this is called in, keyed by the bucket's start.
-export const useBucketNotes = () => {
+export const useBucketNotes = (labels: DateLabelFormatters | null) => {
   const annotations = use(ChartAnnotationsContext)
   const { data, xAccessor } = useChartStable()
   return useMemo(() => {
     if (!annotations) return NO_NOTES
     const starts = data.filter(row => !row[PAD_ROW_KEY]).map(xAccessor)
-    return bucketNotes(starts, annotations.windowEnd, annotations.notes)
-  }, [annotations, data, xAccessor])
+    const last = starts.at(-1)
+    // A page keeps its last result on screen while the next one loads, so for a moment the notes can be another
+    // window's, and one past the last bucket would land on it.
+    const next = last && labels?.bucketEnd(last)
+    const end = next && next < annotations.windowEnd ? next : annotations.windowEnd
+    return bucketNotes(starts, end, annotations.notes)
+  }, [annotations, data, xAccessor, labels])
 }
 
 // A note goes to the last bucket starting at or before its start_time, when that time is before
-// windowEnd. A note earlier than the first bucket, or at or after windowEnd, goes nowhere. The keys
-// are the buckets' starts in ms, and bucketStarts run oldest first; each list keeps start-time order.
-// A burst note goes where its start is, however long it ran.
-export function bucketNotes(bucketStarts: Date[], windowEnd: Date, notes: Annotation[]): Map<number, Annotation[]> {
-  const end = windowEnd.getTime()
+// end. A note earlier than the first bucket, or at or after end, goes nowhere. The keys are the buckets'
+// starts in ms, and bucketStarts run oldest first; each list keeps start-time order. A burst note goes
+// where its start is, however long it ran.
+export function bucketNotes(bucketStarts: Date[], end: Date, notes: Annotation[]): Map<number, Annotation[]> {
+  const endMs = end.getTime()
   const timed = notes.flatMap(note => (note.startTime ? [{ note, ms: timestampMs(note.startTime) }] : []))
   timed.sort((a, b) => a.ms - b.ms)
 
   const buckets = new Map<number, Annotation[]>()
   for (const { note, ms } of timed) {
-    if (ms >= end) continue
+    if (ms >= endMs) continue
     const i = lastStartAtOrBefore(bucketStarts, ms)
     if (i < 0) continue
     const start = bucketStarts[i].getTime()

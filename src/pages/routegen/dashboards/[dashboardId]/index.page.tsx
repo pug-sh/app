@@ -282,7 +282,7 @@ const DashboardDetail = () => {
       ) : null}
       {/* With no range, each tile reads its own saved window, which no one window matches, so the
           tiles draw no notes. */}
-      <AnnotationsProvider range={globalTimeRange}>
+      <AnnotationsProvider range={globalTimeRange} granularity={tileGranularityOverride}>
         <DashboardCanvas
           editor={editor}
           globalTimeRange={globalTimeRange}
