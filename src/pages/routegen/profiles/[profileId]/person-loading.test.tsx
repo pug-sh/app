@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, getConfig, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { beforeEach, describe, expect, it, type Mock, onTestFinished, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -26,6 +26,9 @@ const rpc = vi.hoisted(() => ({
   getProfileStats: vi.fn(),
   getFilterSchema: vi.fn(),
 }))
+
+const { reportError } = vi.hoisted(() => ({ reportError: vi.fn() }))
+vi.mock('@/analytics/sentry', () => ({ reportError }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -279,5 +282,19 @@ describe('a person page after a failure', () => {
     await goTo('user_42/events')
 
     expect(placeholder()).toBeTruthy()
+  })
+
+  it("keeps the page when the avatar's code fails to load", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.doMock('../_avatar', () => {
+      throw new TypeError('Failed to fetch dynamically imported module')
+    })
+    onTestFinished(() => vi.doUnmock('../_avatar'))
+    await visit('user_42')
+
+    await lookup.give(ada)
+
+    expect(await screen.findByText('Identified properties')).toBeTruthy()
+    expect(reportError).toHaveBeenCalledOnce()
   })
 })
