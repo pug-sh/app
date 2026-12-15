@@ -6,7 +6,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { compiledThemeAtom } from '@/data/theme.atoms'
 import { toHex } from '@/lib/color/oklch'
 import { seriesColor } from '@/theme/data-palette'
-import { type CompareTo, compareOffsetText } from '../dashboards/compare-query'
+import { type CompareTo, compareOffsetText, lineCompareTo } from '../dashboards/compare-query'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import { COMPARE_CAPTION } from '../insights/content'
 import { OverviewTileShell } from './overview-tile-shell'
@@ -41,8 +41,9 @@ export const TrafficChartTile = ({
   // The selected stat tile's blue: page_view's own colour is fitted duller than it on light.
   const chartOne = useAtomValue(compiledThemeAtom).tokens['chart-1']
   const color = useMemo(() => seriesColor(toHex(chartOne)), [chartOne])
+  const lineTo = lineCompareTo(compareTo, granularity)
   // Off is read off the setting too: the chart reports the dashed line gone a render later.
-  const caption = drawsCompare && compareTo !== 'off' ? ` · ${compareCaption(compareTo)}` : ''
+  const caption = drawsCompare && lineTo !== 'off' ? ` · ${compareCaption(lineTo)}` : ''
 
   return (
     <OverviewTileShell
@@ -59,7 +60,7 @@ export const TrafficChartTile = ({
           granularityOverride={granularity}
           viewMode={DashboardTileViewMode.AREA}
           queryKeyPrefix={queryKeyPrefix}
-          compareTo={compareTo}
+          compareTo={lineTo}
           onComparisonCaption={setDrawsCompare}
           compact
           lightMetrics

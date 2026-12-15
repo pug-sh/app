@@ -159,10 +159,10 @@ describe('TrafficChartTile footer', () => {
     await waitFor(() => expect(footer()).toBe('via page_view · dashed line is 4 weeks earlier'))
   })
 
-  // Points pair up by position, so on monthly buckets a week back would draw the month before.
-  it('draws no dashed line for an offset shorter than a bucket', async () => {
+  // Points pair up by position, so on monthly buckets either would draw the month before.
+  it.each(['1w', '4w'] as const)('draws no dashed line for %s on monthly buckets', async offset => {
     query.mockResolvedValue(trends([4, 9, 6, 7]))
-    render(tile('1w', Granularity.MONTH))
+    render(tile(offset, Granularity.MONTH))
     await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
     await act(() => new Promise(resolve => setTimeout(resolve, 0)))
     expect(footer()).toBe('via page_view')
@@ -172,5 +172,16 @@ describe('TrafficChartTile footer', () => {
     query.mockResolvedValue(trends([4, 9, 6, 7]))
     render(tile('1m', Granularity.MONTH))
     await waitFor(() => expect(footer()).toBe('via page_view · dashed line is 1 month earlier'))
+  })
+
+  // Jul 19 2026 is a Sunday; a month back is a Friday and a year back a Saturday.
+  it.each([
+    ['1m', '4 weeks', Date.UTC(2026, 5, 21)],
+    ['1y', '52 weeks', Date.UTC(2025, 6, 20)],
+  ] as const)('goes back whole weeks for %s on weekly buckets', async (offset, text, sunday) => {
+    query.mockResolvedValue(trends([4, 9, 6, 7]))
+    render(tile(offset, Granularity.WEEK))
+    await waitFor(() => expect(starts()).toContainEqual(new Date(sunday)))
+    await waitFor(() => expect(footer()).toBe(`via page_view · dashed line is ${text} earlier`))
   })
 })

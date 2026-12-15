@@ -17,7 +17,8 @@ type PriorUnit = CalendarUnit | 'duration'
 // What a comparison runs against: the previous period, the same window a fixed offset back, or nothing.
 export const COMPARE_TO = ['prior', '1w', '4w', '1m', '1y', 'off'] as const
 
-export type CompareTo = (typeof COMPARE_TO)[number]
+// 52w is never picked: a weekly line draws it for 1y (see lineCompareTo).
+export type CompareTo = (typeof COMPARE_TO)[number] | '52w'
 export type CompareOffset = Exclude<CompareTo, 'prior' | 'off'>
 
 // The window actually sent beside the one the user picked, read in the project's reporting zone.
@@ -92,24 +93,26 @@ export const priorPeriodRange = (compareWindow: CompareWindow): TimeRange => {
   return { from: new Date(queried.from.getTime() - durationMs), to: new Date(queried.from) }
 }
 
-// `days` is the fewest days the offset spans: a month back from Mar 1 is 28.
+// `days` is the most days the offset spans: a month back from Apr 1 is 31.
 const OFFSETS: Record<CompareOffset, { unit: CalendarUnit; steps: number; days: number; text: string }> = {
   '1w': { unit: 'week', steps: 1, days: 7, text: '1 week' },
   '4w': { unit: 'week', steps: 4, days: 28, text: '4 weeks' },
-  '1m': { unit: 'month', steps: 1, days: 28, text: '1 month' },
-  '1y': { unit: 'year', steps: 1, days: 365, text: '1 year' },
+  '1m': { unit: 'month', steps: 1, days: 31, text: '1 month' },
+  '1y': { unit: 'year', steps: 1, days: 366, text: '1 year' },
+  '52w': { unit: 'week', steps: 52, days: 364, text: '52 weeks' },
 }
 
 export const compareOffsetText = (offset: CompareOffset) => OFFSETS[offset].text
 
-// The fewest days a bucket spans. Total over Granularity, so a new size has to say how long it is.
+// The most days a bucket spans, so 4 weeks is shorter than a month. Total over Granularity, so a new size
+// has to say how long it is.
 const BUCKET_DAYS = {
   [Granularity.UNSPECIFIED]: 0,
   [Granularity.MINUTE]: 0,
   [Granularity.HOUR]: 0,
   [Granularity.DAY]: 1,
   [Granularity.WEEK]: 7,
-  [Granularity.MONTH]: 28,
+  [Granularity.MONTH]: 31,
 } as const satisfies Record<Granularity, number>
 
 // A dashed line pairs its points with the chart's by position. An offset shorter than a bucket starts
@@ -117,6 +120,15 @@ const BUCKET_DAYS = {
 // month back under "1 week ago" on monthly buckets. The previous period names no offset, so it draws.
 export const drawsByBucket = (compareTo: Exclude<CompareTo, 'off'>, granularity: Granularity) =>
   compareTo === 'prior' || OFFSETS[compareTo].days >= BUCKET_DAYS[granularity]
+
+// A month or a year back from a Sunday is rarely a Sunday, so a weekly line's first point would hold part
+// of a week. It goes back the nearest whole weeks instead.
+export const lineCompareTo = (compareTo: CompareTo, granularity: Granularity) => {
+  if (granularity !== Granularity.WEEK) return compareTo
+  if (compareTo === '1m') return '4w'
+  if (compareTo === '1y') return '52w'
+  return compareTo
+}
 
 // An offset moves the start back in the reporting zone's calendar and keeps the current window's
 // length. Moving the end by a month as well would empty a month-end window: Mar 30 and Mar 31 both
