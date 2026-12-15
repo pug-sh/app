@@ -326,6 +326,19 @@ describe('AnnotationLayer', () => {
     expect(within(panel).getByText(/May 2, 09:00/)).toBeTruthy()
   })
 
+  // A screen reader says the list's name as it opens, so the name is the bucket's, and it changes with the bucket
+  // when another is picked while the list is open.
+  it('names an open list after its bucket', async () => {
+    renderChart(OrgRole.MEMBER, [])
+    const [first, second] = await screen.findAllByRole('button', { name: /^Add a note/ })
+
+    fireEvent.click(first)
+    expect(await screen.findByRole('dialog', { name: /^May\s1(,\s2026)?$/ })).toBeTruthy()
+
+    fireEvent.click(second)
+    expect(await screen.findByRole('dialog', { name: /^May\s2(,\s2026)?$/ })).toBeTruthy()
+  })
+
   // The card opens the moment the pointer reaches a marker and slides up over the 14 px rail, so for its first
   // frames its arrow covers the marker: a card that took the pointer would swallow a quick click there.
   it('keeps the hover card from taking a click meant for the marker', async () => {

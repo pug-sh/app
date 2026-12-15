@@ -20,7 +20,7 @@ import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { useChartHover, useChartPortalContainer, useChartStable } from '@/components/charts/chart-context'
 import { Button } from '@/components/ui/button'
-import { PopoverContent } from '@/components/ui/popover'
+import { PopoverContent, PopoverTitle } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import { TooltipContent } from '@/components/ui/tooltip'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
@@ -321,7 +321,7 @@ function BucketPanel({
   const [adding, setAdding] = useState(false)
   return (
     <div className="flex flex-col gap-2 text-xs">
-      <p className="font-medium text-muted-foreground">{label}</p>
+      <PopoverTitle className="text-muted-foreground">{label}</PopoverTitle>
       {notes.length > 0 ? (
         <ul className="flex flex-col divide-y divide-border">
           {notes.map(note => (
