@@ -87,6 +87,28 @@ describe('AnnotationsProvider', () => {
     expect(timestampDate(list.mock.calls[0][0].startTime)).toEqual(new Date('2026-04-30T18:30:00Z'))
   })
 
+  // A chart's query keeps its window's own start when flooring it would pass the granularity's cap, but the
+  // chart still draws the whole first bucket, so its notes start there.
+  it("lists from the first bucket's start at the query's cap", async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const store = projectStore()
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone: 'UTC' }))
+    const { findByText } = render(
+      <Provider store={store}>
+        <AnnotationsProvider
+          range={{ from: new Date('2025-05-01T12:00:00Z'), to: new Date('2026-05-01T12:00:00Z') }}
+          granularity={Granularity.DAY}
+        >
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    await findByText('Launch')
+    // A year by the day: from midnight the query would run past its 365 days, and the chart starts there anyway.
+    expect(timestampDate(list.mock.calls[0][0].startTime)).toEqual(new Date('2025-05-01T00:00:00Z'))
+  })
+
   it('fetches once for two providers over the same window', async () => {
     list.mockResolvedValue(notesPage('Launch'))
     const { findAllByText } = render(

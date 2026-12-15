@@ -11,7 +11,7 @@ import {
   updateAnnotationAtom,
 } from '@/data/annotations.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.atoms'
-import { alignRangeStart } from '@/lib/granularity'
+import { floorToZoneBucket } from '@/lib/timezone'
 
 // What a page's time-series charts draw their notes from.
 export interface ChartAnnotations {
@@ -44,14 +44,15 @@ export function AnnotationsProvider({
 }: {
   range: { from: Date; to: Date } | undefined
   // The granularity its charts draw. A chart starts at range.from floored to a whole bucket, and so do
-  // the notes, or a note on the first bucket would sit before the window.
+  // the notes, or a note on the first bucket would sit before the window. Not alignRangeStart: at its cap a
+  // query keeps the raw start, and the chart still draws the whole first bucket.
   granularity: Granularity | undefined
   children: ReactNode
 }) {
   const projectId = useAtomValue(activeProjectAtom)?.id
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const fromMs =
-    range && (granularity === undefined ? range.from : alignRangeStart(range, granularity, timeZone)).getTime()
+    range && (granularity === undefined ? range.from : floorToZoneBucket(range.from, granularity, timeZone)).getTime()
   const toMs = range?.to.getTime()
 
   // Undefined until the window's notes load, and null when they fail to: a chart never suspends, or
