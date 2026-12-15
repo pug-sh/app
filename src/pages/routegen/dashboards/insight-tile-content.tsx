@@ -29,6 +29,7 @@ import {
   compareToFromPeriod,
   drawsByBucket,
   formatCompareLabel,
+  noDataText,
 } from './compare-query'
 import { InsightTileView } from './insight-tile-view'
 import type { KpiCompare } from './kpi-tile'
@@ -193,9 +194,12 @@ export const DashboardInsightContent = ({
       return { pending: true, label: compareLabel }
     }
     const { result, granularity, fillRange } = comparisonData
-    if (result.case === 'trends')
-      return { series: [...result.value.series], label: compareLabel, granularity, fillRange }
-    return undefined
+    if (result.case !== 'trends') return undefined
+    // Trends drop empty buckets, so a window without a single point held nothing. A point worth 0 is data.
+    if (result.value.series.every(series => series.points.length === 0)) {
+      return { empty: true, label: noDataText(compareSetting) }
+    }
+    return { series: [...result.value.series], label: compareLabel, granularity, fillRange }
   }, [
     comparisonQuery,
     comparisonError,
