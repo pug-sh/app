@@ -59,12 +59,16 @@ const trends = (values: number[]) => ({
 // What the server answers for a window that holds no events.
 const nothing = { result: { case: 'trends', value: { series: [] } } }
 
+// Held, as the page memoizes both: a new one is a new request, whatever compare says.
+const QUERY = buildTrafficStatQuery('page_view', 'users', InsightType.TRENDS)
+const RANGE = { from: at(0), to: at(3) }
+
 const tile = (compareTo: CompareTo = 'prior', granularity = Granularity.HOUR) => (
   <TrafficChartTile
     statLabel="Visitors"
     navName="page_view"
-    query={buildTrafficStatQuery('page_view', 'users', InsightType.TRENDS)}
-    range={{ from: at(0), to: at(3) }}
+    query={QUERY}
+    range={RANGE}
     granularity={granularity}
     queryKeyPrefix="test"
     compareTo={compareTo}
@@ -211,6 +215,33 @@ describe('TrafficChartTile footer', () => {
     rerender(view('1w'))
     expect(footers.at(-1)).toBe('via page_view')
     await waitFor(() => expect(footer()).toBe('via page_view · no data 1 week ago'))
+  })
+
+  it.each([
+    ['range', { range: { from: at(1), to: at(4) } }],
+    ['query', { query: buildTrafficStatQuery('page_view', 'pageviews', InsightType.TRENDS) }],
+  ])('drops "no data" in the same render when the %s changes', async (_, change) => {
+    query.mockImplementation(nothingBefore)
+    const { props } = tile('1y')
+    const footers: (string | null | undefined)[] = []
+    const Probe = ({ changed }: { changed: boolean }) => {
+      useLayoutEffect(() => {
+        footers.push(footer())
+      }, [changed])
+      return null
+    }
+    const view = (changed: boolean) => (
+      <>
+        <TrafficChartTile {...props} {...(changed ? change : {})} />
+        <Probe changed={changed} />
+      </>
+    )
+    const { rerender } = render(view(false))
+    await waitFor(() => expect(footer()).toBe('via page_view · no data 1 year ago'))
+
+    rerender(view(true))
+    expect(footers.at(-1)).toBe('via page_view')
+    await waitFor(() => expect(footer()).toBe('via page_view · no data 1 year ago'))
   })
 
   // The hook keeps a window's answer when the window changes, so the old line would sit under the new name.

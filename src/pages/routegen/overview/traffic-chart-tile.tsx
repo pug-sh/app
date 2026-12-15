@@ -39,17 +39,18 @@ export const TrafficChartTile = ({
 }: Props) => {
   // The chart reports what its caption says, a line it drew or a window with no data; the caption rides
   // the shell's own footer rather than stacking under the chart as a second faint line.
-  const [reported, setReported] = useState<{ to: CompareTo; caption: CompareCaption }>()
+  const [reported, setReported] = useState<{ request: object; caption: CompareCaption }>()
   // The selected stat tile's blue: page_view's own colour is fitted duller than it on light.
   const chartOne = useAtomValue(compiledThemeAtom).tokens['chart-1']
   const color = useMemo(() => seriesColor(toHex(chartOne)), [chartOne])
   const lineTo = lineCompareTo(compareTo, granularity)
+  const request = useMemo(() => ({ query, range, granularity, lineTo }), [query, range, granularity, lineTo])
   const reportCaption = useCallback(
-    (caption: CompareCaption | undefined) => setReported(caption && { to: lineTo, caption }),
-    [lineTo],
+    (caption: CompareCaption | undefined) => setReported(caption && { request, caption }),
+    [request],
   )
-  // Matched to the setting: the chart reports a switched comparison gone a render later.
-  const caption = lineTo !== 'off' && reported?.to === lineTo ? ` · ${compareText(lineTo, reported.caption)}` : ''
+  // Matched to the request: the chart reports a replaced comparison gone a render later.
+  const caption = lineTo !== 'off' && reported?.request === request ? ` · ${compareText(lineTo, reported.caption)}` : ''
 
   return (
     <OverviewTileShell
