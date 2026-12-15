@@ -42,7 +42,8 @@ const fmtDayAfter = (d: Date, days: number, timeZone: string | undefined): strin
   } catch {
     const shifted = new Date(d)
     shifted.setDate(shifted.getDate() + days)
-    return fmtDay(shifted, timeZone)
+    // A date that isn't one has no day to name, and Intl throws on it.
+    return Number.isNaN(shifted.getTime()) ? '' : fmtDay(shifted, timeZone)
   }
 }
 

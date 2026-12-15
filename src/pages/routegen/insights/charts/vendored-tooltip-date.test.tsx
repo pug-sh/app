@@ -157,6 +157,13 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
     })
   })
 
+  // The week's end falls back to the host's calendar when the reporting zone can't be read. Handed no date, as
+  // a bucket index past a chart's end once did, that fallback built an Invalid Date and passed it to Intl,
+  // which throws.
+  it('names a week with no start without throwing', () => {
+    expect(() => formatTooltipDate(undefined as unknown as Date, Granularity.WEEK, 'UTC')).not.toThrow()
+  })
+
   // A range names its own months, so hoisting the first into the month column left "Jun  21 - Jun 27".
   it('keeps a week range whole rather than splitting its first month off', () => {
     const label = formatTooltipDate(AT, Granularity.WEEK, 'Asia/Kolkata')
