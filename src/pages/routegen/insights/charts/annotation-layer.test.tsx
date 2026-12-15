@@ -240,8 +240,28 @@ describe('AnnotationLayer', () => {
 
     await act(async () => redraw(bucketsOn('2026-05-02', '2026-05-03', '2026-05-04')))
 
+    expect(screen.getByRole('button', { name: /^1 note, May\s3/ }).getAttribute('aria-expanded')).toBe('true')
     expect(within(panel).getByText(/^May\s3(,\s2026)?$/)).toBeTruthy()
     expect(within(panel).getByText('Launch')).toBeTruthy()
+  })
+
+  // Base UI keeps a popover open when its trigger unmounts, and while the list is open no bucket shows a hover
+  // card. A list whose bucket the chart stops drawing closes, so the other markers' cards come back.
+  it('closes an open list whose bucket the chart stops drawing', async () => {
+    const { redraw } = renderChart(OrgRole.MEMBER, [
+      personNote('Launch', '2026-05-01T09:00:00Z'),
+      personNote('Ship', '2026-05-03T09:00:00Z'),
+    ])
+    const cell = await screen.findByRole('button', { name: /^1 note, May\s1/ })
+    fireEvent.click(cell)
+    await screen.findByRole('dialog')
+    await settle()
+    expect(cell.getAttribute('aria-expanded')).toBe('true')
+
+    await act(async () => redraw(bucketsOn('2026-05-02', '2026-05-03', '2026-05-04')))
+    fireEvent.mouseEnter(screen.getByRole('button', { name: /^1 note, May\s3/ }))
+
+    expect(await screen.findByText('Ship')).toBeTruthy()
   })
 
   // A chart with no notes has only empty cells, so the keyboard needs one of them to add the first note. The

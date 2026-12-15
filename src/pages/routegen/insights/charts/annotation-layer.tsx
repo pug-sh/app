@@ -79,6 +79,8 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
     tooltip: TooltipPrimitive.createHandle<number>(),
   }))
   const [popoverOpen, setPopoverOpen] = useState(false)
+  // The cell the open list hangs off, as Base UI names it when the list opens.
+  const listCell = useRef<Element | undefined>(undefined)
   const buckets = useMemo(
     () => bucketNotes(bucketStarts, annotations.windowEnd, annotations.notes),
     [bucketStarts, annotations.windowEnd, annotations.notes],
@@ -86,6 +88,13 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
   const cells = useMemo(() => cellBounds(bucketStarts, xScale, innerWidth), [bucketStarts, xScale, innerWidth])
   const indexOf = useMemo(() => new Map(bucketStarts.map((d, i) => [d.getTime(), i])), [bucketStarts])
   const bucketAt = (start: number | undefined) => (start === undefined ? undefined : indexOf.get(start))
+
+  // Base UI keeps a popover open when its trigger unmounts, and an open list turns off every hover card, so a
+  // list whose cell leaves the page closes, as it does when the chart stops drawing its bucket. Any render can
+  // take the cell away, so this runs after each one.
+  useEffect(() => {
+    if (listCell.current?.isConnected === false && handles.popover.isOpen) handles.popover.close()
+  })
 
   if (!container || cells.length === 0) return null
 
@@ -145,7 +154,13 @@ function Rail({ annotations, bucketStarts }: { annotations: ChartAnnotations; bu
           )
         })}
       </RailStrip>
-      <PopoverPrimitive.Root handle={handles.popover} onOpenChange={setPopoverOpen}>
+      <PopoverPrimitive.Root
+        handle={handles.popover}
+        onOpenChange={(open, details) => {
+          setPopoverOpen(open)
+          listCell.current = open ? details.trigger : undefined
+        }}
+      >
         {({ payload }) => {
           const i = bucketAt(payload)
           if (i === undefined) return null
