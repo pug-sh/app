@@ -65,12 +65,14 @@ test('percent-encodes the markup so a url(#clip) ref cannot truncate the URL', a
 
 test('leaves out the controls print leaves out', async () => {
   const node = mountNode()
-  node.innerHTML = '<p>tile contents</p><button class="print:hidden">Add a note</button>'
+  node.innerHTML =
+    '<button class="print:hidden" style="left: 1px">Add a note</button><p style="left: 5px">tile contents</p>'
 
   await captureElementToImage(node)
 
   const markup = decodeURIComponent(srcs[0])
-  expect(markup).toContain('tile contents')
+  // Styled as it was, not as the control that stood before it.
+  expect(markup).toMatch(/<p style="left: 5px[^>]*>tile contents/)
   expect(markup).not.toContain('Add a note')
 })
 

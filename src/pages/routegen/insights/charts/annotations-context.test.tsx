@@ -3,6 +3,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { act, render, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { use, useEffect } from 'react'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
@@ -168,6 +169,49 @@ describe('AnnotationsProvider', () => {
 
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(queryByText('Launch')).toBeNull())
+  })
+
+  // A failed read looks like a window with no notes, and once cached it answered every later visit to the window.
+  it('says when a read fails, and reads the window again on the next visit', async () => {
+    const error = vi.spyOn(toast, 'error')
+    list.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(notesPage('Launch'))
+    const page = (
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>
+    )
+    const first = render(page)
+    await waitFor(() => expect(error.mock.calls[0]?.[0]).toBe("Couldn't load the chart's notes."))
+    first.unmount()
+
+    expect(await render(page).findByText('Launch')).toBeTruthy()
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads the window again, once, when a note is written after a failed read', async () => {
+    const error = vi.spyOn(toast, 'error')
+    list.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(notesPage('Launch'))
+    let write: ((startTime: Date, text: string) => Promise<void>) | undefined
+    function Writer() {
+      write = use(ChartAnnotationsContext)?.create
+      return null
+    }
+    const { findByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+          <Writer />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+    await waitFor(() => expect(error).toHaveBeenCalledTimes(1))
+
+    await act(async () => write?.(FROM, 'Launch'))
+
+    expect(await findByText('Launch')).toBeTruthy()
+    expect(list).toHaveBeenCalledTimes(2)
   })
 
   // A page with no window leaves each chart on its own range, which no one window matches.

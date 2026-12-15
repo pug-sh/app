@@ -11,8 +11,8 @@ const MARKUP = new RegExp(
     /!?\[(?<label>[^[\]\n]+)\]\((?<href>https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/,
     // A bare address, without the punctuation that ends its sentence.
     /(?<url>https?:\/\/(?:[^\s<>"()]|\([^\s<>"()]*\))*(?:[^\s<>"().,;:!?'\]]|\([^\s<>"()]*\)))/,
-    /\*\*(?<bold>[^\s*](?:.*?[^\s*])?)\*\*/,
-    /(?<![\p{L}\p{N}])(?<mark>[*_])(?<italic>[^\s*_](?:.*?[^\s*_])?)\k<mark>(?![\p{L}\p{N}])/u,
+    /\*\*(?<bold>[^\s*](?:.*?[^\s*])??)\*\*/,
+    /(?<![\p{L}\p{N}])(?<mark>[*_])(?<italic>[^\s*_](?:.*?[^\s*_])??)\k<mark>(?![\p{L}\p{N}])/u,
   ]
     .map(part => part.source)
     .join('|'),

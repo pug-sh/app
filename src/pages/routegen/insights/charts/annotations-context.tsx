@@ -11,6 +11,7 @@ import {
   updateAnnotationAtom,
 } from '@/data/annotations.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.atoms'
+import { toastRPCError } from '@/lib/rpc-error'
 import { floorToZoneBucket } from '@/lib/timezone'
 
 // What a page's time-series charts draw their notes from.
@@ -59,10 +60,15 @@ export function AnnotationsProvider({
   // fails, on its notes.
   const notesAtom = useMemo(() => {
     if (!projectId || fromMs === undefined || toMs === undefined) return NOTHING
+    const wanted = { projectId, fromMs, toMs }
+    const wantedAtom = annotationsAtom(wanted)
     const settled = atom(async get => {
       try {
-        return await get(annotationsAtom({ projectId, fromMs, toMs }))
-      } catch {
+        return await get(wantedAtom)
+      } catch (err) {
+        // Kept, the failure would answer every later visit to this window too.
+        annotationsAtom.remove(wanted)
+        toastRPCError(err, "Couldn't load the chart's notes.")
         return null
       }
     })

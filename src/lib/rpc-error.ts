@@ -1,6 +1,6 @@
 import { BinaryReader, WireType } from '@bufbuild/protobuf/wire'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { toast } from 'sonner'
+import { type ExternalToast, toast } from 'sonner'
 import { reportError } from '@/analytics/sentry'
 
 // The reason code in the server's google.rpc.ErrorInfo detail. That proto isn't generated here, so this
@@ -75,8 +75,8 @@ export const rpcErrorMessage = (err: unknown, fallback: string) => {
   return extractRPCErrorMessage(err)
 }
 
-export const toastRPCError = (err: unknown, fallback: string) => {
+export const toastRPCError = (err: unknown, fallback: string, ...options: [ExternalToast?]) => {
   console.error(fallback + ':', err)
   reportError(err)
-  toast.error(rpcErrorMessage(err, fallback))
+  toast.error(rpcErrorMessage(err, fallback), ...options)
 }
