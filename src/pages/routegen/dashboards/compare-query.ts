@@ -104,6 +104,10 @@ const OFFSETS: Record<CompareOffset, { unit: CalendarUnit; steps: number; days: 
 
 export const compareOffsetText = (offset: CompareOffset) => OFFSETS[offset].text
 
+// Said where a comparison would show, when its window held no data.
+export const noDataText = (compareTo: Exclude<CompareTo, 'off'>) =>
+  compareTo === 'prior' ? 'no prior data' : `no data ${compareOffsetText(compareTo)} ago`
+
 // The most days a bucket spans, so 4 weeks is shorter than a month. Total over Granularity, so a new size
 // has to say how long it is.
 const BUCKET_DAYS = {

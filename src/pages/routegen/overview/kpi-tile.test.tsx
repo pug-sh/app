@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import {
   AggregationType,
@@ -43,6 +43,8 @@ const totalOf = (value: number) => ({
   },
 })
 const trends = totalOf(5)
+// What the server answers for a window that holds no events.
+const nothing = { result: { case: 'trends', value: { series: [] } } }
 
 const startOf = (req: QueryRequest) => (req.timeRange?.from ? timestampDate(req.timeRange.from).getTime() : undefined)
 
@@ -70,6 +72,24 @@ describe('the Overview KPI tile', () => {
     render(kpi('1y'))
     expect(await screen.findByText('vs 1 year ago · page_view')).toBeTruthy()
     expect(starts()).toContainEqual(day(8, 2025))
+  })
+
+  it.each([
+    ['1y', 'no data 1 year ago · page_view'],
+    ['prior', 'no prior data · page_view'],
+  ] as const)('says so when the %s window held no data, in place of its name', async (compareTo, text) => {
+    query.mockImplementation(async (req: QueryRequest) => (startOf(req) === day(8).getTime() ? trends : nothing))
+    render(kpi(compareTo))
+    expect(await screen.findByText(text)).toBeTruthy()
+    expect(screen.queryByText(/^vs /)).toBeNull()
+  })
+
+  // A sum of real amounts can come to 0. That window held data, so it keeps its name.
+  it('keeps naming a window whose own figure is 0', async () => {
+    query.mockImplementation(async (req: QueryRequest) => (startOf(req) === day(8).getTime() ? trends : totalOf(0)))
+    render(kpi('1y'))
+    // The row holds its space under the same words, unseen, until the window answers.
+    await waitFor(() => expect(screen.getByText('vs 1 year ago · page_view').closest('.invisible')).toBeNull())
   })
 
   it('names no comparison and asks for one window when compare is off', async () => {

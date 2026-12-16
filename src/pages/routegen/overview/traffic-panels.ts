@@ -54,14 +54,16 @@ const UTM_TABS = [
 // high-cardinality $referrer, which the backend promotes but deliberately never rolls up.
 const SOURCES_PANEL: BreakdownPanelConfig = {
   title: 'Sources',
-  footer: `unique ${visitors('page_view')} by referrer / UTM`,
+  footer: `sessions by referrer · unique ${visitors('page_view')} by UTM`,
   tabs: [
+    // Sessions by their first page: on a multi-page site every later page's referrer is the site itself, which
+    // is blanked. Counted per page view, anyone who opens a second page there would be under "(no referrer)" too.
     {
       id: 'referrer',
       label: 'Referrer',
-      source: 'property',
+      source: 'session',
+      metric: SessionMetric.ENTRY,
       property: '$referrerDomain',
-      metric: AggregationType.UNIQUE_USERS,
       valueKind: 'domain',
     },
     ...UTM_TABS,
