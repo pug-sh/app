@@ -1,13 +1,16 @@
 import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { unwrap } from 'jotai/utils'
+import { atomFamily } from 'jotai-family'
 import { createContext, type ReactNode, useMemo, useState } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { canAtom } from '@/auth/permissions'
 import {
+  type AnnotationWindow,
   annotationsAtom,
   createAnnotationAtom,
   deleteAnnotationAtom,
+  sameAnnotationWindow,
   updateAnnotationAtom,
   type WindowNotes,
 } from '@/data/annotations.atoms'
@@ -40,10 +43,27 @@ const NO_WINDOW: WindowNotes = { notes: NO_NOTES, overflow: false }
 // What a provider reads with no project or no window: nothing, and never loading.
 const NOTHING = atom(undefined)
 
+// A window's notes as its charts take them, and null when they fail to load. One per window, as the read is, so the
+// charts over a window share its failure too: one toast, not one a chart.
+const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
+  const read = annotationsAtom(w)
+  return atom(async get => {
+    try {
+      return await get(read)
+    } catch (err) {
+      // Kept, the failure would answer every later visit to this window too.
+      annotationsAtom.remove(w)
+      shownNotesAtom.remove(w)
+      toastRPCError(err, "Couldn't load the chart's notes.")
+      return null
+    }
+  })
+}, sameAnnotationWindow)
+
 // Reads the active project's notes over the window its charts draw, once for every chart inside it.
-// Charts over the same window share one fetch, and a write fetches them all again. With no range,
-// as when a page leaves each chart on its own window, the charts draw no notes. The provider keeps
-// one shape either way, so a range that comes or goes never mounts its charts again.
+// Providers over the same window share one fetch, so a dashboard's tiles, each with a provider of its
+// own, read a window once; a write fetches them all again. With no range the charts draw no notes. The provider
+// keeps one shape either way, so a range that comes or goes never mounts its charts again.
 export function AnnotationsProvider({
   range,
   granularity,
@@ -62,23 +82,14 @@ export function AnnotationsProvider({
     range && (granularity === undefined ? range.from : floorToZoneBucket(range.from, granularity, timeZone)).getTime()
   const toMs = range?.to.getTime()
 
+  // Held for the provider's life: after a failure the family hands a later visit a fresh read, not this one.
+  const settled = useMemo(
+    () =>
+      !projectId || fromMs === undefined || toMs === undefined ? NOTHING : shownNotesAtom({ projectId, fromMs, toMs }),
+    [projectId, fromMs, toMs],
+  )
   // Undefined until the window's notes load, and null when they fail to: a chart never suspends, or
   // fails, on its notes.
-  const settled = useMemo(() => {
-    if (!projectId || fromMs === undefined || toMs === undefined) return NOTHING
-    const wanted = { projectId, fromMs, toMs }
-    const wantedAtom = annotationsAtom(wanted)
-    return atom(async get => {
-      try {
-        return await get(wantedAtom)
-      } catch (err) {
-        // Kept, the failure would answer every later visit to this window too.
-        annotationsAtom.remove(wanted)
-        toastRPCError(err, "Couldn't load the chart's notes.")
-        return null
-      }
-    })
-  }, [projectId, fromMs, toMs])
   const read = useAtomValue(unwrap(settled))
   // A failed read draws no notes, as a failed first read does. Keeping the last ones would leave what a
   // write just changed on the chart as it was.

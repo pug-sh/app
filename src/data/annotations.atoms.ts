@@ -12,6 +12,10 @@ export interface AnnotationWindow {
   toMs: number
 }
 
+// Two windows are one when they name the same project and instants.
+export const sameAnnotationWindow = (a: AnnotationWindow, b: AnnotationWindow) =>
+  a.projectId === b.projectId && a.fromMs === b.fromMs && a.toMs === b.toMs
+
 // Bumped by every write, so every window reads its notes again.
 export const annotationsRevisionAtom = atom(0)
 
@@ -51,7 +55,7 @@ export const annotationsAtom = atomFamily(
       // A token after the last page read: the window holds more.
       return { notes, overflow: pageToken !== '' }
     }),
-  (a, b) => a.projectId === b.projectId && a.fromMs === b.fromMs && a.toMs === b.toMs,
+  sameAnnotationWindow,
 )
 
 export const createAnnotationAtom = atom(null, async (get, set, note: { text: string; startTime: Date }) => {

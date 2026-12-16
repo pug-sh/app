@@ -24,7 +24,6 @@ import { autoGranularity, clampGranularity, clampRange, resolveTileGranularity }
 import { useProjectNavigate } from '@/lib/project-path'
 import { useRouteParams } from '@/lib/route-params'
 import { toastRPCError } from '@/lib/rpc-error'
-import { AnnotationsProvider } from '../../insights/charts/annotations-context'
 import { UNTITLED_DASHBOARD_NAME } from '../constants'
 import { deleteDashboardAtom, fetchDashboardAtom, setDashboardVisibilityAtom } from '../dashboard.atoms'
 import { DashboardFilterBar } from '../dashboard-filter-bar'
@@ -280,20 +279,16 @@ const DashboardDetail = () => {
       {tiles.some(tile => tile.content.case === 'insight') ? (
         <DashboardFilterBar tiles={tiles} filters={globalFilters} onChange={handleGlobalFiltersChange} />
       ) : null}
-      {/* With no range, each tile reads its own saved window, which no one window matches, so the
-          tiles draw no notes. */}
-      <AnnotationsProvider range={globalTimeRange} granularity={tileGranularityOverride}>
-        <DashboardCanvas
-          editor={editor}
-          globalTimeRange={globalTimeRange}
-          tileGranularityOverride={tileGranularityOverride}
-          globalFilters={globalFilters}
-          deleteTarget={deleteTarget}
-          deleting={deleting}
-          onCancelDelete={() => setDeleteTarget(null)}
-          onConfirmDelete={handleConfirmDelete}
-        />
-      </AnnotationsProvider>
+      <DashboardCanvas
+        editor={editor}
+        globalTimeRange={globalTimeRange}
+        tileGranularityOverride={tileGranularityOverride}
+        globalFilters={globalFilters}
+        deleteTarget={deleteTarget}
+        deleting={deleting}
+        onCancelDelete={() => setDeleteTarget(null)}
+        onConfirmDelete={handleConfirmDelete}
+      />
     </Page>
   )
 }

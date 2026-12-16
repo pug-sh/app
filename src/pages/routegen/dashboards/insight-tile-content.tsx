@@ -19,6 +19,7 @@ import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import type { SeriesColor } from '@/lib/event-colors'
 import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
+import { AnnotationsProvider } from '../insights/charts/annotations-context'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { topKSpecIncompleteReason } from '../insights/top-k'
@@ -212,26 +213,30 @@ export const DashboardInsightContent = ({
 
   const drawnGranularity = data?.granularity ?? effectiveGranularity
 
+  // Its notes are read over the window it draws. An Overview tile with no range picked keeps a window
+  // of its own, so no one window would match every tile on the page. Tiles over one window share the read.
   return (
-    <InsightTileView
-      tile={tile}
-      viewMode={viewMode}
-      spec={effectiveQuery?.spec}
-      result={data?.result ?? { case: undefined, value: undefined }}
-      granularity={drawnGranularity}
-      fillRange={data?.fillRange}
-      error={error}
-      onRetry={retry}
-      compare={compare}
-      comparePrior={compareTo !== undefined && compareTo !== 'off' && drawsByBucket(compareTo, drawnGranularity)}
-      compact={compact}
-      kpiMetadata={kpiMetadata}
-      lightMetrics={lightMetrics}
-      hideSummary={hideSummary}
-      seriesLabel={seriesLabel}
-      seriesColor={seriesColor}
-      onComparisonCaption={onComparisonCaption}
-      emptyQualifier={emptyQualifier}
-    />
+    <AnnotationsProvider range={effectiveTimeRange} granularity={drawnGranularity}>
+      <InsightTileView
+        tile={tile}
+        viewMode={viewMode}
+        spec={effectiveQuery?.spec}
+        result={data?.result ?? { case: undefined, value: undefined }}
+        granularity={drawnGranularity}
+        fillRange={data?.fillRange}
+        error={error}
+        onRetry={retry}
+        compare={compare}
+        comparePrior={compareTo !== undefined && compareTo !== 'off' && drawsByBucket(compareTo, drawnGranularity)}
+        compact={compact}
+        kpiMetadata={kpiMetadata}
+        lightMetrics={lightMetrics}
+        hideSummary={hideSummary}
+        seriesLabel={seriesLabel}
+        seriesColor={seriesColor}
+        onComparisonCaption={onComparisonCaption}
+        emptyQualifier={emptyQualifier}
+      />
+    </AnnotationsProvider>
   )
 }
