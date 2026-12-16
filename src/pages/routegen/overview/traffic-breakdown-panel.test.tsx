@@ -1,6 +1,15 @@
+import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  Granularity,
+  InsightType,
+  type QueryRequest,
+  QueryResponseSchema,
+  SessionMetric,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
 
@@ -26,6 +35,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 import type { BreakdownPanelConfig } from './traffic-breakdown-panel'
 
 const { TrafficBreakdownPanel } = await import('./traffic-breakdown-panel')
+const { trafficPanels } = await import('./traffic-panels')
 
 // Two `property` tabs, which is the case that breaks: both read a topK result, so the previous tab's rows
 // map cleanly under the next one. No `valueKind`, to keep flag/brand icon assets out of the render.
@@ -64,16 +74,16 @@ const deferredQuery = () => {
   }
 }
 
-const renderPanel = () =>
+const renderPanel = ({ config = CONFIG, onAddFilter = vi.fn() } = {}) =>
   render(
     <TrafficBreakdownPanel
-      config={CONFIG}
+      config={config}
       nav={{ kind: 'page_view', name: 'page_view' }}
       range={RANGE}
       granularity={Granularity.DAY}
       queryKeyPrefix="test-panel"
       filters={[]}
-      onAddFilter={vi.fn()}
+      onAddFilter={onAddFilter}
     />,
   )
 
@@ -130,5 +140,66 @@ describe('TrafficBreakdownPanel', () => {
     await settleSource('newsletter')
     await waitFor(() => expect(screen.getByText('newsletter')).toBeTruthy())
     expect(screen.queryByText('referrer.example')).toBeNull()
+  })
+})
+
+// On a multi-page site only a visit's first page names the site that sent it. Counted per page view, a visitor from
+// Google who opens a second page is under "(no referrer)" too.
+describe('the web Referrer tab', () => {
+  const { sources } = trafficPanels('page_view')
+
+  const answerVisits = (visitsByReferrer: Record<string, number>) =>
+    query.mockResolvedValue(
+      create(QueryResponseSchema, {
+        result: {
+          case: 'trends',
+          value: {
+            series: Object.entries(visitsByReferrer).map(([domain, value]) => ({
+              eventKind: 'page_view',
+              breakdown: { $referrerDomain: domain },
+              points: [{ time: timestampFromDate(RANGE.from), value }],
+            })),
+          },
+        },
+      }),
+    )
+
+  it('asks for visits by the referrer of their first page view', async () => {
+    answerVisits({ 'google.com': 3 })
+    renderPanel({ config: sources })
+    await waitFor(() => expect(query).toHaveBeenCalled())
+
+    const { spec } = query.mock.calls[0][0] as QueryRequest
+    expect(spec?.insightType).toBe(InsightType.TRENDS)
+    expect(spec?.session?.metric).toBe(SessionMetric.ENTRY)
+    expect(spec?.session?.scope?.kind).toBe('page_view')
+    expect(spec?.breakdowns.map(({ property }) => property)).toEqual(['$referrerDomain'])
+  })
+
+  // 100 visits: 50 from Google, one from each of 49 more sites, and one the server folded into its overflow row.
+  it('gives a referrer its share of every visit, the folded ones included', async () => {
+    const sites = Array.from({ length: 49 }, (_, i) => [`site-${i}.example`, 1])
+    answerVisits({ 'google.com': 50, ...Object.fromEntries(sites), $others: 1 })
+    renderPanel({ config: sources })
+
+    expect((await screen.findByRole('button', { name: /google\.com/ })).textContent).toContain('50.0%')
+  })
+
+  it('filters the view by the domain clicked, and offers none for visits without one', async () => {
+    answerVisits({ 'google.com': 3, '': 1 })
+    const onAddFilter = vi.fn()
+    renderPanel({ config: sources, onAddFilter })
+
+    fireEvent.click(await screen.findByRole('button', { name: /google\.com/ }))
+    expect(onAddFilter).toHaveBeenCalledWith('$referrerDomain', 'google.com')
+    expect(screen.getByText('(no referrer)').closest('button')).toBeNull()
+  })
+
+  it("leads a referrer with its site's icon", async () => {
+    answerVisits({ 'google.com': 3 })
+    renderPanel({ config: sources })
+
+    const row = await screen.findByRole('button', { name: /google\.com/ })
+    expect(row.querySelector('img')?.src).toContain('google.com')
   })
 })

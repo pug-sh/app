@@ -229,7 +229,7 @@ const Router = () => {
         <Route key={outer} path={outer}>
           <ProjectSync>
             <RouteErrorBoundary>
-              {/* Outer Suspense covers the genuine first load (lazy shell deps + profile data).
+              {/* Outer Suspense covers a shell that waits for its own data (a visitor's or a crawler's summary).
                   Inner Suspense covers per-tab body chunks, keeping the shell + tabs mounted. */}
               <Suspense fallback={<LoadingSpinner />}>
                 <Layout>
