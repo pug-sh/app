@@ -2,7 +2,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt'
 import type { CSSProperties, ReactNode } from 'react'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { cn } from '@/lib/utils'
-import { BLOCKS, MARKUP, withoutScheme } from './note-text'
+import { BLOCKS, MARKUP, noteAuthor, withoutScheme } from './note-text'
 
 // Not bg-muted, which is the popover's own tone in dark.
 const CODE = 'rounded bg-accent px-1 font-mono'
@@ -127,14 +127,13 @@ export const linkedSite = (text: string) =>
 // A note's text, who wrote it, and its time where formatTime gives one.
 export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (date: Date) => string }) {
   const burst = note.origin === Origin.BURST
-  const author = burst ? 'pug' : note.authorDisplayName || 'Former member'
   const time = note.startTime && formatTime(timestampDate(note.startTime))
   const peak = note.burst?.setupPeakVisitorCount
   return (
     <>
       <NoteText text={note.text} />
       <p className="text-muted-foreground">
-        {author}
+        {noteAuthor(note)}
         {time ? ` · ${time}` : null}
       </p>
       {burst && peak !== undefined ? (
@@ -149,7 +148,8 @@ export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (
 export const hoverNoteLines = (chartHeight: number, values: number) =>
   Math.max(0, Math.min(6, Math.floor((chartHeight - 98 - 28 * values) / 16)))
 
-// The box opens beside the crosshair, so it has to fit in half the chart.
+// The box opens beside the crosshair, so it has to fit in half the chart. While a chip of the same chart is pointed at,
+// which is when the rail draws its hairline, the chip's own card tells them.
 export const HoverNotes = ({
   notes,
   formatTime,
@@ -162,7 +162,7 @@ export const HoverNotes = ({
   chartWidth: number
 }) => (
   <div
-    className="line-clamp-(--lines) min-w-full border-t pt-2 text-xs"
+    className="line-clamp-(--lines) min-w-full border-t pt-2 text-xs in-[:has(>svg_[data-note-hairline])]:hidden"
     style={{ '--lines': lines, width: Math.min(240, chartWidth / 2 - 46) } as CSSProperties}
   >
     {notes.map(note => (

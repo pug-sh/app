@@ -1,7 +1,6 @@
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
-import { atom, useAtomValue } from 'jotai'
-import { Pencil, Plus, StickyNote, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { memo, type SyntheticEvent, use, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -13,10 +12,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
 import { useBucketNotes, useDrawnBuckets } from './annotation-buckets'
-import { linkedSite, NoteBody } from './annotation-note'
+import { NoteBody } from './annotation-note'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
 import { edgeBucketHover } from './common'
 import { type DateLabelFormatters, useDateLabels } from './date-labels'
+import { CHIP_FACE_CLASS, NoteChip } from './note-chip'
+import { NoteHoverCard } from './note-hover-card'
 import { noteTitle } from './note-text'
 import {
   CHIP_ICON,
@@ -28,7 +29,6 @@ import {
   STACK_OFFSET,
   STACK_SHOWN,
 } from './rail-layout'
-import { siteIconAtom } from './site-icon'
 
 // Centres a chip in the rail's height, in px.
 const CHIP_TOP = (RAIL_HEIGHT - CHIP_SIZE) / 2
@@ -65,7 +65,6 @@ AnnotationLayer.displayName = 'AnnotationLayer'
 Object.assign(AnnotationLayer, { __isPostOverlay: true })
 
 const CHIP_CLASS = 'absolute cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
-const FACE_CLASS = 'flex items-center justify-center rounded-full border bg-background dark:border-foreground/15'
 // Above the "+", which stays under the chip of the note it just added.
 const NOTED_CLASS =
   'z-2 flex items-center motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-75 motion-safe:duration-120'
@@ -231,6 +230,8 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                     style={{ ...strip, width: innerWidth }}
                     {...ISOLATED}
                     onPointerMove={e => {
+                      // React bubbles the moves on a chip's card here too, though it is drawn at the end of the page.
+                      if (!e.currentTarget.contains(e.target as Node)) return
                       const hit = hitAt(e.target)
                       // A press keeps its bucket: a move to the next one would take the "+" from under the click.
                       if (hit && (e.buttons !== 0 || openButton)) return
@@ -279,13 +280,13 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                       focusNext(hit.x, step)
                     }}
                   >
-                    <RailChips chips={chips} />
+                    <RailChips chips={chips} timeZone={annotations.timeZone} />
                     {adds.map(ms => (
                       <PopoverPrimitive.Trigger
                         key={ms}
                         payload={ms}
                         aria-label={`Add a note, ${labels.tooltip(new Date(ms))}`}
-                        className={cn(CHIP_CLASS, FACE_CLASS, ADD_CLASS)}
+                        className={cn(CHIP_FACE_CLASS, CHIP_CLASS, ADD_CLASS)}
                         style={{ ...placeAdd(ms), width: CHIP_SIZE, height: CHIP_SIZE }}
                         data-note-add={ms}
                         data-hovered={ms === hovered || undefined}
@@ -332,58 +333,30 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
 }
 
 // Every chip of the rail. Their handlers are the rail's, so a pointer move along the chart draws none of them again.
-const RailChips = memo(function RailChips({ chips }: { chips: Chip[] }) {
+const RailChips = memo(function RailChips({ chips, timeZone }: { chips: Chip[]; timeZone: string }) {
   return chips.map(({ key, label, left, notes }) => (
-    <PopoverPrimitive.Trigger
-      key={key}
-      payload={key}
-      aria-label={label}
-      className={cn(CHIP_CLASS, NOTED_CLASS)}
-      style={{ left, top: CHIP_TOP, width: chipWidth(notes.length), height: CHIP_SIZE }}
-      data-note-chip={key}
-    >
-      {notes.slice(0, STACK_SHOWN).map((note, depth) => (
-        <NoteFace key={note.id} note={note} depth={depth} />
-      ))}
-      {notes.length > STACK_SHOWN ? (
-        <span className="pl-1 text-xs tabular-nums">+{notes.length - STACK_SHOWN}</span>
-      ) : null}
-    </PopoverPrimitive.Trigger>
+    <NoteHoverCard key={key} notes={notes} timeZone={timeZone}>
+      <PopoverPrimitive.Trigger
+        payload={key}
+        aria-label={label}
+        className={cn(CHIP_CLASS, NOTED_CLASS)}
+        style={{ left, top: CHIP_TOP, width: chipWidth(notes.length), height: CHIP_SIZE }}
+        data-note-chip={key}
+      >
+        {notes.slice(0, STACK_SHOWN).map((note, depth) => (
+          <NoteChip
+            key={note.id}
+            note={note}
+            style={{ marginLeft: depth > 0 ? STACK_OFFSET - CHIP_SIZE : 0, zIndex: STACK_SHOWN - depth }}
+          />
+        ))}
+        {notes.length > STACK_SHOWN ? (
+          <span className="pl-1 text-xs tabular-nums">+{notes.length - STACK_SHOWN}</span>
+        ) : null}
+      </PopoverPrimitive.Trigger>
+    </NoteHoverCard>
   ))
 })
-
-const NO_SITE = atom(null)
-
-// One note of a chip, under the depth others of its stack: the icon of the first site it links to, or a plain one.
-function NoteFace({ note, depth }: { note: Annotation; depth: number }) {
-  const site = linkedSite(note.text)
-  const siteIcon = useAtomValue(site ? siteIconAtom(site) : NO_SITE)
-  return (
-    <span
-      data-chip-face
-      className={cn(FACE_CLASS, 'shrink-0')}
-      style={{
-        width: CHIP_SIZE,
-        height: CHIP_SIZE,
-        marginLeft: depth > 0 ? STACK_OFFSET - CHIP_SIZE : 0,
-        zIndex: STACK_SHOWN - depth,
-      }}
-    >
-      {siteIcon ? (
-        <img
-          src={siteIcon}
-          alt=""
-          draggable={false}
-          width={CHIP_ICON}
-          height={CHIP_ICON}
-          className="rounded-[3px] object-contain"
-        />
-      ) : (
-        <StickyNote aria-hidden size={CHIP_ICON} className={cn(note.origin === Origin.BURST && 'text-warning')} />
-      )}
-    </span>
-  )
-}
 
 function BucketPanel({
   start,

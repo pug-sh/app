@@ -18,6 +18,7 @@ import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { AnnotationsProvider } from './annotations-context'
@@ -133,15 +134,17 @@ const renderChart = async (
   store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone: 'UTC' }))
   const tree = (drawn: ReactElement) => (
     <Provider store={store}>
-      <StaticChartPreviewProvider>
-        {notes ? (
-          <AnnotationsProvider range={range} granularity={Granularity.DAY}>
-            {drawn}
-          </AnnotationsProvider>
-        ) : (
-          drawn
-        )}
-      </StaticChartPreviewProvider>
+      <TooltipProvider>
+        <StaticChartPreviewProvider>
+          {notes ? (
+            <AnnotationsProvider range={range} granularity={Granularity.DAY}>
+              {drawn}
+            </AnnotationsProvider>
+          ) : (
+            drawn
+          )}
+        </StaticChartPreviewProvider>
+      </TooltipProvider>
     </Provider>
   )
   const view = render(tree(chart))
@@ -520,6 +523,30 @@ describe('pointing at a chip', () => {
     act(() => chip.blur())
     await settle()
     expect(add.dataset.hovered).toBe('true')
+  })
+
+  it('shows its card, which takes no focus', async () => {
+    await renderChart(OrgRole.VIEWER, [personNote('**Launch** v2\nOn every plan', '2026-05-02T09:00:00Z')])
+    const focused = document.activeElement
+
+    fireEvent.mouseEnter(await marker(/^Launch v2/))
+
+    const card = (await screen.findByText(/^May 2, (2026, )?09:00 UTC/)).closest('[data-slot="tooltip-content"]')
+    expect(card?.textContent).toContain('Launch v2')
+    expect(card?.textContent).toContain('Ada')
+    expect(document.activeElement).toBe(focused)
+  })
+
+  // React bubbles its events to the strip, though it is drawn at the end of the page.
+  it("doesn't move the hover as the pointer goes over its card", async () => {
+    await renderChart(OrgRole.MEMBER, [LATE])
+    fireEvent.mouseEnter(await marker(/^Late/))
+    const card = await screen.findByText(/20:00 UTC/)
+
+    fireEvent.pointerMove(card, { ...pointerAt(3), buttons: 0 })
+    await settle()
+
+    expect(document.querySelector('[data-note-add][data-hovered]')).toBeNull()
   })
 
   // As in the app, where the sidebar sits left of the chart and a browser sends a mousemove after each pointermove.

@@ -1,5 +1,8 @@
+import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
-import { noteTitle } from './note-text'
+import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { formatNoteWhen, noteAuthor, noteTitle } from './note-text'
 
 describe('noteTitle', () => {
   it.each([
@@ -25,4 +28,38 @@ describe('noteTitle', () => {
     '2 * 3 * 4',
     'user_id_ is gone',
   ])('leaves %j as typed', text => expect(noteTitle(text)).toBe(text))
+})
+
+describe('noteAuthor', () => {
+  it('names pug for a burst', () => expect(noteAuthor(create(AnnotationSchema, { origin: Origin.BURST }))).toBe('pug'))
+
+  it.each([
+    ['Ada', 'Ada'],
+    ['', 'Former member'],
+  ])('names a person %j as %j', (authorDisplayName, name) =>
+    expect(noteAuthor(create(AnnotationSchema, { origin: Origin.PERSON, authorDisplayName }))).toBe(name),
+  )
+})
+
+describe('formatNoteWhen', () => {
+  const NOW = new Date('2026-06-01T00:00:00Z')
+  const when = (start: string, timeZone: string) =>
+    formatNoteWhen(create(AnnotationSchema, { startTime: timestampFromDate(new Date(start)) }), timeZone, NOW)
+
+  it.each([
+    ['2026-05-01T09:00:00Z', 'May 1, 09:00 UTC'],
+    ['2025-05-01T00:00:00Z', 'May 1, 2025, 00:00 UTC'],
+  ])('tells %s as %j', (start, text) => expect(when(start, 'UTC')).toBe(text))
+
+  // A zone's short name is the locale's: en-IN has IST where en-US has GMT+5:30.
+  it.each([
+    ['2026-05-01T18:45:00Z', 'Asia/Kolkata', /^May 2, 00:15 (IST|GMT\+5:30)$/],
+    ['2026-01-15T09:00:00Z', 'America/New_York', /^Jan 15, 04:00 (EST|GMT-5)$/],
+    ['2026-07-15T09:00:00Z', 'America/New_York', /^Jul 15, 05:00 (EDT|GMT-4)$/],
+  ])("tells %s in %s's time, by its name that day", (start, timeZone, text) =>
+    expect(when(start, timeZone)).toMatch(text),
+  )
+
+  it("tells UTC for a zone the browser doesn't know", () =>
+    expect(when('2026-05-01T09:00:00Z', 'Mars/Phobos')).toBe('May 1, 09:00 UTC'))
 })

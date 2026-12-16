@@ -1,3 +1,7 @@
+import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { fmtDay, fmtInZone } from './helpers'
+
 const either = (parts: RegExp[], flags: string) => new RegExp(parts.map(part => part.source).join('|'), flags)
 
 // Not lib/markdown: snarkdown reads Markdown into plain text too, and most notes are plain text. "[EU] Search" became a
@@ -41,4 +45,26 @@ const withoutMarks = (text: string): string =>
 export const noteTitle = (text: string) => {
   const first = text.split('\n').find(line => line.trim() && !line.startsWith('```')) ?? ''
   return withoutMarks(first.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, ''))
+}
+
+export const noteAuthor = (note: Annotation) =>
+  note.origin === Origin.BURST ? 'pug' : note.authorDisplayName || 'Former member'
+
+// A zone's short name at a time, as the person's own locale has it: en-IN says IST where en-US, which fmtInZone speaks,
+// says GMT+5:30.
+const zoneName = (d: Date, timeZone: string) => {
+  try {
+    const parts = new Intl.DateTimeFormat(undefined, { timeZone, timeZoneName: 'short' }).formatToParts(d)
+    return parts.find(({ type }) => type === 'timeZoneName')?.value
+  } catch {
+    // What fmtInZone falls back to.
+    return 'UTC'
+  }
+}
+
+export const formatNoteWhen = (note: Annotation, timeZone: string, now = new Date()) => {
+  if (!note.startTime) return ''
+  const start = timestampDate(note.startTime)
+  const clock = fmtInZone(start, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false })
+  return `${fmtDay(start, timeZone, now)}, ${clock} ${zoneName(start, timeZone)}`
 }

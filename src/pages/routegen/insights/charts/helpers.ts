@@ -23,9 +23,9 @@ export const fmtInZone = (d: Date, timeZone: string | undefined, opts: Intl.Date
 
 const yearIn = (d: Date, timeZone: string | undefined) => fmtInZone(d, timeZone, { year: 'numeric' })
 
-// Month + day, with the year appended only when it differs from "now" in the same zone.
-const fmtDay = (d: Date, timeZone: string | undefined): string => {
-  const sameYear = yearIn(d, timeZone) === yearIn(new Date(), timeZone)
+// Month + day, with the year appended only when it differs from now's in the same zone.
+export const fmtDay = (d: Date, timeZone: string | undefined, now = new Date()): string => {
+  const sameYear = yearIn(d, timeZone) === yearIn(now, timeZone)
   return fmtInZone(d, timeZone, { month: 'short', day: 'numeric', ...(!sameYear && { year: 'numeric' }) })
 }
 

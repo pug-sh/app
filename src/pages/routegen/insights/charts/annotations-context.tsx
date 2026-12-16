@@ -27,6 +27,8 @@ export interface ChartAnnotations {
   overflow: boolean
   // The end of the window the notes were read over: a note at or after it goes on no bucket.
   windowEnd: Date
+  // The project's, which its notes' times are told in.
+  timeZone: string
   // Whether the person may add, change and remove notes; a viewer may only read them.
   canWrite: boolean
   // Each write ends once the notes are read again, so whatever waits for one finds its change in them.
@@ -128,6 +130,7 @@ export function AnnotationsProvider({
             notes: overflow ? NO_NOTES : notes,
             overflow,
             windowEnd: new Date(toMs),
+            timeZone,
             canWrite,
             create: async (startTime, text) => {
               await createNote({ text, startTime })
@@ -142,7 +145,7 @@ export function AnnotationsProvider({
               await store.get(settled)
             },
           },
-    [projectId, notes, overflow, toMs, canWrite, createNote, updateNote, deleteNote, store, settled],
+    [projectId, notes, overflow, toMs, timeZone, canWrite, createNote, updateNote, deleteNote, store, settled],
   )
 
   return <ChartAnnotationsContext value={value}>{children}</ChartAnnotationsContext>
