@@ -11,9 +11,9 @@ import { crawlerOf, isCrawlerId } from '@/lib/crawlers'
 import { structGet } from '@/lib/struct'
 import { tsToDate } from '@/lib/timestamp'
 
-// A profile URL can carry either an external/distinct id (events + activity links resolve
-// users by distinct id) or the internal profile id (the list links by it). Resolve by
-// external id first, then fall back to the internal id.
+// A profile URL carries whichever id its link had: a pug profile id or an anonymous id from the list, an external or
+// anonymous id from events and activity. Get matches any of them in one query. An older server's Get misses external
+// ids, so GetByExternalId is asked when Get finds nobody.
 //
 // `null` resolves to "profile not found": the shell renders an explicit empty state for it.
 // Other RPC failures throw and bubble up to the router's error boundary.
@@ -30,14 +30,14 @@ export const profileFamilyAtom = atomFamily((profileId: string) =>
     if (!headers) return null
 
     try {
-      const resp = await rpc.getByExternalId({ externalId: profileId, includeBots: true }, { headers })
+      const resp = await rpc.get({ id: profileId, includeBots: true }, { headers })
       if (resp.profile) return resp.profile
     } catch (err) {
       if (!isNotFound(err)) throw err
     }
 
     try {
-      const resp = await rpc.get({ id: profileId, includeBots: true }, { headers })
+      const resp = await rpc.getByExternalId({ externalId: profileId, includeBots: true }, { headers })
       return resp.profile ?? null
     } catch (err) {
       if (isNotFound(err)) return null
