@@ -260,6 +260,23 @@ describe('where the markers go', () => {
     expect(first.y).toBeCloseTo(second.y, 5)
   })
 
+  // The first 1,000 alone would leave the rest out without a word, so the chart draws none and says why. A member can
+  // still add one.
+  it('draws no notes over 1,000, and says so', async () => {
+    const page = (day: number, nextPageToken: string) =>
+      create(ListResponseSchema, {
+        annotations: Array.from({ length: 500 }, (_, i) => personNote(`Note ${day}.${i}`, `2026-05-0${day}T09:00:00Z`)),
+        nextPageToken,
+      })
+    rpc.list.mockResolvedValueOnce(page(1, 'p2')).mockResolvedValueOnce(page(2, 'p3'))
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+
+    expect(await screen.findByText('Over 1,000 notes: zoom in or filter')).toBeTruthy()
+    expect(screen.queryAllByRole('button', { name: /^\d+ notes?,/ })).toHaveLength(0)
+    hover(container, 2)
+    expect(await marker(/^Add a note, May\s2/)).toBeTruthy()
+  })
+
   it('puts them on an area chart too', async () => {
     await renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-02T09:00:00Z')], areaChart(RISING))
 

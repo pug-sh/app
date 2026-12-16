@@ -9,6 +9,7 @@ import {
   createAnnotationAtom,
   deleteAnnotationAtom,
   updateAnnotationAtom,
+  type WindowNotes,
 } from '@/data/annotations.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
@@ -16,7 +17,10 @@ import { floorToZoneBucket } from '@/lib/timezone'
 
 // What a page's time-series charts draw their notes from.
 export interface ChartAnnotations {
+  // None while the window holds more notes than a read takes.
   notes: Annotation[]
+  // Whether the window holds more notes than a read takes. Its charts then draw none and say why.
+  overflow: boolean
   // The end of the window the notes were read over: a note at or after it goes on no bucket.
   windowEnd: Date
   // Whether the person may add, change and remove notes; a viewer may only read them.
@@ -32,6 +36,7 @@ export interface ChartAnnotations {
 export const ChartAnnotationsContext = createContext<ChartAnnotations | null>(null)
 
 const NO_NOTES: Annotation[] = []
+const NO_WINDOW: WindowNotes = { notes: NO_NOTES, overflow: false }
 // What a provider reads with no project or no window: nothing, and never loading.
 const NOTHING = atom(undefined)
 
@@ -77,16 +82,16 @@ export function AnnotationsProvider({
   const read = useAtomValue(unwrap(settled))
   // A failed read draws no notes, as a failed first read does. Keeping the last ones would leave what a
   // write just changed on the chart as it was.
-  const loaded = read === null ? NO_NOTES : read
+  const loaded = read === null ? NO_WINDOW : read
 
   // A window that moved, as a live one does every minute, loads its notes while the charts keep
   // drawing the project's last ones; dropping them would make every marker blink. React's
   // "storing information from previous renders": set during render, guarded so it settles.
-  const [shown, setShown] = useState({ projectId, notes: NO_NOTES })
-  if (loaded && (shown.projectId !== projectId || shown.notes !== loaded)) {
-    setShown({ projectId, notes: loaded })
+  const [shown, setShown] = useState({ projectId, held: NO_WINDOW })
+  if (loaded && (shown.projectId !== projectId || shown.held !== loaded)) {
+    setShown({ projectId, held: loaded })
   }
-  const notes = shown.projectId === projectId ? shown.notes : NO_NOTES
+  const { notes, overflow } = shown.projectId === projectId ? shown.held : NO_WINDOW
 
   const store = useStore()
   const canWrite = useAtomValue(canAtom)('create', 'annotation')
@@ -98,7 +103,8 @@ export function AnnotationsProvider({
       !projectId || toMs === undefined
         ? null
         : {
-            notes,
+            notes: overflow ? NO_NOTES : notes,
+            overflow,
             windowEnd: new Date(toMs),
             canWrite,
             create: async (startTime, text) => {
@@ -114,7 +120,7 @@ export function AnnotationsProvider({
               await store.get(settled)
             },
           },
-    [projectId, notes, toMs, canWrite, createNote, updateNote, deleteNote, store, settled],
+    [projectId, notes, overflow, toMs, canWrite, createNote, updateNote, deleteNote, store, settled],
   )
 
   return <ChartAnnotationsContext value={value}>{children}</ChartAnnotationsContext>

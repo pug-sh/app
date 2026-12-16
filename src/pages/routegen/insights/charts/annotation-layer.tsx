@@ -28,6 +28,8 @@ import { siteIconAtom } from './site-icon'
 const MARKER_SIZE = 24
 // The longest note the server takes, in characters.
 const MAX_NOTE_LENGTH = 500
+// What a chart says in place of its notes when its window holds more than a read takes.
+export const OVERFLOW_TEXT = 'Over 1,000 notes: zoom in or filter'
 
 const stop = (e: SyntheticEvent) => e.stopPropagation()
 
@@ -71,7 +73,7 @@ const ADD_CLASS = cn(
 
 function Markers({ annotations, labels }: { annotations: ChartAnnotations; labels: DateLabelFormatters }) {
   const stable = useChartStable()
-  const { data, xAccessor, xScale, margin, width, height, containerRef, chartPhase } = stable
+  const { data, xAccessor, xScale, margin, width, height, innerHeight, containerRef, chartPhase } = stable
   const container = useChartPortalContainer(containerRef)
   const { tooltipData } = useChartHover()
   const buckets = useBucketNotes(labels)
@@ -151,6 +153,15 @@ function Markers({ annotations, labels }: { annotations: ChartAnnotations; label
             const markers = markersFor(payload, held)
             return (
               <>
+                {annotations.overflow ? (
+                  // In the plot's bottom left corner, where the line is least often.
+                  <p
+                    className="pointer-events-none absolute -translate-y-full rounded-sm bg-background/80 px-1 text-xs text-muted-foreground"
+                    style={{ left: margin.left + 4, top: margin.top + innerHeight - 4 }}
+                  >
+                    {OVERFLOW_TEXT}
+                  </p>
+                ) : null}
                 {/* A toolbar, so a screen reader hands it the arrow keys. */}
                 <div role="toolbar" aria-label="Notes">
                   {markers.map(({ ms, notes, left, top, when }) => (
