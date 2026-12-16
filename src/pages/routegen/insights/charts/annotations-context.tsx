@@ -47,17 +47,25 @@ const NOTHING = atom(undefined)
 // charts over a window share its failure too: one toast, not one a chart.
 const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
   const read = annotationsAtom(w)
-  return atom(async get => {
-    try {
-      return await get(read)
-    } catch (err) {
-      // Kept, the failure would answer every later visit to this window too.
-      annotationsAtom.remove(w)
-      shownNotesAtom.remove(w)
-      toastRPCError(err, "Couldn't load the chart's notes.")
-      return null
-    }
-  })
+  const shown = atom(
+    async get => {
+      try {
+        return await get(read)
+      } catch (err) {
+        toastRPCError(err, "Couldn't load the chart's notes.")
+        return null
+      }
+    },
+    // Writable only because jotai calls onMount on no other atom.
+    () => {},
+  )
+  // Both go with the last chart that draws them. A live window ends at the minute its page opened, so each visit would
+  // leave one behind for as long as the tab is open, and a failed read would answer the next visit too.
+  shown.onMount = () => () => {
+    annotationsAtom.remove(w)
+    shownNotesAtom.remove(w)
+  }
+  return shown
 }, sameAnnotationWindow)
 
 // Reads the active project's notes over the window its charts draw, once for every chart inside it.
@@ -82,7 +90,6 @@ export function AnnotationsProvider({
     range && (granularity === undefined ? range.from : floorToZoneBucket(range.from, granularity, timeZone)).getTime()
   const toMs = range?.to.getTime()
 
-  // Held for the provider's life: after a failure the family hands a later visit a fresh read, not this one.
   const settled = useMemo(
     () =>
       !projectId || fromMs === undefined || toMs === undefined ? NOTHING : shownNotesAtom({ projectId, fromMs, toMs }),
@@ -95,7 +102,7 @@ export function AnnotationsProvider({
   // write just changed on the chart as it was.
   const loaded = read === null ? NO_WINDOW : read
 
-  // A window that moved, as a live one does every minute, loads its notes while the charts keep
+  // A window that moved, as when another range is picked, loads its notes while the charts keep
   // drawing the project's last ones; dropping them would make every marker blink. React's
   // "storing information from previous renders": set during render, guarded so it settles.
   const [shown, setShown] = useState({ projectId, held: NO_WINDOW })
