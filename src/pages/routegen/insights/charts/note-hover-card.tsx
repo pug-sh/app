@@ -1,9 +1,7 @@
 import type { ReactElement } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
-import { NoteChip } from './note-chip'
-import { formatNoteWhen, noteAuthor, noteTitle } from './note-text'
+import { NoteSummary } from './note-summary'
 import { STACK_SHOWN } from './rail-layout'
 
 // What a chip on the rail, its child, says under the pointer or the keyboard's focus: the title, time and author of its
@@ -24,17 +22,12 @@ export function NoteHoverCard({
       <TooltipTrigger render={children} />
       <TooltipContent side="bottom" className="block max-w-64 space-y-2 px-2.5 py-2" data-pug-no-capture>
         {notes.slice(0, STACK_SHOWN).map(note => (
-          <div key={note.id} className="flex gap-2">
-            <NoteChip note={note} />
-            <div className="min-w-0">
-              <p className={cn('break-words', notes.length > 1 ? 'truncate' : 'line-clamp-6')}>
-                {noteTitle(note.text)}
-              </p>
-              <p className="text-muted-foreground">
-                {formatNoteWhen(note, timeZone)} &middot; {noteAuthor(note)}
-              </p>
-            </div>
-          </div>
+          <NoteSummary
+            key={note.id}
+            note={note}
+            timeZone={timeZone}
+            titleClassName={notes.length > 1 ? 'truncate' : 'line-clamp-6'}
+          />
         ))}
         {more > 0 ? <p className="text-muted-foreground">and {more} more</p> : null}
       </TooltipContent>

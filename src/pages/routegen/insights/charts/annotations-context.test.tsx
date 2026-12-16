@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   AnnotationSchema,
+  CreateResponseSchema,
   type ListResponse,
   ListResponseSchema,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -15,12 +16,12 @@ import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { AnnotationsProvider, type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
 
-const { list } = vi.hoisted(() => ({ list: vi.fn() }))
+const { list, createNote } = vi.hoisted(() => ({ list: vi.fn(), createNote: vi.fn() }))
 
 vi.mock('@/api/rpc', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/rpc')>()
   const { atom } = await import('jotai')
-  return { ...actual, annotationsRPCAtom: atom({ list, create: vi.fn(), update: vi.fn(), delete: vi.fn() }) }
+  return { ...actual, annotationsRPCAtom: atom({ list, create: createNote, update: vi.fn(), delete: vi.fn() }) }
 })
 
 const FROM = new Date('2026-05-01T00:00:00Z')
@@ -61,6 +62,7 @@ function Writer() {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  createNote.mockResolvedValue(create(CreateResponseSchema))
 })
 
 describe('AnnotationsProvider', () => {
@@ -206,11 +208,11 @@ describe('AnnotationsProvider', () => {
     expect(getByText('Launch')).toBeTruthy()
   })
 
-  // What waits for a write looks for its change in the notes: the popover shows a new one, and closes on the last.
+  // What waits for a write looks for its change in the notes: the drawer shows an edit, and closes on the last one.
   it.each<[string, (notes: ChartAnnotations) => Promise<void>]>([
-    ['a new note', notes => notes.create(FROM, 'Ship')],
-    ['an edit', notes => notes.update('Launch', FROM, 'Ship')],
-    ['a deletion', notes => notes.remove('Launch')],
+    ['a new note', notes => notes.create({ text: 'Ship', start: FROM })],
+    ['an edit', notes => notes.update(notes.notes[0], { text: 'Ship', start: FROM })],
+    ['a deletion', notes => notes.remove(notes.notes[0])],
   ])('ends %s only once the notes are read again', async (_name, write) => {
     let answer: (read: ListResponse) => void = () => {}
     list.mockResolvedValueOnce(notesPage('Launch')).mockReturnValue(
@@ -252,7 +254,7 @@ describe('AnnotationsProvider', () => {
     )
     await findByText('Launch')
 
-    await act(async () => annotations?.remove('Launch'))
+    await act(async () => annotations?.remove(annotations.notes[0]))
 
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(queryByText('Launch')).toBeNull())
@@ -290,7 +292,7 @@ describe('AnnotationsProvider', () => {
     )
     await waitFor(() => expect(error).toHaveBeenCalledTimes(1))
 
-    await act(async () => annotations?.create(FROM, 'Launch'))
+    await act(async () => annotations?.create({ text: 'Launch', start: FROM }))
 
     expect(await findByText('Launch')).toBeTruthy()
     expect(list).toHaveBeenCalledTimes(2)

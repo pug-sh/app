@@ -58,26 +58,31 @@ export const annotationsAtom = atomFamily(
   sameAnnotationWindow,
 )
 
-export const createAnnotationAtom = atom(null, async (get, set, note: { text: string; startTime: Date }) => {
-  await get(annotationsRPCAtom).create(
-    { text: note.text, startTime: timestampFromDate(note.startTime) },
+// What a person writes of a note.
+export interface NoteDraft {
+  text: string
+  start: Date
+}
+
+// Answers with the note as the server has it.
+export const createAnnotationAtom = atom(null, async (get, set, { text, start }: NoteDraft) => {
+  const { annotation } = await get(annotationsRPCAtom).create(
+    { text, startTime: timestampFromDate(start) },
+    { headers: get(projectHeaderAtom) },
+  )
+  set(annotationsRevisionAtom, n => n + 1)
+  return annotation
+})
+
+export const updateAnnotationAtom = atom(null, async (get, set, { id }: Annotation, { text, start }: NoteDraft) => {
+  await get(annotationsRPCAtom).update(
+    { id, text, startTime: timestampFromDate(start) },
     { headers: get(projectHeaderAtom) },
   )
   set(annotationsRevisionAtom, n => n + 1)
 })
 
-export const updateAnnotationAtom = atom(
-  null,
-  async (get, set, note: { id: string; text: string; startTime: Date }) => {
-    await get(annotationsRPCAtom).update(
-      { id: note.id, text: note.text, startTime: timestampFromDate(note.startTime) },
-      { headers: get(projectHeaderAtom) },
-    )
-    set(annotationsRevisionAtom, n => n + 1)
-  },
-)
-
-export const deleteAnnotationAtom = atom(null, async (get, set, note: { id: string }) => {
-  await get(annotationsRPCAtom).delete({ id: note.id }, { headers: get(projectHeaderAtom) })
+export const deleteAnnotationAtom = atom(null, async (get, set, { id }: Annotation) => {
+  await get(annotationsRPCAtom).delete({ id }, { headers: get(projectHeaderAtom) })
   set(annotationsRevisionAtom, n => n + 1)
 })

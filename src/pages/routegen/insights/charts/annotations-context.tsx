@@ -1,8 +1,10 @@
-import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
+import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { type Atom, atom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
-import { createContext, type ReactNode, use, useMemo, useState } from 'react'
-import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { createContext, type ReactNode, use, useId, useMemo, useState } from 'react'
+import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { canAtom } from '@/auth/permissions'
 import {
@@ -10,6 +12,7 @@ import {
   annotationsAtom,
   createAnnotationAtom,
   deleteAnnotationAtom,
+  type NoteDraft,
   sameAnnotationWindow,
   updateAnnotationAtom,
   type WindowNotes,
@@ -17,12 +20,19 @@ import {
 import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
 import { floorToZoneBucket } from '@/lib/timezone'
+import { NotesDrawer } from './notes-drawer'
+import { openNotesAtom } from './notes-drawer-state'
 import { RAIL_HEIGHT } from './rail-layout'
 
 // What a page's time-series charts draw their notes from.
 export interface ChartAnnotations {
-  // None while the window holds more notes than a read takes.
+  // Whose these are, in the page's notes drawer: a provider's, in one project.
+  owner: string
+  // With the ones just saved here, which the window's read has yet to hold. None while the window holds more notes than
+  // a read takes.
   notes: Annotation[]
+  // The notes the server has yet to answer for. It gives a note its id, so nobody can open one before that.
+  pending: Annotation[]
   // Whether the window holds more notes than a read takes. Its charts then draw none and say why.
   overflow: boolean
   // The end of the window the notes were read over: a note at or after it goes on no bucket.
@@ -31,10 +41,13 @@ export interface ChartAnnotations {
   timeZone: string
   // Whether the person may add, change and remove notes; a viewer may only read them.
   canWrite: boolean
+  // Open the drawer on notes, by id, or to write one. from is what was pressed for it, which gets the focus back.
+  open(ids: string[], from: HTMLElement): void
+  compose(draft: NoteDraft, from: HTMLElement): void
   // Each write ends once the notes are read again, so whatever waits for one finds its change in them.
-  create(startTime: Date, text: string): Promise<void>
-  update(id: string, startTime: Date, text: string): Promise<void>
-  remove(id: string): Promise<void>
+  create(draft: NoteDraft): Promise<void>
+  update(note: Annotation, draft: NoteDraft): Promise<void>
+  remove(note: Annotation): Promise<void>
 }
 
 // Null outside an AnnotationsProvider, where charts draw no notes: the usage page and shared
@@ -48,6 +61,26 @@ const NO_NOTES: Annotation[] = []
 const NO_WINDOW: WindowNotes = { notes: NO_NOTES, overflow: false }
 // What a provider reads with no project or no window: nothing, and never loading.
 const NOTHING = atom(undefined)
+
+// A note saved from a provider's charts, as written until the server answers with its own. key is the id it has until
+// then.
+interface SavedNote {
+  key: string
+  projectId: string
+  note: Annotation
+}
+
+let saves = 0
+
+const writtenNote = (key: string, { text, start }: NoteDraft) =>
+  create(AnnotationSchema, {
+    id: key,
+    text,
+    origin: Origin.PERSON,
+    authorDisplayName: 'You',
+    startTime: timestampFromDate(start),
+    createTime: timestampFromDate(new Date()),
+  })
 
 // A window's notes as its charts take them, and null when they fail to load. One per window, as the read is, so the
 // charts over a window share its failure too: one toast, not one a chart.
@@ -73,6 +106,14 @@ const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
   }
   return shown
 }, sameAnnotationWindow)
+
+// Ends once the notes as of the last write are read. Every write starts a read of its own, and one still under way for
+// the write before it then lands without being drawn.
+const reread = async (store: ReturnType<typeof useStore>, settled: Atom<unknown>) => {
+  const read = store.get(settled)
+  await read
+  if (store.get(settled) !== read) await reread(store, settled)
+}
 
 // Reads the active project's notes over the window its charts draw, once for every chart inside it.
 // Providers over the same window share one fetch, so a dashboard's tiles, each with a provider of its
@@ -115,9 +156,21 @@ export function AnnotationsProvider({
   if (loaded && (shown.projectId !== projectId || shown.held !== loaded)) {
     setShown({ projectId, held: loaded })
   }
-  const { notes, overflow } = shown.projectId === projectId ? shown.held : NO_WINDOW
+  const { notes: readNotes, overflow } = shown.projectId === projectId ? shown.held : NO_WINDOW
+
+  // A saved note is drawn at once, and from here until the notes are read again.
+  const [saved, setSaved] = useState<SavedNote[]>([])
+  const own = useMemo(() => saved.filter(entry => entry.projectId === projectId), [saved, projectId])
+  const pending = useMemo(() => own.filter(({ key, note }) => note.id === key).map(({ note }) => note), [own])
+  const notes = useMemo(() => {
+    if (overflow) return NO_NOTES
+    const unread = own.map(({ note }) => note).filter(({ id }) => !readNotes.some(note => note.id === id))
+    return unread.length > 0 ? [...readNotes, ...unread] : readNotes
+  }, [readNotes, overflow, own])
 
   const store = useStore()
+  const owner = `${useId()} ${projectId}`
+  const setOpenNotes = useSetAtom(openNotesAtom)
   const canWrite = useAtomValue(canAtom)('create', 'annotation')
   const createNote = useSetAtom(createAnnotationAtom)
   const updateNote = useSetAtom(updateAnnotationAtom)
@@ -127,26 +180,57 @@ export function AnnotationsProvider({
       !projectId || toMs === undefined
         ? null
         : {
-            notes: overflow ? NO_NOTES : notes,
+            owner,
+            notes,
+            pending,
             overflow,
             windowEnd: new Date(toMs),
             timeZone,
             canWrite,
-            create: async (startTime, text) => {
-              await createNote({ text, startTime })
-              await store.get(settled)
+            open: (ids, from) => setOpenNotes({ owner, ids, mode: 'read', from }),
+            compose: (draft, from) => setOpenNotes({ owner, ids: [], mode: 'compose', draft, from }),
+            create: async draft => {
+              const key = `saved ${++saves}`
+              setSaved(list => [...list, { key, projectId, note: writtenNote(key, draft) }])
+              try {
+                const note = await createNote(draft)
+                if (note) setSaved(list => list.map(entry => (entry.key === key ? { ...entry, note } : entry)))
+                await reread(store, settled)
+              } finally {
+                setSaved(list => list.filter(entry => entry.key !== key))
+              }
             },
-            update: async (id, startTime, text) => {
-              await updateNote({ id, text, startTime })
-              await store.get(settled)
+            update: async (note, draft) => {
+              await updateNote(note, draft)
+              await reread(store, settled)
             },
-            remove: async id => {
-              await deleteNote({ id })
-              await store.get(settled)
+            remove: async note => {
+              await deleteNote(note)
+              await reread(store, settled)
             },
           },
-    [projectId, notes, overflow, toMs, timeZone, canWrite, createNote, updateNote, deleteNote, store, settled],
+    [
+      owner,
+      projectId,
+      notes,
+      pending,
+      overflow,
+      toMs,
+      timeZone,
+      canWrite,
+      setOpenNotes,
+      createNote,
+      updateNote,
+      deleteNote,
+      store,
+      settled,
+    ],
   )
 
-  return <ChartAnnotationsContext value={value}>{children}</ChartAnnotationsContext>
+  return (
+    <ChartAnnotationsContext value={value}>
+      {children}
+      {value ? <NotesDrawer key={owner} annotations={value} /> : null}
+    </ChartAnnotationsContext>
+  )
 }

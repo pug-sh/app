@@ -81,7 +81,7 @@ describe('annotationsAtom', () => {
     createNote.mockResolvedValue({})
     const store = createStore()
     await store.get(annotationsAtom(week))
-    await store.set(createAnnotationAtom, { text: 'Launch', startTime: new Date(week.fromMs) })
+    await store.set(createAnnotationAtom, { text: 'Launch', start: new Date(week.fromMs) })
     expect(createNote.mock.calls[0][1]).toEqual({ headers: { 'x-project-id': 'p1' } })
     await store.get(annotationsAtom(week))
     expect(list).toHaveBeenCalledTimes(2)

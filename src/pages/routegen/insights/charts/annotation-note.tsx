@@ -1,14 +1,15 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import type { CSSProperties, ReactNode } from 'react'
-import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { cn } from '@/lib/utils'
-import { BLOCKS, MARKUP, noteAuthor, withoutScheme } from './note-text'
+import { BLOCKS, MARKUP, noteAuthor, usualBurst, withoutScheme } from './note-text'
 
 // Not bg-muted, which is the popover's own tone in dark.
 const CODE = 'rounded bg-accent px-1 font-mono'
 const LINK = 'text-link underline-offset-4 hover:underline'
 
-const markUp = (text: string): ReactNode[] => {
+// One line of a note, with its Markdown drawn.
+export const markUp = (text: string): ReactNode[] => {
   const nodes: ReactNode[] = []
   let end = 0
   for (const match of text.matchAll(MARKUP)) {
@@ -126,9 +127,8 @@ export const linkedSite = (text: string) =>
 
 // A note's text, who wrote it, and its time where formatTime gives one.
 export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (date: Date) => string }) {
-  const burst = note.origin === Origin.BURST
   const time = note.startTime && formatTime(timestampDate(note.startTime))
-  const peak = note.burst?.setupPeakVisitorCount
+  const usual = usualBurst(note)
   return (
     <>
       <NoteText text={note.text} />
@@ -136,9 +136,7 @@ export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (
         {noteAuthor(note)}
         {time ? ` · ${time}` : null}
       </p>
-      {burst && peak !== undefined ? (
-        <p className="text-muted-foreground">{`usually at most ${peak.toLocaleString('en-US')} from this setup in a half hour`}</p>
-      ) : null}
+      {usual ? <p className="text-muted-foreground">{usual}</p> : null}
     </>
   )
 }

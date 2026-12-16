@@ -41,10 +41,21 @@ const withoutMarks = (text: string): string =>
     return code ?? label ?? (url && withoutScheme(url)) ?? withoutMarks(bold ?? strong ?? struck ?? italic)
   })
 
-// The first line of a note that says anything, without its Markdown.
-export const noteTitle = (text: string) => {
+// The first line of a note that says anything, without the mark of the list, quote or heading it is in.
+const titleLine = (text: string) => {
   const first = text.split('\n').find(line => line.trim() && !line.startsWith('```')) ?? ''
-  return withoutMarks(first.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, ''))
+  return first.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, '')
+}
+
+export const noteTitle = (text: string) => withoutMarks(titleLine(text))
+
+// A note's title, still in Markdown, and the text to show under it. A list, a quote or code stays whole there: without
+// its first line it would say something else.
+export const splitNote = (text: string) => {
+  const [, ...rest] = text.trim().split('\n')
+  const [block] = text.trimStart().matchAll(BLOCKS)
+  const whole = rest.length > 0 && block?.index === 0 && !block.groups?.heading
+  return { title: titleLine(text), body: whole ? text : rest.join('\n') }
 }
 
 export const noteAuthor = (note: Annotation) =>
@@ -62,9 +73,17 @@ const zoneName = (d: Date, timeZone: string) => {
   }
 }
 
-export const formatNoteWhen = (note: Annotation, timeZone: string, now = new Date()) => {
-  if (!note.startTime) return ''
-  const start = timestampDate(note.startTime)
+// When a note is, as the app tells it wherever no bucket's name does.
+export const formatWhen = (start: Date, timeZone: string, now = new Date()) => {
   const clock = fmtInZone(start, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false })
   return `${fmtDay(start, timeZone, now)}, ${clock} ${zoneName(start, timeZone)}`
+}
+
+export const formatNoteWhen = (note: Annotation, timeZone: string, now?: Date) =>
+  note.startTime ? formatWhen(timestampDate(note.startTime), timeZone, now) : ''
+
+// How many visitors pug's burst usually has from its setup.
+export const usualBurst = ({ burst }: Annotation) => {
+  const peak = burst?.setupPeakVisitorCount
+  return peak === undefined ? '' : `usually at most ${peak.toLocaleString('en-US')} from this setup in a half hour`
 }

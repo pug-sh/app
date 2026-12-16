@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { formatNoteWhen, noteAuthor, noteTitle } from './note-text'
+import { formatNoteWhen, noteAuthor, noteTitle, splitNote } from './note-text'
 
 describe('noteTitle', () => {
   it.each([
@@ -28,6 +28,19 @@ describe('noteTitle', () => {
     '2 * 3 * 4',
     'user_id_ is gone',
   ])('leaves %j as typed', text => expect(noteTitle(text)).toBe(text))
+})
+
+describe('splitNote', () => {
+  it.each([
+    ['**Launch** v2', '**Launch** v2', ''],
+    ['Launch\n\non *every* plan', 'Launch', '\non *every* plan'],
+    ['  \n# Launch\n- a\n- b', 'Launch', '- a\n- b'],
+    ['- Launch', 'Launch', ''],
+  ])('splits %j into %j and %j', (text, title, body) => expect(splitNote(text)).toEqual({ title, body }))
+
+  it.each(['- a\n- b', '  1. a\n  2. b', '> a\n> b', '```\na\n```'])('keeps %j whole under its title', text =>
+    expect(splitNote(text)).toEqual({ title: 'a', body: text }),
+  )
 })
 
 describe('noteAuthor', () => {
