@@ -29,6 +29,8 @@ const Y_LABEL_PAD = 8
 // Top: 8px is the floor, room for the top tick label's upper half. Right: just clears the hover dot's 13px halo;
 // the end date label and the pill are kept inside. Left is sized to the y labels by useChartMargin.
 export const CHART_MARGIN = { top: 8, right: 13 }
+// The vendored charts' own, which holds the date labels and the pill. The notes' rail goes above it.
+const AXIS_HEIGHT = 40
 
 // Labels and grid rows; vite.config.ts rounds the vendored y-domain at the same count, so the top is always a label.
 export const Y_TICK_COUNT = 6
@@ -39,7 +41,7 @@ export const useChartMargin = (
   rows: Record<string, unknown>[],
   seriesCount: number,
   formatValue: (value: number) => string,
-  { compare = false, stacked = false } = {},
+  { compare = false, stacked = false, rail = 0 } = {},
 ) => {
   const left = useMemo(() => {
     const keys = Array.from({ length: seriesCount }, (_, si) => `series${si}`)
@@ -69,7 +71,7 @@ export const useChartMargin = (
     return () => clearTimeout(id)
   }, [left, held])
 
-  return { ...CHART_MARGIN, left: Math.max(left, held) }
+  return { ...CHART_MARGIN, left: Math.max(left, held), bottom: AXIS_HEIGHT + rail }
 }
 
 // Marks a row added only to pad the x-domain (see the bar wrapper). Padding rows carry

@@ -1,7 +1,7 @@
 import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
-import { createContext, type ReactNode, useMemo, useState } from 'react'
+import { createContext, type ReactNode, use, useMemo, useState } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { canAtom } from '@/auth/permissions'
@@ -17,6 +17,7 @@ import {
 import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
 import { floorToZoneBucket } from '@/lib/timezone'
+import { RAIL_HEIGHT } from './rail-layout'
 
 // What a page's time-series charts draw their notes from.
 export interface ChartAnnotations {
@@ -37,6 +38,9 @@ export interface ChartAnnotations {
 // Null outside an AnnotationsProvider, where charts draw no notes: the usage page and shared
 // dashboard links have none to draw.
 export const ChartAnnotationsContext = createContext<ChartAnnotations | null>(null)
+
+// The room a chart keeps for notes under its plot, whether or not there are any yet, so nothing moves when they come.
+export const useNotesRail = () => (use(ChartAnnotationsContext) ? RAIL_HEIGHT : 0)
 
 const NO_NOTES: Annotation[] = []
 const NO_WINDOW: WindowNotes = { notes: NO_NOTES, overflow: false }

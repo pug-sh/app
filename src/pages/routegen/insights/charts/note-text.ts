@@ -1,0 +1,44 @@
+const either = (parts: RegExp[], flags: string) => new RegExp(parts.map(part => part.source).join('|'), flags)
+
+// Not lib/markdown: snarkdown reads Markdown into plain text too, and most notes are plain text. "[EU] Search" became a
+// dead link, "#1 on Product Hunt" a heading, and a pasted x.com/some_handle lost its underscore.
+export const BLOCKS = either(
+  [
+    /^```.*\n(?<fence>[^]*?)\n```$/,
+    /^#{1,6} +(?<heading>.+)$/,
+    // With the indented lines under each item.
+    /^(?<bullets> *[-*] +\S.*(?:\n[-*]? +\S.*)*)/,
+    /^(?<numbers> *\d{1,2}\. +\S.*(?:\n(?:\d{1,2}\.)? +\S.*)*)/,
+    /^(?<quote>>(?: .*)?(?:\n>(?: .*)?)*)$/,
+  ],
+  'gm',
+)
+
+export const MARKUP = either(
+  [
+    /`(?<code>[^`\n]+)`/,
+    /!?\[(?<label>[^[\]\n]+)\]\((?<href>https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/,
+    // A bare address, without the punctuation that ends its sentence.
+    /(?<url>https?:\/\/(?:[^\s<>"()]|\([^\s<>"()]*\))*(?:[^\s<>"().,;:!?'\]]|\([^\s<>"()]*\)))/,
+    /\*\*(?<bold>\*?[^\s*](?:.*?[^\s*])??\*?)\*\*/,
+    /(?<![\p{L}\p{N}])__(?<strong>[^\s_](?:.*?[^\s_])??)__(?![\p{L}\p{N}])/u,
+    /~~(?<struck>[^\s~](?:.*?[^\s~])??)~~/,
+    /(?<![\p{L}\p{N}])(?<mark>[*_])(?<italic>[^\s*_](?:.*?[^\s*_])??)\k<mark>(?!\k<mark>|[\p{L}\p{N}])/u,
+  ],
+  'giu',
+)
+
+// An address as a note shows it.
+export const withoutScheme = (url: string) => url.replace(/^https?:\/\/(?:www\.)?/i, '')
+
+const withoutMarks = (text: string): string =>
+  text.replace(MARKUP, (...match) => {
+    const { code, label, url, bold, strong, struck, italic } = match.at(-1)
+    return code ?? label ?? (url && withoutScheme(url)) ?? withoutMarks(bold ?? strong ?? struck ?? italic)
+  })
+
+// The first line of a note that says anything, without its Markdown.
+export const noteTitle = (text: string) => {
+  const first = text.split('\n').find(line => line.trim() && !line.startsWith('```')) ?? ''
+  return withoutMarks(first.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, ''))
+}

@@ -23,7 +23,7 @@ import type { SeriesColor } from '@/lib/event-colors'
 import { AnnotationsProvider } from './annotations-context'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
-import { CHART_MARGIN, type ChartComparison } from './common'
+import type { ChartComparison } from './common'
 import { LineChart } from './line-chart'
 import type { ChartPoint } from './types'
 
@@ -56,8 +56,6 @@ const NAMES = ['page_view', 'signup', 'purchase', 'search', 'share', 'refund']
 const daily = (...values: number[][]): ChartPoint[] =>
   values.map((v, i) => ({ date: new Date(Date.UTC(2026, 4, 1 + i)), values: v }))
 const RISING = daily([1], [2], [3])
-const hourly = (values: number[]): ChartPoint[] =>
-  values.map((v, i) => ({ date: new Date(Date.UTC(2026, 4, 1, i)), values: [v] }))
 // Buckets starting on the given days of May 2026.
 const startingOn = (...days: number[]): ChartPoint[] =>
   days.map((day, i) => ({ date: new Date(Date.UTC(2026, 4, day)), values: [i + 1] }))
@@ -152,12 +150,40 @@ const renderChart = async (
 }
 
 const marker = (name: RegExp) => screen.findByRole('button', { name })
-type Place = { x: number; y: number }
-const place = ({ style }: HTMLElement): Place => ({ x: Number.parseFloat(style.left), y: Number.parseFloat(style.top) })
+const chipsDrawn = () => [...document.querySelectorAll<HTMLElement>('button[data-note-chip]')]
+const findChips = () =>
+  waitFor(() => {
+    const chips = chipsDrawn()
+    expect(chips).not.toHaveLength(0)
+    return chips
+  })
+const rail = () => screen.getByRole('toolbar', { name: 'Notes' })
+const hairline = (container: HTMLElement) => container.querySelector('[data-note-hairline]')
+
+// Where an element's top left corner is in the chart, by the px its styles and its parents' place it at.
+const cornerOf = (element: HTMLElement) => {
+  const corner = { x: 0, y: 0 }
+  for (let at: HTMLElement | null = element; at; at = at.parentElement) {
+    corner.x += Number.parseFloat(at.style.left) || 0
+    corner.y += Number.parseFloat(at.style.top) || 0
+  }
+  return corner
+}
+// The middle of a "+", or of the first chip in a stack.
+const centerOf = (button: HTMLElement) => {
+  const { x, y } = cornerOf(button)
+  return { x: x + 12, y: y + 12 }
+}
 
 // Days 1, 2 and 3 of three sit at the chart's left, middle and right.
 const pointerAt = (day: number) => ({ clientX: 60 + (day - 1) * 360 })
 const plotOf = (container: HTMLElement) => container.querySelector('svg > g[transform^="translate("]') as SVGGElement
+const plotHeight = (container: HTMLElement) => Number(plotOf(container).querySelector('rect')?.getAttribute('height'))
+// Where the plot starts in the chart, and how wide it is.
+const plotBox = (container: HTMLElement) => ({
+  left: Number.parseFloat(plotOf(container).getAttribute('transform')?.slice('translate('.length) ?? ''),
+  width: Number(plotOf(container).querySelector('rect')?.getAttribute('width')),
+})
 const hover = (container: HTMLElement, day: number) => fireEvent.mouseMove(plotOf(container), pointerAt(day))
 
 const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 60)))
@@ -205,64 +231,92 @@ afterEach(() => {
   toast.dismiss()
 })
 
-describe('where the markers go', () => {
-  it('draws none without a provider', async () => {
+describe('the rail', () => {
+  it('has no strip, and draws no chip, without a provider', async () => {
     const { container } = await renderChart(OrgRole.MEMBER, undefined)
     hover(container, 2)
 
     expect(await screen.findByText('Sat, May 2')).toBeTruthy()
+    expect(plotHeight(container)).toBe(352)
     expect(screen.queryAllByRole('button')).toHaveLength(0)
     expect(rpc.list).not.toHaveBeenCalled()
   })
 
-  it('puts one on the line at each bucket that holds notes', async () => {
+  // The chart is 400 px high: 8 above the plot, and 28 for the rail and 40 for the axis under it.
+  it.each([
+    ['a line', lineChart(RISING)],
+    ['an area', areaChart(RISING)],
+    ['a bar', barChart(RISING, false)],
+  ])('puts chips in a strip under the plot of %s chart', async (_name, chart) => {
     const { container } = await renderChart(
       OrgRole.VIEWER,
-      [personNote('Launch', '2026-05-01T09:00:00Z'), personNote('Price change', '2026-05-03T09:00:00Z')],
-      lineChart(daily([1], [3], [2])),
-    )
-
-    const [first, last, ...rest] = (await screen.findAllByRole('button', { name: /^1 note/ })).map(place)
-    const line =
-      container
-        .querySelector('path[fill="none"]')
-        ?.getAttribute('d')
-        ?.match(/[\d.]+/g)
-        ?.map(Number) ?? []
-    const [left] =
-      plotOf(container)
-        .getAttribute('transform')
-        ?.match(/[\d.]+/g)
-        ?.map(Number) ?? []
-    expect(rest).toHaveLength(0)
-    expect(first.x).toBeCloseTo(line[0] + left, 1)
-    expect(first.y).toBeCloseTo(line[1] + CHART_MARGIN.top, 1)
-    expect(last.x).toBeCloseTo(line[line.length - 2] + left, 1)
-    expect(last.y).toBeCloseTo(line[line.length - 1] + CHART_MARGIN.top, 1)
-  })
-
-  // Two days that top out at one height for different reasons. The third keeps the plot's top clear of both.
-  it.each([
-    ['the top of stacked bars', barChart(daily([1, 2], [3, 0], [9, 9]), true)],
-    ['the highest of grouped bars', barChart(daily([3, 1], [2, 3], [9, 9]), false)],
-    [
-      'the line, not the comparison',
-      lineChart(daily([2], [2], [9]), { label: 'before', values: [1, 8, 1], color: COLORS[0] }),
-    ],
-  ])('puts one at %s', async (_name, chart) => {
-    await renderChart(
-      OrgRole.VIEWER,
-      [personNote('Launch', '2026-05-01T09:00:00Z'), personNote('Price change', '2026-05-02T09:00:00Z')],
+      [personNote('Launch', '2026-05-01T09:00:00Z'), burstNote('Bots', '2026-05-03T09:00:00Z')],
       chart,
     )
 
-    const [first, second] = (await screen.findAllByRole('button', { name: /^1 note/ })).map(place)
-    expect(first.y).toBeCloseTo(second.y, 5)
+    expect((await findChips()).map(chip => centerOf(chip).y)).toEqual([346, 346])
+    expect(plotHeight(container)).toBe(324)
+  })
+
+  it('puts each chip at its own time', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-02T12:00:00Z')])
+
+    const { left, width } = plotBox(container)
+    expect(centerOf(await marker(/^Launch/)).x).toBeCloseTo(left + width * 0.75, 1)
+  })
+
+  it('gives notes of one day a chip each where there is room, with a list of its own', async () => {
+    await renderChart(OrgRole.VIEWER, [
+      personNote('Launch', '2026-05-02T01:00:00Z'),
+      personNote('Sale', '2026-05-02T12:00:00Z'),
+    ])
+
+    const list = within(await openList(/^Sale, May\s2/))
+    expect(list.getByText('Sale')).toBeTruthy()
+    expect(list.queryByText('Launch')).toBeNull()
+  })
+
+  // A bar stands centred on its bucket's start, so by its own time this note would sit nearer the next day's bar.
+  it('puts a chip under its bar on a bar chart', async () => {
+    const { container } = await renderChart(
+      OrgRole.VIEWER,
+      [personNote('Late', '2026-05-02T20:00:00Z')],
+      barChart(RISING, false),
+    )
+
+    const { left, width } = plotBox(container)
+    expect(centerOf(await marker(/^Late/)).x).toBeCloseTo(left + width / 2, 1)
+  })
+
+  // Nothing on the chart may move when its notes arrive.
+  it('keeps the strip while notes load, and after they come', async () => {
+    let load = () => {}
+    rpc.list.mockReturnValueOnce(
+      new Promise(resolve => {
+        load = () =>
+          resolve(create(ListResponseSchema, { annotations: [personNote('Launch', '2026-05-02T09:00:00Z')] }))
+      }),
+    )
+    const { container } = await renderChart(OrgRole.VIEWER, [])
+    expect(plotHeight(container)).toBe(324)
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+
+    load()
+    await marker(/^Launch/)
+    expect(plotHeight(container)).toBe(324)
+  })
+
+  it('keeps the strip after they fail to load', async () => {
+    rpc.list.mockRejectedValueOnce(new Error('unavailable'))
+    const { container } = await renderChart(OrgRole.VIEWER, [])
+
+    expect(plotHeight(container)).toBe(324)
+    expect(screen.queryByRole('toolbar')).toBeNull()
   })
 
   // The first 1,000 alone would leave the rest out without a word, so the chart draws none and says why. A member can
   // still add one.
-  it('draws no notes over 1,000, and says so', async () => {
+  it('draws no notes over 1,000, and says so in the strip', async () => {
     const page = (day: number, nextPageToken: string) =>
       create(ListResponseSchema, {
         annotations: Array.from({ length: 500 }, (_, i) => personNote(`Note ${day}.${i}`, `2026-05-0${day}T09:00:00Z`)),
@@ -271,128 +325,85 @@ describe('where the markers go', () => {
     rpc.list.mockResolvedValueOnce(page(1, 'p2')).mockResolvedValueOnce(page(2, 'p3'))
     const { container } = await renderChart(OrgRole.MEMBER, [])
 
-    expect(await screen.findByText('Over 1,000 notes: pick a shorter range')).toBeTruthy()
-    expect(screen.queryAllByRole('button', { name: /^\d+ notes?,/ })).toHaveLength(0)
+    expect(cornerOf(await screen.findByText('Over 1,000 notes: pick a shorter range')).y).toBe(332)
+    expect(chipsDrawn()).toHaveLength(0)
     hover(container, 2)
     expect(await marker(/^Add a note, May\s2/)).toBeTruthy()
   })
 
-  it('puts them on an area chart too', async () => {
-    await renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-02T09:00:00Z')], areaChart(RISING))
+  it('names a chip by its note, and the bucket it is in the way the chart does', async () => {
+    await renderChart(OrgRole.VIEWER, [personNote('**Launch** v2\nOn every plan', '2026-05-02T09:00:00Z')])
 
-    expect(await marker(/^1 note/)).toBeTruthy()
+    // The year shows once the date falls outside the current one.
+    expect(await marker(/^Launch v2, May\s2(,\s2026)?$/)).toBeTruthy()
   })
 
-  it('keeps one at the peak inside the chart', async () => {
-    await renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-03T09:00:00Z')])
+  it('draws up to three chips in a stack, then a count', async () => {
+    const hours = [9, 10, 11, 12, 13].map(hour => `2026-05-02T${`${hour}`.padStart(2, '0')}:00:00Z`)
+    await renderChart(
+      OrgRole.VIEWER,
+      hours.map(start => personNote(start, start)),
+      barChart(RISING, false),
+    )
 
-    expect(place(await marker(/^1 note/)).y).toBe(12)
+    const stack = await marker(/^5 notes, May\s2(,\s2026)?$/)
+    expect(stack.querySelectorAll('[data-chip-face]')).toHaveLength(3)
+    expect(stack.textContent).toBe('+2')
   })
 
-  // A bar chart's axis ends half a bucket past its last bar.
-  it("keeps a note from late in a bar chart's last day", async () => {
-    await renderChart(OrgRole.VIEWER, [personNote('Late', '2026-05-03T20:00:00Z')], barChart(RISING, false))
-
-    expect(await marker(/^1 note, May\s3/)).toBeTruthy()
-  })
-
-  // On a chart of hours two px apart, a marker hid its neighbours and took every click meant for them.
   describe('on a chart too dense for them', () => {
-    const covers = (a: Place, b: Place, size = 24) => Math.abs(a.x - b.x) < size && Math.abs(a.y - b.y) < 24
-    const noted = () => screen.getAllByRole('button', { name: /^1 note/ }).map(place)
-    const MORNING = [5, 6, 7].map(hour => personNote(`${hour}`, `2026-05-02T0${hour}:30:00Z`))
-    const LOW = [...Array(47).fill(1), 9]
+    const MONTH = Array.from({ length: 31 }, () => [1])
 
-    beforeEach(() => {
-      Object.assign(size, { width: 360, height: 280 })
+    it('merges chips into a stack, named by its first day and its last', async () => {
+      const notes = [
+        personNote('Launch', '2026-05-02T09:00:00Z'),
+        personNote('Fix', '2026-05-03T01:00:00Z'),
+        personNote('Sale', '2026-05-20T09:00:00Z'),
+      ]
+      await renderChart(OrgRole.VIEWER, notes, lineChart(daily(...MONTH)), may(1, 32))
+
+      const [stack, single, ...rest] = (await findChips()).map(chip => chip.getAttribute('aria-label'))
+      expect(stack).toMatch(/^2 notes, May\s2(,\s2026)? to May\s3(,\s2026)?$/)
+      expect(single).toMatch(/^Sale, May\s20/)
+      expect(rest).toEqual([])
     })
 
-    it.each([
-      ['up from the line', -1, LOW],
-      ['down from it at the top', 1, Array(48).fill(1)],
-    ])('puts them %s, inside it', async (_name, direction, values) => {
-      await renderChart(OrgRole.VIEWER, MORNING, lineChart(hourly(values), undefined, Granularity.HOUR))
-
-      const places = noted()
-      const steps = places.slice(1).map(({ y }, i) => Math.round(y - places[i].y))
-      expect(steps).toEqual([24 * direction, 24 * direction])
-      expect(places.filter(({ y }) => y < 12 || y > 268)).toEqual([])
-    })
-
-    it('puts the one that adds a note clear of them, and leaves them where they are', async () => {
-      const chart = lineChart(hourly(LOW), undefined, Granularity.HOUR)
-      const { container } = await renderChart(OrgRole.MEMBER, MORNING, chart)
-      const before = noted()
-      const [five, six] = before
-
-      fireEvent.mouseMove(plotOf(container), { clientX: five.x - (six.x - five.x) })
-
-      const add = place(await marker(/^Add a note, May\s2(,\s2026)?,\s04:00$/))
-      expect(before.filter(other => covers(add, other))).toEqual([])
-      expect(noted()).toEqual(before)
-    })
-
-    // A closed form's marker stays for its focus, unseen, and must not take the next one's place.
-    it('puts the one that adds a note clear of an open form, and on the line once that closes', async () => {
-      const chart = lineChart(hourly(LOW), undefined, Granularity.HOUR)
-      const { container } = await renderChart(OrgRole.MEMBER, [], chart)
-      const addAt = async (clientX: number) => {
-        fireEvent.mouseMove(plotOf(container), { clientX })
-        await settle()
-        const hovered = screen.getAllByRole('button', { name: /^Add a note/ }).find(add => 'hovered' in add.dataset)
-        if (!hovered) throw new Error(`nothing hovered at ${clientX}`)
-        return hovered
-      }
-      const opened = await addAt(150)
-      const line = place(opened)
-      fireEvent.click(opened)
-      const form = await screen.findByRole('dialog')
-
-      const next = await addAt(165)
-      expect(place(opened)).toEqual(line)
-      expect(covers(place(next), line)).toBe(false)
-
-      fireEvent.keyDown(form, { key: 'Escape' })
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-      expect(place(next).y).toBe(line.y)
-    })
-
-    it('leaves room for a count, and moves none that has room', async () => {
-      const days = [3, 4].map(day => `2026-05-0${day}T09:00:00Z`)
-      const chart = lineChart(daily(...Array.from({ length: 11 }, () => [1]), [9]))
-      const single = await renderChart(
-        OrgRole.VIEWER,
-        days.map(day => personNote(day, day)),
-        chart,
-        may(1, 13),
+    // One chip covers the places of the days beside its own, where nothing could be added with a pointer.
+    it('puts the + above a chip in its way, and leaves the chip where it is', async () => {
+      const { container } = await renderChart(
+        OrgRole.MEMBER,
+        [personNote('Launch', '2026-05-15T09:00:00Z')],
+        lineChart(daily(...MONTH)),
+        may(1, 32),
       )
-      const [a, b] = noted()
-      expect(b.x - a.x).toBeGreaterThan(24)
-      expect(a.y).toBe(b.y)
-      single.unmount()
+      const chip = await marker(/^Launch/)
+      const before = centerOf(chip)
 
-      const pairs = days.flatMap(day => [personNote(day, day), personNote(`${day} again`, day)])
-      await renderChart(OrgRole.VIEWER, pairs, chart, may(1, 13))
-      const [c, d] = screen.getAllByRole('button', { name: /^2 notes/ }).map(place)
-      expect(covers(c, d, 38)).toBe(false)
+      const { left, width } = plotBox(container)
+      fireEvent.mouseMove(plotOf(container), { clientX: left + (width * 15) / 30 })
+      const add = centerOf(await marker(/^Add a note, May\s16/))
+      expect(Math.abs(add.x - before.x)).toBeLessThan(24)
+      expect(add.y).toBe(322)
+      expect(centerOf(chip)).toEqual(before)
+
+      fireEvent.mouseMove(plotOf(container), { clientX: left + (width * 19) / 30 })
+      expect(centerOf(await marker(/^Add a note, May\s20/)).y).toBe(346)
     })
   })
 
-  it('shows them without a pointer, in print and Share too', async () => {
-    await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T09:00:00Z')])
-
-    expect((await marker(/^1 note/)).className).not.toMatch(/(^|\s)(invisible|print:hidden)(\s|$)/)
-  })
-
-  // A daily chart names its buckets by day, as its own hover does, rather than by the midnight each starts at.
-  // The year shows once the date falls outside the current one.
-  it('names each bucket the way the chart does', async () => {
+  it('fades its chips in only where motion is welcome', async () => {
     await renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-02T09:00:00Z')])
 
-    fireEvent.click(await marker(/^1 note, May\s2(,\s2026)?$/))
+    const { className } = await marker(/^Launch/)
+    const animates = className.split(/\s+/).filter(name => /animate-|fade-|zoom-|duration-/.test(name))
+    expect(animates).not.toEqual([])
+    expect(animates.filter(name => !name.startsWith('motion-safe:'))).toEqual([])
+  })
 
-    const panel = await screen.findByRole('dialog')
-    expect(within(panel).getByText(/^May\s2(,\s2026)?$/)).toBeTruthy()
+  it('shows chips without a pointer, in print and Share too', async () => {
+    await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T09:00:00Z')])
+
+    expect((await marker(/^Launch/)).className).not.toMatch(/(^|\s)(invisible|print:hidden)(\s|$)/)
   })
 
   // A page keeps its last result on screen while the next one loads, so for a moment the notes can be another
@@ -411,7 +422,7 @@ describe('where the markers go', () => {
     expect(screen.queryByText('Launch')).toBeNull()
 
     await redraw(lineChart(startingOn(10, 11, 12)))
-    expect(await marker(/^1 note, May\s11/)).toBeTruthy()
+    expect(await marker(/^Launch, May\s11/)).toBeTruthy()
   })
 
   // The last bucket runs to its own end, by the chart's granularity.
@@ -419,29 +430,111 @@ describe('where the markers go', () => {
     const weekly = lineChart(startingOn(3, 10, 17), undefined, Granularity.WEEK)
     await renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-22T09:00:00Z')], weekly, may(3, 24))
 
-    expect(await marker(/^1 note/)).toBeTruthy()
+    expect(await marker(/^Launch/)).toBeTruthy()
   })
 
-  it("draws the icon of the first site a bucket's notes link to", async () => {
-    const fetcher = vi.fn(async () => new Response(new Blob(['icon'], { type: 'image/png' })))
+  // A bar chart's axis ends half a bucket past its last bar.
+  it("keeps a note from late in a bar chart's last day", async () => {
+    await renderChart(OrgRole.VIEWER, [personNote('Late', '2026-05-03T20:00:00Z')], barChart(RISING, false))
+
+    expect(await marker(/^Late, May\s3/)).toBeTruthy()
+  })
+
+  it('draws the icon of the first site each note links to', async () => {
+    const fetcher = vi.fn(async (_url: string) => new Response(new Blob(['icon'], { type: 'image/png' })))
     vi.stubGlobal('fetch', fetcher)
     await renderChart(OrgRole.VIEWER, [
       personNote('Plain', '2026-05-02T08:00:00Z'),
       personNote('Tweet https://x.com/a/status/1, post https://www.reddit.com/r/a', '2026-05-02T09:00:00Z'),
-      personNote('https://news.ycombinator.com/item?id=1', '2026-05-02T10:00:00Z'),
     ])
 
-    const button = await marker(/^3 notes/)
-    expect(button.textContent).toBe('3')
-    await waitFor(() => expect(button.querySelector('img')?.src).toMatch(/^data:image\/png/))
-    expect(fetcher.mock.calls).toEqual([['https://favicons.pug.sh/x.com']])
+    const stack = await marker(/^2 notes/)
+    await waitFor(() => expect(stack.querySelector('img')?.src).toMatch(/^data:image\/png/))
+    expect(stack.querySelectorAll('svg')).toHaveLength(1)
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['https://favicons.pug.sh/x.com'])
   })
 
   it('draws a plain icon until the site answers', async () => {
     vi.stubGlobal('fetch', () => new Promise(() => {}))
     await renderChart(OrgRole.VIEWER, [personNote('https://x.com/a', '2026-05-02T09:00:00Z')])
 
-    expect((await marker(/^1 note/)).querySelector('svg')).not.toBeNull()
+    expect((await marker(/^x\.com/)).querySelector('svg')).not.toBeNull()
+  })
+})
+
+describe('pointing at a chip', () => {
+  // By its time this note is nearer the next day's point, which is where a pointer on the plot would land.
+  const LATE = personNote('Late', '2026-05-02T20:00:00Z')
+
+  it.each([
+    ['hovering', (chip: HTMLElement) => fireEvent.pointerMove(chip, { clientX: centerOf(chip).x, buttons: 0 })],
+    ['focusing', (chip: HTMLElement) => act(() => chip.focus())],
+  ])('%s it draws a line up from its time, and hovers its bucket', async (_name, point) => {
+    const { container } = await renderChart(OrgRole.VIEWER, [LATE])
+    const chip = await marker(/^Late/)
+    expect(hairline(container)).toBeNull()
+
+    point(chip)
+
+    expect(await screen.findByText('Sat, May 2')).toBeTruthy()
+    expect(Number(hairline(container)?.getAttribute('x1'))).toBeCloseTo(centerOf(chip).x - plotBox(container).left, 1)
+  })
+
+  it('goes with the pointer', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, [LATE])
+    const chip = await marker(/^Late/)
+    fireEvent.pointerMove(chip, { clientX: centerOf(chip).x, buttons: 0 })
+    expect(hairline(container)).not.toBeNull()
+
+    fireEvent.pointerLeave(rail())
+
+    expect(hairline(container)).toBeNull()
+  })
+
+  it('goes with the focus, and takes the hover with it', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, [LATE])
+    const chip = await marker(/^Late/)
+    act(() => chip.focus())
+    await screen.findByText('Sat, May 2')
+
+    act(() => chip.blur())
+
+    expect(hairline(container)).toBeNull()
+    await waitFor(() => expect(screen.queryByText('Sat, May 2')).toBeNull())
+  })
+
+  // A click leaves a chip focused, though not :focus-visible, which happy-dom says of any focus.
+  it('leaves the hover to the pointer when the focus is from a click', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [LATE])
+    const chip = await marker(/^Late/)
+    vi.spyOn(chip, 'matches').mockReturnValue(false)
+
+    act(() => chip.focus())
+    await settle()
+    expect(hairline(container)).toBeNull()
+    expect(screen.queryByText('Sat, May 2')).toBeNull()
+
+    hover(container, 3)
+    const add = await marker(/^Add a note, May\s3/)
+    await waitFor(() => expect(add.dataset.hovered).toBe('true'))
+    act(() => chip.blur())
+    await settle()
+    expect(add.dataset.hovered).toBe('true')
+  })
+
+  // As in the app, where the sidebar sits left of the chart and a browser sends a mousemove after each pointermove.
+  it('keeps its bucket hovered from anywhere on it', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(300, 0, 800, 400))
+    await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T09:00:00Z')])
+    const button = await marker(/^Launch/)
+    const pointer = { clientX: 300 + pointerAt(3).clientX, buttons: 0 }
+
+    fireEvent.pointerMove(button, pointer)
+    fireEvent.mouseMove(button, pointer)
+    await settle()
+
+    expect(screen.getByText('Launch')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Add a note/ })).toBeNull()
   })
 })
 
@@ -469,7 +562,7 @@ describe("a bucket's notes", () => {
   ])("give %s, since the list's heading names the bucket", async (_name, granularity, start, line) => {
     await renderChart(OrgRole.VIEWER, [personNote('Launch', start)], lineChart(RISING, undefined, granularity))
 
-    fireEvent.click(await marker(/^1 note/))
+    fireEvent.click(await marker(/^Launch/))
 
     expect(within(await screen.findByRole('dialog')).getByText(line)).toBeTruthy()
   })
@@ -488,7 +581,7 @@ describe("a bucket's notes", () => {
       />,
     )
 
-    expect(within(await openList(/^1 note/)).getByText('Ada · 23:30')).toBeTruthy()
+    expect(within(await openList(/^Launch/)).getByText(/^Ada . 23:30$/)).toBeTruthy()
   })
 
   // A dashboard tile cuts the box off below the chart, and the values come first.
@@ -552,12 +645,12 @@ describe("a bucket's notes", () => {
   // naming the one it was opened on, along with any note being typed into it.
   it('stay in their list when the buckets change under it', async () => {
     const { redraw } = await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-03T09:00:00Z')])
-    fireEvent.click(await marker(/^1 note, May\s3/))
+    fireEvent.click(await marker(/^Launch, May\s3/))
     const panel = await screen.findByRole('dialog')
 
     await redraw(lineChart(startingOn(2, 3, 4)))
 
-    expect((await marker(/^1 note, May\s3/)).getAttribute('aria-expanded')).toBe('true')
+    expect((await marker(/^Launch, May\s3/)).getAttribute('aria-expanded')).toBe('true')
     expect(within(panel).getByText(/^May\s3(,\s2026)?$/)).toBeTruthy()
     expect(within(panel).getByText('Launch')).toBeTruthy()
   })
@@ -568,13 +661,13 @@ describe("a bucket's notes", () => {
       personNote('Launch', '2026-05-01T09:00:00Z'),
       personNote('Ship', '2026-05-03T09:00:00Z'),
     ])
-    fireEvent.click(await marker(/^1 note, May\s1/))
+    fireEvent.click(await marker(/^Launch, May\s1/))
     await screen.findByRole('dialog')
 
     await redraw(lineChart(startingOn(2, 3, 4)))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
-    fireEvent.pointerMove(await marker(/^1 note, May\s3/), { ...pointerAt(2), buttons: 0 })
+    fireEvent.pointerMove(await marker(/^Ship, May\s3/), { ...pointerAt(2), buttons: 0 })
     expect(await screen.findByText('Ship')).toBeTruthy()
 
     await redraw(lineChart(RISING))
@@ -585,7 +678,7 @@ describe("a bucket's notes", () => {
   // With no marker left to hang off, it would fade out in the window's corner.
   it('hide their list the moment its marker goes', async () => {
     const { redraw } = await renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-01T09:00:00Z')])
-    await openList(/^1 note/)
+    await openList(/^Launch/)
     keepFading()
 
     await redraw(lineChart(startingOn(2, 3, 4)))
@@ -624,32 +717,16 @@ describe("a bucket's notes", () => {
     expect(rpc.delete).not.toHaveBeenCalled()
   })
 
-  // The open list hangs off its bucket's marker, so the marker must stay the same element when the last note
-  // goes: a new element in its place leaves the list stranded in the page's corner.
-  it('keep their marker when the last one is deleted, which closes their list', async () => {
+  it('close their list when the last one is deleted, and its chip goes', async () => {
     await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T09:00:00Z')])
-    const button = await marker(/^1 note/)
-    fireEvent.click(button)
-    await screen.findByText('Launch')
+    await openList(/^Launch/)
     serveNotes([])
 
     deleteNote('Launch')
 
-    expect(await marker(/^Add a note, May\s2/)).toBe(button)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(chipsDrawn()).toHaveLength(0)
     expect(rpc.delete).toHaveBeenCalledExactlyOnceWith({ id: 'id-Launch' }, { headers: { 'x-project-id': 'p1' } })
-  })
-
-  it('keep the last one in their list while it fades out', async () => {
-    await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T09:00:00Z')])
-    const panel = await openList(/^1 note/)
-    keepFading()
-    serveNotes([])
-
-    deleteNote('Launch')
-
-    await waitFor(() => expect(panel.hasAttribute('data-open')).toBe(false))
-    expect(within(panel).getByText('Launch')).toBeTruthy()
   })
 
   it('stay in their list when one of them is deleted', async () => {
@@ -659,7 +736,7 @@ describe("a bucket's notes", () => {
 
     deleteNote('Launch')
 
-    await marker(/^1 note/)
+    await marker(/^Bots/)
     await settle()
     const panel = within(screen.getByRole('dialog'))
     expect(panel.getByText('Bots')).toBeTruthy()
@@ -737,6 +814,54 @@ describe('adding a note', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 
+  it('is offered in the strip, for the bucket under a pointer there too', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    const { left, width } = plotBox(container)
+    hover(container, 2)
+    const add = centerOf(await marker(/^Add a note, May\s2/))
+    expect(add.x).toBeCloseTo(left + width / 2, 1)
+    expect(add.y).toBe(346)
+
+    fireEvent.pointerMove(rail(), { ...pointerAt(3), buttons: 0 })
+    expect(centerOf(await marker(/^Add a note, May\s3/)).x).toBeCloseTo(left + width, 1)
+  })
+
+  // Or the chart's box would fade in again each time the pointer crossed from the strip to the plot.
+  it('stays, with the hover, as a mouse leaves the strip for the plot', async () => {
+    await renderChart(OrgRole.MEMBER, [])
+    fireEvent.pointerMove(rail(), { ...pointerAt(2), buttons: 0 })
+    const add = await marker(/^Add a note, May\s2/)
+    await waitFor(() => expect(add.dataset.hovered).toBe('true'))
+
+    fireEvent.pointerLeave(rail(), { pointerType: 'mouse' })
+    await settle()
+
+    expect(add.dataset.hovered).toBe('true')
+  })
+
+  it('follows a finger along the strip, and leaves no hover when it lifts', async () => {
+    await renderChart(OrgRole.MEMBER, [])
+    const finger = { pointerType: 'touch', buttons: 1 }
+
+    fireEvent.pointerMove(rail(), { ...pointerAt(2), ...finger })
+    const add = await marker(/^Add a note, May\s2/)
+    await waitFor(() => expect(add.dataset.hovered).toBe('true'))
+
+    fireEvent.pointerLeave(rail(), finger)
+    await waitFor(() => expect(add.dataset.hovered).toBeUndefined())
+    expect(add.dataset.last).toBe('true')
+  })
+
+  it('goes with its form when the chart stops drawing its bucket', async () => {
+    const { container, redraw } = await renderChart(OrgRole.MEMBER, [])
+    await openForm(container)
+
+    await redraw(lineChart(startingOn(10, 11, 12)))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByRole('button', { name: /May\s2/ })).toBeNull()
+  })
+
   // A chart with no notes still needs a place for the keyboard to add its first, and a tab stop on every bucket
   // would put dozens in each chart's way.
   it('takes the keyboard to any bucket, from one tab stop', async () => {
@@ -751,10 +876,25 @@ describe('adding a note', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Add a note, May\s2/ }))
 
     fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowLeft' })
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^1 note, May\s1/ }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Launch, May\s1/ }))
 
     fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowRight' })
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Add a note, May\s2/ }))
+  })
+
+  it("takes a viewer's keyboard from chip to chip", async () => {
+    await renderChart(OrgRole.VIEWER, [
+      personNote('Launch', '2026-05-01T09:00:00Z'),
+      personNote('Ship', '2026-05-03T09:00:00Z'),
+    ])
+    const launch = await marker(/^Launch/)
+
+    launch.focus()
+    fireEvent.keyDown(launch, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Ship/ }))
+
+    fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Ship/ }))
   })
 
   it('takes the keyboard along the chart with the pointer at rest on it', async () => {
@@ -794,8 +934,9 @@ describe('adding a note', () => {
     serveNotes([personNote('Launch', '2026-05-02T00:00:00Z')])
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    // The bucket's marker stays, so the popover stays where it opened.
-    expect(await marker(/^1 note, May\s2/)).toBe(button)
+    // The + stays under the note's chip, so the popover stays where it opened.
+    expect(centerOf(await marker(/^Launch, May\s2/))).toEqual(centerOf(button))
+    expect(button.isConnected).toBe(true)
     await settle()
     const panel = within(screen.getByRole('dialog'))
     expect(panel.getByText('Launch')).toBeTruthy()
@@ -862,7 +1003,7 @@ describe('adding a note', () => {
     it("leaves another bucket's list open when the save lands", async () => {
       const { container } = await renderChart(OrgRole.MEMBER, [personNote('Ship', '2026-05-03T09:00:00Z')])
       await save(container, 'Launch')
-      await openList(/^1 note, May\s3/)
+      await openList(/^Ship, May\s3/)
 
       settleSave.land()
       await settle()
@@ -902,24 +1043,29 @@ describe('adding a note', () => {
     expect([check(maxLength), check(maxLength + 1)]).toEqual(['valid', 'invalid'])
   })
 
-  it('goes beside the notes a bucket has, and leaves their list open', async () => {
+  // At the bucket's start it would get a chip of its own, and never show in the list it was added in.
+  it('goes in the list it was added in, at the time of its chip', async () => {
     const launch = personNote('Launch', '2026-05-02T11:00:00Z')
     await renderChart(OrgRole.MEMBER, [launch])
-    await openList(/^1 note/)
+    await openList(/^Launch/)
 
     fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), { target: { value: 'Second' } })
-    serveNotes([launch, personNote('Second', '2026-05-02T00:00:00Z')])
+    serveNotes([launch, personNote('Second', '2026-05-02T11:00:00Z')])
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await marker(/^2 notes/)
     await settle()
-    expect(screen.getByRole('button', { name: 'Add note' })).toBeTruthy()
+    expect(rpc.create.mock.calls[0][0].startTime).toEqual(launch.startTime)
+    const list = within(screen.getByRole('dialog'))
+    expect(list.getByText('Launch')).toBeTruthy()
+    expect(list.getByText('Second')).toBeTruthy()
+    expect(list.getByRole('button', { name: 'Add note' })).toBeTruthy()
   })
 
   it('takes the focus, and closes on Cancel', async () => {
     await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T11:00:00Z')])
-    await openList(/^1 note/)
+    await openList(/^Launch/)
 
     fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Note' }))
@@ -933,11 +1079,11 @@ describe('adding a note', () => {
       personNote('Launch', '2026-05-01T09:00:00Z'),
       personNote('Price change', '2026-05-03T09:00:00Z'),
     ])
-    await openList(/^1 note, May\s1/)
+    await openList(/^Launch, May\s1/)
     fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), { target: { value: 'Draft' } })
 
-    fireEvent.click(await marker(/^1 note, May\s3/))
+    fireEvent.click(await marker(/^Price change, May\s3/))
 
     await screen.findByText('Price change')
     expect(screen.queryByRole('textbox')).toBeNull()
@@ -1000,7 +1146,7 @@ describe('adding a note', () => {
   it('opens for a screen reader', async () => {
     await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T09:00:00Z')])
 
-    clickWith(await marker(/^1 note/), '')
+    clickWith(await marker(/^Launch/), '')
 
     expect(await screen.findByRole('dialog')).toBeTruthy()
   })
@@ -1009,7 +1155,7 @@ describe('adding a note', () => {
   it('leaves the chart unhovered under a finger', async () => {
     await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T09:00:00Z')])
 
-    fireEvent.pointerDown(await marker(/^1 note/), { pointerType: 'touch' })
+    fireEvent.pointerDown(await marker(/^Launch/), { pointerType: 'touch' })
     await settle()
 
     expect(screen.queryByText('Sat, May 2')).toBeNull()
@@ -1020,24 +1166,9 @@ describe('adding a note', () => {
     const { container } = await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T09:00:00Z')])
 
     fireEvent.mouseDown(plotOf(container), pointerAt(1))
-    fireEvent.mouseUp(await marker(/^1 note/), pointerAt(2))
+    fireEvent.mouseUp(await marker(/^Launch/), pointerAt(2))
     hover(container, 3)
 
     expect(await screen.findByText('Sun, May 3')).toBeTruthy()
-  })
-
-  // As in the app, where the sidebar sits left of the chart and a browser sends a mousemove after each pointermove.
-  it('keeps a noted bucket hovered from anywhere on its marker', async () => {
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(300, 0, 800, 400))
-    await renderChart(OrgRole.MEMBER, [personNote('Launch', '2026-05-02T09:00:00Z')])
-    const button = await marker(/^1 note/)
-    const pointer = { clientX: 300 + pointerAt(3).clientX, buttons: 0 }
-
-    fireEvent.pointerMove(button, pointer)
-    fireEvent.mouseMove(button, pointer)
-    await settle()
-
-    expect(screen.getByText('Launch')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^Add a note/ })).toBeNull()
   })
 })

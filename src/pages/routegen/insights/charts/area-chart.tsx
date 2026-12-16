@@ -9,6 +9,7 @@ import type { SeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { AnnotationLayer } from './annotation-layer'
+import { useNotesRail } from './annotations-context'
 import {
   type ChartComparison,
   COMPARE_KEY,
@@ -57,7 +58,8 @@ export const AreaChart = memo(function AreaChart({
   )
   const formatValue = yTickFormatter ?? compactNumber
   const polarity = useAtomValue(resolvedThemeAtom)
-  const margin = useChartMargin(chartData, seriesNames.length, formatValue, { compare: !!comparison })
+  const rail = useNotesRail()
+  const margin = useChartMargin(chartData, seriesNames.length, formatValue, { compare: !!comparison, rail })
 
   if (data.length === 0) return null
 

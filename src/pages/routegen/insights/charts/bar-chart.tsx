@@ -8,6 +8,7 @@ import type { SeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { AnnotationLayer } from './annotation-layer'
+import { useNotesRail } from './annotations-context'
 import { edgeBucketHover, PAD_ROW_KEY, useChartMargin, useVendoredChartPrep, Y_TICK_COUNT } from './common'
 import { ChartTooltip, DateLabelProvider, PILL_SCALING, XAxis } from './date-labels'
 import type { ChartPoint } from './types'
@@ -58,7 +59,8 @@ export const BarChart = memo(function BarChart({
     timeZone,
   )
   const formatValue = yTickFormatter ?? compactNumber
-  const margin = useChartMargin(chartData, seriesNames.length, formatValue, { stacked })
+  const rail = useNotesRail()
+  const margin = useChartMargin(chartData, seriesNames.length, formatValue, { stacked, rail })
 
   // The chart is a time-series one: its x-scale runs from the first bucket to the last
   // across the full plot width, so those two land on the plot edges, and SeriesBar

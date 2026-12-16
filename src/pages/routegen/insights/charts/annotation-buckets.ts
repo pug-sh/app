@@ -8,20 +8,30 @@ import type { DateLabelFormatters } from './date-labels'
 
 const NO_NOTES = new Map<number, Annotation[]>()
 
-// The notes on each bucket of the chart this is called in, keyed by the bucket's start.
-export const useBucketNotes = (labels: DateLabelFormatters | null) => {
-  const annotations = use(ChartAnnotationsContext)
+// The starts of the buckets the chart this is called in draws, where its notes end, and the bucket a time is in. None
+// outside an AnnotationsProvider.
+export const useDrawnBuckets = (labels: DateLabelFormatters | null) => {
+  const windowEnd = use(ChartAnnotationsContext)?.windowEnd
   const { data, xAccessor } = useChartStable()
   return useMemo(() => {
-    if (!annotations) return NO_NOTES
-    const starts = data.filter(row => !row[PAD_ROW_KEY]).map(xAccessor)
+    const starts = windowEnd ? data.filter(row => !row[PAD_ROW_KEY]).map(xAccessor) : []
     const last = starts.at(-1)
     // A page keeps its last result on screen while the next one loads, so for a moment the notes can be another
     // window's, and one past the last bucket would land on it.
     const next = last && labels?.bucketEnd(last)
-    const end = next && next < annotations.windowEnd ? next : annotations.windowEnd
-    return bucketNotes(starts, end, annotations.notes)
-  }, [annotations, data, xAccessor, labels])
+    return {
+      starts,
+      end: next && windowEnd && next < windowEnd ? next : windowEnd,
+      bucketAt: (time: Date) => starts[lastStartAtOrBefore(starts, time.getTime())],
+    }
+  }, [windowEnd, data, xAccessor, labels])
+}
+
+// The notes on each bucket of the chart this is called in, keyed by the bucket's start.
+export const useBucketNotes = (labels: DateLabelFormatters | null) => {
+  const notes = use(ChartAnnotationsContext)?.notes
+  const { starts, end } = useDrawnBuckets(labels)
+  return useMemo(() => (notes && end ? bucketNotes(starts, end, notes) : NO_NOTES), [notes, starts, end])
 }
 
 // A note goes to the last bucket starting at or before its start_time, when that time is before

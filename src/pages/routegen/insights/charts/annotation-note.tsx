@@ -2,36 +2,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt'
 import type { CSSProperties, ReactNode } from 'react'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { cn } from '@/lib/utils'
-
-const either = (parts: RegExp[], flags: string) => new RegExp(parts.map(part => part.source).join('|'), flags)
-
-// Not lib/markdown: snarkdown reads Markdown into plain text too, and most notes are plain text. "[EU] Search" became a
-// dead link, "#1 on Product Hunt" a heading, and a pasted x.com/some_handle lost its underscore.
-const BLOCKS = either(
-  [
-    /^```.*\n(?<fence>[^]*?)\n```$/,
-    /^#{1,6} +(?<heading>.+)$/,
-    // With the indented lines under each item.
-    /^(?<bullets> *[-*] +\S.*(?:\n[-*]? +\S.*)*)/,
-    /^(?<numbers> *\d{1,2}\. +\S.*(?:\n(?:\d{1,2}\.)? +\S.*)*)/,
-    /^(?<quote>>(?: .*)?(?:\n>(?: .*)?)*)$/,
-  ],
-  'gm',
-)
-
-const MARKUP = either(
-  [
-    /`(?<code>[^`\n]+)`/,
-    /!?\[(?<label>[^[\]\n]+)\]\((?<href>https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/,
-    // A bare address, without the punctuation that ends its sentence.
-    /(?<url>https?:\/\/(?:[^\s<>"()]|\([^\s<>"()]*\))*(?:[^\s<>"().,;:!?'\]]|\([^\s<>"()]*\)))/,
-    /\*\*(?<bold>\*?[^\s*](?:.*?[^\s*])??\*?)\*\*/,
-    /(?<![\p{L}\p{N}])__(?<strong>[^\s_](?:.*?[^\s_])??)__(?![\p{L}\p{N}])/u,
-    /~~(?<struck>[^\s~](?:.*?[^\s~])??)~~/,
-    /(?<![\p{L}\p{N}])(?<mark>[*_])(?<italic>[^\s*_](?:.*?[^\s*_])??)\k<mark>(?!\k<mark>|[\p{L}\p{N}])/u,
-  ],
-  'giu',
-)
+import { BLOCKS, MARKUP, withoutScheme } from './note-text'
 
 // Not bg-muted, which is the popover's own tone in dark.
 const CODE = 'rounded bg-accent px-1 font-mono'
@@ -68,7 +39,7 @@ const markUp = (text: string): ReactNode[] => {
           rel="noreferrer"
           className={cn(LINK, 'inline-block max-w-full truncate align-bottom')}
         >
-          {url.replace(/^https?:\/\/(?:www\.)?/i, '')}
+          {withoutScheme(url)}
         </a>,
       )
     } else if (bold || strong) {
