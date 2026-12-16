@@ -271,7 +271,7 @@ describe('where the markers go', () => {
     rpc.list.mockResolvedValueOnce(page(1, 'p2')).mockResolvedValueOnce(page(2, 'p3'))
     const { container } = await renderChart(OrgRole.MEMBER, [])
 
-    expect(await screen.findByText('Over 1,000 notes: zoom in or filter')).toBeTruthy()
+    expect(await screen.findByText('Over 1,000 notes: pick a shorter range')).toBeTruthy()
     expect(screen.queryAllByRole('button', { name: /^\d+ notes?,/ })).toHaveLength(0)
     hover(container, 2)
     expect(await marker(/^Add a note, May\s2/)).toBeTruthy()
