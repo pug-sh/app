@@ -15,7 +15,7 @@
         "@fontsource-variable/geist-mono": "^5.3.0",
         "@fontsource-variable/inter": "^5.3.0",
         "@hookform/resolvers": "^7.0.9",
-        "@pug-sh/browser": "^0.1.10",
+        "@pug-sh/browser": "^0.1.11",
         "@sentry/react": "^11.19.0",
         "@tailwindcss/vite": "^4.3.5",
         "class-variance-authority": "^0.7.1",
@@ -368,7 +368,7 @@
 
     "@oxc-resolver/binding-win32-x64-msvc": ["@oxc-resolver/binding-win32-x64-msvc@11.24.2", "", { "os": "win32", "cpu": "x64" }, "sha512-UqGPmo56KDfLlfXFAFIrNflHT8tFxWGEivWg3Zeyp4Uy2NlKN1FGPr6/BxcLGG3+kZ6Wp14g5Uj+n71boqZfiw=="],
 
-    "@pug-sh/browser": ["@pug-sh/browser@0.1.10", "", { "dependencies": { "@bufbuild/protobuf": "^2.12.0", "uuidv7": "^1.1.0" } }, "sha512-bZ1Z6PIAJ25gHQmIEoy3evOzfSTG9Tx/PyiGMqoWWLAhufSEwIGjEGvhZ2yElbSx55KiYiZ5VfsG2HkvgYKrXA=="],
+    "@pug-sh/browser": ["@pug-sh/browser@0.1.11", "", { "dependencies": { "@bufbuild/protobuf": "^2.12.0", "uuidv7": "^1.1.0" } }, "sha512-bvFfOSo/AftgtTgMC4jj3So4y1EApEcA/+zh2ik+XDuCCVA6unf7PD9uZQNM5m8fCBYdD0icsmJkc7pM4jUkmg=="],
 
     "@radix-ui/primitive": ["@radix-ui/primitive@1.1.3", "", {}, "sha512-JTF99U/6XIjCBo0wqkU5sK10glYe27MRRsfwoiq5zzOEZLHU3A3KCMa5X/azekYRCJ0HlwI0crAXS/5dEHTzDg=="],
 
@@ -1026,7 +1026,7 @@
 
     "scheduler": ["scheduler@0.28.0", "", {}, "sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw=="],
 
-    "semver": ["semver@6.3.1", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA=="],
+    "semver": ["semver@6.3.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ=="],
 
     "sentry": ["sentry@0.50.0", "", { "bin": { "sentry": "dist/bin.cjs" } }, "sha512-2BCdoK4xO3mN4c0QTXaMtJBJ9rjL5v1VawaV7Wd605hVWVrpZTipLbjGHEFavS8IliI0W68TGi8CuScbHALPjA=="],
 
