@@ -138,6 +138,34 @@ describe('AnnotationsProvider', () => {
     expect(list).toHaveBeenCalledTimes(1)
   })
 
+  // A live window ends at the minute its page opened, so every visit has a window of its own. Kept, their notes would
+  // pile up for as long as the tab is open.
+  it("keeps a window's notes only while a chart draws them", async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const store = projectStore()
+    const charts = (...keys: string[]) => (
+      <Provider store={store}>
+        {keys.map(key => (
+          <AnnotationsProvider key={key} range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+            <Notes />
+          </AnnotationsProvider>
+        ))}
+      </Provider>
+    )
+    const { rerender, findAllByText, queryByText } = render(charts('a', 'b'))
+    expect(await findAllByText('Launch')).toHaveLength(2)
+
+    rerender(charts('b', 'c'))
+    expect(await findAllByText('Launch')).toHaveLength(2)
+    expect(list).toHaveBeenCalledTimes(1)
+
+    rerender(charts())
+    expect(queryByText('Launch')).toBeNull()
+    rerender(charts('d'))
+    expect(await findAllByText('Launch')).toHaveLength(1)
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
   // A dashboard's tiles over one window share its read, and so its failure: one toast, not one a tile.
   it('says once when a read two providers share fails', async () => {
     const error = vi.spyOn(toast, 'error')
@@ -159,7 +187,7 @@ describe('AnnotationsProvider', () => {
     expect(list).toHaveBeenCalledOnce()
   })
 
-  // A live window moves every minute; its markers must not blink out while the next one loads.
+  // Picking another range moves the window, and the markers must not blink out while its notes load.
   it('keeps the notes it has while the next window loads', async () => {
     list.mockResolvedValueOnce(notesPage('Launch')).mockReturnValue(new Promise(() => {}))
     const store = projectStore()
