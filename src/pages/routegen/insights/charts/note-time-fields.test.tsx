@@ -124,10 +124,11 @@ describe("the project's clock", () => {
     const { check } = draw({ start: '2026-12-03T03:30Z' }, IST)
     await openCalendar('Start')
     await isOn(/December 3rd/)
+    const focused = document.activeElement
 
     check()
 
-    await isOn(/December 3rd/)
+    expect(document.activeElement).toBe(focused)
   })
 
   it("has no day before the start's for the end", async () => {
