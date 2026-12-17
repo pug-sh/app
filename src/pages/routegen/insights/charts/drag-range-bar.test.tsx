@@ -420,6 +420,8 @@ describe('the bar a drag leaves', () => {
     const [, least, most] = translate.match(/^clamp\((.+)px, -50%, (.+)px - 100%\)$/) ?? []
     expect(Number.parseFloat(left) + Number(least)).toBe(4)
     expect(Number.parseFloat(left) + Number(most)).toBe(360 - 4)
+    // On a chart too narrow for its buttons side by side, it is as wide as that leaves.
+    expect(bar()?.className).toContain('max-w-[calc(100%-8px)]')
   })
 
   it('goes on Escape, which nothing else on the page then hears', async () => {

@@ -128,7 +128,7 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
               ref={bar}
               role="group"
               aria-label={formatWhen({ ...picked, ongoing: false }, timeZone)}
-              className="absolute z-50 flex w-max max-w-full flex-wrap justify-center gap-1 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/14 motion-safe:animate-in motion-safe:duration-120 motion-safe:fade-in print:hidden"
+              className="absolute z-50 flex w-max max-w-[calc(100%-8px)] flex-wrap justify-center gap-1 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/14 motion-safe:animate-in motion-safe:duration-120 motion-safe:fade-in print:hidden"
               // Its outline and shadow would be cut off at the edge of a tile.
               style={{ ...centredAt(margin.left + (left + right) / 2, width, 4), top: margin.top }}
               data-pug-no-capture
