@@ -4,16 +4,19 @@ import { useChartHover, useChartStable } from '@/components/charts/chart-context
 import { bucketNotes, lastStartAtOrBefore, type PlacedNotes, placeNotes } from './annotation-buckets'
 import { ChartAnnotationsContext } from './annotations-context'
 import type { DateLabelFormatters } from './date-labels'
+import { rangesInto } from './note-ranges'
 import { PILL_HEIGHT, railHeight } from './rail-layout'
 
 // The notes of the nearest AnnotationsProvider, as one of its charts draws them.
 interface ChartNotes extends PlacedNotes {
-  // The starts of the chart's buckets, the one a time is in, and the notes that start in each, by its start in ms.
+  // The starts of the chart's buckets, the one a time is in, the notes that start in each, by its start in ms, and the
+  // ranges that run into one from the last.
   starts: Date[]
   bucketAt: (time: Date) => Date
   byBucket: Map<number, Annotation[]>
-  // What they take of the chart's height, in px. The rail has its own whether or not there are any yet, so nothing moves
-  // when they come but for ranges that overlap or cover the window.
+  during: (bucket: Date) => Annotation[]
+  // What they take of the chart's height, in px. The rail has its own whether or not there are any yet, so nothing
+  // moves when they come but for ranges that overlap or cover the window.
   room: { rail: number; pill: number }
 }
 
@@ -26,6 +29,7 @@ const NO_NOTES: ChartNotes = {
   starts: [],
   bucketAt: time => time,
   byBucket: new Map(),
+  during: () => [],
   room: { rail: 0, pill: 0 },
 }
 
@@ -41,15 +45,17 @@ export const useChartNotes = (
   const windowEnd = annotations?.range.to
   return useMemo(() => {
     if (!notes || !windowEnd) return NO_NOTES
+    const now = new Date()
     const starts = rows.map(({ date }) => date as Date)
     const buckets = starts.map((start, i) => ({ start, end: starts[i + 1] ?? bucketEnd(start) ?? windowEnd }))
-    const placed = placeNotes(notes, buckets, windowEnd, { now: new Date(), wholeBuckets })
+    const placed = placeNotes(notes, buckets, windowEnd, { now, wholeBuckets })
     const lastEnd = buckets.at(-1)?.end
     return {
       ...placed,
       starts,
       bucketAt: (time: Date) => starts[lastStartAtOrBefore(starts, time.getTime())],
       byBucket: bucketNotes(starts, lastEnd && lastEnd < windowEnd ? lastEnd : windowEnd, notes),
+      during: (bucket: Date) => rangesInto(bucket, notes, now),
       room: { rail: railHeight(placed.lanes), pill: placed.whole.length > 0 ? PILL_HEIGHT : 0 },
     }
   }, [rows, bucketEnd, wholeBuckets, notes, windowEnd])

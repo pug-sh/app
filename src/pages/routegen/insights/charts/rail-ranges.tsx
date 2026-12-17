@@ -17,10 +17,24 @@ import { CHIP_ICON, CHIP_SIZE, chipWidth, LANE_HEIGHT, PILL_HEIGHT, type RailChi
 // The narrowest bar, for a range that starts where the plot ends.
 const MIN_BAR_WIDTH = 4
 
+// Where a range that is still going has come to, at the end of its mark in the rail, in its color. It pulses when it
+// comes, and then rests: motion that never ends keeps pulling at the eye.
+export const LiveDot = ({ color, className }: { color?: string; className: string }) => (
+  <span
+    aria-hidden
+    data-note-live
+    className={cn('pointer-events-none absolute size-1.5 text-muted-foreground', className)}
+    style={{ color }}
+  >
+    <span className="absolute size-full animate-ping rounded-full bg-current opacity-60 [animation-iteration-count:3] motion-reduce:hidden" />
+    <span className="absolute size-full rounded-full bg-current ring-1 ring-background" />
+  </span>
+)
+
 // A range's bar, in its lane under the chips. Those that share the last lane may cover each other, so they have no
 // color of their own there. Its handlers are the rail's, as a chip's are.
 export const RailBar = memo(function RailBar({
-  span: { note, left, right, lane, startedBefore, continues },
+  span: { note, left, right, lane, startedBefore, continues, live },
   plotWidth,
   dim,
   timeZone,
@@ -32,7 +46,8 @@ export const RailBar = memo(function RailBar({
   timeZone: string
   onCardChange: (key: string, open: boolean, close: () => void) => void
 }) {
-  const color = useCategoryColor(note.category)
+  const ownColor = useCategoryColor(note.category)
+  const color = lane < MAX_LANES ? ownColor : undefined
   return (
     <NoteHoverCard
       notes={[note]}
@@ -54,10 +69,12 @@ export const RailBar = memo(function RailBar({
           top: CHIP_SIZE + lane * LANE_HEIGHT,
           width: Math.max(right - left, MIN_BAR_WIDTH),
           height: LANE_HEIGHT,
-          backgroundColor: lane < MAX_LANES ? color : undefined,
+          backgroundColor: color,
           opacity: dim ? 0.35 : undefined,
         }}
-      />
+      >
+        {live ? <LiveDot color={color} className="top-0 -right-0.75" /> : null}
+      </div>
     </NoteHoverCard>
   )
 })
@@ -80,8 +97,8 @@ const TAB_CLASS = 'pointer-events-none absolute flex items-center text-xs whites
 const TAB_GAP = 4
 const tabWidth = (text: string) => text.length * AXIS_LABEL_PX_PER_CHAR
 
-// What the window cuts off its ranges, in the row of their chips: the day the first one started, beside its chip, and at
-// the other end that one goes on. Left out where a chip has the place: its card gives both ends.
+// What the window cuts off its ranges, in the row of their chips: the day the first one started, beside its chip, and
+// at the other end that one goes on. Left out where a chip has the place: its card gives both ends.
 export function EdgeTabs({
   chips,
   continues,

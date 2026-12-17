@@ -1,7 +1,9 @@
 import { atom } from 'jotai'
+import { atomWithStorage } from 'jotai/utils'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { NoteDraft } from '@/data/annotations.atoms'
 import { dropNoteParam } from '@/lib/note-link'
+import { STILL_RUNNING_AFTER_MS } from './note-ranges'
 
 // What the notes drawer shows.
 export interface OpenNotes {
@@ -36,3 +38,22 @@ export const openNotesOfAtom = (owner: string) =>
     const open = get(openNotesAtom)
     return open?.owner === owner ? open : null
   })
+
+// Per browser: when someone last said that an ongoing note still runs, by its id.
+const storedKeptAtom = atomWithStorage<unknown>('pug:keptNotes', null, undefined, { getOnInit: true })
+
+export const keptNotesAtom = atom(get => {
+  const stored = get(storedKeptAtom)
+  const entries = typeof stored === 'object' && stored !== null ? Object.entries(stored) : []
+  return new Map(entries.filter((entry): entry is [string, number] => typeof entry[1] === 'number'))
+})
+
+export const keepNoteAtom = atom(null, (get, set, { id }: Annotation) => {
+  const now = Date.now()
+  const others = [...get(keptNotesAtom)].filter(([, at]) => now - at < STILL_RUNNING_AFTER_MS)
+  try {
+    set(storedKeptAtom, Object.fromEntries([...others, [id, now]]))
+  } catch {
+    // Storage refused the write; the answer still holds for this session.
+  }
+})

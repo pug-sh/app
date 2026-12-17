@@ -99,6 +99,15 @@ export const updateAnnotationAtom = atom(
   },
 )
 
+// Ends an ongoing note.
+export const endAnnotationAtom = atom(null, async (get, set, { id }: Annotation, at: Date) => {
+  await get(annotationsRPCAtom).update(
+    { id, endTime: timestampFromDate(at), ongoing: false, updateMask: { paths: ['end_time', 'ongoing'] } },
+    { headers: get(projectHeaderAtom) },
+  )
+  set(annotationsRevisionAtom, n => n + 1)
+})
+
 export const deleteAnnotationAtom = atom(null, async (get, set, { id }: Annotation) => {
   await get(annotationsRPCAtom).delete({ id }, { headers: get(projectHeaderAtom) })
   set(annotationsRevisionAtom, n => n + 1)

@@ -30,16 +30,17 @@ export interface Bucket {
 }
 
 // Where a note's chip goes: at its start, or at the first bucket's for a range from before that. brief is one shorter
-// than a bucket, which has no bar.
+// than a bucket, which has no bar, and live an ongoing one on a chart that runs to now.
 export interface PlacedChip {
   note: Annotation
   at: Date
   brief: boolean
   startedBefore: boolean
+  live: boolean
 }
 
 // What a range covers of the buckets, for its bar in the rail and its band in the plot. crosses is whether another one
-// covers some of the same.
+// covers some of the same, and live is as on its chip.
 export interface RangeBar {
   note: Annotation
   start: Date
@@ -48,6 +49,7 @@ export interface RangeBar {
   crosses: boolean
   startedBefore: boolean
   continues: boolean
+  live: boolean
 }
 
 // whole are the ranges that cover all of it, which have neither a chip nor a bar.
@@ -86,6 +88,7 @@ export function placeNotes(
 
     const shape = noteShape(note)
     const startedBefore = start < from
+    const live = shape === 'ongoing' && span.start <= now && now < last.end
     const at = new Date(Math.max(start, from))
     if (start <= from && end >= to) {
       placed.whole.push(note)
@@ -93,7 +96,7 @@ export function placeNotes(
     }
     const bucket = bucketAt(at.getTime())
     const brief = shape !== 'point' && end - start < bucket.end.getTime() - bucket.start.getTime()
-    placed.chips.push({ note, at, brief, startedBefore })
+    placed.chips.push({ note, at, brief, startedBefore, live })
     if (shape === 'point' || brief) continue
 
     bars.push({
@@ -103,7 +106,8 @@ export function placeNotes(
       startedBefore,
       // A closed window ends a millisecond before the day it runs to. A live one ended when its page was opened, which
       // an ongoing note has gone on past ever since.
-      continues: shape === 'ongoing' ? now >= last.end : end > to + 1,
+      continues: shape === 'ongoing' ? !live : end > to + 1,
+      live,
     })
   }
 

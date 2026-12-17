@@ -3,7 +3,6 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
-  activeRanges,
   assignLanes,
   endPreset,
   formatSpan,
@@ -11,6 +10,7 @@ import {
   noteSpan,
   RANGE_MAX_MS,
   rangeError,
+  rangesInto,
 } from './note-ranges'
 
 const NOW = new Date('2026-12-16T09:00:40Z')
@@ -115,14 +115,16 @@ describe('assignLanes', () => {
   })
 })
 
-describe('activeRanges', () => {
-  const during = (n: ReturnType<typeof note>) =>
-    [8, 9, 10, 11].filter(h => activeRanges([n], hour(h), hour(h + 1), hour(10.5)).length > 0)
+describe('rangesInto', () => {
+  const into = (n: ReturnType<typeof note>) =>
+    [8, 9, 10, 11].filter(h => rangesInto(hour(h), [n], hour(10.5)).length > 0)
 
   it.each([
-    ['a range before its end', range('a', 9, 10), [9]],
-    ['a burst at its end', burst('a', 9, 10), [9, 10]],
-    ['an ongoing note until now', ongoing('a', 9), [9, 10]],
+    ['a range until its end', range('a', 8, 10), [9]],
+    ['a burst at its end too', burst('a', 8, 10), [9, 10]],
+    ['an ongoing note until now', ongoing('a', 8), [9, 10]],
     ['a range over every bucket', range('a', 0, 20), [8, 9, 10, 11]],
-  ])('has %s', (_, n, buckets) => expect(during(n)).toEqual(buckets))
+    ['no point', note('a', 8), []],
+    ['no ongoing note that has yet to start', ongoing('a', 10.6), []],
+  ])('has %s, but not where it starts', (_, n, buckets) => expect(into(n)).toEqual(buckets))
 })

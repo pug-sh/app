@@ -4,8 +4,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { NoteSummary } from './note-summary'
 import { STACK_SHOWN } from './rail-layout'
 
-// What its child, which stands for notes on a chart, says under the pointer or the keyboard's focus: the title, time and
-// author of its note, or of the top three of its stack. It holds nothing to act on, so passing over the rail does
+// What its child, which stands for notes on a chart, says under the pointer or the keyboard's focus: the title, time
+// and author of its note, or of the top three of its stack. It holds nothing to act on, so passing over the rail does
 // nothing. Under the child, to leave the plot above the rail clear, and at the pointer along one too long for that.
 export function NoteHoverCard({
   notes,

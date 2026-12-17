@@ -2,13 +2,16 @@ import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { civilToInstant, zonedCivil, zoneOffsetMs } from '@/lib/timezone'
 
-const MINUTE_MS = 60_000
+export const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 export const DAY_MS = 24 * HOUR_MS
 
 // The shortest and longest range the server takes.
-export const RANGE_MIN_MS = MINUTE_MS
+const RANGE_MIN_MS = MINUTE_MS
 export const RANGE_MAX_MS = 400 * DAY_MS
+
+// How long an ongoing note runs before its drawer asks whether it still does.
+export const STILL_RUNNING_AFTER_MS = 14 * DAY_MS
 
 // When a note is: at a moment, over a range, or ongoing from a moment on.
 export interface NoteTime {
@@ -96,9 +99,9 @@ export const assignLanes = <T extends { start: Date; end: Date }>(ranges: T[]) =
   return lanes
 }
 
-// The ranges that were on at some time in a bucket.
-export const activeRanges = (ranges: Annotation[], bucketStart: Date, bucketEnd: Date, now: Date) =>
-  ranges.filter(note => {
+// The ranges that run into a bucket from the one before it.
+export const rangesInto = (bucket: Date, notes: Annotation[], now: Date) =>
+  notes.filter(note => {
     const { start, end, inclusive } = noteSpan(note, now)
-    return start < bucketEnd && (end > bucketStart || (inclusive && end.getTime() === bucketStart.getTime()))
+    return start < bucket && (end > bucket || (inclusive && end.getTime() === bucket.getTime()))
   })

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -42,6 +42,10 @@ vi.mock('@/components/charts/chart-parent-size', async () => {
 beforeEach(() => {
   vi.resetAllMocks()
   Object.assign(size, { width: 800, height: 400 })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 const series = (data: ChartPoint[]) => ({
@@ -128,6 +132,39 @@ describe('a band', () => {
     await findChips()
 
     expect(bands(container)[0].querySelectorAll('line')).toHaveLength(edges)
+  })
+
+  it('runs to now while its note is ongoing, and fades out there in place of an edge', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-05-02T12:00:00Z'))
+    const { container } = await renderChart(OrgRole.VIEWER, [
+      personNote('Sale', '2026-05-01T06:00:00Z', { ongoing: true }),
+    ])
+    await findChips()
+
+    const [from, to] = extent(container)
+    expect(from).toBeCloseTo(0.125)
+    expect(to).toBeCloseTo(0.75)
+    const [band] = bands(container)
+    expect(band.querySelectorAll('line')).toHaveLength(1)
+    const stops = [...band.querySelectorAll('stop')]
+    const fade = stops[0].parentElement
+    expect(band.querySelector('rect')?.getAttribute('fill')).toBe(`url(#${fade?.id})`)
+    expect(Number(fade?.getAttribute('x2')) / plotBox(container).width).toBeCloseTo(0.75)
+    expect(stops.map(stop => stop.getAttribute('stop-opacity') ?? '1')).toEqual(['1', '0'])
+  })
+
+  // On a line chart the last day starts at the plot's right edge, so this one has an hour's width.
+  it('starts to fade no earlier than it starts', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-05-03T23:30:00Z'))
+    const { container } = await renderChart(OrgRole.VIEWER, [
+      personNote('Sale', '2026-05-02T23:00:00Z', { ongoing: true }),
+    ])
+    await findChips()
+
+    const [band] = bands(container)
+    expect(band.querySelector('linearGradient')?.getAttribute('x1')).toBe(band.querySelector('rect')?.getAttribute('x'))
   })
 
   it('is not drawn for a point, for a range shorter than a bucket, or without a provider', async () => {

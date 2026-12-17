@@ -36,7 +36,7 @@ import {
   STACK_OFFSET,
   STACK_SHOWN,
 } from './rail-layout'
-import { EdgeTabs, RailBar, SharedLane, WindowPill } from './rail-ranges'
+import { EdgeTabs, LiveDot, RailBar, SharedLane, WindowPill } from './rail-ranges'
 
 // Centres a chip in the height of a rail with one lane, in px, so that a range's bar comes out from under its chip.
 const CHIP_TOP = (railHeight(1) - CHIP_SIZE) / 2
@@ -92,9 +92,17 @@ const ADD_CLASS = cn(
   'pointer-events-none data-hovered:pointer-events-auto pointer-coarse:data-last:pointer-events-auto',
 )
 
-// bucket is the one its first note is in, which names its key: an edit to its notes leaves it the same element. brief and
-// started are a lone range's: whether it is shorter than a bucket, and the day it started when that was before them all.
-type Chip = RailChip & { key: string; bucket: Date; label: string; brief?: boolean; started?: string }
+// bucket is the one its first note is in, which names its key: an edit to its notes leaves it the same element. The
+// others are a lone range's: whether it is shorter than a bucket, whether it is still going, and the day it started
+// when that was before them all.
+type Chip = RailChip & {
+  key: string
+  bucket: Date
+  label: string
+  brief?: boolean
+  live?: boolean
+  started?: string
+}
 // The card of the chip or bar under the pointer, or of the chip with the keyboard's focus. key is the chip's, or the id
 // of the bar's note.
 type OpenCard = { key: string; close: () => void }
@@ -127,6 +135,7 @@ const useChips = (labels: DateLabelFormatters, timeZone: string) => {
         bucket,
         label: `${noteTitle(note.text)}, ${formatNoteWhen(note, timeZone)}`,
         brief: range?.brief,
+        live: range?.live,
         started: start && `started ${fmtDay(start, timeZone)}`,
       })
     }
@@ -224,8 +233,8 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     annotations.open(ids, from)
   }
 
-  // The arrow keys go along the chips and, for a member, the buckets without one, since a tab stop on each of those would
-  // put dozens in a chart's way.
+  // The arrow keys go along the chips and, for a member, the buckets without one, since a tab stop on each of those
+  // would put dozens in a chart's way.
   const focusNext = (from: HTMLElement, step: number) => {
     const empty = annotations.canWrite ? starts.filter(start => !hasChip(start.getTime())) : []
     const stops = [
@@ -406,7 +415,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
 
 // Its handlers are the rail's, so a pointer move along the chart draws no chip again.
 const ChipButton = memo(function ChipButton({
-  chip: { key, label, left, notes, brief },
+  chip: { key, label, left, notes, brief, live },
   onCardChange,
   pending,
   timeZone,
@@ -437,21 +446,23 @@ const ChipButton = memo(function ChipButton({
         {notes.length > STACK_SHOWN ? (
           <span className="pl-1 text-xs tabular-nums">+{notes.length - STACK_SHOWN}</span>
         ) : null}
-        {brief ? <Bracket note={notes[0]} /> : null}
+        {brief ? <Bracket note={notes[0]} live={live} /> : null}
       </button>
     </NoteHoverCard>
   )
 })
 
 // Under the chip of a range too short for a bar, and in front of any other's bar there, as the chip is.
-function Bracket({ note }: { note: Annotation }) {
-  const borderColor = useCategoryColor(note.category)
+function Bracket({ note, live }: { note: Annotation; live?: boolean }) {
+  const color = useCategoryColor(note.category)
   return (
     <span
       aria-hidden
       data-note-bracket
       className="absolute inset-x-1 top-full h-1 rounded-b-sm border border-t-0 bg-background"
-      style={{ borderColor }}
-    />
+      style={{ borderColor: color }}
+    >
+      {live ? <LiveDot color={color} className="top-0 -right-0.75" /> : null}
+    </span>
   )
 }

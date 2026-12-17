@@ -1,4 +1,4 @@
-import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
@@ -18,9 +18,17 @@ import type { ChartAnnotations } from './annotations-context'
 import { fmtDay } from './helpers'
 import { CategoryBadge, NoteChip } from './note-chip'
 import { NoteForm } from './note-form'
+import { floorToMinute, MINUTE_MS, rangeError, STILL_RUNNING_AFTER_MS } from './note-ranges'
 import { NoteSummary } from './note-summary'
 import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, siteOf, splitNote, usualBurst } from './note-text'
-import { closeNotesAtom, type OpenNotes, openNotesAtom, openNotesOfAtom } from './notes-drawer-state'
+import {
+  closeNotesAtom,
+  keepNoteAtom,
+  keptNotesAtom,
+  type OpenNotes,
+  openNotesAtom,
+  openNotesOfAtom,
+} from './notes-drawer-state'
 import { stackOrder } from './rail-layout'
 
 const SAVE_FAILED = "Couldn't save the note."
@@ -57,6 +65,8 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   const store = useStore()
   const setOpen = useSetAtom(openNotesAtom)
   const close = useSetAtom(closeNotesAtom)
+  const kept = useAtomValue(keptNotesAtom)
+  const keep = useSetAtom(keepNoteAtom)
   const open = useAtomValue(useMemo(() => openNotesOfAtom(owner), [owner]))
 
   // Once closed it holds on to what it showed, until it has faded out.
@@ -128,16 +138,16 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     }
   }
 
-  const remove = async (removed: Annotation) => {
+  // A write to the note that is shown, which goes on showing meanwhile and then says why it failed.
+  const write = async (run: () => Promise<void>, failed: string) => {
     if (!open) return
     const reading = { ...open, error: undefined }
     setOpen(reading)
     try {
-      await annotations.remove(removed)
+      await run()
     } catch (err) {
-      const error = `Couldn't ${removal(removed).toLowerCase()} the note.`
-      if (store.get(openNotesAtom) === reading) setOpen({ ...reading, error })
-      else toastRPCError(err, error)
+      if (store.get(openNotesAtom) === reading) setOpen({ ...reading, error: rpcErrorMessage(err, failed) })
+      else toastRPCError(err, failed)
     }
   }
 
@@ -184,10 +194,13 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         note={note}
         range={range}
         timeZone={timeZone}
+        kept={kept.get(note.id)}
         error={view?.error}
         back={stack.length > 1 ? { to: `${stack.length} notes`, onClick: () => show({ note: undefined }) } : undefined}
         onEdit={() => show({ mode: 'edit', note, draft: draftOf(note) })}
-        onRemove={() => remove(note)}
+        onKeep={() => keep(note)}
+        onEnd={at => write(() => annotations.end(note, at), "Couldn't end the note.")}
+        onRemove={() => write(() => annotations.remove(note), `Couldn't ${removal(note).toLowerCase()} the note.`)}
         canWrite={canWrite}
       >
         {add}
@@ -295,13 +308,27 @@ function NoteList({
   )
 }
 
+// The time, and again at each whole minute while on.
+const useNow = (on: boolean) => {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    if (!on) return
+    const timer = setTimeout(() => setNow(new Date()), MINUTE_MS - (Date.now() % MINUTE_MS))
+    return () => clearTimeout(timer)
+  }, [on, now])
+  return now
+}
+
 function NoteView({
   note,
   range,
   timeZone,
+  kept = 0,
   error,
   back,
   onEdit,
+  onKeep,
+  onEnd,
   onRemove,
   canWrite,
   children,
@@ -310,17 +337,55 @@ function NoteView({
   // What its chart draws, for a link to it.
   range: { from: Date; to: Date }
   timeZone: string
+  // When someone last said here that it still runs, in ms.
+  kept?: number
   error?: string
   // To the stack it was opened from.
   back?: { to: string; onClick: () => void }
   onEdit: () => void
+  onKeep: () => void
+  onEnd: (at: Date) => Promise<void>
   onRemove: () => Promise<void>
   canWrite: boolean
   children: ReactNode
 }) {
   const { copied, copy } = useCopyToClipboard()
   const [armed, setArmed] = useState(false)
+  // One write at a time: an edit begun while the note ends would put back what it was.
   const [busy, setBusy] = useState(false)
+  const waits = { disabled: busy, focusableWhenDisabled: true, className: 'aria-disabled:opacity-50' }
+  const run = async (write: () => Promise<void>) => {
+    setBusy(true)
+    await write()
+    setBusy(false)
+  }
+
+  const now = useNow(note.ongoing)
+  const start = startOf(note)
+  const mayEnd = canWrite && note.ongoing
+  const problem = rangeError(start, floorToMinute(now))
+  // Whether to say why it can't end: a finger and the keyboard don't get the button's title.
+  const [explained, setExplained] = useState(false)
+  // Whoever wrote or changed it last knew that it runs.
+  const lastKnown = Math.max(start.getTime(), note.updateTime ? timestampMs(note.updateTime) : 0, kept)
+  const asks = mayEnd && now.getTime() - lastKnown >= STILL_RUNNING_AFTER_MS
+  const endButton = mayEnd ? (
+    <Button
+      variant="outline"
+      size="sm"
+      {...waits}
+      aria-disabled={busy || problem !== undefined}
+      title={problem}
+      onClick={() => {
+        const at = floorToMinute(new Date())
+        if (rangeError(start, at)) setExplained(true)
+        else void run(() => onEnd(at))
+      }}
+    >
+      End now
+    </Button>
+  ) : null
+
   const burst = note.origin === Origin.BURST
   const { title, body } = splitNote(note.text)
   const usual = usualBurst(note)
@@ -350,7 +415,7 @@ function NoteView({
             )}
             <span className="truncate">{author}</span>
           </span>
-          <SheetDescription>{formatNoteWhen(note, timeZone)}</SheetDescription>
+          <SheetDescription>{formatNoteWhen(note, timeZone, now)}</SheetDescription>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
           <CategoryBadge category={note.category} />
@@ -370,10 +435,20 @@ function NoteView({
       </div>
       {body ? <NoteText text={body} className="space-y-2" /> : null}
       {usual ? <p className="text-muted-foreground">{usual}</p> : null}
-      <FieldError>{error}</FieldError>
+      {asks ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="mr-auto">Still running?</p>
+          {endButton}
+          <Button variant="ghost" size="sm" onClick={onKeep}>
+            Keep going
+          </Button>
+        </div>
+      ) : null}
+      <FieldError>{(explained && problem) || error}</FieldError>
       <div className="flex flex-wrap gap-2">
+        {asks ? null : endButton}
         {canWrite && !burst ? (
-          <Button variant="outline" size="sm" onClick={onEdit}>
+          <Button variant="outline" size="sm" {...waits} onClick={onEdit}>
             Edit
           </Button>
         ) : null}
@@ -384,14 +459,10 @@ function NoteView({
           <Button
             variant={armed ? 'destructive' : 'outline'}
             size="sm"
-            disabled={busy}
-            focusableWhenDisabled
-            className="aria-disabled:opacity-50"
-            onClick={async () => {
-              if (!armed) return setArmed(true)
-              setBusy(true)
-              await onRemove()
-              setBusy(false)
+            {...waits}
+            onClick={() => {
+              if (armed) void run(onRemove)
+              else setArmed(true)
             }}
             onBlur={() => setArmed(false)}
             onMouseLeave={() => setArmed(false)}

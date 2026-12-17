@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { createValidator } from '@bufbuild/protovalidate'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { Toaster, toast } from 'sonner'
@@ -117,6 +118,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.useRealTimers()
   toast.dismiss()
 })
 
@@ -586,6 +588,243 @@ describe('acting on a note', () => {
     await settle()
 
     expect(screen.getByRole('dialog', { name: 'Sale' })).toBeTruthy()
+  })
+})
+
+describe('an ongoing note', () => {
+  const at = (time: string) => vi.setSystemTime(new Date(time))
+  const since = (start: string, fields?: Parameters<typeof personNote>[2]) =>
+    personNote('Campaign', start, { ongoing: true, ...fields })
+  const opened = async (note = since('2026-05-02T09:00:00Z'), role = OrgRole.MEMBER) => {
+    const view = await renderChart(role, [note])
+    await openNotes(/^Campaign/)
+    return view
+  }
+  const button = (name: string) => within(drawer()).queryByRole('button', { name })
+  const isOff = (name: string) => button(name)?.getAttribute('aria-disabled') === 'true'
+  const alert = () => within(drawer()).queryByRole('alert')?.textContent
+  // What was pressed can be gone, and the keyboard stays in the drawer.
+  const keepsFocus = () => waitFor(() => expect(drawer().contains(document.activeElement)).toBe(true))
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    at('2026-05-03T12:00:41Z')
+  })
+
+  it('ends now, at the minute', async () => {
+    await opened()
+    expect(within(drawer()).getByText(/ to now, 1 day 3 hours$/)).toBeTruthy()
+    const end = button('End now')
+    end?.focus()
+
+    press('End now')
+
+    await waitFor(() =>
+      expect(within(drawer()).getByText(/ to May 3, (2026, )?12:00 UTC, 1 day 3 hours$/)).toBeTruthy(),
+    )
+    expect(rpc.update).toHaveBeenCalledTimes(1)
+    const { id, endTime, ongoing, updateMask } = rpc.update.mock.calls[0][0]
+    expect([id, endTime && timestampDate(endTime).toISOString(), ongoing]).toEqual([
+      'id-Campaign',
+      '2026-05-03T12:00:00.000Z',
+      false,
+    ])
+    expect(updateMask?.paths).toEqual(['end_time', 'ongoing'])
+    expect(button('End now')).toBeNull()
+    await keepsFocus()
+  })
+
+  it('is ended by no viewer, and no other note is', async () => {
+    const { unmount } = await opened(undefined, OrgRole.VIEWER)
+    expect(button('End now')).toBeNull()
+    unmount()
+
+    await renderChart(OrgRole.MEMBER, [rangeNote('Sale', '2026-05-01T09:00:00Z', '2026-05-02T09:00:00Z')])
+    await openNotes(/^Sale/)
+    expect(button('Edit')).not.toBeNull()
+    expect(button('End now')).toBeNull()
+  })
+
+  it.each([
+    ['in its first minute', '2026-05-03T12:00:00Z', 'A range lasts at least a minute.'],
+    // It would end at 12:00, though it has run for longer by now.
+    ['at a minute too close to its start', '2026-05-03T11:59:30Z', 'A range lasts at least a minute.'],
+    ['after 400 days', '2025-03-28T11:00:00Z', 'A range can last at most 400 days.'],
+  ])('says why it cannot end %s', async (_name, start, reason) => {
+    await opened(since(start))
+    expect(isOff('End now')).toBe(true)
+    expect(button('End now')?.title).toBe(reason)
+    expect(alert()).toBeUndefined()
+
+    press('End now')
+
+    expect(alert()).toBe(reason)
+    expect(rpc.update).not.toHaveBeenCalled()
+  })
+
+  it('can end once its first minute is over, with the drawer open', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    at('2026-05-03T12:00:20Z')
+    await opened(since('2026-05-03T12:00:00Z'))
+    press('End now')
+    expect(alert()).toBe('A range lasts at least a minute.')
+
+    await act(() => vi.advanceTimersByTimeAsync(41_000))
+
+    expect(within(drawer()).getByText(/ to now, 1 minute$/)).toBeTruthy()
+    expect([isOff('End now'), button('End now')?.title, alert()]).toEqual([false, '', undefined])
+  })
+
+  it.each([
+    ['why', new ConnectError('annotation not found', Code.NotFound), 'annotation not found'],
+    ['that', new Error('unavailable'), "Couldn't end the note."],
+  ])('says %s it could not be ended, and lets it be tried again', async (_name, refusal, message) => {
+    await opened()
+    rpc.update.mockRejectedValueOnce(refusal)
+
+    press('End now')
+    await waitFor(() => expect(alert()).toBe(message))
+
+    press('End now')
+    await waitFor(() => expect(button('End now')).toBeNull())
+    expect(alert()).toBeUndefined()
+  })
+
+  // An edit would put back the end it had.
+  it('is neither edited nor deleted while it ends', async () => {
+    await opened()
+    const end = hold(rpc.update)
+    press('End now')
+
+    for (const name of ['End now', 'Delete', 'Edit']) {
+      expect(isOff(name)).toBe(true)
+      press(name)
+    }
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(button('Delete?')).toBeNull()
+
+    await end.land()
+    await waitFor(() => expect(button('End now')).toBeNull())
+    expect([isOff('Delete'), isOff('Edit')]).toEqual([false, false])
+    expect(rpc.update).toHaveBeenCalledTimes(1)
+  })
+
+  // Until then its chart still has it as ongoing.
+  it('is ended once, however slow its notes are to come back', async () => {
+    await opened()
+    const read = hold(rpc.list)
+    press('End now')
+    await waitFor(() => expect(rpc.list).toHaveBeenCalledTimes(2))
+
+    expect(isOff('End now')).toBe(true)
+
+    await read.land()
+    await waitFor(() => expect(button('End now')).toBeNull())
+  })
+
+  describe('that has run for 14 days', () => {
+    const START = '2026-05-02T09:00:00Z'
+    const LATER = '2026-05-20T09:00:00Z'
+    const asks = () => within(drawer()).queryByText('Still running?') !== null
+    // Whether it is asked about when it is opened then.
+    const asksAt = async (time: string, note = since(START), role = OrgRole.MEMBER) => {
+      at(time)
+      const { unmount } = await opened(note, role)
+      const asked = asks()
+      unmount()
+      return asked
+    }
+
+    it('is asked about, whether it still does', async () => {
+      expect(await asksAt('2026-05-16T08:59:00Z')).toBe(false)
+      expect(await asksAt('2026-05-16T09:00:00Z')).toBe(true)
+      expect(await asksAt('2026-05-16T09:00:00Z', undefined, OrgRole.VIEWER)).toBe(false)
+    })
+
+    // Whoever wrote or changed it then knew that it runs.
+    it('is asked about 14 days after it was last changed', async () => {
+      const note = since(START, { updateTime: timestampFromDate(new Date('2026-05-10T09:00:00Z')) })
+      expect(await asksAt('2026-05-24T08:59:00Z', note)).toBe(false)
+      expect(await asksAt('2026-05-24T09:00:00Z', note)).toBe(true)
+    })
+
+    it('can be ended from there', async () => {
+      at(LATER)
+      await opened(since(START))
+      press('End now')
+      await waitFor(() => expect(asks()).toBe(false))
+      expect(rpc.update).toHaveBeenCalledTimes(1)
+    })
+
+    it('is asked about no more for 14 days, once told to keep going', async () => {
+      at(LATER)
+      const { unmount } = await opened(since(START))
+      button('Keep going')?.focus()
+
+      press('Keep going')
+
+      expect(asks()).toBe(false)
+      expect(button('End now')).not.toBeNull()
+      expect(rpc.update).not.toHaveBeenCalled()
+      await keepsFocus()
+      unmount()
+
+      expect(await asksAt('2026-06-03T08:59:00Z')).toBe(false)
+      expect(await asksAt('2026-06-03T09:00:00Z')).toBe(true)
+    })
+
+    it('is asked about whatever another was told', async () => {
+      at(LATER)
+      const trial = personNote('Trial', '2026-05-01T06:00:00Z', { ongoing: true })
+      await renderChart(OrgRole.MEMBER, [trial, since('2026-05-02T12:00:00Z')])
+      await openNotes(/^Trial/)
+      press('Keep going')
+      escape()
+      await closed()
+
+      await openNotes(/^Campaign/)
+      expect(asks()).toBe(true)
+    })
+
+    it.each([
+      ['another shape', '"soon"'],
+      ['no time', '{"id-Campaign":"soon"}'],
+      ['half a value', '{"id-Campaign":'],
+    ])('is asked about where storage holds %s', async (_name, stored) => {
+      localStorage.setItem('pug:keptNotes', stored)
+      expect(await asksAt(LATER)).toBe(true)
+    })
+
+    it('keeps going for now where storage takes nothing', async () => {
+      at(LATER)
+      await opened(since(START))
+      const refusal = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+      })
+      // React reports what a handler throws there, and goes on.
+      const thrown = vi.fn()
+      window.addEventListener('error', thrown)
+      press('Keep going')
+      window.removeEventListener('error', thrown)
+      refusal.mockRestore()
+
+      expect(asks()).toBe(false)
+      expect(thrown).not.toHaveBeenCalled()
+    })
+
+    it('leaves storage with the others of the last 14 days', async () => {
+      const kept = { recent: Date.parse('2026-05-06T09:01:00Z'), old: Date.parse('2026-05-06T09:00:00Z') }
+      localStorage.setItem('pug:keptNotes', JSON.stringify(kept))
+      at(LATER)
+      await opened(since(START))
+
+      press('Keep going')
+
+      expect(JSON.parse(localStorage.getItem('pug:keptNotes') ?? '')).toEqual({
+        recent: kept.recent,
+        'id-Campaign': Date.parse(LATER),
+      })
+    })
   })
 })
 

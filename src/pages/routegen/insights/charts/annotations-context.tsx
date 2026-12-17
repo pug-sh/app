@@ -12,6 +12,7 @@ import {
   annotationsAtom,
   createAnnotationAtom,
   deleteAnnotationAtom,
+  endAnnotationAtom,
   type NoteDraft,
   type NoteField,
   sameAnnotationWindow,
@@ -51,6 +52,8 @@ export interface ChartAnnotations {
   create(draft: NoteDraft): Promise<void>
   // Replaces the fields of the note it names with the draft's.
   update(note: Annotation, draft: NoteDraft, fields: NoteField[]): Promise<void>
+  // Ends an ongoing one.
+  end(note: Annotation, at: Date): Promise<void>
   remove(note: Annotation): Promise<void>
 }
 
@@ -177,6 +180,7 @@ export function AnnotationsProvider({
   const canWrite = useAtomValue(canAtom)('create', 'annotation')
   const createNote = useSetAtom(createAnnotationAtom)
   const updateNote = useSetAtom(updateAnnotationAtom)
+  const endNote = useSetAtom(endAnnotationAtom)
   const deleteNote = useSetAtom(deleteAnnotationAtom)
   const value = useMemo<ChartAnnotations | null>(
     () =>
@@ -208,6 +212,10 @@ export function AnnotationsProvider({
               await updateNote(note, draft, fields)
               await reread(store, settled)
             },
+            end: async (note, at) => {
+              await endNote(note, at)
+              await reread(store, settled)
+            },
             remove: async note => {
               await deleteNote(note)
               await reread(store, settled)
@@ -227,6 +235,7 @@ export function AnnotationsProvider({
       setOpenNotes,
       createNote,
       updateNote,
+      endNote,
       deleteNote,
       store,
       settled,

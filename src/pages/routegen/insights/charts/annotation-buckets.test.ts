@@ -169,6 +169,17 @@ describe('placeNotes', () => {
       expect(place([ONGOING], { ...live, now: hour(96) }).bars).toMatchObject([{ end: hour(80), continues: true }])
       expect(place([at('b', -5, undefined, { ongoing: true })], live).whole).toHaveLength(1)
     })
+
+    it('is live only where now is in the window', () => {
+      const live = { end: hour(80), now: hour(80.1) }
+      expect(place([ONGOING, at('over', 30, 80)], live).bars).toMatchObject([{ live: true }, { live: false }])
+      expect(place([ONGOING], { ...live, now: hour(96) }).bars).toMatchObject([{ live: false }])
+    })
+
+    it('is live from its start, on the chip alone while that is shorter than a bucket', () => {
+      expect(place([ONGOING], { now: hour(40) })).toMatchObject({ chips: [{ brief: true, live: true }], bars: [] })
+      expect(place([ONGOING], { now: hour(29) }).chips).toMatchObject([{ brief: true, live: false }])
+    })
   })
 
   describe('on a chart of bars', () => {

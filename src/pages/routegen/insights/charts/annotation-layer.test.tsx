@@ -98,6 +98,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 describe('the rail', () => {
@@ -454,6 +455,47 @@ describe('a range in the rail', () => {
       await marker(/^2 notes/)
 
       expect(tabs()).toEqual([undefined, undefined])
+    })
+  })
+
+  describe('that is still going', () => {
+    const SINCE = (start: string) => personNote('Outage', start, { ongoing: true })
+    const liveDots = () => [...document.querySelectorAll('[data-note-live]')]
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-05-03T12:00:00Z'))
+    })
+
+    it('has a live dot where its bar ends', async () => {
+      await renderChart(OrgRole.VIEWER, [SALE, SINCE('2026-05-01T06:00:00Z')])
+      await marker(/^Outage.* to now, 2\sdays\s6\shours$/)
+
+      expect(liveDots()).toHaveLength(1)
+      expect(barOf('Outage').contains(liveDots()[0])).toBe(true)
+      expect(screen.queryByText('continues')).toBeNull()
+    })
+
+    // As an incident of the last few hours is, on a chart of days.
+    it('has it on its bracket while it is shorter than a bucket', async () => {
+      await renderChart(OrgRole.VIEWER, [
+        SINCE('2026-05-03T09:00:00Z'),
+        rangeNote('Deploy', '2026-05-01T09:00:00Z', '2026-05-01T10:00:00Z'),
+      ])
+      const chip = await marker(/^Outage/)
+
+      expect(barsDrawn()).toHaveLength(0)
+      expect(liveDots()).toHaveLength(1)
+      expect(chip.querySelector('[data-note-bracket]')?.contains(liveDots()[0])).toBe(true)
+    })
+
+    it('has none in a window that is over', async () => {
+      vi.setSystemTime(new Date('2026-05-04T00:00:00Z'))
+      await renderChart(OrgRole.VIEWER, [SINCE('2026-05-01T06:00:00Z')])
+      await marker(/^Outage/)
+
+      expect(screen.getByText('continues')).toBeTruthy()
+      expect(liveDots()).toEqual([])
     })
   })
 
@@ -922,6 +964,20 @@ describe("a bucket's notes", () => {
     expect(drawn).toEqual(['/twemoji/1f916.svg', '/twemoji/1f4cc.svg'])
   })
 
+  it('leave nothing under the values of a bucket without any', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, TWO)
+    await marker(/^2 notes/)
+    const under = (title: string) => screen.getByText(title).closest('.z-50')?.querySelector('[style*="--lines"]')
+
+    hover(container, 2)
+    await screen.findByText('Sat, May 2')
+    expect(under('Sat, May 2')).not.toBeNull()
+
+    hover(container, 3)
+    await screen.findByText('Sun, May 3')
+    expect(under('Sun, May 3')).toBeNull()
+  })
+
   it.each([
     ['no time at the start of their bucket', Granularity.DAY, '2026-05-02T00:00:00Z', /^Ada$/],
     ['the hour in a day', Granularity.DAY, '2026-05-02T09:00:00Z', /^Ada · 09:00$/],
@@ -961,12 +1017,139 @@ describe("a bucket's notes", () => {
     expect(await screen.findByText(/^Ada . 23:30$/)).toBeTruthy()
   })
 
+  describe('name the ranges that are on', () => {
+    const during = () => screen.queryByText(/^During:/)?.closest('p')
+    const DAY_LONG = ['2026-05-01T06:00:00Z', '2026-05-02T09:00:00Z'] as const
+
+    it('at some time in the bucket, with their emoji', async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, [
+        rangeNote('**Winter** sale', '2026-04-20T09:00:00Z', '2026-05-03T12:00:00Z', { category: Category.CAMPAIGN }),
+        rangeNote('New checkout', ...DAY_LONG, { emoji: String.fromCodePoint(0x1f389) }),
+        // Over as the second day starts.
+        rangeNote('Outage', '2026-04-29T00:00:00Z', '2026-05-02T00:00:00Z'),
+      ])
+      await findChips()
+
+      hover(container, 2)
+      await screen.findByText('Sat, May 2')
+      expect(during()?.textContent).toBe('During: Winter sale, New checkout')
+      const drawn = [...(during()?.querySelectorAll('img') ?? [])].map(img => img.getAttribute('src'))
+      expect(drawn).toEqual(['/twemoji/1f4e3.svg', '/twemoji/1f389.svg'])
+
+      hover(container, 3)
+      await screen.findByText('Sun, May 3')
+      expect(during()?.textContent).toBe('During: Winter sale')
+    })
+
+    it.each([
+      [3, 'During: Sale, Trial, Outage'],
+      [4, 'During: Sale, Trial, Outage and 1 more'],
+      [5, 'During: Sale, Trial, Outage and 2 more'],
+    ])('up to three of %i, and count the rest', async (count, line) => {
+      const ranges = ['Sale', 'Trial', 'Outage', 'Strike', 'Holiday'].map(text => rangeNote(text, ...DAY_LONG))
+      const { container } = await renderChart(OrgRole.VIEWER, ranges.slice(0, count))
+      await findChips()
+
+      hover(container, 2)
+
+      await screen.findByText('Sat, May 2')
+      expect(during()?.textContent).toBe(line)
+    })
+
+    // Its own two lines come first: a box this low has room for no more.
+    it('after the notes of the bucket itself', async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, [
+        rangeNote('Sale', ...DAY_LONG),
+        personNote('Launch', '2026-05-02T09:00:00Z'),
+      ])
+      await findChips()
+
+      hover(container, 2)
+
+      const note = await screen.findByText('Launch')
+      expect(note.compareDocumentPosition(during()!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('in what room those leave', async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, [
+        ...['Sale', 'Trial', 'Outage'].map(text => rangeNote(text, ...DAY_LONG)),
+        ...['Launch', 'Talk'].map(text => personNote(text, '2026-05-02T09:00:00Z')),
+      ])
+      await findChips()
+
+      hover(container, 2)
+
+      await screen.findByText('Talk')
+      expect(during()?.textContent).toBe('During: Sale and 2 more')
+    })
+
+    // Out of sight under them, it would still put an ellipsis after the note's time, as though the note said more.
+    it('but not under notes that fill the box', async () => {
+      Object.assign(size, { width: 800, height: 160 })
+      const { container } = await renderChart(OrgRole.VIEWER, [
+        rangeNote('Sale', ...DAY_LONG),
+        personNote('Launch', '2026-05-02T09:00:00Z'),
+      ])
+      await findChips()
+
+      hover(container, 2)
+
+      await screen.findByText('Launch')
+      expect(during()).toBeUndefined()
+    })
+
+    // A line for each, and one for the count.
+    it.each([
+      [2, 'During: Sale, Trial'],
+      [3, 'During: Sale and 2 more'],
+      [4, 'During: Sale and 3 more'],
+    ])('with room for two lines, as many of %i as fit', async (count, line) => {
+      Object.assign(size, { width: 800, height: 160 })
+      const ranges = ['Sale', 'Trial', 'Outage', 'Strike'].map(text => rangeNote(text, ...DAY_LONG))
+      const { container } = await renderChart(OrgRole.VIEWER, ranges.slice(0, count))
+      await findChips()
+
+      hover(container, 2)
+
+      await screen.findByText('Sat, May 2')
+      expect(during()?.textContent).toBe(line)
+    })
+
+    // It is in the box already, with all it says.
+    it('but for one that starts in it', async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, [
+        rangeNote('Sale', '2026-05-02T06:00:00Z', '2026-05-03T12:00:00Z'),
+      ])
+      await findChips()
+
+      hover(container, 2)
+      await screen.findByText('Sat, May 2')
+      expect(screen.getByText('Sale')).toBeTruthy()
+      expect(during()).toBeUndefined()
+
+      hover(container, 3)
+      await screen.findByText('Sun, May 3')
+      expect(during()?.textContent).toBe('During: Sale')
+    })
+
+    it('to the end of the window too, as one that goes on', async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, [
+        personNote('Sale', '2026-04-20T09:00:00Z', { ongoing: true }),
+      ])
+      await marker(/^Sale: all of this window$/)
+
+      hover(container, 3)
+      await screen.findByText('Sun, May 3')
+      expect(during()?.textContent).toBe('During: Sale')
+    })
+  })
+
   // A dashboard tile cuts the box off below the chart, and the values come first.
   it('stay out of a hover box the values fill', async () => {
     Object.assign(size, { width: 800, height: 200 })
     const { container } = await renderChart(
       OrgRole.VIEWER,
-      TWO,
+      [...TWO, rangeNote('Sale', '2026-04-20T09:00:00Z', '2026-05-02T09:00:00Z')],
       lineChart(daily([1, 1, 1, 1], [2, 2, 2, 2], [3, 3, 3, 3])),
     )
     await marker(/^2 notes/)
@@ -975,6 +1158,7 @@ describe("a bucket's notes", () => {
 
     expect(await screen.findByText('Sat, May 2')).toBeTruthy()
     expect(screen.queryByText('Launch')).toBeNull()
+    expect(screen.queryByText(/^During/)).toBeNull()
   })
 
   // The box and the hairline would stay on the chart behind the drawer, where no pointer can end them.
