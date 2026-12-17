@@ -185,6 +185,12 @@ describe('whole days', () => {
     })
   })
 
+  it('are what a day without a midnight is given by "Add an end"', () => {
+    draw({ start: '2026-03-08T05:00Z' }, HAVANA)
+    press('Add an end')
+    expect([shows('Start'), shows('End')]).toEqual([['Mar 8'], ['Mar 8']])
+  })
+
   it('give way to the times on request, and change nothing by it', () => {
     draw(WEEK, IST)
     press('Add a time')

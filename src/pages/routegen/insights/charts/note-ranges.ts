@@ -78,7 +78,9 @@ export const endPreset = (start: Date, preset: EndPreset, timeZone: string, now:
   if (preset === 'hour') return { end: new Date(start.getTime() + HOUR_MS), ongoing: false }
   const civil = zonedCivil(start, timeZone)
   const days = preset === 'day' ? 1 : 7
-  return { end: civilToInstant({ ...civil, day: civil.day + days }, timeZone), ongoing: false }
+  // A day whose midnight the clocks skip starts at 01:00, which isn't where the day after it does.
+  const hour = startsDay(start, timeZone) ? 0 : civil.hour
+  return { end: civilToInstant({ ...civil, hour, day: civil.day + days }, timeZone), ongoing: false }
 }
 
 // Why the server would refuse a range.

@@ -75,12 +75,15 @@ describe('endPreset', () => {
     ['ongoing', { ongoing: true }],
   ] as const)('ends a note by %s', (preset, end) => expect(endPreset(start, preset, 'Asia/Kolkata', NOW)).toEqual(end))
 
-  // 25 hours, 23 hours, and a week and an hour. The last one's midnight the clocks skip.
+  // 25 hours, 23 hours, and a week and an hour. The clocks skip the midnight that the fourth ends at, and those that
+  // the last two start from, whose days start at 01:00.
   it.each([
     ['day', 'America/New_York', '2025-11-02T04:00:00Z', '2025-11-03T05:00:00Z'],
     ['day', 'America/New_York', '2026-03-08T05:00:00Z', '2026-03-09T04:00:00Z'],
     ['week', 'America/New_York', '2026-10-28T13:00:00Z', '2026-11-04T14:00:00Z'],
     ['day', 'America/Santiago', '2026-09-05T04:00:00Z', '2026-09-06T04:00:00Z'],
+    ['day', 'America/Havana', '2026-03-08T05:00:00Z', '2026-03-09T04:00:00Z'],
+    ['week', 'Africa/Cairo', '2026-04-23T22:00:00Z', '2026-04-30T21:00:00Z'],
   ] as const)('steps a %s on the calendar of %s from %s', (preset, timeZone, from, end) =>
     expect(endPreset(new Date(from), preset, timeZone, NOW).end).toEqual(new Date(end)),
   )
