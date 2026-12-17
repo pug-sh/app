@@ -1,5 +1,6 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { type Timestamp, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
+import { Code } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ComponentProps, ReactElement } from 'react'
@@ -30,6 +31,7 @@ import type { ChartComparison } from '@/pages/routegen/insights/charts/common'
 import { LineChart } from '@/pages/routegen/insights/charts/line-chart'
 import type { ChartPoint } from '@/pages/routegen/insights/charts/types'
 import { rpc } from './annotations-rpc'
+import { refusedBecause } from './rpc-errors'
 
 // Draws charts with notes on them, for the tests of both. Each test file mocks '@/api/rpc' and the charts' ParentSize
 // with annotations-rpc.ts, since vi.mock only works from a test file.
@@ -107,9 +109,16 @@ const isDuring = (note: Annotation, { startTime, endTime }: ListRequest) => {
   return start < at(endTime) && lastOn >= at(startTime)
 }
 
-// Answers as the server does: a read has its own window's notes, and a write shows in the next one.
+// Answers as the server does: a read has its own window's notes, and a write shows in the next one. One to a note that
+// is gone is refused, and so is one with an etag the note no longer has.
 export const serveNotes = (notes: Annotation[]) => {
   let stored = notes
+  const named = ({ id, etag }: UpdateRequest | DeleteRequest) => {
+    const note = stored.find(each => each.id === id)
+    if (!note) throw refusedBecause('ANNOTATION_NOT_FOUND', Code.NotFound)
+    if (etag && etag !== note.etag) throw refusedBecause('ANNOTATION_CHANGED', Code.Aborted)
+    return note
+  }
   rpc.list.mockImplementation(async (window: ListRequest) =>
     create(ListResponseSchema, { annotations: stored.filter(note => isDuring(note, window)) }),
   )
@@ -132,15 +141,17 @@ export const serveNotes = (notes: Annotation[]) => {
     return create(CreateResponseSchema, { annotation })
   })
   rpc.update.mockImplementation(async (request: UpdateRequest) => {
-    const { id, updateMask } = request
+    const note = named(request)
     // The mask names start_time, and the message startTime.
-    const keys = updateMask?.paths.map(path => path.replace(/_(.)/g, (_, letter) => letter.toUpperCase())) ?? []
+    const keys = request.updateMask?.paths.map(path => path.replace(/_(.)/g, (_, letter) => letter.toUpperCase())) ?? []
     const changed = Object.fromEntries(keys.map(key => [key, request[key as keyof UpdateRequest]]))
-    stored = stored.map(note => (note.id === id ? create(AnnotationSchema, { ...note, ...changed }) : note))
-    return create(UpdateResponseSchema, { annotation: stored.find(note => note.id === id) })
+    const annotation = create(AnnotationSchema, { ...note, ...changed, etag: String(Number(note.etag) + 1) })
+    stored = stored.map(each => (each === note ? annotation : each))
+    return create(UpdateResponseSchema, { annotation })
   })
-  rpc.delete.mockImplementation(async ({ id }: DeleteRequest) => {
-    stored = stored.filter(note => note.id !== id)
+  rpc.delete.mockImplementation(async (request: DeleteRequest) => {
+    const note = named(request)
+    stored = stored.filter(each => each !== note)
   })
 }
 

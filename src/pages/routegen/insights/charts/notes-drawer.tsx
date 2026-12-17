@@ -4,27 +4,26 @@ import { ArrowLeft, Plus } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { DomainFavicon } from '@/components/domain-favicon'
 import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { emptyNote, type NoteDraft, type NoteField } from '@/data/annotations.atoms'
+import { emptyNote, type NoteDraft, type NoteField, type ReadNote } from '@/data/annotations.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { chartQueryLabel } from '@/lib/chart-query-label'
 import { chartEntry, noteChartHref } from '@/lib/insights-link'
 import { noteLinkHref } from '@/lib/note-link'
-import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
+import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
 import { LINK, markUp, NoteText } from './annotation-note'
 import type { ChartAnnotations } from './annotations-context'
 import { fmtDay } from './helpers'
-import { CategoryBadge, NoteChip } from './note-chip'
+import { NoteChip } from './note-chip'
 import { NoteForm } from './note-form'
 import { floorToMinute, MINUTE_MS, rangeError, STILL_RUNNING_AFTER_MS } from './note-ranges'
-import { NoteSummary } from './note-summary'
-import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, siteOf, splitNote, usualBurst } from './note-text'
+import { NoteSummary, NoteTags } from './note-summary'
+import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, splitNote, usualBurst } from './note-text'
 import {
   closeNotesAtom,
   formOf,
@@ -93,9 +92,12 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   const draft = view?.draft
 
   const gone = open?.mode === 'read' && found.length === 0
+  const error = open?.error
   useEffect(() => {
-    if (gone) close()
-  }, [gone, close])
+    if (!gone) return
+    if (error) toast.error(error)
+    close()
+  }, [gone, error, close])
 
   // It closes with its charts, as on a move to another page.
   const mounted = useRef(false)
@@ -139,7 +141,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     }
   }
 
-  const saveEdit = async (edited: Annotation, written: NoteDraft) => {
+  const saveEdit = async (edited: ReadNote, written: NoteDraft) => {
     if (!open) return
     const editing = { ...open, error: undefined }
     setOpen(editing)
@@ -147,8 +149,9 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
       if (!(await annotations.update(edited, written, FORM_FIELDS)) && mounted.current) toast.success(SAVED_ELSEWHERE)
       if (store.get(openNotesAtom) === editing) setOpen({ ...editing, mode: 'read', draft: undefined })
     } catch (err) {
-      if (store.get(openNotesAtom) === editing) setOpen({ ...editing, error: rpcErrorMessage(err, SAVE_FAILED) })
-      else handBack(err, written, timeZone)
+      if (store.get(openNotesAtom) !== editing) handBack(err, written, timeZone)
+      else if (errorReason(err) === 'ANNOTATION_CHANGED') setOpen({ ...editing, changed: true })
+      else setOpen({ ...editing, error: rpcErrorMessage(err, SAVE_FAILED) })
     }
   }
 
@@ -166,16 +169,24 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   }
 
   const original = view?.mode === 'edit' ? view.note : undefined
+  // As someone else left it, once that has refused this edit. The charts may not have it any more.
+  const theirs = original && view?.changed ? notes.find(({ id }) => id === original.id) : undefined
   const typed = draft && view.initial && differs(draft, view.initial)
 
   const drawForm = (written: NoteDraft) => (
     <NoteForm
       title={original ? 'Edit note' : 'Add note'}
+      // Anew for each change, or a screen reader would say the first alone.
+      notice={view?.changed ? <ChangedNote key={theirs?.etag} note={theirs} timeZone={timeZone} /> : null}
       timeZone={timeZone}
       draft={written}
       error={view?.error}
       onChange={changed => show({ draft: changed })}
-      onSave={ready => (original ? saveEdit(original, ready) : saveNew(ready))}
+      onSave={ready => {
+        if (!original) return saveNew(ready)
+        // The note the edit began from, or the one that has since been shown above it.
+        return saveEdit(view?.changed ? { id: original.id, etag: theirs?.etag ?? '' } : original, ready)
+      }}
       onCancel={leaveForm}
     />
   )
@@ -286,6 +297,22 @@ const handBack = (err: unknown, draft: NoteDraft, timeZone: string) => {
     </span>
   )
   toastRPCError(err, SAVE_FAILED, { description, duration: 15_000 })
+}
+
+const intoView = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' })
+
+// Why an edit was refused: the note as it is now, or no more than that it changed where the charts don't have it.
+function ChangedNote({ note, timeZone }: { note?: Annotation; timeZone: string }) {
+  const body = note && splitNote(note.text).body
+  return (
+    // The margin is the form's title, which keeps it clear of the drawer's close button.
+    <div ref={intoView} className="flex scroll-mt-20 flex-col gap-2 rounded-lg border p-2.5">
+      <FieldError>This note changed since you opened it. Your edit is below: save again to replace it.</FieldError>
+      {note ? <NoteSummary note={note} timeZone={timeZone} /> : null}
+      {body ? <NoteText text={body} /> : null}
+      {note ? <NoteTags note={note} /> : null}
+    </div>
+  )
 }
 
 // The notes of a stack, each of which opens in place. children is what can be done with them all.
@@ -408,7 +435,6 @@ function NoteView({
   const { title, body } = splitNote(note.text)
   const usual = usualBurst(note)
   const author = noteAuthor(note)
-  const site = siteOf(note.uri)
   const chartHref = noteChartHref(note, timeZone)
   return (
     <>
@@ -436,21 +462,7 @@ function NoteView({
           </span>
           <SheetDescription>{formatNoteWhen(note, timeZone, now)}</SheetDescription>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
-          <CategoryBadge category={note.category} />
-          {site ? (
-            <a
-              href={note.uri}
-              title={note.uri}
-              target="_blank"
-              rel="noreferrer"
-              className={cn(LINK, 'flex h-6 min-w-0 items-center gap-1.5')}
-            >
-              <DomainFavicon domain={site} size={14} />
-              <span className="truncate">{site}</span>
-            </a>
-          ) : null}
-        </div>
+        <NoteTags note={note} />
       </div>
       {body ? <NoteText text={body} className="space-y-2" /> : null}
       {usual ? <p className="text-muted-foreground">{usual}</p> : null}

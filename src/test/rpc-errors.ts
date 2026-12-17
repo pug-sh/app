@@ -28,8 +28,8 @@ export const refusedOn = (code: Code, ...fields: string[]) => {
 }
 
 // A refusal whose google.rpc.ErrorInfo gives `reason` (1).
-export const refusedBecause = (reason: string) => {
-  const err = new ConnectError('refused', Code.InvalidArgument)
+export const refusedBecause = (reason: string, code = Code.InvalidArgument) => {
+  const err = new ConnectError('refused', code)
   const value = new BinaryWriter().tag(1, WireType.LengthDelimited).string(reason).finish()
   err.details.push({ type: 'google.rpc.ErrorInfo', value })
   return err

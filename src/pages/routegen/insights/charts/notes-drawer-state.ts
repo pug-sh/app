@@ -17,6 +17,8 @@ export interface OpenNotes {
   // What is written so far, in a form, and what the form started out with.
   draft?: NoteDraft
   initial?: NoteDraft
+  // Whether an edit was refused since someone else has changed the note. The next one replaces it as it is now.
+  changed?: boolean
   // Why the last write failed.
   error?: string
   // What was pressed to open it, which gets the focus back.
@@ -24,7 +26,7 @@ export interface OpenNotes {
 }
 
 // A form that starts out with that draft.
-export const formOf = (mode: 'compose' | 'edit', draft: NoteDraft) => ({ mode, draft, initial: draft })
+export const formOf = (mode: 'compose' | 'edit', draft: NoteDraft) => ({ mode, draft, initial: draft, changed: false })
 
 // One for the page, so opening notes on one chart closes another's.
 export const openNotesAtom = atom<OpenNotes | null>(null)

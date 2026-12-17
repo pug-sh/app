@@ -1,8 +1,10 @@
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { DomainFavicon } from '@/components/domain-favicon'
 import { TwemojiText } from '@/components/twemoji-img'
 import { cn } from '@/lib/utils'
-import { NoteChip } from './note-chip'
-import { formatNoteWhen, noteAuthor, noteTitle } from './note-text'
+import { LINK } from './annotation-note'
+import { CategoryBadge, NoteChip } from './note-chip'
+import { formatNoteWhen, noteAuthor, noteTitle, siteOf } from './note-text'
 
 // A note in a list: its mark, title, time and author. In spans, since a list's button can hold nothing bigger.
 export const NoteSummary = ({
@@ -26,3 +28,25 @@ export const NoteSummary = ({
     </span>
   </span>
 )
+
+// What a note is about, and the site it links to. Nothing for a note with neither.
+export const NoteTags = ({ note: { category, uri } }: { note: Annotation }) => {
+  const site = siteOf(uri)
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
+      <CategoryBadge category={category} />
+      {site ? (
+        <a
+          href={uri}
+          title={uri}
+          target="_blank"
+          rel="noreferrer"
+          className={cn(LINK, 'flex h-6 min-w-0 items-center gap-1.5')}
+        >
+          <DomainFavicon domain={site} size={14} />
+          <span className="truncate">{site}</span>
+        </a>
+      ) : null}
+    </div>
+  )
+}

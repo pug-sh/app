@@ -1,5 +1,5 @@
 import { LinkIcon, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Category, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { EmojiButton } from '@/components/emoji-picker/emoji-button'
@@ -22,6 +22,7 @@ const MAX_NOTE_LENGTH = 500
 // Writes a note, new or not, in the notes drawer.
 export function NoteForm({
   title,
+  notice,
   timeZone,
   draft,
   error,
@@ -30,6 +31,8 @@ export function NoteForm({
   onCancel,
 }: {
   title: string
+  // What to know before one goes on, above the fields.
+  notice?: ReactNode
   timeZone: string
   draft: NoteDraft
   // Why the last save failed.
@@ -97,6 +100,7 @@ export function NoteForm({
         <SheetTitle className="font-normal">{title}</SheetTitle>
         <SheetDescription>{formatWhen({ start }, timeZone)}</SheetDescription>
       </div>
+      {notice}
       <div className="flex items-start gap-2">
         <EmojiButton
           value={noteEmoji({ emoji, category, origin: Origin.PERSON })}

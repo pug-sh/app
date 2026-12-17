@@ -16,6 +16,7 @@ import {
   endAnnotationAtom,
   type NoteDraft,
   type NoteField,
+  type ReadNote,
   sameAnnotationWindow,
   updateAnnotationAtom,
   type WindowNotes,
@@ -56,14 +57,15 @@ export interface ChartAnnotations {
   // Open the drawer on notes, by id, or to write one. from is what was pressed for it, which gets the focus back.
   open(ids: string[], from: HTMLElement): void
   compose(draft: NoteDraft, from?: HTMLElement): void
-  // Each write ends once the notes are read again, so whatever waits for one finds its change in them. The first two
-  // answer with whether the charts can show the note, which may be at a time outside theirs.
+  // Each write ends once the notes are read again, so whatever waits for one finds its change in them, or the change of
+  // someone else that it was refused for. The first two answer with whether the charts can show the note, which may be
+  // at a time outside theirs.
   create(draft: NoteDraft): Promise<boolean>
   // Replaces the fields of the note it names with the draft's.
-  update(note: Annotation, draft: NoteDraft, fields: NoteField[]): Promise<boolean>
+  update(note: ReadNote, draft: NoteDraft, fields: NoteField[]): Promise<boolean>
   // Ends an ongoing one.
-  end(note: Annotation, at: Date): Promise<void>
-  remove(note: Annotation): Promise<void>
+  end(note: ReadNote, at: Date): Promise<void>
+  remove(note: ReadNote): Promise<void>
 }
 
 // Null outside an AnnotationsProvider, where charts draw no notes: the usage page and shared
@@ -120,13 +122,26 @@ const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
 }, sameAnnotationWindow)
 
 type Read = WindowNotes | null | undefined
+type Store = ReturnType<typeof useStore>
+type Settled = Atom<Read | Promise<Read>>
 
 // The notes as of the last write, once they are read. Every write starts a read of its own, and one still under way for
 // the write before it then lands without being drawn.
-const reread = async (store: ReturnType<typeof useStore>, settled: Atom<Read | Promise<Read>>): Promise<Read> => {
+const reread = async (store: Store, settled: Settled): Promise<Read> => {
   const read = store.get(settled)
   const notes = await read
   return store.get(settled) === read ? notes : reread(store, settled)
+}
+
+// The same after a write, also where it fails: one refused for someone else's change has the notes read again too.
+const readAfter = async (write: Promise<void>, store: Store, settled: Settled) => {
+  let read: Read
+  try {
+    await write
+  } finally {
+    read = await reread(store, settled)
+  }
+  return read
 }
 
 // Whether a note is in what was read, as far as that can tell: not when the read failed or the window holds too many.
@@ -237,16 +252,14 @@ export function AnnotationsProvider({
               }
             },
             update: async (note, draft, fields) => {
-              await updateNote(note, draft, fields)
-              return mayHold(await reread(store, settled), note.id)
+              const read = await readAfter(updateNote(note, draft, fields), store, settled)
+              return mayHold(read, note.id)
             },
             end: async (note, at) => {
-              await endNote(note, at)
-              await reread(store, settled)
+              await readAfter(endNote(note, at), store, settled)
             },
             remove: async note => {
-              await deleteNote(note)
-              await reread(store, settled)
+              await readAfter(deleteNote(note), store, settled)
             },
           },
     [
