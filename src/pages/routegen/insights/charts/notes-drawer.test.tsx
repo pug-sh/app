@@ -91,7 +91,9 @@ const dayOf = (row: Row) => screen.getByRole('button', { name: new RegExp(`^${ro
 const pickDay = async (row: Row, name: RegExp, monthsOn = 0) => {
   fireEvent.click(dayOf(row))
   const calendar = within(await screen.findByRole('dialog', { name: `${row} date` }))
-  for (let month = 0; month < monthsOn; month++) press(/Next Month/, calendar)
+  // Looked up once: finding a button by its name among a month of them is slow.
+  const next = calendar.getByRole('button', { name: /Next Month/ })
+  for (let month = 0; month < monthsOn; month++) fireEvent.click(next)
   press(name, calendar)
   await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
 }
