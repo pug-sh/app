@@ -21,9 +21,11 @@ describe('noteEmoji', () => {
     expect(noteEmoji({ emoji: e(0x1f389), category: Category.RELEASE, origin: Origin.PERSON })).toBe(e(0x1f389))
   })
 
-  // The server learns of a new Twemoji release, or a new category, before an open tab does.
+  // The server learns of a new Twemoji release, or a new category, before an open tab does. A dog joined to a rocket
+  // stands for an emoji newer than this build.
   it("falls back to a default for what this build doesn't know", () => {
-    expect(noteEmoji({ emoji: e(0x1faeb), category: Category.RELEASE, origin: Origin.PERSON })).toBe(e(0x1f680))
+    const newer = e(0x1f436, 0x200d, 0x1f680)
+    expect(noteEmoji({ emoji: newer, category: Category.RELEASE, origin: Origin.PERSON })).toBe(e(0x1f680))
     expect(noteEmoji({ emoji: '', category: 99 as Category, origin: Origin.PERSON })).toBe(e(0x1f4cc))
   })
 })

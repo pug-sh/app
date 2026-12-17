@@ -893,7 +893,7 @@ export enum ErrorReason {
   ANNOTATION_NOT_EDITABLE = 113,
 
   /**
-   * The emoji isn't one Twemoji 17 draws, so the dashboard can't show it.
+   * The emoji isn't one Twemoji draws, so the dashboard can't show it.
    * Connect code is INVALID_ARGUMENT.
    *
    * @generated from enum value: ERROR_REASON_ANNOTATION_EMOJI_UNSUPPORTED = 114;

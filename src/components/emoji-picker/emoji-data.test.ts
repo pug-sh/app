@@ -14,18 +14,28 @@ describe('resolvePugEmojiData', () => {
     vi.resetModules()
   })
 
-  // What Emojibase 17 holds, all of which Twemoji 17 draws. Fewer means a spelling the manifest's names don't match.
-  it('offers every emoji Twemoji 17 draws, with their skins', async () => {
+  // All that Unicode 17 has, and a later one only adds. Fewer means a spelling the manifest's names don't match.
+  it('offers every emoji Twemoji draws, with their skins', async () => {
     const { emojis } = await resolvePugEmojiData('en', {})
 
-    expect(emojis).toHaveLength(1914)
-    expect(emojis.filter(({ skins }) => skins)).toHaveLength(330)
+    expect(emojis.length).toBeGreaterThanOrEqual(1914)
+    expect(emojis.filter(({ skins }) => skins).length).toBeGreaterThanOrEqual(330)
     const stems = emojis.flatMap(({ emoji, skins }) => [emoji, ...Object.values(skins ?? {})]).map(twemojiStem)
     expect(stems.filter(stem => !TWEMOJI_STEMS.has(stem))).toEqual([])
   })
 
+  // Twemoji draws the bare skin tones, hair styles and flag letters too, which Emojibase files apart from the rest.
+  it('offers no part of an emoji', async () => {
+    const { emojis, categories } = await resolvePugEmojiData('en', {})
+
+    expect(emojis.filter(({ category }) => !categories.some(({ index }) => index === category))).toEqual([])
+    const offered = emojis.map(({ emoji }) => emoji)
+    expect([e(0x1f3fb), e(0x1f9b0), e(0x1f1e6)].filter(part => offered.includes(part))).toEqual([])
+  })
+
   // As when Emojibase moves to a new Unicode release before Twemoji does.
   it('leaves out what Twemoji has no file for', async () => {
+    const all = (await resolvePugEmojiData('en', {})).emojis
     const missing = [ROCKET, e(0x1f44d, 0x1f3fd)].map(twemojiStem)
     vi.resetModules()
     vi.doMock('@/lib/twemoji-manifest', () => ({
@@ -33,7 +43,7 @@ describe('resolvePugEmojiData', () => {
     }))
     const { emojis } = await (await import('./emoji-data')).resolvePugEmojiData('en', {})
 
-    expect(emojis).toHaveLength(1913)
+    expect(emojis).toHaveLength(all.length - 1)
     expect(emojis.some(({ emoji }) => emoji === ROCKET)).toBe(false)
     // A skin tone is one setting for the whole grid, so an emoji has all five or none.
     expect(emojis.find(({ emoji }) => twemojiStem(emoji) === THUMBS_UP)?.skins).toBeUndefined()
@@ -97,7 +107,7 @@ describe('resolvePugEmojiData', () => {
     await expect(resolvePugEmojiData('en', {})).rejects.toThrow()
 
     gone = false
-    expect((await resolvePugEmojiData('en', {})).emojis).toHaveLength(1914)
+    expect((await resolvePugEmojiData('en', {})).emojis.some(({ emoji }) => emoji === ROCKET)).toBe(true)
   })
 
   it('never fetches', async () => {
