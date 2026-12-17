@@ -11,6 +11,7 @@ import { ChartNotesProvider, useChartNotes } from './chart-notes'
 import { type ChartComparison, COMPARE_KEY, SERIES_CURVE, useChartMargin, useVendoredChartPrep } from './common'
 import { CompareLine } from './compare-series'
 import { ChartTooltip, DateLabelProvider, PILL_SCALING, XAxis } from './date-labels'
+import { DragRangeBar } from './drag-range-bar'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
 
@@ -74,6 +75,7 @@ export const LineChart = memo(function LineChart({
           {/* Last, to match the row order in the prep. compare-series.tsx says why not a bare Line. */}
           {comparison ? <CompareLine dataKey={COMPARE_KEY} stroke={comparison.color.line} /> : null}
           <AnnotationLayer />
+          <DragRangeBar />
           <ChartTooltip rows={tooltipRows} />
         </VendoredLineChart>
       </ChartNotesProvider>

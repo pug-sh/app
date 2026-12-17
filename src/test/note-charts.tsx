@@ -25,7 +25,7 @@ import { StaticChartPreviewProvider } from '@/components/charts/static-chart-pre
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
-import { AnnotationsProvider } from '@/pages/routegen/insights/charts/annotations-context'
+import { AnnotationsProvider, type ChartAnnotations } from '@/pages/routegen/insights/charts/annotations-context'
 import type { ChartComparison } from '@/pages/routegen/insights/charts/common'
 import { LineChart } from '@/pages/routegen/insights/charts/line-chart'
 import type { ChartPoint } from '@/pages/routegen/insights/charts/types'
@@ -143,9 +143,10 @@ export const serveNotes = (notes: Annotation[]) => {
   })
 }
 
-// Charts over a window whose notes they draw, as a page or a tile has them.
-export const withNotes = (charts: ReactElement, range = may(1, 4)) => (
-  <AnnotationsProvider range={range} granularity={Granularity.DAY}>
+// Charts over a window whose notes they draw, as a page or a tile has them. onZoom is the page's, when it has a window
+// of its own to change.
+export const withNotes = (charts: ReactElement, range = may(1, 4), onZoom?: ChartAnnotations['zoom']) => (
+  <AnnotationsProvider range={range} granularity={Granularity.DAY} onZoom={onZoom}>
     {charts}
   </AnnotationsProvider>
 )
@@ -175,8 +176,9 @@ export const renderChart = async (
   notes: Annotation[] | undefined,
   chart: ReactElement = lineChart(RISING),
   range = may(1, 4),
+  onZoom?: ChartAnnotations['zoom'],
 ) => {
-  const drawn = (next: ReactElement) => (notes ? withNotes(next, range) : next)
+  const drawn = (next: ReactElement) => (notes ? withNotes(next, range, onZoom) : next)
   const page = await renderPage(role, notes ?? [], drawn(chart))
   return { ...page, redraw: (next: ReactElement) => page.redraw(drawn(next)) }
 }

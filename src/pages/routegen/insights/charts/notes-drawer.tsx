@@ -27,6 +27,7 @@ import {
   formOf,
   keepNoteAtom,
   keptNotesAtom,
+  nearestNoteButton,
   type OpenNotes,
   openNotesAtom,
   openNotesOfAtom,
@@ -266,10 +267,7 @@ const useReturnFocus = (from: HTMLElement | undefined) => {
   return () => {
     if (!pressed.current) return false
     const { button, notes, left } = pressed.current
-    if (button.isConnected) return button
-    const distance = (other: HTMLElement) => Math.abs(other.offsetLeft - left)
-    const others = [...(notes?.querySelectorAll('button') ?? [])]
-    return others.sort((a, b) => distance(a) - distance(b)).at(0) ?? false
+    return button.isConnected ? button : (nearestNoteButton(notes, left) ?? false)
   }
 }
 

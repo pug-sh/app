@@ -685,7 +685,7 @@ const Insights = () => {
           object, so it sits on the card surface rather than flush on the canvas. */}
       <div className="rounded-lg border border-border bg-background p-4 dark:border-foreground/15">
         <div ref={chartRef}>
-          <AnnotationsProvider range={timeRange} granularity={granularity}>
+          <AnnotationsProvider range={timeRange} granularity={granularity} onZoom={handleTimeRangeChange}>
             <InsightsContent
               error={error}
               retry={retry}

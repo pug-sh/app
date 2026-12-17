@@ -11,6 +11,7 @@ import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
 import { edgeBucketHover, PAD_ROW_KEY, useChartMargin, useVendoredChartPrep } from './common'
 import { ChartTooltip, DateLabelProvider, PILL_SCALING, XAxis } from './date-labels'
+import { DragRangeBar } from './drag-range-bar'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
 
@@ -110,6 +111,7 @@ export const BarChart = memo(function BarChart({
           ))}
           <SnapPaddingHover />
           <AnnotationLayer />
+          <DragRangeBar />
           <ChartTooltip rows={tooltipRows} showCrosshair={false} />
         </ComposedChart>
       </ChartNotesProvider>

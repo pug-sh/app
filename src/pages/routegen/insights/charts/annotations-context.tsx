@@ -46,9 +46,11 @@ export interface ChartAnnotations {
   timeZone: string
   // Whether the person may add, change and remove notes; a viewer may only read them.
   canWrite: boolean
+  // Narrows the page to a part of it, on a page that has a range to change.
+  zoom?(range: { from: Date; to: Date }): void
   // Open the drawer on notes, by id, or to write one. from is what was pressed for it, which gets the focus back.
   open(ids: string[], from: HTMLElement): void
-  compose(draft: NoteDraft, from: HTMLElement): void
+  compose(draft: NoteDraft, from?: HTMLElement): void
   // Each write ends once the notes are read again, so whatever waits for one finds its change in them. The first two
   // answer with whether the charts can show the note, which may be at a time outside theirs.
   create(draft: NoteDraft): Promise<boolean>
@@ -132,6 +134,7 @@ const mayHold = (read: Read, id: string) => !read || read.overflow || read.notes
 export function AnnotationsProvider({
   range,
   granularity,
+  onZoom,
   children,
 }: {
   range: { from: Date; to: Date } | undefined
@@ -139,6 +142,8 @@ export function AnnotationsProvider({
   // the notes, or a note on the first bucket would sit before the window. Not alignRangeStart: at its cap a
   // query keeps the raw start, and the chart still draws the whole first bucket.
   granularity: Granularity | undefined
+  // Sets the page's range, to one dragged across a chart.
+  onZoom?: (range: { from: Date; to: Date }) => void
   children: ReactNode
 }) {
   const projectId = useAtomValue(activeProjectAtom)?.id
@@ -201,6 +206,7 @@ export function AnnotationsProvider({
             firstBucket: new Date(fromMs),
             timeZone,
             canWrite,
+            zoom: onZoom,
             open: (ids, from) => setOpenNotes({ owner, ids, mode: 'read', from }),
             compose: (draft, from) => setOpenNotes({ owner, ids: [], ...formOf('compose', draft), from }),
             create: async draft => {
@@ -239,6 +245,7 @@ export function AnnotationsProvider({
       toMs,
       timeZone,
       canWrite,
+      onZoom,
       setOpenNotes,
       createNote,
       updateNote,

@@ -29,6 +29,12 @@ export const formOf = (mode: 'compose' | 'edit', draft: NoteDraft) => ({ mode, d
 // One for the page, so opening notes on one chart closes another's.
 export const openNotesAtom = atom<OpenNotes | null>(null)
 
+// The button among a chart's notes that is nearest a place along its rail, in px.
+export const nearestNoteButton = (notes: Element | null, left: number) => {
+  const distance = (button: HTMLElement) => Math.abs(button.offsetLeft - left)
+  return [...(notes?.querySelectorAll('button') ?? [])].sort((a, b) => distance(a) - distance(b)).at(0)
+}
+
 // For when the reader is done with it: the note the page's URL links to goes from there too, or a reload would open it
 // again.
 export const closeNotesAtom = atom(null, (_get, set) => {

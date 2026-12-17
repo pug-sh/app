@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { Provider } from 'jotai'
+import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route } from 'wouter'
@@ -11,8 +11,10 @@ import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { type Dashboard, DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightType, type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
+import { activeOrgAtom } from '@/data/workspace.atoms'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 
 const { query, getDashboard, list } = vi.hoisted(() => ({ query: vi.fn(), getDashboard: vi.fn(), list: vi.fn() }))
@@ -43,19 +45,38 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 })
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => true }))
 vi.mock('@/components/share-chart-button', () => ({ ShareChartButton: () => null }))
-// A tile's chart stands in as the notes it is handed: how it draws them is the layer's, tested there.
+const DRAGGED = { from: new Date('2026-05-02T00:00:00Z'), to: new Date('2026-05-04T23:59:59.999Z') }
+// A tile's chart stands in as what it is handed, its notes and a way to zoom in: what it does with them is the charts',
+// tested there.
 vi.mock('../insight-tile-view', async () => {
   const { use } = await import('react')
   const { ChartAnnotationsContext } = await import('@/pages/routegen/insights/charts/annotations-context')
   return {
-    InsightTileView: () => use(ChartAnnotationsContext)?.notes.map(note => <p key={note.id}>{note.text}</p>) ?? null,
+    InsightTileView: () => {
+      const { notes = [], zoom } = use(ChartAnnotationsContext) ?? {}
+      return (
+        <>
+          {notes.map(note => (
+            <p key={note.id}>{note.text}</p>
+          ))}
+          {zoom ? (
+            <button type="button" onClick={() => zoom(DRAGGED)}>
+              Zoom in
+            </button>
+          ) : null}
+        </>
+      )
+    },
   }
 })
 
 const DashboardDetail = (await import('./index.page')).default
 
+// With its name and description, as the server sends it: an edit copies a tile without the fields it never set.
 const insightTile = (id: string, kind: string) => ({
   id,
+  displayName: '',
+  description: '',
   content: {
     case: 'insight' as const,
     value: { spec: { insightType: InsightType.TRENDS, events: [{ event: { kind } }] } },
@@ -92,10 +113,12 @@ const spanDays = ({ timeRange }: QueryRequest) =>
     ? (timestampDate(timeRange.to).getTime() - timestampDate(timeRange.from).getTime()) / 86_400_000
     : 0
 
-const open = (url: string) => {
+const open = (url: string, role = OrgRole.VIEWER) => {
   window.history.replaceState(null, '', url)
+  const store = createStore()
+  store.set(activeOrgAtom, create(OrgSchema, { id: 'o1', role }))
   render(
-    <Provider>
+    <Provider store={store}>
       <Route path="/dashboards/:dashboardId">
         <DashboardDetail />
       </Route>
@@ -218,4 +241,36 @@ it('reads its notes once for tiles over one window', async () => {
   await waitFor(() => expect(list).toHaveBeenCalled())
   await act(() => new Promise(resolve => setTimeout(resolve, 50)))
   expect(list).toHaveBeenCalledTimes(1)
+})
+
+describe('a zoom in to one of its charts', () => {
+  const zoom = () => screen.queryByRole('button', { name: 'Zoom in' })
+  const queried = (kind: string) => {
+    const { timeRange } = queriesFor(kind).at(-1) ?? {}
+    return timeRange?.from && timeRange.to && { from: timestampDate(timeRange.from), to: timestampDate(timeRange.to) }
+  }
+
+  it('is the range of every tile from then on', async () => {
+    open('/dashboards/d4')
+    const [button] = await screen.findAllByRole('button', { name: 'Zoom in' })
+    fireEvent.click(button)
+
+    await waitFor(() => expect([queried('signup'), queried('purchase')]).toEqual([DRAGGED, DRAGGED]))
+    expect(new URLSearchParams(window.location.search).get('tf')).toBe(`${DRAGGED.from.getTime()}`)
+  })
+
+  // Each of its tiles then has a range of its own, and no one of them is the page's to change.
+  it('is not on offer while the dashboard has no range', async () => {
+    open('/dashboards/d1')
+    await waitFor(() => expect(queriesFor('signup').length).toBeGreaterThan(0))
+    expect(zoom()).toBeNull()
+  })
+
+  // There the header has the default range in place of the picker, so nothing would lead back out.
+  it('is not on offer while the dashboard is edited', async () => {
+    open('/dashboards/d3', OrgRole.MEMBER)
+    expect(await screen.findByRole('button', { name: 'Zoom in' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    await waitFor(() => expect(zoom()).toBeNull())
+  })
 })

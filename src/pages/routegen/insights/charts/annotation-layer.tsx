@@ -1,16 +1,6 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { Plus } from 'lucide-react'
-import {
-  memo,
-  type SyntheticEvent,
-  use,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { memo, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { useChartHover, useChartPortalContainer, useChartStable } from '@/components/charts/chart-context'
@@ -19,6 +9,7 @@ import { emptyNote } from '@/data/annotations.atoms'
 import { cn } from '@/lib/utils'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
 import { useHoveredNote, useHoveredRange, usePlacedNotes, useRangeSpans } from './chart-notes'
+import { ISOLATED, keepFromDocument, leavePlot } from './chart-pointer'
 import { edgeBucketHover } from './common'
 import { type DateLabelFormatters, useDateLabels } from './date-labels'
 import { fmtDay } from './helpers'
@@ -42,26 +33,6 @@ import { EdgeTabs, LiveDot, RailBar, SharedLane, WindowPill } from './rail-range
 const CHIP_TOP = (railHeight(1) - CHIP_SIZE) / 2
 // What a chart says in place of its notes when its window holds more than a read takes.
 export const OVERFLOW_TEXT = 'Over 1,000 notes: pick a shorter range'
-
-// React bubbles a portal's events up the component tree, so a pointer on the rail would otherwise reach the chart's own
-// handlers: moving its crosshair, or starting a drag selection. This ends it there for React, which asks before each
-// component. stopPropagation would end it for the document too, where a chip's card hears the pointer on its way to it.
-const keepFromChart = (e: SyntheticEvent) => {
-  e.isPropagationStopped = () => true
-}
-// A mouseup still reaches it, or a drag that ends here would never end for the chart.
-const ISOLATED = {
-  onMouseDown: keepFromChart,
-  onMouseMove: keepFromChart,
-  onTouchStart: keepFromChart,
-  onTouchMove: keepFromChart,
-  onTouchEnd: keepFromChart,
-}
-
-// The other way round, for the mouse events the rail makes up for the chart: a card would take them for the pointer's.
-const keepFromDocument = (e: SyntheticEvent) => {
-  if (e.target === e.currentTarget) e.nativeEvent.stopPropagation()
-}
 
 // Draws the notes of the nearest AnnotationsProvider in a rail under a time-series chart's plot: a chip at each one's
 // time and, for a member, a "+" at the hovered bucket. Clicking either opens the notes drawer. Renders nothing without a
@@ -208,8 +179,6 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   const plotRef = useRef<SVGGElement>(null)
   const hoverPlot = (clientX: number) =>
     plotRef.current?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX }))
-  const leavePlot = () =>
-    plotRef.current?.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: container }))
 
   if (!container || !isChartInteractionPhase(chartPhase)) return null
 
@@ -229,7 +198,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     const ids = notes.filter(note => !annotations.pending.includes(note)).map(({ id }) => id)
     if (ids.length === 0) return
     // The drawer covers the chart, so nothing else ends its hover.
-    leavePlot()
+    leavePlot(plotRef.current)
     annotations.open(ids, from)
   }
 
@@ -247,7 +216,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     const next = stops[stops.findIndex(({ selector }) => from.matches(selector)) + step]
     if (!next) return
     flushSync(() => {
-      leavePlot()
+      leavePlot(plotRef.current)
       if (next.add !== undefined) setLast(next.add)
     })
     container.querySelector<HTMLElement>(next.selector)?.focus()
@@ -291,7 +260,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               timeZone={annotations.timeZone}
               pending={annotations.pending}
               // It is over no bucket, and the chart doesn't hear of a pointer that leaves its plot for a portal.
-              onPointerEnter={leavePlot}
+              onPointerEnter={() => leavePlot(plotRef.current)}
               onOpen={open}
             />
           ) : null}
@@ -317,7 +286,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               }}
               onPointerLeave={e => {
                 // A mouse goes on to the plot, or out of the chart, which ends the hover. A finger just lifts.
-                if (e.pointerType === 'touch') leavePlot()
+                if (e.pointerType === 'touch') leavePlot(plotRef.current)
               }}
               onPointerDown={e => {
                 const hit = hitAt(e.target)
@@ -336,7 +305,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                 if ((e.nativeEvent as PointerEvent).pointerType && !wasPressed) return
                 if (hit?.chip) open(hit.chip.notes, hit.button)
                 else if (hit) {
-                  leavePlot()
+                  leavePlot(plotRef.current)
                   annotations.compose(emptyNote(hit.bucket), hit.button)
                 } else {
                   const span = spans.find(({ note }) => note.id === target.dataset.noteBar)
@@ -353,7 +322,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               onBlur={() => {
                 if (!focusHovers) return
                 setFocusHovers(false)
-                leavePlot()
+                leavePlot(plotRef.current)
               }}
               onKeyDown={e => {
                 const hit = hitAt(e.target)
