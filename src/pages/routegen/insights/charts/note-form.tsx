@@ -1,5 +1,6 @@
 import { LinkIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Category, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { EmojiButton } from '@/components/emoji-picker/emoji-button'
 import { Button } from '@/components/ui/button'
@@ -9,7 +10,9 @@ import { SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import type { NoteDraft } from '@/data/annotations.atoms'
 import { hasDefaultEmoji, NOTE_CATEGORIES, noteEmoji } from '@/lib/note-categories'
 import { CategoryToggle } from './note-chip'
-import { firstHttpsUrl, linkProblem, toUri } from './note-text'
+import { rangeError } from './note-ranges'
+import { firstHttpsUrl, formatWhen, linkProblem, toUri } from './note-text'
+import { NoteTimeFields } from './note-time-fields'
 import { ShortcodeTextarea } from './shortcode-suggest'
 
 // The longest note the server takes, in characters.
@@ -18,7 +21,7 @@ const MAX_NOTE_LENGTH = 500
 // Writes a note, new or not, in the notes drawer.
 export function NoteForm({
   title,
-  when,
+  timeZone,
   draft,
   error,
   onChange,
@@ -26,7 +29,7 @@ export function NoteForm({
   onCancel,
 }: {
   title: string
-  when: string
+  timeZone: string
   draft: NoteDraft
   // Why the last save failed.
   error?: string
@@ -35,14 +38,15 @@ export function NoteForm({
   onSave: (draft: NoteDraft) => Promise<void>
   onCancel: () => void
 }) {
-  const { text, emoji, category, uri } = draft
+  const { text, start, end, ongoing, emoji, category, uri } = draft
   const [busy, setBusy] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
-  const link = useRef<HTMLInputElement>(null)
   const problemId = useId()
   // From the first save on: a link half typed isn't wrong yet.
   const [checked, setChecked] = useState(false)
   const problem = checked ? linkProblem(uri) : ''
+  const endsWrong = end !== undefined && rangeError(start, end) !== undefined
   // The drawer only puts the focus in as it opens.
   useEffect(() => {
     const textarea = box.current
@@ -56,9 +60,10 @@ export function NoteForm({
   }
   const save = async () => {
     if (!trimmed || busy) return
-    if (linkProblem(uri)) {
-      setChecked(true)
-      link.current?.focus()
+    if (endsWrong || linkProblem(uri)) {
+      flushSync(() => setChecked(true))
+      const wrong = [...(form.current?.querySelectorAll<HTMLElement>('[aria-invalid="true"]') ?? [])]
+      if (!wrong.some(field => field === document.activeElement)) wrong.at(0)?.focus()
       return
     }
     setBusy(true)
@@ -68,6 +73,7 @@ export function NoteForm({
 
   return (
     <form
+      ref={form}
       className="flex flex-col gap-4"
       // The browser would refuse a link in words of its own.
       noValidate
@@ -76,15 +82,18 @@ export function NoteForm({
         void save()
       }}
       onKeyDown={e => {
+        if (e.key !== 'Enter') return
+        // Held down, it would go on to press what its first press opened or added.
+        if (e.repeat && !(e.target instanceof HTMLTextAreaElement)) e.preventDefault()
         // React also sends up the keys pressed in the emoji picker, which is elsewhere on the page.
-        if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || !e.currentTarget.contains(e.target as Node)) return
+        if (!(e.metaKey || e.ctrlKey) || !e.currentTarget.contains(e.target as Node)) return
         e.preventDefault()
         void save()
       }}
     >
       <div className="pr-8">
         <SheetTitle className="font-normal">{title}</SheetTitle>
-        <SheetDescription>{when}</SheetDescription>
+        <SheetDescription>{formatWhen({ start }, timeZone)}</SheetDescription>
       </div>
       <div className="flex items-start gap-2">
         <EmojiButton
@@ -122,10 +131,18 @@ export function NoteForm({
           />
         ))}
       </div>
+      <NoteTimeFields
+        start={start}
+        end={end}
+        ongoing={ongoing}
+        timeZone={timeZone}
+        checked={checked}
+        readOnly={busy}
+        onChange={change}
+      />
       <div className="flex flex-col gap-1.5">
         <InputGroup>
           <InputGroupInput
-            ref={link}
             type="url"
             aria-label="Link"
             aria-invalid={problem !== ''}

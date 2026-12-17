@@ -12,6 +12,7 @@ import {
   annotationsAtom,
   createAnnotationAtom,
   deleteAnnotationAtom,
+  draftFields,
   endAnnotationAtom,
   type NoteDraft,
   type NoteField,
@@ -23,7 +24,7 @@ import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.a
 import { toastRPCError } from '@/lib/rpc-error'
 import { floorToZoneBucket, knownZone } from '@/lib/timezone'
 import { NotesDrawer } from './notes-drawer'
-import { openNotesAtom } from './notes-drawer-state'
+import { formOf, openNotesAtom } from './notes-drawer-state'
 import { useNoteLink } from './use-note-link'
 
 // What a page's time-series charts draw their notes from.
@@ -48,10 +49,11 @@ export interface ChartAnnotations {
   // Open the drawer on notes, by id, or to write one. from is what was pressed for it, which gets the focus back.
   open(ids: string[], from: HTMLElement): void
   compose(draft: NoteDraft, from: HTMLElement): void
-  // Each write ends once the notes are read again, so whatever waits for one finds its change in them.
-  create(draft: NoteDraft): Promise<void>
+  // Each write ends once the notes are read again, so whatever waits for one finds its change in them. The first two
+  // answer with whether the charts can show the note, which may be at a time outside theirs.
+  create(draft: NoteDraft): Promise<boolean>
   // Replaces the fields of the note it names with the draft's.
-  update(note: Annotation, draft: NoteDraft, fields: NoteField[]): Promise<void>
+  update(note: Annotation, draft: NoteDraft, fields: NoteField[]): Promise<boolean>
   // Ends an ongoing one.
   end(note: Annotation, at: Date): Promise<void>
   remove(note: Annotation): Promise<void>
@@ -76,13 +78,12 @@ interface SavedNote {
 
 let saves = 0
 
-const writtenNote = (key: string, { start, ...written }: NoteDraft) =>
+const writtenNote = (key: string, draft: NoteDraft) =>
   create(AnnotationSchema, {
-    ...written,
+    ...draftFields(draft),
     id: key,
     origin: Origin.PERSON,
     authorDisplayName: 'You',
-    startTime: timestampFromDate(start),
     createTime: timestampFromDate(new Date()),
   })
 
@@ -111,13 +112,18 @@ const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
   return shown
 }, sameAnnotationWindow)
 
-// Ends once the notes as of the last write are read. Every write starts a read of its own, and one still under way for
+type Read = WindowNotes | null | undefined
+
+// The notes as of the last write, once they are read. Every write starts a read of its own, and one still under way for
 // the write before it then lands without being drawn.
-const reread = async (store: ReturnType<typeof useStore>, settled: Atom<unknown>) => {
+const reread = async (store: ReturnType<typeof useStore>, settled: Atom<Read | Promise<Read>>): Promise<Read> => {
   const read = store.get(settled)
-  await read
-  if (store.get(settled) !== read) await reread(store, settled)
+  const notes = await read
+  return store.get(settled) === read ? notes : reread(store, settled)
 }
+
+// Whether a note is in what was read, as far as that can tell: not when the read failed or the window holds too many.
+const mayHold = (read: Read, id: string) => !read || read.overflow || read.notes.some(note => note.id === id)
 
 // Reads the active project's notes over the window its charts draw, once for every chart inside it.
 // Providers over the same window share one fetch, so a dashboard's tiles, each with a provider of its
@@ -196,21 +202,22 @@ export function AnnotationsProvider({
             timeZone,
             canWrite,
             open: (ids, from) => setOpenNotes({ owner, ids, mode: 'read', from }),
-            compose: (draft, from) => setOpenNotes({ owner, ids: [], mode: 'compose', draft, from }),
+            compose: (draft, from) => setOpenNotes({ owner, ids: [], ...formOf('compose', draft), from }),
             create: async draft => {
               const key = `saved ${++saves}`
               setSaved(list => [...list, { key, projectId, note: writtenNote(key, draft) }])
               try {
                 const note = await createNote(draft)
                 if (note) setSaved(list => list.map(entry => (entry.key === key ? { ...entry, note } : entry)))
-                await reread(store, settled)
+                const read = await reread(store, settled)
+                return !note || mayHold(read, note.id)
               } finally {
                 setSaved(list => list.filter(entry => entry.key !== key))
               }
             },
             update: async (note, draft, fields) => {
               await updateNote(note, draft, fields)
-              await reread(store, settled)
+              return mayHold(await reread(store, settled), note.id)
             },
             end: async (note, at) => {
               await endNote(note, at)

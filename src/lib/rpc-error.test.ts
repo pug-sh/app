@@ -18,10 +18,11 @@ describe('rpcErrorMessage', () => {
     expect(rpcErrorMessage(err, 'Failed to add domain')).toBe('Failed to add domain')
   })
 
-  it("has words of its own for an emoji the server can't draw", () => {
-    const err = refusedBecause('ANNOTATION_EMOJI_UNSUPPORTED')
-
-    expect(rpcErrorMessage(err, "Couldn't save the note.")).toBe("pug can't draw that emoji yet. Pick another one.")
+  it.each([
+    ['ANNOTATION_EMOJI_UNSUPPORTED', "pug can't draw that emoji yet. Pick another one."],
+    ['ANNOTATION_RANGE_INVALID', 'The end must be 1 minute to 400 days after the start.'],
+  ])('has words of its own for %s', (reason, message) => {
+    expect(rpcErrorMessage(refusedBecause(reason), "Couldn't save the note.")).toBe(message)
   })
 })
 

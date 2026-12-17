@@ -58,10 +58,13 @@ export const annotationsAtom = atomFamily(
   sameAnnotationWindow,
 )
 
-// What a person writes of a note. Without an emoji it draws its category's, and without a uri it has no link.
+// What a person writes of a note. Without an emoji it draws its category's, and without a uri it has no link. Without
+// an end it is at its start alone, unless it is ongoing.
 export interface NoteDraft {
   text: string
   start: Date
+  end?: Date
+  ongoing: boolean
   emoji: string
   category: Category
   uri: string
@@ -70,19 +73,25 @@ export interface NoteDraft {
 export const emptyNote = (start: Date): NoteDraft => ({
   text: '',
   start,
+  ongoing: false,
   emoji: '',
   category: Category.UNSPECIFIED,
   uri: '',
 })
 
 // The fields an edit can replace, as the server names them.
-export type NoteField = 'text' | 'start_time' | 'emoji' | 'category' | 'uri'
+export type NoteField = 'text' | 'start_time' | 'end_time' | 'ongoing' | 'emoji' | 'category' | 'uri'
 
-const toRequest = ({ start, ...written }: NoteDraft) => ({ ...written, startTime: timestampFromDate(start) })
+// A draft in the fields of the API.
+export const draftFields = ({ start, end, ...written }: NoteDraft) => ({
+  ...written,
+  startTime: timestampFromDate(start),
+  endTime: end && timestampFromDate(end),
+})
 
 // Answers with the note as the server has it.
 export const createAnnotationAtom = atom(null, async (get, set, draft: NoteDraft) => {
-  const { annotation } = await get(annotationsRPCAtom).create(toRequest(draft), { headers: get(projectHeaderAtom) })
+  const { annotation } = await get(annotationsRPCAtom).create(draftFields(draft), { headers: get(projectHeaderAtom) })
   set(annotationsRevisionAtom, n => n + 1)
   return annotation
 })
@@ -92,7 +101,7 @@ export const updateAnnotationAtom = atom(
   null,
   async (get, set, { id }: Annotation, draft: NoteDraft, fields: NoteField[]) => {
     await get(annotationsRPCAtom).update(
-      { id, ...toRequest(draft), updateMask: { paths: fields } },
+      { id, ...draftFields(draft), updateMask: { paths: fields } },
       { headers: get(projectHeaderAtom) },
     )
     set(annotationsRevisionAtom, n => n + 1)

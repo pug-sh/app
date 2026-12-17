@@ -14,13 +14,17 @@ export interface OpenNotes {
   mode: 'read' | 'compose' | 'edit'
   // The one of ids opened in place, or the one being edited, as it was then.
   note?: Annotation
-  // What is written so far, in a form.
+  // What is written so far, in a form, and what the form started out with.
   draft?: NoteDraft
+  initial?: NoteDraft
   // Why the last write failed.
   error?: string
   // What was pressed to open it, which gets the focus back.
   from?: HTMLElement
 }
+
+// A form that starts out with that draft.
+export const formOf = (mode: 'compose' | 'edit', draft: NoteDraft) => ({ mode, draft, initial: draft })
 
 // One for the page, so opening notes on one chart closes another's.
 export const openNotesAtom = atom<OpenNotes | null>(null)

@@ -229,7 +229,7 @@ describe('AnnotationsProvider', () => {
   })
 
   // What waits for a write looks for its change in the notes: the drawer shows an edit, and closes on the last one.
-  it.each<[string, (notes: ChartAnnotations) => Promise<void>]>([
+  it.each<[string, (notes: ChartAnnotations) => Promise<unknown>]>([
     ['a new note', notes => notes.create({ ...emptyNote(FROM), text: 'Ship' })],
     ['an edit', notes => notes.update(notes.notes[0], { ...emptyNote(FROM), text: 'Ship' }, ['text'])],
     ['a deletion', notes => notes.remove(notes.notes[0])],

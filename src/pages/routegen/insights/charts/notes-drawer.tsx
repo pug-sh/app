@@ -2,6 +2,7 @@ import { timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { DomainFavicon } from '@/components/domain-favicon'
 import { Button } from '@/components/ui/button'
@@ -23,6 +24,7 @@ import { NoteSummary } from './note-summary'
 import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, siteOf, splitNote, usualBurst } from './note-text'
 import {
   closeNotesAtom,
+  formOf,
   keepNoteAtom,
   keptNotesAtom,
   type OpenNotes,
@@ -32,6 +34,7 @@ import {
 import { stackOrder } from './rail-layout'
 
 const SAVE_FAILED = "Couldn't save the note."
+const SAVED_ELSEWHERE = "Note saved, at a time this chart doesn't show."
 
 // Loaded with the first note opened: its artwork is larger than the rest of this. Without it a note has only its
 // author's name, so a chunk that fails to load breaks nothing.
@@ -43,15 +46,20 @@ const startOf = ({ startTime }: Annotation) => (startTime ? timestampDate(startT
 const draftOf = (note: Annotation): NoteDraft => ({
   text: note.text,
   start: startOf(note),
+  end: note.endTime && timestampDate(note.endTime),
+  ongoing: note.ongoing,
   emoji: note.emoji,
   category: note.category,
   uri: note.uri,
 })
 // What the form shows of a note, all of which an edit replaces.
-const FORM_FIELDS: NoteField[] = ['text', 'start_time', 'emoji', 'category', 'uri']
+const FORM_FIELDS: NoteField[] = ['text', 'start_time', 'end_time', 'ongoing', 'emoji', 'category', 'uri']
 // Whether a person has written anything that isn't in what they started from.
 const differs = (draft: NoteDraft, from: NoteDraft) =>
   draft.text.trim() !== from.text.trim() ||
+  draft.start.getTime() !== from.start.getTime() ||
+  draft.end?.getTime() !== from.end?.getTime() ||
+  draft.ongoing !== from.ongoing ||
   draft.emoji !== from.emoji ||
   draft.category !== from.category ||
   draft.uri !== from.uri
@@ -96,10 +104,12 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   }, [owner, setOpen])
 
   const popup = useRef<HTMLDivElement>(null)
+  const focused = useRef<Element>(null)
   // What was pressed can go with what it did, and the keyboard's focus with it. Base UI gives that to the drawer, but
-  // only where the browser says that it left: Chrome does, and Firefox doesn't.
+  // only where the browser says that it left: Chrome does, and Firefox doesn't. What is still there has lost nothing:
+  // a time box in Firefox is without the focus for a moment, between its hour and its minute.
   useEffect(() => {
-    if (open && document.activeElement === document.body) popup.current?.focus()
+    if (open && document.activeElement === document.body && !focused.current?.isConnected) popup.current?.focus()
   })
   const isMobile = useIsMobile()
   const returnFocus = useReturnFocus(open?.from)
@@ -117,11 +127,11 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     if (!open) return
     close()
     try {
-      await annotations.create(written)
+      if (!(await annotations.create(written)) && mounted.current) toast.success(SAVED_ELSEWHERE)
     } catch (err) {
       // It comes back as written, unless another has opened since or its charts are gone.
       if (mounted.current && !store.get(openNotesAtom)) setOpen({ ...open, error: rpcErrorMessage(err, SAVE_FAILED) })
-      else handBack(err, written)
+      else handBack(err, written, timeZone)
     }
   }
 
@@ -130,11 +140,11 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     const editing = { ...open, error: undefined }
     setOpen(editing)
     try {
-      await annotations.update(edited, written, FORM_FIELDS)
+      if (!(await annotations.update(edited, written, FORM_FIELDS)) && mounted.current) toast.success(SAVED_ELSEWHERE)
       if (store.get(openNotesAtom) === editing) setOpen({ ...editing, mode: 'read', draft: undefined })
     } catch (err) {
       if (store.get(openNotesAtom) === editing) setOpen({ ...editing, error: rpcErrorMessage(err, SAVE_FAILED) })
-      else handBack(err, written)
+      else handBack(err, written, timeZone)
     }
   }
 
@@ -152,12 +162,12 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   }
 
   const original = view?.mode === 'edit' ? view.note : undefined
-  const typed = draft && differs(draft, original ? draftOf(original) : emptyNote(draft.start))
+  const typed = draft && view.initial && differs(draft, view.initial)
 
   const drawForm = (written: NoteDraft) => (
     <NoteForm
       title={original ? 'Edit note' : 'Add note'}
-      when={formatWhen(written, timeZone)}
+      timeZone={timeZone}
       draft={written}
       error={view?.error}
       onChange={changed => show({ draft: changed })}
@@ -175,7 +185,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
           // At the time of the first, or it would get a chip of its own beside theirs. A range from before the charts
           // has its chip where they start.
           const first = Math.min(...stack.map(each => startOf(each).getTime()))
-          show({ mode: 'compose', draft: emptyNote(new Date(Math.max(first, firstBucket.getTime()))) })
+          show(formOf('compose', emptyNote(new Date(Math.max(first, firstBucket.getTime())))))
         }}
       >
         <Plus aria-hidden />
@@ -197,7 +207,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         kept={kept.get(note.id)}
         error={view?.error}
         back={stack.length > 1 ? { to: `${stack.length} notes`, onClick: () => show({ note: undefined }) } : undefined}
-        onEdit={() => show({ mode: 'edit', note, draft: draftOf(note) })}
+        onEdit={() => show({ note, ...formOf('edit', draftOf(note)) })}
         onKeep={() => keep(note)}
         onEnd={at => write(() => annotations.end(note, at), "Couldn't end the note.")}
         onRemove={() => write(() => annotations.remove(note), `Couldn't ${removal(note).toLowerCase()} the note.`)}
@@ -230,6 +240,9 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
             // Never on an action: a chip's Enter, held down, would go on to press it.
             initialFocus={() => popup.current?.querySelector('textarea') ?? popup.current}
             finalFocus={() => !store.get(openNotesAtom) && returnFocus()}
+            onFocus={e => {
+              focused.current = e.target
+            }}
           >
             <div key={draft ? view.mode : note?.id} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
               {draft ? drawForm(draft) : drawNotes()}
@@ -260,11 +273,16 @@ const useReturnFocus = (from: HTMLElement | undefined) => {
   }
 }
 
-// The text went with the form, so the toast hands it back, for long enough to copy. So does a link it doesn't hold.
-const handBack = (err: unknown, { text, uri }: NoteDraft) => {
+// The text went with the form, so the toast hands it back, for long enough to copy: with the link, unless the text has
+// it, and with the times of a range.
+const handBack = (err: unknown, draft: NoteDraft, timeZone: string) => {
+  const { text, uri, end, ongoing } = draft
+  const lines = [text]
+  if (uri && uri !== firstHttpsUrl(text)) lines.push(uri)
+  if (end || ongoing) lines.push(formatWhen(draft, timeZone))
   const description = (
     <span className="whitespace-pre-wrap text-muted-foreground" data-pug-no-capture>
-      {uri && uri !== firstHttpsUrl(text) ? `${text}\n${uri}` : text}
+      {lines.join('\n')}
     </span>
   )
   toastRPCError(err, SAVE_FAILED, { description, duration: 15_000 })

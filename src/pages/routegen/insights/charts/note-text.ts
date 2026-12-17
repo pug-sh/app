@@ -1,9 +1,7 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { floorToZoneBucket } from '@/lib/timezone'
 import { fmtDay, fmtInZone } from './helpers'
-import { DAY_MS, formatSpan, type NoteTime, rangeMs } from './note-ranges'
+import { formatSpan, type NoteTime, rangeMs, startsDay } from './note-ranges'
 
 const either = (parts: RegExp[], flags: string) => new RegExp(parts.map(part => part.source).join('|'), flags)
 
@@ -109,9 +107,6 @@ const zoneName = (time: Date, timeZone: string) =>
     .formatToParts(time)
     .find(({ type }) => type === 'timeZoneName')?.value
 
-const startsDay = (time: Date, timeZone: string) =>
-  floorToZoneBucket(time, Granularity.DAY, timeZone).getTime() === time.getTime()
-
 // How long a range is. A line breaks before it, and never in it.
 const lengthOf = (ms: number) => formatSpan(ms).replaceAll(' ', '\u00a0')
 
@@ -127,15 +122,14 @@ export const formatWhen = ({ start, end, ongoing }: NoteTime, timeZone: string, 
   if (ongoing) return start < now ? `${at} to now, ${lengthOf(rangeMs(start, now, timeZone))}` : `from ${at}`
   if (!end) return at
 
+  const length = lengthOf(rangeMs(start, end, timeZone))
   if (startsDay(start, timeZone) && startsDay(end, timeZone)) {
     const last = fmtDay(new Date(end.getTime() - 1), timeZone, now)
-    const days = from.day === last ? last : `${from.day} to ${last}`
-    return `${days}, ${lengthOf(Math.round((end.getTime() - start.getTime()) / DAY_MS) * DAY_MS)}`
+    return `${from.day === last ? last : `${from.day} to ${last}`}, ${length}`
   }
 
   const to = tell(end)
   const till = `${to.day}, ${to.clock} ${to.zone}`
-  const length = lengthOf(rangeMs(start, end, timeZone))
   if (till === at) return `${at}, ${length}`
   // Each end leaves out what the other one says.
   const since = from.zone === to.zone ? `${from.day}, ${from.clock}` : at

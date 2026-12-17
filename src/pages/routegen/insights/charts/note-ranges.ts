@@ -1,6 +1,7 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { civilToInstant, zonedCivil, zoneOffsetMs } from '@/lib/timezone'
+import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { civilToInstant, floorToZoneBucket, zonedCivil, zoneOffsetMs } from '@/lib/timezone'
 
 export const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
@@ -35,10 +36,14 @@ export const noteSpan = (note: Annotation, now: Date) => {
   return { start, end: end < start ? start : end, inclusive: note.origin === Origin.BURST }
 }
 
+export const startsDay = (time: Date, timeZone: string) =>
+  floorToZoneBucket(time, Granularity.DAY, timeZone).getTime() === time.getTime()
+
 // How long a range is, as people count it: a day is the calendar's, though one on which the clocks change has 23 or 25
 // hours. Less than a day is the time that goes by.
 export const rangeMs = (start: Date, end: Date, timeZone: string) => {
   const elapsed = end.getTime() - start.getTime()
+  if (startsDay(start, timeZone) && startsDay(end, timeZone)) return Math.round(elapsed / DAY_MS) * DAY_MS
   const onCalendar = elapsed + zoneOffsetMs(timeZone, end) - zoneOffsetMs(timeZone, start)
   return onCalendar < DAY_MS ? elapsed : onCalendar
 }
@@ -79,6 +84,7 @@ export const endPreset = (start: Date, preset: EndPreset, timeZone: string, now:
 // Why the server would refuse a range.
 export const rangeError = (start: Date, end: Date) => {
   const ms = end.getTime() - start.getTime()
+  if (ms < 0) return 'The end must be after the start.'
   if (ms < RANGE_MIN_MS) return 'A range lasts at least a minute.'
   return ms > RANGE_MAX_MS ? 'A range can last at most 400 days.' : undefined
 }

@@ -7,10 +7,12 @@ import type { ReactNode } from 'react'
 import { Toaster, toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  type Annotation,
   Category,
   CreateRequestSchema,
   type ListResponse,
   ListResponseSchema,
+  UpdateRequestSchema,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
@@ -68,7 +70,8 @@ const drawer = () => screen.getByRole('dialog')
 const overlay = () => document.querySelector('[data-slot="sheet-overlay"]') as HTMLElement
 const box = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Note' })
 const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-const press = (name: string | RegExp) => fireEvent.click(within(drawer()).getByRole('button', { name }))
+const press = (name: string | RegExp, inside = within(drawer())) =>
+  fireEvent.click(inside.getByRole('button', { name }))
 const write = (text: string) => fireEvent.change(box(), { target: { value: text } })
 const link = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Link' })
 const writeLink = (uri: string) => fireEvent.change(link(), { target: { value: uri } })
@@ -82,6 +85,17 @@ const pickEmoji = async (name: string) => {
   fireEvent.click(within(suggested).getByRole('button', { name }))
   await waitFor(() => expect(suggested.isConnected).toBe(false))
 }
+type Row = 'Start' | 'End'
+const dayOf = (row: Row) => screen.getByRole('button', { name: new RegExp(`^${row} date: `) })
+const pickDay = async (row: Row, name: RegExp, monthsOn = 0) => {
+  fireEvent.click(dayOf(row))
+  const calendar = within(await screen.findByRole('dialog', { name: `${row} date` }))
+  for (let month = 0; month < monthsOn; month++) press(/Next Month/, calendar)
+  press(name, calendar)
+  await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
+}
+const typeTime = (row: Row, value: string) =>
+  fireEvent.change(screen.getByLabelText(`${row} time`), { target: { value } })
 const escape = () => fireEvent.keyDown(drawer(), { key: 'Escape' })
 const pressOutside = () => {
   fireEvent.pointerDown(overlay())
@@ -489,10 +503,12 @@ describe('acting on a note', () => {
       id: 'id-Launch',
       text: 'Launch',
       startTime: LAUNCH.startTime,
+      endTime: undefined,
+      ongoing: false,
       emoji: PARTY,
       category: Category.INCIDENT,
       uri: '',
-      updateMask: { paths: ['text', 'start_time', 'emoji', 'category', 'uri'] },
+      updateMask: { paths: ['text', 'start_time', 'end_time', 'ongoing', 'emoji', 'category', 'uri'] },
     })
   })
 
@@ -1189,23 +1205,34 @@ describe('writing a note', () => {
     expect(rpc.create).not.toHaveBeenCalled()
   })
 
-  it('closes on a press outside, unless that would lose what was typed', async () => {
-    const { container } = await renderChart(OrgRole.MEMBER, [])
-    await openComposer(container)
+  it.each<[string, (container: HTMLElement) => unknown]>([
+    ['the chart', container => openComposer(container, 1)],
+    [
+      'a note',
+      async () => {
+        await openNotes(/^Launch/)
+        press('Add note')
+      },
+    ],
+  ])('opened from %s, closes on a press outside, unless that would lose what was typed', async (_name, open) => {
+    const { container } = await renderChart(OrgRole.MEMBER, [LAUNCH])
+    await open(container)
     pressOutside()
     await closed()
 
-    await openComposer(container)
-    write('Launch')
+    await open(container)
+    write('Sale')
     pressOutside()
     await settle()
-    expect(box().value).toBe('Launch')
+    expect(box().value).toBe('Sale')
   })
 
   it.each<[string, () => unknown]>([
     ['a category', () => press('Release')],
     ['an emoji', () => pickEmoji(PUSHPIN)],
     ['a link', () => writeLink('https://x.dev')],
+    ['an end', () => press('Add an end')],
+    ['a start', () => pickDay('Start', /May 1st/)],
   ])('keeps %s on a press outside', async (_name, change) => {
     const { container } = await renderChart(OrgRole.MEMBER, [])
     await openComposer(container)
@@ -1342,6 +1369,373 @@ describe('writing a note', () => {
     await read.land()
     expect(chipsDrawn()).toEqual([chip])
     expect(screen.getByRole('button', { name: /^Launch/ })).toBe(chip)
+  })
+})
+
+describe('when a note is', () => {
+  // An id as the server gives them, which it asks an edit for.
+  const id = 'a'.repeat(20)
+  const SALE = rangeNote('Sale', '2026-05-01T09:00:00Z', '2026-05-02T09:00:00Z', { id })
+  const TRIAL = personNote('Trial', '2026-05-01T09:00:00Z', { ongoing: true, id })
+  const compose = async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await openComposer(container)
+    write('Sale')
+  }
+  const edit = async (note = SALE) => {
+    await renderChart(OrgRole.MEMBER, [note])
+    await openNotes(new RegExp(`^${note.text}`))
+    press('Edit')
+  }
+  const at = (time: string) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(time))
+  }
+  // What a request says of it, when it is one the server takes.
+  const sent = (schema: typeof CreateRequestSchema | typeof UpdateRequestSchema) => {
+    const request = (schema === CreateRequestSchema ? rpc.create : rpc.update).mock.calls[0][0]
+    const { violations = [] } = createValidator().validate(schema, create(schema, request))
+    expect(violations.map(String)).toEqual([])
+    const { startTime, endTime, ongoing } = request
+    return {
+      start: timestampDate(startTime).toISOString(),
+      end: endTime && timestampDate(endTime).toISOString(),
+      ongoing,
+    }
+  }
+  const alerts = () =>
+    within(drawer())
+      .queryAllByRole('alert')
+      .map(alert => alert.textContent)
+
+  // On daily buckets a note starts with its day.
+  it.each([
+    ['1 hour', '2026-05-02T01:00:00.000Z', false],
+    ['1 day', '2026-05-03T00:00:00.000Z', false],
+    ['1 week', '2026-05-09T00:00:00.000Z', false],
+    ['until now', '2026-05-03T12:00:00.000Z', false],
+    ['still going', undefined, true],
+  ])('each preset sets the end: %s', async (preset, end, ongoing) => {
+    at('2026-05-03T12:00:41Z')
+    await compose()
+    press('Add an end')
+    press(preset)
+
+    press('Save')
+    await closed()
+
+    expect(sent(CreateRequestSchema)).toEqual({ start: '2026-05-02T00:00:00.000Z', end, ongoing })
+  })
+
+  it('a new range has its bar at once', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    rpc.create.mockReturnValue(new Promise(() => {}))
+    await openComposer(container, 1)
+    write('Sale')
+    press('Add an end')
+    await pickDay('End', /May 2nd/)
+    press('Save')
+    await closed()
+
+    expect(await marker(/^Sale, May\s1 to May\s2/)).toBeTruthy()
+    expect(document.querySelectorAll('[data-note-bar]')).toHaveLength(1)
+  })
+
+  // The fields have the rest, and a second line of it would move them under the pointer.
+  it('heads its form with its start alone', async () => {
+    await compose()
+    press('Add an end')
+    press('1 week')
+    expect(within(drawer()).getByText(/^May 2, (2026, )?00:00 UTC$/)).toBeTruthy()
+
+    await pickDay('Start', /May 14th/)
+    expect(within(drawer()).getByText(/^May 14, (2026, )?00:00 UTC$/)).toBeTruthy()
+  })
+
+  // For a moment it has none there, as typing goes on from the hour to the minute.
+  it('keeps the focus in a box that is typed in, in Firefox', async () => {
+    await edit()
+    const clock = screen.getByLabelText('End time')
+    const taken = vi.fn()
+    drawer().addEventListener('focus', taken)
+
+    clock.focus()
+    clock.blur()
+    typeTime('End', '11:30')
+    clock.focus()
+    await settle()
+
+    expect(taken).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(clock)
+  })
+
+  // The app's own calendar draws its days anew for the one picked, and the keyboard's focus goes with the old ones.
+  it('has the focus on its date again once a day is picked', async () => {
+    await compose()
+    fireEvent.click(dayOf('Start'))
+    const last = await screen.findByRole('button', { name: /May 2nd.*selected/ })
+    await waitFor(() => expect(document.activeElement).toBe(last))
+
+    const next = screen.getByRole('button', { name: /May 1st/ })
+    next.focus()
+    fireEvent.click(next)
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
+
+    expect(document.activeElement).toBe(dayOf('Start'))
+  })
+
+  it.each<[string, string, () => unknown, string]>([
+    [
+      'under a minute',
+      '2026-05-02T00:00:30Z',
+      () => {
+        press('Add a time')
+        press('until now')
+      },
+      'A range lasts at least a minute.',
+    ],
+    [
+      '401 days on',
+      '2026-05-03T12:00:00Z',
+      () => pickDay('End', /June 6th, 2027/, 13),
+      'A range can last at most 400 days.',
+    ],
+  ])('an end %s is refused before saving', async (_name, now, change, reason) => {
+    at(now)
+    await compose()
+    press('Add an end')
+    await change()
+
+    press('Save')
+
+    expect(alerts()).toEqual([reason])
+    expect(rpc.create).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(dayOf('End'))
+
+    press('1 day')
+    press('Save')
+    await closed()
+    expect(rpc.create).toHaveBeenCalledOnce()
+  })
+
+  it('can last 400 days', async () => {
+    await compose()
+    press('Add an end')
+    await pickDay('End', /June 5th, 2027/, 13)
+    press('Save')
+    await closed()
+
+    expect(sent(CreateRequestSchema).end).toBe('2027-06-06T00:00:00.000Z')
+  })
+
+  // Enter in the box saves, and says there what is wrong.
+  it('leaves the focus in a box that is wrong', async () => {
+    await edit(rangeNote('Sale', '2026-05-01T09:00:00Z', '2026-05-01T12:00:00Z'))
+    const clock = screen.getByLabelText('End time')
+    clock.focus()
+    typeTime('End', '08:00')
+    expect(alerts()).toEqual([])
+
+    fireEvent.submit(clock)
+
+    expect(alerts()).toEqual(['The end must be after the start.'])
+    expect(document.activeElement).toBe(clock)
+    expect(rpc.update).not.toHaveBeenCalled()
+  })
+
+  it('a refused range keeps the draft', async () => {
+    await compose()
+    rpc.create.mockRejectedValueOnce(refusedBecause('ANNOTATION_RANGE_INVALID'))
+    press('Add an end')
+    press('1 week')
+
+    press('Save')
+
+    expect((await screen.findByRole('alert')).textContent).toBe('The end must be 1 minute to 400 days after the start.')
+    expect(chipsDrawn()).toHaveLength(0)
+    expect([box().value, dayOf('Start').textContent, dayOf('End').textContent]).toEqual([
+      'Sale',
+      expect.stringMatching(/^May 2/),
+      expect.stringMatching(/^May 8/),
+    ])
+  })
+
+  it('Edit sets the start and the end', async () => {
+    await edit()
+    typeTime('Start', '10:30')
+    await pickDay('End', /May 3rd/)
+    typeTime('End', '18:00')
+
+    press('Save')
+
+    await waitFor(() => expect(within(drawer()).getByText(/10:30 to May 3, (2026, )?18:00 UTC/)).toBeTruthy())
+    expect(sent(UpdateRequestSchema)).toEqual({
+      start: '2026-05-01T10:30:00.000Z',
+      end: '2026-05-03T18:00:00.000Z',
+      ongoing: false,
+    })
+  })
+
+  // The form takes no change by then, so a box that did would show a time the note hasn't got.
+  it('takes no other time while it saves', async () => {
+    await edit()
+    const save = hold(rpc.update)
+    const clocks = ['Start time', 'End time'].map(name => screen.getByLabelText<HTMLInputElement>(name))
+
+    press('Save')
+    expect(clocks.map(({ readOnly }) => readOnly)).toEqual([true, true])
+
+    await save.refuse()
+    expect(clocks.map(({ readOnly }) => readOnly)).toEqual([false, false])
+  })
+
+  it('Edit can turn a range back into a point', async () => {
+    await edit()
+    press('Remove end')
+
+    press('Save')
+
+    await waitFor(() => expect(within(drawer()).getByText(/^May 1, (2026, )?09:00 UTC$/)).toBeTruthy())
+    expect(sent(UpdateRequestSchema)).toEqual({ start: '2026-05-01T09:00:00.000Z', end: undefined, ongoing: false })
+    expect(rpc.update.mock.calls[0][0].updateMask?.paths).toEqual(expect.arrayContaining(['end_time', 'ongoing']))
+  })
+
+  it('an edit leaves an ongoing note going', async () => {
+    await edit(TRIAL)
+    expect(screen.getByText('Still going')).toBeTruthy()
+    write('Trial of the new plan')
+
+    press('Save')
+
+    await waitFor(() => expect(rpc.update).toHaveBeenCalledOnce())
+    expect(sent(UpdateRequestSchema)).toEqual({ start: '2026-05-01T09:00:00.000Z', end: undefined, ongoing: true })
+  })
+
+  it('an edit that changed nothing closes on a press outside', async () => {
+    await edit()
+    pressOutside()
+    await closed()
+  })
+
+  it.each<[string, Annotation, () => unknown]>([
+    ['start', SALE, () => typeTime('Start', '10:30')],
+    ['end', SALE, () => typeTime('End', '10:30')],
+    ['end, as it goes on', SALE, () => press('still going')],
+    ['end, as it no longer does', TRIAL, () => press('Remove end')],
+  ])('an edit stays on a press outside once it changed the %s', async (_name, note, change) => {
+    await edit(note)
+    await change()
+    pressOutside()
+    await settle()
+    expect(dayOf('Start')).toBeTruthy()
+  })
+
+  it.each([
+    ['1 week', /^Sale\nMay 1(, 2026)? to May 7(, 2026)?, 7\sdays$/],
+    ['still going', /^Sale\nMay 1, (2026, )?00:00 UTC to now, 2\sdays$/],
+  ])('gives the range back with the text when its form is gone: %s', async (preset, range) => {
+    at('2026-05-03T00:00:00Z')
+    render(<Toaster />)
+    const { container } = await renderChart(OrgRole.MEMBER, [LAUNCH])
+    const save = hold(rpc.create)
+    await openComposer(container, 1)
+    write('Sale')
+    press('Add an end')
+    press(preset)
+    press('Save')
+    await closed()
+    await openNotes(/^Launch/)
+
+    await save.refuse()
+
+    const failure = await toasted("Couldn't save the note.")
+    expect(failure.getByText(/^Sale/).textContent).toMatch(range)
+  })
+
+  // Held down, the key would go on to whatever has the focus by then.
+  it('takes a held Enter for one press, but not in the text', async () => {
+    await compose()
+    press('Add an end')
+    const isTaken = (element: Element, repeat: boolean) => fireEvent.keyDown(element, { key: 'Enter', repeat })
+    expect([isTaken(dayOf('End'), false), isTaken(dayOf('End'), true), isTaken(box(), true)]).toEqual([
+      true,
+      false,
+      true,
+    ])
+  })
+
+  describe("that its chart doesn't show", () => {
+    const ELSEWHERE = "Note saved, at a time this chart doesn't show."
+
+    beforeEach(() => {
+      render(<Toaster />)
+    })
+
+    it.each([
+      ['a new note', compose],
+      ['an edit', () => edit(LAUNCH)],
+    ])('is saved, and says so: %s', async (_name, open) => {
+      await open()
+      await pickDay('Start', /April 30th/)
+      press('Save')
+
+      await closed()
+      expect(await toasted(ELSEWHERE)).toBeTruthy()
+      expect(chipsDrawn()).toHaveLength(0)
+    })
+
+    it('says nothing of one it shows', async () => {
+      await compose()
+      press('Save')
+      await marker(/^Sale/)
+      await settle()
+      expect(screen.queryByText(ELSEWHERE)).toBeNull()
+    })
+
+    it.each<[string, typeof rpc.create, (container: HTMLElement) => unknown]>([
+      [
+        'a new note',
+        rpc.create,
+        async container => {
+          await openComposer(container, 1)
+          write('Sale')
+        },
+      ],
+      [
+        'an edit',
+        rpc.update,
+        async () => {
+          await openNotes(/^Launch/)
+          press('Edit')
+        },
+      ],
+    ])('says nothing of it once the page is left: %s', async (_name, request, open) => {
+      const page = await renderPage(OrgRole.MEMBER, [LAUNCH], withNotes(lineChart(RISING)))
+      const save = hold(request)
+      await open(page.container)
+      await pickDay('Start', /April 30th/)
+      press('Save')
+
+      await page.redraw(<p>Another page</p>)
+      await save.land()
+      await settle()
+
+      expect(request).toHaveBeenCalledOnce()
+      expect(screen.queryByText(ELSEWHERE)).toBeNull()
+    })
+
+    // The charts show no note at all then, and each has said why.
+    it.each<[string, () => void]>([
+      ['fail to load', () => rpc.list.mockRejectedValueOnce(new Error('unavailable'))],
+      ['are too many', () => rpc.list.mockResolvedValue(create(ListResponseSchema, { nextPageToken: 'more' }))],
+    ])('says nothing of it when the notes %s', async (_name, read) => {
+      await compose()
+      read()
+      press('Save')
+      await closed()
+      await settle()
+      expect(screen.queryByText(ELSEWHERE)).toBeNull()
+    })
   })
 })
 

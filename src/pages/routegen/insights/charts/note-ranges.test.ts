@@ -88,7 +88,8 @@ describe('endPreset', () => {
 
 describe('rangeError', () => {
   it.each([
-    [-60_000, 'A range lasts at least a minute.'],
+    [-1, 'The end must be after the start.'],
+    [0, 'A range lasts at least a minute.'],
     [59_999, 'A range lasts at least a minute.'],
     [60_000, undefined],
     [RANGE_MAX_MS, undefined],
