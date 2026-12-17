@@ -7,7 +7,7 @@ const DAY_MS = 24 * HOUR_MS
 
 // Max time-range span allowed per granularity. Mirrors the buf.validate CEL constraints on
 // QueryRequest in proto/shared/insights/v1/insights.proto (search "requires a time range of
-// at most") — the backend rejects anything wider, e.g. "GRANULARITY_HOUR requires a time
+// at most"): the backend rejects anything wider, e.g. "GRANULARITY_HOUR requires a time
 // range of at most 14 days". Keep these in sync with the proto.
 //
 // This is a TOTAL map over Granularity (`satisfies Record<...>`): adding a new enum member
@@ -24,7 +24,7 @@ export const GRANULARITY_MAX_RANGE_MS = {
   [Granularity.MONTH]: 3652 * DAY_MS,
 } as const satisfies Record<Granularity, number>
 
-// Human-friendly cap labels for the disabled-option hint. Partial by design — only the
+// Human-friendly cap labels for the disabled-option hint. Partial by design: only the
 // user-selectable granularities need a friendly label; granularityDisabledReason falls back
 // to a generic message for anything else.
 const GRANULARITY_MAX_RANGE_LABEL: Partial<Record<Granularity, string>> = {
@@ -35,12 +35,12 @@ const GRANULARITY_MAX_RANGE_LABEL: Partial<Record<Granularity, string>> = {
   [Granularity.MONTH]: '10 years',
 }
 
-// The widest span any granularity supports — the coarsest finite cap (MONTH). A range wider
+// The widest span any granularity supports, the coarsest finite cap (MONTH). A range wider
 // than this has NO valid granularity, so every query over it would be rejected; clampRange
 // caps selections to this so that can't happen.
 export const MAX_SUPPORTED_RANGE_MS = GRANULARITY_MAX_RANGE_MS[Granularity.MONTH]
 
-// User-selectable granularities, sorted ascending by cap (finest → coarsest). The sort makes
+// User-selectable granularities, sorted ascending by cap (finest to coarsest). The sort makes
 // the ordering an enforced invariant rather than a hand-maintained one: clampGranularity
 // relies on it to return the FIRST (finest) granularity that fits, so it must stay ascending.
 const SELECTABLE_GRANULARITIES = [Granularity.HOUR, Granularity.DAY, Granularity.WEEK, Granularity.MONTH].sort(
@@ -77,12 +77,13 @@ export const clampRange = (range: TimeRange | undefined) => {
 // page resolves UNSPECIFIED through it so "Auto" is identical everywhere.
 //
 // NOTE: clampGranularity uses a SEPARATE finest-that-fits rule (the caps above), not this
-// ladder — the two intentionally differ. Auto prefers coarser buckets for readability; clamp
+// ladder: the two intentionally differ. Auto prefers coarser buckets for readability; clamp
 // keeps the finest granularity that is still valid. They are not the same function.
 export const autoGranularity = (range: TimeRange | undefined) => {
   if (!range) return Granularity.UNSPECIFIED
   const durationMs = rangeDurationMs(range)
-  if (durationMs <= DAY_MS) return Granularity.HOUR
+  // Three calendar days, where a point per day says little. They last 73 hours when the clocks go back.
+  if (durationMs <= 3 * DAY_MS + HOUR_MS) return Granularity.HOUR
   if (durationMs <= 90 * DAY_MS) return Granularity.DAY
   if (durationMs <= 730 * DAY_MS) return Granularity.WEEK
   return Granularity.MONTH
@@ -91,7 +92,7 @@ export const autoGranularity = (range: TimeRange | undefined) => {
 // Keep a granularity valid for the range: UNSPECIFIED stays auto, an allowed value is kept
 // as-is, and a too-fine value is bumped to the smallest/finest granularity that still fits.
 // (Day is valid up to exactly 365 days, so a 12-month range keeps Day; a ~400-day range bumps
-// Day → Week, not all the way to Month.) Assumes range ≤ MAX_SUPPORTED_RANGE_MS (see clampRange).
+// Day to Week, not all the way to Month.) Assumes range <= MAX_SUPPORTED_RANGE_MS (see clampRange).
 export const clampGranularity = (granularity: Granularity, range: TimeRange | undefined) => {
   if (granularity === Granularity.UNSPECIFIED) return granularity
   if (isGranularityAllowed(granularity, range)) return granularity
@@ -104,7 +105,7 @@ export const clampGranularity = (granularity: Granularity, range: TimeRange | un
 
 // The `from` to send for a query: floored to the bucket boundary in the reporting zone so the
 // first bucket is complete. Flooring extends the window backward, though, which can push a range
-// the picker approved past the cap — the server validates what it receives. Keep the requested
+// the picker approved past the cap, and the server validates what it receives. Keep the requested
 // start in that case; a partial first bucket beats a rejected query.
 export const alignRangeStart = (range: TimeRange, granularity: Granularity, timeZone: string) => {
   const floored = floorToZoneBucket(range.from, granularity, timeZone)
@@ -114,7 +115,7 @@ export const alignRangeStart = (range: TimeRange, granularity: Granularity, time
 
 // Resolve a global granularity to a concrete value to hand down to dashboard/overview tiles:
 // a concrete pick is used as-is, "Auto" resolves through autoGranularity, and undefined is
-// returned only when there is no range to resolve "Auto" against — in which case tiles fall
+// returned only when there is no range to resolve "Auto" against, in which case tiles fall
 // back to their own saved granularity. Shared by Overview and Dashboard so both behave alike.
 export const resolveTileGranularity = (
   granularity: Granularity,

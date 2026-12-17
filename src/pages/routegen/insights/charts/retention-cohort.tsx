@@ -1,6 +1,6 @@
-import type {
+import {
   Granularity,
-  RetentionCohort as RetentionCohortProto,
+  type RetentionCohort as RetentionCohortProto,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
 import { tsToDate } from '@/lib/timestamp'
@@ -17,8 +17,8 @@ const toPercent = (value: number, ratioInput: boolean) => {
   return Math.max(0, Math.min(100, percent))
 }
 
-// Value-intensity stops, low to high. Fill and text come from the theme's heat ramp (heat-1…7 and
-// heat-1-ink…heat-7-ink), with each stop's ink already picked for contrast by the registry.
+// Value-intensity stops, low to high. Fill and text come from the theme's heat ramp (heat-1 to heat-7
+// and heat-1-ink to heat-7-ink), with each stop's ink already picked for contrast by the registry.
 const HEAT_THRESHOLDS = [10, 20, 35, 50, 65, 80]
 
 export const heatStop = (value: number) => 1 + HEAT_THRESHOLDS.filter(min => value >= min).length
@@ -34,12 +34,17 @@ export const heatStyle = (value: number) => {
   return { backgroundColor: `var(--heat-${stop})`, color: `var(--heat-${stop}-ink)` }
 }
 
-const formatCohortLabel = (value: string, timeZone: string) => {
+const formatCohortLabel = (value: string, granularity: Granularity, timeZone: string) => {
   const trimmed = value.trim()
   if (!trimmed) return '–'
   const parsed = new Date(trimmed)
   if (!Number.isNaN(parsed.getTime())) {
-    return fmtInZone(parsed, timeZone, { year: 'numeric', month: 'short', day: 'numeric' })
+    return fmtInZone(parsed, timeZone, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      ...(granularity === Granularity.HOUR && { hour: '2-digit', minute: '2-digit', hour12: false }),
+    })
   }
   return trimmed
 }
@@ -109,7 +114,7 @@ export const RetentionCohort = ({
                       className="w-2 h-2 rounded-full shrink-0"
                       style={{ backgroundColor: seriesColors[ri]?.dot }}
                     />
-                    <span>{formatCohortLabel(row.label, timeZone)}</span>
+                    <span>{formatCohortLabel(row.label, granularity, timeZone)}</span>
                   </div>
                 </td>
                 <td className="sticky left-55 z-10 bg-background py-2 px-2 text-left text-xs tabular-nums text-muted-foreground min-w-27.5 border-r border-border/60">
