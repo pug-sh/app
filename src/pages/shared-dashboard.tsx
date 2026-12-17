@@ -65,15 +65,15 @@ const SharedDashboard = () => {
   const { data, error, loading } = useDebouncedQuery(
     queryKey,
     async signal => {
-      const resp = await sharedRPC.query(request, { signal })
+      let resp = await sharedRPC.query(request, { signal })
       if (!resp.dashboard) return null
-      // A response stays up while the next loads, so it carries the granularity and range it was asked for.
-      return {
-        dashboard: resp.dashboard,
-        timeZone: resp.reportingTimezone || 'UTC',
-        granularity: askedGranularity,
-        timeRange,
-      }
+      // An author can save a granularity too fine for the saved range. Only the answer shows it, with every tile
+      // refused, so ask again with one that fits.
+      const drawn = askedGranularity || resp.dashboard.defaultGranularity
+      const fitted = clampGranularity(drawn, timeRange ?? serverRange(resp.dashboard.defaultTimeRange))
+      if (fitted !== drawn) resp = await sharedRPC.query({ ...request, granularity: fitted }, { signal })
+      // A response stays up while the next loads, so it carries the granularity and range it was drawn at.
+      return { dashboard: resp.dashboard, timeZone: resp.reportingTimezone || 'UTC', granularity: fitted, timeRange }
     },
     { enabled: !!shareId, debounceMs: 0 },
   )
@@ -86,8 +86,6 @@ const SharedDashboard = () => {
   const askedGranularity: Granularity = timeRange
     ? clampGranularity(granularity || defaultGranularity, timeRange)
     : granularity
-  // Chart axes use the granularity asked for, falling back to the dashboard's stored default when none was.
-  const shownGranularity = data?.granularity || defaultGranularity
 
   // A picked range starts on one of the share's buckets, as in-app tiles' ranges do, or the first comes back partial.
   // It needs the response, so it follows the query that sends it: the picker only renders once a response is in.
@@ -162,7 +160,7 @@ const SharedDashboard = () => {
             return (
               <SharedTileBody
                 renderedTile={rendered}
-                granularity={shownGranularity}
+                granularity={data?.granularity ?? defaultGranularity}
                 timeZone={timeZone}
                 timeRange={data?.timeRange}
               />

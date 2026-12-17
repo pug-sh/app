@@ -143,6 +143,7 @@ it("steps and labels a shared dashboard's days in the zone its response names", 
     await waitFor(() => expect(container.textContent).toContain('Nov 12'))
     expect(container.textContent).toContain('floor4')
   })
+  expect(query).toHaveBeenCalledTimes(1)
   expect(query).toHaveBeenCalledWith(expect.objectContaining({ shareId: 'share-1' }), expect.anything())
 })
 
@@ -242,4 +243,36 @@ it("doesn't carry hours picked for a week back to a saved month", async () => {
   await choose('time', 'Default range')
   expect(query.mock.lastCall?.[0].granularity).toBe(Granularity.DAY)
   expect(granularityChip()).toContain('Day')
+  // One request a step: hours fit the picked week, whatever the saved range allows.
+  expect(query).toHaveBeenCalledTimes(4)
+})
+
+// An author can save hours and then a month, and their own page draws days. This page learns of it from the answer,
+// with every tile refused.
+it("opens a dashboard whose saved granularity doesn't fit its range at one that does", async () => {
+  serveSaved(TimeRangePreset.LAST_30_DAYS, 30, Granularity.HOUR)
+  const answer = query.getMockImplementation()!
+  let release = () => {}
+  const held = new Promise<void>(resolve => {
+    release = resolve
+  })
+  query.mockImplementation(async (asked: SharedDashboardsServiceQueryRequest) => {
+    if (query.mock.calls.length > 1) await held
+    return answer(asked)
+  })
+
+  const { container } = await act(async () => mount())
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+  expect(container.textContent).not.toContain(REFUSED)
+
+  await act(async () => release())
+  await waitFor(() => expect(tileDays()).toEqual(['Nov 11', 'Nov 12']))
+})
+
+// Only the API can save minutes. A saved day is the last 24 hours on the server too, so it isn't cut short as longer
+// ranges are.
+it('opens a day saved by the minute by the hour', async () => {
+  serveSaved(TimeRangePreset.LAST_24_HOURS, 1, Granularity.MINUTE)
+  await act(async () => mount())
+  await waitFor(() => expect(query.mock.lastCall?.[0].granularity).toBe(Granularity.HOUR))
 })
