@@ -211,3 +211,35 @@ it('keeps the saved granularity for a range that fits it, and goes back to it wi
   await choose('time', 'Default range')
   expect(drawnAt()).toBe(Granularity.HOUR)
 })
+
+const granularityChip = () => screen.getByText('granularity').closest('button')?.textContent
+
+// Every option used to be on offer until a range was picked, and an hour over a saved month had every tile refused.
+it('offers no granularity the saved range is too long for', async () => {
+  serveSaved(TimeRangePreset.LAST_30_DAYS, 30, Granularity.DAY)
+  await act(async () => mount())
+  fireEvent.click(await screen.findByText('granularity'))
+  fireEvent.click(screen.getByRole('button', { name: 'Hour' }))
+  expect(granularityChip()).toContain('Select granularity')
+})
+
+// The server counts today as one of the saved days, so these fit their caps. The app's own ranges add today and don't.
+it.each([
+  [TimeRangePreset.LAST_14_DAYS, 14, 'Hour', Granularity.HOUR],
+  [TimeRangePreset.LAST_365_DAYS, 365, 'Day', Granularity.DAY],
+])('offers a granularity that just fits the saved range (%#)', async (range, days, option, granularity) => {
+  serveSaved(range, days, Granularity.WEEK)
+  await act(async () => mount())
+  await choose('granularity', option)
+  expect(query.mock.lastCall?.[0].granularity).toBe(granularity)
+})
+
+it("doesn't carry hours picked for a week back to a saved month", async () => {
+  serveSaved(TimeRangePreset.LAST_30_DAYS, 30, Granularity.DAY)
+  await act(async () => mount())
+  await choose('time', 'Last 7 days')
+  await choose('granularity', 'Hour')
+  await choose('time', 'Default range')
+  expect(query.mock.lastCall?.[0].granularity).toBe(Granularity.DAY)
+  expect(granularityChip()).toContain('Day')
+})

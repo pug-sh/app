@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { useAtomValue } from 'jotai'
 import { Clock } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
-import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
+import { type TimeRangePreset, TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import { SharedDashboardsServiceQueryRequestSchema } from '@/api/genproto/public/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { sharedDashboardsRPCAtom } from '@/api/rpc'
@@ -10,6 +10,7 @@ import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import LoadingSpinner from '@/components/loading-spinner'
 import { OptionChip } from '@/components/option-chip'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
+import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { useRouteParams } from '@/lib/route-params'
 import { toProtoTimeRange } from '@/lib/timestamp'
@@ -33,6 +34,17 @@ const Shell = ({ children }: { children: ReactNode }) => (
   </div>
 )
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// What the server makes of a saved range. It counts today as one of the days, so its range starts a day after the app's
+// own, which would rule out granularities that fit: hours over 2 weeks, days over a year. A range of a day or less is
+// the same in both.
+const serverRange = (preset: TimeRangePreset): TimeRange => {
+  const { from, to } = resolveDashboardTimeRangePreset(preset)
+  const nextDay = new Date(from.getTime() + DAY_MS)
+  return { from: nextDay < to ? nextDay : from, to }
+}
+
 const SharedDashboard = () => {
   const { shareId } = useRouteParams<{ shareId: string }>()
   const sharedRPC = useAtomValue(sharedDashboardsRPCAtom)
@@ -42,11 +54,11 @@ const SharedDashboard = () => {
 
   // Keep granularity and range within the backend's per-granularity caps so an
   // over-cap pair never reaches SharedDashboardsService.Query (mirrors the authed
-  // dashboard header; see src/lib/granularity.ts).
+  // dashboard header; see src/lib/granularity.ts). Clearing the range brings the saved one back.
   const handleTimeRangeChange = (range: TimeRange | undefined) => {
     const clamped = clampRange(range)
     setTimeRange(clamped)
-    setGranularity(g => clampGranularity(g, clamped))
+    setGranularity(g => clampGranularity(g, clamped ?? savedRange))
   }
 
   const queryKey = stringifyQueryKey({ shareId, granularity, timeRange })
@@ -67,6 +79,7 @@ const SharedDashboard = () => {
   )
   const dashboard = data?.dashboard
   const timeZone = data?.timeZone ?? 'UTC'
+  const savedRange = dashboard && serverRange(dashboard.defaultTimeRange)
   const defaultGranularity = dashboard?.defaultGranularity ?? Granularity.UNSPECIFIED
   // Until a granularity is picked the server draws at the dashboard's own, whatever the range, and refuses every tile
   // when the range is too long for it. So a picked range goes out with one that fits.
@@ -132,7 +145,7 @@ const SharedDashboard = () => {
             options={GLOBAL_DASHBOARD_GRANULARITIES}
             value={granularity}
             onChange={setGranularity}
-            isOptionDisabled={v => granularityDisabledReason(v, timeRange)}
+            isOptionDisabled={v => granularityDisabledReason(v, timeRange ?? savedRange)}
           />
         </div>
       </div>
