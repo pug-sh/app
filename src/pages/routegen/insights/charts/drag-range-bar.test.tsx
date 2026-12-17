@@ -420,8 +420,12 @@ describe('the bar a drag leaves', () => {
     const [, least, most] = translate.match(/^clamp\((.+)px, -50%, (.+)px - 100%\)$/) ?? []
     expect(Number.parseFloat(left) + Number(least)).toBe(4)
     expect(Number.parseFloat(left) + Number(most)).toBe(360 - 4)
-    // On a chart too narrow for its buttons side by side, it is as wide as that leaves.
+    // On a chart too narrow for its buttons side by side, it is as wide as that leaves, and a longer label is cut short.
     expect(bar()?.className).toContain('max-w-[calc(100%-8px)]')
+    for (const label of BOTH.map(name => screen.getByText(name))) {
+      expect(label.className).toBe('truncate')
+      expect(label.closest('button')?.className).toContain('max-w-full')
+    }
   })
 
   it('goes on Escape, which nothing else on the page then hears', async () => {
