@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { Toaster, toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  Category,
   CreateRequestSchema,
   type ListResponse,
   ListResponseSchema,
@@ -14,6 +15,7 @@ import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import IdentityAvatar from '@/components/identity-avatar'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { NOTE_CATEGORIES } from '@/lib/note-categories'
 import { rpc, size } from '@/test/annotations-rpc'
 import {
   burstNote,
@@ -153,7 +155,7 @@ describe('reading', () => {
       expect.stringMatching(/^Bots/),
     ])
 
-    press(/^Ship/)
+    press(/Ship/)
     expect(screen.getByRole('dialog', { name: 'Ship' })).toBeTruthy()
     expect(within(drawer()).queryByText(/Fix/)).toBeNull()
 
@@ -163,14 +165,42 @@ describe('reading', () => {
 
   it("draws a person's avatar from their name, and pug's own mark", async () => {
     const { container } = render(<IdentityAvatar id="Ada" />)
+    const avatar = container.querySelector('img')?.getAttribute('src')
     await renderChart(OrgRole.VIEWER, [LAUNCH, burstNote('Bots', '2026-05-03T09:00:00Z')])
 
     const note = await openNotes(/^Launch/)
-    await waitFor(() => expect(note.querySelector('img')?.src).toBe(container.querySelector('img')?.src))
+    await waitFor(() => expect(note.querySelector(`img[src="${avatar}"]`)).not.toBeNull())
     escape()
     await closed()
 
-    expect((await openNotes(/^Bots/)).querySelector('img')?.getAttribute('src')).toBe('/logo.svg')
+    expect((await openNotes(/^Bots/)).querySelector('img[src="/logo.svg"]')).not.toBeNull()
+  })
+
+  it("draws the note's emoji, and leaves those in its title in its name", async () => {
+    const [rocket, party] = [0x1f680, 0x1f389].map(codePoint => String.fromCodePoint(codePoint))
+    await renderChart(OrgRole.VIEWER, [
+      personNote(`Launch ${party}`, '2026-05-02T09:00:00Z', { category: Category.RELEASE }),
+    ])
+
+    const note = await openNotes(/^Launch/)
+
+    const drawn = [...note.querySelectorAll('img[src^="/twemoji/"]')].map(img => img.getAttribute('alt'))
+    expect(drawn).toEqual([rocket, party])
+    expect(screen.getByRole('dialog', { name: `Launch ${party}` })).toBeTruthy()
+  })
+
+  it("says a note's category, when it has one", async () => {
+    await renderChart(OrgRole.VIEWER, [
+      personNote('v2', '2026-05-02T09:00:00Z', { category: Category.RELEASE }),
+      personNote('Plain', '2026-05-03T09:00:00Z'),
+    ])
+
+    expect(within(await openNotes(/^v2/)).getByText('Release')).toBeTruthy()
+    escape()
+    await closed()
+
+    const labels = NOTE_CATEGORIES.map(({ label }) => label)
+    expect(within(await openNotes(/^Plain/)).queryByText(text => labels.includes(text))).toBeNull()
   })
 
   it('says how many visitors a burst usually has from its setup', async () => {
@@ -332,11 +362,11 @@ describe('acting on a note', () => {
     await renderChart(OrgRole.MEMBER, STACK)
     await openNotes(/^3 notes/)
 
-    press(/^Ship/)
+    press(/Ship/)
     deleteNote()
     await screen.findByRole('dialog', { name: '2 notes' })
 
-    press(/^Bots/)
+    press(/Bots/)
     press('Dismiss')
     press('Dismiss?')
     expect(await screen.findByRole('dialog', { name: 'Fix' })).toBeTruthy()
@@ -645,7 +675,7 @@ describe('writing a note', () => {
       await settle()
       expect(screen.getByRole('dialog', { name: '3 notes' })).toBeTruthy()
 
-      press(/^Ship/)
+      press(/Ship/)
       press('Edit')
       leave()
       await settle()

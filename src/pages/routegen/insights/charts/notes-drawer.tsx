@@ -14,7 +14,7 @@ import { toastRPCError } from '@/lib/rpc-error'
 import { markUp, NoteText } from './annotation-note'
 import type { ChartAnnotations } from './annotations-context'
 import { fmtDay } from './helpers'
-import { NoteChip } from './note-chip'
+import { CategoryBadge, NoteChip } from './note-chip'
 import { NoteSummary } from './note-summary'
 import { formatNoteWhen, formatWhen, noteAuthor, splitNote, usualBurst } from './note-text'
 import { closeNotesAtom, type OpenNotes, openNotesAtom, openNotesOfAtom } from './notes-drawer-state'
@@ -332,6 +332,7 @@ function NoteView({
           <span className="min-w-0 truncate">{author}</span>
           <SheetDescription className="shrink-0">{formatNoteWhen(note, timeZone)}</SheetDescription>
         </div>
+        <CategoryBadge category={note.category} />
       </div>
       {body ? <NoteText text={body} className="space-y-2" /> : null}
       {usual ? <p className="text-muted-foreground">{usual}</p> : null}

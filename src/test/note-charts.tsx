@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { type Timestamp, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
@@ -8,6 +8,7 @@ import {
   type Annotation,
   AnnotationSchema,
   BurstDetailsSchema,
+  Category,
   type CreateRequest,
   CreateResponseSchema,
   type DeleteRequest,
@@ -69,13 +70,14 @@ export const lineChart = (data: ChartPoint[], comparison?: ChartComparison, gran
   />
 )
 
-export const personNote = (text: string, start: string, author = 'Ada') =>
+export const personNote = (text: string, start: string, fields?: MessageInitShape<typeof AnnotationSchema>) =>
   create(AnnotationSchema, {
     id: `id-${text}`,
     text,
     origin: Origin.PERSON,
-    authorDisplayName: author,
+    authorDisplayName: 'Ada',
     startTime: timestampFromDate(new Date(start)),
+    ...fields,
   })
 
 export const burstNote = (text: string, start: string) =>
@@ -83,6 +85,7 @@ export const burstNote = (text: string, start: string) =>
     id: `id-${text}`,
     text,
     origin: Origin.BURST,
+    category: Category.TRAFFIC,
     startTime: timestampFromDate(new Date(start)),
     endTime: timestampFromDate(new Date(new Date(start).getTime() + 30 * 60_000)),
     burst: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n }),

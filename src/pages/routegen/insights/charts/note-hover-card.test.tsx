@@ -41,6 +41,15 @@ describe('NoteHoverCard', () => {
     expect(card.querySelector('a, button, input, [tabindex]')).toBeNull()
   })
 
+  it("draws the note's emoji, and any in its title", async () => {
+    const [rocket, party] = [0x1f680, 0x1f389].map(codePoint => String.fromCodePoint(codePoint))
+    const card = await openCard([note(`Launch ${party}`, 1, { emoji: rocket })])
+
+    const drawn = [...card.querySelectorAll('img')].map(img => img.getAttribute('src'))
+    expect(drawn).toEqual(['/twemoji/1f680.svg', '/twemoji/1f389.svg'])
+    expect(card.textContent).not.toContain(party)
+  })
+
   it('names pug for its own', async () => {
     const card = await openCard([note('Likely automated traffic', 1, { origin: Origin.BURST, authorDisplayName: '' })])
 

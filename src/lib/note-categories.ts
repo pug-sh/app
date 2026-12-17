@@ -73,9 +73,13 @@ export const NOTE_CATEGORIES: readonly NoteCategory[] = [
   },
 ]
 
+const known = (category: Category) => NOTE_CATEGORIES.find(each => each.category === category)
+
 // Other, for a note without a category and for one newer than this build.
-const categoryOf = (category: Category) =>
-  NOTE_CATEGORIES.find(known => known.category === category) ?? NOTE_CATEGORIES[NOTE_CATEGORIES.length - 1]
+const categoryOf = (category: Category) => known(category) ?? NOTE_CATEGORIES[NOTE_CATEGORIES.length - 1]
+
+// Undefined for those two, which have no name to give.
+export const categoryLabel = (category: Category) => known(category)?.label
 
 // A robot.
 const BURST_EMOJI = '\u{1f916}'

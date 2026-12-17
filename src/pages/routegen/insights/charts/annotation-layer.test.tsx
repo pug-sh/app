@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { Category, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { rpc, size } from '@/test/annotations-rpc'
@@ -312,25 +312,18 @@ describe('the rail', () => {
     expect(await marker(/^Late, May\s3/)).toBeTruthy()
   })
 
-  it('draws the icon of the first site each note links to', async () => {
-    const fetcher = vi.fn(async (_url: string) => new Response(new Blob(['icon'], { type: 'image/png' })))
+  it("draws each note's emoji, or its category's, and asks no site for an icon", async () => {
+    const fetcher = vi.fn()
     vi.stubGlobal('fetch', fetcher)
     await renderChart(OrgRole.VIEWER, [
-      personNote('Plain', '2026-05-02T08:00:00Z'),
-      personNote('Tweet https://x.com/a/status/1, post https://www.reddit.com/r/a', '2026-05-02T09:00:00Z'),
+      personNote('Party https://x.com/a', '2026-05-02T08:00:00Z', { emoji: String.fromCodePoint(0x1f389) }),
+      personNote('v2', '2026-05-02T09:00:00Z', { category: Category.RELEASE }),
     ])
 
     const stack = await marker(/^2 notes/)
-    await waitFor(() => expect(stack.querySelector('img')?.src).toMatch(/^data:image\/png/))
-    expect(stack.querySelectorAll('svg')).toHaveLength(1)
-    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['https://favicons.pug.sh/x.com'])
-  })
-
-  it('draws a plain icon until the site answers', async () => {
-    vi.stubGlobal('fetch', () => new Promise(() => {}))
-    await renderChart(OrgRole.VIEWER, [personNote('https://x.com/a', '2026-05-02T09:00:00Z')])
-
-    expect((await marker(/^x\.com/)).querySelector('svg')).not.toBeNull()
+    const drawn = [...stack.querySelectorAll('img')].map(img => img.getAttribute('src'))
+    expect(drawn).toEqual(['/twemoji/1f680.svg', '/twemoji/1f389.svg'])
+    expect(fetcher).not.toHaveBeenCalled()
   })
 })
 
@@ -563,7 +556,10 @@ describe("a bucket's notes", () => {
   const TWO = [burstNote('Bots', '2026-05-02T10:00:00Z'), personNote('Launch', '2026-05-02T11:00:00Z')]
 
   it("show in the chart's hover box, with who wrote each", async () => {
-    const { container } = await renderChart(OrgRole.VIEWER, [...TWO, personNote('Old', '2026-05-02T12:00:00Z', '')])
+    const { container } = await renderChart(OrgRole.VIEWER, [
+      ...TWO,
+      personNote('Old', '2026-05-02T12:00:00Z', { authorDisplayName: '' }),
+    ])
     await marker(/^3 notes/)
 
     hover(container, 2)
@@ -573,6 +569,17 @@ describe("a bucket's notes", () => {
     expect(screen.getByText('usually at most 3 from this setup in a half hour')).toBeTruthy()
     expect(screen.getByText('Ada · 11:00')).toBeTruthy()
     expect(screen.getByText('Former member · 12:00')).toBeTruthy()
+  })
+
+  it('have their emoji there too', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, TWO)
+    await marker(/^2 notes/)
+
+    hover(container, 2)
+
+    const box = (await screen.findByText('Bots')).closest('.z-50') as HTMLElement
+    const drawn = [...box.querySelectorAll('img')].map(img => img.getAttribute('src'))
+    expect(drawn).toEqual(['/twemoji/1f916.svg', '/twemoji/1f4cc.svg'])
   })
 
   it.each([

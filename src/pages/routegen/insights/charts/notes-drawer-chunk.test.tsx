@@ -24,5 +24,5 @@ it("opens a note whose author's avatar fails to load", async () => {
   await vi.dynamicImportSettled()
 
   expect(note.textContent).toContain('Ada')
-  expect(note.querySelector('img')).toBeNull()
+  expect(note.querySelector('img:not([src^="/twemoji/"])')).toBeNull()
 })
