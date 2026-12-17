@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampDate, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
@@ -301,4 +302,21 @@ it.each([
     fireEvent.click(screen.getByRole('button', { name: 'Hour' }))
     expect(granularityChip()).toContain(chip)
   })
+})
+
+// Only the server's "not found" says the link is no good. A dashboard saved by the hour over a month asks twice, and
+// either request can fail.
+it.each([
+  ['first', Code.NotFound, 'Dashboard not available'],
+  ['second', Code.NotFound, 'Dashboard not available'],
+  ['first', Code.Unavailable, 'Failed to load dashboard'],
+  ['second', Code.Unavailable, 'Failed to load dashboard'],
+])('when the %s request fails with code %i, says "%s"', async (request, code, message) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  serveSaved(TimeRangePreset.LAST_30_DAYS, 30, Granularity.HOUR)
+  if (request === 'second') query.mockImplementationOnce(query.getMockImplementation()!)
+  query.mockRejectedValueOnce(new ConnectError('down', code))
+  await act(async () => mount())
+  expect(await screen.findByText(message)).toBeTruthy()
+  expect(query).toHaveBeenCalledTimes(request === 'second' ? 2 : 1)
 })

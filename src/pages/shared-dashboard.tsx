@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { useAtomValue } from 'jotai'
 import { Clock } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
@@ -67,16 +68,22 @@ const SharedDashboard = () => {
   const { data, error, loading } = useDebouncedQuery(
     queryKey,
     async signal => {
-      let resp = await sharedRPC.query(request, { signal })
-      if (!resp.dashboard) return null
-      const reportingZone = resp.reportingTimezone || 'UTC'
-      // An author can save a granularity too fine for the saved range. Only the answer shows it, with every tile
-      // refused, so ask again with one that fits.
-      const drawn = askedGranularity || resp.dashboard.defaultGranularity
-      const fitted = clampGranularity(drawn, timeRange ?? serverRange(resp.dashboard.defaultTimeRange, reportingZone))
-      if (fitted !== drawn) resp = await sharedRPC.query({ ...request, granularity: fitted }, { signal })
-      // A response stays up while the next loads, so it carries the granularity and range it was drawn at.
-      return { dashboard: resp.dashboard, timeZone: reportingZone, granularity: fitted, timeRange }
+      try {
+        let resp = await sharedRPC.query(request, { signal })
+        if (!resp.dashboard) return null
+        const reportingZone = resp.reportingTimezone || 'UTC'
+        // An author can save a granularity too fine for the saved range. Only the answer shows it, with every tile
+        // refused, so ask again with one that fits.
+        const drawn = askedGranularity || resp.dashboard.defaultGranularity
+        const fitted = clampGranularity(drawn, timeRange ?? serverRange(resp.dashboard.defaultTimeRange, reportingZone))
+        if (fitted !== drawn) resp = await sharedRPC.query({ ...request, granularity: fitted }, { signal })
+        // A response stays up while the next loads, so it carries the granularity and range it was drawn at.
+        return { dashboard: resp.dashboard, timeZone: reportingZone, granularity: fitted, timeRange }
+      } catch (err) {
+        // The server's answer to a link that is wrong or no longer shared. Any other failure may pass.
+        if (err instanceof ConnectError && err.code === Code.NotFound) return null
+        throw err
+      }
     },
     { enabled: !!shareId, debounceMs: 0 },
   )
@@ -118,7 +125,15 @@ const SharedDashboard = () => {
     )
   }
 
-  if (error || !dashboard) {
+  if (error) {
+    return (
+      <Shell>
+        <DashboardEmptyState title="Failed to load dashboard" description="Try reloading this dashboard." />
+      </Shell>
+    )
+  }
+
+  if (!dashboard) {
     return (
       <Shell>
         <DashboardEmptyState
