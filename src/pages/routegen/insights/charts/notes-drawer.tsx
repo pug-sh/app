@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import type { NoteDraft } from '@/data/annotations.atoms'
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { noteLinkHref } from '@/lib/note-link'
 import { toastRPCError } from '@/lib/rpc-error'
 import { markUp, NoteText } from './annotation-note'
 import type { ChartAnnotations } from './annotations-context'
@@ -15,7 +17,7 @@ import { fmtDay } from './helpers'
 import { NoteChip } from './note-chip'
 import { NoteSummary } from './note-summary'
 import { formatNoteWhen, formatWhen, noteAuthor, splitNote, usualBurst } from './note-text'
-import { type OpenNotes, openNotesAtom, openNotesOfAtom } from './notes-drawer-state'
+import { closeNotesAtom, type OpenNotes, openNotesAtom, openNotesOfAtom } from './notes-drawer-state'
 import { stackOrder } from './rail-layout'
 
 // The longest note the server takes, in characters.
@@ -35,9 +37,10 @@ const removal = ({ origin }: Annotation) => (origin === Origin.BURST ? 'Dismiss'
 // What a click on the rail opens, for the charts of one AnnotationsProvider: a note, a stack's notes, or a form to
 // write one. Rendered while closed too, or it would open without its transition.
 export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotations: ChartAnnotations }) {
-  const { owner, notes, timeZone, canWrite } = annotations
+  const { owner, notes, range, timeZone, canWrite } = annotations
   const store = useStore()
   const setOpen = useSetAtom(openNotesAtom)
+  const close = useSetAtom(closeNotesAtom)
   const open = useAtomValue(useMemo(() => openNotesOfAtom(owner), [owner]))
 
   // Once closed it holds on to what it showed, until it has faded out.
@@ -53,8 +56,8 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
 
   const gone = open?.mode === 'read' && found.length === 0
   useEffect(() => {
-    if (gone) setOpen(null)
-  }, [gone, setOpen])
+    if (gone) close()
+  }, [gone, close])
 
   // It closes with its charts, as on a move to another page.
   const mounted = useRef(false)
@@ -76,12 +79,12 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   }
   const leaveForm = () => {
     if (ids?.length) show({ mode: 'read', draft: undefined })
-    else setOpen(null)
+    else close()
   }
 
   const saveNew = async (written: NoteDraft) => {
     if (!open) return
-    setOpen(null)
+    close()
     try {
       await annotations.create(written)
     } catch (err) {
@@ -157,6 +160,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     return (
       <NoteView
         note={note}
+        range={range}
         timeZone={timeZone}
         error={view?.error}
         back={stack.length > 1 ? { to: `${stack.length} notes`, onClick: () => show({ note: undefined }) } : undefined}
@@ -177,7 +181,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         onOpenChange={(_open, { reason }) => {
           // Esc leaves a form for the notes it was opened on, and a press outside keeps what was typed.
           if (reason === 'escape-key' && draft && ids?.length) leaveForm()
-          else if (reason !== 'outside-press' || !typed) setOpen(null)
+          else if (reason !== 'outside-press' || !typed) close()
         }}
       >
         {view ? (
@@ -276,6 +280,7 @@ function NoteList({
 
 function NoteView({
   note,
+  range,
   timeZone,
   error,
   back,
@@ -285,6 +290,8 @@ function NoteView({
   children,
 }: {
   note: Annotation
+  // What its chart draws, for a link to it.
+  range: { from: Date; to: Date }
   timeZone: string
   error?: string
   // To the stack it was opened from.
@@ -294,6 +301,7 @@ function NoteView({
   canWrite: boolean
   children: ReactNode
 }) {
+  const { copied, copy } = useCopyToClipboard()
   const [armed, setArmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const burst = note.origin === Origin.BURST
@@ -328,13 +336,16 @@ function NoteView({
       {body ? <NoteText text={body} /> : null}
       {usual ? <p className="text-muted-foreground">{usual}</p> : null}
       <Alert>{error}</Alert>
-      {canWrite ? (
-        <div className="flex flex-wrap gap-2">
-          {burst ? null : (
-            <Button variant="outline" size="sm" onClick={onEdit}>
-              Edit
-            </Button>
-          )}
+      <div className="flex flex-wrap gap-2">
+        {canWrite && !burst ? (
+          <Button variant="outline" size="sm" onClick={onEdit}>
+            Edit
+          </Button>
+        ) : null}
+        <Button variant="outline" size="sm" onClick={() => copy(noteLinkHref(window.location.href, note.id, range))}>
+          {copied ? 'Copied' : 'Copy link'}
+        </Button>
+        {canWrite ? (
           <Button
             variant={armed ? 'destructive' : 'outline'}
             size="sm"
@@ -352,9 +363,9 @@ function NoteView({
           >
             {armed ? `${removal(note)}?` : removal(note)}
           </Button>
-          {children}
-        </div>
-      ) : null}
+        ) : null}
+        {children}
+      </div>
     </>
   )
 }

@@ -23,6 +23,7 @@ import { floorToZoneBucket } from '@/lib/timezone'
 import { NotesDrawer } from './notes-drawer'
 import { openNotesAtom } from './notes-drawer-state'
 import { RAIL_HEIGHT } from './rail-layout'
+import { useNoteLink } from './use-note-link'
 
 // What a page's time-series charts draw their notes from.
 export interface ChartAnnotations {
@@ -35,8 +36,9 @@ export interface ChartAnnotations {
   pending: Annotation[]
   // Whether the window holds more notes than a read takes. Its charts then draw none and say why.
   overflow: boolean
-  // The end of the window the notes were read over: a note at or after it goes on no bucket.
-  windowEnd: Date
+  // What the charts were given to draw. The notes are read from the start of its first bucket, and one at or after its
+  // end goes on none.
+  range: { from: Date; to: Date }
   // The project's, which its notes' times are told in.
   timeZone: string
   // Whether the person may add, change and remove notes; a viewer may only read them.
@@ -136,6 +138,7 @@ export function AnnotationsProvider({
   const fromMs =
     range && (granularity === undefined ? range.from : floorToZoneBucket(range.from, granularity, timeZone)).getTime()
   const toMs = range?.to.getTime()
+  const givenMs = range?.from.getTime()
 
   const settled = useMemo(
     () =>
@@ -177,14 +180,14 @@ export function AnnotationsProvider({
   const deleteNote = useSetAtom(deleteAnnotationAtom)
   const value = useMemo<ChartAnnotations | null>(
     () =>
-      !projectId || toMs === undefined
+      !projectId || givenMs === undefined || toMs === undefined
         ? null
         : {
             owner,
             notes,
             pending,
             overflow,
-            windowEnd: new Date(toMs),
+            range: { from: new Date(givenMs), to: new Date(toMs) },
             timeZone,
             canWrite,
             open: (ids, from) => setOpenNotes({ owner, ids, mode: 'read', from }),
@@ -215,6 +218,7 @@ export function AnnotationsProvider({
       notes,
       pending,
       overflow,
+      givenMs,
       toMs,
       timeZone,
       canWrite,
@@ -226,6 +230,8 @@ export function AnnotationsProvider({
       settled,
     ],
   )
+
+  useNoteLink(value?.owner, read)
 
   return (
     <ChartAnnotationsContext value={value}>

@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { type Timestamp, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactElement } from 'react'
@@ -11,6 +11,7 @@ import {
   type CreateRequest,
   CreateResponseSchema,
   type DeleteRequest,
+  type ListRequest,
   ListResponseSchema,
   Origin,
   type UpdateRequest,
@@ -87,10 +88,14 @@ export const burstNote = (text: string, start: string) =>
     burst: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n }),
   })
 
-// Answers as the server does: a write shows in the next read.
+// Answers as the server does: a read has its own window's notes, and a write shows in the next one.
 export const serveNotes = (notes: Annotation[]) => {
   let stored = notes
-  rpc.list.mockImplementation(async () => create(ListResponseSchema, { annotations: stored }))
+  rpc.list.mockImplementation(async ({ startTime, endTime }: ListRequest) => {
+    const at = (time?: Timestamp) => (time ? timestampMs(time) : 0)
+    const annotations = stored.filter(note => at(startTime) <= at(note.startTime) && at(note.startTime) < at(endTime))
+    return create(ListResponseSchema, { annotations })
+  })
   rpc.create.mockImplementation(async ({ text, startTime }: CreateRequest) => {
     const annotation = create(AnnotationSchema, {
       id: `id-${text}`,
@@ -118,9 +123,10 @@ export const withNotes = (charts: ReactElement, range = may(1, 4)) => (
   </AnnotationsProvider>
 )
 
-// Renders a page of charts for someone of that role, past its charts' reveal. redraw puts another in its place.
-export const renderPage = async (role: OrgRole, notes: Annotation[], page: ReactElement) => {
-  serveNotes(notes)
+// Renders a page of charts for someone of that role, past its charts' reveal. redraw puts another in its place. With no
+// notes the test answers for the server itself.
+export const renderPage = async (role: OrgRole, notes: Annotation[] | undefined, page: ReactElement) => {
+  if (notes) serveNotes(notes)
   const store = createStore()
   store.set(activeOrgAtom, create(OrgSchema, { id: 'o1', role }))
   store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone: 'UTC' }))

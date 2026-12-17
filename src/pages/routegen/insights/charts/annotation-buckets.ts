@@ -11,7 +11,7 @@ const NO_NOTES = new Map<number, Annotation[]>()
 // The starts of the buckets the chart this is called in draws, where its notes end, and the bucket a time is in. None
 // outside an AnnotationsProvider.
 export const useDrawnBuckets = (labels: DateLabelFormatters | null) => {
-  const windowEnd = use(ChartAnnotationsContext)?.windowEnd
+  const windowEnd = use(ChartAnnotationsContext)?.range.to
   const { data, xAccessor } = useChartStable()
   return useMemo(() => {
     const starts = windowEnd ? data.filter(row => !row[PAD_ROW_KEY]).map(xAccessor) : []

@@ -5,7 +5,11 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ReactNode } from 'react'
 import { Toaster, toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CreateRequestSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import {
+  CreateRequestSchema,
+  type ListResponse,
+  ListResponseSchema,
+} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import IdentityAvatar from '@/components/identity-avatar'
@@ -19,6 +23,7 @@ import {
   keepFading,
   lineChart,
   marker,
+  may,
   openComposer,
   openNotes,
   personNote,
@@ -73,7 +78,6 @@ const toasted = async (message: string) =>
 
 // Holds a write's answer back until the test gives it.
 const hold = (write: typeof rpc.create) => {
-  const answer = write.getMockImplementation()
   let land = () => {}
   let refuse = () => {}
   const held = new Promise<void>((resolve, reject) => {
@@ -82,7 +86,7 @@ const hold = (write: typeof rpc.create) => {
   })
   write.mockImplementationOnce(async (...request) => {
     await held
-    return answer?.(...request)
+    return write.getMockImplementation()?.(...request)
   })
   return { land: () => act(async () => land()), refuse: () => act(async () => refuse()) }
 }
@@ -268,24 +272,24 @@ describe('acting on a note', () => {
     await renderChart(OrgRole.VIEWER, [LAUNCH, burstNote('Bots', '2026-05-03T09:00:00Z')])
 
     await openNotes(/^Launch/)
-    expect(actions()).toEqual(['Close'])
+    expect(actions()).toEqual(['Copy link', 'Close'])
     escape()
     await closed()
 
     await openNotes(/^Bots/)
-    expect(actions()).toEqual(['Close'])
+    expect(actions()).toEqual(['Copy link', 'Close'])
   })
 
   it("a burst offers Dismiss, a person's note Delete", async () => {
     await renderChart(OrgRole.MEMBER, [LAUNCH, burstNote('Bots', '2026-05-03T09:00:00Z')])
 
     await openNotes(/^Launch/)
-    expect(actions()).toEqual(['Edit', 'Delete', 'Add note', 'Close'])
+    expect(actions()).toEqual(['Edit', 'Copy link', 'Delete', 'Add note', 'Close'])
     escape()
     await closed()
 
     await openNotes(/^Bots/)
-    expect(actions()).toEqual(['Dismiss', 'Add note', 'Close'])
+    expect(actions()).toEqual(['Copy link', 'Dismiss', 'Add note', 'Close'])
   })
 
   it.each([
@@ -796,5 +800,157 @@ describe('closing', () => {
     await closed()
 
     expect(document.activeElement).toBe(await marker(/^Ship/))
+  })
+})
+
+describe('a link to a note', () => {
+  const LINKED = { ...LAUNCH, id: 'a'.repeat(20) }
+  const GONE = 'This note was deleted or moved.'
+  const follow = () => window.history.replaceState(null, '', `/p/p1/overview?gr=2&note=${LINKED.id}`)
+  // Two charts over windows of their own, the first of which has the note's day.
+  const charts = (
+    <>
+      {withNotes(lineChart(RISING))}
+      {withNotes(lineChart(startingOn(10, 11, 12)), may(10, 13))}
+    </>
+  )
+
+  beforeEach(() => {
+    render(<Toaster />)
+    follow()
+  })
+  afterEach(() => window.history.replaceState(null, '', '/'))
+
+  it('opens its note once the notes load', async () => {
+    const read = hold(rpc.list)
+    await renderChart(OrgRole.VIEWER, [LINKED])
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    await read.land()
+
+    expect(screen.getByRole('dialog', { name: 'Launch' })).toBeTruthy()
+    // Reloading the page opens it again.
+    expect(window.location.search).toBe(`?gr=2&note=${LINKED.id}`)
+  })
+
+  it('goes from the URL as its note closes', async () => {
+    await renderChart(OrgRole.VIEWER, [LINKED])
+    await screen.findByRole('dialog', { name: 'Launch' })
+
+    escape()
+
+    await closed()
+    expect(window.location.search).toBe('?gr=2')
+  })
+
+  it('opens one drawer when two charts hold its note', async () => {
+    const both = (
+      <>
+        {withNotes(lineChart(RISING))}
+        {withNotes(lineChart(RISING), may(1, 5))}
+      </>
+    )
+    await renderPage(OrgRole.VIEWER, [LINKED], both)
+    expect(await screen.findAllByRole('dialog')).toHaveLength(1)
+
+    escape()
+
+    await closed()
+    await settle()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('says once that its note is gone, when no chart has it', async () => {
+    await renderPage(OrgRole.VIEWER, [LAUNCH], charts)
+
+    await toasted(GONE)
+    await settle()
+    expect(screen.getAllByText(GONE)).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(window.location.search).toBe('?gr=2')
+  })
+
+  it('waits for every chart before it says so', async () => {
+    const read = hold(rpc.list)
+    await renderPage(OrgRole.VIEWER, [LINKED], charts)
+    await settle()
+    expect(screen.queryByText(GONE)).toBeNull()
+
+    await read.land()
+
+    expect(screen.getByRole('dialog', { name: 'Launch' })).toBeTruthy()
+    expect(screen.queryByText(GONE)).toBeNull()
+  })
+
+  // The note may well be in it, and each of these has said why the chart shows none.
+  it.each<[string, () => Promise<ListResponse>]>([
+    ['fails to load', () => Promise.reject(new Error('unavailable'))],
+    ['holds too many notes', async () => create(ListResponseSchema, { nextPageToken: 'more' })],
+  ])("doesn't say its note is gone when a chart's window %s", async (_name, read) => {
+    rpc.list.mockImplementation(read)
+    await renderPage(OrgRole.VIEWER, undefined, charts)
+    await settle()
+
+    expect(screen.queryByText(GONE)).toBeNull()
+    // Reloading the page tries again.
+    expect(window.location.search).toBe(`?gr=2&note=${LINKED.id}`)
+  })
+
+  it("doesn't say its note is gone when the reader picks a range without it", async () => {
+    rpc.list.mockResolvedValueOnce(create(ListResponseSchema, { nextPageToken: 'more' }))
+    rpc.list.mockResolvedValueOnce(create(ListResponseSchema, { nextPageToken: 'more' }))
+    const { redraw } = await renderPage(OrgRole.VIEWER, [LINKED], withNotes(lineChart(RISING)))
+    await screen.findByText(/^Over 1,000 notes/)
+
+    await redraw(withNotes(lineChart(startingOn(10, 11, 12)), may(10, 13)))
+    await settle()
+
+    expect(screen.queryByText(/^Over 1,000 notes/)).toBeNull()
+    expect(screen.queryByText(GONE)).toBeNull()
+  })
+
+  it('leaves the drawer on what was opened while its note loaded', async () => {
+    const read = hold(rpc.list)
+    await renderPage(OrgRole.VIEWER, [LINKED, personNote('Sale', '2026-05-11T09:00:00Z')], charts)
+    await openNotes(/^Sale/)
+
+    await read.land()
+
+    expect(chipsDrawn()).toHaveLength(2)
+    expect(screen.getByRole('dialog', { name: 'Sale' })).toBeTruthy()
+  })
+
+  it('says nothing when the reader deletes its note', async () => {
+    await renderChart(OrgRole.MEMBER, [LINKED])
+    await screen.findByRole('dialog', { name: 'Launch' })
+
+    deleteNote()
+
+    await closed()
+    await settle()
+    expect(screen.queryByText(GONE)).toBeNull()
+    expect(window.location.search).toBe('?gr=2')
+  })
+
+  // The Overview's rolling window starts inside a bucket, and its notes are read from the bucket's start. A link with
+  // that start would be over a day long, and its page would draw days instead of hours.
+  it('is copied with the page, and the range its chart was given', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    window.history.replaceState(null, '', '/p/p1/overview?gr=2')
+    const range = { from: new Date(Date.UTC(2026, 4, 1, 13, 30)), to: may(1, 4).to }
+    await renderChart(OrgRole.VIEWER, [LINKED], lineChart(RISING), range)
+    await openNotes(/^Launch/)
+
+    press('Copy link')
+
+    expect(await within(drawer()).findByRole('button', { name: 'Copied' })).toBeTruthy()
+    const { pathname, searchParams } = new URL(writeText.mock.calls[0][0])
+    expect(pathname).toBe('/p/p1/overview')
+    expect(Object.fromEntries(searchParams)).toEqual({
+      gr: '2',
+      tf: String(range.from.getTime()),
+      tt: String(range.to.getTime()),
+      note: LINKED.id,
+    })
   })
 })
