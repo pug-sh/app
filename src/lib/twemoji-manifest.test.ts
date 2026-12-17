@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { TWEMOJI_ALIASES } from '../../scripts/sync-twemoji'
 import { COUNTRY_PROPERTY, knownPropertyValues } from './property-values'
 import { countryCodeToFlag, TILE_ICON_EMOJIS, twemojiPath, twemojiStem } from './twemoji'
+import { TWEMOJI_STEMS } from './twemoji-manifest'
 
 // public/ never enters the module graph, so these checks are all that stands between a stem in the manifest and an
 // <img> that 404s behind aria-hidden. bun run sync:twemoji writes both.
@@ -41,6 +42,10 @@ describe('the Twemoji manifest', () => {
       '710a493ad8aa428dbf580cf29d3ac8d611dd7b42b80f5160a0a16563f20a6722',
     )
     expect(manifest).toHaveLength(4010)
+  })
+
+  it('reaches the app whole', () => {
+    expect([...TWEMOJI_STEMS]).toEqual(manifest)
   })
 
   it('has a file for every stem, where twemojiSrc looks for it', () => {

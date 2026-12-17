@@ -1,7 +1,7 @@
 import { resolveKind } from '@/lib/event-aliases'
 import { builtinRoots } from '@/theme/builtin'
-import { type CompiledDataPalette, compileDataPalette, type SeriesColor } from '@/theme/data-palette'
-import type { Contrast, Polarity } from '@/theme/tokens'
+import { ANCHORS, type CompiledDataPalette, compileDataPalette, type SeriesColor } from '@/theme/data-palette'
+import type { Contrast, GroupName, Polarity } from '@/theme/tokens'
 
 // The lookup over whichever palette the active theme compiled. The tables themselves live in
 // theme/data-palette.ts. These are JS inline styles and SVG fills, not CSS variables, so App pushes
@@ -65,6 +65,9 @@ export const getSeriesColor = (seriesName: string, fallbackIndex = 0) =>
   seriesColorIn(palette, seriesName, fallbackIndex)
 
 export const getIndexedColor = (index: number) => indexedColorIn(palette, index)
+
+/** A palette group's own colour, for what isn't an event: the one a theme sets for the group, or Pug's. */
+export const getGroupColor = (group: GroupName) => palette.events[ANCHORS[group]].dot
 
 // The trends $others series folds every value past the breakdown limit, so it recedes in the muted ink
 // the top-K list gives its $others row instead of taking a palette slot.
