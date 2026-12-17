@@ -62,6 +62,11 @@ const beyondDrawing = (svg: string) => {
 }
 
 describe('the Twemoji manifest', () => {
+  // No release so far has had fewer pictures than the one before, so a shorter list has lost some on the way.
+  it('never gets shorter', () => {
+    expect(manifest.length).toBeGreaterThanOrEqual(4010)
+  })
+
   it('has a file for every stem, where twemojiSrc looks for it', () => {
     expect(manifest.filter(stem => !existsSync(join(twemojiDir, twemojiPath(stem))))).toEqual([])
   })
