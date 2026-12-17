@@ -273,6 +273,20 @@ describe('reading', () => {
     expect(document.activeElement).toBe(second)
   })
 
+  // Each of these goes once it is pressed, and the focus with it. Chrome says so, and Firefox and happy-dom don't.
+  it('keeps the keyboard in it as it shows something else', async () => {
+    await renderChart(OrgRole.MEMBER, STACK)
+    await openNotes(/^3 notes/)
+
+    for (const name of [/Ship/, /^Back/, /Fix/, 'Edit', 'Cancel']) {
+      const button = within(drawer()).getByRole('button', { name })
+      button.focus()
+      fireEvent.click(button)
+      expect(button.isConnected).toBe(false)
+      expect(document.activeElement).toBe(name === 'Edit' ? box() : drawer())
+    }
+  })
+
   it('a phone gets a bottom sheet', async () => {
     vi.stubGlobal('innerWidth', 400)
     await renderChart(OrgRole.VIEWER, [LAUNCH])

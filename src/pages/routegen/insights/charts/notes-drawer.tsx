@@ -86,6 +86,11 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   }, [owner, setOpen])
 
   const popup = useRef<HTMLDivElement>(null)
+  // What was pressed can go with what it did, and the keyboard's focus with it. Base UI gives that to the drawer, but
+  // only where the browser says that it left: Chrome does, and Firefox doesn't.
+  useEffect(() => {
+    if (open && document.activeElement === document.body) popup.current?.focus()
+  })
   const isMobile = useIsMobile()
   const returnFocus = useReturnFocus(open?.from)
 

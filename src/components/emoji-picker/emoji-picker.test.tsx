@@ -110,8 +110,12 @@ it('moves through the list with the arrow keys in a drawer', async () => {
   await waitFor(() => expect(document.activeElement).toBe(button()))
   const search = await open()
 
-  fireEvent.keyDown(search, { key: 'ArrowDown' })
-  await waitFor(async () => expect((await inGrid('Grinning face')).dataset.active).toBe(''))
+  // The first arrow of any kind goes to the first emoji, and more of this one stay there. An emoji misses a key pressed
+  // between its drawing and its effects.
+  await waitFor(async () => {
+    fireEvent.keyDown(search, { key: 'ArrowUp' })
+    expect((await inGrid('Grinning face')).dataset.active).toBe('')
+  })
   fireEvent.keyDown(search, { key: 'ArrowRight' })
   const next = 'Grinning face with big eyes'
   await waitFor(async () => expect((await inGrid(next)).dataset.active).toBe(''))
