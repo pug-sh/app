@@ -134,6 +134,8 @@ export default defineConfig({
           // Dynamically imported by checkout.ts alone; in vendor-misc every visitor pays for it
           // on first paint.
           if (id.includes('/dodopayments-checkout/')) return 'vendor-checkout'
+          // Left to the chunks that import them: the emoji picker loads both when it first opens.
+          if (id.includes('/frimousse/') || id.includes('/emojibase-data/')) return
           // Own chunk so ~120KB of artwork caches separately.
           if (id.includes('/@dicebear/')) return 'vendor-avatars'
           if (id.includes('/lucide-react/')) return 'vendor-icons'

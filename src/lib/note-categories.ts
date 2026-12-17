@@ -81,6 +81,8 @@ const categoryOf = (category: Category) => known(category) ?? NOTE_CATEGORIES[NO
 // Undefined for those two, which have no name to give.
 export const categoryLabel = (category: Category) => known(category)?.label
 
+export const suggestedEmoji = (category: Category) => categoryOf(category).emoji
+
 // A robot.
 const BURST_EMOJI = '\u{1f916}'
 
