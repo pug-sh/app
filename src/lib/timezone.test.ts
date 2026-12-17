@@ -3,7 +3,7 @@ import { createValidator } from '@bufbuild/protovalidate'
 import { describe, expect, it, vi } from 'vitest'
 import { CreateRequestSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { browserTimezone, nextZoneBucket } from './timezone'
+import { browserTimezone, civilToInstant, floorToZoneBucket, nextZoneBucket } from './timezone'
 
 describe('browserTimezone', () => {
   // V8 reports '+00:00' under TZ=GMT, and no zone at all under TZ=UTC0.
@@ -25,6 +25,28 @@ describe('browserTimezone', () => {
   })
 })
 
+describe('a time the clocks skip', () => {
+  // These days start at 01:00, and so do ClickHouse's buckets for them.
+  it.each([
+    ['America/Santiago', '2026-09-05T16:00:00Z', '2026-09-06T04:00:00Z'],
+    ['America/Havana', '2026-03-07T17:00:00Z', '2026-03-08T05:00:00Z'],
+    ['Africa/Cairo', '2026-04-23T10:00:00Z', '2026-04-23T22:00:00Z'],
+  ])('starts a day without a midnight in %s at its first hour', (zone, dayBefore, start) => {
+    const next = new Date(start)
+    const noon = new Date(next.getTime() + 11 * 60 * 60_000)
+
+    expect(nextZoneBucket(new Date(dayBefore), Granularity.DAY, zone)).toEqual(next)
+    expect(floorToZoneBucket(noon, Granularity.DAY, zone)).toEqual(next)
+  })
+
+  it('lands as long after the change as it was to be after midnight', () => {
+    const skipped = { year: 2026, month: 3, day: 8, hour: 2, minute: 30, second: 0, ms: 0 }
+    // 03:30 in New York and in Los Angeles.
+    expect(civilToInstant(skipped, 'America/New_York')).toEqual(new Date('2026-03-08T07:30:00Z'))
+    expect(civilToInstant(skipped, 'America/Los_Angeles')).toEqual(new Date('2026-03-08T10:30:00Z'))
+  })
+})
+
 describe('nextZoneBucket', () => {
   const utc = (y: number, mo: number, d: number, h = 0) => new Date(Date.UTC(y, mo, d, h))
 
@@ -32,7 +54,7 @@ describe('nextZoneBucket', () => {
     expect(nextZoneBucket(utc(2026, 6, 20, 9), Granularity.HOUR, 'UTC')).toEqual(utc(2026, 6, 20, 10))
   })
 
-  // NY springs forward 2026-03-08, so that day is 23h: Mar 8 00:00 EST (05:00 UTC) → Mar 9 00:00
+  // NY springs forward 2026-03-08, so that day is 23h: Mar 8 00:00 EST (05:00 UTC) to Mar 9 00:00
   // EDT (04:00 UTC). A fixed +24h step would land an hour into the next day.
   it('steps a DST spring-forward day by 23 hours, not 24', () => {
     expect(nextZoneBucket(utc(2026, 2, 8, 5), Granularity.DAY, 'America/New_York')).toEqual(utc(2026, 2, 9, 4))

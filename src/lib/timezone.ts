@@ -20,7 +20,7 @@ export const browserTimezone = () => {
 export const isUtcZone = (zone: string | undefined) => !zone || zone === 'UTC' || zone === 'Etc/UTC'
 
 // Full IANA list for the settings picker. Empty array on engines without
-// Intl.supportedValuesOf → caller degrades to a free-text input.
+// Intl.supportedValuesOf, where the caller falls back to a free-text input.
 export const supportedTimezones = () => {
   try {
     return Intl.supportedValuesOf('timeZone')
@@ -93,8 +93,11 @@ export const zonedCivil = (instant: Date, timeZone: string): ZonedCivil => {
 // Refines the offset once so it stays correct across a DST boundary.
 export const civilToInstant = (c: ZonedCivil, timeZone: string) => {
   const guess = Date.UTC(c.year, c.month - 1, c.day, c.hour, c.minute, c.second, c.ms)
-  const refined = guess - zoneOffsetMs(timeZone, new Date(guess - zoneOffsetMs(timeZone, new Date(guess))))
-  return new Date(refined)
+  const refined = zoneOffsetMs(timeZone, new Date(guess - zoneOffsetMs(timeZone, new Date(guess))))
+  // A time the clocks skip has neither offset around it. The one from before the change, the smaller, lands it after:
+  // a day without a midnight then starts at its first hour, as ClickHouse has it.
+  const landed = zoneOffsetMs(timeZone, new Date(guess - refined))
+  return new Date(guess - Math.min(refined, landed))
 }
 
 const wallToInstant = (timeZone: string, y: number, mo: number, d: number, h: number) =>
