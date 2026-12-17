@@ -22,9 +22,11 @@ import {
   NAMES,
   openNotes,
   personNote,
+  plotBox,
   plotOf,
   pointerAt,
   RISING,
+  rangeNote,
   renderChart,
   renderPage,
   settle,
@@ -88,11 +90,6 @@ const pointAway = (chip: HTMLElement, container: HTMLElement) => {
   fireEvent.pointerLeave(rail())
 }
 const plotHeight = (container: HTMLElement) => Number(plotOf(container).querySelector('rect')?.getAttribute('height'))
-// Where the plot starts in the chart, and how wide it is.
-const plotBox = (container: HTMLElement) => ({
-  left: Number.parseFloat(plotOf(container).getAttribute('transform')?.slice('translate('.length) ?? ''),
-  width: Number(plotOf(container).querySelector('rect')?.getAttribute('width')),
-})
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -324,6 +321,332 @@ describe('the rail', () => {
     const drawn = [...stack.querySelectorAll('img')].map(img => img.getAttribute('src'))
     expect(drawn).toEqual(['/twemoji/1f680.svg', '/twemoji/1f389.svg'])
     expect(fetcher).not.toHaveBeenCalled()
+  })
+})
+
+const barOf = (text: string) => document.querySelector<HTMLElement>(`[data-note-bar="id-${text}"]`) as HTMLElement
+const barsDrawn = () => document.querySelectorAll('[data-note-bar]')
+const bandOf = (text: string) => document.querySelector(`[data-note-band="id-${text}"]`)
+const px = (length: string) => Number.parseFloat(length)
+
+describe('a range in the rail', () => {
+  // A day and a quarter from the middle of the first day.
+  const SALE = rangeNote('Sale', '2026-05-01T12:00:00Z', '2026-05-02T18:00:00Z')
+
+  it('has its chip at its start, and a bar under it to its end', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, [SALE])
+    const chip = await marker(/^Sale/)
+
+    const { left, width } = plotBox(container)
+    expect(centerOf(chip).x).toBeCloseTo(left + width * 0.25, 1)
+    const bar = barOf('Sale')
+    expect(cornerOf(bar)).toEqual({ x: expect.closeTo(left + width * 0.25, 1), y: 360 })
+    expect(px(bar.style.width)).toBeCloseTo(width * 0.625, 1)
+    expect(plotHeight(container)).toBe(328)
+  })
+
+  it('has its bar under whole bars on a bar chart, and its chip under the first', async () => {
+    const { container } = await renderChart(
+      OrgRole.VIEWER,
+      [rangeNote('Sale', '2026-05-02T20:00:00Z', '2026-05-03T21:00:00Z')],
+      barChart(RISING, false),
+    )
+    const chip = await marker(/^Sale/)
+
+    const { left, width } = plotBox(container)
+    expect(centerOf(chip).x).toBeCloseTo(left + width / 2, 1)
+    expect(cornerOf(barOf('Sale')).x).toBeCloseTo(left + width / 3, 1)
+    expect(px(barOf('Sale').style.width)).toBeCloseTo((width * 2) / 3, 1)
+  })
+
+  it('is named by when it runs, not by the bucket it starts in', async () => {
+    await renderChart(OrgRole.VIEWER, [SALE])
+
+    expect(await marker(/^Sale, May 1, (2026, )?12:00 to May 2, (2026, )?18:00 UTC, 1 day 6 hours$/)).toBeTruthy()
+  })
+
+  it('is one stop for the keyboard', async () => {
+    await renderChart(OrgRole.VIEWER, [SALE])
+    await marker(/^Sale/)
+
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(barOf('Sale').tabIndex).toBe(-1)
+  })
+
+  describe('from before the window, or past it', () => {
+    const tabs = () => ['started', 'continues'].map(tab => screen.queryByText(new RegExp(`^${tab}`))?.textContent)
+
+    it("says when it started, from the plot's left edge", async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, [
+        rangeNote('Sale', '2026-04-20T09:00:00Z', '2026-05-02T00:00:00Z'),
+      ])
+      const chip = await marker(/^Sale, Apr 20/)
+
+      const { left, width } = plotBox(container)
+      expect(centerOf(chip).x).toBe(left)
+      expect(cornerOf(barOf('Sale')).x).toBe(left)
+      expect(px(barOf('Sale').style.width)).toBeCloseTo(width / 2, 1)
+      const [started, continues] = tabs()
+      expect(started).toMatch(/^started Apr 20(, 2026)?$/)
+      expect(continues).toBeUndefined()
+    })
+
+    it("says that it continues, at the plot's right edge", async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, [
+        rangeNote('Sale', '2026-05-02T00:00:00Z', '2026-05-09T00:00:00Z'),
+      ])
+      await marker(/^Sale/)
+
+      const { left, width } = plotBox(container)
+      expect(cornerOf(barOf('Sale')).x + px(barOf('Sale').style.width)).toBeCloseTo(left + width, 1)
+      expect(tabs()).toEqual([undefined, 'continues'])
+    })
+
+    // On a line chart the last day starts at the plot's right edge.
+    it('has the narrowest bar, inside the plot, when it starts on the last day', async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, [
+        rangeNote('Sale', '2026-05-03T06:00:00Z', '2026-05-09T00:00:00Z'),
+      ])
+      await marker(/^Sale/)
+
+      const { left, width } = plotBox(container)
+      expect(barOf('Sale').style.width).toBe('4px')
+      expect(cornerOf(barOf('Sale')).x).toBeCloseTo(left + width - 4, 1)
+    })
+
+    it('says so of an ongoing one, in a window that is over', async () => {
+      await renderChart(OrgRole.VIEWER, [personNote('Sale', '2026-05-02T00:00:00Z', { ongoing: true })])
+      await marker(/^Sale/)
+
+      expect(tabs()).toEqual([undefined, 'continues'])
+    })
+
+    it('says neither of a range that starts and ends as the window does', async () => {
+      await renderChart(OrgRole.VIEWER, [
+        rangeNote('First', '2026-05-01T00:00:00Z', '2026-05-02T12:00:00Z'),
+        rangeNote('Last', '2026-05-02T12:00:00Z', '2026-05-04T00:00:00Z'),
+      ])
+      await marker(/^Last/)
+
+      expect(barsDrawn()).toHaveLength(2)
+      expect(tabs()).toEqual([undefined, undefined])
+    })
+
+    // The word would run into the next chip, whose card says the same.
+    it('says neither where a chip is in the way', async () => {
+      await renderChart(OrgRole.VIEWER, [
+        rangeNote('Sale', '2026-04-20T09:00:00Z', '2026-05-02T00:00:00Z'),
+        personNote('Launch', '2026-05-01T03:00:00Z'),
+        rangeNote('Trial', '2026-05-02T00:00:00Z', '2026-05-09T00:00:00Z'),
+        personNote('Fix', '2026-05-03T00:00:00Z'),
+      ])
+      await marker(/^Launch/)
+
+      expect(tabs()).toEqual([undefined, undefined])
+    })
+
+    // It would be one note's day beside all of theirs.
+    it('leaves the day out of a stack', async () => {
+      await renderChart(OrgRole.VIEWER, [
+        rangeNote('Sale', '2026-04-20T09:00:00Z', '2026-05-02T00:00:00Z'),
+        rangeNote('Trial', '2026-04-25T09:00:00Z', '2026-05-02T12:00:00Z'),
+      ])
+      await marker(/^2 notes/)
+
+      expect(tabs()).toEqual([undefined, undefined])
+    })
+  })
+
+  describe('that overlaps another', () => {
+    // Two days each, from every six hours.
+    const overlapping = (count: number) =>
+      Array.from({ length: count }, (_, i) => {
+        const hour = `${6 * i}`.padStart(2, '0')
+        return rangeNote(`Range ${i + 1}`, `2026-05-01T${hour}:00:00Z`, `2026-05-03T${hour}:00:00Z`)
+      })
+
+    it('gets a lane of its own, 6 px under the last', async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, overlapping(3))
+      await marker(/^Range 1/)
+
+      expect(['Range 1', 'Range 2', 'Range 3'].map(text => cornerOf(barOf(text)).y - plotHeight(container))).toEqual([
+        32, 38, 44,
+      ])
+      expect(plotHeight(container)).toBe(316)
+      expect(screen.queryByText('+1')).toBeNull()
+    })
+
+    it('is counted on a fourth lane once three are taken', async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, overlapping(4))
+      await marker(/^Range 1/)
+
+      // 46 px of rail.
+      expect(plotHeight(container)).toBe(310)
+      expect(cornerOf(barOf('Range 4')).y).toBe(8 + 310 + 24 + 18)
+      expect(screen.getByText('+1')).toBeTruthy()
+      // That lane is no one range's, so it is in no category's color.
+      expect(['Range 3', 'Range 4'].map(text => barOf(text).style.backgroundColor !== '')).toEqual([true, false])
+    })
+
+    // Four lanes, the last of which two ranges share.
+    it('takes the strip no further', async () => {
+      const others = overlapping(4)
+      const { container } = await renderChart(OrgRole.VIEWER, [
+        ...others,
+        rangeNote('Range 5', '2026-05-01T20:00:00Z', '2026-05-03T20:00:00Z'),
+      ])
+      await marker(/^Range 1/)
+
+      expect(plotHeight(container)).toBe(310)
+      expect(cornerOf(barOf('Range 5'))).toMatchObject({ y: 360 })
+      expect(screen.getByText('+2')).toBeTruthy()
+    })
+  })
+
+  describe('pointed at on its bar', () => {
+    const TRIAL = rangeNote('Trial', '2026-05-02T00:00:00Z', '2026-05-03T12:00:00Z')
+
+    it('shows its card and its band, and dims the other bars', async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, [SALE, TRIAL])
+      await marker(/^Trial/)
+      expect([bandOf('Sale'), bandOf('Trial')]).toEqual([null, null])
+
+      fireEvent.mouseEnter(barOf('Trial'))
+
+      await waitFor(() => expect(openCard()?.textContent).toContain('Trial'))
+      expect(bandOf('Sale')).toBeNull()
+      expect(bandOf('Trial')).not.toBeNull()
+      expect(['Sale', 'Trial'].map(text => Number(barOf(text).style.opacity || 1) < 1)).toEqual([true, false])
+      // It is the chip's line, at a moment of its own.
+      expect(hairline(container)).toBeNull()
+
+      fireEvent.mouseLeave(barOf('Trial'), { relatedTarget: plotOf(container) })
+      await waitFor(() => expect(bandOf('Trial')).toBeNull())
+    })
+
+    it('opens with a click, whose chip has the focus once it closes', async () => {
+      await renderChart(OrgRole.VIEWER, [SALE, TRIAL])
+      const chip = await marker(/^Trial/)
+
+      fireEvent.pointerDown(barOf('Trial'), { pointerType: 'mouse' })
+      clickWith(barOf('Trial'), 'mouse')
+
+      const drawer = await screen.findByRole('dialog')
+      expect(within(drawer).getByText('Trial')).toBeTruthy()
+      expect(within(drawer).queryByText('Sale')).toBeNull()
+      fireEvent.keyDown(drawer, { key: 'Escape' })
+      await waitFor(() => expect(document.activeElement).toBe(chip))
+    })
+
+    it('opens alone when its chip is one of a stack', async () => {
+      await renderChart(OrgRole.VIEWER, [SALE, personNote('Launch', '2026-05-01T12:10:00Z')])
+      const stack = await marker(/^2 notes/)
+
+      fireEvent.pointerDown(barOf('Sale'), { pointerType: 'mouse' })
+      clickWith(barOf('Sale'), 'mouse')
+
+      const drawer = await screen.findByRole('dialog')
+      expect(within(drawer).getByText('Sale')).toBeTruthy()
+      expect(within(drawer).queryByText('Launch')).toBeNull()
+      fireEvent.keyDown(drawer, { key: 'Escape' })
+      await waitFor(() => expect(document.activeElement).toBe(stack))
+    })
+  })
+
+  describe('over the whole window', () => {
+    const WINTER = rangeNote('**Winter** sale', '2026-04-20T09:00:00Z', '2026-05-20T00:00:00Z')
+
+    it('is a pill over the plot, in place of a chip and a band', async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, [WINTER])
+
+      const pill = await marker(/^Winter sale: all of this window$/)
+      expect(pill.textContent).toBe('Winter sale: all of this window')
+      expect(pill.querySelector('img')?.getAttribute('src')).toBe('/twemoji/1f4cc.svg')
+      expect(cornerOf(pill)).toEqual({ x: plotBox(container).left, y: 0 })
+      // It has 20 px of its own over the plot.
+      expect(plotHeight(container)).toBe(308)
+      expect([chipsDrawn(), [...barsDrawn()], bandOf('**Winter** sale')]).toEqual([[], [], null])
+    })
+
+    it('opens its note', async () => {
+      await renderChart(OrgRole.VIEWER, [WINTER])
+      const pill = await marker(/^Winter sale: all of this window$/)
+
+      fireEvent.click(pill)
+
+      const drawer = await screen.findByRole('dialog')
+      expect(within(drawer).getByText(/^Apr 20/)).toBeTruthy()
+      fireEvent.keyDown(drawer, { key: 'Escape' })
+      await waitFor(() => expect(document.activeElement).toBe(pill))
+    })
+
+    // React takes the pill for a part of the plot, so the chart hears of nothing leaving it.
+    it('ends the hover of the plot when the pointer goes on to it', async () => {
+      const { container } = await renderChart(OrgRole.VIEWER, [WINTER])
+      const pill = await marker(/^Winter sale/)
+      hover(container, 2)
+      await waitFor(() => expect(hasCrosshair(container)).toBe(true))
+
+      fireEvent.mouseLeave(plotOf(container), { relatedTarget: pill })
+      fireEvent.pointerEnter(pill)
+
+      await waitFor(() => expect(hasCrosshair(container)).toBe(false))
+    })
+
+    it('shares one pill with the others', async () => {
+      await renderChart(OrgRole.VIEWER, [WINTER, rangeNote('Beta', '2026-05-01T00:00:00Z', '2026-05-04T00:00:00Z')])
+
+      fireEvent.click(await marker(/^2 notes: all of this window$/))
+
+      const drawer = within(await screen.findByRole('dialog'))
+      expect(drawer.getByRole('button', { name: /Winter sale/ })).toBeTruthy()
+      expect(drawer.getByRole('button', { name: /Beta/ })).toBeTruthy()
+    })
+  })
+
+  describe('shorter than a bucket', () => {
+    const bracket = (chip: HTMLElement) => chip.querySelector('[data-note-bracket]')
+
+    it('is a chip with a bracket under it', async () => {
+      await renderChart(OrgRole.VIEWER, [
+        rangeNote('Outage', '2026-05-01T09:00:00Z', '2026-05-01T12:00:00Z'),
+        personNote('Launch', '2026-05-02T09:00:00Z'),
+        rangeNote('Sale', '2026-05-02T18:00:00Z', '2026-05-03T18:00:00Z'),
+      ])
+
+      expect(bracket(await marker(/^Outage, May 1, (2026, )?09:00 to 12:00 UTC, 3 hours$/))).not.toBeNull()
+      expect(bracket(await marker(/^Launch/))).toBeNull()
+      expect(bracket(await marker(/^Sale/))).toBeNull()
+      expect(barsDrawn()).toHaveLength(1)
+    })
+
+    it('has none in a stack', async () => {
+      await renderChart(OrgRole.VIEWER, [
+        rangeNote('Outage', '2026-05-02T09:00:00Z', '2026-05-02T12:00:00Z'),
+        personNote('Fix', '2026-05-02T09:30:00Z'),
+      ])
+
+      expect(bracket(await marker(/^2 notes/))).toBeNull()
+    })
+  })
+
+  // Its chip is in the place of the first bucket's "+".
+  it('from before the window leaves the keyboard a way to add a note on its first day', async () => {
+    await renderChart(OrgRole.MEMBER, [rangeNote('Sale', '2026-04-20T09:00:00Z', '2026-05-02T00:00:00Z')])
+    const add = await marker(/^Add a note, May\s3/)
+    const reached = [add]
+    add.focus()
+    for (let i = 0; i < 3; i++) {
+      fireEvent.keyDown(document.activeElement as Element, { key: 'ArrowLeft' })
+      reached.push(document.activeElement as HTMLElement)
+    }
+
+    expect(reached.map(button => button.getAttribute('aria-label')?.slice(0, 17))).toEqual([
+      expect.stringMatching(/^Add a note, May\s3/),
+      expect.stringMatching(/^Add a note, May\s2/),
+      expect.stringMatching(/^Add a note, May\s1/),
+      expect.stringMatching(/^Sale, Apr 20/),
+    ])
   })
 })
 

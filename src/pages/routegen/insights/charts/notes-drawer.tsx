@@ -222,21 +222,21 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   )
 })
 
-// Finds what was pressed to open the drawer, or the rail's button nearest its place once it is gone, as a deleted note's
-// chip is.
+// Finds what was pressed to open the drawer, or its chart's note button nearest its place once it is gone, as a deleted
+// note's chip is.
 const useReturnFocus = (from: HTMLElement | undefined) => {
-  const pressed = useRef<{ button: HTMLElement; rail: Element | null; left: number }>(undefined)
+  const pressed = useRef<{ button: HTMLElement; notes: Element | null; left: number }>(undefined)
   useEffect(() => {
     if (from?.isConnected) {
-      pressed.current = { button: from, rail: from.closest('[role="toolbar"]'), left: from.offsetLeft }
+      pressed.current = { button: from, notes: from.closest('[data-chart-notes]'), left: from.offsetLeft }
     }
   }, [from])
   return () => {
     if (!pressed.current) return false
-    const { button, rail, left } = pressed.current
+    const { button, notes, left } = pressed.current
     if (button.isConnected) return button
     const distance = (other: HTMLElement) => Math.abs(other.offsetLeft - left)
-    const others = [...(rail?.querySelectorAll('button') ?? [])]
+    const others = [...(notes?.querySelectorAll('button') ?? [])]
     return others.sort((a, b) => distance(a) - distance(b)).at(0) ?? false
   }
 }

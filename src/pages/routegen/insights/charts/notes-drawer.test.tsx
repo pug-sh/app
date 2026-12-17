@@ -30,6 +30,7 @@ import {
   openNotes,
   personNote,
   RISING,
+  rangeNote,
   renderChart,
   renderPage,
   settle,
@@ -1101,6 +1102,19 @@ describe('closing', () => {
     await closed()
 
     expect(document.activeElement).toBe(await marker(/^Ship/))
+  })
+
+  it('puts the focus in the rail when the last note over the whole window is gone', async () => {
+    await renderChart(OrgRole.MEMBER, [
+      rangeNote('Winter', '2026-04-20T09:00:00Z', '2026-05-20T00:00:00Z'),
+      personNote('Sale', '2026-05-01T12:00:00Z'),
+      personNote('Ship', '2026-05-03T00:00:00Z'),
+    ])
+    await openNotes(/^Winter/)
+    deleteNote()
+    await closed()
+
+    expect(document.activeElement).toBe(await marker(/^Sale/))
   })
 })
 

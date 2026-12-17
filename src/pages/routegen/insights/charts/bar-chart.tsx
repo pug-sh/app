@@ -6,8 +6,9 @@ import { SeriesBar } from '@/components/charts/series-bar'
 import type { SeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
-import { useNotesRail } from './annotations-context'
+import { ChartNotesProvider, useChartNotes } from './chart-notes'
 import { edgeBucketHover, PAD_ROW_KEY, useChartMargin, useVendoredChartPrep } from './common'
 import { ChartTooltip, DateLabelProvider, PILL_SCALING, XAxis } from './date-labels'
 import type { ChartPoint } from './types'
@@ -58,8 +59,8 @@ export const BarChart = memo(function BarChart({
     timeZone,
   )
   const formatValue = yTickFormatter ?? compactNumber
-  const rail = useNotesRail()
-  const margin = useChartMargin(chartData, seriesNames.length, formatValue, { stacked, rail })
+  const notes = useChartNotes(chartData, dateLabelFormatters, true)
+  const margin = useChartMargin(chartData, seriesNames.length, formatValue, { stacked, ...notes.room })
 
   // The chart is a time-series one: its x-scale runs from the first bucket to the last
   // across the full plot width, so those two land on the plot edges, and SeriesBar
@@ -90,24 +91,28 @@ export const BarChart = memo(function BarChart({
   // aspectRatio="auto" so height comes from className, matching the other charts.
   return (
     <DateLabelProvider value={dateLabelFormatters}>
-      <ComposedChart
-        aspectRatio="auto"
-        barGap={stacked ? 0 : 6}
-        className={cn(PILL_SCALING, className)}
-        data={paddedData}
-        margin={margin}
-        stacked={stacked}
-      >
-        <Grid />
-        <XAxis />
-        <YAxis formatValue={formatValue} />
-        {seriesNames.map((_, si) => (
-          <SeriesBar key={si} dataKey={`series${si}`} fill={seriesColors[si]?.line} radius={stacked ? 0 : 3} />
-        ))}
-        <SnapPaddingHover />
-        <AnnotationLayer />
-        <ChartTooltip rows={tooltipRows} showCrosshair={false} />
-      </ComposedChart>
+      <ChartNotesProvider value={notes}>
+        <ComposedChart
+          aspectRatio="auto"
+          barGap={stacked ? 0 : 6}
+          className={cn(PILL_SCALING, className)}
+          data={paddedData}
+          margin={margin}
+          stacked={stacked}
+        >
+          <Grid />
+          <XAxis />
+          <YAxis formatValue={formatValue} />
+          {/* Behind what comes after it. */}
+          <AnnotationBands />
+          {seriesNames.map((_, si) => (
+            <SeriesBar key={si} dataKey={`series${si}`} fill={seriesColors[si]?.line} radius={stacked ? 0 : 3} />
+          ))}
+          <SnapPaddingHover />
+          <AnnotationLayer />
+          <ChartTooltip rows={tooltipRows} showCrosshair={false} />
+        </ComposedChart>
+      </ChartNotesProvider>
     </DateLabelProvider>
   )
 })

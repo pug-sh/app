@@ -1,38 +1,6 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
-import { use, useMemo } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { useChartStable } from '@/components/charts/chart-context'
-import { ChartAnnotationsContext } from './annotations-context'
-import { PAD_ROW_KEY } from './common'
-import type { DateLabelFormatters } from './date-labels'
-
-const NO_NOTES = new Map<number, Annotation[]>()
-
-// The starts of the buckets the chart this is called in draws, where its notes end, and the bucket a time is in. None
-// outside an AnnotationsProvider.
-export const useDrawnBuckets = (labels: DateLabelFormatters | null) => {
-  const windowEnd = use(ChartAnnotationsContext)?.range.to
-  const { data, xAccessor } = useChartStable()
-  return useMemo(() => {
-    const starts = windowEnd ? data.filter(row => !row[PAD_ROW_KEY]).map(xAccessor) : []
-    const last = starts.at(-1)
-    // A page keeps its last result on screen while the next one loads, so for a moment the notes can be another
-    // window's, and one past the last bucket would land on it.
-    const next = last && labels?.bucketEnd(last)
-    return {
-      starts,
-      end: next && windowEnd && next < windowEnd ? next : windowEnd,
-      bucketAt: (time: Date) => starts[lastStartAtOrBefore(starts, time.getTime())],
-    }
-  }, [windowEnd, data, xAccessor, labels])
-}
-
-// The notes on each bucket of the chart this is called in, keyed by the bucket's start.
-export const useBucketNotes = (labels: DateLabelFormatters | null) => {
-  const notes = use(ChartAnnotationsContext)?.notes
-  const { starts, end } = useDrawnBuckets(labels)
-  return useMemo(() => (notes && end ? bucketNotes(starts, end, notes) : NO_NOTES), [notes, starts, end])
-}
+import { assignLanes, noteShape, noteSpan } from './note-ranges'
 
 // A note goes to the last bucket starting at or before its start_time, when that time is before
 // end. A note earlier than the first bucket, or at or after end, goes nowhere. The keys are the buckets'
@@ -56,8 +24,101 @@ export function bucketNotes(bucketStarts: Date[], end: Date, notes: Annotation[]
   return buckets
 }
 
+export interface Bucket {
+  start: Date
+  end: Date
+}
+
+// Where a note's chip goes: at its start, or at the first bucket's for a range from before that. brief is one shorter
+// than a bucket, which has no bar.
+export interface PlacedChip {
+  note: Annotation
+  at: Date
+  brief: boolean
+  startedBefore: boolean
+}
+
+// What a range covers of the buckets, for its bar in the rail and its band in the plot. crosses is whether another one
+// covers some of the same.
+export interface RangeBar {
+  note: Annotation
+  start: Date
+  end: Date
+  lane: number
+  crosses: boolean
+  startedBefore: boolean
+  continues: boolean
+}
+
+// whole are the ranges that cover all of it, which have neither a chip nor a bar.
+export interface PlacedNotes {
+  chips: PlacedChip[]
+  bars: RangeBar[]
+  whole: Annotation[]
+  lanes: number
+}
+
+// Where each note goes on a chart of these buckets, oldest first, whose window ends at windowEnd. With wholeBuckets a
+// range covers all of each bucket it is on in, as a chart of bars draws it.
+export function placeNotes(
+  notes: Annotation[],
+  buckets: Bucket[],
+  windowEnd: Date,
+  { now, wholeBuckets }: { now: Date; wholeBuckets: boolean },
+): PlacedNotes {
+  const placed: PlacedNotes = { chips: [], bars: [], whole: [], lanes: 0 }
+  const last = buckets.at(-1)
+  // A page keeps its last result on screen while the next one loads, so for a moment the window can be another's.
+  if (!last || windowEnd <= buckets[0].start) return placed
+  const from = buckets[0].start.getTime()
+  const to = Math.min(last.end.getTime(), windowEnd.getTime())
+  const starts = buckets.map(({ start }) => start)
+  const bucketAt = (ms: number) => buckets[lastStartAtOrBefore(starts, ms)]
+
+  const bars: Omit<RangeBar, 'lane' | 'crosses'>[] = []
+  for (const note of notes) {
+    if (!note.startTime) continue
+    const span = noteSpan(note, now)
+    const start = span.start.getTime()
+    const end = span.end.getTime()
+    const lastOn = Math.max(start, span.inclusive ? end : end - 1)
+    if (start >= to || lastOn < from) continue
+
+    const shape = noteShape(note)
+    const startedBefore = start < from
+    const at = new Date(Math.max(start, from))
+    if (start <= from && end >= to) {
+      placed.whole.push(note)
+      continue
+    }
+    const bucket = bucketAt(at.getTime())
+    const brief = shape !== 'point' && end - start < bucket.end.getTime() - bucket.start.getTime()
+    placed.chips.push({ note, at, brief, startedBefore })
+    if (shape === 'point' || brief) continue
+
+    bars.push({
+      note,
+      start: wholeBuckets ? bucket.start : at,
+      end: wholeBuckets ? bucketAt(Math.min(lastOn, to - 1)).end : new Date(Math.min(end, to)),
+      startedBefore,
+      // A closed window ends a millisecond before the day it runs to. A live one ended when its page was opened, which
+      // an ongoing note has gone on past ever since.
+      continues: shape === 'ongoing' ? now >= last.end : end > to + 1,
+    })
+  }
+
+  const lanes = assignLanes(bars)
+  placed.bars = bars.map(bar => ({
+    ...bar,
+    lane: lanes.get(bar) ?? 0,
+    crosses: bars.some(other => other !== bar && other.start < bar.end && bar.start < other.end),
+  }))
+  placed.lanes = Math.max(0, ...placed.bars.map(({ lane }) => lane + 1))
+  return placed
+}
+
 // The index of the last start at or before ms, or -1 when every start is after it.
-function lastStartAtOrBefore(starts: Date[], ms: number) {
+export function lastStartAtOrBefore(starts: Date[], ms: number) {
   let lo = 0
   let hi = starts.length
   while (lo < hi) {

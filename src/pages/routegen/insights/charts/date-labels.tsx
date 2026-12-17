@@ -1,5 +1,5 @@
 import { type MotionStyle, motion, useSpring } from 'motion/react'
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useChartConfig } from '@/components/charts/chart-config-context'
 import ChartStableContext, {
@@ -13,8 +13,8 @@ import type { ChartTooltipProps } from '@/components/charts/tooltip/chart-toolti
 import { DateTicker } from '@/components/charts/tooltip/date-ticker'
 import { TooltipContent } from '@/components/charts/tooltip/tooltip-content'
 import { XAxis as VendoredXAxis, type XAxisProps } from '@/components/charts/x-axis'
-import { useBucketNotes } from './annotation-buckets'
 import { HoverNotes, hoverNoteLines } from './annotation-note'
+import { useHoveredNote, usePlacedNotes } from './chart-notes'
 import { edgeBucketHover, PAD_ROW_KEY } from './common'
 import { AXIS_LABEL_PX_PER_CHAR, pickAxisTicks } from './helpers'
 
@@ -31,19 +31,7 @@ export type DateLabelFormatters = {
 
 const FormatDateLabelContext = createContext<DateLabelFormatters | null>(null)
 
-// Whether the card of one of this chart's notes is open, and what its rail says so with.
-const NoteCardContext = createContext<[boolean, (open: boolean) => void]>([false, () => {}])
-
-export function DateLabelProvider({ value, children }: { value: DateLabelFormatters; children: ReactNode }) {
-  const cardOpen = useState(false)
-  return (
-    <FormatDateLabelContext value={value}>
-      <NoteCardContext value={cardOpen}>{children}</NoteCardContext>
-    </FormatDateLabelContext>
-  )
-}
-
-export const useSetNoteCardOpen = () => useContext(NoteCardContext)[1]
+export const DateLabelProvider = FormatDateLabelContext.Provider
 
 // For a child drawn inside the chart, to name buckets as the chart's own hover does. Null outside a chart wrapper.
 export const useDateLabels = () => useContext(FormatDateLabelContext)
@@ -140,14 +128,15 @@ export function ChartTooltip({
   showCrosshair,
   ...props
 }: Omit<ChartTooltipProps, 'children' | 'className' | 'content' | 'dateLabels'>) {
-  const [cardOpen] = useContext(NoteCardContext)
+  const [hoveredNote] = useHoveredNote()
+  const cardOpen = hoveredNote !== undefined
   const formatters = useDateLabels()
   const value = useDateLabelledContext('tooltip')
   const hover = useChartHover()
   // Mapped here too: the bar chart's snap lands a commit late, after these springs would have started at the padding.
   const tooltipData = edgeBucketHover(hover.tooltipData, value)
   const { containerRef, width, height } = value
-  const buckets = useBucketNotes(formatters)
+  const { byBucket } = usePlacedNotes()
 
   // Reuses the chart's own measurement instead of observing the container again.
   useEffect(() => {
@@ -163,7 +152,7 @@ export function ChartTooltip({
         content={({ point }) => {
           const start = value.xAccessor(point)
           const values = rows?.(point) ?? []
-          const notes = buckets.get(start.getTime())
+          const notes = byBucket.get(start.getTime())
           const lines = hoverNoteLines(height, values.length)
           return (
             <TooltipContent rows={values} title={formatters?.title(start)}>

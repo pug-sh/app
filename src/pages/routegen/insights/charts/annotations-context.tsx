@@ -3,7 +3,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { type Atom, atom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
-import { createContext, type ReactNode, use, useId, useMemo, useState } from 'react'
+import { createContext, type ReactNode, useId, useMemo, useState } from 'react'
 import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { canAtom } from '@/auth/permissions'
@@ -23,7 +23,6 @@ import { toastRPCError } from '@/lib/rpc-error'
 import { floorToZoneBucket, knownZone } from '@/lib/timezone'
 import { NotesDrawer } from './notes-drawer'
 import { openNotesAtom } from './notes-drawer-state'
-import { RAIL_HEIGHT } from './rail-layout'
 import { useNoteLink } from './use-note-link'
 
 // What a page's time-series charts draw their notes from.
@@ -57,9 +56,6 @@ export interface ChartAnnotations {
 // Null outside an AnnotationsProvider, where charts draw no notes: the usage page and shared
 // dashboard links have none to draw.
 export const ChartAnnotationsContext = createContext<ChartAnnotations | null>(null)
-
-// The room a chart keeps for notes under its plot, whether or not there are any yet, so nothing moves when they come.
-export const useNotesRail = () => (use(ChartAnnotationsContext) ? RAIL_HEIGHT : 0)
 
 const NO_NOTES: Annotation[] = []
 const NO_WINDOW: WindowNotes = { notes: NO_NOTES, overflow: false }

@@ -33,6 +33,8 @@ export const CHART_MARGIN = { top: 8, right: 13 }
 const AXIS_HEIGHT = 40
 // Under the notes' rail, only what the pill needs at its tallest: 32 px, and the 4 px it keeps below it.
 const RAIL_AXIS_HEIGHT = 36
+// Between the plot and the pill over it for the notes that cover all of it.
+const PILL_GAP = 4
 
 // Labels and grid rows; vite.config.ts rounds the vendored y-domain at the same count, so the top is a label wherever
 // y-axis.tsx has room for them all.
@@ -44,7 +46,7 @@ export const useChartMargin = (
   rows: Record<string, unknown>[],
   seriesCount: number,
   formatValue: (value: number) => string,
-  { compare = false, stacked = false, rail = 0 } = {},
+  { compare = false, stacked = false, rail = 0, pill = 0 } = {},
 ) => {
   const left = useMemo(() => {
     const keys = Array.from({ length: seriesCount }, (_, si) => `series${si}`)
@@ -74,7 +76,12 @@ export const useChartMargin = (
     return () => clearTimeout(id)
   }, [left, held])
 
-  return { ...CHART_MARGIN, left: Math.max(left, held), bottom: rail > 0 ? RAIL_AXIS_HEIGHT + rail : AXIS_HEIGHT }
+  return {
+    ...CHART_MARGIN,
+    top: pill > 0 ? pill + PILL_GAP : CHART_MARGIN.top,
+    left: Math.max(left, held),
+    bottom: rail > 0 ? RAIL_AXIS_HEIGHT + rail : AXIS_HEIGHT,
+  }
 }
 
 // Marks a row added only to pad the x-domain (see the bar wrapper). Padding rows carry
@@ -147,7 +154,7 @@ export const useVendoredChartPrep = (
   // order is child order.
   const tooltipRows = useCallback(
     (point: Record<string, unknown>) => {
-      const value = (v: unknown) => (point[PENDING_KEY] ? '–' : Number(v ?? 0).toLocaleString())
+      const value = (v: unknown) => (point[PENDING_KEY] ? '\u2013' : Number(v ?? 0).toLocaleString())
       const rows = seriesNames.map((name, si) => ({
         color: seriesColors[si]?.line ?? '',
         label: name,

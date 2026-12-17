@@ -97,28 +97,21 @@ describe('rangeError', () => {
 })
 
 describe('assignLanes', () => {
+  const span = (from: number, to: number) => ({ start: hour(from), end: hour(to) })
+  const lanesOf = (spans: ReturnType<typeof span>[]) => {
+    const lanes = assignLanes(spans)
+    return spans.map(each => lanes.get(each))
+  }
+
   it('gives overlapping ranges lanes, then +N', () => {
-    const ranges = [range('a', 1, 5), range('b', 2, 6), range('c', 3, 7), range('d', 4, 8), range('e', 5, 9)]
-    const lanes = [
-      ['a', 0],
-      ['b', 1],
-      ['c', 2],
-      ['d', 3],
-      ['e', 0],
-    ]
-    expect([...assignLanes(ranges, NOW)]).toEqual(lanes)
+    const spans = [span(1, 5), span(2, 6), span(3, 7), span(4, 8), span(5, 9)]
+    expect(lanesOf(spans)).toEqual([0, 1, 2, 3, 0])
     // In whichever order they come.
-    expect([...assignLanes(ranges.toReversed(), NOW)]).toEqual(lanes)
+    expect(lanesOf(spans.toReversed())).toEqual([0, 3, 2, 1, 0])
   })
 
   it('has every range past the third lane share one', () => {
-    const ranges = ['a', 'b', 'c', 'd', 'e'].map(id => range(id, 1, 5))
-    expect([...assignLanes(ranges, NOW).values()]).toEqual([0, 1, 2, 3, 3])
-  })
-
-  it('keeps the lane of an ongoing note until now', () => {
-    const ranges = [ongoing('a', 1), range('b', 200, 201), range('c', 400, 401)]
-    expect([...assignLanes(ranges, NOW).values()]).toEqual([0, 1, 0])
+    expect(lanesOf([1, 2, 3, 4, 5].map(() => span(1, 5)))).toEqual([0, 1, 2, 3, 3])
   })
 })
 

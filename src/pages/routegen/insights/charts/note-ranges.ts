@@ -80,18 +80,18 @@ export const rangeError = (start: Date, end: Date) => {
   return ms > RANGE_MAX_MS ? 'A range can last at most 400 days.' : undefined
 }
 
-// The lane each range draws in, by its note's id, so that none covers another. A lane is free again once its last range
-// has ended. Those that find none of the lanes free share the one after them.
-export const assignLanes = (ranges: Annotation[], now: Date, maxLanes = 3) => {
-  const spans = ranges.map(note => ({ id: note.id, ...noteSpan(note, now) }))
-  spans.sort((a, b) => a.start.getTime() - b.start.getTime())
+// How many lanes ranges that overlap take, before the rest share one more.
+export const MAX_LANES = 3
+
+// The lane each range draws in, so that none covers another. A lane is free again once its last range has ended.
+export const assignLanes = <T extends { start: Date; end: Date }>(ranges: T[]) => {
   const ends: Date[] = []
-  const lanes = new Map<string, number>()
-  for (const { id, start, end } of spans) {
-    const free = ends.findIndex(last => last <= start)
+  const lanes = new Map<T, number>()
+  for (const range of ranges.toSorted((a, b) => a.start.getTime() - b.start.getTime())) {
+    const free = ends.findIndex(last => last <= range.start)
     const lane = free < 0 ? ends.length : free
-    if (lane < maxLanes) ends[lane] = end
-    lanes.set(id, lane)
+    if (lane < MAX_LANES) ends[lane] = range.end
+    lanes.set(range, lane)
   }
   return lanes
 }

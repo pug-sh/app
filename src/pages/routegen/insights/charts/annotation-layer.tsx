@@ -1,10 +1,10 @@
+import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { Plus } from 'lucide-react'
 import {
-  type Dispatch,
   memo,
-  type SetStateAction,
   type SyntheticEvent,
   use,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -17,26 +17,29 @@ import { useChartHover, useChartPortalContainer, useChartStable } from '@/compon
 import { isChartInteractionPhase } from '@/components/charts/chart-phase'
 import { emptyNote } from '@/data/annotations.atoms'
 import { cn } from '@/lib/utils'
-import { useBucketNotes, useDrawnBuckets } from './annotation-buckets'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
+import { useHoveredNote, useHoveredRange, usePlacedNotes, useRangeSpans } from './chart-notes'
 import { edgeBucketHover } from './common'
-import { type DateLabelFormatters, useDateLabels, useSetNoteCardOpen } from './date-labels'
-import { CHIP_FACE_CLASS, NoteChip } from './note-chip'
+import { type DateLabelFormatters, useDateLabels } from './date-labels'
+import { fmtDay } from './helpers'
+import { CHIP_FACE_CLASS, NoteChip, useCategoryColor } from './note-chip'
 import { NoteHoverCard } from './note-hover-card'
-import { noteTitle } from './note-text'
+import { noteShape } from './note-ranges'
+import { formatNoteWhen, noteTitle } from './note-text'
 import {
   CHIP_ICON,
   CHIP_SIZE,
   chipWidth,
   layoutRail,
-  RAIL_HEIGHT,
   type RailChip,
+  railHeight,
   STACK_OFFSET,
   STACK_SHOWN,
 } from './rail-layout'
+import { EdgeTabs, RailBar, SharedLane, WindowPill } from './rail-ranges'
 
-// Centres a chip in the rail's height, in px.
-const CHIP_TOP = (RAIL_HEIGHT - CHIP_SIZE) / 2
+// Centres a chip in the height of a rail with one lane, in px, so that a range's bar comes out from under its chip.
+const CHIP_TOP = (railHeight(1) - CHIP_SIZE) / 2
 // What a chart says in place of its notes when its window holds more than a read takes.
 export const OVERFLOW_TEXT = 'Over 1,000 notes: pick a shorter range'
 
@@ -89,31 +92,46 @@ const ADD_CLASS = cn(
   'pointer-events-none data-hovered:pointer-events-auto pointer-coarse:data-last:pointer-events-auto',
 )
 
-// bucket is the one its first note is in, which names its key: an edit to its notes leaves it the same element.
-type Chip = RailChip & { key: string; bucket: Date; when: string; label: string }
-// The card of the chip under the pointer, or with the keyboard's focus. key is the chip's.
+// bucket is the one its first note is in, which names its key: an edit to its notes leaves it the same element. brief and
+// started are a lone range's: whether it is shorter than a bucket, and the day it started when that was before them all.
+type Chip = RailChip & { key: string; bucket: Date; label: string; brief?: boolean; started?: string }
+// The card of the chip or bar under the pointer, or of the chip with the keyboard's focus. key is the chip's, or the id
+// of the bar's note.
 type OpenCard = { key: string; close: () => void }
 
-const useChips = (notes: Annotation[], labels: DateLabelFormatters) => {
+const useChips = (labels: DateLabelFormatters, timeZone: string) => {
   const { xScale, innerWidth, composedBarDataKeys } = useChartStable()
-  const { starts, end, bucketAt } = useDrawnBuckets(labels)
+  const { chips: placed, bucketAt } = usePlacedNotes()
   return useMemo(() => {
-    if (!end || starts.length === 0) return []
     // A bar stands centred on its bucket's start, so at its own time a note from after noon would sit nearer the next
     // day's bar.
     const x = (time: Date) => xScale(composedBarDataKeys ? bucketAt(time) : time)
     const chips: Chip[] = []
-    for (const chip of layoutRail(notes, x, innerWidth, starts[0], end)) {
+    for (const chip of layoutRail(placed, x, innerWidth)) {
       const bucket = bucketAt(chip.first)
-      const from = labels.tooltip(bucket)
-      const to = labels.tooltip(bucketAt(chip.last))
-      const when = from === to ? from : `${from} to ${to}`
-      const what = chip.notes.length === 1 ? noteTitle(chip.notes[0].text) : `${chip.notes.length} notes`
       const nth = chips.filter(other => other.bucket === bucket).length
-      chips.push({ ...chip, key: `${bucket.getTime()}.${nth}`, bucket, when, label: `${what}, ${when}` })
+      const key = `${bucket.getTime()}.${nth}`
+      const [note, ...others] = chip.notes
+      if (others.length > 0 || noteShape(note) === 'point') {
+        const from = labels.tooltip(bucket)
+        const to = labels.tooltip(bucketAt(chip.last))
+        const what = others.length > 0 ? `${chip.notes.length} notes` : noteTitle(note.text)
+        chips.push({ ...chip, key, bucket, label: `${what}, ${from === to ? from : `${from} to ${to}`}` })
+        continue
+      }
+      const range = placed.find(each => each.note === note)
+      const start = range?.startedBefore && note.startTime ? timestampDate(note.startTime) : undefined
+      chips.push({
+        ...chip,
+        key,
+        bucket,
+        label: `${noteTitle(note.text)}, ${formatNoteWhen(note, timeZone)}`,
+        brief: range?.brief,
+        started: start && `started ${fmtDay(start, timeZone)}`,
+      })
     }
     return chips
-  }, [notes, labels, xScale, innerWidth, composedBarDataKeys, starts, end, bucketAt])
+  }, [labels, timeZone, xScale, innerWidth, composedBarDataKeys, placed, bucketAt])
 }
 
 function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: DateLabelFormatters }) {
@@ -121,23 +139,35 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   const { xAccessor, xScale, margin, innerWidth, innerHeight, containerRef, chartPhase } = stable
   const container = useChartPortalContainer(containerRef)
   const { tooltipData } = useChartHover()
-  const { starts } = useDrawnBuckets(labels)
-  const buckets = useBucketNotes(labels)
-  const chips = useChips(annotations.notes, labels)
+  const { starts, byBucket, whole, room } = usePlacedNotes()
+  const chips = useChips(labels, annotations.timeZone)
+  const spans = useRangeSpans()
   const pressed = useRef<Element>(undefined)
 
   const [card, setCard] = useState<OpenCard>()
   const lit = chips.find(({ key }) => key === card?.key)
-  // A chip that goes takes its card with it, and nothing says that closed.
-  if (card && !lit) setCard(undefined)
+  const litSpan = spans.find(({ note }) => note.id === card?.key)
+  // A chip or bar that goes takes its card with it, and nothing says that closed.
+  if (card && !lit && !litSpan) setCard(undefined)
+  const onCardChange = useCallback(
+    (key: string, open: boolean, close: () => void) =>
+      setCard(last => {
+        if (open) return { key, close }
+        // Another's may have opened before this one closed.
+        return last?.key === key ? undefined : last
+      }),
+    [],
+  )
 
+  const pointedAt = litSpan?.note ?? lit?.notes.find(note => spans.some(span => span.note === note)) ?? lit?.notes[0]
+  const pointedAtId = pointedAt?.id
   // Before it paints, or the crosshair would show beside the chip's own line for a frame.
-  const setNoteCardOpen = useSetNoteCardOpen()
-  const cardOpen = lit !== undefined
+  const [, setHoveredNote] = useHoveredNote()
   useLayoutEffect(() => {
-    setNoteCardOpen(cardOpen)
-    return () => setNoteCardOpen(false)
-  }, [cardOpen, setNoteCardOpen])
+    setHoveredNote(pointedAtId)
+    return () => setHoveredNote(undefined)
+  }, [pointedAtId, setHoveredNote])
+  const hoveredRange = useHoveredRange()
 
   // Whether the chart's hover is at the button with the keyboard's focus. That stays there as the pointer moves over the
   // chart, whose one hover then goes with the pointer.
@@ -160,7 +190,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   if (hovered !== undefined && hovered !== last) setLast(hovered)
   // Never nowhere, or the keyboard couldn't add a chart's first note.
   const candidate = (starts.find(start => start.getTime() === last) ?? starts.at(-1))?.getTime()
-  const addsAt = annotations.canWrite && candidate !== undefined && !buckets.has(candidate) ? candidate : undefined
+  const addsAt = annotations.canWrite && candidate !== undefined && !byBucket.has(candidate) ? candidate : undefined
 
   // The chart reads its hover off its own plot, so a pointer on the rail is handed to it as one on the plot.
   const plotRef = useRef<SVGGElement>(null)
@@ -179,22 +209,30 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     if (!button) return undefined
     const { noteChip, noteAdd } = button.dataset
     const chip = chips.find(({ key }) => key === noteChip)
-    const bucket = chip?.bucket ?? new Date(Number(noteAdd))
-    return { button, chip, bucket, x: chip?.x ?? xScale(bucket) }
+    return { button, chip, bucket: chip?.bucket ?? new Date(Number(noteAdd)) }
+  }
+  const chipOf = (key?: string) => container.querySelector<HTMLElement>(`[data-note-chip="${key}"]`)
+
+  const open = (notes: Annotation[], from: HTMLElement) => {
+    const ids = notes.filter(note => !annotations.pending.includes(note)).map(({ id }) => id)
+    if (ids.length === 0) return
+    // The drawer covers the chart, so nothing else ends its hover.
+    leavePlot()
+    annotations.open(ids, from)
   }
 
   // The arrow keys go along the chips and, for a member, the buckets without notes, since a tab stop on each of those
   // would put dozens in a chart's way.
-  const focusNext = (from: number, step: number) => {
-    const empty = annotations.canWrite ? starts.filter(start => !buckets.has(start.getTime())) : []
+  const focusNext = (from: HTMLElement, step: number) => {
+    const empty = annotations.canWrite ? starts.filter(start => !byBucket.has(start.getTime())) : []
     const stops = [
       ...chips.map(({ key, x }) => ({ x, add: undefined, selector: `[data-note-chip="${key}"]` })),
       ...empty.map(start => {
         const add = start.getTime()
         return { x: xScale(start), add, selector: `[data-note-add="${add}"]` }
       }),
-    ]
-    const [next] = stops.filter(({ x }) => (x - from) * step > 0).sort((a, b) => (a.x - b.x) * step)
+    ].sort((a, b) => a.x - b.x)
+    const next = stops[stops.findIndex(({ selector }) => from.matches(selector)) + step]
     if (!next) return
     flushSync(() => {
       leavePlot()
@@ -210,7 +248,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     return { left, top: covered ? CHIP_TOP - CHIP_SIZE : CHIP_TOP }
   }
 
-  const strip = { left: margin.left, top: margin.top + innerHeight, height: RAIL_HEIGHT }
+  const strip = { left: margin.left, top: margin.top + innerHeight, height: room.rail }
 
   return (
     <g ref={plotRef} onMouseMove={keepFromDocument} onMouseOut={keepFromDocument}>
@@ -227,11 +265,23 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
         />
       ) : null}
       {createPortal(
-        <>
+        <div className="contents" data-chart-notes {...ISOLATED}>
           {annotations.overflow ? (
             <p className="pointer-events-none absolute flex items-center text-xs text-muted-foreground" style={strip}>
               {OVERFLOW_TEXT}
             </p>
+          ) : null}
+          {whole.length > 0 ? (
+            <WindowPill
+              notes={whole}
+              left={margin.left}
+              maxWidth={innerWidth}
+              timeZone={annotations.timeZone}
+              pending={annotations.pending}
+              // It is over no bucket, and the chart doesn't hear of a pointer that leaves its plot for a portal.
+              onPointerEnter={leavePlot}
+              onOpen={open}
+            />
           ) : null}
           {chips.length > 0 || annotations.canWrite ? (
             // A toolbar, so a screen reader hands it the arrow keys.
@@ -240,7 +290,6 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               aria-label="Notes"
               className="absolute"
               style={{ ...strip, width: innerWidth }}
-              {...ISOLATED}
               onPointerMove={e => {
                 // React bubbles the moves on the open card here too, though it is drawn at the end of the page. On the
                 // way there the pointer may have crossed another bucket.
@@ -260,24 +309,28 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               }}
               onPointerDown={e => {
                 const hit = hitAt(e.target)
-                pressed.current = hit?.button
+                pressed.current = hit?.button ?? (e.target as Element)
                 // The chart draws its hover a frame late, so the last move could still take the "+" away. A
                 // finger makes no such moves, and one that slides off sends no click to end the hover.
                 if (hit && e.pointerType !== 'touch') hoverBucket(hit.bucket)
               }}
               onClick={e => {
                 const hit = hitAt(e.target)
-                const wasPressed = pressed.current === hit?.button
+                const target = hit?.button ?? (e.target as HTMLElement)
+                const wasPressed = pressed.current === target
                 pressed.current = undefined
                 // A tap on the chart draws a "+" under the finger, and the tap's own click lands on it. One from
                 // the keyboard or a screen reader has no press, and no pointer either.
-                if (!hit || ((e.nativeEvent as PointerEvent).pointerType && !wasPressed)) return
-                const ids = hit.chip?.notes.filter(note => !annotations.pending.includes(note)).map(({ id }) => id)
-                if (ids?.length === 0) return
-                // The drawer covers the chart, so nothing else ends its hover.
-                leavePlot()
-                if (ids) annotations.open(ids, hit.button)
-                else annotations.compose(emptyNote(hit.bucket), hit.button)
+                if ((e.nativeEvent as PointerEvent).pointerType && !wasPressed) return
+                if (hit?.chip) open(hit.chip.notes, hit.button)
+                else if (hit) {
+                  leavePlot()
+                  annotations.compose(emptyNote(hit.bucket), hit.button)
+                } else {
+                  const span = spans.find(({ note }) => note.id === target.dataset.noteBar)
+                  const chip = span && chips.find(({ notes }) => notes.includes(span.note))
+                  if (chip) open([span.note], chipOf(chip.key) ?? target)
+                }
               }}
               onFocus={e => {
                 const hit = hitAt(e.target)
@@ -295,14 +348,31 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                 const step = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
                 if (!hit || step === 0) return
                 e.preventDefault()
-                focusNext(hit.x, step)
+                focusNext(hit.button, step)
               }}
             >
+              {spans.map(span => (
+                <RailBar
+                  key={span.note.id}
+                  span={span}
+                  plotWidth={innerWidth}
+                  dim={hoveredRange !== undefined && span.note.id !== hoveredRange}
+                  timeZone={annotations.timeZone}
+                  onCardChange={onCardChange}
+                />
+              ))}
+              <SharedLane spans={spans} />
+              <EdgeTabs
+                chips={chips}
+                continues={spans.some(({ continues }) => continues)}
+                plotWidth={innerWidth}
+                top={CHIP_TOP}
+              />
               {chips.map(chip => (
                 <ChipButton
                   key={chip.key}
                   chip={chip}
-                  setCard={setCard}
+                  onCardChange={onCardChange}
                   pending={annotations.pending}
                   timeZone={annotations.timeZone}
                 />
@@ -324,7 +394,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               )}
             </div>
           ) : null}
-        </>,
+        </div>,
         container,
       )}
     </g>
@@ -333,28 +403,18 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
 
 // Its handlers are the rail's, so a pointer move along the chart draws no chip again.
 const ChipButton = memo(function ChipButton({
-  chip: { key, label, left, notes },
-  setCard,
+  chip: { key, label, left, notes, brief },
+  onCardChange,
   pending,
   timeZone,
 }: {
   chip: Chip
-  setCard: Dispatch<SetStateAction<OpenCard | undefined>>
+  onCardChange: (key: string, open: boolean, close: () => void) => void
   pending: Annotation[]
   timeZone: string
 }) {
   return (
-    <NoteHoverCard
-      notes={notes}
-      timeZone={timeZone}
-      onOpenChange={(open, close) =>
-        setCard(last => {
-          if (open) return { key, close }
-          // Another's may have opened before this one closed.
-          return last?.key === key ? undefined : last
-        })
-      }
-    >
+    <NoteHoverCard notes={notes} timeZone={timeZone} onOpenChange={(open, close) => onCardChange(key, open, close)}>
       <button
         type="button"
         aria-haspopup="dialog"
@@ -374,7 +434,21 @@ const ChipButton = memo(function ChipButton({
         {notes.length > STACK_SHOWN ? (
           <span className="pl-1 text-xs tabular-nums">+{notes.length - STACK_SHOWN}</span>
         ) : null}
+        {brief ? <Bracket note={notes[0]} /> : null}
       </button>
     </NoteHoverCard>
   )
 })
+
+// Under the chip of a range too short for a bar, and in front of any other's bar there, as the chip is.
+function Bracket({ note }: { note: Annotation }) {
+  const borderColor = useCategoryColor(note.category)
+  return (
+    <span
+      aria-hidden
+      data-note-bracket
+      className="absolute inset-x-1 top-full h-1 rounded-b-sm border border-t-0 bg-background"
+      style={{ borderColor }}
+    />
+  )
+}
