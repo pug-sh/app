@@ -5,6 +5,7 @@ import { emojiPrefsAtom, withRecent } from './emoji-prefs.atoms'
 const e = (...codePoints: number[]) => String.fromCodePoint(...codePoints)
 const ROCKET = e(0x1f680)
 const PACKAGE = e(0x1f4e6)
+const DOG_JOINED_TO_A_ROCKET = e(0x1f436, 0x200d, 0x1f680)
 
 // One atom a person for the page's life, so each test is another person.
 let person = 0
@@ -30,7 +31,7 @@ it.each([
   ['nothing it knows', '"rocket"', { skinTone: 'none', recent: [] }],
   [
     'a tone and emoji it does not know',
-    JSON.stringify({ skinTone: 'green', recent: [7, 'x', ROCKET, e(0x1faeb)] }),
+    JSON.stringify({ skinTone: 'green', recent: [7, 'x', ROCKET, DOG_JOINED_TO_A_ROCKET] }),
     { skinTone: 'none', recent: [ROCKET] },
   ],
 ])('reads %s as unset', (_name, stored, prefs) => {

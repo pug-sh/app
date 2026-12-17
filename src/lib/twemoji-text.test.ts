@@ -25,7 +25,7 @@ describe('twemojiInText', () => {
     ['a plain copyright sign', `${e(0xa9)} 2026`],
     ['digits, which keycaps start with', '1 in 10, #1'],
     ['a watch sent as text', e(0x231a, 0xfe0e)],
-    ["an emoji Twemoji doesn't draw yet", e(0x1faeb)],
+    ["a dog joined to a rocket, which Twemoji doesn't draw", e(0x1f436, 0x200d, 0x1f680)],
   ])('leaves %s as text', (_name, text) => {
     expect(twemojiInText(text)).toEqual([text])
   })
