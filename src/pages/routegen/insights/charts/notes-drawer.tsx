@@ -17,7 +17,7 @@ import { noteLinkHref } from '@/lib/note-link'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
 import { LINK, markUp, NoteText } from './annotation-note'
-import type { ChartAnnotations } from './annotations-context'
+import type { ChartAnnotations, Unseen } from './annotations-context'
 import { fmtDay } from './helpers'
 import { NoteChip } from './note-chip'
 import { NoteForm } from './note-form'
@@ -35,9 +35,14 @@ import {
   openNotesOfAtom,
 } from './notes-drawer-state'
 import { stackOrder } from './rail-layout'
+import { useKeptFocus } from './use-kept-focus'
 
 const SAVE_FAILED = "Couldn't save the note."
-const SAVED_ELSEWHERE = "Note saved, at a time this chart doesn't show."
+const SAVED_UNSEEN: Record<Unseen, string> = {
+  unread: "Note saved, but the chart's notes couldn't be loaded.",
+  elsewhere: "Note saved, at a time this chart doesn't show.",
+  hidden: 'Note saved, but your notes settings hide it.',
+}
 
 // Loaded with the first note opened: its artwork is larger than the rest of this. Without it a note has only its
 // author's name, so a chunk that fails to load breaks nothing.
@@ -110,13 +115,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   }, [owner, setOpen])
 
   const popup = useRef<HTMLDivElement>(null)
-  const focused = useRef<Element>(null)
-  // What was pressed can go with what it did, and the keyboard's focus with it. Base UI gives that to the drawer, but
-  // only where the browser says that it left: Chrome does, and Firefox doesn't. What is still there has lost nothing:
-  // a time box in Firefox is without the focus for a moment, between its hour and its minute.
-  useEffect(() => {
-    if (open && document.activeElement === document.body && !focused.current?.isConnected) popup.current?.focus()
-  })
+  const onFocus = useKeptFocus(popup, open !== null)
   const isMobile = useIsMobile()
   const returnFocus = useReturnFocus(open?.from)
 
@@ -129,11 +128,16 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     else close()
   }
 
+  // Nothing on the page shows that such a note was saved.
+  const tellUnseen = (why: Unseen | undefined) => {
+    if (why && mounted.current) toast.success(SAVED_UNSEEN[why])
+  }
+
   const saveNew = async (written: NoteDraft) => {
     if (!open) return
     close()
     try {
-      if (!(await annotations.create(written)) && mounted.current) toast.success(SAVED_ELSEWHERE)
+      tellUnseen(await annotations.create(written))
     } catch (err) {
       // It comes back as written, unless another has opened since or its charts are gone.
       if (mounted.current && !store.get(openNotesAtom)) setOpen({ ...open, error: rpcErrorMessage(err, SAVE_FAILED) })
@@ -146,7 +150,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     const editing = { ...open, error: undefined }
     setOpen(editing)
     try {
-      if (!(await annotations.update(edited, written, FORM_FIELDS)) && mounted.current) toast.success(SAVED_ELSEWHERE)
+      tellUnseen(await annotations.update(edited, written, FORM_FIELDS))
       if (store.get(openNotesAtom) === editing) setOpen({ ...editing, mode: 'read', draft: undefined })
     } catch (err) {
       if (store.get(openNotesAtom) !== editing) handBack(err, written, timeZone)
@@ -256,9 +260,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
             // Never on an action: a chip's Enter, held down, would go on to press it.
             initialFocus={() => popup.current?.querySelector('textarea') ?? popup.current}
             finalFocus={() => !store.get(openNotesAtom) && returnFocus()}
-            onFocus={e => {
-              focused.current = e.target
-            }}
+            onFocus={onFocus}
           >
             <div key={draft ? view.mode : note?.id} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
               {draft ? drawForm(draft) : drawNotes()}

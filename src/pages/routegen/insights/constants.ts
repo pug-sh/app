@@ -54,7 +54,7 @@ export const eventEntryCap = (insightType: InsightType): number | undefined => {
 
 // Every member here is a trends chart that `renderChart` can draw. There is deliberately no
 // 'sankey': content.tsx routes a user-flow chart on its insight type or result case, before the
-// chart switch is reached, so a member for them would be a value that switch has no branch for —
+// chart switch is reached, so a member for them would be a value that switch has no branch for,
 // which is exactly how a trends tile set to Sankey ended up silently drawing bars.
 // DashboardTileViewMode.SANKEY still exists for persistence; it maps to the default here.
 export type ViewMode = 'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'table'
@@ -67,6 +67,9 @@ export const VIEW_MODES: readonly { label: string; value: ViewMode }[] = [
   { label: 'Pie', value: 'pie' },
   { label: 'Table', value: 'table' },
 ]
+
+// Whether a view draws its trends over time, as the only charts with notes do.
+export const viewDrawsNotes = (mode: ViewMode) => mode !== 'pie' && mode !== 'table'
 
 export const EMPTY_RESULT = { case: undefined, value: undefined } as const
 export const EMPTY_ARRAY: never[] = []

@@ -8,10 +8,12 @@ import { OptionChip } from '@/components/option-chip'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { granularityDisabledReason } from '@/lib/granularity'
+import { NotesControl } from '../../insights/charts/notes-control'
 import { UNTITLED_DASHBOARD_NAME } from '../constants'
 import type { DashboardMetaPatch } from '../draft-state'
 import { InlineEditableText } from '../editor-shared'
 import { AiSetupLink } from '../mcp-guide-link'
+import { tileDrawsNotes } from '../tile-settings'
 import {
   DASHBOARD_DEFAULT_GRANULARITIES,
   DASHBOARD_DEFAULT_RANGE_OPTIONS,
@@ -121,6 +123,7 @@ export const DashboardHeader = ({
               onChange={onGranularityChange}
               isOptionDisabled={v => granularityDisabledReason(v, globalTimeRange)}
             />
+            {dashboard.tiles.some(tileDrawsNotes) ? <NotesControl /> : null}
           </>
         )}
         {!editing ? (

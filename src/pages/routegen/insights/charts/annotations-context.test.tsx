@@ -51,7 +51,9 @@ function Notes() {
 
 // Says whether the charts inside have notes to draw at all.
 function Shown() {
-  return <p>{use(ChartAnnotationsContext) ? 'notes context' : 'no notes context'}</p>
+  const annotations = use(ChartAnnotationsContext)
+  if (annotations?.failed) return <p>notes failed to load</p>
+  return <p>{annotations ? 'notes context' : 'no notes context'}</p>
 }
 
 // Hands a test the provider's writes.
@@ -188,25 +190,24 @@ describe('AnnotationsProvider', () => {
     expect(list).toHaveBeenCalledTimes(2)
   })
 
-  // A dashboard's tiles over one window share its read, and so its failure: one toast, not one a tile.
-  it('says once when a read two providers share fails', async () => {
+  // A dashboard's tiles over one window share its read, and so its failure. The notes control tells of it for them all.
+  it('tells every chart over a window that its notes failed to load, and toasts nothing', async () => {
     const error = vi.spyOn(toast, 'error')
     list.mockRejectedValue(new Error('unavailable'))
-    render(
+    const { findAllByText } = render(
       <Provider store={projectStore()}>
         <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
-          <Notes />
+          <Shown />
         </AnnotationsProvider>
         <AnnotationsProvider range={{ from: new Date(FROM), to: new Date(TO) }} granularity={Granularity.DAY}>
-          <Notes />
+          <Shown />
         </AnnotationsProvider>
       </Provider>,
     )
 
-    await waitFor(() => expect(error).toHaveBeenCalled())
-    await act(async () => {})
-    expect(error).toHaveBeenCalledOnce()
+    expect(await findAllByText('notes failed to load')).toHaveLength(2)
     expect(list).toHaveBeenCalledOnce()
+    expect(error).not.toHaveBeenCalled()
   })
 
   // Picking another range moves the window, and the markers must not blink out while its notes load.
@@ -297,19 +298,19 @@ describe('AnnotationsProvider', () => {
     await waitFor(() => expect(queryByText('Launch')).toBeNull())
   })
 
-  // A failed read looks like a window with no notes, and once cached it answered every later visit to the window.
-  it('says when a read fails, and reads the window again on the next visit', async () => {
-    const error = vi.spyOn(toast, 'error')
+  // Once cached, a failed read answered every later visit to its window.
+  it('reads a window that failed to load again on the next visit', async () => {
     list.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(notesPage('Launch'))
     const page = (
       <Provider store={projectStore()}>
         <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
           <Notes />
+          <Shown />
         </AnnotationsProvider>
       </Provider>
     )
     const first = render(page)
-    await waitFor(() => expect(error.mock.calls[0]?.[0]).toBe("Couldn't load the chart's notes."))
+    await first.findByText('notes failed to load')
     first.unmount()
 
     expect(await render(page).findByText('Launch')).toBeTruthy()
@@ -317,17 +318,17 @@ describe('AnnotationsProvider', () => {
   })
 
   it('reads the window again, once, when a note is written after a failed read', async () => {
-    const error = vi.spyOn(toast, 'error')
     list.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(notesPage('Launch'))
     const { findByText } = render(
       <Provider store={projectStore()}>
         <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
           <Notes />
+          <Shown />
           <Writer />
         </AnnotationsProvider>
       </Provider>,
     )
-    await waitFor(() => expect(error).toHaveBeenCalledTimes(1))
+    await findByText('notes failed to load')
 
     await act(async () => annotations?.create({ ...emptyNote(FROM), text: 'Launch' }))
 

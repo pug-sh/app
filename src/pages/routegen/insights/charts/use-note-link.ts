@@ -27,7 +27,7 @@ export const useNoteLink = (owner: string | undefined, loaded: WindowNotes | nul
     const linked = readNoteParam(window.location.search)
     if (!owner || !linked || loaded === undefined || answered.current) return
     answered.current = true
-    // It may well be in these, and the charts, or a toast, have said why they show no notes.
+    // It may well be in these, and the page says why its charts show none.
     if (loaded === null || loaded.overflow) return
     if (loaded.notes.some(({ id }) => id === linked)) {
       // Unless the reader has opened another in the meantime.

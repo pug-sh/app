@@ -21,18 +21,24 @@ import {
   updateAnnotationAtom,
   type WindowNotes,
 } from '@/data/annotations.atoms'
+import { activeNotesPrefsAtom, filterNotes, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { sharesEventKind } from '@/lib/chart-query-label'
-import { toastRPCError } from '@/lib/rpc-error'
 import { floorToZoneBucket, knownZone } from '@/lib/timezone'
 import { NotesDrawer } from './notes-drawer'
 import { formOf, openNotesAtom } from './notes-drawer-state'
 import { useNoteLink } from './use-note-link'
 
+// Why the charts don't show a note that was saved: their notes failed to load after it, it is at a time outside theirs,
+// or the person's own settings hide it.
+export type Unseen = 'unread' | 'elsewhere' | 'hidden'
+
 // What a page's time-series charts draw their notes from.
 export interface ChartAnnotations {
   // Whose these are, in the page's notes drawer: a provider's, in one project.
   owner: string
+  // Whether the person has notes turned on. Off, the charts draw none and have no room for them.
+  on: boolean
   // With the ones just saved here, which the window's read has yet to hold. None while the window holds more notes than
   // a read takes.
   notes: Annotation[]
@@ -40,6 +46,8 @@ export interface ChartAnnotations {
   pending: Annotation[]
   // Whether the window holds more notes than a read takes. Its charts then draw none and say why.
   overflow: boolean
+  // Whether the window's notes failed to load. The page's notes control says so, for all of its charts.
+  failed: boolean
   // What the charts were given to draw. A note at or after its end goes on none.
   range: { from: Date; to: Date }
   // The query they draw, which a note written on them remembers, and the ids of the notes written on a chart of other
@@ -58,11 +66,10 @@ export interface ChartAnnotations {
   open(ids: string[], from: HTMLElement): void
   compose(draft: NoteDraft, from?: HTMLElement): void
   // Each write ends once the notes are read again, so whatever waits for one finds its change in them, or the change of
-  // someone else that it was refused for. The first two answer with whether the charts can show the note, which may be
-  // at a time outside theirs.
-  create(draft: NoteDraft): Promise<boolean>
+  // someone else that it was refused for. The first two answer with why the charts don't show the note, if they don't.
+  create(draft: NoteDraft): Promise<Unseen | undefined>
   // Replaces the fields of the note it names with the draft's.
-  update(note: ReadNote, draft: NoteDraft, fields: NoteField[]): Promise<boolean>
+  update(note: ReadNote, draft: NoteDraft, fields: NoteField[]): Promise<Unseen | undefined>
   // Ends an ongoing one.
   end(note: ReadNote, at: Date): Promise<void>
   remove(note: ReadNote): Promise<void>
@@ -74,6 +81,8 @@ export const ChartAnnotationsContext = createContext<ChartAnnotations | null>(nu
 
 const NO_NOTES: Annotation[] = []
 const NO_WINDOW: WindowNotes = { notes: NO_NOTES, overflow: false }
+// What a window's charts draw once its notes failed to load, until they do.
+const FAILED: WindowNotes = { ...NO_WINDOW }
 // What a provider reads with no project or no window: nothing, and never loading.
 const NOTHING = atom(undefined)
 
@@ -96,16 +105,15 @@ const writtenNote = (key: string, draft: NoteDraft) =>
     createTime: timestampFromDate(new Date()),
   })
 
-// A window's notes as its charts take them, and null when they fail to load. One per window, as the read is, so the
-// charts over a window share its failure too: one toast, not one a chart.
+// A window's notes as its charts take them, and null when they fail to load. One per window, as the read is, so that
+// it knows when the last of its charts goes.
 const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
   const read = annotationsAtom(w)
   const shown = atom(
     async get => {
       try {
         return await get(read)
-      } catch (err) {
-        toastRPCError(err, "Couldn't load the chart's notes.")
+      } catch {
         return null
       }
     },
@@ -144,8 +152,14 @@ const readAfter = async (write: Promise<void>, store: Store, settled: Settled) =
   return read
 }
 
-// Whether a note is in what was read, as far as that can tell: not when the read failed or the window holds too many.
-const mayHold = (read: Read, id: string) => !read || read.overflow || read.notes.some(note => note.id === id)
+// The charts of a window with too many notes to read say so themselves.
+const whyUnseen = (read: Read, id: string, prefs: NotesPrefs): Unseen | undefined => {
+  if (read === null) return 'unread'
+  if (!read || read.overflow) return undefined
+  const note = read.notes.find(each => each.id === id)
+  if (!note) return 'elsewhere'
+  return filterNotes([note], prefs).length === 0 ? 'hidden' : undefined
+}
 
 // Reads the active project's notes over the window its charts draw, once for every chart inside it.
 // Providers over the same window share one fetch, so a dashboard's tiles, each with a provider of its
@@ -187,7 +201,7 @@ export function AnnotationsProvider({
   const read = useAtomValue(unwrap(settled))
   // A failed read draws no notes, as a failed first read does. Keeping the last ones would leave what a
   // write just changed on the chart as it was.
-  const loaded = read === null ? NO_WINDOW : read
+  const loaded = read === null ? FAILED : read
 
   // A window that moved, as when another range is picked, loads its notes while the charts keep
   // drawing the project's last ones; dropping them would make every marker blink. React's
@@ -196,7 +210,9 @@ export function AnnotationsProvider({
   if (loaded && (shown.projectId !== projectId || shown.held !== loaded)) {
     setShown({ projectId, held: loaded })
   }
-  const { notes: readNotes, overflow } = shown.projectId === projectId ? shown.held : NO_WINDOW
+  const held = shown.projectId === projectId ? shown.held : NO_WINDOW
+  const { notes: readNotes, overflow } = held
+  const failed = held === FAILED
 
   // A saved note is drawn at once, and from here until the notes are read again.
   const [saved, setSaved] = useState<SavedNote[]>([])
@@ -216,6 +232,7 @@ export function AnnotationsProvider({
   const owner = `${useId()} ${projectId}`
   const setOpenNotes = useSetAtom(openNotesAtom)
   const canWrite = useAtomValue(canAtom)('create', 'annotation')
+  const prefs = useAtomValue(activeNotesPrefsAtom)
   const createNote = useSetAtom(createAnnotationAtom)
   const updateNote = useSetAtom(updateAnnotationAtom)
   const endNote = useSetAtom(endAnnotationAtom)
@@ -226,9 +243,11 @@ export function AnnotationsProvider({
         ? null
         : {
             owner,
+            on: prefs.on,
             notes,
             pending,
             overflow,
+            failed,
             range: { from: new Date(givenMs), to: new Date(toMs) },
             chartQuery,
             muted,
@@ -246,14 +265,14 @@ export function AnnotationsProvider({
                 const note = await createNote(draft)
                 if (note) setSaved(list => list.map(entry => (entry.key === key ? { ...entry, note } : entry)))
                 const read = await reread(store, settled)
-                return !note || mayHold(read, note.id)
+                return note && whyUnseen(read, note.id, store.get(activeNotesPrefsAtom))
               } finally {
                 setSaved(list => list.filter(entry => entry.key !== key))
               }
             },
             update: async (note, draft, fields) => {
               const read = await readAfter(updateNote(note, draft, fields), store, settled)
-              return mayHold(read, note.id)
+              return whyUnseen(read, note.id, store.get(activeNotesPrefsAtom))
             },
             end: async (note, at) => {
               await readAfter(endNote(note, at), store, settled)
@@ -265,9 +284,11 @@ export function AnnotationsProvider({
     [
       owner,
       projectId,
+      prefs.on,
       notes,
       pending,
       overflow,
+      failed,
       fromMs,
       givenMs,
       toMs,
@@ -286,10 +307,16 @@ export function AnnotationsProvider({
     ],
   )
 
+  // The drawer has every note, or a link couldn't open one that the charts leave out.
+  const drawn = useMemo(
+    () => value && { ...value, notes: filterNotes(value.notes, prefs), canWrite: value.canWrite && prefs.on },
+    [value, prefs],
+  )
+
   useNoteLink(value?.owner, read)
 
   return (
-    <ChartAnnotationsContext value={value}>
+    <ChartAnnotationsContext value={drawn}>
       {children}
       {value ? <NotesDrawer key={owner} annotations={value} /> : null}
     </ChartAnnotationsContext>

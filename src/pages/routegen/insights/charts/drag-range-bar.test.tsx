@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createAnnotationAtom, emptyNote } from '@/data/annotations.atoms'
+import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { rpc, size } from '@/test/annotations-rpc'
 import {
   COLORS,
@@ -209,6 +210,19 @@ describe('a drag across a chart', () => {
     startDrag(container, 2, 4)
     expect([bar(), covered(container)]).toEqual([null, undefined])
     fireEvent.mouseUp(plotOf(container))
+    expect([bar(), covered(container)]).toEqual([null, undefined])
+  })
+
+  it('can still zoom in while notes are turned off', async () => {
+    const page = await draw()
+    act(() => page.store.set(activeNotesPrefsAtom, { on: false }))
+    drag(page.container, 2, 4)
+    expect(offers()).toEqual(['Zoom in'])
+    page.unmount()
+
+    const { container, store } = await renderChart(OrgRole.MEMBER, [], LINES, may(1, 6))
+    act(() => store.set(activeNotesPrefsAtom, { on: false }))
+    drag(container, 2, 4)
     expect([bar(), covered(container)]).toEqual([null, undefined])
   })
 

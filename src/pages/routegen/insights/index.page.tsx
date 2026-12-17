@@ -49,6 +49,7 @@ import { cn } from '@/lib/utils'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
 import type { ChartPoint } from './charts'
 import { AnnotationsProvider } from './charts/annotations-context'
+import { NotesControl } from './charts/notes-control'
 import {
   EMPTY_ARRAY,
   EMPTY_RESULT,
@@ -62,6 +63,7 @@ import {
   NUMERIC_AGGREGATIONS,
   VIEW_MODES,
   type ViewMode,
+  viewDrawsNotes,
 } from './constants'
 import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
@@ -583,6 +585,7 @@ const Insights = () => {
                   onChange={setViewMode}
                 />
               )}
+              {isTrends && viewDrawsNotes(viewMode) && <NotesControl />}
             </>
           )}
         </div>

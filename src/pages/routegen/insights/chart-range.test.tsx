@@ -144,6 +144,22 @@ it('reads the notes of the window it charts', async () => {
   expect([timestampDate(startTime), timestampDate(endTime)]).toEqual([jan(2), jan(9)])
 })
 
+it('has a control for notes while it draws the charts that have them', async () => {
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  const hasControl = () => screen.queryByText('notes') !== null
+  const pick = (chip: string, option: string) => {
+    fireEvent.click(screen.getByText(chip))
+    fireEvent.click(screen.getByRole('button', { name: option }))
+    return hasControl()
+  }
+  expect(hasControl()).toBe(true)
+
+  const views = ['Area', 'Pie', 'Bar (grouped)', 'Table', 'Bar (stacked)', 'Line']
+  expect(views.map(view => pick('view', view))).toEqual([true, false, true, false, true, true])
+  expect(['Retention', 'Funnel'].map(type => pick('insight', type))).toEqual([false, false])
+})
+
 it('zooms in to the days dragged across its chart', async () => {
   query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
   const { container } = open({ kind: 'page_view' })

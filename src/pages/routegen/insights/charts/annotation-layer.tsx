@@ -35,12 +35,12 @@ const CHIP_TOP = (railHeight(1) - CHIP_SIZE) / 2
 export const OVERFLOW_TEXT = 'Over 1,000 notes: pick a shorter range'
 
 // Draws the notes of the nearest AnnotationsProvider in a rail under a time-series chart's plot: a chip at each one's
-// time and, for a member, a "+" at the hovered bucket. Clicking either opens the notes drawer. Renders nothing without a
-// provider.
+// time and, for a member, a "+" at the hovered bucket. Clicking either opens the notes drawer. Renders nothing without
+// a provider, or with notes turned off.
 export const AnnotationLayer = memo(function AnnotationLayer() {
   const annotations = use(ChartAnnotationsContext)
   const labels = useDateLabels()
-  return annotations && labels ? <Rail annotations={annotations} labels={labels} /> : null
+  return annotations?.on && labels ? <Rail annotations={annotations} labels={labels} /> : null
 })
 
 // The chart shell draws a child flagged this way after its interaction overlay and outside its

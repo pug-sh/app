@@ -1,6 +1,8 @@
-import { createContext, type ReactNode, use, useCallback, useMemo, useState } from 'react'
+import { useSetAtom } from 'jotai'
+import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useState } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { useChartHover, useChartStable } from '@/components/charts/chart-context'
+import { chartsWithoutNotesAtom } from '@/data/annotations.atoms'
 import { type Bucket, bucketNotes, lastStartAtOrBefore, type PlacedNotes, placeNotes } from './annotation-buckets'
 import { ChartAnnotationsContext } from './annotations-context'
 import type { DateLabelFormatters } from './date-labels'
@@ -18,8 +20,8 @@ interface ChartNotes extends PlacedNotes {
   during: (bucket: Date) => Annotation[]
   // The ids of those written on a chart of other events.
   muted: ReadonlySet<string>
-  // What they take of the chart's height, in px. The rail has its own whether or not there are any yet, so nothing
-  // moves when they come but for ranges that overlap or cover the window.
+  // What they take of the chart's height, in px. While notes are on the rail has its own whether or not there are any
+  // yet, so nothing moves when they come but for ranges that overlap or cover the window.
   room: { rail: number; pill: number }
 }
 
@@ -46,9 +48,19 @@ export const useChartNotes = (
   wholeBuckets = false,
 ) => {
   const annotations = use(ChartAnnotationsContext)
+  const on = annotations?.on
   const notes = annotations?.notes
   const muted = annotations?.muted
   const windowEnd = annotations?.range.to
+
+  const failed = annotations?.failed
+  const countFailed = useSetAtom(chartsWithoutNotesAtom)
+  useEffect(() => {
+    if (!failed) return
+    countFailed(count => count + 1)
+    return () => countFailed(count => count - 1)
+  }, [failed, countFailed])
+
   return useMemo(() => {
     if (!notes || !muted || !windowEnd) return NO_NOTES
     const now = new Date()
@@ -64,9 +76,9 @@ export const useChartNotes = (
       byBucket: bucketNotes(starts, lastEnd && lastEnd < windowEnd ? lastEnd : windowEnd, notes),
       during: (bucket: Date) => rangesInto(bucket, notes, now),
       muted,
-      room: { rail: railHeight(placed.lanes), pill: placed.whole.length > 0 ? PILL_HEIGHT : 0 },
+      room: { rail: on ? railHeight(placed.lanes) : 0, pill: placed.whole.length > 0 ? PILL_HEIGHT : 0 },
     }
-  }, [rows, bucketEnd, wholeBuckets, notes, muted, windowEnd])
+  }, [rows, bucketEnd, wholeBuckets, on, notes, muted, windowEnd])
 }
 
 const ChartNotesContext = createContext(NO_NOTES)

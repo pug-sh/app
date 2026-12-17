@@ -60,6 +60,17 @@ export const annotationsAtom = atomFamily(
   sameAnnotationWindow,
 )
 
+// How many of the charts on screen are without their notes because those failed to load. Each counts itself.
+export const chartsWithoutNotesAtom = atom(0)
+
+export const notesLoadFailedAtom = atom(get => get(chartsWithoutNotesAtom) > 0)
+
+// Reads every window's notes again, and ends once each has answered or failed.
+export const rereadNotesAtom = atom(null, async (get, set) => {
+  set(annotationsRevisionAtom, n => n + 1)
+  await Promise.allSettled([...annotationsAtom.getParams()].map(window => get(annotationsAtom(window))))
+})
+
 // What a person writes of a note. Without an emoji it draws its category's, and without a uri it has no link. Without
 // an end it is at its start alone, unless it is ongoing. chartQuery is the chart it is written on, which a new note
 // alone has here: an edit leaves a note the one it was written on.

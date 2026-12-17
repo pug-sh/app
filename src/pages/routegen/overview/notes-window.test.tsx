@@ -67,6 +67,13 @@ describe("the Overview's notes", () => {
     vi.resetAllMocks()
   })
 
+  it('have one control, in both modes', async () => {
+    open()
+    expect(await screen.findByText('notes')).toBeTruthy()
+    pick('view', 'Product analytics')
+    expect(screen.getByText('notes')).toBeTruthy()
+  })
+
   // The traffic panels resolve "Auto" against the last 24 hours, to hourly buckets.
   it('start on the first hour the default window draws', async () => {
     open()

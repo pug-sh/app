@@ -1,9 +1,8 @@
 import type { SkinTone } from 'frimousse'
-import { atom } from 'jotai'
-import { atomWithStorage } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
 import { twemojiStem } from '@/lib/twemoji'
 import { TWEMOJI_STEMS } from '@/lib/twemoji-manifest'
+import { storedPrefsAtom } from './stored-prefs'
 
 interface EmojiPrefs {
   skinTone: SkinTone
@@ -25,19 +24,7 @@ const readPrefs = (stored: unknown): EmojiPrefs => {
 }
 
 // A person's, in this browser: several can share one, each signed in to their own account.
-export const emojiPrefsAtom = atomFamily((customerId: string) => {
-  const storedAtom = atomWithStorage<unknown>(`pug:emoji:${customerId}`, null, undefined, { getOnInit: true })
-  return atom(
-    get => readPrefs(get(storedAtom)),
-    (get, set, changed: Partial<EmojiPrefs>) => {
-      try {
-        set(storedAtom, { ...readPrefs(get(storedAtom)), ...changed })
-      } catch {
-        // Storage refused the write; the choice still holds for this session.
-      }
-    },
-  )
-})
+export const emojiPrefsAtom = atomFamily((customerId: string) => storedPrefsAtom(`pug:emoji:${customerId}`, readPrefs))
 
 // recent once emoji is used. The same emoji can be spelled with or without U+FE0F.
 export const withRecent = (recent: string[], emoji: string) =>

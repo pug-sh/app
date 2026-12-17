@@ -75,13 +75,17 @@ export function CategoryToggle({
   )
 }
 
+export function CategoryDot({ category }: { category: Category }) {
+  const backgroundColor = useCategoryColor(category)
+  return <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor }} />
+}
+
 // What a chip's color stands for, by name. Nothing for a note without a category.
 export function CategoryBadge({ category }: { category: Category }) {
-  const backgroundColor = useCategoryColor(category)
   const label = categoryLabel(category)
   return label ? (
     <Badge variant="outline">
-      <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor }} />
+      <CategoryDot category={category} />
       {label}
     </Badge>
   ) : null
