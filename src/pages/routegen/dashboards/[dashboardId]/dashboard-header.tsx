@@ -56,7 +56,7 @@ export const DashboardHeader = ({
   onTogglePublic: (next: boolean) => void
 }) => (
   <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-    <div className="min-w-0 flex-1 space-y-3">
+    <div className="min-w-0 flex-1 space-y-3 break-words">
       {editing ? (
         <InlineEditableText
           value={meta?.displayName ?? ''}
@@ -80,7 +80,8 @@ export const DashboardHeader = ({
         <p className="min-h-8 max-w-3xl text-sm text-muted-foreground">{dashboard.description}</p>
       ) : null}
     </div>
-    <div className="shrink-0">
+    {/* Beside the name, the controls wrap where they would leave it less than 14rem. */}
+    <div className="shrink-0 md:max-w-[calc(100%-15rem)]">
       <div className="flex flex-wrap items-center justify-end gap-2">
         {editing ? (
           // In edit mode these controls set the dashboard's saved defaults (the range and

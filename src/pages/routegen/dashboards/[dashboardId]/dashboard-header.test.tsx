@@ -69,6 +69,16 @@ describe('AI setup in the dashboard header', () => {
   })
 })
 
+describe('the dashboard header in a narrow window', () => {
+  // happy-dom lays nothing out, so this pins the two classes that keep the name and the controls apart.
+  it('wraps its controls before they reach the name, and breaks a name of one long word', () => {
+    mount(DashboardHeader)
+    const controls = screen.getByRole('button', { name: 'Hide AI setup' }).closest('.flex-wrap')
+    expect(controls?.parentElement?.className).toContain('md:max-w-[calc(100%-15rem)]')
+    expect(screen.getByRole('heading', { name: 'One' }).parentElement?.className).toContain('break-words')
+  })
+})
+
 describe('the notes control in the dashboard header', () => {
   const drawing = (...viewModes: DashboardTileViewMode[]) =>
     create(DashboardSchema, {
