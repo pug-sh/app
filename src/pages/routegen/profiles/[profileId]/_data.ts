@@ -5,15 +5,16 @@ import { atomFamily } from 'jotai-family'
 import { ProfileSessionSort } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom, profilesRPCAtom } from '@/api/rpc'
 import { eventAvatarUrl } from '@/components/live-map/live-visitors'
+import { pageRetryAtom } from '@/data/page-retry.atoms'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { isCookielessId } from '@/lib/cookieless'
 import { crawlerOf, isCrawlerId } from '@/lib/crawlers'
 import { structGet } from '@/lib/struct'
 import { tsToDate } from '@/lib/timestamp'
 
-// A profile URL can carry either an external/distinct id (events + activity links resolve
-// users by distinct id) or the internal profile id (the list links by it). Resolve by
-// external id first, then fall back to the internal id.
+// A profile URL carries whichever id its link had: a pug profile id or an anonymous id from the list, an external or
+// anonymous id from events and activity. Get matches any of them in one query. An older server's Get misses external
+// ids, so GetByExternalId is asked when Get finds nobody.
 //
 // `null` resolves to "profile not found": the shell renders an explicit empty state for it.
 // Other RPC failures throw and bubble up to the router's error boundary.
@@ -27,17 +28,18 @@ export const profileFamilyAtom = atomFamily((profileId: string) =>
     const rpc = get(profilesRPCAtom)
     // Above the first await: jotai only tracks a dependency read synchronously.
     const headers = get(projectHeaderAtom)
+    get(pageRetryAtom)
     if (!headers) return null
 
     try {
-      const resp = await rpc.getByExternalId({ externalId: profileId, includeBots: true }, { headers })
+      const resp = await rpc.get({ id: profileId, includeBots: true }, { headers })
       if (resp.profile) return resp.profile
     } catch (err) {
       if (!isNotFound(err)) throw err
     }
 
     try {
-      const resp = await rpc.get({ id: profileId, includeBots: true }, { headers })
+      const resp = await rpc.getByExternalId({ externalId: profileId, includeBots: true }, { headers })
       return resp.profile ?? null
     } catch (err) {
       if (isNotFound(err)) return null
@@ -55,6 +57,7 @@ export const profileStatsFamilyAtom = atomFamily((profileId: string) =>
   atomWithRefresh(async get => {
     const rpc = get(activityRPCAtom)
     const headers = get(projectHeaderAtom)
+    get(pageRetryAtom)
     if (!headers) return { resp: null, failed: true as const, error: null }
     try {
       const resp = await rpc.getProfileStats({ distinctId: profileId, includeBots: true }, { headers })
@@ -74,6 +77,7 @@ export const crawlerFamilyAtom = atomFamily((crawlerId: string) =>
   atomWithRefresh(async get => {
     const rpc = get(activityRPCAtom)
     const headers = get(projectHeaderAtom)
+    get(pageRetryAtom)
     if (!headers) return { crawler: null, failed: false }
 
     try {
@@ -103,6 +107,7 @@ export const visitorFamilyAtom = atomFamily((visitorId: string) =>
   atomWithRefresh(async get => {
     const rpc = get(activityRPCAtom)
     const headers = get(projectHeaderAtom)
+    get(pageRetryAtom)
     if (!headers) return { visitor: null, failed: false }
 
     try {

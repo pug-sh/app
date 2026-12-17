@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { alignRangeStart, GRANULARITY_MAX_RANGE_MS } from './granularity'
+import { alignRangeStart, autoGranularity, GRANULARITY_MAX_RANGE_MS } from './granularity'
 
 // Fixed UTC instants and named zones, so the result doesn't depend on the machine's local zone.
 describe('alignRangeStart', () => {
@@ -25,5 +25,26 @@ describe('alignRangeStart', () => {
   it('leaves the start alone for granularities with no bucket boundary', () => {
     const range = { from: new Date('2026-07-20T18:34:00Z'), to: new Date('2026-07-20T19:00:00Z') }
     expect(alignRangeStart(range, Granularity.UNSPECIFIED, 'UTC')).toEqual(range.from)
+  })
+})
+
+// Ranges as the pickers make them, from a day's midnight to a day's last millisecond. They are New York's, where the
+// clocks go back on November 1, 2026 and forward on March 8.
+describe('autoGranularity', () => {
+  it.each([
+    ['one day', '2026-10-27T04:00:00Z', '2026-10-28T03:59:59.999Z'],
+    ['two days', '2026-10-27T04:00:00Z', '2026-10-29T03:59:59.999Z'],
+    ['three days', '2026-10-27T04:00:00Z', '2026-10-30T03:59:59.999Z'],
+    ['the 25 hours of the day the clocks go back', '2026-11-01T04:00:00Z', '2026-11-02T04:59:59.999Z'],
+    ['the 73 hours of three days with that day in them', '2026-10-31T04:00:00Z', '2026-11-03T04:59:59.999Z'],
+  ])('splits %s into hours', (_, from, to) => {
+    expect(autoGranularity({ from: new Date(from), to: new Date(to) })).toBe(Granularity.HOUR)
+  })
+
+  it.each([
+    ['four days', '2026-10-27T04:00:00Z', '2026-10-31T03:59:59.999Z'],
+    ['the 95 hours of four days when the clocks go forward', '2026-03-06T05:00:00Z', '2026-03-10T03:59:59.999Z'],
+  ])('splits %s into days', (_, from, to) => {
+    expect(autoGranularity({ from: new Date(from), to: new Date(to) })).toBe(Granularity.DAY)
   })
 })

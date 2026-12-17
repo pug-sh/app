@@ -15,7 +15,7 @@ import {
 import type { ChartComparison } from '../insights/charts'
 import type { ChartPoint } from '../insights/charts/types'
 
-type Handed = { chartData: ChartPoint[]; comparison?: ChartComparison }
+type Handed = { chartData: ChartPoint[]; comparison?: ChartComparison; comparisonEmpty?: boolean }
 
 const { handed } = vi.hoisted(() => ({ handed: [] as Handed[] }))
 
@@ -145,4 +145,11 @@ it('draws no prior line across two granularities', () => {
   })
   expect(props?.chartData).toHaveLength(4)
   expect(props?.comparison).toBeUndefined()
+})
+
+// A dashboard's chart draws no comparison, whatever its tile stores, so it must not call one empty.
+it('passes on an empty comparison only where a comparison is drawn', () => {
+  const compare = { empty: true, label: 'no prior data' } as const
+  expect(draw({ comparePrior: true, compare })?.comparisonEmpty).toBe(true)
+  expect(draw({ compare })?.comparisonEmpty).toBe(false)
 })

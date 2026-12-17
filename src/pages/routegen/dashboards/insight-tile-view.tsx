@@ -19,7 +19,7 @@ import { fadedSeriesColor, getIndexedColor, getSeriesColor, type SeriesColor } f
 import type { ChartComparison } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { isIncompleteNumericAggregation } from '../insights/constants'
-import { InsightsContent } from '../insights/content'
+import { type CompareCaption, InsightsContent } from '../insights/content'
 import {
   alignComparisonValues,
   breakdownLabel,
@@ -118,7 +118,7 @@ export const InsightTileView = ({
   seriesLabel?: string
   // A single series's colour, overriding the event kind's (the traffic chart matches its stat tiles).
   seriesColor?: SeriesColor
-  onComparisonCaption?: (draws: boolean) => void
+  onComparisonCaption?: (caption: CompareCaption | undefined) => void
   emptyQualifier?: string
   // The zone the result was bucketed in, when no active project names it (the public shared page).
   timeZone?: string
@@ -309,6 +309,7 @@ export const InsightTileView = ({
         showPieLabels={tile?.visualization?.hidePieLabels !== true}
         yTickFormatter={yTickFormatter}
         comparison={chartComparison}
+        comparisonEmpty={comparePrior && !!compare && 'empty' in compare}
         onComparisonCaption={onComparisonCaption}
         emptyQualifier={emptyQualifier}
         awaitingEvent={specHasNoSubject(spec)}
