@@ -24,7 +24,7 @@ export const DragRangeBar = memo(function DragRangeBar() {
 DragRangeBar.displayName = 'DragRangeBar'
 Object.assign(DragRangeBar, { __isPostOverlay: true })
 
-const BUTTON_CLASS = 'hover:bg-foreground/10 dark:hover:bg-foreground/10'
+const BUTTON_CLASS = 'max-w-full hover:bg-foreground/10 dark:hover:bg-foreground/10'
 
 function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
   const { range, timeZone, canWrite, zoom } = annotations
@@ -138,13 +138,13 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
               {zoom ? (
                 <Button size="xs" variant="ghost" className={BUTTON_CLASS} onClick={() => zoomTo(picked)}>
                   <ZoomIn aria-hidden />
-                  Zoom in
+                  <span className="truncate">Zoom in</span>
                 </Button>
               ) : null}
               {canWrite ? (
                 <Button size="xs" variant="ghost" className={BUTTON_CLASS} onClick={() => addNote(picked)}>
                   <Plus aria-hidden />
-                  Add note for this range
+                  <span className="truncate">Add note for this range</span>
                 </Button>
               ) : null}
             </div>,
