@@ -112,6 +112,9 @@ const zoneName = (time: Date, timeZone: string) =>
 const startsDay = (time: Date, timeZone: string) =>
   floorToZoneBucket(time, Granularity.DAY, timeZone).getTime() === time.getTime()
 
+// How long a range is. A line breaks before it, and never in it.
+const lengthOf = (ms: number) => formatSpan(ms).replaceAll(' ', '\u00a0')
+
 // When a note is, as the app tells it wherever no bucket's name does.
 export const formatWhen = ({ start, end, ongoing }: NoteTime, timeZone: string, now = new Date()) => {
   const tell = (time: Date) => ({
@@ -121,18 +124,18 @@ export const formatWhen = ({ start, end, ongoing }: NoteTime, timeZone: string, 
   })
   const from = tell(start)
   const at = `${from.day}, ${from.clock} ${from.zone}`
-  if (ongoing) return start < now ? `${at} to now, ${formatSpan(rangeMs(start, now, timeZone))}` : `from ${at}`
+  if (ongoing) return start < now ? `${at} to now, ${lengthOf(rangeMs(start, now, timeZone))}` : `from ${at}`
   if (!end) return at
 
   if (startsDay(start, timeZone) && startsDay(end, timeZone)) {
     const last = fmtDay(new Date(end.getTime() - 1), timeZone, now)
     const days = from.day === last ? last : `${from.day} to ${last}`
-    return `${days}, ${formatSpan(Math.round((end.getTime() - start.getTime()) / DAY_MS) * DAY_MS)}`
+    return `${days}, ${lengthOf(Math.round((end.getTime() - start.getTime()) / DAY_MS) * DAY_MS)}`
   }
 
   const to = tell(end)
   const till = `${to.day}, ${to.clock} ${to.zone}`
-  const length = formatSpan(rangeMs(start, end, timeZone))
+  const length = lengthOf(rangeMs(start, end, timeZone))
   if (till === at) return `${at}, ${length}`
   // Each end leaves out what the other one says.
   const since = from.zone === to.zone ? `${from.day}, ${from.clock}` : at

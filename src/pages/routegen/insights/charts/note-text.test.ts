@@ -137,10 +137,19 @@ describe('formatNoteWhen', () => {
   )
 
   const DECEMBER = new Date('2026-12-16T12:00:00Z')
-  const range = (start: string, end: string, timeZone = 'UTC') => {
+  const unbroken = (start: string, end: string, timeZone = 'UTC') => {
     const times = { startTime: timestampFromDate(new Date(start)), endTime: timestampFromDate(new Date(end)) }
     return formatNoteWhen(create(AnnotationSchema, times), timeZone, DECEMBER)
   }
+  const plain = (text: string) => text.replaceAll('\u00a0', ' ')
+  const range = (...args: Parameters<typeof unbroken>) => plain(unbroken(...args))
+
+  it.each([
+    ['2026-12-03T09:00:00Z', '2026-12-09T18:00:00Z', '6\u00a0days\u00a09\u00a0hours'],
+    ['2026-12-03T00:00:00Z', '2026-12-10T00:00:00Z', '7\u00a0days'],
+  ])('lets a line break before the length of a range, from %s to %s, and not in it', (start, end, length) =>
+    expect(unbroken(start, end).split(' ').at(-1)).toBe(length),
+  )
 
   it.each([
     ['2026-12-03T09:00:00Z', '2026-12-09T18:00:00Z', 'Dec 3, 09:00 to Dec 9, 18:00 UTC, 6 days 9 hours'],
@@ -178,6 +187,6 @@ describe('formatNoteWhen', () => {
     ['2026-12-20T09:00:00Z', 'from Dec 20, 09:00 UTC'],
   ])('tells an ongoing note from %s as %j', (start, text) => {
     const note = create(AnnotationSchema, { startTime: timestampFromDate(new Date(start)), ongoing: true })
-    expect(formatNoteWhen(note, 'UTC', DECEMBER)).toBe(text)
+    expect(plain(formatNoteWhen(note, 'UTC', DECEMBER))).toBe(text)
   })
 })

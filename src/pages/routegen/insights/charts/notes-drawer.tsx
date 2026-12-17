@@ -339,16 +339,18 @@ function NoteView({
           <NoteChip note={note} />
           <SheetTitle className="min-w-0 font-normal break-words">{markUp(title)}</SheetTitle>
         </div>
-        <div className="flex items-center gap-2 text-muted-foreground">
-          {burst ? (
-            <img src="/logo.svg" alt="" className="size-5" />
-          ) : (
-            <Suspense fallback={<span className="size-5 shrink-0" />}>
-              <IdentityAvatar id={author} className="size-5 rounded-full" />
-            </Suspense>
-          )}
-          <span className="min-w-0 truncate">{author}</span>
-          <SheetDescription className="shrink-0">{formatNoteWhen(note, timeZone)}</SheetDescription>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-2">
+            {burst ? (
+              <img src="/logo.svg" alt="" className="size-5" />
+            ) : (
+              <Suspense fallback={<span className="size-5 shrink-0" />}>
+                <IdentityAvatar id={author} className="size-5 rounded-full" />
+              </Suspense>
+            )}
+            <span className="truncate">{author}</span>
+          </span>
+          <SheetDescription>{formatNoteWhen(note, timeZone)}</SheetDescription>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
           <CategoryBadge category={note.category} />

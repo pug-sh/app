@@ -362,7 +362,7 @@ describe('a range in the rail', () => {
   it('is named by when it runs, not by the bucket it starts in', async () => {
     await renderChart(OrgRole.VIEWER, [SALE])
 
-    expect(await marker(/^Sale, May 1, (2026, )?12:00 to May 2, (2026, )?18:00 UTC, 1 day 6 hours$/)).toBeTruthy()
+    expect(await marker(/^Sale, May 1, (2026, )?12:00 to May 2, (2026, )?18:00 UTC, 1\sday\s6\shours$/)).toBeTruthy()
   })
 
   it('is one stop for the keyboard', async () => {
@@ -631,7 +631,7 @@ describe('a range in the rail', () => {
         rangeNote('Sale', '2026-05-02T18:00:00Z', '2026-05-03T18:00:00Z'),
       ])
 
-      expect(bracket(await marker(/^Outage, May 1, (2026, )?09:00 to 12:00 UTC, 3 hours$/))).not.toBeNull()
+      expect(bracket(await marker(/^Outage, May 1, (2026, )?09:00 to 12:00 UTC, 3\shours$/))).not.toBeNull()
       expect(bracket(await marker(/^Launch/))).toBeNull()
       expect(bracket(await marker(/^Sale/))).toBeNull()
       expect(barsDrawn()).toHaveLength(1)
