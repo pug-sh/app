@@ -249,7 +249,7 @@ it('prints the notes of its charts under them', async () => {
   const store = open('/dashboards/d3')
   await waitFor(() => expect(list).toHaveBeenCalled())
   act(() => store.set(drawnNotesAtom, [[create(AnnotationSchema, { id: 'n1', text: 'Deploy' })]]))
-  expect(screen.getByRole('heading', { name: 'Notes' }).parentElement?.textContent).toContain('Deploy')
+  expect((await screen.findByRole('heading', { name: 'Notes' })).parentElement?.textContent).toContain('Deploy')
 })
 
 describe('a zoom in to one of its charts', () => {

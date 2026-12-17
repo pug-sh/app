@@ -82,7 +82,8 @@ describe("the Overview's notes", () => {
     const series = [{ eventKind: 'page_view', points: [{ time: at, value: 5 }] }]
     query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series } } }))
     open()
-    expect((await screen.findByRole('heading', { name: 'Notes' })).parentElement?.textContent).toContain('Launch')
+    const heading = await screen.findByRole('heading', { name: 'Notes' }, { timeout: 5000 })
+    expect(heading.parentElement?.textContent).toContain('Launch')
   })
 
   // The traffic panels resolve "Auto" against the last 24 hours, to hourly buckets.

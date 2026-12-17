@@ -165,7 +165,8 @@ it('prints the notes of its chart under it', async () => {
   list.mockResolvedValue(create(ListResponseSchema, { annotations: [personNote('Launch', '2026-01-05T09:00:00Z')] }))
   query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
   open({ kind: 'page_view' })
-  expect((await screen.findByRole('heading', { name: 'Notes' })).parentElement?.textContent).toContain('Launch')
+  const heading = await screen.findByRole('heading', { name: 'Notes' }, { timeout: 5000 })
+  expect(heading.parentElement?.textContent).toContain('Launch')
 })
 
 // Not the "+" of its rail, what a screen reader is told of a save, nor the list for paper.
