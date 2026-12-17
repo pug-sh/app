@@ -3,6 +3,7 @@ import { unwrap } from 'jotai/utils'
 import { Bot, Copy, UserX } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Redirect, useLocation } from 'wouter'
+import { reportError } from '@/analytics/sentry'
 import type { Profile } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { LocationLabel } from '@/components/country-flag'
 import HoverSwap from '@/components/hover-swap'
@@ -26,7 +27,8 @@ import { crawlerFamilyAtom, profileFamilyAtom, visitorFamilyAtom } from './_data
 
 // The router imports this shell eagerly, so a static avatar import puts DiceBear on every route's first load.
 // Not React.lazy, which shows its fallback even with the code loaded: React then holds the tab's content for 300ms.
-const avatarAtom = unwrap(atom(() => import('../_avatar').then(module => module.ProfileAvatar)))
+// If it fails to download, the grey block stays.
+const avatarAtom = unwrap(atom(() => import('../_avatar').then(module => module.ProfileAvatar).catch(reportError)))
 
 type Tab = { suffix: string; label: string }
 
