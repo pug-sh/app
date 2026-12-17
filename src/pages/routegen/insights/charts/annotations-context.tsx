@@ -20,7 +20,7 @@ import {
 } from '@/data/annotations.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
-import { floorToZoneBucket } from '@/lib/timezone'
+import { floorToZoneBucket, knownZone } from '@/lib/timezone'
 import { NotesDrawer } from './notes-drawer'
 import { openNotesAtom } from './notes-drawer-state'
 import { RAIL_HEIGHT } from './rail-layout'
@@ -40,7 +40,7 @@ export interface ChartAnnotations {
   // What the charts were given to draw. The notes are read from the start of its first bucket, and one at or after its
   // end goes on none.
   range: { from: Date; to: Date }
-  // The project's, which its notes' times are told in.
+  // The project's, which its notes' times are told in, or UTC for one the browser doesn't know.
   timeZone: string
   // Whether the person may add, change and remove notes; a viewer may only read them.
   canWrite: boolean
@@ -136,7 +136,8 @@ export function AnnotationsProvider({
   children: ReactNode
 }) {
   const projectId = useAtomValue(activeProjectAtom)?.id
-  const timeZone = useAtomValue(activeProjectTimezoneAtom)
+  const projectZone = useAtomValue(activeProjectTimezoneAtom)
+  const timeZone = useMemo(() => knownZone(projectZone), [projectZone])
   const fromMs =
     range && (granularity === undefined ? range.from : floorToZoneBucket(range.from, granularity, timeZone)).getTime()
   const toMs = range?.to.getTime()

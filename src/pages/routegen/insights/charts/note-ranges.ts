@@ -1,0 +1,104 @@
+import { timestampMs } from '@bufbuild/protobuf/wkt'
+import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { civilToInstant, zonedCivil, zoneOffsetMs } from '@/lib/timezone'
+
+const MINUTE_MS = 60_000
+const HOUR_MS = 60 * MINUTE_MS
+export const DAY_MS = 24 * HOUR_MS
+
+// The shortest and longest range the server takes.
+export const RANGE_MIN_MS = MINUTE_MS
+export const RANGE_MAX_MS = 400 * DAY_MS
+
+// When a note is: at a moment, over a range, or ongoing from a moment on.
+export interface NoteTime {
+  start: Date
+  end?: Date
+  ongoing?: boolean
+}
+
+export const noteShape = (note: Annotation) => {
+  if (note.ongoing) return 'ongoing'
+  return note.endTime ? 'range' : 'point'
+}
+
+const dateOf = (time: Annotation['startTime']) => new Date(time ? timestampMs(time) : 0)
+
+// Where a note runs, an ongoing one to now. A burst ends at its last visitor's arrival, so it is still on then; a
+// person's range is over at its end.
+export const noteSpan = (note: Annotation, now: Date) => {
+  const start = dateOf(note.startTime)
+  const end = note.ongoing ? now : dateOf(note.endTime ?? note.startTime)
+  return { start, end: end < start ? start : end, inclusive: note.origin === Origin.BURST }
+}
+
+// How long a range is, as people count it: a day is the calendar's, though one on which the clocks change has 23 or 25
+// hours. Less than a day is the time that goes by.
+export const rangeMs = (start: Date, end: Date, timeZone: string) => {
+  const elapsed = end.getTime() - start.getTime()
+  const onCalendar = elapsed + zoneOffsetMs(timeZone, end) - zoneOffsetMs(timeZone, start)
+  return onCalendar < DAY_MS ? elapsed : onCalendar
+}
+
+const UNITS = [
+  { unit: 'day', size: DAY_MS },
+  { unit: 'hour', size: HOUR_MS },
+  { unit: 'minute', size: MINUTE_MS },
+]
+
+// By the largest unit and the next one down: "6 days 9 hours".
+export const formatSpan = (ms: number) => {
+  const largest = UNITS.findIndex(({ size }) => ms >= size)
+  if (largest < 0) return 'under a minute'
+  let left = ms
+  const counts = UNITS.slice(largest, largest + 2).flatMap(({ unit, size }) => {
+    const count = Math.floor(left / size)
+    left %= size
+    return count > 0 ? [`${count} ${unit}${count === 1 ? '' : 's'}`] : []
+  })
+  return counts.join(' ')
+}
+
+export const floorToMinute = (time: Date) => new Date(Math.floor(time.getTime() / MINUTE_MS) * MINUTE_MS)
+
+export type EndPreset = 'hour' | 'day' | 'week' | 'now' | 'ongoing'
+
+// How a note that starts then ends by a preset. A day and a week end at the same time on the calendar.
+export const endPreset = (start: Date, preset: EndPreset, timeZone: string, now: Date) => {
+  if (preset === 'ongoing') return { ongoing: true }
+  if (preset === 'now') return { end: floorToMinute(now), ongoing: false }
+  if (preset === 'hour') return { end: new Date(start.getTime() + HOUR_MS), ongoing: false }
+  const civil = zonedCivil(start, timeZone)
+  const days = preset === 'day' ? 1 : 7
+  return { end: civilToInstant({ ...civil, day: civil.day + days }, timeZone), ongoing: false }
+}
+
+// Why the server would refuse a range.
+export const rangeError = (start: Date, end: Date) => {
+  const ms = end.getTime() - start.getTime()
+  if (ms < RANGE_MIN_MS) return 'A range lasts at least a minute.'
+  return ms > RANGE_MAX_MS ? 'A range can last at most 400 days.' : undefined
+}
+
+// The lane each range draws in, by its note's id, so that none covers another. A lane is free again once its last range
+// has ended. Those that find none of the lanes free share the one after them.
+export const assignLanes = (ranges: Annotation[], now: Date, maxLanes = 3) => {
+  const spans = ranges.map(note => ({ id: note.id, ...noteSpan(note, now) }))
+  spans.sort((a, b) => a.start.getTime() - b.start.getTime())
+  const ends: Date[] = []
+  const lanes = new Map<string, number>()
+  for (const { id, start, end } of spans) {
+    const free = ends.findIndex(last => last <= start)
+    const lane = free < 0 ? ends.length : free
+    if (lane < maxLanes) ends[lane] = end
+    lanes.set(id, lane)
+  }
+  return lanes
+}
+
+// The ranges that were on at some time in a bucket.
+export const activeRanges = (ranges: Annotation[], bucketStart: Date, bucketEnd: Date, now: Date) =>
+  ranges.filter(note => {
+    const { start, end, inclusive } = noteSpan(note, now)
+    return start < bucketEnd && (end > bucketStart || (inclusive && end.getTime() === bucketStart.getTime()))
+  })

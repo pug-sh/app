@@ -19,6 +19,16 @@ export const browserTimezone = () => {
 // The browser reports UTC as 'UTC', the server stores it as 'Etc/UTC', and older projects hold ''.
 export const isUtcZone = (zone: string | undefined) => !zone || zone === 'UTC' || zone === 'Etc/UTC'
 
+// The zone, or UTC in place of one this browser doesn't know, such as one newer than it. Intl throws on those.
+export const knownZone = (timeZone: string) => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone })
+    return timeZone
+  } catch {
+    return 'UTC'
+  }
+}
+
 // Full IANA list for the settings picker. Empty array on engines without
 // Intl.supportedValuesOf, where the caller falls back to a free-text input.
 export const supportedTimezones = () => {
@@ -67,7 +77,7 @@ const zonedParts = (timeZone: string, instant: Date) => {
 }
 
 // `timeZone`'s offset from UTC (ms) at `instant`. Positive = ahead of UTC.
-const zoneOffsetMs = (timeZone: string, instant: Date) => {
+export const zoneOffsetMs = (timeZone: string, instant: Date) => {
   const p = zonedParts(timeZone, instant)
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - instant.getTime()
 }

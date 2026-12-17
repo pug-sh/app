@@ -142,7 +142,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   const drawForm = (written: NoteDraft) => (
     <NoteForm
       title={original ? 'Edit note' : 'Add note'}
-      when={formatWhen(written.start, timeZone)}
+      when={formatWhen(written, timeZone)}
       draft={written}
       error={view?.error}
       onChange={changed => show({ draft: changed })}

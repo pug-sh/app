@@ -102,6 +102,25 @@ describe('AnnotationsProvider', () => {
     expect(timestampDate(list.mock.calls[0][0].startTime)).toEqual(new Date('2026-04-30T18:30:00Z'))
   })
 
+  // Intl throws on a zone newer than the browser, where the charts' labels tell UTC.
+  it.each([
+    ['Asia/Kolkata', 'Asia/Kolkata'],
+    ['Mars/Phobos', 'UTC'],
+  ])("has the times of a project's notes in %s told in %s", (reportingTimezone, timeZone) => {
+    list.mockResolvedValue(notesPage())
+    const store = projectStore()
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone }))
+    render(
+      <Provider store={store}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Writer />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    expect(annotations?.timeZone).toBe(timeZone)
+  })
+
   // A chart's query keeps its window's own start when flooring it would pass the granularity's cap, but the
   // chart still draws the whole first bucket, so its notes start there.
   it("lists from the first bucket's start at the query's cap", async () => {

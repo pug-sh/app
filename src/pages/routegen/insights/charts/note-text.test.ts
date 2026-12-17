@@ -136,6 +136,48 @@ describe('formatNoteWhen', () => {
     expect(when(start, timeZone)).toMatch(text),
   )
 
-  it("tells UTC for a zone the browser doesn't know", () =>
-    expect(when('2026-05-01T09:00:00Z', 'Mars/Phobos')).toBe('May 1, 09:00 UTC'))
+  const DECEMBER = new Date('2026-12-16T12:00:00Z')
+  const range = (start: string, end: string, timeZone = 'UTC') => {
+    const times = { startTime: timestampFromDate(new Date(start)), endTime: timestampFromDate(new Date(end)) }
+    return formatNoteWhen(create(AnnotationSchema, times), timeZone, DECEMBER)
+  }
+
+  it.each([
+    ['2026-12-03T09:00:00Z', '2026-12-09T18:00:00Z', 'Dec 3, 09:00 to Dec 9, 18:00 UTC, 6 days 9 hours'],
+    ['2026-12-03T14:00:00Z', '2026-12-03T15:20:00Z', 'Dec 3, 14:00 to 15:20 UTC, 1 hour 20 minutes'],
+    ['2026-12-03T00:00:00Z', '2026-12-04T09:00:00Z', 'Dec 3, 00:00 to Dec 4, 09:00 UTC, 1 day 9 hours'],
+    ['2026-12-03T09:00:00Z', '2026-12-05T00:00:00Z', 'Dec 3, 09:00 to Dec 5, 00:00 UTC, 1 day 15 hours'],
+    ['2025-12-30T09:00:00Z', '2026-01-02T09:00:00Z', 'Dec 30, 2025, 09:00 to Jan 2, 09:00 UTC, 3 days'],
+    // A burst of seconds.
+    ['2026-12-03T09:00:10Z', '2026-12-03T09:00:40Z', 'Dec 3, 09:00 UTC, under a minute'],
+  ])('tells a range from %s to %s as %j', (start, end, text) => expect(range(start, end)).toBe(text))
+
+  // By its days alone, the last of them the one before its end.
+  it.each([
+    ['2026-12-02T18:30:00Z', '2026-12-09T18:30:00Z', 'Asia/Kolkata', 'Dec 3 to Dec 9, 7 days'],
+    ['2026-12-03T00:00:00Z', '2026-12-04T00:00:00Z', 'UTC', 'Dec 3, 1 day'],
+    ['2025-12-30T00:00:00Z', '2026-01-03T00:00:00Z', 'UTC', 'Dec 30, 2025 to Jan 2, 4 days'],
+    // The second has 25 hours.
+    ['2026-10-31T04:00:00Z', '2026-11-03T05:00:00Z', 'America/New_York', 'Oct 31 to Nov 2, 3 days'],
+    // The second starts at 01:00.
+    ['2026-09-05T04:00:00Z', '2026-09-07T03:00:00Z', 'America/Santiago', 'Sep 5 to Sep 6, 2 days'],
+  ])('tells whole days, %s to %s in %s, as %j', (start, end, timeZone, text) =>
+    expect(range(start, end, timeZone)).toBe(text),
+  )
+
+  // Days are the calendar's. Less than one is time on a stopwatch, though the clock shows none go by.
+  it.each([
+    ['2026-10-28T13:00:00Z', '2026-11-04T14:00:00Z', /^Oct 28, 09:00 (EDT|GMT-4) to Nov 4, 09:00 (EST|GMT-5), 7 days$/],
+    ['2026-11-01T05:30:00Z', '2026-11-01T06:30:00Z', /^Nov 1, 01:30 (EDT|GMT-4) to 01:30 (EST|GMT-5), 1 hour$/],
+  ])('names both zones over a clock change, from %s to %s', (start, end, text) =>
+    expect(range(start, end, 'America/New_York')).toMatch(text),
+  )
+
+  it.each([
+    ['2026-12-03T09:00:00Z', 'Dec 3, 09:00 UTC to now, 13 days 3 hours'],
+    ['2026-12-20T09:00:00Z', 'from Dec 20, 09:00 UTC'],
+  ])('tells an ongoing note from %s as %j', (start, text) => {
+    const note = create(AnnotationSchema, { startTime: timestampFromDate(new Date(start)), ongoing: true })
+    expect(formatNoteWhen(note, 'UTC', DECEMBER)).toBe(text)
+  })
 })
