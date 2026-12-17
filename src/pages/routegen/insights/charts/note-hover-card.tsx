@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { type ReactElement, useRef } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { NoteSummary } from './note-summary'
@@ -10,17 +10,24 @@ import { STACK_SHOWN } from './rail-layout'
 export function NoteHoverCard({
   notes,
   timeZone,
+  onOpenChange,
   children,
 }: {
   notes: Annotation[]
   timeZone: string
+  onOpenChange(open: boolean, close: () => void): void
   children: ReactElement
 }) {
+  const actions = useRef<{ close: () => void; unmount: () => void }>(null)
   const more = notes.length - STACK_SHOWN
   return (
-    <Tooltip>
+    <Tooltip actionsRef={actions} onOpenChange={open => onOpenChange(open, () => actions.current?.close())}>
       <TooltipTrigger render={children} />
-      <TooltipContent side="bottom" className="block max-w-64 space-y-2 px-2.5 py-2" data-pug-no-capture>
+      <TooltipContent
+        side="bottom"
+        className="flex max-w-64 flex-col items-stretch gap-2 px-2.5 py-2"
+        data-pug-no-capture
+      >
         {notes.slice(0, STACK_SHOWN).map(note => (
           <NoteSummary
             key={note.id}

@@ -333,7 +333,7 @@ function NoteView({
           <SheetDescription className="shrink-0">{formatNoteWhen(note, timeZone)}</SheetDescription>
         </div>
       </div>
-      {body ? <NoteText text={body} /> : null}
+      {body ? <NoteText text={body} className="space-y-2" /> : null}
       {usual ? <p className="text-muted-foreground">{usual}</p> : null}
       <Alert>{error}</Alert>
       <div className="flex flex-wrap gap-2">
@@ -391,7 +391,9 @@ function NoteForm({
   const box = useRef<HTMLTextAreaElement>(null)
   // The drawer only puts the focus in as it opens.
   useEffect(() => {
-    box.current?.focus({ preventScroll: true })
+    const textarea = box.current
+    textarea?.focus({ preventScroll: true })
+    textarea?.setSelectionRange(textarea.value.length, textarea.value.length)
   }, [])
   const trimmed = text.trim()
 

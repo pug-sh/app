@@ -388,6 +388,17 @@ describe('acting on a note', () => {
     expect(options).toEqual({ headers: { 'x-project-id': 'p1' } })
   })
 
+  // A browser leaves it at the start, and happy-dom at the end, so only the call tells them apart.
+  it('puts the caret after the text', async () => {
+    const select = vi.spyOn(HTMLTextAreaElement.prototype, 'setSelectionRange')
+    await renderChart(OrgRole.MEMBER, [LAUNCH])
+    await openNotes(/^Launch/)
+
+    press('Edit')
+
+    expect(select).toHaveBeenLastCalledWith('Launch'.length, 'Launch'.length)
+  })
+
   // The charts then draw none of their notes, and neither can the drawer.
   it('closes when the notes fail to load after an edit', async () => {
     render(<Toaster />)

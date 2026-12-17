@@ -61,7 +61,6 @@ const drawItems = (list: string) =>
     .split(new RegExp(`\\n(?! {${list.search(/\S/) + 1}})`))
     .map((item, i) => <li key={i}>{drawBlocks(item.replace(/^ *(?:[-*]|\d{1,2}\.) +/, ''))}</li>)
 
-// Every line of text is 16 px tall, as hoverNoteLines counts them.
 const drawBlocks = (text: string) => {
   const nodes: ReactNode[] = []
   let end = 0
@@ -82,7 +81,7 @@ const drawBlocks = (text: string) => {
 
     if (heading) {
       nodes.push(
-        <h4 key={key} className="text-sm/4">
+        <h4 key={key} className="text-[1.17em]">
           {markUp(heading)}
         </h4>,
       )
@@ -117,8 +116,8 @@ const drawBlocks = (text: string) => {
 }
 
 // A note's text, with its Markdown drawn. An image is only linked to, never loaded.
-export const NoteText = ({ text }: { text: string }) => (
-  <div className="space-y-1 break-words">{drawBlocks(text.replaceAll('\t', '    '))}</div>
+export const NoteText = ({ text, className }: { text: string; className?: string }) => (
+  <div className={cn('space-y-1 break-words', className)}>{drawBlocks(text.replaceAll('\t', '    '))}</div>
 )
 
 // The site of a text's first link, as favicons are named.
@@ -142,12 +141,11 @@ export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (
 }
 
 // How many lines of notes fit under the values in the chart's hover box, which can't scroll and which a dashboard tile
-// cuts off below the chart. In px, everything else in it takes 98, and 28 a value.
+// cuts off below the chart. In px, everything else in it takes 98, and 28 a value. A line takes 16, a heading's too.
 export const hoverNoteLines = (chartHeight: number, values: number) =>
   Math.max(0, Math.min(6, Math.floor((chartHeight - 98 - 28 * values) / 16)))
 
-// The box opens beside the crosshair, so it has to fit in half the chart. While a chip of the same chart is pointed at,
-// which is when the rail draws its hairline, the chip's own card tells them.
+// The box opens beside the crosshair, so it has to fit in half the chart.
 export const HoverNotes = ({
   notes,
   formatTime,
@@ -160,7 +158,7 @@ export const HoverNotes = ({
   chartWidth: number
 }) => (
   <div
-    className="line-clamp-(--lines) min-w-full border-t pt-2 text-xs in-[:has(>svg_[data-note-hairline])]:hidden"
+    className="line-clamp-(--lines) min-w-full border-t pt-2 text-xs/4"
     style={{ '--lines': lines, width: Math.min(240, chartWidth / 2 - 46) } as CSSProperties}
   >
     {notes.map(note => (

@@ -1,5 +1,16 @@
 import { Plus } from 'lucide-react'
-import { memo, type SyntheticEvent, use, useMemo, useRef, useState } from 'react'
+import {
+  type Dispatch,
+  memo,
+  type SetStateAction,
+  type SyntheticEvent,
+  use,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { useChartHover, useChartPortalContainer, useChartStable } from '@/components/charts/chart-context'
@@ -8,7 +19,7 @@ import { cn } from '@/lib/utils'
 import { useBucketNotes, useDrawnBuckets } from './annotation-buckets'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
 import { edgeBucketHover } from './common'
-import { type DateLabelFormatters, useDateLabels } from './date-labels'
+import { type DateLabelFormatters, useDateLabels, useSetNoteCardOpen } from './date-labels'
 import { CHIP_FACE_CLASS, NoteChip } from './note-chip'
 import { NoteHoverCard } from './note-hover-card'
 import { noteTitle } from './note-text'
@@ -28,17 +39,24 @@ const CHIP_TOP = (RAIL_HEIGHT - CHIP_SIZE) / 2
 // What a chart says in place of its notes when its window holds more than a read takes.
 export const OVERFLOW_TEXT = 'Over 1,000 notes: pick a shorter range'
 
-const stop = (e: SyntheticEvent) => e.stopPropagation()
-
 // React bubbles a portal's events up the component tree, so a pointer on the rail would otherwise reach the chart's own
-// handlers: moving its crosshair, or starting a drag selection. A mouseup still does, or a drag that ends here would
-// never end for the chart.
+// handlers: moving its crosshair, or starting a drag selection. This ends it there for React, which asks before each
+// component. stopPropagation would end it for the document too, where a chip's card hears the pointer on its way to it.
+const keepFromChart = (e: SyntheticEvent) => {
+  e.isPropagationStopped = () => true
+}
+// A mouseup still reaches it, or a drag that ends here would never end for the chart.
 const ISOLATED = {
-  onMouseDown: stop,
-  onMouseMove: stop,
-  onTouchStart: stop,
-  onTouchMove: stop,
-  onTouchEnd: stop,
+  onMouseDown: keepFromChart,
+  onMouseMove: keepFromChart,
+  onTouchStart: keepFromChart,
+  onTouchMove: keepFromChart,
+  onTouchEnd: keepFromChart,
+}
+
+// The other way round, for the mouse events the rail makes up for the chart: a card would take them for the pointer's.
+const keepFromDocument = (e: SyntheticEvent) => {
+  if (e.target === e.currentTarget) e.nativeEvent.stopPropagation()
 }
 
 // Draws the notes of the nearest AnnotationsProvider in a rail under a time-series chart's plot: a chip at each one's
@@ -72,6 +90,8 @@ const ADD_CLASS = cn(
 
 // bucket is the one its first note is in, which names its key: an edit to its notes leaves it the same element.
 type Chip = RailChip & { key: string; bucket: Date; when: string; label: string }
+// The card of the chip under the pointer, or with the keyboard's focus. key is the chip's.
+type OpenCard = { key: string; close: () => void }
 
 const useChips = (notes: Annotation[], labels: DateLabelFormatters) => {
   const { xScale, innerWidth, composedBarDataKeys } = useChartStable()
@@ -103,10 +123,34 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   const { starts } = useDrawnBuckets(labels)
   const buckets = useBucketNotes(labels)
   const chips = useChips(annotations.notes, labels)
-  // The keys of the buttons under the pointer and with the keyboard's focus.
-  const [pointed, setPointed] = useState<string>()
-  const [focused, setFocused] = useState<string>()
   const pressed = useRef<Element>(undefined)
+
+  const [card, setCard] = useState<OpenCard>()
+  const lit = chips.find(({ key }) => key === card?.key)
+  // A chip that goes takes its card with it, and nothing says that closed.
+  if (card && !lit) setCard(undefined)
+
+  // Before it paints, or the crosshair would show beside the chip's own line for a frame.
+  const setNoteCardOpen = useSetNoteCardOpen()
+  const cardOpen = lit !== undefined
+  useLayoutEffect(() => {
+    setNoteCardOpen(cardOpen)
+    return () => setNoteCardOpen(false)
+  }, [cardOpen, setNoteCardOpen])
+
+  // Whether the chart's hover is at the button with the keyboard's focus. That stays there as the pointer moves over the
+  // chart, whose one hover then goes with the pointer.
+  const [focusHovers, setFocusHovers] = useState(false)
+  useEffect(() => {
+    if (!container || !focusHovers) return
+    const takeOver = (e: PointerEvent) => {
+      if ((e.target as Element).closest('button') === document.activeElement) return
+      setFocusHovers(false)
+      card?.close()
+    }
+    container.addEventListener('pointermove', takeOver)
+    return () => container.removeEventListener('pointermove', takeOver)
+  }, [container, focusHovers, card])
 
   const hoveredRow = edgeBucketHover(tooltipData, stable)?.point
   const hovered = hoveredRow && xAccessor(hoveredRow).getTime()
@@ -135,7 +179,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     const { noteChip, noteAdd } = button.dataset
     const chip = chips.find(({ key }) => key === noteChip)
     const bucket = chip?.bucket ?? new Date(Number(noteAdd))
-    return { button, chip, key: noteChip ?? noteAdd, bucket, x: chip?.x ?? xScale(bucket) }
+    return { button, chip, bucket, x: chip?.x ?? xScale(bucket) }
   }
 
   // The arrow keys go along the chips and, for a member, the buckets without notes, since a tab stop on each of those
@@ -165,11 +209,10 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     return { left, top: covered ? CHIP_TOP - CHIP_SIZE : CHIP_TOP }
   }
 
-  const lit = chips.find(({ key }) => key === (pointed ?? focused))
   const strip = { left: margin.left, top: margin.top + innerHeight, height: RAIL_HEIGHT }
 
   return (
-    <g ref={plotRef}>
+    <g ref={plotRef} onMouseMove={keepFromDocument} onMouseOut={keepFromDocument}>
       {lit ? (
         <line
           data-note-hairline
@@ -198,17 +241,19 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               style={{ ...strip, width: innerWidth }}
               {...ISOLATED}
               onPointerMove={e => {
-                // React bubbles the moves on a chip's card here too, though it is drawn at the end of the page.
-                if (!e.currentTarget.contains(e.target as Node)) return
+                // React bubbles the moves on the open card here too, though it is drawn at the end of the page. On the
+                // way there the pointer may have crossed another bucket.
+                if (!e.currentTarget.contains(e.target as Node)) {
+                  if (lit) hoverBucket(lit.bucket)
+                  return
+                }
                 const hit = hitAt(e.target)
                 // A press keeps its bucket: a move to the next one would take the "+" from under the click.
                 if (hit && e.buttons !== 0) return
-                setPointed(hit?.key)
                 if (hit?.chip) hoverBucket(hit.bucket)
                 else hoverPlot(e.clientX)
               }}
               onPointerLeave={e => {
-                setPointed(undefined)
                 // A mouse goes on to the plot, or out of the chart, which ends the hover. A finger just lifts.
                 if (e.pointerType === 'touch') leavePlot()
               }}
@@ -229,7 +274,6 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                 const ids = hit.chip?.notes.filter(note => !annotations.pending.includes(note)).map(({ id }) => id)
                 if (ids?.length === 0) return
                 // The drawer covers the chart, so nothing else ends its hover.
-                setPointed(undefined)
                 leavePlot()
                 if (ids) annotations.open(ids, hit.button)
                 else annotations.compose({ text: '', start: hit.bucket }, hit.button)
@@ -237,12 +281,12 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               onFocus={e => {
                 const hit = hitAt(e.target)
                 if (!hit || !e.target.matches(':focus-visible')) return
-                setFocused(hit.key)
+                setFocusHovers(true)
                 hoverBucket(hit.bucket)
               }}
               onBlur={() => {
-                if (focused === undefined) return
-                setFocused(undefined)
+                if (!focusHovers) return
+                setFocusHovers(false)
                 leavePlot()
               }}
               onKeyDown={e => {
@@ -253,7 +297,15 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                 focusNext(hit.x, step)
               }}
             >
-              <RailChips chips={chips} pending={annotations.pending} timeZone={annotations.timeZone} />
+              {chips.map(chip => (
+                <ChipButton
+                  key={chip.key}
+                  chip={chip}
+                  setCard={setCard}
+                  pending={annotations.pending}
+                  timeZone={annotations.timeZone}
+                />
+              ))}
               {addsAt === undefined ? null : (
                 <button
                   key={addsAt}
@@ -278,18 +330,30 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   )
 }
 
-// Every chip of the rail. Their handlers are the rail's, so a pointer move along the chart draws none of them again.
-const RailChips = memo(function RailChips({
-  chips,
+// Its handlers are the rail's, so a pointer move along the chart draws no chip again.
+const ChipButton = memo(function ChipButton({
+  chip: { key, label, left, notes },
+  setCard,
   pending,
   timeZone,
 }: {
-  chips: Chip[]
+  chip: Chip
+  setCard: Dispatch<SetStateAction<OpenCard | undefined>>
   pending: Annotation[]
   timeZone: string
 }) {
-  return chips.map(({ key, label, left, notes }) => (
-    <NoteHoverCard key={key} notes={notes} timeZone={timeZone}>
+  return (
+    <NoteHoverCard
+      notes={notes}
+      timeZone={timeZone}
+      onOpenChange={(open, close) =>
+        setCard(last => {
+          if (open) return { key, close }
+          // Another's may have opened before this one closed.
+          return last?.key === key ? undefined : last
+        })
+      }
+    >
       <button
         type="button"
         aria-haspopup="dialog"
@@ -311,5 +375,5 @@ const RailChips = memo(function RailChips({
         ) : null}
       </button>
     </NoteHoverCard>
-  ))
+  )
 })

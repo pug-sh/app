@@ -1,6 +1,6 @@
 import { render, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ChartContextValue, ChartProvider } from '@/components/charts/chart-context'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
@@ -14,12 +14,15 @@ import { LineChart } from './line-chart'
 import type { ChartPoint } from './types'
 
 const WIDTH = 800
-const HEIGHT = 400
+const size = vi.hoisted(() => ({ height: 400 }))
+afterEach(() => {
+  size.height = 400
+})
 
 // happy-dom reports the container as 0x0, and an unsized chart renders nothing to measure.
 vi.mock('@/components/charts/chart-parent-size', () => ({
   ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
-    children({ width: WIDTH, height: HEIGHT }),
+    children({ width: WIDTH, height: size.height }),
 }))
 
 // Stands in for upstream's tooltip, drawing its date pill only when asked to, so a second pill shows up here.
@@ -130,6 +133,22 @@ describe('chart edges', () => {
       expect(container.querySelectorAll('g.chart-grid line')).toHaveLength(labels.length)
     })
 
+    // Eight labels of 12 px ran together on a plot this short, where six still read.
+    it(`${name}: draws fewer y labels where they would crowd, each with its row`, () => {
+      size.height = 140
+      const drawn = (peak: number) => {
+        const data = HOURLY.map((p, i) => ({ ...p, values: [i === 2 ? peak : 0] }))
+        const { container, unmount } = renderChart(Chart, data)
+        const { labels } = yLabelColumn(container)
+        expect(container.querySelectorAll('g.chart-grid line')).toHaveLength(labels.length)
+        unmount()
+        return labels
+      }
+
+      expect(drawn(490)).toEqual(['0', '100', '200', '300', '400', '500'])
+      expect(drawn(690)).toEqual(['0', '200', '400', '600'])
+    })
+
     // Peaks where dropping the nice step, or asking for four or six ticks, changes the labels drawn. The "." makes
     // the width fractional, so it has to round up.
     it(`${name}: fits the labels upstream's domain and tick count decide`, () => {
@@ -217,7 +236,7 @@ describe('chart edges', () => {
       xAccessor: (d: Record<string, unknown>) => d.date as Date,
       dateLabels: data.map(() => ''),
       width: WIDTH,
-      height: HEIGHT,
+      height: size.height,
       innerWidth,
       margin,
       containerRef: { current: host },

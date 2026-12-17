@@ -26,9 +26,12 @@ import {
   pointerAt,
   RISING,
   renderChart,
+  renderPage,
   settle,
   startingOn,
+  withNotes,
 } from '@/test/note-charts'
+import { AnnotationsProvider } from './annotations-context'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
 import { LineChart } from './line-chart'
@@ -71,6 +74,19 @@ const barChart = (data: ChartPoint[], stacked: boolean) => (
 
 const rail = () => screen.getByRole('toolbar', { name: 'Notes' })
 const hairline = (container: HTMLElement) => container.querySelector('[data-note-hairline]')
+const hasCrosshair = (container: HTMLElement) => container.querySelector('[id^="tooltip-indicator-gradient"]') !== null
+// Whether the hover box on a day can be seen.
+const boxShows = (day = 'Sat, May 2') => !screen.getByText(day).closest('.z-50')?.classList.contains('invisible')
+const openCard = () => document.querySelector('[data-slot="tooltip-content"][data-open]')
+// As a browser sends a mouse onto a chip, and off it to the plot.
+const pointAt = (chip: HTMLElement) => {
+  fireEvent.pointerMove(chip, { clientX: centerOf(chip).x, buttons: 0 })
+  fireEvent.mouseEnter(chip)
+}
+const pointAway = (chip: HTMLElement, container: HTMLElement) => {
+  fireEvent.mouseLeave(chip, { relatedTarget: plotOf(container) })
+  fireEvent.pointerLeave(rail())
+}
 const plotHeight = (container: HTMLElement) => Number(plotOf(container).querySelector('rect')?.getAttribute('height'))
 // Where the plot starts in the chart, and how wide it is.
 const plotBox = (container: HTMLElement) => ({
@@ -98,7 +114,7 @@ describe('the rail', () => {
     expect(rpc.list).not.toHaveBeenCalled()
   })
 
-  // The chart is 400 px high: 8 above the plot, and 28 for the rail and 40 for the axis under it.
+  // The chart is 400 px high: 8 above the plot, and 28 for the rail and 36 for the axis under it.
   it.each([
     ['a line', lineChart(RISING)],
     ['an area', areaChart(RISING)],
@@ -110,8 +126,8 @@ describe('the rail', () => {
       chart,
     )
 
-    expect((await findChips()).map(chip => centerOf(chip).y)).toEqual([346, 346])
-    expect(plotHeight(container)).toBe(324)
+    expect((await findChips()).map(chip => centerOf(chip).y)).toEqual([350, 350])
+    expect(plotHeight(container)).toBe(328)
   })
 
   it('puts each chip at its own time', async () => {
@@ -154,19 +170,19 @@ describe('the rail', () => {
       }),
     )
     const { container } = await renderChart(OrgRole.VIEWER, [])
-    expect(plotHeight(container)).toBe(324)
+    expect(plotHeight(container)).toBe(328)
     expect(screen.queryAllByRole('button')).toHaveLength(0)
 
     load()
     await marker(/^Launch/)
-    expect(plotHeight(container)).toBe(324)
+    expect(plotHeight(container)).toBe(328)
   })
 
   it('keeps the strip after they fail to load', async () => {
     rpc.list.mockRejectedValueOnce(new Error('unavailable'))
     const { container } = await renderChart(OrgRole.VIEWER, [])
 
-    expect(plotHeight(container)).toBe(324)
+    expect(plotHeight(container)).toBe(328)
     expect(screen.queryByRole('toolbar')).toBeNull()
   })
 
@@ -181,7 +197,7 @@ describe('the rail', () => {
     rpc.list.mockResolvedValueOnce(page(1, 'p2')).mockResolvedValueOnce(page(2, 'p3'))
     const { container } = await renderChart(OrgRole.MEMBER, [])
 
-    expect(cornerOf(await screen.findByText('Over 1,000 notes: pick a shorter range')).y).toBe(332)
+    expect(cornerOf(await screen.findByText('Over 1,000 notes: pick a shorter range')).y).toBe(336)
     expect(chipsDrawn()).toHaveLength(0)
     hover(container, 2)
     expect(await marker(/^Add a note, May\s2/)).toBeTruthy()
@@ -239,11 +255,11 @@ describe('the rail', () => {
       fireEvent.mouseMove(plotOf(container), { clientX: left + (width * 15) / 30 })
       const add = centerOf(await marker(/^Add a note, May\s16/))
       expect(Math.abs(add.x - before.x)).toBeLessThan(24)
-      expect(add.y).toBe(322)
+      expect(add.y).toBe(326)
       expect(centerOf(chip)).toEqual(before)
 
       fireEvent.mouseMove(plotOf(container), { clientX: left + (width * 19) / 30 })
-      expect(centerOf(await marker(/^Add a note, May\s20/)).y).toBe(346)
+      expect(centerOf(await marker(/^Add a note, May\s20/)).y).toBe(350)
     })
   })
 
@@ -323,7 +339,7 @@ describe('pointing at a chip', () => {
   const LATE = personNote('Late', '2026-05-02T20:00:00Z')
 
   it.each([
-    ['hovering', (chip: HTMLElement) => fireEvent.pointerMove(chip, { clientX: centerOf(chip).x, buttons: 0 })],
+    ['hovering', pointAt],
     ['focusing', (chip: HTMLElement) => act(() => chip.focus())],
   ])('%s it draws a line up from its time, and hovers its bucket', async (_name, point) => {
     const { container } = await renderChart(OrgRole.VIEWER, [LATE])
@@ -336,13 +352,113 @@ describe('pointing at a chip', () => {
     expect(Number(hairline(container)?.getAttribute('x1'))).toBeCloseTo(centerOf(chip).x - plotBox(container).left, 1)
   })
 
+  // Beside it, the crosshair reads as a second line, and the box covers the chip on all but a tall chart.
+  it('puts its line and card in place of the crosshair and the hover box', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, [LATE])
+    const chip = await marker(/^Late/)
+    hover(container, 2)
+    await screen.findByText('Sat, May 2')
+    expect([hasCrosshair(container), boxShows()]).toEqual([true, true])
+
+    pointAt(chip)
+    expect([hasCrosshair(container), boxShows()]).toEqual([false, false])
+    expect(container.querySelectorAll('circle')).not.toHaveLength(0)
+
+    pointAway(chip, container)
+    expect([hasCrosshair(container), boxShows()]).toEqual([true, true])
+  })
+
+  // Esc in the drawer gives a chip the focus back, and a browser takes that for the keyboard's.
+  it('gives way to a pointer on the chart while a chip has the focus', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, [LATE])
+    const chip = await marker(/^Late/)
+    act(() => chip.focus())
+    await screen.findByText('Sat, May 2')
+    const card = openCard() as Element
+    expect(card.textContent).toContain('Late')
+
+    // Someone who magnifies the page reads the card with the pointer.
+    fireEvent.pointerMove(card, pointerAt(3))
+    fireEvent.pointerMove(chip, { clientX: centerOf(chip).x })
+    expect(openCard()).toBe(card)
+    expect([hasCrosshair(container), boxShows()]).toEqual([false, false])
+
+    fireEvent.pointerMove(plotOf(container), pointerAt(3))
+    hover(container, 3)
+    await screen.findByText('Sun, May 3')
+    expect([hasCrosshair(container), boxShows('Sun, May 3')]).toEqual([true, true])
+    expect([hairline(container), openCard()]).toEqual([null, null])
+    expect(document.activeElement).toBe(chip)
+
+    // The pointer keeps the hover as the focus goes elsewhere.
+    act(() => chip.blur())
+    await settle()
+    expect([hasCrosshair(container), boxShows('Sun, May 3')]).toEqual([true, true])
+  })
+
+  it('gives them back once Esc closes its card', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, [LATE])
+    const chip = await marker(/^Late/)
+    act(() => chip.focus())
+    await screen.findByText('Sat, May 2')
+
+    fireEvent.keyDown(chip, { key: 'Escape' })
+
+    expect([hairline(container), openCard()]).toEqual([null, null])
+    expect([hasCrosshair(container), boxShows()]).toEqual([true, true])
+  })
+
+  it('gives them back when its notes go while it is pointed at', async () => {
+    const page = (range?: { from: Date; to: Date }) => (
+      <AnnotationsProvider range={range} granularity={Granularity.DAY}>
+        {lineChart(RISING)}
+      </AnnotationsProvider>
+    )
+    const { container, redraw } = await renderPage(OrgRole.VIEWER, [LATE], page(may(1, 4)))
+    pointAt(await marker(/^Late/))
+    await screen.findByText('Sat, May 2')
+    expect([hasCrosshair(container), boxShows()]).toEqual([false, false])
+
+    await redraw(page())
+    hover(container, 2)
+    await waitFor(() => expect([hasCrosshair(container), boxShows()]).toEqual([true, true]))
+  })
+
+  it('draws no line for a chip that goes while it is pointed at, and comes back', async () => {
+    const page = (from: number) => withNotes(lineChart(RISING), may(from, 4))
+    const { container, redraw } = await renderPage(OrgRole.VIEWER, [LATE], page(1))
+    pointAt(await marker(/^Late/))
+    expect(hairline(container)).not.toBeNull()
+
+    await redraw(page(3))
+    await waitFor(() => expect(chipsDrawn()).toHaveLength(0))
+    await redraw(page(1))
+
+    await marker(/^Late/)
+    expect(hairline(container)).toBeNull()
+  })
+
+  it('goes from chip to chip, though the first card closes after the next one opens', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, [personNote('Early', '2026-05-01T09:00:00Z'), LATE])
+    const early = await marker(/^Early/)
+    const late = await marker(/^Late/)
+    pointAt(early)
+    fireEvent.mouseLeave(early, { relatedTarget: rail() })
+    pointAt(late)
+    await settle()
+
+    expect(openCard()?.textContent).toContain('Late')
+    const x = Number(hairline(container)?.getAttribute('x1'))
+    expect(plotBox(container).left + x).toBeCloseTo(centerOf(late).x)
+  })
+
   it('goes with the pointer', async () => {
     const { container } = await renderChart(OrgRole.VIEWER, [LATE])
     const chip = await marker(/^Late/)
-    fireEvent.pointerMove(chip, { clientX: centerOf(chip).x, buttons: 0 })
+    pointAt(chip)
     expect(hairline(container)).not.toBeNull()
 
-    fireEvent.pointerLeave(rail())
+    pointAway(chip, container)
 
     expect(hairline(container)).toBeNull()
   })
@@ -355,7 +471,7 @@ describe('pointing at a chip', () => {
 
     act(() => chip.blur())
 
-    expect(hairline(container)).toBeNull()
+    await waitFor(() => expect(hairline(container)).toBeNull())
     await waitFor(() => expect(screen.queryByText('Sat, May 2')).toBeNull())
   })
 
@@ -367,7 +483,6 @@ describe('pointing at a chip', () => {
 
     act(() => chip.focus())
     await settle()
-    expect(hairline(container)).toBeNull()
     expect(screen.queryByText('Sat, May 2')).toBeNull()
 
     hover(container, 3)
@@ -391,15 +506,41 @@ describe('pointing at a chip', () => {
   })
 
   // React bubbles its events to the strip, though it is drawn at the end of the page.
-  it("doesn't move the hover as the pointer goes over its card", async () => {
+  it('hovers its bucket from its card, whatever the pointer crossed to get there', async () => {
     await renderChart(OrgRole.MEMBER, [LATE])
-    fireEvent.mouseEnter(await marker(/^Late/))
-    const card = await screen.findByText(/20:00 UTC/)
+    const hoveredAdd = () => document.querySelector('[data-note-add][data-hovered]')
+    pointAt(await marker(/^Late/))
+    await screen.findByText('Sat, May 2')
+    const card = openCard() as Element
 
+    fireEvent.pointerMove(rail(), { ...pointerAt(3), buttons: 0 })
+    await waitFor(() => expect(hoveredAdd()).not.toBeNull())
     fireEvent.pointerMove(card, { ...pointerAt(3), buttons: 0 })
-    await settle()
 
-    expect(document.querySelector('[data-note-add][data-hovered]')).toBeNull()
+    await waitFor(() => expect(hoveredAdd()).toBeNull())
+    expect(screen.queryByText('Sat, May 2')).not.toBeNull()
+    expect(openCard()).toBe(card)
+  })
+
+  // A tooltip follows the pointer by the moves that reach the document, and a made-up one closes it.
+  it('moves the hover without a word to the rest of the page', async () => {
+    await renderChart(OrgRole.VIEWER, [LATE])
+    const chip = await marker(/^Late/)
+    const heard = vi.fn()
+    for (const type of ['mousemove', 'mouseout']) document.addEventListener(type, heard)
+    try {
+      fireEvent.pointerMove(chip, { clientX: centerOf(chip).x, buttons: 0 })
+      await screen.findByText('Sat, May 2')
+      fireEvent.pointerLeave(rail(), { pointerType: 'touch' })
+      await waitFor(() => expect(screen.queryByText('Sat, May 2')).toBeNull())
+      expect(heard).not.toHaveBeenCalled()
+
+      fireEvent.mouseMove(chip)
+      fireEvent.mouseOut(chip)
+      expect(heard).toHaveBeenCalledTimes(2)
+    } finally {
+      for (const type of ['mousemove', 'mouseout']) document.removeEventListener(type, heard)
+    }
   })
 
   // As in the app, where the sidebar sits left of the chart and a browser sends a mousemove after each pointermove.
@@ -492,7 +633,7 @@ describe("a bucket's notes", () => {
   // The box and the hairline would stay on the chart behind the drawer, where no pointer can end them.
   it('end the hover as they open', async () => {
     await renderChart(OrgRole.VIEWER, TWO)
-    fireEvent.pointerMove(await marker(/^2 notes/))
+    pointAt(await marker(/^2 notes/))
     await screen.findByText('Sat, May 2')
     expect(document.querySelector('[data-note-hairline]')).not.toBeNull()
 
@@ -526,7 +667,7 @@ describe('adding a note', () => {
     hover(container, 2)
     const add = centerOf(await marker(/^Add a note, May\s2/))
     expect(add.x).toBeCloseTo(left + width / 2, 1)
-    expect(add.y).toBe(346)
+    expect(add.y).toBe(350)
 
     fireEvent.pointerMove(rail(), { ...pointerAt(3), buttons: 0 })
     expect(centerOf(await marker(/^Add a note, May\s3/)).x).toBeCloseTo(left + width, 1)
