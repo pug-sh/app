@@ -7,15 +7,15 @@
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { FieldMask, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_field_mask, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file dashboard/annotations/v1/annotations.proto.
  */
 export const file_dashboard_annotations_v1_annotations: GenFile = /*@__PURE__*/
-  fileDesc("CipkYXNoYm9hcmQvYW5ub3RhdGlvbnMvdjEvYW5ub3RhdGlvbnMucHJvdG8SGGRhc2hib2FyZC5hbm5vdGF0aW9ucy52MSLuAgoKQW5ub3RhdGlvbhIKCgJpZBgBIAEoCRIuCgpzdGFydF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEdGV4dBgEIAEoCRIwCgZvcmlnaW4YBSABKA4yIC5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuT3JpZ2luEhsKE2F1dGhvcl9kaXNwbGF5X25hbWUYBiABKAkSNQoFYnVyc3QYByABKAsyJi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQnVyc3REZXRhaWxzEi8KC2NyZWF0ZV90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgt1cGRhdGVfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBYAiKwAgoMQnVyc3REZXRhaWxzEhkKEW5ld192aXNpdG9yX2NvdW50GAEgASgDEhcKD3BhZ2Vfdmlld19jb3VudBgCIAEoAxIeChZyZWZlcnJlZF92aXNpdG9yX2NvdW50GAMgASgDEiAKGHNldHVwX3BlYWtfdmlzaXRvcl9jb3VudBgEIAEoAxIkChxwcm9qZWN0X21lZGlhbl92aXNpdG9yX2NvdW50GAUgASgDEhAKCGhvc3RuYW1lGAYgASgJEg8KB2Jyb3dzZXIYByABKAkSFwoPYnJvd3Nlcl92ZXJzaW9uGAggASgJEgoKAm9zGAkgASgJEhIKCm9zX3ZlcnNpb24YCiABKAkSEwoLc2NyZWVuX3NpemUYCyABKAkSEQoJdGltZV96b25lGAwgASgJWAIivAIKC0xpc3RSZXF1ZXN0EjYKCnN0YXJ0X3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQga6SAPIAQESNAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQga6SAPIAQESHQoJcGFnZV9zaXplGAMgASgFQgq6SAcaBRj0AygAEjgKCnBhZ2VfdG9rZW4YBCABKAlCJLpIIXIfMh1eJHxeWzAtOV17MSwxOH1fWzAtOWEtdl17MjB9JDpkukhhGl8KGWVuZF90aW1lX2FmdGVyX3N0YXJ0X3RpbWUSIWVuZF90aW1lIG11c3QgYmUgYWZ0ZXIgc3RhcnRfdGltZRofdGhpcy5lbmRfdGltZSA+IHRoaXMuc3RhcnRfdGltZVgCImQKDExpc3RSZXNwb25zZRI5Cgthbm5vdGF0aW9ucxgBIAMoCzIkLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5Bbm5vdGF0aW9uEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCVgCInUKDUNyZWF0ZVJlcXVlc3QSHwoEdGV4dBgBIAEoCUIRukgOyAEBcgkQARj0A7oBAQASQQoKc3RhcnRfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCEbpIDsgBAbIBCCoGCICHtcMDWAIiTAoOQ3JlYXRlUmVzcG9uc2USOAoKYW5ub3RhdGlvbhgBIAEoCzIkLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5Bbm5vdGF0aW9uWAIimwEKDVVwZGF0ZVJlcXVlc3QSJAoCaWQYASABKAlCGLpIFcgBAXIQMg5eWzAtOWEtdl17MjB9JBIfCgR0ZXh0GAIgASgJQhG6SA7IAQFyCRABGPQDugEBABJBCgpzdGFydF90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIRukgOyAEBsgEIKgYIgIe1wwNYAiJMCg5VcGRhdGVSZXNwb25zZRI4Cgphbm5vdGF0aW9uGAEgASgLMiQuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkFubm90YXRpb25YAiI3Cg1EZWxldGVSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSRYAiISCg5EZWxldGVSZXNwb25zZVgCKkcKBk9yaWdpbhIWChJPUklHSU5fVU5TUEVDSUZJRUQQABIRCg1PUklHSU5fUEVSU09OEAESEAoMT1JJR0lOX0JVUlNUEAIwAjKCAwoSQW5ub3RhdGlvbnNTZXJ2aWNlElUKBExpc3QSJS5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuTGlzdFJlcXVlc3QaJi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuTGlzdFJlc3BvbnNlElsKBkNyZWF0ZRInLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5DcmVhdGVSZXF1ZXN0GiguZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkNyZWF0ZVJlc3BvbnNlElsKBlVwZGF0ZRInLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5VcGRhdGVSZXF1ZXN0GiguZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLlVwZGF0ZVJlc3BvbnNlElsKBkRlbGV0ZRInLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5EZWxldGVSZXF1ZXN0GiguZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkRlbGV0ZVJlc3BvbnNlQl9aT2dpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vZGFzaGJvYXJkL2Fubm90YXRpb25zL3YxO2Fubm90YXRpb25zdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate, file_google_protobuf_timestamp]);
+  fileDesc("CipkYXNoYm9hcmQvYW5ub3RhdGlvbnMvdjEvYW5ub3RhdGlvbnMucHJvdG8SGGRhc2hib2FyZC5hbm5vdGF0aW9ucy52MSLAAwoKQW5ub3RhdGlvbhIKCgJpZBgBIAEoCRIuCgpzdGFydF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEdGV4dBgEIAEoCRIwCgZvcmlnaW4YBSABKA4yIC5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuT3JpZ2luEhsKE2F1dGhvcl9kaXNwbGF5X25hbWUYBiABKAkSNQoFYnVyc3QYByABKAsyJi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQnVyc3REZXRhaWxzEi8KC2NyZWF0ZV90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgt1cGRhdGVfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZW1vamkYCiABKAkSNAoIY2F0ZWdvcnkYCyABKA4yIi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQ2F0ZWdvcnkSCwoDdXJpGAwgASgJWAIisAIKDEJ1cnN0RGV0YWlscxIZChFuZXdfdmlzaXRvcl9jb3VudBgBIAEoAxIXCg9wYWdlX3ZpZXdfY291bnQYAiABKAMSHgoWcmVmZXJyZWRfdmlzaXRvcl9jb3VudBgDIAEoAxIgChhzZXR1cF9wZWFrX3Zpc2l0b3JfY291bnQYBCABKAMSJAoccHJvamVjdF9tZWRpYW5fdmlzaXRvcl9jb3VudBgFIAEoAxIQCghob3N0bmFtZRgGIAEoCRIPCgdicm93c2VyGAcgASgJEhcKD2Jyb3dzZXJfdmVyc2lvbhgIIAEoCRIKCgJvcxgJIAEoCRISCgpvc192ZXJzaW9uGAogASgJEhMKC3NjcmVlbl9zaXplGAsgASgJEhEKCXRpbWVfem9uZRgMIAEoCVgCIrwCCgtMaXN0UmVxdWVzdBI2CgpzdGFydF90aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIGukgDyAEBEjQKCGVuZF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIGukgDyAEBEh0KCXBhZ2Vfc2l6ZRgDIAEoBUIKukgHGgUY9AMoABI4CgpwYWdlX3Rva2VuGAQgASgJQiS6SCFyHzIdXiR8XlswLTldezEsMTh9X1swLTlhLXZdezIwfSQ6ZLpIYRpfChllbmRfdGltZV9hZnRlcl9zdGFydF90aW1lEiFlbmRfdGltZSBtdXN0IGJlIGFmdGVyIHN0YXJ0X3RpbWUaH3RoaXMuZW5kX3RpbWUgPiB0aGlzLnN0YXJ0X3RpbWVYAiJkCgxMaXN0UmVzcG9uc2USOQoLYW5ub3RhdGlvbnMYASADKAsyJC5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQW5ub3RhdGlvbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAlYAiLTAgoNQ3JlYXRlUmVxdWVzdBIfCgR0ZXh0GAEgASgJQhG6SA7IAQFyCRABGPQDugEBABJBCgpzdGFydF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIRukgOyAEBsgEIKgYIgIe1wwMSFgoFZW1vamkYAyABKAlCB7pIBHICKEASPgoIY2F0ZWdvcnkYBCABKA4yIi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQ2F0ZWdvcnlCCLpIBYIBAhABEoMBCgN1cmkYBSABKAlCdrpIc7oBawoJdXJpX2h0dHBzEiF1cmkgbXVzdCBiZSBlbXB0eSBvciBhbiBodHRwcyBVUkkaO3RoaXMgPT0gJycgfHwgKHRoaXMuc3RhcnRzV2l0aCgnaHR0cHM6Ly8nKSAmJiB0aGlzLmlzVXJpKCkpcgMYgBBYAiJMCg5DcmVhdGVSZXNwb25zZRI4Cgphbm5vdGF0aW9uGAEgASgLMiQuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkFubm90YXRpb25YAiLaBwoNVXBkYXRlUmVxdWVzdBIkCgJpZBgBIAEoCUIYukgVyAEBchAyDl5bMC05YS12XXsyMH0kEhwKBHRleHQYAiABKAlCDrpIC3IJEAEY9AO6AQEAEj4KCnN0YXJ0X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQg66SAuyAQgqBgiAh7XDAxIWCgVlbW9qaRgEIAEoCUIHukgEcgIoQBI+CghjYXRlZ29yeRgFIAEoDjIiLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5DYXRlZ29yeUIIukgFggECEAESgwEKA3VyaRgGIAEoCUJ2ukhzugFrCgl1cmlfaHR0cHMSIXVyaSBtdXN0IGJlIGVtcHR5IG9yIGFuIGh0dHBzIFVSSRo7dGhpcyA9PSAnJyB8fCAodGhpcy5zdGFydHNXaXRoKCdodHRwczovLycpICYmIHRoaXMuaXNVcmkoKSlyAxiAEBLpAQoLdXBkYXRlX21hc2sYByABKAsyGi5nb29nbGUucHJvdG9idWYuRmllbGRNYXNrQrcBukizAboBrwEKEXVwZGF0ZV9tYXNrX3BhdGhzEkl1cGRhdGVfbWFzayBjYW4gbmFtZSBvbmx5IHRleHQsIHN0YXJ0X3RpbWUsIGVtb2ppLCBjYXRlZ29yeSBhbmQgdXJpLCBvciAqGk90aGlzLnBhdGhzLmFsbChwLCBwIGluIFsndGV4dCcsICdzdGFydF90aW1lJywgJ2Vtb2ppJywgJ2NhdGVnb3J5JywgJ3VyaScsICcqJ10pOvgCukj0AhqrAQoNdGV4dF9yZXF1aXJlZBIxdGV4dCBpcyByZXF1aXJlZCB1bmxlc3MgdXBkYXRlX21hc2sgbGVhdmVzIGl0IG91dBpnaGFzKHRoaXMudGV4dCkgfHwgKGhhcyh0aGlzLnVwZGF0ZV9tYXNrKSAmJiAhdGhpcy51cGRhdGVfbWFzay5wYXRocy5leGlzdHMocCwgcCA9PSAndGV4dCcgfHwgcCA9PSAnKicpKRrDAQoTc3RhcnRfdGltZV9yZXF1aXJlZBI3c3RhcnRfdGltZSBpcyByZXF1aXJlZCB1bmxlc3MgdXBkYXRlX21hc2sgbGVhdmVzIGl0IG91dBpzaGFzKHRoaXMuc3RhcnRfdGltZSkgfHwgKGhhcyh0aGlzLnVwZGF0ZV9tYXNrKSAmJiAhdGhpcy51cGRhdGVfbWFzay5wYXRocy5leGlzdHMocCwgcCA9PSAnc3RhcnRfdGltZScgfHwgcCA9PSAnKicpKVgCIkwKDlVwZGF0ZVJlc3BvbnNlEjgKCmFubm90YXRpb24YASABKAsyJC5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQW5ub3RhdGlvblgCIjcKDURlbGV0ZVJlcXVlc3QSJAoCaWQYASABKAlCGLpIFcgBAXIQMg5eWzAtOWEtdl17MjB9JFgCIhIKDkRlbGV0ZVJlc3BvbnNlWAIqRwoGT3JpZ2luEhYKEk9SSUdJTl9VTlNQRUNJRklFRBAAEhEKDU9SSUdJTl9QRVJTT04QARIQCgxPUklHSU5fQlVSU1QQAjACKtcBCghDYXRlZ29yeRIYChRDQVRFR09SWV9VTlNQRUNJRklFRBAAEhQKEENBVEVHT1JZX1JFTEVBU0UQARIVChFDQVRFR09SWV9DQU1QQUlHThACEhUKEUNBVEVHT1JZX0lOQ0lERU5UEAMSFwoTQ0FURUdPUllfRVhQRVJJTUVOVBAEEhQKEENBVEVHT1JZX1RSQUZGSUMQBRIRCg1DQVRFR09SWV9EQVRBEAYSFQoRQ0FURUdPUllfQVVESUVOQ0UQBxISCg5DQVRFR09SWV9PVEhFUhAIMAIyggMKEkFubm90YXRpb25zU2VydmljZRJVCgRMaXN0EiUuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkxpc3RSZXF1ZXN0GiYuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkxpc3RSZXNwb25zZRJbCgZDcmVhdGUSJy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQ3JlYXRlUmVxdWVzdBooLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5DcmVhdGVSZXNwb25zZRJbCgZVcGRhdGUSJy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuVXBkYXRlUmVxdWVzdBooLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5VcGRhdGVSZXNwb25zZRJbCgZEZWxldGUSJy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuRGVsZXRlUmVxdWVzdBooLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5EZWxldGVSZXNwb25zZUJfWk9naXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL2Rhc2hib2FyZC9hbm5vdGF0aW9ucy92MTthbm5vdGF0aW9uc3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_google_protobuf_field_mask, file_google_protobuf_timestamp]);
 
 /**
  * A note pinned to a moment, or to a span, on the project's charts.
@@ -77,6 +77,26 @@ export type Annotation = Message<"dashboard.annotations.v1.Annotation"> & {
    * @generated from field: google.protobuf.Timestamp update_time = 9;
    */
   updateTime?: Timestamp | undefined;
+
+  /**
+   * One emoji, which the dashboard draws as Twemoji 17. Empty for the
+   * category's default.
+   *
+   * @generated from field: string emoji = 10;
+   */
+  emoji: string;
+
+  /**
+   * @generated from field: dashboard.annotations.v1.Category category = 11;
+   */
+  category: Category;
+
+  /**
+   * A link the note is about. https only.
+   *
+   * @generated from field: string uri = 12;
+   */
+  uri: string;
 };
 
 /**
@@ -200,8 +220,8 @@ export type ListRequest = Message<"dashboard.annotations.v1.ListRequest"> & {
   pageSize: number;
 
   /**
-   * The previous response's next_page_token:
-   * <start_time unix microseconds>_<id>.
+   * Opaque: the previous response's next_page_token, sent with the same
+   * start_time and end_time.
    *
    * @generated from field: string page_token = 4;
    */
@@ -256,6 +276,26 @@ export type CreateRequest = Message<"dashboard.annotations.v1.CreateRequest"> & 
    * @generated from field: google.protobuf.Timestamp start_time = 2;
    */
   startTime?: Timestamp | undefined;
+
+  /**
+   * One emoji, which the dashboard draws as Twemoji 17. Empty for the
+   * category's default.
+   *
+   * @generated from field: string emoji = 3;
+   */
+  emoji: string;
+
+  /**
+   * @generated from field: dashboard.annotations.v1.Category category = 4;
+   */
+  category: Category;
+
+  /**
+   * A link the note is about. https only. Empty for none.
+   *
+   * @generated from field: string uri = 5;
+   */
+  uri: string;
 };
 
 /**
@@ -292,18 +332,47 @@ export type UpdateRequest = Message<"dashboard.annotations.v1.UpdateRequest"> & 
   id: string;
 
   /**
-   * The new text, under CreateRequest.text's rules.
+   * The new text, under CreateRequest.text's rules. Required unless
+   * update_mask leaves it out.
    *
    * @generated from field: string text = 2;
    */
   text: string;
 
   /**
-   * The new moment, under CreateRequest.start_time's rules.
+   * The new moment, under CreateRequest.start_time's rules. Required unless
+   * update_mask leaves it out.
    *
    * @generated from field: google.protobuf.Timestamp start_time = 3;
    */
   startTime?: Timestamp | undefined;
+
+  /**
+   * Under CreateRequest.emoji's rules.
+   *
+   * @generated from field: string emoji = 4;
+   */
+  emoji: string;
+
+  /**
+   * @generated from field: dashboard.annotations.v1.Category category = 5;
+   */
+  category: Category;
+
+  /**
+   * Under CreateRequest.uri's rules.
+   *
+   * @generated from field: string uri = 6;
+   */
+  uri: string;
+
+  /**
+   * The fields to replace, named as in Annotation: text, start_time, emoji,
+   * category and uri, or * for all of them.
+   *
+   * @generated from field: google.protobuf.FieldMask update_mask = 7;
+   */
+  updateMask?: FieldMask | undefined;
 };
 
 /**
@@ -393,6 +462,78 @@ export const OriginSchema: GenEnum<Origin> = /*@__PURE__*/
   enumDesc(file_dashboard_annotations_v1_annotations, 0);
 
 /**
+ * What a note is about.
+ *
+ * @generated from enum dashboard.annotations.v1.Category
+ */
+export enum Category {
+  /**
+   * @generated from enum value: CATEGORY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * A release or a deploy.
+   *
+   * @generated from enum value: CATEGORY_RELEASE = 1;
+   */
+  RELEASE = 1,
+
+  /**
+   * A marketing campaign.
+   *
+   * @generated from enum value: CATEGORY_CAMPAIGN = 2;
+   */
+  CAMPAIGN = 2,
+
+  /**
+   * An outage or another incident.
+   *
+   * @generated from enum value: CATEGORY_INCIDENT = 3;
+   */
+  INCIDENT = 3,
+
+  /**
+   * An experiment, such as an A/B test.
+   *
+   * @generated from enum value: CATEGORY_EXPERIMENT = 4;
+   */
+  EXPERIMENT = 4,
+
+  /**
+   * A change in traffic. Every burst note is in this category.
+   *
+   * @generated from enum value: CATEGORY_TRAFFIC = 5;
+   */
+  TRAFFIC = 5,
+
+  /**
+   * A problem with the data, such as a gap in tracking.
+   *
+   * @generated from enum value: CATEGORY_DATA = 6;
+   */
+  DATA = 6,
+
+  /**
+   * A change in an audience.
+   *
+   * @generated from enum value: CATEGORY_AUDIENCE = 7;
+   */
+  AUDIENCE = 7,
+
+  /**
+   * @generated from enum value: CATEGORY_OTHER = 8;
+   */
+  OTHER = 8,
+}
+
+/**
+ * Describes the enum dashboard.annotations.v1.Category.
+ */
+export const CategorySchema: GenEnum<Category> = /*@__PURE__*/
+  enumDesc(file_dashboard_annotations_v1_annotations, 1);
+
+/**
  * Annotations are notes pinned to a time on a project's charts: notes that
  * people write, and burst notes that pug writes when it finds an automated
  * burst in the project's web traffic. The project comes from the x-project-id
@@ -413,7 +554,8 @@ export const AnnotationsService: GenService<{
     output: typeof ListResponseSchema;
   },
   /**
-   * Adds a note at a moment, written by the caller.
+   * Adds a note at a moment, written by the caller. An emoji Twemoji 17
+   * doesn't draw gets INVALID_ARGUMENT with ANNOTATION_EMOJI_UNSUPPORTED.
    *
    * @generated from rpc dashboard.annotations.v1.AnnotationsService.Create
    */
@@ -423,8 +565,13 @@ export const AnnotationsService: GenService<{
     output: typeof CreateResponseSchema;
   },
   /**
-   * Changes a note's text and time. The last write wins. A burst note can't be
-   * edited: it gets FAILED_PRECONDITION with ANNOTATION_NOT_EDITABLE.
+   * Changes a person's note, as AIP-134 describes. With no update_mask it
+   * replaces the fields the request sets, and the rest keep their values.
+   * With one it replaces exactly the fields the mask names, and clears a
+   * named field the request leaves unset; an empty mask changes nothing. The
+   * last write wins. A burst note can't be edited: it gets
+   * FAILED_PRECONDITION with ANNOTATION_NOT_EDITABLE. An emoji is checked as
+   * Create checks it.
    *
    * @generated from rpc dashboard.annotations.v1.AnnotationsService.Update
    */
