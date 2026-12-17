@@ -135,6 +135,9 @@ export function EdgeTabs({
   )
 }
 
+// The narrowest plot, in px, whose pill has its words: on a narrower one they would leave the title no room.
+const MIN_WORDED_PLOT = 200
+
 // The ranges that cover all of the window, over the plot: a tint on all of it would only recolor the chart.
 export function WindowPill({
   notes,
@@ -186,7 +189,7 @@ export function WindowPill({
           <TwemojiImg emoji={noteEmoji(note)} size={CHIP_ICON} className={cn('mr-1', allMuted && 'opacity-60')} />
         ) : null}
         <span className="truncate">{alone ? <TwemojiText>{noteTitle(note.text)}</TwemojiText> : several}</span>
-        <span className="shrink-0">: all of this window</span>
+        {maxWidth >= MIN_WORDED_PLOT ? <span className="shrink-0">: all of this window</span> : null}
       </button>
     </NoteHoverCard>
   )

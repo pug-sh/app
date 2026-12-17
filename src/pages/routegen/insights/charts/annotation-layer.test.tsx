@@ -635,6 +635,14 @@ describe('a range in the rail', () => {
       expect([chipsDrawn(), [...barsDrawn()], bandOf('**Winter** sale')]).toEqual([[], [], null])
     })
 
+    // Beside the words, nothing of it would be left to read there.
+    it('has only its title on a narrow plot', async () => {
+      size.width = 240
+      await renderChart(OrgRole.VIEWER, [WINTER])
+
+      expect((await marker(/^Winter sale: all of this window$/)).textContent).toBe('Winter sale')
+    })
+
     it('opens its note', async () => {
       await renderChart(OrgRole.VIEWER, [WINTER])
       const pill = await marker(/^Winter sale: all of this window$/)
