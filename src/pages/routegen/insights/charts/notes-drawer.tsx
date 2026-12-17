@@ -274,15 +274,13 @@ const useReturnFocus = (from: HTMLElement | undefined) => {
 }
 
 // The text went with the form, so the toast hands it back, for long enough to copy: with the link, unless the text has
-// it, and with the times of a range.
+// it, and with when it was to be.
 const handBack = (err: unknown, draft: NoteDraft, timeZone: string) => {
-  const { text, uri, end, ongoing } = draft
-  const lines = [text]
-  if (uri && uri !== firstHttpsUrl(text)) lines.push(uri)
-  if (end || ongoing) lines.push(formatWhen(draft, timeZone))
+  const { text, uri } = draft
+  const link = uri && uri !== firstHttpsUrl(text) ? [uri] : []
   const description = (
     <span className="whitespace-pre-wrap text-muted-foreground" data-pug-no-capture>
-      {lines.join('\n')}
+      {[text, ...link, formatWhen(draft, timeZone)].join('\n')}
     </span>
   )
   toastRPCError(err, SAVE_FAILED, { description, duration: 15_000 })

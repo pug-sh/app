@@ -586,7 +586,9 @@ describe('acting on a note', () => {
     await edit.refuse()
 
     const failure = await toasted("Couldn't save the note.")
-    expect(failure.getByText('Relaunch').closest('[data-pug-no-capture]')).not.toBeNull()
+    const text = failure.getByText(/^Relaunch/)
+    expect(text.textContent).toMatch(/^Relaunch\nMay 2, (2026, )?09:00 UTC$/)
+    expect(text.closest('[data-pug-no-capture]')).not.toBeNull()
   })
 
   it('leaves the drawer on another note when an edit lands', async () => {
@@ -1055,7 +1057,7 @@ describe('writing a note', () => {
 
     const failure = await toasted("Couldn't save the note.")
     const text = failure.getByText(/^Launch/)
-    expect(text.textContent).toBe('Launch\nhttps://x.dev')
+    expect(text.textContent).toMatch(/^Launch\nhttps:\/\/x\.dev\nMay 2, /)
     expect(text.closest('[data-pug-no-capture]')).not.toBeNull()
     expect(screen.getByRole('dialog', { name: 'Sale' })).toBeTruthy()
   })
@@ -1081,7 +1083,8 @@ describe('writing a note', () => {
     expect(chipsDrawn()).toHaveLength(0)
     await save.refuse()
 
-    expect((await toasted("Couldn't save the note.")).getByText('Launch, see https://x.dev')).toBeTruthy()
+    const failure = await toasted("Couldn't save the note.")
+    expect(failure.getByText(/^Launch/).textContent).toMatch(/^Launch, see https:\/\/x\.dev\nMay 2, /)
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -1630,18 +1633,39 @@ describe('when a note is', () => {
     expect(dayOf('Start')).toBeTruthy()
   })
 
-  it.each([
-    ['1 week', /^Sale\nMay 1(, 2026)? to May 7(, 2026)?, 7\sdays$/],
-    ['still going', /^Sale\nMay 1, (2026, )?00:00 UTC to now, 2\sdays$/],
-  ])('gives the range back with the text when its form is gone: %s', async (preset, range) => {
+  it.each<[string, () => void, RegExp]>([
+    [
+      'a time of day',
+      () => {
+        press('Add a time')
+        typeTime('Start', '10:30')
+      },
+      /^Sale\nMay 1, (2026, )?10:30 UTC$/,
+    ],
+    [
+      'a range',
+      () => {
+        press('Add an end')
+        press('1 week')
+      },
+      /^Sale\nMay 1(, 2026)? to May 7(, 2026)?, 7\sdays$/,
+    ],
+    [
+      'one still going',
+      () => {
+        press('Add an end')
+        press('still going')
+      },
+      /^Sale\nMay 1, (2026, )?00:00 UTC to now, 2\sdays$/,
+    ],
+  ])('is given back with the text when its form is gone: %s', async (_name, change, when) => {
     at('2026-05-03T00:00:00Z')
     render(<Toaster />)
     const { container } = await renderChart(OrgRole.MEMBER, [LAUNCH])
     const save = hold(rpc.create)
     await openComposer(container, 1)
     write('Sale')
-    press('Add an end')
-    press(preset)
+    change()
     press('Save')
     await closed()
     await openNotes(/^Launch/)
@@ -1649,7 +1673,7 @@ describe('when a note is', () => {
     await save.refuse()
 
     const failure = await toasted("Couldn't save the note.")
-    expect(failure.getByText(/^Sale/).textContent).toMatch(range)
+    expect(failure.getByText(/^Sale/).textContent).toMatch(when)
   })
 
   // Held down, the key would go on to whatever has the focus by then.
