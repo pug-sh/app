@@ -87,14 +87,19 @@ const REFUSED = 'GRANULARITY_HOUR requires a time range of at most 14 days'
 
 // Answers for a dashboard saved with this range and granularity as the server does: the saved ones stand in for
 // whatever the page leaves out, and hours over more than 14 days get every tile refused.
-const serveSaved = (defaultTimeRange: TimeRangePreset, savedDays: number, defaultGranularity: Granularity) =>
+const serveSaved = (
+  defaultTimeRange: TimeRangePreset,
+  savedDays: number,
+  defaultGranularity: Granularity,
+  reportingTimezone = 'Asia/Kolkata',
+) =>
   query.mockImplementation(async ({ timeRange, granularity }: SharedDashboardsServiceQueryRequest) => {
     const days = timeRange ? (timestampMs(timeRange.to!) - timestampMs(timeRange.from!)) / 86_400_000 : savedDays
     const refused = (granularity || defaultGranularity) === Granularity.HOUR && days > 14
     const answered = refused ? { tile: tile.tile, outcome: { case: 'errorMessage' as const, value: REFUSED } } : tile
     return create(SharedDashboardsServiceQueryResponseSchema, {
       dashboard: { id: 'traffic', displayName: 'Traffic', defaultTimeRange, defaultGranularity, tiles: [answered] },
-      reportingTimezone: 'Asia/Kolkata',
+      reportingTimezone,
     })
   })
 
@@ -270,9 +275,30 @@ it("opens a dashboard whose saved granularity doesn't fit its range at one that 
 })
 
 // Only the API can save minutes. A saved day is the last 24 hours on the server too, so it isn't cut short as longer
-// ranges are.
+// ranges are. At 1 in the morning, the share's day so far would be short enough for minutes.
 it('opens a day saved by the minute by the hour', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-14T19:30:00Z'))
   serveSaved(TimeRangePreset.LAST_24_HOURS, 1, Granularity.MINUTE)
   await act(async () => mount())
   await waitFor(() => expect(query.mock.lastCall?.[0].granularity).toBe(Granularity.HOUR))
+})
+
+// The saved days are the project's, not the visitor's. The clocks went back in Los Angeles on 1 November, so late on
+// the 14th its last 14 days run past 14 times 24 hours, and hours don't fit them.
+it.each([
+  ['Asia/Kolkata', 'America/Los_Angeles', 13.5, Granularity.UNSPECIFIED, 'Hour'],
+  ['America/Los_Angeles', 'Asia/Kolkata', 14.02, Granularity.DAY, 'Select granularity'],
+])('counts 2 saved weeks in the days of %s, seen from %s', async (project, visitor, days, asked, chip) => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-11-15T07:30:00Z'))
+  serveSaved(TimeRangePreset.LAST_14_DAYS, days, Granularity.HOUR, project)
+  await inZoneAsync(visitor, async () => {
+    const { container } = await act(async () => mount())
+    fireEvent.click(await screen.findByText('granularity'))
+    expect(query.mock.lastCall?.[0].granularity).toBe(asked)
+    expect(container.textContent).not.toContain(REFUSED)
+    fireEvent.click(screen.getByRole('button', { name: 'Hour' }))
+    expect(granularityChip()).toContain(chip)
+  })
 })

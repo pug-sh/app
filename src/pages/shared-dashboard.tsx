@@ -10,10 +10,11 @@ import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import LoadingSpinner from '@/components/loading-spinner'
 import { OptionChip } from '@/components/option-chip'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
-import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
+import { resolveDashboardTimeRangePreset, todayRange } from '@/lib/date-presets'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { useRouteParams } from '@/lib/route-params'
 import { toProtoTimeRange } from '@/lib/timestamp'
+import { floorToZoneBucket } from '@/lib/timezone'
 import { GLOBAL_DASHBOARD_GRANULARITIES } from './routegen/dashboards/[dashboardId]/controls-helpers'
 import { DashboardGrid } from './routegen/dashboards/grid'
 import { SharedTileBody } from './routegen/dashboards/shared-tile-body'
@@ -36,13 +37,14 @@ const Shell = ({ children }: { children: ReactNode }) => (
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-// What the server makes of a saved range. It counts today as one of the days, so its range starts a day after the app's
-// own, which would rule out granularities that fit: hours over 2 weeks, days over a year. A range of a day or less is
-// the same in both.
-const serverRange = (preset: TimeRangePreset): TimeRange => {
+// What the server makes of a saved range: that many of the project's days, today included. The app's own range is a day
+// longer and in the visitor's days, which would rule out granularities that fit: hours over 2 weeks, days over a year.
+// A range of a day or less is the same in both.
+const serverRange = (preset: TimeRangePreset, timeZone: string): TimeRange => {
   const { from, to } = resolveDashboardTimeRangePreset(preset)
-  const nextDay = new Date(from.getTime() + DAY_MS)
-  return { from: nextDay < to ? nextDay : from, to }
+  const days = Math.round((todayRange(to).from.getTime() - from.getTime()) / DAY_MS)
+  if (days < 2) return { from, to }
+  return { from: floorToZoneBucket(new Date(to.getTime() - (days - 1) * DAY_MS), Granularity.DAY, timeZone), to }
 }
 
 const SharedDashboard = () => {
@@ -67,19 +69,20 @@ const SharedDashboard = () => {
     async signal => {
       let resp = await sharedRPC.query(request, { signal })
       if (!resp.dashboard) return null
+      const reportingZone = resp.reportingTimezone || 'UTC'
       // An author can save a granularity too fine for the saved range. Only the answer shows it, with every tile
       // refused, so ask again with one that fits.
       const drawn = askedGranularity || resp.dashboard.defaultGranularity
-      const fitted = clampGranularity(drawn, timeRange ?? serverRange(resp.dashboard.defaultTimeRange))
+      const fitted = clampGranularity(drawn, timeRange ?? serverRange(resp.dashboard.defaultTimeRange, reportingZone))
       if (fitted !== drawn) resp = await sharedRPC.query({ ...request, granularity: fitted }, { signal })
       // A response stays up while the next loads, so it carries the granularity and range it was drawn at.
-      return { dashboard: resp.dashboard, timeZone: resp.reportingTimezone || 'UTC', granularity: fitted, timeRange }
+      return { dashboard: resp.dashboard, timeZone: reportingZone, granularity: fitted, timeRange }
     },
     { enabled: !!shareId, debounceMs: 0 },
   )
   const dashboard = data?.dashboard
   const timeZone = data?.timeZone ?? 'UTC'
-  const savedRange = dashboard && serverRange(dashboard.defaultTimeRange)
+  const savedRange = dashboard && serverRange(dashboard.defaultTimeRange, timeZone)
   const defaultGranularity = dashboard?.defaultGranularity ?? Granularity.UNSPECIFIED
   // Until a granularity is picked the server draws at the dashboard's own, whatever the range, and refuses every tile
   // when the range is too long for it. So a picked range goes out with one that fits.
