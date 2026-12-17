@@ -53,7 +53,7 @@ const removal = ({ origin }: Annotation) => (origin === Origin.BURST ? 'Dismiss'
 // What a click on the rail opens, for the charts of one AnnotationsProvider: a note, a stack's notes, or a form to
 // write one. Rendered while closed too, or it would open without its transition.
 export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotations: ChartAnnotations }) {
-  const { owner, notes, range, timeZone, canWrite } = annotations
+  const { owner, notes, range, firstBucket, timeZone, canWrite } = annotations
   const store = useStore()
   const setOpen = useSetAtom(openNotesAtom)
   const close = useSetAtom(closeNotesAtom)
@@ -157,9 +157,10 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         variant="outline"
         size="sm"
         onClick={() => {
-          // At the time of the first, or it would get a chip of its own beside theirs.
-          const start = new Date(Math.min(...stack.map(each => startOf(each).getTime())))
-          show({ mode: 'compose', draft: emptyNote(start) })
+          // At the time of the first, or it would get a chip of its own beside theirs. A range from before the charts
+          // has its chip where they start.
+          const first = Math.min(...stack.map(each => startOf(each).getTime()))
+          show({ mode: 'compose', draft: emptyNote(new Date(Math.max(first, firstBucket.getTime()))) })
         }}
       >
         <Plus aria-hidden />

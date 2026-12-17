@@ -580,6 +580,23 @@ describe('a range in the rail', () => {
       await waitFor(() => expect(document.activeElement).toBe(pill))
     })
 
+    // As a campaign is on a chart of its own dates.
+    it('leaves the day it starts on to a new note, by pointer and by keyboard', async () => {
+      const { container } = await renderChart(OrgRole.MEMBER, [
+        rangeNote('Sale', '2026-05-01T00:00:00Z', '2026-05-04T00:00:00Z'),
+      ])
+      await marker(/^Sale: all of this window$/)
+
+      hover(container, 1)
+      expect(await marker(/^Add a note, May\s1/)).toBeTruthy()
+
+      hover(container, 2)
+      const second = await marker(/^Add a note, May\s2/)
+      act(() => second.focus())
+      fireEvent.keyDown(second, { key: 'ArrowLeft' })
+      expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Add a note, May\s1/)
+    })
+
     // React takes the pill for a part of the plot, so the chart hears of nothing leaving it.
     it('ends the hover of the plot when the pointer goes on to it', async () => {
       const { container } = await renderChart(OrgRole.VIEWER, [WINTER])

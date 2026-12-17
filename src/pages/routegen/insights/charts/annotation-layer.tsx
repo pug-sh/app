@@ -188,9 +188,12 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   // The bucket last hovered, or moved to with the arrow keys.
   const [last, setLast] = useState(hovered)
   if (hovered !== undefined && hovered !== last) setLast(hovered)
+  // Whether notes that start in a bucket have a chip there, from which a person adds to them. One over the whole window
+  // has its pill instead.
+  const hasChip = (bucket: number) => byBucket.get(bucket)?.some(note => !whole.includes(note))
   // Never nowhere, or the keyboard couldn't add a chart's first note.
   const candidate = (starts.find(start => start.getTime() === last) ?? starts.at(-1))?.getTime()
-  const addsAt = annotations.canWrite && candidate !== undefined && !byBucket.has(candidate) ? candidate : undefined
+  const addsAt = annotations.canWrite && candidate !== undefined && !hasChip(candidate) ? candidate : undefined
 
   // The chart reads its hover off its own plot, so a pointer on the rail is handed to it as one on the plot.
   const plotRef = useRef<SVGGElement>(null)
@@ -221,10 +224,10 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     annotations.open(ids, from)
   }
 
-  // The arrow keys go along the chips and, for a member, the buckets without notes, since a tab stop on each of those
-  // would put dozens in a chart's way.
+  // The arrow keys go along the chips and, for a member, the buckets without one, since a tab stop on each of those would
+  // put dozens in a chart's way.
   const focusNext = (from: HTMLElement, step: number) => {
-    const empty = annotations.canWrite ? starts.filter(start => !byBucket.has(start.getTime())) : []
+    const empty = annotations.canWrite ? starts.filter(start => !hasChip(start.getTime())) : []
     const stops = [
       ...chips.map(({ key, x }) => ({ x, add: undefined, selector: `[data-note-chip="${key}"]` })),
       ...empty.map(start => {

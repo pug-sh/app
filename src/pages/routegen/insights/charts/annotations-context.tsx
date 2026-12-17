@@ -36,9 +36,10 @@ export interface ChartAnnotations {
   pending: Annotation[]
   // Whether the window holds more notes than a read takes. Its charts then draw none and say why.
   overflow: boolean
-  // What the charts were given to draw. The notes are read from the start of its first bucket, and one at or after its
-  // end goes on none.
+  // What the charts were given to draw. A note at or after its end goes on none.
   range: { from: Date; to: Date }
+  // The start of their first bucket, which can be before that. The notes are read from here.
+  firstBucket: Date
   // The project's, which its notes' times are told in, or UTC for one the browser doesn't know.
   timeZone: string
   // Whether the person may add, change and remove notes; a viewer may only read them.
@@ -179,7 +180,7 @@ export function AnnotationsProvider({
   const deleteNote = useSetAtom(deleteAnnotationAtom)
   const value = useMemo<ChartAnnotations | null>(
     () =>
-      !projectId || givenMs === undefined || toMs === undefined
+      !projectId || fromMs === undefined || givenMs === undefined || toMs === undefined
         ? null
         : {
             owner,
@@ -187,6 +188,7 @@ export function AnnotationsProvider({
             pending,
             overflow,
             range: { from: new Date(givenMs), to: new Date(toMs) },
+            firstBucket: new Date(fromMs),
             timeZone,
             canWrite,
             open: (ids, from) => setOpenNotes({ owner, ids, mode: 'read', from }),
@@ -217,6 +219,7 @@ export function AnnotationsProvider({
       notes,
       pending,
       overflow,
+      fromMs,
       givenMs,
       toMs,
       timeZone,

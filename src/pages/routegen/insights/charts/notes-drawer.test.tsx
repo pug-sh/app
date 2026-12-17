@@ -878,6 +878,25 @@ describe('writing a note', () => {
     expect(timestampDate(rpc.create.mock.calls[0][0].startTime)).toEqual(new Date('2026-05-02T10:00:00Z'))
   })
 
+  // A note at the range's own start would be on no chart of this window, and gone as soon as it was saved. The window
+  // starts partway through its first day, which the chart draws whole.
+  it.each([
+    ['chip', '2026-05-02T12:00:00Z', /^2 notes, May\s1/],
+    ['pill', '2026-05-20T00:00:00Z', /^Launch, May\s1/],
+  ])("adds to a range from before the window at the chart's start, from its %s", async (_name, end, chip) => {
+    const range = { ...may(1, 4), from: new Date('2026-05-01T09:30:00Z') }
+    await renderChart(OrgRole.MEMBER, [rangeNote('Sale', '2026-04-20T09:00:00Z', end)], undefined, range)
+    await openNotes(/^Sale/)
+
+    press('Add note')
+    expect(within(drawer()).getByText(/^May 1, (2026, )?00:00 UTC$/)).toBeTruthy()
+    write('Launch')
+    press('Save')
+
+    expect(await marker(chip)).toBeTruthy()
+    expect(timestampDate(rpc.create.mock.calls[0][0].startTime)).toEqual(new Date('2026-05-01T00:00:00Z'))
+  })
+
   describe('leaves a form the notes it was opened from', () => {
     it.each([
       ['Cancel', () => press('Cancel')],
