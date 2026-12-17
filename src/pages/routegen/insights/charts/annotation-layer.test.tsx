@@ -261,6 +261,31 @@ describe('the rail', () => {
     })
   })
 
+  // The least that WCAG 2.2 asks of a target (2.5.8).
+  it('has 24 px each way for all that it lets a person press', async () => {
+    const minutes = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => personNote(`Note ${from + i}`, `2026-05-01T09:0${from + i}:00Z`))
+    const { container } = await renderChart(OrgRole.MEMBER, [
+      ...minutes(0, 5),
+      personNote('Launch', '2026-05-03T09:00:00Z'),
+      rangeNote('Sale', '2026-04-20T00:00:00Z', '2026-05-20T00:00:00Z'),
+    ])
+    hover(container, 2)
+    await marker(/^Add a note, May\s2/)
+
+    const sizes = [...container.querySelectorAll<HTMLElement>('[data-chart-notes] button')].map(({ style }) => [
+      style.width,
+      style.height,
+    ])
+    // Three faces and a count, a chip alone, the "+", and the pill, as wide as its words.
+    expect(sizes.sort()).toEqual([
+      ['', '24px'],
+      ['24px', '24px'],
+      ['24px', '24px'],
+      ['60px', '24px'],
+    ])
+  })
+
   it('fades its chips in only where motion is welcome', async () => {
     await renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-02T09:00:00Z')])
 
@@ -947,10 +972,10 @@ describe("a bucket's notes", () => {
     hover(container, 2)
 
     expect(await screen.findByText('Bots')).toBeTruthy()
-    expect(screen.getByText('pug · 10:00')).toBeTruthy()
+    expect(screen.getByText(/^10:00 . pug$/)).toBeTruthy()
     expect(screen.getByText('usually at most 3 from this setup in a half hour')).toBeTruthy()
-    expect(screen.getByText('Ada · 11:00')).toBeTruthy()
-    expect(screen.getByText('Former member · 12:00')).toBeTruthy()
+    expect(screen.getByText(/^11:00 . Ada$/)).toBeTruthy()
+    expect(screen.getByText(/^12:00 . Former member$/)).toBeTruthy()
   })
 
   it('have their emoji there too', async () => {
@@ -980,9 +1005,9 @@ describe("a bucket's notes", () => {
 
   it.each([
     ['no time at the start of their bucket', Granularity.DAY, '2026-05-02T00:00:00Z', /^Ada$/],
-    ['the hour in a day', Granularity.DAY, '2026-05-02T09:00:00Z', /^Ada · 09:00$/],
-    ['the day too in a week', Granularity.WEEK, '2026-05-02T09:00:00Z', /^Ada · May 2(, 2026)?, 09:00$/],
-    ['the day too in a month', Granularity.MONTH, '2026-05-02T09:00:00Z', /^Ada · May 2(, 2026)?, 09:00$/],
+    ['the hour in a day', Granularity.DAY, '2026-05-02T09:00:00Z', /^09:00 . Ada$/],
+    ['the day too in a week', Granularity.WEEK, '2026-05-02T09:00:00Z', /^May 2(, 2026)?, 09:00 . Ada$/],
+    ['the day too in a month', Granularity.MONTH, '2026-05-02T09:00:00Z', /^May 2(, 2026)?, 09:00 . Ada$/],
   ])("give %s there, since the box's heading names the bucket", async (_name, granularity, start, line) => {
     const { container } = await renderChart(
       OrgRole.VIEWER,
@@ -1014,7 +1039,7 @@ describe("a bucket's notes", () => {
 
     hover(container, 2)
 
-    expect(await screen.findByText(/^Ada . 23:30$/)).toBeTruthy()
+    expect(await screen.findByText(/^23:30 . Ada$/)).toBeTruthy()
   })
 
   describe('name the ranges that are on', () => {

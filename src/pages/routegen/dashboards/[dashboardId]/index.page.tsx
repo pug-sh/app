@@ -24,6 +24,7 @@ import { autoGranularity, clampGranularity, clampRange, resolveTileGranularity }
 import { useProjectNavigate } from '@/lib/project-path'
 import { useRouteParams } from '@/lib/route-params'
 import { toastRPCError } from '@/lib/rpc-error'
+import { NotesPrint } from '../../insights/charts/notes-print'
 import { UNTITLED_DASHBOARD_NAME } from '../constants'
 import { deleteDashboardAtom, fetchDashboardAtom, setDashboardVisibilityAtom } from '../dashboard.atoms'
 import { DashboardFilterBar } from '../dashboard-filter-bar'
@@ -295,6 +296,7 @@ const DashboardDetail = () => {
           onConfirmDelete={handleConfirmDelete}
         />
       </PageZoomContext>
+      <NotesPrint />
     </Page>
   )
 }

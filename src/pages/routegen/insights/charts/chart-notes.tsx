@@ -1,8 +1,8 @@
-import { useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useState } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { useChartHover, useChartStable } from '@/components/charts/chart-context'
-import { chartsWithoutNotesAtom } from '@/data/annotations.atoms'
+import { chartsWithoutNotesAtom, drawnNotesAtom, noteNumbersAtom } from '@/data/annotations.atoms'
 import { type Bucket, bucketNotes, lastStartAtOrBefore, type PlacedNotes, placeNotes } from './annotation-buckets'
 import { ChartAnnotationsContext } from './annotations-context'
 import type { DateLabelFormatters } from './date-labels'
@@ -61,24 +61,35 @@ export const useChartNotes = (
     return () => countFailed(count => count - 1)
   }, [failed, countFailed])
 
-  return useMemo(() => {
+  const placed = useMemo(() => {
     if (!notes || !muted || !windowEnd) return NO_NOTES
     const now = new Date()
     const starts = rows.map(({ date }) => date as Date)
     const buckets = starts.map((start, i) => ({ start, end: starts[i + 1] ?? bucketEnd(start) ?? windowEnd }))
-    const placed = placeNotes(notes, buckets, windowEnd, { now, wholeBuckets, muted })
+    const places = placeNotes(notes, buckets, windowEnd, { now, wholeBuckets, muted })
     const lastEnd = buckets.at(-1)?.end
     return {
-      ...placed,
+      ...places,
       buckets,
       starts,
       bucketAt: (time: Date) => starts[lastStartAtOrBefore(starts, time.getTime())],
       byBucket: bucketNotes(starts, lastEnd && lastEnd < windowEnd ? lastEnd : windowEnd, notes),
       during: (bucket: Date) => rangesInto(bucket, notes, now),
       muted,
-      room: { rail: on ? railHeight(placed.lanes) : 0, pill: placed.whole.length > 0 ? PILL_HEIGHT : 0 },
+      room: { rail: on ? railHeight(places.lanes) : 0, pill: places.whole.length > 0 ? PILL_HEIGHT : 0 },
     }
   }, [rows, bucketEnd, wholeBuckets, on, notes, muted, windowEnd])
+
+  const { chips, whole } = placed
+  const setDrawn = useSetAtom(drawnNotesAtom)
+  useEffect(() => {
+    const drawn = [...chips.map(({ note }) => note), ...whole]
+    if (drawn.length === 0) return
+    setDrawn(charts => [...charts, drawn])
+    return () => setDrawn(charts => charts.filter(chart => chart !== drawn))
+  }, [chips, whole, setDrawn])
+
+  return placed
 }
 
 const ChartNotesContext = createContext(NO_NOTES)
@@ -102,6 +113,20 @@ export function ChartNotesProvider({ value, children }: { value: ChartNotes; chi
 }
 
 export const usePlacedNotes = () => use(ChartNotesContext)
+
+// Tells the numbers some notes have in the list the page prints, as "3", or "1, 3-5" for a stack of them.
+export const useNoteNumbers = () => {
+  const numbers = useAtomValue(noteNumbersAtom)
+  return (notes: Annotation[]) => {
+    const runs: { from: number; to: number }[] = []
+    for (const number of notes.flatMap(({ id }) => numbers.get(id) ?? []).sort((a, b) => a - b)) {
+      const run = runs.at(-1)
+      if (run?.to === number - 1) run.to = number
+      else runs.push({ from: number, to: number })
+    }
+    return runs.map(({ from, to }) => (from === to ? from : `${from}-${to}`)).join(', ')
+  }
+}
 
 // The note pointed at in the rail, by id, whose card is open: the first range of a stack that has one.
 export const useHoveredNote = () => use(HoveredNoteContext)

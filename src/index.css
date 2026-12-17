@@ -327,4 +327,32 @@
   body > :not(#root) {
     display: none !important;
   }
+
+  /* A note's number in the list under the charts (NotesPrint): first in the pill of those that cover the window, and
+     over the top edge of a chip, clear of its emoji. */
+  [data-note-number]::before {
+    content: attr(data-note-number);
+    margin-right: 4px;
+    outline: 1px solid var(--background);
+    border-radius: 8px;
+    background: var(--foreground);
+    padding: 0 4px;
+    color: var(--background);
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+
+  [data-note-chip]::before {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    z-index: 4;
+    translate: -50%;
+  }
+
+  /* A dashboard tile cuts its chart off right beside a chip at the end, so a number wider than one goes to its left. */
+  [data-note-chip]:not(:has(~ [data-note-chip]))::before {
+    translate: min(-50%, 12px - 100%);
+  }
 }

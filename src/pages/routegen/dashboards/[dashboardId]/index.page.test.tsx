@@ -14,6 +14,7 @@ import { type Dashboard, DashboardSchema } from '@/api/genproto/dashboard/dashbo
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightType, type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
+import { drawnNotesAtom } from '@/data/annotations.atoms'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 
@@ -124,6 +125,7 @@ const open = (url: string, role = OrgRole.VIEWER) => {
       </Route>
     </Provider>,
   )
+  return store
 }
 
 beforeEach(() => {
@@ -241,6 +243,13 @@ it('reads its notes once for tiles over one window', async () => {
   await waitFor(() => expect(list).toHaveBeenCalled())
   await act(() => new Promise(resolve => setTimeout(resolve, 50)))
   expect(list).toHaveBeenCalledTimes(1)
+})
+
+it('prints the notes of its charts under them', async () => {
+  const store = open('/dashboards/d3')
+  await waitFor(() => expect(list).toHaveBeenCalled())
+  act(() => store.set(drawnNotesAtom, [[create(AnnotationSchema, { id: 'n1', text: 'Deploy' })]]))
+  expect(screen.getByRole('heading', { name: 'Notes' }).parentElement?.textContent).toContain('Deploy')
 })
 
 describe('a zoom in to one of its charts', () => {

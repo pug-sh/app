@@ -50,6 +50,7 @@ import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '
 import type { ChartPoint } from './charts'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
+import { NotesPrint } from './charts/notes-print'
 import {
   EMPTY_ARRAY,
   EMPTY_RESULT,
@@ -733,6 +734,7 @@ const Insights = () => {
           </AnnotationsProvider>
         </div>
       </div>
+      <NotesPrint />
     </Page>
   )
 }

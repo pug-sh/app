@@ -8,7 +8,7 @@ import { isChartInteractionPhase } from '@/components/charts/chart-phase'
 import { emptyNote } from '@/data/annotations.atoms'
 import { cn } from '@/lib/utils'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
-import { useHoveredNote, useHoveredRange, usePlacedNotes, useRangeSpans } from './chart-notes'
+import { useHoveredNote, useHoveredRange, useNoteNumbers, usePlacedNotes, useRangeSpans } from './chart-notes'
 import { ISOLATED, keepFromDocument, leavePlot } from './chart-pointer'
 import { edgeBucketHover } from './common'
 import { type DateLabelFormatters, useDateLabels } from './date-labels'
@@ -149,8 +149,8 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   }, [pointedAtId, setHoveredNote])
   const hoveredRange = useHoveredRange()
 
-  // Whether the chart's hover is at the button with the keyboard's focus. That stays there as the pointer moves over the
-  // chart, whose one hover then goes with the pointer.
+  // Whether the chart's hover is at the button with the keyboard's focus. That stays there as the pointer moves over
+  // the chart, whose one hover then goes with the pointer.
   const [focusHovers, setFocusHovers] = useState(false)
   useEffect(() => {
     if (!container || !focusHovers) return
@@ -351,16 +351,13 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                 plotWidth={innerWidth}
                 top={CHIP_TOP}
               />
-              {chips.map(chip => (
-                <ChipButton
-                  key={chip.key}
-                  chip={chip}
-                  muted={muted}
-                  onCardChange={onCardChange}
-                  pending={annotations.pending}
-                  timeZone={annotations.timeZone}
-                />
-              ))}
+              <RailChips
+                chips={chips}
+                muted={muted}
+                onCardChange={onCardChange}
+                pending={annotations.pending}
+                timeZone={annotations.timeZone}
+              />
               {addsAt === undefined ? null : (
                 <button
                   key={addsAt}
@@ -385,20 +382,27 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   )
 }
 
-// Its handlers are the rail's, so a pointer move along the chart draws no chip again.
-const ChipButton = memo(function ChipButton({
-  chip: { key, label, left, notes, brief, live },
-  muted,
-  onCardChange,
-  pending,
-  timeZone,
-}: {
-  chip: Chip
+interface ChipProps {
   muted: ReadonlySet<string>
   onCardChange: (key: string, open: boolean, close: () => void) => void
   pending: Annotation[]
   timeZone: string
-}) {
+}
+
+// A pointer move along the chart draws the rail again, and none of these: all that they get stays the same.
+const RailChips = memo(function RailChips({ chips, ...props }: ChipProps & { chips: Chip[] }) {
+  const numbersOf = useNoteNumbers()
+  return chips.map(chip => <ChipButton key={chip.key} chip={chip} number={numbersOf(chip.notes)} {...props} />)
+})
+
+const ChipButton = memo(function ChipButton({
+  chip: { key, label, left, notes, brief, live },
+  number,
+  muted,
+  onCardChange,
+  pending,
+  timeZone,
+}: ChipProps & { chip: Chip; number: string }) {
   // With the top one from another chart, they all are.
   const allMuted = muted.has(notes[0].id)
   return (
@@ -411,6 +415,7 @@ const ChipButton = memo(function ChipButton({
         className={cn(CHIP_CLASS, NOTED_CLASS)}
         style={{ left, top: CHIP_TOP, width: chipWidth(notes.length), height: CHIP_SIZE }}
         data-note-chip={key}
+        data-note-number={number}
       >
         {notes.slice(0, STACK_SHOWN).map((note, depth) => (
           <NoteChip

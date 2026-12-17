@@ -84,6 +84,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 // The page keeps a result up while the next query runs. Drawn on the next query's range or granularity, it would
@@ -158,6 +159,44 @@ it('has a control for notes while it draws the charts that have them', async () 
   const views = ['Area', 'Pie', 'Bar (grouped)', 'Table', 'Bar (stacked)', 'Line']
   expect(views.map(view => pick('view', view))).toEqual([true, false, true, false, true, true])
   expect(['Retention', 'Funnel'].map(type => pick('insight', type))).toEqual([false, false])
+})
+
+it('prints the notes of its chart under it', async () => {
+  list.mockResolvedValue(create(ListResponseSchema, { annotations: [personNote('Launch', '2026-01-05T09:00:00Z')] }))
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  expect((await screen.findByRole('heading', { name: 'Notes' })).parentElement?.textContent).toContain('Launch')
+})
+
+// Not the "+" of its rail, what a screen reader is told of a save, nor the list for paper.
+it('shares its chart with the chips of its notes and nothing else of them', async () => {
+  const annotations = [personNote('Launch', '2026-01-05T09:00:00Z')]
+  list.mockResolvedValue(create(ListResponseSchema, { annotations }))
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  const { container } = open({ kind: 'page_view' })
+  await screen.findByRole('button', { name: /^Launch/ }, { timeout: 5000 })
+  expect(screen.getByRole('button', { name: /^Add a note, / })).toBeTruthy()
+
+  // happy-dom lays nothing out, and draws no image.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 400))
+  const pictures: string[] = []
+  class Picture {
+    set src(url: string) {
+      pictures.push(decodeURIComponent(url))
+    }
+  }
+  vi.stubGlobal('Image', Picture)
+  fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+
+  await waitFor(() => expect(pictures.some(picture => picture.includes('<foreignObject'))).toBe(true))
+  const page = new DOMParser().parseFromString(
+    pictures.find(each => each.includes('<foreignObject')) ?? '',
+    'text/html',
+  )
+  expect(page.querySelectorAll('[data-chart-notes] button')).toHaveLength(1)
+  expect(page.querySelector('[data-note-chip] img')).not.toBeNull()
+  expect(page.querySelector('[aria-live], ol')).toBeNull()
+  expect(container.querySelectorAll('[aria-live], ol')).toHaveLength(2)
 })
 
 it('zooms in to the days dragged across its chart', async () => {

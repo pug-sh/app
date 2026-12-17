@@ -132,6 +132,8 @@ const toasted = async (message: string, type?: 'success') => {
   return within(said.closest('[data-sonner-toast]') as HTMLElement)
 }
 
+const toastSaying = (message: RegExp) => screen.queryByText(message, { selector: '[data-sonner-toast] *' })
+
 // Holds a write's answer back until the test gives it.
 const hold = (write: typeof rpc.create) => {
   let land = () => {}
@@ -1737,13 +1739,13 @@ describe('when a note is', () => {
       expect(chipsDrawn()).toHaveLength(0)
     })
 
-    it('says nothing of one it shows', async () => {
+    it('gives no toast for one it shows', async () => {
       const store = await compose()
       act(() => store.set(activeNotesPrefsAtom, { categories: [Category.UNSPECIFIED] }))
       press('Save')
       await marker(/^Sale/)
       await settle()
-      expect(screen.queryByText(/^Note saved/)).toBeNull()
+      expect(toastSaying(/^Note saved/)).toBeNull()
     })
 
     it.each<[string, typeof rpc.create, (container: HTMLElement) => unknown]>([
@@ -1788,14 +1790,105 @@ describe('when a note is', () => {
     })
 
     // The charts draw none then, and each says why.
-    it('says nothing of it when the notes are too many', async () => {
+    it('gives no toast for it when the notes are too many', async () => {
       await compose()
       rpc.list.mockResolvedValue(create(ListResponseSchema, { nextPageToken: 'more' }))
       press('Save')
       await closed()
       await settle()
-      expect(screen.queryByText(/^Note saved/)).toBeNull()
+      expect(toastSaying(/^Note saved/)).toBeNull()
     })
+  })
+})
+
+// On screen a chip says so.
+describe('to a screen reader, a saved note', () => {
+  const region = (container: HTMLElement) => container.querySelector('[aria-live="polite"]') as HTMLElement
+
+  it.each<[string, typeof rpc.create, (container: HTMLElement) => unknown]>([
+    [
+      'a new one',
+      rpc.create,
+      async container => {
+        await openComposer(container, 3)
+        write('Sale')
+        press('Save')
+      },
+    ],
+    [
+      'an edit',
+      rpc.update,
+      async () => {
+        await openNotes(/^Launch/)
+        press('Edit')
+        write('Launch day')
+        press('Save')
+      },
+    ],
+    [
+      'one that ends',
+      rpc.update,
+      async () => {
+        await openNotes(/^Trial/)
+        press('End now')
+      },
+    ],
+  ])('is announced: %s', async (_name, request, save) => {
+    const trial = personNote('Trial', '2026-05-01T09:00:00Z', { ongoing: true })
+    const { container } = await renderChart(OrgRole.MEMBER, [LAUNCH, trial])
+    const answer = hold(request)
+
+    await save(container)
+    await waitFor(() => expect(request).toHaveBeenCalledOnce())
+    expect(region(container).textContent).toBe('')
+
+    await answer.land()
+    await waitFor(() => expect(region(container).textContent).toBe('Note saved'))
+    // An open drawer hides the page behind it from a screen reader.
+    expect(region(container).closest('[aria-hidden="true"]')).toBeNull()
+  })
+
+  // It says nothing when a region's words are put back as they were.
+  it('is announced again, for each', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    const save = async (text: string, day: number) => {
+      await openComposer(container, day)
+      write(text)
+      press('Save')
+      await marker(new RegExp(`^${text}`))
+      await waitFor(() => expect(region(container).textContent).toBe('Note saved'))
+      return region(container).firstChild
+    }
+
+    const first = await save('Sale', 1)
+    await closed()
+    await save('Launch', 3)
+
+    await waitFor(() => expect(region(container).firstChild).not.toBe(first))
+    expect(region(container).textContent).toBe('Note saved')
+  })
+
+  it('is told of by the toast alone, where there is one', async () => {
+    render(<Toaster />)
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await openComposer(container)
+    write('Sale')
+    await pickDay('Start', /April 30th/)
+    press('Save')
+
+    await toasted(ELSEWHERE, 'success')
+    expect(region(container).textContent).toBe('')
+  })
+
+  it('is no note the server refused', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    rpc.create.mockRejectedValueOnce(new Error('unavailable'))
+    await openComposer(container)
+    write('Sale')
+    press('Save')
+
+    await waitFor(() => expect(alerts()).toEqual(["Couldn't save the note."]))
+    expect(region(container).textContent).toBe('')
   })
 })
 

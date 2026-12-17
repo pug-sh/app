@@ -1,9 +1,10 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
@@ -72,6 +73,16 @@ describe("the Overview's notes", () => {
     expect(await screen.findByText('notes')).toBeTruthy()
     pick('view', 'Product analytics')
     expect(screen.getByText('notes')).toBeTruthy()
+  })
+
+  it('print in a list under its charts', async () => {
+    const at = timestampFromDate(new Date('2026-07-08T09:00:00Z'))
+    const annotations = [create(AnnotationSchema, { id: 'n1', text: 'Launch', startTime: at })]
+    list.mockResolvedValue(create(ListResponseSchema, { annotations }))
+    const series = [{ eventKind: 'page_view', points: [{ time: at, value: 5 }] }]
+    query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series } } }))
+    open()
+    expect((await screen.findByRole('heading', { name: 'Notes' })).parentElement?.textContent).toContain('Launch')
   })
 
   // The traffic panels resolve "Auto" against the last 24 hours, to hourly buckets.

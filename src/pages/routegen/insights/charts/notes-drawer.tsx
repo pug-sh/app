@@ -128,16 +128,20 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     else close()
   }
 
-  // Nothing on the page shows that such a note was saved.
-  const tellUnseen = (why: Unseen | undefined) => {
-    if (why && mounted.current) toast.success(SAVED_UNSEEN[why])
+  // On screen its chip says that a note was saved. A screen reader has to be told, and everyone of one without a chip,
+  // whose toast it reads out as well.
+  const [saves, setSaves] = useState(0)
+  const tellSaved = (unseen?: Unseen) => {
+    if (!mounted.current) return
+    if (unseen) toast.success(SAVED_UNSEEN[unseen])
+    else setSaves(count => count + 1)
   }
 
   const saveNew = async (written: NoteDraft) => {
     if (!open) return
     close()
     try {
-      tellUnseen(await annotations.create(written))
+      tellSaved(await annotations.create(written))
     } catch (err) {
       // It comes back as written, unless another has opened since or its charts are gone.
       if (mounted.current && !store.get(openNotesAtom)) setOpen({ ...open, error: rpcErrorMessage(err, SAVE_FAILED) })
@@ -150,7 +154,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     const editing = { ...open, error: undefined }
     setOpen(editing)
     try {
-      tellUnseen(await annotations.update(edited, written, FORM_FIELDS))
+      tellSaved(await annotations.update(edited, written, FORM_FIELDS))
       if (store.get(openNotesAtom) === editing) setOpen({ ...editing, mode: 'read', draft: undefined })
     } catch (err) {
       if (store.get(openNotesAtom) !== editing) handBack(err, written, timeZone)
@@ -229,7 +233,12 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         back={stack.length > 1 ? { to: `${stack.length} notes`, onClick: () => show({ note: undefined }) } : undefined}
         onEdit={() => show({ note, ...formOf('edit', draftOf(note)) })}
         onKeep={() => keep(note)}
-        onEnd={at => write(() => annotations.end(note, at), "Couldn't end the note.")}
+        onEnd={at =>
+          write(async () => {
+            await annotations.end(note, at)
+            tellSaved()
+          }, "Couldn't end the note.")
+        }
         onRemove={() => write(() => annotations.remove(note), `Couldn't ${removal(note).toLowerCase()} the note.`)}
         canWrite={canWrite}
       >
@@ -241,6 +250,10 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   return (
     // React bubbles a press in the drawer up to the dashboard tile its chart is in, which would select the tile.
     <div className="contents" onMouseDown={e => e.stopPropagation()}>
+      <p aria-live="polite" className="sr-only print:hidden">
+        {/* Anew for each, since the same words put back would not be read again. */}
+        {saves > 0 ? <span key={saves}>Note saved</span> : null}
+      </p>
       <Sheet
         open={open !== null}
         onOpenChange={(_open, { reason }) => {

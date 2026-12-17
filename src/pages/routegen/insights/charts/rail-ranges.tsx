@@ -3,7 +3,7 @@ import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1
 import { TwemojiImg, TwemojiText } from '@/components/twemoji-img'
 import { noteEmoji } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
-import type { RangeSpan } from './chart-notes'
+import { type RangeSpan, useNoteNumbers } from './chart-notes'
 import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
 import { useCategoryColor } from './note-chip'
 import { NoteHoverCard } from './note-hover-card'
@@ -162,6 +162,7 @@ export function WindowPill({
   const color = useCategoryColor(note.category, allMuted)
   const alone = stack.length === 1
   const several = `${stack.length} notes`
+  const numbersOf = useNoteNumbers()
   return (
     <NoteHoverCard notes={stack} timeZone={timeZone} side="top">
       <button
@@ -177,6 +178,7 @@ export function WindowPill({
           allMuted && 'text-muted-foreground',
         )}
         style={{ left, top: 0, maxWidth, height: PILL_HEIGHT, borderColor: alone ? color : undefined }}
+        data-note-number={numbersOf(stack)}
         onPointerEnter={onPointerEnter}
         onClick={e => onOpen(stack, e.currentTarget)}
       >

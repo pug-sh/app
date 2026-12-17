@@ -15,6 +15,7 @@ import { clampGranularity, clampRange, granularityDisabledReason, resolveTileGra
 import type { CompareTo } from '../dashboards/compare-query'
 import { PageZoomContext } from '../dashboards/insight-tile-content'
 import { NotesControl } from '../insights/charts/notes-control'
+import { NotesPrint } from '../insights/charts/notes-print'
 import { GRANULARITIES } from '../insights/constants'
 import AnalyticsMode from './analytics-mode'
 import {
@@ -201,6 +202,7 @@ const Overview = () => {
       ) : (
         <SetupMode project={project} />
       )}
+      <NotesPrint />
     </Page>
   )
 }

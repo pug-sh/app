@@ -124,7 +124,8 @@ export const NoteText = ({ text, className }: { text: string; className?: string
   <div className={cn('space-y-1 break-words', className)}>{drawBlocks(text.replaceAll('\t', '    '))}</div>
 )
 
-// A note's text, who wrote it, and its time where formatTime gives one.
+// A note's text, its time where formatTime gives one, and who wrote it. A name can be long, and the hover box cuts what
+// doesn't fit, so the time is first.
 export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (date: Date) => string }) {
   const time = note.startTime && formatTime(timestampDate(note.startTime))
   const usual = usualBurst(note)
@@ -132,8 +133,8 @@ export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (
     <>
       <NoteText text={note.text} />
       <p className="text-muted-foreground">
+        {time ? <>{time} &middot; </> : null}
         {noteAuthor(note)}
-        {time ? ` · ${time}` : null}
       </p>
       {usual ? <p className="text-muted-foreground">{usual}</p> : null}
     </>
@@ -194,10 +195,7 @@ export const HoverNotes = ({
   lines: number
   chartWidth: number
 }) => {
-  const ownFirst = (list: Annotation[]) => {
-    const others = list.filter(({ id }) => muted.has(id))
-    return [...list.filter(note => !others.includes(note)), ...others]
-  }
+  const ownFirst = (list: Annotation[]) => list.toSorted((a, b) => Number(muted.has(a.id)) - Number(muted.has(b.id)))
   // A note takes two lines at least.
   const left = lines - 2 * notes.length
   return (

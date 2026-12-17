@@ -1,4 +1,4 @@
-import { timestampFromDate, timestampFromMs } from '@bufbuild/protobuf/wkt'
+import { timestampFromDate, timestampFromMs, timestampMs } from '@bufbuild/protobuf/wkt'
 import { atom, type Setter } from 'jotai'
 import { atomFamily } from 'jotai-family'
 import { type Annotation, Category } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -64,6 +64,23 @@ export const annotationsAtom = atomFamily(
 export const chartsWithoutNotesAtom = atom(0)
 
 export const notesLoadFailedAtom = atom(get => get(chartsWithoutNotesAtom) > 0)
+
+// The notes that each of the charts on screen draws. Each adds its own.
+export const drawnNotesAtom = atom<Annotation[][]>([])
+
+// All of those once, in the order the server lists them. The page prints this list under its charts, and each note's
+// number in it on its chips.
+export const printedNotesAtom = atom(get => {
+  const notes = new Map(
+    get(drawnNotesAtom)
+      .flat()
+      .map(note => [note.id, note]),
+  )
+  const startMs = ({ startTime }: Annotation) => (startTime ? timestampMs(startTime) : 0)
+  return [...notes.values()].sort((a, b) => startMs(a) - startMs(b) || (a.id < b.id ? -1 : 1))
+})
+
+export const noteNumbersAtom = atom(get => new Map(get(printedNotesAtom).map(({ id }, i) => [id, i + 1])))
 
 // Reads every window's notes again, and ends once each has answered or failed.
 export const rereadNotesAtom = atom(null, async (get, set) => {
