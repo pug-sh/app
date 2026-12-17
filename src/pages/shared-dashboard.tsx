@@ -56,28 +56,36 @@ const SharedDashboard = () => {
       const resp = await sharedRPC.query(request, { signal })
       if (!resp.dashboard) return null
       // A response stays up while the next loads, so it carries the granularity and range it was asked for.
-      return { dashboard: resp.dashboard, timeZone: resp.reportingTimezone || 'UTC', granularity, timeRange }
+      return {
+        dashboard: resp.dashboard,
+        timeZone: resp.reportingTimezone || 'UTC',
+        granularity: askedGranularity,
+        timeRange,
+      }
     },
     { enabled: !!shareId, debounceMs: 0 },
   )
   const dashboard = data?.dashboard
   const timeZone = data?.timeZone ?? 'UTC'
   const defaultGranularity = dashboard?.defaultGranularity ?? Granularity.UNSPECIFIED
-  // Chart axes use the user's chosen granularity, falling back to the dashboard's
-  // stored default when nothing is selected.
-  const resolvedGranularity = granularity === Granularity.UNSPECIFIED ? defaultGranularity : granularity
+  // Until a granularity is picked the server draws at the dashboard's own, whatever the range, and refuses every tile
+  // when the range is too long for it. So a picked range goes out with one that fits.
+  const askedGranularity: Granularity = timeRange
+    ? clampGranularity(granularity || defaultGranularity, timeRange)
+    : granularity
+  // Chart axes use the granularity asked for, falling back to the dashboard's stored default when none was.
   const shownGranularity = data?.granularity || defaultGranularity
 
   // A picked range starts on one of the share's buckets, as in-app tiles' ranges do, or the first comes back partial.
   // It needs the response, so it follows the query that sends it: the picker only renders once a response is in.
   const request = useMemo(() => {
-    const range = timeRange && { from: alignRangeStart(timeRange, resolvedGranularity, timeZone), to: timeRange.to }
+    const range = timeRange && { from: alignRangeStart(timeRange, askedGranularity, timeZone), to: timeRange.to }
     return create(SharedDashboardsServiceQueryRequestSchema, {
       shareId: shareId ?? '',
-      granularity,
+      granularity: askedGranularity,
       timeRange: range ? create(TimeRangeSchema, toProtoTimeRange(range)) : undefined,
     })
-  }, [shareId, granularity, timeRange, resolvedGranularity, timeZone])
+  }, [shareId, askedGranularity, timeRange, timeZone])
 
   // Tiles paired with their pre-rendered results, keyed for the grid's renderTile.
   const { tiles, renderedById } = useMemo(() => {

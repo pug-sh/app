@@ -1,13 +1,17 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Route, Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
+import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { RenderedTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { SharedDashboardsServiceQueryResponseSchema } from '@/api/genproto/public/dashboards/v1/dashboards_pb'
+import {
+  type SharedDashboardsServiceQueryRequest,
+  SharedDashboardsServiceQueryResponseSchema,
+} from '@/api/genproto/public/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
   Granularity,
@@ -79,7 +83,38 @@ const response = create(SharedDashboardsServiceQueryResponseSchema, {
   reportingTimezone: 'Asia/Kolkata',
 })
 
-afterEach(() => vi.useRealTimers())
+const REFUSED = 'GRANULARITY_HOUR requires a time range of at most 14 days'
+
+// Answers for a dashboard saved with this range and granularity as the server does: the saved ones stand in for
+// whatever the page leaves out, and hours over more than 14 days get every tile refused.
+const serveSaved = (defaultTimeRange: TimeRangePreset, savedDays: number, defaultGranularity: Granularity) =>
+  query.mockImplementation(async ({ timeRange, granularity }: SharedDashboardsServiceQueryRequest) => {
+    const days = timeRange ? (timestampMs(timeRange.to!) - timestampMs(timeRange.from!)) / 86_400_000 : savedDays
+    const refused = (granularity || defaultGranularity) === Granularity.HOUR && days > 14
+    const answered = refused ? { tile: tile.tile, outcome: { case: 'errorMessage' as const, value: REFUSED } } : tile
+    return create(SharedDashboardsServiceQueryResponseSchema, {
+      dashboard: { id: 'traffic', displayName: 'Traffic', defaultTimeRange, defaultGranularity, tiles: [answered] },
+      reportingTimezone: 'Asia/Kolkata',
+    })
+  })
+
+const choose = async (chip: string, option: string) => {
+  const asked = query.mock.calls.length
+  fireEvent.click(await screen.findByText(chip))
+  await act(async () => fireEvent.click(screen.getByText(option)))
+  await waitFor(() => expect(query.mock.calls.length).toBeGreaterThan(asked))
+}
+
+// Two days after the tile's data, so a picked range covers it.
+const onNov14 = () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(Date.UTC(2026, 10, 14, 12)))
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+  query.mockReset()
+})
 
 // The tile's own axis: a picked range puts its days on the picker's chip too.
 const tileDays = () =>
@@ -113,13 +148,14 @@ it("steps and labels a shared dashboard's days in the zone its response names", 
 
 // The picker's presets start at the viewer's midnight, mid-day in IST for a Los Angeles viewer, and the
 // server takes a picked range as sent: unfloored, the first IST day comes back partial and dips.
-it("floors a picked range to the start of the share's day", async () => {
-  query.mockResolvedValue(response)
+it.each([
+  ['day', Granularity.DAY],
+  ['hour', Granularity.HOUR],
+])("floors a month picked on a dashboard saved by the %s to the start of the share's day", async (_, saved) => {
+  serveSaved(TimeRangePreset.LAST_7_DAYS, 7, saved)
   await inZoneAsync('America/Los_Angeles', async () => {
     await act(async () => mount())
-    fireEvent.click(await screen.findByText('time'))
-    fireEvent.click(screen.getByText('Last 7 days'))
-    await waitFor(() => expect(query.mock.lastCall?.[0].timeRange).toBeDefined())
+    await choose('time', 'Last 30 days')
   })
   const from = timestampDate(query.mock.lastCall?.[0].timeRange.from)
   const istClock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
@@ -142,8 +178,7 @@ it('draws a result at the granularity it answers', async () => {
 
 // A count's quiet days are real zeros, so a picked range draws the days its data doesn't reach.
 it('fills a count out to the range the viewer picked', async () => {
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date(Date.UTC(2026, 10, 14, 12)))
+  onNov14()
   query.mockResolvedValue(response)
   const { container } = await act(async () => mount())
   await waitFor(() => expect(container.textContent).toContain('Nov 12'))
@@ -152,4 +187,27 @@ it('fills a count out to the range the viewer picked', async () => {
   fireEvent.click(await screen.findByText('time'))
   fireEvent.click(screen.getByText('Last 7 days'))
   await waitFor(() => expect(tileDays().length).toBeGreaterThan(2))
+})
+
+// The server takes the saved granularity over any range, so a month of a dashboard saved by the hour had every tile
+// refused.
+it('draws a range too long for the saved granularity at one that fits it', async () => {
+  onNov14()
+  serveSaved(TimeRangePreset.LAST_7_DAYS, 7, Granularity.HOUR)
+  const { container } = await act(async () => mount())
+  await choose('time', 'Last 30 days')
+  await waitFor(() => expect(tileDays().length).toBeGreaterThan(2))
+  expect(container.textContent).not.toContain(REFUSED)
+})
+
+it('keeps the saved granularity for a range that fits it, and goes back to it with the default range', async () => {
+  onNov14()
+  serveSaved(TimeRangePreset.LAST_7_DAYS, 7, Granularity.HOUR)
+  await act(async () => mount())
+  const drawnAt = () => query.mock.lastCall?.[0].granularity || Granularity.HOUR
+  await choose('time', 'Last 7 days')
+  expect(drawnAt()).toBe(Granularity.HOUR)
+  await choose('time', 'Last 30 days')
+  await choose('time', 'Default range')
+  expect(drawnAt()).toBe(Granularity.HOUR)
 })
