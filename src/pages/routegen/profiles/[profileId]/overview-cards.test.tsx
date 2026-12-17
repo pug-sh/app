@@ -10,7 +10,7 @@ import {
   GetActivityFeedResponseSchema,
   GetProfileStatsResponseSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
-import { GetByExternalIdResponseSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import { GetResponseSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
 const { getActivityFeed, getProfileStats, get, getByExternalId } = vi.hoisted(() => ({
@@ -65,7 +65,7 @@ const MANY = create(ActivityEventSchema, {
 })
 
 beforeEach(() => {
-  getByExternalId.mockResolvedValue(create(GetByExternalIdResponseSchema, { profile: { id: 'prof_1' } }))
+  get.mockResolvedValue(create(GetResponseSchema, { profile: { id: 'prof_1' } }))
   getProfileStats.mockResolvedValue(create(GetProfileStatsResponseSchema, {}))
   getActivityFeed.mockResolvedValue(create(GetActivityFeedResponseSchema, { events: [PAGE_VIEW, MANY] }))
 })

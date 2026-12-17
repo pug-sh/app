@@ -296,7 +296,7 @@ describe('crawler shell', () => {
 
 describe('person shell', () => {
   it('keeps the overview and all four tabs', async () => {
-    getByExternalId.mockResolvedValue({ profile: create(ProfileSchema, { id: 'd5kq0prof', externalId: 'user_42' }) })
+    get.mockResolvedValue({ profile: create(ProfileSchema, { id: 'd5kq0prof', externalId: 'user_42' }) })
     const path = '/p/p1/profiles/user_42'
     const history = await renderShell(path)
 

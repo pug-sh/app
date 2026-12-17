@@ -15,15 +15,22 @@ const style = new Style(notionists)
 const MAX_CACHE = 1000
 const cache = new Map<string, string>()
 
+// DiceBear refuses a seed past 1024 characters, which it counts in code points, and an id here can be
+// any distinct id an SDK sent, with no length limit. A longer id is cut to its first 1024 characters,
+// so every id DiceBear takes keeps the face it had.
+const MAX_SEED = 1024
+const seedFor = (id: string) => (id.length > MAX_SEED ? [...id].slice(0, MAX_SEED).join('') : id)
+
 // No `size` option: the SVG scales to the <img>, so one data URI serves every call site. Cached
-// across instances so a visitor drawn as both a marker and a row generates — and decodes — once;
+// across instances so a visitor drawn as both a marker and a row generates (and decodes) once;
 // keyed on the palette too, so a theme that recolours avatars never serves a stale disc.
 const generatedSrc = (id: string, palette: string[]) => {
-  const key = `${palette.join(',')}|${id}`
+  const seed = seedFor(id)
+  const key = `${palette.join(',')}|${seed}`
   const hit = cache.get(key)
   if (hit) return hit
   if (cache.size >= MAX_CACHE) cache.clear()
-  const uri = new Avatar(style, { seed: id, backgroundColor: palette }).toDataUri()
+  const uri = new Avatar(style, { seed, backgroundColor: palette }).toDataUri()
   cache.set(key, uri)
   return uri
 }
@@ -39,8 +46,8 @@ type Props = {
 // ink, so the palette disc stays the only colour on it.
 const IdentityAvatar = ({ id, src, alt, className }: Props) => {
   const palette = useAtomValue(avatarPaletteAtom)
-  // Keyed to the URL rather than the instance: the profile shell survives A → B, so a boolean would
-  // suppress B's perfectly good picture because A's had 404'd.
+  // Keyed to the URL rather than the instance: the profile shell survives a move from A to B, so a
+  // boolean would suppress B's perfectly good picture because A's had 404'd.
   const [failedSrc, setFailedSrc] = useState<string>()
   const classes = cn('shrink-0 object-cover', className)
 
@@ -71,6 +78,6 @@ const IdentityAvatar = ({ id, src, alt, className }: Props) => {
   )
 }
 
-// Every prop is a primitive, so shallow compare is exact — this is what keeps the live page's 10s
+// Every prop is a primitive, so shallow compare is exact: this is what keeps the live page's 10s
 // poll from re-rendering every row.
 export default memo(IdentityAvatar)

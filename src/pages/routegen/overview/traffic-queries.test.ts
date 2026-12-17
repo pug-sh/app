@@ -202,7 +202,7 @@ describe('cross-filters reach every query', () => {
   })
 })
 
-// Without the flag a wholly-cookieless referrer drops off the Visitors panels instead of ranking.
+// Without the flag a wholly-cookieless country drops off the Visitors panels instead of ranking.
 describe('cookieless visitors reach every query', () => {
   const included = (query: { spec?: { includeCookieless: boolean } }) => query.spec?.includeCookieless
 
@@ -211,7 +211,7 @@ describe('cookieless visitors reach every query', () => {
   })
 
   it('top-k property breakdowns include them', () => {
-    expect(included(buildTopKBreakdownQuery('page_view', '$referrerDomain', AggregationType.UNIQUE_USERS))).toBe(true)
+    expect(included(buildTopKBreakdownQuery('page_view', '$country', AggregationType.UNIQUE_USERS))).toBe(true)
   })
 
   it('event-kind breakdowns include them', () => {

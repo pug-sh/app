@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useMemo } from 'react'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
-import { type Granularity, QueryRequestSchema, type SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { type Granularity, QueryRequestSchema, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { queryInsights } from '@/api/insights-query'
 import { insightsRPCAtom } from '@/api/rpc'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -109,6 +109,9 @@ export const TrafficStatStrip = ({
     return byMetric
   }, [data, granularity, timeZone])
 
+  // The averages of a window with no sessions come back as 0, so the session count speaks for all four.
+  const priorEmpty = data?.metrics.find(entry => entry.metric === SessionMetric.SESSIONS)?.comparisonTotal === 0
+
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
       {TRAFFIC_STATS.map(stat => {
@@ -139,6 +142,8 @@ export const TrafficStatStrip = ({
             onSelect={() => onSelectStat(stat.id)}
             value={entry?.total}
             priorValue={entry?.comparisonTotal}
+            priorEmpty={priorEmpty}
+            compareTo={compareTo}
             loading={loading}
             // The hook keeps its last answer when the request changes and marks it loading only in an effect, so a
             // delta waits for this request's own answer. Off draws none.

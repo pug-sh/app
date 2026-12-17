@@ -197,11 +197,13 @@ UI sans is **Inter** (`@fontsource-variable/inter`, `wght` **100 to 900**), mono
 
 ### Emoji: Twemoji only
 
-All emoji shown in the UI must use [Twemoji](https://github.com/twitter/twemoji) (currently v14.0.2), self-hosted under `public/twemoji/`. Do not render native Unicode emoji in JSX and do not load Twemoji from a CDN.
+All emoji shown in the UI must use [Twemoji](https://github.com/jdecked/twemoji) (v17.0.3, the maintained fork of Twitter's), self-hosted under `public/twemoji/`. Do not render native Unicode emoji in JSX and do not load Twemoji from a CDN.
 
-- **Tile icons:** `TwemojiIcon` (`src/components/twemoji-icon.tsx`); the editable palette is `TILE_ICON_EMOJIS` in `src/lib/twemoji.ts` (wrapped with a "no icon" entry in `src/pages/routegen/dashboards/tile-icons.ts`), SVGs in `public/twemoji/`
-- **Country flags:** `CountryFlag` / `LocationLabel` (`src/components/country-flag.tsx`), SVGs in `public/twemoji/flags/`, resolved via `twemojiFlagSrc()` in `src/lib/twemoji.ts`
-- **Adding emoji:** download the SVG from the Twemoji repo and name it after the emoji's lowercase, hyphen-joined Unicode codepoint(s) (matching `twemoji.convert.toCodePoint`), e.g. `1f4c8.svg` for a tile or `1f1ee-1f1f3.svg` for a flag; place it in `public/twemoji/` (or `public/twemoji/flags/` for ISO flags), add the character to `TILE_ICON_EMOJIS` in `src/lib/twemoji.ts`, and render through the shared components. A mis-named file 404s silently, since the `<img>` is `aria-hidden`.
+- **The set:** `bun run sync:twemoji` (`scripts/sync-twemoji.ts`) copies every SVG of the release it pins into `public/twemoji/` and writes `src/lib/twemoji-manifest.txt`, the stem of each emoji that has a file. Never add, rename or edit a file there by hand. `public/twemoji/NOTICE.md` records the release and the CC BY 4.0 credit.
+- **File names:** resolve every file through `twemojiSrc()` in `src/lib/twemoji.ts`. `twemojiStem` follows Twemoji's rule (code points in lowercase hex joined by `-`, U+FE0F dropped unless the emoji holds a zero-width joiner), and `twemojiPath` puts country flags, exactly two regional indicators, under `flags/`. A mis-named file 404s silently, since the `<img>` is `aria-hidden`; `src/lib/twemoji-manifest.test.ts` checks every stem against its file.
+- **Tile icons:** `TwemojiIcon` (`src/components/twemoji-icon.tsx`); the editable palette is `TILE_ICON_EMOJIS` in `src/lib/twemoji.ts`, written as `\u{...}` escapes (wrapped with a "no icon" entry in `src/pages/routegen/dashboards/tile-icons.ts`).
+- **Country flags:** `CountryFlag` / `LocationLabel` (`src/components/country-flag.tsx`), resolved via `twemojiFlagSrc()` in `src/lib/twemoji.ts`.
+- **Upgrading:** change the tag and commit in `scripts/sync-twemoji.ts`, run the sync, and move the manifest's pinned hash in `src/lib/twemoji-manifest.test.ts`.
 
 Filter operator symbols (`=`, the not-equal sign, the check mark, etc.) are typography, not Twemoji; leave those as plain text unless explicitly moving them to the emoji system.
 

@@ -12,6 +12,7 @@ import {
   comparisonRange,
   formatCompareLabel,
   formatComparePeriodLabel,
+  noDataText,
   priorPeriodRange,
 } from './compare-query'
 
@@ -235,6 +236,14 @@ describe('formatCompareLabel', () => {
 
   it("keeps the previous period's own label", () => {
     expect(formatCompareLabel(win(LAST_14), 'prior')).toBe('vs prior 2w')
+  })
+})
+
+describe('noDataText', () => {
+  it('names the window that held no data', () => {
+    expect(noDataText('1y')).toBe('no data 1 year ago')
+    expect(noDataText('52w')).toBe('no data 52 weeks ago')
+    expect(noDataText('prior')).toBe('no prior data')
   })
 })
 
