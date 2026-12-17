@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { jwtAtom } from '@/auth/jwt.atoms'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { jwtFor } from '@/test/jwt'
 import { EmojiButton } from './emoji-button'
+import { resolvePugEmojiData } from './emoji-data'
 
 const e = (...codePoints: number[]) => String.fromCodePoint(...codePoints)
 const ROCKET = e(0x1f680)
@@ -29,20 +30,23 @@ const renderButton = ({ value = ROCKET, person = 'ada' } = {}) => {
 }
 
 const button = () => screen.getByRole('button', { name: /^Emoji/ })
-const searchBox = () => screen.findByRole('textbox', { name: 'Search emoji' })
-const open = () => {
+const inGrid = (name: string) => screen.findByRole('gridcell', { name })
+// With its list drawn: a row of Frimousse's misses a search that comes in between its drawing and its effects.
+const open = async () => {
   fireEvent.click(button())
-  return searchBox()
+  await inGrid('Grinning face')
+  return screen.getByRole('textbox', { name: 'Search emoji' })
 }
 const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 const type = (text: string) =>
   fireEvent.change(screen.getByRole('textbox', { name: 'Search emoji' }), { target: { value: text } })
-const inGrid = (name: string) => screen.findByRole('gridcell', { name })
 const row = (name: string) => screen.queryByRole('group', { name })
 const imgs = (element: HTMLElement | null) => Array.from(element?.querySelectorAll('img') ?? [])
 const drawn = (element: HTMLElement | null) => imgs(element).map(({ alt }) => alt)
 const fileOf = (element: HTMLElement) => imgs(element)[0].getAttribute('src')
 
+// On a slow machine the first load can take longer than a test waits for what it draws.
+beforeAll(() => Promise.all([import('./emoji-picker'), resolvePugEmojiData('en', {})]))
 afterEach(() => {
   vi.restoreAllMocks()
 })
@@ -105,7 +109,6 @@ it('moves through the list with the arrow keys in a drawer', async () => {
   )
   await waitFor(() => expect(document.activeElement).toBe(button()))
   const search = await open()
-  await inGrid('Grinning face')
 
   fireEvent.keyDown(search, { key: 'ArrowDown' })
   await waitFor(async () => expect((await inGrid('Grinning face')).dataset.active).toBe(''))
