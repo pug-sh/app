@@ -79,8 +79,8 @@ export type Annotation = Message<"dashboard.annotations.v1.Annotation"> & {
   updateTime?: Timestamp | undefined;
 
   /**
-   * One emoji, which the dashboard draws as Twemoji 17. Empty for the
-   * category's default.
+   * One emoji, which the dashboard draws as Twemoji. Empty for the category's
+   * default.
    *
    * @generated from field: string emoji = 10;
    */
@@ -278,8 +278,8 @@ export type CreateRequest = Message<"dashboard.annotations.v1.CreateRequest"> & 
   startTime?: Timestamp | undefined;
 
   /**
-   * One emoji, which the dashboard draws as Twemoji 17. Empty for the
-   * category's default.
+   * One emoji, which the dashboard draws as Twemoji. Empty for the category's
+   * default.
    *
    * @generated from field: string emoji = 3;
    */
@@ -554,8 +554,8 @@ export const AnnotationsService: GenService<{
     output: typeof ListResponseSchema;
   },
   /**
-   * Adds a note at a moment, written by the caller. An emoji Twemoji 17
-   * doesn't draw gets INVALID_ARGUMENT with ANNOTATION_EMOJI_UNSUPPORTED.
+   * Adds a note at a moment, written by the caller. An emoji Twemoji doesn't
+   * draw gets INVALID_ARGUMENT with ANNOTATION_EMOJI_UNSUPPORTED.
    *
    * @generated from rpc dashboard.annotations.v1.AnnotationsService.Create
    */
