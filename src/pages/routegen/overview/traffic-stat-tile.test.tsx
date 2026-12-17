@@ -11,6 +11,7 @@ import {
   TrendSeriesSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { CompareTo } from '../dashboards/compare-query'
+import type { TrafficStatId } from './traffic-queries'
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
 
@@ -48,9 +49,9 @@ const trends = (points: [number, number][]) => ({
   },
 })
 
-const pageviews = (range: { from: Date; to: Date }, compareTo: CompareTo = 'prior') => (
+const statTile = (statId: TrafficStatId, range: { from: Date; to: Date }, compareTo: CompareTo) => (
   <TrafficStatTile
-    statId="pageviews"
+    statId={statId}
     nav={{ kind: 'page_view', name: 'page_view' }}
     selected={false}
     onSelect={() => {}}
@@ -60,6 +61,22 @@ const pageviews = (range: { from: Date; to: Date }, compareTo: CompareTo = 'prio
     compareTo={compareTo}
   />
 )
+
+const pageviews = (range: { from: Date; to: Date }, compareTo: CompareTo = 'prior') =>
+  statTile('pageviews', range, compareTo)
+
+// 12 in the window on screen (from day 8) and 0 in every window before it.
+const nothingBefore = async (req: QueryRequest) => {
+  if (req.spec?.insightType === InsightType.TRENDS) {
+    return trends([
+      [8, 5],
+      [9, 0],
+      [10, 7],
+    ])
+  }
+  const total = req.timeRange?.from?.seconds === timestampFromDate(day(8)).seconds ? 12 : 0
+  return { result: { case: 'segmentation', value: { total } } }
+}
 
 // Totals by where a window starts: the live one (day 8), a week before it (day 1), anything else.
 const byStart = async (req: QueryRequest) => {
@@ -77,16 +94,20 @@ const segmentationStarts = () =>
     .filter(req => req.spec?.insightType === InsightType.SEGMENTATION)
     .map(req => (req.timeRange?.from ? timestampDate(req.timeRange.from) : undefined))
 
+// The note is one line whose window name drops out of a narrow tile, so its words sit in two elements.
+const note = () =>
+  [...document.querySelectorAll('button span')].map(el => el.textContent).find(text => text?.startsWith('no data'))
+
 // Requests go out on a timer, so one that shouldn't exist may not have been sent yet.
 const nextTick = () => act(() => new Promise(resolve => setTimeout(resolve, 0)))
 
-// Pageviews over Jul 8 to 11, with a probe that notes whether `delta` is on the page in each commit that
+// Pageviews over Jul 8 to 11, with a probe that notes whether `text` is on the page in each commit that
 // changes compare. It reads in the layout phase, before the commit's effects run.
-const deltaProbe = (delta: string) => {
+const textProbe = (text: string) => {
   const shown: boolean[] = []
   const Probe = ({ compareTo }: { compareTo: CompareTo }) => {
     useLayoutEffect(() => {
-      shown.push(document.body.textContent?.includes(delta) ?? false)
+      shown.push(document.body.textContent?.includes(text) ?? false)
     }, [compareTo])
     return null
   }
@@ -244,6 +265,40 @@ describe('TrafficStatTile', () => {
     await waitFor(() => expect(screen.getByText('20.0%')).toBeTruthy())
   })
 
+  it("says so in the badge's place when the window picked held no data", async () => {
+    query.mockImplementation(nothingBefore)
+    const { container } = render(pageviews({ from: day(8), to: day(11) }, '1y'))
+    await waitFor(() => expect(note()).toBe('no data 1 year ago'))
+
+    // A hovered bucket's date takes the same place, and gives it back.
+    await waitFor(() => expect(container.querySelector('svg[role="img"]')).toBeTruthy())
+    const sparkline = container.querySelector('svg[role="img"]') as SVGSVGElement
+    fireEvent.pointerMove(sparkline, { clientX: 100 })
+    expect(note()).toBeUndefined()
+    fireEvent.pointerLeave(sparkline)
+    expect(note()).toBe('no data 1 year ago')
+  })
+
+  // Previous period is the default, which nobody picked: a project's first day would say it on every tile.
+  it('stays quiet when the previous period held no data', async () => {
+    query.mockImplementation(nothingBefore)
+    render(pageviews({ from: day(8), to: day(11) }))
+    await waitFor(() => expect(screen.getByText('12')).toBeTruthy())
+    await waitFor(() => expect(segmentationStarts()).toHaveLength(2))
+    await nextTick()
+    expect(note()).toBeUndefined()
+  })
+
+  // The server answers 0 for an average of nothing and for a real 0% alike, so the tile can't say which it was.
+  it('does not call an average of 0 no data', async () => {
+    query.mockImplementation(nothingBefore)
+    render(statTile('bounceRate', { from: day(8), to: day(11) }, '1w'))
+    await waitFor(() => expect(screen.getByText('12.0%')).toBeTruthy())
+    await waitFor(() => expect(segmentationStarts()).toHaveLength(2))
+    await nextTick()
+    expect(note()).toBeUndefined()
+  })
+
   it('shows no delta and asks for no earlier window when compare is off', async () => {
     query.mockImplementation(byStart)
     render(pageviews({ from: day(8), to: day(11) }, 'off'))
@@ -257,7 +312,7 @@ describe('TrafficStatTile', () => {
   // rerender returns. So the probe reads the page in the commit that switched, before any effect.
   it('drops the delta in the same render when compare turns off', async () => {
     query.mockImplementation(byStart)
-    const { shown, view } = deltaProbe('20.0%')
+    const { shown, view } = textProbe('20.0%')
     const { rerender } = render(view('1w'))
     await waitFor(() => expect(screen.getByText('20.0%')).toBeTruthy())
     const asked = query.mock.calls.length
@@ -272,12 +327,23 @@ describe('TrafficStatTile', () => {
   // commit that switches still holds the old pair.
   it('drops the old delta in the render that switches to another window', async () => {
     query.mockImplementation(byStart)
-    const { shown, view } = deltaProbe('20.0%')
+    const { shown, view } = textProbe('20.0%')
     const { rerender } = render(view('1w'))
     await waitFor(() => expect(screen.getByText('20.0%')).toBeTruthy())
 
     rerender(view('4w'))
     expect(shown.at(-1)).toBe(false)
     await waitFor(() => expect(screen.getByText('98.8%')).toBeTruthy())
+  })
+
+  it('drops "no data" in the render that switches to another window', async () => {
+    query.mockImplementation(nothingBefore)
+    const { shown, view } = textProbe('no data')
+    const { rerender } = render(view('1y'))
+    await waitFor(() => expect(note()).toBe('no data 1 year ago'))
+
+    rerender(view('1w'))
+    expect(shown.at(-1)).toBe(false)
+    await waitFor(() => expect(note()).toBe('no data 1 week ago'))
   })
 })

@@ -11,6 +11,7 @@ import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { DashboardsService } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AuthService, SSORequiredSchema } from '@/api/genproto/public/auth/v1/auth_pb'
 import { AggregationType, InsightsService } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ProfilesService } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 
 const refreshSession = vi.hoisted(() => vi.fn())
 const captureException = vi.hoisted(() => vi.fn())
@@ -218,6 +219,40 @@ describe('a token the server refuses before it lapses here', () => {
     await request()
 
     expect(refreshSession).toHaveBeenCalledExactlyOnceWith({ refreshToken: 'current' })
+  })
+})
+
+// The People list takes a stream's first page and leaves. A server that streams every page goes on reading them unless
+// that cancels the request, as Connect does since 2.3.0.
+describe('a stream whose reader leaves early', () => {
+  beforeEach(() => {
+    store.set(jwtAtom, fresh)
+  })
+
+  afterEach(() => {
+    store.set(jwtAtom, '')
+    vi.unstubAllGlobals()
+  })
+
+  it('cancels its request', async () => {
+    const { createClient } = await vi.importActual<typeof import('@connectrpc/connect')>('@connectrpc/connect')
+    const page = new TextEncoder().encode('{"nextPageToken":"T1"}')
+    // One message in its envelope, a flag byte and a four-byte length, in a body that stays open.
+    const body = new ReadableStream({
+      start: stream => stream.enqueue(new Uint8Array([0, 0, 0, 0, page.length, ...page])),
+    })
+    const headers = { 'content-type': 'application/connect+json' }
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response(body, { headers }))
+    vi.stubGlobal('fetch', fetch)
+    const cancelled = () => fetch.mock.calls[0][1].signal?.aborted
+
+    for await (const { nextPageToken } of createClient(ProfilesService, store.get(transportAtom)).list({})) {
+      expect(nextPageToken).toBe('T1')
+      expect(cancelled()).toBe(false)
+      break
+    }
+
+    expect(cancelled()).toBe(true)
   })
 })
 

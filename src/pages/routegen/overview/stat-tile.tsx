@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useAtomValue } from 'jotai'
-import { useMemo } from 'react'
+import { type ReactNode, useMemo } from 'react'
 import {
   type DataPoint,
   type Granularity,
@@ -14,10 +14,10 @@ import { Button } from '@/components/ui/button'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { alignRangeStart } from '@/lib/granularity'
 import { cn } from '@/lib/utils'
-import { type CompareTo, comparisonRange } from '../dashboards/compare-query'
+import { type CompareTo, compareOffsetText, comparisonRange } from '../dashboards/compare-query'
 import { DeltaBadge, formatDelta, Sparkline } from '../dashboards/kpi-tile'
 import { formatTooltipDate } from '../insights/charts/helpers'
-import { buildChartData } from '../insights/helpers'
+import { buildChartData, emptyReadsAsZero } from '../insights/helpers'
 import { useTrafficQuery } from './use-traffic-query'
 
 // Trends drop empty buckets: a count's are real zeros, gridded like the charts over `fillRange`, but an average's
@@ -106,6 +106,11 @@ export const StatTile = ({
       onSelect={onSelect}
       value={result.case === 'segmentation' ? result.value.total : undefined}
       priorValue={priorResult.case === 'segmentation' ? priorResult.value.total : undefined}
+      // A count of 0 means the window held nothing. An average of 0 may be a real 0%, so it isn't taken for one.
+      priorEmpty={
+        priorResult.case === 'segmentation' && priorResult.value.total === 0 && emptyReadsAsZero(scalarQuery.spec)
+      }
+      compareTo={compareTo}
       loading={loading}
       // Both windows reload on a new range or comparison, and either can land first, so a delta waits until both
       // answers are the current requests' own. Off is read off the setting, since the hook drops the earlier
@@ -135,6 +140,8 @@ export const StatTileView = ({
   onSelect,
   value,
   priorValue,
+  priorEmpty,
+  compareTo,
   loading,
   settled,
   spark,
@@ -150,6 +157,9 @@ export const StatTileView = ({
   onSelect: () => void
   value: number | undefined
   priorValue: number | undefined
+  // The earlier window held no data at all, rather than a figure of 0.
+  priorEmpty: boolean
+  compareTo: CompareTo
   loading: boolean
   // Both figures answer the question now on screen, so the delta between them means something.
   settled: boolean
@@ -183,6 +193,25 @@ export const StatTileView = ({
   const hovered = hover.index !== null ? spark[hover.index] : undefined
   const shown = hovered?.values[0] ?? value
 
+  let caption: ReactNode = null
+  if (hovered) {
+    caption = (
+      <span className="text-xs tabular-nums text-muted-foreground">
+        {formatTooltipDate(hovered.date, sparkGranularity, timeZone)}
+      </span>
+    )
+  } else if (delta) {
+    caption = <DeltaBadge pct={delta.pct} label={delta.label} lowerIsBetter={lowerIsBetter} />
+  } else if (settled && priorEmpty && compareTo !== 'prior' && compareTo !== 'off') {
+    // Only for a window someone picked. On the default, a project's first day would say it on every tile, and the
+    // chart below says it once. One line tall, so a tile too narrow for the window's name drops it whole.
+    caption = (
+      <span className="h-4 overflow-hidden text-xs text-muted-foreground">
+        no data <span className="whitespace-nowrap">{compareOffsetText(compareTo)} ago</span>
+      </span>
+    )
+  }
+
   return (
     <button
       type="button"
@@ -205,15 +234,7 @@ export const StatTileView = ({
       >
         {shown !== undefined ? formatValue(shown) : '–'}
       </span>
-      <div className="mt-1 flex h-5 items-center">
-        {hovered ? (
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {formatTooltipDate(hovered.date, sparkGranularity, timeZone)}
-          </span>
-        ) : (
-          delta && <DeltaBadge pct={delta.pct} label={delta.label} lowerIsBetter={lowerIsBetter} />
-        )}
-      </div>
+      <div className="mt-1 flex h-5 items-center">{caption}</div>
 
       {/* Fixed shallow band pinned to the bottom edge: given the full leftover height the vertical stretch
           exaggerated every wiggle and the trend out-shouted the number. */}

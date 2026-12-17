@@ -216,17 +216,12 @@ const AI_VISIT_TABS = [
   { id: 'landing', label: 'Landing pages', property: '$pathname', dimension: 'Page' },
 ] as const
 
-const AI_VISIT_LIMIT = 50
-
 const AiVisitsPanel = ({ navName, range, granularity }: Period & { navName: string }) => {
   const [activeId, setActiveId] = useState<(typeof AI_VISIT_TABS)[number]['id']>('sources')
   const tab = AI_VISIT_TABS.find(candidate => candidate.id === activeId) ?? AI_VISIT_TABS[0]
   const baseQuery = useMemo(() => buildAiVisitsBreakdownQuery(navName, tab.property), [navName, tab])
   const { result, error, retry } = useTrafficQuery(baseQuery, range, granularity, `overview-ai-visits-${tab.id}`)
-  const rows = useMemo(
-    () => (result.case === 'trends' ? rankSessionBreakdown(result.value.series, AI_VISIT_LIMIT) : []),
-    [result],
-  )
+  const rows = useMemo(() => (result.case === 'trends' ? rankSessionBreakdown(result.value.series) : []), [result])
 
   return (
     <OverviewTileShell

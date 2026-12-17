@@ -1,8 +1,9 @@
 import { create } from '@bufbuild/protobuf'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { useAtomValue } from 'jotai'
 import { Clock } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
-import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
+import { type TimeRangePreset, TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import { SharedDashboardsServiceQueryRequestSchema } from '@/api/genproto/public/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { sharedDashboardsRPCAtom } from '@/api/rpc'
@@ -10,9 +11,11 @@ import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import LoadingSpinner from '@/components/loading-spinner'
 import { OptionChip } from '@/components/option-chip'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
+import { resolveDashboardTimeRangePreset, todayRange } from '@/lib/date-presets'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { useRouteParams } from '@/lib/route-params'
 import { toProtoTimeRange } from '@/lib/timestamp'
+import { floorToZoneBucket } from '@/lib/timezone'
 import { GLOBAL_DASHBOARD_GRANULARITIES } from './routegen/dashboards/[dashboardId]/controls-helpers'
 import { DashboardGrid } from './routegen/dashboards/grid'
 import { SharedTileBody } from './routegen/dashboards/shared-tile-body'
@@ -33,6 +36,18 @@ const Shell = ({ children }: { children: ReactNode }) => (
   </div>
 )
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// What the server makes of a saved range: that many of the project's days, today included. The app's own range is a day
+// longer and in the visitor's days, which would rule out granularities that fit: hours over 2 weeks, days over a year.
+// A range of a day or less is the same in both.
+const serverRange = (preset: TimeRangePreset, timeZone: string): TimeRange => {
+  const { from, to } = resolveDashboardTimeRangePreset(preset)
+  const days = Math.round((todayRange(to).from.getTime() - from.getTime()) / DAY_MS)
+  if (days < 2) return { from, to }
+  return { from: floorToZoneBucket(new Date(to.getTime() - (days - 1) * DAY_MS), Granularity.DAY, timeZone), to }
+}
+
 const SharedDashboard = () => {
   const { shareId } = useRouteParams<{ shareId: string }>()
   const sharedRPC = useAtomValue(sharedDashboardsRPCAtom)
@@ -42,42 +57,56 @@ const SharedDashboard = () => {
 
   // Keep granularity and range within the backend's per-granularity caps so an
   // over-cap pair never reaches SharedDashboardsService.Query (mirrors the authed
-  // dashboard header; see src/lib/granularity.ts).
+  // dashboard header; see src/lib/granularity.ts). Clearing the range brings the saved one back.
   const handleTimeRangeChange = (range: TimeRange | undefined) => {
     const clamped = clampRange(range)
     setTimeRange(clamped)
-    setGranularity(g => clampGranularity(g, clamped))
+    setGranularity(g => clampGranularity(g, clamped ?? savedRange))
   }
 
   const queryKey = stringifyQueryKey({ shareId, granularity, timeRange })
   const { data, error, loading } = useDebouncedQuery(
     queryKey,
     async signal => {
-      const resp = await sharedRPC.query(request, { signal })
-      if (!resp.dashboard) return null
-      // A response stays up while the next loads, so it carries the granularity and range it was asked for.
-      return { dashboard: resp.dashboard, timeZone: resp.reportingTimezone || 'UTC', granularity, timeRange }
+      try {
+        let resp = await sharedRPC.query(request, { signal })
+        if (!resp.dashboard) return null
+        const reportingZone = resp.reportingTimezone || 'UTC'
+        // An author can save a granularity too fine for the saved range. Only the answer shows it, with every tile
+        // refused, so ask again with one that fits.
+        const drawn = askedGranularity || resp.dashboard.defaultGranularity
+        const fitted = clampGranularity(drawn, timeRange ?? serverRange(resp.dashboard.defaultTimeRange, reportingZone))
+        if (fitted !== drawn) resp = await sharedRPC.query({ ...request, granularity: fitted }, { signal })
+        // A response stays up while the next loads, so it carries the granularity and range it was drawn at.
+        return { dashboard: resp.dashboard, timeZone: reportingZone, granularity: fitted, timeRange }
+      } catch (err) {
+        // The server's answer to a link that is wrong or no longer shared. Any other failure may pass.
+        if (err instanceof ConnectError && err.code === Code.NotFound) return null
+        throw err
+      }
     },
     { enabled: !!shareId, debounceMs: 0 },
   )
   const dashboard = data?.dashboard
   const timeZone = data?.timeZone ?? 'UTC'
+  const savedRange = dashboard && serverRange(dashboard.defaultTimeRange, timeZone)
   const defaultGranularity = dashboard?.defaultGranularity ?? Granularity.UNSPECIFIED
-  // Chart axes use the user's chosen granularity, falling back to the dashboard's
-  // stored default when nothing is selected.
-  const resolvedGranularity = granularity === Granularity.UNSPECIFIED ? defaultGranularity : granularity
-  const shownGranularity = data?.granularity || defaultGranularity
+  // Until a granularity is picked the server draws at the dashboard's own, whatever the range, and refuses every tile
+  // when the range is too long for it. So a picked range goes out with one that fits.
+  const askedGranularity: Granularity = timeRange
+    ? clampGranularity(granularity || defaultGranularity, timeRange)
+    : granularity
 
   // A picked range starts on one of the share's buckets, as in-app tiles' ranges do, or the first comes back partial.
   // It needs the response, so it follows the query that sends it: the picker only renders once a response is in.
   const request = useMemo(() => {
-    const range = timeRange && { from: alignRangeStart(timeRange, resolvedGranularity, timeZone), to: timeRange.to }
+    const range = timeRange && { from: alignRangeStart(timeRange, askedGranularity, timeZone), to: timeRange.to }
     return create(SharedDashboardsServiceQueryRequestSchema, {
       shareId: shareId ?? '',
-      granularity,
+      granularity: askedGranularity,
       timeRange: range ? create(TimeRangeSchema, toProtoTimeRange(range)) : undefined,
     })
-  }, [shareId, granularity, timeRange, resolvedGranularity, timeZone])
+  }, [shareId, askedGranularity, timeRange, timeZone])
 
   // Tiles paired with their pre-rendered results, keyed for the grid's renderTile.
   const { tiles, renderedById } = useMemo(() => {
@@ -96,7 +125,15 @@ const SharedDashboard = () => {
     )
   }
 
-  if (error || !dashboard) {
+  if (error) {
+    return (
+      <Shell>
+        <DashboardEmptyState title="Failed to load dashboard" description="Try reloading this dashboard." />
+      </Shell>
+    )
+  }
+
+  if (!dashboard) {
     return (
       <Shell>
         <DashboardEmptyState
@@ -124,7 +161,7 @@ const SharedDashboard = () => {
             options={GLOBAL_DASHBOARD_GRANULARITIES}
             value={granularity}
             onChange={setGranularity}
-            isOptionDisabled={v => granularityDisabledReason(v, timeRange)}
+            isOptionDisabled={v => granularityDisabledReason(v, timeRange ?? savedRange)}
           />
         </div>
       </div>
@@ -141,7 +178,7 @@ const SharedDashboard = () => {
             return (
               <SharedTileBody
                 renderedTile={rendered}
-                granularity={shownGranularity}
+                granularity={data?.granularity ?? defaultGranularity}
                 timeZone={timeZone}
                 timeRange={data?.timeRange}
               />

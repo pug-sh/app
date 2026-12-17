@@ -4,6 +4,7 @@ import { Component, Fragment, type ReactNode, Suspense, useEffect } from 'react'
 import { Route, Switch, useLocation, useSearch } from 'wouter'
 import LoadingSpinner from '@/components/loading-spinner'
 import { Button } from '@/components/ui/button'
+import { pageRetryAtom } from '@/data/page-retry.atoms'
 import {
   activeOrgAtom,
   activeProjectAtom,
@@ -38,7 +39,7 @@ const LAYOUT_GROUPS = [
   },
 ] as const
 
-class RouteErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+class RouteErrorBoundary extends Component<{ onClear: () => void; children: ReactNode }, { hasError: boolean }> {
   state = { hasError: false }
 
   static getDerivedStateFromError() {
@@ -49,13 +50,23 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { hasError: 
     console.error('Route error:', error, info)
   }
 
+  // Another page was opened over the error: the next visit asks again, like Try again.
+  componentWillUnmount() {
+    if (this.state.hasError) this.props.onClear()
+  }
+
+  retry = () => {
+    this.props.onClear()
+    this.setState({ hasError: false })
+  }
+
   render() {
     if (this.state.hasError) {
       return (
         <div className="flex flex-col items-center justify-center py-24">
           <AlertCircle className="w-10 h-10 mb-4 text-muted-foreground opacity-30" />
           <p className="text-sm font-medium mb-1">Something went wrong on this page</p>
-          <Button variant="outline" size="sm" className="mt-2" onClick={() => this.setState({ hasError: false })}>
+          <Button variant="outline" size="sm" className="mt-2" onClick={this.retry}>
             Try again
           </Button>
         </div>
@@ -223,13 +234,16 @@ const groupedPaths = new Set(groupedRoutes.flatMap(g => g.members.map(([path]) =
 const flatRoutes = Object.entries(routes).filter(([path]) => !groupedPaths.has(path))
 
 const Router = () => {
+  const setPageRetry = useSetAtom(pageRetryAtom)
+  const forgetFailures = () => setPageRetry(n => n + 1)
+
   return (
     <Switch>
       {groupedRoutes.map(({ outer, Layout, members }) => (
         <Route key={outer} path={outer}>
           <ProjectSync>
-            <RouteErrorBoundary>
-              {/* Outer Suspense covers the genuine first load (lazy shell deps + profile data).
+            <RouteErrorBoundary onClear={forgetFailures}>
+              {/* Outer Suspense covers a shell that waits for its own data (a visitor's or a crawler's summary).
                   Inner Suspense covers per-tab body chunks, keeping the shell + tabs mounted. */}
               <Suspense fallback={<LoadingSpinner />}>
                 <Layout>
@@ -251,7 +265,7 @@ const Router = () => {
       {flatRoutes.map(([path, { component: Component }]) => (
         <Route key={path} path={path}>
           <ProjectSync>
-            <RouteErrorBoundary>
+            <RouteErrorBoundary onClear={forgetFailures}>
               <Suspense fallback={<LoadingSpinner />}>
                 <Component />
               </Suspense>

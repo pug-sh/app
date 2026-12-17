@@ -20,6 +20,7 @@ import type { SeriesColor } from '@/lib/event-colors'
 import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
+import type { CompareCaption } from '../insights/content'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { topKSpecIncompleteReason } from '../insights/top-k'
@@ -30,6 +31,7 @@ import {
   compareToFromPeriod,
   drawsByBucket,
   formatCompareLabel,
+  noDataText,
 } from './compare-query'
 import { InsightTileView } from './insight-tile-view'
 import type { KpiCompare } from './kpi-tile'
@@ -91,7 +93,7 @@ export const DashboardInsightContent = ({
   hideSummary?: boolean
   seriesLabel?: string
   seriesColor?: SeriesColor
-  onComparisonCaption?: (draws: boolean) => void
+  onComparisonCaption?: (caption: CompareCaption | undefined) => void
   emptyQualifier?: string
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
@@ -194,9 +196,12 @@ export const DashboardInsightContent = ({
       return { pending: true, label: compareLabel }
     }
     const { result, granularity, fillRange } = comparisonData
-    if (result.case === 'trends')
-      return { series: [...result.value.series], label: compareLabel, granularity, fillRange }
-    return undefined
+    if (result.case !== 'trends') return undefined
+    // Trends drop empty buckets, so a window without a single point held nothing. A point worth 0 is data.
+    if (result.value.series.every(series => series.points.length === 0)) {
+      return { empty: true, label: noDataText(compareSetting) }
+    }
+    return { series: [...result.value.series], label: compareLabel, granularity, fillRange }
   }, [
     comparisonQuery,
     comparisonError,
