@@ -8,10 +8,11 @@ import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/anno
 import { AggregationType, Granularity, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { plotBox, plotOf } from '@/test/note-charts'
 
-const { query, getFilterSchema, list } = vi.hoisted(() => ({
+const { query, getFilterSchema, list, createNote } = vi.hoisted(() => ({
   query: vi.fn(),
   getFilterSchema: vi.fn(),
   list: vi.fn(),
+  createNote: vi.fn(),
 }))
 
 vi.mock('@/components/charts/chart-parent-size', () => ({
@@ -21,14 +22,16 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ query, getFilterSchema }), annotationsRPCAtom: atom({ list }) }
+  return { insightsRPCAtom: atom({ query, getFilterSchema }), annotationsRPCAtom: atom({ list, create: createNote }) }
 })
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
   const { atom } = await import('jotai')
+  const { OrgRole } = await import('@/api/genproto/dashboard/orgs/v1/orgs_pb')
   return {
     ...actual,
+    activeOrgAtom: atom({ id: 'o1', role: OrgRole.MEMBER }),
     activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
     projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
     activeProjectTimezoneAtom: atom('UTC'),
@@ -165,4 +168,24 @@ it('zooms in to the days dragged across its chart', async () => {
   expect(granularity).toBe(Granularity.DAY)
   const params = new URLSearchParams(window.location.search)
   expect([params.get('tf'), params.get('tt')]).toEqual([`${jan(1).getTime()}`, `${to.getTime()}`])
+})
+
+// The chart stays up while the page's next query runs, and a note is about what its writer sees.
+it('a note remembers the chart it was written on', async () => {
+  createNote.mockResolvedValue({})
+  query.mockReset().mockReturnValue(new Promise(() => {}))
+  query.mockResolvedValueOnce(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  const add = await screen.findByRole('button', { name: /^Add a note, / }, { timeout: 5000 })
+  fireEvent.click(screen.getByRole('button', { name: /bots/i }))
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+
+  fireEvent.click(add)
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Note' }), { target: { value: 'Launch' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(createNote).toHaveBeenCalledOnce())
+  const [drawn, next] = query.mock.calls.map(([{ spec }]) => spec)
+  expect([drawn.includeBots, next.includeBots]).toEqual([false, true])
+  expect(createNote.mock.calls[0][0].chartQuery).toEqual(drawn)
 })

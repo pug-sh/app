@@ -39,14 +39,15 @@ export interface PlacedChip {
   live: boolean
 }
 
-// What a range covers of the buckets, for its bar in the rail and its band in the plot. crosses is whether another one
-// covers some of the same, and live is as on its chip.
+// What a range covers of the buckets, for its bar in the rail and its band in the plot. hasBand is whether it shows one
+// unasked: not one written on another chart, nor one that another of the chart's own covers some of, as two bands would
+// mix into a tint of neither. live is as on its chip.
 export interface RangeBar {
   note: Annotation
   start: Date
   end: Date
   lane: number
-  crosses: boolean
+  hasBand: boolean
   startedBefore: boolean
   continues: boolean
   live: boolean
@@ -61,12 +62,13 @@ export interface PlacedNotes {
 }
 
 // Where each note goes on a chart of these buckets, oldest first, whose window ends at windowEnd. With wholeBuckets a
-// range covers all of each bucket it is on in, as a chart of bars draws it.
+// range covers all of each bucket it is on in, as a chart of bars draws it. muted has the ids of those written on a
+// chart of other events.
 export function placeNotes(
   notes: Annotation[],
   buckets: Bucket[],
   windowEnd: Date,
-  { now, wholeBuckets }: { now: Date; wholeBuckets: boolean },
+  { now, wholeBuckets, muted }: { now: Date; wholeBuckets: boolean; muted: ReadonlySet<string> },
 ): PlacedNotes {
   const placed: PlacedNotes = { chips: [], bars: [], whole: [], lanes: 0 }
   const last = buckets.at(-1)
@@ -77,7 +79,7 @@ export function placeNotes(
   const starts = buckets.map(({ start }) => start)
   const bucketAt = (ms: number) => buckets[lastStartAtOrBefore(starts, ms)]
 
-  const bars: Omit<RangeBar, 'lane' | 'crosses'>[] = []
+  const bars: Omit<RangeBar, 'lane' | 'hasBand'>[] = []
   for (const note of notes) {
     if (!note.startTime) continue
     const span = noteSpan(note, now)
@@ -112,10 +114,11 @@ export function placeNotes(
   }
 
   const lanes = assignLanes(bars)
+  const own = bars.filter(({ note }) => !muted.has(note.id))
   placed.bars = bars.map(bar => ({
     ...bar,
     lane: lanes.get(bar) ?? 0,
-    crosses: bars.some(other => other !== bar && other.start < bar.end && bar.start < other.end),
+    hasBand: own.includes(bar) && !own.some(each => each !== bar && each.start < bar.end && bar.start < each.end),
   }))
   placed.lanes = Math.max(0, ...placed.bars.map(({ lane }) => lane + 1))
   return placed

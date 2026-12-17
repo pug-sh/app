@@ -156,13 +156,14 @@ export const emptyReadsAsZero = (spec: InsightQuerySpec | undefined) => {
 export const sessionMetricReadsAsZero = (metric: SessionMetric) =>
   ZERO_WHEN_EMPTY.has(SESSION_METRIC_AGGREGATION[metric])
 
-// A result stays up while the next one loads, so it carries the granularity it was asked for and, where an empty
-// bucket reads as zero, the range its axis is filled out to.
+// A result stays up while the next one loads, so it carries the query and granularity it was asked for and, where an
+// empty bucket reads as zero, the range its axis is filled out to.
 export const resultFor = (request: QueryRequest, { result }: QueryResponse) => {
   const from = tsToDate(request.timeRange?.from)
   const to = tsToDate(request.timeRange?.to)
   return {
     result,
+    spec: request.spec,
     granularity: request.granularity,
     fillRange: from && to && emptyReadsAsZero(request.spec) ? { from, to } : undefined,
   }

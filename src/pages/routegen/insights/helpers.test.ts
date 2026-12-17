@@ -288,6 +288,11 @@ describe('resultFor', () => {
     expect(answered.granularity).toBe(Granularity.HOUR)
     expect(answered.fillRange).toEqual(fills ? range : undefined)
   })
+
+  it('has the query it answers', () => {
+    const asked = request(AggregationType.TOTAL)
+    expect(resultFor(asked, create(QueryResponseSchema)).spec).toBe(asked.spec)
+  })
 })
 
 // The compare window is its own query, so its bucket count needn't match the one it's drawn over.

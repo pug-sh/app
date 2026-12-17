@@ -16,6 +16,8 @@ interface ChartNotes extends PlacedNotes {
   bucketAt: (time: Date) => Date
   byBucket: Map<number, Annotation[]>
   during: (bucket: Date) => Annotation[]
+  // The ids of those written on a chart of other events.
+  muted: ReadonlySet<string>
   // What they take of the chart's height, in px. The rail has its own whether or not there are any yet, so nothing
   // moves when they come but for ranges that overlap or cover the window.
   room: { rail: number; pill: number }
@@ -32,6 +34,7 @@ const NO_NOTES: ChartNotes = {
   bucketAt: time => time,
   byBucket: new Map(),
   during: () => [],
+  muted: new Set(),
   room: { rail: 0, pill: 0 },
 }
 
@@ -44,13 +47,14 @@ export const useChartNotes = (
 ) => {
   const annotations = use(ChartAnnotationsContext)
   const notes = annotations?.notes
+  const muted = annotations?.muted
   const windowEnd = annotations?.range.to
   return useMemo(() => {
-    if (!notes || !windowEnd) return NO_NOTES
+    if (!notes || !muted || !windowEnd) return NO_NOTES
     const now = new Date()
     const starts = rows.map(({ date }) => date as Date)
     const buckets = starts.map((start, i) => ({ start, end: starts[i + 1] ?? bucketEnd(start) ?? windowEnd }))
-    const placed = placeNotes(notes, buckets, windowEnd, { now, wholeBuckets })
+    const placed = placeNotes(notes, buckets, windowEnd, { now, wholeBuckets, muted })
     const lastEnd = buckets.at(-1)?.end
     return {
       ...placed,
@@ -59,9 +63,10 @@ export const useChartNotes = (
       bucketAt: (time: Date) => starts[lastStartAtOrBefore(starts, time.getTime())],
       byBucket: bucketNotes(starts, lastEnd && lastEnd < windowEnd ? lastEnd : windowEnd, notes),
       during: (bucket: Date) => rangesInto(bucket, notes, now),
+      muted,
       room: { rail: railHeight(placed.lanes), pill: placed.whole.length > 0 ? PILL_HEIGHT : 0 },
     }
-  }, [rows, bucketEnd, wholeBuckets, notes, windowEnd])
+  }, [rows, bucketEnd, wholeBuckets, notes, muted, windowEnd])
 }
 
 const ChartNotesContext = createContext(NO_NOTES)
@@ -116,8 +121,7 @@ export const useDraggedRange = () => {
   return first && last && first !== last ? { start: first.start, end: last.end } : undefined
 }
 
-// The range pointed at, by its chip or bar in the rail or by its band in the plot. One that crosses another has no band
-// to point at.
+// The range pointed at, by its chip or bar in the rail or by its band in the plot, if it has one there.
 export const useHoveredRange = () => {
   const [hovered] = useHoveredNote()
   const { tooltipData } = useChartHover()
@@ -126,7 +130,7 @@ export const useHoveredRange = () => {
   if (hovered !== undefined) return bars.find(({ note }) => note.id === hovered)?.note.id
   if (!tooltipData) return undefined
   const bucket = xAccessor(tooltipData.point)
-  return bars.find(({ crosses, start, end }) => !crosses && start <= bucket && bucket < end)?.note.id
+  return bars.find(({ hasBand, start, end }) => hasBand && start <= bucket && bucket < end)?.note.id
 }
 
 // Where in the plot of the chart this is called in what covers some of it starts or ends, in px.

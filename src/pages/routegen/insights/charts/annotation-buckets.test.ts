@@ -66,8 +66,10 @@ describe('placeNotes', () => {
       endTime: to === undefined ? undefined : timestampFromDate(hour(to)),
       ...fields,
     })
-  const place = (notes: Annotation[], { buckets = DAYS, end = hour(96), now = NOW, wholeBuckets = false } = {}) =>
-    placeNotes(notes, buckets, end, { now, wholeBuckets })
+  const place = (
+    notes: Annotation[],
+    { buckets = DAYS, end = hour(96), now = NOW, wholeBuckets = false, muted = new Set<string>() } = {},
+  ) => placeNotes(notes, buckets, end, { now, wholeBuckets, muted })
   // A bar as its first hour, its last and its lane.
   const spans = (placed: ReturnType<typeof place>) =>
     placed.bars.map(({ start, end, lane }) =>
@@ -91,7 +93,7 @@ describe('placeNotes', () => {
     const placed = place([at('a', 30, 80)])
     expect(placed.chips.map(chip => [chip.at, chip.brief, chip.startedBefore])).toEqual([[hour(30), false, false]])
     expect(placed.bars).toMatchObject([
-      { start: hour(30), end: hour(80), lane: 0, crosses: false, startedBefore: false, continues: false },
+      { start: hour(30), end: hour(80), lane: 0, hasBand: true, startedBefore: false, continues: false },
     ])
     expect([placed.lanes, placed.whole]).toEqual([1, []])
   })
@@ -195,23 +197,31 @@ describe('placeNotes', () => {
 
     it('has two ranges cross on the bar they share', () => {
       const notes = [at('a', 0, 36), at('b', 36, 72)]
-      expect(place(notes).bars.map(({ lane, crosses }) => [lane, crosses])).toEqual([
-        [0, false],
-        [0, false],
-      ])
-      expect(place(notes, bars).bars.map(({ lane, crosses }) => [lane, crosses])).toEqual([
+      expect(place(notes).bars.map(({ lane, hasBand }) => [lane, hasBand])).toEqual([
         [0, true],
-        [1, true],
+        [0, true],
+      ])
+      expect(place(notes, bars).bars.map(({ lane, hasBand }) => [lane, hasBand])).toEqual([
+        [0, false],
+        [1, false],
       ])
     })
   })
 
-  it('tells the ranges that cross another from those that cross none', () => {
+  it('has a band for a range that crosses no other', () => {
     const { bars } = place([at('a', 0, 40), at('b', 30, 60), at('c', 60, 90)])
-    expect(bars.map(({ note, crosses }) => [note.id, crosses])).toEqual([
-      ['a', true],
-      ['b', true],
-      ['c', false],
+    expect(bars.map(({ note, hasBand }) => [note.id, hasBand])).toEqual([
+      ['a', false],
+      ['b', false],
+      ['c', true],
+    ])
+  })
+
+  it("has none for another chart's range, which takes none from the one it crosses", () => {
+    const { bars } = place([at('own', 0, 40), at('other', 30, 60)], { muted: new Set(['other']) })
+    expect(bars.map(({ note, hasBand }) => [note.id, hasBand])).toEqual([
+      ['own', true],
+      ['other', false],
     ])
   })
 
@@ -225,7 +235,7 @@ describe('placeNotes', () => {
   it('places nothing that is not in the buckets it is given', () => {
     const notes = [at('point', 300), at('range', 300, 400), at('earlier', -300, -200)]
     expect(place(notes, { end: hour(500) })).toEqual({ chips: [], bars: [], whole: [], lanes: 0 })
-    expect(placeNotes(notes, [], hour(500), { now: NOW, wholeBuckets: false }).chips).toEqual([])
+    expect(place(notes, { buckets: [], end: hour(500) }).chips).toEqual([])
     expect(place([at('long', -300, 300)], { end: hour(-10) }).whole).toEqual([])
   })
 })

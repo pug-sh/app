@@ -5,7 +5,7 @@ import { unwrap } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
 import { createContext, type ReactNode, useId, useMemo, useState } from 'react'
 import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { Granularity, InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { canAtom } from '@/auth/permissions'
 import {
   type AnnotationWindow,
@@ -21,6 +21,7 @@ import {
   type WindowNotes,
 } from '@/data/annotations.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.atoms'
+import { sharesEventKind } from '@/lib/chart-query-label'
 import { toastRPCError } from '@/lib/rpc-error'
 import { floorToZoneBucket, knownZone } from '@/lib/timezone'
 import { NotesDrawer } from './notes-drawer'
@@ -40,6 +41,10 @@ export interface ChartAnnotations {
   overflow: boolean
   // What the charts were given to draw. A note at or after its end goes on none.
   range: { from: Date; to: Date }
+  // The query they draw, which a note written on them remembers, and the ids of the notes written on a chart of other
+  // events, which they draw muted.
+  chartQuery?: InsightQuerySpec
+  muted: ReadonlySet<string>
   // The start of their first bucket, which can be before that. The notes are read from here.
   firstBucket: Date
   // The project's, which its notes' times are told in, or UTC for one the browser doesn't know.
@@ -134,6 +139,7 @@ const mayHold = (read: Read, id: string) => !read || read.overflow || read.notes
 export function AnnotationsProvider({
   range,
   granularity,
+  chartQuery,
   onZoom,
   children,
 }: {
@@ -142,6 +148,8 @@ export function AnnotationsProvider({
   // the notes, or a note on the first bucket would sit before the window. Not alignRangeStart: at its cap a
   // query keeps the raw start, and the chart still draws the whole first bucket.
   granularity: Granularity | undefined
+  // What its charts were drawn from, as the server took it: it checks a note's chart as it does a query.
+  chartQuery?: InsightQuerySpec
   // Sets the page's range, to one dragged across a chart.
   onZoom?: (range: { from: Date; to: Date }) => void
   children: ReactNode
@@ -184,6 +192,10 @@ export function AnnotationsProvider({
     const unread = own.map(({ note }) => note).filter(({ id }) => !readNotes.some(note => note.id === id))
     return unread.length > 0 ? [...readNotes, ...unread] : readNotes
   }, [readNotes, overflow, own])
+  const muted = useMemo(
+    () => new Set(notes.filter(note => !sharesEventKind(note, chartQuery)).map(({ id }) => id)),
+    [notes, chartQuery],
+  )
 
   const store = useStore()
   const owner = `${useId()} ${projectId}`
@@ -203,12 +215,15 @@ export function AnnotationsProvider({
             pending,
             overflow,
             range: { from: new Date(givenMs), to: new Date(toMs) },
+            chartQuery,
+            muted,
             firstBucket: new Date(fromMs),
             timeZone,
             canWrite,
             zoom: onZoom,
             open: (ids, from) => setOpenNotes({ owner, ids, mode: 'read', from }),
-            compose: (draft, from) => setOpenNotes({ owner, ids: [], ...formOf('compose', draft), from }),
+            compose: (draft, from) =>
+              setOpenNotes({ owner, ids: [], ...formOf('compose', { ...draft, chartQuery }), from }),
             create: async draft => {
               const key = `saved ${++saves}`
               setSaved(list => [...list, { key, projectId, note: writtenNote(key, draft) }])
@@ -243,6 +258,8 @@ export function AnnotationsProvider({
       fromMs,
       givenMs,
       toMs,
+      chartQuery,
+      muted,
       timeZone,
       canWrite,
       onZoom,

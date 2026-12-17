@@ -2,6 +2,7 @@ import { timestampFromDate, timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { atom } from 'jotai'
 import { atomFamily } from 'jotai-family'
 import { type Annotation, Category } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { annotationsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 
@@ -59,7 +60,8 @@ export const annotationsAtom = atomFamily(
 )
 
 // What a person writes of a note. Without an emoji it draws its category's, and without a uri it has no link. Without
-// an end it is at its start alone, unless it is ongoing.
+// an end it is at its start alone, unless it is ongoing. chartQuery is the chart it is written on, which a new note
+// alone has here: an edit leaves a note the one it was written on.
 export interface NoteDraft {
   text: string
   start: Date
@@ -68,6 +70,7 @@ export interface NoteDraft {
   emoji: string
   category: Category
   uri: string
+  chartQuery?: InsightQuerySpec
 }
 
 export const emptyNote = (start: Date): NoteDraft => ({

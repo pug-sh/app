@@ -1,8 +1,9 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { act, render, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
@@ -12,8 +13,9 @@ import {
   QueryRequestSchema,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { personNote, trendsOf } from '@/test/note-charts'
 
-const { query } = vi.hoisted(() => ({ query: vi.fn() }))
+const { query, list } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn() }))
 
 const WIDTH = 800
 
@@ -25,13 +27,18 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ query }) }
+  return { insightsRPCAtom: atom({ query }), annotationsRPCAtom: atom({ list }) }
 })
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
   const { atom } = await import('jotai')
-  return { ...actual, projectHeaderAtom: atom({ 'x-project-id': 'p1' }), activeProjectTimezoneAtom: atom('UTC') }
+  return {
+    ...actual,
+    activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
+    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+    activeProjectTimezoneAtom: atom('UTC'),
+  }
 })
 
 const { DashboardInsightContent } = await import('./insight-tile-content')
@@ -85,6 +92,7 @@ const tile = (range: typeof DAY, granularity = Granularity.HOUR, query = QUERY) 
 describe('a tile whose data lands in one hour', () => {
   beforeEach(() => {
     query.mockReset().mockImplementation(async () => requestsAt('2026-01-01T07:00:00Z'))
+    list.mockReset().mockResolvedValue(create(ListResponseSchema))
   })
 
   it("draws it as one of the range's 24 hours", async () => {
@@ -146,5 +154,31 @@ describe('a tile whose data lands in one hour', () => {
     rerender(tile(DAY, Granularity.HOUR, purchases(AggregationType.TOTAL)))
     await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
     expect(barWidths(container)).toEqual(average)
+  })
+
+  // One from a chart of other events is fainter.
+  it('keeps its notes to the query it answers', async () => {
+    const launch = personNote('Launch', '2026-01-01T07:10:00Z', { chartQuery: trendsOf('signup') })
+    list.mockResolvedValue(create(ListResponseSchema, { annotations: [launch] }))
+    const isMuted = (chip: HTMLElement) => chip.querySelector('img')?.classList.contains('opacity-60')
+    const signups = create(QueryRequestSchema, { spec: trendsOf('signup') })
+    const { rerender } = render(tile(DAY))
+    // Its bars are drawn in before its notes are.
+    const chip = await screen.findByRole('button', { name: /^Launch/ }, { timeout: 5000 })
+    expect(isMuted(chip)).toBe(true)
+
+    let land: (response: unknown) => void = () => {}
+    query.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          land = resolve
+        }),
+    )
+    rerender(tile(DAY, Granularity.HOUR, signups))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    expect(isMuted(chip)).toBe(true)
+
+    await act(async () => land(requestsAt('2026-01-01T07:00:00Z')))
+    await waitFor(() => expect(isMuted(screen.getByRole('button', { name: /^Launch/ }))).toBe(false))
   })
 })

@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { emptyNote, type NoteDraft, type NoteField } from '@/data/annotations.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { chartQueryLabel } from '@/lib/chart-query-label'
 import { noteLinkHref } from '@/lib/note-link'
 import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
@@ -70,7 +71,7 @@ const removal = ({ origin }: Annotation) => (origin === Origin.BURST ? 'Dismiss'
 // What a click on the rail opens, for the charts of one AnnotationsProvider: a note, a stack's notes, or a form to
 // write one. Rendered while closed too, or it would open without its transition.
 export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotations: ChartAnnotations }) {
-  const { owner, notes, range, firstBucket, timeZone, canWrite } = annotations
+  const { owner, notes, muted, range, firstBucket, chartQuery, timeZone, canWrite } = annotations
   const store = useStore()
   const setOpen = useSetAtom(openNotesAtom)
   const close = useSetAtom(closeNotesAtom)
@@ -82,7 +83,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   const [view, setView] = useState(open)
   if (open && open !== view) setView(open)
   const ids = view?.ids
-  const found = useMemo(() => notes.filter(({ id }) => ids?.includes(id)).sort(stackOrder), [notes, ids])
+  const found = useMemo(() => notes.filter(({ id }) => ids?.includes(id)).sort(stackOrder(muted)), [notes, ids, muted])
   const [held, setHeld] = useState(found)
   if (found.length > 0 && found !== held) setHeld(found)
   const stack = found.length > 0 ? found : held
@@ -186,7 +187,8 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
           // At the time of the first, or it would get a chip of its own beside theirs. A range from before the charts
           // has its chip where they start.
           const first = Math.min(...stack.map(each => startOf(each).getTime()))
-          show(formOf('compose', emptyNote(new Date(Math.max(first, firstBucket.getTime())))))
+          const start = new Date(Math.max(first, firstBucket.getTime()))
+          show(formOf('compose', { ...emptyNote(start), chartQuery }))
         }}
       >
         <Plus aria-hidden />
@@ -449,6 +451,9 @@ function NoteView({
       </div>
       {body ? <NoteText text={body} className="space-y-2" /> : null}
       {usual ? <p className="text-muted-foreground">{usual}</p> : null}
+      {note.chartQuery ? (
+        <p className="break-words text-muted-foreground">Written on: {chartQueryLabel(note.chartQuery)}</p>
+      ) : null}
       {asks ? (
         <div className="flex flex-wrap items-center gap-2">
           <p className="mr-auto">Still running?</p>

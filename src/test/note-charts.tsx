@@ -2,7 +2,7 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { type Timestamp, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import type { ReactElement } from 'react'
+import type { ComponentProps, ReactElement } from 'react'
 import { expect, vi } from 'vitest'
 import {
   type Annotation,
@@ -20,12 +20,12 @@ import {
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { type OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
-import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { Granularity, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
-import { AnnotationsProvider, type ChartAnnotations } from '@/pages/routegen/insights/charts/annotations-context'
+import { AnnotationsProvider } from '@/pages/routegen/insights/charts/annotations-context'
 import type { ChartComparison } from '@/pages/routegen/insights/charts/common'
 import { LineChart } from '@/pages/routegen/insights/charts/line-chart'
 import type { ChartPoint } from '@/pages/routegen/insights/charts/types'
@@ -114,7 +114,7 @@ export const serveNotes = (notes: Annotation[]) => {
     create(ListResponseSchema, { annotations: stored.filter(note => isDuring(note, window)) }),
   )
   rpc.create.mockImplementation(async (request: CreateRequest) => {
-    const { text, startTime, endTime, ongoing, emoji, category, uri } = request
+    const { text, startTime, endTime, ongoing, emoji, category, uri, chartQuery } = request
     const annotation = create(AnnotationSchema, {
       id: `id-${text}`,
       text,
@@ -124,6 +124,7 @@ export const serveNotes = (notes: Annotation[]) => {
       emoji,
       category,
       uri,
+      chartQuery,
       origin: Origin.PERSON,
       authorDisplayName: 'Ada',
     })
@@ -143,10 +144,19 @@ export const serveNotes = (notes: Annotation[]) => {
   })
 }
 
-// Charts over a window whose notes they draw, as a page or a tile has them. onZoom is the page's, when it has a window
-// of its own to change.
-export const withNotes = (charts: ReactElement, range = may(1, 4), onZoom?: ChartAnnotations['zoom']) => (
-  <AnnotationsProvider range={range} granularity={Granularity.DAY} onZoom={onZoom}>
+// The query of a trends chart of these events.
+export const trendsOf = (...kinds: string[]) =>
+  create(InsightQuerySpecSchema, {
+    insightType: InsightType.TRENDS,
+    events: kinds.map(kind => ({ event: { kind } })),
+  })
+
+// What a page can have besides a window: a way to change it, and a query of its charts.
+type Page = Pick<ComponentProps<typeof AnnotationsProvider>, 'onZoom' | 'chartQuery'>
+
+// Charts over a window whose notes they draw, as a page or a tile has them.
+export const withNotes = (charts: ReactElement, range = may(1, 4), page?: Page) => (
+  <AnnotationsProvider range={range} granularity={Granularity.DAY} {...page}>
     {charts}
   </AnnotationsProvider>
 )
@@ -176,11 +186,11 @@ export const renderChart = async (
   notes: Annotation[] | undefined,
   chart: ReactElement = lineChart(RISING),
   range = may(1, 4),
-  onZoom?: ChartAnnotations['zoom'],
+  page?: Page,
 ) => {
-  const drawn = (next: ReactElement) => (notes ? withNotes(next, range, onZoom) : next)
-  const page = await renderPage(role, notes ?? [], drawn(chart))
-  return { ...page, redraw: (next: ReactElement) => page.redraw(drawn(next)) }
+  const drawn = (next: ReactElement) => (notes ? withNotes(next, range, page) : next)
+  const view = await renderPage(role, notes ?? [], drawn(chart))
+  return { ...view, redraw: (next: ReactElement) => view.redraw(drawn(next)) }
 }
 
 export const marker = (name: RegExp) => screen.findByRole('button', { name })

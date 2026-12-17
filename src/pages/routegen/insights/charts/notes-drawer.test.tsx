@@ -38,6 +38,7 @@ import {
   renderPage,
   settle,
   startingOn,
+  trendsOf,
   withNotes,
 } from '@/test/note-charts'
 import { refusedBecause } from '@/test/rpc-errors'
@@ -1760,6 +1761,115 @@ describe('when a note is', () => {
       await settle()
       expect(screen.queryByText(ELSEWHERE)).toBeNull()
     })
+  })
+})
+
+describe('the chart a note is written on', () => {
+  const PURCHASES = trendsOf('purchase')
+  const onPurchases = (notes: Annotation[] = [], role = OrgRole.MEMBER) =>
+    renderChart(role, notes, undefined, undefined, { chartQuery: PURCHASES })
+  const chip = () => within(drawer()).queryByRole('button', { name: /^On: / })
+  const savedOn = (call = 0) => rpc.create.mock.calls[call][0].chartQuery
+
+  it.each<[string, (container: HTMLElement) => unknown]>([
+    ['the chart', container => openComposer(container, 1)],
+    [
+      'a note',
+      async () => {
+        await openNotes(/^Launch/)
+        press('Add note')
+      },
+    ],
+  ])('is saved with one written from %s', async (_name, open) => {
+    const { container } = await onPurchases([LAUNCH])
+    await open(container)
+    expect(chip()?.textContent).toBe('On: purchase')
+
+    write('Sale')
+    press('Save')
+    await closed()
+
+    expect(savedOn()).toEqual(PURCHASES)
+  })
+
+  it('is left out by a press on its chip, which goes', async () => {
+    const { container } = await onPurchases()
+    await openComposer(container)
+    write('Sale')
+    const pressed = chip() as HTMLElement
+    act(() => pressed.focus())
+
+    fireEvent.click(pressed)
+
+    expect(chip()).toBeNull()
+    // From where the keyboard saves it.
+    expect(document.activeElement).toBe(box())
+    press('Save')
+    await closed()
+    expect(savedOn()).toBeUndefined()
+  })
+
+  // A phone would open its keyboard over the form.
+  it('is left out by a tap without a move to the text', async () => {
+    const { container } = await onPurchases()
+    await openComposer(container)
+    await settle()
+    const tapped = chip() as HTMLElement
+    act(() => tapped.focus())
+
+    clickWith(tapped, 'touch')
+
+    expect(chip()).toBeNull()
+    expect(document.activeElement).toBe(drawer())
+  })
+
+  it('is still there when a save fails', async () => {
+    const { container } = await onPurchases()
+    rpc.create.mockRejectedValueOnce(new Error('unavailable'))
+    await openComposer(container)
+    write('Sale')
+    press('Save')
+    await screen.findByRole('alert')
+
+    expect(chip()).toBeTruthy()
+    press('Save')
+    await closed()
+    expect(savedOn(1)).toEqual(PURCHASES)
+  })
+
+  it('is named in the drawer, to a viewer as well', async () => {
+    const signups = { chartQuery: trendsOf('signup', 'signup_verified') }
+    await onPurchases([personNote('Launch', '2026-05-02T09:00:00Z', signups)], OrgRole.VIEWER)
+
+    await openNotes(/^Launch/)
+
+    expect(within(drawer()).getByText('Written on: signup, signup_verified')).toBeTruthy()
+  })
+
+  // Not changed by someone who edits the note on another.
+  it('is neither shown nor sent by an edit', async () => {
+    await onPurchases([personNote('Launch', '2026-05-02T09:00:00Z', { chartQuery: trendsOf('signup') })])
+    await openNotes(/^Launch/)
+    press('Edit')
+    expect(chip()).toBeNull()
+
+    write('Relaunch')
+    press('Save')
+
+    await waitFor(() => expect(rpc.update).toHaveBeenCalledOnce())
+    const [{ chartQuery, updateMask }] = rpc.update.mock.calls[0]
+    expect([chartQuery, updateMask.paths.includes('chart_query')]).toEqual([undefined, false])
+  })
+
+  it('is nothing to say where nobody tells what is charted', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [LAUNCH])
+    await openNotes(/^Launch/)
+    expect(within(drawer()).queryByText(/^Written on/)).toBeNull()
+    press('Close')
+    await closed()
+
+    await openComposer(container, 1)
+    expect(chip()).toBeNull()
   })
 })
 

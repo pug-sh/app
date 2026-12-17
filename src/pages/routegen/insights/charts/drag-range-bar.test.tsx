@@ -20,6 +20,7 @@ import {
   renderPage,
   settle,
   startingOn,
+  trendsOf,
   withNotes,
 } from '@/test/note-charts'
 import { AreaChart } from './area-chart'
@@ -60,7 +61,7 @@ const LINES = lineChart(DAYS)
 
 const onZoom = vi.fn()
 const draw = (role = OrgRole.MEMBER, zoom: typeof onZoom | undefined = onZoom, chart = LINES, range = may(1, 6)) =>
-  renderChart(role, [], chart, range, zoom)
+  renderChart(role, [], chart, range, { onZoom: zoom, chartQuery: trendsOf('purchase') })
 
 // On a day's point, or on its bar.
 const dayAt = (container: HTMLElement, day: number) => {
@@ -349,8 +350,9 @@ describe('the bar a drag leaves', () => {
     fireEvent.change(text, { target: { value: 'Sale' } })
     press('Save')
     await waitFor(() => expect(rpc.create).toHaveBeenCalledOnce())
-    const { startTime, endTime } = rpc.create.mock.calls[0][0]
+    const { startTime, endTime, chartQuery } = rpc.create.mock.calls[0][0]
     expect([timestampDate(startTime), timestampDate(endTime)]).toEqual([may(2, 5).from, may(2, 5).to])
+    expect(chartQuery).toEqual(trendsOf('purchase'))
   })
 
   // The bar is gone by the time the composer closes.
@@ -359,7 +361,7 @@ describe('the bar a drag leaves', () => {
       return Number.parseFloat(this.style.left) || 0
     })
     const notes = [personNote('Launch', '2026-05-01T00:00:00Z'), personNote('Sale', '2026-05-03T00:00:00Z')]
-    const { container } = await renderChart(OrgRole.MEMBER, notes, LINES, may(1, 6), onZoom)
+    const { container } = await renderChart(OrgRole.MEMBER, notes, LINES, may(1, 6), { onZoom })
     await findChips()
     drag(container, 3, 4)
     press('Add note for this range')
@@ -383,8 +385,8 @@ describe('the bar a drag leaves', () => {
   it('zooms the page in as it is by then', async () => {
     const range = may(1, 6)
     const before = vi.fn()
-    const { container, redraw } = await renderPage(OrgRole.MEMBER, [], withNotes(LINES, range, before))
-    await redraw(withNotes(LINES, range, onZoom))
+    const { container, redraw } = await renderPage(OrgRole.MEMBER, [], withNotes(LINES, range, { onZoom: before }))
+    await redraw(withNotes(LINES, range, { onZoom }))
     drag(container, 2, 4)
     press('Zoom in')
     expect([before.mock.calls.length, onZoom.mock.calls.length]).toEqual([0, 1])

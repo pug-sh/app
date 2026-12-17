@@ -1,4 +1,4 @@
-import { LinkIcon } from 'lucide-react'
+import { LinkIcon, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Category, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -8,6 +8,7 @@ import { FieldError } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import type { NoteDraft } from '@/data/annotations.atoms'
+import { chartQueryLabel } from '@/lib/chart-query-label'
 import { hasDefaultEmoji, NOTE_CATEGORIES, noteEmoji } from '@/lib/note-categories'
 import { CategoryToggle } from './note-chip'
 import { rangeError } from './note-ranges'
@@ -38,7 +39,8 @@ export function NoteForm({
   onSave: (draft: NoteDraft) => Promise<void>
   onCancel: () => void
 }) {
-  const { text, start, end, ongoing, emoji, category, uri } = draft
+  const { text, start, end, ongoing, emoji, category, uri, chartQuery } = draft
+  const chart = chartQuery && chartQueryLabel(chartQuery)
   const [busy, setBusy] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
@@ -159,6 +161,22 @@ export function NoteForm({
         </InputGroup>
         <FieldError id={problemId}>{problem}</FieldError>
       </div>
+      {chart ? (
+        <button
+          type="button"
+          aria-label={`On: ${chart}, remove`}
+          title={chart}
+          className="group inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 self-start rounded-full border pr-2 pl-2.5 text-xs transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50"
+          onClick={e => {
+            change({ chartQuery: undefined })
+            // Its focus goes with it. After a tap, a move to the text would open the phone's keyboard over the form.
+            if ((e.nativeEvent as PointerEvent).pointerType !== 'touch') box.current?.focus({ preventScroll: true })
+          }}
+        >
+          <span className="truncate">On: {chart}</span>
+          <X aria-hidden className="size-3 shrink-0 text-muted-foreground group-hover:text-foreground" />
+        </button>
+      ) : null}
       <FieldError>{error}</FieldError>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancel}>

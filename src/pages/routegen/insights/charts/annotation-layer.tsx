@@ -80,13 +80,13 @@ type OpenCard = { key: string; close: () => void }
 
 const useChips = (labels: DateLabelFormatters, timeZone: string) => {
   const { xScale, innerWidth, composedBarDataKeys } = useChartStable()
-  const { chips: placed, bucketAt } = usePlacedNotes()
+  const { chips: placed, bucketAt, muted } = usePlacedNotes()
   return useMemo(() => {
     // A bar stands centred on its bucket's start, so at its own time a note from after noon would sit nearer the next
     // day's bar.
     const x = (time: Date) => xScale(composedBarDataKeys ? bucketAt(time) : time)
     const chips: Chip[] = []
-    for (const chip of layoutRail(placed, x, innerWidth)) {
+    for (const chip of layoutRail(placed, x, innerWidth, muted)) {
       const bucket = bucketAt(chip.first)
       const nth = chips.filter(other => other.bucket === bucket).length
       const key = `${bucket.getTime()}.${nth}`
@@ -111,7 +111,7 @@ const useChips = (labels: DateLabelFormatters, timeZone: string) => {
       })
     }
     return chips
-  }, [labels, timeZone, xScale, innerWidth, composedBarDataKeys, placed, bucketAt])
+  }, [labels, timeZone, xScale, innerWidth, composedBarDataKeys, placed, bucketAt, muted])
 }
 
 function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: DateLabelFormatters }) {
@@ -119,7 +119,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   const { xAccessor, xScale, margin, innerWidth, innerHeight, containerRef, chartPhase } = stable
   const container = useChartPortalContainer(containerRef)
   const { tooltipData } = useChartHover()
-  const { starts, byBucket, whole, room } = usePlacedNotes()
+  const { starts, byBucket, whole, room, muted } = usePlacedNotes()
   const chips = useChips(labels, annotations.timeZone)
   const spans = useRangeSpans()
   const pressed = useRef<Element>(undefined)
@@ -255,6 +255,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
           {whole.length > 0 ? (
             <WindowPill
               notes={whole}
+              muted={muted}
               left={margin.left}
               maxWidth={innerWidth}
               timeZone={annotations.timeZone}
@@ -337,6 +338,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                   key={span.note.id}
                   span={span}
                   plotWidth={innerWidth}
+                  muted={muted.has(span.note.id)}
                   dim={hoveredRange !== undefined && span.note.id !== hoveredRange}
                   timeZone={annotations.timeZone}
                   onCardChange={onCardChange}
@@ -353,6 +355,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                 <ChipButton
                   key={chip.key}
                   chip={chip}
+                  muted={muted}
                   onCardChange={onCardChange}
                   pending={annotations.pending}
                   timeZone={annotations.timeZone}
@@ -385,15 +388,19 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
 // Its handlers are the rail's, so a pointer move along the chart draws no chip again.
 const ChipButton = memo(function ChipButton({
   chip: { key, label, left, notes, brief, live },
+  muted,
   onCardChange,
   pending,
   timeZone,
 }: {
   chip: Chip
+  muted: ReadonlySet<string>
   onCardChange: (key: string, open: boolean, close: () => void) => void
   pending: Annotation[]
   timeZone: string
 }) {
+  // With the top one from another chart, they all are.
+  const allMuted = muted.has(notes[0].id)
   return (
     <NoteHoverCard notes={notes} timeZone={timeZone} onOpenChange={(open, close) => onCardChange(key, open, close)}>
       <button
@@ -409,21 +416,24 @@ const ChipButton = memo(function ChipButton({
           <NoteChip
             key={note.id}
             note={note}
+            muted={muted.has(note.id)}
             style={{ marginLeft: depth > 0 ? STACK_OFFSET - CHIP_SIZE : 0, zIndex: STACK_SHOWN - depth }}
           />
         ))}
         {notes.length > STACK_SHOWN ? (
-          <span className="pl-1 text-xs tabular-nums">+{notes.length - STACK_SHOWN}</span>
+          <span className={cn('pl-1 text-xs tabular-nums', allMuted && 'text-muted-foreground')}>
+            +{notes.length - STACK_SHOWN}
+          </span>
         ) : null}
-        {brief ? <Bracket note={notes[0]} live={live} /> : null}
+        {brief ? <Bracket note={notes[0]} muted={allMuted} live={live} /> : null}
       </button>
     </NoteHoverCard>
   )
 })
 
 // Under the chip of a range too short for a bar, and in front of any other's bar there, as the chip is.
-function Bracket({ note, live }: { note: Annotation; live?: boolean }) {
-  const color = useCategoryColor(note.category)
+function Bracket({ note, muted, live }: { note: Annotation; muted: boolean; live?: boolean }) {
+  const color = useCategoryColor(note.category, muted)
   return (
     <span
       aria-hidden

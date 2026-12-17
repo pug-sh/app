@@ -5,6 +5,7 @@ import { type Annotation, type Category, Origin } from '@/api/genproto/dashboard
 import { TwemojiImg } from '@/components/twemoji-img'
 import { Badge } from '@/components/ui/badge'
 import { themeRevisionAtom } from '@/data/theme.atoms'
+import { fadedColor } from '@/lib/event-colors'
 import { categoryColor, categoryLabel, noteEmoji } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
 import { CHIP_ICON, CHIP_SIZE } from './rail-layout'
@@ -13,27 +14,31 @@ export const CHIP_FACE_CLASS =
   'flex shrink-0 items-center justify-center rounded-full border bg-background dark:border-foreground/15'
 
 // A category's color, drawn again when the theme changes: it is no CSS variable, and the rail's chips are memoized.
-export const useCategoryColor = (category: Category) => {
+export const useCategoryColor = (category: Category, muted = false) => {
   useAtomValue(themeRevisionAtom)
-  return categoryColor(category)
+  const color = categoryColor(category)
+  return muted ? fadedColor(color) : color
 }
 
-// A note's mark wherever it shows: its emoji, in a ring of its category's color, dashed for one pug wrote.
+// A note's mark wherever it shows: its emoji, in a ring of its category's color, dashed for one pug wrote. Muted, both
+// are fainter, and not the whole of it, which would let through what it covers.
 export function NoteChip({
   note,
+  muted,
   style,
 }: {
   note: Pick<Annotation, 'emoji' | 'category' | 'origin'>
+  muted?: boolean
   style?: CSSProperties
 }) {
-  const borderColor = useCategoryColor(note.category)
+  const borderColor = useCategoryColor(note.category, muted)
   return (
     <span
       data-chip-face
       className={cn(CHIP_FACE_CLASS, note.origin === Origin.BURST && 'border-dashed')}
       style={{ width: CHIP_SIZE, height: CHIP_SIZE, borderColor, ...style }}
     >
-      <TwemojiImg emoji={noteEmoji(note)} size={CHIP_ICON} />
+      <TwemojiImg emoji={noteEmoji(note)} size={CHIP_ICON} className={muted ? 'opacity-60' : undefined} />
     </span>
   )
 }
