@@ -83,6 +83,10 @@ export const categoryLabel = (category: Category) => known(category)?.label
 
 export const suggestedEmoji = (category: Category) => categoryOf(category).emoji
 
+// Whether a note draws its category's own emoji, left to it or picked. The same emoji can be spelled in two ways.
+export const hasDefaultEmoji = ({ emoji, category }: Pick<Annotation, 'emoji' | 'category'>) =>
+  !emoji || twemojiStem(emoji) === twemojiStem(suggestedEmoji(category)[0])
+
 // A robot.
 const BURST_EMOJI = '\u{1f916}'
 

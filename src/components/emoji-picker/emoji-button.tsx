@@ -33,7 +33,8 @@ export function EmojiButton({ value, category, onSelect }: EmojiPickerProps) {
       <PopoverContent
         align="start"
         aria-label="Pick an emoji"
-        className="h-104 max-h-(--available-height)"
+        // In dark, --input is the popover's own color, and the search field would have no edge.
+        className="h-104 max-h-(--available-height) [--input:var(--border)]"
         data-pug-no-capture
       >
         <Contents

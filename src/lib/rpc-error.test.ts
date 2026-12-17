@@ -1,7 +1,7 @@
 import { BinaryWriter, WireType } from '@bufbuild/protobuf/wire'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { describe, expect, it, vi } from 'vitest'
-import { badRequest } from '@/test/rpc-errors'
+import { badRequest, refusedBecause } from '@/test/rpc-errors'
 import { errorReason, rpcErrorMessage, violatedFields } from './rpc-error'
 
 describe('rpcErrorMessage', () => {
@@ -16,6 +16,12 @@ describe('rpcErrorMessage', () => {
     ['a server fault', new ConnectError('internal error', Code.Internal)],
   ])("uses the caller's words for %s", (_, err) => {
     expect(rpcErrorMessage(err, 'Failed to add domain')).toBe('Failed to add domain')
+  })
+
+  it("has words of its own for an emoji the server can't draw", () => {
+    const err = refusedBecause('ANNOTATION_EMOJI_UNSUPPORTED')
+
+    expect(rpcErrorMessage(err, "Couldn't save the note.")).toBe("pug can't draw that emoji yet. Pick another one.")
   })
 })
 

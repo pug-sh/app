@@ -1,4 +1,5 @@
 import { useAtomValue } from 'jotai'
+import { Check } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { type Annotation, type Category, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TwemojiImg } from '@/components/twemoji-img'
@@ -34,6 +35,38 @@ export function NoteChip({
     >
       <TwemojiImg emoji={noteEmoji(note)} size={CHIP_ICON} />
     </span>
+  )
+}
+
+// A category to pick for a note, with its color, and a check once picked.
+export function CategoryToggle({
+  category,
+  picked,
+  onClick,
+}: {
+  category: Category
+  picked: boolean
+  onClick: () => void
+}) {
+  const color = useCategoryColor(category)
+  return (
+    <button
+      type="button"
+      aria-pressed={picked}
+      className={cn(
+        'inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border pr-2.5 pl-2 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        picked
+          ? 'bg-foreground/10 text-foreground'
+          : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
+      )}
+      style={{ borderColor: picked ? color : undefined }}
+      onClick={onClick}
+    >
+      <span aria-hidden className="flex size-3.5 items-center justify-center" style={{ color }}>
+        {picked ? <Check size={14} strokeWidth={3} /> : <span className="size-2 rounded-full bg-current" />}
+      </span>
+      {categoryLabel(category)}
+    </button>
   )
 }
 

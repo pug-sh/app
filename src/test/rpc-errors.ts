@@ -27,6 +27,14 @@ export const refusedOn = (code: Code, ...fields: string[]) => {
   return err
 }
 
+// A refusal whose google.rpc.ErrorInfo gives `reason` (1).
+export const refusedBecause = (reason: string) => {
+  const err = new ConnectError('refused', Code.InvalidArgument)
+  const value = new BinaryWriter().tag(1, WireType.LengthDelimited).string(reason).finish()
+  err.details.push({ type: 'google.rpc.ErrorInfo', value })
+  return err
+}
+
 // A 400's body as connect-web reads it: over the error the status alone gives.
 export const errorFromBody = (body: unknown) =>
   errorFromJson(body as JsonValue, undefined, new ConnectError('HTTP 400', Code.InvalidArgument))

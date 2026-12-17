@@ -36,6 +36,7 @@ import {
   startingOn,
   withNotes,
 } from '@/test/note-charts'
+import { refusedBecause } from '@/test/rpc-errors'
 
 vi.mock('@/api/rpc', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/rpc')>()
@@ -50,6 +51,9 @@ vi.mock('@/components/charts/chart-parent-size', async () => {
   return { ParentSize: ({ children }: { children: (s: typeof size) => ReactNode }) => children(size) }
 })
 
+const [ROCKET, PARTY, FIRE, PUSHPIN, WARNING] = [0x1f680, 0x1f389, 0x1f525, 0x1f4cc, 0x26a0].map(codePoint =>
+  String.fromCodePoint(codePoint),
+)
 const LAUNCH = personNote('Launch', '2026-05-02T09:00:00Z')
 // Close enough in time to share a chip.
 const STACK = [
@@ -64,6 +68,18 @@ const box = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Note
 const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 const press = (name: string | RegExp) => fireEvent.click(within(drawer()).getByRole('button', { name }))
 const write = (text: string) => fireEvent.change(box(), { target: { value: text } })
+const link = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Link' })
+const writeLink = (uri: string) => fireEvent.change(link(), { target: { value: uri } })
+const emojiButton = () => screen.getByRole('button', { name: /^Emoji: / })
+// The emoji a note being written has, by name.
+const emoji = () => emojiButton().getAttribute('aria-label')?.replace('Emoji: ', '')
+const category = (name: string) => screen.getByRole('button', { name })
+const pickEmoji = async (name: string) => {
+  fireEvent.click(emojiButton())
+  const suggested = await screen.findByRole('group', { name: 'Suggested' })
+  fireEvent.click(within(suggested).getByRole('button', { name }))
+  await waitFor(() => expect(suggested.isConnected).toBe(false))
+}
 const escape = () => fireEvent.keyDown(drawer(), { key: 'Escape' })
 const pressOutside = () => {
   fireEvent.pointerDown(overlay())
@@ -177,16 +193,15 @@ describe('reading', () => {
   })
 
   it("draws the note's emoji, and leaves those in its title in its name", async () => {
-    const [rocket, party] = [0x1f680, 0x1f389].map(codePoint => String.fromCodePoint(codePoint))
     await renderChart(OrgRole.VIEWER, [
-      personNote(`Launch ${party}`, '2026-05-02T09:00:00Z', { category: Category.RELEASE }),
+      personNote(`Launch ${PARTY}`, '2026-05-02T09:00:00Z', { category: Category.RELEASE }),
     ])
 
     const note = await openNotes(/^Launch/)
 
     const drawn = [...note.querySelectorAll('img[src^="/twemoji/"]')].map(img => img.getAttribute('alt'))
-    expect(drawn).toEqual([rocket, party])
-    expect(screen.getByRole('dialog', { name: `Launch ${party}` })).toBeTruthy()
+    expect(drawn).toEqual([ROCKET, PARTY])
+    expect(screen.getByRole('dialog', { name: `Launch ${PARTY}` })).toBeTruthy()
   })
 
   it("says a note's category, when it has one", async () => {
@@ -201,6 +216,23 @@ describe('reading', () => {
 
     const labels = NOTE_CATEGORIES.map(({ label }) => label)
     expect(within(await openNotes(/^Plain/)).queryByText(text => labels.includes(text))).toBeNull()
+  })
+
+  it("the drawer shows the link's site", async () => {
+    await renderChart(OrgRole.VIEWER, [
+      personNote('v2', '2026-05-02T09:00:00Z', { uri: 'https://www.x.dev/blog/v2' }),
+      // The server takes such a link from an API key.
+      personNote('Plain', '2026-05-03T09:00:00Z', { uri: 'https://' }),
+    ])
+
+    const site = within(await openNotes(/^v2/)).getByRole('link', { name: 'x.dev' })
+    expect(site.getAttribute('href')).toBe('https://www.x.dev/blog/v2')
+    expect([site.getAttribute('target'), site.getAttribute('rel')]).toEqual(['_blank', 'noreferrer'])
+    expect(site.querySelector('img')?.getAttribute('src')).toBe('https://favicons.pug.sh/x.dev')
+    escape()
+    await closed()
+
+    expect(within(await openNotes(/^Plain/)).queryByRole('link')).toBeNull()
   })
 
   it('says how many visitors a burst usually has from its setup', async () => {
@@ -418,6 +450,35 @@ describe('acting on a note', () => {
     expect(options).toEqual({ headers: { 'x-project-id': 'p1' } })
   })
 
+  it("Edit sends the form's fields in the mask", async () => {
+    await renderChart(OrgRole.MEMBER, [
+      personNote('Launch', '2026-05-02T09:00:00Z', { emoji: PARTY, category: Category.RELEASE, uri: 'https://x.dev' }),
+    ])
+    await openNotes(/^Launch/)
+
+    press('Edit')
+    expect([emoji(), category('Release').getAttribute('aria-pressed'), link().value]).toEqual([
+      PARTY,
+      'true',
+      'https://x.dev',
+    ])
+    press('Incident')
+    writeLink('')
+    press('Save')
+
+    await waitFor(() => expect(within(drawer()).queryByText('Incident')).not.toBeNull())
+    expect(within(drawer()).queryByRole('link')).toBeNull()
+    expect(rpc.update.mock.calls[0][0]).toEqual({
+      id: 'id-Launch',
+      text: 'Launch',
+      startTime: LAUNCH.startTime,
+      emoji: PARTY,
+      category: Category.INCIDENT,
+      uri: '',
+      updateMask: { paths: ['text', 'start_time', 'emoji', 'category', 'uri'] },
+    })
+  })
+
   // A browser leaves it at the start, and happy-dom at the end, so only the call tells them apart.
   it('puts the caret after the text', async () => {
     const select = vi.spyOn(HTMLTextAreaElement.prototype, 'setSelectionRange')
@@ -453,6 +514,9 @@ describe('acting on a note', () => {
 
     press('Save')
     expect(box().readOnly).toBe(true)
+    expect(link().readOnly).toBe(true)
+    press('Release')
+    expect(category('Release').getAttribute('aria-pressed')).toBe('false')
     press('Save')
     expect(rpc.update).toHaveBeenCalledOnce()
 
@@ -460,6 +524,19 @@ describe('acting on a note', () => {
     expect(within(drawer()).getByRole('alert').textContent).toBe("Couldn't save the note.")
     expect(box().value).toBe('Relaunch')
     expect(box().readOnly).toBe(false)
+  })
+
+  it('says so when the server refuses an edited emoji', async () => {
+    await renderChart(OrgRole.MEMBER, [LAUNCH])
+    rpc.update.mockRejectedValueOnce(refusedBecause('ANNOTATION_EMOJI_UNSUPPORTED'))
+    await openNotes(/^Launch/)
+    press('Edit')
+    await pickEmoji(PUSHPIN)
+
+    press('Save')
+
+    const refusal = await within(drawer()).findByRole('alert')
+    expect(refusal.textContent).toBe("pug can't draw that emoji yet. Pick another one.")
   })
 
   it('gives the text back when an edit fails after the drawer closed', async () => {
@@ -534,6 +611,127 @@ describe('writing a note', () => {
     expect(await marker(/^Launch v2, May\s2/)).toBeTruthy()
   })
 
+  it('a new note has its emoji, category and link from the start', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await openComposer(container)
+    write('Launch https://x.dev/v2')
+    press('Release')
+    await pickEmoji(PARTY)
+    const save = hold(rpc.create)
+
+    press('Save')
+    await closed()
+
+    const chip = await marker(/^Launch/)
+    expect(chip.querySelector('img')?.alt).toBe(PARTY)
+    await save.land()
+    await openNotes(/^Launch/)
+    expect(within(drawer()).getByText('Release')).toBeTruthy()
+    expect(within(drawer()).getByRole('link', { name: 'x.dev' }).getAttribute('href')).toBe('https://x.dev/v2')
+    expect(rpc.create.mock.calls[0][0]).toMatchObject({
+      emoji: PARTY,
+      category: Category.RELEASE,
+      uri: 'https://x.dev/v2',
+    })
+  })
+
+  it('a category switches a default emoji, and keeps a chosen one', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await openComposer(container)
+    expect(emoji()).toBe(PUSHPIN)
+
+    press('Release')
+    expect(emoji()).toBe(ROCKET)
+    // Picking the default changes nothing.
+    await pickEmoji(ROCKET)
+    press('Incident')
+    expect(emoji()).toBe(FIRE)
+    // A second press takes the category off again.
+    press('Incident')
+    expect(category('Incident').getAttribute('aria-pressed')).toBe('false')
+    expect(emoji()).toBe(PUSHPIN)
+
+    press('Release')
+    await pickEmoji(PARTY)
+    press('Incident')
+    expect(emoji()).toBe(PARTY)
+  })
+
+  // The same emoji can be spelled with U+FE0F after it, as the default is, or without.
+  it('switches a default emoji in its other spelling too', async () => {
+    await renderChart(OrgRole.MEMBER, [
+      personNote('Gap', '2026-05-02T09:00:00Z', { emoji: WARNING, category: Category.DATA }),
+    ])
+    await openNotes(/^Gap/)
+    press('Edit')
+
+    press('Release')
+
+    expect(emoji()).toBe(ROCKET)
+  })
+
+  it('the link fills from the first https URL, until edited', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await openComposer(container)
+
+    write('Live at http://x.dev, https://x.dev/a and https://x.dev/b')
+    expect(link().value).toBe('https://x.dev/a')
+    write('Live')
+    expect(link().value).toBe('')
+
+    write('Live at https://x.dev/a')
+    writeLink('https://pug.sh')
+    write('Live at https://x.dev/b')
+    expect(link().value).toBe('https://pug.sh')
+    writeLink('')
+    write('Live at https://x.dev/b!')
+    expect(link().value).toBe('')
+  })
+
+  it.each([
+    ['an http link', 'http://x.dev'],
+    // The browser would refuse it too, in words of its own.
+    ['a link without https', 'x.dev'],
+  ])('%s is refused before saving', async (_name, address) => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await openComposer(container)
+    write('Launch')
+    writeLink(address)
+    expect(within(drawer()).queryByRole('alert')).toBeNull()
+
+    press('Save')
+
+    const problem = within(drawer()).getByRole('alert')
+    expect(problem.textContent).toBe('Links must start with https://')
+    expect(document.activeElement).toBe(link())
+    expect(link().getAttribute('aria-invalid')).toBe('true')
+    expect(link().getAttribute('aria-describedby')).toBe(problem.id)
+    expect(rpc.create).not.toHaveBeenCalled()
+
+    writeLink(' https://x.dev/?filter[plan]=pro ')
+    expect(within(drawer()).queryByRole('alert')).toBeNull()
+    press('Save')
+    await closed()
+    expect(rpc.create.mock.calls[0][0].uri).toBe('https://x.dev/?filter%5Bplan%5D=pro')
+  })
+
+  it('a refused emoji says so and keeps the draft', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    rpc.create.mockRejectedValueOnce(refusedBecause('ANNOTATION_EMOJI_UNSUPPORTED'))
+    await openComposer(container)
+    write('Launch')
+    press('Release')
+    await pickEmoji(PARTY)
+    writeLink('https://x.dev')
+
+    press('Save')
+
+    expect((await screen.findByRole('alert')).textContent).toBe("pug can't draw that emoji yet. Pick another one.")
+    expect(chipsDrawn()).toHaveLength(0)
+    expect([box().value, emoji(), link().value]).toEqual(['Launch', PARTY, 'https://x.dev'])
+    expect(category('Release').getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('a save that fails takes the chip away and brings the composer back with the text', async () => {
     const { container } = await renderChart(OrgRole.MEMBER, [])
     const save = hold(rpc.create)
@@ -578,6 +776,7 @@ describe('writing a note', () => {
     const save = hold(rpc.create)
     await openComposer(container)
     write('Launch')
+    writeLink('https://x.dev')
     press('Save')
     await closed()
     await openNotes(/^Sale/)
@@ -585,7 +784,9 @@ describe('writing a note', () => {
     await save.refuse()
 
     const failure = await toasted("Couldn't save the note.")
-    expect(failure.getByText('Launch').closest('[data-pug-no-capture]')).not.toBeNull()
+    const text = failure.getByText(/^Launch/)
+    expect(text.textContent).toBe('Launch\nhttps://x.dev')
+    expect(text.closest('[data-pug-no-capture]')).not.toBeNull()
     expect(screen.getByRole('dialog', { name: 'Sale' })).toBeTruthy()
   })
 
@@ -601,7 +802,8 @@ describe('writing a note', () => {
     const page = await renderPage(OrgRole.MEMBER, [], withNotes(lineChart(RISING)))
     const save = hold(rpc.create)
     await openComposer(page.container)
-    write('Launch')
+    // The link field has its link too, which the text gives back already.
+    write('Launch, see https://x.dev')
     press('Save')
     await closed()
 
@@ -609,7 +811,7 @@ describe('writing a note', () => {
     expect(chipsDrawn()).toHaveLength(0)
     await save.refuse()
 
-    expect((await toasted("Couldn't save the note.")).getByText('Launch')).toBeTruthy()
+    expect((await toasted("Couldn't save the note.")).getByText('Launch, see https://x.dev')).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -630,6 +832,20 @@ describe('writing a note', () => {
     await act(async () => {})
     fireEvent.keyDown(text, { key: 'Enter', ...modifier })
     await act(async () => {})
+    expect(rpc.create).toHaveBeenCalledOnce()
+  })
+
+  it('saves on Ctrl+Enter anywhere in the form, but not in the emoji picker', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await openComposer(container)
+    write('Launch')
+    fireEvent.click(emojiButton())
+    fireEvent.keyDown(await screen.findByRole('textbox', { name: 'Search emoji' }), { key: 'Enter', ctrlKey: true })
+    expect(rpc.create).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(category('Release'), { key: 'Enter', ctrlKey: true })
+
+    await closed()
     expect(rpc.create).toHaveBeenCalledOnce()
   })
 
@@ -711,6 +927,50 @@ describe('writing a note', () => {
     pressOutside()
     await settle()
     expect(box().value).toBe('Launch')
+  })
+
+  it.each<[string, () => unknown]>([
+    ['a category', () => press('Release')],
+    ['an emoji', () => pickEmoji(PUSHPIN)],
+    ['a link', () => writeLink('https://x.dev')],
+  ])('keeps %s on a press outside', async (_name, change) => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await openComposer(container)
+    await change()
+    await settle()
+
+    pressOutside()
+    await settle()
+
+    expect(box()).toBeTruthy()
+  })
+
+  // A press on a dashboard tile selects it, and React bubbles one in the picker up to it.
+  it("keeps the emoji picker's presses from the tile its chart is in", async () => {
+    const pressed = vi.fn()
+    const tile = <div onMouseDown={pressed}>{withNotes(lineChart(RISING))}</div>
+    const { container } = await renderPage(OrgRole.MEMBER, [], tile)
+    await openComposer(container)
+    fireEvent.click(emojiButton())
+
+    fireEvent.mouseDown(await screen.findByRole('group', { name: 'Suggested' }))
+
+    expect(pressed).not.toHaveBeenCalled()
+  })
+
+  it('closes the emoji suggestions on Esc, and not the composer', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await openComposer(container)
+    write(':roc')
+    await screen.findByRole('listbox')
+
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    await settle()
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(box().value).toBe(':roc')
+
+    fireEvent.keyDown(box(), { key: 'Escape' })
+    await closed()
   })
 
   // The server gives a note its id, so until then there is nothing to edit or delete.

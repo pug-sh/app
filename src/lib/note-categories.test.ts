@@ -6,7 +6,7 @@ import { ACCESS_MODES, type AccessMode, POLARITIES, type Polarity } from '@/them
 import { deltaE } from './color/cvd'
 import { fromHex } from './color/oklch'
 import { pugDataPalette, setSeriesPalette } from './event-colors'
-import { categoryColor, NOTE_CATEGORIES, noteEmoji } from './note-categories'
+import { categoryColor, hasDefaultEmoji, NOTE_CATEGORIES, noteEmoji } from './note-categories'
 import { twemojiStem } from './twemoji'
 import { TWEMOJI_STEMS } from './twemoji-manifest'
 
@@ -26,6 +26,17 @@ describe('noteEmoji', () => {
     expect(noteEmoji({ emoji: e(0x1faeb), category: Category.RELEASE, origin: Origin.PERSON })).toBe(e(0x1f680))
     expect(noteEmoji({ emoji: '', category: 99 as Category, origin: Origin.PERSON })).toBe(e(0x1f4cc))
   })
+})
+
+describe('hasDefaultEmoji', () => {
+  it.each([
+    ['none of its own', '', Category.RELEASE, true],
+    ['the default, picked', e(0x1f680), Category.RELEASE, true],
+    ['the default in its other spelling', e(0x26a0), Category.DATA, true],
+    ["another of the category's", e(0x1f389), Category.RELEASE, false],
+    ["another category's default", e(0x1f525), Category.RELEASE, false],
+    ['the default of a note without a category', e(0x1f4cc), Category.UNSPECIFIED, true],
+  ])('with %s', (_name, emoji, category, isDefault) => expect(hasDefaultEmoji({ emoji, category })).toBe(isDefault))
 })
 
 describe('NOTE_CATEGORIES', () => {

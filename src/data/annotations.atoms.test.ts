@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { createStore } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { annotationsAtom, createAnnotationAtom } from './annotations.atoms'
+import { annotationsAtom, createAnnotationAtom, emptyNote } from './annotations.atoms'
 
 const { list, createNote, update, del } = vi.hoisted(() => ({
   list: vi.fn(),
@@ -81,7 +81,7 @@ describe('annotationsAtom', () => {
     createNote.mockResolvedValue({})
     const store = createStore()
     await store.get(annotationsAtom(week))
-    await store.set(createAnnotationAtom, { text: 'Launch', start: new Date(week.fromMs) })
+    await store.set(createAnnotationAtom, emptyNote(new Date(week.fromMs)))
     expect(createNote.mock.calls[0][1]).toEqual({ headers: { 'x-project-id': 'p1' } })
     await store.get(annotationsAtom(week))
     expect(list).toHaveBeenCalledTimes(2)

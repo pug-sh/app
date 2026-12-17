@@ -8,7 +8,7 @@ import { BLOCKS, MARKUP, noteAuthor, usualBurst, withoutScheme } from './note-te
 
 // Not bg-muted, which is the popover's own tone in dark.
 const CODE = 'rounded bg-accent px-1 font-mono'
-const LINK = 'text-link underline-offset-4 hover:underline'
+export const LINK = 'text-link underline-offset-4 hover:underline'
 
 // One line of a note, with its Markdown and its emoji drawn.
 export const markUp = (text: string): ReactNode[] => {

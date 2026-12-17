@@ -1,7 +1,7 @@
 import { timestampFromDate, timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { atom } from 'jotai'
 import { atomFamily } from 'jotai-family'
-import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { type Annotation, Category } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { annotationsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 
@@ -58,29 +58,46 @@ export const annotationsAtom = atomFamily(
   sameAnnotationWindow,
 )
 
-// What a person writes of a note.
+// What a person writes of a note. Without an emoji it draws its category's, and without a uri it has no link.
 export interface NoteDraft {
   text: string
   start: Date
+  emoji: string
+  category: Category
+  uri: string
 }
 
+export const emptyNote = (start: Date): NoteDraft => ({
+  text: '',
+  start,
+  emoji: '',
+  category: Category.UNSPECIFIED,
+  uri: '',
+})
+
+// The fields an edit can replace, as the server names them.
+export type NoteField = 'text' | 'start_time' | 'emoji' | 'category' | 'uri'
+
+const toRequest = ({ start, ...written }: NoteDraft) => ({ ...written, startTime: timestampFromDate(start) })
+
 // Answers with the note as the server has it.
-export const createAnnotationAtom = atom(null, async (get, set, { text, start }: NoteDraft) => {
-  const { annotation } = await get(annotationsRPCAtom).create(
-    { text, startTime: timestampFromDate(start) },
-    { headers: get(projectHeaderAtom) },
-  )
+export const createAnnotationAtom = atom(null, async (get, set, draft: NoteDraft) => {
+  const { annotation } = await get(annotationsRPCAtom).create(toRequest(draft), { headers: get(projectHeaderAtom) })
   set(annotationsRevisionAtom, n => n + 1)
   return annotation
 })
 
-export const updateAnnotationAtom = atom(null, async (get, set, { id }: Annotation, { text, start }: NoteDraft) => {
-  await get(annotationsRPCAtom).update(
-    { id, text, startTime: timestampFromDate(start) },
-    { headers: get(projectHeaderAtom) },
-  )
-  set(annotationsRevisionAtom, n => n + 1)
-})
+// Replaces only the fields it names.
+export const updateAnnotationAtom = atom(
+  null,
+  async (get, set, { id }: Annotation, draft: NoteDraft, fields: NoteField[]) => {
+    await get(annotationsRPCAtom).update(
+      { id, ...toRequest(draft), updateMask: { paths: fields } },
+      { headers: get(projectHeaderAtom) },
+    )
+    set(annotationsRevisionAtom, n => n + 1)
+  },
+)
 
 export const deleteAnnotationAtom = atom(null, async (get, set, { id }: Annotation) => {
   await get(annotationsRPCAtom).delete({ id }, { headers: get(projectHeaderAtom) })

@@ -99,19 +99,26 @@ export const serveNotes = (notes: Annotation[]) => {
     const annotations = stored.filter(note => at(startTime) <= at(note.startTime) && at(note.startTime) < at(endTime))
     return create(ListResponseSchema, { annotations })
   })
-  rpc.create.mockImplementation(async ({ text, startTime }: CreateRequest) => {
+  rpc.create.mockImplementation(async ({ text, startTime, emoji, category, uri }: CreateRequest) => {
     const annotation = create(AnnotationSchema, {
       id: `id-${text}`,
       text,
       startTime,
+      emoji,
+      category,
+      uri,
       origin: Origin.PERSON,
       authorDisplayName: 'Ada',
     })
     stored = [...stored, annotation]
     return create(CreateResponseSchema, { annotation })
   })
-  rpc.update.mockImplementation(async ({ id, text, startTime }: UpdateRequest) => {
-    stored = stored.map(note => (note.id === id ? create(AnnotationSchema, { ...note, text, startTime }) : note))
+  rpc.update.mockImplementation(async (request: UpdateRequest) => {
+    const { id, updateMask } = request
+    // The mask names start_time, and the message startTime.
+    const keys = updateMask?.paths.map(path => path.replace(/_(.)/g, (_, letter) => letter.toUpperCase())) ?? []
+    const changed = Object.fromEntries(keys.map(key => [key, request[key as keyof UpdateRequest]]))
+    stored = stored.map(note => (note.id === id ? create(AnnotationSchema, { ...note, ...changed }) : note))
     return create(UpdateResponseSchema, { annotation: stored.find(note => note.id === id) })
   })
   rpc.delete.mockImplementation(async ({ id }: DeleteRequest) => {

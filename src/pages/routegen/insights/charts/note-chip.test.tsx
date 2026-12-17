@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { memo } from 'react'
 import { afterEach, expect, it } from 'vitest'
@@ -6,7 +6,7 @@ import { Category, Origin } from '@/api/genproto/dashboard/annotations/v1/annota
 import { compiledThemeAtom, themeModeAtom } from '@/data/theme.atoms'
 import { pugDataPalette, setSeriesPalette } from '@/lib/event-colors'
 import { categoryColor } from '@/lib/note-categories'
-import { NoteChip } from './note-chip'
+import { CategoryToggle, NoteChip } from './note-chip'
 
 const faceIn = (container: HTMLElement) => container.querySelector('[data-chip-face]') as HTMLElement
 
@@ -44,4 +44,16 @@ it('takes the color of a theme picked while it shows', () => {
 
   expect(faceIn(container).style.borderColor).toBe(categoryColor(Category.RELEASE))
   expect(faceIn(container).style.borderColor).not.toBe(light)
+})
+
+it('a picked category has a check, so more than its color tells', () => {
+  render(
+    <>
+      <CategoryToggle category={Category.RELEASE} picked onClick={() => {}} />
+      <CategoryToggle category={Category.INCIDENT} picked={false} onClick={() => {}} />
+    </>,
+  )
+
+  expect(screen.getByRole('button', { name: 'Release', pressed: true }).querySelector('svg')).not.toBeNull()
+  expect(screen.getByRole('button', { name: 'Incident', pressed: false }).querySelector('svg')).toBeNull()
 })

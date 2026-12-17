@@ -41,6 +41,44 @@ const withoutMarks = (text: string): string =>
     return code ?? label ?? (url && withoutScheme(url)) ?? withoutMarks(bold ?? strong ?? struck ?? italic)
   })
 
+// An address with whatever the server doesn't take in one escaped: an address bar keeps the likes of ?filter[plan]=pro.
+export const toUri = (address: string) =>
+  encodeURI(address.trim())
+    // What came escaped.
+    .replace(/%25([\da-f]{2})/gi, '%$1')
+    .replace(/(?<=#.*)#/g, '%23')
+
+// The site a link goes to, or '' for an address without one.
+export const siteOf = (uri: string) => {
+  try {
+    return new URL(uri).hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
+
+// The longest link the server takes, in characters.
+const MAX_LINK_LENGTH = 2048
+
+// Why the server would refuse what a person wrote as a note's link, or '' when it wouldn't.
+export const linkProblem = (link: string) => {
+  const uri = toUri(link)
+  if (!uri) return ''
+  if (!uri.startsWith('https://')) return 'Links must start with https://'
+  if (!siteOf(uri)) return 'Enter a full link, such as https://example.com'
+  return uri.length > MAX_LINK_LENGTH ? 'Links can have at most 2,048 characters' : ''
+}
+
+// The first https address in a note's text, as the server takes it.
+export const firstHttpsUrl = (text: string): string => {
+  for (const { groups = {} } of text.matchAll(MARKUP)) {
+    const { href, url, bold, strong, struck, italic } = groups
+    const address = href ?? url ?? firstHttpsUrl(bold ?? strong ?? struck ?? italic ?? '')
+    if (address.startsWith('https://')) return toUri(address)
+  }
+  return ''
+}
+
 // The first line of a note that says anything, without the mark of the list, quote or heading it is in.
 const titleLine = (text: string) => {
   const first = text.split('\n').find(line => line.trim() && !line.startsWith('```')) ?? ''

@@ -13,15 +13,16 @@ import {
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { emptyNote } from '@/data/annotations.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { AnnotationsProvider, type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
 
-const { list, createNote } = vi.hoisted(() => ({ list: vi.fn(), createNote: vi.fn() }))
+const { list, createNote, update } = vi.hoisted(() => ({ list: vi.fn(), createNote: vi.fn(), update: vi.fn() }))
 
 vi.mock('@/api/rpc', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/rpc')>()
   const { atom } = await import('jotai')
-  return { ...actual, annotationsRPCAtom: atom({ list, create: createNote, update: vi.fn(), delete: vi.fn() }) }
+  return { ...actual, annotationsRPCAtom: atom({ list, create: createNote, update, delete: vi.fn() }) }
 })
 
 const FROM = new Date('2026-05-01T00:00:00Z')
@@ -210,8 +211,8 @@ describe('AnnotationsProvider', () => {
 
   // What waits for a write looks for its change in the notes: the drawer shows an edit, and closes on the last one.
   it.each<[string, (notes: ChartAnnotations) => Promise<void>]>([
-    ['a new note', notes => notes.create({ text: 'Ship', start: FROM })],
-    ['an edit', notes => notes.update(notes.notes[0], { text: 'Ship', start: FROM })],
+    ['a new note', notes => notes.create({ ...emptyNote(FROM), text: 'Ship' })],
+    ['an edit', notes => notes.update(notes.notes[0], { ...emptyNote(FROM), text: 'Ship' }, ['text'])],
     ['a deletion', notes => notes.remove(notes.notes[0])],
   ])('ends %s only once the notes are read again', async (_name, write) => {
     let answer: (read: ListResponse) => void = () => {}
@@ -238,6 +239,23 @@ describe('AnnotationsProvider', () => {
     await act(async () => answer(notesPage('Ship')))
     expect(ended).toHaveBeenCalledOnce()
     expect(getByText('Ship')).toBeTruthy()
+  })
+
+  it('replaces only the fields an edit names', async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const { findByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+          <Writer />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+    await findByText('Launch')
+
+    await act(async () => annotations?.update(annotations.notes[0], { ...emptyNote(FROM), text: 'Ship' }, ['text']))
+
+    expect(update.mock.calls[0][0]).toMatchObject({ id: 'Launch', text: 'Ship', updateMask: { paths: ['text'] } })
   })
 
   // A write reads the notes again. A read that fails must not leave the notes from before the write, as if it
@@ -292,7 +310,7 @@ describe('AnnotationsProvider', () => {
     )
     await waitFor(() => expect(error).toHaveBeenCalledTimes(1))
 
-    await act(async () => annotations?.create({ text: 'Launch', start: FROM }))
+    await act(async () => annotations?.create({ ...emptyNote(FROM), text: 'Launch' }))
 
     expect(await findByText('Launch')).toBeTruthy()
     expect(list).toHaveBeenCalledTimes(2)

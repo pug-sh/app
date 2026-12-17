@@ -15,6 +15,7 @@ import { createPortal, flushSync } from 'react-dom'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { useChartHover, useChartPortalContainer, useChartStable } from '@/components/charts/chart-context'
 import { isChartInteractionPhase } from '@/components/charts/chart-phase'
+import { emptyNote } from '@/data/annotations.atoms'
 import { cn } from '@/lib/utils'
 import { useBucketNotes, useDrawnBuckets } from './annotation-buckets'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
@@ -276,7 +277,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                 // The drawer covers the chart, so nothing else ends its hover.
                 leavePlot()
                 if (ids) annotations.open(ids, hit.button)
-                else annotations.compose({ text: '', start: hit.bucket }, hit.button)
+                else annotations.compose(emptyNote(hit.bucket), hit.button)
               }}
               onFocus={e => {
                 const hit = hitAt(e.target)
