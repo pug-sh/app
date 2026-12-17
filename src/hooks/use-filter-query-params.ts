@@ -61,7 +61,7 @@ const BREAKDOWNS_PARAM = 'bd'
 const USER_FLOW_PARAM = 'uf'
 const TOP_K_PARAM = 'tk'
 const MAP_PARAM = 'mp'
-const INCLUDE_BOTS_PARAM = 'bots'
+export const INCLUDE_BOTS_PARAM = 'bots'
 const INCLUDE_COOKIELESS_PARAM = 'cookieless'
 const PROFILE_SORT_PARAM = 'sort'
 // The events list's sort. Not `sort`: every page reads that one as a profile sort and drops it when it has none.
@@ -321,50 +321,65 @@ export const readFilterQueryParams = (search = window.location.search) => {
   }
 }
 
-export const writeFilterQueryParams = (
-  eventFilters: EventFilterEntry[],
-  propFilters: ActiveFilter[],
-  opts?: {
-    insightType?: InsightType
-    granularity?: Granularity
-    timeRange?: TimeRange
-    breakdowns?: string[]
-    userFlowConfig?: UserFlowConfig
-    topK?: TopKState
-    map?: MapState
-    includeCookieless?: boolean
-    profileSort?: ProfileSort
-    eventSort?: EventSort
-  },
+type FilterQueryOptions = {
+  insightType?: InsightType
+  granularity?: Granularity
+  timeRange?: TimeRange
+  breakdowns?: string[]
+  userFlowConfig?: UserFlowConfig
+  topK?: TopKState
+  map?: MapState
+  includeCookieless?: boolean
+  profileSort?: ProfileSort
+  eventSort?: EventSort
+}
+
+// The url's search with a page's state in it, beside the params of others.
+export const filterQuerySearch = (
+  url: URL,
+  {
+    eventFilters,
+    propFilters,
+    ...opts
+  }: FilterQueryOptions & { eventFilters: EventFilterEntry[]; propFilters: ActiveFilter[] },
 ) => {
-  const url = new URL(window.location.href)
+  const next = new URL(url)
 
   const setJSONParam = (key: string, value: unknown[]) => {
-    setOrDelete(url, key, value.length > 0 ? JSON.stringify(value) : undefined)
+    setOrDelete(next, key, value.length > 0 ? JSON.stringify(value) : undefined)
   }
 
   setJSONParam(EVENT_FILTERS_PARAM, eventFilters.map(serializeEntry))
   setJSONParam(PROP_FILTERS_PARAM, propFilters)
-  setJSONParam(BREAKDOWNS_PARAM, opts?.breakdowns ?? [])
+  setJSONParam(BREAKDOWNS_PARAM, opts.breakdowns ?? [])
 
-  setOrDelete(url, INSIGHT_TYPE_PARAM, opts?.insightType !== undefined ? String(opts.insightType) : undefined)
+  setOrDelete(next, INSIGHT_TYPE_PARAM, opts.insightType !== undefined ? String(opts.insightType) : undefined)
   setOrDelete(
-    url,
+    next,
     USER_FLOW_PARAM,
-    opts?.insightType === InsightType.USER_FLOW && opts.userFlowConfig
+    opts.insightType === InsightType.USER_FLOW && opts.userFlowConfig
       ? JSON.stringify(serializeUserFlowConfig(opts.userFlowConfig))
       : undefined,
   )
-  setOrDelete(url, TOP_K_PARAM, opts?.topK ? JSON.stringify(opts.topK) : undefined)
-  setOrDelete(url, MAP_PARAM, opts?.map ? JSON.stringify(opts.map) : undefined)
+  setOrDelete(next, TOP_K_PARAM, opts.topK ? JSON.stringify(opts.topK) : undefined)
+  setOrDelete(next, MAP_PARAM, opts.map ? JSON.stringify(opts.map) : undefined)
   // Opt-in only, same rule as `bots` below: absent and `cookieless=0` both mean excluded.
-  setOrDelete(url, INCLUDE_COOKIELESS_PARAM, opts?.includeCookieless ? '1' : undefined)
-  const profileSort = opts?.profileSort
-  setOrDelete(url, PROFILE_SORT_PARAM, profileSort === undefined ? undefined : profileSortParamValue(profileSort))
-  const eventSort = opts?.eventSort
-  setOrDelete(url, EVENT_SORT_PARAM, eventSort === undefined ? undefined : eventSortParamValue(eventSort))
-  setTimeGranularityParams(url, opts)
+  setOrDelete(next, INCLUDE_COOKIELESS_PARAM, opts.includeCookieless ? '1' : undefined)
+  const { profileSort, eventSort } = opts
+  setOrDelete(next, PROFILE_SORT_PARAM, profileSort === undefined ? undefined : profileSortParamValue(profileSort))
+  setOrDelete(next, EVENT_SORT_PARAM, eventSort === undefined ? undefined : eventSortParamValue(eventSort))
+  setTimeGranularityParams(next, opts)
 
+  return next.search
+}
+
+export const writeFilterQueryParams = (
+  eventFilters: EventFilterEntry[],
+  propFilters: ActiveFilter[],
+  opts?: FilterQueryOptions,
+) => {
+  const url = new URL(window.location.href)
+  url.search = filterQuerySearch(url, { ...opts, eventFilters, propFilters })
   replaceUrlIfChanged(url)
 }
 

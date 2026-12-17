@@ -16,8 +16,10 @@ import {
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { InsightQuerySpecSchema, InsightType, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
 import IdentityAvatar from '@/components/identity-avatar'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { NOTE_CATEGORIES } from '@/lib/note-categories'
 import { rpc, size } from '@/test/annotations-rpc'
 import {
@@ -1772,6 +1774,7 @@ describe('the chart a note is written on', () => {
     renderChart(role, notes, undefined, undefined, { chartQuery: PURCHASES })
   const chip = () => within(drawer()).queryByRole('button', { name: /^On: / })
   const savedOn = (call = 0) => rpc.create.mock.calls[call][0].chartQuery
+  const openChart = { name: 'Open chart' }
 
   it.each<[string, (container: HTMLElement) => unknown]>([
     ['the chart', container => openComposer(container, 1)],
@@ -1846,6 +1849,30 @@ describe('the chart a note is written on', () => {
     await openNotes(/^Launch/)
 
     expect(within(drawer()).getByText('Written on: signup, signup_verified')).toBeTruthy()
+  })
+
+  it('opens around the note, for a viewer as well', async () => {
+    const signups = { chartQuery: trendsOf('signup') }
+    await onPurchases([personNote('Launch', '2026-05-02T09:00:00Z', signups)], OrgRole.VIEWER)
+
+    await openNotes(/^Launch/)
+
+    const { pathname, search } = within(drawer()).getByRole<HTMLAnchorElement>('link', openChart)
+    const { eventFilters, timeRange } = readFilterQueryParams(search)
+    expect(pathname).toBe('/p/p1/insights')
+    expect(eventFilters.map(({ kind }) => kind)).toEqual(['signup'])
+    expect(timeRange).toEqual({ from: new Date('2026-04-29T00:00:00Z'), to: new Date('2026-05-05T23:59:59.999Z') })
+  })
+
+  it('does not open where the insights page could not draw it', async () => {
+    const session = { metric: SessionMetric.BOUNCE_RATE, scope: { kind: 'page_view' } }
+    const bounces = create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, session })
+    await onPurchases([personNote('Launch', '2026-05-02T09:00:00Z', { chartQuery: bounces })])
+
+    await openNotes(/^Launch/)
+
+    expect(within(drawer()).getByText('Written on: page_view')).toBeTruthy()
+    expect(within(drawer()).queryByRole('link', openChart)).toBeNull()
   })
 
   // Not changed by someone who edits the note on another.

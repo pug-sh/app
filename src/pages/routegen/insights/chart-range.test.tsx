@@ -3,10 +3,11 @@ import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { navigate } from 'wouter/use-browser-location'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { AggregationType, Granularity, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { plotBox, plotOf } from '@/test/note-charts'
+import { personNote, plotBox, plotOf, trendsOf } from '@/test/note-charts'
 
 const { query, getFilterSchema, list, createNote } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -188,4 +189,30 @@ it('a note remembers the chart it was written on', async () => {
   const [drawn, next] = query.mock.calls.map(([{ spec }]) => spec)
   expect([drawn.includeBots, next.includeBots]).toEqual([false, true])
   expect(createNote.mock.calls[0][0].chartQuery).toEqual(drawn)
+})
+
+// The page reads its URL only as it mounts.
+it("opens a note's chart in place of its own, and its own again on the way back", async () => {
+  const launch = personNote('Launch', '2026-01-05T09:00:00Z', { chartQuery: trendsOf('purchase') })
+  list.mockResolvedValue(create(ListResponseSchema, { annotations: [launch] }))
+  query.mockReset().mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  const own = window.location.href
+  const asked = () =>
+    query.mock.calls.map(([{ spec, timeRange }]) => [spec.events[0].event.kind, timestampDate(timeRange.from)])
+
+  for (const opened of [1, 2]) {
+    fireEvent.click(await screen.findByRole('button', { name: /^Launch/ }, { timeout: 5000 }))
+    query.mockClear()
+    fireEvent.click(await screen.findByRole('link', { name: 'Open chart' }))
+
+    await waitFor(() => expect(query).toHaveBeenCalled())
+    expect(asked(), `opened ${opened} times`).toEqual([['purchase', jan(2)]])
+  }
+
+  query.mockClear()
+  // What Back does, which happy-dom doesn't.
+  act(() => navigate(own, { replace: true }))
+  await waitFor(() => expect(query).toHaveBeenCalled())
+  expect(asked()).toEqual([['page_view', jan(1)]])
 })

@@ -107,12 +107,10 @@ const parseSpecScopeEntries = (spec?: InsightQuerySpec) => {
   return [createEntry(scope.kind, { filters: (scope.filters ?? []).map(filter => fromProtoFilter(filter)) })]
 }
 
-export const getInsightEditorDefaults = (tile?: DashboardTile): InsightEditorState => {
-  const spec = tile?.content.case === 'insight' ? tile.content.value.spec : undefined
+// What the insight controls show for a saved query.
+export const parseSpec = (spec?: InsightQuerySpec) => {
   const insightType = getInitialInsightType(spec)
   return {
-    displayName: tile?.displayName ?? '',
-    description: tile?.description ?? '',
     insightType,
     eventEntries:
       insightType === InsightType.TOP_K || insightType === InsightType.MAP
@@ -128,6 +126,12 @@ export const getInsightEditorDefaults = (tile?: DashboardTile): InsightEditorSta
     includeBots: spec?.includeBots === true && !specReadsBotOnlyData(spec),
   }
 }
+
+export const getInsightEditorDefaults = (tile?: DashboardTile): InsightEditorState => ({
+  displayName: tile?.displayName ?? '',
+  description: tile?.description ?? '',
+  ...parseSpec(tile?.content.case === 'insight' ? tile.content.value.spec : undefined),
+})
 
 type InsightSpecInput = {
   insightType: InsightType

@@ -43,6 +43,7 @@ import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
+import { useOpenedChart } from '@/lib/insights-link'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
@@ -733,4 +734,9 @@ const Insights = () => {
   )
 }
 
-export default Insights
+const InsightsPage = () => {
+  const openedChart = useOpenedChart()
+  return <Insights key={openedChart} />
+}
+
+export default InsightsPage

@@ -5,6 +5,7 @@ import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, us
 import { toast } from 'sonner'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { DomainFavicon } from '@/components/domain-favicon'
+import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -12,6 +13,7 @@ import { emptyNote, type NoteDraft, type NoteField } from '@/data/annotations.at
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { chartQueryLabel } from '@/lib/chart-query-label'
+import { chartEntry, noteChartHref } from '@/lib/insights-link'
 import { noteLinkHref } from '@/lib/note-link'
 import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
@@ -407,6 +409,7 @@ function NoteView({
   const usual = usualBurst(note)
   const author = noteAuthor(note)
   const site = siteOf(note.uri)
+  const chartHref = noteChartHref(note, timeZone)
   return (
     <>
       <div className="flex flex-col gap-2 pr-8">
@@ -452,7 +455,14 @@ function NoteView({
       {body ? <NoteText text={body} className="space-y-2" /> : null}
       {usual ? <p className="text-muted-foreground">{usual}</p> : null}
       {note.chartQuery ? (
-        <p className="break-words text-muted-foreground">Written on: {chartQueryLabel(note.chartQuery)}</p>
+        <div className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
+          <p className="min-w-0 break-words">Written on: {chartQueryLabel(note.chartQuery)}</p>
+          {chartHref ? (
+            <ProjectLink href={chartHref} state={chartEntry()} className={cn(LINK, 'flex h-6 items-center')}>
+              Open chart
+            </ProjectLink>
+          ) : null}
+        </div>
       ) : null}
       {asks ? (
         <div className="flex flex-wrap items-center gap-2">

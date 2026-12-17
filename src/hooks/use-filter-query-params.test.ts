@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
-import { UserFlowQuery_GroupBy, UserFlowQuery_NodeKind } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  InsightType,
+  UserFlowQuery_GroupBy,
+  UserFlowQuery_NodeKind,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SortDirection } from '@/components/event-filters/sort-options'
 import type { ProfileSort, ProfileSortColumn } from '@/pages/routegen/profiles/_sort'
 import {
+  filterQuerySearch,
   insightsEventFiltersSearch,
   readFilterQueryParams,
   readIncludeBotsParam,
@@ -89,6 +94,17 @@ describe('user-flow config restore', () => {
 
     expect(userFlowConfig.scope.kind).toBe('')
     expect(parseWarning).toContain('user flow')
+  })
+})
+
+describe('filterQuerySearch', () => {
+  it("has a page's state beside the params of others, and leaves the url as it was", () => {
+    const url = new URL('/insights?bots=1&it=2&bd=%5B%22plan%22%5D', window.location.origin)
+
+    const search = filterQuerySearch(url, { eventFilters: [], propFilters: [], insightType: InsightType.TRENDS })
+
+    expect(Object.fromEntries(new URLSearchParams(search))).toEqual({ bots: '1', it: String(InsightType.TRENDS) })
+    expect(url.search).toBe('?bots=1&it=2&bd=%5B%22plan%22%5D')
   })
 })
 
