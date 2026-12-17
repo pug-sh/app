@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, getConfig, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { beforeEach, describe, expect, it, type Mock, onTestFinished, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -18,6 +18,7 @@ import { type GetResponse, GetResponseSchema } from '@/api/genproto/shared/profi
 import { TooltipProvider } from '@/components/ui/tooltip'
 
 const rpc = vi.hoisted(() => ({
+  list: vi.fn(),
   get: vi.fn(),
   getByExternalId: vi.fn(),
   getActivityFeed: vi.fn(),
@@ -26,6 +27,9 @@ const rpc = vi.hoisted(() => ({
   getFilterSchema: vi.fn(),
 }))
 
+const { reportError } = vi.hoisted(() => ({ reportError: vi.fn() }))
+vi.mock('@/analytics/sentry', () => ({ reportError }))
+
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return { profilesRPCAtom: atom(rpc), activityRPCAtom: atom(rpc), insightsRPCAtom: atom(rpc) }
@@ -33,8 +37,13 @@ vi.mock('@/api/rpc', async () => {
 
 const AppRouter = (await import('@/pages/router')).default
 const { activeOrgAtom, activeProjectAtom, commitProjectsAtom } = await import('@/data/workspace.atoms')
-// Loaded up front, so no test waits for a tab's code.
-await Promise.all([import('./index.page'), import('./events/index.page'), import('./sessions/index.page')])
+// Loaded up front, so no test waits for a page's code.
+await Promise.all([
+  import('../index.page'),
+  import('./index.page'),
+  import('./events/index.page'),
+  import('./sessions/index.page'),
+])
 
 const project = create(ProjectSchema, { id: 'p1', displayName: 'Test', orgId: 'o1' })
 
@@ -236,5 +245,56 @@ describe('the overview while the person is looked up', () => {
 
     await stats.give(threeToday)
     expect(await screen.findByRole('img', { name: STRIP })).toBeTruthy()
+  })
+})
+
+describe('a person page after a failure', () => {
+  // Each atom keeps what it got for the whole session, a failure included.
+  it.each([
+    ['a person', 'user_42/events', [rpc.get, rpc.getByExternalId], Code.Unavailable],
+    ["a person's activity", 'user_42', [rpc.getProfileStats], Code.PermissionDenied],
+    ['a cookieless visitor', 'cookieless-1/events', [rpc.getProfileSessions], Code.PermissionDenied],
+    ['a crawler', 'crawler-1/events', [rpc.getProfileStats], Code.PermissionDenied],
+  ])('asks for %s again on Try again', async (_, path, calls, code) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const first = hold(...calls)
+    await visit(path)
+    await first.fail(new ConnectError('down', code))
+    const tryAgain = await screen.findByRole('button', { name: 'Try again' })
+
+    hold(...calls)
+    await act(async () => fireEvent.click(tryAgain))
+
+    expect(calls.flatMap(call => call.mock.calls)).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('asks for the person again on a later visit', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    rpc.list.mockImplementation(async function* () {})
+    const goTo = await visit('user_42/events')
+    await lookup.fail(new ConnectError('down', Code.Unavailable))
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy()
+    await goTo('')
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+
+    hold(rpc.get, rpc.getByExternalId)
+    await goTo('user_42/events')
+
+    expect(placeholder()).toBeTruthy()
+  })
+
+  it("keeps the page when the avatar's code fails to load", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.doMock('../_avatar', () => {
+      throw new TypeError('Failed to fetch dynamically imported module')
+    })
+    onTestFinished(() => vi.doUnmock('../_avatar'))
+    await visit('user_42')
+
+    await lookup.give(ada)
+
+    expect(await screen.findByText('Identified properties')).toBeTruthy()
+    expect(reportError).toHaveBeenCalledOnce()
   })
 })

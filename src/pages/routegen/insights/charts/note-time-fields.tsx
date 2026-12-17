@@ -1,10 +1,9 @@
 import { CalendarDays, Plus, X } from 'lucide-react'
-import { type ComponentProps, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import type { RootProps } from 'react-day-picker'
+import { type RefObject, useId, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Button } from '@/components/ui/button'
-import { Calendar, CalendarDayButton } from '@/components/ui/calendar'
+import { Calendar } from '@/components/ui/calendar'
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -33,20 +32,6 @@ const lengthOf = ({ start, end, ongoing }: Span, timeZone: string) => {
   const now = new Date()
   if (ongoing) return start < now ? `${formatSpan(rangeMs(start, now, timeZone))} so far` : ''
   return end ? formatSpan(rangeMs(start, end, timeZone)) : ''
-}
-
-// The app's Calendar gives its days no ref, so an arrow key moves on to one that never takes the focus. It also makes
-// its root anew each time it is drawn, which takes the day with the focus away.
-const CALENDAR_PARTS = {
-  Root: ({ rootRef, ...props }: RootProps) => <div data-slot="calendar" ref={rootRef} {...props} />,
-  DayButton: (props: ComponentProps<typeof CalendarDayButton>) => {
-    const ref = useRef<HTMLButtonElement>(null)
-    const { focused } = props.modifiers
-    useEffect(() => {
-      if (focused) ref.current?.focus()
-    }, [focused])
-    return <CalendarDayButton {...props} {...{ ref }} />
-  },
 }
 
 // A day of the project's calendar and, when timed, a time on its clock. Without one it gives the day's start.
@@ -129,7 +114,6 @@ export function NoteTimeField({
             // An end before the start is on a day that can't be picked.
             defaultMonth={earliest && earliest > value ? earliest : value}
             disabled={earliest && { before: earliest }}
-            components={CALENDAR_PARTS}
             onSelect={picked => {
               setOpen(false)
               const { year, month, day } = zonedCivil(picked, timeZone)
