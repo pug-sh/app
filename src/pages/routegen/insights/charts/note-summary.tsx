@@ -4,7 +4,7 @@ import { TwemojiText } from '@/components/twemoji-img'
 import { categoryLabel } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
 import { LINK } from './annotation-note'
-import { CategoryBadge, NoteChip } from './note-chip'
+import { NoteChip } from './note-chip'
 import { formatNoteWhen, noteAuthor, noteTitle, siteOf } from './note-text'
 
 // A note in a list: its mark, title, time and author, and in words what its mark's color stands for. In spans, since a
@@ -35,24 +35,19 @@ export function NoteSummary({
   )
 }
 
-// What a note is about, and the site it links to. Nothing for a note with neither.
-export const NoteTags = ({ note: { category, uri } }: { note: Annotation }) => {
+// The site a note links to. Nothing for a note without a link.
+export const NoteSite = ({ uri }: { uri: string }) => {
   const site = siteOf(uri)
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
-      <CategoryBadge category={category} />
-      {site ? (
-        <a
-          href={uri}
-          title={uri}
-          target="_blank"
-          rel="noreferrer"
-          className={cn(LINK, 'flex h-6 min-w-0 items-center gap-1.5')}
-        >
-          <DomainFavicon domain={site} size={14} />
-          <span className="truncate">{site}</span>
-        </a>
-      ) : null}
-    </div>
-  )
+  return site ? (
+    <a
+      href={uri}
+      title={uri}
+      target="_blank"
+      rel="noreferrer"
+      className={cn(LINK, 'flex h-6 min-w-0 items-center gap-1.5 self-start')}
+    >
+      <DomainFavicon domain={site} size={14} />
+      <span className="truncate">{site}</span>
+    </a>
+  ) : null
 }

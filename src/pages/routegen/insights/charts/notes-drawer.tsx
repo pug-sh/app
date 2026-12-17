@@ -19,10 +19,10 @@ import { cn } from '@/lib/utils'
 import { LINK, markUp, NoteText } from './annotation-note'
 import type { ChartAnnotations, Unseen } from './annotations-context'
 import { fmtDay } from './helpers'
-import { NoteChip } from './note-chip'
+import { CategoryBadge, NoteChip } from './note-chip'
 import { NoteForm } from './note-form'
 import { floorToMinute, MINUTE_MS, rangeError, STILL_RUNNING_AFTER_MS } from './note-ranges'
-import { NoteSummary, NoteTags } from './note-summary'
+import { NoteSite, NoteSummary } from './note-summary'
 import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, splitNote, usualBurst } from './note-text'
 import {
   closeNotesAtom,
@@ -325,7 +325,7 @@ function ChangedNote({ note, timeZone }: { note?: Annotation; timeZone: string }
       <FieldError>This note changed since you opened it. Your edit is below: save again to replace it.</FieldError>
       {note ? <NoteSummary note={note} timeZone={timeZone} /> : null}
       {body ? <NoteText text={body} /> : null}
-      {note ? <NoteTags note={note} /> : null}
+      {note ? <NoteSite uri={note.uri} /> : null}
     </div>
   )
 }
@@ -477,7 +477,10 @@ function NoteView({
           </span>
           <SheetDescription>{formatNoteWhen(note, timeZone, now)}</SheetDescription>
         </div>
-        <NoteTags note={note} />
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
+          <CategoryBadge category={note.category} />
+          <NoteSite uri={note.uri} />
+        </div>
       </div>
       {body ? <NoteText text={body} className="space-y-2" /> : null}
       {usual ? <p className="text-muted-foreground">{usual}</p> : null}

@@ -2051,11 +2051,12 @@ describe('a note someone else has changed', () => {
 
     await refused()
     expect(box().value).toBe('Launch, as planned')
-    const { getByText, getByRole } = within(within(drawer()).getByRole('alert').parentElement as HTMLElement)
+    const theirs = within(drawer()).getByRole('alert').parentElement as HTMLElement
+    const { getByText, getByRole } = within(theirs)
     expect(getByText('Launch day')).toBeTruthy()
-    expect(getByText(/^May 2, (2026, )?10:00 UTC/)).toBeTruthy()
+    expect(getByText(/^May 2, (2026, )?10:00 UTC . Ada . Release$/)).toBeTruthy()
+    expect(theirs.textContent?.match(/Release/g)).toHaveLength(1)
     expect(getByText('in every region')).toBeTruthy()
-    expect(getByText('Release')).toBeTruthy()
     expect(getByRole('link', { name: 'x.dev' })).toBeTruthy()
 
     press('Save')
