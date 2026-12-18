@@ -2,12 +2,14 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { create, type DescFile, type DescMessage, getOption } from '@bufbuild/protobuf'
 import { nestedTypes } from '@bufbuild/protobuf/reflect'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type FieldRules, field as fieldRules, message as messageRules } from '@/api/genproto/buf/validate/validate_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { AnnotationsService } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { DashboardsService } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AuthService, SSORequiredSchema } from '@/api/genproto/public/auth/v1/auth_pb'
 import { AggregationType, InsightsService } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -411,6 +413,48 @@ describe('the request check', () => {
     expect(captureException.mock.calls[0][0]).toBe(error)
     expect(captureException.mock.calls[0][1]).toEqual({
       tags: { rpc: 'shared.insights.v1.InsightsService/GetPropertyValues' },
+    })
+  })
+
+  // Only the stored note says whether a range past 400 days ends an ongoing note, so an update's check keeps the
+  // minute and the server judges the rest. A new note has no stored one, and its check keeps both.
+  describe('a range past 400 days', () => {
+    const end = new Date('2026-12-18T12:00:00Z')
+    const start = new Date(end.getTime() - 401 * 24 * 60 * 60 * 1000)
+    const sent = () =>
+      vi.fn(async () => new Response(JSON.stringify({}), { headers: { 'content-type': 'application/json' } }))
+
+    it('is sent when an update ends a note that was ongoing', async () => {
+      const fetch = sent()
+      vi.stubGlobal('fetch', fetch)
+
+      await store.get(transportAtom).unary(AnnotationsService.method.update, undefined, undefined, undefined, {
+        id: '0123456789abcdefghij',
+        text: 'Launch',
+        startTime: timestampFromDate(start),
+        endTime: timestampFromDate(end),
+        ongoing: false,
+        updateMask: { paths: ['text', 'start_time', 'end_time', 'ongoing'] },
+      })
+
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('is refused for a new note', async () => {
+      const fetch = sent()
+      vi.stubGlobal('fetch', fetch)
+
+      const error = await store
+        .get(transportAtom)
+        .unary(AnnotationsService.method.create, undefined, undefined, undefined, {
+          text: 'Launch',
+          startTime: timestampFromDate(start),
+          endTime: timestampFromDate(end),
+        })
+        .catch((e: unknown) => e)
+
+      expect((error as ConnectError).rawMessage).toMatch(/400 days/)
+      expect(fetch).not.toHaveBeenCalled()
     })
   })
 
