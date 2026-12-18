@@ -158,7 +158,7 @@ export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (
   const burst = note.origin === Origin.BURST
   const author = burst ? 'pug' : note.authorDisplayName || 'Former member'
   const time = note.startTime && formatTime(timestampDate(note.startTime))
-  const peak = note.burst?.setupPeakVisitorCount
+  const peak = note.details.case === 'burst' ? note.details.value.setupPeakVisitorCount : undefined
   return (
     <>
       <NoteText text={note.text} />

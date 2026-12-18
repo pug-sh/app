@@ -115,7 +115,7 @@ const burstNote = (text: string, start: string) =>
     origin: Origin.BURST,
     startTime: timestampFromDate(new Date(start)),
     endTime: timestampFromDate(new Date(new Date(start).getTime() + 30 * 60_000)),
-    burst: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n }),
+    details: { case: 'burst', value: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n }) },
   })
 
 const serveNotes = (notes: Annotation[]) =>
