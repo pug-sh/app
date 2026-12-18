@@ -27,6 +27,8 @@ describe('noteTitle', () => {
     '*****',
     '2 * 3 * 4',
     'user_id_ is gone',
+    // A fence that never closes, which the drawer shows as text too.
+    '```example',
   ])('leaves %j as typed', text => expect(noteTitle(text)).toBe(text))
 })
 
@@ -36,6 +38,8 @@ describe('splitNote', () => {
     ['Launch\n\non *every* plan', 'Launch', '\non *every* plan'],
     ['  \n# Launch\n- a\n- b', 'Launch', '- a\n- b'],
     ['- Launch', 'Launch', ''],
+    ['```example', '```example', ''],
+    ['```js\nconst x', '```js', 'const x'],
   ])('splits %j into %j and %j', (text, title, body) => expect(splitNote(text)).toEqual({ title, body }))
 
   it.each(['- a\n- b', '  1. a\n  2. b', '> a\n> b', '```\na\n```'])('keeps %j whole under its title', text =>
