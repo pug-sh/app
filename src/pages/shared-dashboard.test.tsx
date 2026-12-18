@@ -1,5 +1,5 @@
-import { create } from '@bufbuild/protobuf'
-import { timestampDate, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
+import { clone, create } from '@bufbuild/protobuf'
+import { durationMs, timestampDate, timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
@@ -319,4 +319,43 @@ it.each([
   await act(async () => mount())
   expect(await screen.findByText(message)).toBeTruthy()
   expect(query).toHaveBeenCalledTimes(request === 'second' ? 2 : 1)
+})
+
+it('takes any stored answer, and asks again while one is old', async () => {
+  onNov14()
+  query.mockImplementation(async ({ maxAge }: SharedDashboardsServiceQueryRequest) => {
+    const answered = clone(SharedDashboardsServiceQueryResponseSchema, response)
+    const outcome = answered.dashboard?.tiles[0]?.outcome
+    const hoursAgo = maxAge && durationMs(maxAge) === 86_400_000 ? 3 : 0
+    if (outcome?.case === 'result') {
+      outcome.value.computedAt = timestampFromDate(new Date(Date.now() - hoursAgo * 3_600_000))
+    }
+    return answered
+  })
+  await act(async () => mount())
+  const maxAges = () => query.mock.calls.map(([{ maxAge }]) => maxAge && durationMs(maxAge))
+  await waitFor(() => expect(maxAges()).toEqual([86_400_000, 3_600_000]))
+  await waitFor(() => expect(screen.getAllByText('Updated just now').length).toBeGreaterThan(0))
+})
+
+// The server fails a tile inside an answer for the whole dashboard, so that alone can't fall back to the old one.
+it("keeps a tile's old answer up, still marked, when running it again fails", async () => {
+  onNov14()
+  query.mockImplementation(async ({ maxAge }: SharedDashboardsServiceQueryRequest) => {
+    const answered = clone(SharedDashboardsServiceQueryResponseSchema, response)
+    const rendered = answered.dashboard?.tiles[0]
+    if (rendered?.outcome.case !== 'result') return answered
+    if (maxAge && durationMs(maxAge) === 86_400_000) {
+      rendered.outcome.value.computedAt = timestampFromDate(new Date(Date.now() - 3 * 3_600_000))
+    } else {
+      rendered.outcome = { case: 'errorMessage', value: 'query failed' }
+    }
+    return answered
+  })
+  const { container } = await act(async () => mount())
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+  await act(() => new Promise(resolve => setTimeout(resolve, 50)))
+  expect(container.textContent).not.toContain('query failed')
+  const shell = screen.getByText('Meta-attributed Traffic').closest('.group') as HTMLElement
+  expect(within(shell).getByText('Updated 3h ago').closest('.text-caution')).not.toBeNull()
 })

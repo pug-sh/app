@@ -288,6 +288,13 @@ describe('resultFor', () => {
     expect(answered.granularity).toBe(Granularity.HOUR)
     expect(answered.fillRange).toEqual(fills ? range : undefined)
   })
+
+  // A stored answer holds nothing after the request that made it came in, so the hours after it aren't zeros.
+  it('fills a stored answer out only to when it was made', () => {
+    const madeAt = new Date(Date.UTC(2026, 6, 20, 10, 52))
+    const stored = create(QueryResponseSchema, { computedAt: timestampFromDate(madeAt) })
+    expect(resultFor(request(AggregationType.TOTAL), stored).fillRange).toEqual({ from: range.from, to: madeAt })
+  })
 })
 
 // The compare window is its own query, so its bucket count needn't match the one it's drawn over.
