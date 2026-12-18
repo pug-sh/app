@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Category } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { resolvedThemeAtom, themeModeAtom } from '@/data/theme.atoms'

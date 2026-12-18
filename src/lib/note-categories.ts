@@ -1,4 +1,5 @@
-import { type Annotation, Category, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
+import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { GroupName } from '@/theme/tokens'
 import { getGroupColor } from './event-colors'
 import { twemojiStem } from './twemoji'

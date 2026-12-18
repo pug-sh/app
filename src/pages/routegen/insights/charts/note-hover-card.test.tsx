@@ -2,12 +2,8 @@ import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import {
-  type Annotation,
-  AnnotationSchema,
-  Category,
-  Origin,
-} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
+import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { NoteHoverCard } from './note-hover-card'
 

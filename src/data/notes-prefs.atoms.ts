@@ -1,6 +1,7 @@
 import { atom, type Getter } from 'jotai'
 import { atomFamily } from 'jotai-family'
-import { type Annotation, Category, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
+import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { categoryLabel } from '@/lib/note-categories'
 import { storedPrefsAtom } from './stored-prefs'

@@ -6,10 +6,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import type { ReactNode } from 'react'
 import { Toaster, toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import {
   type Annotation,
   AnnotationSchema,
-  Category,
   CreateRequestSchema,
   type ListResponse,
   ListResponseSchema,

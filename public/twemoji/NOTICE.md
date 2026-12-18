@@ -10,5 +10,5 @@ https://github.com/jdecked/twemoji: release v17.0.3, commit `b6b55fef1e8636b540a
 bubble. Twemoji keeps U+FE0F in the file name of every emoji that holds a zero-width joiner but this one, and the copy
 lets the app find every file by one rule.
 
-Don't add, rename or edit a file here by hand. `bun run sync:twemoji` (`scripts/sync-twemoji.ts`) writes them all, and
-`src/lib/twemoji-manifest.txt` with them. Moving to a new release means a new tag and commit in that script.
+Don't add, rename or edit a file here by hand. Leo (https://github.com/pug-sh/leo) writes them all, and
+`src/lib/twemoji-manifest.txt` with them, and names the release above when it moves to a new one.

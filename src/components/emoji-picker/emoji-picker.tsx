@@ -9,7 +9,7 @@ import {
 import { useAtom, useAtomValue } from 'jotai'
 import { SearchIcon } from 'lucide-react'
 import { createContext, type KeyboardEvent, use, useEffect, useRef, useState } from 'react'
-import type { Category } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { TwemojiImg } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
