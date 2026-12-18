@@ -1819,6 +1819,18 @@ describe('when a note is', () => {
       expect(toastSaying(/^Note saved/)).toBeNull()
     })
 
+    // The read holds the earliest notes, and this one among them.
+    it("says when the reader's own settings hide it in a window holding more notes than a read takes", async () => {
+      const store = await compose()
+      const served = rpc.list.getMockImplementation() as (window: unknown) => Promise<ListResponse>
+      rpc.list.mockImplementation(async window =>
+        create(ListResponseSchema, { annotations: (await served(window)).annotations, nextPageToken: 'more' }),
+      )
+      act(() => store.set(activeNotesPrefsAtom, { categories: [Category.INCIDENT] }))
+      press('Save')
+
+      await toasted(HIDDEN, 'success')
+    })
   })
 })
 
@@ -2442,6 +2454,19 @@ describe('a link to a note', () => {
     expect(window.location.search).toBe(`?gr=2&note=${LINKED.id}`)
   })
 
+  it('opens its note when it is among the earliest of a window holding more notes than a read takes', async () => {
+    // Its first page holds the note, and every page after it another.
+    rpc.list.mockImplementation(async ({ pageToken }: { pageToken: string }) =>
+      create(ListResponseSchema, {
+        annotations: [pageToken ? personNote(`Note ${pageToken}`, '2026-05-02T09:00:00Z') : LINKED],
+        nextPageToken: `${pageToken}+`,
+      }),
+    )
+    await renderPage(OrgRole.VIEWER, undefined, charts)
+
+    expect(await screen.findByRole('dialog', { name: 'Launch' })).toBeTruthy()
+    expect(screen.queryByText(GONE)).toBeNull()
+  })
 
   it("doesn't say its note is gone when the reader picks a range without it", async () => {
     rpc.list.mockResolvedValueOnce(create(ListResponseSchema, { nextPageToken: 'more' }))
