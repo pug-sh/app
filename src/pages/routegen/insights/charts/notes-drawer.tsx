@@ -4,6 +4,7 @@ import { ArrowLeft, Plus } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DomainFavicon } from '@/components/domain-favicon'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
@@ -70,7 +71,7 @@ const removal = ({ origin }: Annotation) => (origin === Origin.BURST ? 'Dismiss'
 // What a click on the rail opens, for the charts of one AnnotationsProvider: a note, a stack's notes, or a form to
 // write one. Rendered while closed too, or it would open without its transition.
 export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotations: ChartAnnotations }) {
-  const { owner, notes, range, firstBucket, timeZone, canWrite } = annotations
+  const { owner, notes, range, firstBucket, granularity, timeZone, canWrite } = annotations
   const store = useStore()
   const setOpen = useSetAtom(openNotesAtom)
   const close = useSetAtom(closeNotesAtom)
@@ -127,12 +128,19 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   const saveNew = async (written: NoteDraft) => {
     if (!open) return
     close()
+    // Whether the reader opened another while it saved, even one closed since.
+    let movedOn = false
+    const unsubscribe = store.sub(openNotesAtom, () => {
+      if (store.get(openNotesAtom)) movedOn = true
+    })
     try {
       if (!(await annotations.create(written)) && mounted.current) toast.success(SAVED_ELSEWHERE)
     } catch (err) {
       // It comes back as written, unless another has opened since or its charts are gone.
-      if (mounted.current && !store.get(openNotesAtom)) setOpen({ ...open, error: rpcErrorMessage(err, SAVE_FAILED) })
+      if (mounted.current && !movedOn) setOpen({ ...open, error: rpcErrorMessage(err, SAVE_FAILED) })
       else handBack(err, written, timeZone)
+    } finally {
+      unsubscribe()
     }
   }
 
@@ -203,7 +211,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     return (
       <NoteView
         note={note}
-        range={range}
+        chart={{ ...range, granularity }}
         timeZone={timeZone}
         kept={kept.get(note.id)}
         error={view?.error}
@@ -335,7 +343,7 @@ const useNow = (on: boolean) => {
 
 function NoteView({
   note,
-  range,
+  chart,
   timeZone,
   kept = 0,
   error,
@@ -349,7 +357,7 @@ function NoteView({
 }: {
   note: Annotation
   // What its chart draws, for a link to it.
-  range: { from: Date; to: Date }
+  chart: { from: Date; to: Date; granularity: Granularity | undefined }
   timeZone: string
   // When someone last said here that it still runs, in ms.
   kept?: number
@@ -466,7 +474,7 @@ function NoteView({
             Edit
           </Button>
         ) : null}
-        <Button variant="outline" size="sm" onClick={() => copy(noteLinkHref(window.location.href, note.id, range))}>
+        <Button variant="outline" size="sm" onClick={() => copy(noteLinkHref(window.location.href, note.id, chart))}>
           {copied ? 'Copied' : 'Copy link'}
         </Button>
         {canWrite ? (

@@ -63,9 +63,9 @@ const ADD_CLASS = cn(
   'pointer-events-none data-hovered:pointer-events-auto pointer-coarse:data-last:pointer-events-auto',
 )
 
-// bucket is the one its first note is in, which names its key: an edit to its notes leaves it the same element. The
-// others are a lone range's: whether it is shorter than a bucket, whether it is still going, and the day it started
-// when that was before them all.
+// key names it by its earliest note, so an edit to its notes, or a chip coming before it, leaves it the same element,
+// and is never a bar's, which goes by its note's id. bucket is the one that note is in. The others are a lone range's:
+// whether it is shorter than a bucket, whether it is still going, and the day it started when that was before them all.
 type Chip = RailChip & {
   key: string
   bucket: Date
@@ -74,22 +74,25 @@ type Chip = RailChip & {
   live?: boolean
   started?: string
 }
+// The note a chip starts at, by where each of its notes is at: a range that started before the window is at its start.
+const earliest = ({ notes, first }: RailChip, at: ReadonlyMap<Annotation, Date>) =>
+  notes.find(note => at.get(note)?.getTime() === first.getTime()) ?? notes[0]
 // The card of the chip or bar under the pointer, or of the chip with the keyboard's focus. key is the chip's, or the id
 // of the bar's note.
 type OpenCard = { key: string; close: () => void }
 
-const useChips = (labels: DateLabelFormatters, timeZone: string) => {
+const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormatters) => {
   const { xScale, innerWidth, composedBarDataKeys } = useChartStable()
   const { chips: placed, bucketAt } = usePlacedNotes()
   return useMemo(() => {
     // A bar stands centred on its bucket's start, so at its own time a note from after noon would sit nearer the next
     // day's bar.
     const x = (time: Date) => xScale(composedBarDataKeys ? bucketAt(time) : time)
+    const at = new Map(placed.map(each => [each.note, each.at]))
     const chips: Chip[] = []
     for (const chip of layoutRail(placed, x, innerWidth)) {
       const bucket = bucketAt(chip.first)
-      const nth = chips.filter(other => other.bucket === bucket).length
-      const key = `${bucket.getTime()}.${nth}`
+      const key = `chip ${keyOf(earliest(chip, at))}`
       const [note, ...others] = chip.notes
       if (others.length > 0 || noteShape(note) === 'point') {
         const from = labels.tooltip(bucket)
@@ -111,7 +114,7 @@ const useChips = (labels: DateLabelFormatters, timeZone: string) => {
       })
     }
     return chips
-  }, [labels, timeZone, xScale, innerWidth, composedBarDataKeys, placed, bucketAt])
+  }, [keyOf, labels, timeZone, xScale, innerWidth, composedBarDataKeys, placed, bucketAt])
 }
 
 function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: DateLabelFormatters }) {
@@ -120,7 +123,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   const container = useChartPortalContainer(containerRef)
   const { tooltipData } = useChartHover()
   const { starts, byBucket, whole, room } = usePlacedNotes()
-  const chips = useChips(labels, annotations.timeZone)
+  const chips = useChips(annotations, labels)
   const spans = useRangeSpans()
   const pressed = useRef<Element>(undefined)
 
