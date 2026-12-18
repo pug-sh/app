@@ -1,4 +1,4 @@
-import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
+import { type Atom, atom, useAtomValue, useSetAtom, useStore, type WritableAtom } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
 import { createContext, type ReactNode, useMemo, useState } from 'react'
@@ -43,16 +43,26 @@ const NO_WINDOW: WindowNotes = { notes: NO_NOTES, overflow: false }
 // What a provider reads with no project or no window: nothing, and never loading.
 const NOTHING = atom(undefined)
 
+// Drops a window's entries, if they are still shown's: a failed read may already have, and a chart joining since may
+// have made the window new ones, which it still draws.
+const retire = (w: AnnotationWindow, shown: Atom<unknown>) => {
+  if (![...shownNotesAtom.getParams()].some(p => sameAnnotationWindow(p, w)) || shownNotesAtom(w) !== shown) return
+  annotationsAtom.remove(w)
+  shownNotesAtom.remove(w)
+}
+
 // A window's notes as its charts take them, and null when they fail to load. One per window, as the read is, so the
 // charts over a window share its failure too: one toast, not one a chart.
 const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
   const read = annotationsAtom(w)
-  const shown = atom(
+  const shown: WritableAtom<Promise<WindowNotes | null>, [], void> = atom(
     async get => {
       try {
         return await get(read)
       } catch (err) {
         toastRPCError(err, "Couldn't load the chart's notes.")
+        // The charts drawing it keep the failure; a chart that joins the window later reads it again.
+        retire(w, shown)
         return null
       }
     },
@@ -60,11 +70,8 @@ const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
     () => {},
   )
   // Both go with the last chart that draws them. A live window ends at the minute its page opened, so each visit would
-  // leave one behind for as long as the tab is open, and a failed read would answer the next visit too.
-  shown.onMount = () => () => {
-    annotationsAtom.remove(w)
-    shownNotesAtom.remove(w)
-  }
+  // leave one behind for as long as the tab is open.
+  shown.onMount = () => () => retire(w, shown)
   return shown
 }, sameAnnotationWindow)
 

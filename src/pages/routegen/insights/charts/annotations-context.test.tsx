@@ -277,6 +277,30 @@ describe('AnnotationsProvider', () => {
     expect(list).toHaveBeenCalledTimes(2)
   })
 
+  // A failed read isn't kept for the window: a chart that joins it later, while the first still shows the failure, reads
+  // it again instead of taking the failure for a window with no notes.
+  it('reads the window again for a chart that joins it after a failed read', async () => {
+    const error = vi.spyOn(toast, 'error')
+    list.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(notesPage('Launch'))
+    const store = projectStore()
+    const charts = (...keys: string[]) => (
+      <Provider store={store}>
+        {keys.map(key => (
+          <AnnotationsProvider key={key} range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+            <Notes />
+          </AnnotationsProvider>
+        ))}
+      </Provider>
+    )
+    const { rerender, findAllByText } = render(charts('a'))
+    await waitFor(() => expect(error).toHaveBeenCalledTimes(1))
+
+    rerender(charts('a', 'b'))
+
+    expect(await findAllByText('Launch')).toHaveLength(1)
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
   it('reads the window again, once, when a note is written after a failed read', async () => {
     const error = vi.spyOn(toast, 'error')
     list.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(notesPage('Launch'))
