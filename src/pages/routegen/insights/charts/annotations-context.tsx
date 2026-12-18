@@ -20,9 +20,9 @@ import { floorToZoneBucket } from '@/lib/timezone'
 
 // What a page's time-series charts draw their notes from.
 export interface ChartAnnotations {
-  // None while the window holds more notes than a read takes.
+  // The notes read: past what a read takes, the earliest ones, by start time.
   notes: Annotation[]
-  // Whether the window holds more notes than a read takes. Its charts then draw none and say why.
+  // Whether the window holds more notes than a read takes. Its charts then say the later ones are left out.
   overflow: boolean
   // The end of the window the notes were read over: a note at or after it goes on no bucket.
   windowEnd: Date
@@ -121,7 +121,7 @@ export function AnnotationsProvider({
       !projectId || toMs === undefined
         ? null
         : {
-            notes: overflow ? NO_NOTES : notes,
+            notes,
             overflow,
             windowEnd: new Date(toMs),
             canWrite,

@@ -29,7 +29,7 @@ const MARKER_SIZE = 24
 // The longest note the server takes, in characters.
 const MAX_NOTE_LENGTH = 500
 // What a chart says in place of its notes when its window holds more than a read takes.
-export const OVERFLOW_TEXT = 'Over 1,000 notes: pick a shorter range'
+export const OVERFLOW_TEXT = 'Showing the earliest 1,000 notes: pick a shorter range for later ones'
 
 const stop = (e: SyntheticEvent) => e.stopPropagation()
 

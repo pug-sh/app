@@ -260,9 +260,9 @@ describe('where the markers go', () => {
     expect(first.y).toBeCloseTo(second.y, 5)
   })
 
-  // The first 1,000 alone would leave the rest out without a word, so the chart draws none and says why. A member can
-  // still add one.
-  it('draws no notes over 1,000, and says so', async () => {
+  // Past 1,000 notes the chart draws the earliest 1,000, the ones read, and says the later ones are left out, so a
+  // member can still manage the notes of a dense window.
+  it('draws the earliest 1,000 notes over 1,000, and says so', async () => {
     const page = (day: number, nextPageToken: string) =>
       create(ListResponseSchema, {
         annotations: Array.from({ length: 500 }, (_, i) => personNote(`Note ${day}.${i}`, `2026-05-0${day}T09:00:00Z`)),
@@ -271,10 +271,13 @@ describe('where the markers go', () => {
     rpc.list.mockResolvedValueOnce(page(1, 'p2')).mockResolvedValueOnce(page(2, 'p3'))
     const { container } = await renderChart(OrgRole.MEMBER, [])
 
-    expect(await screen.findByText('Over 1,000 notes: pick a shorter range')).toBeTruthy()
-    expect(screen.queryAllByRole('button', { name: /^\d+ notes?,/ })).toHaveLength(0)
-    hover(container, 2)
-    expect(await marker(/^Add a note, May\s2/)).toBeTruthy()
+    expect(await screen.findByText('Showing the earliest 1,000 notes: pick a shorter range for later ones')).toBeTruthy()
+    expect(await marker(/^500 notes, May\s1/)).toBeTruthy()
+    fireEvent.click(await marker(/^500 notes, May\s2/))
+    await screen.findByText('Note 2.0')
+    expect(within(noteRow('Note 2.0')).getByRole('button', { name: 'Edit note' })).toBeTruthy()
+    hover(container, 3)
+    expect(await marker(/^Add a note, May\s3/)).toBeTruthy()
   })
 
   it('puts them on an area chart too', async () => {
