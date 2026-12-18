@@ -685,7 +685,6 @@ describe('an ongoing note', () => {
     ['in its first minute', '2026-05-03T12:00:00Z', 'A range lasts at least a minute.'],
     // It would end at 12:00, though it has run for longer by now.
     ['at a minute too close to its start', '2026-05-03T11:59:30Z', 'A range lasts at least a minute.'],
-    ['after 400 days', '2025-03-28T11:00:00Z', 'A range can last at most 400 days.'],
   ])('says why it cannot end %s', async (_name, start, reason) => {
     await opened(since(start))
     expect(isOff('End now')).toBe(true)
@@ -696,6 +695,24 @@ describe('an ongoing note', () => {
 
     expect(alert()).toBe(reason)
     expect(rpc.update).not.toHaveBeenCalled()
+  })
+
+  // The server holds a range to 400 days only where a person sets it, and not where an ongoing note ends.
+  it('ends now after 400 days', async () => {
+    // An id as the server gives them, which the request is checked for.
+    await opened(since('2025-03-28T11:00:00Z', { id: 'a'.repeat(20) }))
+    expect([isOff('End now'), button('End now')?.title]).toEqual([false, ''])
+
+    press('End now')
+
+    await waitFor(() => expect(button('End now')).toBeNull())
+    const request = rpc.update.mock.calls[0][0]
+    const { violations = [] } = createValidator().validate(UpdateRequestSchema, create(UpdateRequestSchema, request))
+    expect(violations.map(String)).toEqual([])
+    expect([request.endTime && timestampDate(request.endTime).toISOString(), request.ongoing]).toEqual([
+      '2026-05-03T12:00:00.000Z',
+      false,
+    ])
   })
 
   it('can end once its first minute is over, with the drawer open', async () => {

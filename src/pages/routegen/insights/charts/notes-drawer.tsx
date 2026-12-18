@@ -395,7 +395,8 @@ function NoteView({
   const now = useNow(note.ongoing)
   const start = startOf(note)
   const mayEnd = canWrite && note.ongoing
-  const problem = rangeError(start, floorToMinute(now))
+  // From where it started, an ongoing note ends however long it ran: the server holds no 400 days to that (rangeCapped).
+  const problem = rangeError(start, floorToMinute(now), false)
   // Whether to say why it can't end: a finger and the keyboard don't get the button's title.
   const [explained, setExplained] = useState(false)
   // Whoever wrote or changed it last knew that it runs.
@@ -410,7 +411,7 @@ function NoteView({
       title={problem}
       onClick={() => {
         const at = floorToMinute(new Date())
-        if (rangeError(start, at)) setExplained(true)
+        if (rangeError(start, at, false)) setExplained(true)
         else void run(() => onEnd(at))
       }}
     >
