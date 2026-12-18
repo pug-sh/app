@@ -80,7 +80,7 @@ export const TrafficStatStrip = ({
     [projectId, query],
   )
 
-  const { data, dataKey, error, retry, loading } = useDebouncedQuery(
+  const { data, dataKey, error, retry } = useDebouncedQuery(
     queryKey,
     async signal => {
       try {
@@ -144,7 +144,7 @@ export const TrafficStatStrip = ({
             priorValue={entry?.comparisonTotal}
             priorEmpty={priorEmpty}
             compareTo={compareTo}
-            loading={loading}
+            pending={data === undefined}
             // The hook keeps its last answer when the request changes and marks it loading only in an effect, so a
             // delta waits for this request's own answer. Off draws none.
             settled={compareTo !== 'off' && dataKey === queryKey}

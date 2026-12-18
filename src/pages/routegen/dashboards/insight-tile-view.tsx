@@ -13,6 +13,7 @@ import {
   type QueryResponse,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { fadedSeriesColor, getIndexedColor, getSeriesColor, type SeriesColor } from '@/lib/event-colors'
@@ -79,6 +80,7 @@ export const InsightTileView = ({
   result,
   granularity,
   error,
+  pending = false,
   onRetry,
   compare,
   comparePrior = false,
@@ -101,6 +103,8 @@ export const InsightTileView = ({
   result: QueryResponse['result']
   granularity: Granularity
   error?: string | null
+  // No answer yet to a query that has been sent.
+  pending?: boolean
   onRetry?: () => void
   // Live compare only; the public render has no comparison and passes undefined.
   compare?: KpiCompare
@@ -246,17 +250,29 @@ export const InsightTileView = ({
   if (tile && resolvedViewMode === DashboardTileViewMode.KPI && !isTopK && !isMap) {
     return (
       <div className="h-full min-h-0 overflow-hidden">
-        <KpiTile
-          tile={tile}
-          currentSeries={trendSeries}
-          aggregationFor={aggregationFor}
-          compare={compare}
-          formatValue={formatYAxisValue(tile.visualization?.yAxisFormat)}
-          formatDate={date => formatTooltipDate(date, granularity, timeZone)}
-          metadata={kpiMetadata}
-          lightMetric={lightMetrics}
-          zeroWhenEmpty={result.case === 'trends' && emptyReadsAsZero(spec)}
-        />
+        {error ? (
+          <div className="flex h-full flex-col items-start justify-center gap-2">
+            <p className="line-clamp-2 text-sm font-medium">{error}</p>
+            {onRetry ? (
+              <Button variant="outline" size="xs" onClick={onRetry}>
+                Retry
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <KpiTile
+            tile={tile}
+            currentSeries={trendSeries}
+            aggregationFor={aggregationFor}
+            compare={compare}
+            formatValue={formatYAxisValue(tile.visualization?.yAxisFormat)}
+            formatDate={date => formatTooltipDate(date, granularity, timeZone)}
+            metadata={kpiMetadata}
+            lightMetric={lightMetrics}
+            zeroWhenEmpty={result.case === 'trends' && emptyReadsAsZero(spec)}
+            pending={pending}
+          />
+        )}
       </div>
     )
   }

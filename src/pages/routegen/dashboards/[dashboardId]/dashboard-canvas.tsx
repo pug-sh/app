@@ -6,6 +6,7 @@ import { DashboardDeleteConfirmation, type DashboardDeleteTarget } from '../dele
 import { EditBar } from '../edit-bar'
 import { DashboardGrid } from '../grid'
 import { McpGuideLink } from '../mcp-guide-link'
+import type { StoredAnswers } from '../stored-answers'
 import { InlineTemplatePicker } from '../template-picker'
 import { TileConfigPanel } from '../tile-config-panel'
 import { DashboardEmptyState } from '../tiles'
@@ -24,6 +25,7 @@ export const DashboardCanvas = ({
   globalTimeRange,
   tileGranularityOverride,
   globalFilters,
+  storedAnswers,
   deleteTarget,
   deleting,
   onCancelDelete,
@@ -33,6 +35,7 @@ export const DashboardCanvas = ({
   globalTimeRange: TimeRange | undefined
   tileGranularityOverride: Granularity | undefined
   globalFilters: readonly ActiveFilter[]
+  storedAnswers: StoredAnswers
   deleteTarget: DashboardDeleteTarget | null
   deleting: boolean
   onCancelDelete: () => void
@@ -109,6 +112,7 @@ export const DashboardCanvas = ({
                 globalTimeRange={globalTimeRange}
                 globalGranularity={tileGranularityOverride}
                 globalFilters={globalFilters}
+                storedAnswers={storedAnswers}
                 onLayoutsChange={handleLayoutsChange}
                 onSelectTile={mode === 'edit' ? selectTile : undefined}
                 onPatchTile={mode === 'edit' ? handlePatchTile : undefined}
