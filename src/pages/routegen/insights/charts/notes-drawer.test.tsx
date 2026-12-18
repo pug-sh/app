@@ -1682,6 +1682,49 @@ describe('when a note is', () => {
     expect(rpc.update.mock.calls[0][0].updateMask?.paths).toEqual(expect.arrayContaining(['end_time', 'ongoing']))
   })
 
+  // The server holds a range to 400 days where a person sets it, so one that ran longer can still end, and keeps its
+  // length through later edits. A start can be set that far back.
+  describe('that ran past 400 days', () => {
+    const MIGRATION = personNote('Migration', '2025-03-01T09:00:00Z', { ongoing: true, id })
+    const MIGRATED = rangeNote('Migration', '2025-03-01T09:00:00Z', '2026-05-03T12:00:00Z', { id })
+
+    it('ends until now', async () => {
+      at('2026-05-03T12:00:41Z')
+      await edit(MIGRATION)
+      press('until now')
+
+      press('Save')
+
+      await waitFor(() => expect(rpc.update).toHaveBeenCalledOnce())
+      expect(sent(UpdateRequestSchema)).toEqual({
+        start: '2025-03-01T09:00:00.000Z',
+        end: '2026-05-03T12:00:00.000Z',
+        ongoing: false,
+      })
+    })
+
+    it('takes an edit of its text', async () => {
+      await edit(MIGRATED)
+      expect(alerts()).toEqual([])
+      write('Migration, done')
+
+      press('Save')
+
+      await waitFor(() => expect(rpc.update).toHaveBeenCalledOnce())
+      expect(sent(UpdateRequestSchema).end).toBe('2026-05-03T12:00:00.000Z')
+    })
+
+    it('refuses a moved end', async () => {
+      await edit(MIGRATED)
+      await pickDay('End', /May 2nd/)
+
+      press('Save')
+
+      expect(alerts()).toEqual(['A range can last at most 400 days.'])
+      expect(rpc.update).not.toHaveBeenCalled()
+    })
+  })
+
   it('an edit leaves an ongoing note going', async () => {
     await edit(TRIAL)
     expect(screen.getByText('Still going')).toBeTruthy()

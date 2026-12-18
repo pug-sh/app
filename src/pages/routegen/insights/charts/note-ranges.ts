@@ -83,12 +83,24 @@ export const endPreset = (start: Date, preset: EndPreset, timeZone: string, now:
   return { end: civilToInstant({ ...civil, hour, day: civil.day + days }, timeZone), ongoing: false }
 }
 
-// Why the server would refuse a range.
-export const rangeError = (start: Date, end: Date) => {
+// Whether the server holds a range to its 400 days: a new note's, and an edit's that moves an end, unless an ongoing note
+// ends from where it started. So a note that ran longer can end, and keeps its length through later edits.
+export const rangeCapped = (
+  { start, end }: { start: Date; end?: Date },
+  stored?: { start: Date; end?: Date; ongoing: boolean },
+) => {
+  if (!stored) return true
+  const startKept = start.getTime() === stored.start.getTime()
+  if (startKept && end?.getTime() === stored.end?.getTime()) return false
+  return !(stored.ongoing && startKept)
+}
+
+// Why the server would refuse a range, held to 400 days where rangeCapped says it is.
+export const rangeError = (start: Date, end: Date, capped = true) => {
   const ms = end.getTime() - start.getTime()
   if (ms < 0) return 'The end must be after the start.'
   if (ms < RANGE_MIN_MS) return 'A range lasts at least a minute.'
-  return ms > RANGE_MAX_MS ? 'A range can last at most 400 days.' : undefined
+  return capped && ms > RANGE_MAX_MS ? 'A range can last at most 400 days.' : undefined
 }
 
 // How many lanes ranges that overlap take, before the rest share one more.

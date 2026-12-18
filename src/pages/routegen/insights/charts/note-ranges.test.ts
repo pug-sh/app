@@ -9,6 +9,7 @@ import {
   noteShape,
   noteSpan,
   RANGE_MAX_MS,
+  rangeCapped,
   rangeError,
   rangesInto,
 } from './note-ranges'
@@ -98,6 +99,29 @@ describe('rangeError', () => {
     [RANGE_MAX_MS, undefined],
     [RANGE_MAX_MS + 1, 'A range can last at most 400 days.'],
   ])('says of %d ms %j', (ms, error) => expect(rangeError(new Date(0), new Date(ms))).toBe(error))
+
+  it.each([
+    [RANGE_MAX_MS + 1, undefined],
+    [59_999, 'A range lasts at least a minute.'],
+  ])('says of %d ms %j where the 400 days hold not', (ms, error) =>
+    expect(rangeError(new Date(0), new Date(ms), false)).toBe(error),
+  )
+})
+
+describe('rangeCapped', () => {
+  const start = new Date('2025-03-01T09:00:00Z')
+  const later = new Date('2025-03-02T09:00:00Z')
+  const end = new Date('2026-05-03T12:00:00Z')
+
+  // As the server's trigger has it: a range set new or moved, unless an ongoing note ends from where it started.
+  it.each<[string, { start: Date; end?: Date }, { start: Date; end?: Date; ongoing: boolean } | undefined, boolean]>([
+    ['a new note', { start, end }, undefined, true],
+    ['an edit that keeps both ends', { start, end }, { start, end, ongoing: false }, false],
+    ['an ongoing note that ends', { start, end }, { start, ongoing: true }, false],
+    ['an ongoing note that ends from another start', { start: later, end }, { start, ongoing: true }, true],
+    ['an edit that moves the end', { start, end }, { start, end: later, ongoing: false }, true],
+    ['an edit that moves the start', { start: later, end }, { start, end, ongoing: false }, true],
+  ])('holds %s to 400 days: %j', (_name, span, stored, capped) => expect(rangeCapped(span, stored)).toBe(capped))
 })
 
 describe('assignLanes', () => {

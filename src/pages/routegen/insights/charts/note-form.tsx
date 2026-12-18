@@ -11,7 +11,7 @@ import { SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import type { NoteDraft } from '@/data/annotations.atoms'
 import { hasDefaultEmoji, NOTE_CATEGORIES, noteEmoji } from '@/lib/note-categories'
 import { CategoryToggle } from './note-chip'
-import { rangeError } from './note-ranges'
+import { rangeCapped, rangeError } from './note-ranges'
 import { firstHttpsUrl, formatWhen, linkProblem, toUri } from './note-text'
 import { NoteTimeFields } from './note-time-fields'
 import { ShortcodeTextarea } from './shortcode-suggest'
@@ -24,6 +24,7 @@ export function NoteForm({
   title,
   timeZone,
   draft,
+  stored,
   error,
   onChange,
   onSave,
@@ -32,6 +33,8 @@ export function NoteForm({
   title: string
   timeZone: string
   draft: NoteDraft
+  // The note as the server has it, for an edit: what it lets a range keep.
+  stored?: NoteDraft
   // Why the last save failed.
   error?: string
   onChange: (draft: NoteDraft) => void
@@ -49,7 +52,8 @@ export function NoteForm({
   // Once someone writes the link, emptying it included, the text leaves it alone.
   const [linkWritten, setLinkWritten] = useState(false)
   const problem = checked ? linkProblem(uri) : ''
-  const endsWrong = end !== undefined && rangeError(start, end) !== undefined
+  const capped = rangeCapped(draft, stored)
+  const endsWrong = end !== undefined && rangeError(start, end, capped) !== undefined
   // The drawer only puts the focus in as it opens.
   useEffect(() => {
     const textarea = box.current
@@ -140,6 +144,7 @@ export function NoteForm({
         end={end}
         ongoing={ongoing}
         timeZone={timeZone}
+        capped={capped}
         checked={checked}
         readOnly={busy}
         onChange={change}
