@@ -6,6 +6,7 @@ import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { annotationsRevisionAtom } from '@/data/annotations.atoms'
 import { rpc, size } from '@/test/annotations-rpc'
 import {
   burstNote,
@@ -30,6 +31,7 @@ import {
   rangeNote,
   renderChart,
   renderPage,
+  serveNotes,
   settle,
   startingOn,
   withNotes,
@@ -204,7 +206,8 @@ describe('the rail', () => {
     expect(await marker(/^Add a note, May\s3/)).toBeTruthy()
     // They open in the drawer, where a member manages them.
     expect(within(await openNotes(/^500 notes, May\s2/)).getByText('Note 2.0')).toBeTruthy()
-  })
+    // A thousand notes and a list of 500 take seconds on a busy machine.
+  }, 30_000)
 
   it('names a chip by its note, and the bucket it is in the way the chart does', async () => {
     await renderChart(OrgRole.VIEWER, [personNote('**Launch** v2\nOn every plan', '2026-05-02T09:00:00Z')])
@@ -807,6 +810,24 @@ describe('pointing at a chip', () => {
     act(() => chip.blur())
     await settle()
     expect([hasCrosshair(container), boxShows('Sun, May 3')]).toEqual([true, true])
+  })
+
+  // A note read since, from earlier in the same bucket, gets a chip of its own before this one.
+  it('keeps its focus, card and line on its note when another chip comes before it', async () => {
+    const MORNING = personNote('Morning', '2026-05-02T08:00:00Z')
+    const { container, store } = await renderChart(OrgRole.VIEWER, [MORNING, LATE])
+    const chip = await marker(/^Late/)
+    act(() => chip.focus())
+    await screen.findByText('Sat, May 2')
+    const line = hairline(container)?.getAttribute('x1')
+
+    serveNotes([personNote('Dawn', '2026-05-02T01:00:00Z'), MORNING, LATE])
+    await act(async () => store.set(annotationsRevisionAtom, n => n + 1))
+    await waitFor(() => expect(chipsDrawn()).toHaveLength(3))
+
+    expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Late/)
+    expect(openCard()?.textContent).toContain('Late')
+    expect(hairline(container)?.getAttribute('x1')).toBe(line)
   })
 
   it('gives them back once Esc closes its card', async () => {

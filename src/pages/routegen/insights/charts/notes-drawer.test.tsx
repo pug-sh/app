@@ -17,7 +17,12 @@ import {
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
-import { InsightQuerySpecSchema, InsightType, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  Granularity,
+  InsightQuerySpecSchema,
+  InsightType,
+  SessionMetric,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import IdentityAvatar from '@/components/identity-avatar'
 import { annotationsRevisionAtom } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom, type NotesPrefs } from '@/data/notes-prefs.atoms'
@@ -1086,6 +1091,26 @@ describe('writing a note', () => {
     expect(screen.getByRole('dialog', { name: 'Sale' })).toBeTruthy()
   })
 
+  // The reader has moved on, though the other note's drawer has closed since.
+  it('gives the text back when a save fails after another note was opened and closed', async () => {
+    render(<Toaster />)
+    const { container } = await renderChart(OrgRole.MEMBER, [personNote('Sale', '2026-05-03T09:00:00Z')])
+    const save = hold(rpc.create)
+    await openComposer(container)
+    write('Launch')
+    press('Save')
+    await closed()
+    await openNotes(/^Sale/)
+    escape()
+    await closed()
+
+    await save.refuse()
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const failure = await toasted("Couldn't save the note.")
+    expect(failure.getByText(/^Launch/).textContent).toMatch(/^Launch\nMay 2, /)
+  })
+
   // Reopened there, the composer would save the text to the other project.
   it.each<[string, (page: Awaited<ReturnType<typeof renderPage>>) => Promise<void>]>([
     ['leaving the page', page => page.redraw(<p>Another page</p>)],
@@ -1416,6 +1441,23 @@ describe('writing a note', () => {
     await read.land()
     expect(chipsDrawn()).toEqual([chip])
     expect(screen.getByRole('button', { name: /^Launch/ })).toBe(chip)
+  })
+
+  // The read after its save can land after the one after its delete.
+  it('takes a saved note off the chart once it is deleted, though its save is still being read', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    const read = hold(rpc.list)
+    await openComposer(container, 3)
+    write('Launch')
+    press('Save')
+    await closed()
+    await openNotes(/^Launch/)
+    deleteNote()
+
+    await waitFor(() => expect(chipsDrawn()).toHaveLength(0))
+    await closed()
+    await read.land()
+    expect(chipsDrawn()).toHaveLength(0)
   })
 })
 
@@ -2492,6 +2534,19 @@ describe('a link to a note', () => {
     expect(screen.getByRole('dialog', { name: 'Sale' })).toBeTruthy()
   })
 
+  // Done with another note, the reader still followed the link to this one.
+  it('opens its note once the notes load, though another was opened and closed meanwhile', async () => {
+    const read = hold(rpc.list)
+    await renderPage(OrgRole.VIEWER, [LINKED, personNote('Sale', '2026-05-11T09:00:00Z')], charts)
+    await openNotes(/^Sale/)
+    escape()
+    await closed()
+
+    await read.land()
+
+    expect(screen.getByRole('dialog', { name: 'Launch' })).toBeTruthy()
+  })
+
   it('says nothing when the reader deletes its note', async () => {
     await renderChart(OrgRole.MEMBER, [LINKED])
     await screen.findByRole('dialog', { name: 'Launch' })
@@ -2505,8 +2560,9 @@ describe('a link to a note', () => {
   })
 
   // The Overview's rolling window starts inside a bucket, and its notes are read from the bucket's start. A link with
-  // that start would be over a day long, and its page would draw days instead of hours.
-  it('is copied with the page, and the range its chart was given', async () => {
+  // that start would be over a day long, and its page would draw days instead of hours. With the buckets the chart
+  // drew, the page reads the notes from the same start, though the URL named others.
+  it('is copied with the page, the range its chart was given, and the buckets it drew', async () => {
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
     window.history.replaceState(null, '', '/p/p1/overview?gr=2')
     const range = { from: new Date(Date.UTC(2026, 4, 1, 13, 30)), to: may(1, 4).to }
@@ -2519,7 +2575,7 @@ describe('a link to a note', () => {
     const { pathname, searchParams } = new URL(writeText.mock.calls[0][0])
     expect(pathname).toBe('/p/p1/overview')
     expect(Object.fromEntries(searchParams)).toEqual({
-      gr: '2',
+      gr: String(Granularity.DAY),
       tf: String(range.from.getTime()),
       tt: String(range.to.getTime()),
       note: LINKED.id,

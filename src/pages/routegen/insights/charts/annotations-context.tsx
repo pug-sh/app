@@ -42,6 +42,8 @@ export interface ChartAnnotations {
   notes: Annotation[]
   // The notes the server has yet to answer for. It gives a note its id, so nobody can open one before that.
   pending: Annotation[]
+  // What names a note for as long as it is drawn: its id, or for one saved here the id it had until the server answered.
+  keyOf(note: Annotation): string
   // Whether the window holds more notes than a read takes. Its charts then say the later ones are left out.
   overflow: boolean
   // Whether the window's notes failed to load. The page's notes control says so, for all of its charts.
@@ -54,6 +56,8 @@ export interface ChartAnnotations {
   muted: ReadonlySet<string>
   // The start of their first bucket, which can be before that. The notes are read from here.
   firstBucket: Date
+  // The buckets they draw, which a link to one of the notes names, so the page it opens reads them from the same start.
+  granularity: Granularity | undefined
   // The project's, which its notes' times are told in, or UTC for one the browser doesn't know.
   timeZone: string
   // Whether the person may add, change and remove notes; a viewer may only read them.
@@ -78,6 +82,7 @@ export interface ChartAnnotations {
 export const ChartAnnotationsContext = createContext<ChartAnnotations | null>(null)
 
 const NO_NOTES: Annotation[] = []
+const NO_KEYS: ReadonlyMap<string, string> = new Map()
 const NO_WINDOW: WindowNotes = { notes: NO_NOTES, overflow: false }
 // What a window's charts draw once its notes failed to load, until they do.
 const FAILED: WindowNotes = { ...NO_WINDOW }
@@ -237,6 +242,8 @@ export function AnnotationsProvider({
 
   // A saved note is drawn at once, and from here until the notes are read again.
   const [saved, setSaved] = useState<SavedNote[]>([])
+  // The key each note saved here had, by its id from the server.
+  const [savedAs, setSavedAs] = useState<ReadonlyMap<string, string>>(NO_KEYS)
   const own = useMemo(() => saved.filter(entry => entry.projectId === projectId), [saved, projectId])
   const pending = useMemo(() => own.filter(({ key, note }) => note.id === key).map(({ note }) => note), [own])
   const notes = useMemo(() => {
@@ -266,12 +273,14 @@ export function AnnotationsProvider({
             on: prefs.on,
             notes,
             pending,
+            keyOf: note => savedAs.get(note.id) ?? note.id,
             overflow,
             failed,
             range: { from: new Date(givenMs), to: new Date(toMs) },
             chartQuery,
             muted,
             firstBucket: new Date(fromMs),
+            granularity,
             timeZone,
             canWrite,
             zoom: onZoom,
@@ -283,7 +292,10 @@ export function AnnotationsProvider({
               setSaved(list => [...list, { key, projectId, note: writtenNote(key, draft) }])
               try {
                 const note = await createNote(draft)
-                if (note) setSaved(list => list.map(entry => (entry.key === key ? { ...entry, note } : entry)))
+                if (note) {
+                  setSaved(list => list.map(entry => (entry.key === key ? { ...entry, note } : entry)))
+                  setSavedAs(keys => new Map(keys).set(note.id, key))
+                }
                 const read = await reread(store, settled)
                 return note && whyUnseen(read, note.id, store.get(activeNotesPrefsAtom))
               } finally {
@@ -298,7 +310,11 @@ export function AnnotationsProvider({
               await readAfter(endNote(note, at), store, settled)
             },
             remove: async note => {
-              await readAfter(deleteNote(note), store, settled)
+              const deleted = deleteNote(note).then(() => {
+                // Saved here, it is drawn until a read holds it, and the read after its save may land after this one.
+                setSaved(list => list.filter(entry => entry.note.id !== note.id))
+              })
+              await readAfter(deleted, store, settled)
             },
           },
     [
@@ -307,6 +323,7 @@ export function AnnotationsProvider({
       prefs.on,
       notes,
       pending,
+      savedAs,
       overflow,
       failed,
       fromMs,
@@ -314,6 +331,7 @@ export function AnnotationsProvider({
       toMs,
       chartQuery,
       muted,
+      granularity,
       timeZone,
       canWrite,
       onZoom,
