@@ -63,8 +63,8 @@ export const siteOf = (uri: string) => {
   }
 }
 
-// Names that only a private network resolves.
-const PRIVATE_NAME = /(?:^|\.)(?:localhost|local|internal|lan|home\.arpa)$/i
+// Names that only a private network resolves: those RFC 6762 lists as used privately, its own local, and home.arpa.
+const PRIVATE_NAME = /(?:^|\.)(?:localhost|local|internal|intranet|private|corp|home|lan|home\.arpa)$/i
 
 // Whether a site has a name anyone can look up. The icon service is outside the reader's network, so it is asked about
 // no other: not an address, a name without a dot, or a name only a private network knows.
