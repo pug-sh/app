@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
-import { Category } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { jwtAtom } from '@/auth/jwt.atoms'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { jwtFor } from '@/test/jwt'

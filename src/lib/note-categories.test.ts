@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { Category, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
+import { Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { BUILTINS } from '@/theme/builtin'
 import { compileVariant } from '@/theme/compile'
 import { ACCESS_MODES, type AccessMode, POLARITIES, type Polarity } from '@/theme/tokens'
