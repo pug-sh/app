@@ -163,8 +163,6 @@ describe('AnnotationsProvider', () => {
 
     rerender(charts())
     expect(queryByText('Launch')).toBeNull()
-    // A window goes a task after its last chart, so a remount meanwhile keeps it.
-    await act(() => new Promise(resolve => setTimeout(resolve)))
     rerender(charts('d'))
     expect(await findAllByText('Launch')).toHaveLength(1)
     expect(list).toHaveBeenCalledTimes(2)
