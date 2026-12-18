@@ -85,7 +85,7 @@ export const burstNote = (text: string, start: string) =>
     origin: Origin.BURST,
     startTime: timestampFromDate(new Date(start)),
     endTime: timestampFromDate(new Date(new Date(start).getTime() + 30 * 60_000)),
-    burst: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n }),
+    details: { case: 'burst', value: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n }) },
   })
 
 // Answers as the server does: a read has its own window's notes, and a write shows in the next one.

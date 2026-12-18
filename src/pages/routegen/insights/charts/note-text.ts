@@ -83,7 +83,7 @@ export const formatNoteWhen = (note: Annotation, timeZone: string, now?: Date) =
   note.startTime ? formatWhen(timestampDate(note.startTime), timeZone, now) : ''
 
 // How many visitors pug's burst usually has from its setup.
-export const usualBurst = ({ burst }: Annotation) => {
-  const peak = burst?.setupPeakVisitorCount
+export const usualBurst = ({ details }: Annotation) => {
+  const peak = details.case === 'burst' ? details.value.setupPeakVisitorCount : undefined
   return peak === undefined ? '' : `usually at most ${peak.toLocaleString('en-US')} from this setup in a half hour`
 }
