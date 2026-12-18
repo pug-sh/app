@@ -87,7 +87,11 @@ export const firstHttpsUrl = (text: string): string => {
 // The first line of a note that says anything, without the mark of the list, quote or heading it is in. A fence says
 // nothing, but one that never closes is text, as the drawer shows it.
 const titleLine = (text: string) => {
-  const first = text.replace(FENCES, '$<fence>').split('\n').find(line => line.trim()) ?? ''
+  const first =
+    text
+      .replace(FENCES, '$<fence>')
+      .split('\n')
+      .find(line => line.trim()) ?? ''
   return first.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, '')
 }
 
