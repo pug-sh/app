@@ -53,12 +53,18 @@ export const TileShell = ({
       <div className={`flex min-w-0 shrink-0 items-start gap-2 pr-8 ${isKpi ? 'mb-1' : 'mb-3'}`}>
         {icon ? <TwemojiIcon emoji={icon} size={16} className="mt-0.5" /> : null}
         <div className="min-w-0 flex-1">
-          <h3 className={isKpi ? 'truncate text-sm font-normal text-muted-foreground' : 'truncate text-base'}>
-            {tile.displayName}
-          </h3>
+          <div className="flex items-start gap-2">
+            <h3
+              className={
+                isKpi ? 'min-w-0 truncate text-sm font-normal text-muted-foreground' : 'min-w-0 truncate text-base'
+              }
+            >
+              {tile.displayName}
+            </h3>
+            {flag}
+          </div>
           {tile.description ? <p className="mt-1 text-xs text-muted-foreground">{tile.description}</p> : null}
         </div>
-        {flag}
       </div>
     )
   } else if (flag) {
