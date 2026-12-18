@@ -109,7 +109,7 @@ describe('InsightsContent compare-vs-prior', () => {
     expect(shows(empty.container, CAPTION)).toBe(false)
   })
 
-  // With the caption suppressed, the reported boolean is the only thing naming the line.
+  // With the caption suppressed, what is reported is the only thing naming the line.
   it('hands the caption to a hoisting caller instead of drawing it', () => {
     const onComparisonCaption = vi.fn()
     const { container, unmount } = render(
@@ -122,19 +122,40 @@ describe('InsightsContent compare-vs-prior', () => {
     )
 
     expect(shows(container, CAPTION)).toBe(false)
-    expect(onComparisonCaption).toHaveBeenLastCalledWith(true)
+    expect(onComparisonCaption).toHaveBeenLastCalledWith('line')
 
     unmount()
-    expect(onComparisonCaption).toHaveBeenLastCalledWith(false)
+    expect(onComparisonCaption).toHaveBeenLastCalledWith(undefined)
   })
 
-  // Silence, not a `false`: a view that never draws a line has nothing to report and the caller's
-  // own initial state stands. What must never happen is claiming one.
+  // Silence: a view that never draws a line has nothing to report and the caller's own initial state
+  // stands. What must never happen is claiming one.
   it('says nothing to a hoisting caller when no line is drawn', () => {
     const onComparisonCaption = vi.fn()
     render(<InsightsContent {...base} chartData={LIVE} onComparisonCaption={onComparisonCaption} />)
 
-    expect(onComparisonCaption).not.toHaveBeenCalledWith(true)
+    expect(onComparisonCaption).not.toHaveBeenCalled()
+  })
+
+  // A comparison with no data draws no line, and unexplained that reads as one that didn't work.
+  it('says when the earlier window held no data, inline or to a hoisting caller', () => {
+    const inline = render(<InsightsContent {...base} chartData={LIVE} comparisonEmpty />)
+    expect(shows(inline.container, 'No data in the previous period')).toBe(true)
+    expect(shows(inline.container, CAPTION)).toBe(false)
+
+    const spy = vi.fn()
+    render(<InsightsContent {...base} chartData={LIVE} comparisonEmpty onComparisonCaption={spy} />)
+    expect(spy).toHaveBeenLastCalledWith('empty')
+  })
+
+  it.each([
+    ['bars, which draw no comparison', { chartData: LIVE, viewMode: 'bar-grouped' as const }],
+    ['a window of zeros, which shows the empty state', { chartData: ZERO }],
+    ['a window with no rows', { chartData: [] }],
+  ])('says nothing of an empty earlier window over %s', (_, props) => {
+    const spy = vi.fn()
+    render(<InsightsContent {...base} {...props} comparisonEmpty onComparisonCaption={spy} />)
+    expect(spy).not.toHaveBeenCalled()
   })
 
   // Every gate that hides the inline caption has to reach the hoisted one too, and by rerender:
@@ -144,12 +165,12 @@ describe('InsightsContent compare-vs-prior', () => {
     const { rerender } = render(
       <InsightsContent {...base} chartData={LIVE} comparison={comparison([40, 50, 60])} onComparisonCaption={spy} />,
     )
-    expect(spy).toHaveBeenLastCalledWith(true)
+    expect(spy).toHaveBeenLastCalledWith('line')
 
     rerender(
       <InsightsContent {...base} chartData={ZERO} comparison={comparison([0, 0, 0])} onComparisonCaption={spy} />,
     )
-    expect(spy).toHaveBeenLastCalledWith(false)
+    expect(spy).toHaveBeenLastCalledWith(undefined)
 
     rerender(
       <InsightsContent
@@ -160,13 +181,13 @@ describe('InsightsContent compare-vs-prior', () => {
         onComparisonCaption={spy}
       />,
     )
-    expect(spy).toHaveBeenLastCalledWith(false)
+    expect(spy).toHaveBeenLastCalledWith(undefined)
 
     // No rows means no chart, so the footer must not name a line over the empty state.
     rerender(
       <InsightsContent {...base} chartData={[]} comparison={comparison([40, 50, 60])} onComparisonCaption={spy} />,
     )
-    expect(spy).toHaveBeenLastCalledWith(false)
+    expect(spy).toHaveBeenLastCalledWith(undefined)
 
     // An early return that has nothing to do with the data: the caption goes with the chart it names.
     rerender(
@@ -178,7 +199,7 @@ describe('InsightsContent compare-vs-prior', () => {
         onComparisonCaption={spy}
       />,
     )
-    expect(spy).toHaveBeenLastCalledWith(false)
+    expect(spy).toHaveBeenLastCalledWith(undefined)
   })
 
   // Bars and the table never receive the comparison, so they must neither advertise one nor let it
