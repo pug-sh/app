@@ -9,11 +9,13 @@ import { OptionChip } from '@/components/option-chip'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { granularityDisabledReason } from '@/lib/granularity'
+import { NotesControl } from '../../insights/charts/notes-control'
 import { BoardAnswerTime } from '../answer-age'
 import { UNTITLED_DASHBOARD_NAME } from '../constants'
 import type { DashboardMetaPatch } from '../draft-state'
 import { InlineEditableText } from '../editor-shared'
 import { AiSetupLink } from '../mcp-guide-link'
+import { tileDrawsNotes } from '../tile-settings'
 import {
   DASHBOARD_DEFAULT_GRANULARITIES,
   DASHBOARD_DEFAULT_RANGE_OPTIONS,
@@ -60,7 +62,7 @@ export const DashboardHeader = ({
   onTogglePublic: (next: boolean) => void
 }) => (
   <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-    <div className="min-w-0 flex-1 space-y-3">
+    <div className="min-w-0 flex-1 space-y-3 break-words">
       {editing ? (
         <InlineEditableText
           value={meta?.displayName ?? ''}
@@ -84,7 +86,8 @@ export const DashboardHeader = ({
         <p className="min-h-8 max-w-3xl text-sm text-muted-foreground">{dashboard.description}</p>
       ) : null}
     </div>
-    <div className="shrink-0">
+    {/* Beside the name, the controls wrap where they would leave it less than 14rem. */}
+    <div className="shrink-0 md:max-w-[calc(100%-15rem)]">
       <div className="flex flex-wrap items-center justify-end gap-2">
         {editing ? (
           // In edit mode these controls set the dashboard's saved defaults (the range and
@@ -127,6 +130,7 @@ export const DashboardHeader = ({
               onChange={onGranularityChange}
               isOptionDisabled={v => granularityDisabledReason(v, globalTimeRange)}
             />
+            {dashboard.tiles.some(tileDrawsNotes) ? <NotesControl /> : null}
             <div className="flex items-center gap-2">
               <Button
                 variant="ghost"

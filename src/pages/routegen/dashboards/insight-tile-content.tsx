@@ -272,7 +272,12 @@ export const DashboardInsightContent = ({
   // buckets on screen. An Overview tile with no range picked keeps a window of its own, so no one window would match
   // every tile on the page. Tiles over one window share the read.
   return (
-    <AnnotationsProvider range={data?.range ?? effectiveTimeRange} granularity={drawnGranularity} onZoom={zoomPage}>
+    <AnnotationsProvider
+      range={data?.range ?? effectiveTimeRange}
+      granularity={drawnGranularity}
+      chartQuery={data?.spec}
+      onZoom={zoomPage}
+    >
       <InsightTileView
         tile={tile}
         viewMode={viewMode}

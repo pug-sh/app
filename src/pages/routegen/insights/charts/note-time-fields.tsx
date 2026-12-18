@@ -12,6 +12,7 @@ import type { NoteDraft } from '@/data/annotations.atoms'
 import { civilToInstant, floorToZoneBucket, nextZoneBucket, type ZonedCivil, zonedCivil } from '@/lib/timezone'
 import { fmtDay } from './helpers'
 import { type EndPreset, endPreset, formatSpan, rangeError, rangeMs, startsDay } from './note-ranges'
+import { formatWhen } from './note-text'
 
 const PRESETS: { preset: EndPreset; name: string }[] = [
   { preset: 'hour', name: '1 hour' },
@@ -291,7 +292,13 @@ export function NoteTimeFields({
               <FieldError id={problemId}>{told}</FieldError>
             ) : (
               <p role="status" className="min-h-5 text-muted-foreground">
-                {problem ? '' : lengthOf({ start, end, ongoing }, timeZone)}
+                {problem ? null : (
+                  <>
+                    <span aria-hidden>{lengthOf({ start, end, ongoing }, timeZone)}</span>
+                    {/* With both ends: nothing else tells a screen reader that a date above has changed. */}
+                    <span className="sr-only">{formatWhen({ start, end, ongoing }, timeZone)}</span>
+                  </>
+                )}
               </p>
             )}
           </div>

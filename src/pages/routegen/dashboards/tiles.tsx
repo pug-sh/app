@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { fmtDateRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { renderMarkdownHTML } from '@/lib/markdown'
+import { NotesMenuItem } from '../insights/charts/notes-control'
 import { accentStripClass } from './accent-palette'
 import { TileAnswerAge } from './answer-age'
 import { applyDashboardFilters, dashboardFilterOverlap } from './dashboard-filters'
@@ -19,6 +20,7 @@ import { DashboardInsightContent } from './insight-tile-content'
 import { getProtoRange } from './query'
 import type { AnswerAge, StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
+import { tileDrawsNotes } from './tile-settings'
 
 const NO_FILTERS: readonly ActiveFilter[] = []
 
@@ -169,7 +171,7 @@ const DashboardInsightTile = ({
   )
 }
 
-// Build the "May 13 – Jun 12" time-range label shown in the shared card's corner,
+// Build the time-range label ("May 13" to "Jun 12") shown in the shared card's corner,
 // mirroring how the insight content resolves its effective range: the global
 // override wins, else the tile's embedded spec, else defaults. Marked Filtered
 // while dashboard filters apply.
@@ -250,18 +252,21 @@ export const DashboardTileBody = ({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                className="absolute top-4 right-4 z-20 opacity-0 transition-opacity group-hover:opacity-100 data-[popup-open]:opacity-100"
+                aria-label="Tile menu"
+                className="absolute top-4 right-4 z-20 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100"
                 onMouseDown={event => event.stopPropagation()}
               />
             }
           >
             <MoreHorizontal className="size-3.5" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-32">
+          {/* The tile is around the menu for React, and a press that reached it would select it. */}
+          <DropdownMenuContent align="end" className="w-32" onMouseDown={event => event.stopPropagation()}>
             <DropdownMenuItem onClick={() => onDuplicate(tile)}>
               <Copy className="size-4" />
               Duplicate
             </DropdownMenuItem>
+            {tileDrawsNotes(tile) ? <NotesMenuItem /> : null}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}

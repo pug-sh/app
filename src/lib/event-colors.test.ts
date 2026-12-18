@@ -3,7 +3,13 @@ import series from '@/theme/__fixtures__/series.json'
 import { BUILTINS } from '@/theme/builtin'
 import { compileDataPalette } from '@/theme/data-palette'
 import { PUG_CANVAS } from '@/theme/fit'
-import { fadedSeriesColor, getIndexedColor, getSeriesColor, setSeriesPalette } from './event-colors'
+import {
+  fadedSeriesColor,
+  getIndexedColor,
+  getSeriesColor,
+  OTHERS_SERIES_COLOR,
+  setSeriesPalette,
+} from './event-colors'
 
 // Golden: every colour the series palette hands out matches what the pre-refactor code produced,
 // byte for byte, in both modes.
@@ -42,4 +48,8 @@ it('fades a reference series with alpha', () => {
     fill: '#2563eb1a',
     dot: '#2563eb99',
   })
+})
+
+it('leaves a color that is not plain hex as it is', () => {
+  expect(fadedSeriesColor(OTHERS_SERIES_COLOR)).toEqual(OTHERS_SERIES_COLOR)
 })

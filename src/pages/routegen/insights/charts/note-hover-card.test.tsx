@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { NoteHoverCard } from './note-hover-card'
@@ -54,6 +55,20 @@ describe('NoteHoverCard', () => {
     const card = await openCard([note('Likely automated traffic', 1, { origin: Origin.BURST, authorDisplayName: '' })])
 
     expect(card.textContent).toMatch(/UTC . pug$/)
+  })
+
+  it("says in words what its ring's color stands for, when it has a category", async () => {
+    const card = await openCard([
+      note('Launch', 1, { category: Category.RELEASE }),
+      note('Sale', 2),
+      // From a server with more of them than this app knows.
+      note('Audit', 3, { category: 99 }),
+    ])
+
+    const [launch, sale, audit] = within(card).getAllByText(/UTC/)
+    expect(launch.textContent).toMatch(/UTC . Ada . Release$/)
+    expect(sale.textContent).toMatch(/UTC . Ada$/)
+    expect(audit.textContent).toMatch(/UTC . Ada$/)
   })
 
   it('shows the top three of a stack, and counts the rest', async () => {

@@ -73,6 +73,12 @@ describe('layoutRail', () => {
     expect(chip.notes.map(n => n.id)).toEqual(['p1', 'p2', 'b'])
   })
 
+  it("stacks the chart's own notes before another chart's", () => {
+    const notes = [at(0, Origin.BURST, 'own'), at(0.5, Origin.PERSON, 'other')]
+    const [chip] = layoutRail(notes, x, 800, new Set(['other']))
+    expect(chip.notes.map(n => n.id)).toEqual(['own', 'other'])
+  })
+
   it('clamps to the plot', () => {
     expect(layoutRail([at(47.99)], x, 300)[0].x).toBe(300)
   })
@@ -110,6 +116,6 @@ describe('stackOrder', () => {
         startTime: timestampFromMs(T0),
         createTime: timestampFromMs(T0 + h * HOUR_MS),
       })
-    expect([written('old', 1), written('new', 2)].sort(stackOrder).map(n => n.id)).toEqual(['new', 'old'])
+    expect([written('old', 1), written('new', 2)].sort(stackOrder(new Set())).map(n => n.id)).toEqual(['new', 'old'])
   })
 })

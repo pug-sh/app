@@ -1,8 +1,22 @@
 import { create } from '@bufbuild/protobuf'
+import { createValidator } from '@bufbuild/protovalidate'
 import { createStore } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { annotationsAtom, createAnnotationAtom, emptyNote } from './annotations.atoms'
+import {
+  AnnotationSchema,
+  DeleteRequestSchema,
+  ListResponseSchema,
+  UpdateRequestSchema,
+} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { refusedBecause } from '@/test/rpc-errors'
+import {
+  annotationsAtom,
+  createAnnotationAtom,
+  deleteAnnotationAtom,
+  emptyNote,
+  endAnnotationAtom,
+  updateAnnotationAtom,
+} from './annotations.atoms'
 
 const { list, createNote, update, del } = vi.hoisted(() => ({
   list: vi.fn(),
@@ -85,5 +99,68 @@ describe('annotationsAtom', () => {
     expect(createNote.mock.calls[0][1]).toEqual({ headers: { 'x-project-id': 'p1' } })
     await store.get(annotationsAtom(week))
     expect(list).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('a write to a note', () => {
+  const start = new Date(week.fromMs)
+  const read = (etag = '') => create(AnnotationSchema, { id: '0123456789abcdefghij', etag })
+  type Write = [
+    string,
+    typeof update,
+    (store: ReturnType<typeof createStore>, note: ReturnType<typeof read>) => unknown,
+  ]
+  const WRITES: Write[] = [
+    [
+      'an edit',
+      update,
+      (store, note) => store.set(updateAnnotationAtom, note, { ...emptyNote(start), text: 'Launch' }, ['text']),
+    ],
+    ['an end', update, (store, note) => store.set(endAnnotationAtom, note, new Date(week.toMs))],
+    ['a deletion', del, (store, note) => store.set(deleteAnnotationAtom, note)],
+  ]
+
+  it.each(WRITES)('%s sends the etag it was read with', async (_name, rpc, write) => {
+    await write(createStore(), read('7'))
+
+    expect(rpc.mock.calls[0][0]).toMatchObject({ id: '0123456789abcdefghij', etag: '7' })
+  })
+
+  // An older server gives none, and an empty one is no etag, which the request's own rules refuse.
+  it.each(WRITES)('%s sends none when it was read without', async (_name, rpc, write) => {
+    await write(createStore(), read())
+
+    const [request] = rpc.mock.calls[0]
+    const refusals = (schema: typeof UpdateRequestSchema | typeof DeleteRequestSchema) =>
+      createValidator().validate(schema, create(schema, request)).violations?.map(String)
+    expect(request.etag).toBeUndefined()
+    expect(refusals(rpc === del ? DeleteRequestSchema : UpdateRequestSchema)).toBeUndefined()
+  })
+
+  const readsAfter = async (refusal: Error) => {
+    list.mockResolvedValue(page(['a']))
+    update.mockRejectedValue(refusal)
+    const store = createStore()
+    await store.get(annotationsAtom(week))
+
+    await expect(store.set(endAnnotationAtom, read('7'), start)).rejects.toBe(refusal)
+
+    await store.get(annotationsAtom(week))
+    return list.mock.calls.length - 1
+  }
+
+  it.each([
+    ['changed', 'ANNOTATION_CHANGED'],
+    ['deleted', 'ANNOTATION_NOT_FOUND'],
+  ])('reads the notes again when someone else has %s it', async (_name, reason) => {
+    expect(await readsAfter(refusedBecause(reason))).toBe(1)
+  })
+
+  it.each([
+    ['is refused for what it says', refusedBecause('ANNOTATION_RANGE_INVALID')],
+    // The read would fail as well, and take the notes off the charts.
+    ["doesn't get through", new Error('unavailable')],
+  ])('reads nothing again when it %s', async (_name, refusal) => {
+    expect(await readsAfter(refusal)).toBe(0)
   })
 })

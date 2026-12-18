@@ -3,15 +3,17 @@ import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { navigate } from 'wouter/use-browser-location'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { AggregationType, Granularity, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { plotBox, plotOf } from '@/test/note-charts'
+import { personNote, plotBox, plotOf, trendsOf } from '@/test/note-charts'
 
-const { query, getFilterSchema, list } = vi.hoisted(() => ({
+const { query, getFilterSchema, list, createNote } = vi.hoisted(() => ({
   query: vi.fn(),
   getFilterSchema: vi.fn(),
   list: vi.fn(),
+  createNote: vi.fn(),
 }))
 
 vi.mock('@/components/charts/chart-parent-size', () => ({
@@ -21,14 +23,16 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ query, getFilterSchema }), annotationsRPCAtom: atom({ list }) }
+  return { insightsRPCAtom: atom({ query, getFilterSchema }), annotationsRPCAtom: atom({ list, create: createNote }) }
 })
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
   const { atom } = await import('jotai')
+  const { OrgRole } = await import('@/api/genproto/dashboard/orgs/v1/orgs_pb')
   return {
     ...actual,
+    activeOrgAtom: atom({ id: 'o1', role: OrgRole.MEMBER }),
     activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
     projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
     activeProjectTimezoneAtom: atom('UTC'),
@@ -80,6 +84,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 // The page keeps a result up while the next query runs. Drawn on the next query's range or granularity, it would
@@ -140,6 +145,61 @@ it('reads the notes of the window it charts', async () => {
   expect([timestampDate(startTime), timestampDate(endTime)]).toEqual([jan(2), jan(9)])
 })
 
+it('has a control for notes while it draws the charts that have them', async () => {
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  const hasControl = () => screen.queryByText('notes') !== null
+  const pick = (chip: string, option: string) => {
+    fireEvent.click(screen.getByText(chip))
+    fireEvent.click(screen.getByRole('button', { name: option }))
+    return hasControl()
+  }
+  expect(hasControl()).toBe(true)
+
+  const views = ['Area', 'Pie', 'Bar (grouped)', 'Table', 'Bar (stacked)', 'Line']
+  expect(views.map(view => pick('view', view))).toEqual([true, false, true, false, true, true])
+  expect(['Retention', 'Funnel'].map(type => pick('insight', type))).toEqual([false, false])
+})
+
+it('prints the notes of its chart under it', async () => {
+  list.mockResolvedValue(create(ListResponseSchema, { annotations: [personNote('Launch', '2026-01-05T09:00:00Z')] }))
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  const heading = await screen.findByRole('heading', { name: 'Notes' }, { timeout: 5000 })
+  expect(heading.parentElement?.textContent).toContain('Launch')
+})
+
+// Not the "+" of its rail, what a screen reader is told of a save, nor the list for paper.
+it('shares its chart with the chips of its notes and nothing else of them', async () => {
+  const annotations = [personNote('Launch', '2026-01-05T09:00:00Z')]
+  list.mockResolvedValue(create(ListResponseSchema, { annotations }))
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  const { container } = open({ kind: 'page_view' })
+  await screen.findByRole('button', { name: /^Launch/ }, { timeout: 5000 })
+  expect(screen.getByRole('button', { name: /^Add a note, / })).toBeTruthy()
+
+  // happy-dom lays nothing out, and draws no image.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 400))
+  const pictures: string[] = []
+  class Picture {
+    set src(url: string) {
+      pictures.push(decodeURIComponent(url))
+    }
+  }
+  vi.stubGlobal('Image', Picture)
+  fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+
+  await waitFor(() => expect(pictures.some(picture => picture.includes('<foreignObject'))).toBe(true))
+  const page = new DOMParser().parseFromString(
+    pictures.find(each => each.includes('<foreignObject')) ?? '',
+    'text/html',
+  )
+  expect(page.querySelectorAll('[data-chart-notes] button')).toHaveLength(1)
+  expect(page.querySelector('[data-note-chip] img')).not.toBeNull()
+  expect(page.querySelector('[aria-live], ol')).toBeNull()
+  expect(container.querySelectorAll('[aria-live], ol')).toHaveLength(2)
+})
+
 it('zooms in to the days dragged across its chart', async () => {
   query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
   const { container } = open({ kind: 'page_view' })
@@ -165,6 +225,52 @@ it('zooms in to the days dragged across its chart', async () => {
   expect(granularity).toBe(Granularity.DAY)
   const params = new URLSearchParams(window.location.search)
   expect([params.get('tf'), params.get('tt')]).toEqual([`${jan(1).getTime()}`, `${to.getTime()}`])
+})
+
+// The chart stays up while the page's next query runs, and a note is about what its writer sees.
+it('a note remembers the chart it was written on', async () => {
+  createNote.mockResolvedValue({})
+  query.mockReset().mockReturnValue(new Promise(() => {}))
+  query.mockResolvedValueOnce(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  const add = await screen.findByRole('button', { name: /^Add a note, / }, { timeout: 5000 })
+  fireEvent.click(screen.getByRole('button', { name: /bots/i }))
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+
+  fireEvent.click(add)
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Note' }), { target: { value: 'Launch' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(createNote).toHaveBeenCalledOnce())
+  const [drawn, next] = query.mock.calls.map(([{ spec }]) => spec)
+  expect([drawn.includeBots, next.includeBots]).toEqual([false, true])
+  expect(createNote.mock.calls[0][0].chartQuery).toEqual(drawn)
+})
+
+// The page reads its URL only as it mounts.
+it("opens a note's chart in place of its own, and its own again on the way back", async () => {
+  const launch = personNote('Launch', '2026-01-05T09:00:00Z', { chartQuery: trendsOf('purchase') })
+  list.mockResolvedValue(create(ListResponseSchema, { annotations: [launch] }))
+  query.mockReset().mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  const own = window.location.href
+  const asked = () =>
+    query.mock.calls.map(([{ spec, timeRange }]) => [spec.events[0].event.kind, timestampDate(timeRange.from)])
+
+  for (const opened of [1, 2]) {
+    fireEvent.click(await screen.findByRole('button', { name: /^Launch/ }, { timeout: 5000 }))
+    query.mockClear()
+    fireEvent.click(await screen.findByRole('link', { name: 'Open chart' }))
+
+    await waitFor(() => expect(query).toHaveBeenCalled())
+    expect(asked(), `opened ${opened} times`).toEqual([['purchase', jan(2)]])
+  }
+
+  query.mockClear()
+  // What Back does, which happy-dom doesn't.
+  act(() => navigate(own, { replace: true }))
+  await waitFor(() => expect(query).toHaveBeenCalled())
+  expect(asked()).toEqual([['page_view', jan(1)]])
 })
 
 const listed = () => list.mock.calls.map(([req]) => [timestampDate(req.startTime), timestampDate(req.endTime)])

@@ -1,10 +1,12 @@
-import { timestampFromDate, timestampFromMs } from '@bufbuild/protobuf/wkt'
-import { atom } from 'jotai'
+import { timestampFromDate, timestampFromMs, timestampMs } from '@bufbuild/protobuf/wkt'
+import { atom, type Setter } from 'jotai'
 import { atomFamily } from 'jotai-family'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
-import { type Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { annotationsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
+import { errorReason } from '@/lib/rpc-error'
 
 // A project's notes over [fromMs, toMs), the window one chart draws.
 export interface AnnotationWindow {
@@ -59,8 +61,37 @@ export const annotationsAtom = atomFamily(
   sameAnnotationWindow,
 )
 
+// How many of the charts on screen are without their notes because those failed to load. Each counts itself.
+export const chartsWithoutNotesAtom = atom(0)
+
+export const notesLoadFailedAtom = atom(get => get(chartsWithoutNotesAtom) > 0)
+
+// The notes that each of the charts on screen draws. Each adds its own.
+export const drawnNotesAtom = atom<Annotation[][]>([])
+
+// All of those once, in the order the server lists them. The page prints this list under its charts, and each note's
+// number in it on its chips.
+export const printedNotesAtom = atom(get => {
+  const notes = new Map(
+    get(drawnNotesAtom)
+      .flat()
+      .map(note => [note.id, note]),
+  )
+  const startMs = ({ startTime }: Annotation) => (startTime ? timestampMs(startTime) : 0)
+  return [...notes.values()].sort((a, b) => startMs(a) - startMs(b) || (a.id < b.id ? -1 : 1))
+})
+
+export const noteNumbersAtom = atom(get => new Map(get(printedNotesAtom).map(({ id }, i) => [id, i + 1])))
+
+// Reads every window's notes again, and ends once each has answered or failed.
+export const rereadNotesAtom = atom(null, async (get, set) => {
+  set(annotationsRevisionAtom, n => n + 1)
+  await Promise.allSettled([...annotationsAtom.getParams()].map(window => get(annotationsAtom(window))))
+})
+
 // What a person writes of a note. Without an emoji it draws its category's, and without a uri it has no link. Without
-// an end it is at its start alone, unless it is ongoing.
+// an end it is at its start alone, unless it is ongoing. chartQuery is the chart it is written on, which a new note
+// alone has here: an edit leaves a note the one it was written on.
 export interface NoteDraft {
   text: string
   start: Date
@@ -69,6 +100,7 @@ export interface NoteDraft {
   emoji: string
   category: Category
   uri: string
+  chartQuery?: InsightQuerySpec
 }
 
 export const emptyNote = (start: Date): NoteDraft => ({
@@ -90,35 +122,51 @@ export const draftFields = ({ start, end, ...written }: NoteDraft) => ({
   endTime: end && timestampFromDate(end),
 })
 
+// The reasons for refusing a write that say the note is no longer as it was read.
+const OUTDATED = ['ANNOTATION_CHANGED', 'ANNOTATION_NOT_FOUND']
+
+// Has every window read its notes again once a write is done, or refused for what they don't have yet.
+const rereadAfter = async <T>(set: Setter, write: Promise<T>) => {
+  const reread = () => set(annotationsRevisionAtom, n => n + 1)
+  try {
+    const answer = await write
+    reread()
+    return answer
+  } catch (err) {
+    if (OUTDATED.includes(errorReason(err) ?? '')) reread()
+    throw err
+  }
+}
+
 // Answers with the note as the server has it.
 export const createAnnotationAtom = atom(null, async (get, set, draft: NoteDraft) => {
-  const { annotation } = await get(annotationsRPCAtom).create(draftFields(draft), { headers: get(projectHeaderAtom) })
-  set(annotationsRevisionAtom, n => n + 1)
-  return annotation
+  const creation = get(annotationsRPCAtom).create(draftFields(draft), { headers: get(projectHeaderAtom) })
+  return (await rereadAfter(set, creation)).annotation
 })
+
+// A note as it was read. The server refuses a write to it once someone else has changed it, unless the etag is empty:
+// then the last write wins.
+export type ReadNote = Pick<Annotation, 'id' | 'etag'>
+
+// The server takes a request without an etag, and refuses one whose etag is empty.
+const asRead = ({ id, etag }: ReadNote) => ({ id, etag: etag || undefined })
 
 // Replaces only the fields it names.
 export const updateAnnotationAtom = atom(
   null,
-  async (get, set, { id }: Annotation, draft: NoteDraft, fields: NoteField[]) => {
-    await get(annotationsRPCAtom).update(
-      { id, ...draftFields(draft), updateMask: { paths: fields } },
-      { headers: get(projectHeaderAtom) },
-    )
-    set(annotationsRevisionAtom, n => n + 1)
+  async (get, set, note: ReadNote, draft: NoteDraft, fields: NoteField[]) => {
+    const request = { ...asRead(note), ...draftFields(draft), updateMask: { paths: fields } }
+    await rereadAfter(set, get(annotationsRPCAtom).update(request, { headers: get(projectHeaderAtom) }))
   },
 )
 
 // Ends an ongoing note.
-export const endAnnotationAtom = atom(null, async (get, set, { id }: Annotation, at: Date) => {
-  await get(annotationsRPCAtom).update(
-    { id, endTime: timestampFromDate(at), ongoing: false, updateMask: { paths: ['end_time', 'ongoing'] } },
-    { headers: get(projectHeaderAtom) },
-  )
-  set(annotationsRevisionAtom, n => n + 1)
+export const endAnnotationAtom = atom(null, async (get, set, note: ReadNote, at: Date) => {
+  const end = { endTime: timestampFromDate(at), ongoing: false, updateMask: { paths: ['end_time', 'ongoing'] } }
+  const request = { ...asRead(note), ...end }
+  await rereadAfter(set, get(annotationsRPCAtom).update(request, { headers: get(projectHeaderAtom) }))
 })
 
-export const deleteAnnotationAtom = atom(null, async (get, set, { id }: Annotation) => {
-  await get(annotationsRPCAtom).delete({ id }, { headers: get(projectHeaderAtom) })
-  set(annotationsRevisionAtom, n => n + 1)
+export const deleteAnnotationAtom = atom(null, async (get, set, note: ReadNote) => {
+  await rereadAfter(set, get(annotationsRPCAtom).delete(asRead(note), { headers: get(projectHeaderAtom) }))
 })

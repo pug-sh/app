@@ -47,6 +47,9 @@ const button = (name: string) => screen.queryByRole('button', { name })
 const press = (name: string) => fireEvent.click(button(name) as HTMLElement)
 const type = (row: Row, value: string) => fireEvent.change(clock(row) as HTMLElement, { target: { value } })
 const alert = () => screen.queryByRole('alert')?.textContent
+// The line under the end: the length it shows, and what a screen reader is told as it changes.
+const lengthShown = () => screen.getByRole('status').querySelector('[aria-hidden]')?.textContent ?? ''
+const toldOfLength = () => screen.getByRole('status').querySelector(':not([aria-hidden])')?.textContent
 
 const openCalendar = async (row: Row) => {
   fireEvent.click(day(row))
@@ -313,13 +316,23 @@ describe('how long it is', () => {
     ['one that has yet to start', { start: '2026-12-20T03:30Z', ongoing: true }, ''],
   ])('is told of %s', (_name, from, length) => {
     draw(from, IST)
-    expect(screen.getByRole('status').textContent).toBe(length)
+    expect(lengthShown()).toBe(length)
+  })
+
+  // Who can't see the date that a button above changes to is told of it.
+  it.each<[string, string, RegExp]>([
+    ['an end', '1 week', /^Dec 3, 09:00 to Dec 10, 09:00 (IST|GMT\+5:30), 7\sdays$/],
+    ['a note still going', 'still going', /^Dec 3, 09:00 (IST|GMT\+5:30) to now, 13\sdays\s5\shours$/],
+  ])('is told with both ends to a screen reader: %s', (_name, preset, told) => {
+    draw({ start: '2026-12-03T03:30Z', end: '2026-12-03T04:30Z' }, IST)
+    press(preset)
+    expect(toldOfLength()).toMatch(told)
   })
 
   // It starts at 01:00.
   it('counts a day without a midnight as a day', () => {
     draw({ start: '2026-03-08T05:00Z', end: '2026-03-09T04:00Z' }, HAVANA)
-    expect(screen.getByRole('status').textContent).toBe('1 day')
+    expect(lengthShown()).toBe('1 day')
   })
 
   it('is told of no note without an end', () => {

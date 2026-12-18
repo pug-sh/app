@@ -13,6 +13,7 @@ import {
   dashboardTileViewModeToViewMode,
   getInitialDashboardTileViewMode,
   resolveDashboardLegendPosition,
+  tileDrawsNotes,
 } from './tile-settings'
 
 describe('dashboard legend position', () => {
@@ -34,13 +35,13 @@ describe('dashboard legend position', () => {
 })
 
 // The display picker stops a *new* tile reaching this combination, but viewMode and insightType
-// are independent fields on one persisted message, so a tile saved before the picker was split —
-// or written straight to the API — still arrives here.
+// are independent fields on one persisted message, so a tile saved before the picker was split,
+// or written straight to the API, still arrives here.
 describe('dashboard sankey view mode', () => {
   it('is preserved on read but never selects a chart of its own', () => {
     // On the value, not the whole entry: a deep match against { label, value } also pins the label,
     // so re-adding Sankey under a different one would leave this green while the tile is selectable
-    // again. Widened first because the list is `as const` — TS narrows its value union to the seven
+    // again. Widened first because the list is `as const`: TS narrows its value union to the seven
     // members it holds, which makes a direct comparison against SANKEY a provably-false TS2367. That
     // compile error is the real guarantee; this assertion is what survives the list losing `as
     // const`, which would take the compile-time proof with it.
@@ -109,5 +110,38 @@ describe('dashboard pie view mode', () => {
       showLegendOption: true,
       showPieLabelOption: true,
     })
+  })
+})
+
+describe('tileDrawsNotes', () => {
+  const tile = (insightType: InsightType, viewMode: DashboardTileViewMode) =>
+    create(DashboardTileSchema, {
+      viewMode,
+      content: { case: 'insight', value: create(InsightTileContentSchema, { spec: { insightType } }) },
+    })
+  const { TRENDS, FUNNEL, MAP } = InsightType
+  const View = DashboardTileViewMode
+
+  // A view that belongs to another kind of insight draws a trend as a line.
+  it.each([
+    ['a line', TRENDS, View.LINE, true],
+    ['an area', TRENDS, View.AREA, true],
+    ['grouped bars', TRENDS, View.BAR_GROUPED, true],
+    ['stacked bars', TRENDS, View.BAR_STACKED, true],
+    ['a trend without a view', TRENDS, View.UNSPECIFIED, true],
+    ['a trend left on the view of a user flow', TRENDS, View.SANKEY, true],
+    ['a number', TRENDS, View.KPI, false],
+    ['a pie', TRENDS, View.PIE, false],
+    ['a table', TRENDS, View.TABLE, false],
+    ['a funnel', FUNNEL, View.LINE, false],
+    ['a map', MAP, View.MAP, false],
+  ])('knows whether %s has any', (_name, insightType, viewMode, has) => {
+    expect(tileDrawsNotes(tile(insightType, viewMode))).toBe(has)
+  })
+
+  it('knows that text has none', () => {
+    expect(tileDrawsNotes(create(DashboardTileSchema, { content: { case: 'markdown', value: { body: 'Hi' } } }))).toBe(
+      false,
+    )
   })
 })

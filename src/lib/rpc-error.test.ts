@@ -19,7 +19,9 @@ describe('rpcErrorMessage', () => {
   })
 
   it.each([
+    ['ANNOTATION_CHANGED', 'This note changed since you opened it.'],
     ['ANNOTATION_EMOJI_UNSUPPORTED', "pug can't draw that emoji yet. Pick another one."],
+    ['ANNOTATION_NOT_FOUND', 'This note was deleted.'],
     ['ANNOTATION_RANGE_INVALID', 'The end must be 1 minute to 400 days after the start.'],
   ])('has words of its own for %s', (reason, message) => {
     expect(rpcErrorMessage(refusedBecause(reason), "Couldn't save the note.")).toBe(message)

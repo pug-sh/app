@@ -14,6 +14,8 @@ import { readTimeGranularityQueryParams, writeTimeGranularityQueryParams } from 
 import { clampGranularity, clampRange, granularityDisabledReason, resolveTileGranularity } from '@/lib/granularity'
 import type { CompareTo } from '../dashboards/compare-query'
 import { PageZoomContext } from '../dashboards/insight-tile-content'
+import { NotesControl } from '../insights/charts/notes-control'
+import { NotesPrint } from '../insights/charts/notes-print'
 import { GRANULARITIES } from '../insights/constants'
 import AnalyticsMode from './analytics-mode'
 import {
@@ -172,6 +174,7 @@ const Overview = () => {
         value={compareTo}
         onChange={setCompareTo}
       />
+      <NotesControl />
       <ProjectLink href="/dashboards" className="ml-1 text-xs text-link hover:underline underline-offset-4">
         Build your own →
       </ProjectLink>
@@ -199,6 +202,7 @@ const Overview = () => {
       ) : (
         <SetupMode project={project} />
       )}
+      <NotesPrint />
     </Page>
   )
 }

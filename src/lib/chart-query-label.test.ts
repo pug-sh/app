@@ -1,0 +1,94 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { describe, expect, it } from 'vitest'
+import { FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import { AnnotationSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { InsightQuerySpecSchema, InsightType, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { chartQueryLabel, eventKinds, sharesEventKind } from './chart-query-label'
+
+type SpecInit = MessageInitShape<typeof InsightQuerySpecSchema>
+
+const spec = (fields: SpecInit) => create(InsightQuerySpecSchema, fields)
+const trendsOf = (...kinds: string[]) =>
+  spec({ insightType: InsightType.TRENDS, events: kinds.map(kind => ({ event: { kind } })) })
+const sessions = (kind?: string) =>
+  spec({
+    insightType: InsightType.TRENDS,
+    session: { metric: SessionMetric.SESSIONS, scope: kind === undefined ? undefined : { kind } },
+  })
+
+describe('eventKinds', () => {
+  it('lists each event of a chart once, in its order', () => {
+    expect(eventKinds(trendsOf('signup', 'purchase', 'signup'))).toEqual(['signup', 'purchase'])
+  })
+
+  // These have no events of their own to list: each reads those its one scope lets in.
+  it.each<[string, SpecInit]>([
+    ['a session metric', { session: { scope: { kind: 'page_view' } } }],
+    ['a ranking', { topK: { scope: { kind: 'page_view' } } }],
+    ['a map', { map: { scope: { kind: 'page_view' } } }],
+    ['a user flow', { userFlow: { scope: { kind: 'page_view' } } }],
+  ])("finds the event of %s in the query's scope", (_name, fields) => {
+    expect(eventKinds(spec(fields))).toEqual(['page_view'])
+  })
+
+  it('lists none for a chart of every event', () => {
+    expect(eventKinds(sessions())).toEqual([])
+    expect(eventKinds(sessions(''))).toEqual([])
+    expect(eventKinds(trendsOf('signup', ''))).toEqual([])
+  })
+})
+
+describe('sharesEventKind', () => {
+  it.each([
+    ['is on a chart of its event', trendsOf('signup'), trendsOf('signup'), true],
+    ['shares one event of several', trendsOf('signup', 'purchase'), trendsOf('purchase', 'search'), true],
+    ['is on a chart of other events', trendsOf('signup'), trendsOf('purchase', 'search'), false],
+    ["is on the session chart it's from", sessions('page_view'), sessions('page_view'), true],
+    ['is from a chart of every event', sessions(), trendsOf('purchase'), true],
+    ['is on a chart of every event', trendsOf('signup'), sessions(), true],
+    ['has no chart', undefined, trendsOf('purchase'), true],
+    ['is on a chart that says nothing of its query', trendsOf('signup'), undefined, true],
+  ])('a note that %s', (_name, chartQuery, chart, shares) => {
+    expect(sharesEventKind(create(AnnotationSchema, { chartQuery }), chart)).toBe(shares)
+  })
+})
+
+describe('chartQueryLabel', () => {
+  const INDIA = { property: '$country', operator: FilterOperator.EQUALS, value: 'IN' }
+  const narrowedBy = (...filters: MessageInitShape<typeof PropertyFilterSchema>[]) =>
+    chartQueryLabel(spec({ events: [{ event: { kind: 'checkout_completed' } }], filterGroups: [{ filters }] }))
+
+  it('names the events, then what they are narrowed to', () => {
+    expect(chartQueryLabel(trendsOf('signup', 'purchase'))).toBe('signup, purchase')
+    expect(narrowedBy(INDIA)).toBe('checkout_completed, country India')
+  })
+
+  it.each([
+    ['a list', { ...INDIA, operator: FilterOperator.IN, values: ['IN', 'NP'] }, 'country in India, Nepal'],
+    ['an exclusion', { ...INDIA, operator: FilterOperator.NOT_EQUALS }, 'country not equals India'],
+    ['a number', { property: 'amount', operator: FilterOperator.GT, value: '100' }, 'amount greater than 100'],
+    ['a presence', { property: '$utmSource', operator: FilterOperator.IS_SET }, 'utmSource is set'],
+  ])('says how %s narrows them', (_name, filter, words) => {
+    expect(narrowedBy(filter)).toBe(`checkout_completed, ${words}`)
+  })
+
+  it("has an event's own filters too, and each filter once", () => {
+    const own = { property: 'plan', operator: FilterOperator.EQUALS, value: 'pro' }
+    const label = chartQueryLabel(
+      spec({
+        events: [{ event: { kind: 'signup', filters: [own] } }, { event: { kind: 'purchase', filters: [own] } }],
+        filterGroups: [{ filters: [INDIA] }],
+      }),
+    )
+    expect(label).toBe('signup, purchase, plan pro, country India')
+  })
+
+  it('has two filters at most, and counts the rest', () => {
+    const named = ['a', 'b', 'c', 'd'].map(property => ({ property, operator: FilterOperator.EQUALS, value: '1' }))
+    expect(narrowedBy(...named)).toBe('checkout_completed, a 1, b 1 and 2 more')
+  })
+
+  it('says so of a chart of every event', () => {
+    expect(chartQueryLabel(sessions())).toBe('all events')
+  })
+})

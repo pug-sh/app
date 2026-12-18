@@ -4,7 +4,7 @@ import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { civilToInstant, floorToZoneBucket, zonedCivil, zoneOffsetMs } from '@/lib/timezone'
 
 export const MINUTE_MS = 60_000
-const HOUR_MS = 60 * MINUTE_MS
+export const HOUR_MS = 60 * MINUTE_MS
 export const DAY_MS = 24 * HOUR_MS
 
 // The shortest and longest range the server takes.

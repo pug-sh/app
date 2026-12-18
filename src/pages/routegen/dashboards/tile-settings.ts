@@ -1,8 +1,10 @@
 import {
+  type DashboardTile,
   DashboardTileViewMode,
   VisualizationOptions_LegendPosition,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import type { ViewMode } from '../insights/constants'
+import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { type ViewMode, viewDrawsNotes } from '../insights/constants'
 
 export const DEFAULT_DASHBOARD_TILE_VIEW_MODE = DashboardTileViewMode.LINE
 
@@ -66,7 +68,7 @@ export const dashboardTileViewModeToViewMode = (mode: DashboardTileViewMode | un
       return 'pie'
     case DashboardTileViewMode.TABLE:
       return 'table'
-    // SANKEY and MAP have no ViewMode of their own — a user-flow or map tile is dispatched on its
+    // SANKEY and MAP have no ViewMode of their own: a user-flow or map tile is dispatched on its
     // insight type (or result case) *before* the chart switch is reached, so the mapping never
     // selects the chart for one. It is still read: insight-tile-view computes effectiveViewMode for
     // every tile, and content.tsx uses it for sizing and legend placement above that dispatch.
@@ -79,3 +81,10 @@ export const dashboardTileViewModeToViewMode = (mode: DashboardTileViewMode | un
       return 'line'
   }
 }
+
+// Whether a tile's chart has notes. A trend's number, pie and table have none.
+export const tileDrawsNotes = ({ content, viewMode }: DashboardTile) =>
+  content.case === 'insight' &&
+  content.value.spec?.insightType === InsightType.TRENDS &&
+  viewMode !== DashboardTileViewMode.KPI &&
+  viewDrawsNotes(dashboardTileViewModeToViewMode(viewMode))

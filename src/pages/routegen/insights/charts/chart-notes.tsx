@@ -1,6 +1,8 @@
-import { createContext, type ReactNode, use, useCallback, useMemo, useState } from 'react'
+import { useAtomValue, useSetAtom } from 'jotai'
+import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useState } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { useChartHover, useChartStable } from '@/components/charts/chart-context'
+import { chartsWithoutNotesAtom, drawnNotesAtom, noteNumbersAtom } from '@/data/annotations.atoms'
 import { type Bucket, bucketNotes, lastStartAtOrBefore, type PlacedNotes, placeNotes } from './annotation-buckets'
 import { ChartAnnotationsContext } from './annotations-context'
 import type { DateLabelFormatters } from './date-labels'
@@ -16,8 +18,10 @@ interface ChartNotes extends PlacedNotes {
   bucketAt: (time: Date) => Date
   byBucket: Map<number, Annotation[]>
   during: (bucket: Date) => Annotation[]
-  // What they take of the chart's height, in px. The rail has its own whether or not there are any yet, so nothing
-  // moves when they come but for ranges that overlap or cover the window.
+  // The ids of those written on a chart of other events.
+  muted: ReadonlySet<string>
+  // What they take of the chart's height, in px. While notes are on the rail has its own whether or not there are any
+  // yet, so nothing moves when they come but for ranges that overlap or cover the window.
   room: { rail: number; pill: number }
 }
 
@@ -32,6 +36,7 @@ const NO_NOTES: ChartNotes = {
   bucketAt: time => time,
   byBucket: new Map(),
   during: () => [],
+  muted: new Set(),
   room: { rail: 0, pill: 0 },
 }
 
@@ -43,25 +48,48 @@ export const useChartNotes = (
   wholeBuckets = false,
 ) => {
   const annotations = use(ChartAnnotationsContext)
+  const on = annotations?.on
   const notes = annotations?.notes
+  const muted = annotations?.muted
   const windowEnd = annotations?.range.to
-  return useMemo(() => {
-    if (!notes || !windowEnd) return NO_NOTES
+
+  const failed = annotations?.failed
+  const countFailed = useSetAtom(chartsWithoutNotesAtom)
+  useEffect(() => {
+    if (!failed) return
+    countFailed(count => count + 1)
+    return () => countFailed(count => count - 1)
+  }, [failed, countFailed])
+
+  const placed = useMemo(() => {
+    if (!notes || !muted || !windowEnd) return NO_NOTES
     const now = new Date()
     const starts = rows.map(({ date }) => date as Date)
     const buckets = starts.map((start, i) => ({ start, end: starts[i + 1] ?? bucketEnd(start) ?? windowEnd }))
-    const placed = placeNotes(notes, buckets, windowEnd, { now, wholeBuckets })
+    const places = placeNotes(notes, buckets, windowEnd, { now, wholeBuckets, muted })
     const lastEnd = buckets.at(-1)?.end
     return {
-      ...placed,
+      ...places,
       buckets,
       starts,
       bucketAt: (time: Date) => starts[lastStartAtOrBefore(starts, time.getTime())],
       byBucket: bucketNotes(starts, lastEnd && lastEnd < windowEnd ? lastEnd : windowEnd, notes),
       during: (bucket: Date) => rangesInto(bucket, notes, now),
-      room: { rail: railHeight(placed.lanes), pill: placed.whole.length > 0 ? PILL_HEIGHT : 0 },
+      muted,
+      room: { rail: on ? railHeight(places.lanes) : 0, pill: places.whole.length > 0 ? PILL_HEIGHT : 0 },
     }
-  }, [rows, bucketEnd, wholeBuckets, notes, windowEnd])
+  }, [rows, bucketEnd, wholeBuckets, on, notes, muted, windowEnd])
+
+  const { chips, whole } = placed
+  const setDrawn = useSetAtom(drawnNotesAtom)
+  useEffect(() => {
+    const drawn = [...chips.map(({ note }) => note), ...whole]
+    if (drawn.length === 0) return
+    setDrawn(charts => [...charts, drawn])
+    return () => setDrawn(charts => charts.filter(chart => chart !== drawn))
+  }, [chips, whole, setDrawn])
+
+  return placed
 }
 
 const ChartNotesContext = createContext(NO_NOTES)
@@ -85,6 +113,20 @@ export function ChartNotesProvider({ value, children }: { value: ChartNotes; chi
 }
 
 export const usePlacedNotes = () => use(ChartNotesContext)
+
+// Tells the numbers some notes have in the list the page prints, as "3", or "1, 3-5" for a stack of them.
+export const useNoteNumbers = () => {
+  const numbers = useAtomValue(noteNumbersAtom)
+  return (notes: Annotation[]) => {
+    const runs: { from: number; to: number }[] = []
+    for (const number of notes.flatMap(({ id }) => numbers.get(id) ?? []).sort((a, b) => a - b)) {
+      const run = runs.at(-1)
+      if (run?.to === number - 1) run.to = number
+      else runs.push({ from: number, to: number })
+    }
+    return runs.map(({ from, to }) => (from === to ? from : `${from}-${to}`)).join(', ')
+  }
+}
 
 // The note pointed at in the rail, by id, whose card is open: the first range of a stack that has one.
 export const useHoveredNote = () => use(HoveredNoteContext)
@@ -116,8 +158,7 @@ export const useDraggedRange = () => {
   return first && last && first !== last ? { start: first.start, end: last.end } : undefined
 }
 
-// The range pointed at, by its chip or bar in the rail or by its band in the plot. One that crosses another has no band
-// to point at.
+// The range pointed at, by its chip or bar in the rail or by its band in the plot, if it has one there.
 export const useHoveredRange = () => {
   const [hovered] = useHoveredNote()
   const { tooltipData } = useChartHover()
@@ -126,7 +167,7 @@ export const useHoveredRange = () => {
   if (hovered !== undefined) return bars.find(({ note }) => note.id === hovered)?.note.id
   if (!tooltipData) return undefined
   const bucket = xAccessor(tooltipData.point)
-  return bars.find(({ crosses, start, end }) => !crosses && start <= bucket && bucket < end)?.note.id
+  return bars.find(({ hasBand, start, end }) => hasBand && start <= bucket && bucket < end)?.note.id
 }
 
 // Where in the plot of the chart this is called in what covers some of it starts or ends, in px.

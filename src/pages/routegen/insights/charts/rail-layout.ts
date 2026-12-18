@@ -28,8 +28,10 @@ export const chipWidth = (notes: number) => {
 // notes are at, and notes[0] is the top of its stack.
 export type RailChip = { x: number; left: number; first: Date; last: Date; notes: Annotation[] }
 
-// People's notes before pug's, then the latest, then the one written last.
-export const stackOrder = (a: Annotation, b: Annotation) =>
+// A chart's own notes before those from other charts, whose ids muted has. Then people's before pug's, then the latest,
+// then the one written last.
+export const stackOrder = (muted: ReadonlySet<string>) => (a: Annotation, b: Annotation) =>
+  Number(muted.has(a.id)) - Number(muted.has(b.id)) ||
   Number(b.origin === Origin.PERSON) - Number(a.origin === Origin.PERSON) ||
   ms(b.startTime) - ms(a.startTime) ||
   ms(b.createTime) - ms(a.createTime)
@@ -43,6 +45,7 @@ export function layoutRail(
   notes: { note: Annotation; at: Date }[],
   x: (time: Date) => number,
   width: number,
+  muted: ReadonlySet<string> = new Set(),
 ): RailChip[] {
   const placed = notes.map(({ note, at }) => ({ note, at, x: Math.min(Math.max(x(at), 0), width) }))
   placed.sort((a, b) => a.at.getTime() - b.at.getTime())
@@ -63,6 +66,6 @@ export function layoutRail(
     }
     chips.push(chip)
   }
-  for (const chip of chips) chip.notes.sort(stackOrder)
+  for (const chip of chips) chip.notes.sort(stackOrder(muted))
   return chips
 }

@@ -180,7 +180,7 @@ export function ChartTooltip({
   // Mapped here too: the bar chart's snap lands a commit late, after these springs would have started at the padding.
   const tooltipData = edgeBucketHover(hover.tooltipData, value)
   const { containerRef, width, height } = value
-  const { byBucket, during } = usePlacedNotes()
+  const { byBucket, during, muted } = usePlacedNotes()
 
   // Reuses the chart's own measurement instead of observing the container again.
   useEffect(() => {
@@ -205,6 +205,7 @@ export function ChartTooltip({
                 <HoverNotes
                   during={ranges}
                   notes={notes}
+                  muted={muted}
                   formatTime={date => formatters.within(date, start)}
                   lines={lines}
                   chartWidth={width}

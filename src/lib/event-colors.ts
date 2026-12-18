@@ -40,7 +40,7 @@ const hashString = (s: string): number => {
 
 const GENERIC_LABEL_RE = /^(step|cohort|series)\s+\d+$/i
 
-// Distinct color by position, for breakdown splits (OS, traffic source, …). Their values carry no
+// Distinct color by position, for breakdown splits (OS, traffic source and so on). Their values carry no
 // semantic identity and must stay separable within one chart, so index assignment beats hashing.
 export const indexedColorIn = (source: CompiledDataPalette, index: number): SeriesColor =>
   source.categorical[index % source.categorical.length]
@@ -79,7 +79,13 @@ export const OTHERS_SERIES_COLOR: SeriesColor = {
 
 const HEX6 = /^#[0-9a-f]{6}$/i
 
-// Line and dot at 60% alpha, for a reference series drawn against a live one. Alpha rather than a
-// lighter hex so it recedes on either canvas; a color that isn't a plain hex passes through.
-export const fadedSeriesColor = (sc: SeriesColor): SeriesColor =>
-  HEX6.test(sc.line) ? { ...sc, line: `${sc.line}99`, dot: `${sc.dot}99` } : sc
+// At 60% alpha, for what is drawn behind the rest. Alpha rather than a lighter hex so it recedes on
+// either canvas; a color that isn't a plain hex passes through.
+export const fadedColor = (color: string) => (HEX6.test(color) ? `${color}99` : color)
+
+// Line and dot alone, for a reference series drawn against a live one.
+export const fadedSeriesColor = (sc: SeriesColor): SeriesColor => ({
+  ...sc,
+  line: fadedColor(sc.line),
+  dot: fadedColor(sc.dot),
+})

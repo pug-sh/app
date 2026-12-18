@@ -56,10 +56,10 @@ const LIST_PARTS = {
   ),
 }
 
-// What the list shows for query: what it finds, as one group, or every emoji while there is nothing to look for. Frimousse
-// would group what it finds by category, which puts an astronaut before the rocket in a search for "rocket". Its own
-// search still runs over these, and sorts by score: 10 for a label with the query, 1 for each tag with it. So the tags
-// here give each emoji 10, which keeps them all, in this order.
+// What the list shows for query: what it finds, as one group, or every emoji while there is nothing to look for.
+// Frimousse would group what it finds by category, which puts an astronaut before the rocket in a search for "rocket".
+// Its own search still runs over these, and sorts by score: 10 for a label with the query, 1 for each tag with it. So
+// the tags here give each emoji 10, which keeps them all, in this order.
 const dataFor = (data: EmojiData, query: string): EmojiData => {
   const searching = toWords(query) !== ''
   const text = query.trim().toLowerCase()
@@ -74,8 +74,8 @@ const dataFor = (data: EmojiData, query: string): EmojiData => {
   }
 }
 
-// Frimousse hears the arrow keys on the document, and a drawer around the picker stops those pressed in it. This ends them
-// for React alone, which asks before each component, so the drawer never gets to.
+// Frimousse hears the arrow keys on the document, and a drawer around the picker stops those pressed in it. This ends
+// them for React alone, which asks before each component, so the drawer never gets to.
 const keepFromDrawer = (e: KeyboardEvent) => {
   if (e.key.startsWith('Arrow')) e.isPropagationStopped = () => true
 }
@@ -116,7 +116,7 @@ export default function EmojiPicker({ value, category, onSelect }: EmojiPickerPr
               data-slot="input-group-control"
               aria-label="Search emoji"
               placeholder="Search emoji"
-              className="w-full min-w-0 bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground md:text-sm"
+              className="w-full min-w-0 self-stretch bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground md:text-sm"
               onChange={e => setQuery(e.target.value)}
             />
             <InputGroupAddon>

@@ -3,7 +3,7 @@ import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1
 import { TwemojiImg, TwemojiText } from '@/components/twemoji-img'
 import { noteEmoji } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
-import type { RangeSpan } from './chart-notes'
+import { type RangeSpan, useNoteNumbers } from './chart-notes'
 import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
 import { useCategoryColor } from './note-chip'
 import { NoteHoverCard } from './note-hover-card'
@@ -36,18 +36,21 @@ export const LiveDot = ({ color, className }: { color?: string; className: strin
 export const RailBar = memo(function RailBar({
   span: { note, left, right, lane, startedBefore, continues, live },
   plotWidth,
+  muted,
   dim,
   timeZone,
   onCardChange,
 }: {
   span: RangeSpan
   plotWidth: number
+  muted: boolean
   dim: boolean
   timeZone: string
   onCardChange: (key: string, open: boolean, close: () => void) => void
 }) {
   const ownColor = useCategoryColor(note.category)
   const color = lane < MAX_LANES ? ownColor : undefined
+  const opacity = muted ? 0.6 : undefined
   return (
     <NoteHoverCard
       notes={[note]}
@@ -70,7 +73,7 @@ export const RailBar = memo(function RailBar({
           width: Math.max(right - left, MIN_BAR_WIDTH),
           height: LANE_HEIGHT,
           backgroundColor: color,
-          opacity: dim ? 0.35 : undefined,
+          opacity: dim ? 0.35 : opacity,
         }}
       >
         {live ? <LiveDot color={color} className="top-0 -right-0.75" /> : null}
@@ -138,6 +141,7 @@ const MIN_WORDED_PLOT = 200
 // The ranges that cover all of the window, over the plot: a tint on all of it would only recolor the chart.
 export function WindowPill({
   notes,
+  muted,
   left,
   maxWidth,
   timeZone,
@@ -146,6 +150,7 @@ export function WindowPill({
   onOpen,
 }: {
   notes: Annotation[]
+  muted: ReadonlySet<string>
   left: number
   maxWidth: number
   timeZone: string
@@ -153,11 +158,14 @@ export function WindowPill({
   onPointerEnter: () => void
   onOpen: (notes: Annotation[], from: HTMLElement) => void
 }) {
-  const stack = notes.toSorted(stackOrder)
+  const stack = notes.toSorted(stackOrder(muted))
   const [note] = stack
-  const color = useCategoryColor(note.category)
+  // With the first from another chart, they all are.
+  const allMuted = muted.has(note.id)
+  const color = useCategoryColor(note.category, allMuted)
   const alone = stack.length === 1
   const several = `${stack.length} notes`
+  const numbersOf = useNoteNumbers()
   return (
     <NoteHoverCard notes={stack} timeZone={timeZone} side="top">
       <button
@@ -170,12 +178,16 @@ export function WindowPill({
           'absolute flex cursor-pointer items-center rounded-full border bg-background pr-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-disabled:cursor-default dark:border-foreground/15',
           alone ? 'pl-1' : 'pl-2.5',
           alone && note.origin === Origin.BURST && 'border-dashed',
+          allMuted && 'text-muted-foreground',
         )}
         style={{ left, top: 0, maxWidth, height: PILL_HEIGHT, borderColor: alone ? color : undefined }}
+        data-note-number={numbersOf(stack)}
         onPointerEnter={onPointerEnter}
         onClick={e => onOpen(stack, e.currentTarget)}
       >
-        {alone ? <TwemojiImg emoji={noteEmoji(note)} size={CHIP_ICON} className="mr-1" /> : null}
+        {alone ? (
+          <TwemojiImg emoji={noteEmoji(note)} size={CHIP_ICON} className={cn('mr-1', allMuted && 'opacity-60')} />
+        ) : null}
         <span className="truncate">{alone ? <TwemojiText>{noteTitle(note.text)}</TwemojiText> : several}</span>
         {maxWidth >= MIN_WORDED_PLOT ? <span className="shrink-0">: all of this window</span> : null}
       </button>

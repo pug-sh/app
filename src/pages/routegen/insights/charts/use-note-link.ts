@@ -27,13 +27,15 @@ export const useNoteLink = (owner: string | undefined, loaded: WindowNotes | nul
     const linked = readNoteParam(window.location.search)
     if (!owner || !linked || loaded === undefined || answered.current) return
     answered.current = true
-    // It may well be in these, and the charts, or a toast, have said why they show no notes.
-    if (loaded === null || loaded.overflow) return
+    // A failed read says so itself.
+    if (loaded === null) return
     if (loaded.notes.some(({ id }) => id === linked)) {
       // Unless the reader has opened another in the meantime.
       if (!store.get(openNotesAtom)) store.set(openNotesAtom, { owner, ids: [linked], mode: 'read' })
       return
     }
+    // It may well be past the earliest 1,000, which the page says its charts leave out.
+    if (loaded.overflow) return
     setMayHave(owners => owners.filter(other => other !== owner))
     if (store.get(mayHaveLinkedAtom).length > 0) return
     toast('This note was deleted or moved.')

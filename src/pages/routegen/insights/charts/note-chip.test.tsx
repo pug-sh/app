@@ -25,6 +25,19 @@ it.each([
   expect(face.querySelector('img')?.getAttribute('src')).toBe(`/twemoji/${stem}.svg`)
 })
 
+// A stack's faces overlap, and a range's bar runs behind its chip.
+it('is fainter when it is muted, and lets nothing behind it through', () => {
+  const { container } = render(
+    <NoteChip muted note={{ emoji: '', category: Category.RELEASE, origin: Origin.PERSON }} />,
+  )
+
+  const face = faceIn(container)
+  expect(face.style.borderColor).toBe(`${categoryColor(Category.RELEASE)}99`)
+  expect(face.querySelector('img')?.classList.contains('opacity-60')).toBe(true)
+  expect(face.classList.contains('bg-background')).toBe(true)
+  expect([face.style.opacity, face.className.includes('opacity')]).toEqual(['', false])
+})
+
 // The rail's chips are memoized, and their color is no CSS variable.
 it('takes the color of a theme picked while it shows', () => {
   const store = createStore()

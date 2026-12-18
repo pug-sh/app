@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import {
   type Annotation,
+  AnnotationSchema,
   CreateRequestSchema,
   type ListResponse,
   ListResponseSchema,
@@ -16,9 +17,17 @@ import {
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
-import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  Granularity,
+  InsightQuerySpecSchema,
+  InsightType,
+  SessionMetric,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import IdentityAvatar from '@/components/identity-avatar'
+import { annotationsRevisionAtom } from '@/data/annotations.atoms'
+import { activeNotesPrefsAtom, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { NOTE_CATEGORIES } from '@/lib/note-categories'
 import { rpc, size } from '@/test/annotations-rpc'
 import {
@@ -37,8 +46,10 @@ import {
   rangeNote,
   renderChart,
   renderPage,
+  serveNotes,
   settle,
   startingOn,
+  trendsOf,
   withNotes,
 } from '@/test/note-charts'
 import { refusedBecause } from '@/test/rpc-errors'
@@ -66,6 +77,11 @@ const STACK = [
   personNote('Ship', '2026-05-02T10:00:00Z'),
   personNote('Fix', '2026-05-02T10:20:00Z'),
 ]
+
+// What a save whose note the charts don't show says of it.
+const ELSEWHERE = "Note saved, at a time this chart doesn't show."
+const HIDDEN = 'Note saved, but your notes settings hide it.'
+const UNREAD = "Note saved, but the chart's notes couldn't be loaded."
 
 const drawer = () => screen.getByRole('dialog')
 const overlay = () => document.querySelector('[data-slot="sheet-overlay"]') as HTMLElement
@@ -108,10 +124,20 @@ const deleteNote = () => {
   press('Delete')
   press('Delete?')
 }
+// What the drawer says is wrong.
+const alerts = () =>
+  within(drawer())
+    .queryAllByRole('alert')
+    .map(alert => alert.textContent)
 
-// The toast saying message. The chart's hover box, which fades out slowly, can hold a note's text too.
-const toasted = async (message: string) =>
-  within((await screen.findByText(message)).closest('[data-sonner-toast]') as HTMLElement)
+// The toast saying message. The chart's hover box and the drawer, which fade out slowly, can say the same.
+const toasted = async (message: string, type?: 'success') => {
+  const toast = type ? `[data-sonner-toast][data-type="${type}"]` : '[data-sonner-toast]'
+  const said = await screen.findByText(message, { selector: `${toast} *` })
+  return within(said.closest('[data-sonner-toast]') as HTMLElement)
+}
+
+const toastSaying = (message: RegExp) => screen.queryByText(message, { selector: '[data-sonner-toast] *' })
 
 // Holds a write's answer back until the test gives it.
 const hold = (write: typeof rpc.create) => {
@@ -541,8 +567,8 @@ describe('acting on a note', () => {
     expect(select).toHaveBeenLastCalledWith('Launch'.length, 'Launch'.length)
   })
 
-  // The charts then draw none of their notes, and neither can the drawer.
-  it('closes when the notes fail to load after an edit', async () => {
+  // The charts then draw none of their notes, and neither can the drawer. The edit is not lost.
+  it('closes when the notes fail to load after an edit, and says that it was saved', async () => {
     render(<Toaster />)
     await renderChart(OrgRole.MEMBER, [LAUNCH])
     await openNotes(/^Launch/)
@@ -552,7 +578,7 @@ describe('acting on a note', () => {
 
     press('Save')
 
-    await toasted("Couldn't load the chart's notes.")
+    await toasted(UNREAD, 'success')
     await closed()
   })
 
@@ -729,7 +755,7 @@ describe('an ongoing note', () => {
   })
 
   it.each([
-    ['why', new ConnectError('annotation not found', Code.NotFound), 'annotation not found'],
+    ['why', new ConnectError('the project is read-only', Code.PermissionDenied), 'the project is read-only'],
     ['that', new Error('unavailable'), "Couldn't end the note."],
   ])('says %s it could not be ended, and lets it be tried again', async (_name, refusal, message) => {
     await opened()
@@ -1477,14 +1503,16 @@ describe('when a note is', () => {
   const SALE = rangeNote('Sale', '2026-05-01T09:00:00Z', '2026-05-02T09:00:00Z', { id })
   const TRIAL = personNote('Trial', '2026-05-01T09:00:00Z', { ongoing: true, id })
   const compose = async () => {
-    const { container } = await renderChart(OrgRole.MEMBER, [])
+    const { container, store } = await renderChart(OrgRole.MEMBER, [])
     await openComposer(container)
     write('Sale')
+    return store
   }
   const edit = async (note = SALE) => {
-    await renderChart(OrgRole.MEMBER, [note])
+    const { store } = await renderChart(OrgRole.MEMBER, [note])
     await openNotes(new RegExp(`^${note.text}`))
     press('Edit')
+    return store
   }
   const at = (time: string) => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -1502,11 +1530,6 @@ describe('when a note is', () => {
       ongoing,
     }
   }
-  const alerts = () =>
-    within(drawer())
-      .queryAllByRole('alert')
-      .map(alert => alert.textContent)
-
   // On daily buckets a note starts with its day.
   it.each([
     ['1 hour', '2026-05-02T01:00:00.000Z', false],
@@ -1828,8 +1851,6 @@ describe('when a note is', () => {
   })
 
   describe("that its chart doesn't show", () => {
-    const ELSEWHERE = "Note saved, at a time this chart doesn't show."
-
     beforeEach(() => {
       render(<Toaster />)
     })
@@ -1843,16 +1864,29 @@ describe('when a note is', () => {
       press('Save')
 
       await closed()
-      expect(await toasted(ELSEWHERE)).toBeTruthy()
+      expect(await toasted(ELSEWHERE, 'success')).toBeTruthy()
       expect(chipsDrawn()).toHaveLength(0)
     })
 
-    it('says nothing of one it shows', async () => {
-      await compose()
+    it.each([
+      ['a new note', compose],
+      ['an edit', () => edit(LAUNCH)],
+    ])("is saved, and says when the reader's own settings hide it: %s", async (_name, open) => {
+      const store = await open()
+      act(() => store.set(activeNotesPrefsAtom, { categories: [Category.INCIDENT] }))
+      press('Save')
+
+      await toasted(HIDDEN, 'success')
+      expect(chipsDrawn()).toHaveLength(0)
+    })
+
+    it('gives no toast for one it shows', async () => {
+      const store = await compose()
+      act(() => store.set(activeNotesPrefsAtom, { categories: [Category.UNSPECIFIED] }))
       press('Save')
       await marker(/^Sale/)
       await settle()
-      expect(screen.queryByText(ELSEWHERE)).toBeNull()
+      expect(toastSaying(/^Note saved/)).toBeNull()
     })
 
     it.each<[string, typeof rpc.create, (container: HTMLElement) => unknown]>([
@@ -1887,18 +1921,503 @@ describe('when a note is', () => {
       expect(screen.queryByText(ELSEWHERE)).toBeNull()
     })
 
-    // The charts show no note at all then, and each has said why.
-    it.each<[string, () => void]>([
-      ['fail to load', () => rpc.list.mockRejectedValueOnce(new Error('unavailable'))],
-      ['are too many', () => rpc.list.mockResolvedValue(create(ListResponseSchema, { nextPageToken: 'more' }))],
-    ])('says nothing of it when the notes %s', async (_name, read) => {
+    it('says that it was saved when the notes fail to load after it', async () => {
       await compose()
-      read()
+      rpc.list.mockRejectedValueOnce(new Error('unavailable'))
+      press('Save')
+
+      await toasted(UNREAD, 'success')
+      expect(chipsDrawn()).toHaveLength(0)
+    })
+
+    // The charts draw none then, and each says why.
+    it('gives no toast for it when the notes are too many', async () => {
+      await compose()
+      rpc.list.mockResolvedValue(create(ListResponseSchema, { nextPageToken: 'more' }))
       press('Save')
       await closed()
       await settle()
-      expect(screen.queryByText(ELSEWHERE)).toBeNull()
+      expect(toastSaying(/^Note saved/)).toBeNull()
     })
+
+    // The read holds the earliest notes, and this one among them.
+    it("says when the reader's own settings hide it in a window holding more notes than a read takes", async () => {
+      const store = await compose()
+      const served = rpc.list.getMockImplementation() as (window: unknown) => Promise<ListResponse>
+      rpc.list.mockImplementation(async window =>
+        create(ListResponseSchema, { annotations: (await served(window)).annotations, nextPageToken: 'more' }),
+      )
+      act(() => store.set(activeNotesPrefsAtom, { categories: [Category.INCIDENT] }))
+      press('Save')
+
+      await toasted(HIDDEN, 'success')
+    })
+  })
+})
+
+// On screen a chip says so.
+describe('to a screen reader, a saved note', () => {
+  const region = (container: HTMLElement) => container.querySelector('[aria-live="polite"]') as HTMLElement
+
+  it.each<[string, typeof rpc.create, (container: HTMLElement) => unknown]>([
+    [
+      'a new one',
+      rpc.create,
+      async container => {
+        await openComposer(container, 3)
+        write('Sale')
+        press('Save')
+      },
+    ],
+    [
+      'an edit',
+      rpc.update,
+      async () => {
+        await openNotes(/^Launch/)
+        press('Edit')
+        write('Launch day')
+        press('Save')
+      },
+    ],
+    [
+      'one that ends',
+      rpc.update,
+      async () => {
+        await openNotes(/^Trial/)
+        press('End now')
+      },
+    ],
+  ])('is announced: %s', async (_name, request, save) => {
+    const trial = personNote('Trial', '2026-05-01T09:00:00Z', { ongoing: true })
+    const { container } = await renderChart(OrgRole.MEMBER, [LAUNCH, trial])
+    const answer = hold(request)
+
+    await save(container)
+    await waitFor(() => expect(request).toHaveBeenCalledOnce())
+    expect(region(container).textContent).toBe('')
+
+    await answer.land()
+    await waitFor(() => expect(region(container).textContent).toBe('Note saved'))
+    // An open drawer hides the page behind it from a screen reader.
+    expect(region(container).closest('[aria-hidden="true"]')).toBeNull()
+  })
+
+  // It says nothing when a region's words are put back as they were.
+  it('is announced again, for each', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    const save = async (text: string, day: number) => {
+      await openComposer(container, day)
+      write(text)
+      press('Save')
+      await marker(new RegExp(`^${text}`))
+      await waitFor(() => expect(region(container).textContent).toBe('Note saved'))
+      return region(container).firstChild
+    }
+
+    const first = await save('Sale', 1)
+    await closed()
+    await save('Launch', 3)
+
+    await waitFor(() => expect(region(container).firstChild).not.toBe(first))
+    expect(region(container).textContent).toBe('Note saved')
+  })
+
+  it('is told of by the toast alone, where there is one', async () => {
+    render(<Toaster />)
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await openComposer(container)
+    write('Sale')
+    await pickDay('Start', /April 30th/)
+    press('Save')
+
+    await toasted(ELSEWHERE, 'success')
+    expect(region(container).textContent).toBe('')
+  })
+
+  it('is no note the server refused', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    rpc.create.mockRejectedValueOnce(new Error('unavailable'))
+    await openComposer(container)
+    write('Sale')
+    press('Save')
+
+    await waitFor(() => expect(alerts()).toEqual(["Couldn't save the note."]))
+    expect(region(container).textContent).toBe('')
+  })
+})
+
+describe('the chart a note is written on', () => {
+  const PURCHASES = trendsOf('purchase')
+  const onPurchases = (notes: Annotation[] = [], role = OrgRole.MEMBER) =>
+    renderChart(role, notes, undefined, undefined, { chartQuery: PURCHASES })
+  const chip = () => within(drawer()).queryByRole('button', { name: /^On: / })
+  const savedOn = (call = 0) => rpc.create.mock.calls[call][0].chartQuery
+  const openChart = { name: 'Open chart' }
+
+  it.each<[string, (container: HTMLElement) => unknown]>([
+    ['the chart', container => openComposer(container, 1)],
+    [
+      'a note',
+      async () => {
+        await openNotes(/^Launch/)
+        press('Add note')
+      },
+    ],
+  ])('is saved with one written from %s', async (_name, open) => {
+    const { container } = await onPurchases([LAUNCH])
+    await open(container)
+    expect(chip()?.textContent).toBe('On: purchase')
+
+    write('Sale')
+    press('Save')
+    await closed()
+
+    expect(savedOn()).toEqual(PURCHASES)
+  })
+
+  it('is left out by a press on its chip, which goes', async () => {
+    const { container } = await onPurchases()
+    await openComposer(container)
+    write('Sale')
+    const pressed = chip() as HTMLElement
+    act(() => pressed.focus())
+
+    fireEvent.click(pressed)
+
+    expect(chip()).toBeNull()
+    // From where the keyboard saves it.
+    expect(document.activeElement).toBe(box())
+    press('Save')
+    await closed()
+    expect(savedOn()).toBeUndefined()
+  })
+
+  // A phone would open its keyboard over the form.
+  it('is left out by a tap without a move to the text', async () => {
+    const { container } = await onPurchases()
+    await openComposer(container)
+    await settle()
+    const tapped = chip() as HTMLElement
+    act(() => tapped.focus())
+
+    clickWith(tapped, 'touch')
+
+    expect(chip()).toBeNull()
+    expect(document.activeElement).toBe(drawer())
+  })
+
+  it('is still there when a save fails', async () => {
+    const { container } = await onPurchases()
+    rpc.create.mockRejectedValueOnce(new Error('unavailable'))
+    await openComposer(container)
+    write('Sale')
+    press('Save')
+    await screen.findByRole('alert')
+
+    expect(chip()).toBeTruthy()
+    press('Save')
+    await closed()
+    expect(savedOn(1)).toEqual(PURCHASES)
+  })
+
+  it('is named in the drawer, to a viewer as well', async () => {
+    const signups = { chartQuery: trendsOf('signup', 'signup_verified') }
+    await onPurchases([personNote('Launch', '2026-05-02T09:00:00Z', signups)], OrgRole.VIEWER)
+
+    await openNotes(/^Launch/)
+
+    expect(within(drawer()).getByText('Written on: signup, signup_verified')).toBeTruthy()
+  })
+
+  it('opens around the note, for a viewer as well', async () => {
+    const signups = { chartQuery: trendsOf('signup') }
+    await onPurchases([personNote('Launch', '2026-05-02T09:00:00Z', signups)], OrgRole.VIEWER)
+
+    await openNotes(/^Launch/)
+
+    const { pathname, search } = within(drawer()).getByRole<HTMLAnchorElement>('link', openChart)
+    const { eventFilters, timeRange } = readFilterQueryParams(search)
+    expect(pathname).toBe('/p/p1/insights')
+    expect(eventFilters.map(({ kind }) => kind)).toEqual(['signup'])
+    expect(timeRange).toEqual({ from: new Date('2026-04-29T00:00:00Z'), to: new Date('2026-05-05T23:59:59.999Z') })
+  })
+
+  it('does not open where the insights page could not draw it', async () => {
+    const session = { metric: SessionMetric.BOUNCE_RATE, scope: { kind: 'page_view' } }
+    const bounces = create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, session })
+    await onPurchases([personNote('Launch', '2026-05-02T09:00:00Z', { chartQuery: bounces })])
+
+    await openNotes(/^Launch/)
+
+    expect(within(drawer()).getByText('Written on: page_view')).toBeTruthy()
+    expect(within(drawer()).queryByRole('link', openChart)).toBeNull()
+  })
+
+  // Not changed by someone who edits the note on another.
+  it('is neither shown nor sent by an edit', async () => {
+    await onPurchases([personNote('Launch', '2026-05-02T09:00:00Z', { chartQuery: trendsOf('signup') })])
+    await openNotes(/^Launch/)
+    press('Edit')
+    expect(chip()).toBeNull()
+
+    write('Relaunch')
+    press('Save')
+
+    await waitFor(() => expect(rpc.update).toHaveBeenCalledOnce())
+    const [{ chartQuery, updateMask }] = rpc.update.mock.calls[0]
+    expect([chartQuery, updateMask.paths.includes('chart_query')]).toEqual([undefined, false])
+  })
+
+  it('is nothing to say where nobody tells what is charted', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [LAUNCH])
+    await openNotes(/^Launch/)
+    expect(within(drawer()).queryByText(/^Written on/)).toBeNull()
+    press('Close')
+    await closed()
+
+    await openComposer(container, 1)
+    expect(chip()).toBeNull()
+  })
+})
+
+describe('a note someone else has changed', () => {
+  const OPENED = personNote('Launch', '2026-05-02T09:00:00Z', { etag: '1' })
+  const CHANGED = 'This note changed since you opened it.'
+  const REFUSED = `${CHANGED} Your edit is below: save again to replace it.`
+  // What the server has from now on.
+  const change = (text: string, fields?: Parameters<typeof personNote>[2], start = '2026-05-02T10:00:00Z') =>
+    serveNotes([personNote(text, start, { id: OPENED.id, etag: '2', ...fields })])
+  const edit = async () => {
+    const view = await renderChart(OrgRole.MEMBER, [OPENED])
+    await openNotes(/^Launch/)
+    press('Edit')
+    write('Launch, as planned')
+    return view
+  }
+  const refused = () => waitFor(() => expect(alerts()).toEqual([REFUSED]))
+  const named = (name: string) => screen.findByRole('dialog', { name })
+
+  it("a save after someone else's change keeps the draft and shows the new note", async () => {
+    await edit()
+    change('Launch day\nin every region', { category: Category.RELEASE, uri: 'https://x.dev/launch' })
+
+    press('Save')
+
+    await refused()
+    expect(box().value).toBe('Launch, as planned')
+    const theirs = within(drawer()).getByRole('alert').parentElement as HTMLElement
+    const { getByText, getByRole } = within(theirs)
+    expect(getByText('Launch day')).toBeTruthy()
+    expect(getByText(/^May 2, (2026, )?10:00 UTC . Ada . Release$/)).toBeTruthy()
+    expect(theirs.textContent?.match(/Release/g)).toHaveLength(1)
+    expect(getByText('in every region')).toBeTruthy()
+    expect(getByRole('link', { name: 'x.dev' })).toBeTruthy()
+
+    press('Save')
+    expect(await named('Launch, as planned')).toBeTruthy()
+    expect(alerts()).toEqual([])
+  })
+
+  // Another chart's write reads every chart's notes again.
+  it('is not replaced by an edit begun before, though the chart has it by now', async () => {
+    const { store } = await edit()
+    change('Launch day')
+    act(() => store.set(annotationsRevisionAtom, n => n + 1))
+    await waitFor(() => expect(chipsDrawn()[0].getAttribute('aria-label')).toMatch(/^Launch day/))
+
+    press('Save')
+
+    await refused()
+  })
+
+  it('is shown anew when it has changed once more', async () => {
+    await edit()
+    change('Launch day')
+    press('Save')
+    await refused()
+    const said = within(drawer()).getByRole('alert')
+
+    change('Launch week', { etag: '3' })
+    press('Save')
+
+    expect(await within(drawer()).findByText('Launch week')).toBeTruthy()
+    expect(within(drawer()).queryByText('Launch day')).toBeNull()
+    // A screen reader only says what is new.
+    expect(alerts()).toEqual([REFUSED])
+    expect(said.isConnected).toBe(false)
+  })
+
+  it('is still shown when the next save fails', async () => {
+    await edit()
+    change('Launch day')
+    press('Save')
+    await refused()
+    rpc.update.mockRejectedValueOnce(new Error('unavailable'))
+
+    press('Save')
+
+    await waitFor(() => expect(alerts()).toEqual([REFUSED, "Couldn't save the note."]))
+    expect(within(drawer()).getByText('Launch day')).toBeTruthy()
+  })
+
+  // The reader can only be told that it changed.
+  it("can be replaced where the chart doesn't show it any more", async () => {
+    await edit()
+    change('Launch day', {}, '2026-06-02T10:00:00Z')
+    press('Save')
+    await refused()
+
+    press('Save')
+
+    expect(await named('Launch, as planned')).toBeTruthy()
+  })
+
+  it('comes into view, above the button that was pressed', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    await edit()
+    change('Launch day')
+
+    press('Save')
+
+    await refused()
+    const said = within(drawer()).getByRole('alert')
+    expect((scroll.mock.contexts as Element[]).filter(element => element.contains(said))).toHaveLength(1)
+  })
+
+  it('opens no closed drawer, and the text is handed back', async () => {
+    render(<Toaster />)
+    await edit()
+    change('Launch day')
+    const save = hold(rpc.update)
+    press('Save')
+    press('Close')
+    await closed()
+
+    await save.land()
+
+    expect((await toasted(CHANGED)).getByText(/^Launch, as planned/)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  // Until then the drawer has only the old one to show.
+  it('is read again before the drawer says so', async () => {
+    await edit()
+    change('Launch day')
+    const read = hold(rpc.list)
+    press('Save')
+    await settle()
+    expect([alerts(), box().readOnly]).toEqual([[], true])
+
+    await read.land()
+
+    await refused()
+    expect(within(drawer()).getByText('Launch day')).toBeTruthy()
+    expect(box().readOnly).toBe(false)
+  })
+
+  it('is what the next edit begins from', async () => {
+    await edit()
+    change('Launch day')
+    press('Save')
+    await refused()
+    press('Cancel')
+    await named('Launch day')
+
+    press('Edit')
+
+    expect([box().value, alerts()]).toEqual(['Launch day', []])
+    write('Launch week')
+    press('Save')
+    expect(await named('Launch week')).toBeTruthy()
+  })
+
+  it("a delete after someone else's change deletes nothing", async () => {
+    await renderChart(OrgRole.MEMBER, [OPENED])
+    await openNotes(/^Launch/)
+    change('Launch day')
+
+    deleteNote()
+
+    expect(await named('Launch day')).toBeTruthy()
+    await waitFor(() => expect(alerts()).toEqual([CHANGED]))
+    press('Delete?')
+    await closed()
+    expect(chipsDrawn()).toEqual([])
+  })
+
+  it('is not dismissed unseen either', async () => {
+    const burst = (text: string, etag: string) =>
+      create(AnnotationSchema, { ...burstNote(text, '2026-05-02T10:40:00Z'), id: 'burst', etag })
+    await renderChart(OrgRole.MEMBER, [burst('40 visitors', '1')])
+    await openNotes(/^40 visitors/)
+    serveNotes([burst('900 visitors', '2')])
+
+    press('Dismiss')
+    press('Dismiss?')
+
+    expect(await named('900 visitors')).toBeTruthy()
+    await waitFor(() => expect(alerts()).toEqual([CHANGED]))
+  })
+
+  it('keeps the end someone else gave it', async () => {
+    const campaign = (fields: Parameters<typeof personNote>[2]) =>
+      personNote('Campaign', '2026-05-02T09:00:00Z', fields)
+    await renderChart(OrgRole.MEMBER, [campaign({ ongoing: true, etag: '1' })])
+    await openNotes(/^Campaign/)
+    serveNotes([campaign({ endTime: timestampFromDate(new Date('2026-05-02T15:00:00Z')), etag: '2' })])
+
+    press('End now')
+
+    expect(await within(drawer()).findByText(/09:00 to 15:00 UTC, 6 hours$/)).toBeTruthy()
+    await waitFor(() => expect(alerts()).toEqual([CHANGED]))
+  })
+
+  it("takes the drawer with it to a time the chart doesn't show, and says so", async () => {
+    render(<Toaster />)
+    await renderChart(OrgRole.MEMBER, [OPENED])
+    await openNotes(/^Launch/)
+    change('Launch day', {}, '2026-06-02T10:00:00Z')
+
+    deleteNote()
+
+    await toasted(CHANGED)
+    await closed()
+  })
+})
+
+describe('a note someone else has deleted', () => {
+  const DELETED = 'This note was deleted.'
+
+  it('goes from the chart, and leaves what was written of an edit', async () => {
+    await renderChart(OrgRole.MEMBER, [LAUNCH])
+    await openNotes(/^Launch/)
+    press('Edit')
+    write('Relaunch')
+    serveNotes([])
+
+    press('Save')
+
+    await waitFor(() => expect(alerts()).toEqual([DELETED]))
+    expect(box().value).toBe('Relaunch')
+    expect(chipsDrawn()).toEqual([])
+    press('Cancel')
+    await closed()
+  })
+
+  it.each<[string, () => void]>([
+    ['Delete', deleteNote],
+    ['End now', () => press('End now')],
+  ])('closes the drawer on %s, and says why', async (_name, act) => {
+    render(<Toaster />)
+    await renderChart(OrgRole.MEMBER, [personNote('Campaign', '2026-05-02T09:00:00Z', { ongoing: true })])
+    await openNotes(/^Campaign/)
+    serveNotes([])
+
+    act()
+
+    await toasted(DELETED)
+    await closed()
+    expect(chipsDrawn()).toEqual([])
   })
 })
 
@@ -1977,6 +2496,22 @@ describe('a link to a note', () => {
     expect(window.location.search).toBe(`?gr=2&note=${LINKED.id}`)
   })
 
+  // It is what the reader asked for, whatever else their charts draw.
+  it.each<[string, Partial<NotesPrefs>]>([
+    ['turned off', { on: false }],
+    ['filtered', { categories: [Category.INCIDENT] }],
+  ])('opens its note while notes are %s', async (_name, prefs) => {
+    const read = hold(rpc.list)
+    const { store } = await renderChart(OrgRole.MEMBER, [LINKED])
+    act(() => store.set(activeNotesPrefsAtom, prefs))
+
+    await read.land()
+
+    expect(screen.getByRole('dialog', { name: 'Launch' })).toBeTruthy()
+    expect(within(drawer()).getByRole('button', { name: 'Edit' })).toBeTruthy()
+    expect(chipsDrawn()).toHaveLength(0)
+  })
+
   it('goes from the URL as its note closes', async () => {
     await renderChart(OrgRole.VIEWER, [LINKED])
     await screen.findByRole('dialog', { name: 'Launch' })
@@ -2038,6 +2573,20 @@ describe('a link to a note', () => {
     expect(screen.queryByText(GONE)).toBeNull()
     // Reloading the page tries again.
     expect(window.location.search).toBe(`?gr=2&note=${LINKED.id}`)
+  })
+
+  it('opens its note when it is among the earliest of a window holding more notes than a read takes', async () => {
+    // Its first page holds the note, and every page after it another.
+    rpc.list.mockImplementation(async ({ pageToken }: { pageToken: string }) =>
+      create(ListResponseSchema, {
+        annotations: [pageToken ? personNote(`Note ${pageToken}`, '2026-05-02T09:00:00Z') : LINKED],
+        nextPageToken: `${pageToken}+`,
+      }),
+    )
+    await renderPage(OrgRole.VIEWER, undefined, charts)
+
+    expect(await screen.findByRole('dialog', { name: 'Launch' })).toBeTruthy()
+    expect(screen.queryByText(GONE)).toBeNull()
   })
 
   it("doesn't say its note is gone when the reader picks a range without it", async () => {

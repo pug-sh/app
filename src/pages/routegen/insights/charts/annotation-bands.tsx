@@ -9,14 +9,14 @@ const FILL_OPACITY = { light: 0.08, dark: 0.12 } as const
 // How far from now an ongoing range starts to fade out, in px.
 const FADE_WIDTH = 32
 
-// Tints the plot over the time of each range, for a chart to draw behind its series. Ranges that overlap would mix into
-// a tint of neither, so they have none but while one is pointed at.
+// Tints the plot over the time of each range that has a band, for a chart to draw behind its series, and of any that is
+// pointed at.
 export function AnnotationBands() {
   const { innerHeight } = useChartStable()
   const spans = useRangeSpans()
   const hovered = useHoveredRange()
   return spans
-    .filter(({ note, crosses, left, right }) => left < right && (!crosses || note.id === hovered))
+    .filter(({ note, hasBand, left, right }) => left < right && (hasBand || note.id === hovered))
     .map(span => (
       <Band
         key={span.note.id}

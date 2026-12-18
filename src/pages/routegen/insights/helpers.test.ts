@@ -289,6 +289,11 @@ describe('resultFor', () => {
     expect(answered.fillRange).toEqual(fills ? range : undefined)
   })
 
+  it('has the query it answers', () => {
+    const asked = request(AggregationType.TOTAL)
+    expect(resultFor(asked, create(QueryResponseSchema)).spec).toBe(asked.spec)
+  })
+
   // A stored answer holds nothing after the request that made it came in, so the hours after it aren't zeros.
   it('fills a stored answer out only to when it was made', () => {
     const madeAt = new Date(Date.UTC(2026, 6, 20, 10, 52))

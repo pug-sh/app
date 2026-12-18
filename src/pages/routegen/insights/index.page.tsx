@@ -43,11 +43,14 @@ import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { DEFAULT_INSIGHTS_RANGE, fmtDateRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
+import { useOpenedChart } from '@/lib/insights-link'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
 import type { ChartPoint } from './charts'
 import { AnnotationsProvider } from './charts/annotations-context'
+import { NotesControl } from './charts/notes-control'
+import { NotesPrint } from './charts/notes-print'
 import {
   EMPTY_ARRAY,
   EMPTY_RESULT,
@@ -61,6 +64,7 @@ import {
   NUMERIC_AGGREGATIONS,
   VIEW_MODES,
   type ViewMode,
+  viewDrawsNotes,
 } from './constants'
 import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
@@ -582,6 +586,7 @@ const Insights = () => {
                   onChange={setViewMode}
                 />
               )}
+              {isTrends && viewDrawsNotes(viewMode) && <NotesControl />}
             </>
           )}
         </div>
@@ -690,6 +695,7 @@ const Insights = () => {
           <AnnotationsProvider
             range={queried?.range ?? timeRange}
             granularity={resultGranularity}
+            chartQuery={queried?.spec}
             onZoom={handleTimeRangeChange}
           >
             <InsightsContent
@@ -730,8 +736,14 @@ const Insights = () => {
           </AnnotationsProvider>
         </div>
       </div>
+      <NotesPrint />
     </Page>
   )
 }
 
-export default Insights
+const InsightsPage = () => {
+  const openedChart = useOpenedChart()
+  return <Insights key={openedChart} />
+}
+
+export default InsightsPage

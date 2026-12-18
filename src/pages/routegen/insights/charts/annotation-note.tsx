@@ -124,7 +124,8 @@ export const NoteText = ({ text, className }: { text: string; className?: string
   <div className={cn('space-y-1 break-words', className)}>{drawBlocks(text.replaceAll('\t', '    '))}</div>
 )
 
-// A note's text, who wrote it, and its time where formatTime gives one.
+// A note's text, its time where formatTime gives one, and who wrote it. A name can be long, and the hover box cuts what
+// doesn't fit, so the time is first.
 export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (date: Date) => string }) {
   const time = note.startTime && formatTime(timestampDate(note.startTime))
   const usual = usualBurst(note)
@@ -132,8 +133,8 @@ export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (
     <>
       <NoteText text={note.text} />
       <p className="text-muted-foreground">
+        {time ? <>{time} &middot; </> : null}
         {noteAuthor(note)}
-        {time ? ` · ${time}` : null}
       </p>
       {usual ? <p className="text-muted-foreground">{usual}</p> : null}
     </>
@@ -150,7 +151,7 @@ const DURING_SHOWN = 3
 
 // The ranges a bucket is in the course of, by name: the box of the bucket each starts in has the rest. A name takes a
 // line at most, and so does the count of those left out.
-const During = ({ ranges, lines }: { ranges: Annotation[]; lines: number }) => {
+const During = ({ ranges, muted, lines }: { ranges: Annotation[]; muted: ReadonlySet<string>; lines: number }) => {
   const named = ranges.slice(0, Math.min(DURING_SHOWN, ranges.length > lines ? Math.max(1, lines - 1) : lines))
   const more = ranges.length - named.length
   return (
@@ -161,7 +162,11 @@ const During = ({ ranges, lines }: { ranges: Annotation[]; lines: number }) => {
           {i > 0 ? ' ' : null}
           {/* The first has "During:" beside it. A comma is cut with its name, or would stand apart from it. */}
           <span className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3rem)]')}>
-            <TwemojiImg emoji={noteEmoji(note)} size={14} className="mr-1 align-[-2px]" />
+            <TwemojiImg
+              emoji={noteEmoji(note)}
+              size={14}
+              className={cn('mr-1 align-[-2px]', muted.has(note.id) && 'opacity-60')}
+            />
             <TwemojiText>{noteTitle(note.text)}</TwemojiText>
             {i < named.length - 1 ? ',' : null}
           </span>
@@ -172,21 +177,25 @@ const During = ({ ranges, lines }: { ranges: Annotation[]; lines: number }) => {
   )
 }
 
-// What a chart's hover box says under the values: the notes in its bucket, then the ranges it is in the course of. The
-// box opens beside the crosshair, so it has to fit in half the chart.
+// What a chart's hover box says under the values: the notes in its bucket, then the ranges it is in the course of. Of
+// either, those from other charts come last, since there may be no room for them all. The box opens beside the
+// crosshair, so it has to fit in half the chart.
 export const HoverNotes = ({
   during,
   notes,
+  muted,
   formatTime,
   lines,
   chartWidth,
 }: {
   during: Annotation[]
   notes: Annotation[]
+  muted: ReadonlySet<string>
   formatTime: (date: Date) => string
   lines: number
   chartWidth: number
 }) => {
+  const ownFirst = (list: Annotation[]) => list.toSorted((a, b) => Number(muted.has(a.id)) - Number(muted.has(b.id)))
   // A note takes two lines at least.
   const left = lines - 2 * notes.length
   return (
@@ -194,13 +203,17 @@ export const HoverNotes = ({
       className="line-clamp-(--lines) min-w-full border-t pt-2 text-xs/4"
       style={{ '--lines': lines, width: Math.min(240, chartWidth / 2 - 46) } as CSSProperties}
     >
-      {notes.map(note => (
+      {ownFirst(notes).map(note => (
         <div key={note.id} className="relative pl-5 not-first:mt-1.5">
-          <TwemojiImg emoji={noteEmoji(note)} size={14} className="absolute top-px left-0" />
+          <TwemojiImg
+            emoji={noteEmoji(note)}
+            size={14}
+            className={cn('absolute top-px left-0', muted.has(note.id) && 'opacity-60')}
+          />
           <NoteBody note={note} formatTime={formatTime} />
         </div>
       ))}
-      {during.length > 0 && left > 0 ? <During ranges={during} lines={left} /> : null}
+      {during.length > 0 && left > 0 ? <During ranges={ownFirst(during)} muted={muted} lines={left} /> : null}
     </div>
   )
 }
