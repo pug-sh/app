@@ -814,6 +814,23 @@ describe('writing a note', () => {
     expect(chipsDrawn()).toEqual([chip])
     expect(screen.getByRole('button', { name: /^Launch/ })).toBe(chip)
   })
+
+  // The read after its save can land after the one after its delete.
+  it('takes a saved note off the chart once it is deleted, though its save is still being read', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    const read = hold(rpc.list)
+    await openComposer(container, 3)
+    write('Launch')
+    press('Save')
+    await closed()
+    await openNotes(/^Launch/)
+    deleteNote()
+
+    await waitFor(() => expect(chipsDrawn()).toHaveLength(0))
+    await closed()
+    await read.land()
+    expect(chipsDrawn()).toHaveLength(0)
+  })
 })
 
 describe('closing', () => {

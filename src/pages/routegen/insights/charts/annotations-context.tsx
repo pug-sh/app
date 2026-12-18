@@ -229,6 +229,8 @@ export function AnnotationsProvider({
             },
             remove: async note => {
               await deleteNote(note)
+              // Saved here, it is drawn until a read holds it, and the read after its save may land after this one.
+              setSaved(list => list.filter(entry => entry.note.id !== note.id))
               await reread(store, settled)
             },
           },
