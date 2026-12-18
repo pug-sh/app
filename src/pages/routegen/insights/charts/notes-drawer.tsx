@@ -4,7 +4,7 @@ import { ArrowLeft, Plus } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { DomainFavicon } from '@/components/domain-favicon'
+import { DomainFavicon, NoFavicon } from '@/components/domain-favicon'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -20,7 +20,16 @@ import { fmtDay } from './helpers'
 import { CategoryBadge, NoteChip } from './note-chip'
 import { NoteForm } from './note-form'
 import { NoteSummary } from './note-summary'
-import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, siteOf, splitNote, usualBurst } from './note-text'
+import {
+  firstHttpsUrl,
+  formatNoteWhen,
+  formatWhen,
+  noteAuthor,
+  publicSite,
+  siteOf,
+  splitNote,
+  usualBurst,
+} from './note-text'
 import { closeNotesAtom, type OpenNotes, openNotesAtom, openNotesOfAtom } from './notes-drawer-state'
 import { stackOrder } from './rail-layout'
 
@@ -367,7 +376,7 @@ function NoteView({
               rel="noreferrer"
               className={cn(LINK, 'flex h-6 min-w-0 items-center gap-1.5')}
             >
-              <DomainFavicon domain={site} size={14} />
+              {publicSite(site) ? <DomainFavicon domain={site} size={14} /> : <NoFavicon size={14} />}
               <span className="truncate">{site}</span>
             </a>
           ) : null}

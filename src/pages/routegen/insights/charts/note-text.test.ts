@@ -9,6 +9,7 @@ import {
   linkProblem,
   noteAuthor,
   noteTitle,
+  publicSite,
   siteOf,
   splitNote,
   toUri,
@@ -108,6 +109,23 @@ describe('siteOf', () => {
     ['https://', ''],
     ['', ''],
   ])('names the site of %j %j', (uri, site) => expect(siteOf(uri)).toBe(site))
+})
+
+describe('publicSite', () => {
+  it.each([
+    ['x.dev', true],
+    ['news.ycombinator.com', true],
+    ['xn--bcher-kva.de', true],
+    ['localhost', false],
+    ['intranet', false],
+    ['10.0.0.5', false],
+    ['[::1]', false],
+    ['grafana.internal', false],
+    ['printer.local', false],
+    ['nas.lan', false],
+    ['router.home.arpa', false],
+    ['', false],
+  ])('takes %j as public: %j', (site, isPublic) => expect(publicSite(site)).toBe(isPublic))
 })
 
 describe('noteAuthor', () => {
