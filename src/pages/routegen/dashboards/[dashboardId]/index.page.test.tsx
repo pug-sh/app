@@ -10,7 +10,7 @@ import { navigate } from 'wouter/use-browser-location'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
-import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { type Dashboard, DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { InsightType, type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
@@ -44,7 +44,14 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 })
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => true }))
 vi.mock('@/components/share-chart-button', () => ({ ShareChartButton: () => null }))
-vi.mock('../insight-tile-view', () => ({ InsightTileView: () => null }))
+// A tile's chart stands in as the notes it is handed: how it draws them is the layer's, tested there.
+vi.mock('../insight-tile-view', async () => {
+  const { use } = await import('react')
+  const { ChartAnnotationsContext } = await import('@/pages/routegen/insights/charts/annotations-context')
+  return {
+    InsightTileView: () => use(ChartAnnotationsContext)?.notes.map(note => <p key={note.id}>{note.text}</p>) ?? null,
+  }
+})
 
 const DashboardDetail = (await import('./index.page')).default
 
@@ -189,6 +196,31 @@ it('reads its notes over the saved default range', async () => {
   const { startTime, endTime } = list.mock.calls[0][0]
   const days = (timestampDate(endTime).getTime() - timestampDate(startTime).getTime()) / 86_400_000
   expect(days).toBeGreaterThan(28)
+})
+
+// Each tile reads its own notes, over the window it draws.
+it('draws the notes read over the window its tile queried', async () => {
+  list.mockResolvedValue(
+    create(ListResponseSchema, { annotations: [create(AnnotationSchema, { id: 'n1', text: 'Deploy' })] }),
+  )
+  open('/dashboards/d3')
+
+  expect(await screen.findByText('Deploy')).toBeTruthy()
+  // The notes may land before the tile's query is sent, so wait for the query itself.
+  await waitFor(() => expect(queriesFor('visit')).toHaveLength(1))
+  const queried = queriesFor('visit')[0].timeRange
+  const { startTime, endTime } = list.mock.calls[0][0]
+  expect(startTime).toEqual(queried?.from)
+  expect(endTime).toEqual(queried?.to)
+})
+
+it('reads its notes once for tiles over one window', async () => {
+  open('/dashboards/d4')
+
+  await waitFor(() => expect(queriesFor('purchase').length).toBeGreaterThan(0))
+  await waitFor(() => expect(list).toHaveBeenCalled())
+  await act(() => new Promise(resolve => setTimeout(resolve, 50)))
+  expect(list).toHaveBeenCalledTimes(1)
 })
 
 const DAY_MS = 86_400_000

@@ -1,14 +1,16 @@
-import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
+import { atom, useAtomValue, useSetAtom, useStore, type WritableAtom } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { createContext, type ReactNode, useMemo, useState } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { canAtom } from '@/auth/permissions'
 import {
+  type AnnotationWindow,
   annotationsAtom,
   createAnnotationAtom,
   deleteAnnotationAtom,
   updateAnnotationAtom,
+  type WindowNotes,
 } from '@/data/annotations.atoms'
 import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
@@ -16,7 +18,10 @@ import { floorToZoneBucket } from '@/lib/timezone'
 
 // What a page's time-series charts draw their notes from.
 export interface ChartAnnotations {
+  // The notes read: past what a read takes, the earliest ones, by start time.
   notes: Annotation[]
+  // Whether the window holds more notes than a read takes. Its charts then say the later ones are left out.
+  overflow: boolean
   // The end of the window the notes were read over: a note at or after it goes on no bucket.
   windowEnd: Date
   // Whether the person may add, change and remove notes; a viewer may only read them.
@@ -32,13 +37,62 @@ export interface ChartAnnotations {
 export const ChartAnnotationsContext = createContext<ChartAnnotations | null>(null)
 
 const NO_NOTES: Annotation[] = []
+const NO_WINDOW: WindowNotes = { notes: NO_NOTES, overflow: false }
 // What a provider reads with no project or no window: nothing, and never loading.
 const NOTHING = atom(undefined)
 
+type ShownNotes = WritableAtom<Promise<WindowNotes | null>, [], void>
+
+// Each window's atom, while a chart draws it. Not an atomFamily: a chart that StrictMode mounts again puts its window
+// back here, which a family can't take.
+const windows = new Map<string, ShownNotes>()
+const windowKey = ({ projectId, fromMs, toMs }: AnnotationWindow) => `${projectId} ${fromMs} ${toMs}`
+
+// Drops a window, if it is still shown's: a failed read may already have, and a chart joining since may have made the
+// window another, which it still draws.
+const retire = (w: AnnotationWindow, shown: ShownNotes) => {
+  const key = windowKey(w)
+  if (windows.get(key) !== shown) return
+  windows.delete(key)
+  annotationsAtom.remove(w)
+}
+
+// A window's notes as its charts take them, and null when they fail to load. One per window, as the read is, so the
+// charts over a window share its failure too: one toast, not one a chart.
+const shownNotesAtom = (w: AnnotationWindow): ShownNotes => {
+  const key = windowKey(w)
+  const found = windows.get(key)
+  if (found) return found
+  const read = annotationsAtom(w)
+  const shown: ShownNotes = atom(
+    async get => {
+      try {
+        return await get(read)
+      } catch (err) {
+        toastRPCError(err, "Couldn't load the chart's notes.")
+        // The charts drawing it keep the failure; a chart that joins the window later reads it again.
+        retire(w, shown)
+        return null
+      }
+    },
+    // Writable only because jotai calls onMount on no other atom.
+    () => {},
+  )
+  // A window goes with the last chart that draws it. A live window ends at the minute its page opened, so each visit
+  // would leave one behind for as long as the tab is open. Mounted again, as StrictMode mounts each chart twice, it is
+  // the window's again, so a chart joining later shares its read.
+  shown.onMount = () => {
+    windows.set(key, shown)
+    return () => retire(w, shown)
+  }
+  windows.set(key, shown)
+  return shown
+}
+
 // Reads the active project's notes over the window its charts draw, once for every chart inside it.
-// Charts over the same window share one fetch, and a write fetches them all again. With no range,
-// as when a page leaves each chart on its own window, the charts draw no notes. The provider keeps
-// one shape either way, so a range that comes or goes never mounts its charts again.
+// Providers over the same window share one fetch, so a dashboard's tiles, each with a provider of its
+// own, read a window once; a write fetches them all again. With no range the charts draw no notes. The provider
+// keeps one shape either way, so a range that comes or goes never mounts its charts again.
 export function AnnotationsProvider({
   range,
   granularity,
@@ -57,36 +111,26 @@ export function AnnotationsProvider({
     range && (granularity === undefined ? range.from : floorToZoneBucket(range.from, granularity, timeZone)).getTime()
   const toMs = range?.to.getTime()
 
+  const settled = useMemo(
+    () =>
+      !projectId || fromMs === undefined || toMs === undefined ? NOTHING : shownNotesAtom({ projectId, fromMs, toMs }),
+    [projectId, fromMs, toMs],
+  )
   // Undefined until the window's notes load, and null when they fail to: a chart never suspends, or
   // fails, on its notes.
-  const settled = useMemo(() => {
-    if (!projectId || fromMs === undefined || toMs === undefined) return NOTHING
-    const wanted = { projectId, fromMs, toMs }
-    const wantedAtom = annotationsAtom(wanted)
-    return atom(async get => {
-      try {
-        return await get(wantedAtom)
-      } catch (err) {
-        // Kept, the failure would answer every later visit to this window too.
-        annotationsAtom.remove(wanted)
-        toastRPCError(err, "Couldn't load the chart's notes.")
-        return null
-      }
-    })
-  }, [projectId, fromMs, toMs])
   const read = useAtomValue(unwrap(settled))
   // A failed read draws no notes, as a failed first read does. Keeping the last ones would leave what a
   // write just changed on the chart as it was.
-  const loaded = read === null ? NO_NOTES : read
+  const loaded = read === null ? NO_WINDOW : read
 
-  // A window that moved, as a live one does every minute, loads its notes while the charts keep
+  // A window that moved, as when another range is picked, loads its notes while the charts keep
   // drawing the project's last ones; dropping them would make every marker blink. React's
   // "storing information from previous renders": set during render, guarded so it settles.
-  const [shown, setShown] = useState({ projectId, notes: NO_NOTES })
-  if (loaded && (shown.projectId !== projectId || shown.notes !== loaded)) {
-    setShown({ projectId, notes: loaded })
+  const [shown, setShown] = useState({ projectId, held: NO_WINDOW })
+  if (loaded && (shown.projectId !== projectId || shown.held !== loaded)) {
+    setShown({ projectId, held: loaded })
   }
-  const notes = shown.projectId === projectId ? shown.notes : NO_NOTES
+  const { notes, overflow } = shown.projectId === projectId ? shown.held : NO_WINDOW
 
   const store = useStore()
   const canWrite = useAtomValue(canAtom)('create', 'annotation')
@@ -99,6 +143,7 @@ export function AnnotationsProvider({
         ? null
         : {
             notes,
+            overflow,
             windowEnd: new Date(toMs),
             canWrite,
             create: async (startTime, text) => {
@@ -114,7 +159,7 @@ export function AnnotationsProvider({
               await store.get(settled)
             },
           },
-    [projectId, notes, toMs, canWrite, createNote, updateNote, deleteNote, store, settled],
+    [projectId, notes, overflow, toMs, canWrite, createNote, updateNote, deleteNote, store, settled],
   )
 
   return <ChartAnnotationsContext value={value}>{children}</ChartAnnotationsContext>

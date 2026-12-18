@@ -260,6 +260,29 @@ describe('where the markers go', () => {
     expect(first.y).toBeCloseTo(second.y, 5)
   })
 
+  // Past 1,000 notes the chart draws the earliest 1,000, the ones read, and says the later ones are left out, so a
+  // member can still manage the notes of a dense window.
+  it('draws the earliest 1,000 notes over 1,000, and says so', async () => {
+    const page = (day: number, nextPageToken: string) =>
+      create(ListResponseSchema, {
+        annotations: Array.from({ length: 500 }, (_, i) => personNote(`Note ${day}.${i}`, `2026-05-0${day}T09:00:00Z`)),
+        nextPageToken,
+      })
+    rpc.list.mockResolvedValueOnce(page(1, 'p2')).mockResolvedValueOnce(page(2, 'p3'))
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+
+    expect(
+      await screen.findByText('Showing the earliest 1,000 notes: pick a shorter range for later ones'),
+    ).toBeTruthy()
+    expect(await marker(/^500 notes, May\s1/)).toBeTruthy()
+    fireEvent.click(await marker(/^500 notes, May\s2/))
+    await screen.findByText('Note 2.0')
+    expect(within(noteRow('Note 2.0')).getByRole('button', { name: 'Edit note' })).toBeTruthy()
+    hover(container, 3)
+    expect(await marker(/^Add a note, May\s3/)).toBeTruthy()
+    // A thousand notes and a list of 500 take seconds on a busy machine.
+  }, 30_000)
+
   it('puts them on an area chart too', async () => {
     await renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-02T09:00:00Z')], areaChart(RISING))
 

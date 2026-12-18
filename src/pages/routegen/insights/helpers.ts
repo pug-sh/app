@@ -172,6 +172,8 @@ export const resultFor = (request: QueryRequest, { result, computedAt }: QueryRe
     result,
     granularity: request.granularity,
     fillRange: from && to && emptyReadsAsZero(request.spec) ? answeredRange({ from, to }, computedAt) : undefined,
+    // The window the result covers, which a chart drawing it draws.
+    range: from && to ? { from, to } : undefined,
   }
 }
 

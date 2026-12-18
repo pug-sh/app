@@ -135,3 +135,45 @@ it('reads the notes of the window it charts', async () => {
   const { startTime, endTime } = list.mock.calls[0][0]
   expect([timestampDate(startTime), timestampDate(endTime)]).toEqual([jan(2), jan(9)])
 })
+
+const listed = () => list.mock.calls.map(([req]) => [timestampDate(req.startTime), timestampDate(req.endTime)])
+
+// The page keeps a result up while the next query runs, and its notes stay with it. Read over the next query's range,
+// or floored to its granularity, they would sit on buckets the chart doesn't draw yet.
+it('reads the notes of the result it draws while the next query runs', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(Date.UTC(2026, 2, 15, 12)))
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  // Hours from 06:00: floored to a day, the window would start six hours before the chart's first bucket.
+  const from = new Date(Date.UTC(2026, 0, 1, 6))
+  const ef = encodeURIComponent(JSON.stringify([{ filters: [], kind: 'page_view' }]))
+  window.history.replaceState(
+    null,
+    '',
+    `/insights?ef=${ef}&gr=${Granularity.HOUR}&tf=${from.getTime()}&tt=${jan(8).getTime()}`,
+  )
+  render(<Insights />)
+  await waitFor(() => expect(screen.queryByText('Pick an event above to start')).toBeNull())
+  expect(listed()).toEqual([[from, jan(8)]])
+
+  let land: (response: unknown) => void = () => {}
+  query.mockImplementation(
+    () =>
+      new Promise(resolve => {
+        land = resolve
+      }),
+  )
+  fireEvent.click(screen.getByText('granularity'))
+  fireEvent.click(screen.getByRole('button', { name: 'Day' }))
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+  fireEvent.click(screen.getByText('time'))
+  fireEvent.click(screen.getByText('Last 30 days'))
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(3))
+  await act(async () => {})
+  expect(listed()).toEqual([[from, jan(8)]])
+
+  await act(async () => land(result('page_view', [[new Date(Date.UTC(2026, 2, 10)), 5]])))
+  const { timeRange } = query.mock.calls[2][0]
+  const landed = [timestampDate(timeRange.from), timestampDate(timeRange.to)]
+  await waitFor(() => expect(listed().at(-1)).toEqual(landed))
+})

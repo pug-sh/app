@@ -12,18 +12,32 @@ export interface AnnotationWindow {
   toMs: number
 }
 
+// Two windows are one when they name the same project and instants.
+const sameAnnotationWindow = (a: AnnotationWindow, b: AnnotationWindow) =>
+  a.projectId === b.projectId && a.fromMs === b.fromMs && a.toMs === b.toMs
+
 // Bumped by every write, so every window reads its notes again.
 export const annotationsRevisionAtom = atom(0)
 
-// The most notes one List call returns; a window holding more reads every page.
+// The most notes one List call returns.
 const PAGE_SIZE = 500
+// The most pages a window reads, so 1,000 notes. A chart can't show more usefully, and a window holding
+// thousands would otherwise read until it had them all.
+export const MAX_NOTE_PAGES = 2
+
+// A window's notes, and whether it holds more than a read takes. Its charts then draw the earliest 1,000,
+// the ones read, and say the later ones are left out, so a member can still manage the notes they show.
+export interface WindowNotes {
+  notes: Annotation[]
+  overflow: boolean
+}
 
 // One atom per window, compared by value, so the charts on a page that share a window fetch its
 // notes once. A window sends its own project's header, not the active project's, so a window
 // cached for one project never holds another project's notes.
 export const annotationsAtom = atomFamily(
   (w: AnnotationWindow) =>
-    atom(async get => {
+    atom(async (get): Promise<WindowNotes> => {
       // Above the first await: jotai only tracks a dependency read synchronously.
       get(annotationsRevisionAtom)
       const rpc = get(annotationsRPCAtom)
@@ -32,14 +46,16 @@ export const annotationsAtom = atomFamily(
       const endTime = timestampFromMs(w.toMs)
       const notes: Annotation[] = []
       let pageToken = ''
-      do {
+      for (let page = 0; page < MAX_NOTE_PAGES; page++) {
         const resp = await rpc.list({ startTime, endTime, pageSize: PAGE_SIZE, pageToken }, { headers })
         notes.push(...resp.annotations)
         pageToken = resp.nextPageToken
-      } while (pageToken)
-      return notes
+        if (!pageToken) break
+      }
+      // A token after the last page read: the window holds more.
+      return { notes, overflow: pageToken !== '' }
     }),
-  (a, b) => a.projectId === b.projectId && a.fromMs === b.fromMs && a.toMs === b.toMs,
+  sameAnnotationWindow,
 )
 
 export const createAnnotationAtom = atom(null, async (get, set, note: { text: string; startTime: Date }) => {
