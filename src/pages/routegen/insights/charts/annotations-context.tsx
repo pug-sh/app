@@ -70,8 +70,16 @@ const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
     () => {},
   )
   // Both go with the last chart that draws them. A live window ends at the minute its page opened, so each visit would
-  // leave one behind for as long as the tab is open.
-  shown.onMount = () => () => retire(w, shown)
+  // leave one behind for as long as the tab is open. They go a task later, and stay if a chart mounts the window again
+  // meanwhile, as StrictMode does: its charts keep this atom, so the window must keep it too, or a chart joining later
+  // would read it again.
+  let leaving: ReturnType<typeof setTimeout> | undefined
+  shown.onMount = () => {
+    clearTimeout(leaving)
+    return () => {
+      leaving = setTimeout(() => retire(w, shown))
+    }
+  }
   return shown
 }, sameAnnotationWindow)
 
