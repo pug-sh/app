@@ -295,6 +295,7 @@ describe('a person page after a failure', () => {
     await lookup.give(ada)
 
     expect(await screen.findByText('Identified properties')).toBeTruthy()
-    expect(reportError).toHaveBeenCalledOnce()
+    // The download can fail after the page is drawn.
+    await waitFor(() => expect(reportError).toHaveBeenCalledOnce())
   })
 })
