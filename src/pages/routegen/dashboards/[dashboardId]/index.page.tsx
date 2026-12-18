@@ -1,4 +1,4 @@
-import { useAtomValue, useSetAtom } from 'jotai'
+import { atom, useAtomValue, useSetAtom } from 'jotai'
 import { LayoutGrid } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -19,7 +19,7 @@ import {
   writePropFiltersParam,
   writeTimeGranularityQueryParams,
 } from '@/hooks/use-filter-query-params'
-import { isDashboardTimeRangePreset, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
+import { isDashboardTimeRangePreset, refreshTimeRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { autoGranularity, clampGranularity, clampRange, resolveTileGranularity } from '@/lib/granularity'
 import { useProjectNavigate } from '@/lib/project-path'
 import { useRouteParams } from '@/lib/route-params'
@@ -30,6 +30,7 @@ import { deleteDashboardAtom, fetchDashboardAtom, setDashboardVisibilityAtom } f
 import { DashboardFilterBar } from '../dashboard-filter-bar'
 import { type DashboardDeleteTarget } from '../delete-confirmation'
 import { PageZoomContext } from '../insight-tile-content'
+import { withAnswerTime } from '../stored-answers'
 import { DashboardEmptyState } from '../tiles'
 import { DashboardCanvas } from './dashboard-canvas'
 import { DashboardHeader } from './dashboard-header'
@@ -50,7 +51,7 @@ const DashboardDetail = () => {
   const setVisibility = useSetAtom(setDashboardVisibilityAtom)
   const navigate = useProjectNavigate()
 
-  // Global time and granularity controls, mirrored to the URL query string.
+  // Global time and granularity controls, mirrored to the URL query string, all but the dashboard's own range (below).
   const initialGlobalOverrides = useMemo(() => readTimeGranularityQueryParams(), [])
   const [globalTimeRange, setGlobalTimeRange] = useState<TimeRange | undefined>(() => initialGlobalOverrides.timeRange)
   const [globalGranularity, setGlobalGranularity] = useState(() => {
@@ -58,9 +59,16 @@ const DashboardDetail = () => {
     return autoGranularity(initialGlobalOverrides.timeRange)
   })
 
+  // Whether the range is the dashboard's own. That one stays out of the URL: as times, a reload the next day would ask
+  // for yesterday's window, which no stored answer matches.
+  const [ownRange, setOwnRange] = useState(false)
+
   useEffect(() => {
-    writeTimeGranularityQueryParams({ timeRange: globalTimeRange, granularity: globalGranularity })
-  }, [globalGranularity, globalTimeRange])
+    writeTimeGranularityQueryParams({
+      timeRange: ownRange ? undefined : globalTimeRange,
+      granularity: globalGranularity,
+    })
+  }, [globalGranularity, globalTimeRange, ownRange])
 
   // Dashboard data
   const [dashboard, setDashboard] = useState<Dashboard | null>(null)
@@ -80,11 +88,12 @@ const DashboardDetail = () => {
       if (initialGlobalOverrides.timeRange || !isDashboardTimeRangePreset(loaded.defaultTimeRange)) return
       const range = resolveDashboardTimeRangePreset(loaded.defaultTimeRange)
       setGlobalTimeRange(range)
-      // Keep a URL granularity if present; else honor the saved default granularity (clamped to
-      // the range's cap), else derive it from the range ("Auto").
-      if (initialGlobalOverrides.granularity === undefined) {
-        setGlobalGranularity(resolveDefaultGranularity(loaded, range))
-      }
+      setOwnRange(true)
+      // Keep a URL granularity if present, clamped to the range's cap: it was picked for the range the dashboard had
+      // then. Else honor the saved default granularity, else derive it from the range ("Auto").
+      const urlGranularity = initialGlobalOverrides.granularity
+      if (urlGranularity === undefined) setGlobalGranularity(resolveDefaultGranularity(loaded, range))
+      else setGlobalGranularity(clampGranularity(urlGranularity, range))
     },
     [initialGlobalOverrides],
   )
@@ -167,15 +176,37 @@ const DashboardDetail = () => {
       if (!range && dashboard && isDashboardTimeRangePreset(dashboard.defaultTimeRange)) {
         const restored = resolveDashboardTimeRangePreset(dashboard.defaultTimeRange)
         setGlobalTimeRange(restored)
+        setOwnRange(true)
         setGlobalGranularity(resolveDefaultGranularity(dashboard, restored))
         return
       }
       const clamped = clampRange(range)
       setGlobalTimeRange(clamped)
+      setOwnRange(false)
       setGlobalGranularity(g => clampGranularity(g, clamped))
     },
     [dashboard],
   )
+
+  // Each tile reports the time of its oldest answer to an atom of the page's own, so an answer re-renders the header's
+  // line rather than every tile.
+  const [refreshes, setRefreshes] = useState(0)
+  const [answerTimes] = useState(() => atom<ReadonlyMap<string, number>>(new Map()))
+  const setAnswerTimes = useSetAtom(answerTimes)
+  const reportAnswer = useCallback(
+    (tileId: string, computedAt: Date | undefined) =>
+      setAnswerTimes(times => withAnswerTime(times, tileId, computedAt)),
+    [setAnswerTimes],
+  )
+  const handleRefresh = () => {
+    trackFeature({ featureId: 'dashboard.refresh', featureName: 'Refresh dashboard' })
+    let range = refreshTimeRange(globalTimeRange)
+    // The own range carries no preset label to resolve again, so resolve the saved default: an edit may have changed it.
+    if (ownRange && dashboard) range = resolveDashboardTimeRangePreset(dashboard.defaultTimeRange)
+    setGlobalTimeRange(range)
+    setGlobalGranularity(granularity => clampGranularity(granularity, range))
+    setRefreshes(count => count + 1)
+  }
 
   // Resolve "Auto" to a concrete granularity before handing it to tiles; otherwise tiles fall back
   // to their own saved granularity against the global range, which may exceed its cap.
@@ -265,6 +296,8 @@ const DashboardDetail = () => {
       globalGranularity={globalGranularity}
       onTimeRangeChange={handleGlobalTimeRangeChange}
       onGranularityChange={setGlobalGranularity}
+      answerTimes={answerTimes}
+      onRefresh={handleRefresh}
       onEdit={() => editor.enterEditMode()}
       onRequestDelete={requestDeleteDashboard}
       deleting={deleting}
@@ -290,6 +323,7 @@ const DashboardDetail = () => {
           globalTimeRange={globalTimeRange}
           tileGranularityOverride={tileGranularityOverride}
           globalFilters={globalFilters}
+          storedAnswers={{ refreshes, report: reportAnswer }}
           deleteTarget={deleteTarget}
           deleting={deleting}
           onCancelDelete={() => setDeleteTarget(null)}

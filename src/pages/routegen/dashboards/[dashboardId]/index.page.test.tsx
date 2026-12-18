@@ -1,9 +1,10 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route } from 'wouter'
 import { navigate } from 'wouter/use-browser-location'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -283,5 +284,87 @@ describe('a zoom in to one of its charts', () => {
     expect(await screen.findByRole('button', { name: 'Zoom in' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
     await waitFor(() => expect(zoom()).toBeNull())
+  })
+})
+
+const DAY_MS = 86_400_000
+const HOUR_MS = 3_600_000
+
+const maxAgesFor = (kind: string) =>
+  queriesFor(kind).map(request => (request.maxAge ? durationMs(request.maxAge) : undefined))
+const ranMinutesAgo = (minutes: number) =>
+  create(QueryResponseSchema, { computedAt: timestampFromDate(new Date(Date.now() - minutes * 60_000)) })
+const markedOld = () => document.querySelector('.text-caution')?.textContent
+
+// Noon in the project's zone, so how old an answer is depends on its granularity alone, not on the change of day.
+const atNoon = () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-18T12:00:00Z'))
+}
+
+describe('dashboard stored answers', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('shows an old answer marked while it asks again for one at most an hour old', async () => {
+    atNoon()
+    let answerAgain = (_: unknown) => {}
+    query.mockImplementation((request: QueryRequest) =>
+      request.maxAge && durationMs(request.maxAge) === DAY_MS
+        ? Promise.resolve(ranMinutesAgo(180))
+        : new Promise(resolve => {
+            answerAgain = resolve
+          }),
+    )
+    open('/dashboards/d3')
+    await waitFor(() => expect(markedOld()).toContain('Updated 3h ago'))
+    expect(maxAgesFor('visit')).toEqual([DAY_MS, HOUR_MS])
+    await act(async () => answerAgain(ranMinutesAgo(0)))
+    expect(markedOld()).toBeUndefined()
+  })
+
+  it('keeps an old answer up, still marked, when asking again fails', async () => {
+    atNoon()
+    query.mockImplementation(async (request: QueryRequest) => {
+      if (request.maxAge && durationMs(request.maxAge) === DAY_MS) return ranMinutesAgo(180)
+      throw new ConnectError('down', Code.Unavailable)
+    })
+    open('/dashboards/d3')
+    await waitFor(() => expect(maxAgesFor('visit')).toEqual([DAY_MS, HOUR_MS]))
+    await act(() => new Promise(resolve => setTimeout(resolve, 50)))
+    expect(markedOld()).toContain('Updated 3h ago')
+  })
+
+  // The first Refresh comes in the minute the board opened, on the same window, so only the count of Refreshes runs it.
+  it.each([
+    ['its own range', 'd3', 'visit'],
+    ['no default range', 'd1', 'signup'],
+  ])('runs every tile again from Refresh on a board with %s, over a window moved to now', async (_, id, kind) => {
+    atNoon()
+    query.mockImplementation(async () => ranMinutesAgo(0))
+    open(`/dashboards/${id}`)
+    await waitFor(() => expect(maxAgesFor(kind)).toEqual([DAY_MS]))
+    fireEvent.click(screen.getByLabelText('Refresh dashboard'))
+    await waitFor(() => expect(maxAgesFor(kind)).toEqual([DAY_MS, 0]))
+    vi.setSystemTime(new Date('2026-12-18T12:10:00Z'))
+    fireEvent.click(screen.getByLabelText('Refresh dashboard'))
+    await waitFor(() => expect(maxAgesFor(kind)).toEqual([DAY_MS, 0, 0]))
+    const { timeRange } = queriesFor(kind)[2]
+    expect(timeRange?.to && timestampDate(timeRange.to)).toEqual(new Date('2026-12-18T12:10:00Z'))
+  })
+
+  it("shows the oldest tile's time beside Refresh", async () => {
+    atNoon()
+    query.mockImplementation(async (request: QueryRequest) =>
+      ranMinutesAgo(request.spec?.events[0]?.event?.kind === 'signup' ? 40 : 5),
+    )
+    open('/dashboards/d4')
+    const refresh = await screen.findByLabelText('Refresh dashboard')
+    await waitFor(() => expect(refresh.parentElement?.textContent).toContain('Updated 40m ago'))
+  })
+
+  it("leaves the dashboard's own range out of the URL", async () => {
+    open('/dashboards/d3')
+    await waitFor(() => expect(queriesFor('visit').length).toBeGreaterThan(0))
+    expect(window.location.search).not.toContain('tf=')
   })
 })

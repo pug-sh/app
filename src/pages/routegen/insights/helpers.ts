@@ -1,3 +1,4 @@
+import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import {
   AggregationType,
   type FunnelSeries,
@@ -156,16 +157,22 @@ export const emptyReadsAsZero = (spec: InsightQuerySpec | undefined) => {
 export const sessionMetricReadsAsZero = (metric: SessionMetric) =>
   ZERO_WHEN_EMPTY.has(SESSION_METRIC_AGGREGATION[metric])
 
+// A stored answer holds nothing after the request that made it came in: buckets past that are unknown, not zero.
+export const answeredRange = (range: TimeRange, computedAt: Timestamp | undefined) => {
+  const madeAt = tsToDate(computedAt)
+  return madeAt && madeAt < range.to ? { from: range.from, to: madeAt } : range
+}
+
 // A result stays up while the next one loads, so it carries the query and granularity it was asked for and, where an
 // empty bucket reads as zero, the range its axis is filled out to.
-export const resultFor = (request: QueryRequest, { result }: QueryResponse) => {
+export const resultFor = (request: QueryRequest, { result, computedAt }: QueryResponse) => {
   const from = tsToDate(request.timeRange?.from)
   const to = tsToDate(request.timeRange?.to)
   return {
     result,
     spec: request.spec,
     granularity: request.granularity,
-    fillRange: from && to && emptyReadsAsZero(request.spec) ? { from, to } : undefined,
+    fillRange: from && to && emptyReadsAsZero(request.spec) ? answeredRange({ from, to }, computedAt) : undefined,
     // The window the result covers, which a chart drawing it draws.
     range: from && to ? { from, to } : undefined,
   }
