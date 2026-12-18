@@ -1,24 +1,17 @@
 import { memo } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { Grid } from '@/components/charts/grid'
 import { Line } from '@/components/charts/line'
 import { LineChart as VendoredLineChart } from '@/components/charts/line-chart'
 import type { SeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { AnnotationLayer } from './annotation-layer'
-import {
-  type ChartComparison,
-  COMPARE_KEY,
-  SERIES_CURVE,
-  useChartMargin,
-  useVendoredChartPrep,
-  Y_TICK_COUNT,
-} from './common'
+import { useNotesRail } from './annotations-context'
+import { type ChartComparison, COMPARE_KEY, SERIES_CURVE, useChartMargin, useVendoredChartPrep } from './common'
 import { CompareLine } from './compare-series'
 import { ChartTooltip, DateLabelProvider, PILL_SCALING, XAxis } from './date-labels'
 import type { ChartPoint } from './types'
-import { YAxis } from './y-axis'
+import { Grid, YAxis } from './y-axis'
 
 // Wraps the vendored chart (src/components/charts); never edit that directory.
 // Series colors, tooltip rows and date labels are ours to inject; the chart
@@ -51,7 +44,8 @@ export const LineChart = memo(function LineChart({
     comparison,
   )
   const formatValue = yTickFormatter ?? compactNumber
-  const margin = useChartMargin(chartData, seriesNames.length, formatValue, { compare: !!comparison })
+  const rail = useNotesRail()
+  const margin = useChartMargin(chartData, seriesNames.length, formatValue, { compare: !!comparison, rail })
 
   if (data.length === 0) return null
 
@@ -59,7 +53,7 @@ export const LineChart = memo(function LineChart({
   return (
     <DateLabelProvider value={dateLabelFormatters}>
       <VendoredLineChart aspectRatio="auto" className={cn(PILL_SCALING, className)} data={chartData} margin={margin}>
-        <Grid horizontal numTicksRows={Y_TICK_COUNT} />
+        <Grid />
         <XAxis />
         <YAxis formatValue={formatValue} />
         {/* Line defaults fadeEdges on (Area defaults it off): a faded first/last

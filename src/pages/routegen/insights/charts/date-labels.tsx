@@ -1,5 +1,5 @@
 import { type MotionStyle, motion, useSpring } from 'motion/react'
-import { createContext, useContext, useEffect, useMemo } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useChartConfig } from '@/components/charts/chart-config-context'
 import ChartStableContext, {
@@ -31,7 +31,19 @@ export type DateLabelFormatters = {
 
 const FormatDateLabelContext = createContext<DateLabelFormatters | null>(null)
 
-export const DateLabelProvider = FormatDateLabelContext.Provider
+// Whether the card of one of this chart's notes is open, and what its rail says so with.
+const NoteCardContext = createContext<[boolean, (open: boolean) => void]>([false, () => {}])
+
+export function DateLabelProvider({ value, children }: { value: DateLabelFormatters; children: ReactNode }) {
+  const cardOpen = useState(false)
+  return (
+    <FormatDateLabelContext value={value}>
+      <NoteCardContext value={cardOpen}>{children}</NoteCardContext>
+    </FormatDateLabelContext>
+  )
+}
+
+export const useSetNoteCardOpen = () => useContext(NoteCardContext)[1]
 
 // For a child drawn inside the chart, to name buckets as the chart's own hover does. Null outside a chart wrapper.
 export const useDateLabels = () => useContext(FormatDateLabelContext)
@@ -120,8 +132,15 @@ export const pillScale = (width: number, height: number) => {
 export const PILL_SCALING =
   '[&_.overflow-hidden.rounded-full]:px-[calc(var(--pill-scale,1)*1rem)] [&_.overflow-hidden.rounded-full]:py-[calc((var(--pill-scale,1)_-_0.75)*1rem)] [&_.overflow-hidden.rounded-full_span]:text-[length:max(0.75rem,calc(var(--pill-scale,1)*0.875rem))]'
 
-// Draws the box's content itself because upstream titles it browser-local, a day off the bucket's in some zones.
-export function ChartTooltip({ rows, ...props }: Omit<ChartTooltipProps, 'children' | 'content' | 'dateLabels'>) {
+// Draws the box's content itself because upstream titles it browser-local, a day off the bucket's in some zones. Both it
+// and the crosshair give way to a note's card, whose chip has a line of its own: the crosshair beside that reads as a
+// second one, and the box covers the chip on all but a tall chart.
+export function ChartTooltip({
+  rows,
+  showCrosshair,
+  ...props
+}: Omit<ChartTooltipProps, 'children' | 'className' | 'content' | 'dateLabels'>) {
+  const [cardOpen] = useContext(NoteCardContext)
   const formatters = useDateLabels()
   const value = useDateLabelledContext('tooltip')
   const hover = useChartHover()
@@ -139,6 +158,8 @@ export function ChartTooltip({ rows, ...props }: Omit<ChartTooltipProps, 'childr
     <ChartProvider value={{ ...value, ...hover, tooltipData }}>
       <VendoredTooltip
         {...props}
+        className={cardOpen ? 'invisible' : undefined}
+        showCrosshair={cardOpen ? false : showCrosshair}
         content={({ point }) => {
           const start = value.xAccessor(point)
           const values = rows?.(point) ?? []

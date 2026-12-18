@@ -1,0 +1,98 @@
+import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { fmtDay, fmtInZone } from './helpers'
+
+const either = (parts: RegExp[], flags: string) => new RegExp(parts.map(part => part.source).join('|'), flags)
+
+// A block of code, between its fences.
+const FENCE = /^```.*\n(?<fence>[^]*?)\n```$/
+const FENCES = new RegExp(FENCE.source, 'gm')
+
+// Not lib/markdown: snarkdown reads Markdown into plain text too, and most notes are plain text. "[EU] Search" became a
+// dead link, "#1 on Product Hunt" a heading, and a pasted x.com/some_handle lost its underscore.
+export const BLOCKS = either(
+  [
+    FENCE,
+    /^#{1,6} +(?<heading>.+)$/,
+    // With the indented lines under each item.
+    /^(?<bullets> *[-*] +\S.*(?:\n[-*]? +\S.*)*)/,
+    /^(?<numbers> *\d{1,2}\. +\S.*(?:\n(?:\d{1,2}\.)? +\S.*)*)/,
+    /^(?<quote>>(?: .*)?(?:\n>(?: .*)?)*)$/,
+  ],
+  'gm',
+)
+
+export const MARKUP = either(
+  [
+    /`(?<code>[^`\n]+)`/,
+    /!?\[(?<label>[^[\]\n]+)\]\((?<href>https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/,
+    // A bare address, without the punctuation that ends its sentence.
+    /(?<url>https?:\/\/(?:[^\s<>"()]|\([^\s<>"()]*\))*(?:[^\s<>"().,;:!?'\]]|\([^\s<>"()]*\)))/,
+    /\*\*(?<bold>\*?[^\s*](?:.*?[^\s*])??\*?)\*\*/,
+    /(?<![\p{L}\p{N}])__(?<strong>[^\s_](?:.*?[^\s_])??)__(?![\p{L}\p{N}])/u,
+    /~~(?<struck>[^\s~](?:.*?[^\s~])??)~~/,
+    /(?<![\p{L}\p{N}])(?<mark>[*_])(?<italic>[^\s*_](?:.*?[^\s*_])??)\k<mark>(?!\k<mark>|[\p{L}\p{N}])/u,
+  ],
+  'giu',
+)
+
+// An address as a note shows it.
+export const withoutScheme = (url: string) => url.replace(/^https?:\/\/(?:www\.)?/i, '')
+
+const withoutMarks = (text: string): string =>
+  text.replace(MARKUP, (...match) => {
+    const { code, label, url, bold, strong, struck, italic } = match.at(-1)
+    return code ?? label ?? (url && withoutScheme(url)) ?? withoutMarks(bold ?? strong ?? struck ?? italic)
+  })
+
+// The first line of a note that says anything, without the mark of the list, quote or heading it is in. A fence says
+// nothing, but one that never closes is text, as the drawer shows it.
+const titleLine = (text: string) => {
+  const first =
+    text
+      .replace(FENCES, '$<fence>')
+      .split('\n')
+      .find(line => line.trim()) ?? ''
+  return first.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, '')
+}
+
+export const noteTitle = (text: string) => withoutMarks(titleLine(text))
+
+// A note's title, still in Markdown, and the text to show under it. A list, a quote or code stays whole there: without
+// its first line it would say something else.
+export const splitNote = (text: string) => {
+  const [, ...rest] = text.trim().split('\n')
+  const [block] = text.trimStart().matchAll(BLOCKS)
+  const whole = rest.length > 0 && block?.index === 0 && !block.groups?.heading
+  return { title: titleLine(text), body: whole ? text : rest.join('\n') }
+}
+
+export const noteAuthor = (note: Annotation) =>
+  note.origin === Origin.BURST ? 'pug' : note.authorDisplayName || 'Former member'
+
+// A zone's short name at a time, as the person's own locale has it: en-IN says IST where en-US, which fmtInZone speaks,
+// says GMT+5:30.
+const zoneName = (d: Date, timeZone: string) => {
+  try {
+    const parts = new Intl.DateTimeFormat(undefined, { timeZone, timeZoneName: 'short' }).formatToParts(d)
+    return parts.find(({ type }) => type === 'timeZoneName')?.value
+  } catch {
+    // What fmtInZone falls back to.
+    return 'UTC'
+  }
+}
+
+// When a note is, as the app tells it wherever no bucket's name does.
+export const formatWhen = (start: Date, timeZone: string, now = new Date()) => {
+  const clock = fmtInZone(start, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false })
+  return `${fmtDay(start, timeZone, now)}, ${clock} ${zoneName(start, timeZone)}`
+}
+
+export const formatNoteWhen = (note: Annotation, timeZone: string, now?: Date) =>
+  note.startTime ? formatWhen(timestampDate(note.startTime), timeZone, now) : ''
+
+// How many visitors pug's burst usually has from its setup.
+export const usualBurst = ({ details }: Annotation) => {
+  const peak = details.case === 'burst' ? details.value.setupPeakVisitorCount : undefined
+  return peak === undefined ? '' : `usually at most ${peak.toLocaleString('en-US')} from this setup in a half hour`
+}
