@@ -1237,6 +1237,21 @@ describe('adding a note', () => {
     expect(centerOf(await marker(/^Add a note, May\s3/)).x).toBeCloseTo(left + width, 1)
   })
 
+  // A "+" that shows only under the pointer is one a person has to know to look for.
+  it("rests at the strip's end, where it shows, while a mouse is off the chart", async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    const { left, width } = plotBox(container)
+    const atEnd = await marker(/^Add a note, May\s3/)
+    expect(atEnd.dataset.end).toBe('true')
+    expect(centerOf(atEnd).x).toBeCloseTo(left + width, 1)
+
+    hover(container, 2)
+    expect((await marker(/^Add a note, May\s2/)).dataset.end).toBeUndefined()
+
+    fireEvent.mouseLeave(plotOf(container), { relatedTarget: document.body })
+    expect((await marker(/^Add a note, May\s3/)).dataset.end).toBe('true')
+  })
+
   // Or the chart's box would fade in again each time the pointer crossed from the strip to the plot.
   it('stays, with the hover, as a mouse leaves the strip for the plot', async () => {
     await renderChart(OrgRole.MEMBER, [])

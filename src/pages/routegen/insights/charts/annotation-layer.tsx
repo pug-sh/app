@@ -1,4 +1,5 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { useAtomValue } from 'jotai'
 import { Plus } from 'lucide-react'
 import { memo, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
@@ -17,6 +18,7 @@ import { CHIP_FACE_CLASS, NoteChip, useCategoryColor } from './note-chip'
 import { NoteHoverCard } from './note-hover-card'
 import { noteShape } from './note-ranges'
 import { formatNoteWhen, noteTitle } from './note-text'
+import { openNotesAtom } from './notes-drawer-state'
 import {
   CHIP_ICON,
   CHIP_SIZE,
@@ -59,8 +61,8 @@ const NOTED_CLASS = cn(
 const ADD_CLASS = cn(
   // Under the pointer it drops the delay, not the animation, which would play again once the pointer leaves.
   'animate-in text-muted-foreground delay-150 fade-in fill-mode-backwards hover:text-foreground hover:delay-0 focus-visible:delay-0 print:hidden',
-  'opacity-0 focus-visible:opacity-100 data-hovered:opacity-100 pointer-coarse:data-last:opacity-100',
-  'pointer-events-none data-hovered:pointer-events-auto pointer-coarse:data-last:pointer-events-auto',
+  'opacity-0 focus-visible:opacity-100 data-hovered:opacity-100 data-end:opacity-100 pointer-coarse:data-last:opacity-100',
+  'pointer-events-none data-hovered:pointer-events-auto data-end:pointer-events-auto pointer-coarse:data-last:pointer-events-auto',
 )
 
 // bucket is the one its first note is in, which names its key: an edit to its notes leaves it the same element. The
@@ -163,6 +165,23 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     return () => container.removeEventListener('pointermove', takeOver)
   }, [container, focusHovers, card])
 
+  // What moved the hover last: a mouse, a finger or the keyboard.
+  const [input, setInput] = useState('mouse')
+  const drawerOpen = useAtomValue(openNotesAtom) !== null
+  useEffect(() => {
+    if (!container) return
+    const note = (e: PointerEvent) => setInput(e.pointerType)
+    const touch = () => setInput('touch')
+    container.addEventListener('pointermove', note)
+    container.addEventListener('pointerdown', note)
+    container.addEventListener('touchstart', touch)
+    return () => {
+      container.removeEventListener('pointermove', note)
+      container.removeEventListener('pointerdown', note)
+      container.removeEventListener('touchstart', touch)
+    }
+  }, [container])
+
   const hoveredRow = edgeBucketHover(tooltipData, stable)?.point
   const hovered = hoveredRow && xAccessor(hoveredRow).getTime()
   // The bucket last hovered, or moved to with the arrow keys.
@@ -171,8 +190,12 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   // Whether notes that start in a bucket have a chip there, from which a person adds to them. One over the whole window
   // has its pill instead.
   const hasChip = (bucket: number) => byBucket.get(bucket)?.some(note => !whole.includes(note))
-  // Never nowhere, or the keyboard couldn't add a chart's first note.
-  const candidate = (starts.find(start => start.getTime() === last) ?? starts.at(-1))?.getTime()
+  // Never nowhere, or the keyboard couldn't add a chart's first note. With a mouse off the chart it rests at the
+  // strip's end, where it shows, so a person sees where to add one; a finger leaves it where it lifted. Not while the
+  // drawer is open, which takes the "+" that opened it to give the focus back to.
+  const end = starts.at(-1)?.getTime()
+  const rests = hovered === undefined && input === 'mouse' && !drawerOpen
+  const candidate = rests ? end : (starts.find(start => start.getTime() === last)?.getTime() ?? end)
   const addsAt = annotations.canWrite && candidate !== undefined && !hasChip(candidate) ? candidate : undefined
 
   // The chart reads its hover off its own plot, so a pointer on the rail is handed to it as one on the plot.
@@ -216,6 +239,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     const next = stops[stops.findIndex(({ selector }) => from.matches(selector)) + step]
     if (!next) return
     flushSync(() => {
+      setInput('keyboard')
       leavePlot(plotRef.current)
       if (next.add !== undefined) setLast(next.add)
     })
@@ -317,6 +341,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               onFocus={e => {
                 const hit = hitAt(e.target)
                 if (!hit || !e.target.matches(':focus-visible')) return
+                setInput('keyboard')
                 setFocusHovers(true)
                 hoverBucket(hit.bucket)
               }}
@@ -369,6 +394,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                   data-note-add={addsAt}
                   data-hovered={addsAt === hovered || undefined}
                   data-last={addsAt === last || undefined}
+                  data-end={(rests && addsAt === end) || undefined}
                 >
                   <Plus aria-hidden size={CHIP_ICON} />
                 </button>
