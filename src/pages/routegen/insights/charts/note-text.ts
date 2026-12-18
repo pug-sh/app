@@ -51,6 +51,8 @@ export const toUri = (address: string) =>
     // What came escaped.
     .replace(/%25([\da-f]{2})/gi, '%$1')
     .replace(/(?<=#.*)#/g, '%23')
+    // An IPv6 host's brackets, which belong to the address.
+    .replace(/^[a-z][a-z\d+.-]*:\/\/[^/?#]*/i, authority => authority.replace(/%5B/gi, '[').replace(/%5D/gi, ']'))
 
 // The site a link goes to, or '' for an address without one.
 export const siteOf = (uri: string) => {
