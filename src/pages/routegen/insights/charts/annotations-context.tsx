@@ -1,6 +1,5 @@
-import { type Atom, atom, useAtomValue, useSetAtom, useStore, type WritableAtom } from 'jotai'
+import { atom, useAtomValue, useSetAtom, useStore, type WritableAtom } from 'jotai'
 import { unwrap } from 'jotai/utils'
-import { atomFamily } from 'jotai-family'
 import { createContext, type ReactNode, useMemo, useState } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -10,7 +9,6 @@ import {
   annotationsAtom,
   createAnnotationAtom,
   deleteAnnotationAtom,
-  sameAnnotationWindow,
   updateAnnotationAtom,
   type WindowNotes,
 } from '@/data/annotations.atoms'
@@ -43,19 +41,30 @@ const NO_WINDOW: WindowNotes = { notes: NO_NOTES, overflow: false }
 // What a provider reads with no project or no window: nothing, and never loading.
 const NOTHING = atom(undefined)
 
-// Drops a window's entries, if they are still shown's: a failed read may already have, and a chart joining since may
-// have made the window new ones, which it still draws.
-const retire = (w: AnnotationWindow, shown: Atom<unknown>) => {
-  if (![...shownNotesAtom.getParams()].some(p => sameAnnotationWindow(p, w)) || shownNotesAtom(w) !== shown) return
+type ShownNotes = WritableAtom<Promise<WindowNotes | null>, [], void>
+
+// Each window's atom, while a chart draws it. Not an atomFamily: a chart that StrictMode mounts again puts its window
+// back here, which a family can't take.
+const windows = new Map<string, ShownNotes>()
+const windowKey = ({ projectId, fromMs, toMs }: AnnotationWindow) => `${projectId} ${fromMs} ${toMs}`
+
+// Drops a window, if it is still shown's: a failed read may already have, and a chart joining since may have made the
+// window another, which it still draws.
+const retire = (w: AnnotationWindow, shown: ShownNotes) => {
+  const key = windowKey(w)
+  if (windows.get(key) !== shown) return
+  windows.delete(key)
   annotationsAtom.remove(w)
-  shownNotesAtom.remove(w)
 }
 
 // A window's notes as its charts take them, and null when they fail to load. One per window, as the read is, so the
 // charts over a window share its failure too: one toast, not one a chart.
-const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
+const shownNotesAtom = (w: AnnotationWindow): ShownNotes => {
+  const key = windowKey(w)
+  const found = windows.get(key)
+  if (found) return found
   const read = annotationsAtom(w)
-  const shown: WritableAtom<Promise<WindowNotes | null>, [], void> = atom(
+  const shown: ShownNotes = atom(
     async get => {
       try {
         return await get(read)
@@ -69,19 +78,16 @@ const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
     // Writable only because jotai calls onMount on no other atom.
     () => {},
   )
-  // Both go with the last chart that draws them. A live window ends at the minute its page opened, so each visit would
-  // leave one behind for as long as the tab is open. They go a task later, and stay if a chart mounts the window again
-  // meanwhile, as StrictMode does: its charts keep this atom, so the window must keep it too, or a chart joining later
-  // would read it again.
-  let leaving: ReturnType<typeof setTimeout> | undefined
+  // A window goes with the last chart that draws it. A live window ends at the minute its page opened, so each visit
+  // would leave one behind for as long as the tab is open. Mounted again, as StrictMode mounts each chart twice, it is
+  // the window's again, so a chart joining later shares its read.
   shown.onMount = () => {
-    clearTimeout(leaving)
-    return () => {
-      leaving = setTimeout(() => retire(w, shown))
-    }
+    windows.set(key, shown)
+    return () => retire(w, shown)
   }
+  windows.set(key, shown)
   return shown
-}, sameAnnotationWindow)
+}
 
 // Reads the active project's notes over the window its charts draw, once for every chart inside it.
 // Providers over the same window share one fetch, so a dashboard's tiles, each with a provider of its
