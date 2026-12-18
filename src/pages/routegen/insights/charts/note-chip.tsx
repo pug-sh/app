@@ -12,9 +12,10 @@ export const CHIP_FACE_CLASS =
 
 const NO_SITE = atom(null)
 
-// A note's mark wherever it shows: the icon of the first site it links to, or a plain one.
-export function NoteChip({ note, style }: { note: Annotation; style?: CSSProperties }) {
-  const site = linkedSite(note.text)
+// A note's mark wherever it shows: the icon of the first site it links to, or a plain one. plain for a note the server
+// has yet to take, whose text goes nowhere else until it has.
+export function NoteChip({ note, plain, style }: { note: Annotation; plain?: boolean; style?: CSSProperties }) {
+  const site = plain ? undefined : linkedSite(note.text)
   const siteIcon = useAtomValue(site ? siteIconAtom(site) : NO_SITE)
   return (
     <span data-chip-face className={CHIP_FACE_CLASS} style={{ width: CHIP_SIZE, height: CHIP_SIZE, ...style }}>

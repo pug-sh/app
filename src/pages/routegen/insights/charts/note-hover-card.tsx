@@ -9,11 +9,14 @@ import { STACK_SHOWN } from './rail-layout'
 // chip, to leave the plot above it clear.
 export function NoteHoverCard({
   notes,
+  pending,
   timeZone,
   onOpenChange,
   children,
 }: {
   notes: Annotation[]
+  // The ones the server has yet to take.
+  pending: Annotation[]
   timeZone: string
   onOpenChange(open: boolean, close: () => void): void
   children: ReactElement
@@ -32,6 +35,7 @@ export function NoteHoverCard({
           <NoteSummary
             key={note.id}
             note={note}
+            plain={pending.includes(note)}
             timeZone={timeZone}
             titleClassName={notes.length > 1 ? 'truncate' : 'line-clamp-6'}
           />

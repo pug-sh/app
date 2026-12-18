@@ -815,6 +815,24 @@ describe('writing a note', () => {
     expect(screen.getByRole('button', { name: /^Launch/ })).toBe(chip)
   })
 
+  // What it says goes nowhere but the server until the server has taken it.
+  it("looks up no site's icon for a note the server has yet to take", async () => {
+    const fetcher = vi.fn(async (_url: string) => new Response(new Blob(['icon'], { type: 'image/png' })))
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    const save = hold(rpc.create)
+    await openComposer(container)
+    write('Launch https://draft.example/post')
+    press('Save')
+    await closed()
+    await marker(/^Launch/)
+    await settle()
+    expect(fetcher).not.toHaveBeenCalled()
+
+    await save.land()
+    await waitFor(() => expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['https://favicons.pug.sh/draft.example']))
+  })
+
   // The read after its save can land after the one after its delete.
   it('takes a saved note off the chart once it is deleted, though its save is still being read', async () => {
     const { container } = await renderChart(OrgRole.MEMBER, [])

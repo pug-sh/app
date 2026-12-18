@@ -20,7 +20,7 @@ const note = (text: string, day: number, fields = {}) =>
 const openCard = async (notes: Annotation[]) => {
   render(
     <TooltipProvider>
-      <NoteHoverCard notes={notes} timeZone="UTC" onOpenChange={() => {}}>
+      <NoteHoverCard notes={notes} pending={[]} timeZone="UTC" onOpenChange={() => {}}>
         <button type="button">chip</button>
       </NoteHoverCard>
     </TooltipProvider>,

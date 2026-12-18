@@ -349,6 +349,7 @@ const ChipButton = memo(function ChipButton({
   return (
     <NoteHoverCard
       notes={notes}
+      pending={pending}
       timeZone={timeZone}
       onOpenChange={(open, close) =>
         setCard(last => {
@@ -371,6 +372,7 @@ const ChipButton = memo(function ChipButton({
           <NoteChip
             key={note.id}
             note={note}
+            plain={pending.includes(note)}
             style={{ marginLeft: depth > 0 ? STACK_OFFSET - CHIP_SIZE : 0, zIndex: STACK_SHOWN - depth }}
           />
         ))}
