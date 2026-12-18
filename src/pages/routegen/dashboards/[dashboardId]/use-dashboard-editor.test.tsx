@@ -80,6 +80,7 @@ const Editor = () => (
     globalTimeRange={undefined}
     tileGranularityOverride={undefined}
     globalFilters={[]}
+    storedAnswers={{ refreshes: 0, report: vi.fn() }}
     deleteTarget={null}
     deleting={false}
     onCancelDelete={vi.fn()}

@@ -29,12 +29,17 @@ export const TileHeaderEdit = ({
       <span className="mt-0.5 text-faint text-xs italic">Title hidden</span>
     ) : (
       <div className="min-w-0 flex-1">
-        <InlineEditableText
-          value={tile.displayName}
-          onChange={next => onPatch({ displayName: next })}
-          placeholder="Untitled tile"
-          className="font-medium text-sm outline-hidden"
-        />
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <InlineEditableText
+              value={tile.displayName}
+              onChange={next => onPatch({ displayName: next })}
+              placeholder="Untitled tile"
+              className="font-medium text-sm outline-hidden"
+            />
+          </div>
+          {flag}
+        </div>
         <InlineEditableText
           value={tile.description}
           onChange={next => onPatch({ description: next })}
@@ -43,6 +48,6 @@ export const TileHeaderEdit = ({
         />
       </div>
     )}
-    {flag}
+    {hideTitle ? flag : null}
   </div>
 )

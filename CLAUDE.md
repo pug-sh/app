@@ -499,6 +499,16 @@ The backend enforces a max time-range span per granularity (buf.validate CEL con
   - `autoGranularity(range)`: resolve `UNSPECIFIED` ("Auto") to a concrete value at the consumption point (including before passing a granularity down to dashboard tiles). This is the only place the auto ladder lives. Note: `autoGranularity` (coarser-biased default) and `clampGranularity` (finest-that-still-fits) deliberately use **different** ladders; they can return different granularities for the same range.
 - Behavior must be identical across Insights, Overview, and Dashboard (the three current consumers): same disabled options, same clamp-to-finest-valid on range change, same `autoGranularity` resolution of "Auto".
 
+### Stored dashboard answers
+
+Boards and public links ask the server for stored answers with `max_age`. The Overview and the Insights page send none and stay live. The Overview draws with `DashboardInsightContent` too, so the component asks for stored answers only when a board passes it `refreshes`.
+
+- A tile asks with 24 hours first. An old answer shows at once, marked "Updated 3h ago", while the tile asks again with the age its granularity allows; if that fails, the old answer stays up, still marked, unless it fails with not found, which a public link reads as no longer shared. A public link's answer fails tile by tile inside one response, so it keeps old answers tile by tile too (`keepAnswered`), only for a tile still asking the same question in the same zone.
+- `OLD_AFTER_MS` in `stored-answers.ts` copies the backend's `tilecache.OldAfter`: keep the two in step. Its midnight rule is wider than the server's: any window running to now is old from the project's midnight, while the server runs only a board's own ranges again then, so another window's answer stays marked until its age runs out.
+- A stored answer holds nothing after it was made, so its chart is filled only that far (`answeredRange`): filled to the request's end, the hours since read as zeros.
+- The board shows the time of its oldest answer, comparisons included, beside Refresh. Tiles report to an atom the page creates, so an answer re-renders that line and not the board. Refresh sends `max_age` 0 and moves a rolling window to now; a custom range stays put. A Refresh that fails runs again from the tile's Retry.
+- A board's own range stays out of the URL. Written as times, a reload the next day would ask for yesterday's window, which no stored answer matches.
+
 ### Billing
 
 Plan, free allowance, billed usage and checkout. **Dodo Payments** is the provider, and the dashboard never sees it except as URLs the server mints: `CreatePortalSession` returns a link and nothing else, `CreateCheckoutSession` a link plus the `session_id` that `ConfirmCheckout` is later handed. There is no product id on the wire, no rate, and no plan catalog in this repo: `ListPlans` serves it, because mirroring it here would put a second authority on what a plan includes. Billing is **by usage**: the plan on sale is pug's quantities only (a monthly free allowance and tier bounds), while every rate lives on the Dodo product, and an hourly backend pass states each subscriber's per-tier counts to that product's meters, then reads the product's rates back so the server can price them. There is no trial.

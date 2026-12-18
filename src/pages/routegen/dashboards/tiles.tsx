@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { Copy, MoreHorizontal, Share, TrendingUp } from 'lucide-react'
-import { type ReactNode, type RefObject, useMemo, useRef } from 'react'
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { type Granularity, QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -12,10 +12,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { fmtDateRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { renderMarkdownHTML } from '@/lib/markdown'
 import { accentStripClass } from './accent-palette'
+import { TileAnswerAge } from './answer-age'
 import { applyDashboardFilters, dashboardFilterOverlap } from './dashboard-filters'
 import { FilterOverlapFlag, filteredEmptyQualifier } from './filter-overlap-flag'
 import { DashboardInsightContent } from './insight-tile-content'
 import { getProtoRange } from './query'
+import type { AnswerAge, StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
 
 const NO_FILTERS: readonly ActiveFilter[] = []
@@ -51,12 +53,18 @@ export const TileShell = ({
       <div className={`flex min-w-0 shrink-0 items-start gap-2 pr-8 ${isKpi ? 'mb-1' : 'mb-3'}`}>
         {icon ? <TwemojiIcon emoji={icon} size={16} className="mt-0.5" /> : null}
         <div className="min-w-0 flex-1">
-          <h3 className={isKpi ? 'truncate text-sm font-normal text-muted-foreground' : 'truncate text-base'}>
-            {tile.displayName}
-          </h3>
+          <div className="flex items-start gap-2">
+            <h3
+              className={
+                isKpi ? 'min-w-0 truncate text-sm font-normal text-muted-foreground' : 'min-w-0 truncate text-base'
+              }
+            >
+              {tile.displayName}
+            </h3>
+            {flag}
+          </div>
           {tile.description ? <p className="mt-1 text-xs text-muted-foreground">{tile.description}</p> : null}
         </div>
-        {flag}
       </div>
     )
   } else if (flag) {
@@ -104,11 +112,13 @@ const DashboardInsightTile = ({
   globalTimeRange,
   globalGranularity,
   globalFilters,
+  storedAnswers,
   bodyRef,
 }: TileContentProps & {
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
   globalFilters?: readonly ActiveFilter[]
+  storedAnswers?: StoredAnswers
   bodyRef?: RefObject<HTMLDivElement | null>
 }) => {
   const filters = globalFilters ?? NO_FILTERS
@@ -120,13 +130,28 @@ const DashboardInsightTile = ({
   const overlap = dashboardFilterOverlap(savedSpec, filters)
   const flagged = overlap.filters.length > 0 || overlap.splits.length > 0
 
+  const [age, setAge] = useState<AnswerAge>()
+  const report = storedAnswers?.report
+  useEffect(() => {
+    if (!report) return
+    report(tile.id, age?.computedAt)
+    return () => report(tile.id, undefined)
+  }, [report, tile.id, age])
+
   return (
     <TileShell
       tile={tile}
       editing={editing}
       onPatch={onPatch}
       bodyRef={bodyRef}
-      flag={flagged ? <FilterOverlapFlag overlap={overlap} /> : null}
+      flag={
+        age || flagged ? (
+          <span className="ml-auto flex shrink-0 items-start gap-2">
+            {age ? <TileAnswerAge age={age} /> : null}
+            {flagged ? <FilterOverlapFlag overlap={overlap} /> : null}
+          </span>
+        ) : null
+      }
     >
       <DashboardInsightContent
         tile={tile}
@@ -136,6 +161,8 @@ const DashboardInsightTile = ({
         granularityOverride={globalGranularity}
         queryKeyPrefix={tile.id}
         emptyQualifier={filteredEmptyQualifier(overlap, filters.length > 0)}
+        refreshes={storedAnswers?.refreshes}
+        onAnswerAge={storedAnswers ? setAge : undefined}
         compact
       />
     </TileShell>
@@ -161,6 +188,7 @@ export const DashboardTileBody = ({
   globalTimeRange,
   globalGranularity,
   globalFilters,
+  storedAnswers,
 }: {
   tile: DashboardTile
   editing?: boolean
@@ -169,6 +197,7 @@ export const DashboardTileBody = ({
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
   globalFilters?: readonly ActiveFilter[]
+  storedAnswers?: StoredAnswers
 }) => {
   // Points at just the chart region so the share button snapshots the chart as-is,
   // then draws its own card chrome (editable title + time range) around it.
@@ -188,6 +217,7 @@ export const DashboardTileBody = ({
             globalTimeRange={globalTimeRange}
             globalGranularity={globalGranularity}
             globalFilters={globalFilters}
+            storedAnswers={storedAnswers}
             bodyRef={chartRef}
           />
         )}
