@@ -850,7 +850,9 @@ describe('writing a note', () => {
     expect(fetcher).not.toHaveBeenCalled()
 
     await save.land()
-    await waitFor(() => expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['https://favicons.pug.sh/draft.example']))
+    await waitFor(() =>
+      expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['https://favicons.pug.sh/draft.example']),
+    )
   })
 
   // The read after its save can land after the one after its delete.
