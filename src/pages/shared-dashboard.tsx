@@ -1,10 +1,15 @@
-import { create } from '@bufbuild/protobuf'
+import { create, equals } from '@bufbuild/protobuf'
+import { durationFromMs } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useAtomValue } from 'jotai'
 import { Clock } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { type TimeRangePreset, TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
-import { SharedDashboardsServiceQueryRequestSchema } from '@/api/genproto/public/dashboards/v1/dashboards_pb'
+import { InsightTileContentSchema, type RenderedTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  SharedDashboardsServiceQueryRequestSchema,
+  type SharedDashboardsServiceQueryResponse,
+} from '@/api/genproto/public/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { sharedDashboardsRPCAtom } from '@/api/rpc'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
@@ -17,8 +22,17 @@ import { useRouteParams } from '@/lib/route-params'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { floorToZoneBucket } from '@/lib/timezone'
 import { GLOBAL_DASHBOARD_GRANULARITIES } from './routegen/dashboards/[dashboardId]/controls-helpers'
+import { AnswerTime } from './routegen/dashboards/answer-age'
 import { DashboardGrid } from './routegen/dashboards/grid'
 import { SharedTileBody } from './routegen/dashboards/shared-tile-body'
+import {
+  ANY_AGE_MS,
+  answerAge,
+  endsNow,
+  oldAfterMs,
+  oldestAge,
+  replaceIfOld,
+} from './routegen/dashboards/stored-answers'
 import { DashboardEmptyState } from './routegen/dashboards/tiles'
 
 // This route renders standalone, outside the <main> that carries the marker in App.tsx, and it is
@@ -48,6 +62,40 @@ const serverRange = (preset: TimeRangePreset, timeZone: string): TimeRange => {
   return { from: floorToZoneBucket(new Date(to.getTime() - (days - 1) * DAY_MS), Granularity.DAY, timeZone), to }
 }
 
+// A response stays up while the next loads, so it carries the granularity and range it was drawn at.
+const sharedAnswer = (
+  { dashboard }: SharedDashboardsServiceQueryResponse,
+  drawnAt: { timeZone: string; granularity: Granularity; timeRange: TimeRange | undefined; live: boolean },
+) => {
+  const { timeZone, granularity, timeRange, live } = drawnAt
+  const ages = new Map(
+    (dashboard?.tiles ?? []).map(({ tile, outcome }) => [
+      tile?.id ?? '',
+      outcome.case === 'result' ? answerAge(outcome.value.computedAt, granularity, live, timeZone) : undefined,
+    ]),
+  )
+  return { dashboard, timeZone, granularity, timeRange, ages, age: oldestAge([...ages.values()]) }
+}
+
+type SharedAnswer = ReturnType<typeof sharedAnswer>
+
+const sameQuestion = (a: RenderedTile, b: RenderedTile) => {
+  const [x, y] = [a, b].map(({ tile }) => (tile?.content.case === 'insight' ? tile.content.value : undefined))
+  return !!x && !!y && equals(InsightTileContentSchema, x, y)
+}
+
+// The server fails a tile inside an answer for the whole dashboard, so a tile whose newer run failed keeps its old
+// answer, unless the tile was edited or the project's zone moved in between.
+const keepAnswered = (old: SharedDashboardsServiceQueryResponse, next: SharedDashboardsServiceQueryResponse) => {
+  if (!next.dashboard || next.reportingTimezone !== old.reportingTimezone) return next
+  const answered = new Map(old.dashboard?.tiles.filter(t => t.outcome.case === 'result').map(t => [t.tile?.id, t]))
+  const tiles = next.dashboard.tiles.map(t => {
+    const kept = t.outcome.case === 'errorMessage' ? answered.get(t.tile?.id) : undefined
+    return kept && sameQuestion(kept, t) ? { ...t, outcome: kept.outcome } : t
+  })
+  return { ...next, dashboard: { ...next.dashboard, tiles } }
+}
+
 const SharedDashboard = () => {
   const { shareId } = useRouteParams<{ shareId: string }>()
   const sharedRPC = useAtomValue(sharedDashboardsRPCAtom)
@@ -65,20 +113,36 @@ const SharedDashboard = () => {
   }
 
   const queryKey = stringifyQueryKey({ shareId, granularity, timeRange })
-  const { data, error, loading } = useDebouncedQuery(
+  const { data, error, loading } = useDebouncedQuery<SharedAnswer | null>(
     queryKey,
-    async signal => {
+    async (signal, show) => {
       try {
-        let resp = await sharedRPC.query(request, { signal })
+        const live = !timeRange || endsNow(timeRange.to)
+        const ask = (granularity: Granularity, maxAgeMs: number): Promise<SharedDashboardsServiceQueryResponse> =>
+          sharedRPC.query({ ...request, granularity, maxAge: durationFromMs(maxAgeMs) }, { signal })
+        let resp = await ask(request.granularity, ANY_AGE_MS)
         if (!resp.dashboard) return null
         const reportingZone = resp.reportingTimezone || 'UTC'
         // An author can save a granularity too fine for the saved range. Only the answer shows it, with every tile
         // refused, so ask again with one that fits.
         const drawn = askedGranularity || resp.dashboard.defaultGranularity
         const fitted = clampGranularity(drawn, timeRange ?? serverRange(resp.dashboard.defaultTimeRange, reportingZone))
-        if (fitted !== drawn) resp = await sharedRPC.query({ ...request, granularity: fitted }, { signal })
-        // A response stays up while the next loads, so it carries the granularity and range it was drawn at.
-        return { dashboard: resp.dashboard, timeZone: reportingZone, granularity: fitted, timeRange }
+        if (fitted !== drawn) resp = await ask(fitted, ANY_AGE_MS)
+        const drawnAt = (answered: SharedDashboardsServiceQueryResponse) => ({
+          timeZone: answered.reportingTimezone || 'UTC',
+          granularity: fitted,
+          timeRange,
+          live,
+        })
+        // Awaited, so the catch below sees a not found from the second ask.
+        return await replaceIfOld(
+          sharedAnswer(resp, drawnAt(resp)),
+          async () => {
+            const next = await ask(fitted, oldAfterMs(fitted))
+            return sharedAnswer(keepAnswered(resp, next), drawnAt(next))
+          },
+          { signal, show },
+        )
       } catch (err) {
         // The server's answer to a link that is wrong or no longer shared. Any other failure may pass.
         if (err instanceof ConnectError && err.code === Code.NotFound) return null
@@ -154,6 +218,7 @@ const SharedDashboard = () => {
           ) : null}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {data?.age ? <AnswerTime computedAt={data.age.computedAt} /> : null}
           <DateRangePicker value={timeRange} onChange={handleTimeRangeChange} allowUnset unsetLabel="Default range" />
           <OptionChip
             label="granularity"
@@ -181,6 +246,7 @@ const SharedDashboard = () => {
                 granularity={data?.granularity ?? defaultGranularity}
                 timeZone={timeZone}
                 timeRange={data?.timeRange}
+                age={data?.ages.get(tile.id)}
               />
             )
           }}

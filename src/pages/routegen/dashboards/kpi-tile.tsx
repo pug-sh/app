@@ -15,7 +15,7 @@ export type KpiCompare =
   | { series: TrendSeries[]; label: string; granularity: Granularity; fillRange: TimeRange | undefined }
   // The window answered and held nothing, and the label says so.
   | { empty: true; label: string }
-  | { error: true; label: string }
+  | { error: true; label: string; retry?: () => void }
   | { pending: true; label: string }
 
 type KpiTileProps = {
@@ -145,7 +145,17 @@ export const KpiTile = ({
 
   const compareRow =
     compare && 'error' in compare ? (
-      <div className="text-xs text-muted-foreground">Compare unavailable · {compare.label}</div>
+      <div className="text-xs text-muted-foreground">
+        Compare unavailable · {compare.label}
+        {compare.retry ? (
+          <>
+            {' · '}
+            <button type="button" className="text-link underline-offset-4 hover:underline" onClick={compare.retry}>
+              Retry
+            </button>
+          </>
+        ) : null}
+      </div>
     ) : compare && 'pending' in compare ? (
       // Holds the row's space while the comparison loads, so the tile doesn't grow when it lands.
       deltaRow(<DeltaBadge pct={0} label="0.0%" />, 'invisible')

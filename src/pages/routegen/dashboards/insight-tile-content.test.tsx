@@ -1,9 +1,14 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { act, render, waitFor } from '@testing-library/react'
+import { durationMs, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { Code, ConnectError } from '@connectrpc/connect'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  ComparePeriod,
+  DashboardTileSchema,
+  DashboardTileViewMode,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
   Granularity,
@@ -37,6 +42,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 const { DashboardInsightContent } = await import('./insight-tile-content')
 
 const DAY = { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2026-01-02T00:00:00Z') }
+const DAY_MS = 86_400_000
 
 const QUERY = create(QueryRequestSchema, {
   spec: {
@@ -67,7 +73,7 @@ const barWidths = (container: HTMLElement) =>
     Number.parseFloat(rect.getAttribute('width') ?? ''),
   )
 
-const tile = (range: typeof DAY, granularity = Granularity.HOUR, query = QUERY) => (
+const tile = (range: typeof DAY, granularity = Granularity.HOUR, query = QUERY, refreshes?: number) => (
   <DashboardInsightContent
     query={query}
     defaultTimeRange={undefined}
@@ -77,6 +83,7 @@ const tile = (range: typeof DAY, granularity = Granularity.HOUR, query = QUERY) 
     queryKeyPrefix="test-tile"
     compact
     lightMetrics
+    refreshes={refreshes}
   />
 )
 
@@ -146,5 +153,102 @@ describe('a tile whose data lands in one hour', () => {
     rerender(tile(DAY, Granularity.HOUR, purchases(AggregationType.TOTAL)))
     await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
     expect(barWidths(container)).toEqual(average)
+  })
+})
+
+// The Overview draws with this component too, and stays live: only a board asks for stored answers.
+it('asks for no stored answer outside a board', async () => {
+  query.mockReset().mockImplementation(async () => requestsAt('2026-01-01T07:00:00Z'))
+  render(tile(DAY))
+  await waitFor(() => expect(query).toHaveBeenCalled())
+  expect((query.mock.calls[0][0] as QueryRequest).maxAge).toBeUndefined()
+})
+
+// Retry after a failed Refresh is still that Refresh, and once one lands the tile takes stored answers again.
+it('runs a Refresh until it lands, then takes stored answers again', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const maxAgeOf = (request: QueryRequest) => request.maxAge && durationMs(request.maxAge)
+  let down = true
+  query.mockReset().mockImplementation(async (request: QueryRequest) => {
+    if (maxAgeOf(request) === 0 && down) {
+      down = false
+      throw new ConnectError('down', Code.Unavailable)
+    }
+    return requestsAt('2026-01-01T07:00:00Z')
+  })
+  const maxAges = () => query.mock.calls.map(([request]) => maxAgeOf(request))
+  const { rerender } = render(tile(DAY, Granularity.HOUR, QUERY, 0))
+  await waitFor(() => expect(maxAges()).toEqual([DAY_MS]))
+  rerender(tile(DAY, Granularity.HOUR, QUERY, 1))
+  fireEvent.click(await screen.findByText('Retry'))
+  await waitFor(() => expect(maxAges()).toEqual([DAY_MS, 0, 0]))
+  rerender(tile(DAY, Granularity.DAY, QUERY, 1))
+  await waitFor(() => expect(maxAges()).toEqual([DAY_MS, 0, 0, DAY_MS]))
+})
+
+describe('a KPI tile', () => {
+  const COUNT = create(QueryRequestSchema, {
+    spec: {
+      insightType: InsightType.TRENDS,
+      events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL }],
+    },
+  })
+  const counted = (value: number) =>
+    create(QueryResponseSchema, {
+      result: {
+        case: 'trends',
+        value: { series: [{ eventKind: 'page_view', points: [{ time: timestampFromDate(DAY.from), value }] }] },
+      },
+    })
+  const priorDay = (request: QueryRequest) => request.timeRange!.from!.seconds < BigInt(DAY.from.getTime() / 1000)
+  const kpi = (refreshes: number) => (
+    <DashboardInsightContent
+      tile={create(DashboardTileSchema, {
+        id: 'kpi',
+        viewMode: DashboardTileViewMode.KPI,
+        compare: ComparePeriod.PRIOR,
+      })}
+      query={COUNT}
+      defaultTimeRange={undefined}
+      timeRangeOverride={DAY}
+      granularityOverride={Granularity.DAY}
+      queryKeyPrefix="test-kpi"
+      refreshes={refreshes}
+    />
+  )
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  // The number goes with the failed Refresh, so a dash alone would say nothing about why.
+  it('says a Refresh failed and runs it again from Retry', async () => {
+    let down = true
+    query.mockReset().mockImplementation(async (request: QueryRequest) => {
+      if (!priorDay(request) && request.maxAge && durationMs(request.maxAge) === 0 && down) {
+        down = false
+        throw new ConnectError('down', Code.Unavailable)
+      }
+      return counted(priorDay(request) ? 50 : 100)
+    })
+    const { rerender } = render(kpi(0))
+    expect(await screen.findByText('100')).toBeTruthy()
+    rerender(kpi(1))
+    fireEvent.click(await screen.findByText('Retry'))
+    expect(await screen.findByText('100')).toBeTruthy()
+  })
+
+  it('runs a failed comparison again from its own Retry', async () => {
+    let down = true
+    query.mockReset().mockImplementation(async (request: QueryRequest) => {
+      if (priorDay(request) && down) {
+        down = false
+        throw new ConnectError('down', Code.Unavailable)
+      }
+      return counted(priorDay(request) ? 50 : 100)
+    })
+    render(kpi(0))
+    fireEvent.click(await screen.findByText('Retry'))
+    expect(await screen.findByText('100.0%')).toBeTruthy()
   })
 })

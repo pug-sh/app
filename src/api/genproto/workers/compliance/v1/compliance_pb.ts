@@ -13,16 +13,15 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workers/compliance/v1/compliance.proto.
  */
 export const file_workers_compliance_v1_compliance: GenFile = /*@__PURE__*/
-  fileDesc("CiZ3b3JrZXJzL2NvbXBsaWFuY2UvdjEvY29tcGxpYW5jZS5wcm90bxIVd29ya2Vycy5jb21wbGlhbmNlLnYxInkKDEVyYXNlTWVzc2FnZRIeCgpwcm9qZWN0X2lkGAEgASgJQgq6SAfIAQFyAhABEh4KCnJlcXVlc3RfaWQYAiABKAlCCrpIB8gBAXICEAESEgoKcHJvZmlsZV9pZBgDIAEoCRITCgtleHRlcm5hbF9pZBgEIAEoCVgCQmFaUWdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vd29ya2Vycy9jb21wbGlhbmNlL3YxO3dvcmtlcmNvbXBsaWFuY2V2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate]);
+  fileDesc("CiZ3b3JrZXJzL2NvbXBsaWFuY2UvdjEvY29tcGxpYW5jZS5wcm90bxIVd29ya2Vycy5jb21wbGlhbmNlLnYxIn0KDEVyYXNlTWVzc2FnZRIeCgpwcm9qZWN0X2lkGAEgASgJQgq6SAfIAQFyAhABEh4KCnJlcXVlc3RfaWQYAiABKAlCCrpIB8gBAXICEAESEgoKcHJvZmlsZV9pZBgDIAEoCRITCgtleHRlcm5hbF9pZBgEIAEoCToCGAFYAkJhWlFnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3dvcmtlcnMvY29tcGxpYW5jZS92MTt3b3JrZXJjb21wbGlhbmNldjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate]);
 
 /**
- * EraseMessage is published to compliance.erase by the deletion RPCs to trigger
- * asynchronous hard erasure of a data subject: events across every distinct_id,
- * the profile, aliases, and the per-person derived rollups. The worker loads the
- * compliance_requests row by (project_id, request_id) as the source of truth;
- * profile_id and external_id are carried for logging.
+ * EraseMessage was published to compliance.erase by the deletion RPCs to trigger
+ * asynchronous hard erasure of a data subject. Nothing publishes it since pug cron
+ * erasure, which reads open erase requests from compliance_requests instead.
  *
  * @generated from message workers.compliance.v1.EraseMessage
+ * @deprecated
  */
 export type EraseMessage = Message<"workers.compliance.v1.EraseMessage"> & {
   /**
@@ -51,6 +50,7 @@ export type EraseMessage = Message<"workers.compliance.v1.EraseMessage"> & {
 /**
  * Describes the message workers.compliance.v1.EraseMessage.
  * Use `create(EraseMessageSchema)` to create a new message.
+ * @deprecated
  */
 export const EraseMessageSchema: GenMessage<EraseMessage> = /*@__PURE__*/
   messageDesc(file_workers_compliance_v1_compliance, 0);
