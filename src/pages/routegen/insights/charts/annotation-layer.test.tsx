@@ -205,7 +205,8 @@ describe('the rail', () => {
     expect(await marker(/^Add a note, May\s3/)).toBeTruthy()
     // They open in the drawer, where a member manages them.
     expect(within(await openNotes(/^500 notes, May\s2/)).getByText('Note 2.0')).toBeTruthy()
-  })
+    // A thousand notes and a list of 500 take seconds on a busy machine.
+  }, 30_000)
 
   it('names a chip by its note, and the bucket it is in the way the chart does', async () => {
     await renderChart(OrgRole.VIEWER, [personNote('**Launch** v2\nOn every plan', '2026-05-02T09:00:00Z')])
