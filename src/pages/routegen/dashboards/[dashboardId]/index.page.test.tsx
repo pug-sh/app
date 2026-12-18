@@ -228,6 +228,8 @@ it('draws the notes read over the window its tile queried', async () => {
   open('/dashboards/d3')
 
   expect(await screen.findByText('Deploy')).toBeTruthy()
+  // The notes may land before the tile's query is sent, so wait for the query itself.
+  await waitFor(() => expect(queriesFor('visit')).toHaveLength(1))
   const queried = queriesFor('visit')[0].timeRange
   const { startTime, endTime } = list.mock.calls[0][0]
   expect(startTime).toEqual(queried?.from)

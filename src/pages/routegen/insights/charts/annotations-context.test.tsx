@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { act, render, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { use, useEffect } from 'react'
+import { StrictMode, use, useEffect } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -183,9 +183,36 @@ describe('AnnotationsProvider', () => {
 
     rerender(charts())
     expect(queryByText('Launch')).toBeNull()
+    // A window goes a task after its last chart, so a remount meanwhile keeps it.
+    await act(() => new Promise(resolve => setTimeout(resolve)))
     rerender(charts('d'))
     expect(await findAllByText('Launch')).toHaveLength(1)
     expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  // StrictMode mounts each chart twice. Its window outlives the first unmount, so a chart that joins later shares the
+  // read instead of making its own.
+  it('fetches once for a chart that joins a window first mounted in StrictMode', async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const store = projectStore()
+    const charts = (...keys: string[]) => (
+      <StrictMode>
+        <Provider store={store}>
+          {keys.map(key => (
+            <AnnotationsProvider key={key} range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+              <Notes />
+            </AnnotationsProvider>
+          ))}
+        </Provider>
+      </StrictMode>
+    )
+    const { rerender, findAllByText } = render(charts('a'))
+    expect(await findAllByText('Launch')).toHaveLength(1)
+
+    rerender(charts('a', 'b'))
+
+    expect(await findAllByText('Launch')).toHaveLength(2)
+    expect(list).toHaveBeenCalledTimes(1)
   })
 
   // A dashboard's tiles over one window share its read, and so its failure: one toast, not one a tile.
@@ -313,6 +340,30 @@ describe('AnnotationsProvider', () => {
     first.unmount()
 
     expect(await render(page).findByText('Launch')).toBeTruthy()
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  // A failed read isn't kept for the window: a chart that joins it later, while the first still shows the failure, reads
+  // it again instead of taking the failure for a window with no notes.
+  it('reads the window again for a chart that joins it after a failed read', async () => {
+    const error = vi.spyOn(toast, 'error')
+    list.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(notesPage('Launch'))
+    const store = projectStore()
+    const charts = (...keys: string[]) => (
+      <Provider store={store}>
+        {keys.map(key => (
+          <AnnotationsProvider key={key} range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+            <Notes />
+          </AnnotationsProvider>
+        ))}
+      </Provider>
+    )
+    const { rerender, findAllByText } = render(charts('a'))
+    await waitFor(() => expect(error).toHaveBeenCalledTimes(1))
+
+    rerender(charts('a', 'b'))
+
+    expect(await findAllByText('Launch')).toHaveLength(1)
     expect(list).toHaveBeenCalledTimes(2)
   })
 
