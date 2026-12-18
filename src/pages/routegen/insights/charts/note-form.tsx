@@ -46,6 +46,8 @@ export function NoteForm({
   const problemId = useId()
   // From the first save on: a link half typed isn't wrong yet.
   const [checked, setChecked] = useState(false)
+  // Once someone writes the link, emptying it included, the text leaves it alone.
+  const [linkWritten, setLinkWritten] = useState(false)
   const problem = checked ? linkProblem(uri) : ''
   const endsWrong = end !== undefined && rangeError(start, end) !== undefined
   // The drawer only puts the focus in as it opens.
@@ -111,8 +113,9 @@ export function NoteForm({
           readOnly={busy}
           value={text}
           onChange={written => {
-            // The link is the text's, until someone writes another.
-            change({ text: written, uri: uri === firstHttpsUrl(text) ? firstHttpsUrl(written) : uri })
+            // The link is the text's, until someone writes it.
+            const follows = !linkWritten && uri === firstHttpsUrl(text)
+            change({ text: written, uri: follows ? firstHttpsUrl(written) : uri })
           }}
         />
       </div>
@@ -152,7 +155,10 @@ export function NoteForm({
             placeholder="https://"
             readOnly={busy}
             value={uri}
-            onChange={e => change({ uri: e.target.value })}
+            onChange={e => {
+              setLinkWritten(true)
+              change({ uri: e.target.value })
+            }}
           />
           <InputGroupAddon>
             <LinkIcon aria-hidden />

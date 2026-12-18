@@ -9,6 +9,7 @@ import {
   linkProblem,
   noteAuthor,
   noteTitle,
+  publicSite,
   siteOf,
   splitNote,
   toUri,
@@ -72,6 +73,7 @@ describe('linkProblem', () => {
   it.each([
     ['', ''],
     ['https://x.dev/a?b=c#d', ''],
+    ['https://[::1]/a', ''],
     ['http://x.dev', 'Links must start with https://'],
     ['x.dev', 'Links must start with https://'],
     ['https://', 'Enter a full link, such as https://example.com'],
@@ -92,6 +94,9 @@ describe('toUri', () => {
     ['https://x.dev/100%', 'https://x.dev/100%25'],
     ['https://matrix.to/#/#pug:x.dev', 'https://matrix.to/#/%23pug:x.dev'],
     [`https://x.dev/K${String.fromCodePoint(0xf6)}ln`, 'https://x.dev/K%C3%B6ln'],
+    // An IPv6 host keeps its brackets, and a query still has its escaped.
+    ['https://[2001:db8::1]/a?filter[plan]=pro', 'https://[2001:db8::1]/a?filter%5Bplan%5D=pro'],
+    ['https://[::1]:8443', 'https://[::1]:8443'],
   ])('writes %j as %j, which the server takes', (address, uri) => {
     const request = create(CreateRequestSchema, { text: 'a', startTime: timestampFromDate(new Date()), uri })
 
@@ -108,6 +113,23 @@ describe('siteOf', () => {
     ['https://', ''],
     ['', ''],
   ])('names the site of %j %j', (uri, site) => expect(siteOf(uri)).toBe(site))
+})
+
+describe('publicSite', () => {
+  it.each([
+    ['x.dev', true],
+    ['news.ycombinator.com', true],
+    ['xn--bcher-kva.de', true],
+    ['localhost', false],
+    ['intranet', false],
+    ['10.0.0.5', false],
+    ['[::1]', false],
+    ['grafana.internal', false],
+    ['printer.local', false],
+    ['nas.lan', false],
+    ['router.home.arpa', false],
+    ['', false],
+  ])('takes %j as public: %j', (site, isPublic) => expect(publicSite(site)).toBe(isPublic))
 })
 
 describe('noteAuthor', () => {

@@ -255,6 +255,21 @@ describe('reading', () => {
     expect(within(await openNotes(/^Plain/)).queryByRole('link')).toBeNull()
   })
 
+  // The icon service is outside the reader's network, so a private host's name stays in the browser.
+  it.each([
+    ['https://localhost:3000/a', 'localhost'],
+    ['https://10.0.0.5/a', '10.0.0.5'],
+    ['https://[::1]/a', '[::1]'],
+    ['https://grafana.internal/d', 'grafana.internal'],
+  ])('the drawer asks for no icon for %s', async (uri, site) => {
+    await renderChart(OrgRole.VIEWER, [personNote('Ops', '2026-05-02T09:00:00Z', { uri })])
+
+    const link = within(await openNotes(/^Ops/)).getByRole('link', { name: site })
+
+    expect(link.getAttribute('href')).toBe(uri)
+    expect(document.querySelector('img[src*="favicons.pug.sh"]')).toBeNull()
+  })
+
   it('says how many visitors a burst usually has from its setup', async () => {
     await renderChart(OrgRole.VIEWER, [burstNote('Bots', '2026-05-02T09:00:00Z')])
 
@@ -960,6 +975,10 @@ describe('writing a note', () => {
     expect(link().value).toBe('https://pug.sh')
     writeLink('')
     write('Live at https://x.dev/b!')
+    expect(link().value).toBe('')
+    // Text without a link has the same empty one, which is no reason to follow it again.
+    write('Live')
+    write('Live at https://x.dev/c')
     expect(link().value).toBe('')
   })
 

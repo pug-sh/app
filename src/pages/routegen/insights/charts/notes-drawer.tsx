@@ -5,7 +5,7 @@ import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, us
 import { toast } from 'sonner'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { DomainFavicon } from '@/components/domain-favicon'
+import { DomainFavicon, NoFavicon } from '@/components/domain-favicon'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -22,7 +22,16 @@ import { CategoryBadge, NoteChip } from './note-chip'
 import { NoteForm } from './note-form'
 import { floorToMinute, MINUTE_MS, rangeError, STILL_RUNNING_AFTER_MS } from './note-ranges'
 import { NoteSummary } from './note-summary'
-import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, siteOf, splitNote, usualBurst } from './note-text'
+import {
+  firstHttpsUrl,
+  formatNoteWhen,
+  formatWhen,
+  noteAuthor,
+  publicSite,
+  siteOf,
+  splitNote,
+  usualBurst,
+} from './note-text'
 import {
   closeNotesAtom,
   formOf,
@@ -449,7 +458,7 @@ function NoteView({
               rel="noreferrer"
               className={cn(LINK, 'flex h-6 min-w-0 items-center gap-1.5')}
             >
-              <DomainFavicon domain={site} size={14} />
+              {publicSite(site) ? <DomainFavicon domain={site} size={14} /> : <NoFavicon size={14} />}
               <span className="truncate">{site}</span>
             </a>
           ) : null}
