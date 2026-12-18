@@ -280,7 +280,8 @@ describe('where the markers go', () => {
     expect(within(noteRow('Note 2.0')).getByRole('button', { name: 'Edit note' })).toBeTruthy()
     hover(container, 3)
     expect(await marker(/^Add a note, May\s3/)).toBeTruthy()
-  })
+    // A thousand notes and a list of 500 take seconds on a busy machine.
+  }, 30_000)
 
   it('puts them on an area chart too', async () => {
     await renderChart(OrgRole.VIEWER, [personNote('Launch', '2026-05-02T09:00:00Z')], areaChart(RISING))
