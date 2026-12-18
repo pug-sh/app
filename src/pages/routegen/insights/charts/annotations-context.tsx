@@ -1,0 +1,121 @@
+import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
+import { unwrap } from 'jotai/utils'
+import { createContext, type ReactNode, useMemo, useState } from 'react'
+import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { canAtom } from '@/auth/permissions'
+import {
+  annotationsAtom,
+  createAnnotationAtom,
+  deleteAnnotationAtom,
+  updateAnnotationAtom,
+} from '@/data/annotations.atoms'
+import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.atoms'
+import { toastRPCError } from '@/lib/rpc-error'
+import { floorToZoneBucket } from '@/lib/timezone'
+
+// What a page's time-series charts draw their notes from.
+export interface ChartAnnotations {
+  notes: Annotation[]
+  // The end of the window the notes were read over: a note at or after it goes on no bucket.
+  windowEnd: Date
+  // Whether the person may add, change and remove notes; a viewer may only read them.
+  canWrite: boolean
+  // Each write ends once the notes are read again, so whatever waits for one finds its change in them.
+  create(startTime: Date, text: string): Promise<void>
+  update(id: string, startTime: Date, text: string): Promise<void>
+  remove(id: string): Promise<void>
+}
+
+// Null outside an AnnotationsProvider, where charts draw no notes: the usage page and shared
+// dashboard links have none to draw.
+export const ChartAnnotationsContext = createContext<ChartAnnotations | null>(null)
+
+const NO_NOTES: Annotation[] = []
+// What a provider reads with no project or no window: nothing, and never loading.
+const NOTHING = atom(undefined)
+
+// Reads the active project's notes over the window its charts draw, once for every chart inside it.
+// Charts over the same window share one fetch, and a write fetches them all again. With no range,
+// as when a page leaves each chart on its own window, the charts draw no notes. The provider keeps
+// one shape either way, so a range that comes or goes never mounts its charts again.
+export function AnnotationsProvider({
+  range,
+  granularity,
+  children,
+}: {
+  range: { from: Date; to: Date } | undefined
+  // The granularity its charts draw. A chart starts at range.from floored to a whole bucket, and so do
+  // the notes, or a note on the first bucket would sit before the window. Not alignRangeStart: at its cap a
+  // query keeps the raw start, and the chart still draws the whole first bucket.
+  granularity: Granularity | undefined
+  children: ReactNode
+}) {
+  const projectId = useAtomValue(activeProjectAtom)?.id
+  const timeZone = useAtomValue(activeProjectTimezoneAtom)
+  const fromMs =
+    range && (granularity === undefined ? range.from : floorToZoneBucket(range.from, granularity, timeZone)).getTime()
+  const toMs = range?.to.getTime()
+
+  // Undefined until the window's notes load, and null when they fail to: a chart never suspends, or
+  // fails, on its notes.
+  const settled = useMemo(() => {
+    if (!projectId || fromMs === undefined || toMs === undefined) return NOTHING
+    const wanted = { projectId, fromMs, toMs }
+    const wantedAtom = annotationsAtom(wanted)
+    return atom(async get => {
+      try {
+        return await get(wantedAtom)
+      } catch (err) {
+        // Kept, the failure would answer every later visit to this window too.
+        annotationsAtom.remove(wanted)
+        toastRPCError(err, "Couldn't load the chart's notes.")
+        return null
+      }
+    })
+  }, [projectId, fromMs, toMs])
+  const read = useAtomValue(unwrap(settled))
+  // A failed read draws no notes, as a failed first read does. Keeping the last ones would leave what a
+  // write just changed on the chart as it was.
+  const loaded = read === null ? NO_NOTES : read
+
+  // A window that moved, as a live one does every minute, loads its notes while the charts keep
+  // drawing the project's last ones; dropping them would make every marker blink. React's
+  // "storing information from previous renders": set during render, guarded so it settles.
+  const [shown, setShown] = useState({ projectId, notes: NO_NOTES })
+  if (loaded && (shown.projectId !== projectId || shown.notes !== loaded)) {
+    setShown({ projectId, notes: loaded })
+  }
+  const notes = shown.projectId === projectId ? shown.notes : NO_NOTES
+
+  const store = useStore()
+  const canWrite = useAtomValue(canAtom)('create', 'annotation')
+  const createNote = useSetAtom(createAnnotationAtom)
+  const updateNote = useSetAtom(updateAnnotationAtom)
+  const deleteNote = useSetAtom(deleteAnnotationAtom)
+  const value = useMemo<ChartAnnotations | null>(
+    () =>
+      !projectId || toMs === undefined
+        ? null
+        : {
+            notes,
+            windowEnd: new Date(toMs),
+            canWrite,
+            create: async (startTime, text) => {
+              await createNote({ text, startTime })
+              await store.get(settled)
+            },
+            update: async (id, startTime, text) => {
+              await updateNote({ id, text, startTime })
+              await store.get(settled)
+            },
+            remove: async id => {
+              await deleteNote({ id })
+              await store.get(settled)
+            },
+          },
+    [projectId, notes, toMs, canWrite, createNote, updateNote, deleteNote, store, settled],
+  )
+
+  return <ChartAnnotationsContext value={value}>{children}</ChartAnnotationsContext>
+}

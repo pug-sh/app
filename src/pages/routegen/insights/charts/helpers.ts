@@ -42,7 +42,8 @@ const fmtDayAfter = (d: Date, days: number, timeZone: string | undefined): strin
   } catch {
     const shifted = new Date(d)
     shifted.setDate(shifted.getDate() + days)
-    return fmtDay(shifted, timeZone)
+    // A date that isn't one has no day to name, and Intl throws on it.
+    return Number.isNaN(shifted.getTime()) ? '' : fmtDay(shifted, timeZone)
   }
 }
 
@@ -132,6 +133,14 @@ export const formatTooltipDate = (d: Date, granularity: Granularity, timeZone?: 
 
   // Wrapped too: fmtDay appends the year outside the current one, and "Dec 15, 2025" is three tokens.
   return asTickerLabel(fmtDay(d, timeZone))
+}
+
+// A moment in a bucket, as only what the bucket's own formatTooltipDate label leaves out.
+export const formatWithinBucket = (d: Date, start: Date, granularity: Granularity, timeZone?: string) => {
+  if (d.getTime() === start.getTime()) return ''
+  const clock = fmtInZone(d, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false })
+  const spansDays = granularity === Granularity.WEEK || granularity === Granularity.MONTH
+  return spansDays ? `${fmtDay(d, timeZone)}, ${clock}` : clock
 }
 
 export const formatTooltipTitle = (d: Date, timeZone?: string) =>

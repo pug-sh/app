@@ -1,12 +1,17 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { AggregationType, Granularity, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 
-const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
+const { query, getFilterSchema, list } = vi.hoisted(() => ({
+  query: vi.fn(),
+  getFilterSchema: vi.fn(),
+  list: vi.fn(),
+}))
 
 vi.mock('@/components/charts/chart-parent-size', () => ({
   ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
@@ -15,7 +20,7 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ query, getFilterSchema }) }
+  return { insightsRPCAtom: atom({ query, getFilterSchema }), annotationsRPCAtom: atom({ list }) }
 })
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -68,6 +73,7 @@ const open = (entry: object) => {
 
 beforeEach(() => {
   getFilterSchema.mockResolvedValue(create(GetFilterSchemaResponseSchema, {}))
+  list.mockResolvedValue(create(ListResponseSchema, {}))
 })
 
 afterEach(() => vi.useRealTimers())
@@ -118,4 +124,14 @@ it('keeps an average to the days that hold data', async () => {
 
   await waitFor(() => expect(axisDays()).toContain('Jan 4'))
   expect(axisDays()).toEqual(['Jan 4', 'Jan 5'])
+})
+
+it('reads the notes of the window it charts', async () => {
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  window.history.replaceState(null, '', `/insights?gr=${Granularity.DAY}&tf=${jan(2).getTime()}&tt=${jan(9).getTime()}`)
+  render(<Insights />)
+
+  await waitFor(() => expect(list).toHaveBeenCalled())
+  const { startTime, endTime } = list.mock.calls[0][0]
+  expect([timestampDate(startTime), timestampDate(endTime)]).toEqual([jan(2), jan(9)])
 })

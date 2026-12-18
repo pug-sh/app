@@ -7,6 +7,7 @@ import { SeriesBar } from '@/components/charts/series-bar'
 import type { SeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { AnnotationLayer } from './annotation-layer'
 import { edgeBucketHover, PAD_ROW_KEY, useChartMargin, useVendoredChartPrep, Y_TICK_COUNT } from './common'
 import { ChartTooltip, DateLabelProvider, PILL_SCALING, XAxis } from './date-labels'
 import type { ChartPoint } from './types'
@@ -103,6 +104,7 @@ export const BarChart = memo(function BarChart({
           <SeriesBar key={si} dataKey={`series${si}`} fill={seriesColors[si]?.line} radius={stacked ? 0 : 3} />
         ))}
         <SnapPaddingHover />
+        <AnnotationLayer />
         <ChartTooltip rows={tooltipRows} showCrosshair={false} />
       </ComposedChart>
     </DateLabelProvider>

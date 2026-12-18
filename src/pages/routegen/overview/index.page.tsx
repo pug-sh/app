@@ -13,6 +13,7 @@ import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readTimeGranularityQueryParams, writeTimeGranularityQueryParams } from '@/hooks/use-filter-query-params'
 import { clampGranularity, clampRange, granularityDisabledReason, resolveTileGranularity } from '@/lib/granularity'
 import type { CompareTo } from '../dashboards/compare-query'
+import { AnnotationsProvider } from '../insights/charts/annotations-context'
 import { GRANULARITIES } from '../insights/constants'
 import AnalyticsMode from './analytics-mode'
 import {
@@ -117,10 +118,18 @@ const Overview = () => {
     setGlobalGranularity(g => clampGranularity(g, clamped))
   }
 
+  // The window every traffic panel draws: the picked range, else the last 24 hours. Resolved here
+  // rather than in each panel, so the panels and the notes on them read one window.
+  const trafficRange = useMemo(() => globalTimeRange ?? resolveOverviewDefaultRange(), [globalTimeRange])
+
   if (!project) return <NoProject title="Overview" icon={LayoutDashboard} />
 
   const hasEvents = (schema?.events.length ?? 0) > 0
   const tileGranularityOverride = resolveTileGranularity(globalGranularity, globalTimeRange)
+  // The window the mode's charts draw, and their granularity: the traffic panels resolve "Auto"
+  // against their window, the product tiles get the override.
+  const notesRange = mode === 'traffic' ? trafficRange : globalTimeRange
+  const notesGranularity = resolveTileGranularity(globalGranularity, notesRange)
 
   // Traffic vs product analytics body, once the schema has loaded (the caller narrows it non-null).
   const renderAnalyticsBody = (loadedSchema: NonNullable<typeof schema>) =>
@@ -129,7 +138,7 @@ const Overview = () => {
         schema={loadedSchema}
         selectedStat={trafficStat}
         onSelectStat={setTrafficStat}
-        globalTimeRange={globalTimeRange}
+        globalTimeRange={trafficRange}
         globalGranularity={tileGranularityOverride}
         compareTo={compareTo}
       />
@@ -186,7 +195,11 @@ const Overview = () => {
       ) : !schema ? (
         <LoadingSpinner />
       ) : hasEvents ? (
-        renderAnalyticsBody(schema)
+        // Product tiles with no range each keep their own window, which no one window matches, so
+        // they draw no notes.
+        <AnnotationsProvider range={notesRange} granularity={notesGranularity}>
+          {renderAnalyticsBody(schema)}
+        </AnnotationsProvider>
       ) : (
         <SetupMode project={project} />
       )}

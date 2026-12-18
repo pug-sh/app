@@ -1,0 +1,287 @@
+import { create } from '@bufbuild/protobuf'
+import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { act, render, waitFor } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import { use, useEffect } from 'react'
+import { toast } from 'sonner'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  AnnotationSchema,
+  type ListResponse,
+  ListResponseSchema,
+} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { activeProjectAtom } from '@/data/workspace.atoms'
+import { AnnotationsProvider, type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
+
+const { list } = vi.hoisted(() => ({ list: vi.fn() }))
+
+vi.mock('@/api/rpc', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/api/rpc')>()
+  const { atom } = await import('jotai')
+  return { ...actual, annotationsRPCAtom: atom({ list, create: vi.fn(), update: vi.fn(), delete: vi.fn() }) }
+})
+
+const FROM = new Date('2026-05-01T00:00:00Z')
+const TO = new Date('2026-05-08T00:00:00Z')
+
+const notesPage = (...texts: string[]) =>
+  create(ListResponseSchema, { annotations: texts.map(text => create(AnnotationSchema, { id: text, text })) })
+
+const projectStore = () => {
+  const store = createStore()
+  store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1' }))
+  return store
+}
+
+// Lists the notes the provider hands its charts.
+function Notes() {
+  const annotations = use(ChartAnnotationsContext)
+  return (
+    <ul>
+      {annotations?.notes.map(n => (
+        <li key={n.id}>{n.text}</li>
+      ))}
+    </ul>
+  )
+}
+
+// Says whether the charts inside have notes to draw at all.
+function Shown() {
+  return <p>{use(ChartAnnotationsContext) ? 'notes context' : 'no notes context'}</p>
+}
+
+// Hands a test the provider's writes.
+let annotations: ChartAnnotations | null = null
+function Writer() {
+  annotations = use(ChartAnnotationsContext)
+  return null
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+})
+
+describe('AnnotationsProvider', () => {
+  it("lists the notes over the provider's window", async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const { findByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    await findByText('Launch')
+    const req = list.mock.calls[0][0]
+    expect(timestampDate(req.startTime)).toEqual(FROM)
+    expect(timestampDate(req.endTime)).toEqual(TO)
+  })
+
+  // A chart starts at its window's start floored to a whole bucket in the project's zone, so a note saved to
+  // its first bucket sits before the window: listing from the window's own start never read it back.
+  it("lists from the start of its charts' first bucket", async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const store = projectStore()
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone: 'Asia/Kolkata' }))
+    const { findByText } = render(
+      <Provider store={store}>
+        <AnnotationsProvider range={{ from: new Date('2026-05-01T10:30:00Z'), to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    await findByText('Launch')
+    // 16:00 on May 1 in Kolkata, floored to that day's midnight there.
+    expect(timestampDate(list.mock.calls[0][0].startTime)).toEqual(new Date('2026-04-30T18:30:00Z'))
+  })
+
+  // A chart's query keeps its window's own start when flooring it would pass the granularity's cap, but the
+  // chart still draws the whole first bucket, so its notes start there.
+  it("lists from the first bucket's start at the query's cap", async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const store = projectStore()
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone: 'UTC' }))
+    const { findByText } = render(
+      <Provider store={store}>
+        <AnnotationsProvider
+          range={{ from: new Date('2025-05-01T12:00:00Z'), to: new Date('2026-05-01T12:00:00Z') }}
+          granularity={Granularity.DAY}
+        >
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    await findByText('Launch')
+    // A year by the day: from midnight the query would run past its 365 days, and the chart starts there anyway.
+    expect(timestampDate(list.mock.calls[0][0].startTime)).toEqual(new Date('2025-05-01T00:00:00Z'))
+  })
+
+  it('fetches once for two providers over the same window', async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const { findAllByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+        </AnnotationsProvider>
+        <AnnotationsProvider range={{ from: new Date(FROM), to: new Date(TO) }} granularity={Granularity.DAY}>
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    expect(await findAllByText('Launch')).toHaveLength(2)
+    expect(list).toHaveBeenCalledTimes(1)
+  })
+
+  // A live window moves every minute; its markers must not blink out while the next one loads.
+  it('keeps the notes it has while the next window loads', async () => {
+    list.mockResolvedValueOnce(notesPage('Launch')).mockReturnValue(new Promise(() => {}))
+    const store = projectStore()
+    const tree = (to: Date) => (
+      <Provider store={store}>
+        <AnnotationsProvider range={{ from: FROM, to }} granularity={Granularity.DAY}>
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>
+    )
+    const { findByText, getByText, rerender } = render(tree(TO))
+    await findByText('Launch')
+
+    await act(async () => rerender(tree(new Date(TO.getTime() + 60_000))))
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+    expect(getByText('Launch')).toBeTruthy()
+  })
+
+  // What waits for a write looks for its change in the notes: the popover shows a new one, and closes on the last.
+  it.each<[string, (notes: ChartAnnotations) => Promise<void>]>([
+    ['a new note', notes => notes.create(FROM, 'Ship')],
+    ['an edit', notes => notes.update('Launch', FROM, 'Ship')],
+    ['a deletion', notes => notes.remove('Launch')],
+  ])('ends %s only once the notes are read again', async (_name, write) => {
+    let answer: (read: ListResponse) => void = () => {}
+    list.mockResolvedValueOnce(notesPage('Launch')).mockReturnValue(
+      new Promise(resolve => {
+        answer = resolve
+      }),
+    )
+    const { findByText, getByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+          <Writer />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+    await findByText('Launch')
+    const ended = vi.fn()
+
+    await act(async () => void (annotations && write(annotations).then(ended)))
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(ended).not.toHaveBeenCalled()
+
+    await act(async () => answer(notesPage('Ship')))
+    expect(ended).toHaveBeenCalledOnce()
+    expect(getByText('Ship')).toBeTruthy()
+  })
+
+  // A write reads the notes again. A read that fails must not leave the notes from before the write, as if it
+  // never happened: it draws none, as a failed first read does.
+  it('draws no notes when the read after a write fails', async () => {
+    list.mockResolvedValueOnce(notesPage('Launch')).mockRejectedValue(new Error('unavailable'))
+    const { findByText, queryByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+          <Writer />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+    await findByText('Launch')
+
+    await act(async () => annotations?.remove('Launch'))
+
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(queryByText('Launch')).toBeNull())
+  })
+
+  // A failed read looks like a window with no notes, and once cached it answered every later visit to the window.
+  it('says when a read fails, and reads the window again on the next visit', async () => {
+    const error = vi.spyOn(toast, 'error')
+    list.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(notesPage('Launch'))
+    const page = (
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>
+    )
+    const first = render(page)
+    await waitFor(() => expect(error.mock.calls[0]?.[0]).toBe("Couldn't load the chart's notes."))
+    first.unmount()
+
+    expect(await render(page).findByText('Launch')).toBeTruthy()
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads the window again, once, when a note is written after a failed read', async () => {
+    const error = vi.spyOn(toast, 'error')
+    list.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(notesPage('Launch'))
+    const { findByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={Granularity.DAY}>
+          <Notes />
+          <Writer />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+    await waitFor(() => expect(error).toHaveBeenCalledTimes(1))
+
+    await act(async () => annotations?.create(FROM, 'Launch'))
+
+    expect(await findByText('Launch')).toBeTruthy()
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  // A page with no window leaves each chart on its own range, which no one window matches.
+  it('draws no notes without a window', async () => {
+    const { findByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={undefined} granularity={undefined}>
+          <Shown />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    await findByText('no notes context')
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  // A dashboard with no saved range gets one at its first pick; its tiles must not mount again.
+  it('keeps its charts mounted when the window comes and goes', async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const mounted = vi.fn()
+    function Chart() {
+      useEffect(() => mounted(), [])
+      return <Notes />
+    }
+    const store = projectStore()
+    const tree = (range: { from: Date; to: Date } | undefined) => (
+      <Provider store={store}>
+        <AnnotationsProvider range={range} granularity={Granularity.DAY}>
+          <Chart />
+        </AnnotationsProvider>
+      </Provider>
+    )
+    const { findByText, rerender } = render(tree(undefined))
+    await act(async () => rerender(tree({ from: FROM, to: TO })))
+    await findByText('Launch')
+    await act(async () => rerender(tree(undefined)))
+
+    expect(mounted).toHaveBeenCalledTimes(1)
+  })
+})

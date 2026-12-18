@@ -1,0 +1,67 @@
+import { timestampFromDate, timestampFromMs } from '@bufbuild/protobuf/wkt'
+import { atom } from 'jotai'
+import { atomFamily } from 'jotai-family'
+import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { annotationsRPCAtom } from '@/api/rpc'
+import { projectHeaderAtom } from '@/data/workspace.atoms'
+
+// A project's notes over [fromMs, toMs), the window one chart draws.
+export interface AnnotationWindow {
+  projectId: string
+  fromMs: number
+  toMs: number
+}
+
+// Bumped by every write, so every window reads its notes again.
+export const annotationsRevisionAtom = atom(0)
+
+// The most notes one List call returns; a window holding more reads every page.
+const PAGE_SIZE = 500
+
+// One atom per window, compared by value, so the charts on a page that share a window fetch its
+// notes once. A window sends its own project's header, not the active project's, so a window
+// cached for one project never holds another project's notes.
+export const annotationsAtom = atomFamily(
+  (w: AnnotationWindow) =>
+    atom(async get => {
+      // Above the first await: jotai only tracks a dependency read synchronously.
+      get(annotationsRevisionAtom)
+      const rpc = get(annotationsRPCAtom)
+      const headers = { 'x-project-id': w.projectId }
+      const startTime = timestampFromMs(w.fromMs)
+      const endTime = timestampFromMs(w.toMs)
+      const notes: Annotation[] = []
+      let pageToken = ''
+      do {
+        const resp = await rpc.list({ startTime, endTime, pageSize: PAGE_SIZE, pageToken }, { headers })
+        notes.push(...resp.annotations)
+        pageToken = resp.nextPageToken
+      } while (pageToken)
+      return notes
+    }),
+  (a, b) => a.projectId === b.projectId && a.fromMs === b.fromMs && a.toMs === b.toMs,
+)
+
+export const createAnnotationAtom = atom(null, async (get, set, note: { text: string; startTime: Date }) => {
+  await get(annotationsRPCAtom).create(
+    { text: note.text, startTime: timestampFromDate(note.startTime) },
+    { headers: get(projectHeaderAtom) },
+  )
+  set(annotationsRevisionAtom, n => n + 1)
+})
+
+export const updateAnnotationAtom = atom(
+  null,
+  async (get, set, note: { id: string; text: string; startTime: Date }) => {
+    await get(annotationsRPCAtom).update(
+      { id: note.id, text: note.text, startTime: timestampFromDate(note.startTime) },
+      { headers: get(projectHeaderAtom) },
+    )
+    set(annotationsRevisionAtom, n => n + 1)
+  },
+)
+
+export const deleteAnnotationAtom = atom(null, async (get, set, note: { id: string }) => {
+  await get(annotationsRPCAtom).delete({ id: note.id }, { headers: get(projectHeaderAtom) })
+  set(annotationsRevisionAtom, n => n + 1)
+})

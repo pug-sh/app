@@ -12,7 +12,7 @@ const can = (role: OrgRole) => {
 }
 
 describe('billing grants', () => {
-  // Whoever notices the quota banner is rarely the admin, so the read sits on the viewer floor —
+  // Whoever notices the quota banner is rarely the admin, so the read sits on the viewer floor,
   // and the surfaces gate on it, so a wrong answer here hides the meter from everyone.
   it.each([OrgRole.VIEWER, OrgRole.MEMBER, OrgRole.ADMIN])('lets role %s read billing', role => {
     expect(can(role)('read', 'billing')).toBe(true)
@@ -36,5 +36,19 @@ describe('billing grants', () => {
   // Deny-by-default: a role off the wire this build does not know must not read billing.
   it('grants nothing before a role is known', () => {
     expect(can(OrgRole.UNSPECIFIED)('read', 'billing')).toBe(false)
+  })
+})
+
+describe('annotation grants', () => {
+  // Every role sees the notes on its charts.
+  it('lets a viewer read notes but not write them', () => {
+    expect(can(OrgRole.VIEWER)('read', 'annotation')).toBe(true)
+    expect(can(OrgRole.VIEWER)('create', 'annotation')).toBe(false)
+    expect(can(OrgRole.VIEWER)('update', 'annotation')).toBe(false)
+    expect(can(OrgRole.VIEWER)('delete', 'annotation')).toBe(false)
+  })
+
+  it.each(['create', 'update', 'delete'] as const)('lets a member %s a note', action => {
+    expect(can(OrgRole.MEMBER)(action, 'annotation')).toBe(true)
   })
 })

@@ -63,6 +63,19 @@ test('percent-encodes the markup so a url(#clip) ref cannot truncate the URL', a
   expect(decodeURIComponent(srcs[0])).toContain('url(#reveal)')
 })
 
+test('leaves out the controls print leaves out', async () => {
+  const node = mountNode()
+  node.innerHTML =
+    '<button class="print:hidden" style="left: 1px">Add a note</button><p style="left: 5px">tile contents</p>'
+
+  await captureElementToImage(node)
+
+  const markup = decodeURIComponent(srcs[0])
+  // Styled as it was, not as the control that stood before it.
+  expect(markup).toMatch(/<p style="left: 5px[^>]*>tile contents/)
+  expect(markup).not.toContain('Add a note')
+})
+
 // Share shows these and leaves them out of Sentry: the user narrows the range, nothing is broken.
 test('refuses a view too detailed to capture as a limit the user can act on', async () => {
   const node = mountNode()

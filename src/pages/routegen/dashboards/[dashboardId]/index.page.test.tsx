@@ -10,12 +10,13 @@ import { navigate } from 'wouter/use-browser-location'
 import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
+import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { type Dashboard, DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { InsightType, type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 
-const { query, getDashboard } = vi.hoisted(() => ({ query: vi.fn(), getDashboard: vi.fn() }))
+const { query, getDashboard, list } = vi.hoisted(() => ({ query: vi.fn(), getDashboard: vi.fn(), list: vi.fn() }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -23,6 +24,7 @@ vi.mock('@/api/rpc', async () => {
     orgsRPCAtom: atom({}),
     projectsRPCAtom: atom({}),
     dashboardsRPCAtom: atom({ get: getDashboard }),
+    annotationsRPCAtom: atom({ list }),
     insightsRPCAtom: atom({
       query,
       getFilterSchema: async () => create(GetFilterSchemaResponseSchema),
@@ -98,6 +100,7 @@ const open = (url: string) => {
 beforeEach(() => {
   clearSchemaCache()
   query.mockReset().mockResolvedValue(create(QueryResponseSchema))
+  list.mockReset().mockResolvedValue(create(ListResponseSchema))
   getDashboard.mockReset().mockImplementation(async ({ id }: { id: string }) => ({ dashboard: dashboards[id] }))
 })
 
@@ -177,6 +180,15 @@ describe('dashboard default range', () => {
     expect(requests).toHaveLength(1)
     expect(spanDays(requests[0])).toBeGreaterThan(20)
   })
+})
+
+it('reads its notes over the saved default range', async () => {
+  open('/dashboards/d3')
+
+  await waitFor(() => expect(list).toHaveBeenCalled())
+  const { startTime, endTime } = list.mock.calls[0][0]
+  const days = (timestampDate(endTime).getTime() - timestampDate(startTime).getTime()) / 86_400_000
+  expect(days).toBeGreaterThan(28)
 })
 
 const DAY_MS = 86_400_000

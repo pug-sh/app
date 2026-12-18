@@ -6,7 +6,15 @@ import type { ChartStableContextValue, TooltipData } from '@/components/charts/c
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from '@/components/charts/chart-phase'
 import { niceYDomain, resolveTimeSeriesYDomain } from '@/components/charts/y-domain-utils'
 import type { SeriesColor } from '@/lib/event-colors'
-import { formatAxisDate, formatTooltipDate, formatTooltipTitle, spansMultipleDays, yAxisLabelWidth } from './helpers'
+import { nextZoneBucket } from '@/lib/timezone'
+import {
+  formatAxisDate,
+  formatTooltipDate,
+  formatTooltipTitle,
+  formatWithinBucket,
+  spansMultipleDays,
+  yAxisLabelWidth,
+} from './helpers'
 import type { ChartPoint } from './types'
 
 // Line defaults to curveNatural, which overshoots, and the y-domain pins the floor at 0 and (with the
@@ -167,6 +175,8 @@ export const useVendoredChartPrep = (
       axis: (date: Date) => formatAxisDate(date, granularity, timeZone, axisNeedsDay),
       tooltip: (date: Date) => formatTooltipDate(date, granularity, timeZone),
       title: (date: Date) => formatTooltipTitle(date, timeZone),
+      within: (date: Date, start: Date) => formatWithinBucket(date, start, granularity, timeZone),
+      bucketEnd: (start: Date) => nextZoneBucket(start, granularity, timeZone),
     }),
     [granularity, timeZone, axisNeedsDay],
   )
