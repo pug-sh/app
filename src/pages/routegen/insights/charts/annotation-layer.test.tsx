@@ -186,9 +186,9 @@ describe('the rail', () => {
     expect(screen.queryByRole('toolbar')).toBeNull()
   })
 
-  // The first 1,000 alone would leave the rest out without a word, so the chart draws none and says why. A member can
-  // still add one.
-  it('draws no notes over 1,000, and says so in the strip', async () => {
+  // Past 1,000 notes the chart draws the earliest 1,000, the ones read, and says the later ones are left out, so a
+  // member can still manage the notes of a dense window.
+  it('draws the earliest 1,000 notes over 1,000, and says so', async () => {
     const page = (day: number, nextPageToken: string) =>
       create(ListResponseSchema, {
         annotations: Array.from({ length: 500 }, (_, i) => personNote(`Note ${day}.${i}`, `2026-05-0${day}T09:00:00Z`)),
@@ -197,10 +197,14 @@ describe('the rail', () => {
     rpc.list.mockResolvedValueOnce(page(1, 'p2')).mockResolvedValueOnce(page(2, 'p3'))
     const { container } = await renderChart(OrgRole.MEMBER, [])
 
-    expect(cornerOf(await screen.findByText('Over 1,000 notes: pick a shorter range')).y).toBe(336)
-    expect(chipsDrawn()).toHaveLength(0)
-    hover(container, 2)
-    expect(await marker(/^Add a note, May\s2/)).toBeTruthy()
+    // Over the plot's bottom left corner, clear of the strip, which now holds the chips.
+    const notice = await screen.findByText('Showing the earliest 1,000 notes: pick a shorter range for later ones')
+    expect(cornerOf(notice).y).toBeLessThan(336)
+    expect(await marker(/^500 notes, May\s1/)).toBeTruthy()
+    hover(container, 3)
+    expect(await marker(/^Add a note, May\s3/)).toBeTruthy()
+    // They open in the drawer, where a member manages them.
+    expect(within(await openNotes(/^500 notes, May\s2/)).getByText('Note 2.0')).toBeTruthy()
   })
 
   it('names a chip by its note, and the bucket it is in the way the chart does', async () => {

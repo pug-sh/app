@@ -25,8 +25,8 @@ const PAGE_SIZE = 500
 // thousands would otherwise read until it had them all.
 export const MAX_NOTE_PAGES = 2
 
-// A window's notes, and whether it holds more than a read takes. Its charts then draw none of them: the
-// first 1,000 alone would leave the rest out without a word.
+// A window's notes, and whether it holds more than a read takes. Its charts then draw the earliest 1,000,
+// the ones read, and say the later ones are left out, so a member can still manage the notes they show.
 export interface WindowNotes {
   notes: Annotation[]
   overflow: boolean
