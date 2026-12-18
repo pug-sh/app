@@ -12,7 +12,7 @@ import type { NoteDraft } from '@/data/annotations.atoms'
 import { chartQueryLabel } from '@/lib/chart-query-label'
 import { hasDefaultEmoji, NOTE_CATEGORIES, noteEmoji } from '@/lib/note-categories'
 import { CategoryToggle } from './note-chip'
-import { rangeError } from './note-ranges'
+import { rangeCapped, rangeError } from './note-ranges'
 import { firstHttpsUrl, formatWhen, linkProblem, toUri } from './note-text'
 import { NoteTimeFields } from './note-time-fields'
 import { ShortcodeTextarea } from './shortcode-suggest'
@@ -26,6 +26,7 @@ export function NoteForm({
   notice,
   timeZone,
   draft,
+  stored,
   error,
   onChange,
   onSave,
@@ -36,6 +37,8 @@ export function NoteForm({
   notice?: ReactNode
   timeZone: string
   draft: NoteDraft
+  // The note as the server has it, for an edit: what it lets a range keep.
+  stored?: NoteDraft
   // Why the last save failed.
   error?: string
   onChange: (draft: NoteDraft) => void
@@ -51,8 +54,11 @@ export function NoteForm({
   const problemId = useId()
   // From the first save on: a link half typed isn't wrong yet.
   const [checked, setChecked] = useState(false)
+  // Once someone writes the link, emptying it included, the text leaves it alone.
+  const [linkWritten, setLinkWritten] = useState(false)
   const problem = checked ? linkProblem(uri) : ''
-  const endsWrong = end !== undefined && rangeError(start, end) !== undefined
+  const capped = rangeCapped(draft, stored)
+  const endsWrong = end !== undefined && rangeError(start, end, capped) !== undefined
   // The drawer only puts the focus in as it opens.
   useEffect(() => {
     const textarea = box.current
@@ -117,8 +123,9 @@ export function NoteForm({
           readOnly={busy}
           value={text}
           onChange={written => {
-            // The link is the text's, until someone writes another.
-            change({ text: written, uri: uri === firstHttpsUrl(text) ? firstHttpsUrl(written) : uri })
+            // The link is the text's, until someone writes it.
+            const follows = !linkWritten && uri === firstHttpsUrl(text)
+            change({ text: written, uri: follows ? firstHttpsUrl(written) : uri })
           }}
         />
       </div>
@@ -143,6 +150,7 @@ export function NoteForm({
         end={end}
         ongoing={ongoing}
         timeZone={timeZone}
+        capped={capped}
         checked={checked}
         readOnly={busy}
         onChange={change}
@@ -158,7 +166,10 @@ export function NoteForm({
             placeholder="https://"
             readOnly={busy}
             value={uri}
-            onChange={e => change({ uri: e.target.value })}
+            onChange={e => {
+              setLinkWritten(true)
+              change({ uri: e.target.value })
+            }}
           />
           <InputGroupAddon>
             <LinkIcon aria-hidden />

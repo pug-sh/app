@@ -1,11 +1,11 @@
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { DomainFavicon } from '@/components/domain-favicon'
+import { DomainFavicon, NoFavicon } from '@/components/domain-favicon'
 import { TwemojiText } from '@/components/twemoji-img'
 import { categoryLabel } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
 import { LINK } from './annotation-note'
 import { NoteChip } from './note-chip'
-import { formatNoteWhen, noteAuthor, noteTitle, siteOf } from './note-text'
+import { formatNoteWhen, noteAuthor, noteTitle, publicSite, siteOf } from './note-text'
 
 // A note in a list: its mark, title, time and author, and in words what its mark's color stands for. In spans, since a
 // list's button can hold nothing bigger.
@@ -46,7 +46,7 @@ export const NoteSite = ({ uri }: { uri: string }) => {
       rel="noreferrer"
       className={cn(LINK, 'flex h-6 min-w-0 items-center gap-1.5 self-start')}
     >
-      <DomainFavicon domain={site} size={14} />
+      {publicSite(site) ? <DomainFavicon domain={site} size={14} /> : <NoFavicon size={14} />}
       <span className="truncate">{site}</span>
     </a>
   ) : null

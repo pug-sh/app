@@ -163,11 +163,14 @@ export function NoteTimeFields({
   end,
   ongoing,
   timeZone,
+  capped = true,
   checked,
   readOnly,
   onChange,
 }: Span & {
   timeZone: string
+  // Whether the server holds the range to 400 days, which rangeCapped tells.
+  capped?: boolean
   // Whether a save was tried, from when on what is wrong is told at once.
   checked: boolean
   readOnly?: boolean
@@ -179,7 +182,7 @@ export function NoteTimeFields({
   // A range ends as the day after its last one starts. Among days alone, people mean the last one.
   const shownEnd = end && (timed ? end : new Date(end.getTime() - 1))
 
-  const problem = shownEnd && rangeError(start, shownEnd)
+  const problem = shownEnd && rangeError(start, shownEnd, capped)
   const problemId = useId()
   // A time is often wrong on the way to being right, so nothing is said of one being typed until its box is left.
   const [typing, setTyping] = useState(false)

@@ -196,6 +196,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
       notice={view?.changed ? <ChangedNote key={theirs?.etag} note={theirs} timeZone={timeZone} /> : null}
       timeZone={timeZone}
       draft={written}
+      stored={original && view.initial}
       error={view?.error}
       onChange={changed => show({ draft: changed })}
       onSave={ready => {

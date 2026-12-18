@@ -13,6 +13,11 @@ export const faviconUrl = (domain: string) => {
   return service && `${service}/${encodeURIComponent(domain)}`
 }
 
+// What stands for a site's icon when there is none to show.
+export const NoFavicon = ({ size = 16 }: { size?: number }) => (
+  <Globe aria-hidden size={size} className={cn(ICON_CLASS, 'p-px text-muted-foreground/45')} />
+)
+
 // Site favicon for a referrer domain, from favicons.pug.sh: first-party infrastructure on our own
 // domain (like maps.pug.sh for the basemap), which keeps this unbounded, runtime-discovered icon set
 // inside the no-external-CDN rule instead of an exception to it. The path carries a public hostname
@@ -23,8 +28,7 @@ export const DomainFavicon = ({ domain, size = 16 }: { domain: string; size?: nu
 
   // onError only fires when the service is unreachable: a domain it simply lacks returns a blank
   // placeholder (HTTP 200), so those rows show no glyph rather than this globe.
-  if (!src || failed)
-    return <Globe aria-hidden size={size} className={cn(ICON_CLASS, 'p-px text-muted-foreground/45')} />
+  if (!src || failed) return <NoFavicon size={size} />
 
   return (
     <img

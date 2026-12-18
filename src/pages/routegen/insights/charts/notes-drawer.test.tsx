@@ -281,6 +281,21 @@ describe('reading', () => {
     expect(within(await openNotes(/^Plain/)).queryByRole('link')).toBeNull()
   })
 
+  // The icon service is outside the reader's network, so a private host's name stays in the browser.
+  it.each([
+    ['https://localhost:3000/a', 'localhost'],
+    ['https://10.0.0.5/a', '10.0.0.5'],
+    ['https://[::1]/a', '[::1]'],
+    ['https://grafana.internal/d', 'grafana.internal'],
+  ])('the drawer asks for no icon for %s', async (uri, site) => {
+    await renderChart(OrgRole.VIEWER, [personNote('Ops', '2026-05-02T09:00:00Z', { uri })])
+
+    const link = within(await openNotes(/^Ops/)).getByRole('link', { name: site })
+
+    expect(link.getAttribute('href')).toBe(uri)
+    expect(document.querySelector('img[src*="favicons.pug.sh"]')).toBeNull()
+  })
+
   it('says how many visitors a burst usually has from its setup', async () => {
     await renderChart(OrgRole.VIEWER, [burstNote('Bots', '2026-05-02T09:00:00Z')])
 
@@ -987,6 +1002,10 @@ describe('writing a note', () => {
     writeLink('')
     write('Live at https://x.dev/b!')
     expect(link().value).toBe('')
+    // Text without a link has the same empty one, which is no reason to follow it again.
+    write('Live')
+    write('Live at https://x.dev/c')
+    expect(link().value).toBe('')
   })
 
   it.each([
@@ -1684,6 +1703,49 @@ describe('when a note is', () => {
     await waitFor(() => expect(within(drawer()).getByText(/^May 1, (2026, )?09:00 UTC$/)).toBeTruthy())
     expect(sent(UpdateRequestSchema)).toEqual({ start: '2026-05-01T09:00:00.000Z', end: undefined, ongoing: false })
     expect(rpc.update.mock.calls[0][0].updateMask?.paths).toEqual(expect.arrayContaining(['end_time', 'ongoing']))
+  })
+
+  // The server holds a range to 400 days where a person sets it, so one that ran longer can still end, and keeps its
+  // length through later edits. A start can be set that far back.
+  describe('that ran past 400 days', () => {
+    const MIGRATION = personNote('Migration', '2025-03-01T09:00:00Z', { ongoing: true, id })
+    const MIGRATED = rangeNote('Migration', '2025-03-01T09:00:00Z', '2026-05-03T12:00:00Z', { id })
+
+    it('ends until now', async () => {
+      at('2026-05-03T12:00:41Z')
+      await edit(MIGRATION)
+      press('until now')
+
+      press('Save')
+
+      await waitFor(() => expect(rpc.update).toHaveBeenCalledOnce())
+      expect(sent(UpdateRequestSchema)).toEqual({
+        start: '2025-03-01T09:00:00.000Z',
+        end: '2026-05-03T12:00:00.000Z',
+        ongoing: false,
+      })
+    })
+
+    it('takes an edit of its text', async () => {
+      await edit(MIGRATED)
+      expect(alerts()).toEqual([])
+      write('Migration, done')
+
+      press('Save')
+
+      await waitFor(() => expect(rpc.update).toHaveBeenCalledOnce())
+      expect(sent(UpdateRequestSchema).end).toBe('2026-05-03T12:00:00.000Z')
+    })
+
+    it('refuses a moved end', async () => {
+      await edit(MIGRATED)
+      await pickDay('End', /May 2nd/)
+
+      press('Save')
+
+      expect(alerts()).toEqual(['A range can last at most 400 days.'])
+      expect(rpc.update).not.toHaveBeenCalled()
+    })
   })
 
   it('an edit leaves an ongoing note going', async () => {
