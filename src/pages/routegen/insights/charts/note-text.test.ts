@@ -136,9 +136,7 @@ describe('formatNoteWhen', () => {
   it.each([
     ['2026-05-01T09:00:00Z', 'May 1, 09:00'],
     ['2025-05-01T00:00:00Z', 'May 1, 2025, 00:00'],
-  ])("tells %s as %j and UTC's name", (start, text) =>
-    expect(when(start, 'UTC')).toBe(`${text} ${zone(start, 'UTC')}`),
-  )
+  ])("tells %s as %j and UTC's name", (start, text) => expect(when(start, 'UTC')).toBe(`${text} ${zone(start, 'UTC')}`))
 
   it.each([
     ['2026-05-01T18:45:00Z', 'Asia/Kolkata', 'May 2, 00:15'],
