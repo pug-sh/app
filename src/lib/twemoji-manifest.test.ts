@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { COUNTRY_PROPERTY, knownPropertyValues } from './property-values'
 import { countryCodeToFlag, TILE_ICON_EMOJIS, twemojiPath, twemojiStem } from './twemoji'
+import { TWEMOJI_STEMS } from './twemoji-manifest'
 
 // public/ never enters the module graph, so these checks are all that stands between a stem in the manifest and an
 // <img> that 404s behind aria-hidden. Leo (pug-sh/leo) writes both by rules of its own, and its pull request fails here
@@ -65,6 +66,10 @@ describe('the Twemoji manifest', () => {
   // No release so far has had fewer pictures than the one before, so a shorter list has lost some on the way.
   it('never gets shorter', () => {
     expect(manifest.length).toBeGreaterThanOrEqual(4010)
+  })
+
+  it('reaches the app whole', () => {
+    expect([...TWEMOJI_STEMS]).toEqual(manifest)
   })
 
   it('has a file for every stem, where twemojiSrc looks for it', () => {

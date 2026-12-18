@@ -20,7 +20,7 @@ const note = (text: string, day: number, fields = {}) =>
 const openCard = async (notes: Annotation[]) => {
   render(
     <TooltipProvider>
-      <NoteHoverCard notes={notes} pending={[]} timeZone="UTC" onOpenChange={() => {}}>
+      <NoteHoverCard notes={notes} timeZone="UTC" onOpenChange={() => {}}>
         <button type="button">chip</button>
       </NoteHoverCard>
     </TooltipProvider>,
@@ -39,6 +39,15 @@ describe('NoteHoverCard', () => {
     expect(card.textContent).toContain('Ada')
     expect(card.textContent).not.toContain('On every plan')
     expect(card.querySelector('a, button, input, [tabindex]')).toBeNull()
+  })
+
+  it("draws the note's emoji, and any in its title", async () => {
+    const [rocket, party] = [0x1f680, 0x1f389].map(codePoint => String.fromCodePoint(codePoint))
+    const card = await openCard([note(`Launch ${party}`, 1, { emoji: rocket })])
+
+    const drawn = [...card.querySelectorAll('img')].map(img => img.getAttribute('src'))
+    expect(drawn).toEqual(['/twemoji/1f680.svg', '/twemoji/1f389.svg'])
+    expect(card.textContent).not.toContain(party)
   })
 
   it('names pug for its own', async () => {

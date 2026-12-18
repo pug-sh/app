@@ -4,25 +4,35 @@ import { ArrowLeft, Plus } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { DomainFavicon, NoFavicon } from '@/components/domain-favicon'
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { Textarea } from '@/components/ui/textarea'
-import type { NoteDraft } from '@/data/annotations.atoms'
+import { emptyNote, type NoteDraft, type NoteField } from '@/data/annotations.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { noteLinkHref } from '@/lib/note-link'
-import { toastRPCError } from '@/lib/rpc-error'
-import { markUp, NoteText } from './annotation-note'
+import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
+import { cn } from '@/lib/utils'
+import { LINK, markUp, NoteText } from './annotation-note'
 import type { ChartAnnotations } from './annotations-context'
 import { fmtDay } from './helpers'
-import { NoteChip } from './note-chip'
+import { CategoryBadge, NoteChip } from './note-chip'
+import { NoteForm } from './note-form'
 import { NoteSummary } from './note-summary'
-import { formatNoteWhen, formatWhen, noteAuthor, splitNote, usualBurst } from './note-text'
+import {
+  firstHttpsUrl,
+  formatNoteWhen,
+  formatWhen,
+  noteAuthor,
+  publicSite,
+  siteOf,
+  splitNote,
+  usualBurst,
+} from './note-text'
 import { closeNotesAtom, type OpenNotes, openNotesAtom, openNotesOfAtom } from './notes-drawer-state'
 import { stackOrder } from './rail-layout'
 
-// The longest note the server takes, in characters.
-const MAX_NOTE_LENGTH = 500
 const SAVE_FAILED = "Couldn't save the note."
 
 // Loaded with the first note opened: its artwork is larger than the rest of this. Without it a note has only its
@@ -32,6 +42,21 @@ const IdentityAvatar = lazy<ComponentType<{ id: string; className: string }>>(()
 )
 
 const startOf = ({ startTime }: Annotation) => (startTime ? timestampDate(startTime) : new Date(0))
+const draftOf = (note: Annotation): NoteDraft => ({
+  text: note.text,
+  start: startOf(note),
+  emoji: note.emoji,
+  category: note.category,
+  uri: note.uri,
+})
+// What the form shows of a note, all of which an edit replaces.
+const FORM_FIELDS: NoteField[] = ['text', 'start_time', 'emoji', 'category', 'uri']
+// Whether a person has written anything that isn't in what they started from.
+const differs = (draft: NoteDraft, from: NoteDraft) =>
+  draft.text.trim() !== from.text.trim() ||
+  draft.emoji !== from.emoji ||
+  draft.category !== from.category ||
+  draft.uri !== from.uri
 // What removing a note is called: pug's own is only dismissed.
 const removal = ({ origin }: Annotation) => (origin === Origin.BURST ? 'Dismiss' : 'Delete')
 
@@ -99,9 +124,9 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     try {
       await annotations.create(written)
     } catch (err) {
-      // It comes back with the text, unless another has opened since or its charts are gone.
-      if (mounted.current && !movedOn) setOpen({ ...open, error: SAVE_FAILED })
-      else handBack(err, written.text)
+      // It comes back as written, unless another has opened since or its charts are gone.
+      if (mounted.current && !movedOn) setOpen({ ...open, error: rpcErrorMessage(err, SAVE_FAILED) })
+      else handBack(err, written)
     } finally {
       unsubscribe()
     }
@@ -112,11 +137,11 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     const editing = { ...open, error: undefined }
     setOpen(editing)
     try {
-      await annotations.update(edited, written)
+      await annotations.update(edited, written, FORM_FIELDS)
       if (store.get(openNotesAtom) === editing) setOpen({ ...editing, mode: 'read', draft: undefined })
     } catch (err) {
-      if (store.get(openNotesAtom) === editing) setOpen({ ...editing, error: SAVE_FAILED })
-      else handBack(err, written.text)
+      if (store.get(openNotesAtom) === editing) setOpen({ ...editing, error: rpcErrorMessage(err, SAVE_FAILED) })
+      else handBack(err, written)
     }
   }
 
@@ -134,16 +159,16 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   }
 
   const original = view?.mode === 'edit' ? view.note : undefined
-  const typed = draft && draft.text.trim() !== (original?.text ?? '').trim()
+  const typed = draft && differs(draft, original ? draftOf(original) : emptyNote(draft.start))
 
-  const drawForm = ({ start, text }: NoteDraft) => (
+  const drawForm = (written: NoteDraft) => (
     <NoteForm
       title={original ? 'Edit note' : 'Add note'}
-      when={formatWhen(start, timeZone)}
-      text={text}
+      when={formatWhen(written.start, timeZone)}
+      draft={written}
       error={view?.error}
-      onChange={changed => show({ draft: { start, text: changed } })}
-      onSave={written => (original ? saveEdit(original, { start, text: written }) : saveNew({ start, text: written }))}
+      onChange={changed => show({ draft: changed })}
+      onSave={ready => (original ? saveEdit(original, ready) : saveNew(ready))}
       onCancel={leaveForm}
     />
   )
@@ -156,7 +181,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         onClick={() => {
           // At the time of the first, or it would get a chip of its own beside theirs.
           const start = new Date(Math.min(...stack.map(each => startOf(each).getTime())))
-          show({ mode: 'compose', draft: { text: '', start } })
+          show({ mode: 'compose', draft: emptyNote(start) })
         }}
       >
         <Plus aria-hidden />
@@ -177,7 +202,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         timeZone={timeZone}
         error={view?.error}
         back={stack.length > 1 ? { to: `${stack.length} notes`, onClick: () => show({ note: undefined }) } : undefined}
-        onEdit={() => show({ mode: 'edit', note, draft: { text: note.text, start: startOf(note) } })}
+        onEdit={() => show({ mode: 'edit', note, draft: draftOf(note) })}
         onRemove={() => remove(note)}
         canWrite={canWrite}
       >
@@ -201,7 +226,9 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
           <SheetContent
             ref={popup}
             side={isMobile ? 'bottom' : 'right'}
-            className="outline-none data-[side=bottom]:max-h-[85dvh]"
+            // Two tokens are for a page: on a sheet, --foreground is fainter than the text, which titles would be too,
+            // and in dark --input is the sheet's own color, which leaves fields and buttons without an edge.
+            className="outline-none [--foreground:var(--popover-foreground)] [--input:var(--border)] data-[side=bottom]:max-h-[85dvh]"
             data-pug-no-capture
             // Never on an action: a chip's Enter, held down, would go on to press it.
             initialFocus={() => popup.current?.querySelector('textarea') ?? popup.current}
@@ -236,22 +263,15 @@ const useReturnFocus = (from: HTMLElement | undefined) => {
   }
 }
 
-// The text went with the form, so the toast hands it back, for long enough to copy.
-const handBack = (err: unknown, text: string) => {
+// The text went with the form, so the toast hands it back, for long enough to copy. So does a link it doesn't hold.
+const handBack = (err: unknown, { text, uri }: NoteDraft) => {
   const description = (
     <span className="whitespace-pre-wrap text-muted-foreground" data-pug-no-capture>
-      {text}
+      {uri && uri !== firstHttpsUrl(text) ? `${text}\n${uri}` : text}
     </span>
   )
   toastRPCError(err, SAVE_FAILED, { description, duration: 15_000 })
 }
-
-const Alert = ({ children }: { children?: string }) =>
-  children ? (
-    <p role="alert" className="text-destructive">
-      {children}
-    </p>
-  ) : null
 
 // The notes of a stack, each of which opens in place. children is what can be done with them all.
 function NoteList({
@@ -278,7 +298,7 @@ function NoteList({
           <li key={note.id}>
             <button
               type="button"
-              className="w-full cursor-pointer rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="w-full cursor-pointer rounded-md px-2 py-1.5 text-left outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring/50"
               onClick={() => onOpen(note)}
             >
               <NoteSummary note={note} timeZone={timeZone} titleClassName="line-clamp-2" />
@@ -321,6 +341,7 @@ function NoteView({
   const { title, body } = splitNote(note.text)
   const usual = usualBurst(note)
   const author = noteAuthor(note)
+  const site = siteOf(note.uri)
   return (
     <>
       <div className="flex flex-col gap-2 pr-8">
@@ -345,10 +366,25 @@ function NoteView({
           <span className="min-w-0 truncate">{author}</span>
           <SheetDescription className="shrink-0">{formatNoteWhen(note, timeZone)}</SheetDescription>
         </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
+          <CategoryBadge category={note.category} />
+          {site ? (
+            <a
+              href={note.uri}
+              title={note.uri}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(LINK, 'flex h-6 min-w-0 items-center gap-1.5')}
+            >
+              {publicSite(site) ? <DomainFavicon domain={site} size={14} /> : <NoFavicon size={14} />}
+              <span className="truncate">{site}</span>
+            </a>
+          ) : null}
+        </div>
       </div>
       {body ? <NoteText text={body} className="space-y-2" /> : null}
       {usual ? <p className="text-muted-foreground">{usual}</p> : null}
-      <Alert>{error}</Alert>
+      <FieldError>{error}</FieldError>
       <div className="flex flex-wrap gap-2">
         {canWrite && !burst ? (
           <Button variant="outline" size="sm" onClick={onEdit}>
@@ -380,86 +416,5 @@ function NoteView({
         {children}
       </div>
     </>
-  )
-}
-
-function NoteForm({
-  title,
-  when,
-  text,
-  error,
-  onChange,
-  onSave,
-  onCancel,
-}: {
-  title: string
-  when: string
-  text: string
-  error?: string
-  onChange: (text: string) => void
-  onSave: (text: string) => Promise<void>
-  onCancel: () => void
-}) {
-  const [busy, setBusy] = useState(false)
-  const box = useRef<HTMLTextAreaElement>(null)
-  // The drawer only puts the focus in as it opens.
-  useEffect(() => {
-    const textarea = box.current
-    textarea?.focus({ preventScroll: true })
-    textarea?.setSelectionRange(textarea.value.length, textarea.value.length)
-  }, [])
-  const trimmed = text.trim()
-
-  const save = async () => {
-    if (!trimmed || busy) return
-    setBusy(true)
-    await onSave(trimmed)
-    setBusy(false)
-  }
-
-  return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={e => {
-        e.preventDefault()
-        void save()
-      }}
-    >
-      <div className="pr-8">
-        <SheetTitle className="font-normal">{title}</SheetTitle>
-        <SheetDescription>{when}</SheetDescription>
-      </div>
-      <Textarea
-        ref={box}
-        aria-label="Note"
-        placeholder="What happened? Link the tweet, launch or campaign. Supports Markdown."
-        rows={3}
-        maxLength={MAX_NOTE_LENGTH}
-        readOnly={busy}
-        value={text}
-        onChange={e => onChange(e.target.value)}
-        onKeyDown={e => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault()
-            void save()
-          }
-        }}
-      />
-      <Alert>{error}</Alert>
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          size="sm"
-          disabled={!trimmed || busy}
-          focusableWhenDisabled
-          className="aria-disabled:opacity-50"
-        >
-          Save
-        </Button>
-      </div>
-    </form>
   )
 }

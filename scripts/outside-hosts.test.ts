@@ -14,6 +14,7 @@ const ALLOWED: Record<string, string> = {
   'https://cdn.pugs.dev': 'label, text in an SDK snippet',
   'https://github.com': 'label, text in an SDK snippet',
   'https://acme.okta.com': 'label, a form placeholder',
+  'https://example.com': 'label, text in a form error',
   'https://docs.pug.sh': 'link, and the changelog feed, gated by VITE_CHANGELOG_ENABLED and VITE_AIR_GAP',
   'https://claude.ai': 'link',
   'https://chatgpt.com': 'link',

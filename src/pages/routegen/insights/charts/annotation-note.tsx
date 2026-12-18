@@ -1,33 +1,37 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import type { CSSProperties, ReactNode } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { TwemojiImg, TwemojiText } from '@/components/twemoji-img'
+import { noteEmoji } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
 import { BLOCKS, MARKUP, noteAuthor, usualBurst, withoutScheme } from './note-text'
 
 // Not bg-muted, which is the popover's own tone in dark.
 const CODE = 'rounded bg-accent px-1 font-mono'
-const LINK = 'text-link underline-offset-4 hover:underline'
+export const LINK = 'text-link underline-offset-4 hover:underline'
 
-// One line of a note, with its Markdown drawn.
+// One line of a note, with its Markdown and its emoji drawn.
 export const markUp = (text: string): ReactNode[] => {
   const nodes: ReactNode[] = []
   let end = 0
+  const addText = (until?: number) =>
+    nodes.push(<TwemojiText key={`text ${end}`}>{text.slice(end, until)}</TwemojiText>)
   for (const match of text.matchAll(MARKUP)) {
     const { code, label, href, url, bold, strong, struck, italic } = match.groups ?? {}
     const key = match.index
-    nodes.push(text.slice(end, key))
+    addText(key)
     end = key + match[0].length
 
     if (code) {
       nodes.push(
         <code key={key} className={CODE}>
-          {code}
+          <TwemojiText>{code}</TwemojiText>
         </code>,
       )
     } else if (href) {
       nodes.push(
         <a key={key} href={href} target="_blank" rel="noreferrer" className={LINK}>
-          {label}
+          <TwemojiText>{label}</TwemojiText>
         </a>,
       )
     } else if (url) {
@@ -51,7 +55,7 @@ export const markUp = (text: string): ReactNode[] => {
       nodes.push(<em key={key}>{markUp(italic)}</em>)
     }
   }
-  nodes.push(text.slice(end))
+  addText()
   return nodes
 }
 
@@ -106,7 +110,7 @@ const drawBlocks = (text: string) => {
     } else {
       nodes.push(
         <pre key={key} className={cn(CODE, 'whitespace-pre-wrap')}>
-          {fence}
+          <TwemojiText>{fence}</TwemojiText>
         </pre>,
       )
     }
@@ -119,10 +123,6 @@ const drawBlocks = (text: string) => {
 export const NoteText = ({ text, className }: { text: string; className?: string }) => (
   <div className={cn('space-y-1 break-words', className)}>{drawBlocks(text.replaceAll('\t', '    '))}</div>
 )
-
-// The site of a text's first link, as favicons are named.
-export const linkedSite = (text: string) =>
-  /https?:\/\/(?:www\.)?((?:[\w-]+\.)+[a-z]{2,})/i.exec(text)?.[1].toLowerCase()
 
 // A note's text, who wrote it, and its time where formatTime gives one.
 export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (date: Date) => string }) {
@@ -162,7 +162,8 @@ export const HoverNotes = ({
     style={{ '--lines': lines, width: Math.min(240, chartWidth / 2 - 46) } as CSSProperties}
   >
     {notes.map(note => (
-      <div key={note.id} className="not-first:mt-1.5">
+      <div key={note.id} className="relative pl-5 not-first:mt-1.5">
+        <TwemojiImg emoji={noteEmoji(note)} size={14} className="absolute top-px left-0" />
         <NoteBody note={note} formatTime={formatTime} />
       </div>
     ))}

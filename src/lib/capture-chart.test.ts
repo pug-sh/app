@@ -76,6 +76,44 @@ test('leaves out the controls print leaves out', async () => {
   expect(markup).not.toContain('Add a note')
 })
 
+// The snapshot is an image, and an image loads nothing by address: a flag or an emoji would be missing from it.
+test('takes the images in it along', async () => {
+  const icon = vi.fn(async (_url: string) => new Response(new Blob(['<svg/>'], { type: 'image/svg+xml' })))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => (url.endsWith('.woff2') ? new Response(new ArrayBuffer(4)) : icon(url))),
+  )
+  const node = mountNode()
+  node.innerHTML =
+    '<img src="/twemoji/1f680.svg" loading="lazy"><img src="/twemoji/1f680.svg"><img src="data:image/gif;base64,AA">'
+
+  await captureElementToImage(node)
+
+  const rocket = `data:image/svg+xml;base64,${btoa('<svg/>')}`
+  const drawn = [...decodeURIComponent(srcs[0]).matchAll(/<img[^>]*? src="([^"]*)"/g)].map(([, src]) => src)
+  expect(drawn).toEqual([rocket, rocket, 'data:image/gif;base64,AA'])
+  expect(icon).toHaveBeenCalledOnce()
+  // The page keeps its own.
+  expect(node.querySelector('img')?.getAttribute('src')).toBe('/twemoji/1f680.svg')
+})
+
+test('exports without an image that fails to load', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url.endsWith('.woff2') ? new Response(new ArrayBuffer(4)) : new Response(null, { status: 404 }),
+    ),
+  )
+  const node = mountNode()
+  node.innerHTML = '<img src="/gone.svg"><p>tile contents</p>'
+
+  await captureElementToImage(node)
+
+  expect(decodeURIComponent(srcs[0])).toContain('tile contents')
+  expect(error).toHaveBeenCalledOnce()
+})
+
 // Share shows these and leaves them out of Sentry: the user narrows the range, nothing is broken.
 test('refuses a view too detailed to capture as a limit the user can act on', async () => {
   const node = mountNode()

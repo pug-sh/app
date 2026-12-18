@@ -1,8 +1,19 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { createValidator } from '@bufbuild/protovalidate'
 import { describe, expect, it } from 'vitest'
-import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { formatNoteWhen, noteAuthor, noteTitle, splitNote } from './note-text'
+import { AnnotationSchema, CreateRequestSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import {
+  firstHttpsUrl,
+  formatNoteWhen,
+  linkProblem,
+  noteAuthor,
+  noteTitle,
+  publicSite,
+  siteOf,
+  splitNote,
+  toUri,
+} from './note-text'
 
 describe('noteTitle', () => {
   it.each([
@@ -45,6 +56,86 @@ describe('splitNote', () => {
   it.each(['- a\n- b', '  1. a\n  2. b', '> a\n> b', '```\na\n```'])('keeps %j whole under its title', text =>
     expect(splitNote(text)).toEqual({ title: 'a', body: text }),
   )
+})
+
+describe('firstHttpsUrl', () => {
+  it.each([
+    ['Launch http://x.dev, https://x.dev/a and https://x.dev/b', 'https://x.dev/a'],
+    ['See [the post](https://x.dev/a), or https://x.dev/b', 'https://x.dev/a'],
+    ['**Live: https://x.dev/a**', 'https://x.dev/a'],
+    ['https://x.dev/?filter[plan]=pro', 'https://x.dev/?filter%5Bplan%5D=pro'],
+    ['`https://x.dev/a`', ''],
+    ['https:// and x.dev', ''],
+  ])('finds in %j %j', (text, url) => expect(firstHttpsUrl(text)).toBe(url))
+})
+
+describe('linkProblem', () => {
+  it.each([
+    ['', ''],
+    ['https://x.dev/a?b=c#d', ''],
+    ['https://[::1]/a', ''],
+    ['http://x.dev', 'Links must start with https://'],
+    ['x.dev', 'Links must start with https://'],
+    ['https://', 'Enter a full link, such as https://example.com'],
+    ['https://x .dev', 'Enter a full link, such as https://example.com'],
+    [`https://x.dev/${'a'.repeat(2034)}`, ''],
+    [`https://x.dev/${'a'.repeat(2035)}`, 'Links can have at most 2,048 characters'],
+    // Six each, once escaped.
+    [`https://x.dev/${String.fromCodePoint(0xf6).repeat(340)}`, 'Links can have at most 2,048 characters'],
+  ])('says of %j %j', (link, problem) => expect(linkProblem(link)).toBe(problem))
+})
+
+describe('toUri', () => {
+  // A browser's address bar holds characters that RFC 3986, which the server goes by, leaves out.
+  it.each([
+    [' https://x.dev ', 'https://x.dev'],
+    ['https://x.dev/a%20b?c=%5B1%5D#d', 'https://x.dev/a%20b?c=%5B1%5D#d'],
+    ['https://x.dev/?filter[plan]=pro|free&by={day}', 'https://x.dev/?filter%5Bplan%5D=pro%7Cfree&by=%7Bday%7D'],
+    ['https://x.dev/100%', 'https://x.dev/100%25'],
+    ['https://matrix.to/#/#pug:x.dev', 'https://matrix.to/#/%23pug:x.dev'],
+    [`https://x.dev/K${String.fromCodePoint(0xf6)}ln`, 'https://x.dev/K%C3%B6ln'],
+    // An IPv6 host keeps its brackets, and a query still has its escaped.
+    ['https://[2001:db8::1]/a?filter[plan]=pro', 'https://[2001:db8::1]/a?filter%5Bplan%5D=pro'],
+    ['https://[::1]:8443', 'https://[::1]:8443'],
+  ])('writes %j as %j, which the server takes', (address, uri) => {
+    const request = create(CreateRequestSchema, { text: 'a', startTime: timestampFromDate(new Date()), uri })
+
+    expect(toUri(address)).toBe(uri)
+    expect(createValidator().validate(CreateRequestSchema, request).kind).toBe('valid')
+  })
+})
+
+describe('siteOf', () => {
+  it.each([
+    ['https://www.x.dev/a', 'x.dev'],
+    ['https://docs.x.dev:8080', 'docs.x.dev'],
+    // The server takes it, from an API key.
+    ['https://', ''],
+    ['', ''],
+  ])('names the site of %j %j', (uri, site) => expect(siteOf(uri)).toBe(site))
+})
+
+describe('publicSite', () => {
+  it.each([
+    ['x.dev', true],
+    ['news.ycombinator.com', true],
+    ['xn--bcher-kva.de', true],
+    ['x.homes', true],
+    ['intranet.example.com', true],
+    ['localhost', false],
+    ['intranet', false],
+    ['10.0.0.5', false],
+    ['[::1]', false],
+    ['grafana.internal', false],
+    ['printer.local', false],
+    ['nas.lan', false],
+    ['router.home.arpa', false],
+    ['build.corp', false],
+    ['nas.home', false],
+    ['git.private', false],
+    ['wiki.intranet', false],
+    ['', false],
+  ])('takes %j as public: %j', (site, isPublic) => expect(publicSite(site)).toBe(isPublic))
 })
 
 describe('noteAuthor', () => {

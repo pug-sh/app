@@ -12,6 +12,7 @@ import {
   createAnnotationAtom,
   deleteAnnotationAtom,
   type NoteDraft,
+  type NoteField,
   updateAnnotationAtom,
   type WindowNotes,
 } from '@/data/annotations.atoms'
@@ -50,7 +51,8 @@ export interface ChartAnnotations {
   compose(draft: NoteDraft, from: HTMLElement): void
   // Each write ends once the notes are read again, so whatever waits for one finds its change in them.
   create(draft: NoteDraft): Promise<void>
-  update(note: Annotation, draft: NoteDraft): Promise<void>
+  // Replaces the fields of the note it names with the draft's.
+  update(note: Annotation, draft: NoteDraft, fields: NoteField[]): Promise<void>
   remove(note: Annotation): Promise<void>
 }
 
@@ -77,10 +79,10 @@ interface SavedNote {
 
 let saves = 0
 
-const writtenNote = (key: string, { text, start }: NoteDraft) =>
+const writtenNote = (key: string, { start, ...written }: NoteDraft) =>
   create(AnnotationSchema, {
+    ...written,
     id: key,
-    text,
     origin: Origin.PERSON,
     authorDisplayName: 'You',
     startTime: timestampFromDate(start),
@@ -235,8 +237,8 @@ export function AnnotationsProvider({
                 setSaved(list => list.filter(entry => entry.key !== key))
               }
             },
-            update: async (note, draft) => {
-              await updateNote(note, draft)
+            update: async (note, draft, fields) => {
+              await updateNote(note, draft, fields)
               await reread(store, settled)
             },
             remove: async note => {

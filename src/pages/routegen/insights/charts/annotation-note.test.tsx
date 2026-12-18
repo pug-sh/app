@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { hoverNoteLines, linkedSite, NoteText } from './annotation-note'
+import { hoverNoteLines, NoteText } from './annotation-note'
 
 const draw = (text: string) => {
   const { container } = render(<NoteText text={text} />)
@@ -108,6 +108,20 @@ describe('NoteText', () => {
     ])
   })
 
+  it('draws emoji with Twemoji wherever they are, and leaves them in a copy of the text', () => {
+    const rocket = String.fromCodePoint(0x1f680)
+    const { container } = draw(
+      `Up ${rocket} **now ${rocket}** [go ${rocket}](https://example.com) \`v2 ${rocket}\`\n\`\`\`\n${rocket}\n\`\`\``,
+    )
+    const images = [...container.querySelectorAll('img')]
+    expect(images.map(img => img.parentElement?.localName)).toEqual(['p', 'strong', 'a', 'code', 'pre'])
+    for (const img of images) {
+      expect(img.getAttribute('src')).toBe('/twemoji/1f680.svg')
+      expect(img.alt).toBe(rocket)
+    }
+    expect(container.textContent).not.toContain(rocket)
+  })
+
   it('marks up a single character too', () => {
     const { container } = draw('**A** beat **B**, *x* or *y*, _m_ or _n_')
     expect(container.textContent).toBe('A beat B, x or y, m or n')
@@ -123,16 +137,4 @@ it.each([
   [120, 1, 0],
 ])('a %s px chart with %s values has room for %s lines of notes', (height, values, lines) => {
   expect(hoverNoteLines(height, values)).toBe(lines)
-})
-
-it.each([
-  ['Tweet https://x.com/a, post https://example.com', 'x.com'],
-  ['[Show HN](https://News.YCombinator.com/item?id=1)', 'news.ycombinator.com'],
-  ['https://www.reddit.com/r/a', 'reddit.com'],
-  ['Launch', undefined],
-  // Nothing with a public icon, so nothing to ask the service for.
-  ['http://localhost:3000/a', undefined],
-  ['http://10.0.0.5/a', undefined],
-])('linkedSite reads the first link of %j', (text, site) => {
-  expect(linkedSite(text)).toBe(site)
 })

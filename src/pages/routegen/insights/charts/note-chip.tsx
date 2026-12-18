@@ -1,36 +1,84 @@
-import { atom, useAtomValue } from 'jotai'
-import { StickyNote } from 'lucide-react'
+import { useAtomValue } from 'jotai'
+import { Check } from 'lucide-react'
 import type { CSSProperties } from 'react'
+import { type Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { TwemojiImg } from '@/components/twemoji-img'
+import { Badge } from '@/components/ui/badge'
+import { themeRevisionAtom } from '@/data/theme.atoms'
+import { categoryColor, categoryLabel, noteEmoji } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
-import { linkedSite } from './annotation-note'
 import { CHIP_ICON, CHIP_SIZE } from './rail-layout'
-import { siteIconAtom } from './site-icon'
 
 export const CHIP_FACE_CLASS =
   'flex shrink-0 items-center justify-center rounded-full border bg-background dark:border-foreground/15'
 
-const NO_SITE = atom(null)
+// A category's color, drawn again when the theme changes: it is no CSS variable, and the rail's chips are memoized.
+const useCategoryColor = (category: Category) => {
+  useAtomValue(themeRevisionAtom)
+  return categoryColor(category)
+}
 
-// A note's mark wherever it shows: the icon of the first site it links to, or a plain one. plain for a note the server
-// has yet to take, whose text goes nowhere else until it has.
-export function NoteChip({ note, plain, style }: { note: Annotation; plain?: boolean; style?: CSSProperties }) {
-  const site = plain ? undefined : linkedSite(note.text)
-  const siteIcon = useAtomValue(site ? siteIconAtom(site) : NO_SITE)
+// A note's mark wherever it shows: its emoji, in a ring of its category's color, dashed for one pug wrote.
+export function NoteChip({
+  note,
+  style,
+}: {
+  note: Pick<Annotation, 'emoji' | 'category' | 'origin'>
+  style?: CSSProperties
+}) {
+  const borderColor = useCategoryColor(note.category)
   return (
-    <span data-chip-face className={CHIP_FACE_CLASS} style={{ width: CHIP_SIZE, height: CHIP_SIZE, ...style }}>
-      {siteIcon ? (
-        <img
-          src={siteIcon}
-          alt=""
-          draggable={false}
-          width={CHIP_ICON}
-          height={CHIP_ICON}
-          className="rounded-[3px] object-contain"
-        />
-      ) : (
-        <StickyNote aria-hidden size={CHIP_ICON} className={cn(note.origin === Origin.BURST && 'text-warning')} />
-      )}
+    <span
+      data-chip-face
+      className={cn(CHIP_FACE_CLASS, note.origin === Origin.BURST && 'border-dashed')}
+      style={{ width: CHIP_SIZE, height: CHIP_SIZE, borderColor, ...style }}
+    >
+      <TwemojiImg emoji={noteEmoji(note)} size={CHIP_ICON} />
     </span>
   )
+}
+
+// A category to pick for a note, with its color, and a check once picked.
+export function CategoryToggle({
+  category,
+  picked,
+  onClick,
+}: {
+  category: Category
+  picked: boolean
+  onClick: () => void
+}) {
+  const color = useCategoryColor(category)
+  return (
+    <button
+      type="button"
+      aria-pressed={picked}
+      className={cn(
+        'inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border pr-2.5 pl-2 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        picked
+          ? 'bg-foreground/10 text-foreground'
+          : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
+      )}
+      style={{ borderColor: picked ? color : undefined }}
+      onClick={onClick}
+    >
+      <span aria-hidden className="flex size-3.5 items-center justify-center" style={{ color }}>
+        {picked ? <Check size={14} strokeWidth={3} /> : <span className="size-2 rounded-full bg-current" />}
+      </span>
+      {categoryLabel(category)}
+    </button>
+  )
+}
+
+// What a chip's color stands for, by name. Nothing for a note without a category.
+export function CategoryBadge({ category }: { category: Category }) {
+  const backgroundColor = useCategoryColor(category)
+  const label = categoryLabel(category)
+  return label ? (
+    <Badge variant="outline">
+      <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor }} />
+      {label}
+    </Badge>
+  ) : null
 }

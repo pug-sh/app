@@ -228,8 +228,34 @@ const measureFullSize = (node: HTMLElement, unclip: Set<Element>) => {
   }
 }
 
-// The clone/inline/serialize path is synchronous and LOAD_TIMEOUT_MS only covers the <img> load
-// after it, so a year of daily retention cohorts (~133k cells) freezes the tab. 25k clears 90 days.
+const toDataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+
+// The snapshot is itself an image, which loads no other by address, so the flags, emoji and favicons in it go in
+// whole. The page has drawn them, so the browser mostly has them at hand.
+const embedImages = async (clone: HTMLElement) => {
+  const images = [...clone.querySelectorAll('img')].filter(({ src }) => src && !src.startsWith('data:'))
+  const embed = async (src: string) => {
+    try {
+      const response = await fetch(src, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const dataUrl = await toDataUrl(await response.blob())
+      for (const img of images) if (img.src === src) img.src = dataUrl
+    } catch (error) {
+      // Cosmetic: the card only lacks that one.
+      console.error('Failed to load an image for share card', error)
+    }
+  }
+  await Promise.all([...new Set(images.map(({ src }) => src))].map(embed))
+}
+
+// The clone/inline/serialize path is synchronous and LOAD_TIMEOUT_MS only covers the <img> loads
+// around it, so a year of daily retention cohorts (~133k cells) freezes the tab. 25k clears 90 days.
 const MAX_CAPTURE_ELEMENTS = 25_000
 
 // A limit the user can act on, so it is shown and never reported.
@@ -257,6 +283,7 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
   inlineComputedStyles(node, clone, unclip)
   // A control, which print leaves out too.
   for (const control of clone.querySelectorAll('.print\\:hidden')) control.remove()
+  await embedImages(clone)
   clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml')
   clone.style.margin = '0'
   clone.style.width = `${width}px`

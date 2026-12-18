@@ -68,11 +68,16 @@ const extractRPCErrorMessage = (err: ConnectError) => {
   return raw.replace(/^\[[^\]]+\]\s*/, '').trim() || err.message
 }
 
+// What to say for a reason whose own message is written for whoever calls the API.
+const REASON_MESSAGES: Partial<Record<string, string>> = {
+  ANNOTATION_EMOJI_UNSUPPORTED: "pug can't draw that emoji yet. Pick another one.",
+}
+
 // Unknown is how a dropped connection or a client-side proto check arrives, and Internal is the
 // server's "internal error": neither says anything the caller's wording doesn't say better.
 export const rpcErrorMessage = (err: unknown, fallback: string) => {
   if (!(err instanceof ConnectError) || err.code === Code.Unknown || err.code === Code.Internal) return fallback
-  return extractRPCErrorMessage(err)
+  return REASON_MESSAGES[errorReason(err) ?? ''] ?? extractRPCErrorMessage(err)
 }
 
 export const toastRPCError = (err: unknown, fallback: string, ...options: [ExternalToast?]) => {
