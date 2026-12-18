@@ -90,12 +90,19 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   const saveNew = async (written: NoteDraft) => {
     if (!open) return
     close()
+    // Whether the reader opened another while it saved, even one closed since.
+    let movedOn = false
+    const unsubscribe = store.sub(openNotesAtom, () => {
+      if (store.get(openNotesAtom)) movedOn = true
+    })
     try {
       await annotations.create(written)
     } catch (err) {
       // It comes back with the text, unless another has opened since or its charts are gone.
-      if (mounted.current && !store.get(openNotesAtom)) setOpen({ ...open, error: SAVE_FAILED })
+      if (mounted.current && !movedOn) setOpen({ ...open, error: SAVE_FAILED })
       else handBack(err, written.text)
+    } finally {
+      unsubscribe()
     }
   }
 

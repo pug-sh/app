@@ -573,6 +573,25 @@ describe('writing a note', () => {
     expect(screen.getByRole('dialog', { name: 'Sale' })).toBeTruthy()
   })
 
+  // The reader has moved on, though the other note's drawer has closed since.
+  it('gives the text back when a save fails after another note was opened and closed', async () => {
+    render(<Toaster />)
+    const { container } = await renderChart(OrgRole.MEMBER, [personNote('Sale', '2026-05-03T09:00:00Z')])
+    const save = hold(rpc.create)
+    await openComposer(container)
+    write('Launch')
+    press('Save')
+    await closed()
+    await openNotes(/^Sale/)
+    escape()
+    await closed()
+
+    await save.refuse()
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect((await toasted("Couldn't save the note.")).getByText('Launch')).toBeTruthy()
+  })
+
   // Reopened there, the composer would save the text to the other project.
   it.each<[string, (page: Awaited<ReturnType<typeof renderPage>>) => Promise<void>]>([
     ['leaving the page', page => page.redraw(<p>Another page</p>)],
