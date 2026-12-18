@@ -1,7 +1,9 @@
 import { atom } from 'jotai'
+import { atomWithStorage } from 'jotai/utils'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { NoteDraft } from '@/data/annotations.atoms'
 import { dropNoteParam, readNoteParam } from '@/lib/note-link'
+import { STILL_RUNNING_AFTER_MS } from './note-ranges'
 
 // What the notes drawer shows.
 export interface OpenNotes {
@@ -12,16 +14,26 @@ export interface OpenNotes {
   mode: 'read' | 'compose' | 'edit'
   // The one of ids opened in place, or the one being edited, as it was then.
   note?: Annotation
-  // What is written so far, in a form.
+  // What is written so far, in a form, and what the form started out with.
   draft?: NoteDraft
+  initial?: NoteDraft
   // Why the last write failed.
   error?: string
   // What was pressed to open it, which gets the focus back.
   from?: HTMLElement
 }
 
+// A form that starts out with that draft.
+export const formOf = (mode: 'compose' | 'edit', draft: NoteDraft) => ({ mode, draft, initial: draft })
+
 // One for the page, so opening notes on one chart closes another's.
 export const openNotesAtom = atom<OpenNotes | null>(null)
+
+// The button among a chart's notes that is nearest a place along its rail, in px.
+export const nearestNoteButton = (notes: Element | null, left: number) => {
+  const distance = (button: HTMLElement) => Math.abs(button.offsetLeft - left)
+  return [...(notes?.querySelectorAll('button') ?? [])].sort((a, b) => distance(a) - distance(b)).at(0)
+}
 
 // For when the reader is done with it: the note the page's URL links to goes from there too, or a reload would open it
 // again. Done with another, the reader may still be waiting for that one to load.
@@ -37,3 +49,22 @@ export const openNotesOfAtom = (owner: string) =>
     const open = get(openNotesAtom)
     return open?.owner === owner ? open : null
   })
+
+// Per browser: when someone last said that an ongoing note still runs, by its id.
+const storedKeptAtom = atomWithStorage<unknown>('pug:keptNotes', null, undefined, { getOnInit: true })
+
+export const keptNotesAtom = atom(get => {
+  const stored = get(storedKeptAtom)
+  const entries = typeof stored === 'object' && stored !== null ? Object.entries(stored) : []
+  return new Map(entries.filter((entry): entry is [string, number] => typeof entry[1] === 'number'))
+})
+
+export const keepNoteAtom = atom(null, (get, set, { id }: Annotation) => {
+  const now = Date.now()
+  const others = [...get(keptNotesAtom)].filter(([, at]) => now - at < STILL_RUNNING_AFTER_MS)
+  try {
+    set(storedKeptAtom, Object.fromEntries([...others, [id, now]]))
+  } catch {
+    // Storage refused the write; the answer still holds for this session.
+  }
+})

@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { durationFromMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue } from 'jotai'
-import { type RefObject, useEffect, useMemo, useRef } from 'react'
+import { createContext, type RefObject, use, useEffect, useMemo, useRef } from 'react'
 import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import type { DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -40,6 +40,10 @@ import { getInitialGranularity, getProtoRange, specHasIncompleteNumericAggregati
 import { ANY_AGE_MS, type AnswerAge, answerAge, endsNow, oldAfterMs, oldestAge, replaceIfOld } from './stored-answers'
 
 type TileAnswer = ReturnType<typeof resultFor> & { age?: AnswerAge }
+
+// Sets the range of the page a tile is on to one dragged across the tile's chart. A context, since the two are many
+// components apart. A page without a range of its own to change leaves it out.
+export const PageZoomContext = createContext<((range: TimeRange) => void) | undefined>(undefined)
 
 // User-flow, top-k, map and session specs all carry no events: user-flow runs once its flow
 // config is valid, top-k as soon as the ranking config is complete, map as soon as its measure
@@ -109,6 +113,7 @@ export const DashboardInsightContent = ({
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
+  const zoomPage = use(PageZoomContext)
   // Key the memo on the embedded range's *content* (primitive millis), not on `query`'s
   // identity. Callers rebuild `query` inline each render; keying on identity re-ran the
   // preset resolver, so new Date() advanced timeRange.to on every render, the stringified
@@ -267,7 +272,7 @@ export const DashboardInsightContent = ({
   // buckets on screen. An Overview tile with no range picked keeps a window of its own, so no one window would match
   // every tile on the page. Tiles over one window share the read.
   return (
-    <AnnotationsProvider range={data?.range ?? effectiveTimeRange} granularity={drawnGranularity}>
+    <AnnotationsProvider range={data?.range ?? effectiveTimeRange} granularity={drawnGranularity} onZoom={zoomPage}>
       <InsightTileView
         tile={tile}
         viewMode={viewMode}

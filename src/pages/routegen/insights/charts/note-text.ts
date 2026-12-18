@@ -1,6 +1,7 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { fmtDay, fmtInZone } from './helpers'
+import { formatSpan, type NoteTime, rangeMs, startsDay } from './note-ranges'
 
 const either = (parts: RegExp[], flags: string) => new RegExp(parts.map(part => part.source).join('|'), flags)
 
@@ -119,24 +120,45 @@ export const noteAuthor = (note: Annotation) =>
 
 // A zone's short name at a time, as the person's own locale has it: en-IN says IST where en-US, which fmtInZone speaks,
 // says GMT+5:30.
-const zoneName = (d: Date, timeZone: string) => {
-  try {
-    const parts = new Intl.DateTimeFormat(undefined, { timeZone, timeZoneName: 'short' }).formatToParts(d)
-    return parts.find(({ type }) => type === 'timeZoneName')?.value
-  } catch {
-    // What fmtInZone falls back to.
-    return 'UTC'
-  }
-}
+const zoneName = (time: Date, timeZone: string) =>
+  new Intl.DateTimeFormat(undefined, { timeZone, timeZoneName: 'short' })
+    .formatToParts(time)
+    .find(({ type }) => type === 'timeZoneName')?.value
+
+// How long a range is. A line breaks before it, and never in it.
+const lengthOf = (ms: number) => formatSpan(ms).replaceAll(' ', '\u00a0')
 
 // When a note is, as the app tells it wherever no bucket's name does.
-export const formatWhen = (start: Date, timeZone: string, now = new Date()) => {
-  const clock = fmtInZone(start, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false })
-  return `${fmtDay(start, timeZone, now)}, ${clock} ${zoneName(start, timeZone)}`
+export const formatWhen = ({ start, end, ongoing }: NoteTime, timeZone: string, now = new Date()) => {
+  const tell = (time: Date) => ({
+    day: fmtDay(time, timeZone, now),
+    clock: fmtInZone(time, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false }),
+    zone: zoneName(time, timeZone),
+  })
+  const from = tell(start)
+  const at = `${from.day}, ${from.clock} ${from.zone}`
+  if (ongoing) return start < now ? `${at} to now, ${lengthOf(rangeMs(start, now, timeZone))}` : `from ${at}`
+  if (!end) return at
+
+  const length = lengthOf(rangeMs(start, end, timeZone))
+  if (startsDay(start, timeZone) && startsDay(end, timeZone)) {
+    const last = fmtDay(new Date(end.getTime() - 1), timeZone, now)
+    return `${from.day === last ? last : `${from.day} to ${last}`}, ${length}`
+  }
+
+  const to = tell(end)
+  const till = `${to.day}, ${to.clock} ${to.zone}`
+  if (till === at) return `${at}, ${length}`
+  // Each end leaves out what the other one says.
+  const since = from.zone === to.zone ? `${from.day}, ${from.clock}` : at
+  const until = from.day === to.day ? `${to.clock} ${to.zone}` : till
+  return `${since} to ${until}, ${length}`
 }
 
-export const formatNoteWhen = (note: Annotation, timeZone: string, now?: Date) =>
-  note.startTime ? formatWhen(timestampDate(note.startTime), timeZone, now) : ''
+export const formatNoteWhen = ({ startTime, endTime, ongoing }: Annotation, timeZone: string, now?: Date) => {
+  if (!startTime) return ''
+  return formatWhen({ start: timestampDate(startTime), end: endTime && timestampDate(endTime), ongoing }, timeZone, now)
+}
 
 // How many visitors pug's burst usually has from its setup.
 export const usualBurst = ({ details }: Annotation) => {

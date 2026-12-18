@@ -1,10 +1,18 @@
-import { timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
+import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { MAX_LANES } from './note-ranges'
 
-// The rail: a row of chips under a time-series chart's plot, one for each place that holds notes. All in px.
-export const RAIL_HEIGHT = 28
+// The rail: a row of chips under a time-series chart's plot, one for each place that holds notes, and under them lanes
+// for the bars of its ranges. All in px.
 export const CHIP_SIZE = 24
 export const CHIP_ICON = 16
+export const LANE_HEIGHT = 6
+
+// The pill over the plot, for the notes that cover all of the window.
+export const PILL_HEIGHT = 24
+
+export const railHeight = (lanes: number) => 28 + LANE_HEIGHT * (Math.min(Math.max(lanes, 1), MAX_LANES + 1) - 1)
+
 // Chips that would overlap draw as one stack, which shows this many of its notes, each this far from the one above
 // it, and counts the rest.
 export const STACK_SHOWN = 3
@@ -16,8 +24,8 @@ export const chipWidth = (notes: number) => {
   return notes > STACK_SHOWN ? faces + 4 + 8 * `+${notes - STACK_SHOWN}`.length : faces
 }
 
-// x is where its first note is in the plot and left is where it draws from. first and last are when its first and last
-// notes start, and notes[0] is the top of its stack.
+// x is where its first note is in the plot and left is where it draws from. first and last are where its first and last
+// notes are at, and notes[0] is the top of its stack.
 export type RailChip = { x: number; left: number; first: Date; last: Date; notes: Annotation[] }
 
 // People's notes before pug's, then the latest, then the one written last.
@@ -28,22 +36,16 @@ export const stackOrder = (a: Annotation, b: Annotation) =>
 
 const ms = (time: Annotation['startTime']) => (time ? timestampMs(time) : 0)
 
-// Places each note that starts in [from, windowEnd) on a plot width px wide. A chip is centred on its first note's time,
-// or ends where one at the plot's end would when it is too wide for that. One that would cover the chip before it joins
-// it, so no two overlap.
+// Places each note, where it is at, on a plot width px wide. A chip is centred on its first note's time, or ends where
+// one at the plot's end would when it is too wide for that. One that would cover the chip before it joins it, so no two
+// overlap.
 export function layoutRail(
-  notes: Annotation[],
+  notes: { note: Annotation; at: Date }[],
   x: (time: Date) => number,
   width: number,
-  from: Date,
-  windowEnd: Date,
 ): RailChip[] {
-  const placed = notes.flatMap(note => {
-    const start = note.startTime && timestampDate(note.startTime)
-    if (!start || start < from || start >= windowEnd) return []
-    return [{ note, start, x: Math.min(Math.max(x(start), 0), width) }]
-  })
-  placed.sort((a, b) => a.start.getTime() - b.start.getTime())
+  const placed = notes.map(({ note, at }) => ({ note, at, x: Math.min(Math.max(x(at), 0), width) }))
+  placed.sort((a, b) => a.at.getTime() - b.at.getTime())
 
   const end = width + CHIP_SIZE / 2
   const draw = (chip: Omit<RailChip, 'left'>): RailChip => ({
@@ -51,8 +53,8 @@ export function layoutRail(
     left: Math.min(chip.x - CHIP_SIZE / 2, end - chipWidth(chip.notes.length)),
   })
   const chips: RailChip[] = []
-  for (const { note, start, x } of placed) {
-    let chip = draw({ x, first: start, last: start, notes: [note] })
+  for (const { note, at, x } of placed) {
+    let chip = draw({ x, first: at, last: at, notes: [note] })
     let before = chips.at(-1)
     while (before && chip.left < before.left + chipWidth(before.notes.length)) {
       chips.pop()

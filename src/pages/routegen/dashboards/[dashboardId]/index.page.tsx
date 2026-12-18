@@ -28,6 +28,7 @@ import { UNTITLED_DASHBOARD_NAME } from '../constants'
 import { deleteDashboardAtom, fetchDashboardAtom, setDashboardVisibilityAtom } from '../dashboard.atoms'
 import { DashboardFilterBar } from '../dashboard-filter-bar'
 import { type DashboardDeleteTarget } from '../delete-confirmation'
+import { PageZoomContext } from '../insight-tile-content'
 import { withAnswerTime } from '../stored-answers'
 import { DashboardEmptyState } from '../tiles'
 import { DashboardCanvas } from './dashboard-canvas'
@@ -306,23 +307,28 @@ const DashboardDetail = () => {
   )
 
   const tiles = editor.effectiveDashboard?.tiles ?? []
+  // Without a range each tile draws one of its own, and no one of those is the page's to change. While the dashboard is
+  // edited, the header doesn't have the picker that leads back out.
+  const zoomPage = globalTimeRange && editor.mode === 'view' ? handleGlobalTimeRangeChange : undefined
 
   return (
     <Page title={dashboard.displayName} description={dashboard.description} header={header}>
       {tiles.some(tile => tile.content.case === 'insight') ? (
         <DashboardFilterBar tiles={tiles} filters={globalFilters} onChange={handleGlobalFiltersChange} />
       ) : null}
-      <DashboardCanvas
-        editor={editor}
-        globalTimeRange={globalTimeRange}
-        tileGranularityOverride={tileGranularityOverride}
-        globalFilters={globalFilters}
-        storedAnswers={{ refreshes, report: reportAnswer }}
-        deleteTarget={deleteTarget}
-        deleting={deleting}
-        onCancelDelete={() => setDeleteTarget(null)}
-        onConfirmDelete={handleConfirmDelete}
-      />
+      <PageZoomContext value={zoomPage}>
+        <DashboardCanvas
+          editor={editor}
+          globalTimeRange={globalTimeRange}
+          tileGranularityOverride={tileGranularityOverride}
+          globalFilters={globalFilters}
+          storedAnswers={{ refreshes, report: reportAnswer }}
+          deleteTarget={deleteTarget}
+          deleting={deleting}
+          onCancelDelete={() => setDeleteTarget(null)}
+          onConfirmDelete={handleConfirmDelete}
+        />
+      </PageZoomContext>
     </Page>
   )
 }

@@ -1,0 +1,155 @@
+import { createContext, type ReactNode, use, useCallback, useMemo, useState } from 'react'
+import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { useChartHover, useChartStable } from '@/components/charts/chart-context'
+import { type Bucket, bucketNotes, lastStartAtOrBefore, type PlacedNotes, placeNotes } from './annotation-buckets'
+import { ChartAnnotationsContext } from './annotations-context'
+import type { DateLabelFormatters } from './date-labels'
+import { rangesInto } from './note-ranges'
+import { PILL_HEIGHT, railHeight } from './rail-layout'
+
+// The notes of the nearest AnnotationsProvider, as one of its charts draws them.
+interface ChartNotes extends PlacedNotes {
+  // The chart's buckets, their starts alone, the one a time is in, the notes that start in each, by its start in ms,
+  // and the ranges that run into one from the last.
+  buckets: Bucket[]
+  starts: Date[]
+  bucketAt: (time: Date) => Date
+  byBucket: Map<number, Annotation[]>
+  during: (bucket: Date) => Annotation[]
+  // What they take of the chart's height, in px. The rail has its own whether or not there are any yet, so nothing
+  // moves when they come but for ranges that overlap or cover the window.
+  room: { rail: number; pill: number }
+}
+
+// What a chart outside a provider draws: the usage page and shared dashboard links have no notes.
+const NO_NOTES: ChartNotes = {
+  chips: [],
+  bars: [],
+  whole: [],
+  lanes: 0,
+  buckets: [],
+  starts: [],
+  bucketAt: time => time,
+  byBucket: new Map(),
+  during: () => [],
+  room: { rail: 0, pill: 0 },
+}
+
+// Placed by time alone, since a chart's margins, and so its scales, depend on the room its notes take. rows are the
+// chart's, without any that only pad it.
+export const useChartNotes = (
+  rows: Record<string, unknown>[],
+  { bucketEnd }: DateLabelFormatters,
+  wholeBuckets = false,
+) => {
+  const annotations = use(ChartAnnotationsContext)
+  const notes = annotations?.notes
+  const windowEnd = annotations?.range.to
+  return useMemo(() => {
+    if (!notes || !windowEnd) return NO_NOTES
+    const now = new Date()
+    const starts = rows.map(({ date }) => date as Date)
+    const buckets = starts.map((start, i) => ({ start, end: starts[i + 1] ?? bucketEnd(start) ?? windowEnd }))
+    const placed = placeNotes(notes, buckets, windowEnd, { now, wholeBuckets })
+    const lastEnd = buckets.at(-1)?.end
+    return {
+      ...placed,
+      buckets,
+      starts,
+      bucketAt: (time: Date) => starts[lastStartAtOrBefore(starts, time.getTime())],
+      byBucket: bucketNotes(starts, lastEnd && lastEnd < windowEnd ? lastEnd : windowEnd, notes),
+      during: (bucket: Date) => rangesInto(bucket, notes, now),
+      room: { rail: railHeight(placed.lanes), pill: placed.whole.length > 0 ? PILL_HEIGHT : 0 },
+    }
+  }, [rows, bucketEnd, wholeBuckets, notes, windowEnd])
+}
+
+const ChartNotesContext = createContext(NO_NOTES)
+const HoveredNoteContext = createContext<[string | undefined, (id?: string) => void]>([undefined, () => {}])
+const PickedRangeContext = createContext<[Bucket | undefined, (range?: Bucket) => void]>([undefined, () => {}])
+
+// Hands a chart's notes to what draws them, with the one pointed at in its rail and the buckets dragged across.
+export function ChartNotesProvider({ value, children }: { value: ChartNotes; children: ReactNode }) {
+  const hovered = useState<string>()
+  const picked = useState<Bucket>()
+  const [range, setRange] = picked
+  const isEdge = (side: 'start' | 'end') => value.buckets.some(each => each[side].getTime() === range?.[side].getTime())
+  if (range && !(isEdge('start') && isEdge('end'))) setRange(undefined)
+  return (
+    <ChartNotesContext value={value}>
+      <HoveredNoteContext value={hovered}>
+        <PickedRangeContext value={picked}>{children}</PickedRangeContext>
+      </HoveredNoteContext>
+    </ChartNotesContext>
+  )
+}
+
+export const usePlacedNotes = () => use(ChartNotesContext)
+
+// The note pointed at in the rail, by id, whose card is open: the first range of a stack that has one.
+export const useHoveredNote = () => use(HoveredNoteContext)
+
+// The buckets a person dragged across, from the first one's start to the last one's end, while the bar about them is
+// open. It closes once the chart no longer draws them.
+export const usePickedRange = () => use(PickedRangeContext)
+
+// How far a press has to go to be a drag, in px. A click can slip by less, on to the next of a long window's buckets.
+const MIN_DRAG = 5
+
+// The buckets a person is dragging across the chart this is called in, from the second one on, if it can lead to
+// anything.
+export const useDraggedRange = () => {
+  const annotations = use(ChartAnnotationsContext)
+  const { data, xAccessor } = useChartStable()
+  const { selection } = useChartHover()
+  const { buckets, starts } = usePlacedNotes()
+  if (!annotations?.canWrite && !annotations?.zoom) return undefined
+  if (!selection || selection.endX - selection.startX < MIN_DRAG) return undefined
+  // By its time, since a chart of bars has a row beyond either end that is no bucket. A drag that another query's rows
+  // come in under can be on one they don't have.
+  const bucketOf = (index: number) => {
+    const row = data.at(index)
+    return row && buckets[Math.max(0, lastStartAtOrBefore(starts, xAccessor(row).getTime()))]
+  }
+  const first = bucketOf(selection.startIndex)
+  const last = bucketOf(selection.endIndex)
+  return first && last && first !== last ? { start: first.start, end: last.end } : undefined
+}
+
+// The range pointed at, by its chip or bar in the rail or by its band in the plot. One that crosses another has no band
+// to point at.
+export const useHoveredRange = () => {
+  const [hovered] = useHoveredNote()
+  const { tooltipData } = useChartHover()
+  const { xAccessor } = useChartStable()
+  const { bars } = usePlacedNotes()
+  if (hovered !== undefined) return bars.find(({ note }) => note.id === hovered)?.note.id
+  if (!tooltipData) return undefined
+  const bucket = xAccessor(tooltipData.point)
+  return bars.find(({ crosses, start, end }) => !crosses && start <= bucket && bucket < end)?.note.id
+}
+
+// Where in the plot of the chart this is called in what covers some of it starts or ends, in px.
+export const useEdgeX = () => {
+  const { xScale, innerWidth, composedBarDataKeys } = useChartStable()
+  const { starts } = usePlacedNotes()
+  return useCallback(
+    (edge: Date) => {
+      if (!composedBarDataKeys) return Math.min(Math.max(xScale(edge), 0), innerWidth)
+      // A bar stands centred on its bucket's start, so one bucket gives way to the next halfway between their bars.
+      const i = lastStartAtOrBefore(starts, edge.getTime())
+      if (starts[i] < edge) return innerWidth
+      return i === 0 ? 0 : (xScale(starts[i - 1]) + xScale(starts[i])) / 2
+    },
+    [xScale, innerWidth, composedBarDataKeys, starts],
+  )
+}
+
+// The ranges the chart this is called in draws, with where each starts and ends in its plot, in px.
+export const useRangeSpans = () => {
+  const { bars } = usePlacedNotes()
+  const x = useEdgeX()
+  return useMemo(() => bars.map(bar => ({ ...bar, left: x(bar.start), right: x(bar.end) })), [bars, x])
+}
+
+export type RangeSpan = ReturnType<typeof useRangeSpans>[number]

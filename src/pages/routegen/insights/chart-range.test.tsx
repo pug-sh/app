@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { AggregationType, Granularity, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { plotBox, plotOf } from '@/test/note-charts'
 
 const { query, getFilterSchema, list } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -68,7 +69,7 @@ const open = (entry: object) => {
     '',
     `/insights?ef=${ef}&gr=${Granularity.DAY}&tf=${jan(1).getTime()}&tt=${jan(8).getTime()}`,
   )
-  render(<Insights />)
+  return render(<Insights />)
 }
 
 beforeEach(() => {
@@ -76,7 +77,10 @@ beforeEach(() => {
   list.mockResolvedValue(create(ListResponseSchema, {}))
 })
 
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 // The page keeps a result up while the next query runs. Drawn on the next query's range or granularity, it would
 // gain days or hours nothing has answered yet, every one of them reading zero.
@@ -134,6 +138,33 @@ it('reads the notes of the window it charts', async () => {
   await waitFor(() => expect(list).toHaveBeenCalled())
   const { startTime, endTime } = list.mock.calls[0][0]
   expect([timestampDate(startTime), timestampDate(endTime)]).toEqual([jan(2), jan(9)])
+})
+
+it('zooms in to the days dragged across its chart', async () => {
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  const { container } = open({ kind: 'page_view' })
+  // It takes a drag once its lines have been drawn in.
+  await waitFor(() => expect(plotOf(container).style.cursor).toBe('crosshair'), { timeout: 5000 })
+  query.mockClear()
+
+  // Those stay in a group of their own, which clips them. The press isn't in it, and is to be held on to all the same.
+  const capture = vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {})
+  fireEvent.pointerDown(plotOf(container), { pointerType: 'mouse' })
+  expect(capture.mock.contexts).toEqual([plotOf(container)])
+
+  const { left, width } = plotBox(container)
+  fireEvent.mouseDown(plotOf(container), { clientX: left })
+  fireEvent.mouseMove(plotOf(container), { clientX: left + width / 2 })
+  fireEvent.mouseUp(plotOf(container))
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+
+  await waitFor(() => expect(query).toHaveBeenCalled())
+  const { timeRange, granularity } = query.mock.calls[0][0]
+  const to = new Date(jan(5).getTime() - 1)
+  expect([timestampDate(timeRange.from), timestampDate(timeRange.to)]).toEqual([jan(1), to])
+  expect(granularity).toBe(Granularity.DAY)
+  const params = new URLSearchParams(window.location.search)
+  expect([params.get('tf'), params.get('tt')]).toEqual([`${jan(1).getTime()}`, `${to.getTime()}`])
 })
 
 const listed = () => list.mock.calls.map(([req]) => [timestampDate(req.startTime), timestampDate(req.endTime)])

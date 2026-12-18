@@ -1,11 +1,12 @@
 import { type MotionStyle, motion, useSpring } from 'motion/react'
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, use, useContext, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useChartConfig } from '@/components/charts/chart-config-context'
-import ChartStableContext, {
+import {
   ChartProvider,
   type ChartStableContextValue,
   useChartHover,
+  useChartPortalContainer,
   useChartStable,
 } from '@/components/charts/chart-context'
 import { ChartTooltip as VendoredTooltip } from '@/components/charts/tooltip'
@@ -13,10 +14,12 @@ import type { ChartTooltipProps } from '@/components/charts/tooltip/chart-toolti
 import { DateTicker } from '@/components/charts/tooltip/date-ticker'
 import { TooltipContent } from '@/components/charts/tooltip/tooltip-content'
 import { XAxis as VendoredXAxis, type XAxisProps } from '@/components/charts/x-axis'
-import { useBucketNotes } from './annotation-buckets'
 import { HoverNotes, hoverNoteLines } from './annotation-note'
+import { ChartAnnotationsContext } from './annotations-context'
+import { useDraggedRange, useEdgeX, useHoveredNote, usePickedRange, usePlacedNotes } from './chart-notes'
 import { edgeBucketHover, PAD_ROW_KEY } from './common'
 import { AXIS_LABEL_PX_PER_CHAR, pickAxisTicks } from './helpers'
+import { formatWhen } from './note-text'
 
 // Re-provides the context's dateLabels so buckets read in the reporting zone and by granularity. Not upstream's
 // label props: the axis needs the context anyway, for its clamped xScale and tick rows.
@@ -31,19 +34,7 @@ export type DateLabelFormatters = {
 
 const FormatDateLabelContext = createContext<DateLabelFormatters | null>(null)
 
-// Whether the card of one of this chart's notes is open, and what its rail says so with.
-const NoteCardContext = createContext<[boolean, (open: boolean) => void]>([false, () => {}])
-
-export function DateLabelProvider({ value, children }: { value: DateLabelFormatters; children: ReactNode }) {
-  const cardOpen = useState(false)
-  return (
-    <FormatDateLabelContext value={value}>
-      <NoteCardContext value={cardOpen}>{children}</NoteCardContext>
-    </FormatDateLabelContext>
-  )
-}
-
-export const useSetNoteCardOpen = () => useContext(NoteCardContext)[1]
+export const DateLabelProvider = FormatDateLabelContext.Provider
 
 // For a child drawn inside the chart, to name buckets as the chart's own hover does. Null outside a chart wrapper.
 export const useDateLabels = () => useContext(FormatDateLabelContext)
@@ -69,37 +60,76 @@ const useDateLabelledContext = (surface: 'axis' | 'tooltip') => {
   }, [stable, formatters, surface])
 }
 
+const labelWidth = (label: string) => label.length * AXIS_LABEL_PX_PER_CHAR
+
+// Where in the plot the middle of something goes to be inside the chart, in px, with half its width.
+const keepInside = (x: number, half: number, { innerWidth, margin }: ChartStableContextValue) =>
+  Math.min(Math.max(x, half - margin.left), innerWidth + margin.right - half)
+
 // The axis centres each label on its bucket, so the last one hung half a label past the plot and only a
 // wide right margin kept it unclipped. Clamping where labels land keeps them inside the chart instead.
-const keepLabelsInside = ({ xScale, dateLabels, innerWidth, margin }: ChartStableContextValue) => {
-  const half = (dateLabels.reduce((max, label) => Math.max(max, label.length), 0) * AXIS_LABEL_PX_PER_CHAR) / 2
-  const min = half - margin.left
-  const max = innerWidth + margin.right - half
-  return Object.assign((date: Date) => Math.min(Math.max(xScale(date), min), max), xScale)
+const keepLabelsInside = (chart: ChartStableContextValue) => {
+  const { xScale, dateLabels } = chart
+  const half = Math.max(0, ...dateLabels.map(labelWidth)) / 2
+  return Object.assign((date: Date) => keepInside(xScale(date), half, chart), xScale)
+}
+
+// What a range's pill says, and where in the plot its middle is, in px.
+interface RangeLabel {
+  text: string
+  x: number
+}
+
+// The range a person is dragging across, or has dragged across and can act on.
+const useRangeLabel = () => {
+  const timeZone = use(ChartAnnotationsContext)?.timeZone
+  const dragged = useDraggedRange()
+  const [picked] = usePickedRange()
+  const edgeX = useEdgeX()
+  const range = dragged ?? picked
+  const start = range?.start
+  const end = range?.end
+  return useMemo((): RangeLabel | undefined => {
+    if (!start || !end || !timeZone) return undefined
+    return {
+      text: formatWhen({ start, end, ongoing: false }, timeZone),
+      x: (edgeX(start) + edgeX(end)) / 2,
+    }
+  }, [start, end, timeZone, edgeX])
+}
+
+// Whether a range's pill covers some of an axis label, or comes as near as 8px. It has up to 16px on either side of
+// its text.
+const coversLabel = (range: RangeLabel, chart: ChartStableContextValue) => {
+  const half = labelWidth(range.text) / 2 + 16
+  const middle = keepInside(range.x, half, chart)
+  return (x: number, label: string) => Math.abs(x - middle) < half + labelWidth(label) / 2 + 8
 }
 
 // The axis is handed only the rows that get a tick, and asked for all of them, so its own layout
 // scorer never runs. The rest are holes rather than a shorter array: the axis skips a missing row,
-// and indices stay aligned with the hover state it reads them against.
+// and indices stay aligned with the hover state it reads them against. A range's pill takes the place of the ticks it
+// covers. The date pill gives way to it, so the hover fades out no others.
 export function XAxis({ numTicks = 5, ...props }: Omit<XAxisProps, 'labels' | 'numTicks'> & { numTicks?: number }) {
   const labelled = useDateLabelledContext('axis')
+  const hover = useChartHover()
+  const range = useRangeLabel()
   const value = useMemo(() => {
     const xScale = keepLabelsInside(labelled)
     const { data, dateLabels, xAccessor } = labelled
-    const ticks = pickAxisTicks(
-      dateLabels,
-      data.map(d => xScale(xAccessor(d))),
-      numTicks,
-    )
+    const xs = data.map(d => xScale(xAccessor(d)))
+    const covered = range && coversLabel(range, labelled)
     const tickRows: typeof data = new Array(data.length)
-    for (const index of ticks) tickRows[index] = data[index]
+    for (const index of pickAxisTicks(dateLabels, xs, numTicks)) {
+      if (!covered?.(xs[index], dateLabels[index])) tickRows[index] = data[index]
+    }
     return { ...labelled, xScale, data: tickRows }
-  }, [labelled, numTicks])
+  }, [labelled, numTicks, range])
 
   return (
-    <ChartStableContext.Provider value={value}>
+    <ChartProvider value={{ ...value, ...hover, tooltipData: range ? null : hover.tooltipData }}>
       <VendoredXAxis {...props} numTicks={value.data.length} />
-    </ChartStableContext.Provider>
+    </ChartProvider>
   )
 }
 
@@ -128,26 +158,29 @@ export const pillScale = (width: number, height: number) => {
 }
 
 // Never a `scale` or `zoom`: the ticker sizes its columns with getBoundingClientRect, which counts
-// an ancestor transform, so a column shrinks twice and clips its label. Only the pill has both classes.
+// an ancestor transform, so a column shrinks twice and clips its label. Only the pills have both classes.
 export const PILL_SCALING =
   '[&_.overflow-hidden.rounded-full]:px-[calc(var(--pill-scale,1)*1rem)] [&_.overflow-hidden.rounded-full]:py-[calc((var(--pill-scale,1)_-_0.75)*1rem)] [&_.overflow-hidden.rounded-full_span]:text-[length:max(0.75rem,calc(var(--pill-scale,1)*0.875rem))]'
 
-// Draws the box's content itself because upstream titles it browser-local, a day off the bucket's in some zones. Both it
-// and the crosshair give way to a note's card, whose chip has a line of its own: the crosshair beside that reads as a
-// second one, and the box covers the chip on all but a tall chart.
+// Draws the box's content itself because upstream titles it browser-local, a day off the bucket's in some zones. Both
+// it and the crosshair give way to a note's card, whose chip has a line of its own: the crosshair beside that reads as
+// a second one, and the box covers the chip on all but a tall chart. They give way to a range that is dragged across as
+// well, and so does the date pill, since the range's goes in its place.
 export function ChartTooltip({
   rows,
   showCrosshair,
   ...props
 }: Omit<ChartTooltipProps, 'children' | 'className' | 'content' | 'dateLabels'>) {
-  const [cardOpen] = useContext(NoteCardContext)
+  const [hoveredNote] = useHoveredNote()
+  const range = useRangeLabel()
+  const givesWay = hoveredNote !== undefined || range !== undefined
   const formatters = useDateLabels()
   const value = useDateLabelledContext('tooltip')
   const hover = useChartHover()
   // Mapped here too: the bar chart's snap lands a commit late, after these springs would have started at the padding.
   const tooltipData = edgeBucketHover(hover.tooltipData, value)
   const { containerRef, width, height } = value
-  const buckets = useBucketNotes(formatters)
+  const { byBucket, during } = usePlacedNotes()
 
   // Reuses the chart's own measurement instead of observing the container again.
   useEffect(() => {
@@ -158,17 +191,19 @@ export function ChartTooltip({
     <ChartProvider value={{ ...value, ...hover, tooltipData }}>
       <VendoredTooltip
         {...props}
-        className={cardOpen ? 'invisible' : undefined}
-        showCrosshair={cardOpen ? false : showCrosshair}
+        className={givesWay ? 'invisible' : undefined}
+        showCrosshair={givesWay ? false : showCrosshair}
         content={({ point }) => {
           const start = value.xAccessor(point)
           const values = rows?.(point) ?? []
-          const notes = buckets.get(start.getTime())
+          const notes = byBucket.get(start.getTime()) ?? []
+          const ranges = during(start)
           const lines = hoverNoteLines(height, values.length)
           return (
             <TooltipContent rows={values} title={formatters?.title(start)}>
-              {notes && formatters && lines > 0 ? (
+              {formatters && lines > 0 && notes.length + ranges.length > 0 ? (
                 <HoverNotes
+                  during={ranges}
                   notes={notes}
                   formatTime={date => formatters.within(date, start)}
                   lines={lines}
@@ -181,8 +216,32 @@ export function ChartTooltip({
         rows={rows}
         showDatePill={false}
       />
-      <DatePill />
+      {range ? <RangePill {...range} /> : <DatePill />}
     </ChartProvider>
+  )
+}
+
+// Centres a box on a place in a chart that wide, in px, or as near to it as keeps the box clear of either edge.
+export const centredAt = (left: number, width: number, clear = 0) => ({
+  left,
+  translate: `clamp(${clear - left}px, -50%, ${width - clear - left}px - 100%)`,
+})
+
+// With the looks of the date pill, whose type and padding PILL_SCALING fits to the chart.
+function RangePill({ text, x }: RangeLabel) {
+  const { containerRef, margin, width } = useChartStable()
+  const container = useChartPortalContainer(containerRef)
+  if (!container) return null
+
+  return createPortal(
+    <div
+      className="pointer-events-none absolute bottom-1 z-50 w-max max-w-full overflow-hidden rounded-full bg-zinc-900 text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900 print:hidden"
+      style={centredAt(margin.left + x, width)}
+      data-range-pill
+    >
+      <span className="block truncate leading-6 font-medium tabular-nums">{text}</span>
+    </div>,
+    container,
   )
 }
 

@@ -7,11 +7,13 @@ import { resolvedThemeAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
-import { useNotesRail } from './annotations-context'
+import { ChartNotesProvider, useChartNotes } from './chart-notes'
 import { type ChartComparison, COMPARE_KEY, SERIES_CURVE, useChartMargin, useVendoredChartPrep } from './common'
 import { CompareArea } from './compare-series'
 import { ChartTooltip, DateLabelProvider, PILL_SCALING, XAxis } from './date-labels'
+import { DragRangeBar } from './drag-range-bar'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
 
@@ -50,33 +52,38 @@ export const AreaChart = memo(function AreaChart({
   )
   const formatValue = yTickFormatter ?? compactNumber
   const polarity = useAtomValue(resolvedThemeAtom)
-  const rail = useNotesRail()
-  const margin = useChartMargin(chartData, seriesNames.length, formatValue, { compare: !!comparison, rail })
+  const notes = useChartNotes(chartData, dateLabelFormatters)
+  const margin = useChartMargin(chartData, seriesNames.length, formatValue, { compare: !!comparison, ...notes.room })
 
   if (data.length === 0) return null
 
   // aspectRatio="auto" so height comes from className, matching the other charts.
   return (
     <DateLabelProvider value={dateLabelFormatters}>
-      <VendoredAreaChart aspectRatio="auto" className={cn(PILL_SCALING, className)} data={chartData} margin={margin}>
-        <Grid />
-        <XAxis />
-        <YAxis formatValue={formatValue} />
-        {seriesNames.map((_, si) => (
-          <Area
-            key={si}
-            curve={SERIES_CURVE}
-            dataKey={`series${si}`}
-            fill={seriesColors[si]?.line}
-            fillOpacity={FILL_OPACITY[polarity]}
-            stroke={seriesColors[si]?.line}
-          />
-        ))}
-        {/* Last, to match the row order in the prep. compare-series.tsx says why not a bare Area. */}
-        {comparison ? <CompareArea dataKey={COMPARE_KEY} stroke={comparison.color.line} /> : null}
-        <AnnotationLayer />
-        <ChartTooltip rows={tooltipRows} />
-      </VendoredAreaChart>
+      <ChartNotesProvider value={notes}>
+        <VendoredAreaChart aspectRatio="auto" className={cn(PILL_SCALING, className)} data={chartData} margin={margin}>
+          <Grid />
+          <XAxis />
+          <YAxis formatValue={formatValue} />
+          {/* Behind what comes after it. */}
+          <AnnotationBands />
+          {seriesNames.map((_, si) => (
+            <Area
+              key={si}
+              curve={SERIES_CURVE}
+              dataKey={`series${si}`}
+              fill={seriesColors[si]?.line}
+              fillOpacity={FILL_OPACITY[polarity]}
+              stroke={seriesColors[si]?.line}
+            />
+          ))}
+          {/* Last, to match the row order in the prep. compare-series.tsx says why not a bare Area. */}
+          {comparison ? <CompareArea dataKey={COMPARE_KEY} stroke={comparison.color.line} /> : null}
+          <AnnotationLayer />
+          <DragRangeBar />
+          <ChartTooltip rows={tooltipRows} />
+        </VendoredAreaChart>
+      </ChartNotesProvider>
     </DateLabelProvider>
   )
 })

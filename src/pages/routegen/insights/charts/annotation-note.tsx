@@ -1,10 +1,10 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
-import type { CSSProperties, ReactNode } from 'react'
+import { type CSSProperties, Fragment, type ReactNode } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TwemojiImg, TwemojiText } from '@/components/twemoji-img'
 import { noteEmoji } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
-import { BLOCKS, MARKUP, noteAuthor, usualBurst, withoutScheme } from './note-text'
+import { BLOCKS, MARKUP, noteAuthor, noteTitle, usualBurst, withoutScheme } from './note-text'
 
 // Not bg-muted, which is the popover's own tone in dark.
 const CODE = 'rounded bg-accent px-1 font-mono'
@@ -145,27 +145,62 @@ export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (
 export const hoverNoteLines = (chartHeight: number, values: number) =>
   Math.max(0, Math.min(6, Math.floor((chartHeight - 98 - 28 * values) / 16)))
 
-// The box opens beside the crosshair, so it has to fit in half the chart.
+// How many ranges the hover box names, where it has the room.
+const DURING_SHOWN = 3
+
+// The ranges a bucket is in the course of, by name: the box of the bucket each starts in has the rest. A name takes a
+// line at most, and so does the count of those left out.
+const During = ({ ranges, lines }: { ranges: Annotation[]; lines: number }) => {
+  const named = ranges.slice(0, Math.min(DURING_SHOWN, ranges.length > lines ? Math.max(1, lines - 1) : lines))
+  const more = ranges.length - named.length
+  return (
+    <p className="not-first:mt-1.5">
+      <span className="text-muted-foreground">During: </span>
+      {named.map((note, i) => (
+        <Fragment key={note.id}>
+          {i > 0 ? ' ' : null}
+          {/* The first has "During:" beside it. A comma is cut with its name, or would stand apart from it. */}
+          <span className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3rem)]')}>
+            <TwemojiImg emoji={noteEmoji(note)} size={14} className="mr-1 align-[-2px]" />
+            <TwemojiText>{noteTitle(note.text)}</TwemojiText>
+            {i < named.length - 1 ? ',' : null}
+          </span>
+        </Fragment>
+      ))}
+      {more > 0 ? <span className="text-muted-foreground"> and {more} more</span> : null}
+    </p>
+  )
+}
+
+// What a chart's hover box says under the values: the notes in its bucket, then the ranges it is in the course of. The
+// box opens beside the crosshair, so it has to fit in half the chart.
 export const HoverNotes = ({
+  during,
   notes,
   formatTime,
   lines,
   chartWidth,
 }: {
+  during: Annotation[]
   notes: Annotation[]
   formatTime: (date: Date) => string
   lines: number
   chartWidth: number
-}) => (
-  <div
-    className="line-clamp-(--lines) min-w-full border-t pt-2 text-xs/4"
-    style={{ '--lines': lines, width: Math.min(240, chartWidth / 2 - 46) } as CSSProperties}
-  >
-    {notes.map(note => (
-      <div key={note.id} className="relative pl-5 not-first:mt-1.5">
-        <TwemojiImg emoji={noteEmoji(note)} size={14} className="absolute top-px left-0" />
-        <NoteBody note={note} formatTime={formatTime} />
-      </div>
-    ))}
-  </div>
-)
+}) => {
+  // A note takes two lines at least.
+  const left = lines - 2 * notes.length
+  return (
+    <div
+      className="line-clamp-(--lines) min-w-full border-t pt-2 text-xs/4"
+      style={{ '--lines': lines, width: Math.min(240, chartWidth / 2 - 46) } as CSSProperties}
+    >
+      {notes.map(note => (
+        <div key={note.id} className="relative pl-5 not-first:mt-1.5">
+          <TwemojiImg emoji={noteEmoji(note)} size={14} className="absolute top-px left-0" />
+          <NoteBody note={note} formatTime={formatTime} />
+        </div>
+      ))}
+      {during.length > 0 && left > 0 ? <During ranges={during} lines={left} /> : null}
+    </div>
+  )
+}

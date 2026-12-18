@@ -1,7 +1,8 @@
-import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DomainFavicon, NoFavicon } from '@/components/domain-favicon'
@@ -19,6 +20,7 @@ import type { ChartAnnotations } from './annotations-context'
 import { fmtDay } from './helpers'
 import { CategoryBadge, NoteChip } from './note-chip'
 import { NoteForm } from './note-form'
+import { floorToMinute, MINUTE_MS, rangeError, STILL_RUNNING_AFTER_MS } from './note-ranges'
 import { NoteSummary } from './note-summary'
 import {
   firstHttpsUrl,
@@ -30,10 +32,20 @@ import {
   splitNote,
   usualBurst,
 } from './note-text'
-import { closeNotesAtom, type OpenNotes, openNotesAtom, openNotesOfAtom } from './notes-drawer-state'
+import {
+  closeNotesAtom,
+  formOf,
+  keepNoteAtom,
+  keptNotesAtom,
+  nearestNoteButton,
+  type OpenNotes,
+  openNotesAtom,
+  openNotesOfAtom,
+} from './notes-drawer-state'
 import { stackOrder } from './rail-layout'
 
 const SAVE_FAILED = "Couldn't save the note."
+const SAVED_ELSEWHERE = "Note saved, at a time this chart doesn't show."
 
 // Loaded with the first note opened: its artwork is larger than the rest of this. Without it a note has only its
 // author's name, so a chunk that fails to load breaks nothing.
@@ -45,15 +57,20 @@ const startOf = ({ startTime }: Annotation) => (startTime ? timestampDate(startT
 const draftOf = (note: Annotation): NoteDraft => ({
   text: note.text,
   start: startOf(note),
+  end: note.endTime && timestampDate(note.endTime),
+  ongoing: note.ongoing,
   emoji: note.emoji,
   category: note.category,
   uri: note.uri,
 })
 // What the form shows of a note, all of which an edit replaces.
-const FORM_FIELDS: NoteField[] = ['text', 'start_time', 'emoji', 'category', 'uri']
+const FORM_FIELDS: NoteField[] = ['text', 'start_time', 'end_time', 'ongoing', 'emoji', 'category', 'uri']
 // Whether a person has written anything that isn't in what they started from.
 const differs = (draft: NoteDraft, from: NoteDraft) =>
   draft.text.trim() !== from.text.trim() ||
+  draft.start.getTime() !== from.start.getTime() ||
+  draft.end?.getTime() !== from.end?.getTime() ||
+  draft.ongoing !== from.ongoing ||
   draft.emoji !== from.emoji ||
   draft.category !== from.category ||
   draft.uri !== from.uri
@@ -63,10 +80,12 @@ const removal = ({ origin }: Annotation) => (origin === Origin.BURST ? 'Dismiss'
 // What a click on the rail opens, for the charts of one AnnotationsProvider: a note, a stack's notes, or a form to
 // write one. Rendered while closed too, or it would open without its transition.
 export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotations: ChartAnnotations }) {
-  const { owner, notes, range, granularity, timeZone, canWrite } = annotations
+  const { owner, notes, range, firstBucket, granularity, timeZone, canWrite } = annotations
   const store = useStore()
   const setOpen = useSetAtom(openNotesAtom)
   const close = useSetAtom(closeNotesAtom)
+  const kept = useAtomValue(keptNotesAtom)
+  const keep = useSetAtom(keepNoteAtom)
   const open = useAtomValue(useMemo(() => openNotesOfAtom(owner), [owner]))
 
   // Once closed it holds on to what it showed, until it has faded out.
@@ -96,10 +115,12 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   }, [owner, setOpen])
 
   const popup = useRef<HTMLDivElement>(null)
+  const focused = useRef<Element>(null)
   // What was pressed can go with what it did, and the keyboard's focus with it. Base UI gives that to the drawer, but
-  // only where the browser says that it left: Chrome does, and Firefox doesn't.
+  // only where the browser says that it left: Chrome does, and Firefox doesn't. What is still there has lost nothing:
+  // a time box in Firefox is without the focus for a moment, between its hour and its minute.
   useEffect(() => {
-    if (open && document.activeElement === document.body) popup.current?.focus()
+    if (open && document.activeElement === document.body && !focused.current?.isConnected) popup.current?.focus()
   })
   const isMobile = useIsMobile()
   const returnFocus = useReturnFocus(open?.from)
@@ -122,11 +143,11 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
       if (store.get(openNotesAtom)) movedOn = true
     })
     try {
-      await annotations.create(written)
+      if (!(await annotations.create(written)) && mounted.current) toast.success(SAVED_ELSEWHERE)
     } catch (err) {
       // It comes back as written, unless another has opened since or its charts are gone.
       if (mounted.current && !movedOn) setOpen({ ...open, error: rpcErrorMessage(err, SAVE_FAILED) })
-      else handBack(err, written)
+      else handBack(err, written, timeZone)
     } finally {
       unsubscribe()
     }
@@ -137,35 +158,36 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     const editing = { ...open, error: undefined }
     setOpen(editing)
     try {
-      await annotations.update(edited, written, FORM_FIELDS)
+      if (!(await annotations.update(edited, written, FORM_FIELDS)) && mounted.current) toast.success(SAVED_ELSEWHERE)
       if (store.get(openNotesAtom) === editing) setOpen({ ...editing, mode: 'read', draft: undefined })
     } catch (err) {
       if (store.get(openNotesAtom) === editing) setOpen({ ...editing, error: rpcErrorMessage(err, SAVE_FAILED) })
-      else handBack(err, written)
+      else handBack(err, written, timeZone)
     }
   }
 
-  const remove = async (removed: Annotation) => {
+  // A write to the note that is shown, which goes on showing meanwhile and then says why it failed.
+  const write = async (run: () => Promise<void>, failed: string) => {
     if (!open) return
     const reading = { ...open, error: undefined }
     setOpen(reading)
     try {
-      await annotations.remove(removed)
+      await run()
     } catch (err) {
-      const error = `Couldn't ${removal(removed).toLowerCase()} the note.`
-      if (store.get(openNotesAtom) === reading) setOpen({ ...reading, error })
-      else toastRPCError(err, error)
+      if (store.get(openNotesAtom) === reading) setOpen({ ...reading, error: rpcErrorMessage(err, failed) })
+      else toastRPCError(err, failed)
     }
   }
 
   const original = view?.mode === 'edit' ? view.note : undefined
-  const typed = draft && differs(draft, original ? draftOf(original) : emptyNote(draft.start))
+  const typed = draft && view.initial && differs(draft, view.initial)
 
   const drawForm = (written: NoteDraft) => (
     <NoteForm
       title={original ? 'Edit note' : 'Add note'}
-      when={formatWhen(written.start, timeZone)}
+      timeZone={timeZone}
       draft={written}
+      stored={original && draftOf(original)}
       error={view?.error}
       onChange={changed => show({ draft: changed })}
       onSave={ready => (original ? saveEdit(original, ready) : saveNew(ready))}
@@ -179,9 +201,10 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         variant="outline"
         size="sm"
         onClick={() => {
-          // At the time of the first, or it would get a chip of its own beside theirs.
-          const start = new Date(Math.min(...stack.map(each => startOf(each).getTime())))
-          show({ mode: 'compose', draft: emptyNote(start) })
+          // At the time of the first, or it would get a chip of its own beside theirs. A range from before the charts
+          // has its chip where they start.
+          const first = Math.min(...stack.map(each => startOf(each).getTime()))
+          show(formOf('compose', emptyNote(new Date(Math.max(first, firstBucket.getTime())))))
         }}
       >
         <Plus aria-hidden />
@@ -200,10 +223,13 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         note={note}
         chart={{ ...range, granularity }}
         timeZone={timeZone}
+        kept={kept.get(note.id)}
         error={view?.error}
         back={stack.length > 1 ? { to: `${stack.length} notes`, onClick: () => show({ note: undefined }) } : undefined}
-        onEdit={() => show({ mode: 'edit', note, draft: draftOf(note) })}
-        onRemove={() => remove(note)}
+        onEdit={() => show({ note, ...formOf('edit', draftOf(note)) })}
+        onKeep={() => keep(note)}
+        onEnd={at => write(() => annotations.end(note, at), "Couldn't end the note.")}
+        onRemove={() => write(() => annotations.remove(note), `Couldn't ${removal(note).toLowerCase()} the note.`)}
         canWrite={canWrite}
       >
         {add}
@@ -233,6 +259,9 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
             // Never on an action: a chip's Enter, held down, would go on to press it.
             initialFocus={() => popup.current?.querySelector('textarea') ?? popup.current}
             finalFocus={() => !store.get(openNotesAtom) && returnFocus()}
+            onFocus={e => {
+              focused.current = e.target
+            }}
           >
             <div key={draft ? view.mode : note?.id} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
               {draft ? drawForm(draft) : drawNotes()}
@@ -244,30 +273,30 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   )
 })
 
-// Finds what was pressed to open the drawer, or the rail's button nearest its place once it is gone, as a deleted note's
-// chip is.
+// Finds what was pressed to open the drawer, or its chart's note button nearest its place once it is gone, as a deleted
+// note's chip is.
 const useReturnFocus = (from: HTMLElement | undefined) => {
-  const pressed = useRef<{ button: HTMLElement; rail: Element | null; left: number }>(undefined)
+  const pressed = useRef<{ button: HTMLElement; notes: Element | null; left: number }>(undefined)
   useEffect(() => {
     if (from?.isConnected) {
-      pressed.current = { button: from, rail: from.closest('[role="toolbar"]'), left: from.offsetLeft }
+      pressed.current = { button: from, notes: from.closest('[data-chart-notes]'), left: from.offsetLeft }
     }
   }, [from])
   return () => {
     if (!pressed.current) return false
-    const { button, rail, left } = pressed.current
-    if (button.isConnected) return button
-    const distance = (other: HTMLElement) => Math.abs(other.offsetLeft - left)
-    const others = [...(rail?.querySelectorAll('button') ?? [])]
-    return others.sort((a, b) => distance(a) - distance(b)).at(0) ?? false
+    const { button, notes, left } = pressed.current
+    return button.isConnected ? button : (nearestNoteButton(notes, left) ?? false)
   }
 }
 
-// The text went with the form, so the toast hands it back, for long enough to copy. So does a link it doesn't hold.
-const handBack = (err: unknown, { text, uri }: NoteDraft) => {
+// The text went with the form, so the toast hands it back, for long enough to copy: with the link, unless the text has
+// it, and with when it was to be.
+const handBack = (err: unknown, draft: NoteDraft, timeZone: string) => {
+  const { text, uri } = draft
+  const link = uri && uri !== firstHttpsUrl(text) ? [uri] : []
   const description = (
     <span className="whitespace-pre-wrap text-muted-foreground" data-pug-no-capture>
-      {uri && uri !== firstHttpsUrl(text) ? `${text}\n${uri}` : text}
+      {[text, ...link, formatWhen(draft, timeZone)].join('\n')}
     </span>
   )
   toastRPCError(err, SAVE_FAILED, { description, duration: 15_000 })
@@ -311,13 +340,27 @@ function NoteList({
   )
 }
 
+// The time, and again at each whole minute while on.
+const useNow = (on: boolean) => {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    if (!on) return
+    const timer = setTimeout(() => setNow(new Date()), MINUTE_MS - (Date.now() % MINUTE_MS))
+    return () => clearTimeout(timer)
+  }, [on, now])
+  return now
+}
+
 function NoteView({
   note,
   chart,
   timeZone,
+  kept = 0,
   error,
   back,
   onEdit,
+  onKeep,
+  onEnd,
   onRemove,
   canWrite,
   children,
@@ -326,17 +369,56 @@ function NoteView({
   // What its chart draws, for a link to it.
   chart: { from: Date; to: Date; granularity: Granularity | undefined }
   timeZone: string
+  // When someone last said here that it still runs, in ms.
+  kept?: number
   error?: string
   // To the stack it was opened from.
   back?: { to: string; onClick: () => void }
   onEdit: () => void
+  onKeep: () => void
+  onEnd: (at: Date) => Promise<void>
   onRemove: () => Promise<void>
   canWrite: boolean
   children: ReactNode
 }) {
   const { copied, copy } = useCopyToClipboard()
   const [armed, setArmed] = useState(false)
+  // One write at a time: an edit begun while the note ends would put back what it was.
   const [busy, setBusy] = useState(false)
+  const waits = { disabled: busy, focusableWhenDisabled: true, className: 'aria-disabled:opacity-50' }
+  const run = async (write: () => Promise<void>) => {
+    setBusy(true)
+    await write()
+    setBusy(false)
+  }
+
+  const now = useNow(note.ongoing)
+  const start = startOf(note)
+  const mayEnd = canWrite && note.ongoing
+  // From where it started, an ongoing note ends however long it ran: the server holds no 400 days to that (rangeCapped).
+  const problem = rangeError(start, floorToMinute(now), false)
+  // Whether to say why it can't end: a finger and the keyboard don't get the button's title.
+  const [explained, setExplained] = useState(false)
+  // Whoever wrote or changed it last knew that it runs.
+  const lastKnown = Math.max(start.getTime(), note.updateTime ? timestampMs(note.updateTime) : 0, kept)
+  const asks = mayEnd && now.getTime() - lastKnown >= STILL_RUNNING_AFTER_MS
+  const endButton = mayEnd ? (
+    <Button
+      variant="outline"
+      size="sm"
+      {...waits}
+      aria-disabled={busy || problem !== undefined}
+      title={problem}
+      onClick={() => {
+        const at = floorToMinute(new Date())
+        if (rangeError(start, at, false)) setExplained(true)
+        else void run(() => onEnd(at))
+      }}
+    >
+      End now
+    </Button>
+  ) : null
+
   const burst = note.origin === Origin.BURST
   const { title, body } = splitNote(note.text)
   const usual = usualBurst(note)
@@ -355,16 +437,18 @@ function NoteView({
           <NoteChip note={note} />
           <SheetTitle className="min-w-0 font-normal break-words">{markUp(title)}</SheetTitle>
         </div>
-        <div className="flex items-center gap-2 text-muted-foreground">
-          {burst ? (
-            <img src="/logo.svg" alt="" className="size-5" />
-          ) : (
-            <Suspense fallback={<span className="size-5 shrink-0" />}>
-              <IdentityAvatar id={author} className="size-5 rounded-full" />
-            </Suspense>
-          )}
-          <span className="min-w-0 truncate">{author}</span>
-          <SheetDescription className="shrink-0">{formatNoteWhen(note, timeZone)}</SheetDescription>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-2">
+            {burst ? (
+              <img src="/logo.svg" alt="" className="size-5" />
+            ) : (
+              <Suspense fallback={<span className="size-5 shrink-0" />}>
+                <IdentityAvatar id={author} className="size-5 rounded-full" />
+              </Suspense>
+            )}
+            <span className="truncate">{author}</span>
+          </span>
+          <SheetDescription>{formatNoteWhen(note, timeZone, now)}</SheetDescription>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
           <CategoryBadge category={note.category} />
@@ -384,10 +468,20 @@ function NoteView({
       </div>
       {body ? <NoteText text={body} className="space-y-2" /> : null}
       {usual ? <p className="text-muted-foreground">{usual}</p> : null}
-      <FieldError>{error}</FieldError>
+      {asks ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="mr-auto">Still running?</p>
+          {endButton}
+          <Button variant="ghost" size="sm" onClick={onKeep}>
+            Keep going
+          </Button>
+        </div>
+      ) : null}
+      <FieldError>{(explained && problem) || error}</FieldError>
       <div className="flex flex-wrap gap-2">
+        {asks ? null : endButton}
         {canWrite && !burst ? (
-          <Button variant="outline" size="sm" onClick={onEdit}>
+          <Button variant="outline" size="sm" {...waits} onClick={onEdit}>
             Edit
           </Button>
         ) : null}
@@ -398,14 +492,10 @@ function NoteView({
           <Button
             variant={armed ? 'destructive' : 'outline'}
             size="sm"
-            disabled={busy}
-            focusableWhenDisabled
-            className="aria-disabled:opacity-50"
-            onClick={async () => {
-              if (!armed) return setArmed(true)
-              setBusy(true)
-              await onRemove()
-              setBusy(false)
+            {...waits}
+            onClick={() => {
+              if (armed) void run(onRemove)
+              else setArmed(true)
             }}
             onBlur={() => setArmed(false)}
             onMouseLeave={() => setArmed(false)}

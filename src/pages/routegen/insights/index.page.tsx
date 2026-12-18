@@ -687,7 +687,11 @@ const Insights = () => {
         <div ref={chartRef}>
           {/* Its notes are read over the window and granularity of the result it draws, so while the next query
               runs they stay on the buckets on screen. */}
-          <AnnotationsProvider range={queried?.range ?? timeRange} granularity={resultGranularity}>
+          <AnnotationsProvider
+            range={queried?.range ?? timeRange}
+            granularity={resultGranularity}
+            onZoom={handleTimeRangeChange}
+          >
             <InsightsContent
               error={error}
               retry={retry}

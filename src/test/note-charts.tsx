@@ -25,7 +25,7 @@ import { StaticChartPreviewProvider } from '@/components/charts/static-chart-pre
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
-import { AnnotationsProvider } from '@/pages/routegen/insights/charts/annotations-context'
+import { AnnotationsProvider, type ChartAnnotations } from '@/pages/routegen/insights/charts/annotations-context'
 import type { ChartComparison } from '@/pages/routegen/insights/charts/common'
 import { LineChart } from '@/pages/routegen/insights/charts/line-chart'
 import type { ChartPoint } from '@/pages/routegen/insights/charts/types'
@@ -80,6 +80,13 @@ export const personNote = (text: string, start: string, fields?: MessageInitShap
     ...fields,
   })
 
+export const rangeNote = (
+  text: string,
+  start: string,
+  end: string,
+  fields?: MessageInitShape<typeof AnnotationSchema>,
+) => personNote(text, start, { endTime: timestampFromDate(new Date(end)), ...fields })
+
 export const burstNote = (text: string, start: string) =>
   create(AnnotationSchema, {
     id: `id-${text}`,
@@ -91,19 +98,29 @@ export const burstNote = (text: string, start: string) =>
     details: { case: 'burst', value: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n }) },
   })
 
+const at = (time?: Timestamp) => (time ? timestampMs(time) : 0)
+// Whether a note was on at some time in a window. A person's range is over at its end, and a burst still on.
+const isDuring = (note: Annotation, { startTime, endTime }: ListRequest) => {
+  const start = at(note.startTime)
+  const overAt = note.ongoing ? Number.POSITIVE_INFINITY : at(note.endTime)
+  const lastOn = Math.max(start, note.origin === Origin.BURST ? overAt : overAt - 1)
+  return start < at(endTime) && lastOn >= at(startTime)
+}
+
 // Answers as the server does: a read has its own window's notes, and a write shows in the next one.
 export const serveNotes = (notes: Annotation[]) => {
   let stored = notes
-  rpc.list.mockImplementation(async ({ startTime, endTime }: ListRequest) => {
-    const at = (time?: Timestamp) => (time ? timestampMs(time) : 0)
-    const annotations = stored.filter(note => at(startTime) <= at(note.startTime) && at(note.startTime) < at(endTime))
-    return create(ListResponseSchema, { annotations })
-  })
-  rpc.create.mockImplementation(async ({ text, startTime, emoji, category, uri }: CreateRequest) => {
+  rpc.list.mockImplementation(async (window: ListRequest) =>
+    create(ListResponseSchema, { annotations: stored.filter(note => isDuring(note, window)) }),
+  )
+  rpc.create.mockImplementation(async (request: CreateRequest) => {
+    const { text, startTime, endTime, ongoing, emoji, category, uri } = request
     const annotation = create(AnnotationSchema, {
       id: `id-${text}`,
       text,
       startTime,
+      endTime,
+      ongoing,
       emoji,
       category,
       uri,
@@ -126,9 +143,10 @@ export const serveNotes = (notes: Annotation[]) => {
   })
 }
 
-// Charts over a window whose notes they draw, as a page or a tile has them.
-export const withNotes = (charts: ReactElement, range = may(1, 4)) => (
-  <AnnotationsProvider range={range} granularity={Granularity.DAY}>
+// Charts over a window whose notes they draw, as a page or a tile has them. onZoom is the page's, when it has a window
+// of its own to change.
+export const withNotes = (charts: ReactElement, range = may(1, 4), onZoom?: ChartAnnotations['zoom']) => (
+  <AnnotationsProvider range={range} granularity={Granularity.DAY} onZoom={onZoom}>
     {charts}
   </AnnotationsProvider>
 )
@@ -158,8 +176,9 @@ export const renderChart = async (
   notes: Annotation[] | undefined,
   chart: ReactElement = lineChart(RISING),
   range = may(1, 4),
+  onZoom?: ChartAnnotations['zoom'],
 ) => {
-  const drawn = (next: ReactElement) => (notes ? withNotes(next, range) : next)
+  const drawn = (next: ReactElement) => (notes ? withNotes(next, range, onZoom) : next)
   const page = await renderPage(role, notes ?? [], drawn(chart))
   return { ...page, redraw: (next: ReactElement) => page.redraw(drawn(next)) }
 }
@@ -192,6 +211,11 @@ export const centerOf = (button: HTMLElement) => {
 export const pointerAt = (day: number) => ({ clientX: 60 + (day - 1) * 360 })
 export const plotOf = (container: HTMLElement) =>
   container.querySelector('svg > g[transform^="translate("]') as SVGGElement
+// Where the plot starts in the chart, and how wide it is.
+export const plotBox = (container: HTMLElement) => ({
+  left: Number.parseFloat(plotOf(container).getAttribute('transform')?.slice('translate('.length) ?? ''),
+  width: Number(plotOf(container).querySelector('rect')?.getAttribute('width')),
+})
 export const hover = (container: HTMLElement, day: number) => fireEvent.mouseMove(plotOf(container), pointerAt(day))
 
 export const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 60)))

@@ -14,7 +14,7 @@ export const CHIP_FACE_CLASS =
   'flex shrink-0 items-center justify-center rounded-full border bg-background dark:border-foreground/15'
 
 // A category's color, drawn again when the theme changes: it is no CSS variable, and the rail's chips are memoized.
-const useCategoryColor = (category: Category) => {
+export const useCategoryColor = (category: Category) => {
   useAtomValue(themeRevisionAtom)
   return categoryColor(category)
 }

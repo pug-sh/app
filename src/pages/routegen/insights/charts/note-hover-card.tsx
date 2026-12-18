@@ -4,27 +4,35 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { NoteSummary } from './note-summary'
 import { STACK_SHOWN } from './rail-layout'
 
-// What a chip on the rail, its child, says under the pointer or the keyboard's focus: the title, time and author of its
-// note, or of the top three of its stack. It holds nothing to act on, so passing over the rail does nothing. Under the
-// chip, to leave the plot above it clear.
+// What its child, which stands for notes on a chart, says under the pointer or the keyboard's focus: the title, time
+// and author of its note, or of the top three of its stack. It holds nothing to act on, so passing over the rail does
+// nothing. Under the child, to leave the plot above the rail clear, and at the pointer along one too long for that.
 export function NoteHoverCard({
   notes,
   timeZone,
+  side = 'bottom',
+  followsPointer = false,
   onOpenChange,
   children,
 }: {
   notes: Annotation[]
   timeZone: string
-  onOpenChange(open: boolean, close: () => void): void
+  side?: 'top' | 'bottom'
+  followsPointer?: boolean
+  onOpenChange?(open: boolean, close: () => void): void
   children: ReactElement
 }) {
   const actions = useRef<{ close: () => void; unmount: () => void }>(null)
   const more = notes.length - STACK_SHOWN
   return (
-    <Tooltip actionsRef={actions} onOpenChange={open => onOpenChange(open, () => actions.current?.close())}>
+    <Tooltip
+      actionsRef={actions}
+      trackCursorAxis={followsPointer ? 'x' : 'none'}
+      onOpenChange={open => onOpenChange?.(open, () => actions.current?.close())}
+    >
       <TooltipTrigger render={children} />
       <TooltipContent
-        side="bottom"
+        side={side}
         className="flex max-w-64 flex-col items-stretch gap-2 px-2.5 py-2"
         data-pug-no-capture
       >

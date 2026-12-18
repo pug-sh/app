@@ -1,6 +1,6 @@
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Clock, HistoryIcon, LayoutDashboard } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import Page from '@/components/layout/page'
@@ -13,6 +13,7 @@ import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readTimeGranularityQueryParams, writeTimeGranularityQueryParams } from '@/hooks/use-filter-query-params'
 import { clampGranularity, clampRange, granularityDisabledReason, resolveTileGranularity } from '@/lib/granularity'
 import type { CompareTo } from '../dashboards/compare-query'
+import { PageZoomContext } from '../dashboards/insight-tile-content'
 import { GRANULARITIES } from '../insights/constants'
 import AnalyticsMode from './analytics-mode'
 import {
@@ -110,12 +111,12 @@ const Overview = () => {
 
   // Keep range and granularity backend-valid: cap a range too wide for any granularity, then
   // bump an explicit granularity that no longer fits to the finest that still fits (Auto stays Auto).
-  const handleGlobalTimeRangeChange = (range: TimeRange | undefined) => {
+  const handleGlobalTimeRangeChange = useCallback((range: TimeRange | undefined) => {
     const clamped = clampRange(range)
     setGlobalTimeRange(clamped)
     setRangeIsDefault(false)
     setGlobalGranularity(g => clampGranularity(g, clamped))
-  }
+  }, [])
 
   // The window every traffic panel draws: the picked range, else the last 24 hours. Resolved here
   // rather than in each panel, so the panels and the notes on them read one window.
@@ -125,6 +126,8 @@ const Overview = () => {
 
   const hasEvents = (schema?.events.length ?? 0) > 0
   const tileGranularityOverride = resolveTileGranularity(globalGranularity, globalTimeRange)
+  // Without a range each product tile draws one of its own, and no one of those is the page's to change.
+  const zoomPage = mode === 'traffic' || globalTimeRange ? handleGlobalTimeRangeChange : undefined
 
   // Traffic vs product analytics body, once the schema has loaded (the caller narrows it non-null).
   const renderAnalyticsBody = (loadedSchema: NonNullable<typeof schema>) =>
@@ -192,7 +195,7 @@ const Overview = () => {
       ) : hasEvents ? (
         // Each chart reads its notes over the window it draws (DashboardInsightContent), so product
         // tiles with no range read their own windows too.
-        renderAnalyticsBody(schema)
+        <PageZoomContext value={zoomPage}>{renderAnalyticsBody(schema)}</PageZoomContext>
       ) : (
         <SetupMode project={project} />
       )}
