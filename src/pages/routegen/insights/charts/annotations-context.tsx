@@ -33,11 +33,15 @@ export interface ChartAnnotations {
   notes: Annotation[]
   // The notes the server has yet to answer for. It gives a note its id, so nobody can open one before that.
   pending: Annotation[]
+  // What names a note for as long as it is drawn: its id, or for one saved here the id it had until the server answered.
+  keyOf(note: Annotation): string
   // Whether the window holds more notes than a read takes. Its charts then say the later ones are left out.
   overflow: boolean
   // What the charts were given to draw. The notes are read from the start of its first bucket, and one at or after its
   // end goes on none.
   range: { from: Date; to: Date }
+  // The buckets they draw, which a link to one of the notes names, so the page it opens reads them from the same start.
+  granularity: Granularity | undefined
   // The project's, which its notes' times are told in.
   timeZone: string
   // Whether the person may add, change and remove notes; a viewer may only read them.
@@ -60,6 +64,7 @@ export const ChartAnnotationsContext = createContext<ChartAnnotations | null>(nu
 export const useNotesRail = () => (use(ChartAnnotationsContext) ? RAIL_HEIGHT : 0)
 
 const NO_NOTES: Annotation[] = []
+const NO_KEYS: ReadonlyMap<string, string> = new Map()
 const NO_WINDOW: WindowNotes = { notes: NO_NOTES, overflow: false }
 // What a provider reads with no project or no window: nothing, and never loading.
 const NOTHING = atom(undefined)
@@ -186,6 +191,8 @@ export function AnnotationsProvider({
 
   // A saved note is drawn at once, and from here until the notes are read again.
   const [saved, setSaved] = useState<SavedNote[]>([])
+  // The key each note saved here had, by its id from the server.
+  const [savedAs, setSavedAs] = useState<ReadonlyMap<string, string>>(NO_KEYS)
   const own = useMemo(() => saved.filter(entry => entry.projectId === projectId), [saved, projectId])
   const pending = useMemo(() => own.filter(({ key, note }) => note.id === key).map(({ note }) => note), [own])
   const notes = useMemo(() => {
@@ -208,8 +215,10 @@ export function AnnotationsProvider({
             owner,
             notes,
             pending,
+            keyOf: note => savedAs.get(note.id) ?? note.id,
             overflow,
             range: { from: new Date(givenMs), to: new Date(toMs) },
+            granularity,
             timeZone,
             canWrite,
             open: (ids, from) => setOpenNotes({ owner, ids, mode: 'read', from }),
@@ -219,7 +228,10 @@ export function AnnotationsProvider({
               setSaved(list => [...list, { key, projectId, note: writtenNote(key, draft) }])
               try {
                 const note = await createNote(draft)
-                if (note) setSaved(list => list.map(entry => (entry.key === key ? { ...entry, note } : entry)))
+                if (note) {
+                  setSaved(list => list.map(entry => (entry.key === key ? { ...entry, note } : entry)))
+                  setSavedAs(keys => new Map(keys).set(note.id, key))
+                }
                 await reread(store, settled)
               } finally {
                 setSaved(list => list.filter(entry => entry.key !== key))
@@ -231,6 +243,8 @@ export function AnnotationsProvider({
             },
             remove: async note => {
               await deleteNote(note)
+              // Saved here, it is drawn until a read holds it, and the read after its save may land after this one.
+              setSaved(list => list.filter(entry => entry.note.id !== note.id))
               await reread(store, settled)
             },
           },
@@ -239,9 +253,11 @@ export function AnnotationsProvider({
       projectId,
       notes,
       pending,
+      savedAs,
       overflow,
       givenMs,
       toMs,
+      granularity,
       timeZone,
       canWrite,
       setOpenNotes,

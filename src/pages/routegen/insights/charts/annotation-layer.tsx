@@ -1,3 +1,4 @@
+import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { Plus } from 'lucide-react'
 import {
   type Dispatch,
@@ -89,12 +90,15 @@ const ADD_CLASS = cn(
   'pointer-events-none data-hovered:pointer-events-auto pointer-coarse:data-last:pointer-events-auto',
 )
 
-// bucket is the one its first note is in, which names its key: an edit to its notes leaves it the same element.
+// key names it by its earliest note, so an edit to its notes, or a chip coming before it, leaves it the same element.
+// bucket is the one that note is in.
 type Chip = RailChip & { key: string; bucket: Date; when: string; label: string }
+const earliest = ({ notes, first }: RailChip) =>
+  notes.find(({ startTime }) => startTime && timestampDate(startTime).getTime() === first.getTime()) ?? notes[0]
 // The card of the chip under the pointer, or with the keyboard's focus. key is the chip's.
 type OpenCard = { key: string; close: () => void }
 
-const useChips = (notes: Annotation[], labels: DateLabelFormatters) => {
+const useChips = ({ notes, keyOf }: ChartAnnotations, labels: DateLabelFormatters) => {
   const { xScale, innerWidth, composedBarDataKeys } = useChartStable()
   const { starts, end, bucketAt } = useDrawnBuckets(labels)
   return useMemo(() => {
@@ -109,11 +113,10 @@ const useChips = (notes: Annotation[], labels: DateLabelFormatters) => {
       const to = labels.tooltip(bucketAt(chip.last))
       const when = from === to ? from : `${from} to ${to}`
       const what = chip.notes.length === 1 ? noteTitle(chip.notes[0].text) : `${chip.notes.length} notes`
-      const nth = chips.filter(other => other.bucket === bucket).length
-      chips.push({ ...chip, key: `${bucket.getTime()}.${nth}`, bucket, when, label: `${what}, ${when}` })
+      chips.push({ ...chip, key: keyOf(earliest(chip)), bucket, when, label: `${what}, ${when}` })
     }
     return chips
-  }, [notes, labels, xScale, innerWidth, composedBarDataKeys, starts, end, bucketAt])
+  }, [notes, keyOf, labels, xScale, innerWidth, composedBarDataKeys, starts, end, bucketAt])
 }
 
 function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: DateLabelFormatters }) {
@@ -123,7 +126,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   const { tooltipData } = useChartHover()
   const { starts } = useDrawnBuckets(labels)
   const buckets = useBucketNotes(labels)
-  const chips = useChips(annotations.notes, labels)
+  const chips = useChips(annotations, labels)
   const pressed = useRef<Element>(undefined)
 
   const [card, setCard] = useState<OpenCard>()

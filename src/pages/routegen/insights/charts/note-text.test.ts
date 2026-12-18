@@ -37,6 +37,8 @@ describe('noteTitle', () => {
     '*****',
     '2 * 3 * 4',
     'user_id_ is gone',
+    // A fence that never closes, which the drawer shows as text too.
+    '```example',
   ])('leaves %j as typed', text => expect(noteTitle(text)).toBe(text))
 })
 
@@ -46,6 +48,8 @@ describe('splitNote', () => {
     ['Launch\n\non *every* plan', 'Launch', '\non *every* plan'],
     ['  \n# Launch\n- a\n- b', 'Launch', '- a\n- b'],
     ['- Launch', 'Launch', ''],
+    ['```example', '```example', ''],
+    ['```js\nconst x', '```js', 'const x'],
   ])('splits %j into %j and %j', (text, title, body) => expect(splitNote(text)).toEqual({ title, body }))
 
   it.each(['- a\n- b', '  1. a\n  2. b', '> a\n> b', '```\na\n```'])('keeps %j whole under its title', text =>
@@ -122,18 +126,26 @@ describe('formatNoteWhen', () => {
   const when = (start: string, timeZone: string) =>
     formatNoteWhen(create(AnnotationSchema, { startTime: timestampFromDate(new Date(start)) }), timeZone, NOW)
 
-  it.each([
-    ['2026-05-01T09:00:00Z', 'May 1, 09:00 UTC'],
-    ['2025-05-01T00:00:00Z', 'May 1, 2025, 00:00 UTC'],
-  ])('tells %s as %j', (start, text) => expect(when(start, 'UTC')).toBe(text))
+  // A zone's short name is the locale's, which the machine running this has: en-IN has IST where en-US has GMT+5:30,
+  // and fr-FR has TU for UTC. The day and the clock are always en-US's.
+  const zone = (at: string, timeZone: string) =>
+    new Intl.DateTimeFormat(undefined, { timeZone, timeZoneName: 'short' })
+      .formatToParts(new Date(at))
+      .find(({ type }) => type === 'timeZoneName')?.value
 
-  // A zone's short name is the locale's: en-IN has IST where en-US has GMT+5:30.
   it.each([
-    ['2026-05-01T18:45:00Z', 'Asia/Kolkata', /^May 2, 00:15 (IST|GMT\+5:30)$/],
-    ['2026-01-15T09:00:00Z', 'America/New_York', /^Jan 15, 04:00 (EST|GMT-5)$/],
-    ['2026-07-15T09:00:00Z', 'America/New_York', /^Jul 15, 05:00 (EDT|GMT-4)$/],
+    ['2026-05-01T09:00:00Z', 'May 1, 09:00'],
+    ['2025-05-01T00:00:00Z', 'May 1, 2025, 00:00'],
+  ])("tells %s as %j and UTC's name", (start, text) =>
+    expect(when(start, 'UTC')).toBe(`${text} ${zone(start, 'UTC')}`),
+  )
+
+  it.each([
+    ['2026-05-01T18:45:00Z', 'Asia/Kolkata', 'May 2, 00:15'],
+    ['2026-01-15T09:00:00Z', 'America/New_York', 'Jan 15, 04:00'],
+    ['2026-07-15T09:00:00Z', 'America/New_York', 'Jul 15, 05:00'],
   ])("tells %s in %s's time, by its name that day", (start, timeZone, text) =>
-    expect(when(start, timeZone)).toMatch(text),
+    expect(when(start, timeZone)).toBe(`${text} ${zone(start, timeZone)}`),
   )
 
   it("tells UTC for a zone the browser doesn't know", () =>

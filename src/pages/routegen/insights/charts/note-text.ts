@@ -4,11 +4,15 @@ import { fmtDay, fmtInZone } from './helpers'
 
 const either = (parts: RegExp[], flags: string) => new RegExp(parts.map(part => part.source).join('|'), flags)
 
+// A block of code, between its fences.
+const FENCE = /^```.*\n(?<fence>[^]*?)\n```$/
+const FENCES = new RegExp(FENCE.source, 'gm')
+
 // Not lib/markdown: snarkdown reads Markdown into plain text too, and most notes are plain text. "[EU] Search" became a
 // dead link, "#1 on Product Hunt" a heading, and a pasted x.com/some_handle lost its underscore.
 export const BLOCKS = either(
   [
-    /^```.*\n(?<fence>[^]*?)\n```$/,
+    FENCE,
     /^#{1,6} +(?<heading>.+)$/,
     // With the indented lines under each item.
     /^(?<bullets> *[-*] +\S.*(?:\n[-*]? +\S.*)*)/,
@@ -79,9 +83,10 @@ export const firstHttpsUrl = (text: string): string => {
   return ''
 }
 
-// The first line of a note that says anything, without the mark of the list, quote or heading it is in.
+// The first line of a note that says anything, without the mark of the list, quote or heading it is in. A fence says
+// nothing, but one that never closes is text, as the drawer shows it.
 const titleLine = (text: string) => {
-  const first = text.split('\n').find(line => line.trim() && !line.startsWith('```')) ?? ''
+  const first = text.replace(FENCES, '$<fence>').split('\n').find(line => line.trim()) ?? ''
   return first.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, '')
 }
 
