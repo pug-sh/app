@@ -965,6 +965,19 @@ describe('a link to a note', () => {
     expect(screen.getByRole('dialog', { name: 'Sale' })).toBeTruthy()
   })
 
+  // Done with another note, the reader still followed the link to this one.
+  it('opens its note once the notes load, though another was opened and closed meanwhile', async () => {
+    const read = hold(rpc.list)
+    await renderPage(OrgRole.VIEWER, [LINKED, personNote('Sale', '2026-05-11T09:00:00Z')], charts)
+    await openNotes(/^Sale/)
+    escape()
+    await closed()
+
+    await read.land()
+
+    expect(screen.getByRole('dialog', { name: 'Launch' })).toBeTruthy()
+  })
+
   it('says nothing when the reader deletes its note', async () => {
     await renderChart(OrgRole.MEMBER, [LINKED])
     await screen.findByRole('dialog', { name: 'Launch' })
