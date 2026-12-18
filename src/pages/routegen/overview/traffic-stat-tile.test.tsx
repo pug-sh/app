@@ -129,6 +129,15 @@ const segmentation = (req: QueryRequest) => ({
 })
 
 describe('TrafficStatTile', () => {
+  it('holds a placeholder, not a dash, from its first render until the figure lands', async () => {
+    query.mockImplementation(() => new Promise(() => {}))
+    render(pageviews({ from: day(8), to: day(11) }))
+    expect(screen.getByText('Loading')).toBeTruthy()
+    expect(screen.queryByText('–')).toBeNull()
+    await waitFor(() => expect(query).toHaveBeenCalled())
+    expect(screen.getByText('Loading')).toBeTruthy()
+  })
+
   it('reads a hovered zero bucket into the headline in place of the delta', async () => {
     query.mockImplementation(async (req: QueryRequest) =>
       req.spec?.insightType === InsightType.TRENDS

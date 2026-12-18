@@ -1,4 +1,5 @@
-import { CalendarRange, Clock, Edit3, MoreHorizontal, Trash2 } from 'lucide-react'
+import type { Atom } from 'jotai'
+import { CalendarRange, Clock, Edit3, MoreHorizontal, RefreshCw, Trash2 } from 'lucide-react'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import type { Dashboard } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -8,6 +9,7 @@ import { OptionChip } from '@/components/option-chip'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { granularityDisabledReason } from '@/lib/granularity'
+import { BoardAnswerTime } from '../answer-age'
 import { UNTITLED_DASHBOARD_NAME } from '../constants'
 import type { DashboardMetaPatch } from '../draft-state'
 import { InlineEditableText } from '../editor-shared'
@@ -30,6 +32,8 @@ export const DashboardHeader = ({
   globalGranularity,
   onTimeRangeChange,
   onGranularityChange,
+  answerTimes,
+  onRefresh,
   onEdit,
   onRequestDelete,
   deleting,
@@ -46,6 +50,8 @@ export const DashboardHeader = ({
   globalGranularity: Granularity
   onTimeRangeChange: (range: TimeRange | undefined) => void
   onGranularityChange: (granularity: Granularity) => void
+  answerTimes: Atom<ReadonlyMap<string, number>>
+  onRefresh: () => void
   onEdit: () => void
   onRequestDelete: () => void
   deleting: boolean
@@ -121,6 +127,18 @@ export const DashboardHeader = ({
               onChange={onGranularityChange}
               isOptionDisabled={v => granularityDisabledReason(v, globalTimeRange)}
             />
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={onRefresh}
+                aria-label="Refresh dashboard"
+                className="text-muted-foreground print:hidden"
+              >
+                <RefreshCw className="size-4" />
+              </Button>
+              <BoardAnswerTime times={answerTimes} />
+            </div>
           </>
         )}
         {!editing ? (

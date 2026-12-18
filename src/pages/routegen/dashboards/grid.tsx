@@ -9,6 +9,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { BREAKPOINTS, TILE_MIN_H } from './constants'
 import { tilePosition } from './draft-state'
 import { DISPLAY_GRID_COLUMNS, displayPositionToStored, storedPositionToDisplay } from './grid-layout'
+import type { StoredAnswers } from './stored-answers'
 import { DashboardTileBody } from './tiles'
 import type { TileType } from './types'
 
@@ -95,6 +96,7 @@ export const DashboardGrid = ({
   globalTimeRange,
   globalGranularity,
   globalFilters,
+  storedAnswers,
   renderTile,
 }: {
   tiles: DashboardTile[]
@@ -110,6 +112,7 @@ export const DashboardGrid = ({
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
   globalFilters?: readonly ActiveFilter[]
+  storedAnswers?: StoredAnswers
   // Override how each tile's body renders. Defaults to the editable DashboardTileBody;
   // the public/read-only viewer passes a body that renders pre-computed results.
   renderTile?: (tile: DashboardTile) => ReactNode
@@ -176,6 +179,7 @@ export const DashboardGrid = ({
           globalTimeRange={globalTimeRange}
           globalGranularity={globalGranularity}
           globalFilters={globalFilters}
+          storedAnswers={storedAnswers}
           onDuplicate={editable ? onDuplicateTile : undefined}
         />
       )}

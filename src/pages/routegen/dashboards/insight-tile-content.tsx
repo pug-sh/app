@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
+import { durationFromMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue } from 'jotai'
-import { useMemo } from 'react'
+import { type RefObject, useEffect, useMemo, useRef } from 'react'
 import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import type { DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -36,6 +37,9 @@ import {
 import { InsightTileView } from './insight-tile-view'
 import type { KpiCompare } from './kpi-tile'
 import { getInitialGranularity, getProtoRange, specHasIncompleteNumericAggregation, specHasNoSubject } from './query'
+import { ANY_AGE_MS, type AnswerAge, answerAge, endsNow, oldAfterMs, oldestAge, replaceIfOld } from './stored-answers'
+
+type TileAnswer = ReturnType<typeof resultFor> & { age?: AnswerAge }
 
 // User-flow, top-k, map and session specs all carry no events: user-flow runs once its flow
 // config is valid, top-k as soon as the ranking config is complete, map as soon as its measure
@@ -73,6 +77,8 @@ export const DashboardInsightContent = ({
   seriesColor,
   onComparisonCaption,
   emptyQualifier,
+  refreshes,
+  onAnswerAge,
 }: {
   // Pass either a full DashboardTile (for dashboard pages, where threshold + compare
   // + viz options apply) or just a viewMode (for overview/static tiles).
@@ -95,6 +101,10 @@ export const DashboardInsightContent = ({
   seriesColor?: SeriesColor
   onComparisonCaption?: (caption: CompareCaption | undefined) => void
   emptyQualifier?: string
+  // Set on a board, which takes stored answers. Its Refresh bumps it to run the tile again. The Overview stays live.
+  refreshes?: number
+  // The oldest answer the tile shows, its comparison included.
+  onAnswerAge?: (age: AnswerAge | undefined) => void
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -115,7 +125,8 @@ export const DashboardInsightContent = ({
           ? { from: new Date(embeddedFromMs), to: new Date(embeddedToMs) }
           : undefined,
       ),
-    [defaultTimeRange, timeRangeOverride, embeddedFromMs, embeddedToMs],
+    // A Refresh resolves the tile's own range again, so a board without a range of its own moves to now too.
+    [defaultTimeRange, timeRangeOverride, embeddedFromMs, embeddedToMs, refreshes],
   )
   const effectiveGranularity = useMemo(
     () => granularityOverride ?? getInitialGranularity(query),
@@ -144,19 +155,46 @@ export const DashboardInsightContent = ({
     })
   }, [effectiveGranularity, alignedTimeRange, query])
 
+  // The Refresh each query last landed, so a Refresh runs the tile again until it lands, and only then.
+  const mainRefreshes = useRef(refreshes)
+  const comparisonRefreshes = useRef(refreshes)
+  const answer = async (
+    request: QueryRequest,
+    askedRefreshes: RefObject<number | undefined>,
+    signal: AbortSignal,
+    show: (answer: TileAnswer) => void,
+  ) => {
+    // A comparison moves on with the day when its tile's window does.
+    const live = endsNow(alignedTimeRange.to)
+    const ask = async (maxAgeMs?: number) => {
+      const sent = maxAgeMs === undefined ? request : { ...request, maxAge: durationFromMs(maxAgeMs) }
+      const resp = await queryInsights(insightsRPC, sent, headers, signal)
+      return { ...resultFor(request, resp), age: answerAge(resp.computedAt, request.granularity, live, timeZone) }
+    }
+    if (refreshes === undefined) return ask()
+    if (askedRefreshes.current !== refreshes) {
+      const fresh = await ask(0)
+      askedRefreshes.current = refreshes
+      return fresh
+    }
+    return replaceIfOld(await ask(ANY_AGE_MS), () => ask(oldAfterMs(request.granularity)), { signal, show })
+  }
+
+  const runs = !!effectiveQuery && !!headers && queryReady(effectiveQuery)
   const projectId = headers?.['x-project-id'] ?? ''
   const queryKey = stringifyQueryKey({
     prefix: queryKeyPrefix,
     projectId,
     query: effectiveQuery,
+    refreshes,
   })
-  const { data, dataKey, error, retry } = useDebouncedQuery(
+  const { data, dataKey, error, retry } = useDebouncedQuery<TileAnswer>(
     queryKey,
-    async signal => {
+    async (signal, show) => {
       if (!effectiveQuery) throw new Error('Missing tile query')
-      return resultFor(effectiveQuery, await queryInsights(insightsRPC, effectiveQuery, headers, signal))
+      return answer(effectiveQuery, mainRefreshes, signal, show)
     },
-    { enabled: !!effectiveQuery && !!headers && queryReady(effectiveQuery), debounceMs: 0 },
+    { enabled: runs, debounceMs: 0 },
   )
 
   const compareSetting = compareTo ?? compareToFromPeriod(tile?.compare)
@@ -168,26 +206,32 @@ export const DashboardInsightContent = ({
     prefix: `${queryKeyPrefix}::compare`,
     projectId,
     query: comparisonQuery,
+    refreshes,
   })
   const {
     data: comparisonData,
     dataKey: comparisonDataKey,
     error: comparisonError,
-  } = useDebouncedQuery(
+    retry: retryComparison,
+  } = useDebouncedQuery<TileAnswer>(
     comparisonQueryKey,
-    async signal => {
+    async (signal, show) => {
       if (!comparisonQuery) throw new Error('Missing comparison query')
-      return resultFor(comparisonQuery, await queryInsights(insightsRPC, comparisonQuery, headers, signal))
+      return answer(comparisonQuery, comparisonRefreshes, signal, show)
     },
     { enabled: !!comparisonQuery && !!headers, debounceMs: 0 },
   )
+
+  useEffect(() => {
+    onAnswerAge?.(oldestAge([data?.age, comparisonDataKey === comparisonQueryKey ? comparisonData?.age : undefined]))
+  }, [onAnswerAge, data, comparisonData, comparisonDataKey, comparisonQueryKey])
 
   // Gated on the query rather than the view mode, so both readers (the KPI delta and the dashed
   // chart series) get it, and neither can be handed a window that wasn't queried.
   const compare = useMemo<KpiCompare | undefined>(() => {
     if (compareSetting === 'off' || !comparisonQuery) return undefined
     const compareLabel = formatCompareLabel(compareWindow, compareSetting)
-    if (comparisonError) return { error: true, label: compareLabel }
+    if (comparisonError) return { error: true, label: compareLabel, retry: retryComparison }
     // Until both windows land: a comparison alone has no delta, and its fallback row is a different height.
     // Each hook keeps its last answer when the window changes, so an answer counts only under its own key:
     // a new range's comparison can land first, beside the old range's total.
@@ -205,6 +249,7 @@ export const DashboardInsightContent = ({
   }, [
     comparisonQuery,
     comparisonError,
+    retryComparison,
     comparisonData,
     comparisonDataKey,
     comparisonQueryKey,
@@ -231,6 +276,7 @@ export const DashboardInsightContent = ({
         granularity={drawnGranularity}
         fillRange={data?.fillRange}
         error={error}
+        pending={runs && data === undefined && error === null}
         onRetry={retry}
         compare={compare}
         comparePrior={compareTo !== undefined && compareTo !== 'off' && drawsByBucket(compareTo, drawnGranularity)}

@@ -15,7 +15,7 @@ import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { alignRangeStart } from '@/lib/granularity'
 import { cn } from '@/lib/utils'
 import { type CompareTo, compareOffsetText, comparisonRange } from '../dashboards/compare-query'
-import { DeltaBadge, formatDelta, Sparkline } from '../dashboards/kpi-tile'
+import { DeltaBadge, formatDelta, PendingFigure, Sparkline } from '../dashboards/kpi-tile'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { buildChartData, emptyReadsAsZero } from '../insights/helpers'
 import { useTrafficQuery } from './use-traffic-query'
@@ -75,7 +75,7 @@ export const StatTile = ({
     return comparisonRange({ queried: alignedRange, selected: range, timeZone }, compareTo)
   }, [alignedRange, range, timeZone, compareTo])
 
-  const { result, fresh, error, retry, loading } = useTrafficQuery(scalarQuery, range, granularity, queryKeyPrefix)
+  const { result, fresh, error, retry } = useTrafficQuery(scalarQuery, range, granularity, queryKeyPrefix)
   const {
     result: priorResult,
     fresh: priorFresh,
@@ -111,7 +111,7 @@ export const StatTile = ({
         priorResult.case === 'segmentation' && priorResult.value.total === 0 && emptyReadsAsZero(scalarQuery.spec)
       }
       compareTo={compareTo}
-      loading={loading}
+      pending={result.case === undefined}
       // Both windows reload on a new range or comparison, and either can land first, so a delta waits until both
       // answers are the current requests' own. Off is read off the setting, since the hook drops the earlier
       // window's answer a render later.
@@ -142,7 +142,7 @@ export const StatTileView = ({
   priorValue,
   priorEmpty,
   compareTo,
-  loading,
+  pending,
   settled,
   spark,
   sparkGranularity,
@@ -160,7 +160,8 @@ export const StatTileView = ({
   // The earlier window held no data at all, rather than a figure of 0.
   priorEmpty: boolean
   compareTo: CompareTo
-  loading: boolean
+  // No answer yet. `loading` from the hook flips in an effect, so it would draw the dash for a frame first.
+  pending: boolean
   // Both figures answer the question now on screen, so the delta between them means something.
   settled: boolean
   spark: ReturnType<typeof sparkPoints>
@@ -192,6 +193,9 @@ export const StatTileView = ({
   const delta = settled && value !== undefined && priorValue !== undefined ? formatDelta(value, priorValue) : null
   const hovered = hover.index !== null ? spark[hover.index] : undefined
   const shown = hovered?.values[0] ?? value
+  let figure: ReactNode = '–'
+  if (shown !== undefined) figure = formatValue(shown)
+  else if (pending) figure = <PendingFigure />
 
   let caption: ReactNode = null
   if (hovered) {
@@ -226,14 +230,7 @@ export const StatTileView = ({
       )}
     >
       <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
-      <span
-        className={cn(
-          'mt-1 text-4xl tracking-tight tabular-nums',
-          loading && value === undefined && 'animate-pulse opacity-40',
-        )}
-      >
-        {shown !== undefined ? formatValue(shown) : '–'}
-      </span>
+      <span className="mt-1 text-4xl tracking-tight tabular-nums">{figure}</span>
       <div className="mt-1 flex h-5 items-center">{caption}</div>
 
       {/* Fixed shallow band pinned to the bottom edge: given the full leftover height the vertical stretch
