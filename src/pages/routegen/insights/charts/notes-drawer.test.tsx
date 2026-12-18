@@ -1332,6 +1332,26 @@ describe('writing a note', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  // A window past 1,000 notes still draws the one just saved, so its writer sees it land.
+  it('draws a saved note in a window holding more notes than a read takes', async () => {
+    const page = (day: number, nextPageToken: string) =>
+      create(ListResponseSchema, {
+        annotations: Array.from({ length: 500 }, (_, i) => personNote(`Note ${day}.${i}`, `2026-05-0${day}T09:00:00Z`)),
+        nextPageToken,
+      })
+    rpc.list.mockResolvedValueOnce(page(1, 'p2')).mockResolvedValueOnce(page(2, 'p3'))
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await screen.findByText(/^Showing the earliest 1,000 notes/)
+
+    hold(rpc.list)
+    await openComposer(container, 3)
+    write('Launch')
+    press('Save')
+    await closed()
+
+    expect(await marker(/^Launch, May\s3/)).toBeTruthy()
+  })
+
   // The second save has the notes read again before the first one's read has landed.
   it('keeps a saved note on the chart while another is saved', async () => {
     const { container } = await renderChart(OrgRole.MEMBER, [])
@@ -1798,6 +1818,7 @@ describe('when a note is', () => {
       await settle()
       expect(toastSaying(/^Note saved/)).toBeNull()
     })
+
   })
 })
 
@@ -2421,16 +2442,17 @@ describe('a link to a note', () => {
     expect(window.location.search).toBe(`?gr=2&note=${LINKED.id}`)
   })
 
+
   it("doesn't say its note is gone when the reader picks a range without it", async () => {
     rpc.list.mockResolvedValueOnce(create(ListResponseSchema, { nextPageToken: 'more' }))
     rpc.list.mockResolvedValueOnce(create(ListResponseSchema, { nextPageToken: 'more' }))
     const { redraw } = await renderPage(OrgRole.VIEWER, [LINKED], withNotes(lineChart(RISING)))
-    await screen.findByText(/^Over 1,000 notes/)
+    await screen.findByText(/^Showing the earliest 1,000 notes/)
 
     await redraw(withNotes(lineChart(startingOn(10, 11, 12)), may(10, 13)))
     await settle()
 
-    expect(screen.queryByText(/^Over 1,000 notes/)).toBeNull()
+    expect(screen.queryByText(/^Showing the earliest 1,000 notes/)).toBeNull()
     expect(screen.queryByText(GONE)).toBeNull()
   })
 

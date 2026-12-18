@@ -34,7 +34,7 @@ import { EdgeTabs, LiveDot, RailBar, SharedLane, WindowPill } from './rail-range
 // Centres a chip in the height of a rail with one lane, in px, so that a range's bar comes out from under its chip.
 const CHIP_TOP = (railHeight(1) - CHIP_SIZE) / 2
 // What a chart says in place of its notes when its window holds more than a read takes.
-export const OVERFLOW_TEXT = 'Over 1,000 notes: pick a shorter range'
+export const OVERFLOW_TEXT = 'Showing the earliest 1,000 notes: pick a shorter range for later ones'
 
 // Draws the notes of the nearest AnnotationsProvider in a rail under a time-series chart's plot: a chip at each one's
 // time and, for a member, a "+" at the hovered bucket. Clicking either opens the notes drawer. Renders nothing without
@@ -272,7 +272,11 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
       {createPortal(
         <div className="contents" data-chart-notes {...ISOLATED}>
           {annotations.overflow ? (
-            <p className="pointer-events-none absolute flex items-center text-xs text-muted-foreground" style={strip}>
+            // Over the plot's bottom left corner, where the line is least often: the strip holds the chips.
+            <p
+              className="pointer-events-none absolute -translate-y-full rounded-sm bg-background/80 px-1 text-xs text-muted-foreground"
+              style={{ left: margin.left + 4, top: margin.top + innerHeight - 4 }}
+            >
               {OVERFLOW_TEXT}
             </p>
           ) : null}

@@ -1,8 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { type Atom, atom, useAtomValue, useSetAtom, useStore } from 'jotai'
+import { type Atom, atom, useAtomValue, useSetAtom, useStore, type WritableAtom } from 'jotai'
 import { unwrap } from 'jotai/utils'
-import { atomFamily } from 'jotai-family'
 import { createContext, type ReactNode, useId, useMemo, useState } from 'react'
 import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity, InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -17,7 +16,6 @@ import {
   type NoteDraft,
   type NoteField,
   type ReadNote,
-  sameAnnotationWindow,
   updateAnnotationAtom,
   type WindowNotes,
 } from '@/data/annotations.atoms'
@@ -39,12 +37,12 @@ export interface ChartAnnotations {
   owner: string
   // Whether the person has notes turned on. Off, the charts draw none and have no room for them.
   on: boolean
-  // With the ones just saved here, which the window's read has yet to hold. None while the window holds more notes than
-  // a read takes.
+  // The notes read, with the ones just saved here, which the read has yet to hold. Past what a read takes, the read
+  // ones are the earliest, by start time.
   notes: Annotation[]
   // The notes the server has yet to answer for. It gives a note its id, so nobody can open one before that.
   pending: Annotation[]
-  // Whether the window holds more notes than a read takes. Its charts then draw none and say why.
+  // Whether the window holds more notes than a read takes. Its charts then say the later ones are left out.
   overflow: boolean
   // Whether the window's notes failed to load. The page's notes control says so, for all of its charts.
   failed: boolean
@@ -105,29 +103,52 @@ const writtenNote = (key: string, draft: NoteDraft) =>
     createTime: timestampFromDate(new Date()),
   })
 
-// A window's notes as its charts take them, and null when they fail to load. One per window, as the read is, so that
-// it knows when the last of its charts goes.
-const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
+type ShownNotes = WritableAtom<Promise<WindowNotes | null>, [], void>
+
+// Each window's atom, while a chart draws it. Not an atomFamily: a chart that StrictMode mounts again puts its window
+// back here, which a family can't take.
+const windows = new Map<string, ShownNotes>()
+const windowKey = ({ projectId, fromMs, toMs }: AnnotationWindow) => `${projectId} ${fromMs} ${toMs}`
+
+// Drops a window, if it is still shown's: a failed read may already have, and a chart joining since may have made the
+// window another, which it still draws.
+const retire = (w: AnnotationWindow, shown: ShownNotes) => {
+  const key = windowKey(w)
+  if (windows.get(key) !== shown) return
+  windows.delete(key)
+  annotationsAtom.remove(w)
+}
+
+// A window's notes as its charts take them, and null when they fail to load. One per window, as the read is, so the
+// charts over a window share its failure too, and it knows when the last of its charts goes.
+const shownNotesAtom = (w: AnnotationWindow): ShownNotes => {
+  const key = windowKey(w)
+  const found = windows.get(key)
+  if (found) return found
   const read = annotationsAtom(w)
-  const shown = atom(
+  const shown: ShownNotes = atom(
     async get => {
       try {
         return await get(read)
       } catch {
+        // The charts drawing it keep the failure; a chart that joins the window later reads it again.
+        retire(w, shown)
         return null
       }
     },
     // Writable only because jotai calls onMount on no other atom.
     () => {},
   )
-  // Both go with the last chart that draws them. A live window ends at the minute its page opened, so each visit would
-  // leave one behind for as long as the tab is open, and a failed read would answer the next visit too.
-  shown.onMount = () => () => {
-    annotationsAtom.remove(w)
-    shownNotesAtom.remove(w)
+  // A window goes with the last chart that draws it. A live window ends at the minute its page opened, so each visit
+  // would leave one behind for as long as the tab is open. Mounted again, as StrictMode mounts each chart twice, it is
+  // the window's again, so a chart joining later shares its read.
+  shown.onMount = () => {
+    windows.set(key, shown)
+    return () => retire(w, shown)
   }
+  windows.set(key, shown)
   return shown
-}, sameAnnotationWindow)
+}
 
 type Read = WindowNotes | null | undefined
 type Store = ReturnType<typeof useStore>
@@ -219,10 +240,9 @@ export function AnnotationsProvider({
   const own = useMemo(() => saved.filter(entry => entry.projectId === projectId), [saved, projectId])
   const pending = useMemo(() => own.filter(({ key, note }) => note.id === key).map(({ note }) => note), [own])
   const notes = useMemo(() => {
-    if (overflow) return NO_NOTES
     const unread = own.map(({ note }) => note).filter(({ id }) => !readNotes.some(note => note.id === id))
     return unread.length > 0 ? [...readNotes, ...unread] : readNotes
-  }, [readNotes, overflow, own])
+  }, [readNotes, own])
   const muted = useMemo(
     () => new Set(notes.filter(note => !sharesEventKind(note, chartQuery)).map(({ id }) => id)),
     [notes, chartQuery],

@@ -223,11 +223,12 @@ export const DashboardInsightContent = ({
 
   const drawnGranularity = data?.granularity ?? effectiveGranularity
 
-  // Its notes are read over the window it draws. An Overview tile with no range picked keeps a window
-  // of its own, so no one window would match every tile on the page. Tiles over one window share the read.
+  // Its notes are read over the window it draws: the drawn result's, so while another range loads they stay on the
+  // buckets on screen. An Overview tile with no range picked keeps a window of its own, so no one window would match
+  // every tile on the page. Tiles over one window share the read.
   return (
     <AnnotationsProvider
-      range={effectiveTimeRange}
+      range={data?.range ?? effectiveTimeRange}
       granularity={drawnGranularity}
       chartQuery={data?.spec}
       onZoom={zoomPage}
