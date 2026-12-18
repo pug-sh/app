@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import { Category } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { EmojiButton } from './emoji-button'
 
 const { resolvePugEmojiData, reportError } = vi.hoisted(() => ({ resolvePugEmojiData: vi.fn(), reportError: vi.fn() }))

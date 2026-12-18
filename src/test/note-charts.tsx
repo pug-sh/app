@@ -4,11 +4,11 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactElement } from 'react'
 import { expect, vi } from 'vitest'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import {
   type Annotation,
   AnnotationSchema,
   BurstDetailsSchema,
-  Category,
   type CreateRequest,
   CreateResponseSchema,
   type DeleteRequest,
@@ -88,7 +88,7 @@ export const burstNote = (text: string, start: string) =>
     category: Category.TRAFFIC,
     startTime: timestampFromDate(new Date(start)),
     endTime: timestampFromDate(new Date(new Date(start).getTime() + 30 * 60_000)),
-    burst: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n }),
+    details: { case: 'burst', value: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n }) },
   })
 
 // Answers as the server does: a read has its own window's notes, and a write shows in the next one.

@@ -1,6 +1,7 @@
 import { LinkIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { Category, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
+import { Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { EmojiButton } from '@/components/emoji-picker/emoji-button'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'

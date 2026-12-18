@@ -1,7 +1,8 @@
 import { timestampFromDate, timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { atom } from 'jotai'
 import { atomFamily } from 'jotai-family'
-import { type Annotation, Category } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
+import { type Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { annotationsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 
