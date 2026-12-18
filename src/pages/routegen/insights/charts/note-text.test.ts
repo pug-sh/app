@@ -120,6 +120,8 @@ describe('publicSite', () => {
     ['x.dev', true],
     ['news.ycombinator.com', true],
     ['xn--bcher-kva.de', true],
+    ['x.homes', true],
+    ['intranet.example.com', true],
     ['localhost', false],
     ['intranet', false],
     ['10.0.0.5', false],
@@ -128,6 +130,10 @@ describe('publicSite', () => {
     ['printer.local', false],
     ['nas.lan', false],
     ['router.home.arpa', false],
+    ['build.corp', false],
+    ['nas.home', false],
+    ['git.private', false],
+    ['wiki.intranet', false],
     ['', false],
   ])('takes %j as public: %j', (site, isPublic) => expect(publicSite(site)).toBe(isPublic))
 })
