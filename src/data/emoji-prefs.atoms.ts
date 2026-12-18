@@ -26,15 +26,23 @@ const readPrefs = (stored: unknown): EmojiPrefs => {
 
 // A person's, in this browser: several can share one, each signed in to their own account.
 export const emojiPrefsAtom = atomFamily((customerId: string) => {
-  const storedAtom = atomWithStorage<unknown>(`pug:emoji:${customerId}`, null, undefined, { getOnInit: true })
+  const key = `pug:emoji:${customerId}`
+  const storedAtom = atomWithStorage<unknown>(key, null, undefined, { getOnInit: true })
+  // A choice storage didn't keep, which holds for the session: a picker reads storage again each time it opens.
+  const unsavedAtom = atom<EmojiPrefs | null>(null)
   return atom(
-    get => readPrefs(get(storedAtom)),
+    get => get(unsavedAtom) ?? readPrefs(get(storedAtom)),
     (get, set, changed: Partial<EmojiPrefs>) => {
+      const prefs = { ...(get(unsavedAtom) ?? readPrefs(get(storedAtom))), ...changed }
+      let kept = false
       try {
-        set(storedAtom, { ...readPrefs(get(storedAtom)), ...changed })
+        set(storedAtom, prefs)
+        // Out of reach, storage takes the write without a word.
+        kept = localStorage.getItem(key) === JSON.stringify(prefs)
       } catch {
-        // Storage refused the write; the choice still holds for this session.
+        // Storage refused the write.
       }
+      set(unsavedAtom, kept ? null : prefs)
     },
   )
 })
