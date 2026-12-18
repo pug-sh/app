@@ -132,7 +132,7 @@ it.each([
   ['a count with data', '19', AggregationType.TOTAL, result],
   ['a count that came back empty', '0', AggregationType.TOTAL, settledEmpty],
   ['an average that came back empty', '–', AggregationType.AVG, settledEmpty],
-  ['a count still loading', '–', AggregationType.TOTAL, pending],
+  ['a count still loading', 'Loading', AggregationType.TOTAL, pending],
 ])('shows %s on a KPI as %s', (_, shown, aggregation, kpiResult) => {
   const { container } = render(
     <Provider store={createStore()}>
@@ -143,6 +143,7 @@ it.each([
           events: [{ event: { kind: 'signup' }, aggregation }],
         })}
         result={kpiResult}
+        pending={kpiResult === pending}
         granularity={Granularity.DAY}
       />
     </Provider>,

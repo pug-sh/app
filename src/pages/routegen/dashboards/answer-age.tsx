@@ -1,0 +1,38 @@
+import { type Atom, useAtomValue } from 'jotai'
+import { useMemo } from 'react'
+import HoverSwap from '@/components/hover-swap'
+import { useRelativeTime } from '@/hooks/use-relative-time'
+import { formatDateTime } from '@/lib/timestamp'
+import { type AnswerAge, isOld } from './stored-answers'
+
+// Marked once the answer is old; until then it shows only on hover.
+export const TileAnswerAge = ({ age }: { age: AnswerAge }) => {
+  const relative = useRelativeTime(age.computedAt)
+  return (
+    <span
+      className={[
+        'mt-1 ml-auto shrink-0 text-xs',
+        isOld(age) ? 'text-caution' : 'hidden text-muted-foreground group-hover:inline',
+      ].join(' ')}
+    >
+      <HoverSwap primary={`Updated ${relative}`} secondary={formatDateTime(age.computedAt)} />
+    </span>
+  )
+}
+
+export const AnswerTime = ({ computedAt }: { computedAt: Date }) => {
+  const relative = useRelativeTime(computedAt)
+  return (
+    <span className="text-xs text-muted-foreground">
+      <HoverSwap primary={`Updated ${relative}`} secondary={formatDateTime(computedAt)} />
+    </span>
+  )
+}
+
+// The board's oldest answer, comparisons included: how far behind the whole board can be.
+export const BoardAnswerTime = ({ times }: { times: Atom<ReadonlyMap<string, number>> }) => {
+  const shown = useAtomValue(times)
+  const oldest = shown.size > 0 ? Math.min(...shown.values()) : undefined
+  const computedAt = useMemo(() => (oldest === undefined ? undefined : new Date(oldest)), [oldest])
+  return computedAt ? <AnswerTime computedAt={computedAt} /> : null
+}

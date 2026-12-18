@@ -11,6 +11,8 @@ import type { TimeRange } from "../../../common/v1/time_pb";
 import { file_common_v1_time } from "../../../common/v1/time_pb";
 import type { RenderedDashboard } from "../../../dashboard/dashboards/v1/dashboards_pb";
 import { file_dashboard_dashboards_v1_dashboards } from "../../../dashboard/dashboards/v1/dashboards_pb";
+import type { Duration } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_duration } from "@bufbuild/protobuf/wkt";
 import type { Granularity } from "../../../shared/insights/v1/insights_pb";
 import { file_shared_insights_v1_insights } from "../../../shared/insights/v1/insights_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -19,7 +21,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file public/dashboards/v1/dashboards.proto.
  */
 export const file_public_dashboards_v1_dashboards: GenFile = /*@__PURE__*/
-  fileDesc("CiVwdWJsaWMvZGFzaGJvYXJkcy92MS9kYXNoYm9hcmRzLnByb3RvEhRwdWJsaWMuZGFzaGJvYXJkcy52MSLcAgojU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VRdWVyeVJlcXVlc3QSGAoIc2hhcmVfaWQYASABKAlCBrpIA8gBARIoCgp0aW1lX3JhbmdlGAIgASgLMhQuY29tbW9uLnYxLlRpbWVSYW5nZRI+CgtncmFudWxhcml0eRgDIAEoDjIfLnNoYXJlZC5pbnNpZ2h0cy52MS5HcmFudWxhcml0eUIIukgFggECEAE6rgG6SKoBGqcBCjhxdWVyeV9zaGFyZWRfZGFzaGJvYXJkX3JlcXVlc3QudmFsaWRfdGltZV9yYW5nZV9vdmVycmlkZRIndGltZV9yYW5nZSBvdmVycmlkZSBtdXN0IGhhdmUgZnJvbSA8IHRvGkIhaGFzKHRoaXMudGltZV9yYW5nZSkgfHwgdGhpcy50aW1lX3JhbmdlLmZyb20gPCB0aGlzLnRpbWVfcmFuZ2UudG9YAiKDAQokU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VRdWVyeVJlc3BvbnNlEj0KCWRhc2hib2FyZBgBIAEoCzIqLmRhc2hib2FyZC5kYXNoYm9hcmRzLnYxLlJlbmRlcmVkRGFzaGJvYXJkEhoKEnJlcG9ydGluZ190aW1lem9uZRgCIAEoCVgCMpwBChdTaGFyZWREYXNoYm9hcmRzU2VydmljZRKAAQoFUXVlcnkSOS5wdWJsaWMuZGFzaGJvYXJkcy52MS5TaGFyZWREYXNoYm9hcmRzU2VydmljZVF1ZXJ5UmVxdWVzdBo6LnB1YmxpYy5kYXNoYm9hcmRzLnYxLlNoYXJlZERhc2hib2FyZHNTZXJ2aWNlUXVlcnlSZXNwb25zZSIAQmBaUGdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vcHVibGljL2Rhc2hib2FyZHMvdjE7cHVibGljZGFzaGJvYXJkc3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_common_v1_time, file_dashboard_dashboards_v1_dashboards, file_shared_insights_v1_insights]);
+  fileDesc("CiVwdWJsaWMvZGFzaGJvYXJkcy92MS9kYXNoYm9hcmRzLnByb3RvEhRwdWJsaWMuZGFzaGJvYXJkcy52MSKYAwojU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VRdWVyeVJlcXVlc3QSGAoIc2hhcmVfaWQYASABKAlCBrpIA8gBARIoCgp0aW1lX3JhbmdlGAIgASgLMhQuY29tbW9uLnYxLlRpbWVSYW5nZRI+CgtncmFudWxhcml0eRgDIAEoDjIfLnNoYXJlZC5pbnNpZ2h0cy52MS5HcmFudWxhcml0eUIIukgFggECEAESOgoHbWF4X2FnZRgEIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbkIOukgLqgEIIgQIgKMFMgA6rgG6SKoBGqcBCjhxdWVyeV9zaGFyZWRfZGFzaGJvYXJkX3JlcXVlc3QudmFsaWRfdGltZV9yYW5nZV9vdmVycmlkZRIndGltZV9yYW5nZSBvdmVycmlkZSBtdXN0IGhhdmUgZnJvbSA8IHRvGkIhaGFzKHRoaXMudGltZV9yYW5nZSkgfHwgdGhpcy50aW1lX3JhbmdlLmZyb20gPCB0aGlzLnRpbWVfcmFuZ2UudG9YAiKDAQokU2hhcmVkRGFzaGJvYXJkc1NlcnZpY2VRdWVyeVJlc3BvbnNlEj0KCWRhc2hib2FyZBgBIAEoCzIqLmRhc2hib2FyZC5kYXNoYm9hcmRzLnYxLlJlbmRlcmVkRGFzaGJvYXJkEhoKEnJlcG9ydGluZ190aW1lem9uZRgCIAEoCVgCMpwBChdTaGFyZWREYXNoYm9hcmRzU2VydmljZRKAAQoFUXVlcnkSOS5wdWJsaWMuZGFzaGJvYXJkcy52MS5TaGFyZWREYXNoYm9hcmRzU2VydmljZVF1ZXJ5UmVxdWVzdBo6LnB1YmxpYy5kYXNoYm9hcmRzLnYxLlNoYXJlZERhc2hib2FyZHNTZXJ2aWNlUXVlcnlSZXNwb25zZSIAQmBaUGdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vcHVibGljL2Rhc2hib2FyZHMvdjE7cHVibGljZGFzaGJvYXJkc3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_common_v1_time, file_dashboard_dashboards_v1_dashboards, file_google_protobuf_duration, file_shared_insights_v1_insights]);
 
 /**
  * @generated from message public.dashboards.v1.SharedDashboardsServiceQueryRequest
@@ -39,6 +41,17 @@ export type SharedDashboardsServiceQueryRequest = Message<"public.dashboards.v1.
    * @generated from field: shared.insights.v1.Granularity granularity = 3;
    */
   granularity: Granularity;
+
+  /**
+   * How old each tile's answer may be, as QueryRequest.max_age, 0 when left out, with
+   * one difference: anyone can open a public link, so an answer that isn't old yet is
+   * used even when this asks for a newer one. An answer is old after 15 minutes on a
+   * board by hour, an hour by day, and 6 hours by week or month, and once the project's
+   * day is over if its window moves on with the day.
+   *
+   * @generated from field: google.protobuf.Duration max_age = 4;
+   */
+  maxAge?: Duration | undefined;
 };
 
 /**
