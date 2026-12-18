@@ -4,7 +4,11 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  ComparePeriod,
+  DashboardTileSchema,
+  DashboardTileViewMode,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
   Granularity,
@@ -180,4 +184,71 @@ it('runs a Refresh until it lands, then takes stored answers again', async () =>
   await waitFor(() => expect(maxAges()).toEqual([DAY_MS, 0, 0]))
   rerender(tile(DAY, Granularity.DAY, QUERY, 1))
   await waitFor(() => expect(maxAges()).toEqual([DAY_MS, 0, 0, DAY_MS]))
+})
+
+describe('a KPI tile', () => {
+  const COUNT = create(QueryRequestSchema, {
+    spec: {
+      insightType: InsightType.TRENDS,
+      events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL }],
+    },
+  })
+  const counted = (value: number) =>
+    create(QueryResponseSchema, {
+      result: {
+        case: 'trends',
+        value: { series: [{ eventKind: 'page_view', points: [{ time: timestampFromDate(DAY.from), value }] }] },
+      },
+    })
+  const priorDay = (request: QueryRequest) => request.timeRange!.from!.seconds < BigInt(DAY.from.getTime() / 1000)
+  const kpi = (refreshes: number) => (
+    <DashboardInsightContent
+      tile={create(DashboardTileSchema, {
+        id: 'kpi',
+        viewMode: DashboardTileViewMode.KPI,
+        compare: ComparePeriod.PRIOR,
+      })}
+      query={COUNT}
+      defaultTimeRange={undefined}
+      timeRangeOverride={DAY}
+      granularityOverride={Granularity.DAY}
+      queryKeyPrefix="test-kpi"
+      refreshes={refreshes}
+    />
+  )
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  // The number goes with the failed Refresh, so a dash alone would say nothing about why.
+  it('says a Refresh failed and runs it again from Retry', async () => {
+    let down = true
+    query.mockReset().mockImplementation(async (request: QueryRequest) => {
+      if (!priorDay(request) && request.maxAge && durationMs(request.maxAge) === 0 && down) {
+        down = false
+        throw new ConnectError('down', Code.Unavailable)
+      }
+      return counted(priorDay(request) ? 50 : 100)
+    })
+    const { rerender } = render(kpi(0))
+    expect(await screen.findByText('100')).toBeTruthy()
+    rerender(kpi(1))
+    fireEvent.click(await screen.findByText('Retry'))
+    expect(await screen.findByText('100')).toBeTruthy()
+  })
+
+  it('runs a failed comparison again from its own Retry', async () => {
+    let down = true
+    query.mockReset().mockImplementation(async (request: QueryRequest) => {
+      if (priorDay(request) && down) {
+        down = false
+        throw new ConnectError('down', Code.Unavailable)
+      }
+      return counted(priorDay(request) ? 50 : 100)
+    })
+    render(kpi(0))
+    fireEvent.click(await screen.findByText('Retry'))
+    expect(await screen.findByText('100.0%')).toBeTruthy()
+  })
 })

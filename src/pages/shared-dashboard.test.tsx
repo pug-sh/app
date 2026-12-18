@@ -11,6 +11,7 @@ import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { RenderedTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   type SharedDashboardsServiceQueryRequest,
+  type SharedDashboardsServiceQueryResponse,
   SharedDashboardsServiceQueryResponseSchema,
 } from '@/api/genproto/public/dashboards/v1/dashboards_pb'
 import {
@@ -358,4 +359,75 @@ it("keeps a tile's old answer up, still marked, when running it again fails", as
   expect(container.textContent).not.toContain('query failed')
   const shell = screen.getByText('Meta-attributed Traffic').closest('.group') as HTMLElement
   expect(within(shell).getByText('Updated 3h ago').closest('.text-caution')).not.toBeNull()
+})
+
+// Asked again while old, each answer is made at its own age: the first 3 hours ago, the next one now.
+const serveOldThen = (next: (answered: SharedDashboardsServiceQueryResponse) => void) =>
+  query.mockImplementation(async ({ maxAge }: SharedDashboardsServiceQueryRequest) => {
+    const answered = clone(SharedDashboardsServiceQueryResponseSchema, response)
+    const rendered = answered.dashboard?.tiles[0]
+    if (rendered?.outcome.case !== 'result') return answered
+    if (maxAge && durationMs(maxAge) === 86_400_000) {
+      rendered.outcome.value.computedAt = timestampFromDate(new Date(Date.now() - 3 * 3_600_000))
+      return answered
+    }
+    rendered.outcome.value.computedAt = timestampFromDate(new Date())
+    next(answered)
+    return answered
+  })
+
+it('says a link unshared while an old answer is up is no longer available', async () => {
+  onNov14()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  serveOldThen(() => {
+    throw new ConnectError('gone', Code.NotFound)
+  })
+  await act(async () => mount())
+  expect(await screen.findByText('Dashboard not available')).toBeTruthy()
+  expect(query).toHaveBeenCalledTimes(2)
+})
+
+// The old answer is to another question, or in other days, and the tile's own error is the one to show.
+it.each([
+  [
+    'a tile edited since',
+    (answered: SharedDashboardsServiceQueryResponse) => {
+      const { tile } = answered.dashboard!.tiles[0]
+      if (tile?.content.case === 'insight') tile.content.value.spec!.events[0].event!.kind = 'signup'
+    },
+  ],
+  [
+    'a project whose zone moved since',
+    (answered: SharedDashboardsServiceQueryResponse) => {
+      answered.reportingTimezone = 'UTC'
+    },
+  ],
+])("doesn't keep an old answer for %s", async (_, edit) => {
+  onNov14()
+  serveOldThen(answered => {
+    edit(answered)
+    answered.dashboard!.tiles[0].outcome = { case: 'errorMessage', value: 'query failed' }
+  })
+  const { container } = await act(async () => mount())
+  await waitFor(() => expect(container.textContent).toContain('query failed'))
+})
+
+// Bucketed in the project's new zone, a newer answer drawn in the old one slots a zero between its days.
+it('draws a newer answer in the zone it names, which a project can change in between', async () => {
+  onNov14()
+  const utc = clone(SharedDashboardsServiceQueryResponseSchema, response)
+  utc.reportingTimezone = 'UTC'
+  query.mockImplementation(async ({ maxAge }: SharedDashboardsServiceQueryRequest) => {
+    const old = maxAge && durationMs(maxAge) === 86_400_000
+    const answered = clone(SharedDashboardsServiceQueryResponseSchema, old ? utc : response)
+    const outcome = answered.dashboard?.tiles[0]?.outcome
+    if (outcome?.case === 'result') {
+      outcome.value.computedAt = timestampFromDate(new Date(Date.now() - (old ? 3 : 0) * 3_600_000))
+    }
+    return answered
+  })
+  const { container } = await act(async () => mount())
+  await waitFor(() => expect(screen.getAllByText('Updated just now').length).toBeGreaterThan(0))
+  await waitFor(() => expect(container.textContent).toContain('Nov 12'))
+  expect(container.textContent).toContain('floor4')
 })

@@ -1,4 +1,5 @@
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { describe, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { answerAge, isOld, replaceIfOld } from './stored-answers'
@@ -36,6 +37,11 @@ describe('replaceIfOld', () => {
     const down = new Error('down')
     expect(await replaceIfOld(old, () => Promise.reject(down), { signal, show: vi.fn() })).toBe(old)
     expect(logged).toHaveBeenCalledWith(expect.any(String), down)
+  })
+
+  it('passes on a not found, which is an answer and not a failure', async () => {
+    const gone = new ConnectError('gone', Code.NotFound)
+    await expect(replaceIfOld(old, () => Promise.reject(gone), { signal, show: vi.fn() })).rejects.toBe(gone)
   })
 
   it("doesn't ask again for an answer that isn't old", async () => {

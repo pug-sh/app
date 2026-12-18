@@ -210,6 +210,7 @@ export const DashboardInsightContent = ({
     data: comparisonData,
     dataKey: comparisonDataKey,
     error: comparisonError,
+    retry: retryComparison,
   } = useDebouncedQuery<TileAnswer>(
     comparisonQueryKey,
     async (signal, show) => {
@@ -228,7 +229,7 @@ export const DashboardInsightContent = ({
   const compare = useMemo<KpiCompare | undefined>(() => {
     if (compareSetting === 'off' || !comparisonQuery) return undefined
     const compareLabel = formatCompareLabel(compareWindow, compareSetting)
-    if (comparisonError) return { error: true, label: compareLabel }
+    if (comparisonError) return { error: true, label: compareLabel, retry: retryComparison }
     // Until both windows land: a comparison alone has no delta, and its fallback row is a different height.
     // Each hook keeps its last answer when the window changes, so an answer counts only under its own key:
     // a new range's comparison can land first, beside the old range's total.
@@ -246,6 +247,7 @@ export const DashboardInsightContent = ({
   }, [
     comparisonQuery,
     comparisonError,
+    retryComparison,
     comparisonData,
     comparisonDataKey,
     comparisonQueryKey,

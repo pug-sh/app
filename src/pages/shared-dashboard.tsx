@@ -1,10 +1,11 @@
-import { create } from '@bufbuild/protobuf'
+import { create, equals } from '@bufbuild/protobuf'
 import { durationFromMs } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useAtomValue } from 'jotai'
 import { Clock } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { type TimeRangePreset, TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
+import { InsightTileContentSchema, type RenderedTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   SharedDashboardsServiceQueryRequestSchema,
   type SharedDashboardsServiceQueryResponse,
@@ -78,11 +79,20 @@ const sharedAnswer = (
 
 type SharedAnswer = ReturnType<typeof sharedAnswer>
 
-// The server fails a tile inside an answer for the whole dashboard, so a tile whose newer run failed keeps its old one.
+const sameQuestion = (a: RenderedTile, b: RenderedTile) => {
+  const [x, y] = [a, b].map(({ tile }) => (tile?.content.case === 'insight' ? tile.content.value : undefined))
+  return !!x && !!y && equals(InsightTileContentSchema, x, y)
+}
+
+// The server fails a tile inside an answer for the whole dashboard, so a tile whose newer run failed keeps its old
+// answer, unless the tile was edited or the project's zone moved in between.
 const keepAnswered = (old: SharedDashboardsServiceQueryResponse, next: SharedDashboardsServiceQueryResponse) => {
+  if (!next.dashboard || next.reportingTimezone !== old.reportingTimezone) return next
   const answered = new Map(old.dashboard?.tiles.filter(t => t.outcome.case === 'result').map(t => [t.tile?.id, t]))
-  if (!next.dashboard) return next
-  const tiles = next.dashboard.tiles.map(t => (t.outcome.case === 'errorMessage' && answered.get(t.tile?.id)) || t)
+  const tiles = next.dashboard.tiles.map(t => {
+    const kept = t.outcome.case === 'errorMessage' ? answered.get(t.tile?.id) : undefined
+    return kept && sameQuestion(kept, t) ? { ...t, outcome: kept.outcome } : t
+  })
   return { ...next, dashboard: { ...next.dashboard, tiles } }
 }
 
@@ -118,10 +128,19 @@ const SharedDashboard = () => {
         const drawn = askedGranularity || resp.dashboard.defaultGranularity
         const fitted = clampGranularity(drawn, timeRange ?? serverRange(resp.dashboard.defaultTimeRange, reportingZone))
         if (fitted !== drawn) resp = await ask(fitted, ANY_AGE_MS)
-        const drawnAt = { timeZone: reportingZone, granularity: fitted, timeRange, live }
-        return replaceIfOld(
-          sharedAnswer(resp, drawnAt),
-          async () => sharedAnswer(keepAnswered(resp, await ask(fitted, oldAfterMs(fitted))), drawnAt),
+        const drawnAt = (answered: SharedDashboardsServiceQueryResponse) => ({
+          timeZone: answered.reportingTimezone || 'UTC',
+          granularity: fitted,
+          timeRange,
+          live,
+        })
+        // Awaited, so the catch below sees a not found from the second ask.
+        return await replaceIfOld(
+          sharedAnswer(resp, drawnAt(resp)),
+          async () => {
+            const next = await ask(fitted, oldAfterMs(fitted))
+            return sharedAnswer(keepAnswered(resp, next), drawnAt(next))
+          },
           { signal, show },
         )
       } catch (err) {
