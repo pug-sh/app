@@ -716,6 +716,10 @@ describe('writing a note', () => {
     writeLink('')
     write('Live at https://x.dev/b!')
     expect(link().value).toBe('')
+    // Text without a link has the same empty one, which is no reason to follow it again.
+    write('Live')
+    write('Live at https://x.dev/c')
+    expect(link().value).toBe('')
   })
 
   it.each([
