@@ -221,6 +221,16 @@ describe('a KPI tile', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
+  // A dash is a settled answer with no value.
+  it('holds a placeholder, not a dash, from its first render until the figure lands', async () => {
+    query.mockReset().mockImplementation(() => new Promise(() => {}))
+    render(kpi(0))
+    expect(screen.getByText('Loading')).toBeTruthy()
+    expect(screen.queryByText('–')).toBeNull()
+    await waitFor(() => expect(query).toHaveBeenCalled())
+    expect(screen.getByText('Loading')).toBeTruthy()
+  })
+
   // The number goes with the failed Refresh, so a dash alone would say nothing about why.
   it('says a Refresh failed and runs it again from Retry', async () => {
     let down = true

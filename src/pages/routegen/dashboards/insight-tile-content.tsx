@@ -179,6 +179,7 @@ export const DashboardInsightContent = ({
     return replaceIfOld(await ask(ANY_AGE_MS), () => ask(oldAfterMs(request.granularity)), { signal, show })
   }
 
+  const runs = !!effectiveQuery && !!headers && queryReady(effectiveQuery)
   const projectId = headers?.['x-project-id'] ?? ''
   const queryKey = stringifyQueryKey({
     prefix: queryKeyPrefix,
@@ -192,7 +193,7 @@ export const DashboardInsightContent = ({
       if (!effectiveQuery) throw new Error('Missing tile query')
       return answer(effectiveQuery, mainRefreshes, signal, show)
     },
-    { enabled: !!effectiveQuery && !!headers && queryReady(effectiveQuery), debounceMs: 0 },
+    { enabled: runs, debounceMs: 0 },
   )
 
   const compareSetting = compareTo ?? compareToFromPeriod(tile?.compare)
@@ -270,6 +271,7 @@ export const DashboardInsightContent = ({
       granularity={drawnGranularity}
       fillRange={data?.fillRange}
       error={error}
+      pending={runs && data === undefined && error === null}
       onRetry={retry}
       compare={compare}
       comparePrior={compareTo !== undefined && compareTo !== 'off' && drawsByBucket(compareTo, drawnGranularity)}

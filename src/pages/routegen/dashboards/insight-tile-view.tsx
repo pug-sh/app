@@ -80,6 +80,7 @@ export const InsightTileView = ({
   result,
   granularity,
   error,
+  pending = false,
   onRetry,
   compare,
   comparePrior = false,
@@ -102,6 +103,8 @@ export const InsightTileView = ({
   result: QueryResponse['result']
   granularity: Granularity
   error?: string | null
+  // No answer yet to a query that has been sent.
+  pending?: boolean
   onRetry?: () => void
   // Live compare only; the public render has no comparison and passes undefined.
   compare?: KpiCompare
@@ -267,6 +270,7 @@ export const InsightTileView = ({
             metadata={kpiMetadata}
             lightMetric={lightMetrics}
             zeroWhenEmpty={result.case === 'trends' && emptyReadsAsZero(spec)}
+            pending={pending}
           />
         )}
       </div>
