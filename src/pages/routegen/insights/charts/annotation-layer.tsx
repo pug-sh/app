@@ -38,7 +38,7 @@ import {
 // Centres a chip in the rail's height, in px.
 const CHIP_TOP = (RAIL_HEIGHT - CHIP_SIZE) / 2
 // What a chart says in place of its notes when its window holds more than a read takes.
-export const OVERFLOW_TEXT = 'Over 1,000 notes: pick a shorter range'
+export const OVERFLOW_TEXT = 'Showing the earliest 1,000 notes: pick a shorter range for later ones'
 
 // React bubbles a portal's events up the component tree, so a pointer on the rail would otherwise reach the chart's own
 // handlers: moving its crosshair, or starting a drag selection. This ends it there for React, which asks before each
@@ -229,7 +229,11 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
       {createPortal(
         <>
           {annotations.overflow ? (
-            <p className="pointer-events-none absolute flex items-center text-xs text-muted-foreground" style={strip}>
+            // Over the plot's bottom left corner, where the line is least often: the strip holds the chips.
+            <p
+              className="pointer-events-none absolute -translate-y-full rounded-sm bg-background/80 px-1 text-xs text-muted-foreground"
+              style={{ left: margin.left + 4, top: margin.top + innerHeight - 4 }}
+            >
               {OVERFLOW_TEXT}
             </p>
           ) : null}

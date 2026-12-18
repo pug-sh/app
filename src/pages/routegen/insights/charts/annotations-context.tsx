@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { type Atom, atom, useAtomValue, useSetAtom, useStore } from 'jotai'
+import { type Atom, atom, useAtomValue, useSetAtom, useStore, type WritableAtom } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
 import { createContext, type ReactNode, use, useId, useMemo, useState } from 'react'
@@ -30,12 +30,12 @@ import { useNoteLink } from './use-note-link'
 export interface ChartAnnotations {
   // Whose these are, in the page's notes drawer: a provider's, in one project.
   owner: string
-  // With the ones just saved here, which the window's read has yet to hold. None while the window holds more notes than
-  // a read takes.
+  // The notes read, with the ones just saved here, which the read has yet to hold. Past what a read takes, the read
+  // ones are the earliest, by start time.
   notes: Annotation[]
   // The notes the server has yet to answer for. It gives a note its id, so nobody can open one before that.
   pending: Annotation[]
-  // Whether the window holds more notes than a read takes. Its charts then draw none and say why.
+  // Whether the window holds more notes than a read takes. Its charts then say the later ones are left out.
   overflow: boolean
   // What the charts were given to draw. The notes are read from the start of its first bucket, and one at or after its
   // end goes on none.
@@ -86,16 +86,26 @@ const writtenNote = (key: string, { start, ...written }: NoteDraft) =>
     createTime: timestampFromDate(new Date()),
   })
 
+// Drops a window's entries, if they are still shown's: a failed read may already have, and a chart joining since may
+// have made the window new ones, which it still draws.
+const retire = (w: AnnotationWindow, shown: Atom<unknown>) => {
+  if (![...shownNotesAtom.getParams()].some(p => sameAnnotationWindow(p, w)) || shownNotesAtom(w) !== shown) return
+  annotationsAtom.remove(w)
+  shownNotesAtom.remove(w)
+}
+
 // A window's notes as its charts take them, and null when they fail to load. One per window, as the read is, so the
 // charts over a window share its failure too: one toast, not one a chart.
 const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
   const read = annotationsAtom(w)
-  const shown = atom(
+  const shown: WritableAtom<Promise<WindowNotes | null>, [], void> = atom(
     async get => {
       try {
         return await get(read)
       } catch (err) {
         toastRPCError(err, "Couldn't load the chart's notes.")
+        // The charts drawing it keep the failure; a chart that joins the window later reads it again.
+        retire(w, shown)
         return null
       }
     },
@@ -103,10 +113,15 @@ const shownNotesAtom = atomFamily((w: AnnotationWindow) => {
     () => {},
   )
   // Both go with the last chart that draws them. A live window ends at the minute its page opened, so each visit would
-  // leave one behind for as long as the tab is open, and a failed read would answer the next visit too.
-  shown.onMount = () => () => {
-    annotationsAtom.remove(w)
-    shownNotesAtom.remove(w)
+  // leave one behind for as long as the tab is open. They go a task later, and stay if a chart mounts the window again
+  // meanwhile, as StrictMode does: its charts keep this atom, so the window must keep it too, or a chart joining later
+  // would read it again.
+  let leaving: ReturnType<typeof setTimeout> | undefined
+  shown.onMount = () => {
+    clearTimeout(leaving)
+    return () => {
+      leaving = setTimeout(() => retire(w, shown))
+    }
   }
   return shown
 }, sameAnnotationWindow)
@@ -168,10 +183,9 @@ export function AnnotationsProvider({
   const own = useMemo(() => saved.filter(entry => entry.projectId === projectId), [saved, projectId])
   const pending = useMemo(() => own.filter(({ key, note }) => note.id === key).map(({ note }) => note), [own])
   const notes = useMemo(() => {
-    if (overflow) return NO_NOTES
     const unread = own.map(({ note }) => note).filter(({ id }) => !readNotes.some(note => note.id === id))
     return unread.length > 0 ? [...readNotes, ...unread] : readNotes
-  }, [readNotes, overflow, own])
+  }, [readNotes, own])
 
   const store = useStore()
   const owner = `${useId()} ${projectId}`
