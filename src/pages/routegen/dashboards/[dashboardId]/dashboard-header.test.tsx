@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { Provider } from 'jotai'
+import { atom, Provider } from 'jotai'
 import { useLayoutEffect } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -31,6 +31,8 @@ const mount = (Header: typeof DashboardHeader) => {
         globalGranularity={Granularity.UNSPECIFIED}
         onTimeRangeChange={noop}
         onGranularityChange={noop}
+        answerTimes={atom<ReadonlyMap<string, number>>(new Map())}
+        onRefresh={noop}
         onEdit={noop}
         onRequestDelete={noop}
         deleting={false}

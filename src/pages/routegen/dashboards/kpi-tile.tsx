@@ -15,7 +15,7 @@ export type KpiCompare =
   | { series: TrendSeries[]; label: string; granularity: Granularity; fillRange: TimeRange | undefined }
   // The window answered and held nothing, and the label says so.
   | { empty: true; label: string }
-  | { error: true; label: string }
+  | { error: true; label: string; retry?: () => void }
   | { pending: true; label: string }
 
 type KpiTileProps = {
@@ -31,6 +31,7 @@ type KpiTileProps = {
   lightMetric?: boolean
   // Only for a settled count: a pending query, or an average of nothing, has no value, not zero.
   zeroWhenEmpty?: boolean
+  pending?: boolean
 }
 
 // KPI tiles aren't designed for multi-series queries, but if the underlying spec
@@ -62,6 +63,14 @@ export const formatDelta = (current: number, prior: number): { pct: number; labe
   const pct = ((current - prior) / Math.abs(prior)) * 100
   return { pct, label: `${Math.abs(pct).toFixed(1)}%` }
 }
+
+// A dash reads as a window with nothing in it, so a figure still on its way takes this instead.
+export const PendingFigure = () => (
+  <>
+    <span aria-hidden className="inline-block h-[0.75em] w-[2.5em] animate-pulse rounded-md bg-muted-foreground/15" />
+    <span className="sr-only">Loading</span>
+  </>
+)
 
 export const DeltaBadge = ({
   pct,
@@ -104,6 +113,7 @@ export const KpiTile = ({
   metadata,
   lightMetric,
   zeroWhenEmpty = false,
+  pending = false,
 }: KpiTileProps) => {
   const current = useMemo(
     () => (zeroWhenEmpty && currentSeries.length === 0 ? 0 : summarize(currentSeries, aggregationFor)),
@@ -145,7 +155,17 @@ export const KpiTile = ({
 
   const compareRow =
     compare && 'error' in compare ? (
-      <div className="text-xs text-muted-foreground">Compare unavailable · {compare.label}</div>
+      <div className="text-xs text-muted-foreground">
+        Compare unavailable · {compare.label}
+        {compare.retry ? (
+          <>
+            {' · '}
+            <button type="button" className="text-link underline-offset-4 hover:underline" onClick={compare.retry}>
+              Retry
+            </button>
+          </>
+        ) : null}
+      </div>
     ) : compare && 'pending' in compare ? (
       // Holds the row's space while the comparison loads, so the tile doesn't grow when it lands.
       deltaRow(<DeltaBadge pct={0} label="0.0%" />, 'invisible')
@@ -163,7 +183,7 @@ export const KpiTile = ({
         <div
           className={cn('tracking-tight tabular-nums', lightMetric ? 'text-4xl' : 'text-3xl', !hovered && numberColor)}
         >
-          {formatValue(hovered?.value ?? current)}
+          {pending ? <PendingFigure /> : formatValue(hovered?.value ?? current)}
         </div>
         {hovered?.time ? (
           <span className="truncate text-xs tabular-nums text-muted-foreground">

@@ -8,7 +8,8 @@ export const stringifyQueryKey = (value: unknown) =>
 
 export const useDebouncedQuery = <T>(
   queryKey: string,
-  queryFn: (signal: AbortSignal) => Promise<T>,
+  // show puts an answer up before queryFn settles, for one it will replace.
+  queryFn: (signal: AbortSignal, show: (data: T) => void) => Promise<T>,
   opts: { enabled?: boolean; debounceMs?: number } = {},
 ) => {
   const { enabled = true, debounceMs = 300 } = opts
@@ -35,16 +36,17 @@ export const useDebouncedQuery = <T>(
 
     let cancelled = false
     const controller = new AbortController()
+    const show = (shown: T) => {
+      if (cancelled) return
+      setData(shown)
+      setDataKey(queryKey)
+    }
     setLoading(true)
     setError(null)
     clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(async () => {
       try {
-        const resp = await queryFnRef.current(controller.signal)
-        if (!cancelled) {
-          setData(resp)
-          setDataKey(queryKey)
-        }
+        show(await queryFnRef.current(controller.signal, show))
       } catch (err) {
         if (!cancelled) {
           console.error(`Query failed [${queryKey.slice(0, 80)}]:`, err)
