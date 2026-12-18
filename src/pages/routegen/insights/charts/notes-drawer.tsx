@@ -3,6 +3,7 @@ import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ArrowLeft, Plus } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
@@ -37,7 +38,7 @@ const removal = ({ origin }: Annotation) => (origin === Origin.BURST ? 'Dismiss'
 // What a click on the rail opens, for the charts of one AnnotationsProvider: a note, a stack's notes, or a form to
 // write one. Rendered while closed too, or it would open without its transition.
 export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotations: ChartAnnotations }) {
-  const { owner, notes, range, timeZone, canWrite } = annotations
+  const { owner, notes, range, granularity, timeZone, canWrite } = annotations
   const store = useStore()
   const setOpen = useSetAtom(openNotesAtom)
   const close = useSetAtom(closeNotesAtom)
@@ -172,7 +173,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     return (
       <NoteView
         note={note}
-        range={range}
+        chart={{ ...range, granularity }}
         timeZone={timeZone}
         error={view?.error}
         back={stack.length > 1 ? { to: `${stack.length} notes`, onClick: () => show({ note: undefined }) } : undefined}
@@ -292,7 +293,7 @@ function NoteList({
 
 function NoteView({
   note,
-  range,
+  chart,
   timeZone,
   error,
   back,
@@ -303,7 +304,7 @@ function NoteView({
 }: {
   note: Annotation
   // What its chart draws, for a link to it.
-  range: { from: Date; to: Date }
+  chart: { from: Date; to: Date; granularity: Granularity | undefined }
   timeZone: string
   error?: string
   // To the stack it was opened from.
@@ -354,7 +355,7 @@ function NoteView({
             Edit
           </Button>
         ) : null}
-        <Button variant="outline" size="sm" onClick={() => copy(noteLinkHref(window.location.href, note.id, range))}>
+        <Button variant="outline" size="sm" onClick={() => copy(noteLinkHref(window.location.href, note.id, chart))}>
           {copied ? 'Copied' : 'Copy link'}
         </Button>
         {canWrite ? (

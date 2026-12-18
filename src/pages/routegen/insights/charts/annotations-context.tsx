@@ -39,6 +39,8 @@ export interface ChartAnnotations {
   // What the charts were given to draw. The notes are read from the start of its first bucket, and one at or after its
   // end goes on none.
   range: { from: Date; to: Date }
+  // The buckets they draw, which a link to one of the notes names, so the page it opens reads them from the same start.
+  granularity: Granularity | undefined
   // The project's, which its notes' times are told in.
   timeZone: string
   // Whether the person may add, change and remove notes; a viewer may only read them.
@@ -214,6 +216,7 @@ export function AnnotationsProvider({
             keyOf: note => savedAs.get(note.id) ?? note.id,
             overflow,
             range: { from: new Date(givenMs), to: new Date(toMs) },
+            granularity,
             timeZone,
             canWrite,
             open: (ids, from) => setOpenNotes({ owner, ids, mode: 'read', from }),
@@ -252,6 +255,7 @@ export function AnnotationsProvider({
       overflow,
       givenMs,
       toMs,
+      granularity,
       timeZone,
       canWrite,
       setOpenNotes,

@@ -12,6 +12,7 @@ import {
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import IdentityAvatar from '@/components/identity-avatar'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { rpc, size } from '@/test/annotations-rpc'
@@ -1045,8 +1046,9 @@ describe('a link to a note', () => {
   })
 
   // The Overview's rolling window starts inside a bucket, and its notes are read from the bucket's start. A link with
-  // that start would be over a day long, and its page would draw days instead of hours.
-  it('is copied with the page, and the range its chart was given', async () => {
+  // that start would be over a day long, and its page would draw days instead of hours. With the buckets the chart
+  // drew, the page reads the notes from the same start, though the URL named others.
+  it('is copied with the page, the range its chart was given, and the buckets it drew', async () => {
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
     window.history.replaceState(null, '', '/p/p1/overview?gr=2')
     const range = { from: new Date(Date.UTC(2026, 4, 1, 13, 30)), to: may(1, 4).to }
@@ -1059,7 +1061,7 @@ describe('a link to a note', () => {
     const { pathname, searchParams } = new URL(writeText.mock.calls[0][0])
     expect(pathname).toBe('/p/p1/overview')
     expect(Object.fromEntries(searchParams)).toEqual({
-      gr: '2',
+      gr: String(Granularity.DAY),
       tf: String(range.from.getTime()),
       tt: String(range.to.getTime()),
       note: LINKED.id,
