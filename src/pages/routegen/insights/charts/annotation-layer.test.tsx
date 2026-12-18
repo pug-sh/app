@@ -271,7 +271,9 @@ describe('where the markers go', () => {
     rpc.list.mockResolvedValueOnce(page(1, 'p2')).mockResolvedValueOnce(page(2, 'p3'))
     const { container } = await renderChart(OrgRole.MEMBER, [])
 
-    expect(await screen.findByText('Showing the earliest 1,000 notes: pick a shorter range for later ones')).toBeTruthy()
+    expect(
+      await screen.findByText('Showing the earliest 1,000 notes: pick a shorter range for later ones'),
+    ).toBeTruthy()
     expect(await marker(/^500 notes, May\s1/)).toBeTruthy()
     fireEvent.click(await marker(/^500 notes, May\s2/))
     await screen.findByText('Note 2.0')
