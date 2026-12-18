@@ -14,7 +14,7 @@ export interface AnnotationWindow {
 }
 
 // Two windows are one when they name the same project and instants.
-export const sameAnnotationWindow = (a: AnnotationWindow, b: AnnotationWindow) =>
+const sameAnnotationWindow = (a: AnnotationWindow, b: AnnotationWindow) =>
   a.projectId === b.projectId && a.fromMs === b.fromMs && a.toMs === b.toMs
 
 // Bumped by every write, so every window reads its notes again.
