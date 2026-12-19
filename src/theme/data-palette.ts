@@ -200,13 +200,11 @@ export const FALLBACK_COLORS = [
   '#84cc16',
 ]
 
-// Breakdown palette (getIndexedColor): the vendored charts' own --chart-1…5 hues (bklit's indigo, yellow,
-// fuchsia, mist, then ink), with the three saturated ones held near two-thirds of their chroma: at full
-// strength they glare against the quiet UI. Bars and lines carry their labels, so yellow on white stays
-// pale, as bklit draws it. A theme's data.categorical replaces it too.
+// Breakdown palette (getIndexedColor): the vendored charts' own --chart-1…5 (bklit's indigo, yellow,
+// purple, mist, then black or white), as bklit draws them. A theme's data.categorical replaces it.
 export const CHART_DEFAULTS: Record<Polarity, string[]> = {
-  light: ['#666ed8', '#ddb961', '#c16fce', '#67787c', '#0d0e10'],
-  dark: ['#666ed8', '#e9cc72', '#c16fce', '#67787c', '#e5e5ea'],
+  light: ['#615fff', '#fdc700', '#6a3b9e', '#67787c', '#000000'],
+  dark: ['#615fff', '#fdc700', '#6a3b9e', '#67787c', '#ffffff'],
 }
 
 // Non-well-known kinds borrow their domain family's hue by name prefix, matched against the

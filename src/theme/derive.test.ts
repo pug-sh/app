@@ -55,15 +55,15 @@ describe('high contrast', () => {
     ['light', 'background', 1, 0, null],
     ['light', 'primary', 0.45, 0.119, 50],
     ['light', 'destructive', 0.44, 0.176, 15],
-    ['light', 'link', 0.444, 0.118, 50],
+    ['light', 'link', 0.223, 0.06, 50],
     ['light', 'negative', 0.401, 0.15, 5],
     ['light', 'caution', 0.402, 0.082, 85],
     ['dark', 'background', 0.13, 0.004, 55],
     ['dark', 'primary', 0.82, 0.11, 50],
     ['dark', 'destructive', 0.78, 0.13, 15],
-    ['dark', 'link', 0.725, 0.11, 50],
+    ['dark', 'link', 0.988, 0.006, 50],
     ['dark', 'negative', 0.729, 0.1, 5],
-    ['dark', 'caution', 0.739, 0.08, 85],
+    ['dark', 'caution', 0.84, 0.08, 85],
   ] as const)('puts Clay %s on Pug High Contrast’s grounds, in its own hues: %s', (polarity, token, l, c, h) => {
     const color = tokensIn(clayFamily, polarity, HIGH)[token]
     expect(color.l).toBeCloseTo(l, 3)
@@ -143,7 +143,7 @@ describe('high contrast', () => {
   })
 
   it('treats a value equal to Pug’s as unset', () => {
-    const high = tokensIn(theme('light', { primary: '#5a60c9' }), 'light', HIGH)
+    const high = tokensIn(theme('light', { primary: '#262626' }), 'light', HIGH)
     expect(high.primary).toMatchObject({ l: 0.45, c: 0.2, h: 265 })
   })
 
@@ -232,6 +232,16 @@ describe('colourblind-safe', () => {
         const { positive, negative, caution } = tokensIn(of, polarity, access)
         expect(Math.min(worstDeltaE(caution, positive), worstDeltaE(caution, negative))).toBeGreaterThanOrEqual(0.05)
       })
+
+      // Near-black or near-white body ink leaves the end of a status colour's search no colour to hold.
+      it.each([
+        ['alone', BLIND],
+        ['with high contrast', BOTH],
+      ])('keeps good and bad off body text %s', (__, access) => {
+        const { positive, negative, foreground } = tokensIn(of, polarity, access)
+        const closest = Math.min(worstDeltaE(positive, foreground), worstDeltaE(negative, foreground))
+        expect(closest).toBeGreaterThanOrEqual(0.05)
+      })
     })
   })
 
@@ -241,13 +251,15 @@ describe('colourblind-safe', () => {
     expect(landed).toBeGreaterThan(started)
   })
 
-  it('takes Pug’s bad past body text only where warning needs the room', () => {
-    const past = (polarity: Polarity) => {
-      const { negative, foreground, background } = tokensIn(BUILTINS.pug, polarity, BLIND)
+  // Soft body ink on light paper is where warning runs out of room. Pug's near-black and near-white leave plenty.
+  it('takes bad past body text only where warning needs the room', () => {
+    const past = (of: ThemeFamily, polarity: Polarity) => {
+      const { negative, foreground, background } = tokensIn(of, polarity, BLIND)
       return Math.abs(negative.l - background.l) > Math.abs(foreground.l - background.l)
     }
-    expect(past('light')).toBe(true)
-    expect(past('dark')).toBe(false)
+    expect(past(theme('light', { foreground: '#4d4d4d' }), 'light')).toBe(true)
+    expect(past(BUILTINS.pug, 'light')).toBe(false)
+    expect(past(BUILTINS.pug, 'dark')).toBe(false)
   })
 
   it('gives grey status colours real chroma', () => {
