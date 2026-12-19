@@ -1,5 +1,6 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { CHART_MARGIN } from './common'
 import { MAX_LANES } from './note-ranges'
 
 // A note's chip face, in the drawer and in its card. All in px.
@@ -13,6 +14,11 @@ export const MARKER_Y = -8
 export const MARKER_ROW = 36
 // How far a badge's count stands out to its right.
 const COUNT_OVERHANG = 11
+// How far a badge's shadow reaches past it, from the class in the vendored markers/marker-group.tsx.
+const MARKER_SHADOW = 4
+
+// Where a marker has to end for the chart's edge, just past the plot, to keep its shadow.
+export const markerEnd = (width: number) => width + CHART_MARGIN.right - MARKER_SHADOW
 
 // The rail under the plot holds the bars of its ranges, a lane each.
 export const LANE_HEIGHT = 6
@@ -55,7 +61,7 @@ export function layoutRail(
   const placed = notes.map(({ note, at }) => ({ note, at, x: Math.min(Math.max(x(at), 0), width) }))
   placed.sort((a, b) => a.at.getTime() - b.at.getTime())
 
-  const end = width + MARKER_SIZE / 2
+  const end = markerEnd(width)
   const draw = (chip: Omit<RailChip, 'left'>): RailChip => ({
     ...chip,
     left: Math.min(chip.x - MARKER_SIZE / 2, end - chipWidth(chip.notes.length)),

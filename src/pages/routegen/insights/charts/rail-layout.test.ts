@@ -48,10 +48,10 @@ describe('layoutRail', () => {
 
   // Centred on its first note, but its count stands out to the right, where a tile would cut it off.
   it('moves a marker with a count at the end of the plot left, onto the marker before it', () => {
-    const apart = layoutRail([at(26), at(29.5), at(29.9)], x, 300)
+    const apart = layoutRail([at(25), at(29.5), at(29.9)], x, 300)
     expect(apart.map(c => [c.x, c.left, rightOf(c)])).toEqual([
-      [260, 246, 274],
-      [295, 275, 314],
+      [250, 236, 264],
+      [295, 270, 309],
     ])
 
     const merged = layoutRail([at(26.5), at(29.5), at(29.9)], x, 300)
@@ -88,7 +88,7 @@ describe('layoutRail', () => {
     chips.slice(1).forEach((c, i) => {
       expect(c.left).toBeGreaterThanOrEqual(rightOf(chips[i]))
     })
-    expect(rightOf(chips[chips.length - 1])).toBeLessThanOrEqual(314)
+    expect(rightOf(chips[chips.length - 1])).toBeLessThanOrEqual(309)
     expect(chips.reduce((n, c) => n + c.notes.length, 0)).toBe(365)
   })
 })

@@ -39,6 +39,7 @@ import {
   MARKER_ROW,
   MARKER_SIZE,
   MARKER_Y,
+  markerEnd,
   type RailChip,
   STACK_SHOWN,
 } from './rail-layout'
@@ -91,7 +92,7 @@ const CHIP_CLASS = cn(BUTTON_CLASS, 'pointer-events-none')
 // and stays once a finger lifts. Until then it is see-through, not `invisible`, which would take it from the keyboard
 // too.
 const ADD_CLASS = cn(
-  'flex items-center justify-center border-[1.5px] border-dashed border-chart-marker-border bg-chart-marker-background shadow-[0_2px_0_rgb(0_0_0/0.15)]',
+  'flex items-center justify-center border-[1.5px] border-dashed border-chart-marker-border bg-chart-marker-background shadow-[0_1px_2px_rgb(0_0_0/0.08),0_2px_6px_-2px_rgb(0_0_0/0.08)]',
   // Under the pointer it drops the delay, not the animation, which would play again once the pointer leaves.
   'animate-in text-muted-foreground delay-150 fade-in fill-mode-backwards hover:text-foreground hover:delay-0 focus-visible:delay-0 print:hidden',
   'opacity-0 focus-visible:opacity-100 data-hovered:opacity-100 data-end:opacity-100 pointer-coarse:data-last:opacity-100',
@@ -320,7 +321,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
 
   // In the row of markers, or under it where another bucket's marker has the "+"'s place.
   const placeAdd = (ms: number) => {
-    const left = xScale(new Date(ms)) - MARKER_SIZE / 2
+    const left = Math.min(xScale(new Date(ms)) - MARKER_SIZE / 2, markerEnd(innerWidth) - MARKER_SIZE)
     const covered = chips.some(
       chip => chip.left < left + MARKER_SIZE && left < chip.left + chipWidth(chip.notes.length),
     )
