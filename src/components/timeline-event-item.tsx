@@ -50,18 +50,21 @@ const TimelineEventItem = ({
 
       <div className={cn('py-2.5 pr-3 transition-colors', hasMore && 'hover:bg-muted/40')}>
         <div className="flex items-center gap-3">
-          <Badge
-            variant="secondary"
-            className="text-xs font-medium px-2 py-0.5 shrink-0"
-            style={{ backgroundColor: colors.fill, color: colors.dot }}
-          >
-            {event.kind}
-          </Badge>
-          {timeLabel && (
-            <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap shrink-0">
-              <HoverSwap primary={timeLabel.primary} secondary={timeLabel.secondary} />
-            </span>
-          )}
+          {/* On a narrow row the time wraps under a long event name rather than running past the row's edge. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <Badge
+              variant="secondary"
+              className="text-xs font-medium px-2 py-0.5 shrink-0 max-w-full"
+              style={{ backgroundColor: colors.fill, color: colors.dot }}
+            >
+              {event.kind}
+            </Badge>
+            {timeLabel && (
+              <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap shrink-0">
+                <HoverSwap primary={timeLabel.primary} secondary={timeLabel.secondary} />
+              </span>
+            )}
+          </div>
           <div className="min-w-0 flex-1">
             <InlineEventProps {...inlineResult} />
           </div>

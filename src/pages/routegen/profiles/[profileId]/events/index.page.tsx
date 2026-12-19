@@ -1,6 +1,6 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Activity, AlertCircle, Loader2, RefreshCw } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
@@ -21,7 +21,7 @@ import { useEventFilters } from '@/hooks/use-event-filters'
 import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
-import { formatRelative, useRelativeTime } from '@/hooks/use-relative-time'
+import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { botOf, deviceModelOf, platformOf, referrerDomain } from '@/lib/auto-properties'
 import { refreshTimeRange } from '@/lib/date-presets'
 import { useRouteParams } from '@/lib/route-params'
@@ -33,6 +33,8 @@ import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '
 
 // Helpers
 
+const dayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+
 const formatDateHeader = (d: Date) => {
   const now = new Date()
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -40,7 +42,7 @@ const formatDateHeader = (d: Date) => {
   const target = new Date(d.getFullYear(), d.getMonth(), d.getDate())
   if (target.getTime() === today.getTime()) return 'Today'
   if (target.getTime() === yesterday.getTime()) return 'Yesterday'
-  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+  return dayFormat.format(d)
 }
 
 // Session Lanes
@@ -125,6 +127,120 @@ export function computeSessionLanes(events: ActivityEvent[]): SessionLane[] {
   return lanes
 }
 
+type DayGroupProps = { label: string; events: ActivityEvent[]; profileId: string; now: number }
+
+// Load more regroups the whole feed into new arrays, so a day compares its events one by one and redraws only when it
+// gained some, or when `now` moves on the page's clock.
+const sameDay = (prev: DayGroupProps, next: DayGroupProps) =>
+  prev.label === next.label &&
+  prev.profileId === next.profileId &&
+  prev.now === next.now &&
+  prev.events.length === next.events.length &&
+  prev.events.every((event, i) => event === next.events[i])
+
+const DayGroup = memo(function DayGroup({ label, events, profileId, now }: DayGroupProps) {
+  const lanes = computeSessionLanes(events)
+  const maxCol = lanes.length > 0 ? Math.max(...lanes.map(l => l.column)) + 1 : 0
+  const isToday = label === 'Today'
+
+  return (
+    <div className="@container mb-4">
+      <div className="flex items-center gap-2 mb-2">
+        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{label}</span>
+        <div className="flex-1 h-px bg-border" />
+        <span className="text-xs text-muted-foreground">{events.length} events</span>
+      </div>
+      {events.map((event, i) => {
+        const activeLanes = lanes.filter(l => i >= l.firstIdx && i <= l.lastIdx)
+        const d = tsToDate(event.occurTime)
+        return (
+          <div key={event.eventId} className="flex">
+            <div className="flex-1 min-w-0">
+              <TimelineEventItem
+                event={event}
+                timeLabel={
+                  d
+                    ? isToday
+                      ? { primary: formatClock(d), secondary: formatClock(d) }
+                      : { primary: formatDateTime(d), secondary: formatRelative(d, now) }
+                    : null
+                }
+              />
+            </div>
+            {maxCol > 0 && (
+              // A label runs past its lane, so the column keeps room for the last one's where the feed is wide
+              // enough to spare it. A label longer than its room truncates.
+              <div className="relative shrink-0 box-content @xl:pr-20" style={{ width: maxCol * LANE_W }}>
+                {activeLanes.map(lane => {
+                  const isFirst = i === lane.firstIdx
+                  const isLast = i === lane.lastIdx
+                  const belongs = event.sessionId === lane.sessionId
+                  const isLabelRow = i === lane.labelIdx
+                  const x = lane.column * LANE_W
+                  return (
+                    <div key={lane.sessionId}>
+                      {belongs ? (
+                        <div
+                          className={cn(
+                            'absolute w-[3px] bg-muted-foreground/40',
+                            isFirst && isLast && 'top-1.5 bottom-1.5 rounded-full',
+                            isFirst && !isLast && 'top-1.5 bottom-0 rounded-t-full',
+                            !isFirst && isLast && 'top-0 bottom-1.5 rounded-b-full',
+                            !isFirst && !isLast && 'top-0 bottom-0',
+                          )}
+                          style={{ left: x }}
+                        />
+                      ) : (
+                        <div
+                          className="absolute border-l border-dashed border-muted-foreground/15 top-0 bottom-0"
+                          style={{ left: x + 1 }}
+                        />
+                      )}
+                      {isLabelRow && (
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 flex flex-col gap-0.5"
+                          style={{ left: x + 10, maxWidth: `calc(100% - ${x + 10}px)` }}
+                        >
+                          <ProjectLink
+                            href={`/profiles/${encodeURIComponent(profileId)}/sessions/${encodeURIComponent(lane.sessionId)}/journey`}
+                            className="text-xs font-mono text-link hover:underline underline-offset-4 whitespace-nowrap"
+                          >
+                            {lane.sessionId.slice(0, 8)}
+                          </ProjectLink>
+                          {(lane.browser || lane.os) && (
+                            <PlatformLabel
+                              browser={lane.browser}
+                              os={lane.os}
+                              device={lane.device}
+                              platform={lane.platform}
+                              bot={lane.bot}
+                              iconSize={12}
+                              className="text-xs text-faint"
+                            />
+                          )}
+                          {lane.referrer && (
+                            <span
+                              className="flex items-center gap-1.5 text-xs text-faint whitespace-nowrap"
+                              title={`Entered from ${lane.referrer}`}
+                            >
+                              <DomainFavicon domain={lane.referrer} size={12} />
+                              <span className="truncate">{lane.referrer}</span>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}, sameDay)
+
 // Main Component
 
 const UserActivity = () => {
@@ -158,6 +274,7 @@ const UserActivity = () => {
   const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
+  const now = useNow()
 
   // The window the last request was issued with. A fresh load re-resolves it; "Load more" reuses it,
   // so every page of a result set is fetched against the window its cursor was issued from.
@@ -290,108 +407,9 @@ const UserActivity = () => {
         </div>
       ) : events.length > 0 ? (
         <>
-          {groupedEvents.map(group => {
-            const lanes = computeSessionLanes(group.events)
-            const maxCol = lanes.length > 0 ? Math.max(...lanes.map(l => l.column)) + 1 : 0
-
-            return (
-              <div key={group.label} className="mb-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    {group.label}
-                  </span>
-                  <div className="flex-1 h-px bg-border" />
-                  <span className="text-xs text-muted-foreground">{group.events.length} events</span>
-                </div>
-                {group.events.map((event, i) => {
-                  const activeLanes = lanes.filter(l => i >= l.firstIdx && i <= l.lastIdx)
-                  const d = tsToDate(event.occurTime)
-                  const isToday = group.label === 'Today'
-                  return (
-                    <div key={event.eventId} className="flex">
-                      <div className="flex-1 min-w-0">
-                        <TimelineEventItem
-                          event={event}
-                          timeLabel={
-                            d
-                              ? isToday
-                                ? { primary: formatClock(d), secondary: formatClock(d) }
-                                : { primary: formatDateTime(d), secondary: formatRelative(d) }
-                              : null
-                          }
-                        />
-                      </div>
-                      {maxCol > 0 && (
-                        <div className="relative shrink-0" style={{ width: maxCol * LANE_W }}>
-                          {activeLanes.map(lane => {
-                            const isFirst = i === lane.firstIdx
-                            const isLast = i === lane.lastIdx
-                            const belongs = event.sessionId === lane.sessionId
-                            const isLabelRow = i === lane.labelIdx
-                            const x = lane.column * LANE_W
-                            return (
-                              <div key={lane.sessionId}>
-                                {belongs ? (
-                                  <div
-                                    className={cn(
-                                      'absolute w-[3px] bg-muted-foreground/40',
-                                      isFirst && isLast && 'top-1.5 bottom-1.5 rounded-full',
-                                      isFirst && !isLast && 'top-1.5 bottom-0 rounded-t-full',
-                                      !isFirst && isLast && 'top-0 bottom-1.5 rounded-b-full',
-                                      !isFirst && !isLast && 'top-0 bottom-0',
-                                    )}
-                                    style={{ left: x }}
-                                  />
-                                ) : (
-                                  <div
-                                    className="absolute border-l border-dashed border-muted-foreground/15 top-0 bottom-0"
-                                    style={{ left: x + 1 }}
-                                  />
-                                )}
-                                {isLabelRow && (
-                                  <div
-                                    className="absolute top-1/2 -translate-y-1/2 flex flex-col gap-0.5"
-                                    style={{ left: x + 10 }}
-                                  >
-                                    <ProjectLink
-                                      href={`/profiles/${encodeURIComponent(profileId!)}/sessions/${encodeURIComponent(lane.sessionId)}/journey`}
-                                      className="text-xs font-mono text-link hover:underline underline-offset-4 whitespace-nowrap"
-                                    >
-                                      {lane.sessionId.slice(0, 8)}
-                                    </ProjectLink>
-                                    {(lane.browser || lane.os) && (
-                                      <PlatformLabel
-                                        browser={lane.browser}
-                                        os={lane.os}
-                                        device={lane.device}
-                                        platform={lane.platform}
-                                        bot={lane.bot}
-                                        iconSize={12}
-                                        className="text-xs text-faint"
-                                      />
-                                    )}
-                                    {lane.referrer && (
-                                      <span
-                                        className="flex items-center gap-1.5 text-xs text-faint whitespace-nowrap"
-                                        title={`Entered from ${lane.referrer}`}
-                                      >
-                                        <DomainFavicon domain={lane.referrer} size={12} />
-                                        {lane.referrer}
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            )
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )
-          })}
+          {groupedEvents.map(group => (
+            <DayGroup key={group.label} label={group.label} events={group.events} profileId={profileId!} now={now} />
+          ))}
 
           {error && (
             <div className="mt-4 mb-2 flex items-center justify-center gap-2 text-xs text-muted-foreground">

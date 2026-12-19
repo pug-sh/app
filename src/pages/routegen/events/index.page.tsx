@@ -1,6 +1,6 @@
 import { useAtomValue, useSetAtom } from 'jotai'
 import { AlertCircle, ChevronDown, ChevronRight, List, Loader2, RefreshCw, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
@@ -30,7 +30,7 @@ import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filte
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useIncludeBots } from '@/hooks/use-include-bots'
-import { formatRelative, useRelativeTime } from '@/hooks/use-relative-time'
+import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { botOf, deviceModelOf, platformOf } from '@/lib/auto-properties'
 import { isCookielessId } from '@/lib/cookieless'
 import { CRAWLER_REQUEST_EVENT, crawlerOf, isCrawlerId, readsBotOnlyData } from '@/lib/crawlers'
@@ -87,14 +87,17 @@ const IdCell = ({
   </ProjectLink>
 )
 
-// sortedField is the sorted property when Location and Platform don't show it: the row adds a cell for it.
-export const EventRow = ({
+// sortedField is the sorted property when Location and Platform don't show it: the row adds a cell for it. Memoized, so
+// Load more's spinner doesn't redraw every row already listed; `now` redraws it on the page's clock.
+export const EventRow = memo(function EventRow({
   event,
   sortedField,
+  now,
 }: {
   event: ActivityEvent
   sortedField?: { property: string; numeric: boolean }
-}) => {
+  now?: number
+}) {
   const [expanded, setExpanded] = useState(false)
   const d = tsToDate(event.occurTime)
   const autoProps = structToEntries(event.autoProperties)
@@ -127,7 +130,7 @@ export const EventRow = ({
         onClick={() => hasMore && setExpanded(!expanded)}
       >
         <td className="py-2.5 pr-2 text-xs text-muted-foreground tabular-nums whitespace-nowrap align-middle">
-          {d && <HoverSwap primary={formatRelative(d)} secondary={formatDateTime(d)} />}
+          {d && <HoverSwap primary={formatRelative(d, now)} secondary={formatDateTime(d)} />}
         </td>
         <td className="py-2.5 pr-2 align-middle">
           <Badge
@@ -218,7 +221,7 @@ export const EventRow = ({
       )}
     </>
   )
-}
+})
 
 // Main Component
 
@@ -272,6 +275,7 @@ const EventExplorer = () => {
   const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
+  const now = useNow()
 
   // The window the last request was issued with. A fresh load re-resolves it; "Load more" reuses it,
   // so every page of a result set is fetched against the window its cursor was issued from.
@@ -415,11 +419,15 @@ const EventExplorer = () => {
     if (sortedColumn !== column) return { direction: undefined, onClick: undefined }
     return { direction: sort.direction, onClick: () => handleSort(flipEventSort(sort)) }
   }
-  // Any other sorted field gets a column of its own after Platform, while the sort lasts.
-  const sortedField =
-    sortedColumn === 'added' && sort.key.kind === 'property'
-      ? { property: sort.key.property, numeric: sortKind === 'number' }
-      : undefined
+  // Any other sorted field gets a column of its own after Platform, while the sort lasts. Held across renders: a new
+  // object each time would redraw every memoized row.
+  const sortedField = useMemo(
+    () =>
+      sortedColumn === 'added' && sort.key.kind === 'property'
+        ? { property: sort.key.property, numeric: sortKind === 'number' }
+        : undefined,
+    [sortedColumn, sort.key, sortKind],
+  )
 
   if (!project) return <NoProject title="Events" icon={List} />
 
@@ -563,7 +571,7 @@ const EventExplorer = () => {
               </thead>
               <tbody>
                 {visible.map(event => (
-                  <EventRow key={event.eventId} event={event} sortedField={sortedField} />
+                  <EventRow key={event.eventId} event={event} sortedField={sortedField} now={now} />
                 ))}
               </tbody>
             </table>

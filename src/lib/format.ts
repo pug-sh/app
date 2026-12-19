@@ -4,11 +4,13 @@ export const isMobileOS = (os: string | undefined) => {
   return lower.includes('android') || lower.includes('ios')
 }
 
+const plainNumber = new Intl.NumberFormat()
+
 export const compactNumber = (n: number | bigint) => {
   const v = Number(n)
   if (v >= 1_000_000) return (v / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M'
   if (v >= 1_000) return (v / 1_000).toFixed(1).replace(/\.0$/, '') + 'K'
-  return v.toLocaleString()
+  return plainNumber.format(v)
 }
 
 // Money in its currency's own sign (`$49.99`, `€74.00`), read in en-US as the dashboard's other figures are. A

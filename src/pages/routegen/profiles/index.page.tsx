@@ -1,7 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useAtomValue } from 'jotai'
 import { ContactRound, Loader2, RefreshCw } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -12,7 +12,7 @@ import { LocationLabel } from '@/components/country-flag'
 import { DetailTooltip, tooltipPanelContent } from '@/components/detail-tooltip'
 import { FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
-import type { FilterBuilderSort } from '@/components/event-filters/sort-options'
+import type { FilterBuilderSort, SortValueKind } from '@/components/event-filters/sort-options'
 import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import Page from '@/components/layout/page'
@@ -26,7 +26,7 @@ import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useIncludeBots } from '@/hooks/use-include-bots'
-import { formatRelative, useRelativeTime } from '@/hooks/use-relative-time'
+import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { compactNumber } from '@/lib/format'
 import { toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
@@ -66,11 +66,15 @@ const formatLocation = (profile: Profile) => {
   return { secondary, city, country, region: region || undefined }
 }
 
-const formatSeen = (value: Profile['activity'] extends infer T ? T : never, key: 'firstSeen' | 'lastSeen') => {
+const formatSeen = (
+  value: Profile['activity'] extends infer T ? T : never,
+  key: 'firstSeen' | 'lastSeen',
+  now: number,
+) => {
   const date = tsToDate(value?.[key])
   if (!date) return '–'
 
-  return <HoverSwap primary={formatRelative(date)} secondary={formatDateTime(date)} />
+  return <HoverSwap primary={formatRelative(date, now)} secondary={formatDateTime(date)} />
 }
 
 // grid-cols-1 is minmax(0, 1fr): no min-content width, so truncated text can't widen the table past the clipping
@@ -80,6 +84,106 @@ const ShrinkableCell = ({ children }: { children: ReactNode }) => (
     <div>{children}</div>
   </div>
 )
+
+// Memoized, so Load more's spinner doesn't redraw every row already listed; `now` redraws it on the page's clock.
+const ProfileRow = memo(function ProfileRow({
+  profile,
+  sortedTrait,
+  sortKind,
+  now,
+}: {
+  profile: Profile
+  sortedTrait: string | undefined
+  sortKind: SortValueKind
+  now: number
+}) {
+  const profileId = normalizeProfileId(profile.id)
+  const activity = profile.activity
+  const location = formatLocation(profile)
+  const identity = resolveIdentity(profile)
+  const traitText = sortedTrait === undefined ? undefined : traitValueText(profile.properties, sortedTrait)
+
+  return (
+    <tr className="border-b border-border/50 transition-colors hover:bg-muted/40">
+      <td className="py-3 pr-3 text-sm">
+        <ShrinkableCell>
+          <DetailTooltip
+            detail={<PropertiesTooltip profileId={profileId} properties={profile.properties} />}
+            contentClassName={tooltipPanelContent}
+            className="items-center gap-3"
+          >
+            <div className="relative shrink-0">
+              <ProfileAvatar identity={identity} bot={activity?.bot} className="size-7 rounded-md" />
+              <span className="absolute -right-0.5 -bottom-0.5">
+                <StatusDot lastSeen={tsToDate(activity?.lastSeen)} className="size-2" />
+              </span>
+            </div>
+            <div className="min-w-0">
+              <ProjectLink
+                href={`/profiles/${encodeURIComponent(profileId)}`}
+                className={cn(
+                  'block truncate font-medium text-foreground hover:text-link',
+                  identity.isFallback && 'font-mono',
+                )}
+              >
+                {identity.name}
+              </ProjectLink>
+              <div className="truncate text-xs text-muted-foreground">
+                {identity.email ? identity.email : <span className="font-mono">{profileId}</span>}
+              </div>
+            </div>
+          </DetailTooltip>
+        </ShrinkableCell>
+      </td>
+      <td className="py-3 pr-3 text-sm text-muted-foreground">
+        <ShrinkableCell>
+          {location.city || location.country ? (
+            <LocationLabel city={location.city} region={location.region} country={location.country} flagSize={20} />
+          ) : (
+            '–'
+          )}
+          {location.secondary && <div className="truncate text-xs text-muted-foreground">{location.secondary}</div>}
+        </ShrinkableCell>
+      </td>
+      <td className="py-3 pr-3 text-sm text-muted-foreground">
+        <ShrinkableCell>
+          <PlatformStackLabel
+            browser={activity?.browser}
+            browserVersion={activity?.browserVersion}
+            os={activity?.os}
+            osVersion={activity?.osVersion}
+            device={activity?.device}
+            bot={activity?.bot}
+            iconSize={16}
+          />
+        </ShrinkableCell>
+      </td>
+      <td className="py-3 pl-4 text-right text-sm tabular-nums">{compactNumber(activity?.pageviews ?? 0)}</td>
+      <td className="py-3 pl-4 text-right text-sm tabular-nums">{compactNumber(activity?.totalEvents ?? 0)}</td>
+      <td className="py-3 pl-4 text-right text-sm tabular-nums">{compactNumber(activity?.sessions ?? 0)}</td>
+      <td className="py-3 pl-6 pr-3 text-sm text-muted-foreground whitespace-nowrap">
+        {formatSeen(activity, 'lastSeen', now)}
+      </td>
+      <td className="py-3 pl-4 text-sm text-muted-foreground whitespace-nowrap">
+        {formatSeen(activity, 'firstSeen', now)}
+      </td>
+      {sortedTrait !== undefined && (
+        <td
+          className={cn(
+            'py-3 pl-4 text-sm',
+            sortKind === 'number' ? 'text-right tabular-nums' : 'text-muted-foreground',
+          )}
+        >
+          <ShrinkableCell>
+            <span title={traitText} className="block truncate">
+              {traitText ?? '–'}
+            </span>
+          </ShrinkableCell>
+        </td>
+      )}
+    </tr>
+  )
+})
 
 const Profiles = () => {
   const project = useAtomValue(activeProjectAtom)
@@ -102,6 +206,7 @@ const Profiles = () => {
   const [schemaReloadKey, setSchemaReloadKey] = useState(0)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
+  const now = useNow()
   const latestProfilesRequestRef = useRef(0)
   const [includeBots, setIncludeBots] = useIncludeBots()
   // Most recently active first unless the URL carries a sort.
@@ -403,108 +508,15 @@ const Profiles = () => {
                 </tr>
               </thead>
               <tbody>
-                {profiles.map(profile => {
-                  const profileId = normalizeProfileId(profile.id)
-                  const activity = profile.activity
-                  const location = formatLocation(profile)
-                  const identity = resolveIdentity(profile)
-                  const traitText =
-                    sortedTrait === undefined ? undefined : traitValueText(profile.properties, sortedTrait)
-
-                  return (
-                    <tr key={profile.id} className="border-b border-border/50 transition-colors hover:bg-muted/40">
-                      <td className="py-3 pr-3 text-sm">
-                        <ShrinkableCell>
-                          <DetailTooltip
-                            detail={<PropertiesTooltip profileId={profileId} properties={profile.properties} />}
-                            contentClassName={tooltipPanelContent}
-                            className="items-center gap-3"
-                          >
-                            <div className="relative shrink-0">
-                              <ProfileAvatar identity={identity} bot={activity?.bot} className="size-7 rounded-md" />
-                              <span className="absolute -right-0.5 -bottom-0.5">
-                                <StatusDot lastSeen={tsToDate(activity?.lastSeen)} className="size-2" />
-                              </span>
-                            </div>
-                            <div className="min-w-0">
-                              <ProjectLink
-                                href={`/profiles/${encodeURIComponent(profileId)}`}
-                                className={cn(
-                                  'block truncate font-medium text-foreground hover:text-link',
-                                  identity.isFallback && 'font-mono',
-                                )}
-                              >
-                                {identity.name}
-                              </ProjectLink>
-                              <div className="truncate text-xs text-muted-foreground">
-                                {identity.email ? identity.email : <span className="font-mono">{profileId}</span>}
-                              </div>
-                            </div>
-                          </DetailTooltip>
-                        </ShrinkableCell>
-                      </td>
-                      <td className="py-3 pr-3 text-sm text-muted-foreground">
-                        <ShrinkableCell>
-                          {location.city || location.country ? (
-                            <LocationLabel
-                              city={location.city}
-                              region={location.region}
-                              country={location.country}
-                              flagSize={20}
-                            />
-                          ) : (
-                            '–'
-                          )}
-                          {location.secondary && (
-                            <div className="truncate text-xs text-muted-foreground">{location.secondary}</div>
-                          )}
-                        </ShrinkableCell>
-                      </td>
-                      <td className="py-3 pr-3 text-sm text-muted-foreground">
-                        <ShrinkableCell>
-                          <PlatformStackLabel
-                            browser={activity?.browser}
-                            browserVersion={activity?.browserVersion}
-                            os={activity?.os}
-                            osVersion={activity?.osVersion}
-                            device={activity?.device}
-                            bot={activity?.bot}
-                            iconSize={16}
-                          />
-                        </ShrinkableCell>
-                      </td>
-                      <td className="py-3 pl-4 text-right text-sm tabular-nums">
-                        {compactNumber(activity?.pageviews ?? 0)}
-                      </td>
-                      <td className="py-3 pl-4 text-right text-sm tabular-nums">
-                        {compactNumber(activity?.totalEvents ?? 0)}
-                      </td>
-                      <td className="py-3 pl-4 text-right text-sm tabular-nums">
-                        {compactNumber(activity?.sessions ?? 0)}
-                      </td>
-                      <td className="py-3 pl-6 pr-3 text-sm text-muted-foreground whitespace-nowrap">
-                        {formatSeen(activity, 'lastSeen')}
-                      </td>
-                      <td className="py-3 pl-4 text-sm text-muted-foreground whitespace-nowrap">
-                        {formatSeen(activity, 'firstSeen')}
-                      </td>
-                      {sortedTrait !== undefined && (
-                        <td
-                          className={cn(
-                            'py-3 pl-4 text-sm',
-                            sortKind === 'number' ? 'text-right tabular-nums' : 'text-muted-foreground',
-                          )}
-                        >
-                          <ShrinkableCell>
-                            <span title={traitText} className="block truncate">
-                              {traitText ?? '–'}
-                            </span>
-                          </ShrinkableCell>
-                        </td>
-                      )}
-                    </tr>
-                  )
-                })}
+                {profiles.map(profile => (
+                  <ProfileRow
+                    key={profile.id}
+                    profile={profile}
+                    sortedTrait={sortedTrait}
+                    sortKind={sortKind}
+                    now={now}
+                  />
+                ))}
               </tbody>
             </table>
           </div>
