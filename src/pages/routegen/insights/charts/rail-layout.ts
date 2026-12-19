@@ -2,27 +2,32 @@ import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { MAX_LANES } from './note-ranges'
 
-// The rail: a row of chips under a time-series chart's plot, one for each place that holds notes, and under them lanes
-// for the bars of its ranges. All in px.
+// A note's chip face, in the drawer and in its card. All in px.
 export const CHIP_SIZE = 24
 export const CHIP_ICON = 16
+
+// The markers over a time-series chart's plot are bklit's: a badge this wide, centred this far above the plot, whose
+// count reaches 33 px above it. The row they take is what bklit asks of the chart's top margin.
+export const MARKER_SIZE = 28
+export const MARKER_Y = -8
+export const MARKER_ROW = 36
+// How far a badge's count stands out to its right.
+const COUNT_OVERHANG = 11
+
+// The rail under the plot holds the bars of its ranges, a lane each.
 export const LANE_HEIGHT = 6
+export const LANE_TOP = 4
 
 // The pill over the plot, for the notes that cover all of the window.
 export const PILL_HEIGHT = 24
 
-export const railHeight = (lanes: number) => 28 + LANE_HEIGHT * (Math.min(Math.max(lanes, 1), MAX_LANES + 1) - 1)
+export const railHeight = (lanes: number) => LANE_TOP + LANE_HEIGHT * Math.min(Math.max(lanes, 1), MAX_LANES + 1)
 
-// Chips that would overlap draw as one stack, which shows this many of its notes, each this far from the one above
-// it, and counts the rest.
+// A marker fans out this many of its notes, and its card lists them and counts the rest.
 export const STACK_SHOWN = 3
-export const STACK_OFFSET = 8
 
-// How wide a chip holding so many notes draws. A digit takes up to 8 px at text-xs.
-export const chipWidth = (notes: number) => {
-  const faces = CHIP_SIZE + (Math.min(notes, STACK_SHOWN) - 1) * STACK_OFFSET
-  return notes > STACK_SHOWN ? faces + 4 + 8 * `+${notes - STACK_SHOWN}`.length : faces
-}
+// How wide a marker holding so many notes draws, with its count.
+export const chipWidth = (notes: number) => MARKER_SIZE + (notes > 1 ? COUNT_OVERHANG : 0)
 
 // x is where its first note is in the plot and left is where it draws from. first and last are where its first and last
 // notes are at, and notes[0] is the top of its stack.
@@ -38,9 +43,9 @@ export const stackOrder = (muted: ReadonlySet<string>) => (a: Annotation, b: Ann
 
 const ms = (time: Annotation['startTime']) => (time ? timestampMs(time) : 0)
 
-// Places each note, where it is at, on a plot width px wide. A chip is centred on its first note's time, or ends where
-// one at the plot's end would when it is too wide for that. One that would cover the chip before it joins it, so no two
-// overlap.
+// Places each note, where it is at, on a plot width px wide. A marker is centred on its first note's time, or ends where
+// one at the plot's end would when its count makes it too wide for that. One that would cover the marker before it
+// joins it, so no two overlap.
 export function layoutRail(
   notes: { note: Annotation; at: Date }[],
   x: (time: Date) => number,
@@ -50,10 +55,10 @@ export function layoutRail(
   const placed = notes.map(({ note, at }) => ({ note, at, x: Math.min(Math.max(x(at), 0), width) }))
   placed.sort((a, b) => a.at.getTime() - b.at.getTime())
 
-  const end = width + CHIP_SIZE / 2
+  const end = width + MARKER_SIZE / 2
   const draw = (chip: Omit<RailChip, 'left'>): RailChip => ({
     ...chip,
-    left: Math.min(chip.x - CHIP_SIZE / 2, end - chipWidth(chip.notes.length)),
+    left: Math.min(chip.x - MARKER_SIZE / 2, end - chipWidth(chip.notes.length)),
   })
   const chips: RailChip[] = []
   for (const { note, at, x } of placed) {

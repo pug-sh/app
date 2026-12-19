@@ -329,7 +329,7 @@
   }
 
   /* A note's number in the list under the charts (NotesPrint): first in the pill of those that cover the window, and
-     over the top edge of a chip, clear of its emoji. */
+     over the top edge of a marker, clear of its emoji. */
   [data-note-number]::before {
     content: attr(data-note-number);
     margin-right: 4px;
@@ -351,8 +351,14 @@
     translate: -50%;
   }
 
-  /* A dashboard tile cuts its chart off right beside a chip at the end, so a number wider than one goes to its left. */
+  /* A dashboard tile cuts its chart off right beside a marker at the end, so a number wider than one goes to its
+     left. */
   [data-note-chip]:not(:has(~ [data-note-chip]))::before {
-    translate: min(-50%, 12px - 100%);
+    translate: min(-50%, 14px - 100%);
+  }
+
+  /* Its number says which notes a marker holds, in place of its count. */
+  [data-note-marker] g:has(> text) {
+    display: none;
   }
 }

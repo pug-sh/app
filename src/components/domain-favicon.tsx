@@ -1,5 +1,5 @@
 import { Globe } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { cn } from '@/lib/utils'
 
 const ICON_CLASS = 'shrink-0 rounded-[3px]'
@@ -12,6 +12,52 @@ export const faviconUrl = (domain: string) => {
   const service = faviconService()
   return service && `${service}/${encodeURIComponent(domain)}`
 }
+
+// Whether the service has an icon for each site asked about, or the question while it is out. It answers one it found
+// none for with a blank SVG, where the icons it finds come as PNG or ICO.
+const answers = new Map<string, boolean | Promise<void>>()
+const ask = (src: string) => {
+  const asked = fetch(src).then(
+    response => {
+      answers.set(src, response.ok && response.headers.get('content-type') !== 'image/svg+xml')
+    },
+    () => {
+      answers.set(src, false)
+    },
+  )
+  answers.set(src, asked)
+  return asked
+}
+
+// A site's icon, once the service has said that it has one: null before then, and for a site it has none for.
+export const useFavicon = (domain: string | undefined) => {
+  const src = domain ? faviconUrl(domain) : null
+  const [, answered] = useReducer((count: number) => count + 1, 0)
+  useEffect(() => {
+    if (!src) return
+    const known = answers.get(src)
+    if (typeof known === 'boolean') return
+    let live = true
+    void (known ?? ask(src)).then(() => {
+      if (live) answered()
+    })
+    return () => {
+      live = false
+    }
+  }, [src])
+  return src && answers.get(src) === true ? src : null
+}
+
+// A site's icon, unmuted, for something it stands for on its own.
+export const FaviconImg = ({ src, size, className }: { src: string; size: number; className?: string }) => (
+  <img
+    src={src}
+    alt=""
+    draggable={false}
+    className={cn('inline-block shrink-0 rounded-[3px] object-contain', className)}
+    style={{ width: size, height: size }}
+  />
+)
 
 // What stands for a site's icon when there is none to show.
 export const NoFavicon = ({ size = 16 }: { size?: number }) => (

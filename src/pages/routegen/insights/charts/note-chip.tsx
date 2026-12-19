@@ -1,18 +1,16 @@
 import { useAtomValue } from 'jotai'
 import { Check } from 'lucide-react'
-import type { CSSProperties } from 'react'
 import { type Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
-import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { FaviconImg, useFavicon } from '@/components/domain-favicon'
 import { TwemojiImg } from '@/components/twemoji-img'
 import { Badge } from '@/components/ui/badge'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { fadedColor } from '@/lib/event-colors'
 import { categoryColor, categoryLabel, noteEmoji } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
+import { iconSite } from './note-text'
 import { CHIP_ICON, CHIP_SIZE } from './rail-layout'
-
-export const CHIP_FACE_CLASS =
-  'flex shrink-0 items-center justify-center rounded-full border bg-background dark:border-foreground/15'
 
 // A category's color, drawn again when the theme changes: it is no CSS variable, and the rail's chips are memoized.
 export const useCategoryColor = (category: Category, muted = false) => {
@@ -21,25 +19,25 @@ export const useCategoryColor = (category: Category, muted = false) => {
   return muted ? fadedColor(color) : color
 }
 
-// A note's mark wherever it shows: its emoji, in a ring of its category's color, dashed for one pug wrote. Muted, both
-// are fainter, and not the whole of it, which would let through what it covers.
-export function NoteChip({
-  note,
-  muted,
-  style,
-}: {
-  note: Pick<Annotation, 'emoji' | 'category' | 'origin'>
-  muted?: boolean
-  style?: CSSProperties
-}) {
-  const borderColor = useCategoryColor(note.category, muted)
+type Marked = Pick<Annotation, 'emoji' | 'category' | 'origin'> & { uri?: string }
+
+// A note's icon wherever it shows: the emoji someone picked, or else the icon of the site it links to, or else its
+// category's emoji.
+export function NoteIcon({ note, size, className }: { note: Marked; size: number; className?: string }) {
+  const favicon = useFavicon(note.emoji ? undefined : iconSite(note.uri ?? ''))
+  if (favicon) return <FaviconImg src={favicon} size={size} className={className} />
+  return <TwemojiImg emoji={noteEmoji(note)} size={size} className={className} />
+}
+
+// A note's mark wherever it shows: its icon, fainter when muted.
+export function NoteChip({ note, muted }: { note: Marked; muted?: boolean }) {
   return (
     <span
       data-chip-face
-      className={cn(CHIP_FACE_CLASS, note.origin === Origin.BURST && 'border-dashed')}
-      style={{ width: CHIP_SIZE, height: CHIP_SIZE, borderColor, ...style }}
+      className="flex shrink-0 items-center justify-center"
+      style={{ width: CHIP_SIZE, height: CHIP_SIZE }}
     >
-      <TwemojiImg emoji={noteEmoji(note)} size={CHIP_ICON} className={muted ? 'opacity-60' : undefined} />
+      <NoteIcon note={note} size={CHIP_ICON} className={muted ? 'opacity-60' : undefined} />
     </span>
   )
 }
@@ -81,7 +79,7 @@ export function CategoryDot({ category }: { category: Category }) {
   return <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor }} />
 }
 
-// What a chip's color stands for, by name. Nothing for a note without a category.
+// A note's category, by name and color. Nothing for a note without one.
 export function CategoryBadge({ category }: { category: Category }) {
   const label = categoryLabel(category)
   return label ? (

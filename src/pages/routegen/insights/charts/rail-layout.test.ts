@@ -18,7 +18,7 @@ const at = (h: number, origin = Origin.PERSON, id = `n${h}`) => ({
 const rightOf = ({ left, notes }: RailChip) => left + chipWidth(notes.length)
 
 describe('layoutRail', () => {
-  it('merges chips under 24 px apart, drawn at the first', () => {
+  it('merges markers under 28 px apart, drawn at the first', () => {
     const chips = layoutRail([at(0), at(2), at(4)], x, 800)
     expect(chips.map(c => [c.x, c.notes.length])).toEqual([
       [0, 2],
@@ -26,21 +26,19 @@ describe('layoutRail', () => {
     ])
   })
 
-  // 24 px apart is a chip's width, so two chips there touch and neither hides the other.
-  it('keeps chips 24 px apart on their own', () => {
-    expect(layoutRail([at(0), at(2.4)], x, 800).map(c => c.x)).toEqual([0, 24])
+  // 28 px apart is a marker's width, so two markers there touch and neither hides the other.
+  it('keeps markers 28 px apart on their own', () => {
+    expect(layoutRail([at(0), at(2.8)], x, 800).map(c => c.x)).toEqual([0, 28])
   })
 
-  // Up to three faces 8 px apart, then a count.
+  // A marker, and the count that stands out to its right once it holds more than one note.
   it.each([
-    [1, 24],
-    [2, 32],
-    [3, 40],
-    [5, 60],
-    [1000, 76],
+    [1, 28],
+    [2, 39],
+    [1000, 39],
   ])('draws %i notes %i px wide', (notes, width) => expect(chipWidth(notes)).toBe(width))
 
-  it('merges a chip that a stack would cover', () => {
+  it('merges a marker that one with a count would cover', () => {
     const chips = layoutRail([at(0), at(1), at(3), at(7)], x, 800)
     expect(chips.map(c => [c.x, c.notes.length])).toEqual([
       [0, 3],
@@ -48,17 +46,16 @@ describe('layoutRail', () => {
     ])
   })
 
-  // Centred on its note, but a stack grows to the right, where a tile would cut its count off.
-  it('moves a stack at the end of the plot left, onto the chip before it', () => {
-    const apart = layoutRail([at(26.5), at(29.5), at(29.9)], x, 300)
+  // Centred on its first note, but its count stands out to the right, where a tile would cut it off.
+  it('moves a marker with a count at the end of the plot left, onto the marker before it', () => {
+    const apart = layoutRail([at(26), at(29.5), at(29.9)], x, 300)
     expect(apart.map(c => [c.x, c.left, rightOf(c)])).toEqual([
-      [265, 253, 277],
-      [295, 280, 312],
+      [260, 246, 274],
+      [295, 275, 314],
     ])
 
-    const crowded = [at(25), at(27.5), at(29), at(29.5), at(29.8), at(29.9)]
-    const merged = layoutRail(crowded, x, 300)
-    expect(merged.map(c => [c.x, c.left, c.notes.length])).toEqual([[250, 238, 6]])
+    const merged = layoutRail([at(26.5), at(29.5), at(29.9)], x, 300)
+    expect(merged.map(c => [c.x, c.left, c.notes.length])).toEqual([[265, 251, 3]])
   })
 
   // As all the notes on one bar do.
@@ -91,19 +88,19 @@ describe('layoutRail', () => {
     chips.slice(1).forEach((c, i) => {
       expect(c.left).toBeGreaterThanOrEqual(rightOf(chips[i]))
     })
-    expect(rightOf(chips[chips.length - 1])).toBeLessThanOrEqual(312)
+    expect(rightOf(chips[chips.length - 1])).toBeLessThanOrEqual(314)
     expect(chips.reduce((n, c) => n + c.notes.length, 0)).toBe(365)
   })
 })
 
-// 28 px for the chips and one lane of ranges, and 6 for each lane more.
+// 4 px over the lanes, and 6 for each, up to the four drawn.
 describe('railHeight', () => {
   it.each([
-    [0, 28],
-    [1, 28],
-    [2, 34],
-    [4, 46],
-    [9, 46],
+    [0, 10],
+    [1, 10],
+    [2, 16],
+    [4, 28],
+    [9, 28],
   ])('holds %i lanes in %i px', (lanes, height) => expect(railHeight(lanes)).toBe(height))
 })
 

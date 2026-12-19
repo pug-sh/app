@@ -7,8 +7,8 @@ import { LINK } from './annotation-note'
 import { NoteChip } from './note-chip'
 import { formatNoteWhen, noteAuthor, noteTitle, publicSite, siteOf } from './note-text'
 
-// A note in a list: its mark, title, time and author, and in words what its mark's color stands for. In spans, since a
-// list's button can hold nothing bigger.
+// A note in a list: its mark, title, time, author and category. In spans, since a list's button can hold nothing
+// bigger.
 export function NoteSummary({
   note,
   timeZone,

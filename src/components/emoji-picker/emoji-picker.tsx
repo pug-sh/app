@@ -8,9 +8,10 @@ import {
 } from 'frimousse'
 import { useAtom, useAtomValue } from 'jotai'
 import { SearchIcon } from 'lucide-react'
-import { createContext, type KeyboardEvent, use, useEffect, useRef, useState } from 'react'
+import { createContext, type KeyboardEvent, type ReactNode, use, useEffect, useRef, useState } from 'react'
 import type { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { customerIdAtom } from '@/auth/jwt.atoms'
+import { FaviconImg } from '@/components/domain-favicon'
 import { TwemojiImg } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
@@ -21,9 +22,11 @@ import { cn } from '@/lib/utils'
 import { resolvePugEmojiData, searchEmoji, toWords } from './emoji-data'
 
 export interface EmojiPickerProps {
-  // The note's emoji now.
+  // The note's emoji now, or '' while it draws its icon.
   value: string
   category: Category
+  // The icon of the site the note links to, which it draws without an emoji of its own. Picked, it is ''.
+  icon?: string
   onSelect: (emoji: string) => void
 }
 
@@ -31,6 +34,8 @@ const SIZE = 20
 const HEADING_CLASS = 'bg-popover py-1.5 text-xs font-medium text-muted-foreground'
 // An eighth of the width, so eight fit beside a scrollbar of any width.
 const COLUMNS = 8
+const SHORTLIST_CELL_CLASS =
+  'hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset'
 const CELL_CLASS =
   'flex h-8 shrink-0 basis-1/8 cursor-pointer items-center justify-center rounded-md outline-none aria-current:bg-primary/10 aria-current:ring-1 aria-current:ring-primary aria-current:ring-inset'
 
@@ -81,7 +86,7 @@ const keepFromDrawer = (e: KeyboardEvent) => {
 }
 
 // Every emoji Twemoji draws. Loaded by EmojiButton once it is opened.
-export default function EmojiPicker({ value, category, onSelect }: EmojiPickerProps) {
+export default function EmojiPicker({ value, category, icon, onSelect }: EmojiPickerProps) {
   const [{ skinTone, recent }, setPrefs] = useAtom(emojiPrefsAtom(useAtomValue(customerIdAtom) ?? ''))
   const [query, setQuery] = useState('')
   const search = useRef<HTMLInputElement>(null)
@@ -128,7 +133,19 @@ export default function EmojiPicker({ value, category, onSelect }: EmojiPickerPr
         {toWords(query) === '' && (
           <>
             <Shortlist label="Recent" emoji={recent} onPick={pick} />
-            <Shortlist label="Suggested" emoji={suggestedEmoji(category)} onPick={pick} />
+            <Shortlist label="Suggested" emoji={suggestedEmoji(category)} onPick={pick}>
+              {icon ? (
+                <button
+                  type="button"
+                  aria-label="The link's icon"
+                  aria-current={value === '' || undefined}
+                  className={cn(CELL_CLASS, SHORTLIST_CELL_CLASS)}
+                  onClick={() => onSelect('')}
+                >
+                  <FaviconImg src={icon} size={SIZE} />
+                </button>
+              ) : null}
+            </Shortlist>
           </>
         )}
         <Frimousse.Viewport className="min-h-0 flex-1 outline-none">
@@ -142,14 +159,17 @@ export default function EmojiPicker({ value, category, onSelect }: EmojiPickerPr
   )
 }
 
+// Its children come first.
 function Shortlist({
   label,
   emoji,
   onPick,
+  children,
 }: {
   label: string
   emoji: readonly string[]
   onPick: (emoji: string) => void
+  children?: ReactNode
 }) {
   const picked = use(PickedStem)
   if (emoji.length === 0) return null
@@ -160,15 +180,13 @@ function Shortlist({
         {label}
       </p>
       <div className="flex flex-wrap">
+        {children}
         {emoji.map(each => (
           <button
             key={each}
             type="button"
             aria-current={twemojiStem(each) === picked || undefined}
-            className={cn(
-              CELL_CLASS,
-              'hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset',
-            )}
+            className={cn(CELL_CLASS, SHORTLIST_CELL_CLASS)}
             onClick={() => onPick(each)}
           >
             <TwemojiImg emoji={each} size={SIZE} />

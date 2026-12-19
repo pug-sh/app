@@ -57,7 +57,7 @@ describe('NoteHoverCard', () => {
     expect(card.textContent).toMatch(/UTC . pug$/)
   })
 
-  it("says in words what its ring's color stands for, when it has a category", async () => {
+  it('names its category, when it has one', async () => {
     const card = await openCard([
       note('Launch', 1, { category: Category.RELEASE }),
       note('Sale', 2),

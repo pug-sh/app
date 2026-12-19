@@ -25,8 +25,9 @@ import type { ChartPoint } from './types'
 // build patch) the top just above the peak, so the overshoot crosses both. Monotone can't overshoot.
 export const SERIES_CURVE = curveMonotoneX
 
-// Top: 8px is the floor, room for the top tick label's upper half. Right: just clears the hover dot's 13px halo;
-// the end date label and the pill are kept inside. Left is sized to the y labels by useChartMargin.
+// Top: 8px is the floor, room for the top tick label's upper half, unless notes' markers take more. Right: just clears
+// the hover dot's 13px halo; the end date label and the pill are kept inside. Left is sized to the y labels by
+// useChartMargin.
 export const CHART_MARGIN = { top: 8, right: 13 }
 // From the y labels to the plot, matching the band right of it: CHART_MARGIN.right plus a tile's 17px of padding and
 // border.
@@ -35,7 +36,7 @@ export const Y_LABEL_GAP = CHART_MARGIN.right + 17
 const AXIS_HEIGHT = 40
 // Under the notes' rail, only what the pill needs at its tallest: 32 px, and the 4 px it keeps below it.
 const RAIL_AXIS_HEIGHT = 36
-// Between the plot and the pill over it for the notes that cover all of it.
+// Between the pill for the notes that cover all of the plot and what is under it.
 const PILL_GAP = 4
 
 // Labels and grid rows; vite.config.ts rounds the vendored y-domain at the same count, so the top is a label wherever
@@ -48,7 +49,7 @@ export const useChartMargin = (
   rows: Record<string, unknown>[],
   seriesCount: number,
   formatValue: (value: number) => string,
-  { compare = false, bars = false, stacked = false, rail = 0, pill = 0 } = {},
+  { compare = false, bars = false, stacked = false, row = 0, rail = 0, pill = 0 } = {},
 ) => {
   const left = useMemo(() => {
     const keys = Array.from({ length: seriesCount }, (_, si) => `series${si}`)
@@ -76,7 +77,7 @@ export const useChartMargin = (
 
   return {
     ...CHART_MARGIN,
-    top: pill > 0 ? pill + PILL_GAP : CHART_MARGIN.top,
+    top: (pill > 0 ? pill + PILL_GAP : 0) + Math.max(row, CHART_MARGIN.top),
     left: Math.max(left, held),
     bottom: rail > 0 ? RAIL_AXIS_HEIGHT + rail : AXIS_HEIGHT,
   }
