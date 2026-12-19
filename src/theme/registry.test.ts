@@ -6,7 +6,7 @@ import { BUILTINS, builtinRoots } from './builtin'
 import { parseThemeObject, type Variant } from './format'
 import { dependenciesOf, evaluate, isRoot } from './registry'
 import { RESOLUTION_ORDER, resolveTokens } from './resolve'
-import { TOKENS, type TokenName } from './tokens'
+import { type Polarity, TOKENS, type TokenName } from './tokens'
 
 const pug = BUILTINS.pug
 
@@ -76,28 +76,41 @@ describe.each(['light', 'dark'] as const)('resolving %s', polarity => {
 })
 
 describe('a partial theme', () => {
-  const resolve = (colors: Record<string, string>) => {
-    const parsed = parseThemeObject({ version: 1, name: 'partial', variants: { light: { colors } } })
+  const resolve = (colors: Record<string, string>, polarity: Polarity = 'light') => {
+    const parsed = parseThemeObject({ version: 1, name: 'partial', variants: { [polarity]: { colors } } })
     if (!parsed.ok) throw new Error('did not parse')
-    return resolveTokens(parsed.family.variants.light, 'light', 'standard', builtinRoots('light', 'standard'))
+    return resolveTokens(parsed.family.variants[polarity], polarity, 'standard', builtinRoots(polarity, 'standard'))
   }
 
-  it('carries a new primary into link and ring, re-solved as text', () => {
+  // Pug's dark good and warning text sit far past AAA. Solved to that on a pale dark canvas, they come out white.
+  it('keeps status text coloured on a pale dark canvas', () => {
+    const { tokens } = resolve({ background: 'oklch(0.36 0 0)' }, 'dark')
+    expect(tokens.positive.c).toBeGreaterThan(0.1)
+    expect(tokens.caution.c).toBeGreaterThan(0.05)
+  })
+
+  // Pug's link and ring are grey, so they can't say how much of a new primary's colour to keep: all of it.
+  it('carries a new primary into link and ring, in its own colour', () => {
     const { tokens, provenance } = resolve({ primary: 'oklch(0.6 0.2 40)' })
     expect(provenance.link).toBe('computed')
-    expect(tokens.link.h).toBeCloseTo(40, 6)
-    expect(tokens.ring.h).toBeCloseTo(40, 6)
-    expect(contrast(tokens.link, tokens.background)).toBeCloseTo(
-      contrast(pug.variants.light?.colors.link as never, pug.variants.light?.colors.background as never),
-      2,
-    )
+    for (const token of ['link', 'ring'] as const) {
+      expect(tokens[token].h).toBeCloseTo(40, 6)
+      expect(tokens[token].c).toBeGreaterThan(0.1)
+    }
+    expect(contrast(tokens.link, tokens.background)).toBeCloseTo(5, 2)
+  })
+
+  it('takes a primary that reads as text as the link, unchanged', () => {
+    const { tokens } = resolve({ primary: 'oklch(0.45 0.15 150)' })
+    expect(tokens.link).toEqual(tokens.primary)
   })
 
   it('builds a surface ladder on a new background', () => {
     const { tokens } = resolve({ background: 'oklch(0.97 0.02 90)' })
-    expect(tokens.card.l).toBeGreaterThan(tokens.background.l)
+    expect(tokens.card.l).toBeCloseTo(tokens.background.l, 6)
     expect(tokens.sidebar.l).toBeLessThan(tokens.background.l)
     expect(tokens.card.h).toBeCloseTo(90, 6)
+    // Pug's white canvas has no chroma to scale from, so the steps keep the canvas's tint.
     expect(tokens.card.c).toBeCloseTo(0.02, 6)
     expect(tokens.sidebar.c).toBeCloseTo(0.02, 6)
   })
