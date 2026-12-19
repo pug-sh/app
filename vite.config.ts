@@ -46,8 +46,8 @@ const faviconFromLogo = (): Plugin => {
 // topped out well above the data in an unlabelled strip. Round the bare peak at Y_TICK_COUNT (insights/charts/common.ts).
 const Y_DOMAIN_PATCHES = [
   ['scaleLinear().domain(domain).nice().range([0, 1])', 'scaleLinear().domain(domain).nice(6).range([0, 1])'],
-  ['return [0, yScaleDomainMax * 1.1];', 'return [0, yScaleDomainMax];'],
   ['const top = maxValue <= 0 ? 100 : maxValue * 1.1;', 'const top = maxValue <= 0 ? 100 : maxValue;'],
+  ['return [0, maxValue <= 0 ? 100 : maxValue * 1.1];', 'return [0, maxValue <= 0 ? 100 : maxValue];'],
 ]
 const alignYDomainToAxisTicks = (): Plugin => ({
   name: 'align-y-domain-to-axis-ticks',

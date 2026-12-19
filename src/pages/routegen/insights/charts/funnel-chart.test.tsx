@@ -33,7 +33,8 @@ const series = [
 it('re-colours its steps when switching between two dark themes', () => {
   // happy-dom lays everything out at 0x0, and the vendored funnel measures itself and draws nothing
   // until it has a size.
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 800, height: 400 } as DOMRect)
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(400)
   const store = createStore()
   store.set(themeModeAtom, 'dark')
   setSeriesPalette(store.get(compiledThemeAtom).data)

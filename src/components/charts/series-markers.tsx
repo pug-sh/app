@@ -1,14 +1,19 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import { type ReactNode, useCallback, useMemo } from "react";
 import { clipRevealTransition } from "./animation";
 import {
+  type ChartHoverContextValue,
   defaultScatterColors,
   useChartHover,
+  useChartHoverSelector,
   useChartStable,
+  useSettledYScale,
   useYScale,
 } from "./chart-context";
 import { useChartLegendHover } from "./chart-legend-hover";
+import { DATA_MORPH_CSS_EASE } from "./motion-utils";
 import {
   getSeriesMarkerVisualExtent,
   SeriesPointMarker,
@@ -30,6 +35,66 @@ export interface SeriesMarkersProps extends SeriesPointMarkerStyle {
     index: number,
     seriesIndex: number
   ) => { x: number; y: number };
+  /**
+   * After the reveal, place points on the settled y-scale and glide them to
+   * new positions when `data` changes (CSS transform transition, no JS per
+   * frame). Used by `Scatter`. Default: false
+   */
+  morphOnDataChange?: boolean;
+  /**
+   * Enter choreography.
+   * - `"sweep"` — left → right with the line clip reveal (line / area markers)
+   * - `"bloom"` — radiate out from the plot centre with a short lift (scatter)
+   * Default: `"sweep"`
+   */
+  entrance?: SeriesMarkersEntrance;
+}
+
+export type SeriesMarkersEntrance = "sweep" | "bloom";
+
+/*
+ * Scatter "bloom" entrance — tuned in /lab/scatter-entrance at the default
+ * 1100ms chart duration, stored as fractions of it so the whole entrance
+ * (spread + per-dot) always lands before the chart hands off to static
+ * markers (0.5 + 0.31 = 0.81 of `animationDuration`).
+ */
+const BLOOM_SPREAD_RATIO = 0.5;
+const BLOOM_DURATION_RATIO = 0.31;
+/** Seeded randomness mixed into the radial order so rings don't look stamped. */
+const BLOOM_ORDER_JITTER = 0.15;
+const BLOOM_EASING = "cubic-bezier(0.25, 1, 0.5, 1)";
+/** Dots rise into place from this many px below. */
+const BLOOM_OFFSET_Y = 4;
+
+/** Deterministic [0, 1) per point. */
+function pointHash(seriesIndex: number, index: number): number {
+  const v =
+    Math.sin(seriesIndex * 78.233 + index * 37.719 + 4127) * 43_758.5453;
+  return v - Math.floor(v);
+}
+
+/**
+ * Start delay (s) for a bloom entrance: distance from the plot centre, a
+ * little jitter, then an ease-out stagger so the reveal builds towards the
+ * edges instead of trailing off.
+ */
+function bloomDelay(
+  cx: number,
+  cy: number,
+  innerWidth: number,
+  innerHeight: number,
+  seriesIndex: number,
+  index: number,
+  spreadSec: number
+): number {
+  const halfW = innerWidth / 2;
+  const halfH = innerHeight / 2;
+  const maxDist = Math.max(1, Math.hypot(halfW, halfH));
+  const dist = Math.min(1, Math.hypot(cx - halfW, cy - halfH) / maxDist);
+  const order =
+    (1 - BLOOM_ORDER_JITTER) * dist +
+    BLOOM_ORDER_JITTER * pointHash(seriesIndex, index);
+  return (1 - (1 - order) * (1 - order)) * spreadSec;
 }
 
 interface PointAt {
@@ -65,6 +130,8 @@ export function SeriesMarkers({
   enterBlur = 2,
   showActiveHighlight = true,
   getPointOffset,
+  morphOnDataChange = false,
+  entrance = "sweep",
 }: SeriesMarkersProps) {
   // Stable slice only. Hover-driven dim + active-highlight live in the inner
   // <SeriesMarkersDimWrapper> / <SeriesMarkersActiveHighlight> components, so
@@ -79,7 +146,10 @@ export function SeriesMarkers({
     isLoaded,
     xAccessor,
     lines,
+    yDomainTweenDuration,
+    innerHeight,
   } = useChartStable();
+  const reducedMotion = useReducedMotion();
 
   const seriesIndex = useMemo(() => {
     const index = lines.findIndex((line) => line.dataKey === dataKey);
@@ -87,7 +157,9 @@ export function SeriesMarkers({
   }, [lines, dataKey]);
 
   const seriesConfig = lines[seriesIndex];
-  const yScale = useYScale(seriesConfig?.yAxisId);
+  const liveYScale = useYScale(seriesConfig?.yAxisId);
+  const settledYScale = useSettledYScale(seriesConfig?.yAxisId);
+  const yScale = morphOnDataChange ? settledYScale : liveYScale;
   const seriesColor =
     defaultScatterColors[seriesIndex % defaultScatterColors.length] ??
     defaultScatterColors[0];
@@ -109,15 +181,23 @@ export function SeriesMarkers({
 
   const revealDurationSec =
     clipRevealTransition(enterTransition).duration ?? animationDuration / 1000;
-  const enterDuration = 0.5;
+  const isBloom = entrance === "bloom";
+  const bloomSpreadSec = (animationDuration / 1000) * BLOOM_SPREAD_RATIO;
+  const enterDuration = isBloom
+    ? (animationDuration / 1000) * BLOOM_DURATION_RATIO
+    : 0.5;
   const isRevealing = animate && !isLoaded;
 
+  // Stacked areas plot at their cumulative top (`plotKey`), not the raw value.
+  const plotKey = seriesConfig?.plotKey ?? dataKey;
   const getY = useCallback(
     (d: Record<string, unknown>) => {
-      const value = d[dataKey];
-      return typeof value === "number" ? (yScale(value) ?? 0) : null;
+      const value = d[plotKey];
+      return typeof d[dataKey] === "number" && typeof value === "number"
+        ? (yScale(value) ?? 0)
+        : null;
     },
-    [dataKey, yScale]
+    [dataKey, plotKey, yScale]
   );
 
   const points = useMemo<PointAt[]>(
@@ -129,13 +209,23 @@ export function SeriesMarkers({
         }
         const offset = getPointOffset?.(index, seriesIndex);
         const cx = (xScale(xAccessor(d)) ?? 0) + (offset?.x ?? 0);
-        const leadingEdge = Math.max(0, cx - visualExtent);
-        const revealDelay =
-          innerWidth > 0 && isRevealing
-            ? (leadingEdge / innerWidth) * revealDurationSec
-            : 0;
+        const pointY = cy + (offset?.y ?? 0);
+        let revealDelay = 0;
+        if (innerWidth > 0 && isRevealing) {
+          revealDelay = isBloom
+            ? bloomDelay(
+                cx,
+                pointY,
+                innerWidth,
+                innerHeight,
+                seriesIndex,
+                index,
+                bloomSpreadSec
+              )
+            : (Math.max(0, cx - visualExtent) / innerWidth) * revealDurationSec;
+        }
 
-        return [{ index, cx, cy: cy + (offset?.y ?? 0), revealDelay }];
+        return [{ index, cx, cy: pointY, revealDelay }];
       }),
     [
       data,
@@ -143,7 +233,10 @@ export function SeriesMarkers({
       xScale,
       xAccessor,
       innerWidth,
+      innerHeight,
       isRevealing,
+      isBloom,
+      bloomSpreadSec,
       revealDurationSec,
       visualExtent,
       getPointOffset,
@@ -184,6 +277,8 @@ export function SeriesMarkers({
             dataKey={dataKey}
             enterBlur={enterBlur}
             enterDuration={enterDuration}
+            enterEasing={isBloom ? BLOOM_EASING : undefined}
+            enterOffsetY={isBloom ? BLOOM_OFFSET_Y : 0}
             index={point.index}
             key={`${dataKey}-${point.index}`}
             revealDelay={point.revealDelay}
@@ -200,24 +295,50 @@ export function SeriesMarkers({
   // Plain dots render as bare circles (no component per point) — same
   // output as `StaticSeriesPointMarker`, a fraction of the mount cost.
   const plainDots = strokeWidth <= 0 && outlineWidth <= 0;
-  const baseMarkers = points.map((point) =>
-    plainDots ? (
+  const glide =
+    morphOnDataChange && animate && !reducedMotion && yDomainTweenDuration > 0
+      ? {
+          transition: `transform ${yDomainTweenDuration}ms ${DATA_MORPH_CSS_EASE}`,
+        }
+      : null;
+  const baseMarkers = points.map((point) => {
+    const key = `${dataKey}-${point.index}`;
+    if (glide) {
+      // Positioned by a CSS transform so a data change glides without a
+      // React render per frame.
+      return (
+        <g
+          key={key}
+          style={{
+            ...glide,
+            transform: `translate(${point.cx}px, ${point.cy}px)`,
+          }}
+        >
+          {plainDots ? (
+            <circle fill={resolvedFill} r={radius} />
+          ) : (
+            <StaticSeriesPointMarker cx={0} cy={0} {...markerStyle} />
+          )}
+        </g>
+      );
+    }
+    return plainDots ? (
       <circle
         cx={point.cx}
         cy={point.cy}
         fill={resolvedFill}
-        key={`${dataKey}-${point.index}`}
+        key={key}
         r={radius}
       />
     ) : (
       <StaticSeriesPointMarker
         cx={point.cx}
         cy={point.cy}
-        key={`${dataKey}-${point.index}`}
+        key={key}
         {...markerStyle}
       />
-    )
-  );
+    );
+  });
   const activeScale = showActiveHighlight ? 1.35 : 1;
 
   return (
@@ -256,6 +377,9 @@ interface SeriesMarkersDimWrapperProps {
  * hover internally so the grid (passed as `children`) keeps a stable reference
  * and React skips reconciling it when this wrapper re-renders.
  */
+const selectIsTooltipShown = (hover: ChartHoverContextValue) =>
+  hover.tooltipData !== null;
+
 function SeriesMarkersDimWrapper({
   enabled,
   inactiveOpacity,
@@ -263,11 +387,11 @@ function SeriesMarkersDimWrapper({
   seriesIndex,
   children,
 }: SeriesMarkersDimWrapperProps) {
-  const { tooltipData } = useChartHover();
+  const isHovered = useChartHoverSelector(selectIsTooltipShown);
   const { hoveredIndex: legendHoveredIndex } = useChartLegendHover();
   const isLegendDimmed =
     legendHoveredIndex !== null && legendHoveredIndex !== seriesIndex;
-  const dimBase = enabled && (tooltipData !== null || isLegendDimmed);
+  const dimBase = enabled && (isHovered || isLegendDimmed);
   return (
     <g
       opacity={dimBase ? inactiveOpacity : 1}

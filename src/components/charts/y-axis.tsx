@@ -2,11 +2,11 @@
 
 import {
   AnimatePresence,
-  motion,
+  m,
   useReducedMotion,
   type Variants,
 } from "motion/react";
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   useChartPortalContainer,
@@ -14,6 +14,7 @@ import {
   useSettledYScale,
   useYScale,
 } from "./chart-context";
+import { crosshairTickOpacity, subscribeCrosshair } from "./crosshair-store";
 import { resolveReferenceDataRange } from "./reference-area-geometry";
 import type { YAxisOrientation } from "./y-axis-scales";
 import { normalizeYAxisId } from "./y-axis-scales";
@@ -21,6 +22,9 @@ import {
   resolveYAxisTickCount,
   Y_AXIS_DEFAULT_TICK_COUNT,
 } from "./y-axis-ticks";
+
+/** Half the `ChartCrosshair` value pill height (h-6 + py-1). */
+const CROSSHAIR_PILL_HALF_HEIGHT = 16;
 
 /** Vertical drift (px) of labels fading in / out on a y-domain change. */
 const Y_AXIS_LABEL_SHIFT_PX = 8;
@@ -72,6 +76,8 @@ export interface YAxisProps {
   formatLargeNumbers?: boolean;
   /** Custom formatter for tick labels (e.g. USD). Overrides formatLargeNumbers when set. */
   formatValue?: (value: number) => string;
+  /** Space (px) between the labels and the plot edge. Default: 8 */
+  labelGap?: number;
 }
 
 function formatLabel(
@@ -119,10 +125,15 @@ function resolveTickLabelColor(
 }
 
 export function YAxis(props: YAxisProps) {
-  const { containerRef } = useChartStable();
+  const { containerRef, orientation, barScale } = useChartStable();
 
   const container = useChartPortalContainer(containerRef);
   if (!container) {
+    return null;
+  }
+  // Horizontal bar charts put the value scale along x; its axis is
+  // `BarXAxis`, and the left edge already holds the `BarYAxis` categories.
+  if (orientation === "horizontal" && barScale) {
     return null;
   }
 
@@ -135,6 +146,7 @@ const YAxisInner = memo(function YAxisInner({
   numTicks = Y_AXIS_DEFAULT_TICK_COUNT,
   formatLargeNumbers = true,
   formatValue,
+  labelGap = 8,
   container,
 }: YAxisProps & { container: HTMLDivElement }) {
   const { margin, referenceAreas } = useChartStable();
@@ -209,7 +221,7 @@ const YAxisInner = memo(function YAxisInner({
             // rise, top-down while they fall.
             const cascadeIndex = drift < 0 ? index : ticks.length - 1 - index;
             return (
-              <motion.div
+              <m.div
                 animate="visible"
                 className="absolute flex h-0 items-center"
                 custom={{ drift, reducedMotion } satisfies LabelMotion}
@@ -219,11 +231,15 @@ const YAxisInner = memo(function YAxisInner({
                 style={{
                   top: tick.y + Y_AXIS_LABEL_CLIP_BLEED_PX,
                   ...(isLeft
-                    ? { right: 0, justifyContent: "flex-end", paddingRight: 8 }
+                    ? {
+                        right: 0,
+                        justifyContent: "flex-end",
+                        paddingRight: labelGap,
+                      }
                     : {
                         left: 0,
                         justifyContent: "flex-start",
-                        paddingLeft: 8,
+                        paddingLeft: labelGap,
                       }),
                 }}
                 transition={
@@ -237,15 +253,14 @@ const YAxisInner = memo(function YAxisInner({
                 }
                 variants={labelVariants}
               >
-                <span
-                  className="whitespace-nowrap text-chart-label text-xs"
-                  style={
-                    tick.labelColor ? { color: tick.labelColor } : undefined
-                  }
-                >
-                  {tick.label}
-                </span>
-              </motion.div>
+                <YAxisTickLabel
+                  axisId={axisId}
+                  color={tick.labelColor}
+                  container={container}
+                  label={tick.label}
+                  plotY={tick.y - margin.top}
+                />
+              </m.div>
             );
           })}
         </AnimatePresence>
@@ -257,4 +272,47 @@ const YAxisInner = memo(function YAxisInner({
 
 YAxis.displayName = "YAxis";
 
-export default YAxis;
+/**
+ * Tick label that fades under a `ChartCrosshair` value pill on the same axis.
+ * The fade is written straight to the DOM from the crosshair's pointer
+ * handler — no React render per pointer move.
+ */
+function YAxisTickLabel({
+  label,
+  color,
+  container,
+  axisId,
+  plotY,
+}: {
+  label: string;
+  color?: string;
+  container: HTMLDivElement;
+  axisId: string;
+  plotY: number;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let current = 1;
+    return subscribeCrosshair(container, (state) => {
+      const next = crosshairTickOpacity(
+        state,
+        axisId,
+        plotY,
+        CROSSHAIR_PILL_HALF_HEIGHT
+      );
+      if (next !== current && ref.current) {
+        current = next;
+        ref.current.style.opacity = String(next);
+      }
+    });
+  }, [container, axisId, plotY]);
+  return (
+    <span
+      className="whitespace-nowrap text-chart-label text-xs"
+      ref={ref}
+      style={{ color, transition: "opacity 0.4s ease-in-out" }}
+    >
+      {label}
+    </span>
+  );
+}

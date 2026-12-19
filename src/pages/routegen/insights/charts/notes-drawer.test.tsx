@@ -30,6 +30,7 @@ import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { NOTE_CATEGORIES } from '@/lib/note-categories'
 import { rpc, size } from '@/test/annotations-rpc'
+import { fakeResponse } from '@/test/fake-response'
 import {
   burstNote,
   chipsDrawn,
@@ -38,6 +39,7 @@ import {
   keepFading,
   lineChart,
   marker,
+  markerOf,
   may,
   openComposer,
   openNotes,
@@ -955,8 +957,7 @@ describe('writing a note', () => {
     press('Save')
     await closed()
 
-    const chip = await marker(/^Launch/)
-    expect(chip.querySelector('img')?.alt).toBe(PARTY)
+    expect(markerOf(await marker(/^Launch/)).querySelector('img')?.alt).toBe(PARTY)
     await save.land()
     await openNotes(/^Launch/)
     expect(within(drawer()).getByText('Release')).toBeTruthy()
@@ -988,6 +989,38 @@ describe('writing a note', () => {
     await pickEmoji(PARTY)
     press('Incident')
     expect(emoji()).toBe(PARTY)
+  })
+
+  it("draws its link's icon until an emoji is picked, and offers it back", async () => {
+    const ICON = 'https://favicons.pug.sh/github.com'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === ICON
+          ? fakeResponse('', { headers: { 'content-type': 'image/png' } })
+          : Promise.reject(new TypeError('not stubbed')),
+      ),
+    )
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await openComposer(container)
+    write('Launch https://github.com/pug-sh/pug/releases/1')
+    await waitFor(() => expect(emoji()).toBe("the link's icon"))
+    press('Release')
+    expect(emoji()).toBe("the link's icon")
+
+    await pickEmoji(PARTY)
+    expect(emoji()).toBe(PARTY)
+    await pickEmoji("The link's icon")
+    expect(emoji()).toBe("the link's icon")
+    press('Save')
+    await closed()
+
+    expect(rpc.create.mock.calls[0][0].emoji).toBe('')
+    expect(
+      markerOf(await marker(/^Launch/))
+        .querySelector('img')
+        ?.getAttribute('src'),
+    ).toBe(ICON)
   })
 
   // The same emoji can be spelled with U+FE0F after it, as the default is, or without.

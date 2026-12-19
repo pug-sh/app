@@ -169,8 +169,8 @@ it('prints the notes of its chart under it', async () => {
   expect(heading.parentElement?.textContent).toContain('Launch')
 })
 
-// Not the "+" of its rail, what a screen reader is told of a save, nor the list for paper.
-it('shares its chart with the chips of its notes and nothing else of them', async () => {
+// Not the "+", what a screen reader is told of a save, nor the list for paper.
+it('shares its chart with the markers of its notes and nothing else of them', async () => {
   const annotations = [personNote('Launch', '2026-01-05T09:00:00Z')]
   list.mockResolvedValue(create(ListResponseSchema, { annotations }))
   query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
@@ -195,7 +195,7 @@ it('shares its chart with the chips of its notes and nothing else of them', asyn
     'text/html',
   )
   expect(page.querySelectorAll('[data-chart-notes] button')).toHaveLength(1)
-  expect(page.querySelector('[data-note-chip] img')).not.toBeNull()
+  expect(page.querySelector('[data-note-marker] img')).not.toBeNull()
   expect(page.querySelector('[aria-live], ol')).toBeNull()
   expect(container.querySelectorAll('[aria-live], ol')).toHaveLength(2)
 })

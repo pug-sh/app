@@ -29,6 +29,7 @@ import type { SeriesColor } from '@/lib/event-colors'
 import { AnnotationsProvider } from '@/pages/routegen/insights/charts/annotations-context'
 import type { ChartComparison } from '@/pages/routegen/insights/charts/common'
 import { LineChart } from '@/pages/routegen/insights/charts/line-chart'
+import { MARKER_SIZE } from '@/pages/routegen/insights/charts/rail-layout'
 import type { ChartPoint } from '@/pages/routegen/insights/charts/types'
 import { rpc } from './annotations-rpc'
 import { refusedBecause } from './rpc-errors'
@@ -222,10 +223,10 @@ export const cornerOf = (element: HTMLElement) => {
   }
   return corner
 }
-// The middle of a "+", or of the first chip in a stack.
+// The middle of a "+", or of a marker's button.
 export const centerOf = (button: HTMLElement) => {
   const { x, y } = cornerOf(button)
-  return { x: x + 12, y: y + 12 }
+  return { x: x + MARKER_SIZE / 2, y: y + MARKER_SIZE / 2 }
 }
 
 // Days 1, 2 and 3 of three sit at the chart's left, middle and right.
@@ -238,6 +239,15 @@ export const plotBox = (container: HTMLElement) => ({
   width: Number(plotOf(container).querySelector('rect')?.getAttribute('width')),
 })
 export const hover = (container: HTMLElement, day: number) => fireEvent.mouseMove(plotOf(container), pointerAt(day))
+
+// The marker a chip's button stands for, which has the pointer, and where the pointer lands on it.
+export const markerOf = (chip: HTMLElement) =>
+  document.querySelector(`[data-note-marker="${chip.dataset.noteChip}"]`) as SVGGElement
+export const hitOf = (chip: HTMLElement) => markerOf(chip).querySelector('rect') as SVGRectElement
+// As a browser sends a mouse onto a marker, and off it to the plot.
+export const pointAt = (chip: HTMLElement) => fireEvent.mouseEnter(hitOf(chip))
+export const pointAway = (chip: HTMLElement, container: HTMLElement) =>
+  fireEvent.mouseLeave(hitOf(chip), { relatedTarget: plotOf(container) })
 
 export const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 60)))
 

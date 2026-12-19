@@ -10,13 +10,15 @@ import { size } from '@/test/annotations-rpc'
 import {
   burstNote,
   findChips,
+  hitOf,
   hover,
   lineChart,
   marker,
+  markerOf,
   may,
   openNotes,
   personNote,
-  plotOf,
+  pointAt,
   RISING,
   rangeNote,
   renderChart,
@@ -55,13 +57,9 @@ const bands = () =>
   ])
 const barOf = (text: string) => document.querySelector(`[data-note-bar="id-${text}"]`) as HTMLElement
 const isFaint = (element: Element | null) => element?.matches('.opacity-60, .text-muted-foreground')
-// Whether each face of a chip, from the top of its stack down, is drawn faintly, emoji and ring both.
-const facesOf = (chip: HTMLElement) =>
-  [...chip.querySelectorAll<HTMLElement>('[data-chip-face]')].map(face => {
-    const faint = face.style.borderColor.endsWith('99')
-    expect(isFaint(face.querySelector('img'))).toBe(faint)
-    return faint ? 'muted' : 'full'
-  })
+// Whether each face in a marker, or in the fan of the one pointed at, is drawn faintly.
+const facesOf = (drawn: Element | null) =>
+  [...(drawn?.querySelectorAll('[data-chip-face] img') ?? [])].map(icon => (isFaint(icon) ? 'muted' : 'full'))
 
 describe('a chart', () => {
   it('draws a note from a chart of its event in full, and one from another chart muted, without its band', async () => {
@@ -70,9 +68,9 @@ describe('a chart', () => {
       rangeNote('Rollout', '2026-05-02T06:00:00Z', '2026-05-03T12:00:00Z', SIGNUPS),
     ])
 
-    expect(facesOf(await marker(/^Sale/))).toEqual(['full'])
+    expect(facesOf(markerOf(await marker(/^Sale/)))).toEqual(['full'])
     expect(barOf('Sale').style.opacity).toBe('')
-    expect(facesOf(await marker(/^Rollout/))).toEqual(['muted'])
+    expect(facesOf(markerOf(await marker(/^Rollout/)))).toEqual(['muted'])
     expect(barOf('Rollout').style.opacity).toBe('0.6')
     expect(bands()).toEqual([['Sale', 'full']])
   })
@@ -86,7 +84,7 @@ describe('a chart', () => {
       chartQuery: charted,
     })
 
-    expect((await findChips()).flatMap(facesOf)).toEqual(['full', 'full'])
+    expect((await findChips()).flatMap(chip => facesOf(markerOf(chip)))).toEqual(['full', 'full'])
     expect(barOf('Sale').style.opacity).toBe('')
     expect(bands()).toEqual([['Sale', 'full']])
   })
@@ -104,13 +102,13 @@ describe('a muted range', () => {
     expect(bands()).toEqual([['Sale', 'full']])
   })
 
-  it('shows when it was while it is pointed at in the rail, and not from the plot', async () => {
+  it('shows when it was while its marker is pointed at, and not from the plot', async () => {
     const { container } = await draw([SALE, ROLLOUT])
     const rollout = await marker(/^Rollout/)
 
     const opacities = () => [barOf('Sale').style.opacity, barOf('Rollout').style.opacity]
 
-    fireEvent.mouseEnter(rollout)
+    pointAt(rollout)
     await waitFor(() =>
       expect(bands()).toEqual([
         ['Sale', '0.35'],
@@ -118,7 +116,8 @@ describe('a muted range', () => {
       ]),
     )
     expect(opacities()).toEqual(['0.35', '0.6'])
-    fireEvent.mouseLeave(rollout, { relatedTarget: plotOf(container) })
+    // Off the chart, whose hover would otherwise be on the day the marker is on.
+    fireEvent.mouseLeave(hitOf(rollout), { relatedTarget: document.body })
     await waitFor(() => expect(bands()).toEqual([['Sale', 'full']]))
     expect(opacities()).toEqual(['', '0.6'])
 
@@ -132,7 +131,7 @@ describe('a muted range', () => {
   it('recedes as far as the rest while another is pointed at', async () => {
     await draw([SALE, ROLLOUT])
 
-    fireEvent.mouseEnter(await marker(/^Sale/))
+    pointAt(await marker(/^Sale/))
 
     await waitFor(() => expect(barOf('Rollout').style.opacity).toBe('0.35'))
   })
@@ -151,27 +150,32 @@ describe('a muted range', () => {
 })
 
 describe("the chart's own notes", () => {
-  // Minutes apart, so that they share a chip.
+  // Minutes apart, so that they share a marker.
   const at = (text: string, minute: number, fields = SIGNUPS) => personNote(text, `2026-05-02T10:${minute}:00Z`, fields)
   const OTHERS = ['One', 'Two', 'Three'].map((text, i) => at(text, 20 + i))
-  const count = (chip: HTMLElement) => within(chip).getByText(/^\+\d$/)
+  const countIsFaint = (chip: HTMLElement) => markerOf(chip).style.getPropertyValue('--chart-marker-badge-background')
+  const fan = () => document.querySelector('[data-note-fan]')
 
-  it('are on top of their stack, and first in its list', async () => {
+  it('are on top of their marker, and first in its fan and its list', async () => {
     await draw([...OTHERS, at('Own', 10, PURCHASES)])
 
     const stack = await marker(/^4 notes/)
-    expect(facesOf(stack)).toEqual(['full', 'muted', 'muted'])
-    expect(isFaint(count(stack))).toBe(false)
+    expect(facesOf(markerOf(stack))).toEqual(['full'])
+    expect(countIsFaint(stack)).toBe('')
+    pointAt(stack)
+    expect(facesOf(fan())).toEqual(['full', 'muted', 'muted'])
     const rows = within(await openNotes(/^4 notes/)).getAllByRole('listitem')
     expect(rows.map(row => row.textContent?.match(/^\D+?(?=May)/)?.[0])).toEqual(['Own', 'Three', 'Two', 'One'])
   })
 
-  it('leave nothing of a stack in full when it has none of them', async () => {
+  it('leave nothing of a marker in full when it has none of them', async () => {
     await draw([...OTHERS, at('Four', 30)])
 
     const stack = await marker(/^4 notes/)
-    expect(facesOf(stack)).toEqual(['muted', 'muted', 'muted'])
-    expect(isFaint(count(stack))).toBe(true)
+    expect(facesOf(markerOf(stack))).toEqual(['muted'])
+    expect(countIsFaint(stack)).toBe('var(--muted-foreground)')
+    pointAt(stack)
+    expect(facesOf(fan())).toEqual(['muted', 'muted', 'muted'])
   })
 
   // The box has room for six lines, and each note takes two.

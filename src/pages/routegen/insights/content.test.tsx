@@ -82,7 +82,7 @@ describe('InsightsContent compare-vs-prior', () => {
     const { container } = render(<InsightsContent {...base} chartData={ZERO} comparison={comparison([40, 50, 60])} />)
 
     expect(shows(container, EMPTY)).toBe(false)
-    expect(container.querySelectorAll('path[stroke="transparent"]').length).toBeGreaterThan(0)
+    expect(container.querySelectorAll('path[stroke-dasharray]').length).toBeGreaterThan(0)
   })
 
   it('keeps the empty state when neither window has data', () => {

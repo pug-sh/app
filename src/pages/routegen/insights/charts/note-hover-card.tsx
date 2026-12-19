@@ -6,12 +6,14 @@ import { STACK_SHOWN } from './rail-layout'
 
 // What its child, which stands for notes on a chart, says under the pointer or the keyboard's focus: the title, time
 // and author of its note, or of the top three of its stack. It holds nothing to act on, so passing over the rail does
-// nothing. Under the child, to leave the plot above the rail clear, and at the pointer along one too long for that.
+// nothing. Under the child, and at the pointer along one too long for that. open, when given, decides it: for a child
+// that hands the pointer to what is drawn under it.
 export function NoteHoverCard({
   notes,
   timeZone,
   side = 'bottom',
   followsPointer = false,
+  open,
   onOpenChange,
   children,
 }: {
@@ -19,6 +21,7 @@ export function NoteHoverCard({
   timeZone: string
   side?: 'top' | 'bottom'
   followsPointer?: boolean
+  open?: boolean
   onOpenChange?(open: boolean, close: () => void): void
   children: ReactElement
 }) {
@@ -27,6 +30,7 @@ export function NoteHoverCard({
   return (
     <Tooltip
       actionsRef={actions}
+      open={open}
       trackCursorAxis={followsPointer ? 'x' : 'none'}
       onOpenChange={open => onOpenChange?.(open, () => actions.current?.close())}
     >
@@ -34,6 +38,7 @@ export function NoteHoverCard({
       <TooltipContent
         side={side}
         className="flex max-w-64 flex-col items-stretch gap-2 px-2.5 py-2"
+        data-note-card
         data-pug-no-capture
       >
         {notes.slice(0, STACK_SHOWN).map(note => (

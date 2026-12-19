@@ -1,6 +1,10 @@
 import { scaleLinear } from 'd3-scale'
 import { describe, expect, it } from 'vitest'
-import { niceYDomain, resolveTimeSeriesYDomain } from '@/components/charts/y-domain-utils'
+import {
+  niceYDomain,
+  resolveComposedBarValueDomain,
+  resolveTimeSeriesYDomain,
+} from '@/components/charts/y-domain-utils'
 import { Y_TICK_COUNT } from './common'
 
 // Guards alignYDomainToAxisTicks in vite.config.ts. Unpatched, a 98,000 peak tops out at 110,000 under a last label of
@@ -22,8 +26,11 @@ describe('the vendored y-domain', () => {
       )
   })
 
-  it('rounds a stacked peak at Y_TICK_COUNT', () => {
+  // The bar wrapper's composed chart takes its own path through the domain.
+  it.each([false, true])('rounds a bar peak at Y_TICK_COUNT, stacked %s', stacked => {
     for (const peak of peaks)
-      expect(niceYDomain(resolveTimeSeriesYDomain([], [], peak)), `${peak}`).toEqual(roundedAtTickCount(peak))
+      expect(niceYDomain(resolveComposedBarValueDomain([{ v: peak }], ['v'], [], stacked)), `${peak}`).toEqual(
+        roundedAtTickCount(peak),
+      )
   })
 })

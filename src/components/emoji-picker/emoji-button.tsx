@@ -1,5 +1,6 @@
 import { type ComponentType, useEffect, useState } from 'react'
 import { reportError } from '@/analytics/sentry'
+import { FaviconImg } from '@/components/domain-favicon'
 import { TwemojiImg } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -20,15 +21,22 @@ const preload = () => {
   load().catch(() => {})
 }
 
-// A note's emoji, and the picker to change it.
-export function EmojiButton({ value, category, onSelect }: EmojiPickerProps) {
+// A note's emoji, or the icon it draws in place of one, and the picker to change it.
+export function EmojiButton({ value, category, icon, onSelect }: EmojiPickerProps) {
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        render={<Button variant="outline" size="icon" aria-label={`Emoji: ${value}`} onPointerEnter={preload} />}
+        render={
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={`Emoji: ${value || "the link's icon"}`}
+            onPointerEnter={preload}
+          />
+        }
       >
-        <TwemojiImg emoji={value} size={20} />
+        {icon && !value ? <FaviconImg src={icon} size={20} /> : <TwemojiImg emoji={value} size={20} />}
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -40,6 +48,7 @@ export function EmojiButton({ value, category, onSelect }: EmojiPickerProps) {
         <Contents
           value={value}
           category={category}
+          icon={icon}
           onSelect={emoji => {
             setOpen(false)
             onSelect(emoji)

@@ -4,13 +4,11 @@ import { Line } from '@/components/charts/line'
 import { LineChart as VendoredLineChart } from '@/components/charts/line-chart'
 import type { SeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
-import { type ChartComparison, COMPARE_KEY, SERIES_CURVE, useChartMargin, useVendoredChartPrep } from './common'
-import { CompareLine } from './compare-series'
-import { ChartTooltip, DateLabelProvider, PILL_SCALING, XAxis } from './date-labels'
+import { type ChartComparison, compareLineProps, SERIES_CURVE, useChartMargin, useVendoredChartPrep } from './common'
+import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
@@ -55,7 +53,7 @@ export const LineChart = memo(function LineChart({
   return (
     <DateLabelProvider value={dateLabelFormatters}>
       <ChartNotesProvider value={notes}>
-        <VendoredLineChart aspectRatio="auto" className={cn(PILL_SCALING, className)} data={chartData} margin={margin}>
+        <VendoredLineChart aspectRatio="auto" className={className} data={chartData} margin={margin}>
           <Grid />
           <XAxis />
           <YAxis formatValue={formatValue} />
@@ -72,8 +70,8 @@ export const LineChart = memo(function LineChart({
               stroke={seriesColors[si]?.line}
             />
           ))}
-          {/* Last, to match the row order in the prep. compare-series.tsx says why not a bare Line. */}
-          {comparison ? <CompareLine dataKey={COMPARE_KEY} stroke={comparison.color.line} /> : null}
+          {/* Last, to match the row order in the prep. */}
+          {comparison ? <Line {...compareLineProps(comparison.color.line)} /> : null}
           <AnnotationLayer />
           <DragRangeBar />
           <ChartTooltip rows={tooltipRows} />

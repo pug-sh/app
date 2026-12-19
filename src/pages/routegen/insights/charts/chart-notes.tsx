@@ -7,7 +7,7 @@ import { type Bucket, bucketNotes, lastStartAtOrBefore, type PlacedNotes, placeN
 import { ChartAnnotationsContext } from './annotations-context'
 import type { DateLabelFormatters } from './date-labels'
 import { rangesInto } from './note-ranges'
-import { PILL_HEIGHT, railHeight } from './rail-layout'
+import { MARKER_ROW, PILL_HEIGHT, railHeight } from './rail-layout'
 
 // The notes of the nearest AnnotationsProvider, as one of its charts draws them.
 interface ChartNotes extends PlacedNotes {
@@ -20,9 +20,10 @@ interface ChartNotes extends PlacedNotes {
   during: (bucket: Date) => Annotation[]
   // The ids of those written on a chart of other events.
   muted: ReadonlySet<string>
-  // What they take of the chart's height, in px. While notes are on the rail has its own whether or not there are any
-  // yet, so nothing moves when they come but for ranges that overlap or cover the window.
-  room: { rail: number; pill: number }
+  // What they take of the chart's height, in px: the row of markers over the plot, the rail under it and the pill over
+  // both. While notes are on the row and the rail have theirs whether or not there are any yet, so nothing moves when
+  // they come but for ranges that overlap or cover the window.
+  room: { row: number; rail: number; pill: number }
 }
 
 // What a chart outside a provider draws: the usage page and shared dashboard links have no notes.
@@ -37,7 +38,7 @@ const NO_NOTES: ChartNotes = {
   byBucket: new Map(),
   during: () => [],
   muted: new Set(),
-  room: { rail: 0, pill: 0 },
+  room: { row: 0, rail: 0, pill: 0 },
 }
 
 // Placed by time alone, since a chart's margins, and so its scales, depend on the room its notes take. rows are the
@@ -76,7 +77,11 @@ export const useChartNotes = (
       byBucket: bucketNotes(starts, lastEnd && lastEnd < windowEnd ? lastEnd : windowEnd, notes),
       during: (bucket: Date) => rangesInto(bucket, notes, now),
       muted,
-      room: { rail: on ? railHeight(places.lanes) : 0, pill: places.whole.length > 0 ? PILL_HEIGHT : 0 },
+      room: {
+        row: on ? MARKER_ROW : 0,
+        rail: on ? railHeight(places.lanes) : 0,
+        pill: places.whole.length > 0 ? PILL_HEIGHT : 0,
+      },
     }
   }, [rows, bucketEnd, wholeBuckets, on, notes, muted, windowEnd])
 
@@ -147,8 +152,7 @@ export const useDraggedRange = () => {
   const { buckets, starts } = usePlacedNotes()
   if (!annotations?.canWrite && !annotations?.zoom) return undefined
   if (!selection || selection.endX - selection.startX < MIN_DRAG) return undefined
-  // By its time, since a chart of bars has a row beyond either end that is no bucket. A drag that another query's rows
-  // come in under can be on one they don't have.
+  // By its time, since a drag that another query's rows come in under can be on one they don't have.
   const bucketOf = (index: number) => {
     const row = data.at(index)
     return row && buckets[Math.max(0, lastStartAtOrBefore(starts, xAccessor(row).getTime()))]

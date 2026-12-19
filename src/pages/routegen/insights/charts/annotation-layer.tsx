@@ -1,44 +1,78 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useAtomValue } from 'jotai'
 import { Plus } from 'lucide-react'
-import { memo, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { MotionConfig } from 'motion/react'
+import {
+  type CSSProperties,
+  type MouseEvent,
+  memo,
+  type RefObject,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { useChartHover, useChartPortalContainer, useChartStable } from '@/components/charts/chart-context'
 import { isChartInteractionPhase } from '@/components/charts/chart-phase'
+import { type ChartMarker, MarkerGroup } from '@/components/charts/markers/marker-group'
 import { emptyNote } from '@/data/annotations.atoms'
 import { cn } from '@/lib/utils'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
 import { useHoveredNote, useHoveredRange, useNoteNumbers, usePlacedNotes, useRangeSpans } from './chart-notes'
 import { ISOLATED, keepFromDocument, leavePlot } from './chart-pointer'
-import { edgeBucketHover } from './common'
 import { type DateLabelFormatters, useDateLabels } from './date-labels'
 import { fmtDay } from './helpers'
-import { CHIP_FACE_CLASS, NoteChip, useCategoryColor } from './note-chip'
+import { NoteChip, useCategoryColor } from './note-chip'
 import { NoteHoverCard } from './note-hover-card'
 import { noteShape } from './note-ranges'
 import { formatNoteWhen, noteTitle } from './note-text'
 import { openNotesAtom } from './notes-drawer-state'
 import {
   CHIP_ICON,
-  CHIP_SIZE,
   chipWidth,
   layoutRail,
+  MARKER_ROW,
+  MARKER_SIZE,
+  MARKER_Y,
   type RailChip,
-  railHeight,
-  STACK_OFFSET,
   STACK_SHOWN,
 } from './rail-layout'
 import { EdgeTabs, LiveDot, RailBar, SharedLane, WindowPill } from './rail-ranges'
 
-// Centres a chip in the height of a rail with one lane, in px, so that a range's bar comes out from under its chip.
-const CHIP_TOP = (railHeight(1) - CHIP_SIZE) / 2
 // What a chart says in place of its notes when its window holds more than a read takes.
 export const OVERFLOW_TEXT = 'Showing the earliest 1,000 notes: pick a shorter range for later ones'
 
-// Draws the notes of the nearest AnnotationsProvider in a rail under a time-series chart's plot: a chip at each one's
-// time and, for a member, a "+" at the hovered bucket. Clicking either opens the notes drawer. Renders nothing without
-// a provider, or with notes turned off.
+// Where a marker's button starts in the row over the plot, and how far under it a "+" goes that it would cover.
+const MARKER_TOP = MARKER_ROW + MARKER_Y - MARKER_SIZE / 2
+const ADD_DROP = 4
+
+// bklit brings its markers in a tenth of a second apart, which over a long row would take seconds.
+const STAGGER_S = 0.1
+const MAX_STAGGER = 10
+// Long enough for a marker's spring to settle.
+const SETTLE_S = 0.6
+
+// How long the card a marker opened stays once the pointer leaves the marker, to cross the gap to the card.
+export const CARD_GRACE_MS = 100
+
+// MarkerGroup sets its count in 11 px at weight 600, under the type floor and off the weight ladder: CSS beats the
+// attributes it sets them with. Its circle reads these.
+const COUNT_CLASS = '[&_text]:text-xs [&_text]:font-medium'
+const COUNT_STYLE = {
+  '--chart-marker-badge-background': 'var(--foreground)',
+  '--chart-marker-badge-foreground': 'var(--background)',
+} as CSSProperties
+// As faint as other charts' notes, on a marker that holds only theirs.
+const MUTED_COUNT_STYLE = { '--chart-marker-badge-background': 'var(--muted-foreground)' } as CSSProperties
+
+// Draws the notes of the nearest AnnotationsProvider on a time-series chart: bklit's markers over the plot, one at each
+// place that holds notes, the bars of its ranges in a rail under it, and for a member a "+" at the hovered bucket.
+// Clicking any of them opens the notes drawer. Renders nothing without a provider, or with notes turned off.
 export const AnnotationLayer = memo(function AnnotationLayer() {
   const annotations = use(ChartAnnotationsContext)
   const labels = useDateLabels()
@@ -50,15 +84,14 @@ export const AnnotationLayer = memo(function AnnotationLayer() {
 AnnotationLayer.displayName = 'AnnotationLayer'
 Object.assign(AnnotationLayer, { __isPostOverlay: true })
 
-const CHIP_CLASS = 'absolute cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
-// Isolated, so a stack's faces overlap each other alone.
-const NOTED_CLASS = cn(
-  'isolate flex items-center aria-disabled:cursor-default',
-  'motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-75 motion-safe:duration-120',
-)
-// Waits for the pointer to settle, so it doesn't flash along the rail, and stays once a finger lifts. Until then
-// it is see-through, not `invisible`, which would take it from the keyboard too.
+const BUTTON_CLASS = 'absolute cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+// Over its marker, which has the pointer: a chip's button is for the keyboard and a screen reader.
+const CHIP_CLASS = cn(BUTTON_CLASS, 'pointer-events-none')
+// An empty marker, drawn as bklit draws its own. Waits for the pointer to settle, so it doesn't flash along the row,
+// and stays once a finger lifts. Until then it is see-through, not `invisible`, which would take it from the keyboard
+// too.
 const ADD_CLASS = cn(
+  'flex items-center justify-center border-[1.5px] border-dashed border-chart-marker-border bg-chart-marker-background shadow-[0_2px_0_rgb(0_0_0/0.15)]',
   // Under the pointer it drops the delay, not the animation, which would play again once the pointer leaves.
   'animate-in text-muted-foreground delay-150 fade-in fill-mode-backwards hover:text-foreground hover:delay-0 focus-visible:delay-0 print:hidden',
   'opacity-0 focus-visible:opacity-100 data-hovered:opacity-100 data-end:opacity-100 pointer-coarse:data-last:opacity-100',
@@ -120,8 +153,7 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
 }
 
 function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: DateLabelFormatters }) {
-  const stable = useChartStable()
-  const { xAccessor, xScale, margin, innerWidth, innerHeight, containerRef, chartPhase } = stable
+  const { xAccessor, xScale, margin, innerWidth, innerHeight, containerRef, chartPhase } = useChartStable()
   const container = useChartPortalContainer(containerRef)
   const { tooltipData } = useChartHover()
   const { starts, byBucket, whole, room, muted } = usePlacedNotes()
@@ -146,7 +178,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
 
   const pointedAt = litSpan?.note ?? lit?.notes.find(note => spans.some(span => span.note === note)) ?? lit?.notes[0]
   const pointedAtId = pointedAt?.id
-  // Before it paints, or the crosshair would show beside the chip's own line for a frame.
+  // Before it paints, or the crosshair would show beside the marker's own line for a frame.
   const [, setHoveredNote] = useHoveredNote()
   useLayoutEffect(() => {
     setHoveredNote(pointedAtId)
@@ -185,30 +217,76 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     }
   }, [container])
 
-  const hoveredRow = edgeBucketHover(tooltipData, stable)?.point
+  const hoveredRow = tooltipData?.point
   const hovered = hoveredRow && xAccessor(hoveredRow).getTime()
   // The bucket last hovered, or moved to with the arrow keys.
   const [last, setLast] = useState(hovered)
   if (hovered !== undefined && hovered !== last) setLast(hovered)
-  // Whether notes that start in a bucket have a chip there, from which a person adds to them. One over the whole window
-  // has its pill instead.
+  // Whether notes that start in a bucket have a marker there, from which a person adds to them. One over the whole
+  // window has its pill instead.
   const hasChip = (bucket: number) => byBucket.get(bucket)?.some(note => !whole.includes(note))
   // Never nowhere, or the keyboard couldn't add a chart's first note. With a mouse off the chart it rests at the
-  // strip's end, where it shows, so a person sees where to add one; a finger leaves it where it lifted. Not while the
+  // row's end, where it shows, so a person sees where to add one; a finger leaves it where it lifted. Not while the
   // drawer is open, which takes the "+" that opened it to give the focus back to.
   const end = starts.at(-1)?.getTime()
   const rests = hovered === undefined && input === 'mouse' && !drawerOpen
   const candidate = rests ? end : (starts.find(start => start.getTime() === last)?.getTime() ?? end)
   const addsAt = annotations.canWrite && candidate !== undefined && !hasChip(candidate) ? candidate : undefined
 
-  // The chart reads its hover off its own plot, so a pointer on the rail is handed to it as one on the plot.
+  // The chart reads its hover off its own plot, so a pointer on a marker or the rail is handed to it as one on the plot.
   const plotRef = useRef<SVGGElement>(null)
-  const hoverPlot = (clientX: number) =>
-    plotRef.current?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX }))
+  const hoverPlot = useCallback(
+    (clientX: number) => plotRef.current?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX })),
+    [],
+  )
+  const hoverBucket = useCallback(
+    (bucket: Date) => hoverPlot((container?.getBoundingClientRect().left ?? 0) + margin.left + xScale(bucket)),
+    [hoverPlot, container, margin.left, xScale],
+  )
+
+  const open = useCallback(
+    (notes: Annotation[], from: HTMLElement) => {
+      const ids = notes.filter(note => !annotations.pending.includes(note)).map(({ id }) => id)
+      if (ids.length === 0) return
+      // The drawer covers the chart, so nothing else ends its hover, or the card of the marker clicked.
+      leavePlot(plotRef.current)
+      setCard(undefined)
+      annotations.open(ids, from)
+    },
+    [annotations],
+  )
+  const chipOf = useCallback(
+    (key?: string) => container?.querySelector<HTMLElement>(`[data-note-chip="${key}"]`) ?? null,
+    [container],
+  )
+  // A marker opens its notes from its chip's button, which the drawer gives the focus back to.
+  const openAt = useCallback(
+    (notes: Annotation[], key: string) => {
+      const from = chipOf(key)
+      if (from) open(notes, from)
+    },
+    [chipOf, open],
+  )
+  // A card a marker opened stays while the pointer is on the marker or the card, and a moment after it leaves either.
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const keepCard = useCallback(() => clearTimeout(closing.current), [])
+  useEffect(() => keepCard, [keepCard])
+  const closeCard = useCallback((key: string) => {
+    clearTimeout(closing.current)
+    closing.current = setTimeout(() => setCard(last => (last?.key === key ? undefined : last)), CARD_GRACE_MS)
+  }, [])
+  const onMarkerHover = useCallback(
+    (chip: Chip, on: boolean) => {
+      if (!on) return closeCard(chip.key)
+      keepCard()
+      setCard({ key: chip.key, close: () => setCard(last => (last?.key === chip.key ? undefined : last)) })
+      hoverBucket(chip.bucket)
+    },
+    [closeCard, keepCard, hoverBucket],
+  )
+  const onMarkerLeave = useCallback(() => leavePlot(plotRef.current), [])
 
   if (!container || !isChartInteractionPhase(chartPhase)) return null
-
-  const hoverBucket = (bucket: Date) => hoverPlot(container.getBoundingClientRect().left + margin.left + xScale(bucket))
 
   // The chip or "+" an event is on.
   const hitAt = (target: EventTarget) => {
@@ -218,17 +296,8 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     const chip = chips.find(({ key }) => key === noteChip)
     return { button, chip, bucket: chip?.bucket ?? new Date(Number(noteAdd)) }
   }
-  const chipOf = (key?: string) => container.querySelector<HTMLElement>(`[data-note-chip="${key}"]`)
 
-  const open = (notes: Annotation[], from: HTMLElement) => {
-    const ids = notes.filter(note => !annotations.pending.includes(note)).map(({ id }) => id)
-    if (ids.length === 0) return
-    // The drawer covers the chart, so nothing else ends its hover.
-    leavePlot(plotRef.current)
-    annotations.open(ids, from)
-  }
-
-  // The arrow keys go along the chips and, for a member, the buckets without one, since a tab stop on each of those
+  // The arrow keys go along the markers and, for a member, the buckets without one, since a tab stop on each of those
   // would put dozens in a chart's way.
   const focusNext = (from: HTMLElement, step: number) => {
     const empty = annotations.canWrite ? starts.filter(start => !hasChip(start.getTime())) : []
@@ -249,33 +318,41 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     container.querySelector<HTMLElement>(next.selector)?.focus()
   }
 
-  // In the rail, or above it where another bucket's chip has the "+"'s place.
+  // In the row of markers, or under it where another bucket's marker has the "+"'s place.
   const placeAdd = (ms: number) => {
-    const left = xScale(new Date(ms)) - CHIP_SIZE / 2
-    const covered = chips.some(chip => chip.left < left + CHIP_SIZE && left < chip.left + chipWidth(chip.notes.length))
-    return { left, top: covered ? CHIP_TOP - CHIP_SIZE : CHIP_TOP }
+    const left = xScale(new Date(ms)) - MARKER_SIZE / 2
+    const covered = chips.some(
+      chip => chip.left < left + MARKER_SIZE && left < chip.left + chipWidth(chip.notes.length),
+    )
+    return { left, top: covered ? MARKER_TOP + MARKER_SIZE + ADD_DROP : MARKER_TOP }
   }
 
-  const strip = { left: margin.left, top: margin.top + innerHeight, height: room.rail }
+  const active = chips.find(chip => chip.bucket.getTime() === hovered && chip.key !== card?.key)?.key
 
   return (
-    <g ref={plotRef} onMouseMove={keepFromDocument} onMouseOut={keepFromDocument}>
-      {lit ? (
-        <line
-          data-note-hairline
-          className="pointer-events-none print:hidden"
-          x1={lit.x}
-          x2={lit.x}
-          y1={0}
-          y2={innerHeight + CHIP_TOP}
-          stroke="var(--chart-crosshair)"
-          strokeDasharray="3 3"
+    <g
+      ref={plotRef}
+      className={COUNT_CLASS}
+      style={COUNT_STYLE}
+      onMouseMove={keepFromDocument}
+      onMouseOut={keepFromDocument}
+    >
+      {/* The row over the plot is the plot's to the pointer, so the hover goes on along it to the markers and the "+". */}
+      <rect y={-MARKER_ROW} width={innerWidth} height={MARKER_ROW} fill="transparent" />
+      <MotionConfig reducedMotion="user">
+        <NoteMarkers
+          chips={chips}
+          muted={muted}
+          active={active}
+          onHover={onMarkerHover}
+          onLeave={onMarkerLeave}
+          onOpen={openAt}
         />
-      ) : null}
+      </MotionConfig>
       {createPortal(
         <div className="contents" data-chart-notes {...ISOLATED}>
           {annotations.overflow ? (
-            // Over the plot's bottom left corner, where the line is least often: the strip holds the chips.
+            // Over the plot's bottom left corner, where the line is least often.
             <p
               className="pointer-events-none absolute -translate-y-full rounded-sm bg-background/80 px-1 text-xs text-muted-foreground"
               style={{ left: margin.left + 4, top: margin.top + innerHeight - 4 }}
@@ -297,12 +374,18 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
             />
           ) : null}
           {chips.length > 0 || annotations.canWrite ? (
-            // A toolbar, so a screen reader hands it the arrow keys.
+            // A toolbar, so a screen reader hands it the arrow keys. It spans the row of markers, the plot and the rail
+            // under it, and only the rail and the "+" take the pointer: the markers' buttons are for the keyboard.
             <div
               role="toolbar"
               aria-label="Notes"
-              className="absolute"
-              style={{ ...strip, width: innerWidth }}
+              className="pointer-events-none absolute"
+              style={{
+                left: margin.left,
+                top: margin.top - MARKER_ROW,
+                width: innerWidth,
+                height: MARKER_ROW + innerHeight + room.rail,
+              }}
               onPointerMove={e => {
                 // React bubbles the moves on the open card here too, though it is drawn at the end of the page. On the
                 // way there the pointer may have crossed another bucket.
@@ -319,6 +402,16 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               onPointerLeave={e => {
                 // A mouse goes on to the plot, or out of the chart, which ends the hover. A finger just lifts.
                 if (e.pointerType === 'touch') leavePlot(plotRef.current)
+              }}
+              // From the open card too, which React bubbles here.
+              onMouseOver={e => {
+                if (!e.currentTarget.contains(e.target as Node)) keepCard()
+              }}
+              onMouseOut={e => {
+                const to = e.relatedTarget as Element | null
+                if (lit && !e.currentTarget.contains(e.target as Node) && !to?.closest('[data-note-card]')) {
+                  closeCard(lit.key)
+                }
               }}
               onPointerDown={e => {
                 const hit = hitAt(e.target)
@@ -365,26 +458,32 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                 focusNext(hit.button, step)
               }}
             >
-              {spans.map(span => (
-                <RailBar
-                  key={span.note.id}
-                  span={span}
-                  plotWidth={innerWidth}
-                  muted={muted.has(span.note.id)}
-                  dim={hoveredRange !== undefined && span.note.id !== hoveredRange}
-                  timeZone={annotations.timeZone}
-                  onCardChange={onCardChange}
-                />
-              ))}
-              <SharedLane spans={spans} />
+              <div
+                className="pointer-events-auto absolute inset-x-0"
+                style={{ top: MARKER_ROW + innerHeight, height: room.rail }}
+              >
+                {spans.map(span => (
+                  <RailBar
+                    key={span.note.id}
+                    span={span}
+                    plotWidth={innerWidth}
+                    muted={muted.has(span.note.id)}
+                    dim={hoveredRange !== undefined && span.note.id !== hoveredRange}
+                    timeZone={annotations.timeZone}
+                    onCardChange={onCardChange}
+                  />
+                ))}
+                <SharedLane spans={spans} />
+              </div>
               <EdgeTabs
                 chips={chips}
                 continues={spans.some(({ continues }) => continues)}
                 plotWidth={innerWidth}
-                top={CHIP_TOP}
+                top={MARKER_TOP}
               />
               <RailChips
                 chips={chips}
+                cardKey={card?.key}
                 muted={muted}
                 onCardChange={onCardChange}
                 pending={annotations.pending}
@@ -396,8 +495,8 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                   type="button"
                   aria-haspopup="dialog"
                   aria-label={`Add a note, ${labels.tooltip(new Date(addsAt))}`}
-                  className={cn(CHIP_FACE_CLASS, CHIP_CLASS, ADD_CLASS)}
-                  style={{ ...placeAdd(addsAt), width: CHIP_SIZE, height: CHIP_SIZE }}
+                  className={cn(BUTTON_CLASS, ADD_CLASS)}
+                  style={{ ...placeAdd(addsAt), width: MARKER_SIZE, height: MARKER_SIZE }}
                   data-note-add={addsAt}
                   data-hovered={addsAt === hovered || undefined}
                   data-last={addsAt === last || undefined}
@@ -415,6 +514,152 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   )
 }
 
+interface MarkerProps {
+  muted: ReadonlySet<string>
+  onHover: (chip: Chip, on: boolean) => void
+  onOpen: (notes: Annotation[], key: string) => void
+}
+
+// bklit's markers, one at each place that holds notes. A pointer move along the chart draws none of them again but
+// for the one whose bucket it comes to or leaves.
+const NoteMarkers = memo(function NoteMarkers({
+  chips,
+  active,
+  onHover,
+  onLeave,
+  ...props
+}: MarkerProps & { chips: Chip[]; active?: string; onLeave: () => void }) {
+  const { margin, innerHeight, containerRef } = useChartStable()
+  // They come in one after another as the chart first draws them, and at once after that: MarkerGroup waits as long
+  // before each change of its own, its fan included.
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), (MAX_STAGGER * STAGGER_S + SETTLE_S) * 1000)
+    return () => clearTimeout(timer)
+  }, [])
+
+  // A marker fans its notes out over the top of the chart, which a tile would cut off, so it fans them out in a layer
+  // of the page's own, put over the chart while a marker has the pointer.
+  const [fanLayer, setFanLayer] = useState<HTMLDivElement | null>(null)
+  const fanRef = useMemo(() => ({ current: fanLayer }), [fanLayer])
+  const placeLayer = useCallback(() => {
+    const chart = containerRef.current?.getBoundingClientRect()
+    if (!fanLayer || !chart) return
+    const { left, top, width, height } = chart
+    Object.assign(fanLayer.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` })
+  }, [fanLayer, containerRef])
+  const unfollow = useRef<() => void>(undefined)
+  const hover = useCallback(
+    (chip: Chip, on: boolean) => {
+      unfollow.current?.()
+      unfollow.current = undefined
+      if (on) {
+        placeLayer()
+        window.addEventListener('scroll', placeLayer, { capture: true, passive: true })
+        window.addEventListener('resize', placeLayer)
+        unfollow.current = () => {
+          window.removeEventListener('scroll', placeLayer, { capture: true })
+          window.removeEventListener('resize', placeLayer)
+        }
+      }
+      onHover(chip, on)
+    },
+    [placeLayer, onHover],
+  )
+  useEffect(() => () => unfollow.current?.(), [])
+  // MarkerGroup keeps the pointer's leaving from the chart, which would go on with its hover, as it does on the card.
+  const out = useCallback(
+    (e: MouseEvent<SVGGElement>) => {
+      const to = e.relatedTarget as Element | null
+      if (!containerRef.current?.contains(to) && !fanLayer?.contains(to) && !to?.closest('[data-note-card]')) onLeave()
+    },
+    [containerRef, fanLayer, onLeave],
+  )
+
+  return (
+    <>
+      {createPortal(<div ref={setFanLayer} className="pointer-events-none fixed z-40" data-note-fan />, document.body)}
+      {fanLayer
+        ? chips.map((chip, i) => (
+            <NoteMarker
+              key={chip.key}
+              chip={chip}
+              active={chip.key === active}
+              delay={settled ? 0 : Math.min(i, MAX_STAGGER) * STAGGER_S}
+              plotHeight={innerHeight}
+              marginLeft={margin.left}
+              marginTop={margin.top}
+              fanRef={fanRef}
+              onHover={hover}
+              onOut={out}
+              {...props}
+            />
+          ))
+        : null}
+    </>
+  )
+})
+
+const NoteMarker = memo(function NoteMarker({
+  chip,
+  active,
+  delay,
+  plotHeight,
+  marginLeft,
+  marginTop,
+  fanRef,
+  muted,
+  onHover,
+  onOut,
+  onOpen,
+}: MarkerProps & {
+  chip: Chip
+  active: boolean
+  delay: number
+  plotHeight: number
+  marginLeft: number
+  marginTop: number
+  fanRef: RefObject<HTMLDivElement | null>
+  onOut: (e: MouseEvent<SVGGElement>) => void
+}) {
+  // A title is what MarkerGroup keys its fan by.
+  const markers = useMemo<ChartMarker[]>(
+    () =>
+      chip.notes.map(note => ({
+        date: chip.first,
+        title: note.id,
+        icon: <NoteChip note={note} muted={muted.has(note.id)} />,
+        onClick: () => onOpen([note], chip.key),
+      })),
+    [chip, muted, onOpen],
+  )
+  return (
+    <g
+      data-note-marker={chip.key}
+      style={chip.notes.every(note => muted.has(note.id)) ? MUTED_COUNT_STYLE : undefined}
+      onClick={() => onOpen(chip.notes, chip.key)}
+      onMouseOut={onOut}
+      {...ISOLATED}
+    >
+      <MarkerGroup
+        x={chip.left + MARKER_SIZE / 2}
+        y={MARKER_Y}
+        markers={markers}
+        size={MARKER_SIZE}
+        iconFill
+        isActive={active}
+        lineHeight={plotHeight}
+        maxFanned={STACK_SHOWN}
+        animationDelay={delay}
+        containerRef={fanRef}
+        marginLeft={marginLeft}
+        marginTop={marginTop}
+        onHover={hovered => onHover(chip, hovered !== null)}
+      />
+    </g>
+  )
+})
+
 interface ChipProps {
   muted: ReadonlySet<string>
   onCardChange: (key: string, open: boolean, close: () => void) => void
@@ -422,61 +667,59 @@ interface ChipProps {
   timeZone: string
 }
 
-// A pointer move along the chart draws the rail again, and none of these: all that they get stays the same.
-const RailChips = memo(function RailChips({ chips, ...props }: ChipProps & { chips: Chip[] }) {
+// A pointer move along the chart draws the toolbar again, and none of these: all that they get stays the same.
+const RailChips = memo(function RailChips({
+  chips,
+  cardKey,
+  ...props
+}: ChipProps & { chips: Chip[]; cardKey?: string }) {
   const numbersOf = useNoteNumbers()
-  return chips.map(chip => <ChipButton key={chip.key} chip={chip} number={numbersOf(chip.notes)} {...props} />)
+  return chips.map(chip => (
+    <ChipButton key={chip.key} chip={chip} open={chip.key === cardKey} number={numbersOf(chip.notes)} {...props} />
+  ))
 })
 
+// Over its marker, which shows it: the button is for the keyboard and a screen reader, and its card opens for either.
 const ChipButton = memo(function ChipButton({
   chip: { key, label, left, notes, brief, live },
+  open,
   number,
   muted,
   onCardChange,
   pending,
   timeZone,
-}: ChipProps & { chip: Chip; number: string }) {
-  // With the top one from another chart, they all are.
-  const allMuted = muted.has(notes[0].id)
+}: ChipProps & { chip: Chip; open: boolean; number: string }) {
   return (
-    <NoteHoverCard notes={notes} timeZone={timeZone} onOpenChange={(open, close) => onCardChange(key, open, close)}>
+    <NoteHoverCard
+      notes={notes}
+      timeZone={timeZone}
+      open={open}
+      onOpenChange={(open, close) => onCardChange(key, open, close)}
+    >
       <button
         type="button"
         aria-haspopup="dialog"
         aria-label={label}
         aria-disabled={notes.every(note => pending.includes(note)) || undefined}
-        className={cn(CHIP_CLASS, NOTED_CLASS)}
-        style={{ left, top: CHIP_TOP, width: chipWidth(notes.length), height: CHIP_SIZE }}
+        className={CHIP_CLASS}
+        style={{ left, top: MARKER_TOP, width: MARKER_SIZE, height: MARKER_SIZE }}
         data-note-chip={key}
         data-note-number={number}
       >
-        {notes.slice(0, STACK_SHOWN).map((note, depth) => (
-          <NoteChip
-            key={note.id}
-            note={note}
-            muted={muted.has(note.id)}
-            style={{ marginLeft: depth > 0 ? STACK_OFFSET - CHIP_SIZE : 0, zIndex: STACK_SHOWN - depth }}
-          />
-        ))}
-        {notes.length > STACK_SHOWN ? (
-          <span className={cn('pl-1 text-xs tabular-nums', allMuted && 'text-muted-foreground')}>
-            +{notes.length - STACK_SHOWN}
-          </span>
-        ) : null}
-        {brief ? <Bracket note={notes[0]} muted={allMuted} live={live} /> : null}
+        {brief ? <Bracket note={notes[0]} muted={muted.has(notes[0].id)} live={live} /> : null}
       </button>
     </NoteHoverCard>
   )
 })
 
-// Under the chip of a range too short for a bar, and in front of any other's bar there, as the chip is.
+// Under the marker of a range too short for a bar, over the top of the plot.
 function Bracket({ note, muted, live }: { note: Annotation; muted: boolean; live?: boolean }) {
   const color = useCategoryColor(note.category, muted)
   return (
     <span
       aria-hidden
       data-note-bracket
-      className="absolute inset-x-1 top-full h-1 rounded-b-sm border border-t-0 bg-background"
+      className="absolute inset-x-1.5 top-full h-1 rounded-b-sm border border-t-0 bg-background"
       style={{ borderColor: color }}
     >
       {live ? <LiveDot color={color} className="top-0 -right-0.75" /> : null}

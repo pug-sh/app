@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { useFavicon } from '@/components/domain-favicon'
 import { EmojiButton } from '@/components/emoji-picker/emoji-button'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
@@ -13,12 +14,14 @@ import { chartQueryLabel } from '@/lib/chart-query-label'
 import { hasDefaultEmoji, NOTE_CATEGORIES, noteEmoji } from '@/lib/note-categories'
 import { CategoryToggle } from './note-chip'
 import { rangeCapped, rangeError } from './note-ranges'
-import { firstHttpsUrl, formatWhen, linkProblem, toUri } from './note-text'
+import { firstHttpsUrl, formatWhen, iconSite, linkProblem, toUri } from './note-text'
 import { NoteTimeFields } from './note-time-fields'
 import { ShortcodeTextarea } from './shortcode-suggest'
 
 // The longest note the server takes, in characters.
 const MAX_NOTE_LENGTH = 500
+// How long a link stays as it is before its site's icon is asked for, rather than each site typed on the way to it.
+const LINK_SETTLES_MS = 400
 
 // Writes a note, new or not, in the notes drawer.
 export function NoteForm({
@@ -57,6 +60,12 @@ export function NoteForm({
   // Once someone writes the link, emptying it included, the text leaves it alone.
   const [linkWritten, setLinkWritten] = useState(false)
   const problem = checked ? linkProblem(uri) : ''
+  const [site, setSite] = useState(() => iconSite(toUri(uri)))
+  useEffect(() => {
+    const timer = setTimeout(() => setSite(iconSite(toUri(uri))), LINK_SETTLES_MS)
+    return () => clearTimeout(timer)
+  }, [uri])
+  const icon = useFavicon(site) ?? undefined
   const capped = rangeCapped(draft, stored)
   const endsWrong = end !== undefined && rangeError(start, end, capped) !== undefined
   // The drawer only puts the focus in as it opens.
@@ -110,7 +119,8 @@ export function NoteForm({
       {notice}
       <div className="flex items-start gap-2">
         <EmojiButton
-          value={noteEmoji({ emoji, category, origin: Origin.PERSON })}
+          value={emoji || !icon ? noteEmoji({ emoji, category, origin: Origin.PERSON }) : ''}
+          icon={icon}
           category={category}
           onSelect={picked => change({ emoji: picked })}
         />

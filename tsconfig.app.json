@@ -23,5 +23,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/components/charts/markers/chart-markers.tsx", "src/components/charts/markers/index.ts"]
 }

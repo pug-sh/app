@@ -1,9 +1,9 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { type CSSProperties, Fragment, type ReactNode } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { TwemojiImg, TwemojiText } from '@/components/twemoji-img'
-import { noteEmoji } from '@/lib/note-categories'
+import { TwemojiText } from '@/components/twemoji-img'
 import { cn } from '@/lib/utils'
+import { NoteIcon } from './note-chip'
 import { BLOCKS, MARKUP, noteAuthor, noteTitle, usualBurst, withoutScheme } from './note-text'
 
 // Not bg-muted, which is the popover's own tone in dark.
@@ -162,11 +162,7 @@ const During = ({ ranges, muted, lines }: { ranges: Annotation[]; muted: Readonl
           {i > 0 ? ' ' : null}
           {/* The first has "During:" beside it. A comma is cut with its name, or would stand apart from it. */}
           <span className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3rem)]')}>
-            <TwemojiImg
-              emoji={noteEmoji(note)}
-              size={14}
-              className={cn('mr-1 align-[-2px]', muted.has(note.id) && 'opacity-60')}
-            />
+            <NoteIcon note={note} size={14} className={cn('mr-1 align-[-2px]', muted.has(note.id) && 'opacity-60')} />
             <TwemojiText>{noteTitle(note.text)}</TwemojiText>
             {i < named.length - 1 ? ',' : null}
           </span>
@@ -205,8 +201,8 @@ export const HoverNotes = ({
     >
       {ownFirst(notes).map(note => (
         <div key={note.id} className="relative pl-5 not-first:mt-1.5">
-          <TwemojiImg
-            emoji={noteEmoji(note)}
+          <NoteIcon
+            note={note}
             size={14}
             className={cn('absolute top-px left-0', muted.has(note.id) && 'opacity-60')}
           />

@@ -82,7 +82,7 @@ describe('notes turned off', () => {
   it('off drops the rail', async () => {
     const { container } = await renderPage(OrgRole.MEMBER, NOTES, PAGE)
     await findChips()
-    expect([says(), plotHeight(container)]).toEqual(['On', 328])
+    expect([says(), plotHeight(container)]).toEqual(['On', 318])
 
     await open()
     turn()
@@ -103,7 +103,7 @@ describe('notes turned off', () => {
 
     turn()
 
-    expect([says(), plotHeight(container), drawn()]).toEqual(['Release', 328, ['Launch', 'Ship']])
+    expect([says(), plotHeight(container), drawn()]).toEqual(['Release', 318, ['Launch', 'Ship']])
     expect(rpc.list).toHaveBeenCalledTimes(2)
   })
 
@@ -221,7 +221,7 @@ describe('notes that fail to load', () => {
     await waitFor(() => expect(says()).toBe('Unavailable'))
     expect((await open()).getByText('Notes unavailable')).toBeTruthy()
     // Their room stays, so that nothing moves when they do load.
-    expect(plotHeight(container)).toBe(328)
+    expect(plotHeight(container)).toBe(318)
     await settle()
     expect(toasts()).toHaveLength(0)
   })

@@ -1,17 +1,25 @@
 import { memo } from 'react'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { TwemojiImg, TwemojiText } from '@/components/twemoji-img'
-import { noteEmoji } from '@/lib/note-categories'
+import { TwemojiText } from '@/components/twemoji-img'
 import { cn } from '@/lib/utils'
 import { type RangeSpan, useNoteNumbers } from './chart-notes'
 import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
-import { useCategoryColor } from './note-chip'
+import { NoteIcon, useCategoryColor } from './note-chip'
 import { NoteHoverCard } from './note-hover-card'
 import { MAX_LANES } from './note-ranges'
 import { noteTitle } from './note-text'
-import { CHIP_ICON, CHIP_SIZE, chipWidth, LANE_HEIGHT, PILL_HEIGHT, type RailChip, stackOrder } from './rail-layout'
+import {
+  CHIP_ICON,
+  chipWidth,
+  LANE_HEIGHT,
+  LANE_TOP,
+  MARKER_SIZE,
+  PILL_HEIGHT,
+  type RailChip,
+  stackOrder,
+} from './rail-layout'
 
-// What a chart's rail draws of its ranges besides their chips. A screen reader and the keyboard have the chips, so only
+// What a chart draws of its ranges besides their markers. A screen reader and the keyboard have the markers, so only
 // the pill, whose ranges have none, is for them too.
 
 // The narrowest bar, for a range that starts where the plot ends.
@@ -31,8 +39,8 @@ export const LiveDot = ({ color, className }: { color?: string; className: strin
   </span>
 )
 
-// A range's bar, in its lane under the chips. Those that share the last lane may cover each other, so they have no
-// color of their own there. Its handlers are the rail's, as a chip's are.
+// A range's bar, in its lane in the rail under the plot. Those that share the last lane may cover each other, so they
+// have no color of their own there. Its handlers are the rail's.
 export const RailBar = memo(function RailBar({
   span: { note, left, right, lane, startedBefore, continues, live },
   plotWidth,
@@ -69,7 +77,7 @@ export const RailBar = memo(function RailBar({
         )}
         style={{
           left: Math.min(left, plotWidth - MIN_BAR_WIDTH),
-          top: CHIP_SIZE + lane * LANE_HEIGHT,
+          top: LANE_TOP + lane * LANE_HEIGHT,
           width: Math.max(right - left, MIN_BAR_WIDTH),
           height: LANE_HEIGHT,
           backgroundColor: color,
@@ -89,7 +97,7 @@ export function SharedLane({ spans }: { spans: RangeSpan[] }) {
     <span
       aria-hidden
       className="pointer-events-none absolute right-full mr-1.5 flex items-center text-xs text-muted-foreground tabular-nums"
-      style={{ top: CHIP_SIZE + MAX_LANES * LANE_HEIGHT, height: LANE_HEIGHT }}
+      style={{ top: LANE_TOP + MAX_LANES * LANE_HEIGHT, height: LANE_HEIGHT }}
     >
       +{shared}
     </span>
@@ -100,8 +108,8 @@ const TAB_CLASS = 'pointer-events-none absolute flex items-center text-xs whites
 const TAB_GAP = 4
 const tabWidth = (text: string) => text.length * AXIS_LABEL_PX_PER_CHAR
 
-// What the window cuts off its ranges, in the row of their chips: the day the first one started, beside its chip, and
-// at the other end that one goes on. Left out where a chip has the place: its card gives both ends.
+// What the window cuts off its ranges, in the row of their markers: the day the first one started, beside its marker,
+// and at the other end that one goes on. Left out where a marker has the place: its card gives both ends.
 export function EdgeTabs({
   chips,
   continues,
@@ -118,7 +126,7 @@ export function EdgeTabs({
   const ends = chips.map(({ left, notes }) => left + chipWidth(notes.length) + TAB_GAP)
   const startedFits = started && ends[0] + tabWidth(started) <= (second?.left ?? plotWidth)
   const taken = Math.max(0, ...ends, startedFits ? ends[0] + tabWidth(started) : 0)
-  const row = { top, height: CHIP_SIZE }
+  const row = { top, height: MARKER_SIZE }
   return (
     <>
       {startedFits ? (
@@ -185,9 +193,7 @@ export function WindowPill({
         onPointerEnter={onPointerEnter}
         onClick={e => onOpen(stack, e.currentTarget)}
       >
-        {alone ? (
-          <TwemojiImg emoji={noteEmoji(note)} size={CHIP_ICON} className={cn('mr-1', allMuted && 'opacity-60')} />
-        ) : null}
+        {alone ? <NoteIcon note={note} size={CHIP_ICON} className={cn('mr-1', allMuted && 'opacity-60')} /> : null}
         <span className="truncate">{alone ? <TwemojiText>{noteTitle(note.text)}</TwemojiText> : several}</span>
         {maxWidth >= MIN_WORDED_PLOT ? <span className="shrink-0">: all of this window</span> : null}
       </button>

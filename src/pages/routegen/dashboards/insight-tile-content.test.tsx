@@ -18,7 +18,7 @@ import {
   QueryRequestSchema,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { personNote, trendsOf } from '@/test/note-charts'
+import { markerOf, personNote, trendsOf } from '@/test/note-charts'
 
 const { query, list } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn() }))
 
@@ -167,7 +167,7 @@ describe('a tile whose data lands in one hour', () => {
   it('keeps its notes to the query it answers', async () => {
     const launch = personNote('Launch', '2026-01-01T07:10:00Z', { chartQuery: trendsOf('signup') })
     list.mockResolvedValue(create(ListResponseSchema, { annotations: [launch] }))
-    const isMuted = (chip: HTMLElement) => chip.querySelector('img')?.classList.contains('opacity-60')
+    const isMuted = (chip: HTMLElement) => markerOf(chip).querySelector('img')?.classList.contains('opacity-60')
     const signups = create(QueryRequestSchema, { spec: trendsOf('signup') })
     const { rerender } = render(tile(DAY))
     // Its bars are drawn in before its notes are.

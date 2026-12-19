@@ -3,7 +3,15 @@
 import type { CurveFactory } from "d3-shape";
 import { curveLinear } from "d3-shape";
 import { animate, useReducedMotion } from "motion/react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useChartHoverStore } from "./chart-context";
 import { LINE_LOADING_PULSE_EASE } from "./line-loading-timing";
 import {
   computeSeriesPathPoints,
@@ -11,9 +19,10 @@ import {
   interpolateSeriesPathPoints,
   morphSeriesPolylines,
   type SeriesPathPoint,
+  samplePolylineY,
   seriesDataSignature,
   seriesPathFromPoints,
-  seriesPathTransitionSignature,
+  seriesPathTransitionSignatureFromData,
 } from "./series-path-utils";
 
 export interface UseAnimatedSeriesPathOptions {
@@ -28,18 +37,26 @@ export interface UseAnimatedSeriesPathOptions {
    */
   settledYScale?: (value: number) => number | undefined;
   dataKey: string;
+  /** Join across missing values (default) or break the path there. */
+  connectNulls?: boolean;
   curve: CurveFactory;
   chartPhase: string;
   durationMs: number;
   innerWidth: number;
   enabled: boolean;
+  /**
+   * Series key (`LineConfig.dataKey`) to report the drawn y under while the
+   * path tweens, so tooltip hover dots and a `"point"` crosshair stay on the
+   * drawn line instead of the live y-scale. Omit for decorations (backdrops).
+   */
+  hoverKey?: string;
 }
 
 /**
  * Points currently on screen. `polyline` frames are dense samples of the
  * rendered curve (vertical morph) and are drawn with `curveLinear`.
  */
-interface DisplayedSeriesPath {
+export interface DisplayedSeriesPath {
   points: SeriesPathPoint[];
   polyline: boolean;
 }
@@ -51,46 +68,67 @@ export function useAnimatedSeriesPath({
   yScale,
   settledYScale = yScale,
   dataKey,
+  connectNulls = true,
   curve,
   chartPhase,
   durationMs,
   innerWidth,
   enabled,
+  hoverKey,
 }: UseAnimatedSeriesPathOptions) {
   const reducedMotion = useReducedMotion();
+  const seriesY = useChartHoverStore()?.seriesY;
   const [animatedPath, setAnimatedPath] = useState<DisplayedSeriesPath | null>(
     null
   );
   const displayedRef = useRef<DisplayedSeriesPath | null>(null);
   const animatingRef = useRef(false);
 
+  // Drawn y at the hovered row's x, read from the frame on screen.
+  const resolveDrawnY = useCallback((_index: number, x: number) => {
+    const shown = displayedRef.current;
+    if (!shown) {
+      return undefined;
+    }
+    const solid = shown.points.some((point) => point.gap)
+      ? shown.points.filter((point) => !point.gap)
+      : shown.points;
+    return solid.length > 0 ? samplePolylineY(solid, x) : undefined;
+  }, []);
+
   const xScaleDomain = useMemo(() => {
     const scaleWithDomain = xScale as { domain?: () => [Date, Date] };
     return scaleWithDomain.domain?.() ?? [new Date(0), new Date(0)];
   }, [xScale]);
 
-  const transitionSignature = useMemo(
-    () =>
-      seriesPathTransitionSignature({
-        renderData,
-        xAccessor,
-        dataKey,
-        innerWidth,
-        xDomainMin: xScaleDomain[0]?.getTime?.() ?? 0,
-        xDomainMax: xScaleDomain[1]?.getTime?.() ?? 0,
-      }),
-    [renderData, xAccessor, dataKey, innerWidth, xScaleDomain]
-  );
-
   const targetPoints = useMemo(
     () =>
-      computeSeriesPathPoints(renderData, xAccessor, xScale, yScale, dataKey),
-    [renderData, xAccessor, xScale, yScale, dataKey]
+      computeSeriesPathPoints(
+        renderData,
+        xAccessor,
+        xScale,
+        yScale,
+        dataKey,
+        connectNulls
+      ),
+    [renderData, xAccessor, xScale, yScale, dataKey, connectNulls]
   );
 
   const dataSignature = useMemo(
     () => seriesDataSignature(renderData, xAccessor, dataKey),
     [renderData, xAccessor, dataKey]
+  );
+
+  // Same string `seriesPathTransitionSignature` builds, without walking the
+  // data a second time.
+  const transitionSignature = useMemo(
+    () =>
+      seriesPathTransitionSignatureFromData(dataSignature, {
+        innerWidth,
+        xDomainMin: xScaleDomain[0]?.getTime?.() ?? 0,
+        xDomainMax: xScaleDomain[1]?.getTime?.() ?? 0,
+      }),
+    [dataSignature, innerWidth, xScaleDomain]
   );
 
   const settledYDomainKey =
@@ -110,6 +148,7 @@ export function useAnimatedSeriesPath({
     yScale,
     settledYScale,
     dataKey,
+    connectNulls,
     curve,
   });
   // Synced in a layout effect declared before the tween effect (not during
@@ -123,6 +162,7 @@ export function useAnimatedSeriesPath({
       yScale,
       settledYScale,
       dataKey,
+      connectNulls,
       curve,
     };
   });
@@ -133,7 +173,8 @@ export function useAnimatedSeriesPath({
       latest.xAccessor,
       latest.xScale,
       settled ? latest.settledYScale : latest.yScale,
-      latest.dataKey
+      latest.dataKey,
+      latest.connectNulls
     );
   };
 
@@ -182,6 +223,9 @@ export function useAnimatedSeriesPath({
     }
 
     animatingRef.current = true;
+    if (hoverKey) {
+      seriesY?.set(hoverKey, resolveDrawnY);
+    }
     // New/removed data points: morph vertically on a shared x grid so the line
     // rises and falls into shape. Same data with a moved x-domain (brush pan /
     // resize): slide points by key so the series tracks the viewport.
@@ -195,15 +239,43 @@ export function useAnimatedSeriesPath({
     // far outside the plot when the magnitude changes (e.g. ~15k → ~10).
     const holdForYDomain = morph && dataChanged && yDomainChanged;
 
+    // The morph target only depends on these inputs (the settled scale, not
+    // the mid-tween one), so its flattened polyline is reused across frames
+    // until one of them changes.
+    let targetPolylineCache: {
+      inputs: readonly unknown[];
+      polyline: SeriesPathPoint[];
+    } | null = null;
+    const settledTargetPolyline = () => {
+      const latest = latestRef.current;
+      const inputs = [
+        latest.renderData,
+        latest.xAccessor,
+        latest.xScale,
+        latest.settledYScale,
+        latest.dataKey,
+        latest.curve,
+      ] as const;
+      const cached = targetPolylineCache;
+      if (cached && inputs.every((input, i) => input === cached.inputs[i])) {
+        return cached.polyline;
+      }
+      const polyline = flattenSeriesPath(
+        computeLatestTarget(true),
+        latest.curve
+      );
+      targetPolylineCache = { inputs, polyline };
+      return polyline;
+    };
+
     const renderFrame = (progress: number) => {
       // Morphs target the settled scale; x-domain slides (brush) track the
       // live y-domain tween so the series stays glued to the grid.
-      const currentTarget = computeLatestTarget(morph);
       const next: DisplayedSeriesPath = morph
         ? {
             points: morphSeriesPolylines(
               fromPolyline,
-              flattenSeriesPath(currentTarget, latestRef.current.curve),
+              settledTargetPolyline(),
               progress
             ),
             polyline: true,
@@ -211,13 +283,14 @@ export function useAnimatedSeriesPath({
         : {
             points: interpolateSeriesPathPoints(
               from.points,
-              currentTarget,
+              computeLatestTarget(false),
               progress
             ),
             polyline: false,
           };
       displayedRef.current = next;
       setAnimatedPath(next);
+      seriesY?.invalidate();
     };
     renderFrame(0);
 
@@ -233,12 +306,18 @@ export function useAnimatedSeriesPath({
           polyline: false,
         };
         setAnimatedPath(null);
+        if (hoverKey) {
+          seriesY?.set(hoverKey, null);
+        }
       },
     });
 
     return () => {
       control.stop();
       animatingRef.current = false;
+      if (hoverKey) {
+        seriesY?.set(hoverKey, null);
+      }
     };
   }, [
     transitionSignature,
@@ -272,6 +351,11 @@ export function useAnimatedSeriesPath({
 
   return {
     pathD,
+    /**
+     * Points drawn on the current tween frame (null at rest). Polyline frames
+     * are already dense samples of the curve, so draw them with `curveLinear`.
+     */
+    animatedPath,
     isPathAnimating: animatedPath != null,
   };
 }

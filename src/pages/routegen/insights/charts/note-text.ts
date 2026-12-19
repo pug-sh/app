@@ -71,6 +71,12 @@ const PRIVATE_NAME = /(?:^|\.)(?:localhost|local|internal|intranet|private|corp|
 // no other: not an address, a name without a dot, or a name only a private network knows.
 export const publicSite = (site: string) => /^(?:[\w-]+\.)+[a-z]{2,}$/i.test(site) && !PRIVATE_NAME.test(site)
 
+// The site a note's icon can come from: the one its link goes to, when anyone can look it up.
+export const iconSite = (uri: string) => {
+  const site = siteOf(uri)
+  return publicSite(site) ? site : undefined
+}
+
 // The longest link the server takes, in characters.
 const MAX_LINK_LENGTH = 2048
 

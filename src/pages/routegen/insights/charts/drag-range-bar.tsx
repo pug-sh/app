@@ -59,7 +59,9 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
     if (!plot) return
     // The chart ends a drag at the edge of its plot, short of a last bucket the pointer overshoots. A pointer that is
     // held on to never leaves. Not one that opens the browser's menu, nor a finger, which the chart follows by itself.
+    // Not one on a note's marker, whose click would then go to the plot.
     const hold = (e: PointerEvent) => {
+      if ((e.target as Element).closest('[data-note-marker]')) return
       if (e.button === 0 && !e.ctrlKey && e.pointerType !== 'touch') plot.setPointerCapture(e.pointerId)
     }
     plot.addEventListener('pointerdown', hold)
