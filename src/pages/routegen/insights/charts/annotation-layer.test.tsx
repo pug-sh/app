@@ -45,6 +45,7 @@ import { AnnotationsProvider } from './annotations-context'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
 import { LineChart } from './line-chart'
+import { MARKER_SIZE, markerEnd } from './rail-layout'
 import type { ChartPoint } from './types'
 
 vi.mock('@/api/rpc', async importOriginal => {
@@ -1311,7 +1312,7 @@ describe('adding a note', () => {
     expect(add.y).toBe(28)
 
     fireEvent.pointerMove(rail(), { ...pointerAt(3), buttons: 0 })
-    expect(centerOf(await marker(/^Add a note, May\s3/)).x).toBeCloseTo(left + width, 1)
+    expect(centerOf(await marker(/^Add a note, May\s3/)).x).toBeCloseTo(left + markerEnd(width) - MARKER_SIZE / 2, 1)
   })
 
   // A "+" that shows only under the pointer is one a person has to know to look for.
@@ -1320,7 +1321,8 @@ describe('adding a note', () => {
     const { left, width } = plotBox(container)
     const atEnd = await marker(/^Add a note, May\s3/)
     expect(atEnd.dataset.end).toBe('true')
-    expect(centerOf(atEnd).x).toBeCloseTo(left + width, 1)
+    // Short of its bucket, so the chart's edge doesn't cut it.
+    expect(centerOf(atEnd).x).toBeCloseTo(left + markerEnd(width) - MARKER_SIZE / 2, 1)
 
     hover(container, 2)
     expect((await marker(/^Add a note, May\s2/)).dataset.end).toBeUndefined()

@@ -3,6 +3,7 @@ import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { createValidator } from '@bufbuild/protovalidate'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { Window as HappyDOMWindow } from 'happy-dom'
 import type { ReactNode } from 'react'
 import { Toaster, toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -86,7 +87,7 @@ const HIDDEN = 'Note saved, but your notes settings hide it.'
 const UNREAD = "Note saved, but the chart's notes couldn't be loaded."
 
 const drawer = () => screen.getByRole('dialog')
-const overlay = () => document.querySelector('[data-slot="sheet-overlay"]') as HTMLElement
+const sheet = () => document.querySelector('[data-slot="sheet-content"]')
 const box = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Note' })
 const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 const press = (name: string | RegExp, inside = within(drawer())) =>
@@ -119,8 +120,8 @@ const typeTime = (row: Row, value: string) =>
   fireEvent.change(screen.getByLabelText(`${row} time`), { target: { value } })
 const escape = () => fireEvent.keyDown(drawer(), { key: 'Escape' })
 const pressOutside = () => {
-  fireEvent.pointerDown(overlay())
-  fireEvent.click(overlay())
+  fireEvent.pointerDown(document.body)
+  fireEvent.click(document.body)
 }
 const deleteNote = () => {
   press('Delete')
@@ -175,7 +176,8 @@ describe('reading', () => {
 
     const note = within(await openNotes(/^Launch v2/))
 
-    expect(screen.getByRole('dialog', { name: 'Launch v2' }).dataset.side).toBe('right')
+    screen.getByRole('dialog', { name: 'Launch v2' })
+    expect(sheet()).toBeNull()
     expect(note.getByRole('link', { name: 'v2' }).getAttribute('href')).toBe('https://x.dev')
     expect(note.getByText('every').localName).toBe('em')
     expect(note.getByText(/^May 2, (2026, )?09:00 UTC$/)).toBeTruthy()
@@ -329,7 +331,7 @@ describe('reading', () => {
     await screen.findByRole('dialog')
     fireEvent.click(second)
 
-    await waitFor(() => expect(document.querySelectorAll('[data-slot="sheet-content"]')).toHaveLength(1))
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
     escape()
     await closed()
     expect(document.activeElement).toBe(second)
@@ -353,7 +355,48 @@ describe('reading', () => {
     vi.stubGlobal('innerWidth', 400)
     await renderChart(OrgRole.VIEWER, [LAUNCH])
 
-    expect((await openNotes(/^Launch/)).dataset.side).toBe('bottom')
+    expect(await openNotes(/^Launch/)).toBe(sheet())
+    screen.getByRole('dialog', { name: 'Launch' })
+  })
+
+  it('opens at the marker pressed, and moves to the next one pressed', async () => {
+    await renderChart(OrgRole.VIEWER, [personNote('Sale', '2026-05-01T09:00:00Z'), LAUNCH])
+    const chips = await findChips()
+    chips.forEach((chip, i) => {
+      chip.getBoundingClientRect = () => DOMRect.fromRect({ x: 100 + 400 * i, y: 100, width: 28, height: 28 })
+    })
+    const placed = async () => {
+      await settle()
+      return Number(drawer().parentElement?.style.transform.match(/translate\((-?[\d.]+)px/)?.[1])
+    }
+
+    fireEvent.click(chips[0])
+    await screen.findByRole('dialog')
+    const first = await placed()
+    fireEvent.click(chips[1])
+    const second = await placed()
+
+    expect(second - first).toBe(400)
+  })
+
+  it('opens again where its marker has moved to', async () => {
+    await renderChart(OrgRole.VIEWER, [LAUNCH])
+    const [chip] = await findChips()
+    let x = 100
+    chip.getBoundingClientRect = () => DOMRect.fromRect({ x, y: 100, width: 28, height: 28 })
+    const placed = async () => {
+      await settle()
+      return Number(drawer().parentElement?.style.transform.match(/translate\((-?[\d.]+)px/)?.[1])
+    }
+
+    fireEvent.click(chip)
+    const first = await placed()
+    escape()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    x = 150
+    fireEvent.click(chip)
+
+    expect((await placed()) - first).toBe(50)
   })
 
   // It is portaled out of <main>, which carries the app's own marker.
@@ -372,7 +415,6 @@ describe('reading', () => {
     await renderPage(OrgRole.VIEWER, [LAUNCH], <div onMouseDown={pressed}>{withNotes(lineChart(RISING))}</div>)
 
     fireEvent.mouseDown(await openNotes(/^Launch/))
-    fireEvent.mouseDown(overlay())
 
     expect(pressed).not.toHaveBeenCalled()
   })
@@ -788,6 +830,16 @@ describe('an ongoing note', () => {
     await waitFor(() => expect(button('End now')).toBeNull())
     expect([isOff('Delete'), isOff('Edit')]).toEqual([false, false])
     expect(rpc.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays locked while it ends as the window narrows to a phone', async () => {
+    await opened()
+    const end = hold(rpc.update)
+    press('End now')
+    await act(async () => (window as unknown as HappyDOMWindow).happyDOM.setInnerWidth(400))
+
+    expect(isOff('Delete')).toBe(true)
+    await end.land()
   })
 
   // Until then its chart still has it as ongoing.
@@ -1299,7 +1351,7 @@ describe('writing a note', () => {
       write('Second')
       leave()
       await settle()
-      expect(screen.getByRole('dialog', { name: '3 notes' })).toBeTruthy()
+      screen.getByRole('dialog', { name: '3 notes' })
 
       press(/Ship/)
       press('Edit')
@@ -1346,6 +1398,46 @@ describe('writing a note', () => {
     pressOutside()
     await settle()
     expect(box().value).toBe('Sale')
+  })
+
+  // A press there would open what it landed on in place of what was typed.
+  it('keeps the page behind from a press while it is open', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, [])
+    await openComposer(container)
+    write('Sale')
+
+    const backdrop = document.querySelector<HTMLElement>('[role="presentation"][data-base-ui-inert]')
+    expect(backdrop?.style.inset).toBe('0')
+    fireEvent.pointerDown(backdrop as HTMLElement)
+    fireEvent.click(backdrop as HTMLElement)
+    await settle()
+    expect(box().value).toBe('Sale')
+  })
+
+  describe('on a phone', () => {
+    beforeEach(() => vi.stubGlobal('innerWidth', 400))
+
+    it('keeps what was typed on a press outside', async () => {
+      const { container } = await renderChart(OrgRole.MEMBER, [])
+      await openComposer(container)
+      write('Sale')
+      const overlay = document.querySelector('[data-slot="sheet-overlay"]') as HTMLElement
+      fireEvent.pointerDown(overlay)
+      fireEvent.click(overlay)
+      await settle()
+
+      expect(box().value).toBe('Sale')
+    })
+
+    it('leaves a form for the notes it was opened from on Esc', async () => {
+      await renderChart(OrgRole.MEMBER, STACK)
+      await openNotes(/^3 notes/)
+      press('Add note')
+      escape()
+      await settle()
+
+      screen.getByRole('dialog', { name: '3 notes' })
+    })
   })
 
   it.each<[string, () => unknown]>([
