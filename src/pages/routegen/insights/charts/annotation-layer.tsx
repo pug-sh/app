@@ -64,6 +64,8 @@ export const CARD_GRACE_MS = 100
 // MarkerGroup sets its count in 11 px at weight 600, under the type floor and off the weight ladder: CSS beats the
 // attributes it sets them with. Its circle reads these.
 const COUNT_CLASS = '[&_text]:text-xs [&_text]:font-medium'
+// MarkerGroup shadows its circles: a black disc 2px under each, and a box-shadow, whose hover one is inline.
+const FLAT_CLASS = '[&_circle[fill=black]]:hidden [&_.rounded-full]:shadow-none!'
 const COUNT_STYLE = {
   '--chart-marker-badge-background': 'var(--foreground)',
   '--chart-marker-badge-foreground': 'var(--background)',
@@ -92,7 +94,7 @@ const CHIP_CLASS = cn(BUTTON_CLASS, 'pointer-events-none')
 // and stays once a finger lifts. Until then it is see-through, not `invisible`, which would take it from the keyboard
 // too.
 const ADD_CLASS = cn(
-  'flex items-center justify-center border-[1.5px] border-dashed border-chart-marker-border bg-chart-marker-background shadow-[0_1px_2px_rgb(0_0_0/0.08),0_2px_6px_-2px_rgb(0_0_0/0.08)]',
+  'flex items-center justify-center border-[1.5px] border-dashed border-chart-marker-border bg-chart-marker-background',
   // Under the pointer it drops the delay, not the animation, which would play again once the pointer leaves.
   'animate-in text-muted-foreground delay-150 fade-in fill-mode-backwards hover:text-foreground hover:delay-0 focus-visible:delay-0 print:hidden',
   'opacity-0 focus-visible:opacity-100 data-hovered:opacity-100 data-end:opacity-100 pointer-coarse:data-last:opacity-100',
@@ -333,7 +335,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   return (
     <g
       ref={plotRef}
-      className={COUNT_CLASS}
+      className={cn(COUNT_CLASS, FLAT_CLASS)}
       style={COUNT_STYLE}
       onMouseMove={keepFromDocument}
       onMouseOut={keepFromDocument}
@@ -579,7 +581,10 @@ const NoteMarkers = memo(function NoteMarkers({
 
   return (
     <>
-      {createPortal(<div ref={setFanLayer} className="pointer-events-none fixed z-40" data-note-fan />, document.body)}
+      {createPortal(
+        <div ref={setFanLayer} className={cn('pointer-events-none fixed z-40', FLAT_CLASS)} data-note-fan />,
+        document.body,
+      )}
       {fanLayer
         ? chips.map((chip, i) => (
             <NoteMarker
