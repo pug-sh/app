@@ -1,6 +1,6 @@
 import { useAtomValue } from 'jotai'
 import { AlertCircle, Loader2, User } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import type { ProfileSession } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { ProfileSessionSort } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom } from '@/api/rpc'
@@ -11,7 +11,7 @@ import { PlatformLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
-import { formatRelative } from '@/hooks/use-relative-time'
+import { formatRelative, useNow } from '@/hooks/use-relative-time'
 import { useRouteParams } from '@/lib/route-params'
 import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
@@ -34,6 +34,49 @@ const SORTS: Record<SortKey, ProfileSessionSort> = {
   events: ProfileSessionSort.EVENT_COUNT,
 }
 
+// Memoized, so Load more's spinner doesn't redraw every row already listed; `now` redraws it on the page's clock.
+const SessionRow = memo(function SessionRow({
+  session: s,
+  profileId,
+  now,
+}: {
+  session: ProfileSession
+  profileId: string
+  now: number
+}) {
+  const startedAt = tsToDate(s.startedAt)
+  const endedAt = tsToDate(s.endedAt)
+  return (
+    <tr className="border-b border-border/50 transition-colors hover:bg-muted/40">
+      <td className="py-2.5 pr-4">
+        <ProjectLink
+          href={`/profiles/${encodeURIComponent(profileId)}/sessions/${encodeURIComponent(s.sessionId)}/journey`}
+          className="text-xs font-mono text-link hover:underline underline-offset-4"
+        >
+          {s.sessionId.slice(0, 8)}
+        </ProjectLink>
+      </td>
+      <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">
+        {startedAt ? <HoverSwap primary={formatDateTime(startedAt)} secondary={formatRelative(startedAt, now)} /> : '–'}
+      </td>
+      <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">
+        {startedAt && endedAt ? formatDuration(endedAt.getTime() - startedAt.getTime()) : '–'}
+      </td>
+      <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">{s.eventCount.toLocaleString()}</td>
+      <td className="py-2.5 pr-4 text-xs text-muted-foreground">
+        <PlatformLabel
+          browser={s.browser}
+          os={s.os}
+          device={s.device}
+          platform={s.platform}
+          bot={s.bot}
+          iconSize={14}
+        />
+      </td>
+    </tr>
+  )
+})
+
 const ProfileSessions = () => {
   const { profileId } = useRouteParams<{ profileId: string }>()
   const project = useAtomValue(activeProjectAtom)
@@ -53,6 +96,7 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
   const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
   const [sortKey, setSortKey] = useState<SortKey>('started')
   const requestRef = useRef(0)
+  const now = useNow()
 
   const fetchSessions = useCallback(
     async (pageToken = '') => {
@@ -113,58 +157,25 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
 
   return (
     <>
-      <table className="w-full">
-        <thead>
-          <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            <th className="py-2 pr-4 text-left font-medium">Session</th>
-            <SortHeader k="started" label="Started" />
-            <SortHeader k="duration" label="Duration" />
-            <SortHeader k="events" label="Events" />
-            <th className="py-2 pr-4 text-left font-medium">Device</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sessions.map(s => {
-            const startedAt = tsToDate(s.startedAt)
-            const endedAt = tsToDate(s.endedAt)
-            return (
-              <tr key={s.sessionId} className="border-b border-border/50 transition-colors hover:bg-muted/40">
-                <td className="py-2.5 pr-4">
-                  <ProjectLink
-                    href={`/profiles/${encodeURIComponent(profileId)}/sessions/${encodeURIComponent(s.sessionId)}/journey`}
-                    className="text-xs font-mono text-link hover:underline underline-offset-4"
-                  >
-                    {s.sessionId.slice(0, 8)}
-                  </ProjectLink>
-                </td>
-                <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">
-                  {startedAt ? (
-                    <HoverSwap primary={formatDateTime(startedAt)} secondary={formatRelative(startedAt)} />
-                  ) : (
-                    '–'
-                  )}
-                </td>
-                <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">
-                  {startedAt && endedAt ? formatDuration(endedAt.getTime() - startedAt.getTime()) : '–'}
-                </td>
-                <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">
-                  {s.eventCount.toLocaleString()}
-                </td>
-                <td className="py-2.5 pr-4 text-xs text-muted-foreground">
-                  <PlatformLabel
-                    browser={s.browser}
-                    os={s.os}
-                    device={s.device}
-                    platform={s.platform}
-                    bot={s.bot}
-                    iconSize={14}
-                  />
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      {/* <main> clips sideways overflow, so a table wider than the screen scrolls in here. */}
+      <div className="overflow-x-auto">
+        <table className="w-full">
+          <thead>
+            <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <th className="py-2 pr-4 text-left font-medium">Session</th>
+              <SortHeader k="started" label="Started" />
+              <SortHeader k="duration" label="Duration" />
+              <SortHeader k="events" label="Events" />
+              <th className="py-2 pr-4 text-left font-medium">Device</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sessions.map(s => (
+              <SessionRow key={s.sessionId} session={s} profileId={profileId} now={now} />
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {error && (
         <div className="mt-4 mb-2 flex items-center justify-center gap-2 text-xs text-muted-foreground">

@@ -62,7 +62,7 @@ const ShellTabs = ({ tabs, base }: { tabs: Tab[]; base: string }) => {
 
   return (
     <div className="-mt-2 mb-6 border-b border-border print:hidden">
-      <nav className="-mb-px flex gap-6">
+      <nav className="-mb-px flex gap-6 overflow-x-auto">
         {tabs.map(tab => {
           const isActive = tab.suffix === activeTab.suffix
           return (
