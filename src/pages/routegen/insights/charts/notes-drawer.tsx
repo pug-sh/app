@@ -1,6 +1,7 @@
+import { Popover } from '@base-ui/react/popover'
 import { timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
-import { ArrowLeft, Plus } from 'lucide-react'
+import { ArrowLeft, Plus, X } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -8,7 +9,7 @@ import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { emptyNote, type NoteDraft, type NoteField, type ReadNote } from '@/data/annotations.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -22,6 +23,7 @@ import type { ChartAnnotations, Unseen } from './annotations-context'
 import { fmtDay } from './helpers'
 import { CategoryBadge, NoteChip } from './note-chip'
 import { NoteForm } from './note-form'
+import { NoteDescription, NoteTitle } from './note-heading'
 import { floorToMinute, MINUTE_MS, rangeError, STILL_RUNNING_AFTER_MS } from './note-ranges'
 import { NoteSite, NoteSummary } from './note-summary'
 import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, splitNote, usualBurst } from './note-text'
@@ -119,6 +121,10 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   const onFocus = useKeptFocus(popup, open !== null)
   const isMobile = useIsMobile()
   const returnFocus = useReturnFocus(open?.from)
+
+  // A new object for each marker pressed: Base UI places the popover again only when the anchor changes.
+  const from = view?.from
+  const anchor = useMemo(() => pinned(from) ?? CENTRE, [from])
 
   // None of these act while it fades out, when its buttons still take clicks and keys.
   const show = (next: Partial<OpenNotes>) => {
@@ -256,6 +262,24 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     )
   }
 
+  // Esc leaves a form for the notes it was opened on, and a press outside keeps what was typed.
+  const onOpenChange = (reason: Popover.Root.ChangeEventReason) => {
+    if (reason === 'escape-key' && draft && ids?.length) leaveForm()
+    else if (reason !== 'outside-press' || !typed) close()
+  }
+  const popupProps = {
+    'data-pug-no-capture': true,
+    // Never on an action: a chip's Enter, held down, would go on to press it.
+    initialFocus: () => popup.current?.querySelector('textarea') ?? popup.current,
+    finalFocus: () => !store.get(openNotesAtom) && returnFocus(),
+    onFocus,
+  }
+  const body = view ? (
+    <div key={draft ? view.mode : note?.id} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      {draft ? drawForm(draft) : drawNotes()}
+    </div>
+  ) : null
+
   return (
     // React bubbles a press in the drawer up to the dashboard tile its chart is in, which would select the tile.
     <div className="contents" onMouseDown={e => e.stopPropagation()}>
@@ -263,33 +287,48 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         {/* Anew for each, since the same words put back would not be read again. */}
         {saves > 0 ? <span key={saves}>Note saved</span> : null}
       </p>
-      <Sheet
-        open={open !== null}
-        onOpenChange={(_open, { reason }) => {
-          // Esc leaves a form for the notes it was opened on, and a press outside keeps what was typed.
-          if (reason === 'escape-key' && draft && ids?.length) leaveForm()
-          else if (reason !== 'outside-press' || !typed) close()
-        }}
-      >
-        {view ? (
-          <SheetContent
-            ref={popup}
-            side={isMobile ? 'bottom' : 'right'}
-            // Two tokens are for a page: on a sheet, --foreground is fainter than the text, which titles would be too,
-            // and in dark --input is the sheet's own color, which leaves fields and buttons without an edge.
-            className="outline-none [--foreground:var(--popover-foreground)] [--input:var(--border)] data-[side=bottom]:max-h-[85dvh]"
-            data-pug-no-capture
-            // Never on an action: a chip's Enter, held down, would go on to press it.
-            initialFocus={() => popup.current?.querySelector('textarea') ?? popup.current}
-            finalFocus={() => !store.get(openNotesAtom) && returnFocus()}
-            onFocus={onFocus}
-          >
-            <div key={draft ? view.mode : note?.id} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-              {draft ? drawForm(draft) : drawNotes()}
-            </div>
-          </SheetContent>
-        ) : null}
-      </Sheet>
+      {isMobile ? (
+        <Sheet open={open !== null} onOpenChange={(_open, { reason }) => onOpenChange(reason)}>
+          {view ? (
+            <SheetContent
+              ref={popup}
+              side="bottom"
+              // Two tokens are for a page: on a sheet, --foreground is fainter than the text, which titles would be too,
+              // and in dark --input is the sheet's own color, which leaves fields and buttons without an edge.
+              className="max-h-[85dvh] outline-none [--foreground:var(--popover-foreground)] [--input:var(--border)]"
+              {...popupProps}
+            >
+              {body}
+            </SheetContent>
+          ) : null}
+        </Sheet>
+      ) : (
+        <Popover.Root modal open={open !== null} onOpenChange={(_open, { reason }) => onOpenChange(reason)}>
+          {view ? (
+            <Popover.Portal>
+              <Popover.Positioner
+                anchor={anchor}
+                side="bottom"
+                sideOffset={8}
+                collisionPadding={12}
+                className="isolate z-50"
+              >
+                <Popover.Popup
+                  ref={popup}
+                  className="relative flex max-h-(--available-height) w-96 origin-(--transform-origin) flex-col rounded-lg bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/14 outline-none duration-100 [--foreground:var(--popover-foreground)] [--input:var(--border)] data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95"
+                  {...popupProps}
+                >
+                  {body}
+                  <Popover.Close render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}>
+                    <X aria-hidden />
+                    <span className="sr-only">Close</span>
+                  </Popover.Close>
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          ) : null}
+        </Popover.Root>
+      )}
     </div>
   )
 })
@@ -321,6 +360,26 @@ const handBack = (err: unknown, draft: NoteDraft, timeZone: string) => {
     </span>
   )
   toastRPCError(err, SAVE_FAILED, { description, duration: 15_000 })
+}
+
+// Where what was pressed is now, which stays put in its chart, scrolled with it, once it's gone. A note a link opened
+// has nothing pressed, and opens a quarter of the way down the middle of the window.
+const pinned = (from: HTMLElement | undefined) => {
+  if (!from?.isConnected) return undefined
+  const base = from.offsetParent ?? document.documentElement
+  const at = from.getBoundingClientRect()
+  const was = base.getBoundingClientRect()
+  return {
+    contextElement: base,
+    getBoundingClientRect: () => {
+      const now = base.getBoundingClientRect()
+      return DOMRect.fromRect({ x: at.x - was.x + now.x, y: at.y - was.y + now.y, width: at.width, height: at.height })
+    },
+  }
+}
+const CENTRE = {
+  getBoundingClientRect: () =>
+    DOMRect.fromRect({ x: window.innerWidth / 2, y: window.innerHeight / 4, width: 0, height: 0 }),
 }
 
 const intoView = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' })
@@ -356,8 +415,8 @@ function NoteList({
   return (
     <>
       <div className="pr-8">
-        <SheetTitle className="font-normal">{notes.length} notes</SheetTitle>
-        <SheetDescription>{[...days].join(' to ')}</SheetDescription>
+        <NoteTitle className="font-normal">{notes.length} notes</NoteTitle>
+        <NoteDescription>{[...days].join(' to ')}</NoteDescription>
       </div>
       <ul className="-mx-2 flex flex-col gap-1">
         {notes.map(note => (
@@ -472,7 +531,7 @@ function NoteView({
         ) : null}
         <div className="flex gap-2">
           <NoteChip note={note} />
-          <SheetTitle className="min-w-0 font-normal break-words">{markUp(title)}</SheetTitle>
+          <NoteTitle className="min-w-0 font-normal break-words">{markUp(title)}</NoteTitle>
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
           <span className="flex min-w-0 items-center gap-2">
@@ -485,7 +544,7 @@ function NoteView({
             )}
             <span className="truncate">{author}</span>
           </span>
-          <SheetDescription>{formatNoteWhen(note, timeZone, now)}</SheetDescription>
+          <NoteDescription>{formatNoteWhen(note, timeZone, now)}</NoteDescription>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
           <CategoryBadge category={note.category} />

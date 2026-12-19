@@ -8,11 +8,11 @@ import { EmojiButton } from '@/components/emoji-picker/emoji-button'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
-import { SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import type { NoteDraft } from '@/data/annotations.atoms'
 import { chartQueryLabel } from '@/lib/chart-query-label'
 import { hasDefaultEmoji, NOTE_CATEGORIES, noteEmoji } from '@/lib/note-categories'
 import { CategoryToggle } from './note-chip'
+import { NoteDescription, NoteTitle } from './note-heading'
 import { rangeCapped, rangeError } from './note-ranges'
 import { firstHttpsUrl, formatWhen, iconSite, linkProblem, toUri } from './note-text'
 import { NoteTimeFields } from './note-time-fields'
@@ -113,8 +113,8 @@ export function NoteForm({
       }}
     >
       <div className="pr-8">
-        <SheetTitle className="font-normal">{title}</SheetTitle>
-        <SheetDescription>{formatWhen({ start }, timeZone)}</SheetDescription>
+        <NoteTitle className="font-normal">{title}</NoteTitle>
+        <NoteDescription>{formatWhen({ start }, timeZone)}</NoteDescription>
       </div>
       {notice}
       <div className="flex items-start gap-2">
