@@ -26,6 +26,7 @@ const LINK_SETTLES_MS = 400
 // Writes a note, new or not, in the notes drawer.
 export function NoteForm({
   title,
+  sheet,
   notice,
   timeZone,
   draft,
@@ -36,6 +37,7 @@ export function NoteForm({
   onCancel,
 }: {
   title: string
+  sheet: boolean
   // What to know before one goes on, above the fields.
   notice?: ReactNode
   timeZone: string
@@ -113,8 +115,10 @@ export function NoteForm({
       }}
     >
       <div className="pr-8">
-        <NoteTitle className="font-normal">{title}</NoteTitle>
-        <NoteDescription>{formatWhen({ start }, timeZone)}</NoteDescription>
+        <NoteTitle sheet={sheet} className="font-normal">
+          {title}
+        </NoteTitle>
+        <NoteDescription sheet={sheet}>{formatWhen({ start }, timeZone)}</NoteDescription>
       </div>
       {notice}
       <div className="flex items-start gap-2">

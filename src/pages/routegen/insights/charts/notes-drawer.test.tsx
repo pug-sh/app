@@ -3,6 +3,7 @@ import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { createValidator } from '@bufbuild/protovalidate'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { Window as HappyDOMWindow } from 'happy-dom'
 import type { ReactNode } from 'react'
 import { Toaster, toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -376,6 +377,26 @@ describe('reading', () => {
     const second = await placed()
 
     expect(second - first).toBe(400)
+  })
+
+  it('opens again where its marker has moved to', async () => {
+    await renderChart(OrgRole.VIEWER, [LAUNCH])
+    const [chip] = await findChips()
+    let x = 100
+    chip.getBoundingClientRect = () => DOMRect.fromRect({ x, y: 100, width: 28, height: 28 })
+    const placed = async () => {
+      await settle()
+      return Number(drawer().parentElement?.style.transform.match(/translate\((-?[\d.]+)px/)?.[1])
+    }
+
+    fireEvent.click(chip)
+    const first = await placed()
+    escape()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    x = 150
+    fireEvent.click(chip)
+
+    expect((await placed()) - first).toBe(50)
   })
 
   // It is portaled out of <main>, which carries the app's own marker.
@@ -809,6 +830,16 @@ describe('an ongoing note', () => {
     await waitFor(() => expect(button('End now')).toBeNull())
     expect([isOff('Delete'), isOff('Edit')]).toEqual([false, false])
     expect(rpc.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays locked while it ends as the window narrows to a phone', async () => {
+    await opened()
+    const end = hold(rpc.update)
+    press('End now')
+    await act(async () => (window as unknown as HappyDOMWindow).happyDOM.setInnerWidth(400))
+
+    expect(isOff('Delete')).toBe(true)
+    await end.land()
   })
 
   // Until then its chart still has it as ongoing.

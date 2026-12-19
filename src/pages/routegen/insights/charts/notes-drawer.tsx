@@ -119,7 +119,10 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
 
   const popup = useRef<HTMLDivElement>(null)
   const onFocus = useKeptFocus(popup, open !== null)
+  // It keeps the shape it opened in: another would remount a form or note mid-save, and free its buttons.
   const isMobile = useIsMobile()
+  const [mobile, setMobile] = useState(isMobile)
+  if (open === null && mobile !== isMobile) setMobile(isMobile)
   const returnFocus = useReturnFocus(open?.from)
 
   // A new object for each marker pressed: Base UI places the popover again only when the anchor changes.
@@ -198,6 +201,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   const drawForm = (written: NoteDraft) => (
     <NoteForm
       title={original ? 'Edit note' : 'Add note'}
+      sheet={mobile}
       // Anew for each change, or a screen reader would say the first alone.
       notice={view?.changed ? <ChangedNote key={theirs?.etag} note={theirs} timeZone={timeZone} /> : null}
       timeZone={timeZone}
@@ -233,13 +237,14 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     ) : null
     if (!note) {
       return (
-        <NoteList notes={stack} timeZone={timeZone} onOpen={each => show({ note: each })}>
+        <NoteList sheet={mobile} notes={stack} timeZone={timeZone} onOpen={each => show({ note: each })}>
           {add}
         </NoteList>
       )
     }
     return (
       <NoteView
+        sheet={mobile}
         note={note}
         chart={{ ...range, granularity }}
         timeZone={timeZone}
@@ -287,7 +292,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         {/* Anew for each, since the same words put back would not be read again. */}
         {saves > 0 ? <span key={saves}>Note saved</span> : null}
       </p>
-      {isMobile ? (
+      {mobile ? (
         <Sheet open={open !== null} onOpenChange={(_open, { reason }) => onOpenChange(reason)}>
           {view ? (
             <SheetContent
@@ -367,12 +372,16 @@ const handBack = (err: unknown, draft: NoteDraft, timeZone: string) => {
 const pinned = (from: HTMLElement | undefined) => {
   if (!from?.isConnected) return undefined
   const base = from.offsetParent ?? document.documentElement
-  const at = from.getBoundingClientRect()
-  const was = base.getBoundingClientRect()
+  let at = from.getBoundingClientRect()
+  let was = base.getBoundingClientRect()
   return {
     contextElement: base,
     getBoundingClientRect: () => {
       const now = base.getBoundingClientRect()
+      if (from.isConnected) {
+        at = from.getBoundingClientRect()
+        was = now
+      }
       return DOMRect.fromRect({ x: at.x - was.x + now.x, y: at.y - was.y + now.y, width: at.width, height: at.height })
     },
   }
@@ -400,11 +409,13 @@ function ChangedNote({ note, timeZone }: { note?: Annotation; timeZone: string }
 
 // The notes of a stack, each of which opens in place. children is what can be done with them all.
 function NoteList({
+  sheet,
   notes,
   timeZone,
   onOpen,
   children,
 }: {
+  sheet: boolean
   notes: Annotation[]
   timeZone: string
   onOpen: (note: Annotation) => void
@@ -415,8 +426,10 @@ function NoteList({
   return (
     <>
       <div className="pr-8">
-        <NoteTitle className="font-normal">{notes.length} notes</NoteTitle>
-        <NoteDescription>{[...days].join(' to ')}</NoteDescription>
+        <NoteTitle sheet={sheet} className="font-normal">
+          {notes.length} notes
+        </NoteTitle>
+        <NoteDescription sheet={sheet}>{[...days].join(' to ')}</NoteDescription>
       </div>
       <ul className="-mx-2 flex flex-col gap-1">
         {notes.map(note => (
@@ -448,6 +461,7 @@ const useNow = (on: boolean) => {
 }
 
 function NoteView({
+  sheet,
   note,
   chart,
   timeZone,
@@ -461,6 +475,7 @@ function NoteView({
   canWrite,
   children,
 }: {
+  sheet: boolean
   note: Annotation
   // What its chart draws, for a link to it.
   chart: { from: Date; to: Date; granularity: Granularity | undefined }
@@ -531,7 +546,9 @@ function NoteView({
         ) : null}
         <div className="flex gap-2">
           <NoteChip note={note} />
-          <NoteTitle className="min-w-0 font-normal break-words">{markUp(title)}</NoteTitle>
+          <NoteTitle sheet={sheet} className="min-w-0 font-normal break-words">
+            {markUp(title)}
+          </NoteTitle>
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
           <span className="flex min-w-0 items-center gap-2">
@@ -544,7 +561,7 @@ function NoteView({
             )}
             <span className="truncate">{author}</span>
           </span>
-          <NoteDescription>{formatNoteWhen(note, timeZone, now)}</NoteDescription>
+          <NoteDescription sheet={sheet}>{formatNoteWhen(note, timeZone, now)}</NoteDescription>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
           <CategoryBadge category={note.category} />
