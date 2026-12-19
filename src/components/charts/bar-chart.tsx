@@ -1,7 +1,13 @@
 "use client";
 
-import { type ScaleTime, scaleBand, scaleLinear } from "d3-scale";
+import {
+  type ScaleLinear,
+  type ScaleTime,
+  scaleBand,
+  scaleLinear,
+} from "d3-scale";
 import type { Transition } from "motion/react";
+import { domAnimation, LazyMotion } from "motion/react";
 import {
   memo,
   type ReactElement,
@@ -21,14 +27,17 @@ import {
   isClipExcludedComponent,
   isPostOverlayComponent,
   isUnderlayComponent,
+  isUnresolvedLazyChartChild,
   renderKeyedChartLayers,
   resolveChartChildElement,
 } from "./chart-child-passthrough";
 import {
   ChartProvider,
+  isNonSeriesChartChild,
   type LineConfig,
   type Margin,
   type TooltipData,
+  useStableMargin,
 } from "./chart-context";
 import { isGradientDefComponent, isPatternDefComponent } from "./chart-defs";
 import { shortDateFmt } from "./chart-formatters";
@@ -37,21 +46,27 @@ import {
   type ChartPhase,
   type ChartStatus,
   DEFAULT_CHART_LIFECYCLE,
+  DEFAULT_Y_DOMAIN_TWEEN_MS,
   resolveRestingChartPhase,
 } from "./chart-phase";
 import { BarLoadingSkeleton } from "./loading-sweep";
 import { localPoint } from "./local-point";
-import { extractReferenceAreaConfigs } from "./reference-area-config";
+import { useReferenceAreaConfigs } from "./reference-area-config";
+import { useAnimatedYDomains } from "./use-animated-y-domains";
 import { useScheduledTooltip } from "./use-scheduled-tooltip";
 import {
   buildYScalesForLines,
+  DEFAULT_Y_AXIS_ID,
   getPrimaryYScale,
   normalizeYAxisId,
   wrapSingleYScale,
 } from "./y-axis-scales";
 import {
   collectBarValueExtents,
+  computeDivergingStackOffsets,
   resolveBarValueDomain,
+  stackSegmentPosition,
+  type YDomain,
 } from "./y-domain-utils";
 
 /** Skeleton bars to show when `status="loading"` and `data` is empty. */
@@ -101,6 +116,13 @@ export interface BarChartProps {
   /** Fill color for the loading skeleton. Defaults to the first `<Bar>`'s
    * `stroke`, falling back to `var(--foreground)`. */
   loadingFill?: string;
+  /**
+   * When `data` changes after the reveal, tween the value axis and grid to
+   * the new domain while bars morph to their new size. Default: true
+   */
+  yDomainTween?: boolean;
+  /** Duration of the data-change tween in ms. Default: 500 */
+  yDomainTweenDuration?: number;
 }
 
 const DEFAULT_MARGIN: Margin = { top: 40, right: 40, bottom: 40, left: 40 };
@@ -112,6 +134,61 @@ function isSeriesOverlayComponent(child: ReactElement): boolean {
       ? childType.displayName || childType.name || ""
       : "";
   return componentName === "TrendLine";
+}
+
+interface BarChartLayers {
+  defs: ReactElement[];
+  clipExcluded: ReactElement[];
+  underlay: ReactElement[];
+  preOverlay: ReactElement[];
+  /** Trend lines draw above every bar regardless of child order. */
+  seriesOverlay: ReactElement[];
+  postOverlay: ReactElement[];
+  hasPendingLazy: boolean;
+}
+
+/** Separate children into defs, pre-overlay, and post-overlay layers. */
+function partitionBarChartLayers(children: ReactNode): BarChartLayers {
+  const defs: ReactElement[] = [];
+  const clipExcluded: ReactElement[] = [];
+  const underlay: ReactElement[] = [];
+  const preOverlay: ReactElement[] = [];
+  const seriesOverlay: ReactElement[] = [];
+  const postOverlay: ReactElement[] = [];
+  let hasPendingLazy = false;
+
+  forEachChartChild(children, (child) => {
+    const resolvedChild = resolveChartChildElement(child);
+    if (isUnresolvedLazyChartChild(resolvedChild)) {
+      hasPendingLazy = true;
+    }
+
+    if (isGradientDefComponent(resolvedChild)) {
+      defs.push(child);
+    } else if (isPatternDefComponent(resolvedChild)) {
+      preOverlay.push(child);
+    } else if (isPostOverlayComponent(resolvedChild)) {
+      postOverlay.push(child);
+    } else if (isClipExcludedComponent(resolvedChild)) {
+      clipExcluded.push(child);
+    } else if (isUnderlayComponent(resolvedChild)) {
+      underlay.push(child);
+    } else if (isSeriesOverlayComponent(resolvedChild)) {
+      seriesOverlay.push(child);
+    } else {
+      preOverlay.push(child);
+    }
+  });
+
+  return {
+    defs,
+    clipExcluded: renderKeyedChartLayers(clipExcluded),
+    underlay: renderKeyedChartLayers(underlay),
+    preOverlay: renderKeyedChartLayers(preOverlay),
+    seriesOverlay: renderKeyedChartLayers(seriesOverlay),
+    postOverlay: renderKeyedChartLayers(postOverlay),
+    hasPendingLazy,
+  };
 }
 
 // Extract bar configs from children synchronously
@@ -135,7 +212,7 @@ function extractBarConfigs(children: ReactNode): LineConfig[] {
         ? childType.displayName || childType.name || ""
         : "";
     // Trend overlays fit an existing series — not a bar series themselves.
-    if (componentName === "TrendLine") {
+    if (componentName === "TrendLine" || isNonSeriesChartChild(child)) {
       return;
     }
 
@@ -155,10 +232,38 @@ function extractBarConfigs(children: ReactNode): LineConfig[] {
         stroke: dotColor,
         strokeWidth: 0,
         yAxisId: props.yAxisId,
+        baseKey: props.baseKey,
       });
     }
   });
 
+  return configs;
+}
+
+interface OverlayDomainConfig {
+  keys: string[];
+  /** The Bar the overlay belongs to; `undefined` means the first Bar. */
+  barKey?: string;
+}
+
+interface BarDomainOverlay {
+  __barDomainKeys?: (props: unknown) => string[];
+  __barKey?: (props: unknown) => string | undefined;
+}
+
+/** Value keys from overlays like `BarWhisker` and `BarTick`, for the domain. */
+function extractOverlayDomainKeys(children: ReactNode): OverlayDomainConfig[] {
+  const configs: OverlayDomainConfig[] = [];
+  forEachChartChild(children, (child) => {
+    const childType = child.type as BarDomainOverlay;
+    if (typeof childType.__barDomainKeys !== "function") {
+      return;
+    }
+    configs.push({
+      keys: childType.__barDomainKeys(child.props),
+      barKey: childType.__barKey?.(child.props),
+    });
+  });
   return configs;
 }
 
@@ -183,6 +288,8 @@ interface ChartInnerProps {
   onPhaseChange?: (phase: ChartPhase) => void;
   status: ChartStatus;
   loadingFill?: string;
+  yDomainTween: boolean;
+  yDomainTweenDuration: number;
 }
 
 function ChartInner(props: ChartInnerProps) {
@@ -214,6 +321,8 @@ const ChartCore = memo(function ChartCore({
   onPhaseChange,
   status,
   loadingFill,
+  yDomainTween,
+  yDomainTweenDuration,
 }: ChartInnerProps) {
   const { tooltipData, setTooltipData, scheduleTooltip, clearTooltip } =
     useScheduledTooltip<TooltipData>();
@@ -227,8 +336,25 @@ const ChartCore = memo(function ChartCore({
 
   const isHorizontal = orientation === "horizontal";
 
-  // Extract bar configs synchronously from children
-  const lines = useMemo(() => extractBarConfigs(children), [children]);
+  // Bar and overlay configs, keyed by a string signature so new `children`
+  // identities (every parent render) keep the same references and skip the
+  // domain and scale work.
+  const linesSignature = useMemo(
+    () => JSON.stringify(extractBarConfigs(children)),
+    [children]
+  );
+  const lines = useMemo(
+    () => JSON.parse(linesSignature) as LineConfig[],
+    [linesSignature]
+  );
+  const overlayDomainsSignature = useMemo(
+    () => JSON.stringify(extractOverlayDomainKeys(children)),
+    [children]
+  );
+  const overlayDomains = useMemo(
+    () => JSON.parse(overlayDomainsSignature) as OverlayDomainConfig[],
+    [overlayDomainsSignature]
+  );
   const effectiveLoadingFill =
     loadingFill ?? lines[0]?.stroke ?? "var(--foreground)";
 
@@ -271,14 +397,34 @@ const ChartCore = memo(function ChartCore({
   // Band width for bars - use prop if provided, otherwise use scale's bandwidth
   const bandWidth = barWidthProp ?? categoryScale.bandwidth();
 
+  // Range bars (`baseKey`) widen the domain to their base values too, as do
+  // overlays like `BarWhisker`. Stacked charts ignore both, so only their
+  // totals count.
+  const domainKeys = useCallback(
+    (dataKeys: string[]) => {
+      if (stacked) {
+        return dataKeys;
+      }
+      const baseKeys = lines.flatMap((line) =>
+        line.baseKey && dataKeys.includes(line.dataKey) ? [line.baseKey] : []
+      );
+      // Whiskers and ticks widen the domain of the Bar they sit on.
+      const overlayKeys = overlayDomains.flatMap(({ keys, barKey }) =>
+        dataKeys.includes(barKey ?? lines[0]?.dataKey ?? "") ? keys : []
+      );
+      return [...dataKeys, ...baseKeys, ...overlayKeys];
+    },
+    [lines, overlayDomains, stacked]
+  );
+
   const valueExtents = useMemo(
     () =>
       collectBarValueExtents(
         data,
-        lines.map((line) => line.dataKey),
+        domainKeys(lines.map((line) => line.dataKey)),
         stacked
       ),
-    [data, lines, stacked]
+    [data, domainKeys, lines, stacked]
   );
 
   // Value scale (linear) - for the value axis. Always includes zero so bars
@@ -300,36 +446,25 @@ const ChartCore = memo(function ChartCore({
       data,
       innerHeight,
       resolveDomain: (dataKeys) =>
-        resolveBarValueDomain(collectBarValueExtents(data, dataKeys, stacked)),
+        resolveBarValueDomain(
+          collectBarValueExtents(data, domainKeys(dataKeys), stacked)
+        ),
     });
-  }, [data, innerHeight, isHorizontal, lines, stacked, valueScale]);
+  }, [data, domainKeys, innerHeight, isHorizontal, lines, stacked, valueScale]);
 
   const primaryYScale = getPrimaryYScale(yScales, valueScale);
 
   // Compute stack offsets for stacked bars
-  const stackOffsets = useMemo(() => {
-    if (!stacked) {
-      return undefined;
-    }
-    const offsets = new Map<number, Map<string, number>>();
-    for (let i = 0; i < data.length; i++) {
-      const d = data[i];
-      if (!d) {
-        continue;
-      }
-      const pointOffsets = new Map<string, number>();
-      let cumulative = 0;
-      for (const line of lines) {
-        pointOffsets.set(line.dataKey, cumulative);
-        const value = d[line.dataKey];
-        if (typeof value === "number") {
-          cumulative += value;
-        }
-      }
-      offsets.set(i, pointOffsets);
-    }
-    return offsets;
-  }, [data, lines, stacked]);
+  const stackOffsets = useMemo(
+    () =>
+      stacked
+        ? computeDivergingStackOffsets(
+            data,
+            lines.map((line) => line.dataKey)
+          )
+        : undefined,
+    [data, lines, stacked]
+  );
 
   // Column width for tooltip indicator
   const columnWidth = useMemo(() => {
@@ -395,6 +530,45 @@ const ChartCore = memo(function ChartCore({
     onPhaseChange?.(isLoaded ? "ready" : "revealing");
   }, [isLoaded, onPhaseChange]);
 
+  // Data changes after the reveal tween the value domain (grid, axis
+  // labels, tooltip) like the time-series charts; bars lay out on the
+  // settled scale (`yDomainTargetByAxis`) and morph there with Motion.
+  const targetDomainsByAxis = useMemo(() => {
+    const domains: Record<string, YDomain> = {};
+    for (const [axisId, scale] of Object.entries(yScales)) {
+      domains[axisId] = scale.domain() as YDomain;
+    }
+    return domains;
+  }, [yScales]);
+  let domainPhase: ChartPhase = "revealing";
+  if (status === "loading") {
+    domainPhase = "loading";
+  } else if (isLoaded) {
+    domainPhase = "ready";
+  }
+  const animatedDomainsByAxis = useAnimatedYDomains({
+    chartPhase: domainPhase,
+    durationMs: yDomainTweenDuration,
+    enabled: yDomainTween,
+    skeletonByAxis: targetDomainsByAxis,
+    targetByAxis: targetDomainsByAxis,
+    tweenOnTargetChange: yDomainTween,
+  });
+  const liveYScales = useMemo(() => {
+    if (animatedDomainsByAxis === targetDomainsByAxis) {
+      return yScales;
+    }
+    const scales: Record<string, ScaleLinear<number, number>> = {};
+    for (const [axisId, scale] of Object.entries(yScales)) {
+      const domain = animatedDomainsByAxis[axisId];
+      scales[axisId] = domain ? scale.copy().domain(domain) : scale;
+    }
+    return scales;
+  }, [animatedDomainsByAxis, targetDomainsByAxis, yScales]);
+  const liveValueScale = isHorizontal
+    ? (liveYScales[DEFAULT_Y_AXIS_ID] ?? valueScale)
+    : getPrimaryYScale(liveYScales, valueScale);
+
   // Mouse move handler
   const handleMouseMove = useCallback(
     (event: React.MouseEvent<SVGGElement>) => {
@@ -430,14 +604,14 @@ const ChartCore = memo(function ChartCore({
 
         if (stacked) {
           // Stacked horizontal: all bars same y, x at cumulative end
-          let cumulative = 0;
           for (const line of lines) {
             const value = d[line.dataKey];
             if (typeof value === "number") {
-              cumulative += value;
+              const offset =
+                stackOffsets?.get(clampedIndex)?.get(line.dataKey) ?? 0;
               const axisScale =
                 yScales[normalizeYAxisId(line.yAxisId)] ?? valueScale;
-              xPositions[line.dataKey] = axisScale(cumulative) ?? 0;
+              xPositions[line.dataKey] = axisScale(offset + value) ?? 0;
               yPositions[line.dataKey] = barPos + bandWidth / 2;
             }
           }
@@ -458,17 +632,21 @@ const ChartCore = memo(function ChartCore({
         }
       } else if (stacked) {
         // Vertical stacked bars
-        let cumulative = 0;
-        let seriesIdx = 0;
+        const lineKeys = lines.map((line) => line.dataKey);
         for (const line of lines) {
           const value = d[line.dataKey];
           if (typeof value === "number") {
-            cumulative += value;
+            const offset =
+              stackOffsets?.get(clampedIndex)?.get(line.dataKey) ?? 0;
             const axisScale =
               yScales[normalizeYAxisId(line.yAxisId)] ?? primaryYScale;
-            const gapOffset = seriesIdx * stackGap;
-            yPositions[line.dataKey] = (axisScale(cumulative) ?? 0) - gapOffset;
-            seriesIdx++;
+            // Outer end of the segment, shifted by the same per-side stack
+            // gap as `<Bar>` (up for positive, down for negative).
+            const { index } = stackSegmentPosition(d, lineKeys, line.dataKey);
+            const gapShift = index * stackGap;
+            const endY = axisScale(offset + value) ?? 0;
+            yPositions[line.dataKey] =
+              value >= 0 ? endY - gapShift : endY + gapShift;
           }
         }
       } else {
@@ -546,6 +724,7 @@ const ChartCore = memo(function ChartCore({
       primaryYScale,
       squareSnap,
       innerHeight,
+      stackOffsets,
     ]
   );
 
@@ -555,39 +734,15 @@ const ChartCore = memo(function ChartCore({
 
   const canInteract = isLoaded;
 
-  // Separate children into defs, pre-overlay, and post-overlay
-  const defsChildren: ReactElement[] = [];
-  const clipExcludedChildren: ReactElement[] = [];
-  const underlayChildren: ReactElement[] = [];
-  const preOverlayChildren: ReactElement[] = [];
-  // Trend lines draw above every bar regardless of child order.
-  const seriesOverlayChildren: ReactElement[] = [];
-  const postOverlayChildren: ReactElement[] = [];
-
-  forEachChartChild(children, (child) => {
-    const resolvedChild = resolveChartChildElement(child);
-
-    if (isGradientDefComponent(child)) {
-      defsChildren.push(child);
-    } else if (isPatternDefComponent(child)) {
-      preOverlayChildren.push(child);
-    } else if (isPostOverlayComponent(resolvedChild)) {
-      postOverlayChildren.push(child);
-    } else if (isClipExcludedComponent(resolvedChild)) {
-      clipExcludedChildren.push(child);
-    } else if (isUnderlayComponent(resolvedChild)) {
-      underlayChildren.push(child);
-    } else if (isSeriesOverlayComponent(resolvedChild)) {
-      seriesOverlayChildren.push(child);
-    } else {
-      preOverlayChildren.push(child);
-    }
-  });
-
-  const referenceAreas = useMemo(
-    () => extractReferenceAreaConfigs(children),
+  const memoLayers = useMemo(
+    () => partitionBarChartLayers(children),
     [children]
   );
+  const layers = memoLayers.hasPendingLazy
+    ? partitionBarChartLayers(children)
+    : memoLayers;
+
+  const referenceAreas = useReferenceAreaConfigs(children);
 
   const contextValue = {
     ...DEFAULT_CHART_LIFECYCLE,
@@ -596,8 +751,10 @@ const ChartCore = memo(function ChartCore({
     data,
     renderData: data,
     xScale: fakeTimeScale as unknown as ScaleTime<number, number>,
-    yScale: isHorizontal ? valueScale : primaryYScale,
-    yScales,
+    yScale: liveValueScale,
+    yScales: liveYScales,
+    yDomainTweenDuration,
+    yDomainTargetByAxis: targetDomainsByAxis,
     width,
     height,
     innerWidth,
@@ -636,7 +793,7 @@ const ChartCore = memo(function ChartCore({
         width={width}
       >
         {/* Gradient and pattern definitions */}
-        {defsChildren.length > 0 && <defs>{defsChildren}</defs>}
+        {layers.defs.length > 0 && <defs>{layers.defs}</defs>}
 
         <rect fill="transparent" height={height} width={width} x={0} y={0} />
 
@@ -656,8 +813,8 @@ const ChartCore = memo(function ChartCore({
             y={0}
           />
 
-          {renderKeyedChartLayers(clipExcludedChildren)}
-          {renderKeyedChartLayers(underlayChildren)}
+          {layers.clipExcluded}
+          {layers.underlay}
           {status === "loading" ? (
             <BarLoadingSkeleton
               barCount={data.length || FALLBACK_LOADING_BARS}
@@ -667,13 +824,13 @@ const ChartCore = memo(function ChartCore({
             />
           ) : (
             <>
-              {renderKeyedChartLayers(preOverlayChildren)}
-              {renderKeyedChartLayers(seriesOverlayChildren)}
+              {layers.preOverlay}
+              {layers.seriesOverlay}
             </>
           )}
 
           {/* Markers rendered last so they're on top for interaction */}
-          {renderKeyedChartLayers(postOverlayChildren)}
+          {layers.postOverlay}
         </g>
       </svg>
     </ChartProvider>
@@ -700,44 +857,50 @@ export function BarChart({
   onPhaseChange,
   status = "ready",
   loadingFill,
+  yDomainTween = true,
+  yDomainTweenDuration = DEFAULT_Y_DOMAIN_TWEEN_MS,
 }: BarChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const margin = { ...DEFAULT_MARGIN, ...marginProp };
+  const margin = useStableMargin({ ...DEFAULT_MARGIN, ...marginProp });
 
   return (
-    <div
-      className={cn("relative w-full overflow-visible", className)}
-      ref={containerRef}
-      style={{ aspectRatio }}
-    >
-      <ParentSize debounceTime={10}>
-        {({ width, height }) => (
-          <ChartInner
-            animationDuration={animationDuration}
-            animationEasing={animationEasing}
-            barGap={barGap}
-            barWidthProp={barWidth}
-            containerRef={containerRef}
-            data={data}
-            enterTransition={enterTransition}
-            height={height}
-            loadingFill={loadingFill}
-            margin={margin}
-            onPhaseChange={onPhaseChange}
-            orientation={orientation}
-            revealSignature={revealSignature}
-            squareSnap={squareSnap}
-            stacked={stacked}
-            stackGap={stackGap}
-            status={status}
-            width={width}
-            xDataKey={xDataKey}
-          >
-            {children}
-          </ChartInner>
-        )}
-      </ParentSize>
-    </div>
+    <LazyMotion features={domAnimation}>
+      <div
+        className={cn("relative w-full overflow-visible", className)}
+        ref={containerRef}
+        style={{ aspectRatio }}
+      >
+        <ParentSize debounceTime={10}>
+          {({ width, height }) => (
+            <ChartInner
+              animationDuration={animationDuration}
+              animationEasing={animationEasing}
+              barGap={barGap}
+              barWidthProp={barWidth}
+              containerRef={containerRef}
+              data={data}
+              enterTransition={enterTransition}
+              height={height}
+              loadingFill={loadingFill}
+              margin={margin}
+              onPhaseChange={onPhaseChange}
+              orientation={orientation}
+              revealSignature={revealSignature}
+              squareSnap={squareSnap}
+              stacked={stacked}
+              stackGap={stackGap}
+              status={status}
+              width={width}
+              xDataKey={xDataKey}
+              yDomainTween={yDomainTween}
+              yDomainTweenDuration={yDomainTweenDuration}
+            >
+              {children}
+            </ChartInner>
+          )}
+        </ParentSize>
+      </div>
+    </LazyMotion>
   );
 }
 

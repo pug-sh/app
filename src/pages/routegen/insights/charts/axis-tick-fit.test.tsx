@@ -36,13 +36,6 @@ describe('pickAxisTicks', () => {
     const terse = labels.map(() => '18:00')
     expect(pickAxisTicks(terse, at(360), 25).length).toBeGreaterThan(pickAxisTicks(labels, at(360), 25).length)
   })
-
-  it('never puts a tick on a bar padding row', () => {
-    const padded = ['', ...labels, '']
-    const xs = padded.map((_, i) => (i * 600) / 26)
-    const picked = pickAxisTicks(padded, xs, 5)
-    expect(picked.every(index => padded[index] !== '')).toBe(true)
-  })
 })
 
 // The vendored charts size off the DOM, which happy-dom reports as 0x0; without a real size they

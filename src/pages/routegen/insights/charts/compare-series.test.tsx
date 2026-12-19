@@ -42,14 +42,11 @@ const yAxisMax = (container: HTMLElement) =>
       .filter(Number.isFinite),
   )
 
-// A dashed series hands its stroke to the dash-tail overlay and leaves the base path `transparent`
-// (`hasDashTail`), which is how the compare series is identified. The dashes themselves never paint
-// here: the overlay measures with getTotalLength(), which happy-dom reports as 0.
-const dashedPaths = (container: HTMLElement) => container.querySelectorAll('path[stroke="transparent"]')
+// The grid draws <line>s, so a dashed path is a series.
+const dashedPaths = (container: HTMLElement) => container.querySelectorAll('path[stroke-dasharray]')
 
-// Without dashFromIndex the series keeps its own stroke, so finding this means it went solid.
 const solidComparePaths = (container: HTMLElement) =>
-  container.querySelectorAll(`path[stroke="${COMPARISON.color.line}"]`)
+  container.querySelectorAll(`path[stroke="${COMPARISON.color.line}"]:not([stroke-dasharray])`)
 
 // The AreaClosed's fill is a gradient keyed on the dataKey, so each series' fill is findable by name.
 const areaFills = (container: HTMLElement, dataKey: string) =>
@@ -67,7 +64,7 @@ const settle = async (steps = 40) => {
 // shows on the y-axis: it scans children for a dataKey to build the configs that drive the domain,
 // so a re-add that tightened that scan would leave the dashed line drawn against a domain that never
 // accounted for it. Whether the series *renders* is separate: the scan reads element props, so the
-// axis scales identically whether CompareArea returns an Area or null.
+// axis scales identically whether the series draws or not.
 describe('compare-vs-prior series', () => {
   for (const [name, Chart] of [
     ['area', AreaChart],
@@ -115,10 +112,8 @@ describe('compare-vs-prior series', () => {
       expect(dashedPaths(container)).toHaveLength(0)
     })
 
-    // Pins the settle gate against being permanently closed or gutted to `return null`, which the
-    // axis assertions above cannot see. Its *transition* is not assertable here: happy-dom lands
-    // the y-domain on its target synchronously, so the compare series is present on every frame of
-    // a data change and a gate-free build is indistinguishable. Verify that half in a browser.
+    // A data change tweens the y-domain, which happy-dom lands at once, so how the dashes follow the tween is a
+    // browser check. This pins that they are still there, and still dashed, after one.
     it(`${name} chart still draws the compare series after a data change`, async () => {
       const { container, rerender } = render(chart(DATA, COMPARISON))
       await settle()
@@ -132,8 +127,7 @@ describe('compare-vs-prior series', () => {
     }, 30_000)
   }
 
-  // Area only: a line has no fill to suppress. fillOpacity 0 is what drops the AreaClosed; a
-  // filled reference series would paint over the live data underneath it.
+  // Area only: a line chart draws no fills. A filled reference series would paint over the live data underneath it.
   it('area chart draws the compare series without a fill', async () => {
     const { container } = render(
       <AreaChart

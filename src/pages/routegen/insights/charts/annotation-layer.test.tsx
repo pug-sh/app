@@ -1304,6 +1304,7 @@ describe('adding a note', () => {
     expect(add.dataset.last).toBe('true')
   })
 
+  // To the one under the pointer, which hasn't moved: the chart keeps its hover there across new data.
   it('moves to a bucket the chart draws when its own goes', async () => {
     const { container, redraw } = await renderChart(OrgRole.MEMBER, [])
     hover(container, 2)
@@ -1311,7 +1312,7 @@ describe('adding a note', () => {
 
     await redraw(lineChart(startingOn(10, 11, 12)))
 
-    expect(await marker(/^Add a note, May\s12/)).toBeTruthy()
+    expect(await marker(/^Add a note, May\s11/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /May\s2/ })).toBeNull()
   })
 

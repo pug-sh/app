@@ -84,10 +84,10 @@ export const yAxisLabelWidth = (label: string) =>
 // The vendored axis scores tick layouts on how even they look, never on whether the labels fit, and
 // may take one more tick than asked, so neighbours could land closer than a label is wide. This picks
 // the smallest constant stride (at most `maxTicks` ticks) whose labels clear each other at the
-// positions they are drawn at. Blank labels are bar padding rows and never take a tick.
+// positions they are drawn at.
 export const pickAxisTicks = (labels: readonly string[], xs: readonly number[], maxTicks: number) => {
-  const real = labels.flatMap((label, i) => (label === '' ? [] : [i]))
-  if (real.length <= 1) return real
+  const all = labels.map((_, i) => i)
+  if (all.length <= 1) return all
 
   const clears = (picked: number[]) =>
     picked.every((index, k) => {
@@ -97,11 +97,11 @@ export const pickAxisTicks = (labels: readonly string[], xs: readonly number[], 
       return xs[index] - xs[prev] >= room
     })
 
-  for (let stride = 1; stride < real.length; stride++) {
-    const picked = real.filter((_, k) => k % stride === 0)
+  for (let stride = 1; stride < all.length; stride++) {
+    const picked = all.filter(index => index % stride === 0)
     if (picked.length <= maxTicks && clears(picked)) return picked
   }
-  return [real[0]]
+  return [0]
 }
 
 // The hover pill's ticker splits a label on spaces into a month column and a day column, and drops

@@ -1,17 +1,47 @@
 "use client";
 
 import {
+  domAnimation,
+  frameData,
+  JSAnimation,
+  LazyMotion,
   type MotionValue,
-  motion,
+  m,
+  useMotionValue,
   useReducedMotion,
   useSpring,
 } from "motion/react";
-import { memo, type RefObject, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  type CSSProperties,
+  memo,
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
+import { cn } from "@/lib/utils";
+import {
+  DATE_TICKER_GLASS_CLASS,
+  LiquidGlassFilter,
+  useLiquidGlass,
+} from "./liquid-glass";
 
 const TICKER_ITEM_HEIGHT = 24;
 const TICKER_SPRING = { stiffness: 400, damping: 35 };
 /** Full scroll stacks are skipped above this count — single label + instant updates. */
 const COMPACT_TICKER_THRESHOLD = 60;
+
+/**
+ * Layout width in local CSS px, subpixel. `getBoundingClientRect` is in
+ * screen px, so under a CSS-scaled ancestor (a chart in a `scale()`d card) it
+ * returns width × scale and the pill slots grow apart as the scale goes up.
+ * Same value as `getBoundingClientRect().width` when nothing is scaled.
+ */
+function layoutWidth(element: HTMLElement): number {
+  const width = Number.parseFloat(getComputedStyle(element).width);
+  return Number.isFinite(width) ? width : element.offsetWidth;
+}
 
 /** Retarget a spring, or snap it when motion should be instant. */
 function driveSpring(
@@ -76,22 +106,31 @@ function useActiveItemWidth(
 ) {
   const widthsRef = useRef<number[]>([]);
   const activeIndexRef = useRef(activeIndex);
+  const fontsPendingRef = useRef(false);
+  const mountedRef = useRef(true);
   // Synced before the measure effect below (layout effects run in order).
   useLayoutEffect(() => {
     activeIndexRef.current = activeIndex;
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: items change the rendered stack, so re-measure
   useLayoutEffect(() => {
-    let cancelled = false;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // `items` is a dep (unused in the body): new items change the rendered
+  // stack, so re-measure.
+  useLayoutEffect(() => {
     const measure = (snap: boolean) => {
       const stack = stackRef.current;
-      if (cancelled || !stack) {
+      if (!(mountedRef.current && stack)) {
         return;
       }
       widthsRef.current = Array.from(
         stack.querySelectorAll<HTMLElement>("[data-ticker-item]"),
-        (node) => node.getBoundingClientRect().width
+        layoutWidth
       );
       const next = widthsRef.current[activeIndexRef.current];
       if (next === undefined) {
@@ -100,11 +139,19 @@ function useActiveItemWidth(
       // First measure snaps so the pill never grows in from zero.
       driveSpring(width, next, snap || reduceMotion);
     };
+
     measure(widthsRef.current.length === 0);
-    document.fonts?.ready.then(() => measure(false));
-    return () => {
-      cancelled = true;
-    };
+
+    // Measuring can start a web-font load (e.g. a `unicode-range` face for a
+    // new script). Re-measure once it lands; one registration at a time.
+    const fonts = typeof document === "undefined" ? undefined : document.fonts;
+    if (fonts && fonts.status === "loading" && !fontsPendingRef.current) {
+      fontsPendingRef.current = true;
+      fonts.ready.then(() => {
+        fontsPendingRef.current = false;
+        measure(false);
+      });
+    }
   }, [stackRef, items, width, reduceMotion]);
 
   // Follow the active item. A layout effect (not render) so the spring
@@ -117,47 +164,235 @@ function useActiveItemWidth(
   }, [activeIndex, width, reduceMotion]);
 }
 
+/**
+ * `"roll"` — slot-machine roll: month and day/year scroll as separate stacks.
+ * `"static"` — the whole label swaps in place; only the pill width springs.
+ */
+export type DateTickerAnimation = "roll" | "static";
+
+/** Default pill surface. Override any part with `className` (tailwind-merge). */
+export const DATE_TICKER_PILL_CLASS =
+  "overflow-hidden rounded-full bg-zinc-900 px-4 py-1 text-white shadow-[0_1px_2px_rgb(0_0_0/0.08),0_2px_6px_-2px_rgb(0_0_0/0.08)] dark:bg-zinc-100 dark:text-zinc-900";
+
+/**
+ * `"solid"` — dark capsule (light in dark mode).
+ * `"glass"` — liquid glass: refracts what's behind it at the rim (Chromium),
+ * frosted blur elsewhere.
+ */
+export type DateTickerVariant = "solid" | "glass";
+
 export interface DateTickerProps {
   currentIndex: number;
   labels: string[];
   visible: boolean;
+  /**
+   * How the label changes between rows. Default: `"roll"` (switches to
+   * `"static"` automatically above 60 labels).
+   */
+  animation?: DateTickerAnimation;
+  /** Surface style. Default: `"solid"`. */
+  variant?: DateTickerVariant;
+  /** Classes merged over the variant's surface classes. */
+  className?: string;
+  /** Inline styles for the pill surface. */
+  style?: CSSProperties;
+}
+
+type DateTickerVariantProps = Pick<
+  DateTickerProps,
+  "currentIndex" | "labels" | "className" | "style" | "variant"
+>;
+
+function SolidSurface({
+  className,
+  style,
+  children,
+}: {
+  className?: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(DATE_TICKER_PILL_CLASS, className)}
+      data-slot="date-pill"
+      style={style}
+    >
+      {children}
+    </div>
+  );
+}
+
+function GlassSurface({
+  className,
+  style,
+  children,
+}: {
+  className?: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const glass = useLiquidGlass();
+  return (
+    <div
+      className={cn(DATE_TICKER_GLASS_CLASS, className)}
+      data-slot="date-pill"
+      data-variant="glass"
+      ref={surfaceRef}
+      style={{ ...glass.style, ...style }}
+    >
+      {glass.svgFilter && (
+        <LiquidGlassFilter id={glass.filterId} surfaceRef={surfaceRef} />
+      )}
+      {children}
+    </div>
+  );
+}
+
+function DateTickerSurface({
+  variant = "solid",
+  ...props
+}: {
+  variant?: DateTickerVariant;
+  className?: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  return variant === "glass" ? (
+    <GlassSurface {...props} />
+  ) : (
+    <SolidSurface {...props} />
+  );
+}
+
+/** One 60 Hz frame (ms). */
+const FRAME_MS = 1000 / 60;
+
+/**
+ * `width` follows the label's layout width (`layoutWidth`, as
+ * `useActiveItemWidth` measures) with `TICKER_SPRING`, without forcing a
+ * layout when the label changes: the width is read once on mount (snapped, so
+ * the pill never grows in from zero) and after that in a `ResizeObserver`
+ * callback, which runs after layout and before paint.
+ *
+ * The spring is the one `useSpring` runs (same options and velocity hand-off),
+ * dated to this frame's Motion batch — where `useSpring` starts it after a
+ * `set` from the commit — so it plays the same curve. Reduced motion jumps,
+ * written to the element straight away so it paints this frame too.
+ */
+function useLabelWidth(
+  labelRef: RefObject<HTMLElement | null>,
+  boxRef: RefObject<HTMLElement | null>,
+  width: MotionValue<number>,
+  reduceMotion: boolean
+) {
+  useLayoutEffect(() => {
+    const labelEl = labelRef.current;
+    if (!labelEl) {
+      return;
+    }
+    let animation: JSAnimation<number> | null = null;
+    const stop = () => {
+      animation?.stop();
+      animation = null;
+    };
+    const start = (target: number, startTime?: number) => {
+      stop();
+      animation = new JSAnimation({
+        keyframes: [width.get(), target],
+        velocity: width.getVelocity(),
+        type: "spring",
+        restDelta: 0.001,
+        restSpeed: 0.01,
+        ...TICKER_SPRING,
+        startTime,
+        onUpdate: (latest) => width.set(latest),
+      });
+    };
+
+    let measured = layoutWidth(labelEl);
+    stop();
+    width.jump(measured);
+
+    const follow = (next: number) => {
+      if (reduceMotion) {
+        stop();
+        width.jump(next);
+        if (boxRef.current) {
+          boxRef.current.style.width = `${next}px`;
+        }
+        return;
+      }
+      // No Motion batch ran this frame: start now (it still ticks next frame).
+      const sinceFrame = performance.now() - frameData.timestamp;
+      start(
+        next,
+        sinceFrame >= 0 && sinceFrame < FRAME_MS
+          ? frameData.timestamp
+          : undefined
+      );
+    };
+
+    if (typeof ResizeObserver === "undefined") {
+      return stop;
+    }
+    const observer = new ResizeObserver(() => {
+      const next = layoutWidth(labelEl);
+      if (next !== measured) {
+        measured = next;
+        follow(next);
+      }
+    });
+    observer.observe(labelEl, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      stop();
+    };
+  }, [labelRef, boxRef, width, reduceMotion]);
 }
 
 const DateTickerCompact = memo(function DateTickerCompact({
   currentIndex,
   labels,
-}: Omit<DateTickerProps, "visible">) {
+  className,
+  style,
+  variant,
+}: DateTickerVariantProps) {
   const reduceMotion = useReducedMotion() === true;
   const label = labels[currentIndex] ?? labels[0] ?? "";
-  const labelItems = useMemo(() => [label], [label]);
-  const stackRef = useRef<HTMLDivElement>(null);
-  const width = useSpring(0, TICKER_SPRING);
-  useActiveItemWidth(stackRef, labelItems, 0, width, reduceMotion);
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const width = useMotionValue(0);
+  useLabelWidth(labelRef, boxRef, width, reduceMotion);
 
   return (
-    <div className="overflow-hidden rounded-full bg-zinc-900 px-4 py-1 text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
-      <motion.div className="relative h-6" style={{ width }}>
-        <motion.div
+    <DateTickerSurface className={className} style={style} variant={variant}>
+      <m.div className="relative h-6" ref={boxRef} style={{ width }}>
+        <m.div
           className="absolute top-0 left-1/2 flex h-6 items-center"
-          ref={stackRef}
           style={{ x: "-50%" }}
         >
           <span
             className="whitespace-nowrap font-medium text-sm"
             data-ticker-item
+            ref={labelRef}
           >
             {label}
           </span>
-        </motion.div>
-      </motion.div>
-    </div>
+        </m.div>
+      </m.div>
+    </DateTickerSurface>
   );
 });
 
 const DateTickerInner = memo(function DateTickerInner({
   currentIndex,
   labels,
-}: Omit<DateTickerProps, "visible">) {
+  className,
+  style,
+  variant,
+}: DateTickerVariantProps) {
   const reduceMotion = useReducedMotion() === true;
 
   // Parse labels into month and second-part (day or year) values
@@ -225,15 +460,15 @@ const DateTickerInner = memo(function DateTickerInner({
   }, [currentMonthIndex, monthY, reduceMotion]);
 
   return (
-    <div className="overflow-hidden rounded-full bg-zinc-900 px-4 py-1 text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900">
+    <DateTickerSurface className={className} style={style} variant={variant}>
       <div className="relative h-6 overflow-hidden">
         <div className="flex items-center justify-center gap-1">
           {/* Month stack */}
-          <motion.div
+          <m.div
             className="relative h-6 overflow-hidden"
             style={{ width: monthWidth }}
           >
-            <motion.div
+            <m.div
               className="absolute top-0 left-1/2 flex flex-col items-center"
               ref={monthStackRef}
               style={{ x: "-50%", y: monthY }}
@@ -249,15 +484,15 @@ const DateTickerInner = memo(function DateTickerInner({
                   </span>
                 </div>
               ))}
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
 
           {/* Second-part stack (day or year) */}
-          <motion.div
+          <m.div
             className="relative h-6 overflow-hidden"
             style={{ width: dayWidth }}
           >
-            <motion.div
+            <m.div
               className="absolute top-0 left-1/2 flex flex-col items-center"
               ref={dayStackRef}
               style={{ x: "-50%", y: dayY }}
@@ -273,24 +508,44 @@ const DateTickerInner = memo(function DateTickerInner({
                   </span>
                 </div>
               ))}
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         </div>
       </div>
-    </div>
+    </DateTickerSurface>
   );
 });
 
-export function DateTicker({ currentIndex, labels, visible }: DateTickerProps) {
+export function DateTicker({
+  currentIndex,
+  labels,
+  visible,
+  animation = "roll",
+  variant,
+  className,
+  style,
+}: DateTickerProps) {
   if (!visible || labels.length === 0) {
     return null;
   }
 
-  if (labels.length > COMPACT_TICKER_THRESHOLD) {
-    return <DateTickerCompact currentIndex={currentIndex} labels={labels} />;
-  }
+  const Variant =
+    animation === "static" || labels.length > COMPACT_TICKER_THRESHOLD
+      ? DateTickerCompact
+      : DateTickerInner;
 
-  return <DateTickerInner currentIndex={currentIndex} labels={labels} />;
+  // Own feature scope: the ticker also renders outside chart roots.
+  return (
+    <LazyMotion features={domAnimation}>
+      <Variant
+        className={className}
+        currentIndex={currentIndex}
+        labels={labels}
+        style={style}
+        variant={variant}
+      />
+    </LazyMotion>
+  );
 }
 
 DateTicker.displayName = "DateTicker";

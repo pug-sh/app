@@ -1,6 +1,7 @@
 "use client";
 
 import type { Transition } from "motion/react";
+import { domAnimation, LazyMotion } from "motion/react";
 import {
   Children,
   type CSSProperties,
@@ -13,7 +14,12 @@ import {
   useState,
 } from "react";
 import { cn } from "@/lib/utils";
-import type { LineConfig, Margin } from "./chart-context";
+import {
+  isNonSeriesChartChild,
+  type LineConfig,
+  type Margin,
+  useStableMargin,
+} from "./chart-context";
 import { ChartLoadingLabel } from "./chart-loading-label";
 import { ParentSize } from "./chart-parent-size";
 import {
@@ -24,7 +30,10 @@ import {
   resolveRestingChartPhase,
 } from "./chart-phase";
 import { Line, type LineProps } from "./line";
-import { TimeSeriesChartInner } from "./time-series-chart-shell";
+import {
+  TimeSeriesChartInner,
+  timeSeriesChartHasRoom,
+} from "./time-series-chart-shell";
 
 export interface LineChartProps {
   /** Data array - each item should have a date field and numeric values */
@@ -107,7 +116,10 @@ function registersLineDomain(
   if (componentName === "Line" || child.type === Line) {
     return true;
   }
-  if (LINE_DOMAIN_EXCLUDED_NAMES.has(componentName)) {
+  if (
+    LINE_DOMAIN_EXCLUDED_NAMES.has(componentName) ||
+    isNonSeriesChartChild(child)
+  ) {
     return false;
   }
   // MDX / duplicate bundle instances may not share the same `Line` reference.
@@ -146,82 +158,6 @@ function extractLineConfigs(children: ReactNode): LineConfig[] {
   return configs;
 }
 
-interface ChartInnerProps {
-  width: number;
-  height: number;
-  data: Record<string, unknown>[];
-  xDataKey: string;
-  margin: Margin;
-  animationDuration: number;
-  animationEasing?: string;
-  enterTransition?: Transition;
-  revealSignature?: string;
-  chartStatus: ChartStatus;
-  loadingLabel?: string;
-  yDomainTweenDuration: number;
-  yDomainTween: boolean;
-  xDomain?: [Date, Date];
-  xDomainSlotCount?: number;
-  tweenYDomainOnXDomainChange?: boolean;
-  yScaleDomainMax?: number;
-  children: ReactNode;
-  containerRef: React.RefObject<HTMLDivElement | null>;
-  onPhaseChange: (phase: ChartPhase) => void;
-}
-
-function ChartInner({
-  width,
-  height,
-  data,
-  xDataKey,
-  margin,
-  animationDuration,
-  animationEasing,
-  enterTransition,
-  revealSignature,
-  chartStatus,
-  loadingLabel,
-  yDomainTweenDuration,
-  yDomainTween,
-  xDomain,
-  xDomainSlotCount,
-  tweenYDomainOnXDomainChange,
-  yScaleDomainMax,
-  children,
-  containerRef,
-  onPhaseChange,
-}: ChartInnerProps) {
-  const lines = useMemo(() => extractLineConfigs(children), [children]);
-
-  return (
-    <TimeSeriesChartInner
-      animationDuration={animationDuration}
-      animationEasing={animationEasing}
-      chartStatus={chartStatus}
-      clipPathId="chart-grow-clip"
-      containerRef={containerRef}
-      data={data}
-      enterTransition={enterTransition}
-      height={height}
-      lines={lines}
-      loadingLabel={loadingLabel}
-      margin={margin}
-      onPhaseChange={onPhaseChange}
-      revealSignature={revealSignature}
-      tweenYDomainOnXDomainChange={tweenYDomainOnXDomainChange}
-      width={width}
-      xDataKey={xDataKey}
-      xDomain={xDomain}
-      xDomainSlotCount={xDomainSlotCount}
-      yDomainTween={yDomainTween}
-      yDomainTweenDuration={yDomainTweenDuration}
-      yScaleDomainMax={yScaleDomainMax}
-    >
-      {children}
-    </TimeSeriesChartInner>
-  );
-}
-
 export function LineChart({
   data,
   xDataKey = "date",
@@ -245,7 +181,17 @@ export function LineChart({
   children,
 }: LineChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const margin = { ...DEFAULT_MARGIN, ...marginProp };
+  const margin = useStableMargin({ ...DEFAULT_MARGIN, ...marginProp });
+  // Keyed by a string signature so new `children` identities (every parent
+  // render) keep the same series references and skip shell recomputation.
+  const linesSignature = useMemo(
+    () => JSON.stringify(extractLineConfigs(children)),
+    [children]
+  );
+  const lines = useMemo(
+    () => JSON.parse(linesSignature) as LineConfig[],
+    [linesSignature]
+  );
   const [chartPhase, setChartPhase] = useState<ChartPhase>(() =>
     resolveRestingChartPhase(status)
   );
@@ -266,49 +212,55 @@ export function LineChart({
   );
 
   return (
-    <div
-      className={cn("relative w-full", className)}
-      ref={containerRef}
-      style={{
-        ...(aspectRatio ? { aspectRatio } : undefined),
-        touchAction: "none",
-        ...style,
-      }}
-    >
-      <ParentSize debounceTime={10}>
-        {({ width, height }) => (
-          <ChartInner
-            animationDuration={animationDuration}
-            animationEasing={animationEasing}
-            chartStatus={status}
-            containerRef={containerRef}
-            data={data}
-            enterTransition={enterTransition}
-            height={height}
-            loadingLabel={loadingLabel}
-            margin={margin}
-            onPhaseChange={handlePhaseChange}
-            revealSignature={revealSignature}
-            tweenYDomainOnXDomainChange={tweenYDomainOnXDomainChange}
-            width={width}
-            xDataKey={xDataKey}
-            xDomain={xDomain}
-            xDomainSlotCount={xDomainSlotCount}
-            yDomainTween={yDomainTween}
-            yDomainTweenDuration={yDomainTweenDuration}
-            yScaleDomainMax={yScaleDomainMax}
-          >
-            {children}
-          </ChartInner>
-        )}
-      </ParentSize>
-      {showLoadingLabel ? (
-        <ChartLoadingLabel
-          exiting={chartPhase !== "loading"}
-          text={loadingLabel}
-        />
-      ) : null}
-    </div>
+    <LazyMotion features={domAnimation}>
+      <div
+        className={cn("relative w-full", className)}
+        ref={containerRef}
+        style={{
+          ...(aspectRatio ? { aspectRatio } : undefined),
+          touchAction: "none",
+          ...style,
+        }}
+      >
+        <ParentSize debounceTime={10}>
+          {({ width, height }) =>
+            timeSeriesChartHasRoom(width, height) ? (
+              <TimeSeriesChartInner
+                animationDuration={animationDuration}
+                animationEasing={animationEasing}
+                chartStatus={status}
+                clipPathId="chart-grow-clip"
+                containerRef={containerRef}
+                data={data}
+                enterTransition={enterTransition}
+                height={height}
+                lines={lines}
+                loadingLabel={loadingLabel}
+                margin={margin}
+                onPhaseChange={handlePhaseChange}
+                revealSignature={revealSignature}
+                tweenYDomainOnXDomainChange={tweenYDomainOnXDomainChange}
+                width={width}
+                xDataKey={xDataKey}
+                xDomain={xDomain}
+                xDomainSlotCount={xDomainSlotCount}
+                yDomainTween={yDomainTween}
+                yDomainTweenDuration={yDomainTweenDuration}
+                yScaleDomainMax={yScaleDomainMax}
+              >
+                {children}
+              </TimeSeriesChartInner>
+            ) : null
+          }
+        </ParentSize>
+        {showLoadingLabel ? (
+          <ChartLoadingLabel
+            exiting={chartPhase !== "loading"}
+            text={loadingLabel}
+          />
+        ) : null}
+      </div>
+    </LazyMotion>
   );
 }
 

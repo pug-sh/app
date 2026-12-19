@@ -11,13 +11,13 @@ import {
 } from '@/components/charts/chart-context'
 import { ChartTooltip as VendoredTooltip } from '@/components/charts/tooltip'
 import type { ChartTooltipProps } from '@/components/charts/tooltip/chart-tooltip'
-import { DateTicker } from '@/components/charts/tooltip/date-ticker'
+import { DATE_TICKER_PILL_CLASS, DateTicker } from '@/components/charts/tooltip/date-ticker'
 import { TooltipContent } from '@/components/charts/tooltip/tooltip-content'
 import { XAxis as VendoredXAxis, type XAxisProps } from '@/components/charts/x-axis'
+import { cn } from '@/lib/utils'
 import { HoverNotes, hoverNoteLines } from './annotation-note'
 import { ChartAnnotationsContext } from './annotations-context'
 import { useDraggedRange, useEdgeX, useHoveredNote, usePickedRange, usePlacedNotes } from './chart-notes'
-import { edgeBucketHover, PAD_ROW_KEY } from './common'
 import { AXIS_LABEL_PX_PER_CHAR, pickAxisTicks } from './helpers'
 import { formatWhen } from './note-text'
 
@@ -51,11 +51,7 @@ const useDateLabelledContext = (surface: 'axis' | 'tooltip') => {
     // back to the browser-local labels. The annotation makes that rename a build error.
     // Mirrors the shell's own derivation, which maps the visible plot data
     // (context `data`) through `xAccessor`.
-    // Padding rows exist only to hold the x-domain open; labelling them would put a
-    // phantom bucket at each end of the axis.
-    const dateLabels: ChartStableContextValue['dateLabels'] = stable.data.map(d =>
-      d[PAD_ROW_KEY] ? '' : format(stable.xAccessor(d)),
-    )
+    const dateLabels: ChartStableContextValue['dateLabels'] = stable.data.map(d => format(stable.xAccessor(d)))
     return { ...stable, dateLabels }
   }, [stable, formatters, surface])
 }
@@ -109,7 +105,8 @@ const coversLabel = (range: RangeLabel, chart: ChartStableContextValue) => {
 // The axis is handed only the rows that get a tick, and asked for all of them, so its own layout
 // scorer never runs. The rest are holes rather than a shorter array: the axis skips a missing row,
 // and indices stay aligned with the hover state it reads them against. A range's pill takes the place of the ticks it
-// covers. The date pill gives way to it, so the hover fades out no others.
+// covers. The date pill gives way to it, so the hover fades out no others. The pill is ours, which upstream's axis can't
+// see, so it is told to fade the labels the pill covers rather than tint them.
 export function XAxis({ numTicks = 5, ...props }: Omit<XAxisProps, 'labels' | 'numTicks'> & { numTicks?: number }) {
   const labelled = useDateLabelledContext('axis')
   const hover = useChartHover()
@@ -128,7 +125,7 @@ export function XAxis({ numTicks = 5, ...props }: Omit<XAxisProps, 'labels' | 'n
 
   return (
     <ChartProvider value={{ ...value, ...hover, tooltipData: range ? null : hover.tooltipData }}>
-      <VendoredXAxis {...props} numTicks={value.data.length} />
+      <VendoredXAxis hoverEffect="fade" {...props} numTicks={value.data.length} />
     </ChartProvider>
   )
 }
@@ -136,8 +133,8 @@ export function XAxis({ numTicks = 5, ...props }: Omit<XAxisProps, 'labels' | 'n
 // The shell files "XAxis" with its own axes by name, and minification mangles the function's.
 XAxis.displayName = 'XAxis'
 
-// The hover date pill hardcodes its type and padding and exposes no size prop. Its 24px rows
-// drive the scroll offsets (TICKER_ITEM_HEIGHT), so the type and padding shrink around them.
+// Upstream's date pill is sized for a roomy chart. Its 24px rows drive the scroll offsets (TICKER_ITEM_HEIGHT), so on a
+// small one the type and padding shrink around them.
 const PILL_SCALE_VAR = '--pill-scale'
 
 // The two dimensions charts actually span here: 120px is the dashboard tile's
@@ -157,10 +154,9 @@ export const pillScale = (width: number, height: number) => {
   return Math.round((MIN_PILL_SCALE + t * (1 - MIN_PILL_SCALE)) * 100) / 100
 }
 
-// Never a `scale` or `zoom`: the ticker sizes its columns with getBoundingClientRect, which counts
-// an ancestor transform, so a column shrinks twice and clips its label. Only the pills have both classes.
-export const PILL_SCALING =
-  '[&_.overflow-hidden.rounded-full]:px-[calc(var(--pill-scale,1)*1rem)] [&_.overflow-hidden.rounded-full]:py-[calc((var(--pill-scale,1)_-_0.75)*1rem)] [&_.overflow-hidden.rounded-full_span]:text-[length:max(0.75rem,calc(var(--pill-scale,1)*0.875rem))]'
+// Merged over the pill surface's own padding and type. Not a `scale`, which would take the type under 12px.
+const PILL_SCALING =
+  'px-[calc(var(--pill-scale,1)*1rem)] py-[calc((var(--pill-scale,1)_-_0.75)*1rem)] [&_span]:text-[length:max(0.75rem,calc(var(--pill-scale,1)*0.875rem))]'
 
 // Draws the box's content itself because upstream titles it browser-local, a day off the bucket's in some zones. Both
 // it and the crosshair give way to a note's card, whose chip has a line of its own: the crosshair beside that reads as
@@ -177,8 +173,6 @@ export function ChartTooltip({
   const formatters = useDateLabels()
   const value = useDateLabelledContext('tooltip')
   const hover = useChartHover()
-  // Mapped here too: the bar chart's snap lands a commit late, after these springs would have started at the padding.
-  const tooltipData = edgeBucketHover(hover.tooltipData, value)
   const { containerRef, width, height } = value
   const { byBucket, during, muted } = usePlacedNotes()
 
@@ -188,7 +182,7 @@ export function ChartTooltip({
   }, [containerRef, width, height])
 
   return (
-    <ChartProvider value={{ ...value, ...hover, tooltipData }}>
+    <ChartProvider value={{ ...value, ...hover }}>
       <VendoredTooltip
         {...props}
         className={givesWay ? 'invisible' : undefined}
@@ -228,7 +222,7 @@ export const centredAt = (left: number, width: number, clear = 0) => ({
   translate: `clamp(${clear - left}px, -50%, ${width - clear - left}px - 100%)`,
 })
 
-// With the looks of the date pill, whose type and padding PILL_SCALING fits to the chart.
+// On the date pill's surface, fitted to the chart as it is.
 function RangePill({ text, x }: RangeLabel) {
   const { containerRef, margin, width } = useChartStable()
   const container = useChartPortalContainer(containerRef)
@@ -236,7 +230,11 @@ function RangePill({ text, x }: RangeLabel) {
 
   return createPortal(
     <div
-      className="pointer-events-none absolute bottom-1 z-50 w-max max-w-full overflow-hidden rounded-full bg-zinc-900 text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900 print:hidden"
+      className={cn(
+        DATE_TICKER_PILL_CLASS,
+        PILL_SCALING,
+        'pointer-events-none absolute bottom-1 z-50 w-max max-w-full print:hidden',
+      )}
       style={centredAt(margin.left + x, width)}
       data-range-pill
     >
@@ -281,7 +279,7 @@ function TrackedDatePill({ index, x }: { index: number; x: number }) {
         } as MotionStyle
       }
     >
-      <DateTicker currentIndex={index} labels={dateLabels} visible />
+      <DateTicker className={PILL_SCALING} currentIndex={index} labels={dateLabels} visible />
     </motion.div>,
     container,
   )

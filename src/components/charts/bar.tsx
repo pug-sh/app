@@ -2,7 +2,7 @@
 
 import type { ScaleBand as D3ScaleBand } from "d3-scale";
 import type { Transition } from "motion/react";
-import { motion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { memo, useId, useMemo } from "react";
 import { barDepthAndRise, barDepthMaxDepth } from "./bar-depth-geometry";
 import {
@@ -14,11 +14,19 @@ import {
   chartCssVars,
   useChartHover,
   useChartStable,
-  useYScale,
+  useSettledYScale,
 } from "./chart-context";
 import { valueLabelFmt } from "./chart-formatters";
 import { useChartLegendHover } from "./chart-legend-hover";
-import { transitionWithDelay } from "./motion-utils";
+import {
+  type BarRect,
+  barDitherPath,
+  type DitherOptions,
+  resolveDither,
+} from "./dither/dither-core";
+import { dataMorphTransition, transitionWithDelay } from "./motion-utils";
+import { useDrawnKeys } from "./use-drawn-keys";
+import { stackSegmentPosition } from "./y-domain-utils";
 
 type ScaleBand<Domain extends { toString(): string }> = D3ScaleBand<Domain>;
 
@@ -60,10 +68,27 @@ export interface BarProps {
   dataKey: string;
   /** Y-scale group id for vertical bars (Recharts `yAxisId`). Default: `"left"`. */
   yAxisId?: string | number;
+  /** Key in data for where each bar starts, making it a floating range bar
+   * from `baseKey` to `dataKey` instead of from zero (Recharts `[low, high]`
+   * bars, waterfalls). Rows without a numeric base start at zero. Ignored on
+   * stacked charts. */
+  baseKey?: string;
   /** Fill color for the bar. Can be a color, gradient url, or pattern url. Default: var(--chart-line-primary) */
   fill?: string;
+  /** Key in data holding a per-bar fill (Recharts `<Cell fill>`). Rows without
+   * a string there use `fill`. */
+  colorKey?: string;
   /** Color for tooltip dot. Use when fill is a gradient/pattern. Default: uses fill value */
   stroke?: string;
+  /** Pattern drawn over the fill, e.g. `url(#bar-pattern)` from a
+   * `PatternLines`. Keeps the fill solid underneath, like `Candlestick`'s
+   * `bodyPatternPositive`, so a pattern never looks see-through. */
+  pattern?: string;
+  /** Width in px of a stroke drawn just inside each bar's edge. Default: 0 */
+  insideStrokeWidth?: number;
+  /** Color of the inside stroke. Default: the row's `colorKey` fill, then
+   * `stroke`, then `fill` */
+  insideStroke?: string;
   /** Line cap style for bar ends: "round", "butt", or a number for custom radius. Default: "round" */
   lineCap?: BarLineCap;
   /** Whether to animate the bars. Default: true */
@@ -100,6 +125,38 @@ export interface BarProps {
   valueLabelPosition?: BarValueLabelPosition;
   /** Optional class for value labels. */
   valueLabelClassName?: string;
+  /**
+   * Dither the bar: solid at the value end, breaking into pixels toward the
+   * base, over a faint tint of `fill`. `true` uses the defaults; pass options
+   * to tune it. Replaces `pattern`. Works grouped, stacked, and horizontal.
+   */
+  dither?: boolean | BarDitherOptions;
+}
+
+export interface BarDitherOptions extends DitherOptions {
+  /** Density at the value end (0–1). Default: 1 */
+  from?: number;
+  /** Density at the base (0–1). Default: 0 */
+  to?: number;
+}
+
+/** Tint a colour for the solid layer under a dither. */
+function ditherTint(color: string, tint: number): string {
+  if (tint <= 0 || color.startsWith("url(")) {
+    return "transparent";
+  }
+  return `color-mix(in oklch, ${color} ${Math.round(tint * 100)}%, transparent)`;
+}
+
+function denseEdge(
+  bar: { x: number; y: number; width: number; height: number },
+  growOrigin: number,
+  isHorizontal: boolean
+): BarRect["dense"] {
+  if (isHorizontal) {
+    return growOrigin <= bar.x + bar.width / 2 ? "right" : "left";
+  }
+  return growOrigin >= bar.y + bar.height / 2 ? "top" : "bottom";
 }
 
 interface BarInnerProps extends BarProps {
@@ -108,7 +165,92 @@ interface BarInnerProps extends BarProps {
   barXAccessor: (d: Record<string, unknown>) => string;
 }
 
-interface AnimatedBarProps {
+/** Paint layers for one bar: the fill, an optional pattern over it, and an
+ * optional stroke inset inside the bar's edge. */
+interface BarLayer {
+  key: string;
+  fill: string;
+  stroke?: string;
+  strokeWidth?: number;
+  /** Shrinks the rect on every side, so a stroke sits inside the bar. */
+  inset: number;
+}
+
+interface BarPaint {
+  fill: string;
+  pattern?: string;
+  insideStroke?: string;
+  insideStrokeWidth?: number;
+}
+
+function barLayers({
+  fill,
+  pattern,
+  insideStroke,
+  insideStrokeWidth = 0,
+}: BarPaint): BarLayer[] {
+  const layers: BarLayer[] = [{ key: "fill", fill, inset: 0 }];
+  if (pattern) {
+    layers.push({ key: "pattern", fill: pattern, inset: 0 });
+  }
+  if (insideStrokeWidth > 0) {
+    layers.push({
+      key: "inside-stroke",
+      fill: "none",
+      stroke: insideStroke ?? fill,
+      strokeWidth: insideStrokeWidth,
+      inset: insideStrokeWidth / 2,
+    });
+  }
+  return layers;
+}
+
+/**
+ * A bar box as Motion values. `attrX` / `attrY` animate the rect's x / y
+ * attributes; plain `x` / `y` become a CSS translate, which also moves the
+ * rect's user space, so a `userSpaceOnUse` fill laid over the bar's final box
+ * (`dither`, or a `pattern`) would slide with it while the bar grows and snap
+ * back when the static bar takes over.
+ */
+function motionRect(rect: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}) {
+  return {
+    attrX: rect.x,
+    attrY: rect.y,
+    width: rect.width,
+    height: rect.height,
+  };
+}
+
+/** A bar's box collapsed onto its grow origin (zero length). */
+function collapsedBarBox(bar: BarGeometry, isHorizontal: boolean) {
+  return isHorizontal
+    ? { x: bar.growOrigin, y: bar.y, width: 0, height: bar.height }
+    : { x: bar.x, y: bar.growOrigin, width: bar.width, height: 0 };
+}
+
+function insetRect(
+  rect: { x: number; y: number; width: number; height: number },
+  inset: number
+) {
+  // Only the box: callers spread this onto a <rect>, so passing the whole
+  // geometry through would leak its other fields (fill, index…) onto the DOM.
+  if (inset === 0) {
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  }
+  return {
+    x: rect.x + inset,
+    y: rect.y + inset,
+    width: Math.max(0, rect.width - inset * 2),
+    height: Math.max(0, rect.height - inset * 2),
+  };
+}
+
+interface AnimatedBarProps extends Omit<BarPaint, "fill"> {
   x: number;
   y: number;
   width: number;
@@ -141,6 +283,9 @@ function AnimatedBar({
   width,
   height,
   fill,
+  pattern,
+  insideStroke,
+  insideStrokeWidth,
   rx,
   ry,
   index,
@@ -160,8 +305,9 @@ function AnimatedBar({
   valueLabelClassName,
 }: AnimatedBarProps) {
   const enterAnim = transitionWithDelay(enterTransition, index * staggerDelay);
+  const layers = barLayers({ fill, pattern, insideStroke, insideStrokeWidth });
   const label = valueLabel ? (
-    <motion.text
+    <m.text
       animate={{ opacity: isFaded ? fadedOpacity : 1 }}
       className={valueLabelClassName}
       dominantBaseline="middle"
@@ -176,28 +322,33 @@ function AnimatedBar({
       y={labelY}
     >
       {valueLabel}
-    </motion.text>
+    </m.text>
   ) : null;
 
   if (animationType === "fade") {
     return (
       <g>
-        <motion.rect
+        <m.g
           animate={{
             opacity: isFaded ? fadedOpacity : 1,
             filter: "blur(0px)",
           }}
-          fill={fill}
-          height={height}
           initial={{ opacity: 0, filter: "blur(2px)" }}
           key={`fade-${index}-${revealEpoch}`}
-          rx={rx}
-          ry={ry}
           transition={enterAnim}
-          width={width}
-          x={x}
-          y={y}
-        />
+        >
+          {layers.map((layer) => (
+            <rect
+              fill={layer.fill}
+              key={layer.key}
+              rx={Math.max(0, rx - layer.inset)}
+              ry={Math.max(0, ry - layer.inset)}
+              stroke={layer.stroke}
+              strokeWidth={layer.strokeWidth}
+              {...insetRect({ x, y, width, height }, layer.inset)}
+            />
+          ))}
+        </m.g>
         {label}
       </g>
     );
@@ -215,15 +366,19 @@ function AnimatedBar({
       opacity={isFaded ? fadedOpacity : 1}
       style={{ transition: "opacity 0.15s ease-in-out" }}
     >
-      <motion.rect
-        animate={target}
-        fill={fill}
-        initial={initial}
-        key={`grow-${index}-${revealEpoch}`}
-        rx={rx}
-        ry={ry}
-        transition={enterAnim}
-      />
+      {layers.map((layer) => (
+        <m.rect
+          animate={motionRect(insetRect(target, layer.inset))}
+          fill={layer.fill}
+          initial={motionRect(insetRect(initial, layer.inset))}
+          key={`grow-${layer.key}-${index}-${revealEpoch}`}
+          rx={Math.max(0, rx - layer.inset)}
+          ry={Math.max(0, ry - layer.inset)}
+          stroke={layer.stroke}
+          strokeWidth={layer.strokeWidth}
+          transition={enterAnim}
+        />
+      ))}
       {label}
     </g>
   );
@@ -239,6 +394,8 @@ interface BarGeometry {
   height: number;
   rx: number;
   growOrigin: number;
+  /** Per-bar fill from `colorKey`. */
+  fill?: string;
   valueLabel?: string;
   labelX: number;
   labelY: number;
@@ -251,40 +408,97 @@ const STATIC_BAR_STYLE = {
 } as const;
 const STATIC_LABEL_STYLE = { transition: "opacity 0.15s ease-in-out" } as const;
 
-interface StaticBarProps {
+interface StaticBarProps extends Omit<BarPaint, "fill"> {
   geometry: BarGeometry;
   fill: string;
   opacity: number;
   valueLabelColor: string;
   valueLabelClassName?: string;
+  /**
+   * Data-change morph: when set, geometry changes tween with this transition
+   * instead of snapping. `null` keeps plain (snapping) attributes.
+   */
+  morphTransition: Transition | null;
+  /** Bar box to grow from on mount — a category added after the reveal. */
+  enterFrom?: { x: number; y: number; width: number; height: number };
 }
 
 /**
  * Bar after the enter animation (or with animation off). Memoized on its
  * geometry object + opacity, so a hover only re-renders the bars whose fade
- * state changed instead of every bar in the series.
+ * state changed instead of every bar in the series. Data changes morph the
+ * box with Motion (attribute animation, no React re-render per frame).
  */
 const StaticBar = memo(function StaticBar({
   geometry,
   fill,
+  pattern,
+  insideStroke,
+  insideStrokeWidth,
   opacity,
   valueLabelColor,
   valueLabelClassName,
+  morphTransition,
+  enterFrom,
 }: StaticBarProps) {
   return (
     <g>
-      <rect
-        fill={fill}
-        height={geometry.height}
-        opacity={opacity}
-        rx={geometry.rx}
-        ry={geometry.rx}
-        style={STATIC_BAR_STYLE}
-        width={geometry.width}
-        x={geometry.x}
-        y={geometry.y}
-      />
-      {geometry.valueLabel ? (
+      <g opacity={opacity} style={STATIC_BAR_STYLE}>
+        {barLayers({ fill, pattern, insideStroke, insideStrokeWidth }).map(
+          (layer) => {
+            const rx = Math.max(0, geometry.rx - layer.inset);
+            if (morphTransition) {
+              return (
+                <m.rect
+                  animate={motionRect(insetRect(geometry, layer.inset))}
+                  fill={layer.fill}
+                  initial={
+                    enterFrom
+                      ? motionRect(insetRect(enterFrom, layer.inset))
+                      : false
+                  }
+                  key={layer.key}
+                  rx={rx}
+                  ry={rx}
+                  stroke={layer.stroke}
+                  strokeWidth={layer.strokeWidth}
+                  transition={morphTransition}
+                />
+              );
+            }
+            return (
+              <rect
+                fill={layer.fill}
+                key={layer.key}
+                rx={rx}
+                ry={rx}
+                stroke={layer.stroke}
+                strokeWidth={layer.strokeWidth}
+                {...insetRect(geometry, layer.inset)}
+              />
+            );
+          }
+        )}
+      </g>
+      {geometry.valueLabel && morphTransition ? (
+        <m.text
+          animate={{ attrX: geometry.labelX, attrY: geometry.labelY }}
+          className={valueLabelClassName}
+          dominantBaseline="middle"
+          fill={valueLabelColor}
+          fontSize={12}
+          fontWeight={600}
+          initial={false}
+          opacity={opacity}
+          style={STATIC_LABEL_STYLE}
+          textAnchor="middle"
+          transform={geometry.labelTransform}
+          transition={morphTransition}
+        >
+          {geometry.valueLabel}
+        </m.text>
+      ) : null}
+      {geometry.valueLabel && !morphTransition ? (
         <text
           className={valueLabelClassName}
           dominantBaseline="middle"
@@ -308,7 +522,13 @@ const StaticBar = memo(function StaticBar({
 const BarInner = memo(function BarInner({
   dataKey,
   yAxisId,
+  baseKey,
+  colorKey,
   fill = chartCssVars.linePrimary,
+  stroke,
+  pattern,
+  insideStrokeWidth = 0,
+  insideStroke,
   lineCap = "round",
   animate = true,
   animationType = "grow",
@@ -324,13 +544,13 @@ const BarInner = memo(function BarInner({
   valueLabelOrientation = "auto",
   valueLabelPosition = "center",
   valueLabelClassName,
+  dither,
   barScale,
   bandWidth,
   barXAccessor,
 }: BarInnerProps) {
   const {
     data,
-    yScale: chartYScale,
     innerHeight,
     innerWidth,
     isLoaded,
@@ -341,8 +561,10 @@ const BarInner = memo(function BarInner({
     animationDuration,
     enterTransition,
     revealEpoch = 0,
+    yDomainTweenDuration,
   } = useChartStable();
   const { hoveredBarIndex = null } = useChartHover();
+  const reducedMotion = useReducedMotion();
 
   // Calculate stagger delay automatically if not provided
   // Total animation duration is ~1200ms, with 40% for stagger spread and 60% for bar animation
@@ -363,10 +585,16 @@ const BarInner = memo(function BarInner({
   }, [lines, dataKey]);
 
   const seriesConfig = lines[seriesIndex];
-  const valueScale = useYScale(yAxisId ?? seriesConfig?.yAxisId);
+  // Bars are laid out on the settled (target) value scale and morph there
+  // with Motion while the grid / axis tween the live scale, so a data change
+  // does not re-target every bar on every tween frame.
+  const valueScale = useSettledYScale(yAxisId ?? seriesConfig?.yAxisId);
+  const settledChartYScale = useSettledYScale();
 
   const isLegendDimmed =
     legendHoveredIndex !== null && legendHoveredIndex !== seriesIndex;
+
+  const lineKeys = useMemo(() => lines.map((l) => l.dataKey), [lines]);
 
   const seriesCount = lines.length;
   const isLastSeries = seriesIndex === seriesCount - 1;
@@ -404,7 +632,7 @@ const BarInner = memo(function BarInner({
   // Hover-independent geometry: recomputed on data / layout changes only.
   const geometries = useMemo(() => {
     const result: BarGeometry[] = [];
-    const scale = isHorizontal ? chartYScale : valueScale;
+    const scale = isHorizontal ? settledChartYScale : valueScale;
     const zeroX = isHorizontal ? (scale(0) ?? 0) : 0;
     const zeroY = isHorizontal ? 0 : (scale(0) ?? innerHeight);
     const effectiveGroupGap = seriesCount > 1 ? groupGap : 0;
@@ -414,16 +642,25 @@ const BarInner = memo(function BarInner({
     // - For stacked without gap: only apply to the last series
     const applyRounding = !stacked || stackGap > 0 || isLastSeries;
     const effectiveRx = applyRounding ? cornerRadius : 0;
+    const isRange = Boolean(baseKey) && !stacked;
 
     for (let i = 0; i < data.length; i++) {
       const d = data[i] as Record<string, unknown>;
       const value = d[dataKey];
-      if (typeof value !== "number") {
+      if (typeof value !== "number" || !Number.isFinite(value)) {
         continue;
       }
 
       const categoryValue = barXAccessor(d);
       const bandPos = barScale(categoryValue) ?? 0;
+      // Range bars start at their own base; everything else at zero.
+      const base = isRange && baseKey ? d[baseKey] : undefined;
+      const basePos =
+        typeof base === "number" && Number.isFinite(base)
+          ? (scale(base) ?? undefined)
+          : undefined;
+      const baseX = basePos ?? zeroX;
+      const baseY = basePos ?? zeroY;
 
       let x = 0;
       let y = 0;
@@ -438,21 +675,27 @@ const BarInner = memo(function BarInner({
 
         if (stacked && stackOffsets) {
           const offset = stackOffsets.get(i)?.get(dataKey) ?? 0;
-          x = scale(offset) ?? 0;
-          // Segment spans [offset, offset + value]; `valuePos` is the
-          // position of `value` alone, so it is not this segment's end.
-          barW = (scale(offset + value) ?? 0) - x;
-          // Apply stack gap for horizontal: shift right and reduce width
-          const gapOffset = seriesIndex * stackGap;
-          x += gapOffset;
-          if (!isLastSeries && stackGap > 0) {
-            barW = Math.max(0, barW - stackGap);
-          }
+          const startX = scale(offset) ?? zeroX;
+          const endX = scale(offset + value) ?? zeroX;
+          const { index: stackIndex, isLast } = stackSegmentPosition(
+            d,
+            lineKeys,
+            dataKey
+          );
+          const trim = !isLast && stackGap > 0 ? stackGap : 0;
+          barW = Math.max(0, Math.abs(endX - startX) - trim);
+          // Positive segments shift right by one gap per preceding positive
+          // segment and lose `stackGap` at the far end (unchanged from the
+          // positive-only layout); negative segments mirror that leftward.
+          x =
+            value >= 0
+              ? startX + stackIndex * stackGap
+              : startX - stackIndex * stackGap - barW;
         } else {
-          // Grow from the zero line in either direction (zeroX is 0 for
-          // non-negative data).
-          x = Math.min(valuePos, zeroX);
-          barW = Math.abs(valuePos - zeroX);
+          // Grow from the zero line (or the range base) in either direction
+          // (zeroX is 0 for non-negative data).
+          x = Math.min(valuePos, baseX);
+          barW = Math.abs(valuePos - baseX);
         }
         y = stacked
           ? bandPos
@@ -462,21 +705,32 @@ const BarInner = memo(function BarInner({
         // Measure from the zero line (not the plot floor) so negative
         // values grow downward. For non-negative data zeroY === innerHeight.
         const valuePos = scale(value) ?? 0;
-        barHeight = Math.abs(zeroY - valuePos);
+        barHeight = Math.abs(baseY - valuePos);
         barW = barWidth;
 
         if (stacked && stackOffsets) {
           const offset = stackOffsets.get(i)?.get(dataKey) ?? 0;
-          const offsetY = scale(offset) ?? innerHeight;
-          // Apply stack gap: shift up and reduce height
-          const gapOffset = seriesIndex * stackGap;
-          y = offsetY - barHeight - gapOffset;
-          // Reduce height slightly for non-last bars to create visual gap
-          if (!isLastSeries && stackGap > 0) {
-            barHeight = Math.max(0, barHeight - stackGap);
-          }
+          const offsetY = scale(offset) ?? zeroY;
+          const { index: stackIndex, isLast } = stackSegmentPosition(
+            d,
+            lineKeys,
+            dataKey
+          );
+          const trim = !isLast && stackGap > 0 ? stackGap : 0;
+          // Segment length (equal to the offset-to-end span on a linear
+          // scale), measured from zero so positive-only stacks keep the
+          // exact numbers of the old layout.
+          const fullHeight = Math.abs(zeroY - valuePos);
+          barHeight = Math.max(0, fullHeight - trim);
+          // Positive segments shift up by one gap per preceding positive
+          // segment and lose `stackGap` at the base (unchanged from the
+          // positive-only layout); negative segments mirror that downward.
+          y =
+            value >= 0
+              ? offsetY - fullHeight - stackIndex * stackGap
+              : offsetY + fullHeight + stackIndex * stackGap - barHeight;
         } else {
-          y = Math.min(valuePos, zeroY);
+          y = Math.min(valuePos, baseY);
         }
         x = stacked
           ? bandPos
@@ -490,7 +744,7 @@ const BarInner = memo(function BarInner({
         // which also skips trim for floored bars).
         let isFloored = false;
         if (
-          !stacked &&
+          !(stacked || isRange) &&
           minBarHeight > 0 &&
           value >= 0 &&
           barHeight < minBarHeight
@@ -507,6 +761,7 @@ const BarInner = memo(function BarInner({
         // short bars keep a positive height (matches bar-depth's clamp).
         if (
           perspective &&
+          !isRange &&
           value > 0 &&
           !isFloored &&
           (!stacked || isLastSeries)
@@ -550,14 +805,22 @@ const BarInner = memo(function BarInner({
         valueLabel = labelLayout.fits ? text : undefined;
       }
 
-      let growOrigin = zeroY;
+      let growOrigin = baseY;
       if (isHorizontal) {
-        growOrigin = stacked ? x : zeroX;
+        if (stacked) {
+          // Grow from the segment's inner edge (towards zero).
+          growOrigin = value < 0 ? x + barW : x;
+        } else {
+          growOrigin = baseX;
+        }
+      } else if (stacked && value < 0) {
+        growOrigin = y;
       }
+      const rowFill = colorKey ? d[colorKey] : undefined;
 
       result.push({
         // Use categoryValue as key since it's the unique identifier from data
-        key: `bar-${dataKey}-${categoryValue}`,
+        key: `bar-${categoryValue}`,
         index: i,
         x,
         y,
@@ -565,6 +828,7 @@ const BarInner = memo(function BarInner({
         height: barHeight,
         rx: effectiveRx,
         growOrigin,
+        fill: typeof rowFill === "string" && rowFill ? rowFill : undefined,
         valueLabel,
         labelX,
         labelY,
@@ -577,7 +841,9 @@ const BarInner = memo(function BarInner({
     barScale,
     barWidth,
     barXAccessor,
-    chartYScale,
+    baseKey,
+    settledChartYScale,
+    colorKey,
     cornerRadius,
     data,
     dataKey,
@@ -586,6 +852,7 @@ const BarInner = memo(function BarInner({
     innerWidth,
     isHorizontal,
     isLastSeries,
+    lineKeys,
     minBarHeight,
     perspective,
     seriesCount,
@@ -601,10 +868,92 @@ const BarInner = memo(function BarInner({
   ]);
 
   const animating = animate && !isLoaded;
+  // Memoized: `StaticBar` is memoized on its props, so a fresh transition
+  // object per render would re-render every bar on hover.
+  const morphTransition = useMemo(
+    () => dataMorphTransition(yDomainTweenDuration, animate && !reducedMotion),
+    [animate, reducedMotion, yDomainTweenDuration]
+  );
+  // A bar whose category shows up after the reveal grows from its origin
+  // instead of popping in.
+  const barKeys = useMemo(() => geometries.map((bar) => bar.key), [geometries]);
+  const drawnKeys = useDrawnKeys(barKeys);
+
+  const ditherConfig = useMemo(() => resolveDither(dither), [dither]);
+  const ditherFrom = typeof dither === "object" ? dither.from : undefined;
+  const ditherTo = typeof dither === "object" ? dither.to : undefined;
+  const ditherIdBase = `bar-dither-${uniqueId.replace(/:/g, "")}`;
+  const ditherDefs = useMemo(() => {
+    if (!ditherConfig) {
+      return null;
+    }
+    return geometries.map((bar) => {
+      const rect = {
+        x: bar.x,
+        y: bar.y,
+        width: bar.width,
+        height: bar.height,
+      };
+      const d = barDitherPath(
+        { ...rect, dense: denseEdge(rect, bar.growOrigin, isHorizontal) },
+        {
+          cell: ditherConfig.cell,
+          gap: ditherConfig.gap,
+          gamma: ditherConfig.gamma,
+          matrix: ditherConfig.matrix,
+          from: ditherFrom,
+          to: ditherTo,
+        }
+      );
+      const base = bar.fill ?? fill;
+      const ink =
+        ditherConfig.color ??
+        (base.startsWith("url(") ? (stroke ?? chartCssVars.linePrimary) : base);
+      // The tile is the bar's own box, with the cells drawn from its top-left
+      // (`barDitherPath` is bar-local), so the dither travels with the bar —
+      // stacked segments rise from the baseline into place — instead of
+      // staying at the final box while the bar moves under it.
+      return (
+        <pattern
+          data-slot="bar-dither"
+          height={1}
+          id={`${ditherIdBase}-${bar.index}`}
+          key={bar.key}
+          patternUnits="objectBoundingBox"
+          width={1}
+          x={0}
+          y={0}
+        >
+          <path d={d} fill={ink} shapeRendering="crispEdges" />
+        </pattern>
+      );
+    });
+  }, [
+    ditherConfig,
+    ditherFrom,
+    ditherTo,
+    ditherIdBase,
+    fill,
+    geometries,
+    isHorizontal,
+    stroke,
+  ]);
+  const barPaint = (bar: (typeof geometries)[number]) => {
+    const base = bar.fill ?? fill;
+    if (!ditherConfig) {
+      return { fill: base, pattern };
+    }
+    return {
+      fill: ditherTint(base, ditherConfig.tint),
+      pattern: `url(#${ditherIdBase}-${bar.index})`,
+    };
+  };
 
   return (
     <g className={`bar-series-${uniqueId}`}>
+      {ditherDefs}
       {geometries.map((bar) => {
+        const paint = barPaint(bar);
         const isFaded =
           (hoveredBarIndex !== null && hoveredBarIndex !== bar.index) ||
           isLegendDimmed;
@@ -615,16 +964,19 @@ const BarInner = memo(function BarInner({
               animationType={animationType}
               enterTransition={enterTransition}
               fadedOpacity={fadedOpacity}
-              fill={fill}
+              fill={paint.fill}
               growOrigin={bar.growOrigin}
               height={bar.height}
               index={bar.index}
+              insideStroke={insideStroke ?? bar.fill ?? stroke}
+              insideStrokeWidth={insideStrokeWidth}
               isFaded={isFaded}
               isHorizontal={isHorizontal}
               key={bar.key}
               labelTransform={bar.labelTransform}
               labelX={bar.labelX}
               labelY={bar.labelY}
+              pattern={paint.pattern}
               revealEpoch={revealEpoch}
               rx={bar.rx}
               ry={bar.rx}
@@ -642,10 +994,19 @@ const BarInner = memo(function BarInner({
         // Static bar after animation completes
         return (
           <StaticBar
-            fill={fill}
+            enterFrom={
+              morphTransition && drawnKeys && !drawnKeys.has(bar.key)
+                ? collapsedBarBox(bar, isHorizontal)
+                : undefined
+            }
+            fill={paint.fill}
             geometry={bar}
+            insideStroke={insideStroke ?? bar.fill ?? stroke}
+            insideStrokeWidth={insideStrokeWidth}
             key={bar.key}
+            morphTransition={morphTransition}
             opacity={isFaded ? fadedOpacity : 1}
+            pattern={paint.pattern}
             valueLabelClassName={valueLabelClassName}
             valueLabelColor={valueLabelColor}
           />

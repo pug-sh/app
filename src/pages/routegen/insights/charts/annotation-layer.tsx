@@ -11,7 +11,6 @@ import { cn } from '@/lib/utils'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
 import { useHoveredNote, useHoveredRange, useNoteNumbers, usePlacedNotes, useRangeSpans } from './chart-notes'
 import { ISOLATED, keepFromDocument, leavePlot } from './chart-pointer'
-import { edgeBucketHover } from './common'
 import { type DateLabelFormatters, useDateLabels } from './date-labels'
 import { fmtDay } from './helpers'
 import { CHIP_FACE_CLASS, NoteChip, useCategoryColor } from './note-chip'
@@ -120,8 +119,7 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
 }
 
 function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: DateLabelFormatters }) {
-  const stable = useChartStable()
-  const { xAccessor, xScale, margin, innerWidth, innerHeight, containerRef, chartPhase } = stable
+  const { xAccessor, xScale, margin, innerWidth, innerHeight, containerRef, chartPhase } = useChartStable()
   const container = useChartPortalContainer(containerRef)
   const { tooltipData } = useChartHover()
   const { starts, byBucket, whole, room, muted } = usePlacedNotes()
@@ -185,7 +183,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
     }
   }, [container])
 
-  const hoveredRow = edgeBucketHover(tooltipData, stable)?.point
+  const hoveredRow = tooltipData?.point
   const hovered = hoveredRow && xAccessor(hoveredRow).getTime()
   // The bucket last hovered, or moved to with the arrow keys.
   const [last, setLast] = useState(hovered)

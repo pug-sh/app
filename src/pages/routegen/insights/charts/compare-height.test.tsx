@@ -12,8 +12,8 @@ type Size = { width: number; height: number }
 const box = vi.hoisted(() => ({ resize: null as null | ((size: Size) => void) }))
 
 // The height has to move from *inside* ParentSize. Driving it with `rerender` instead hands the
-// shell a new `children` ref, which rebuilds `renderData` (a dep the overlay does re-measure on),
-// so the bug never appears and the test passes against the unfixed code.
+// shell a new `children` ref, which rebuilds `renderData` (a dep a dash tail does re-measure on),
+// so a stale dash never appears.
 vi.mock('@/components/charts/chart-parent-size', async () => {
   const { useState } = await import('react')
   return {
@@ -25,8 +25,7 @@ vi.mock('@/components/charts/chart-parent-size', async () => {
   }
 })
 
-// happy-dom reports getTotalLength() as 0, which makes the overlay bail before drawing anything.
-// Any nonzero length derived from the path is enough to put the dashes on screen.
+// happy-dom reports getTotalLength() as 0, which would leave a dash tail drawing nothing at all.
 // `restoreMocks` clears this before every test, so it cannot be a beforeAll.
 beforeEach(() => {
   vi.spyOn(SVGPathElement.prototype, 'getTotalLength').mockImplementation(function (this: SVGPathElement) {
@@ -56,17 +55,20 @@ const settle = async (steps = 40) => {
   }
 }
 
-// A dashed series leaves its base path `transparent` and hands the stroke to the overlay, so these
-// are the same curve twice: the one the chart just drew, and the one the overlay last measured.
-const livePathD = (container: HTMLElement) => container.querySelector('path[stroke="transparent"]')?.getAttribute('d')
-const dashPathD = (container: HTMLElement) => container.querySelector('path[clip-path]')?.getAttribute('d')
+const dashedPathD = (container: HTMLElement) => container.querySelector('path[stroke-dasharray]')?.getAttribute('d')
 
+// The curve's live series, drawn solid on the same scales.
+const livePathD = (container: HTMLElement) =>
+  container.querySelector(`path[stroke="${COLORS[0].line}"]:not([stroke-dasharray])`)?.getAttribute('d')
+
+// A dash tail (dashFromIndex) is drawn by upstream's overlay, which measures the path only on its own deps, and the
+// height isn't one: after a height-only resize its dashes kept the old plot. The dashes are the stroke's own now.
 describe('compare series on a height-only resize', () => {
   for (const [name, Chart] of [
     ['area', AreaChart],
     ['line', LineChart],
   ] as const) {
-    it(`${name} chart re-measures the dash overlay`, async () => {
+    it(`${name} chart redraws the dashes for the new height`, async () => {
       const { container } = render(
         <Chart
           data={DATA}
@@ -79,19 +81,19 @@ describe('compare series on a height-only resize', () => {
       )
       await settle()
 
-      const tall = livePathD(container)
+      const tall = dashedPathD(container)
       expect(tall).toBeTruthy()
-      expect(dashPathD(container)).toBe(tall)
+      const live = livePathD(container)
 
       await act(async () => {
         box.resize?.({ width: 800, height: 240 })
       })
       await settle()
 
-      const short = livePathD(container)
-      // Non-vacuous: the shorter plot has to have moved the curve, or the next line is free.
-      expect(short).not.toBe(tall)
-      expect(dashPathD(container)).toBe(short)
+      // Non-vacuous: the shorter plot has to have moved the live curve, or the dashes are free to stay.
+      expect(livePathD(container)).not.toBe(live)
+      expect(dashedPathD(container)).toBeTruthy()
+      expect(dashedPathD(container)).not.toBe(tall)
     }, 30_000)
   }
 })

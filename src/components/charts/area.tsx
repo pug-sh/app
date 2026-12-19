@@ -1,11 +1,21 @@
 "use client";
 
-import { type CurveFactory, curveMonotoneX } from "d3-shape";
+import { type CurveFactory, curveLinear, curveMonotoneX } from "d3-shape";
 
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { AreaGradientDefs } from "./area-gradient-defs";
-import { chartCssVars, useChartStable, useYScale } from "./chart-context";
+import {
+  chartCssVars,
+  useChartStable,
+  useSettledYScale,
+  useYScale,
+} from "./chart-context";
 import type { ChartPhase, LoadingStyle } from "./chart-phase";
+import {
+  areaDitherPath,
+  type DitherOptions,
+  resolveDither,
+} from "./dither/dither-core";
 import { type FadeEdges, resolveFadeSides } from "./fade-edges";
 import {
   type LineLoadingPulseMode,
@@ -13,7 +23,7 @@ import {
   resolveLineLoadingPulseMode,
 } from "./line-loading-pulse";
 import { LINE_LOADING_LOOP_PAUSE_MS } from "./line-loading-timing";
-import { areaClosedD, LinePath, linePathD } from "./line-path";
+import { areaClosedD, LinePath } from "./line-path";
 import { LineLoadingSweep } from "./loading-sweep";
 import {
   resolveDashTailBounds,
@@ -23,7 +33,45 @@ import { SeriesDashTailOverlay } from "./series-dash-tail-overlay";
 import { SeriesHighlightLayer } from "./series-highlight-layer";
 import { SeriesHoverDim } from "./series-hover-dim";
 import { SeriesMarkers } from "./series-markers";
+import { seriesPathFromPoints } from "./series-path-utils";
 import type { SeriesPointMarkerStyle } from "./series-point-marker";
+import {
+  type DisplayedSeriesPath,
+  useAnimatedSeriesPath,
+} from "./use-animated-series-path";
+
+/**
+ * Closed area `d` for one data-morph frame: the animated top edge, then back
+ * along the animated base edge (stacked) or the plot floor.
+ */
+const NO_ROWS: Record<string, unknown>[] = [];
+
+function morphAreaD(
+  top: DisplayedSeriesPath,
+  base: DisplayedSeriesPath | null,
+  floor: number,
+  curve: CurveFactory
+): string {
+  const topPoints = top.points.filter((point) => !point.gap);
+  if (topPoints.length === 0) {
+    return "";
+  }
+  const topD = seriesPathFromPoints(
+    topPoints,
+    top.polyline ? curveLinear : curve
+  );
+  const basePoints = base?.points.filter((point) => !point.gap) ?? [];
+  if (basePoints.length === 0) {
+    const first = topPoints[0]?.x ?? 0;
+    const last = topPoints.at(-1)?.x ?? 0;
+    return `${topD}L${last},${floor}L${first},${floor}Z`;
+  }
+  const baseD = seriesPathFromPoints(
+    [...basePoints].reverse(),
+    base?.polyline ? curveLinear : curve
+  );
+  return `${topD}L${baseD.slice(1)}Z`;
+}
 
 export interface AreaProps {
   /** Key in data to use for y values */
@@ -58,9 +106,17 @@ export interface AreaProps {
    * - `true` fades both edges, `false` disables the fade entirely.
    * - `"left"` / `"right"` fades only that side — useful when the opposite
    *   edge butts up against another element you don't want to fade into.
+   * - `{ left, right }` sets each side's fade zone as % of the plot width
+   *   (0–50); `0` turns that side off. The presets use 15%.
    * Default: false
    */
   fadeEdges?: FadeEdges;
+  /**
+   * Fade the fill out over the bottom N% of the area height (0–100). `100`
+   * fades across the full height, `0` keeps the fill flat. When set, it
+   * replaces `gradientToOpacity` / `gradientSpan`.
+   */
+  fadeBottom?: number;
   /** Render scatter-style circle markers at each data point. Default: false */
   showMarkers?: boolean;
   /** Marker styling (same options as Scatter). */
@@ -84,6 +140,11 @@ export interface AreaProps {
   dashFromIndex?: number;
   /** Dash pattern for the tail segment when `dashFromIndex` is set. Default: "6,4" */
   dashArray?: string;
+  /**
+   * Join the area across rows whose value is missing (`null`, `undefined`,
+   * `NaN`). `false` leaves a gap there instead. Default: true
+   */
+  connectNulls?: boolean;
   /** Pulse stroke color while chart is loading. Default: var(--foreground) */
   loadingStroke?: string;
   /** Pulse stroke opacity while chart is loading. Default: 0.5 */
@@ -101,6 +162,21 @@ export interface AreaProps {
    * area. Default: `"pulse"`.
    */
   loadingStyle?: LoadingStyle;
+  /**
+   * Dither the fill: dense under the curve, breaking into pixels toward the
+   * baseline, over a faint tint of `fill` (`tint`, which replaces
+   * `fillOpacity`). `true` uses the defaults; pass options to tune it.
+   */
+  dither?: boolean | AreaDitherOptions;
+}
+
+export interface AreaDitherOptions extends DitherOptions {
+  /**
+   * 0 → density follows height in the plot (tall regions dense, the low tail
+   * sparse); 1 → density follows depth under the curve (always solid right
+   * under the line). Default: 0.35
+   */
+  relative?: number;
 }
 
 function useAreaLoadingPulseState(
@@ -155,15 +231,18 @@ export function Area({
   gradientToOpacity = 0,
   gradientSpan = 1,
   fadeEdges = false,
+  fadeBottom,
   showMarkers = false,
   markers,
   dashFromIndex,
   dashArray = "6,4",
+  connectNulls = true,
   loading,
   loadingStroke = chartCssVars.foreground,
   loadingStrokeOpacity = 0.5,
   loadingPulseMode,
   loadingStyle = "pulse",
+  dither,
 }: AreaProps) {
   // Stable slice only: hover state lives inside `<SeriesHoverDim>` and
   // `<SeriesHighlightLayer>` so this component (and its expensive
@@ -181,8 +260,10 @@ export function Area({
     lines,
     chartPhase,
     notifyLoadingPulseComplete,
+    yDomainTweenDuration,
   } = useChartStable();
   const yScale = useYScale(yAxisId);
+  const settledYScale = useSettledYScale(yAxisId);
   const {
     handleLoadingPulseComplete,
     pulseMode,
@@ -200,6 +281,41 @@ export function Area({
     const index = lines.findIndex((line) => line.dataKey === dataKey);
     return index >= 0 ? index : 0;
   }, [lines, dataKey]);
+  // Stacked areas (`AreaChart stacked`) draw between hidden edge keys.
+  const seriesConfig = lines.find((line) => line.dataKey === dataKey);
+  const plotKey = seriesConfig?.plotKey ?? dataKey;
+  const baseKey = seriesConfig?.baseKey;
+
+  // Data changes while resting morph the edges (same tween as `Line`)
+  // instead of snapping; stacked areas morph their base edge too.
+  const useDataTransitionPath = animate && chartPhase === "ready";
+  const dataMorphOptions = {
+    chartPhase,
+    connectNulls,
+    curve,
+    durationMs: yDomainTweenDuration,
+    innerWidth,
+    renderData,
+    settledYScale,
+    xAccessor,
+    xScale,
+    yScale,
+  };
+  const { animatedPath: animatedTop, pathD: animatedTopD } =
+    useAnimatedSeriesPath({
+      ...dataMorphOptions,
+      dataKey: plotKey,
+      enabled: useDataTransitionPath,
+      hoverKey: dataKey,
+    });
+  const { animatedPath: animatedBase } = useAnimatedSeriesPath({
+    ...dataMorphOptions,
+    dataKey: baseKey ?? plotKey,
+    // Unstacked areas close onto the plot floor: nothing to track.
+    renderData: baseKey == null ? NO_ROWS : renderData,
+    enabled: useDataTransitionPath && baseKey != null,
+  });
+  const morphFrame = useDataTransitionPath && animatedTop != null;
 
   const pathRef = useRef<SVGPathElement>(null);
   const hasDashTail = resolveDashTailBounds(dashFromIndex, data.length);
@@ -212,6 +328,7 @@ export function Area({
       showLine,
       showSeriesContent,
       showLoadingPulse,
+      morphFrame ? animatedTopD : null,
     ],
     // Only the dash tail and loading pulse read the metrics; outside the
     // resting "ready" phase keep measuring so a pulse starts on a fresh path.
@@ -226,7 +343,13 @@ export function Area({
   const edgeGradientId = `${edgeMaskId}-gradient`;
 
   const isPatternFill = fill.startsWith("url(");
-  const showAreaFill = isPatternFill || fillOpacity > 0;
+  const ditherConfig = useMemo(() => resolveDither(dither), [dither]);
+  const ditherRelative =
+    typeof dither === "object" ? (dither.relative ?? 0.35) : 0.35;
+  const ditherClipId = `area-dither-clip-${dataKey}-${uniqueId}`;
+  const solidFillOpacity = ditherConfig ? ditherConfig.tint : fillOpacity;
+  const showSolidFill = isPatternFill || solidFillOpacity > 0;
+  const showAreaFill = showSolidFill || ditherConfig !== null;
   const areaFill = isPatternFill ? fill : `url(#${gradientId})`;
 
   // Resolved stroke color (defaults to fill; pattern URLs need a real color)
@@ -235,11 +358,34 @@ export function Area({
 
   const getY = useCallback(
     (d: Record<string, unknown>) => {
-      const value = d[dataKey];
+      const value = d[plotKey];
       return typeof value === "number" ? (yScale(value) ?? 0) : 0;
     },
-    [dataKey, yScale]
+    [plotKey, yScale]
   );
+  const getY0 = useMemo(
+    () =>
+      baseKey
+        ? (d: Record<string, unknown>) => {
+            const value = d[baseKey];
+            return typeof value === "number" ? (yScale(value) ?? 0) : 0;
+          }
+        : undefined,
+    [baseKey, yScale]
+  );
+  const isDefined = useCallback(
+    (d: Record<string, unknown>) => {
+      const value = d[dataKey];
+      return typeof value === "number" && Number.isFinite(value);
+    },
+    [dataKey]
+  );
+  // Joining skips missing rows; gap mode keeps them and breaks the path.
+  const pathData = useMemo(
+    () => (connectNulls ? renderData.filter(isDefined) : renderData),
+    [connectNulls, isDefined, renderData]
+  );
+  const defined = connectNulls ? undefined : isDefined;
 
   // The stroke gradient is only emitted when at least one edge fades, so fall
   // back to the resolved solid color otherwise — avoids an invalid url(#...).
@@ -265,24 +411,92 @@ export function Area({
     (d: Record<string, unknown>) => xScale(xAccessor(d)) ?? 0,
     [xAccessor, xScale]
   );
-  const areaPathD = useMemo(
+  const restingAreaPathD = useMemo(
     () =>
       showFill
-        ? areaClosedD(renderData, { curve, x: getX, y: getY, yScale })
+        ? areaClosedD(pathData, {
+            curve,
+            defined,
+            x: getX,
+            y: getY,
+            y0: getY0,
+            yScale,
+          })
         : "",
-    [curve, getX, getY, renderData, showFill, yScale]
+    [curve, defined, getX, getY, getY0, pathData, showFill, yScale]
   );
-  const strokePathD = useMemo(
+  const floorY = yScale.range()[0] ?? innerHeight;
+  const areaPathD = useMemo(
     () =>
-      shouldMeasurePath
-        ? linePathD(renderData, { curve, x: getX, y: getY })
-        : "",
-    [curve, getX, getY, renderData, shouldMeasurePath]
+      morphFrame && animatedTop && showFill
+        ? morphAreaD(animatedTop, animatedBase, floorY, curve)
+        : restingAreaPathD,
+    [
+      animatedBase,
+      animatedTop,
+      curve,
+      floorY,
+      morphFrame,
+      restingAreaPathD,
+      showFill,
+    ]
   );
+  // The hook's `d` is the morph frame mid-tween and the resting stroke
+  // otherwise (same points, curve and gaps as `linePathD`).
+  const strokePathD = shouldMeasurePath ? animatedTopD : "";
+
+  const ditherPathD = useMemo(() => {
+    if (!(ditherConfig && showFill)) {
+      return "";
+    }
+    const floor = Math.min(innerHeight, yScale(0) ?? innerHeight);
+    const points = pathData.filter(isDefined).map((d) => ({
+      x: getX(d),
+      y: getY(d),
+      y0: getY0 ? getY0(d) : floor,
+    }));
+    return areaDitherPath(points, {
+      width: innerWidth,
+      cell: ditherConfig.cell,
+      gap: ditherConfig.gap,
+      gamma: ditherConfig.gamma,
+      matrix: ditherConfig.matrix,
+      relative: ditherRelative,
+    });
+  }, [
+    ditherConfig,
+    ditherRelative,
+    getX,
+    getY,
+    getY0,
+    innerHeight,
+    innerWidth,
+    isDefined,
+    pathData,
+    showFill,
+    yScale,
+  ]);
+  const ditherInk =
+    ditherConfig?.color ?? (isPatternFill ? chartCssVars.linePrimary : fill);
 
   const seriesLayers = (
     <>
-      {showFill ? <path d={areaPathD} fill={areaFill} /> : null}
+      {showFill && showSolidFill ? (
+        <path d={areaPathD} fill={areaFill} />
+      ) : null}
+      {showFill && ditherPathD ? (
+        <g data-slot="area-dither" pointerEvents="none">
+          <clipPath id={ditherClipId}>
+            <path d={areaPathD} />
+          </clipPath>
+          <path
+            clipPath={`url(#${ditherClipId})`}
+            d={ditherPathD}
+            fill={ditherInk}
+            shapeRendering="crispEdges"
+          />
+        </g>
+      ) : null}
 
       {shouldMeasurePath ? (
         <>
@@ -293,7 +507,7 @@ export function Area({
             strokeLinecap="round"
             strokeWidth={strokeWidth}
           />
-          {showSeriesStroke ? (
+          {showSeriesStroke && hasDashTail ? (
             <SeriesDashTailOverlay
               dashArray={dashArray}
               dashFromIndex={dashFromIndex}
@@ -324,9 +538,10 @@ export function Area({
       <AreaGradientDefs
         edgeGradientId={edgeGradientId}
         edgeMaskId={edgeMaskId}
+        fadeBottom={fadeBottom}
         fadeEdges={fadeEdges}
         fill={fill}
-        fillOpacity={fillOpacity}
+        fillOpacity={solidFillOpacity}
         gradientId={gradientId}
         gradientSpan={gradientSpan}
         gradientToOpacity={gradientToOpacity}

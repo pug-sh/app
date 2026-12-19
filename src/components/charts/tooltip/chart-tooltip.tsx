@@ -1,7 +1,7 @@
 "use client";
 
-import { motion, useSpring } from "motion/react";
-import { memo, useEffect, useMemo } from "react";
+import { m, useReducedMotion, useSpring } from "motion/react";
+import { type CSSProperties, memo, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import {
   resolveTooltipBoxMotion,
@@ -10,6 +10,7 @@ import {
 } from "../chart-config-context";
 import {
   chartCssVars,
+  DISCRETE_INTERACTION_LABEL_THRESHOLD,
   type LineConfig,
   type Margin,
   type TooltipData,
@@ -18,16 +19,72 @@ import {
   useChartStable,
 } from "../chart-context";
 import { formatBandRange, weekdayDateFmt } from "../chart-formatters";
+import { registerDatePill } from "../date-pill-store";
 import type { IndicatorFadeEdges } from "../indicator-fade";
-import { DateTicker } from "./date-ticker";
+import {
+  DateTicker,
+  type DateTickerAnimation,
+  type DateTickerVariant,
+} from "./date-ticker";
 import { TooltipBox, type TooltipBoxProps } from "./tooltip-box";
 import { TooltipContent, type TooltipRow } from "./tooltip-content";
 import { TooltipDot } from "./tooltip-dot";
 import { TooltipIndicator } from "./tooltip-indicator";
+import {
+  type DatePillVelocityConfig,
+  resolveDatePillVelocity,
+  useVelocityStretch,
+} from "./use-velocity-stretch";
+
+/** Props passed to a custom `datePill` renderer. */
+export interface ChartTooltipDatePillRenderProps {
+  /** Hovered row's label (from `dateLabels`). */
+  label: string;
+  /** Hovered row index. */
+  index: number;
+  /** Hovered data row. */
+  point: Record<string, unknown>;
+}
 
 export interface ChartTooltipProps {
-  /** Whether to show the date pill at bottom. Default: true */
+  /**
+   * Show the date pill on the x-axis under the crosshair. Default: `true`.
+   * With `false`, `XAxis` highlights the labels near the crosshair instead of
+   * fading them (see `XAxis` `hoverEffect`).
+   */
   showDatePill?: boolean;
+  /**
+   * How the pill label changes as you hover: `"roll"` scrolls month and
+   * day/year like a slot machine, `"static"` swaps the label in place (only
+   * the width springs). Above 60 labels the pill is always `"static"`.
+   * Default: `"roll"`.
+   */
+  datePillAnimation?: DateTickerAnimation;
+  /**
+   * Pill surface: `"solid"` dark capsule, or `"glass"` — liquid glass that
+   * refracts what's behind it (Chromium; frosted blur elsewhere).
+   * Default: `"solid"`.
+   */
+  datePillVariant?: DateTickerVariant;
+  /**
+   * Swell the pill with speed, like a glass menu: it grows slightly and
+   * stretches along the motion, then springs back at rest. `true` uses the
+   * defaults; pass an object to tune. Off under reduced motion and for
+   * discrete (60+ label) charts. Default: `false`.
+   */
+  datePillVelocity?: boolean | DatePillVelocityConfig;
+  /**
+   * Classes merged (tailwind-merge) over the default pill surface
+   * (`rounded-full bg-zinc-900 px-4 py-1 text-white shadow-[…] …`).
+   */
+  datePillClassName?: string;
+  /** Inline styles for the pill surface (e.g. `background`, `color`). */
+  datePillStyle?: CSSProperties;
+  /**
+   * Replace the pill's contents entirely. The result is still positioned
+   * under the crosshair and follows the tooltip spring.
+   */
+  datePill?: (props: ChartTooltipDatePillRenderProps) => React.ReactNode;
   /**
    * Whether to show the crosshair indicator line. Default: `true` for
    * line / area / composed / scatter charts, `false` inside `BarChart`
@@ -231,6 +288,12 @@ function resolveBoxPlacement({
 
 const ChartTooltipInner = memo(function ChartTooltipInner({
   showDatePill = true,
+  datePillAnimation,
+  datePillVariant,
+  datePillVelocity,
+  datePillClassName,
+  datePillStyle,
+  datePill,
   showCrosshair: showCrosshairProp,
   showDots = true,
   dotVariant = "dot",
@@ -290,11 +353,22 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
   const dateLabels = dateLabelsProp ?? contextDateLabels;
 
   const isHorizontal = orientation === "horizontal";
+  const datePillEnabled =
+    showDatePill && !isHorizontal && dateLabels.length > 0;
+
+  // Tell `XAxis` a pill covers its labels, so it fades instead of highlights.
+  useEffect(() => {
+    if (!datePillEnabled) {
+      return;
+    }
+    return registerDatePill(container);
+  }, [container, datePillEnabled]);
   // Bar charts (any orientation) and nearest-point hover (jittered scatter)
   // hide the crosshair line by default.
   const showCrosshair =
     showCrosshairProp ?? !(barXAccessor || nearestPointHover);
-  const discreteInteraction = dateLabels.length > 60;
+  const discreteInteraction =
+    dateLabels.length > DISCRETE_INTERACTION_LABEL_THRESHOLD;
 
   const resolvedDotSize = useMemo(() => {
     if (dotVariant !== "ring" || !bandWidth || lines.length === 0) {
@@ -364,13 +438,11 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
     }
 
     // Default: generate rows from registered lines, then `<Band>` ranges.
-    // With nearest-point hover (jittered scatter) a row may hold only some
-    // series — skip the rest.
-    const rowLines = nearestPointHover
-      ? lines.filter(
-          (line) => typeof tooltipData.point[line.dataKey] === "number"
-        )
-      : lines;
+    // Series with no value at this point (a `null` gap, or a series a
+    // nearest-point scatter row doesn't hold) get no row.
+    const rowLines = lines.filter((line) =>
+      Number.isFinite(tooltipData.point[line.dataKey])
+    );
     const rows: TooltipRow[] = rowLines.map((line) => ({
       color: line.stroke,
       label: line.dataKey,
@@ -456,11 +528,14 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
 
   const tooltipContent = (
     <>
-      {/* Crosshair indicator - rendered as SVG overlay */}
-      {showCrosshair && (
+      {/* Crosshair indicator - rendered as SVG overlay. The indicator has no
+          exit animation (it unmounts when hidden), so the overlay is only
+          mounted while hovering. */}
+      {showCrosshair && visible && (
         <svg
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-visible"
+          data-slot="tooltip-crosshair"
           height="100%"
           width="100%"
         >
@@ -492,6 +567,7 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
         <svg
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-visible"
+          data-slot="tooltip-dots"
           height="100%"
           width="100%"
         >
@@ -501,6 +577,7 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
                 // one per series mounting / unmounting as rows change.
                 activePoint && (
                   <TooltipDot
+                    animate={!discreteInteraction}
                     color={resolveDotColor(activePoint.line, activePoint.index)}
                     cornerRadiusFraction={
                       dotVariant === "ring" ? dotRadiusFraction : undefined
@@ -518,26 +595,34 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
                     y={activePoint.y}
                   />
                 )
-              : lines.map((line, index) => (
-                  <TooltipDot
-                    color={resolveDotColor(line, index)}
-                    cornerRadiusFraction={
-                      dotVariant === "ring" ? dotRadiusFraction : undefined
-                    }
-                    haloBlur={dotHaloBlur}
-                    haloOpacity={dotHaloOpacity}
-                    haloScale={dotHaloScale}
-                    key={line.dataKey}
-                    size={resolvedDotSize}
-                    springConfig={springConfig}
-                    strokeColor={chartCssVars.background}
-                    strokeWidth={dotStrokeWidth}
-                    variant={dotVariant}
-                    visible={visible}
-                    x={tooltipData?.xPositions?.[line.dataKey] ?? x}
-                    y={tooltipData?.yPositions[line.dataKey] ?? 0}
-                  />
-                ))}
+              : lines.map((line, index) => {
+                  const lineY = tooltipData?.yPositions[line.dataKey];
+                  // No value here (a gap): no dot, rather than one at the top.
+                  if (lineY === undefined) {
+                    return null;
+                  }
+                  return (
+                    <TooltipDot
+                      animate={!discreteInteraction}
+                      color={resolveDotColor(line, index)}
+                      cornerRadiusFraction={
+                        dotVariant === "ring" ? dotRadiusFraction : undefined
+                      }
+                      haloBlur={dotHaloBlur}
+                      haloOpacity={dotHaloOpacity}
+                      haloScale={dotHaloScale}
+                      key={line.dataKey}
+                      size={resolvedDotSize}
+                      springConfig={springConfig}
+                      strokeColor={chartCssVars.background}
+                      strokeWidth={dotStrokeWidth}
+                      variant={dotVariant}
+                      visible={visible}
+                      x={tooltipData?.xPositions?.[line.dataKey] ?? x}
+                      y={lineY}
+                    />
+                  );
+                })}
             {bandDots.map((dot) => {
               const y = tooltipData?.yPositions[dot.key];
               if (y == null) {
@@ -545,6 +630,7 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
               }
               return (
                 <TooltipDot
+                  animate={!discreteInteraction}
                   color={
                     typeof dotColorProp === "string" ? dotColorProp : dot.color
                   }
@@ -599,11 +685,18 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
 
       {/* Date/Category Ticker - only show for vertical charts */}
       <DatePillTracker
+        animation={datePillAnimation}
+        className={datePillClassName}
         currentIndex={tooltipData?.index ?? 0}
         discreteInteraction={discreteInteraction}
-        enabled={showDatePill && !isHorizontal}
+        enabled={datePillEnabled}
         labels={dateLabels}
+        point={tooltipData?.point}
+        render={datePill}
         springConfig={springConfig}
+        style={datePillStyle}
+        variant={datePillVariant}
+        velocity={datePillVelocity}
         visible={visible}
         xWithMargin={xWithMargin}
       />
@@ -634,6 +727,13 @@ interface DatePillTrackerProps {
   xWithMargin: number;
   discreteInteraction: boolean;
   springConfig?: SpringConfig;
+  point?: Record<string, unknown>;
+  animation?: DateTickerAnimation;
+  className?: string;
+  style?: CSSProperties;
+  render?: ChartTooltipProps["datePill"];
+  variant?: DateTickerVariant;
+  velocity?: ChartTooltipProps["datePillVelocity"];
 }
 
 // Inner-only-on-visible so `useSpring` initializes at the real cursor x
@@ -652,10 +752,24 @@ function DatePillTrackerInner({
   discreteInteraction,
   springConfig,
   visible,
+  point,
+  animation,
+  className,
+  style,
+  render,
+  variant,
+  velocity,
 }: DatePillTrackerProps) {
   const { tooltipSpring } = useChartConfig();
+  const reduceMotion = useReducedMotion() === true;
   const effectiveSpring = springConfig ?? tooltipSpring;
   const animatedX = useSpring(xWithMargin, effectiveSpring);
+  const swell = useVelocityStretch(
+    animatedX,
+    reduceMotion || discreteInteraction
+      ? null
+      : resolveDatePillVelocity(velocity)
+  );
 
   if (!discreteInteraction) {
     animatedX.set(xWithMargin);
@@ -667,7 +781,7 @@ function DatePillTrackerInner({
   }, [animatedX, visible]);
 
   return (
-    <motion.div
+    <m.div
       className="pointer-events-none absolute z-50 w-max"
       style={{
         left: discreteInteraction ? xWithMargin : animatedX,
@@ -675,12 +789,26 @@ function DatePillTrackerInner({
         bottom: 4,
       }}
     >
-      <DateTicker
-        currentIndex={currentIndex}
-        labels={labels}
-        visible={visible}
-      />
-    </motion.div>
+      <m.div style={{ scaleX: swell.scaleX, scaleY: swell.scaleY }}>
+        {render && point ? (
+          render({
+            label: labels[currentIndex] ?? "",
+            index: currentIndex,
+            point,
+          })
+        ) : (
+          <DateTicker
+            animation={animation}
+            className={className}
+            currentIndex={currentIndex}
+            labels={labels}
+            style={style}
+            variant={variant}
+            visible={visible}
+          />
+        )}
+      </m.div>
+    </m.div>
   );
 }
 

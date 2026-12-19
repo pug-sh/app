@@ -2,9 +2,13 @@ import { scaleLinear } from 'd3-scale'
 import { curveMonotoneX } from 'd3-shape'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import type { ChartStableContextValue, TooltipData } from '@/components/charts/chart-context'
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from '@/components/charts/chart-phase'
-import { niceYDomain, resolveTimeSeriesYDomain } from '@/components/charts/y-domain-utils'
+import type { LineProps } from '@/components/charts/line'
+import {
+  niceYDomain,
+  resolveComposedBarValueDomain,
+  resolveTimeSeriesYDomain,
+} from '@/components/charts/y-domain-utils'
 import type { SeriesColor } from '@/lib/event-colors'
 import { nextZoneBucket } from '@/lib/timezone'
 import {
@@ -21,14 +25,12 @@ import type { ChartPoint } from './types'
 // build patch) the top just above the peak, so the overshoot crosses both. Monotone can't overshoot.
 export const SERIES_CURVE = curveMonotoneX
 
-// The vendored y axis pins its labels 8px off the plot; our YAxis wrapper widens that by this much, so the
-// gap matches the band right of the plot: CHART_MARGIN.right plus a tile's 17px of padding and border.
-export const Y_AXIS_GAP = 22
-const Y_LABEL_PAD = 8
-
 // Top: 8px is the floor, room for the top tick label's upper half. Right: just clears the hover dot's 13px halo;
 // the end date label and the pill are kept inside. Left is sized to the y labels by useChartMargin.
 export const CHART_MARGIN = { top: 8, right: 13 }
+// From the y labels to the plot, matching the band right of it: CHART_MARGIN.right plus a tile's 17px of padding and
+// border.
+export const Y_LABEL_GAP = CHART_MARGIN.right + 17
 // The vendored charts' own, which holds the date labels and the pill.
 const AXIS_HEIGHT = 40
 // Under the notes' rail, only what the pill needs at its tallest: 32 px, and the 4 px it keeps below it.
@@ -46,24 +48,20 @@ export const useChartMargin = (
   rows: Record<string, unknown>[],
   seriesCount: number,
   formatValue: (value: number) => string,
-  { compare = false, stacked = false, rail = 0, pill = 0 } = {},
+  { compare = false, bars = false, stacked = false, rail = 0, pill = 0 } = {},
 ) => {
   const left = useMemo(() => {
     const keys = Array.from({ length: seriesCount }, (_, si) => `series${si}`)
     if (compare) keys.push(COMPARE_KEY)
-    const rowSum = (row: Record<string, unknown>) =>
-      keys.reduce((sum, key) => {
-        const value = row[key]
-        return sum + (typeof value === 'number' ? value : 0)
-      }, 0)
-    const stackedMax = stacked ? Math.max(...rows.map(rowSum)) : undefined
-    const domain = niceYDomain(resolveTimeSeriesYDomain(rows, keys, stackedMax))
+    const domain = niceYDomain(
+      bars ? resolveComposedBarValueDomain(rows, keys, [], stacked) : resolveTimeSeriesYDomain(rows, keys, undefined),
+    )
     const ticks = scaleLinear().domain(domain).ticks(Y_TICK_COUNT)
     const widest = Math.max(0, ...ticks.map(tick => yAxisLabelWidth(formatValue(tick))))
     // The table is for 12px, but text-xs is rem, so the browser's font size setting scales the labels.
     const rootScale = (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16
-    return Math.ceil(widest * rootScale) + Y_LABEL_PAD + Y_AXIS_GAP
-  }, [rows, seriesCount, formatValue, compare, stacked])
+    return Math.ceil(widest * rootScale) + Y_LABEL_GAP
+  }, [rows, seriesCount, formatValue, compare, bars, stacked])
 
   // The axis fades its old labels out as a new domain lands, so a column that narrows at once would clip them.
   const [held, setHeld] = useState(left)
@@ -84,35 +82,26 @@ export const useChartMargin = (
   }
 }
 
-// Marks a row added only to pad the x-domain (see the bar wrapper). Padding rows carry
-// a date and nothing else, so they draw no bar, but they are still real rows to the
-// axis, which would label them, so the date-label override blanks them by this key.
-export const PAD_ROW_KEY = '__pad'
-
-// Hover snaps to the nearest row, so the strip beyond each edge bar hovers a padding row, a bucket of zeros
-// that isn't in the data. This hands it to the edge bucket the strip belongs to.
-export const edgeBucketHover = (
-  tooltipData: TooltipData | null,
-  { data, lines, xAccessor, xScale, yScale }: ChartStableContextValue,
-) => {
-  if (!tooltipData?.point[PAD_ROW_KEY]) return tooltipData
-  const index = tooltipData.index === 0 ? 1 : data.length - 2
-  const point = data[index]
-  const yPositions: Record<string, number> = {}
-  for (const { dataKey } of lines) {
-    const value = point[dataKey]
-    if (typeof value === 'number') yPositions[dataKey] = yScale(value)
-  }
-  return { point, index, x: xScale(xAccessor(point)), yPositions }
-}
-
-// Prefixed like PAD_ROW_KEY so it can't collide with a `series${i}` index.
+// Prefixed so it can't collide with a `series${i}` index.
 export const COMPARE_KEY = '__compare'
 const PENDING_KEY = '__pending'
 
 // The compare-vs-prior window. `values` is already laid over this window's buckets by the caller
 // (alignComparisonValues), one per row of `data`.
 export type ChartComparison = { label: string; values: number[]; color: SeriesColor }
+
+// Dashed along its whole stroke, not by a dash tail, whose overlay upstream re-measures on its own deps only, so it kept
+// a stale plot after a y-domain tween or a height change. The area chart takes it as a series like any dataKey child.
+export const compareLineProps = (stroke: string) =>
+  ({
+    curve: SERIES_CURVE,
+    dataKey: COMPARE_KEY,
+    fadeEdges: false,
+    showHighlight: false,
+    stroke,
+    strokeDasharray: '6,4',
+    strokeWidth: 1.5,
+  }) satisfies LineProps
 
 // Prep shared by the vendored-chart wrappers (area, line, bar). `date` stays a
 // real Date: the wrappers inject the formatted labels via the context override.

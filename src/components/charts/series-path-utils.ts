@@ -1,28 +1,46 @@
 import type { CurveFactory } from "d3-shape";
 import { line as d3Line } from "d3-shape";
+import { fastShapePath } from "./fast-path";
 
 export interface SeriesPathPoint {
   x: number;
   y: number;
   key: string;
+  /** Missing value kept as a break in the path (`connectNulls={false}`). */
+  gap?: boolean;
 }
 
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/**
+ * Pixel points for one series. Rows without a finite value are dropped (the
+ * path joins across them) unless `connectNulls` is `false`, in which case they
+ * stay as `gap` points that break the path.
+ */
 export function computeSeriesPathPoints(
   data: Record<string, unknown>[],
   xAccessor: (datum: Record<string, unknown>) => Date,
   xScale: (value: Date) => number | undefined,
   yScale: (value: number) => number | undefined,
-  dataKey: string
+  dataKey: string,
+  connectNulls = true
 ): SeriesPathPoint[] {
-  return data.map((datum, index) => {
+  const points: SeriesPathPoint[] = [];
+  for (let index = 0; index < data.length; index++) {
+    const datum = data[index] as Record<string, unknown>;
     const xValue = xAccessor(datum);
     const yValue = datum[dataKey];
-    return {
-      x: xScale(xValue) ?? 0,
-      y: typeof yValue === "number" ? (yScale(yValue) ?? 0) : 0,
-      key: String(xValue.getTime?.() ?? index),
-    };
-  });
+    const key = String(xValue.getTime?.() ?? index);
+    const x = xScale(xValue) ?? 0;
+    if (isFiniteNumber(yValue)) {
+      points.push({ x, y: yScale(yValue) ?? 0, key });
+    } else if (!connectNulls) {
+      points.push({ x, y: 0, key, gap: true });
+    }
+  }
+  return points;
 }
 
 export function interpolateSeriesPathPoints(
@@ -37,7 +55,9 @@ export function interpolateSeriesPathPoints(
     return from.length > 0 ? from : to;
   }
 
-  const fromByKey = new Map(from.map((point) => [point.key, point]));
+  const fromByKey = new Map(
+    from.filter((point) => !point.gap).map((point) => [point.key, point])
+  );
 
   return to.map((target, index) => {
     const source = fromByKey.get(target.key);
@@ -77,8 +97,11 @@ export function seriesPathFromPoints(
     .x((point) => point.x)
     .y((point) => point.y)
     .curve(curve);
+  if (points.some((point) => point.gap)) {
+    generator.defined((point) => !point.gap);
+  }
 
-  return generator(points) ?? "";
+  return fastShapePath(generator, points);
 }
 
 const CURVE_SEGMENT_STEPS = 12;
@@ -153,8 +176,12 @@ export function flattenSeriesPath(
   points: SeriesPathPoint[],
   curve: CurveFactory
 ): SeriesPathPoint[] {
-  if (points.length < 2) {
-    return points;
+  // The morph polyline is one continuous curve; gaps reappear once it settles.
+  const solid = points.some((point) => point.gap)
+    ? points.filter((point) => !point.gap)
+    : points;
+  if (solid.length < 2) {
+    return solid;
   }
   const recorder = new PolylineRecorder();
   d3Line<SeriesPathPoint>()
@@ -162,7 +189,7 @@ export function flattenSeriesPath(
     .y((point) => point.y)
     .curve(curve)
     // Minimal CanvasPath recorder — only implements the commands d3 curves emit.
-    .context(recorder as unknown as CanvasRenderingContext2D)(points);
+    .context(recorder as unknown as CanvasRenderingContext2D)(solid);
   return recorder.points.sort((a, b) => a.x - b.x);
 }
 
@@ -252,11 +279,23 @@ export function seriesPathTransitionSignature({
   xDomainMin: number;
   xDomainMax: number;
 }): string {
-  const values = renderData.map((datum) => {
-    const xValue = xAccessor(datum);
-    const yValue = datum[dataKey];
-    return `${xValue.getTime()}:${typeof yValue === "number" ? yValue : ""}`;
-  });
+  return seriesPathTransitionSignatureFromData(
+    seriesDataSignature(renderData, xAccessor, dataKey),
+    { innerWidth, xDomainMin, xDomainMax }
+  );
+}
 
-  return `${innerWidth}|${xDomainMin}|${xDomainMax}|${values.join(",")}`;
+/**
+ * {@link seriesPathTransitionSignature} from an already-built
+ * {@link seriesDataSignature}, so callers needing both walk the data once.
+ */
+export function seriesPathTransitionSignatureFromData(
+  dataSignature: string,
+  {
+    innerWidth,
+    xDomainMin,
+    xDomainMax,
+  }: { innerWidth: number; xDomainMin: number; xDomainMax: number }
+): string {
+  return `${innerWidth}|${xDomainMin}|${xDomainMax}|${dataSignature}`;
 }

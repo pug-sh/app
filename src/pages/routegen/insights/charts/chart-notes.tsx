@@ -147,8 +147,7 @@ export const useDraggedRange = () => {
   const { buckets, starts } = usePlacedNotes()
   if (!annotations?.canWrite && !annotations?.zoom) return undefined
   if (!selection || selection.endX - selection.startX < MIN_DRAG) return undefined
-  // By its time, since a chart of bars has a row beyond either end that is no bucket. A drag that another query's rows
-  // come in under can be on one they don't have.
+  // By its time, since a drag that another query's rows come in under can be on one they don't have.
   const bucketOf = (index: number) => {
     const row = data.at(index)
     return row && buckets[Math.max(0, lastStartAtOrBefore(starts, xAccessor(row).getTime()))]

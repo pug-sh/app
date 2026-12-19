@@ -3,16 +3,15 @@ import { memo } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Area } from '@/components/charts/area'
 import { AreaChart as VendoredAreaChart } from '@/components/charts/area-chart'
+import { Line } from '@/components/charts/line'
 import { resolvedThemeAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
-import { type ChartComparison, COMPARE_KEY, SERIES_CURVE, useChartMargin, useVendoredChartPrep } from './common'
-import { CompareArea } from './compare-series'
-import { ChartTooltip, DateLabelProvider, PILL_SCALING, XAxis } from './date-labels'
+import { type ChartComparison, compareLineProps, SERIES_CURVE, useChartMargin, useVendoredChartPrep } from './common'
+import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
@@ -61,7 +60,7 @@ export const AreaChart = memo(function AreaChart({
   return (
     <DateLabelProvider value={dateLabelFormatters}>
       <ChartNotesProvider value={notes}>
-        <VendoredAreaChart aspectRatio="auto" className={cn(PILL_SCALING, className)} data={chartData} margin={margin}>
+        <VendoredAreaChart aspectRatio="auto" className={className} data={chartData} margin={margin}>
           <Grid />
           <XAxis />
           <YAxis formatValue={formatValue} />
@@ -77,8 +76,8 @@ export const AreaChart = memo(function AreaChart({
               stroke={seriesColors[si]?.line}
             />
           ))}
-          {/* Last, to match the row order in the prep. compare-series.tsx says why not a bare Area. */}
-          {comparison ? <CompareArea dataKey={COMPARE_KEY} stroke={comparison.color.line} /> : null}
+          {/* Last, to match the row order in the prep. */}
+          {comparison ? <Line {...compareLineProps(comparison.color.line)} /> : null}
           <AnnotationLayer />
           <DragRangeBar />
           <ChartTooltip rows={tooltipRows} />

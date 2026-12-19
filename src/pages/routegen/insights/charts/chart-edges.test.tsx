@@ -7,7 +7,7 @@ import { StaticChartPreviewProvider } from '@/components/charts/static-chart-pre
 import type { SeriesColor } from '@/lib/event-colors'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
-import { CHART_MARGIN, Y_AXIS_GAP } from './common'
+import { CHART_MARGIN, Y_LABEL_GAP } from './common'
 import { ChartTooltip } from './date-labels'
 import { AXIS_LABEL_PX_PER_CHAR, yAxisLabelWidth } from './helpers'
 import { LineChart } from './line-chart'
@@ -92,7 +92,7 @@ const plotLeft = (container: HTMLElement) =>
 // The right margin used to be 40px only so the last label, centred on the last bucket, had room to hang
 // past the plot. It only clears the hover halo now, so the labels have to be kept inside the chart instead.
 describe('chart edges', () => {
-  // Not bars: their padding rows already hold the last real bucket off the edge.
+  // Not bars: upstream insets their ends by half a bucket.
   for (const [name, Chart] of CHARTS.slice(0, 2)) {
     it(`${name}: keeps the end date labels inside the chart`, () => {
       const labels = xAxisLabels(renderChart(Chart).container)
@@ -109,9 +109,9 @@ describe('chart edges', () => {
   for (const [name, Chart] of CHARTS) {
     it(`${name}: leaves a gap between the y labels and the plot`, () => {
       const { container } = renderChart(Chart)
-      const { width, labels } = yLabelColumn(container)
+      const { width, pad, labels } = yLabelColumn(container)
       expect(labels.length).toBeGreaterThan(1)
-      expect(width + Y_AXIS_GAP).toBe(plotLeft(container))
+      expect(plotLeft(container) - (width - pad)).toBe(Y_LABEL_GAP)
     })
 
     // The column was a fixed 40px, so a lone digit sat indented in room kept for a longer label and

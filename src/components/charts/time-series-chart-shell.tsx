@@ -2,7 +2,7 @@
 
 import { bisector, extent } from "d3-array";
 import { scaleLinear, scaleTime } from "d3-scale";
-import type { Transition } from "motion/react";
+import { type Transition, useReducedMotion } from "motion/react";
 import {
   Children,
   cloneElement,
@@ -29,10 +29,17 @@ import {
   isClipExcludedComponent,
   isPostOverlayComponent,
   isUnderlayComponent,
+  isUnresolvedLazyChartChild,
   renderableChartChild,
   resolveChartChildElement,
 } from "./chart-child-passthrough";
-import { ChartProvider, type LineConfig, type Margin } from "./chart-context";
+import {
+  ChartHoverStoreProvider,
+  ChartStableContextProvider,
+  type ChartStableContextValue,
+  type LineConfig,
+  type Margin,
+} from "./chart-context";
 import { isGradientDefComponent, isPatternDefComponent } from "./chart-defs";
 import { lazyLabels, shortDateFmt } from "./chart-formatters";
 import {
@@ -56,10 +63,11 @@ import {
   extractProjectionLineConfigs,
   mergeProjectionXDomainMax,
   mergeProjectionYDomain,
+  type ProjectionLineConfig,
 } from "./projection-config";
 import {
-  extractReferenceAreaConfigs,
   type ReferenceAreaConfig,
+  useReferenceAreaConfigs,
 } from "./reference-area-config";
 import { ReferenceAreaRegistrationContext } from "./reference-area-registration-context";
 import {
@@ -77,8 +85,13 @@ import {
   groupLinesByYAxisId,
 } from "./y-axis-scales";
 import {
+  applyYDomainOverride,
   computeYDomainsByAxis,
+  resolveComposedBarValueDomain,
+  resolveFloatingYDomain,
   resolveTimeSeriesYDomain,
+  type YDomain,
+  type YDomainOverride,
 } from "./y-domain-utils";
 
 /**
@@ -95,6 +108,67 @@ function ensureChildKey(child: ReactElement, index: number): ReactElement {
     return child;
   }
   return cloneElement(child, { key: `chart-child-${index}` });
+}
+
+/** `<defs>` only when it has children (an empty one is a wasted node). */
+function OptionalDefs({ children }: { children: ReactNode }) {
+  return Children.toArray(children).length > 0 ? <defs>{children}</defs> : null;
+}
+
+interface ClassifiedChartChildren {
+  defsChildren: ReactElement[];
+  clipExcludedChildren: ReactElement[];
+  underlayChildren: ReactElement[];
+  preOverlayChildren: ReactElement[];
+  postOverlayChildren: ReactElement[];
+  /** A lazy child had not loaded yet — classification is provisional. */
+  hasPendingLazyChild: boolean;
+}
+
+/**
+ * Sort chart children into SVG layers. Memoised on `children` by the caller:
+ * `ensureChildKey` / lazy resolution create new elements, and fresh element
+ * identities on every hover re-render would re-render every layer (Grid,
+ * series, …) instead of only the hover subscribers.
+ */
+function classifyChartChildren(children: ReactNode): ClassifiedChartChildren {
+  const layers: ClassifiedChartChildren = {
+    defsChildren: [],
+    clipExcludedChildren: [],
+    underlayChildren: [],
+    preOverlayChildren: [],
+    postOverlayChildren: [],
+    hasPendingLazyChild: false,
+  };
+
+  Children.forEach(children, (child, index) => {
+    if (!isValidElement(child)) {
+      return;
+    }
+
+    const keyedChild = ensureChildKey(child, index);
+    const resolvedChild = resolveChartChildElement(keyedChild);
+    const renderChild = renderableChartChild(keyedChild);
+    if (isUnresolvedLazyChartChild(resolvedChild)) {
+      layers.hasPendingLazyChild = true;
+    }
+
+    if (isGradientDefComponent(resolvedChild)) {
+      layers.defsChildren.push(renderChild);
+    } else if (isPatternDefComponent(resolvedChild)) {
+      layers.preOverlayChildren.push(renderChild);
+    } else if (isPostOverlayComponent(resolvedChild)) {
+      layers.postOverlayChildren.push(renderChild);
+    } else if (isClipExcludedComponent(resolvedChild)) {
+      layers.clipExcludedChildren.push(renderChild);
+    } else if (isUnderlayComponent(resolvedChild)) {
+      layers.underlayChildren.push(renderChild);
+    } else {
+      layers.preOverlayChildren.push(renderChild);
+    }
+  });
+
+  return layers;
 }
 
 export interface TimeSeriesChartInnerProps {
@@ -125,8 +199,22 @@ export interface TimeSeriesChartInnerProps {
   composedStacked?: boolean;
   composedStackOffsets?: Map<number, Map<string, number>>;
   composedStackGap?: number;
+  /** Inset the x range by half a slot when `composedBarDataKeys` is non-empty. */
+  composedBarEdgeInset?: boolean;
   /** When set, drives the y-axis max instead of scanning `lines` (e.g. stacked bar totals). */
   yScaleDomainMax?: number;
+  /**
+   * Value keys per y-axis that extend the domain without becoming series or
+   * tooltip rows (e.g. candlestick `high` / `low`). Keep the reference stable.
+   */
+  extraDomainKeysByAxis?: Record<string, string[]>;
+  /**
+   * Y-axis ids whose domain floats around the data (padded min..max) instead
+   * of anchoring at zero — e.g. the axis a `<Candlestick>` draws on.
+   */
+  floatingYAxisIds?: readonly string[];
+  /** Per-axis domain overrides applied on top of the auto domain. */
+  yDomainOverrides?: Record<string, YDomainOverride>;
   /** Loading vs ready — drives chart phase until transition orchestration lands. */
   chartStatus?: ChartStatus;
   loadingLabel?: string;
@@ -142,21 +230,44 @@ export interface TimeSeriesChartInnerProps {
   onPhaseChange?: (phase: ChartPhase) => void;
 }
 
-export function TimeSeriesChartInner(props: TimeSeriesChartInnerProps) {
-  const { width, height } = props;
-  if (width < 10 || height < 10) {
-    return null;
-  }
-  return <TimeSeriesChartCore {...props} />;
+/**
+ * Whether a measured box is big enough to draw a time-series chart. Callers
+ * render {@link TimeSeriesChartInner} only when it is, so the chart core is
+ * the first component below the public chart that receives `data` (in dev,
+ * React diffs the props of every component that re-renders).
+ */
+export function timeSeriesChartHasRoom(width: number, height: number) {
+  return width >= 10 && height >= 10;
 }
 
-const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
+/** X slots: the full dataset while brushing, else the visible rows. */
+function resolveSlotCount(
+  xDomain: [Date, Date] | undefined,
+  xDomainSlotCount: number | undefined,
+  visibleCount: number
+): number {
+  return xDomain && xDomainSlotCount != null ? xDomainSlotCount : visibleCount;
+}
+
+/**
+ * Half a slot on each side (band-scale style) so edge bars stay inside the
+ * plot. With n slots the step becomes `innerWidth / n`.
+ */
+function resolveXEdgeInset(
+  enabled: boolean,
+  innerWidth: number,
+  slotCount: number
+): number {
+  return enabled && slotCount >= 2 ? innerWidth / (2 * slotCount) : 0;
+}
+
+export const TimeSeriesChartInner = memo(function TimeSeriesChartCore({
   width,
   height,
   data,
   xDataKey,
   margin,
-  animationDuration,
+  animationDuration: requestedAnimationDuration,
   animationEasing = DEFAULT_ANIMATION_EASING,
   enterTransition,
   revealSignature = "",
@@ -171,7 +282,11 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   composedStacked,
   composedStackOffsets,
   composedStackGap,
+  composedBarEdgeInset = false,
   yScaleDomainMax,
+  extraDomainKeysByAxis,
+  floatingYAxisIds,
+  yDomainOverrides,
   chartStatus = DEFAULT_CHART_STATUS,
   loadingLabel,
   yDomainTween = true,
@@ -184,21 +299,62 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   // Unique per instance — shared clipPath ids crop later charts (#226).
   const uniqueClipPathId = `${clipPathId}-${useId().replace(/:/g, "")}`;
   const staticPreview = useStaticChartPreview();
+  // A zero duration starts at rest: no clip reveal, bar grow or marker enter.
+  const reducedMotion = useReducedMotion();
+  const animationDuration = reducedMotion ? 0 : requestedAnimationDuration;
   const innerWidth = width - margin.left - margin.right;
   const innerHeight = height - margin.top - margin.bottom;
 
-  const resolveYDomain = useCallback(
-    (sourceData: Record<string, unknown>[], dataKeys: string[]) => {
+  const resolveAutoYDomain = useCallback(
+    (
+      sourceData: Record<string, unknown>[],
+      dataKeys: string[],
+      axisId: string
+    ): YDomain => {
+      if (floatingYAxisIds?.includes(axisId)) {
+        return resolveFloatingYDomain(sourceData, dataKeys);
+      }
       const axisGroups = groupLinesByYAxisId(lines);
       const usesDefaultOnly =
         axisGroups.size === 1 && axisGroups.has(DEFAULT_Y_AXIS_ID);
-      const domainMax =
-        usesDefaultOnly && yScaleDomainMax != null
-          ? yScaleDomainMax
-          : undefined;
-      return resolveTimeSeriesYDomain(sourceData, dataKeys, domainMax);
+      if (usesDefaultOnly && yScaleDomainMax != null) {
+        return resolveTimeSeriesYDomain(sourceData, dataKeys, yScaleDomainMax);
+      }
+      if (composedBarDataKeys?.length) {
+        const barKeys = dataKeys.filter((key) =>
+          composedBarDataKeys.includes(key)
+        );
+        if (barKeys.length > 0) {
+          return resolveComposedBarValueDomain(
+            sourceData,
+            barKeys,
+            dataKeys.filter((key) => !barKeys.includes(key)),
+            composedStacked ?? false
+          );
+        }
+      }
+      return resolveTimeSeriesYDomain(sourceData, dataKeys, undefined);
     },
-    [lines, yScaleDomainMax]
+    [
+      composedBarDataKeys,
+      composedStacked,
+      floatingYAxisIds,
+      lines,
+      yScaleDomainMax,
+    ]
+  );
+
+  const resolveYDomain = useCallback(
+    (
+      sourceData: Record<string, unknown>[],
+      dataKeys: string[],
+      axisId: string
+    ): YDomain =>
+      applyYDomainOverride(
+        resolveAutoYDomain(sourceData, dataKeys, axisId),
+        yDomainOverrides?.[axisId]
+      ),
+    [resolveAutoYDomain, yDomainOverrides]
   );
 
   const skeletonData = useMemo(() => {
@@ -252,23 +408,72 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     return filterDataByXDomain(plotData, xDomain, xAccessor);
   }, [plotData, xDomain, xAccessor]);
 
-  const projectionConfigs = useMemo(
-    () => extractProjectionLineConfigs(children),
+  // Keyed by a string signature (same pattern as `bandConfigs` below) so new
+  // `children` identities keep the same reference for `xScale` and the
+  // y-domain. Dates serialize to ISO strings, so revive them after parsing
+  // (`null` from an invalid date or a NaN value maps back to NaN).
+  const projectionConfigsSignature = useMemo(
+    () => JSON.stringify(extractProjectionLineConfigs(children)),
     [children]
+  );
+  const projectionConfigs = useMemo(
+    () =>
+      (
+        JSON.parse(projectionConfigsSignature) as Array<
+          Omit<ProjectionLineConfig, "data"> & {
+            data: Array<{ date: string | null; value: number | null }>;
+          }
+        >
+      ).map(
+        (config): ProjectionLineConfig => ({
+          ...config,
+          data: config.data.map((point) => ({
+            date: new Date(point.date ?? Number.NaN),
+            value: point.value ?? Number.NaN,
+          })),
+        })
+      ),
+    [projectionConfigsSignature]
   );
 
   // `<Band>` edges extend the y-domain and survive decimation, but are not
   // series: they never enter `lines`. The tooltip reads `bands` separately for
   // range rows / edge dots. Keyed by a string signature so new `children`
-  // identities don't redo decimation.
-  const bandConfigsSignature = JSON.stringify(extractBandConfigs(children));
+  // identities don't redo decimation; the walk itself is memoised on
+  // `children` so hover re-renders skip it.
+  const bandConfigsSignature = useMemo(
+    () => JSON.stringify(extractBandConfigs(children)),
+    [children]
+  );
   const bandConfigs = useMemo(
     () => JSON.parse(bandConfigsSignature) as BandConfig[],
     [bandConfigsSignature]
   );
-  const bandKeysByAxisId = useMemo(
-    () => bandKeysByAxis(bandConfigs),
-    [bandConfigs]
+  const bandKeysByAxisId = useMemo(() => {
+    const byAxis = bandKeysByAxis(bandConfigs);
+    if (!extraDomainKeysByAxis) {
+      return byAxis;
+    }
+    const merged: Record<string, string[]> = { ...byAxis };
+    for (const [axisId, keys] of Object.entries(extraDomainKeysByAxis)) {
+      const existing = merged[axisId] ?? [];
+      merged[axisId] = [
+        ...existing,
+        ...keys.filter((key) => !existing.includes(key)),
+      ];
+    }
+    return merged;
+  }, [bandConfigs, extraDomainKeysByAxis]);
+
+  const slotCount = resolveSlotCount(
+    xDomain,
+    xDomainSlotCount,
+    visiblePlotData.length
+  );
+  const xEdgeInset = resolveXEdgeInset(
+    composedBarEdgeInset && (composedBarDataKeys?.length ?? 0) > 0,
+    innerWidth,
+    slotCount
   );
 
   const xScale = useMemo(() => {
@@ -284,8 +489,10 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       maxTime = mergeProjectionXDomainMax(maxTime, projectionConfigs);
     }
 
-    return scaleTime().domain([minTime, maxTime]).range([0, innerWidth]);
-  }, [innerWidth, plotData, projectionConfigs, xAccessor, xDomain]);
+    return scaleTime()
+      .domain([minTime, maxTime])
+      .range([xEdgeInset, innerWidth - xEdgeInset]);
+  }, [innerWidth, plotData, projectionConfigs, xAccessor, xDomain, xEdgeInset]);
 
   // When brushing, keep the full series for path rendering so edge fades stay
   // anchored to the viewport while the line pans through them. Y-domain and
@@ -294,6 +501,13 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
 
   const renderData = useMemo(() => {
     const valueKeys = lines.map((line) => line.dataKey);
+    for (const line of lines) {
+      for (const key of [line.plotKey, line.baseKey]) {
+        if (key && !valueKeys.includes(key)) {
+          valueKeys.push(key);
+        }
+      }
+    }
     for (const keys of Object.values(bandKeysByAxisId)) {
       for (const key of keys) {
         if (!valueKeys.includes(key)) {
@@ -309,21 +523,18 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   }, [seriesSourceData, innerWidth, lines, bandKeysByAxisId]);
 
   const columnWidth = useMemo(() => {
-    const slotCount =
-      xDomain && xDomainSlotCount != null
-        ? xDomainSlotCount
-        : visiblePlotData.length;
     if (slotCount < 2) {
       return 0;
     }
-    return innerWidth / (slotCount - 1);
-  }, [innerWidth, visiblePlotData.length, xDomain, xDomainSlotCount]);
+    return (innerWidth - 2 * xEdgeInset) / (slotCount - 1);
+  }, [innerWidth, slotCount, xEdgeInset]);
 
   const yDomainSkeletonByAxis = useMemo(
     () =>
       computeYDomainsByAxis({
         lines,
-        resolveDomain: (dataKeys) => resolveYDomain(skeletonData, dataKeys),
+        resolveDomain: (dataKeys, axisId) =>
+          resolveYDomain(skeletonData, dataKeys, axisId),
       }),
     [lines, resolveYDomain, skeletonData]
   );
@@ -332,8 +543,8 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     const base = computeYDomainsByAxis({
       extraKeysByAxis: bandKeysByAxisId,
       lines,
-      resolveDomain: (dataKeys) =>
-        resolveYDomain(xDomain ? visiblePlotData : data, dataKeys),
+      resolveDomain: (dataKeys, axisId) =>
+        resolveYDomain(xDomain ? visiblePlotData : data, dataKeys, axisId),
     });
     if (projectionConfigs.length === 0) {
       return base;
@@ -389,10 +600,11 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     [yDomainsForScales, innerHeight, lines]
   );
 
-  const yScale = getPrimaryYScale(
-    yScales,
-    scaleLinear().domain([0, 100]).nice().range([innerHeight, 0])
+  const fallbackYScale = useMemo(
+    () => scaleLinear().domain([0, 100]).nice().range([innerHeight, 0]),
+    [innerHeight]
   );
+  const yScale = getPrimaryYScale(yScales, fallbackYScale);
 
   const dateLabels = useMemo(
     () =>
@@ -406,55 +618,37 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
 
   const canInteract = isLoaded && isChartInteractionPhase(chartPhase);
 
+  // Hover lives in `hoverStore`, not state: pointer moves re-render only the
+  // hover consumers below `ChartHoverStoreProvider`, not this shell.
+  const { hoverStore, interactionHandlers, interactionStyle } =
+    useChartInteraction({
+      bisectDate,
+      canInteract,
+      bands: bandConfigs,
+      data: visiblePlotData,
+      lines,
+      margin,
+      xAccessor,
+      xScale,
+      yScale,
+      yScales,
+    });
+
+  const memoizedLayers = useMemo(
+    () => classifyChartChildren(children),
+    [children]
+  );
+  // A lazy child that hasn't loaded can't be classified yet: re-classify on
+  // every render until it resolves (the pre-memo behaviour).
   const {
-    tooltipData,
-    setTooltipData,
-    selection,
-    clearSelection,
-    interactionHandlers,
-    interactionStyle,
-  } = useChartInteraction({
-    bisectDate,
-    canInteract,
-    bands: bandConfigs,
-    data: visiblePlotData,
-    lines,
-    margin,
-    xAccessor,
-    xScale,
-    yScale,
-    yScales,
-  });
-
-  const defsChildren: ReactElement[] = [];
-  const clipExcludedChildren: ReactElement[] = [];
-  const underlayChildren: ReactElement[] = [];
-  const preOverlayChildren: ReactElement[] = [];
-  const postOverlayChildren: ReactElement[] = [];
-
-  Children.forEach(children, (child, index) => {
-    if (!isValidElement(child)) {
-      return;
-    }
-
-    const keyedChild = ensureChildKey(child, index);
-    const resolvedChild = resolveChartChildElement(keyedChild);
-    const renderChild = renderableChartChild(keyedChild);
-
-    if (isGradientDefComponent(resolvedChild)) {
-      defsChildren.push(renderChild);
-    } else if (isPatternDefComponent(resolvedChild)) {
-      preOverlayChildren.push(renderChild);
-    } else if (isPostOverlayComponent(resolvedChild)) {
-      postOverlayChildren.push(renderChild);
-    } else if (isClipExcludedComponent(resolvedChild)) {
-      clipExcludedChildren.push(renderChild);
-    } else if (isUnderlayComponent(resolvedChild)) {
-      underlayChildren.push(renderChild);
-    } else {
-      preOverlayChildren.push(renderChild);
-    }
-  });
+    defsChildren,
+    clipExcludedChildren,
+    underlayChildren,
+    preOverlayChildren,
+    postOverlayChildren,
+  } = memoizedLayers.hasPendingLazyChild
+    ? classifyChartChildren(children)
+    : memoizedLayers;
 
   const [registeredReferenceAreas, setRegisteredReferenceAreas] = useState(
     () => new Map<string, ReferenceAreaConfig>()
@@ -497,19 +691,19 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     [registerReferenceArea, unregisterReferenceArea]
   );
 
-  const referenceAreas = useMemo(() => {
-    const extracted = extractReferenceAreaConfigs(children);
-    const registered = [...registeredReferenceAreas.values()];
-    if (registered.length === 0) {
-      return extracted;
-    }
-    if (extracted.length === 0) {
-      return registered;
-    }
-    return [...extracted, ...registered];
-  }, [children, registeredReferenceAreas]);
+  // Every mounted ReferenceArea registers itself, direct children included,
+  // so the registered list already covers the extracted one. Extraction is
+  // only the fallback for the first render, before any area has registered.
+  const extractedReferenceAreas = useReferenceAreaConfigs(children);
 
-  const contextValue = useMemo(
+  const referenceAreas = useMemo(() => {
+    if (registeredReferenceAreas.size > 0) {
+      return [...registeredReferenceAreas.values()];
+    }
+    return extractedReferenceAreas;
+  }, [extractedReferenceAreas, registeredReferenceAreas]);
+
+  const contextValue = useMemo<ChartStableContextValue>(
     () => ({
       data: visiblePlotData,
       renderData,
@@ -522,8 +716,6 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       innerHeight,
       margin,
       columnWidth,
-      tooltipData,
-      setTooltipData,
       containerRef,
       lines,
       bands: bandConfigs,
@@ -544,8 +736,6 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       dateLabels,
       xDomain,
       xDomainSlotCount,
-      selection,
-      clearSelection,
       composedBarDataKeys,
       composedBarSize,
       composedMaxBarSize,
@@ -566,8 +756,6 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       innerHeight,
       margin,
       columnWidth,
-      tooltipData,
-      setTooltipData,
       containerRef,
       lines,
       bandConfigs,
@@ -588,8 +776,6 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       dateLabels,
       xDomain,
       xDomainSlotCount,
-      selection,
-      clearSelection,
       composedBarDataKeys,
       composedBarSize,
       composedMaxBarSize,
@@ -609,12 +795,15 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   const isRevealConcealing =
     chartPhase === "exitingReady" && animationDuration > 0;
 
-  const effectiveEnterTransition: Transition =
-    enterTransition ??
-    ({
-      ...DEFAULT_CHART_ENTER_TRANSITION,
-      duration: animationDuration / 1000,
-    } satisfies Transition);
+  const effectiveEnterTransition = useMemo<Transition>(
+    () =>
+      enterTransition ??
+      ({
+        ...DEFAULT_CHART_ENTER_TRANSITION,
+        duration: animationDuration / 1000,
+      } satisfies Transition),
+    [animationDuration, enterTransition]
+  );
 
   const barRevealClipPadding = useMemo(() => {
     if (!composedBarDataKeys?.length) {
@@ -659,59 +848,69 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     <ReferenceAreaRegistrationContext.Provider
       value={referenceAreaRegistration}
     >
-      <ChartProvider value={contextValue}>
-        <svg
-          aria-hidden="true"
-          className="overflow-visible"
-          height={height}
-          width={width}
-        >
-          <defs>
-            {defsChildren}
-            {useClipReveal ? (
-              <ChartRevealClip
-                animating={isRevealAnimating || isRevealConcealing}
-                clipPathId={uniqueClipPathId}
-                enterTransition={effectiveEnterTransition}
-                height={innerHeight}
-                mode={isRevealConcealing ? "conceal" : "reveal"}
-                onComplete={
-                  isRevealConcealing ? notifyRevealConcealComplete : undefined
-                }
-                padding={revealClipPadding}
-                paddingY={revealClipPaddingY}
-                revealEpoch={isRevealConcealing ? concealEpoch : revealEpoch}
-                targetWidth={innerWidth}
-              />
-            ) : null}
-          </defs>
-
-          <rect fill="transparent" height={height} width={width} x={0} y={0} />
-
-          <g
-            {...interactionHandlers}
-            style={interactionStyle}
-            transform={`translate(${margin.left},${margin.top})`}
+      <ChartStableContextProvider value={contextValue}>
+        <ChartHoverStoreProvider store={hoverStore}>
+          <svg
+            aria-hidden="true"
+            className="overflow-visible"
+            height={height}
+            width={width}
           >
+            <OptionalDefs>
+              {defsChildren}
+              {useClipReveal ? (
+                <ChartRevealClip
+                  animating={isRevealAnimating || isRevealConcealing}
+                  clipPathId={uniqueClipPathId}
+                  enterTransition={effectiveEnterTransition}
+                  height={innerHeight}
+                  mode={isRevealConcealing ? "conceal" : "reveal"}
+                  onComplete={
+                    isRevealConcealing ? notifyRevealConcealComplete : undefined
+                  }
+                  padding={revealClipPadding}
+                  paddingY={revealClipPaddingY}
+                  revealEpoch={isRevealConcealing ? concealEpoch : revealEpoch}
+                  targetWidth={innerWidth}
+                />
+              ) : null}
+            </OptionalDefs>
+
             <rect
               fill="transparent"
-              height={innerHeight}
-              width={innerWidth}
+              height={height}
+              width={width}
               x={0}
               y={0}
             />
 
-            {clipExcludedChildren}
-            {underlayChildren}
-            {useClipReveal ? (
-              <g clipPath={`url(#${uniqueClipPathId})`}>{preOverlayChildren}</g>
-            ) : (
-              preOverlayChildren
-            )}
-            {postOverlayChildren}
-          </g>
-        </svg>
-      </ChartProvider>
+            <g
+              {...interactionHandlers}
+              style={interactionStyle}
+              transform={`translate(${margin.left},${margin.top})`}
+            >
+              <rect
+                fill="transparent"
+                height={innerHeight}
+                width={innerWidth}
+                x={0}
+                y={0}
+              />
+
+              {clipExcludedChildren}
+              {underlayChildren}
+              {useClipReveal ? (
+                <g clipPath={`url(#${uniqueClipPathId})`}>
+                  {preOverlayChildren}
+                </g>
+              ) : (
+                preOverlayChildren
+              )}
+              {postOverlayChildren}
+            </g>
+          </svg>
+        </ChartHoverStoreProvider>
+      </ChartStableContextProvider>
     </ReferenceAreaRegistrationContext.Provider>
   );
 });
