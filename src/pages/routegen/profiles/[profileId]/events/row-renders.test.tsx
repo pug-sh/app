@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { getDefaultStore } from 'jotai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
@@ -9,6 +10,7 @@ import {
   type GetActivityFeedResponse,
   GetActivityFeedResponseSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
+import { themeModeAtom } from '@/data/theme.atoms'
 import { formatClock, formatDateTime } from '@/lib/timestamp'
 
 const { getActivityFeed, getFilterSchema } = vi.hoisted(() => ({
@@ -112,5 +114,18 @@ describe('profile feed days', () => {
 
     act(() => vi.advanceTimersByTime(30_000))
     expect(screen.getByText('1h ago')).toBeTruthy()
+  })
+
+  // An event's badge takes its colour from the palette App swaps on a theme change, and no prop says it moved.
+  it('redraw on a theme change', async () => {
+    const todayAt = new Date(2026, 7, 19, 9, 0)
+    getActivityFeed.mockResolvedValueOnce(respond([event('t1', todayAt)]))
+    render(<UserActivity />)
+    await screen.findByText('page_view')
+    const drawn = draws(todayAt)
+
+    const store = getDefaultStore()
+    act(() => store.set(themeModeAtom, store.get(themeModeAtom) === 'dark' ? 'light' : 'dark'))
+    expect(draws(todayAt)).toBeGreaterThan(drawn)
   })
 })

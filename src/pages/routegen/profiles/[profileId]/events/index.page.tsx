@@ -16,6 +16,7 @@ import { PlatformLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
 import TimelineEventItem from '@/components/timeline-event-item'
 import { Button } from '@/components/ui/button'
+import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { useEventFilters } from '@/hooks/use-event-filters'
 import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filter-query-params'
@@ -139,6 +140,8 @@ const sameDay = (prev: DayGroupProps, next: DayGroupProps) =>
   prev.events.every((event, i) => event === next.events[i])
 
 const DayGroup = memo(function DayGroup({ label, events, profileId, now }: DayGroupProps) {
+  // Its events' badges read the palette App swaps on a theme change, which no prop carries.
+  useAtomValue(themeRevisionAtom)
   const lanes = computeSessionLanes(events)
   const maxCol = lanes.length > 0 ? Math.max(...lanes.map(l => l.column)) + 1 : 0
   const isToday = label === 'Today'

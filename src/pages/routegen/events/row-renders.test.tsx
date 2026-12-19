@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { getDefaultStore } from 'jotai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
@@ -9,6 +10,7 @@ import {
   type GetEventExplorerResponse,
   GetEventExplorerResponseSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
+import { themeModeAtom } from '@/data/theme.atoms'
 import { formatDateTime } from '@/lib/timestamp'
 
 const { getEventExplorer, getFilterSchema } = vi.hoisted(() => ({
@@ -97,5 +99,18 @@ describe('event rows', () => {
 
     act(() => vi.advanceTimersByTime(30_000))
     expect(screen.getByText('1m ago')).toBeTruthy()
+  })
+
+  // A row's badge takes its colour from the palette App swaps on a theme change, and no prop says it moved.
+  it('redraw on a theme change', async () => {
+    const listedAt = new Date(2026, 7, 19, 9, 0)
+    getEventExplorer.mockResolvedValueOnce(respond([event('e1', listedAt)]))
+    render(<EventExplorer />)
+    await screen.findByText('page_view')
+    const drawn = draws(listedAt)
+
+    const store = getDefaultStore()
+    act(() => store.set(themeModeAtom, store.get(themeModeAtom) === 'dark' ? 'light' : 'dark'))
+    expect(draws(listedAt)).toBeGreaterThan(drawn)
   })
 })

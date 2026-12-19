@@ -24,6 +24,7 @@ import { SortChip, SortHeader } from '@/components/sort-controls'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { useEventFilters } from '@/hooks/use-event-filters'
 import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filter-query-params'
@@ -99,6 +100,8 @@ export const EventRow = memo(function EventRow({
   now?: number
 }) {
   const [expanded, setExpanded] = useState(false)
+  // getSeriesColor reads the palette App swaps on a theme change, which no prop carries.
+  useAtomValue(themeRevisionAtom)
   const d = tsToDate(event.occurTime)
   const autoProps = structToEntries(event.autoProperties)
   const customProps = structToEntries(event.customProperties)

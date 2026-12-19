@@ -11,7 +11,7 @@ import { PlatformLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
-import { formatRelative } from '@/hooks/use-relative-time'
+import { formatRelative, useNow } from '@/hooks/use-relative-time'
 import { useRouteParams } from '@/lib/route-params'
 import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
@@ -34,8 +34,16 @@ const SORTS: Record<SortKey, ProfileSessionSort> = {
   events: ProfileSessionSort.EVENT_COUNT,
 }
 
-// Memoized, so Load more's spinner doesn't redraw every row already listed.
-const SessionRow = memo(function SessionRow({ session: s, profileId }: { session: ProfileSession; profileId: string }) {
+// Memoized, so Load more's spinner doesn't redraw every row already listed; `now` redraws it on the page's clock.
+const SessionRow = memo(function SessionRow({
+  session: s,
+  profileId,
+  now,
+}: {
+  session: ProfileSession
+  profileId: string
+  now: number
+}) {
   const startedAt = tsToDate(s.startedAt)
   const endedAt = tsToDate(s.endedAt)
   return (
@@ -49,7 +57,7 @@ const SessionRow = memo(function SessionRow({ session: s, profileId }: { session
         </ProjectLink>
       </td>
       <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">
-        {startedAt ? <HoverSwap primary={formatDateTime(startedAt)} secondary={formatRelative(startedAt)} /> : '–'}
+        {startedAt ? <HoverSwap primary={formatDateTime(startedAt)} secondary={formatRelative(startedAt, now)} /> : '–'}
       </td>
       <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">
         {startedAt && endedAt ? formatDuration(endedAt.getTime() - startedAt.getTime()) : '–'}
@@ -88,6 +96,7 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
   const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
   const [sortKey, setSortKey] = useState<SortKey>('started')
   const requestRef = useRef(0)
+  const now = useNow()
 
   const fetchSessions = useCallback(
     async (pageToken = '') => {
@@ -162,7 +171,7 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
           </thead>
           <tbody>
             {sessions.map(s => (
-              <SessionRow key={s.sessionId} session={s} profileId={profileId} />
+              <SessionRow key={s.sessionId} session={s} profileId={profileId} now={now} />
             ))}
           </tbody>
         </table>

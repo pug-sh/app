@@ -22,18 +22,23 @@ export const validDate = (d: Date | null) => {
   return d
 }
 
-// Built once: a toLocaleDateString or toLocaleTimeString call with options builds a new formatter each time (about
-// 45µs), and every list row calls these.
-const clockFormat = new Intl.DateTimeFormat('en-US', {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hour12: false,
+// Built once per zone: a toLocaleDateString or toLocaleTimeString call with options builds a new formatter each time
+// (about 45µs), and every list row calls these. A formatter keeps the zone it was built in, so a move to another
+// offset rebuilds them.
+const buildFormats = (offset: number) => ({
+  offset,
+  clock: new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
+  day: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }),
+  minute: new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }),
 })
-const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
-const minuteFormat = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
+let cachedFormats = buildFormats(new Date().getTimezoneOffset())
+const formats = () => {
+  const offset = new Date().getTimezoneOffset()
+  if (offset !== cachedFormats.offset) cachedFormats = buildFormats(offset)
+  return cachedFormats
+}
 
-export const formatClock = (d: Date) => clockFormat.format(d)
+export const formatClock = (d: Date) => formats().clock.format(d)
 
 // For usage-period bounds, which the server anchors in UTC; a local zone dates them a day off.
 export const formatUTCDate = (d: Date) => {
@@ -45,7 +50,10 @@ export const formatLocalDate = (d: Date) => {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-export const formatDateTime = (d: Date) => `${dayFormat.format(d)}, ${minuteFormat.format(d)}`
+export const formatDateTime = (d: Date) => {
+  const { day, minute } = formats()
+  return `${day.format(d)}, ${minute.format(d)}`
+}
 
 export const toProtoTimeRange = (range: { from: Date; to: Date } | undefined) =>
   range ? { from: timestampFromDate(range.from), to: timestampFromDate(range.to) } : undefined

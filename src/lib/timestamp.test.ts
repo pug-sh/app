@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest'
-import { formatLocalDate, formatUTCDate, validDate } from './timestamp'
+import { formatClock, formatDateTime, formatLocalDate, formatUTCDate, validDate } from './timestamp'
 
 const originalTZ = process.env.TZ
 
@@ -28,6 +28,18 @@ describe('formatLocalDate', () => {
 
     process.env.TZ = 'America/Los_Angeles'
     expect(formatLocalDate(new Date('2026-10-01T02:00:00Z'))).toBe('Sep 30, 2026')
+  })
+})
+
+// They keep a formatter between calls, and a formatter keeps the zone it was built in.
+describe('formatClock and formatDateTime', () => {
+  it('follow the machine to another zone', () => {
+    const at = new Date(Date.UTC(2026, 0, 15, 10, 0, 0))
+    process.env.TZ = 'UTC'
+    expect(formatClock(at)).toBe('10:00:00')
+    process.env.TZ = 'America/Los_Angeles'
+    expect(formatClock(at)).toBe('02:00:00')
+    expect(formatDateTime(at)).toBe('Jan 15, 02:00')
   })
 })
 
