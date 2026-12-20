@@ -9,7 +9,7 @@ import { DashboardHeader } from './dashboard-header'
 const withTiles = create(DashboardSchema, { id: 'd1', displayName: 'One', tiles: [{ id: 't1' }] })
 const noop = () => {}
 
-const mount = (Header: typeof DashboardHeader, { dashboard = withTiles, editing = false } = {}) =>
+const mount = (Header: typeof DashboardHeader, { dashboard = withTiles, editing = false, canEdit = true } = {}) =>
   render(
     <Provider>
       <Header
@@ -24,6 +24,7 @@ const mount = (Header: typeof DashboardHeader, { dashboard = withTiles, editing 
         onGranularityChange={noop}
         answerTimes={atom<ReadonlyMap<string, number>>(new Map())}
         onRefresh={noop}
+        canEdit={canEdit}
         onEdit={noop}
         onRequestDelete={noop}
         deleting={false}
@@ -41,6 +42,16 @@ describe('the dashboard header in a narrow window', () => {
     const controls = screen.getByRole('button', { name: 'Refresh dashboard' }).closest('.flex-wrap')
     expect(controls?.parentElement?.className).toContain('md:max-w-[calc(100%-15rem)]')
     expect(screen.getByRole('heading', { name: 'One' }).parentElement?.className).toContain('break-words')
+  })
+})
+
+describe('the Edit button', () => {
+  it('shows only to someone who may edit', () => {
+    const first = mount(DashboardHeader)
+    expect(screen.getByRole('button', { name: /^Edit/ })).toBeTruthy()
+    first.unmount()
+    mount(DashboardHeader, { canEdit: false })
+    expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull()
   })
 })
 

@@ -1,18 +1,86 @@
-import { Loader2, Pencil } from 'lucide-react'
+import { Check, Loader2, Pencil } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { DemoSignUpLink } from '@/components/demo-banner'
+import { Button, buttonVariants } from '@/components/ui/button'
 
-export const EditBar = ({
-  dirtyCount,
-  saving,
-  onSave,
-  onDiscard,
+import { McpGuideLink } from './mcp-guide-link'
+
+import './edit-bar.css'
+
+// The last step taken, or undone, so Undo or Redo says what it will do.
+export type LastChange = { label: string; undone: boolean; seq: number }
+
+const LastChangeLine = ({
+  change,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
 }: {
+  change: LastChange | null
+  canUndo: boolean
+  canRedo: boolean
+  onUndo: () => void
+  onRedo: () => void
+}) => {
+  let action: { label: string; run: () => void } | null = null
+  if (change?.undone && canRedo) action = { label: 'Redo', run: onRedo }
+  if (change && !change.undone && canUndo) action = { label: 'Undo', run: onUndo }
+  return (
+    <span aria-live="polite" className="flex min-w-0 items-center">
+      {change ? (
+        <span
+          key={change.seq}
+          className="flex min-w-0 items-center gap-2 text-xs duration-200 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1"
+        >
+          <span aria-hidden className="text-faint">
+            ·
+          </span>
+          <span className="truncate text-muted-foreground">
+            {change.undone ? `Undone: ${change.label}` : change.label}
+          </span>
+          {action ? (
+            <button
+              type="button"
+              onClick={action.run}
+              className="shrink-0 text-link underline-offset-4 hover:underline"
+            >
+              {action.label}
+            </button>
+          ) : null}
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+type EditBarProps = {
   dirtyCount: number
   saving: boolean
+  canSave: boolean
   onSave: () => void
   onDiscard: () => void
-}) => {
+  lastChange: LastChange | null
+  canUndo: boolean
+  canRedo: boolean
+  onUndo: () => void
+  onRedo: () => void
+}
+
+// Inline, it takes Edit's place in the header, so entering edit mode doesn't push the board down.
+export const EditBar = ({
+  variant = 'floating',
+  dirtyCount,
+  saving,
+  canSave,
+  onSave,
+  onDiscard,
+  lastChange,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+}: EditBarProps & { variant?: 'inline' | 'floating' }) => {
   const [confirming, setConfirming] = useState(false)
   const barRef = useRef<HTMLDivElement>(null)
 
@@ -41,19 +109,39 @@ export const EditBar = ({
   }
 
   const changes = `${dirtyCount} ${dirtyCount === 1 ? 'change' : 'changes'}`
+  const floating = variant === 'floating'
 
   return (
     <div
       ref={barRef}
-      className="sticky top-0 z-30 -mx-1 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 shadow-xs dark:border-foreground/15"
+      className={
+        floating
+          ? 'flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 shadow-sm dark:border-foreground/15'
+          : 'flex min-w-0 items-center justify-end gap-3'
+      }
     >
-      <span className="flex items-center gap-2 font-medium text-foreground text-sm">
-        <Pencil className="size-3.5 text-muted-foreground" />
-        Editing
+      {floating ? (
+        <span className="flex shrink-0 items-center gap-2 font-medium text-foreground text-sm">
+          <Pencil className="size-3.5 text-muted-foreground" />
+          Editing
+        </span>
+      ) : null}
+      <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+        {dirtyCount === 0 ? 'No changes' : changes}
       </span>
-      <span className="text-muted-foreground text-xs tabular-nums">{dirtyCount === 0 ? 'No changes' : changes}</span>
-      <div className="ml-auto flex items-center gap-2">
-        {confirming ? <span className="text-muted-foreground text-xs">Discard {changes}?</span> : null}
+      <span className={floating ? 'flex min-w-0 flex-1' : 'flex min-w-0 max-w-80'}>
+        <LastChangeLine change={lastChange} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} />
+      </span>
+      <div className="flex shrink-0 items-center gap-2">
+        {confirming ? (
+          <span className="text-muted-foreground text-xs">Discard {changes}?</span>
+        ) : canSave ? (
+          <span className="mr-1">
+            <McpGuideLink>Set up with AI</McpGuideLink>
+          </span>
+        ) : (
+          <span className="mr-1 text-muted-foreground text-xs">The demo doesn't keep changes</span>
+        )}
         <Button
           size="sm"
           variant="ghost"
@@ -63,11 +151,41 @@ export const EditBar = ({
         >
           {confirming ? 'Confirm discard' : 'Discard'}
         </Button>
-        <Button size="sm" onClick={onSave} disabled={saving || dirtyCount === 0}>
-          {saving ? <Loader2 className="size-4 animate-spin" /> : null}
-          Save
-        </Button>
+        {canSave ? (
+          <Button size="sm" onClick={onSave} disabled={saving || dirtyCount === 0}>
+            {saving ? <Loader2 className="size-4 animate-spin" /> : null}
+            Save
+          </Button>
+        ) : (
+          <DemoSignUpLink className={buttonVariants({ size: 'sm' })}>Sign up to save</DemoSignUpLink>
+        )}
       </div>
     </div>
   )
 }
+
+// Shown while the header's bar is out of view: null until that bar mounts, and with no anchor (undefined) always.
+export const FloatingEditBar = ({ anchor, ...props }: EditBarProps & { anchor?: HTMLElement | null }) => {
+  const [anchorShown, setAnchorShown] = useState(true)
+  useEffect(() => {
+    if (!anchor || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setAnchorShown(entry?.isIntersecting ?? true))
+    observer.observe(anchor)
+    return () => observer.disconnect()
+  }, [anchor])
+  if (anchor !== undefined && anchorShown) return null
+  return (
+    <div className="sticky top-2 z-30 h-0">
+      <div className="duration-200 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2">
+        <EditBar {...props} />
+      </div>
+    </div>
+  )
+}
+
+export const SavedMark = () => (
+  <span role="status" className="dashboard-saved-mark flex items-center gap-1 text-muted-foreground text-xs">
+    <Check className="size-3.5" />
+    Saved
+  </span>
+)

@@ -9,10 +9,14 @@ import {
   type DashboardsServiceUpsertRequest,
   InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { AggregationType, type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { isDemoSessionAtom } from '@/auth/demo'
+import { activeOrgAtom } from '@/data/workspace.atoms'
 import { createEntry } from '@/hooks/use-event-filters'
 import { pendingEditDashboardIdAtom } from '../dashboard.atoms'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
+import { TILE_TEMPLATES } from '../templates'
 
 const { upsert } = vi.hoisted(() => ({ upsert: vi.fn() }))
 
@@ -72,9 +76,10 @@ const trendSpec = (kind: string, aggregation: AggregationType, aggregationProper
     validEntries: [createEntry(kind, { aggregation, aggregationProperty })],
   })
 
-const insightTile = (id: string, displayName: string, spec: InsightQuerySpec) => ({
+const insightTile = (id: string, displayName: string, spec: InsightQuerySpec, y: number) => ({
   id,
   displayName,
+  position: { x: 0, y, w: 36, h: 18 },
   content: { case: 'insight' as const, value: { spec } },
 })
 
@@ -82,13 +87,12 @@ const dashboard = create(DashboardSchema, {
   id: 'd1',
   displayName: 'Revenue',
   tiles: [
-    insightTile('t1', 'Signups', trendSpec('signup', AggregationType.TOTAL)),
-    insightTile('t2', 'Purchases', trendSpec('purchase', AggregationType.TOTAL)),
+    insightTile('t1', 'Signups', trendSpec('signup', AggregationType.TOTAL), 0),
+    insightTile('t2', 'Purchases', trendSpec('purchase', AggregationType.TOTAL), 18),
   ],
 })
 
-const renderEditor = () => {
-  const store = createStore()
+const renderEditor = (store = createStore()) => {
   const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>
   return renderHook(() => useDashboardEditor({ dashboardId: dashboard.id, dashboard, setDashboard: vi.fn() }), {
     wrapper,
@@ -175,5 +179,151 @@ describe('saving a dashboard', () => {
       aggregationProperty: 'amount',
     })
     expect(result.current.mode).toBe('view')
+    expect(result.current.savedAt).not.toBeNull()
+  })
+})
+
+describe('a viewer', () => {
+  const asViewer = (demo: boolean) => {
+    const store = createStore()
+    store.set(activeOrgAtom as never, { id: 'o1', role: OrgRole.VIEWER })
+    store.set(isDemoSessionAtom, demo)
+    return renderEditor(store)
+  }
+
+  it('stays out of edit mode outside the demo', () => {
+    const { result } = asViewer(false)
+    act(() => result.current.enterEditMode())
+    expect(result.current.mode).toBe('view')
+  })
+
+  it('edits a board in the demo, and never sends it', async () => {
+    const { result } = asViewer(true)
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: 'Mine' }))
+    expect(result.current.mode).toBe('edit')
+    expect(result.current.canSave).toBe(false)
+
+    const info = vi.spyOn(toast, 'info')
+    await act(() => result.current.handleSave())
+
+    expect(upsert).not.toHaveBeenCalled()
+    expect(result.current.mode).toBe('edit')
+    expect(info).toHaveBeenCalledWith("The demo doesn't keep changes")
+  })
+})
+
+describe('the last change', () => {
+  const moved = {
+    lg: [
+      { i: 't1', x: 0, y: 18, w: 36, h: 18 },
+      { i: 't2', x: 0, y: 0, w: 36, h: 18 },
+    ],
+  }
+
+  it('names a drag, counts it once for every tile it pushed, and says what Undo and Redo did', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.handleLayoutsChange(moved, { kind: 'move', tileId: 't2' }))
+    expect(result.current.dirtyCount).toBe(1)
+    expect(result.current.lastChange).toMatchObject({ label: 'Moved Purchases', undone: false })
+
+    act(() => result.current.undo())
+    expect(result.current.dirtyCount).toBe(0)
+    expect(result.current.lastChange).toMatchObject({ label: 'Moved Purchases', undone: true })
+
+    act(() => result.current.redo())
+    expect(result.current.lastChange).toMatchObject({ label: 'Moved Purchases', undone: false })
+  })
+
+  it('takes no step for a drop that changes nothing', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.handleLayoutsChange(moved, { kind: 'move', tileId: 't2' }))
+    act(() => result.current.handleLayoutsChange(moved, { kind: 'move', tileId: 't1' }))
+    expect(result.current.lastChange).toMatchObject({ label: 'Moved Purchases' })
+
+    act(() => result.current.undo())
+    expect(result.current.canUndo).toBe(false)
+  })
+
+  it('steps over a Data column edit, which Undo leaves in place', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.handlePatchTile('t1', { displayName: 'Trials' }))
+    const sum = trendSpec('purchase', AggregationType.SUM, 'amount')
+    act(() => result.current.selectTile('t2'))
+    act(() =>
+      result.current.patchSelectedTileSilent({
+        content: { case: 'insight', value: create(InsightTileContentSchema, { spec: sum }) },
+      }),
+    )
+    expect(result.current.lastChange).toMatchObject({ label: 'Renamed Trials', undone: false })
+
+    act(() => result.current.undo())
+
+    const tiles = result.current.effectiveDashboard?.tiles ?? []
+    expect(tiles.find(tile => tile.id === 't1')?.displayName).toBe('Signups')
+    const purchases = tiles.find(tile => tile.id === 't2')?.content
+    expect(purchases?.case === 'insight' ? purchases.value.spec : undefined).toEqual(sum)
+  })
+
+  it('names a deleted tile', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t1'))
+    act(() => result.current.removeSelectedTile())
+    expect(result.current.lastChange).toMatchObject({ label: 'Deleted Signups', undone: false })
+  })
+})
+
+const textNote = TILE_TEMPLATES.find(template => template.id === 'text-note') ?? TILE_TEMPLATES[0]
+
+describe('adding a tile between rows', () => {
+  it('puts it on the line it was asked for, under the rows above and over the rest', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() =>
+      result.current.openInsertAt(
+        18,
+        new Map([
+          ['t1', 0],
+          ['t2', 18],
+        ]),
+      ),
+    )
+    expect(result.current.insertAt).toBe(18)
+    act(() => result.current.handleSelectTemplate(textNote))
+
+    const tiles = result.current.effectiveDashboard?.tiles ?? []
+    const added = tiles.at(-1)
+    const height = added?.position?.h ?? 0
+    expect(added?.position?.y).toBe(18)
+    expect(tiles.find(tile => tile.id === 't1')?.position?.y ?? 0).toBe(0)
+    expect(tiles.find(tile => tile.id === 't2')?.position?.y).toBe(18 + height)
+    expect(result.current.insertAt).toBeNull()
+    expect(result.current.dirtyCount).toBe(1)
+  })
+
+  it('closes the picker on a drag or an undo, whose rows the line was read from', () => {
+    const { result } = renderEditor()
+    const rows = new Map([
+      ['t1', 0],
+      ['t2', 18],
+    ])
+    const swapped = {
+      lg: [
+        { i: 't1', x: 0, y: 18, w: 36, h: 18 },
+        { i: 't2', x: 0, y: 0, w: 36, h: 18 },
+      ],
+    }
+    act(() => result.current.enterEditMode())
+    act(() => result.current.openInsertAt(18, rows))
+    act(() => result.current.handleLayoutsChange(swapped, { kind: 'move', tileId: 't2' }))
+    expect(result.current.insertAt).toBeNull()
+
+    act(() => result.current.openInsertAt(18, rows))
+    act(() => result.current.undo())
+    expect(result.current.insertAt).toBeNull()
   })
 })

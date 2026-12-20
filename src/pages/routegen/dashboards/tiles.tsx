@@ -18,7 +18,7 @@ import { applyDashboardFilters, dashboardFilterOverlap } from './dashboard-filte
 import { FilterOverlapFlag, filteredEmptyQualifier } from './filter-overlap-flag'
 import { DashboardInsightContent } from './insight-tile-content'
 import { getProtoRange } from './query'
-import type { AnswerAge, StoredAnswers } from './stored-answers'
+import { type AnswerAge, isOld, type StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
 import { tileDrawsNotes } from './tile-settings'
 
@@ -83,7 +83,13 @@ export const TileShell = ({
         <div className={`absolute top-0 left-0 h-full w-[3px] ${accentStripClass(accent)}`} aria-hidden />
       ) : null}
       {header}
-      <div ref={bodyRef} className="min-h-0 flex-1 overflow-hidden pt-0.5">
+      <div
+        ref={bodyRef}
+        data-tile-editing={editing || undefined}
+        className={['min-h-0 flex-1 overflow-hidden pt-0.5', editing ? 'pointer-events-none select-none' : ''].join(
+          ' ',
+        )}
+      >
         {children}
       </div>
     </div>
@@ -131,6 +137,7 @@ const DashboardInsightTile = ({
   const flagged = overlap.filters.length > 0 || overlap.splits.length > 0
 
   const [age, setAge] = useState<AnswerAge>()
+  const shownAge = age && (!editing || isOld(age)) ? age : undefined
   const report = storedAnswers?.report
   useEffect(() => {
     if (!report) return
@@ -145,9 +152,9 @@ const DashboardInsightTile = ({
       onPatch={onPatch}
       bodyRef={bodyRef}
       flag={
-        age || flagged ? (
+        shownAge || flagged ? (
           <span className="ml-auto flex min-w-0 items-start gap-2">
-            {age ? <TileAnswerAge age={age} /> : null}
+            {shownAge ? <TileAnswerAge age={shownAge} /> : null}
             {flagged ? <FilterOverlapFlag overlap={overlap} /> : null}
           </span>
         ) : null

@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
-import { render } from '@testing-library/react'
-import type { ComponentProps } from 'react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { type ComponentProps, useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 
@@ -16,7 +16,9 @@ vi.mock('react-grid-layout/legacy', async importOriginal => {
   return { ...actual, Responsive }
 })
 
-const { DashboardGrid, rowBottom, settingsAnchor, withSettingsRow, withoutSettingsRow } = await import('./grid')
+const { DashboardGrid, rowBottom, rowCuts, settingsAnchor, withSettingsRow, withoutSettingsRow } = await import(
+  './grid'
+)
 
 it('lays tiles out at the measured container width from the first render', () => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900)
@@ -54,4 +56,59 @@ it('points at the tile from the strip, and nowhere when another tile stands betw
   expect(settingsAnchor(withSettingsRow(staggered, 'A', 5), 'A')).toBe(25)
   expect(settingsAnchor(withSettingsRow(board, 'k0', 5), 'k0')).toBeNull()
   expect(settingsAnchor(withSettingsRow(board, 'k36', 5), 'k36')).not.toBeNull()
+})
+
+it('offers a place between rows only on lines no tile crosses, and none at the foot', () => {
+  expect(rowCuts(staggered)).toEqual([8])
+})
+
+it('selects a tile from a press on its title, which stays editable', () => {
+  const onSelectTile = vi.fn()
+  render(
+    <DashboardGrid
+      mode="edit"
+      tiles={[create(DashboardTileSchema, { id: 't1' })]}
+      onSelectTile={onSelectTile}
+      renderTile={() => (
+        <div contentEditable suppressContentEditableWarning>
+          Title
+        </div>
+      )}
+    />,
+  )
+  fireEvent.mouseDown(screen.getByText('Title'))
+  expect(onSelectTile).toHaveBeenCalledWith('t1')
+})
+
+it('opens the picker on the line that was clicked, where a stored gap sits above the drawn one', () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900)
+  const tiles = [
+    { id: 'A', y: 0 },
+    { id: 'B', y: 38 },
+    { id: 'C', y: 57 },
+  ].map(({ id, y }) => create(DashboardTileSchema, { id, position: { x: 0, y, w: 36, h: 18 } }))
+  const Board = () => {
+    const [insertAt, setInsertAt] = useState<number | null>(null)
+    return (
+      <DashboardGrid
+        mode="edit"
+        tiles={tiles}
+        renderTile={tile => <span>Tile {tile.id}</span>}
+        insertAt={insertAt}
+        onInsertAt={setInsertAt}
+        renderInsert={() => <span>Picker</span>}
+      />
+    )
+  }
+  render(<Board />)
+  const top = (text: string) => {
+    const item = screen.getByText(text).closest<HTMLElement>('.react-grid-item')
+    return Number(/translate\([^,]+,\s*([\d.]+)px\)/.exec(item?.style.transform ?? '')?.[1])
+  }
+
+  const lines = screen.getAllByRole('button', { name: 'Add a tile here' })
+  fireEvent.click(lines[lines.length - 1])
+
+  expect(top('Picker')).toBeGreaterThan(top('Tile B'))
+  expect(top('Picker')).toBeLessThan(top('Tile C'))
 })

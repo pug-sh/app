@@ -1,0 +1,70 @@
+import { create } from '@bufbuild/protobuf'
+import { describe, expect, it } from 'vitest'
+import { DashboardSchema, DashboardTileInputSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { countDashboardChanges, insertDraftTile } from './draft-state'
+
+const board = (...tiles: [id: string, x: number, y: number, h?: number][]) =>
+  create(DashboardSchema, {
+    id: 'd1',
+    displayName: 'Board',
+    tiles: tiles.map(([id, x, y, h = 18]) => ({ id, displayName: id, position: { x, y, w: 36, h } })),
+  })
+
+const note = create(DashboardTileInputSchema, { displayName: 'Note', position: { x: 0, y: 0, w: 72, h: 10 } })
+const rowOf = (dashboard: ReturnType<typeof board>, id: string) =>
+  dashboard.tiles.find(tile => tile.id === id)?.position?.y ?? 0
+
+describe('insertDraftTile', () => {
+  it("moves the tiles on and under the line down by the new tile's height, from the rows the board drew", () => {
+    const before = board(['a', 0, 0], ['b', 0, 40], ['c', 36, 60])
+    const drawn = new Map([
+      ['a', 0],
+      ['b', 18],
+      ['c', 0],
+    ])
+
+    const after = insertDraftTile(before, note, 18, drawn)
+
+    expect(after.tiles.at(-1)?.position?.y).toBe(18)
+    expect(rowOf(after, 'a')).toBe(0)
+    expect(rowOf(after, 'b')).toBe(28)
+    expect(rowOf(after, 'c')).toBe(0)
+  })
+
+  it('keeps a stored row for a tile the board has not drawn', () => {
+    const after = insertDraftTile(board(['a', 0, 0], ['b', 0, 18]), note, 18, new Map([['a', 0]]))
+    expect(rowOf(after, 'b')).toBe(28)
+  })
+})
+
+describe('countDashboardChanges', () => {
+  it('counts an insert once, though every tile under it moved', () => {
+    const before = board(['a', 0, 0], ['b', 0, 18], ['c', 0, 36])
+    const after = insertDraftTile(
+      before,
+      note,
+      18,
+      new Map([
+        ['a', 0],
+        ['b', 18],
+        ['c', 36],
+      ]),
+    )
+    expect(countDashboardChanges(before, after)).toBe(1)
+  })
+
+  it('counts a drag once, however many tiles it pushed aside', () => {
+    expect(
+      countDashboardChanges(
+        board(['a', 0, 0], ['b', 0, 18], ['c', 0, 36]),
+        board(['a', 0, 36], ['b', 0, 0], ['c', 0, 18]),
+      ),
+    ).toBe(1)
+  })
+
+  it('counts a delete once, and not the rows it closed up', () => {
+    expect(
+      countDashboardChanges(board(['a', 0, 0], ['b', 0, 18], ['c', 0, 36]), board(['a', 0, 0], ['c', 0, 18])),
+    ).toBe(1)
+  })
+})

@@ -8,6 +8,7 @@ import {
   type DashboardTile,
   GridPositionSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { isDemoSessionAtom } from '@/auth/demo'
 import { canAtom } from '@/auth/permissions'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
@@ -18,13 +19,15 @@ import {
   cloneForDraft,
   countDashboardChanges,
   type DashboardMetaPatch,
+  insertDraftTile,
   patchDashboardMetadata,
   patchTile,
   removeDraftTile,
 } from '../draft-state'
 import { clearDraftKey, draftAtomFamily, readStoredDraft } from '../draft-storage'
 import { buildDuplicateTileInput } from '../duplicate-tile'
-import type { DashboardLayouts } from '../grid'
+import type { LastChange } from '../edit-bar'
+import type { DashboardLayouts, LayoutChange } from '../grid'
 import { buildTemplateContext, type TileTemplate } from '../templates'
 import { buildUpsertRequest, tileMissingAggregationProperty } from '../upsert-dashboard'
 import { useEditorShortcuts } from '../use-editor-shortcuts'
@@ -34,6 +37,23 @@ import { useEditorShortcuts } from '../use-editor-shortcuts'
 // name, which fires per keystroke) within this window into a single undo step.
 const HISTORY_LIMIT = 50
 const HISTORY_COALESCE_MS = 500
+
+type Step = { draft: Dashboard; label: string }
+
+const tileName = (tile: DashboardTile | undefined) => tile?.displayName.trim() || 'Untitled tile'
+
+const describeTilePatch = (tile: DashboardTile | undefined, patch: Partial<DashboardTile>) => {
+  if (patch.displayName !== undefined) return `Renamed ${patch.displayName.trim() || 'Untitled tile'}`
+  if (patch.description !== undefined) return `Edited the description of ${tileName(tile)}`
+  return `Edited ${tileName(tile)}`
+}
+
+const META_LABELS: Record<keyof DashboardMetaPatch, string> = {
+  displayName: 'Renamed the dashboard',
+  description: 'Edited the dashboard description',
+  defaultTimeRange: 'Changed the default range',
+  defaultGranularity: 'Changed the default granularity',
+}
 
 // The dashboard edit state machine: holds the working draft (persisted to
 // localStorage so it survives reloads), tracks selection/highlight UI state, and
@@ -55,16 +75,19 @@ export const useDashboardEditor = ({
 }) => {
   const upsertDashboard = useSetAtom(upsertDashboardAtom)
   const createDashboard = useSetAtom(createDashboardAtom)
-  // Editing is gated to dashboard:update (UX-only; the server re-checks on save). Guarding
-  // every entry point here, not just the buttons, keeps a viewer out of edit mode even via
-  // the auto-edit-on-open and resume-draft paths.
-  const canEdit = useAtomValue(canAtom)('update', 'dashboard')
+  // Editing needs dashboard:update, or the demo, whose viewer may edit to try it but never saves (UX-only; the server
+  // re-checks). Every entry point checks it, auto-edit-on-open and resume-draft included.
+  const canSave = useAtomValue(canAtom)('update', 'dashboard')
+  const isDemo = useAtomValue(isDemoSessionAtom)
+  const canEdit = canSave || isDemo
   const [mode, setMode] = useState<'view' | 'edit'>('view')
   const [saving, setSaving] = useState(false)
   const [showPicker, setShowPicker] = useState(false)
   const [autoFocusName, setAutoFocusName] = useState(false)
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null)
   const [highlightTileId, setHighlightTileId] = useState<string | null>(null)
+  const [insert, setInsert] = useState<{ at: number; drawnRows: ReadonlyMap<string, number> } | null>(null)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
   const draftAtom = useMemo(() => draftAtomFamily(dashboardId ?? '__no-dashboard__'), [dashboardId])
   const [storedDraft, setStoredDraft] = useAtom(draftAtom)
   const [pendingEditId, setPendingEditId] = useAtom(pendingEditDashboardIdAtom)
@@ -73,11 +96,12 @@ export const useDashboardEditor = ({
   // message, so history is just a stack of snapshots; it lives in refs (no need to
   // survive reloads) with canUndo/canRedo mirrored to state for any UI. Every draft
   // mutation funnels through commitDraft below, so this is the single capture point.
-  const pastRef = useRef<Dashboard[]>([])
-  const futureRef = useRef<Dashboard[]>([])
+  const pastRef = useRef<Step[]>([])
+  const futureRef = useRef<Step[]>([])
   const coalesceRef = useRef<{ key: string; at: number } | null>(null)
   const [canUndo, setCanUndo] = useState(false)
   const [canRedo, setCanRedo] = useState(false)
+  const [lastChange, setLastChange] = useState<LastChange | null>(null)
 
   const syncHistory = useCallback(() => {
     setCanUndo(pastRef.current.length > 0)
@@ -90,6 +114,7 @@ export const useDashboardEditor = ({
     coalesceRef.current = null
     setCanUndo(false)
     setCanRedo(false)
+    setLastChange(null)
   }, [])
 
   // Apply a mutation to the working draft and record it for undo. A coalesceKey
@@ -101,20 +126,27 @@ export const useDashboardEditor = ({
   // on it keep their identity across edits, which lets the grid's memoized tiles skip a render.
   const store = useStore()
   const commitDraft = useCallback(
-    (updater: (draft: Dashboard) => Dashboard, coalesceKey?: string) => {
+    (updater: (draft: Dashboard) => Dashboard, label: string, coalesceKey?: string) => {
       const current = store.get(draftAtom)
       if (!current) return
+      const next = updater(current.draft)
+      if (equals(DashboardSchema, current.draft, next)) return
       const now = Date.now()
       const last = coalesceRef.current
       const coalesce =
         coalesceKey !== undefined && last !== null && last.key === coalesceKey && now - last.at < HISTORY_COALESCE_MS
-      if (!coalesce) {
-        pastRef.current.push(cloneForDraft(current.draft))
+      if (coalesce) {
+        const top = pastRef.current.at(-1)
+        if (top) top.label = label
+      } else {
+        pastRef.current.push({ draft: cloneForDraft(current.draft), label })
         if (pastRef.current.length > HISTORY_LIMIT) pastRef.current.shift()
         futureRef.current = []
       }
       coalesceRef.current = coalesceKey === undefined ? null : { key: coalesceKey, at: now }
-      setStoredDraft({ ...current, draft: updater(current.draft) })
+      setStoredDraft({ ...current, draft: next })
+      setInsert(null)
+      setLastChange(prev => ({ label, undone: false, seq: coalesce && prev ? prev.seq : (prev?.seq ?? 0) + 1 }))
       syncHistory()
     },
     [store, draftAtom, setStoredDraft, syncHistory],
@@ -122,22 +154,26 @@ export const useDashboardEditor = ({
 
   const undo = useCallback(() => {
     if (mode !== 'edit' || !storedDraft || pastRef.current.length === 0) return
-    const previous = pastRef.current.pop()
-    if (!previous) return
-    futureRef.current.push(cloneForDraft(storedDraft.draft))
+    const step = pastRef.current.pop()
+    if (!step) return
+    futureRef.current.push({ draft: cloneForDraft(storedDraft.draft), label: step.label })
     coalesceRef.current = null
     // The id a first save created outlives the edits made before it, or the next Save creates another.
-    setStoredDraft({ ...storedDraft, draft: { ...previous, id: storedDraft.draft.id } })
+    setStoredDraft({ ...storedDraft, draft: { ...step.draft, id: storedDraft.draft.id } })
+    setInsert(null)
+    setLastChange(prev => ({ label: step.label, undone: true, seq: (prev?.seq ?? 0) + 1 }))
     syncHistory()
   }, [mode, storedDraft, setStoredDraft, syncHistory])
 
   const redo = useCallback(() => {
     if (mode !== 'edit' || !storedDraft || futureRef.current.length === 0) return
-    const next = futureRef.current.pop()
-    if (!next) return
-    pastRef.current.push(cloneForDraft(storedDraft.draft))
+    const step = futureRef.current.pop()
+    if (!step) return
+    pastRef.current.push({ draft: cloneForDraft(storedDraft.draft), label: step.label })
     coalesceRef.current = null
-    setStoredDraft({ ...storedDraft, draft: { ...next, id: storedDraft.draft.id } })
+    setStoredDraft({ ...storedDraft, draft: { ...step.draft, id: storedDraft.draft.id } })
+    setInsert(null)
+    setLastChange(prev => ({ label: step.label, undone: false, seq: (prev?.seq ?? 0) + 1 }))
     syncHistory()
   }, [mode, storedDraft, setStoredDraft, syncHistory])
 
@@ -157,8 +193,9 @@ export const useDashboardEditor = ({
 
   const patchDraftMeta = useCallback(
     (patch: DashboardMetaPatch) => {
-      const key = `meta:${Object.keys(patch).join(',')}`
-      commitDraft(draft => patchDashboardMetadata(draft, patch), key)
+      const keys = Object.keys(patch) as (keyof DashboardMetaPatch)[]
+      const label = keys.length === 1 ? META_LABELS[keys[0]] : 'Edited the dashboard'
+      commitDraft(draft => patchDashboardMetadata(draft, patch), label, `meta:${keys.join(',')}`)
     },
     [commitDraft],
   )
@@ -185,6 +222,7 @@ export const useDashboardEditor = ({
     clearDraftKey(dashboardId)
     setMode('view')
     setSelectedTileId(null)
+    setInsert(null)
   }, [dashboardId, setStoredDraft])
 
   // An empty dashboard opened from the list records its id in pendingEditDashboardIdAtom;
@@ -228,6 +266,10 @@ export const useDashboardEditor = ({
 
   const savingRef = useRef(false)
   const handleSave = useCallback(async () => {
+    if (!canSave) {
+      toast.info("The demo doesn't keep changes")
+      return
+    }
     if (!storedDraft || !dashboardId || savingRef.current) return
     if (!storedDraft.draft.displayName.trim()) {
       toast.error('Dashboard name is required')
@@ -268,13 +310,15 @@ export const useDashboardEditor = ({
       }
       setMode('view')
       setSelectedTileId(null)
+      setInsert(null)
+      setSavedAt(Date.now())
     } catch (err) {
       toastRPCError(err, 'Failed to save dashboard')
     } finally {
       savingRef.current = false
       setSaving(false)
     }
-  }, [dashboardId, fresh, store, createDashboard, setDashboard, setStoredDraft, storedDraft, upsertDashboard])
+  }, [dashboardId, canSave, fresh, store, createDashboard, setDashboard, setStoredDraft, storedDraft, upsertDashboard])
 
   const handleDiscard = useCallback(() => {
     exitEditMode()
@@ -296,10 +340,13 @@ export const useDashboardEditor = ({
   }, [storedDraft, canEdit, resetHistory])
 
   const handleLayoutsChange = useCallback(
-    (layouts: DashboardLayouts) => {
+    (layouts: DashboardLayouts, change?: LayoutChange) => {
       if (mode !== 'edit') return
       const items = layouts.lg
       if (!items) return
+      const tile = change && store.get(draftAtom)?.draft.tiles.find(t => t.id === change.tileId)
+      let label = 'Arranged tiles'
+      if (change) label = `${change.kind === 'move' ? 'Moved' : 'Resized'} ${tileName(tile)}`
       // Single uniform layout: write each item's geometry back as the tile's
       // canonical grid position. One drag/resize stop = one undo step (no key).
       commitDraft(draft => {
@@ -312,9 +359,9 @@ export const useDashboardEditor = ({
           })
         }
         return next
-      })
+      }, label)
     },
-    [mode, commitDraft],
+    [mode, commitDraft, store, draftAtom],
   )
 
   const selectedTile = useMemo(() => {
@@ -326,16 +373,16 @@ export const useDashboardEditor = ({
     (patch: Partial<DashboardTile>) => {
       if (!selectedTileId) return
       const key = `tile:${selectedTileId}:${Object.keys(patch).join(',')}`
-      commitDraft(draft => patchTile(draft, selectedTileId, patch), key)
+      const tile = store.get(draftAtom)?.draft.tiles.find(t => t.id === selectedTileId)
+      commitDraft(draft => patchTile(draft, selectedTileId, patch), describeTilePatch(tile, patch), key)
     },
-    [selectedTileId, commitDraft],
+    [selectedTileId, commitDraft, store, draftAtom],
   )
 
   // The Data column keeps its own local editor state that only re-seeds on a tile switch
   // (see data-tab.tsx), so an undo that reverted the insight spec would leave the open
   // panel out of sync, and its next edit would clobber the undo. Data column edits therefore
-  // apply silently: they mutate the draft (so they still save) and invalidate redo, but
-  // record no undo step, so undo simply steps over them.
+  // apply silently: they invalidate redo and record no step, and reach every undo step too, so undo steps over them.
   const patchSelectedTileSilent = useCallback(
     (patch: Partial<DashboardTile>) => {
       if (!storedDraft || !selectedTileId) return
@@ -343,7 +390,9 @@ export const useDashboardEditor = ({
       if (equals(DashboardSchema, storedDraft.draft, nextDraft)) return
       coalesceRef.current = null
       futureRef.current = []
+      for (const step of pastRef.current) step.draft = patchTile(step.draft, selectedTileId, patch)
       setStoredDraft({ ...storedDraft, draft: nextDraft })
+      setLastChange(prev => (prev?.undone ? null : prev))
       syncHistory()
     },
     [selectedTileId, storedDraft, setStoredDraft, syncHistory],
@@ -351,19 +400,41 @@ export const useDashboardEditor = ({
 
   const removeSelectedTile = useCallback(() => {
     if (!selectedTileId) return
-    commitDraft(draft => removeDraftTile(draft, selectedTileId))
+    const tile = store.get(draftAtom)?.draft.tiles.find(t => t.id === selectedTileId)
+    commitDraft(draft => removeDraftTile(draft, selectedTileId), `Deleted ${tileName(tile)}`)
     setSelectedTileId(null)
-  }, [selectedTileId, commitDraft])
+  }, [selectedTileId, commitDraft, store, draftAtom])
 
   const handlePatchTile = useCallback(
     (tileId: string, patch: Partial<DashboardTile>) => {
       const key = `tile:${tileId}:${Object.keys(patch).join(',')}`
-      commitDraft(draft => patchTile(draft, tileId, patch), key)
+      const tile = store.get(draftAtom)?.draft.tiles.find(t => t.id === tileId)
+      commitDraft(draft => patchTile(draft, tileId, patch), describeTilePatch(tile, patch), key)
     },
-    [commitDraft],
+    [commitDraft, store, draftAtom],
   )
 
   const deselectTile = useCallback(() => setSelectedTileId(null), [])
+
+  const selectTile = useCallback((tileId: string) => {
+    setSelectedTileId(tileId)
+    setInsert(null)
+  }, [])
+
+  const openInsertAt = useCallback((at: number, drawnRows: ReadonlyMap<string, number>) => {
+    setInsert({ at, drawnRows })
+    setSelectedTileId(null)
+    setShowPicker(false)
+  }, [])
+
+  const closeInsert = useCallback(() => setInsert(null), [])
+
+  useEffect(() => {
+    if (savedAt === null) return
+    // The length of edit-bar.css's dashboard-saved-mark.
+    const timer = window.setTimeout(() => setSavedAt(null), 2400)
+    return () => window.clearTimeout(timer)
+  }, [savedAt])
 
   const highlightTimerRef = useRef<number | null>(null)
   const focusNewTile = useCallback((tileId: string) => {
@@ -389,7 +460,7 @@ export const useDashboardEditor = ({
       if (!current) return
       const nextDraft = appendDraftTile(current.draft, buildDuplicateTileInput(tile))
       const newId = nextDraft.tiles[nextDraft.tiles.length - 1]?.id
-      commitDraft(() => nextDraft)
+      commitDraft(() => nextDraft, `Duplicated ${tileName(tile)}`)
       if (newId) focusNewTile(newId)
     },
     [commitDraft, focusNewTile, store, draftAtom],
@@ -403,26 +474,33 @@ export const useDashboardEditor = ({
     (template: TileTemplate) => {
       if (!storedDraft) return
       const tileInput = template.build(templateContext)
-      const nextDraft = appendDraftTile(storedDraft.draft, tileInput)
+      const nextDraft = insert
+        ? insertDraftTile(storedDraft.draft, tileInput, insert.at, insert.drawnRows)
+        : appendDraftTile(storedDraft.draft, tileInput)
       const newId = nextDraft.tiles[nextDraft.tiles.length - 1]?.id
-      commitDraft(() => nextDraft)
+      commitDraft(() => nextDraft, `Added ${tileName(nextDraft.tiles.at(-1))}`)
       setShowPicker(false)
+      setInsert(null)
       if (newId) focusNewTile(newId)
     },
-    [commitDraft, focusNewTile, storedDraft, templateContext],
+    [commitDraft, focusNewTile, storedDraft, templateContext, insert],
   )
 
   const handleEscapeDeselect = useCallback(() => {
     // Esc closes the inline add-tile picker first if it's open; otherwise it
     // clears the current tile selection.
-    if (showPicker) {
+    if (showPicker || insert) {
       setShowPicker(false)
+      setInsert(null)
       return
     }
     setSelectedTileId(null)
-  }, [showPicker])
+  }, [showPicker, insert])
 
-  const openPicker = useCallback(() => setShowPicker(true), [])
+  const openPicker = useCallback(() => {
+    setShowPicker(true)
+    setInsert(null)
+  }, [])
 
   useEditorShortcuts({
     active: mode === 'edit',
@@ -436,6 +514,8 @@ export const useDashboardEditor = ({
 
   return {
     mode,
+    canEdit,
+    canSave,
     saving,
     showPicker,
     setShowPicker,
@@ -457,7 +537,13 @@ export const useDashboardEditor = ({
     redo,
     canUndo,
     canRedo,
-    selectTile: setSelectedTileId,
+    lastChange,
+    selectTile,
+    openPicker,
+    insertAt: insert?.at ?? null,
+    openInsertAt,
+    closeInsert,
+    savedAt,
     deselectTile,
     patchSelectedTile,
     patchSelectedTileSilent,

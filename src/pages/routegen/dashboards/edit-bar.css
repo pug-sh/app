@@ -1,0 +1,31 @@
+.dashboard-saved-mark {
+  animation: dashboard-saved-mark 2400ms ease-out forwards;
+}
+
+@keyframes dashboard-saved-mark {
+  0% {
+    opacity: 0;
+    translate: 0 2px;
+  }
+  12%,
+  75% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes dashboard-saved-mark {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    12%,
+    75% {
+      opacity: 1;
+    }
+  }
+}

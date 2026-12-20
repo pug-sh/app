@@ -36,6 +36,7 @@ export const DashboardHeader = ({
   onGranularityChange,
   answerTimes,
   onRefresh,
+  canEdit,
   onEdit,
   onRequestDelete,
   deleting,
@@ -43,6 +44,8 @@ export const DashboardHeader = ({
   sharing,
   onTogglePublic,
   filters,
+  editActions,
+  saved,
 }: {
   dashboard: Dashboard
   editing: boolean
@@ -55,6 +58,7 @@ export const DashboardHeader = ({
   onGranularityChange: (granularity: Granularity) => void
   answerTimes: Atom<ReadonlyMap<string, number>>
   onRefresh: () => void
+  canEdit: boolean
   onEdit: () => void
   onRequestDelete: () => void
   deleting: boolean
@@ -62,6 +66,9 @@ export const DashboardHeader = ({
   sharing: boolean
   onTogglePublic: (next: boolean) => void
   filters?: ReactNode
+  // The edit bar takes the view actions' place while editing; Saved leads them for a moment after a save.
+  editActions?: ReactNode
+  saved?: ReactNode
 }) => (
   <div className="space-y-4">
     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -81,8 +88,11 @@ export const DashboardHeader = ({
       {/* Beside the name, the actions wrap where they would leave it less than 14.25rem. */}
       <div className="shrink-0 md:max-w-[calc(100%-15rem)] md:pt-1.5">
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {editing ? null : (
+          {editing ? (
+            editActions
+          ) : (
             <>
+              {saved}
               <div className="flex items-center gap-1 print:hidden">
                 <Button
                   variant="ghost"
@@ -97,11 +107,13 @@ export const DashboardHeader = ({
               </div>
               <Can action="update" resource="dashboard">
                 <ShareControl shareId={shareId} sharing={sharing} onTogglePublic={onTogglePublic} />
+              </Can>
+              {canEdit ? (
                 <Button size="sm" variant="outline" onClick={onEdit}>
                   <Edit3 className="size-3" />
                   Edit
                 </Button>
-              </Can>
+              ) : null}
             </>
           )}
           {dashboard.id ? (
