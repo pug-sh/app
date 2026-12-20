@@ -2,9 +2,10 @@ import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { ValueFormat } from '../value-format'
 import { SummaryStats } from './summary-stats'
 
-const legend = (values: number[], valueFormat?: VisualizationOptions_YAxisFormat) =>
+const legend = (values: number[], valueFormat?: ValueFormat) =>
   render(
     <SummaryStats
       series={['page_view']}
@@ -23,7 +24,7 @@ it('rounds a Plain average of counts to a whole count', () => {
 })
 
 it('leaves a Percent average to its own precision', () => {
-  legend([0.25, 0.5], VisualizationOptions_YAxisFormat.PERCENT)
+  legend([0.25, 0.5], { kind: VisualizationOptions_YAxisFormat.PERCENT })
   expect(averageText()).toBe('37.5%')
 })
 

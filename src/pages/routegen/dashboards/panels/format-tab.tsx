@@ -12,6 +12,8 @@ import {
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OptionChip } from '@/components/option-chip'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { takesDecimals, tileDecimals } from '../../insights/value-format'
 import { ThresholdRuleEditor } from '../threshold-rule-editor'
 import { tileOptionApplicability } from './option-applicability'
 import { Section } from './section'
@@ -57,6 +59,14 @@ const FORMAT_KINDS = [
     ],
   },
 ]
+
+// -1 stands for Auto, the chip's unset value.
+const DECIMALS = [
+  { label: 'Auto', value: -1 },
+  ...Array.from({ length: 9 }, (_, n) => ({ label: String(n), value: n })),
+]
+
+const AFFIX_MAX = 12
 
 const kindOf = (format: VisualizationOptions_YAxisFormat) =>
   FORMAT_KINDS.find(kind => kind.value === format || kind.units.some(unit => unit.value === format))
@@ -139,6 +149,30 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
                 onChange={next => setViz({ yAxisFormat: next })}
               />
             ) : null}
+            {takesDecimals(format) ? (
+              <OptionChip
+                label="decimals"
+                options={DECIMALS}
+                value={tileDecimals(viz) ?? -1}
+                onChange={next => setViz({ decimals: next === -1 ? undefined : next })}
+              />
+            ) : null}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <Input
+              aria-label="Prefix"
+              placeholder="Prefix"
+              maxLength={AFFIX_MAX}
+              value={viz?.prefix ?? ''}
+              onChange={event => setViz({ prefix: event.target.value || undefined })}
+            />
+            <Input
+              aria-label="Suffix"
+              placeholder="Suffix"
+              maxLength={AFFIX_MAX}
+              value={viz?.suffix ?? ''}
+              onChange={event => setViz({ suffix: event.target.value || undefined })}
+            />
           </div>
         </Section>
       ) : null}

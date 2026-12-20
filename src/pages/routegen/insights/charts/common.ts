@@ -1,7 +1,6 @@
 import { scaleLinear } from 'd3-scale'
 import { curveMonotoneX } from 'd3-shape'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from '@/components/charts/chart-phase'
 import type { LineProps } from '@/components/charts/line'
@@ -12,7 +11,7 @@ import {
 } from '@/components/charts/y-domain-utils'
 import type { SeriesColor } from '@/lib/event-colors'
 import { nextZoneBucket } from '@/lib/timezone'
-import { formatValue } from '../value-format'
+import { formatValue, type ValueFormat } from '../value-format'
 import {
   formatAxisDate,
   formatTooltipDate,
@@ -114,7 +113,7 @@ export const useVendoredChartPrep = (
   seriesColors: SeriesColor[],
   granularity: Granularity,
   timeZone: string,
-  valueFormat?: VisualizationOptions_YAxisFormat,
+  valueFormat?: ValueFormat,
   comparison?: ChartComparison,
 ) => {
   const chartData = useMemo(() => {

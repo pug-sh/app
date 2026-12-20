@@ -67,11 +67,12 @@ const renderTile = (
   viewMode: DashboardTileViewMode,
   yAxisFormat = VisualizationOptions_YAxisFormat.DURATION_MS,
   peak = 1_000_000,
+  options: { decimals?: number; prefix?: string; suffix?: string } = {},
 ) =>
   render(
     <Provider store={createStore()}>
       <InsightTileView
-        tile={create(DashboardTileSchema, { viewMode, visualization: { yAxisFormat } })}
+        tile={create(DashboardTileSchema, { viewMode, visualization: { yAxisFormat, ...options } })}
         spec={create(InsightQuerySpecSchema, {
           insightType: InsightType.TRENDS,
           events: [{ event: { kind: 'app_session' }, aggregation: AggregationType.SUM, aggregationProperty: 'ms' }],
@@ -122,4 +123,19 @@ it("shortens Plain only in the legend and the pie's centre", () => {
   expect(renderTile(DashboardTileViewMode.KPI, plain, 27_412).querySelector('.tabular-nums')?.textContent).toBe(
     '27,412',
   )
+})
+
+it("prints a tile's decimals and suffix on its chart, table and KPI", () => {
+  const options = { decimals: 2, suffix: ' users' }
+  const number = VisualizationOptions_YAxisFormat.NUMBER
+  const line = renderTile(DashboardTileViewMode.LINE, number, 27_412.5, options)
+  expect(line.querySelector('p.tabular-nums')?.textContent).toBe('27,412.50 users')
+  expect(line.querySelector('aside')?.textContent).toContain('27,412.50 users')
+  const labels = yLabels(line)
+  expect(labels.length).toBeGreaterThan(0)
+  expect(labels.every(label => label?.endsWith('.00 users'))).toBe(true)
+
+  expect(cells(renderTile(DashboardTileViewMode.TABLE, number, 27_412.5, options))).toContain('27,412.50 users')
+  const kpi = renderTile(DashboardTileViewMode.KPI, number, 27_412.5, options)
+  expect(kpi.querySelector('.tabular-nums')?.textContent).toBe('27,412.50 users')
 })

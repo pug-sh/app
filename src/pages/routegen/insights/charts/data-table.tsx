@@ -1,7 +1,6 @@
-import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
-import { formatValue } from '../value-format'
+import { formatValue, type ValueFormat } from '../value-format'
 import { formatTooltipDate } from './helpers'
 import type { ChartPoint } from './types'
 
@@ -18,7 +17,7 @@ export const DataTable = ({
   seriesColors: SeriesColor[]
   granularity: Granularity
   timeZone: string
-  valueFormat?: VisualizationOptions_YAxisFormat
+  valueFormat?: ValueFormat
 }) => {
   if (data.length === 0) return null
   return (

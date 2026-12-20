@@ -35,7 +35,7 @@ import {
 import { mapSpecIncompleteReason } from '../insights/map'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
-import { formatValue } from '../insights/value-format'
+import { formatValue, tileValueFormat } from '../insights/value-format'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
 import { KpiAwaitingEvent, type KpiCompare, KpiTile } from './kpi-tile'
 import { specHasNoSubject } from './query'
@@ -112,7 +112,8 @@ export const InsightTileView = ({
   const projectTimeZone = useAtomValue(activeProjectTimezoneAtom)
   const timeZone = timeZoneProp ?? projectTimeZone
 
-  const valueFormat = tile?.visualization?.yAxisFormat
+  const visualization = tile?.visualization
+  const valueFormat = useMemo(() => tileValueFormat(visualization), [visualization])
   let legendPosition: 'top' | 'bottom' | 'right' | undefined
   if (tile) {
     const resolvedLegendPosition = resolveDashboardLegendPosition(tile.visualization?.legendPosition)

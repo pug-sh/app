@@ -1,13 +1,12 @@
 import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from 'd3-shape'
 import { useEffect, useState } from 'react'
-import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { contrast } from '@/lib/color/contrast'
 import { fromHex } from '@/lib/color/oklch'
 import type { SeriesColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
-import { formatValue } from '../value-format'
+import { formatValue, type ValueFormat } from '../value-format'
 import type { ChartPoint } from './types'
 
 export type PieSlice = {
@@ -73,7 +72,7 @@ export const PieChart = ({
   aggregations: AggregationType[]
   compact?: boolean
   showLabels?: boolean
-  valueFormat?: VisualizationOptions_YAxisFormat
+  valueFormat?: ValueFormat
   className?: string
 }) => {
   const [activeName, setActiveName] = useState<string | null>(null)

@@ -1,7 +1,6 @@
 import { useAtomValue } from 'jotai'
 import { TrendingUp } from 'lucide-react'
 import { memo, useEffect, useMemo } from 'react'
-import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
   type Granularity,
@@ -36,7 +35,7 @@ import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
 import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
-import { formatValue } from './value-format'
+import { formatValue, type ValueFormat } from './value-format'
 
 // Rendered standalone here, or lowercased into a tile shell's footer by a hoisting caller:
 // one literal each so the two can't drift apart.
@@ -159,7 +158,7 @@ export const InsightsContent = memo(function InsightsContent({
   legendPosition?: 'top' | 'bottom' | 'right'
   // Pie-only display option. Labels remain available to assistive technology when hidden visually.
   showPieLabels?: boolean
-  valueFormat?: VisualizationOptions_YAxisFormat
+  valueFormat?: ValueFormat
   // The compare-vs-prior window, drawn as a dashed reference series. Only the two line-shaped views
   // take it; bars and the table read the live series alone.
   comparison?: ChartComparison

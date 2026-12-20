@@ -1,9 +1,9 @@
 import { memo } from 'react'
-import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Line } from '@/components/charts/line'
 import { LineChart as VendoredLineChart } from '@/components/charts/line-chart'
 import type { SeriesColor } from '@/lib/event-colors'
+import { type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
@@ -30,7 +30,7 @@ export const LineChart = memo(function LineChart({
   seriesNames: string[]
   seriesColors: SeriesColor[]
   granularity: Granularity
-  valueFormat?: VisualizationOptions_YAxisFormat
+  valueFormat?: ValueFormat
   timeZone: string
   comparison?: ChartComparison
   className?: string

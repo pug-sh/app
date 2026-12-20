@@ -1,6 +1,10 @@
+import { create } from '@bufbuild/protobuf'
 import { describe, expect, it, vi } from 'vitest'
-import { VisualizationOptions_YAxisFormat as Format } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { formatValue, formatValues } from './value-format'
+import {
+  VisualizationOptions_YAxisFormat as Format,
+  VisualizationOptionsSchema,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { formatValue, formatValues, tileValueFormat } from './value-format'
 
 describe('formatValue', () => {
   it.each([
@@ -20,8 +24,8 @@ describe('formatValue', () => {
     [Format.CURRENCY_INR, 27_412.5, '₹27.4K', '₹27,412.50'],
     [Format.CURRENCY_JPY, 27_412.5, '¥27.4K', '¥27,413'],
   ])('prints format %s short and full', (format, value, short, full) => {
-    expect(formatValue(value, format, 'short')).toBe(short)
-    expect(formatValue(value, format, 'full')).toBe(full)
+    expect(formatValue(value, { kind: format }, 'short')).toBe(short)
+    expect(formatValue(value, { kind: format }, 'full')).toBe(full)
   })
 
   it('reads no format as Plain', () => {
@@ -35,8 +39,8 @@ describe('formatValue', () => {
     [0.004, '0.004'],
     [0.0012345, '0.0012'],
   ])('prints Plain %s alike short and full', (value, text) => {
-    expect(formatValue(value, Format.UNSPECIFIED, 'short')).toBe(text)
-    expect(formatValue(value, Format.UNSPECIFIED, 'full')).toBe(text)
+    expect(formatValue(value, { kind: Format.UNSPECIFIED }, 'short')).toBe(text)
+    expect(formatValue(value, { kind: Format.UNSPECIFIED }, 'full')).toBe(text)
   })
 
   // Each formatter names its locale, as the dates beside them do: a German browser would read 12,5.
@@ -47,13 +51,13 @@ describe('formatValue', () => {
     })
     vi.resetModules()
     const fresh = await import('./value-format')
-    expect(fresh.formatValue(12.5, Format.UNSPECIFIED, 'short')).toBe('12.5')
-    expect(fresh.formatValue(-27_412, Format.UNSPECIFIED, 'full')).toBe('-27,412')
-    expect(fresh.formatValue(1234.5, Format.NUMBER, 'full')).toBe('1,234.5')
+    expect(fresh.formatValue(12.5, { kind: Format.UNSPECIFIED }, 'short')).toBe('12.5')
+    expect(fresh.formatValue(-27_412, { kind: Format.UNSPECIFIED }, 'full')).toBe('-27,412')
+    expect(fresh.formatValue(1234.5, { kind: Format.NUMBER }, 'full')).toBe('1,234.5')
   })
 
   it('shortens a negative in Plain as it does a positive', () => {
-    expect(formatValue(-27_412, Format.UNSPECIFIED, 'short')).toBe('-27.4K')
+    expect(formatValue(-27_412, { kind: Format.UNSPECIFIED }, 'short')).toBe('-27.4K')
   })
 
   it.each([
@@ -63,39 +67,41 @@ describe('formatValue', () => {
     [Format.PERCENT, '0%'],
     [Format.PERCENT_OF_HUNDRED, '0%'],
   ])('prints a negative zero in format %s as %s', (format, text) => {
-    expect(formatValue(-0, format, 'short')).toBe(text)
+    expect(formatValue(-0, { kind: format }, 'short')).toBe(text)
   })
 
   it.each([Format.NUMBER, Format.COMPACT])('drops the sign of a negative format %s rounds to nothing', format => {
-    expect(formatValue(-0.0001, format, 'full')).toBe('0')
+    expect(formatValue(-0.0001, { kind: format }, 'full')).toBe('0')
   })
 
   it('prints Plain ticks 0.005 apart distinctly', () => {
-    const ticks = [0, 0.005, 0.01, 0.015, 0.02].map(tick => formatValue(tick, Format.UNSPECIFIED, 'short'))
+    const ticks = [0, 0.005, 0.01, 0.015, 0.02].map(tick => formatValue(tick, { kind: Format.UNSPECIFIED }, 'short'))
     expect(ticks).toEqual(['0', '0.005', '0.01', '0.015', '0.02'])
   })
 
   // An average of amounts is rarely a whole number of cents.
   it('prints money at its own decimals, short and full alike below 1,000', () => {
-    expect(formatValue(34.578, Format.CURRENCY_USD, 'full')).toBe('$34.58')
-    expect(formatValue(34.578, Format.CURRENCY_USD, 'short')).toBe('$34.58')
-    expect(formatValue(1.005, Format.CURRENCY_USD, 'short')).toBe(formatValue(1.005, Format.CURRENCY_USD, 'full'))
-    expect(formatValue(34.578, Format.CURRENCY_JPY, 'full')).toBe('¥35')
-    expect(formatValue(-0.0001, Format.CURRENCY_USD, 'full')).toBe('$0.00')
+    expect(formatValue(34.578, { kind: Format.CURRENCY_USD }, 'full')).toBe('$34.58')
+    expect(formatValue(34.578, { kind: Format.CURRENCY_USD }, 'short')).toBe('$34.58')
+    expect(formatValue(1.005, { kind: Format.CURRENCY_USD }, 'short')).toBe(
+      formatValue(1.005, { kind: Format.CURRENCY_USD }, 'full'),
+    )
+    expect(formatValue(34.578, { kind: Format.CURRENCY_JPY }, 'full')).toBe('¥35')
+    expect(formatValue(-0.0001, { kind: Format.CURRENCY_USD }, 'full')).toBe('$0.00')
   })
 
   // An axis from 0 to 1,200 reads $0, $200 ... $1K, $1.2K, not $200.00 beside $1.2K.
   it('drops the cents of a whole amount where room is short, and carries one that rounds to 1,000', () => {
-    expect(formatValue(200, Format.CURRENCY_USD, 'short')).toBe('$200')
-    expect(formatValue(200, Format.CURRENCY_USD, 'full')).toBe('$200.00')
-    expect(formatValue(999.996, Format.CURRENCY_USD, 'short')).toBe('$1K')
-    expect(formatValue(999.6, Format.CURRENCY_JPY, 'short')).toBe('¥1K')
-    expect(formatValue(999.4, Format.CURRENCY_JPY, 'short')).toBe('¥999')
+    expect(formatValue(200, { kind: Format.CURRENCY_USD }, 'short')).toBe('$200')
+    expect(formatValue(200, { kind: Format.CURRENCY_USD }, 'full')).toBe('$200.00')
+    expect(formatValue(999.996, { kind: Format.CURRENCY_USD }, 'short')).toBe('$1K')
+    expect(formatValue(999.6, { kind: Format.CURRENCY_JPY }, 'short')).toBe('¥1K')
+    expect(formatValue(999.4, { kind: Format.CURRENCY_JPY }, 'short')).toBe('¥999')
   })
 
   it('keeps the sign of a negative it can print', () => {
-    expect(formatValue(-0.004, Format.UNSPECIFIED, 'full')).toBe('-0.004')
-    expect(formatValue(-0.5, Format.PERCENT, 'full')).toBe('-50%')
+    expect(formatValue(-0.004, { kind: Format.UNSPECIFIED }, 'full')).toBe('-0.004')
+    expect(formatValue(-0.5, { kind: Format.PERCENT }, 'full')).toBe('-50%')
   })
 
   // A conversion rate peaking at 0.23% gets ticks 0.05% apart.
@@ -103,19 +109,19 @@ describe('formatValue', () => {
     [Format.PERCENT, [0, 0.0005, 0.001, 0.0015, 0.002], ['0%', '0.05%', '0.1%', '0.15%', '0.2%']],
     [Format.PERCENT_OF_HUNDRED, [0, 0.05, 0.1, 0.15, 0.2], ['0%', '0.05%', '0.1%', '0.15%', '0.2%']],
   ])('prints small percent ticks apart in format %s', (format, ticks, labels) => {
-    expect(ticks.map(tick => formatValue(tick, format, 'short'))).toEqual(labels)
+    expect(ticks.map(tick => formatValue(tick, { kind: format }, 'short'))).toEqual(labels)
   })
 
   it.each([
     [Format.PERCENT, 0.29, 123.45],
     [Format.PERCENT_OF_HUNDRED, 29, 12_345],
   ])('prints whole percents without decimals and large ones grouped in format %s', (format, whole, large) => {
-    expect(formatValue(whole, format, 'full')).toBe('29%')
-    expect(formatValue(large, format, 'full')).toBe('12,345%')
+    expect(formatValue(whole, { kind: format }, 'full')).toBe('29%')
+    expect(formatValue(large, { kind: format }, 'full')).toBe('12,345%')
   })
 
   it.each([NaN, Infinity])('prints %s as a dash', value => {
-    expect(formatValue(value, Format.NUMBER, 'full')).toBe('–')
+    expect(formatValue(value, { kind: Format.NUMBER }, 'full')).toBe('–')
   })
 })
 
@@ -131,7 +137,7 @@ describe('a duration', () => {
     [90_000_000, '1d 1h'],
     [-1500, '-1s 500ms'],
   ])('of %sms reads %s', (ms, text) => {
-    expect(formatValue(ms, Format.DURATION_MS, 'short')).toBe(text)
+    expect(formatValue(ms, { kind: Format.DURATION_MS }, 'short')).toBe(text)
   })
 
   // Rounding to the second unit can fill the first: 59.9996s is a minute, not 59s 1000ms.
@@ -141,7 +147,7 @@ describe('a duration', () => {
     [3_599_999, '1h'],
     [86_399_999, '1d'],
   ])('of %sms carries into %s', (ms, text) => {
-    expect(formatValue(ms, Format.DURATION_MS, 'full')).toBe(text)
+    expect(formatValue(ms, { kind: Format.DURATION_MS }, 'full')).toBe(text)
   })
 
   it.each([
@@ -150,11 +156,11 @@ describe('a duration', () => {
     [Format.DURATION_MINUTES, 90],
     [Format.DURATION_HOURS, 1.5],
   ])('in format %s reads %s as the same hour and a half', (format, value) => {
-    expect(formatValue(value, format, 'full')).toBe('1h 30m')
+    expect(formatValue(value, { kind: format }, 'full')).toBe('1h 30m')
   })
 
   it('groups its days', () => {
-    expect(formatValue(862_569_354_522, Format.DURATION_MS, 'full')).toBe('9,983d 11h')
+    expect(formatValue(862_569_354_522, { kind: Format.DURATION_MS }, 'full')).toBe('9,983d 11h')
   })
 })
 
@@ -168,34 +174,84 @@ describe('a size', () => {
     [3e12, '3 TB'],
     [-1500, '-1.5 KB'],
   ])('of %s bytes reads %s', (bytes, text) => {
-    expect(formatValue(bytes, Format.SIZE_BYTES, 'full')).toBe(text)
+    expect(formatValue(bytes, { kind: Format.SIZE_BYTES }, 'full')).toBe(text)
   })
 
   it.each([
     [999.6, '1 KB'],
     [999_960, '1 MB'],
   ])('of %s bytes carries into %s', (bytes, text) => {
-    expect(formatValue(bytes, Format.SIZE_BYTES, 'short')).toBe(text)
+    expect(formatValue(bytes, { kind: Format.SIZE_BYTES }, 'short')).toBe(text)
   })
 })
 
 describe('formatValues', () => {
   it('prints Plain values side by side at one precision', () => {
-    expect(formatValues([36.5, 31.98, 26.23], Format.UNSPECIFIED, 'short')).toEqual(['36.50', '31.98', '26.23'])
-    expect(formatValues([1312.4, 912], Format.UNSPECIFIED, 'full')).toEqual(['1,312.40', '912.00'])
+    expect(formatValues([36.5, 31.98, 26.23], { kind: Format.UNSPECIFIED }, 'short')).toEqual([
+      '36.50',
+      '31.98',
+      '26.23',
+    ])
+    expect(formatValues([1312.4, 912], { kind: Format.UNSPECIFIED }, 'full')).toEqual(['1,312.40', '912.00'])
   })
 
   it('leaves whole numbers, tiny values and shortened ones as Plain prints them', () => {
-    expect(formatValues([448, 208], Format.UNSPECIFIED, 'short')).toEqual(['448', '208'])
-    expect(formatValues([0.004, 12.5], Format.UNSPECIFIED, 'short')).toEqual(['0.004', '12.50'])
-    expect(formatValues([8812.4, 12.5], Format.UNSPECIFIED, 'short')).toEqual(['8.8K', '12.50'])
+    expect(formatValues([448, 208], { kind: Format.UNSPECIFIED }, 'short')).toEqual(['448', '208'])
+    expect(formatValues([0.004, 12.5], { kind: Format.UNSPECIFIED }, 'short')).toEqual(['0.004', '12.50'])
+    expect(formatValues([8812.4, 12.5], { kind: Format.UNSPECIFIED }, 'short')).toEqual(['8.8K', '12.50'])
   })
 
   it('aligns at the most decimals Plain gives any of them', () => {
-    expect(formatValues([0.014, 0.01], Format.UNSPECIFIED, 'short')).toEqual(['0.014', '0.010'])
+    expect(formatValues([0.014, 0.01], { kind: Format.UNSPECIFIED }, 'short')).toEqual(['0.014', '0.010'])
   })
 
   it('leaves a format of its own alone', () => {
-    expect(formatValues([0.5, 0.256], Format.PERCENT, 'short')).toEqual(['50%', '25.6%'])
+    expect(formatValues([0.5, 0.256], { kind: Format.PERCENT }, 'short')).toEqual(['50%', '25.6%'])
+  })
+})
+
+describe('decimals and affixes', () => {
+  it.each([
+    [Format.NUMBER, 0, 27_412.5, '27,413', '27,413'],
+    [Format.NUMBER, 2, 27_412.5, '27,412.50', '27,412.50'],
+    [Format.NUMBER, 3, 2.5, '2.500', '2.500'],
+    [Format.COMPACT, 2, 27_412.5, '27.41K', '27.41K'],
+    [Format.PERCENT, 0, 0.256, '26%', '26%'],
+    [Format.PERCENT_OF_HUNDRED, 2, 25.6, '25.60%', '25.60%'],
+    [Format.CURRENCY_USD, 0, 27_412.5, '$27K', '$27,413'],
+    [Format.CURRENCY_JPY, 2, 12.5, '¥12.50', '¥12.50'],
+  ])('prints format %s at %i decimals', (kind, decimals, value, short, full) => {
+    expect(formatValue(value, { kind, decimals }, 'short')).toBe(short)
+    expect(formatValue(value, { kind, decimals }, 'full')).toBe(full)
+  })
+
+  it('shortens money from what rounds to 1,000, as Auto does', () => {
+    expect(formatValue(999.996, { kind: Format.CURRENCY_USD, decimals: 2 }, 'short')).toBe('$1.00K')
+    expect(formatValue(999.4, { kind: Format.CURRENCY_JPY, decimals: 0 }, 'short')).toBe('¥999')
+  })
+
+  it('drops the sign of a negative the decimals round to nothing, before the prefix', () => {
+    expect(formatValue(-0.001, { kind: Format.NUMBER, decimals: 0, prefix: '$' }, 'full')).toBe('$0')
+    expect(formatValue(-0.004, { kind: Format.PERCENT, decimals: 0, prefix: '~' }, 'full')).toBe('~0%')
+    expect(formatValue(-5, { kind: Format.CURRENCY_USD, decimals: 0, prefix: '~' }, 'full')).toBe('~-$5')
+  })
+
+  it('leaves Plain, durations and sizes at their own digits', () => {
+    expect(formatValue(1.5, { kind: Format.DURATION_SECONDS, decimals: 3 }, 'full')).toBe('1s 500ms')
+    expect(formatValue(27_412, { kind: Format.UNSPECIFIED, decimals: 3 }, 'full')).toBe('27,412')
+  })
+
+  it('wraps every value, aligned ones too, but not a missing one', () => {
+    const format = { kind: Format.UNSPECIFIED, prefix: '~', suffix: ' users' }
+    expect(formatValue(27_412, format, 'short')).toBe('~27.4K users')
+    expect(formatValues([36.5, 31.98], format, 'full')).toEqual(['~36.50 users', '~31.98 users'])
+    expect(formatValue(Number.NaN, format, 'full')).toBe('–')
+  })
+
+  it('reads unset decimals off a tile as Auto, and a set 0 as 0', () => {
+    const auto = create(VisualizationOptionsSchema, { yAxisFormat: Format.NUMBER })
+    expect(tileValueFormat(auto)?.decimals).toBeUndefined()
+    const zero = create(VisualizationOptionsSchema, { yAxisFormat: Format.NUMBER, decimals: 0 })
+    expect(formatValue(2.5, tileValueFormat(zero), 'full')).toBe('3')
   })
 })
