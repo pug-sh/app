@@ -5,6 +5,7 @@ import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashb
 import { AggregationType, TopKQuery_Dimension, type TopKRow } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DEFAULT_CHART_ENTER_TRANSITION } from '@/components/charts/animation'
 import { transitionWithDelay } from '@/components/charts/motion-utils'
+import { getIndexedColor } from '@/lib/event-colors'
 import { useProjectPrefix } from '@/lib/project-path'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
@@ -109,7 +110,7 @@ const CoverageSummary = ({
   return <p className="shrink-0 text-xs text-muted-foreground tabular-nums">{parts.join(' · ')}</p>
 }
 
-// Ranked list for top-k results: a thin bar under each label, as overview/traffic-ranked-list.tsx draws, with the
+// Ranked list for top-k results in the "row is the bar" style, each row filled in its own palette colour, with the
 // vendored charts' enter transition and hover dimming. Rows arrive metric-descending with the
 // synthetic $others bucket (identified by isOthers, not by label) last.
 export const TopKList = ({
@@ -153,41 +154,44 @@ export const TopKList = ({
           onMouseLeave={() => setHovered(null)}
         >
           {rows.map((row, i) => {
+            const fill = row.isOthers ? 'var(--muted-foreground)' : getIndexedColor(i).dot
             const barWidth = maxValue > 0 ? Math.min(Math.max((row.value / maxValue) * 100, 0.5), 100) : 0
+            let barOpacity = row.isOthers ? 0.12 : 0.2
+            if (hovered === i) barOpacity += 0.12
             return (
               <div
                 key={row.isOthers ? '$__others' : `${i}-${row.dimensionValue}`}
                 className={cn(
-                  'mb-0.5 flex items-center gap-2 rounded-md px-2 transition-opacity duration-200 last:mb-0',
-                  compact ? 'py-1' : 'py-1.5',
+                  'relative mb-0.5 flex items-center gap-2 overflow-hidden rounded-md px-2 transition-opacity duration-200 last:mb-0',
+                  compact ? 'py-1.5' : 'py-2',
                   hovered !== null && hovered !== i && 'opacity-45',
                 )}
                 onMouseEnter={() => setHovered(i)}
               >
-                <span className="w-5 shrink-0 self-start text-right text-xs font-mono tabular-nums leading-4 text-faint">
+                <motion.span
+                  key={revealKey}
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-0 origin-left rounded-md transition-opacity duration-200"
+                  style={{ width: `${barWidth}%`, background: fill, opacity: barOpacity }}
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={transitionWithDelay(DEFAULT_CHART_ENTER_TRANSITION, Math.min(i, 12) * 0.04)}
+                />
+                <span className="relative w-5 shrink-0 text-right text-xs font-mono tabular-nums text-faint">
                   {row.isOthers ? '·' : i + 1}
                 </span>
-                <div className="min-w-0 flex-1 text-xs leading-4">
+                <div className="relative min-w-0 flex-1 text-xs">
                   <RowLabel row={row} dimension={dimension} property={labelProperty} />
-                  <motion.span
-                    key={revealKey}
-                    aria-hidden
-                    className="mt-1 block h-[3px] origin-left rounded-full"
-                    style={{ width: `${barWidth}%`, background: row.isOthers ? 'var(--faint)' : 'var(--chart-1)' }}
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: 1 }}
-                    transition={transitionWithDelay(DEFAULT_CHART_ENTER_TRANSITION, Math.min(i, 12) * 0.04)}
-                  />
                 </div>
                 <span
-                  className="shrink-0 self-start text-right text-xs font-medium tabular-nums leading-4"
+                  className="relative shrink-0 text-right text-xs font-medium tabular-nums"
                   style={{ minWidth: valueWidth }}
                   title={`${exactValue(row.value)}${row.isOthers ? `. ${OTHERS_HINT}` : ''}`}
                 >
                   {values[i]}
                 </span>
                 {showShare && (
-                  <span className="w-11 shrink-0 self-start text-right text-xs tabular-nums leading-4 text-muted-foreground">
+                  <span className="relative w-11 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                     {((row.value / total) * 100).toFixed(1)}%
                   </span>
                 )}

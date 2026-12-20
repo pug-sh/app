@@ -99,9 +99,7 @@ describe('TopKList', () => {
   // The catch-all outweighed every product, so each product's bar was a sliver.
   it('sizes the bars against the top ranked value, not the catch-all', () => {
     const { container } = renderRevenue()
-    const widths = [...container.querySelectorAll<HTMLElement>('[aria-hidden].rounded-full')].map(
-      bar => bar.style.width,
-    )
+    const widths = [...container.querySelectorAll<HTMLElement>('[aria-hidden].absolute')].map(bar => bar.style.width)
     expect(widths[0]).toBe('100%')
     expect(widths[3]).toBe('100%')
   })
