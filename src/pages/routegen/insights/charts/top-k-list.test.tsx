@@ -14,6 +14,7 @@ import {
   TopKResultSchema,
   TopKRowSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { ValueFormat } from '../value-format'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -81,7 +82,7 @@ describe('TopKList', () => {
     create(TopKRowSchema, { dimensionValue: 'mat', value: 912 }),
     create(TopKRowSchema, { value: 20_512.33, isOthers: true }),
   ]
-  const renderRevenue = (valueFormat?: VisualizationOptions_YAxisFormat) =>
+  const renderRevenue = (valueFormat?: ValueFormat) =>
     render(
       <TopKList
         rows={revenue}
@@ -110,7 +111,7 @@ describe('TopKList', () => {
   })
 
   it('prints a value column in the tile format', () => {
-    renderRevenue(VisualizationOptions_YAxisFormat.CURRENCY_USD)
+    renderRevenue({ kind: VisualizationOptions_YAxisFormat.CURRENCY_USD })
     expect(values()).toEqual(['$1,312.40', '$920.15', '$912.00', '$20,512.33'])
   })
 

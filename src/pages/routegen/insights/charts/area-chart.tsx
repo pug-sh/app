@@ -1,12 +1,12 @@
 import { useAtomValue } from 'jotai'
 import { memo } from 'react'
-import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Area } from '@/components/charts/area'
 import { AreaChart as VendoredAreaChart } from '@/components/charts/area-chart'
 import { Line } from '@/components/charts/line'
 import { resolvedThemeAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
+import { type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
@@ -36,7 +36,7 @@ export const AreaChart = memo(function AreaChart({
   seriesNames: string[]
   seriesColors: SeriesColor[]
   granularity: Granularity
-  valueFormat?: VisualizationOptions_YAxisFormat
+  valueFormat?: ValueFormat
   timeZone: string
   comparison?: ChartComparison
   className?: string

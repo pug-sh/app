@@ -1,8 +1,7 @@
-import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { CountryActivity } from '@/components/activity-map-view'
 import { CountryFlag } from '@/components/country-flag'
 import { formatCountryName } from '@/lib/location'
-import { formatValue, formatValues } from './value-format'
+import { formatValue, formatValues, type ValueFormat } from './value-format'
 
 const TOP = 5
 
@@ -18,7 +17,7 @@ export const MapKey = ({
   valueFormat,
 }: {
   countries: readonly CountryActivity[]
-  valueFormat?: VisualizationOptions_YAxisFormat
+  valueFormat?: ValueFormat
 }) => {
   if (countries.length === 0) return null
   const counts = countries.map(country => country.count)

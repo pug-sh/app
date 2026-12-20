@@ -4,7 +4,7 @@ import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/
 import type { SeriesColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
-import { formatValue, formatValues } from '../value-format'
+import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import type { ChartPoint } from './types'
 
 type DetailStat = { label: string; value: string }
@@ -27,7 +27,7 @@ export const SummaryStats = ({
   compact = false,
   showSeriesNames = false,
   lightNumbers = false,
-  valueFormat = VisualizationOptions_YAxisFormat.UNSPECIFIED,
+  valueFormat,
   granularity,
 }: {
   series: string[]
@@ -37,14 +37,15 @@ export const SummaryStats = ({
   compact?: boolean
   showSeriesNames?: boolean
   lightNumbers?: boolean
-  valueFormat?: VisualizationOptions_YAxisFormat
+  valueFormat?: ValueFormat
   granularity?: Granularity
 }) => {
   const inlineWeight = lightNumbers ? 'font-normal' : 'font-medium'
   const format = (value: number) => formatValue(value, valueFormat, 'short')
   // An average of counts would read 12.33 in Plain. The other formats set their own precision, and rounding would
   // zero a percent stored as a fraction.
-  const roundAverage = valueFormat === VisualizationOptions_YAxisFormat.UNSPECIFIED
+  const roundAverage =
+    (valueFormat?.kind ?? VisualizationOptions_YAxisFormat.UNSPECIFIED) === VisualizationOptions_YAxisFormat.UNSPECIFIED
   const columns = series.map((_, si) => data.map(d => d.values[si] ?? 0))
   const collapses = series.map((_, si) => SERIES_COLLAPSE[aggregations[si] ?? AggregationType.TOTAL])
   // People print whole, so only the other headlines share a precision.

@@ -1,9 +1,9 @@
 import { memo } from 'react'
-import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ComposedChart } from '@/components/charts/composed-chart'
 import { SeriesBar } from '@/components/charts/series-bar'
 import type { SeriesColor } from '@/lib/event-colors'
+import { type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
@@ -35,7 +35,7 @@ export const BarChart = memo(function BarChart({
   granularity: Granularity
   timeZone: string
   stacked?: boolean
-  valueFormat?: VisualizationOptions_YAxisFormat
+  valueFormat?: ValueFormat
   className?: string
 }) {
   const { chartData, tooltipRows, formatTick, dateLabelFormatters } = useVendoredChartPrep(

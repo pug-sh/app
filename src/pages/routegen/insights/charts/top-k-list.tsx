@@ -1,7 +1,6 @@
 import { MotionConfig, motion } from 'motion/react'
 import { type ReactNode, useState } from 'react'
 import { Link } from 'wouter'
-import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, TopKQuery_Dimension, type TopKRow } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DEFAULT_CHART_ENTER_TRANSITION } from '@/components/charts/animation'
 import { transitionWithDelay } from '@/components/charts/motion-utils'
@@ -12,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { resolveIdentity } from '../../profiles/_identity'
 import { OTHERS_LABEL } from '../helpers'
 import { topKShareInfo } from '../top-k'
-import { formatValues } from '../value-format'
+import { formatValues, type ValueFormat } from '../value-format'
 
 const OTHERS_HINT = 'Everything outside the top results, aggregated into a single bucket.'
 const EMPTY_HINT = 'Events carrying no value for this property. Ranked as a real bucket, not an error.'
@@ -128,7 +127,7 @@ export const TopKList = ({
   metric: AggregationType
   omitOthers?: boolean
   compact?: boolean
-  valueFormat?: VisualizationOptions_YAxisFormat
+  valueFormat?: ValueFormat
 }) => {
   const [hovered, setHovered] = useState<number | null>(null)
   // The bars compare the ranked values; the catch-all is often larger than all of them and runs full width.

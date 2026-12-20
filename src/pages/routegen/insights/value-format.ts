@@ -1,4 +1,9 @@
-import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { isFieldSet } from '@bufbuild/protobuf'
+import {
+  type VisualizationOptions,
+  VisualizationOptions_YAxisFormat,
+  VisualizationOptionsSchema,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { compactNumber, shortenBy } from '@/lib/format'
 
 // Plain and money print the two differently: 27.4K where room is short (the axis, the legend, the pie's centre, the
@@ -97,17 +102,88 @@ const PRINT: Record<VisualizationOptions_YAxisFormat, (value: number, room: Room
   [VisualizationOptions_YAxisFormat.CURRENCY_JPY]: money('JPY'),
 }
 
-export const formatValue = (value: number, format: VisualizationOptions_YAxisFormat | undefined, room: Room) => {
+// A tile's format: its unit, with fixed decimals where it takes them and text around every value.
+export type ValueFormat = {
+  kind: VisualizationOptions_YAxisFormat
+  decimals?: number
+  prefix?: string
+  suffix?: string
+}
+
+// An unset decimals reads 0 off the message, so presence decides Auto.
+export const tileDecimals = (viz: VisualizationOptions | undefined) =>
+  viz && isFieldSet(viz, VisualizationOptionsSchema.field.decimals) ? viz.decimals : undefined
+
+export const tileValueFormat = (viz: VisualizationOptions | undefined): ValueFormat | undefined =>
+  viz && { kind: viz.yAxisFormat, decimals: tileDecimals(viz), prefix: viz.prefix, suffix: viz.suffix }
+
+const CURRENCIES: Partial<Record<VisualizationOptions_YAxisFormat, string>> = {
+  [VisualizationOptions_YAxisFormat.CURRENCY_USD]: 'USD',
+  [VisualizationOptions_YAxisFormat.CURRENCY_EUR]: 'EUR',
+  [VisualizationOptions_YAxisFormat.CURRENCY_GBP]: 'GBP',
+  [VisualizationOptions_YAxisFormat.CURRENCY_INR]: 'INR',
+  [VisualizationOptions_YAxisFormat.CURRENCY_JPY]: 'JPY',
+}
+
+// The kinds whose digits a fixed decimals setting replaces; Plain, durations and sizes keep their own.
+export const takesDecimals = (kind: VisualizationOptions_YAxisFormat) =>
+  kind === VisualizationOptions_YAxisFormat.NUMBER ||
+  kind === VisualizationOptions_YAxisFormat.COMPACT ||
+  kind === VisualizationOptions_YAxisFormat.PERCENT ||
+  kind === VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED ||
+  kind in CURRENCIES
+
+const fixedPrinters = new Map<string, (value: number, room: Room) => string>()
+
+const fixedPrinter = (kind: VisualizationOptions_YAxisFormat, decimals: number) => {
+  const key = `${kind}:${decimals}`
+  const cached = fixedPrinters.get(key)
+  if (cached) return cached
+  const digits = { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
+  const currency = CURRENCIES[kind]
+  let print: (value: number, room: Room) => string
+  if (currency) {
+    const full = new Intl.NumberFormat('en-US', { style: 'currency', currency, ...digits })
+    const short = new Intl.NumberFormat('en-US', { style: 'currency', currency, notation: 'compact', ...digits })
+    print = (value, room) => {
+      if (room === 'full') return full.format(value)
+      const rounded = Number(value.toFixed(decimals))
+      return Math.abs(rounded) >= 1000 ? short.format(rounded) : full.format(value)
+    }
+  } else if (kind === VisualizationOptions_YAxisFormat.COMPACT) {
+    const f = new Intl.NumberFormat('en-US', { notation: 'compact', ...digits })
+    print = value => f.format(value)
+  } else if (kind === VisualizationOptions_YAxisFormat.NUMBER) {
+    const f = new Intl.NumberFormat('en-US', digits)
+    print = value => f.format(value)
+  } else {
+    const f = new Intl.NumberFormat('en-US', { style: 'percent', ...digits })
+    const scale = kind === VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED ? 100 : 1
+    print = value => f.format(value / scale)
+  }
+  fixedPrinters.set(key, print)
+  return print
+}
+
+const affix = (format: ValueFormat | undefined, text: string) => `${format?.prefix ?? ''}${text}${format?.suffix ?? ''}`
+
+export const formatValue = (value: number, format: ValueFormat | undefined, room: Room) => {
   if (!Number.isFinite(value)) return '–'
-  const text = (format === undefined ? printPlain : (PRINT[format] ?? printPlain))(value, room)
+  const kind = format?.kind ?? VisualizationOptions_YAxisFormat.UNSPECIFIED
+  const decimals = format?.decimals
+  const print =
+    decimals !== undefined && takesDecimals(kind) ? fixedPrinter(kind, decimals) : (PRINT[kind] ?? printPlain)
+  let text = print(value, room)
   // A negative the format rounds to nothing would read -0.
-  return /^-[^1-9]*$/.test(text) ? text.slice(1) : text
+  if (/^-[^1-9]*$/.test(text)) text = text.slice(1)
+  return affix(format, text)
 }
 
 // Values printed side by side share one precision in Plain, at least two decimals, so 36.5 doesn't sit beside 31.98.
 // Plain keeps its own digits nearer zero than 0.01, and where room is short, from 1,000.
-export const formatValues = (values: number[], format: VisualizationOptions_YAxisFormat | undefined, room: Room) => {
-  const isPlain = format === undefined || format === VisualizationOptions_YAxisFormat.UNSPECIFIED
+export const formatValues = (values: number[], format: ValueFormat | undefined, room: Room) => {
+  const isPlain =
+    (format?.kind ?? VisualizationOptions_YAxisFormat.UNSPECIFIED) === VisualizationOptions_YAxisFormat.UNSPECIFIED
   if (!isPlain || values.every(Number.isInteger)) return values.map(value => formatValue(value, format, room))
   const aligned = (value: number) => {
     const abs = Math.abs(value)
@@ -115,5 +191,5 @@ export const formatValues = (values: number[], format: VisualizationOptions_YAxi
   }
   const digits = Math.max(2, ...values.filter(aligned).map(value => plain.format(value).split('.')[1]?.length ?? 0))
   const shared = new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
-  return values.map(value => (aligned(value) ? shared.format(value) : formatValue(value, format, room)))
+  return values.map(value => (aligned(value) ? affix(format, shared.format(value)) : formatValue(value, format, room)))
 }

@@ -83,13 +83,28 @@ const Y_LABEL_GLYPH_PX: Record<string, number> = {
   '.': 3.5,
   ',': 3.5,
   '%': 12,
+  '@': 12,
+  A: 8.5,
+  C: 9,
+  D: 9,
   G: 9,
+  H: 9,
   K: 8.5,
   M: 11,
+  N: 9.5,
+  O: 9.5,
+  Q: 9.5,
+  U: 9,
+  V: 8.5,
+  W: 12.5,
+  X: 8.5,
+  Y: 8.5,
   m: 11,
+  w: 10,
 }
+// A glyph outside ASCII (an emoji, a CJK unit) can run to a full em.
 export const yAxisLabelWidth = (label: string) =>
-  [...label].reduce((width, glyph) => width + (Y_LABEL_GLYPH_PX[glyph] ?? 8), 0)
+  [...label].reduce((width, glyph) => width + (Y_LABEL_GLYPH_PX[glyph] ?? (glyph > '~' ? 16 : 8)), 0)
 
 // The vendored axis scores tick layouts on how even they look, never on whether the labels fit, and
 // may take one more tick than asked, so neighbours could land closer than a label is wide. This picks

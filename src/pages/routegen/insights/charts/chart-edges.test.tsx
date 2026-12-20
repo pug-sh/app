@@ -6,6 +6,7 @@ import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ChartContextValue, ChartProvider } from '@/components/charts/chart-context'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import type { SeriesColor } from '@/lib/event-colors'
+import type { ValueFormat } from '../value-format'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
 import { CHART_MARGIN, Y_LABEL_GAP } from './common'
@@ -48,11 +49,7 @@ const CHARTS = [
   ['bar', BarChart],
 ] as const
 
-const renderChart = (
-  Chart: (typeof CHARTS)[number][1],
-  data = HOURLY,
-  valueFormat?: VisualizationOptions_YAxisFormat,
-) =>
+const renderChart = (Chart: (typeof CHARTS)[number][1], data = HOURLY, valueFormat?: ValueFormat) =>
   render(
     <Chart
       data={data}
@@ -96,6 +93,10 @@ const plotLeft = (container: HTMLElement) =>
 // The right margin used to be 40px only so the last label, centred on the last bucket, had room to hang
 // past the plot. It only clears the hover halo now, so the labels have to be kept inside the chart instead.
 describe('chart edges', () => {
+  it('counts a glyph outside ASCII in a suffix as a full em', () => {
+    expect(yAxisLabelWidth('5 用户')).toBe(8 + 3.5 + 16 + 16)
+  })
+
   // Not bars: upstream insets their ends by half a bucket.
   for (const [name, Chart] of CHARTS.slice(0, 2)) {
     it(`${name}: keeps the end date labels inside the chart`, () => {
@@ -122,7 +123,9 @@ describe('chart edges', () => {
     // "100,000" overflowed it. Read off the labels the axis drew, so a change to upstream's domain shows here.
     it(`${name}: sizes the y label column to the widest label it draws`, () => {
       const short = fitsYLabels(renderChart(Chart).container)
-      const long = fitsYLabels(renderChart(Chart, THOUSANDS, VisualizationOptions_YAxisFormat.NUMBER).container)
+      const long = fitsYLabels(
+        renderChart(Chart, THOUSANDS, { kind: VisualizationOptions_YAxisFormat.NUMBER }).container,
+      )
       expect(short).toBeLessThan(long)
     })
 
@@ -158,13 +161,13 @@ describe('chart edges', () => {
     it(`${name}: fits the labels upstream's domain and tick count decide`, () => {
       for (const peak of [8.5, 0.27, 0.35]) {
         const data = HOURLY.map((p, i) => ({ ...p, values: [i === 2 ? peak : 0] }))
-        fitsYLabels(renderChart(Chart, data, VisualizationOptions_YAxisFormat.PERCENT).container)
+        fitsYLabels(renderChart(Chart, data, { kind: VisualizationOptions_YAxisFormat.PERCENT }).container)
       }
     })
 
     it(`${name}: fits duration labels`, () => {
       const data = HOURLY.map((p, i) => ({ ...p, values: [i * 1_234_567] }))
-      const { container } = renderChart(Chart, data, VisualizationOptions_YAxisFormat.DURATION_MS)
+      const { container } = renderChart(Chart, data, { kind: VisualizationOptions_YAxisFormat.DURATION_MS })
       fitsYLabels(container)
       expect(yLabelColumn(container).labels).toContain('1h 23m')
     })
@@ -191,7 +194,7 @@ describe('chart edges', () => {
           seriesColors={COLORS}
           granularity={Granularity.HOUR}
           timeZone="UTC"
-          valueFormat={VisualizationOptions_YAxisFormat.NUMBER}
+          valueFormat={{ kind: VisualizationOptions_YAxisFormat.NUMBER }}
         />
       </StaticChartPreviewProvider>
     )
