@@ -92,25 +92,20 @@ export const TileConfigPanel = ({
           <X className="size-4" />
         </Button>
       </div>
-      <div
-        className={[
-          'grid gap-x-8 gap-y-6 p-4',
-          hasFormat
-            ? 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]'
-            : 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]',
-        ].join(' ')}
-      >
+      <div className="grid gap-x-8 gap-y-6 p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Column label={tile.content.case === 'markdown' ? 'Text' : 'Data'}>
           <DataTab tile={tile} onPatch={onPatchSpec} />
         </Column>
-        <Column label="Display">
-          <DisplayTab tile={tile} onPatch={onPatch} />
-        </Column>
-        {hasFormat ? (
-          <Column label="Format">
-            <FormatTab tile={tile} onPatch={onPatch} />
+        <div className="min-w-0 space-y-6">
+          <Column label="Display">
+            <DisplayTab tile={tile} onPatch={onPatch} />
           </Column>
-        ) : null}
+          {hasFormat ? (
+            <Column label="Format">
+              <FormatTab tile={tile} onPatch={onPatch} />
+            </Column>
+          ) : null}
+        </div>
       </div>
     </section>
   )

@@ -9,14 +9,12 @@ import {
 import { useAtom, useAtomValue } from 'jotai'
 import { SearchIcon } from 'lucide-react'
 import { createContext, type KeyboardEvent, type ReactNode, use, useEffect, useRef, useState } from 'react'
-import type { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { FaviconImg } from '@/components/domain-favicon'
 import { TwemojiImg } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { emojiPrefsAtom, withRecent } from '@/data/emoji-prefs.atoms'
-import { suggestedEmoji } from '@/lib/note-categories'
 import { twemojiStem } from '@/lib/twemoji'
 import { cn } from '@/lib/utils'
 import { resolvePugEmojiData, searchEmoji, toWords } from './emoji-data'
@@ -24,7 +22,7 @@ import { resolvePugEmojiData, searchEmoji, toWords } from './emoji-data'
 export interface EmojiPickerProps {
   // The note's emoji now, or '' while it draws its icon.
   value: string
-  category: Category
+  suggested?: readonly string[]
   // The icon of the site the note links to, which it draws without an emoji of its own. Picked, it is ''.
   icon?: string
   onSelect: (emoji: string) => void
@@ -86,7 +84,7 @@ const keepFromDrawer = (e: KeyboardEvent) => {
 }
 
 // Every emoji Twemoji draws. Loaded by EmojiButton once it is opened.
-export default function EmojiPicker({ value, category, icon, onSelect }: EmojiPickerProps) {
+export default function EmojiPicker({ value, suggested = [], icon, onSelect }: EmojiPickerProps) {
   const [{ skinTone, recent }, setPrefs] = useAtom(emojiPrefsAtom(useAtomValue(customerIdAtom) ?? ''))
   const [query, setQuery] = useState('')
   const search = useRef<HTMLInputElement>(null)
@@ -133,7 +131,7 @@ export default function EmojiPicker({ value, category, icon, onSelect }: EmojiPi
         {toWords(query) === '' && (
           <>
             <Shortlist label="Recent" emoji={recent} onPick={pick} />
-            <Shortlist label="Suggested" emoji={suggestedEmoji(category)} onPick={pick}>
+            <Shortlist label="Suggested" emoji={suggested} onPick={pick}>
               {icon ? (
                 <button
                   type="button"
