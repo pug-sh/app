@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
+import { getIndexedColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { RankedRow } from './traffic-breakdown'
 
-// Ranked list for the traffic breakdown panels: a thin bar under each label sized to its share of the top value, with
-// the value and share pinned right. Takes resolved RankedRows, so top-K and session breakdowns render identically.
+// Ranked list for the traffic breakdown panels, in the "row is the bar" style: each row carries a
+// left-anchored fill sized to its share of the top value, the label reading over it and the value +
+// share pinned right. Takes resolved RankedRows, so top-K and session breakdowns render identically.
 export const TrafficRankedList = <Row extends RankedRow>({
   rows,
   showShare = false,
@@ -28,7 +30,7 @@ export const TrafficRankedList = <Row extends RankedRow>({
   formatLabel?: (row: Row) => string
   dimensionLabel?: string
   metricControl?: ReactNode
-  // One colour for every bar unless the rows carry their own, as event kinds do.
+  // A palette colour per row unless the rows carry their own, as event kinds do.
   barColor?: (row: Row) => string
 }) => {
   if (rows.length === 0) {
@@ -51,45 +53,44 @@ export const TrafficRankedList = <Row extends RankedRow>({
           {showShare && <span className="w-11 shrink-0 text-right">%</span>}
         </div>
       )}
-      {rows.map(row => {
+      {rows.map((row, index) => {
         const active = isActive?.(row) ?? false
         const label = formatLabel ? formatLabel(row) : row.label
         const canClick = !!onRowClick && !row.muted
-        let fill = barColor?.(row) ?? 'var(--chart-1)'
-        if (row.muted) fill = 'var(--faint)'
+        let fill = barColor?.(row) ?? getIndexedColor(index).dot
+        if (row.muted) fill = 'var(--muted-foreground)'
         const barWidth = maxValue > 0 ? Math.min(Math.max((row.value / maxValue) * 100, 0.5), 100) : 0
 
         const content = (
           <>
+            {/* Selection rail. Sits above the bar so it stays visible on a full-width one: the row tint
+                alone disappears behind the top row's bar, which is exactly where selection matters most. */}
             {active && <span className="absolute inset-y-0 left-0 z-10 w-[3px] bg-link" />}
-            <div className="min-w-0 flex-1">
-              <div className={cn('flex min-w-0 items-center text-xs leading-4', renderLeading && 'gap-1.5')}>
-                {renderLeading?.(row)}
-                <span
-                  className={cn(
-                    'block min-w-0 truncate',
-                    row.muted && 'text-muted-foreground',
-                    active && 'font-medium text-foreground',
-                  )}
-                  title={label}
-                >
-                  {label}
-                </span>
-              </div>
+            <span
+              className="absolute inset-y-0 left-0 rounded-md"
+              style={{ width: `${barWidth}%`, background: fill, opacity: row.muted ? 0.12 : 0.2 }}
+            />
+            <div className={cn('relative flex min-w-0 flex-1 items-center text-xs', renderLeading && 'gap-1.5')}>
+              {renderLeading?.(row)}
               <span
-                aria-hidden
-                className="mt-1 block h-[3px] rounded-full"
-                style={{ width: `${barWidth}%`, background: fill }}
-              />
+                className={cn(
+                  'block min-w-0 truncate',
+                  row.muted && 'text-muted-foreground',
+                  active && 'font-medium text-foreground',
+                )}
+                title={label}
+              >
+                {label}
+              </span>
             </div>
             <span
-              className="relative w-20 shrink-0 self-start text-right text-xs font-medium leading-4 tabular-nums"
+              className="relative w-20 shrink-0 text-right text-xs font-medium tabular-nums"
               title={row.value.toLocaleString('en-US', { maximumFractionDigits: 6 })}
             >
               {compactNumber(row.value)}
             </span>
             {showShare && (
-              <span className="relative w-11 shrink-0 self-start text-right text-xs leading-4 tabular-nums text-muted-foreground">
+              <span className="relative w-11 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                 {total > 0 ? `${((row.value / total) * 100).toFixed(1)}%` : '–'}
               </span>
             )}
@@ -101,7 +102,7 @@ export const TrafficRankedList = <Row extends RankedRow>({
         // Hover is split by state: a shared hover would replace the selection tint with plain grey,
         // making a selected row look *less* selected while the pointer is on it.
         const rowClass = cn(
-          'relative mb-0.5 flex w-full items-center gap-2 overflow-hidden rounded-md px-2 py-1 text-left transition-colors last:mb-0',
+          'relative mb-0.5 flex w-full items-center gap-2 overflow-hidden rounded-md px-2 py-1.5 text-left transition-colors last:mb-0',
           active && 'bg-primary/10 dark:bg-primary/20',
           canClick && 'cursor-pointer',
           canClick && !active && 'hover:bg-muted/40',
