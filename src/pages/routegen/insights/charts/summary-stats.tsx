@@ -1,9 +1,10 @@
 import { Fragment } from 'react'
+import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
-import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
+import { formatValue } from '../value-format'
 import type { ChartPoint } from './types'
 
 type DetailStat = { label: string; value: string }
@@ -16,6 +17,7 @@ export const SummaryStats = ({
   compact = false,
   showSeriesNames = false,
   lightNumbers = false,
+  valueFormat = VisualizationOptions_YAxisFormat.UNSPECIFIED,
 }: {
   series: string[]
   data: ChartPoint[]
@@ -24,8 +26,12 @@ export const SummaryStats = ({
   compact?: boolean
   showSeriesNames?: boolean
   lightNumbers?: boolean
+  valueFormat?: VisualizationOptions_YAxisFormat
 }) => {
   const inlineWeight = lightNumbers ? 'font-normal' : 'font-medium'
+  const format = (value: number) => formatValue(value, valueFormat, 'short')
+  // Plain prints up to three decimals, so an average of counts would read 12.333. The other formats set their own.
+  const roundAverage = valueFormat === VisualizationOptions_YAxisFormat.UNSPECIFIED
   return (
     <div
       className={cn(
@@ -45,6 +51,7 @@ export const SummaryStats = ({
         const vals = data.map(d => d.values[si] ?? 0)
         const total = vals.reduce((a, b) => a + b, 0)
         const avg = vals.length > 0 ? total / vals.length : 0
+        const average = format(roundAverage ? Math.round(avg) : avg)
         const min = vals.length > 0 ? Math.min(...vals) : 0
         const max = Math.max(...vals, 0)
         const aggregation = aggregations[si] ?? AggregationType.TOTAL
@@ -57,23 +64,23 @@ export const SummaryStats = ({
         // people or averages of averages, so it stays a ladder. AVG is checked ahead of the
         // collapse it shares with the user counts.
         let stats: DetailStat[] = [
-          { label: 'avg', value: compactNumber(Math.round(avg)) },
-          { label: 'peak', value: compactNumber(max) },
+          { label: 'avg', value: average },
+          { label: 'peak', value: format(max) },
         ]
         if (aggregation === AggregationType.AVG) {
           stats = [
-            { label: 'min', value: compactNumber(min) },
-            { label: 'max', value: compactNumber(max) },
+            { label: 'min', value: format(min) },
+            { label: 'max', value: format(max) },
           ]
         } else if (aggregation === AggregationType.MAX) {
           stats = [
-            { label: 'avg', value: compactNumber(Math.round(avg)) },
-            { label: 'floor', value: compactNumber(min) },
+            { label: 'avg', value: average },
+            { label: 'floor', value: format(min) },
           ]
         } else if (collapse === 'avg') {
           stats = [
-            { label: 'peak', value: compactNumber(max) },
-            { label: 'floor', value: compactNumber(min) },
+            { label: 'peak', value: format(max) },
+            { label: 'floor', value: format(min) },
           ]
         }
 
@@ -82,7 +89,7 @@ export const SummaryStats = ({
             <div key={si} className="flex min-w-0 items-center gap-2">
               <span className="size-2 shrink-0 rounded-full" style={{ background: seriesColors[si]?.dot }} />
               <span className={cn('shrink-0 whitespace-nowrap text-sm tabular-nums text-foreground', inlineWeight)}>
-                {compactNumber(headline)}
+                {format(headline)}
               </span>
               <span className="truncate text-xs text-muted-foreground">{name}</span>
             </div>
@@ -108,7 +115,7 @@ export const SummaryStats = ({
                   compact ? 'text-lg' : 'text-[22px]',
                 )}
               >
-                {compactNumber(headline)}
+                {format(headline)}
               </p>
             </div>
             <p className="truncate text-xs leading-none">

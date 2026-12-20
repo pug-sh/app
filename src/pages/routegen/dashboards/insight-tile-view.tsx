@@ -35,35 +35,11 @@ import {
 import { mapSpecIncompleteReason } from '../insights/map'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
+import { formatValue } from '../insights/value-format'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
 import { type KpiCompare, KpiTile } from './kpi-tile'
 import { specHasNoSubject } from './query'
 import { dashboardTileViewModeToViewMode, resolveDashboardLegendPosition } from './tile-settings'
-
-export const formatYAxisValue = (format: VisualizationOptions_YAxisFormat | undefined) => {
-  return (value: number): string => {
-    if (!Number.isFinite(value)) return '–'
-    switch (format) {
-      case VisualizationOptions_YAxisFormat.PERCENT:
-        return `${(value * 100).toFixed(1)}%`
-      case VisualizationOptions_YAxisFormat.DURATION_MS:
-        return formatDuration(value)
-      case VisualizationOptions_YAxisFormat.COMPACT:
-        return value.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })
-      default:
-        return value.toLocaleString('en-US', { maximumFractionDigits: 2 })
-    }
-  }
-}
-
-const formatDuration = (ms: number): string => {
-  if (ms < 1000) return `${Math.round(ms)}ms`
-  const seconds = ms / 1000
-  if (seconds < 60) return `${seconds.toFixed(1)}s`
-  const minutes = seconds / 60
-  if (minutes < 60) return `${minutes.toFixed(1)}m`
-  return `${(minutes / 60).toFixed(1)}h`
-}
 
 const noop = () => {}
 
@@ -108,8 +84,7 @@ export const InsightTileView = ({
   onRetry?: () => void
   // Live compare only; the public render has no comparison and passes undefined.
   compare?: KpiCompare
-  // Opt-in rather than implied by `compare`, so a KPI tile configured to compare and later switched
-  // to a chart view doesn't grow a line from a control its config panel no longer shows.
+  // Whether a line or area chart may draw `compare`: an offset shorter than a bucket can't (drawsByBucket).
   comparePrior?: boolean
   compact?: boolean
   kpiMetadata?: string
@@ -137,13 +112,7 @@ export const InsightTileView = ({
   const projectTimeZone = useAtomValue(activeProjectTimezoneAtom)
   const timeZone = timeZoneProp ?? projectTimeZone
 
-  // A configured Y-axis format drives the chart axis ticks; Plain/unspecified is
-  // left undefined so charts keep their compact default.
-  const yAxisFormat = tile?.visualization?.yAxisFormat
-  const yTickFormatter = useMemo(() => {
-    if (yAxisFormat === undefined || yAxisFormat === VisualizationOptions_YAxisFormat.UNSPECIFIED) return undefined
-    return formatYAxisValue(yAxisFormat)
-  }, [yAxisFormat])
+  const valueFormat = tile?.visualization?.yAxisFormat ?? VisualizationOptions_YAxisFormat.UNSPECIFIED
   let legendPosition: 'top' | 'bottom' | 'right' | undefined
   if (tile) {
     const resolvedLegendPosition = resolveDashboardLegendPosition(tile.visualization?.legendPosition)
@@ -265,7 +234,7 @@ export const InsightTileView = ({
             currentSeries={trendSeries}
             aggregationFor={aggregationFor}
             compare={compare}
-            formatValue={formatYAxisValue(tile.visualization?.yAxisFormat)}
+            formatValue={value => formatValue(value, valueFormat, 'full')}
             formatDate={date => formatTooltipDate(date, granularity, timeZone)}
             metadata={kpiMetadata}
             lightMetric={lightMetrics}
@@ -323,7 +292,7 @@ export const InsightTileView = ({
         hideLegend={tile?.visualization?.hideLegend || hideSummary}
         legendPosition={legendPosition}
         showPieLabels={tile?.visualization?.hidePieLabels !== true}
-        yTickFormatter={yTickFormatter}
+        valueFormat={valueFormat}
         comparison={chartComparison}
         comparisonEmpty={comparePrior && !!compare && 'empty' in compare}
         onComparisonCaption={onComparisonCaption}

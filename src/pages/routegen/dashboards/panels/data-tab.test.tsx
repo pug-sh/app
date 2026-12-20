@@ -2,8 +2,10 @@ import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import {
+  ComparePeriod,
   type DashboardTile,
   DashboardTileSchema,
+  DashboardTileViewMode,
   InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -85,5 +87,52 @@ describe('dashboard tile editor bots', () => {
     const spec = renderTile(tileOn('crawler_request', false))
     expect(spec()?.includeBots).toBe(true)
     expect(screen.getByText('Bots shown').closest('button')?.getAttribute('aria-disabled')).toBe('true')
+  })
+})
+
+describe('dashboard tile editor compare', () => {
+  const tileDrawn = (viewMode: DashboardTileViewMode, breakdowns: { property: string }[] = []) =>
+    create(DashboardTileSchema, {
+      id: 'tile-1',
+      viewMode,
+      content: {
+        case: 'insight',
+        value: create(InsightTileContentSchema, {
+          spec: create(InsightQuerySpecSchema, {
+            insightType: InsightType.TRENDS,
+            events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL }],
+            breakdowns,
+          }),
+        }),
+      },
+    })
+
+  const priorPeriod = () => {
+    fireEvent.click(screen.getByText('No compare'))
+    return screen.getByText('Prior period').closest('button')
+  }
+
+  it('offers the previous period on a line tile', () => {
+    const patches: Partial<DashboardTile>[] = []
+    render(<DataTab tile={tileDrawn(DashboardTileViewMode.LINE)} onPatch={patch => patches.push(patch)} />)
+    fireEvent.click(priorPeriod()!)
+    expect(patches).toContainEqual({ compare: ComparePeriod.PRIOR })
+  })
+
+  // A chart draws one dashed line, which would pair with no one split. A KPI reads its splits as one number.
+  it('holds it back from a line tile with a breakdown, and not from a KPI', () => {
+    const { unmount } = render(
+      <DataTab tile={tileDrawn(DashboardTileViewMode.LINE, [{ property: '$os' }])} onPatch={() => {}} />,
+    )
+    expect(priorPeriod()?.getAttribute('aria-disabled')).toBe('true')
+    unmount()
+
+    render(<DataTab tile={tileDrawn(DashboardTileViewMode.KPI, [{ property: '$os' }])} onPatch={() => {}} />)
+    expect(priorPeriod()?.getAttribute('aria-disabled')).toBe('false')
+  })
+
+  it('has nothing to compare on a bar tile', () => {
+    render(<DataTab tile={tileDrawn(DashboardTileViewMode.BAR_GROUPED)} onPatch={() => {}} />)
+    expect(screen.queryByText('No compare')).toBeNull()
   })
 })

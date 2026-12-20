@@ -26,6 +26,7 @@ import { UserFlowControls } from '../../insights/user-flow-controls'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
 import { DEFAULT_DASHBOARD_TILE_VIEW_MODE } from '../tile-settings'
 import { InsightFields } from './insight-fields'
+import { tileOptionApplicability } from './option-applicability'
 import { Section } from './section'
 
 type DataTabProps = {
@@ -204,6 +205,13 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     [insightType, eventFilters.validEntries],
   )
 
+  // A chart's dashed line pairs with its only series. A KPI reads all its series as one number.
+  const compareDisabledReason = (period: ComparePeriod) => {
+    const severalSeries = spec.events.length > 1 || spec.breakdowns.length > 0
+    if (period !== ComparePeriod.PRIOR || tile.viewMode === DashboardTileViewMode.KPI || !severalSeries) return null
+    return 'Needs one event and no breakdown'
+  }
+
   const cookielessMatters = cookielessAffectsQuery({
     insightType,
     entries: eventFilters.validEntries,
@@ -269,13 +277,14 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
         </div>
       </Section>
 
-      {tile.viewMode === DashboardTileViewMode.KPI ? (
+      {tileOptionApplicability(tile).showCompareOption ? (
         <Section label="Compare">
           <OptionChip
             label="compare"
             options={COMPARE_OPTIONS}
             value={tile.compare}
             onChange={next => onPatch({ compare: next })}
+            isOptionDisabled={compareDisabledReason}
           />
         </Section>
       ) : null}

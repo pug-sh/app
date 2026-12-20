@@ -1,6 +1,7 @@
 import { useAtomValue } from 'jotai'
 import { TrendingUp } from 'lucide-react'
 import { memo, useEffect, useMemo } from 'react'
+import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
   type Granularity,
@@ -89,7 +90,7 @@ export const InsightsContent = memo(function InsightsContent({
   hideLegend,
   legendPosition,
   showPieLabels = true,
-  yTickFormatter,
+  valueFormat,
   comparison,
   comparisonEmpty = false,
   onComparisonCaption,
@@ -141,7 +142,7 @@ export const InsightsContent = memo(function InsightsContent({
   legendPosition?: 'top' | 'bottom' | 'right'
   // Pie-only display option. Labels remain available to assistive technology when hidden visually.
   showPieLabels?: boolean
-  yTickFormatter?: (value: number) => string
+  valueFormat?: VisualizationOptions_YAxisFormat
   // The compare-vs-prior window, drawn as a dashed reference series. Only the two line-shaped views
   // take it; bars and the table read the live series alone.
   comparison?: ChartComparison
@@ -270,7 +271,7 @@ export const InsightsContent = memo(function InsightsContent({
           seriesNames={seriesNames}
           seriesColors={seriesColors}
           granularity={granularity}
-          yTickFormatter={yTickFormatter}
+          valueFormat={valueFormat}
           timeZone={timeZone}
           comparison={drawableComparison}
           className={chartClassName}
@@ -283,7 +284,7 @@ export const InsightsContent = memo(function InsightsContent({
           seriesNames={seriesNames}
           seriesColors={seriesColors}
           granularity={granularity}
-          yTickFormatter={yTickFormatter}
+          valueFormat={valueFormat}
           timeZone={timeZone}
           comparison={drawableComparison}
           className={chartClassName}
@@ -297,6 +298,7 @@ export const InsightsContent = memo(function InsightsContent({
           seriesColors={seriesColors}
           granularity={granularity}
           timeZone={timeZone}
+          valueFormat={valueFormat}
         />
       )
     if (viewMode === 'pie')
@@ -308,6 +310,7 @@ export const InsightsContent = memo(function InsightsContent({
           aggregations={seriesAggregations}
           compact={compact}
           showLabels={showPieLabels}
+          valueFormat={valueFormat}
           className={chartClassName}
         />
       )
@@ -319,7 +322,7 @@ export const InsightsContent = memo(function InsightsContent({
         granularity={granularity}
         timeZone={timeZone}
         stacked={viewMode === 'bar-stacked'}
-        yTickFormatter={yTickFormatter}
+        valueFormat={valueFormat}
         className={chartClassName}
       />
     )
@@ -528,6 +531,7 @@ export const InsightsContent = memo(function InsightsContent({
         compact={compact}
         showSeriesNames={viewMode === 'pie' || breakdowns.length > 0}
         lightNumbers={lightNumbers}
+        valueFormat={valueFormat}
       />
     )
     const chart = <div className={compact ? 'h-full min-h-0 min-w-0 flex-1' : 'min-w-0'}>{renderChart()}</div>

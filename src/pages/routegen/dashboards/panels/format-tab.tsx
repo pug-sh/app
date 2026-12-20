@@ -16,11 +16,11 @@ import { ThresholdRuleEditor } from '../threshold-rule-editor'
 import { tileOptionApplicability } from './option-applicability'
 import { Section } from './section'
 
-const Y_FORMAT_OPTIONS = [
+const VALUE_FORMAT_OPTIONS = [
   { label: 'Plain', value: VisualizationOptions_YAxisFormat.UNSPECIFIED },
   { label: 'Number', value: VisualizationOptions_YAxisFormat.NUMBER },
   { label: 'Compact (27K)', value: VisualizationOptions_YAxisFormat.COMPACT },
-  { label: '%', value: VisualizationOptions_YAxisFormat.PERCENT },
+  { label: 'Percent (0 to 1)', value: VisualizationOptions_YAxisFormat.PERCENT },
   { label: 'Duration (ms)', value: VisualizationOptions_YAxisFormat.DURATION_MS },
 ]
 
@@ -58,8 +58,8 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
     onPatch({ thresholds: tile.thresholds.filter((_, i) => i !== index) })
   }
 
-  const { showKpiOptions, showAxisOptions } = tileOptionApplicability(tile)
-  const hasAnyOption = showKpiOptions || showAxisOptions
+  const { showKpiOptions, showValueFormat } = tileOptionApplicability(tile)
+  const hasAnyOption = showKpiOptions || showValueFormat
 
   return (
     <div className="space-y-4">
@@ -82,11 +82,11 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
         </Section>
       ) : null}
 
-      {showKpiOptions || showAxisOptions ? (
-        <Section label="Y-axis format">
+      {showValueFormat ? (
+        <Section label="Number format">
           <OptionChip
             label="format"
-            options={Y_FORMAT_OPTIONS}
+            options={VALUE_FORMAT_OPTIONS}
             value={viz?.yAxisFormat ?? VisualizationOptions_YAxisFormat.UNSPECIFIED}
             onChange={fmt => setViz({ yAxisFormat: fmt })}
           />

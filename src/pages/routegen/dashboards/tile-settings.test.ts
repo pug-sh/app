@@ -78,7 +78,8 @@ describe('dashboard map view mode', () => {
     expect(tileOptionApplicability(tile)).toEqual({
       showViewMode: true,
       showKpiOptions: false,
-      showAxisOptions: false,
+      showValueFormat: false,
+      showCompareOption: false,
       showLegendOption: false,
       showPieLabelOption: false,
     })
@@ -92,7 +93,7 @@ describe('dashboard pie view mode', () => {
     expect(dashboardTileViewModeToViewMode(DashboardTileViewMode.PIE)).toBe('pie')
   })
 
-  it('offers legend controls without cartesian axis controls', () => {
+  it('offers legend and number format controls, and no compare', () => {
     const tile = create(DashboardTileSchema, {
       viewMode: DashboardTileViewMode.PIE,
       content: {
@@ -106,7 +107,8 @@ describe('dashboard pie view mode', () => {
     expect(tileOptionApplicability(tile)).toEqual({
       showViewMode: true,
       showKpiOptions: false,
-      showAxisOptions: false,
+      showValueFormat: true,
+      showCompareOption: false,
       showLegendOption: true,
       showPieLabelOption: true,
     })

@@ -296,3 +296,48 @@ describe('a KPI tile', () => {
     expect(await screen.findByText('100.0%')).toBeTruthy()
   })
 })
+
+describe('a line tile set to compare', () => {
+  const COUNT = create(QueryRequestSchema, {
+    spec: {
+      insightType: InsightType.TRENDS,
+      events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL }],
+    },
+  })
+  // Three hours from the start of whichever window is asked for, so both windows draw.
+  const hoursOf = (request: QueryRequest) => {
+    const from = Number(request.timeRange!.from!.seconds) * 1000
+    const points = [3, 5, 4].map((value, hour) => ({
+      time: timestampFromDate(new Date(from + hour * 3_600_000)),
+      value,
+    }))
+    return create(QueryResponseSchema, {
+      result: { case: 'trends', value: { series: [{ eventKind: 'page_view', points }] } },
+    })
+  }
+
+  beforeEach(() => {
+    query.mockReset().mockImplementation(async (request: QueryRequest) => hoursOf(request))
+    list.mockReset().mockResolvedValue(create(ListResponseSchema))
+  })
+
+  // The board passes no compareTo: the tile's own setting draws the line, as it shows the KPI's delta.
+  it('draws the previous period as a dashed line', async () => {
+    const { container } = render(
+      <DashboardInsightContent
+        tile={create(DashboardTileSchema, {
+          id: 'line',
+          viewMode: DashboardTileViewMode.LINE,
+          compare: ComparePeriod.PRIOR,
+        })}
+        query={COUNT}
+        defaultTimeRange={undefined}
+        timeRangeOverride={DAY}
+        granularityOverride={Granularity.HOUR}
+        queryKeyPrefix="test-line"
+      />,
+    )
+    await waitFor(() => expect(container.querySelector('path[stroke-dasharray]')).not.toBeNull())
+    expect(screen.getByText('Dashed line is the previous period')).toBeTruthy()
+  })
+})

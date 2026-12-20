@@ -289,7 +289,7 @@ export const DashboardInsightContent = ({
         pending={runs && data === undefined && error === null}
         onRetry={retry}
         compare={compare}
-        comparePrior={compareTo !== undefined && compareTo !== 'off' && drawsByBucket(compareTo, drawnGranularity)}
+        comparePrior={compareSetting !== 'off' && drawsByBucket(compareSetting, drawnGranularity)}
         compact={compact}
         kpiMetadata={kpiMetadata}
         lightMetrics={lightMetrics}

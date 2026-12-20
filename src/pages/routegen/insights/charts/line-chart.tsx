@@ -1,9 +1,10 @@
-import { memo } from 'react'
+import { memo, useCallback } from 'react'
+import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Line } from '@/components/charts/line'
 import { LineChart as VendoredLineChart } from '@/components/charts/line-chart'
 import type { SeriesColor } from '@/lib/event-colors'
-import { compactNumber } from '@/lib/format'
+import { formatValue } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
@@ -21,7 +22,7 @@ export const LineChart = memo(function LineChart({
   seriesNames,
   seriesColors,
   granularity,
-  yTickFormatter,
+  valueFormat,
   timeZone,
   comparison,
   className = 'h-70 w-full',
@@ -30,7 +31,7 @@ export const LineChart = memo(function LineChart({
   seriesNames: string[]
   seriesColors: SeriesColor[]
   granularity: Granularity
-  yTickFormatter?: (value: number) => string
+  valueFormat?: VisualizationOptions_YAxisFormat
   timeZone: string
   comparison?: ChartComparison
   className?: string
@@ -41,11 +42,12 @@ export const LineChart = memo(function LineChart({
     seriesColors,
     granularity,
     timeZone,
+    valueFormat,
     comparison,
   )
-  const formatValue = yTickFormatter ?? compactNumber
+  const formatTick = useCallback((value: number) => formatValue(value, valueFormat, 'short'), [valueFormat])
   const notes = useChartNotes(chartData, dateLabelFormatters)
-  const margin = useChartMargin(chartData, seriesNames.length, formatValue, { compare: !!comparison, ...notes.room })
+  const margin = useChartMargin(chartData, seriesNames.length, formatTick, { compare: !!comparison, ...notes.room })
 
   if (data.length === 0) return null
 
@@ -56,7 +58,7 @@ export const LineChart = memo(function LineChart({
         <VendoredLineChart aspectRatio="auto" className={className} data={chartData} margin={margin}>
           <Grid />
           <XAxis />
-          <YAxis formatValue={formatValue} />
+          <YAxis formatValue={formatTick} />
           {/* Behind what comes after it. */}
           <AnnotationBands />
           {/* Line defaults fadeEdges on (Area defaults it off): a faded first/last

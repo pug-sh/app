@@ -1,10 +1,11 @@
 import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from 'd3-shape'
 import { useEffect, useState } from 'react'
+import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
-import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
+import { formatValue } from '../value-format'
 import type { ChartPoint } from './types'
 
 export type PieSlice = {
@@ -50,6 +51,7 @@ export const PieChart = ({
   aggregations,
   compact = false,
   showLabels = true,
+  valueFormat,
   className,
 }: {
   data: ChartPoint[]
@@ -58,6 +60,7 @@ export const PieChart = ({
   aggregations: AggregationType[]
   compact?: boolean
   showLabels?: boolean
+  valueFormat?: VisualizationOptions_YAxisFormat
   className?: string
 }) => {
   const [activeName, setActiveName] = useState<string | null>(null)
@@ -112,7 +115,7 @@ export const PieChart = ({
                 data-pie-slice={arc.data.name}
                 tabIndex={0}
                 role="img"
-                aria-label={`${arc.data.name}: ${arc.data.value.toLocaleString()} (${percent(arc.data.value, total)})`}
+                aria-label={`${arc.data.name}: ${formatValue(arc.data.value, valueFormat, 'full')} (${percent(arc.data.value, total)})`}
                 onMouseEnter={() => setActiveName(arc.data.name)}
                 onMouseLeave={() => setActiveName(null)}
                 onFocus={() => setActiveName(arc.data.name)}
@@ -148,10 +151,10 @@ export const PieChart = ({
           className="fill-foreground text-[22px] font-medium tabular-nums"
           data-pie-active-label
         >
-          {active ? labelName(active.name, 18) : compactNumber(total)}
+          {active ? labelName(active.name, 18) : formatValue(total, valueFormat, 'short')}
         </text>
         <text textAnchor="middle" y="18" className="fill-muted-foreground text-xs">
-          {active ? `${compactNumber(active.value)} · ${percent(active.value, total)}` : 'total'}
+          {active ? `${formatValue(active.value, valueFormat, 'short')} · ${percent(active.value, total)}` : 'total'}
         </text>
       </svg>
     </div>
