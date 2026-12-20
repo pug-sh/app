@@ -302,7 +302,12 @@ const maxAgesFor = (kind: string) =>
   queriesFor(kind).map(request => (request.maxAge ? durationMs(request.maxAge) : undefined))
 const ranMinutesAgo = (minutes: number) =>
   create(QueryResponseSchema, { computedAt: timestampFromDate(new Date(Date.now() - minutes * 60_000)) })
-const markedOld = () => document.querySelector('.text-caution')?.textContent
+// The tile's own line, not the board's: in view, not waiting for a hover.
+const tileAgeShown = () =>
+  screen
+    .queryAllByText(/^(Updating…|Updated .+)$/)
+    .filter(node => node.closest('.group') && !node.closest('.hidden'))
+    .map(node => node.textContent)
 
 // Noon in the project's zone, so how old an answer is depends on its granularity alone, not on the change of day.
 const atNoon = () => {
@@ -313,7 +318,7 @@ const atNoon = () => {
 describe('dashboard stored answers', () => {
   afterEach(() => vi.useRealTimers())
 
-  it('shows an old answer marked while it asks again for one at most an hour old', async () => {
+  it('shows an old answer, saying it is updating, while it asks again for one at most an hour old', async () => {
     atNoon()
     let answerAgain = (_: unknown) => {}
     query.mockImplementation((request: QueryRequest) =>
@@ -324,13 +329,13 @@ describe('dashboard stored answers', () => {
           }),
     )
     open('/dashboards/d3')
-    await waitFor(() => expect(markedOld()).toContain('Updated 3h ago'))
+    await waitFor(() => expect(tileAgeShown()).toEqual(['Updating…']))
     expect(maxAgesFor('visit')).toEqual([DAY_MS, HOUR_MS])
     await act(async () => answerAgain(ranMinutesAgo(0)))
-    expect(markedOld()).toBeUndefined()
+    expect(tileAgeShown()).toEqual([])
   })
 
-  it('keeps an old answer up, still marked, when asking again fails', async () => {
+  it('keeps an old answer up, with its age in view, when asking again fails', async () => {
     atNoon()
     query.mockImplementation(async (request: QueryRequest) => {
       if (request.maxAge && durationMs(request.maxAge) === DAY_MS) return ranMinutesAgo(180)
@@ -339,7 +344,7 @@ describe('dashboard stored answers', () => {
     open('/dashboards/d3')
     await waitFor(() => expect(maxAgesFor('visit')).toEqual([DAY_MS, HOUR_MS]))
     await act(() => new Promise(resolve => setTimeout(resolve, 50)))
-    expect(markedOld()).toContain('Updated 3h ago')
+    expect(tileAgeShown()).toEqual(['Updated 3h ago'])
   })
 
   // The first Refresh comes in the minute the board opened, on the same window, so only the count of Refreshes runs it.

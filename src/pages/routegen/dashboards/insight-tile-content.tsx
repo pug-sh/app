@@ -202,7 +202,7 @@ export const DashboardInsightContent = ({
     query: effectiveQuery,
     refreshes,
   })
-  const { data, dataKey, error, retry } = useDebouncedQuery<TileAnswer>(
+  const { data, dataKey, error, retry, loading } = useDebouncedQuery<TileAnswer>(
     queryKey,
     async (signal, show) => {
       if (!effectiveQuery) throw new Error('Missing tile query')
@@ -229,6 +229,7 @@ export const DashboardInsightContent = ({
     dataKey: comparisonDataKey,
     error: comparisonError,
     retry: retryComparison,
+    loading: comparisonLoading,
   } = useDebouncedQuery<TileAnswer>(
     comparisonQueryKey,
     async (signal, show) => {
@@ -239,8 +240,9 @@ export const DashboardInsightContent = ({
   )
 
   useEffect(() => {
-    onAnswerAge?.(oldestAge([data?.age, comparisonDataKey === comparisonQueryKey ? comparisonData?.age : undefined]))
-  }, [onAnswerAge, data, comparisonData, comparisonDataKey, comparisonQueryKey])
+    const age = oldestAge([data?.age, comparisonDataKey === comparisonQueryKey ? comparisonData?.age : undefined])
+    onAnswerAge?.(age && { ...age, updating: loading || comparisonLoading })
+  }, [onAnswerAge, data, comparisonData, comparisonDataKey, comparisonQueryKey, loading, comparisonLoading])
 
   // Gated on the query rather than the view mode, so both readers (the KPI delta and the dashed
   // chart series) get it, and neither can be handed a window that wasn't queried.

@@ -25,7 +25,7 @@ export const ANY_AGE_MS = 24 * HOUR_MS
 export const endsNow = (to: Date) => Date.now() - to.getTime() <= 2 * MINUTE_MS
 
 // When the request that made an answer came in, and when that makes it old, if ever.
-export type AnswerAge = { computedAt: Date; oldAt?: Date }
+export type AnswerAge = { computedAt: Date; oldAt?: Date; updating?: boolean }
 
 // A window running to now is a day behind from the project's next midnight, however recent its answer.
 export const answerAge = (

@@ -240,13 +240,14 @@ const SharedDashboard = () => {
           renderTile={tile => {
             const rendered = renderedById.get(tile.id)
             if (!rendered) return null
+            const age = data?.ages.get(tile.id)
             return (
               <SharedTileBody
                 renderedTile={rendered}
                 granularity={data?.granularity ?? defaultGranularity}
                 timeZone={timeZone}
                 timeRange={data?.timeRange}
-                age={data?.ages.get(tile.id)}
+                age={age && { ...age, updating: loading }}
               />
             )
           }}
