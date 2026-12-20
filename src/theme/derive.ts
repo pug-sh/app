@@ -161,7 +161,8 @@ const highest = <T>(items: T[], score: (item: T) => number) => {
 }
 
 // Each status colour is searched from its own contrast toward body text: it can gain contrast, never lose it, and
-// only bad ever passes body text (BAD_REACH). Good against bad comes first, under the worst of the three deficiencies.
+// only bad ever passes body text (BAD_REACH). Good against bad comes first, under the worst of the three deficiencies,
+// and neither may land on body text: near-black or near-white ink leaves the end of the search no colour.
 // Chroma stays at least Pug's, or a grey status colour leaves the hue nothing to carry.
 const statusColors = (tokens: Tokens, polarity: Polarity, block: ModeBlock | undefined, exact: boolean) => {
   const pug = pugColors(polarity)
@@ -183,7 +184,9 @@ const statusColors = (tokens: Tokens, polarity: Polarity, block: ModeBlock | und
   const search = (badLimit: Oklch) => {
     const bads = stops('bad', badLimit)
     const pairs = stops('good').flatMap(good => bads.map(bad => ({ good, bad })))
-    const { good, bad } = highest(pairs, pair => worstDeltaE(pair.good, pair.bad))
+    const { good, bad } = highest(pairs, ({ good, bad }) =>
+      Math.min(worstDeltaE(good, bad), worstDeltaE(good, body), worstDeltaE(bad, body)),
+    )
     const warn = highest(stops('warn'), stop =>
       Math.min(worstDeltaE(stop, good), worstDeltaE(stop, bad), worstDeltaE(stop, body)),
     )

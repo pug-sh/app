@@ -1,7 +1,7 @@
 import { composite, contrast } from '../lib/color/contrast'
 import { normHue, type Oklch } from '../lib/color/oklch'
 import { builtinRoots } from './builtin'
-import { bisectLightness, solveLightness } from './solve'
+import { bisectLightness, solveFitted, solveLightness } from './solve'
 import { type Contrast, POLARITIES, type Polarity, TOKENS, type TokenName } from './tokens'
 
 // The token registry: how every token a theme leaves out is computed from the ones it set (VSCode's
@@ -18,7 +18,7 @@ export type Rule =
   | { f: 'ref'; of: TokenName }
   | { f: 'shift'; base: TokenName; absoluteChroma?: true; pugsDepth?: true }
   | { f: 'ink'; ground: TokenName; also?: TokenName[]; tier: Tier; capToBody?: true; allHues?: true }
-  | { f: 'textFrom'; source: TokenName; ground: TokenName; tier: Tier }
+  | { f: 'textFrom'; source: TokenName; ground: TokenName; tier: Tier; keep?: true }
   | { f: 'hueText'; hue: number; tier: Tier }
   | { f: 'onFill'; fill: TokenName }
   | { f: 'translucent'; ground: TokenName }
@@ -55,7 +55,9 @@ const RULES: Record<TokenName, Def> = {
   'popover-foreground': ink('popover', 'body'),
   primary: root,
   'primary-foreground': { f: 'onFill', fill: 'primary' },
-  link: textFrom('primary'),
+  // Pug's link is its primary, so its ratio is body text's: a primary that reads clear of AA is the link as it
+  // is, and one that doesn't is solved to that in its own hue. High contrast still starts from Pug's ratio.
+  link: { f: 'textFrom', source: 'primary', ground: 'background', tier: 'secondary', keep: true },
   secondary: shift('background'),
   'secondary-foreground': { f: 'ink', ground: 'secondary', tier: 'secondary', capToBody: true },
   muted: ref('secondary'),
@@ -70,7 +72,7 @@ const RULES: Record<TokenName, Def> = {
     dark: { f: 'translucent', ground: 'background' },
     high: ink('background', 'nonText'),
   },
-  input: { light: ref('border'), dark: ref('secondary'), high: ref('border') },
+  input: { light: ref('border'), dark: shift('background'), high: ref('border') },
   ring: textFrom('primary', 'nonText'),
   success: root,
   warning: root,
@@ -87,8 +89,7 @@ const RULES: Record<TokenName, Def> = {
   'sidebar-foreground': ink('sidebar', 'body'),
   'sidebar-primary': ref('primary'),
   'sidebar-primary-foreground': ref('primary-foreground'),
-  // The active nav item is a piece of the page panel on the sidebar's shell.
-  'sidebar-accent': ref('background'),
+  'sidebar-accent': shift('sidebar'),
   'sidebar-accent-foreground': ink('sidebar-accent', 'body'),
   'sidebar-border': {
     light: shift('background'),
@@ -96,20 +97,24 @@ const RULES: Record<TokenName, Def> = {
     high: ref('border'),
   },
   'sidebar-ring': ref('ring'),
-  // Charts sit on tiles, and the hover dot's halo is drawn in this.
-  'chart-background': ref('background'),
-  'chart-foreground': ref('card-foreground'),
-  'chart-foreground-muted': ref('muted-foreground'),
-  'chart-label': ref('muted-foreground'),
+  // The hover dot's halo, a step off the canvas.
+  'chart-background': shift('background'),
+  'chart-foreground': ink('background', 'nonText'),
+  'chart-foreground-muted': ink('background', 'nonText'),
+  'chart-label': ink('background', 'secondary', ['chart-background']),
   'chart-line-primary': ref('chart-1'),
   'chart-line-secondary': ref('chart-2'),
   'chart-crosshair': root,
-  'chart-grid': ref('border'),
-  'chart-brush-border': ref('border'),
+  'chart-grid': {
+    light: shift('background'),
+    dark: { f: 'translucent', ground: 'background' },
+    high: ref('border'),
+  },
+  'chart-brush-border': ref('chart-grid'),
   'chart-tooltip-background': ref('popover'),
   'chart-tooltip-foreground': ref('popover-foreground'),
   'chart-tooltip-muted': ref('muted-foreground'),
-  'chart-marker-background': { light: shift('background'), dark: ref('popover') },
+  'chart-marker-background': shift('background'),
   'chart-marker-border': shift('chart-marker-background'),
   'chart-marker-foreground': ink('chart-marker-background', 'secondary'),
   'chart-scale-01': root,
@@ -156,10 +161,16 @@ export const isRoot = (token: TokenName) => {
 }
 
 const HIGH_TARGETS: Record<Tier, number> = { body: 13, secondary: 8, faint: 4.8, nonText: 3.3 }
+// AA, and the 10% every standard floor sits below what the registry solves to.
+const LINK_TARGET = 5
+// 7:1, where the floors stop, with the same 10%.
+const TEXT_CEILING = 7 / 0.9
 
-// Inks on a filled control: the light candidate is Pug's own (per mode), the dark one pure black. Pug's
-// is pure white, as high contrast's always is, and against white or black every fill clears 4.5:1.
+// Ink on a filled control: Pug's own for the mode (white in high contrast) while it clears the fill's floor,
+// else whichever of white and black reads better. Against one of those two every fill clears 4.5:1.
+const WHITE_ON_FILL = { l: 1, c: 0 }
 const BLACK_ON_FILL = { l: 0, c: 0 }
+const FILL_FLOOR = { standard: 4.5, high: 7 }
 
 export const IDENTITY_HUES = Array.from({ length: 12 }, (_, i) => i * 30)
 
@@ -186,7 +197,7 @@ type Params = {
   h: number
   alpha: number
   target: number
-  // Unset off a grey base: white has no chroma to scale, so the step keeps its own instead.
+  // Unset off a grey base or source: white has no chroma to scale, so the token keeps its own instead.
   chromaRatio?: number
   // Pug's hue offset from what the token is drawn from, which a tinted theme keeps.
   dh: number
@@ -218,6 +229,7 @@ const measure = (token: TokenName, rule: Rule, polarity: Polarity) => {
   if (rule.f === 'ink' && rule.allHues) params.target = identityContrast(self, groundOf(rule, pugGet))
   else if (rule.f === 'ink') params.target = Math.min(...inkGrounds(rule, pugGet).map(g => contrast(self, g)))
   else if (rule.f === 'textFrom' || rule.f === 'hueText') params.target = contrast(self, groundOf(rule, pugGet))
+  if (rule.f === 'textFrom' && pug[rule.source].c >= GREY) params.chromaRatio = self.c / pug[rule.source].c
   return params
 }
 
@@ -229,6 +241,13 @@ const PARAMS = Object.fromEntries(
 ) as Record<Polarity, Record<TokenName, Params>>
 
 const highTarget = (tier: Tier, p: Params) => Math.max(HIGH_TARGETS[tier], p.target * 1.15)
+
+const PUG_BODY = Object.fromEntries(
+  POLARITIES.map(polarity => {
+    const pug = builtinRoots(polarity, 'standard')
+    return [polarity, contrast(pug.foreground, pug.background)]
+  }),
+) as Record<Polarity, number>
 
 /** The contrast a token solved against the canvas has to reach in high contrast, or null for any other token. */
 export const highInkTarget = (token: TokenName, polarity: Polarity) => {
@@ -287,9 +306,17 @@ export const evaluate = (token: TokenName, polarity: Polarity, level: Contrast, 
     }
     case 'textFrom': {
       const source = get(rule.source)
-      const c = Math.min(source.c, p.c)
-      const h = hueOf(source, p)
-      return { l: solveLightness(get(rule.ground), polarity, target(rule.tier), c, h), c, h, alpha: 1 }
+      const ground = get(rule.ground)
+      let goal = rule.keep && level === 'standard' ? LINK_TARGET : target(rule.tier)
+      // Past the ceiling, contrast is taste. Where a paler canvas squeezes body text, coloured text gives that part up
+      // in step, or it washes out to white.
+      if (level === 'standard') {
+        const squeezed = (goal * contrast(get('foreground'), ground)) / PUG_BODY[polarity]
+        goal = Math.min(goal, Math.max(TEXT_CEILING, squeezed))
+      }
+      if (rule.keep && contrast(source, ground) >= goal) return { ...source, alpha: 1 }
+      const c = p.chromaRatio === undefined ? Math.max(source.c, p.c) : source.c * p.chromaRatio
+      return solveFitted(ground, polarity, goal, c, hueOf(source, p))
     }
     case 'hueText':
       return {
@@ -300,10 +327,10 @@ export const evaluate = (token: TokenName, polarity: Polarity, level: Contrast, 
       }
     case 'onFill': {
       const fill = get(rule.fill)
-      const light = level === 'high' ? { l: 1, c: 0 } : { l: p.l, c: p.c }
-      const dark = BLACK_ON_FILL
-      const [first, second] = [light, dark].map(x => ({ l: x.l, c: x.c, h: fill.h, alpha: 1 }))
-      return higherContrast(first, second, fill)
+      const at = (x: { l: number; c: number }) => ({ l: x.l, c: x.c, h: fill.h, alpha: 1 })
+      const own = at(level === 'high' ? WHITE_ON_FILL : { l: p.l, c: p.c })
+      if (contrast(own, fill) >= FILL_FLOOR[level]) return own
+      return higherContrast(at(WHITE_ON_FILL), at(BLACK_ON_FILL), fill)
     }
     case 'translucent':
       return { l: p.l, c: p.c, h: hueOf(get(rule.ground), p), alpha: p.alpha }
@@ -324,7 +351,7 @@ const readsOf = (rule: Rule): TokenName[] => {
     case 'ink':
       return [rule.ground, ...(rule.also ?? []), ...(rule.capToBody ? (['foreground', 'background'] as const) : [])]
     case 'textFrom':
-      return [rule.source, rule.ground]
+      return [rule.source, rule.ground, 'foreground']
     case 'hueText':
       return ['muted', 'background']
     case 'onFill':

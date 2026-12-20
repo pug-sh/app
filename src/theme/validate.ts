@@ -46,8 +46,8 @@ export const FILL_PAIRS: [TokenName, TokenName][] = [
 ]
 const BLACK = { l: 0, c: 0, h: 0, alpha: 1 }
 // Apart under the worst of protan, deutan and tritan. Measured across the four-mode sweep: good vs bad holds 0.072,
-// warning vs either 0.051 and failure vs success 0.143, so the solver meets this and it still means something. Pug's
-// standard dark measures 0.005.
+// warning vs either 0.066 and failure vs success 0.139, so the solver meets this and it still means something. Standard
+// Pug's light warning measures 0.044.
 export const V14_APART = 0.05
 
 export type Floors = {
@@ -69,30 +69,30 @@ export const FLOORS: Record<Polarity, Floors> = {
       'popover-foreground@popover': 7,
       'sidebar-foreground@sidebar': 7,
       'sidebar-accent-foreground@sidebar-accent': 7,
-      'muted-foreground@background': 4.19,
-      'muted-foreground@card': 4.52,
-      'muted-foreground@popover': 4.52,
-      'muted-foreground@muted': 4.05,
-      'secondary-foreground@secondary': 6.81,
-      'accent-foreground@accent': 6.81,
-      'link@background': 4.42,
-      'link@card': 4.78,
-      'positive@background': 6.31,
-      'positive@card': 6.82,
-      'caution@background': 6.32,
-      'caution@card': 6.83,
-      'negative@background': 6.32,
-      'negative@card': 6.83,
-      'chart-label@chart-background': 4.19,
+      'muted-foreground@background': 5.01,
+      'muted-foreground@card': 5.01,
+      'muted-foreground@popover': 5.01,
+      'muted-foreground@muted': 4.6,
+      'secondary-foreground@secondary': 7,
+      'accent-foreground@accent': 7,
+      'link@background': 4.5,
+      'link@card': 4.5,
+      'positive@background': 4.5,
+      'positive@card': 4.5,
+      'caution@background': 4.5,
+      'caution@card': 4.5,
+      'negative@background': 4.5,
+      'negative@card': 4.5,
+      'chart-label@chart-background': 5.2,
       'chart-marker-foreground@chart-marker-background': 7,
-      'syntax-keyword@syntax': 4.32,
-      'syntax-string@syntax': 4.67,
-      'syntax-class@syntax': 4.53,
-      'faint@background': 2.66,
-      'faint@card': 2.87,
-      'faint@popover': 2.87,
+      'syntax-keyword@syntax': 4.54,
+      'syntax-string@syntax': 4.91,
+      'syntax-class@syntax': 4.76,
+      'faint@background': 2.8,
+      'faint@card': 2.8,
+      'faint@popover': 2.8,
     },
-    data: 4.05,
+    data: 4.37,
     avatars: 6.72,
     identity: 4.5,
     heat: 2.83,
@@ -106,30 +106,30 @@ export const FLOORS: Record<Polarity, Floors> = {
       'popover-foreground@popover': 7,
       'sidebar-foreground@sidebar': 7,
       'sidebar-accent-foreground@sidebar-accent': 7,
-      'muted-foreground@background': 6.54,
-      'muted-foreground@card': 5.8,
-      'muted-foreground@popover': 5.34,
-      'muted-foreground@muted': 5.34,
+      'muted-foreground@background': 4.49,
+      'muted-foreground@card': 4.28,
+      'muted-foreground@popover': 4.11,
+      'muted-foreground@muted': 4.11,
       'secondary-foreground@secondary': 7,
-      'accent-foreground@accent': 6.53,
-      'link@background': 5.95,
-      'link@card': 5.27,
-      'positive@background': 6.91,
-      'positive@card': 6.12,
-      'caution@background': 6.78,
-      'caution@card': 6.01,
-      'negative@background': 6.13,
-      'negative@card': 5.43,
-      'chart-label@chart-background': 6.54,
+      'accent-foreground@accent': 7,
+      'link@background': 4.5,
+      'link@card': 4.5,
+      'positive@background': 4.5,
+      'positive@card': 4.5,
+      'caution@background': 4.5,
+      'caution@card': 4.5,
+      'negative@background': 4.5,
+      'negative@card': 4.5,
+      'chart-label@chart-background': 7,
       'chart-marker-foreground@chart-marker-background': 7,
       'syntax-keyword@syntax': 7,
       'syntax-string@syntax': 7,
       'syntax-class@syntax': 7,
-      'faint@background': 3.4,
-      'faint@card': 3.01,
-      'faint@popover': 2.77,
+      'faint@background': 2.71,
+      'faint@card': 2.59,
+      'faint@popover': 2.48,
     },
-    data: 4.08,
+    data: 3.95,
     avatars: 6.72,
     identity: 4.5,
     heat: 2.83,
@@ -168,12 +168,16 @@ const avatarRatio = (hex: string) => contrast(BLACK, fromHex(hex))
 // lighter canvas can't always reach what Pug's does.
 const floor90 = (ratio: number) => Math.min(7, Math.floor(ratio * 0.9 * 100) / 100)
 
+// Links and status text have to keep their hue, so AA is their bar, even where Pug's sit far past it.
+const COLOURED_TEXT = new Set(['link', 'positive', 'caution', 'negative'])
+
 /** Measures every standard floor from a subject (Pug), what FLOORS was generated from. */
 export const measureFloors = (s: Subject): Floors => {
   const v2: Record<string, number> = {}
   for (const pair of V2_PAIRS) {
     for (const ground of pair.grounds) {
-      v2[`${pair.ink}@${ground}`] = floor90(contrast(s.tokens[pair.ink], groundValue(s, ground)))
+      const measured = floor90(contrast(s.tokens[pair.ink], groundValue(s, ground)))
+      v2[`${pair.ink}@${ground}`] = COLOURED_TEXT.has(pair.ink) ? Math.min(4.5, measured) : measured
     }
   }
   const surface = s.tokens['identity-surface']
@@ -231,7 +235,6 @@ export const validateTheme = (s: Subject): Issue[] => {
     below('background', 'card', true)
     below('card', 'popover')
     below('popover', 'accent')
-    below('sidebar-accent', 'card')
   } else {
     for (const chip of ['secondary', 'muted', 'accent'] as const) {
       below(chip, 'background')
