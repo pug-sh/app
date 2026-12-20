@@ -1,5 +1,5 @@
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { compactNumber } from '@/lib/format'
+import { compactNumber, shortenBy } from '@/lib/format'
 
 // Only Plain prints the two differently: 27.4K where room is short (the axis, the legend, the pie's centre), 27,412
 // in full.
@@ -38,6 +38,19 @@ const formatDuration = (ms: number) => {
   return rest > 0 ? `${text} ${rest}${next[0]}` : text
 }
 
+const BYTE_UNITS = [
+  [1e12, ' TB'],
+  [1e9, ' GB'],
+  [1e6, ' MB'],
+  [1e3, ' KB'],
+] as const
+
+// Rounded to whole bytes first, so 999.6 carries into 1 KB.
+const formatBytes = (bytes: number) => {
+  const whole = Math.round(bytes)
+  return shortenBy(whole, BYTE_UNITS) ?? `${whole} B`
+}
+
 const print = (value: number, format: VisualizationOptions_YAxisFormat | undefined, room: Room) => {
   switch (format) {
     case VisualizationOptions_YAxisFormat.NUMBER:
@@ -56,6 +69,8 @@ const print = (value: number, format: VisualizationOptions_YAxisFormat | undefin
       return formatDuration(value * 60_000)
     case VisualizationOptions_YAxisFormat.DURATION_HOURS:
       return formatDuration(value * 3_600_000)
+    case VisualizationOptions_YAxisFormat.SIZE_BYTES:
+      return formatBytes(value)
     default:
       // compactNumber prints anything nearer zero than 1,000 in the browser's locale, so it gets only what it shortens.
       return room === 'short' && Math.abs(value) >= 1000 ? compactNumber(value) : plain.format(value)

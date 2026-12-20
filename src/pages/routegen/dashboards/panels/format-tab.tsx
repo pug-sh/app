@@ -26,6 +26,7 @@ const VALUE_FORMAT_OPTIONS = [
   { label: 'Duration (s)', value: VisualizationOptions_YAxisFormat.DURATION_SECONDS },
   { label: 'Duration (min)', value: VisualizationOptions_YAxisFormat.DURATION_MINUTES },
   { label: 'Duration (h)', value: VisualizationOptions_YAxisFormat.DURATION_HOURS },
+  { label: 'Size (bytes)', value: VisualizationOptions_YAxisFormat.SIZE_BYTES },
 ]
 
 type FormatTabProps = {

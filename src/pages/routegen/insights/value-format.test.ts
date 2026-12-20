@@ -13,6 +13,7 @@ describe('formatValue', () => {
     [Format.DURATION_SECONDS, 1.5, '1s 500ms', '1s 500ms'],
     [Format.DURATION_MINUTES, 75, '1h 15m', '1h 15m'],
     [Format.DURATION_HOURS, 30, '1d 6h', '1d 6h'],
+    [Format.SIZE_BYTES, 1_234_567, '1.2 MB', '1.2 MB'],
   ])('prints format %s short and full', (format, value, short, full) => {
     expect(formatValue(value, format, 'short')).toBe(short)
     expect(formatValue(value, format, 'full')).toBe(full)
@@ -105,5 +106,26 @@ describe('a duration', () => {
 
   it('groups its days', () => {
     expect(formatValue(862_569_354_522, Format.DURATION_MS, 'full')).toBe('9,983d 11h')
+  })
+})
+
+describe('a size', () => {
+  it.each([
+    [0, '0 B'],
+    [512.4, '512 B'],
+    [1500, '1.5 KB'],
+    [1_234_567, '1.2 MB'],
+    [2_500_000_000, '2.5 GB'],
+    [3e12, '3 TB'],
+    [-1500, '-1.5 KB'],
+  ])('of %s bytes reads %s', (bytes, text) => {
+    expect(formatValue(bytes, Format.SIZE_BYTES, 'full')).toBe(text)
+  })
+
+  it.each([
+    [999.6, '1 KB'],
+    [999_960, '1 MB'],
+  ])('of %s bytes carries into %s', (bytes, text) => {
+    expect(formatValue(bytes, Format.SIZE_BYTES, 'short')).toBe(text)
   })
 })
