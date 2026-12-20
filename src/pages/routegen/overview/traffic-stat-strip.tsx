@@ -57,8 +57,8 @@ export const TrafficStatStrip = ({
   )
   const comparison = useMemo(() => {
     if (compareTo === 'off') return undefined
-    return comparisonRange({ queried, selected: range, timeZone }, compareTo)
-  }, [queried, range, timeZone, compareTo])
+    return comparisonRange({ queried, selected: range, granularity, timeZone }, compareTo)
+  }, [queried, range, granularity, timeZone, compareTo])
   // The server refuses a comparison that overlaps the window (comparison_before_window), as a week back does on a
   // month, or that starts more than 370 days before it (comparison_within_a_year), as the prior period of a longer
   // window does. Such a comparison asks per tile, as before: the limits are the server's rules, not ours.

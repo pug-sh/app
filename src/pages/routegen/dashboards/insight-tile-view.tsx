@@ -187,11 +187,13 @@ export const InsightTileView = ({
   // which pairs with which, and the two windows' splits need not match.
   const chartComparison = useMemo<ChartComparison | undefined>(() => {
     if (!(comparePrior && compare && 'series' in compare)) return undefined
+    // An all-events tile can split the prior window by kind, where one dashed series would be part of its total.
+    if (trendSeries.length !== 1 || compare.series.length !== 1 || chartData.length === 0) return undefined
     // One window can land at a new granularity before the other, and its buckets can't be laid over the other's.
-    if (trendSeries.length !== 1 || chartData.length === 0 || compare.granularity !== granularity) return undefined
+    if (compare.granularity !== granularity) return undefined
     // Gridded over its own window as the current one is, so bucket i is the same hour or day into each, and cut to
     // the buckets the current axis drew: it stops at the bucket in progress.
-    const prior = buildChartData(compare.series.slice(0, 1), compare.granularity, timeZone, compare.fillRange)
+    const prior = buildChartData(compare.series, compare.granularity, timeZone, compare.fillRange)
     const values = alignComparisonValues(
       prior.slice(0, chartData.length).map(point => point.values[0]),
       chartData.length,

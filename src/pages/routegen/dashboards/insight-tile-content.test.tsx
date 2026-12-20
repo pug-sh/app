@@ -416,6 +416,24 @@ describe('a line tile set to compare', () => {
     })
   })
 
+  it('draws no part of an all-events total as the previous period', async () => {
+    const ALL = create(QueryRequestSchema, {
+      spec: { insightType: InsightType.TRENDS, events: [{ event: { kind: '' }, aggregation: AggregationType.TOTAL }] },
+    })
+    const kinds = (request: QueryRequest, names: string[]) => {
+      const time = timestampFromDate(new Date(Number(request.timeRange!.from!.seconds) * 1000))
+      const series = names.map(eventKind => ({ eventKind, points: [{ time, value: 4 }] }))
+      return create(QueryResponseSchema, { result: { case: 'trends', value: { series } } })
+    }
+    query.mockImplementation(async (request: QueryRequest) =>
+      priorWindow(request) ? kinds(request, ['signup', 'page_view']) : kinds(request, ['signup']),
+    )
+    const { container } = render(lineTile(ALL))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    await settle()
+    expect(container.querySelector('path[stroke-dasharray]')).toBeNull()
+  })
+
   // An average's grid starts at its first bucket with data, so the two windows can't be laid bucket for bucket.
   it('compares no average', async () => {
     const average = create(QueryRequestSchema, {

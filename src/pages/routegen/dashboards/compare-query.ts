@@ -33,6 +33,7 @@ export type CompareOffset = Exclude<CompareTo, 'prior' | 'off'>
 export interface CompareWindow {
   queried: TimeRange
   selected: TimeRange
+  granularity: Granularity
   timeZone: string
 }
 
@@ -73,13 +74,30 @@ const shiftCalendar = (d: Date, unit: CalendarUnit, steps: number, timeZone: str
   return civilToInstant(shifted, timeZone)
 }
 
+const BUCKET_UNITS = {
+  [Granularity.UNSPECIFIED]: null,
+  [Granularity.MINUTE]: null,
+  [Granularity.HOUR]: null,
+  [Granularity.DAY]: 'day',
+  [Granularity.WEEK]: 'week',
+  [Granularity.MONTH]: 'month',
+} as const satisfies Record<Granularity, CalendarUnit | null>
+
 // The calendar period a window is a slice of: the smallest unit it starts on and still fits inside.
 // Measured by advancing the start a whole unit, or a 25-hour "Yesterday" reads as rolling.
-const priorUnit = ({ selected, timeZone }: CompareWindow): PriorUnit => {
+const priorUnit = ({ queried, selected, granularity, timeZone }: CompareWindow): PriorUnit => {
   const from = zonedCivil(selected.from, timeZone)
   if (!isCivilMidnight(from)) return 'duration'
-  const unit = CALENDAR_UNITS.find(
+  const fits = CALENDAR_UNITS.findIndex(
     u => UNIT_STARTS[u](from) && selected.to <= shiftCalendar(selected.from, u, 1, timeZone),
+  )
+  if (fits < 0) return 'duration'
+  // Flooring can start the queried window a bucket earlier: Today on weekly buckets starts on Sunday, and a day
+  // back would land inside it. It goes back up to a whole bucket instead.
+  const bucket = BUCKET_UNITS[granularity]
+  const last = bucket ? Math.max(fits, CALENDAR_UNITS.indexOf(bucket)) : fits
+  const unit = CALENDAR_UNITS.slice(fits, last + 1).find(
+    u => shiftCalendar(queried.to, u, -1, timeZone) <= queried.from,
   )
   return unit ?? 'duration'
 }

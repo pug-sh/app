@@ -27,9 +27,10 @@ import {
 const at = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo, d, h, mi)
 
 // Host zone, no alignment. Read lazily so it picks up whatever zone inZone installed.
-const win = (selected: TimeRange, queried = selected) => ({
+const win = (selected: TimeRange, queried = selected, granularity = Granularity.UNSPECIFIED) => ({
   queried,
   selected,
+  granularity,
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 })
 
@@ -147,12 +148,40 @@ describe('priorPeriodRange ignores the alignment that produced its queried windo
   })
 })
 
+// A day back from a window floored to Sunday lands inside it, and the chart called the overlap the previous period.
+describe('priorPeriodRange outgrows a day its buckets floored past', () => {
+  // Wednesday Jul 22 2026, read on weekly buckets: sent from Sunday the 19th.
+  const today = { from: at(2026, 6, 22), to: at(2026, 6, 22, 9) }
+
+  it('goes back a week on weekly buckets', () => {
+    const w = win(today, { from: at(2026, 6, 19), to: at(2026, 6, 22, 9) }, Granularity.WEEK)
+    expect(priorPeriodRange(w)).toEqual({ from: at(2026, 6, 12), to: at(2026, 6, 15, 9) })
+    expect(formatComparePeriodLabel(w)).toBe('vs prior week')
+  })
+
+  it('goes back a month on monthly buckets', () => {
+    const w = win(today, { from: at(2026, 6, 1), to: at(2026, 6, 22, 9) }, Granularity.MONTH)
+    const monthly = create(QueryRequestSchema, { granularity: Granularity.MONTH })
+    expect(buildComparisonQuery(monthly, w, 'prior', true)?.timeRange).toEqual(
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 5, 1), to: at(2026, 5, 22, 9) })),
+    )
+    expect(formatComparePeriodLabel(w)).toBe('vs prior month')
+  })
+
+  // Monday's week read on a Sunday spans two weekly buckets, so a week back still overlaps.
+  it('ends at the queried start when no whole bucket fits', () => {
+    const thisWeek = { from: at(2026, 6, 20), to: at(2026, 6, 26, 9) }
+    const w = win(thisWeek, { from: at(2026, 6, 19), to: at(2026, 6, 26, 9) }, Granularity.WEEK)
+    expect(priorPeriodRange(w).to).toEqual(at(2026, 6, 19))
+  })
+})
+
 // Both consumers floor `from` in the reporting zone, so the unit has to be read there too.
 describe('priorPeriodRange reads the calendar in the reporting zone', () => {
   it('recognises a reporting-zone midnight the host zone does not share', () => {
     inZone('America/New_York', () => {
       const range = { from: new Date('2026-07-21T18:30:00Z'), to: new Date('2026-07-22T03:30:00Z') }
-      const w = { queried: range, selected: range, timeZone: 'Asia/Kolkata' }
+      const w = { queried: range, selected: range, granularity: Granularity.UNSPECIFIED, timeZone: 'Asia/Kolkata' }
 
       expect(formatComparePeriodLabel(w)).toBe('vs prior day')
       expect(priorPeriodRange(w).from).toEqual(new Date('2026-07-20T18:30:00Z'))
@@ -163,7 +192,12 @@ describe('priorPeriodRange reads the calendar in the reporting zone', () => {
     inZone('UTC', () => {
       // Nov 2 2025, 00:00 to 23:59 in Los Angeles: a 25-hour day the host zone knows nothing about.
       const range = { from: new Date('2025-11-02T07:00:00Z'), to: new Date('2025-11-03T07:59:00Z') }
-      const w = { queried: range, selected: range, timeZone: 'America/Los_Angeles' }
+      const w = {
+        queried: range,
+        selected: range,
+        granularity: Granularity.UNSPECIFIED,
+        timeZone: 'America/Los_Angeles',
+      }
 
       expect(formatComparePeriodLabel(w)).toBe('vs prior day')
       expect(priorPeriodRange(w).from).toEqual(new Date('2025-11-01T07:00:00Z'))
@@ -227,7 +261,10 @@ describe('comparisonRange', () => {
   it('moves civil days in the reporting zone, across its DST change', () => {
     inZone('Asia/Kolkata', () => {
       const day = { from: new Date('2026-03-09T07:00:00Z'), to: new Date('2026-03-10T07:00:00Z') }
-      const range = comparisonRange({ queried: day, selected: day, timeZone: 'America/Los_Angeles' }, '1w')
+      const range = comparisonRange(
+        { queried: day, selected: day, granularity: Granularity.UNSPECIFIED, timeZone: 'America/Los_Angeles' },
+        '1w',
+      )
       expect(range.from).toEqual(new Date('2026-03-02T08:00:00Z'))
     })
   })

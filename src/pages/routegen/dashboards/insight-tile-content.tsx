@@ -147,10 +147,10 @@ export const DashboardInsightContent = ({
     [effectiveTimeRange, effectiveGranularity, timeZone],
   )
 
-  // The prior period shifts the aligned window, but names its unit off the unaligned one.
+  // The prior period shifts the aligned window, and names its unit off the unaligned one unless flooring outgrew it.
   const compareWindow = useMemo(
-    () => ({ queried: alignedTimeRange, selected: effectiveTimeRange, timeZone }),
-    [alignedTimeRange, effectiveTimeRange, timeZone],
+    () => ({ queried: alignedTimeRange, selected: effectiveTimeRange, granularity: effectiveGranularity, timeZone }),
+    [alignedTimeRange, effectiveTimeRange, effectiveGranularity, timeZone],
   )
 
   const effectiveQuery = useMemo(() => {
