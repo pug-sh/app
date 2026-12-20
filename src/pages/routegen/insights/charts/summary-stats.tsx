@@ -46,11 +46,17 @@ export const SummaryStats = ({
   // zero a percent stored as a fraction.
   const roundAverage = valueFormat === VisualizationOptions_YAxisFormat.UNSPECIFIED
   const columns = series.map((_, si) => data.map(d => d.values[si] ?? 0))
-  const headlines = formatValues(
-    columns.map((vals, si) => collapseValues(vals, SERIES_COLLAPSE[aggregations[si] ?? AggregationType.TOTAL])),
+  const collapses = series.map((_, si) => SERIES_COLLAPSE[aggregations[si] ?? AggregationType.TOTAL])
+  // People print whole, so only the other headlines share a precision.
+  const aligned = formatValues(
+    columns.flatMap((vals, si) => (collapses[si] === 'avg-count' ? [] : [collapseValues(vals, collapses[si])])),
     valueFormat,
     'short',
   )
+  const headlines = columns.map((vals, si) =>
+    collapses[si] === 'avg-count' ? format(Math.round(collapseValues(vals, 'avg-count'))) : aligned.shift(),
+  )
+  const perBucket = PER_BUCKET[granularity ?? Granularity.DAY]
   return (
     <div
       className={cn(
@@ -75,7 +81,7 @@ export const SummaryStats = ({
         const max = Math.max(...vals, 0)
         const aggregation = aggregations[si] ?? AggregationType.TOTAL
 
-        const collapse = SERIES_COLLAPSE[aggregation]
+        const collapse = collapses[si]
 
         // Which two figures give the headline context isn't derivable from the collapse rule: an
         // averaged headline wants different neighbours depending on whether it averages counts of
@@ -109,6 +115,9 @@ export const SummaryStats = ({
               <span className={cn('shrink-0 whitespace-nowrap text-sm tabular-nums text-foreground', inlineWeight)}>
                 {headlines[si]}
               </span>
+              {collapse === 'avg-count' ? (
+                <span className="-ml-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground">{perBucket}</span>
+              ) : null}
               <span className="truncate text-xs text-muted-foreground">{name}</span>
             </div>
           )
@@ -137,7 +146,7 @@ export const SummaryStats = ({
               </p>
               {collapse === 'avg-count' ? (
                 <span className={cn('self-end pb-0.5 text-xs text-muted-foreground', !compact && 'ml-1.5')}>
-                  {PER_BUCKET[granularity ?? Granularity.DAY]}
+                  {perBucket}
                 </span>
               ) : null}
             </div>

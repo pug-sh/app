@@ -191,6 +191,10 @@ describe('formatValues', () => {
     expect(formatValues([8812.4, 12.5], Format.UNSPECIFIED, 'short')).toEqual(['8.8K', '12.50'])
   })
 
+  it('aligns at the most decimals Plain gives any of them', () => {
+    expect(formatValues([0.014, 0.01], Format.UNSPECIFIED, 'short')).toEqual(['0.014', '0.010'])
+  })
+
   it('leaves a format of its own alone', () => {
     expect(formatValues([0.5, 0.256], Format.PERCENT, 'short')).toEqual(['50%', '25.6%'])
   })

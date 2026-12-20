@@ -11,7 +11,6 @@ const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 const PRECISION = { maximumFractionDigits: 2, maximumSignificantDigits: 2, roundingPriority: 'morePrecision' } as const
 const plain = new Intl.NumberFormat('en-US', PRECISION)
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
-const twoDecimals = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const percent = new Intl.NumberFormat('en-US', { style: 'percent', ...PRECISION })
 
 const DURATION_UNITS = [
@@ -105,16 +104,16 @@ export const formatValue = (value: number, format: VisualizationOptions_YAxisFor
   return /^-[^1-9]*$/.test(text) ? text.slice(1) : text
 }
 
-// Values printed side by side share one precision in Plain, so 36.5 doesn't sit beside 31.98. Plain keeps its own
-// digits nearer zero than 0.01, and where room is short, from 1,000.
+// Values printed side by side share one precision in Plain, at least two decimals, so 36.5 doesn't sit beside 31.98.
+// Plain keeps its own digits nearer zero than 0.01, and where room is short, from 1,000.
 export const formatValues = (values: number[], format: VisualizationOptions_YAxisFormat | undefined, room: Room) => {
   const isPlain = format === undefined || format === VisualizationOptions_YAxisFormat.UNSPECIFIED
   if (!isPlain || values.every(Number.isInteger)) return values.map(value => formatValue(value, format, room))
-  return values.map(value => {
+  const aligned = (value: number) => {
     const abs = Math.abs(value)
-    if (!Number.isFinite(value) || abs < 0.01 || (room === 'short' && abs >= 1000)) {
-      return formatValue(value, format, room)
-    }
-    return twoDecimals.format(value)
-  })
+    return Number.isFinite(value) && abs >= 0.01 && !(room === 'short' && abs >= 1000)
+  }
+  const digits = Math.max(2, ...values.filter(aligned).map(value => plain.format(value).split('.')[1]?.length ?? 0))
+  const shared = new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return values.map(value => (aligned(value) ? shared.format(value) : formatValue(value, format, room)))
 }

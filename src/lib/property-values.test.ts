@@ -26,6 +26,7 @@ describe('propertyValueLabel', () => {
   it('names platforms, and shows one it does not know as sent', () => {
     expect(propertyValueLabel('$platform', 'ios')).toBe('iOS')
     expect(propertyValueLabel('$platform', 'web')).toBe('Web')
+    expect(propertyValueLabel('$platform', 'macos')).toBe('macOS')
     expect(propertyValueLabel('$platform', 'tvos')).toBe('tvos')
   })
 

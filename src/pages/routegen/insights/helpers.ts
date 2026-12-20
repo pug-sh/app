@@ -38,7 +38,7 @@ export const SERIES_COLLAPSE = {
   [AggregationType.UNSPECIFIED]: 'sum',
   [AggregationType.TOTAL]: 'sum',
   [AggregationType.SUM]: 'sum',
-  // A typical bucket's count of people, which is a whole number of them.
+  // A typical bucket's count of people: an average, which a headline prints as a whole number of them.
   [AggregationType.UNIQUE_USERS]: 'avg-count',
   [AggregationType.PER_USER_AVG]: 'avg',
   [AggregationType.AVG]: 'avg',
@@ -68,8 +68,7 @@ export const collapseValues = (values: number[], collapse: SeriesCollapse) => {
   if (collapse === 'min') return Math.min(...values)
   if (collapse === 'max') return Math.max(...values)
   const total = values.reduce((sum, value) => sum + value, 0)
-  if (collapse === 'avg') return total / values.length
-  if (collapse === 'avg-count') return Math.round(total / values.length)
+  if (collapse === 'avg' || collapse === 'avg-count') return total / values.length
   return total
 }
 

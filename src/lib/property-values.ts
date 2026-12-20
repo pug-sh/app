@@ -72,6 +72,9 @@ const PLATFORMS = new Map([
   ['ios', 'iOS'],
   ['android', 'Android'],
   ['server', 'Server'],
+  ['macos', 'macOS'],
+  ['windows', 'Windows'],
+  ['linux', 'Linux'],
 ])
 
 // Whether the request came from the operator's published IP ranges.

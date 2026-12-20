@@ -81,9 +81,9 @@ describe('specAggregationResolver on session specs', () => {
     expect(collapseValues(Array(24).fill(2.4), SERIES_COLLAPSE[aggregation])).toBeCloseTo(2.4)
   })
 
-  it('collapses unique users to a whole number of people', () => {
-    expect(collapseValues([193, 993, 250], SERIES_COLLAPSE[AggregationType.UNIQUE_USERS])).toBe(479)
-    expect(collapseValues([2, 3, 3], SERIES_COLLAPSE[AggregationType.PER_USER_AVG])).toBeCloseTo(2.667)
+  // A pie slice and a KPI's delta read this value, so it stays unrounded: one user in three days is still a slice.
+  it('collapses unique users to their unrounded mean', () => {
+    expect(collapseValues([1, 0, 0], SERIES_COLLAPSE[AggregationType.UNIQUE_USERS])).toBeCloseTo(1 / 3)
   })
 })
 
