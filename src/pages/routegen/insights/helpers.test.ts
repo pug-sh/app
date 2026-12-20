@@ -80,6 +80,11 @@ describe('specAggregationResolver on session specs', () => {
     const aggregation = specAggregationResolver(sessionSpec(SessionMetric.AVG_EVENTS_PER_SESSION))(series('page_view'))
     expect(collapseValues(Array(24).fill(2.4), SERIES_COLLAPSE[aggregation])).toBeCloseTo(2.4)
   })
+
+  it('collapses unique users to a whole number of people', () => {
+    expect(collapseValues([193, 993, 250], SERIES_COLLAPSE[AggregationType.UNIQUE_USERS])).toBe(479)
+    expect(collapseValues([2, 3, 3], SERIES_COLLAPSE[AggregationType.PER_USER_AVG])).toBeCloseTo(2.667)
+  })
 })
 
 // The event path is what every other tile takes; the session branch must not have moved it.

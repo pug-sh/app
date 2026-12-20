@@ -6,8 +6,13 @@ import { compactNumber, shortenBy } from '@/lib/format'
 type Room = 'short' | 'full'
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
-const plain = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
+// Two decimals, or two significant digits where those keep more, so 0.004 doesn't read 0 and ticks 0.005 apart
+// don't print alike.
+const PRECISION = { maximumFractionDigits: 2, maximumSignificantDigits: 2, roundingPriority: 'morePrecision' } as const
+const plain = new Intl.NumberFormat('en-US', PRECISION)
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+const twoDecimals = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const percent = new Intl.NumberFormat('en-US', { style: 'percent', ...PRECISION })
 
 const DURATION_UNITS = [
   ['d', 86_400_000],
@@ -79,8 +84,8 @@ const PRINT: Record<VisualizationOptions_YAxisFormat, (value: number, room: Room
   [VisualizationOptions_YAxisFormat.UNSPECIFIED]: printPlain,
   [VisualizationOptions_YAxisFormat.NUMBER]: value => number.format(value),
   [VisualizationOptions_YAxisFormat.COMPACT]: value => compact.format(value),
-  [VisualizationOptions_YAxisFormat.PERCENT]: value => `${(value * 100).toFixed(1)}%`,
-  [VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED]: value => `${value.toFixed(1)}%`,
+  [VisualizationOptions_YAxisFormat.PERCENT]: value => percent.format(value),
+  [VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED]: value => percent.format(value / 100),
   [VisualizationOptions_YAxisFormat.DURATION_MS]: value => formatDuration(value),
   [VisualizationOptions_YAxisFormat.DURATION_SECONDS]: value => formatDuration(value * 1000),
   [VisualizationOptions_YAxisFormat.DURATION_MINUTES]: value => formatDuration(value * 60_000),
@@ -98,4 +103,18 @@ export const formatValue = (value: number, format: VisualizationOptions_YAxisFor
   const text = (format === undefined ? printPlain : (PRINT[format] ?? printPlain))(value, room)
   // A negative the format rounds to nothing would read -0.
   return /^-[^1-9]*$/.test(text) ? text.slice(1) : text
+}
+
+// Values printed side by side share one precision in Plain, so 36.5 doesn't sit beside 31.98. Plain keeps its own
+// digits nearer zero than 0.01, and where room is short, from 1,000.
+export const formatValues = (values: number[], format: VisualizationOptions_YAxisFormat | undefined, room: Room) => {
+  const isPlain = format === undefined || format === VisualizationOptions_YAxisFormat.UNSPECIFIED
+  if (!isPlain || values.every(Number.isInteger)) return values.map(value => formatValue(value, format, room))
+  return values.map(value => {
+    const abs = Math.abs(value)
+    if (!Number.isFinite(value) || abs < 0.01 || (room === 'short' && abs >= 1000)) {
+      return formatValue(value, format, room)
+    }
+    return twoDecimals.format(value)
+  })
 }

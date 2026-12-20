@@ -20,6 +20,7 @@ export const tileOptionApplicability = (tile: DashboardTile) => {
     (insightType === undefined || insightType === InsightType.UNSPECIFIED || insightType === InsightType.TRENDS)
   const isUserFlow = tile.content.case === 'insight' && insightType === InsightType.USER_FLOW
   const isMap = tile.content.case === 'insight' && insightType === InsightType.MAP
+  const isTopK = tile.content.case === 'insight' && insightType === InsightType.TOP_K
   const viewMode = tile.viewMode
 
   const isKpi = isTrends && viewMode === DashboardTileViewMode.KPI
@@ -34,8 +35,8 @@ export const tileOptionApplicability = (tile: DashboardTile) => {
     showViewMode: isTrends || isUserFlow || isMap,
     // KPI big-number tiles: thresholds and the sparkline.
     showKpiOptions: isKpi,
-    // Every trends view prints its values in the tile's format.
-    showValueFormat: isKpi || isChart || isPie || isTable,
+    // Every trends view prints its values in the tile's format, and so do a ranked list and a map.
+    showValueFormat: isKpi || isChart || isPie || isTable || isTopK || isMap,
     // The KPI's delta, or the dashed previous period on a line or area chart.
     showCompareOption: isKpi || isLineOrArea,
     // The shared series legend renders for every non-KPI trends visualization.

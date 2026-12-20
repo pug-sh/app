@@ -9,6 +9,7 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { BRAND_ICON_RESOLVERS, type BrandValueKind } from '@/lib/brand-icons'
+import { getSeriesColor } from '@/lib/event-colors'
 import { COUNTRY_PROPERTY, emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
 import { OverviewTileShell } from './overview-tile-shell'
@@ -312,6 +313,7 @@ export const TrafficBreakdownPanel = ({
             formatLabel={formatLabel}
             dimensionLabel={tab.label}
             metricControl={metricControl}
+            barColor={tab.source === 'eventKind' ? row => getSeriesColor(row.label).dot : undefined}
           />
         </PanelBody>
       </div>

@@ -217,6 +217,7 @@ describe('minute floor', () => {
     expect(resolveDashboardTimeRangePreset(TimeRangePreset.LAST_1_HOUR)).toEqual({
       from: new Date(2026, 7, 19, 13, 37),
       to: new Date(2026, 7, 19, 14, 37),
+      label: 'Last hour',
     })
   })
 

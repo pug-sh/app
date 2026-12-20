@@ -249,5 +249,6 @@ export const formatTrafficStatValue = (id: TrafficStatId, value: number) => {
   if (format === 'percent') return `${value.toFixed(1)}%`
   if (format === 'duration') return formatDuration(value)
   if (format === 'decimal') return value.toLocaleString('en-US', { maximumFractionDigits: 1 })
-  return compactNumber(value)
+  // A headline count keeps every digit until it's too long to read at a glance.
+  return Math.abs(value) < 10_000 ? value.toLocaleString('en-US', { maximumFractionDigits: 0 }) : compactNumber(value)
 }

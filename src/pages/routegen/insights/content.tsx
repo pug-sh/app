@@ -36,6 +36,7 @@ import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
 import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
+import { formatValue } from './value-format'
 
 // Rendered standalone here, or lowercased into a tile shell's footer by a hoisting caller:
 // one literal each so the two can't drift apart.
@@ -440,6 +441,7 @@ export const InsightsContent = memo(function InsightsContent({
           metric={topKMetric}
           omitOthers={topKOmitOthers}
           compact={compact}
+          valueFormat={valueFormat}
         />
       )
     }
@@ -464,6 +466,7 @@ export const InsightsContent = memo(function InsightsContent({
         error={null}
         retry={retry}
         emptyQualifier={emptyQualifier}
+        formatCount={count => formatValue(count, valueFormat, 'full')}
         // The choropleth sizes to its container, and the page has no tile height to inherit, so it
         // gets the same width-driven world frame the overview map panel uses.
         className={compact ? 'relative h-full min-h-0 overflow-hidden' : 'relative aspect-[1.2] max-h-[720px] w-full'}
@@ -473,7 +476,7 @@ export const InsightsContent = memo(function InsightsContent({
     return (
       <div className="@container flex h-full min-h-0 gap-4">
         <div className="relative min-w-0 flex-1">{map}</div>
-        <MapKey countries={countries} />
+        <MapKey countries={countries} valueFormat={valueFormat} />
       </div>
     )
   }
@@ -567,6 +570,7 @@ export const InsightsContent = memo(function InsightsContent({
         showSeriesNames={viewMode === 'pie' || breakdowns.length > 0}
         lightNumbers={lightNumbers}
         valueFormat={valueFormat}
+        granularity={granularity}
       />
     )
     const chart = <div className={compact ? 'h-full min-h-0 min-w-0 flex-1' : 'min-w-0'}>{renderChart()}</div>
