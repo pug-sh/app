@@ -131,7 +131,9 @@ it("prints a tile's decimals and suffix on its chart, table and KPI", () => {
   const line = renderTile(DashboardTileViewMode.LINE, number, 27_412.5, options)
   expect(line.querySelector('p.tabular-nums')?.textContent).toBe('27,412.50 users')
   expect(line.querySelector('aside')?.textContent).toContain('27,412.50 users')
-  expect(yLabels(line).every(label => label?.endsWith('.00 users'))).toBe(true)
+  const labels = yLabels(line)
+  expect(labels.length).toBeGreaterThan(0)
+  expect(labels.every(label => label?.endsWith('.00 users'))).toBe(true)
 
   expect(cells(renderTile(DashboardTileViewMode.TABLE, number, 27_412.5, options))).toContain('27,412.50 users')
   const kpi = renderTile(DashboardTileViewMode.KPI, number, 27_412.5, options)
