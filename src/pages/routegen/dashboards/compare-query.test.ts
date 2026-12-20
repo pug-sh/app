@@ -162,10 +162,27 @@ describe('priorPeriodRange outgrows a day its buckets floored past', () => {
   it('goes back a month on monthly buckets', () => {
     const w = win(today, { from: at(2026, 6, 1), to: at(2026, 6, 22, 9) }, Granularity.MONTH)
     const monthly = create(QueryRequestSchema, { granularity: Granularity.MONTH })
-    expect(buildComparisonQuery(monthly, w, 'prior', true)?.timeRange).toEqual(
+    expect(buildComparisonQuery(monthly, { ...w, byBucket: true }, 'prior')?.timeRange).toEqual(
       create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 5, 1), to: at(2026, 5, 22, 9) })),
     )
     expect(formatComparePeriodLabel(w)).toBe('vs prior month')
+  })
+
+  // Early in the month a week back clears the floored start, and floors to June 1: one bucket of 25 days against two.
+  it("goes back a month on a monthly chart even where a week back clears the month's start", () => {
+    const w = win(
+      { from: at(2026, 6, 2), to: at(2026, 6, 2, 9) },
+      { from: at(2026, 6, 1), to: at(2026, 6, 2, 9) },
+      Granularity.MONTH,
+    )
+    const monthly = create(QueryRequestSchema, { granularity: Granularity.MONTH })
+    const chart = { ...w, byBucket: true }
+    expect(buildComparisonQuery(monthly, chart, 'prior')?.timeRange).toEqual(
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 5, 1), to: at(2026, 5, 2, 9) })),
+    )
+    expect(formatComparePeriodLabel(chart)).toBe('vs prior month')
+    // A total keeps its own length, a week back.
+    expect(priorPeriodRange(w)).toEqual({ from: at(2026, 5, 24), to: at(2026, 5, 25, 9) })
   })
 
   // Monday's week read on a Sunday spans two weekly buckets, so a week back still overlaps.
@@ -324,7 +341,7 @@ describe('buildComparisonQuery', () => {
       { from: at(2026, 6, 21, 16, 30), to: at(2026, 6, 22, 16, 30) },
       { from: at(2026, 6, 21, 16), to: at(2026, 6, 22, 16, 30) },
     )
-    expect(buildComparisonQuery(hourly, rolling, 'prior', true)?.timeRange).toEqual(
+    expect(buildComparisonQuery(hourly, { ...rolling, byBucket: true }, 'prior')?.timeRange).toEqual(
       create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 6, 20, 15), to: at(2026, 6, 21, 16) })),
     )
     expect(buildComparisonQuery(hourly, rolling, 'prior')?.timeRange).toEqual(
@@ -339,7 +356,7 @@ describe('buildComparisonQuery', () => {
       { from: at(2026, 10, 16, 10), to: at(2026, 11, 16, 10) },
       { from: at(2026, 10, 15), to: at(2026, 11, 16, 10) },
     )
-    expect(buildComparisonQuery(weekly, last30, 'prior', true)?.timeRange).toEqual(
+    expect(buildComparisonQuery(weekly, { ...last30, byBucket: true }, 'prior')?.timeRange).toEqual(
       create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 9, 11), to: at(2026, 10, 15) })),
     )
   })

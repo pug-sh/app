@@ -38,17 +38,25 @@ const mount = () => {
 }
 
 describe('TileConfigPanel', () => {
-  it('folds away on a press elsewhere on the board', () => {
+  // Not on the press: the strip folding moves Add tile up, and the release lands on whatever took its place.
+  it('folds away once a press elsewhere on the board is released', () => {
     const { onClose } = mount()
-    fireEvent.pointerDown(screen.getByText('Elsewhere on the board'))
+    const elsewhere = screen.getByText('Elsewhere on the board')
+    fireEvent.pointerDown(elsewhere)
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.pointerUp(elsewhere)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('stays open for a press inside it, on another tile, or in a popup', () => {
     const { onClose, portal } = mount()
-    fireEvent.pointerDown(screen.getByRole('region', { name: 'Tile settings' }))
-    fireEvent.pointerDown(screen.getByText('Another tile'))
-    fireEvent.pointerDown(portal)
+    const press = (target: Element) => {
+      fireEvent.pointerDown(target)
+      fireEvent.pointerUp(document.body)
+    }
+    press(screen.getByRole('region', { name: 'Tile settings' }))
+    press(screen.getByText('Another tile'))
+    press(portal)
     expect(onClose).not.toHaveBeenCalled()
   })
 })

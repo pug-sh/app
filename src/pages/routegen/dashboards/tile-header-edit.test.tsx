@@ -22,14 +22,15 @@ describe('the edit-mode tile header', () => {
   it('keeps the title field while its last letter is deleted', () => {
     render(<Header displayName="Revenue" />)
     const field = titleField()
-    act(() => field?.focus())
+    if (!field) throw new Error('No title field')
+    act(() => field.focus())
     act(() => {
-      if (field) field.textContent = ''
-      if (field) fireEvent.input(field)
+      field.textContent = ''
+      fireEvent.input(field)
     })
     expect(titleField()).toBe(field)
 
-    act(() => field?.blur())
+    act(() => field.blur())
     expect(titleField()).toBeNull()
   })
 

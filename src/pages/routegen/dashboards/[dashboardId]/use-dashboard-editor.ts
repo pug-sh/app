@@ -126,7 +126,8 @@ export const useDashboardEditor = ({
     if (!previous) return
     futureRef.current.push(cloneForDraft(storedDraft.draft))
     coalesceRef.current = null
-    setStoredDraft({ ...storedDraft, draft: previous })
+    // The id a first save created outlives the edits made before it, or the next Save creates another.
+    setStoredDraft({ ...storedDraft, draft: { ...previous, id: storedDraft.draft.id } })
     syncHistory()
   }, [mode, storedDraft, setStoredDraft, syncHistory])
 
@@ -136,7 +137,7 @@ export const useDashboardEditor = ({
     if (!next) return
     pastRef.current.push(cloneForDraft(storedDraft.draft))
     coalesceRef.current = null
-    setStoredDraft({ ...storedDraft, draft: next })
+    setStoredDraft({ ...storedDraft, draft: { ...next, id: storedDraft.draft.id } })
     syncHistory()
   }, [mode, storedDraft, setStoredDraft, syncHistory])
 
@@ -242,19 +243,29 @@ export const useDashboardEditor = ({
     }
     savingRef.current = true
     setSaving(true)
+    // Another tab can discard this draft and start its own under the same key while this one saves.
+    const replaced = () => {
+      const stored = readStoredDraft(dashboardId)
+      return !!stored && stored.startedAt !== storedDraft.startedAt
+    }
     try {
       let draft = storedDraft.draft
       if (fresh && !draft.id) {
+        const projectId = store.get(activeProjectAtom)?.id
         const created = await createDashboard({ displayName: draft.displayName, description: draft.description })
         if (!created) throw new Error('Create returned no dashboard')
         draft = { ...draft, id: created.id }
         // A retry after a failed upsert writes to this dashboard instead of creating another.
-        setStoredDraft(prev => prev && { ...prev, draft: { ...prev.draft, id: created.id } })
+        if (!replaced()) setStoredDraft(prev => prev && { ...prev, draft: { ...prev.draft, id: created.id } })
+        // Its tiles go with it, to the project it was made in; that project's draft keeps the id for its next Save.
+        if (store.get(activeProjectAtom)?.id !== projectId) return
       }
       const response = await upsertDashboard(buildUpsertRequest(draft))
       setDashboard(response)
-      setStoredDraft(null)
-      clearDraftKey(dashboardId)
+      if (!replaced()) {
+        setStoredDraft(null)
+        clearDraftKey(dashboardId)
+      }
       setMode('view')
       setSelectedTileId(null)
     } catch (err) {
@@ -263,7 +274,7 @@ export const useDashboardEditor = ({
       savingRef.current = false
       setSaving(false)
     }
-  }, [dashboardId, fresh, createDashboard, setDashboard, setStoredDraft, storedDraft, upsertDashboard])
+  }, [dashboardId, fresh, store, createDashboard, setDashboard, setStoredDraft, storedDraft, upsertDashboard])
 
   const handleDiscard = useCallback(() => {
     exitEditMode()

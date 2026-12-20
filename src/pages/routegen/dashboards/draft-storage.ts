@@ -19,10 +19,14 @@ type SerializedDraft = {
 
 // Proto messages serialize via toJson/fromJson so bigint timestamp fields survive
 // a localStorage round-trip (JSON.stringify would throw on bigint).
+// Enums as numbers: an older build in another tab reads a number it doesn't know, but drops the whole draft over a
+// name it doesn't.
+const WRITE = { enumAsInteger: true }
+
 const serialize = (value: StoredDraft): string => {
   const payload: SerializedDraft = {
-    draft: toJson(DashboardSchema, value.draft),
-    viewSnapshot: toJson(DashboardSchema, value.viewSnapshot),
+    draft: toJson(DashboardSchema, value.draft, WRITE),
+    viewSnapshot: toJson(DashboardSchema, value.viewSnapshot, WRITE),
     startedAt: value.startedAt,
   }
   return JSON.stringify(payload)

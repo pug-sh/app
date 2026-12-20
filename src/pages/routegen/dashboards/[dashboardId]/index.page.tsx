@@ -8,6 +8,7 @@ import { reportError } from '@/analytics/sentry'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { type Dashboard, DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { customerIdAtom } from '@/auth/jwt.atoms'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { filterViolation } from '@/components/event-filters/filter-validation'
@@ -48,7 +49,8 @@ const resolveDefaultGranularity = (dashboard: Dashboard, range: TimeRange) => {
 export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   const params = useRouteParams<{ dashboardId: string }>()
   const project = useAtomValue(activeProjectAtom)
-  const dashboardId = fresh ? (project ? newDashboardDraftKey(project.id) : undefined) : params.dashboardId
+  const customerId = useAtomValue(customerIdAtom)
+  const dashboardId = fresh ? (project ? newDashboardDraftKey(project.id, customerId) : undefined) : params.dashboardId
   const fetchDashboard = useSetAtom(fetchDashboardAtom)
   const deleteDashboard = useSetAtom(deleteDashboardAtom)
   const setVisibility = useSetAtom(setDashboardVisibilityAtom)

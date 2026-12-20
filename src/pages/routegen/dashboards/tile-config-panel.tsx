@@ -44,18 +44,29 @@ export const TileConfigPanel = ({
   const hasFormat = showKpiOptions || showValueFormat
 
   // Any press in the app outside the strip and the tiles closes it. Tiles select themselves, and popups portal
-  // outside #root.
+  // outside #root. It closes on the release: closing on the press moves what's below before the release lands, and
+  // the click on Add tile goes to whatever took its place.
   const ref = useRef<HTMLElement>(null)
   useEffect(() => {
+    let pressedOutside = false
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element | null
-      if (!target || ref.current?.contains(target)) return
-      if (!document.getElementById('root')?.contains(target)) return
-      if (target.closest('.react-grid-item, [data-tile-stack-item]')) return
-      onClose()
+      pressedOutside =
+        !!target &&
+        !ref.current?.contains(target) &&
+        !!document.getElementById('root')?.contains(target) &&
+        !target.closest('.react-grid-item, [data-tile-stack-item]')
+    }
+    const onPointerUp = () => {
+      if (pressedOutside) onClose()
+      pressedOutside = false
     }
     document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
+    document.addEventListener('pointerup', onPointerUp)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('pointerup', onPointerUp)
+    }
   }, [onClose])
 
   return (

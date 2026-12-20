@@ -5,6 +5,7 @@
 export const BREAKPOINTS = { lg: 0 } as const
 export const TILE_MIN_H = 9
 export const BREAKDOWN_RESPONSE_LIMIT = 25
-export const newDashboardDraftKey = (projectId: string) => `new:${projectId}`
+// Per account, so the next one to sign in on this browser doesn't pick up someone else's unsaved dashboard.
+export const newDashboardDraftKey = (projectId: string, customerId = '') => `new:${customerId}:${projectId}`
 
 export const UNTITLED_DASHBOARD_NAME = 'Untitled dashboard'

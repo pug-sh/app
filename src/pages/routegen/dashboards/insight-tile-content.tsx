@@ -148,9 +148,16 @@ export const DashboardInsightContent = ({
   )
 
   // The prior period shifts the aligned window, and names its unit off the unaligned one unless flooring outgrew it.
+  const pairsBuckets = drawsComparisonLine(tile?.viewMode ?? viewMode)
   const compareWindow = useMemo(
-    () => ({ queried: alignedTimeRange, selected: effectiveTimeRange, granularity: effectiveGranularity, timeZone }),
-    [alignedTimeRange, effectiveTimeRange, effectiveGranularity, timeZone],
+    () => ({
+      queried: alignedTimeRange,
+      selected: effectiveTimeRange,
+      granularity: effectiveGranularity,
+      timeZone,
+      byBucket: pairsBuckets,
+    }),
+    [alignedTimeRange, effectiveTimeRange, effectiveGranularity, timeZone, pairsBuckets],
   )
 
   const effectiveQuery = useMemo(() => {
@@ -204,13 +211,12 @@ export const DashboardInsightContent = ({
     { enabled: runs, debounceMs: 0 },
   )
 
-  const pairsBuckets = drawsComparisonLine(tile?.viewMode ?? viewMode)
   // A stored compare outlives a new split or a switch of view, so it stands only where the tile can draw it.
   const tileCompare = tile && !compareBlockedReason(tile.viewMode, effectiveQuery?.spec) ? tile.compare : undefined
   const compareSetting = compareTo ?? compareToFromPeriod(tileCompare)
   const comparisonQuery = useMemo(
-    () => buildComparisonQuery(effectiveQuery, compareWindow, compareSetting, pairsBuckets),
-    [effectiveQuery, compareWindow, compareSetting, pairsBuckets],
+    () => buildComparisonQuery(effectiveQuery, compareWindow, compareSetting),
+    [effectiveQuery, compareWindow, compareSetting],
   )
   const comparisonQueryKey = stringifyQueryKey({
     prefix: `${queryKeyPrefix}::compare`,

@@ -69,6 +69,7 @@ describe('formatValue', () => {
   it('prints money at its own decimals, short and full alike below 1,000', () => {
     expect(formatValue(34.578, Format.CURRENCY_USD, 'full')).toBe('$34.58')
     expect(formatValue(34.578, Format.CURRENCY_USD, 'short')).toBe('$34.58')
+    expect(formatValue(1.005, Format.CURRENCY_USD, 'short')).toBe(formatValue(1.005, Format.CURRENCY_USD, 'full'))
     expect(formatValue(34.578, Format.CURRENCY_JPY, 'full')).toBe('¥35')
     expect(formatValue(-0.0001, Format.CURRENCY_USD, 'full')).toBe('$0.00')
   })

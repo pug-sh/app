@@ -36,6 +36,8 @@ export interface CompareWindow {
   selected: TimeRange
   granularity: Granularity
   timeZone: string
+  // A chart pairs the two windows bucket for bucket; a total compares one figure.
+  byBucket?: boolean
 }
 
 const isCivilMidnight = (c: ZonedCivil) => !c.hour && !c.minute && !c.second && !c.ms
@@ -86,7 +88,7 @@ const BUCKET_UNITS = {
 
 // The calendar period a window is a slice of: the smallest unit it starts on and still fits inside.
 // Measured by advancing the start a whole unit, or a 25-hour "Yesterday" reads as rolling.
-const priorUnit = ({ queried, selected, granularity, timeZone }: CompareWindow): PriorUnit => {
+const priorUnit = ({ queried, selected, granularity, timeZone, byBucket }: CompareWindow): PriorUnit => {
   const from = zonedCivil(selected.from, timeZone)
   if (!isCivilMidnight(from)) return 'duration'
   const fits = CALENDAR_UNITS.findIndex(
@@ -97,7 +99,8 @@ const priorUnit = ({ queried, selected, granularity, timeZone }: CompareWindow):
   // back would land inside it. It goes back up to a whole bucket instead.
   const bucket = BUCKET_UNITS[granularity]
   const last = bucket ? Math.max(fits, CALENDAR_UNITS.indexOf(bucket)) : fits
-  const unit = CALENDAR_UNITS.slice(fits, last + 1).find(
+  // A chart's period spans a whole bucket: a week back from July's floors to June 1, and its one bucket holds 25 days.
+  const unit = CALENDAR_UNITS.slice(byBucket ? last : fits, last + 1).find(
     u => shiftCalendar(queried.to, u, -1, timeZone) <= queried.from,
   )
   return unit ?? 'duration'
@@ -199,11 +202,10 @@ export const buildComparisonQuery = (
   query: QueryRequest | undefined,
   compareWindow: CompareWindow,
   compareTo: CompareTo,
-  byBucket = false,
 ): QueryRequest | undefined => {
   if (!query) return undefined
   if (compareTo === 'off') return undefined
-  const { queried, timeZone } = compareWindow
+  const { queried, timeZone, byBucket } = compareWindow
   // A zero or negative-length window has nothing to compare against.
   if (queried.to.getTime() <= queried.from.getTime()) return undefined
 

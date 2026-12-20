@@ -66,7 +66,7 @@ const money = (currency: string) => {
   return (value: number, room: Room) => {
     if (room === 'full') return full.format(value)
     const rounded = Number(value.toFixed(digits))
-    return (Math.abs(rounded) >= 1000 ? short : whole).format(rounded)
+    return Math.abs(rounded) >= 1000 ? short.format(rounded) : whole.format(value)
   }
 }
 

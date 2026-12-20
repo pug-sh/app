@@ -2,6 +2,7 @@ import { useAtomValue, useSetAtom } from 'jotai'
 import { PanelsTopLeft, Plus, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Can } from '@/auth/can'
+import { customerIdAtom } from '@/auth/jwt.atoms'
 import Page from '@/components/layout/page'
 import LoadingSpinner from '@/components/loading-spinner'
 import NoProject from '@/components/no-project'
@@ -42,9 +43,10 @@ const Dashboards = () => {
   const [query, setQuery] = useState('')
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const customerId = useAtomValue(customerIdAtom)
   const unsavedNew = useMemo(
-    () => (project ? readStoredDraft(newDashboardDraftKey(project.id)) !== null : false),
-    [project],
+    () => (project ? readStoredDraft(newDashboardDraftKey(project.id, customerId)) !== null : false),
+    [project, customerId],
   )
 
   useEffect(() => {

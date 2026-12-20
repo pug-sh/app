@@ -71,7 +71,8 @@ export const createDashboardAtom = atom(null, async (get, set, input: { displayN
   // On the atom rather than the button, so every entry point counts and a new one can't forget.
   // No displayName: that's the customer's text, and featureId already says what happened.
   trackFeature({ featureId: 'dashboard.create', featureName: 'New dashboard' })
-  await set(fetchDashboardsAtom)
+  // Not awaited: a first save records the id before anything else, or a stalled list leaves it creating another.
+  void set(fetchDashboardsAtom)
   return resp.dashboard ?? null
 })
 
