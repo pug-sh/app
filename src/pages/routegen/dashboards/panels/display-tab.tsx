@@ -91,32 +91,6 @@ export const DisplayTab = ({ tile, onPatch }: DisplayTabProps) => {
         </div>
       ) : null}
 
-      {showPieLabelOption ? (
-        <Section label="Labels">
-          <div className="flex items-center gap-2 text-xs">
-            <Checkbox
-              id="tile-show-pie-labels"
-              checked={tile.visualization?.hidePieLabels !== true}
-              onCheckedChange={checked => setViz({ hidePieLabels: checked !== true })}
-            />
-            <label htmlFor="tile-show-pie-labels">Show labels</label>
-          </div>
-        </Section>
-      ) : null}
-
-      {showKpiOptions ? (
-        <Section label="KPI">
-          <div className="flex items-center gap-2 text-xs">
-            <Checkbox
-              id="tile-hide-sparkline"
-              checked={tile.visualization?.hideSparkline === true}
-              onCheckedChange={checked => setViz({ hideSparkline: checked === true })}
-            />
-            <label htmlFor="tile-hide-sparkline">Hide sparkline</label>
-          </div>
-        </Section>
-      ) : null}
-
       <Section label="Icon">
         <div className="flex flex-wrap gap-1.5">
           {TILE_ICON_PALETTE.map(each => (
@@ -182,6 +156,26 @@ export const DisplayTab = ({ tile, onPatch }: DisplayTabProps) => {
               onCheckedChange={checked => setViz({ hideLegend: checked !== true })}
             />
             <label htmlFor="tile-show-legend">Show legend</label>
+          </div>
+        ) : null}
+        {showPieLabelOption ? (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="tile-show-pie-labels"
+              checked={tile.visualization?.hidePieLabels !== true}
+              onCheckedChange={checked => setViz({ hidePieLabels: checked !== true })}
+            />
+            <label htmlFor="tile-show-pie-labels">Show labels</label>
+          </div>
+        ) : null}
+        {showKpiOptions ? (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="tile-hide-sparkline"
+              checked={tile.visualization?.hideSparkline === true}
+              onCheckedChange={checked => setViz({ hideSparkline: checked === true })}
+            />
+            <label htmlFor="tile-hide-sparkline">Hide sparkline</label>
           </div>
         ) : null}
         <div className="flex items-center gap-2">
