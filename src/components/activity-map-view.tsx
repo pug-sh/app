@@ -38,6 +38,8 @@ type ActivityMapViewProps = {
   onCountrySelect?: (alpha2: string) => void
   selected?: readonly string[]
   emptyQualifier?: string
+  // How a country's value reads on hover. Counts of events unless the caller's values are something else.
+  formatCount?: (count: number) => string
 }
 
 const Spinner = ({ className }: { className: string }) => (
@@ -55,6 +57,7 @@ export const ActivityMapView = ({
   onCountrySelect,
   selected,
   emptyQualifier,
+  formatCount,
 }: ActivityMapViewProps) => {
   const stateClass = className ?? 'absolute inset-0'
 
@@ -86,7 +89,12 @@ export const ActivityMapView = ({
   return (
     <div className={stateClass}>
       <Suspense fallback={<Spinner className="absolute inset-0" />}>
-        <ActivityHeatmapMap countries={countries} onCountrySelect={onCountrySelect} selected={selected} />
+        <ActivityHeatmapMap
+          countries={countries}
+          onCountrySelect={onCountrySelect}
+          selected={selected}
+          formatCount={formatCount}
+        />
       </Suspense>
     </div>
   )

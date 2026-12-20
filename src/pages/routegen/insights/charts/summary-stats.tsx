@@ -1,13 +1,23 @@
 import { Fragment } from 'react'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
-import { formatValue } from '../value-format'
+import { formatValue, formatValues } from '../value-format'
 import type { ChartPoint } from './types'
 
 type DetailStat = { label: string; value: string }
+
+// People counted per bucket can't be added up, so their headline is a typical bucket's and says which.
+const PER_BUCKET = {
+  [Granularity.UNSPECIFIED]: 'per day',
+  [Granularity.MINUTE]: 'per minute',
+  [Granularity.HOUR]: 'per hour',
+  [Granularity.DAY]: 'per day',
+  [Granularity.WEEK]: 'per week',
+  [Granularity.MONTH]: 'per month',
+} as const satisfies Record<Granularity, string>
 
 export const SummaryStats = ({
   series,
@@ -18,6 +28,7 @@ export const SummaryStats = ({
   showSeriesNames = false,
   lightNumbers = false,
   valueFormat = VisualizationOptions_YAxisFormat.UNSPECIFIED,
+  granularity,
 }: {
   series: string[]
   data: ChartPoint[]
@@ -27,12 +38,25 @@ export const SummaryStats = ({
   showSeriesNames?: boolean
   lightNumbers?: boolean
   valueFormat?: VisualizationOptions_YAxisFormat
+  granularity?: Granularity
 }) => {
   const inlineWeight = lightNumbers ? 'font-normal' : 'font-medium'
   const format = (value: number) => formatValue(value, valueFormat, 'short')
-  // An average of counts would read 12.333 in Plain. The other formats set their own precision, and rounding would
+  // An average of counts would read 12.33 in Plain. The other formats set their own precision, and rounding would
   // zero a percent stored as a fraction.
   const roundAverage = valueFormat === VisualizationOptions_YAxisFormat.UNSPECIFIED
+  const columns = series.map((_, si) => data.map(d => d.values[si] ?? 0))
+  const collapses = series.map((_, si) => SERIES_COLLAPSE[aggregations[si] ?? AggregationType.TOTAL])
+  // People print whole, so only the other headlines share a precision.
+  const aligned = formatValues(
+    columns.flatMap((vals, si) => (collapses[si] === 'avg-count' ? [] : [collapseValues(vals, collapses[si])])),
+    valueFormat,
+    'short',
+  )
+  const headlines = columns.map((vals, si) =>
+    collapses[si] === 'avg-count' ? format(Math.round(collapseValues(vals, 'avg-count'))) : aligned.shift(),
+  )
+  const perBucket = PER_BUCKET[granularity ?? Granularity.DAY]
   return (
     <div
       className={cn(
@@ -49,7 +73,7 @@ export const SummaryStats = ({
       )}
     >
       {series.map((name, si) => {
-        const vals = data.map(d => d.values[si] ?? 0)
+        const vals = columns[si]
         const total = vals.reduce((a, b) => a + b, 0)
         const avg = vals.length > 0 ? total / vals.length : 0
         const average = format(roundAverage ? Math.round(avg) : avg)
@@ -57,8 +81,7 @@ export const SummaryStats = ({
         const max = Math.max(...vals, 0)
         const aggregation = aggregations[si] ?? AggregationType.TOTAL
 
-        const collapse = SERIES_COLLAPSE[aggregation]
-        const headline = collapseValues(vals, collapse)
+        const collapse = collapses[si]
 
         // Which two figures give the headline context isn't derivable from the collapse rule: an
         // averaged headline wants different neighbours depending on whether it averages counts of
@@ -78,7 +101,7 @@ export const SummaryStats = ({
             { label: 'avg', value: average },
             { label: 'floor', value: format(min) },
           ]
-        } else if (collapse === 'avg') {
+        } else if (collapse === 'avg' || collapse === 'avg-count') {
           stats = [
             { label: 'peak', value: format(max) },
             { label: 'floor', value: format(min) },
@@ -90,8 +113,11 @@ export const SummaryStats = ({
             <div key={si} className="flex min-w-0 items-center gap-2">
               <span className="size-2 shrink-0 rounded-full" style={{ background: seriesColors[si]?.dot }} />
               <span className={cn('shrink-0 whitespace-nowrap text-sm tabular-nums text-foreground', inlineWeight)}>
-                {format(headline)}
+                {headlines[si]}
               </span>
+              {collapse === 'avg-count' ? (
+                <span className="-ml-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground">{perBucket}</span>
+              ) : null}
               <span className="truncate text-xs text-muted-foreground">{name}</span>
             </div>
           )
@@ -116,8 +142,13 @@ export const SummaryStats = ({
                   compact ? 'text-lg' : 'text-[22px]',
                 )}
               >
-                {format(headline)}
+                {headlines[si]}
               </p>
+              {collapse === 'avg-count' ? (
+                <span className={cn('self-end pb-0.5 text-xs text-muted-foreground', !compact && 'ml-1.5')}>
+                  {perBucket}
+                </span>
+              ) : null}
             </div>
             <p className="truncate text-xs leading-none">
               {stats.map((stat, i) => (

@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
   AggregationType,
@@ -72,6 +73,47 @@ describe('TopKList', () => {
       />,
     )
     expect(label(kind)).toBe(kind)
+  })
+
+  const revenue = [
+    create(TopKRowSchema, { dimensionValue: 'sock', value: 1312.4 }),
+    create(TopKRowSchema, { dimensionValue: 'ball', value: 920.15 }),
+    create(TopKRowSchema, { dimensionValue: 'mat', value: 912 }),
+    create(TopKRowSchema, { value: 20_512.33, isOthers: true }),
+  ]
+  const renderRevenue = (valueFormat?: VisualizationOptions_YAxisFormat) =>
+    render(
+      <TopKList
+        rows={revenue}
+        dimension={TopKQuery_Dimension.PROPERTY}
+        property="productName"
+        metric={AggregationType.SUM}
+        valueFormat={valueFormat}
+      />,
+    )
+  const values = () =>
+    ['1,312.4', '920.15', '912', '20,512.33'].map(
+      exact => screen.getByTitle(title => title === exact || title.startsWith(`${exact}.`)).textContent,
+    )
+
+  // The catch-all outweighed every product, so each product's bar was a sliver.
+  it('sizes the bars against the top ranked value, not the catch-all', () => {
+    const { container } = renderRevenue()
+    const widths = [...container.querySelectorAll<HTMLElement>('[aria-hidden].rounded-full')].map(
+      bar => bar.style.width,
+    )
+    expect(widths[0]).toBe('100%')
+    expect(widths[3]).toBe('100%')
+  })
+
+  it('prints a value column at one precision', () => {
+    renderRevenue()
+    expect(values()).toEqual(['1,312.40', '920.15', '912.00', '20,512.33'])
+  })
+
+  it('prints a value column in the tile format', () => {
+    renderRevenue(VisualizationOptions_YAxisFormat.CURRENCY_USD)
+    expect(values()).toEqual(['$1,312.40', '$920.15', '$912.00', '$20,512.33'])
   })
 
   const renderUserRow = (store = createStore()) => {

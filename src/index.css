@@ -162,15 +162,15 @@
   }
 
   .markdown-body h1 {
-    @apply text-lg;
+    @apply text-xl;
   }
 
   .markdown-body h2 {
-    @apply text-base;
+    @apply text-lg;
   }
 
   .markdown-body h3 {
-    @apply text-sm;
+    @apply text-base;
   }
 
   .markdown-body p,
@@ -191,6 +191,16 @@
 
   .markdown-body li {
     @apply mb-1;
+  }
+
+  /* snarkdown writes paragraphs as text between <br>s, so a list sat flush under the line before it and a
+     blank line below it. Space the list itself and drop the break that follows a block. */
+  .markdown-body :is(ul, ol) {
+    @apply mt-2;
+  }
+
+  .markdown-body :is(h1, h2, h3, ul, ol, pre, blockquote) + br {
+    display: none;
   }
 
   .markdown-body code {

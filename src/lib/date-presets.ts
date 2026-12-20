@@ -129,16 +129,20 @@ export const DEFAULT_INSIGHTS_RANGE = () => lastNDays(7)
 
 export const DEFAULT_DASHBOARD_TIME_RANGE_PRESET = TimeRangePreset.LAST_7_DAYS
 
+// Each resolves with the name its chip shows: the dates would be the browser's days, which the tiles, counting in the
+// project's zone, need not share.
+const named = (range: TimeRange, label: string): TimeRange => ({ ...range, label })
+
 export const DASHBOARD_TIME_RANGE_PRESETS = [
-  { label: '1 hour', value: TimeRangePreset.LAST_1_HOUR, resolve: () => lastNHours(1) },
-  { label: '6 hours', value: TimeRangePreset.LAST_6_HOURS, resolve: () => lastNHours(6) },
-  { label: '1 day', value: TimeRangePreset.LAST_24_HOURS, resolve: () => lastNHours(24) },
-  { label: '1 week', value: TimeRangePreset.LAST_7_DAYS, resolve: () => lastNDays(7) },
-  { label: '2 weeks', value: TimeRangePreset.LAST_14_DAYS, resolve: () => lastNDays(14) },
-  { label: '1 month', value: TimeRangePreset.LAST_30_DAYS, resolve: () => lastNDays(30) },
-  { label: '3 months', value: TimeRangePreset.LAST_90_DAYS, resolve: () => lastNDays(90) },
-  { label: '6 months', value: TimeRangePreset.LAST_180_DAYS, resolve: () => lastNDays(180) },
-  { label: '1 year', value: TimeRangePreset.LAST_365_DAYS, resolve: () => lastNDays(365) },
+  { label: '1 hour', value: TimeRangePreset.LAST_1_HOUR, resolve: () => named(lastNHours(1), 'Last hour') },
+  { label: '6 hours', value: TimeRangePreset.LAST_6_HOURS, resolve: () => named(lastNHours(6), 'Last 6 hours') },
+  { label: '1 day', value: TimeRangePreset.LAST_24_HOURS, resolve: () => named(lastNHours(24), 'Last 24 hours') },
+  { label: '1 week', value: TimeRangePreset.LAST_7_DAYS, resolve: () => named(lastNDays(7), 'Last 7 days') },
+  { label: '2 weeks', value: TimeRangePreset.LAST_14_DAYS, resolve: () => named(lastNDays(14), 'Last 14 days') },
+  { label: '1 month', value: TimeRangePreset.LAST_30_DAYS, resolve: () => named(lastNDays(30), 'Last 30 days') },
+  { label: '3 months', value: TimeRangePreset.LAST_90_DAYS, resolve: () => named(lastNDays(90), 'Last 90 days') },
+  { label: '6 months', value: TimeRangePreset.LAST_180_DAYS, resolve: () => named(lastNDays(180), 'Last 180 days') },
+  { label: '1 year', value: TimeRangePreset.LAST_365_DAYS, resolve: () => named(lastNDays(365), 'Last 365 days') },
 ] as const
 
 export const isDashboardTimeRangePreset = (

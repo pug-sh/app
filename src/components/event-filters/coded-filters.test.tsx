@@ -354,4 +354,19 @@ describe('FilterChip on $country', () => {
     fireEvent.click(await screen.findByText('Apply'))
     expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ value: 'IN' }))
   })
+
+  // A caller can send a country as it likes, and the filter has to match what was stored.
+  it('keeps a value picked from the seen ones as stored', async () => {
+    getPropertyValues.mockResolvedValue({ values: ['in'] })
+    const onUpdate = chip(country(FilterOperator.EQUALS, 'US'))
+    fireEvent.click(screen.getByText('United States'))
+    const seen = await vi.waitFor(() => {
+      const item = document.querySelector<HTMLElement>('[cmdk-item][data-value="in"]')
+      if (!item) throw new Error('not loaded')
+      return item
+    })
+    fireEvent.click(seen)
+    fireEvent.click(screen.getByText('Apply'))
+    expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ value: 'in' }))
+  })
 })

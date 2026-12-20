@@ -264,8 +264,9 @@ describe('formatTrafficStatValue', () => {
     expect(formatTrafficStatValue('pagesPerSession', 2.345)).toBe('2.3')
   })
 
-  it('compacts large counts', () => {
-    expect(formatTrafficStatValue('users', 1500)).toBe('1.5K')
+  it('prints a count in full below 10,000 and compacts it above', () => {
+    expect(formatTrafficStatValue('users', 1042)).toBe('1,042')
+    expect(formatTrafficStatValue('users', 15_300)).toBe('15.3K')
   })
 })
 

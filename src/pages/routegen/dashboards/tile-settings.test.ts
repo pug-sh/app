@@ -64,7 +64,7 @@ describe('dashboard map view mode', () => {
     expect(dashboardTileViewModeToViewMode(DashboardTileViewMode.MAP)).toBe('line')
   })
 
-  it('offers a view-mode picker but no chart display options', () => {
+  it('offers a view-mode picker and a number format, but no chart display options', () => {
     const tile = create(DashboardTileSchema, {
       viewMode: DashboardTileViewMode.MAP,
       content: {
@@ -78,7 +78,7 @@ describe('dashboard map view mode', () => {
     expect(tileOptionApplicability(tile)).toEqual({
       showViewMode: true,
       showKpiOptions: false,
-      showValueFormat: false,
+      showValueFormat: true,
       showCompareOption: false,
       showLegendOption: false,
       showPieLabelOption: false,

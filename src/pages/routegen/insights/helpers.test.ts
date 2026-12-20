@@ -80,6 +80,11 @@ describe('specAggregationResolver on session specs', () => {
     const aggregation = specAggregationResolver(sessionSpec(SessionMetric.AVG_EVENTS_PER_SESSION))(series('page_view'))
     expect(collapseValues(Array(24).fill(2.4), SERIES_COLLAPSE[aggregation])).toBeCloseTo(2.4)
   })
+
+  // A pie slice and a KPI's delta read this value, so it stays unrounded: one user in three days is still a slice.
+  it('collapses unique users to their unrounded mean', () => {
+    expect(collapseValues([1, 0, 0], SERIES_COLLAPSE[AggregationType.UNIQUE_USERS])).toBeCloseTo(1 / 3)
+  })
 })
 
 // The event path is what every other tile takes; the session branch must not have moved it.

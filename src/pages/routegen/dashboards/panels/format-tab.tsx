@@ -16,23 +16,50 @@ import { ThresholdRuleEditor } from '../threshold-rule-editor'
 import { tileOptionApplicability } from './option-applicability'
 import { Section } from './section'
 
-const VALUE_FORMAT_OPTIONS = [
-  { label: 'Plain', value: VisualizationOptions_YAxisFormat.UNSPECIFIED },
-  { label: 'Number', value: VisualizationOptions_YAxisFormat.NUMBER },
-  { label: 'Compact (27K)', value: VisualizationOptions_YAxisFormat.COMPACT },
-  { label: 'Percent (0 to 1)', value: VisualizationOptions_YAxisFormat.PERCENT },
-  { label: 'Percent (0 to 100)', value: VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED },
-  { label: 'Duration (ms)', value: VisualizationOptions_YAxisFormat.DURATION_MS },
-  { label: 'Duration (s)', value: VisualizationOptions_YAxisFormat.DURATION_SECONDS },
-  { label: 'Duration (min)', value: VisualizationOptions_YAxisFormat.DURATION_MINUTES },
-  { label: 'Duration (h)', value: VisualizationOptions_YAxisFormat.DURATION_HOURS },
-  { label: 'Size (bytes)', value: VisualizationOptions_YAxisFormat.SIZE_BYTES },
-  { label: 'Currency ($)', value: VisualizationOptions_YAxisFormat.CURRENCY_USD },
-  { label: 'Currency (€)', value: VisualizationOptions_YAxisFormat.CURRENCY_EUR },
-  { label: 'Currency (£)', value: VisualizationOptions_YAxisFormat.CURRENCY_GBP },
-  { label: 'Currency (₹)', value: VisualizationOptions_YAxisFormat.CURRENCY_INR },
-  { label: 'Currency (¥)', value: VisualizationOptions_YAxisFormat.CURRENCY_JPY },
+const F = VisualizationOptions_YAxisFormat
+
+// A kind's chip value is its default format, so the chip can stay a plain enum picker.
+const FORMAT_KINDS = [
+  { label: 'Plain', value: F.UNSPECIFIED, units: [] },
+  { label: 'Number', value: F.NUMBER, units: [] },
+  { label: 'Compact (27K)', value: F.COMPACT, units: [] },
+  {
+    label: 'Percent',
+    value: F.PERCENT_OF_HUNDRED,
+    unitLabel: 'scale',
+    units: [
+      { label: '0 to 1', value: F.PERCENT },
+      { label: '0 to 100', value: F.PERCENT_OF_HUNDRED },
+    ],
+  },
+  {
+    label: 'Duration',
+    value: F.DURATION_SECONDS,
+    unitLabel: 'unit',
+    units: [
+      { label: 'Milliseconds', value: F.DURATION_MS },
+      { label: 'Seconds', value: F.DURATION_SECONDS },
+      { label: 'Minutes', value: F.DURATION_MINUTES },
+      { label: 'Hours', value: F.DURATION_HOURS },
+    ],
+  },
+  { label: 'Size (bytes)', value: F.SIZE_BYTES, units: [] },
+  {
+    label: 'Currency',
+    value: F.CURRENCY_USD,
+    unitLabel: 'currency',
+    units: [
+      { label: '$ USD', value: F.CURRENCY_USD },
+      { label: '€ EUR', value: F.CURRENCY_EUR },
+      { label: '£ GBP', value: F.CURRENCY_GBP },
+      { label: '₹ INR', value: F.CURRENCY_INR },
+      { label: '¥ JPY', value: F.CURRENCY_JPY },
+    ],
+  },
 ]
+
+const kindOf = (format: VisualizationOptions_YAxisFormat) =>
+  FORMAT_KINDS.find(kind => kind.value === format || kind.units.some(unit => unit.value === format))
 
 type FormatTabProps = {
   tile: DashboardTile
@@ -69,6 +96,8 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
   }
 
   const { showKpiOptions, showValueFormat } = tileOptionApplicability(tile)
+  const format = viz?.yAxisFormat ?? F.UNSPECIFIED
+  const kind = kindOf(format)
 
   return (
     <div className="space-y-4">
@@ -93,12 +122,24 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
 
       {showValueFormat ? (
         <Section label="Number format">
-          <OptionChip
-            label="format"
-            options={VALUE_FORMAT_OPTIONS}
-            value={viz?.yAxisFormat ?? VisualizationOptions_YAxisFormat.UNSPECIFIED}
-            onChange={fmt => setViz({ yAxisFormat: fmt })}
-          />
+          <div className="flex flex-wrap gap-2">
+            <OptionChip
+              label="format"
+              options={FORMAT_KINDS}
+              value={kind?.value ?? format}
+              onChange={next => {
+                if (kindOf(next) !== kind) setViz({ yAxisFormat: next })
+              }}
+            />
+            {kind?.unitLabel ? (
+              <OptionChip
+                label={kind.unitLabel}
+                options={kind.units}
+                value={format}
+                onChange={next => setViz({ yAxisFormat: next })}
+              />
+            ) : null}
+          </div>
         </Section>
       ) : null}
     </div>

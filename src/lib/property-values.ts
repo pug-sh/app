@@ -66,6 +66,17 @@ const CRAWLER_CATEGORIES = new Map([
   ['other', 'Other'],
 ])
 
+// What the SDKs send as $platform.
+const PLATFORMS = new Map([
+  ['web', 'Web'],
+  ['ios', 'iOS'],
+  ['android', 'Android'],
+  ['server', 'Server'],
+  ['macos', 'macOS'],
+  ['windows', 'Windows'],
+  ['linux', 'Linux'],
+])
+
 // Whether the request came from the operator's published IP ranges.
 const CRAWLER_VERDICTS = new Map([
   ['verified', 'Verified'],
@@ -106,6 +117,7 @@ const DOMAINS = new Map<string, ValueDomain>([
     },
   ],
   ['$continent', namedDomain(CONTINENTS)],
+  ['$platform', namedDomain(PLATFORMS)],
   ['$locale', { label: localeLabel }],
   [CRAWLER_CATEGORY_PROPERTY, namedDomain(CRAWLER_CATEGORIES)],
   [CRAWLER_VERIFIED_PROPERTY, namedDomain(CRAWLER_VERDICTS)],

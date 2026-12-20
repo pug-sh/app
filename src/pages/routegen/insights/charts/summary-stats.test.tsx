@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { SummaryStats } from './summary-stats'
 
 const legend = (values: number[], valueFormat?: VisualizationOptions_YAxisFormat) =>
@@ -25,4 +25,40 @@ it('rounds a Plain average of counts to a whole count', () => {
 it('leaves a Percent average to its own precision', () => {
   legend([0.25, 0.5], VisualizationOptions_YAxisFormat.PERCENT)
   expect(averageText()).toBe('37.5%')
+})
+
+const series = (columns: [AggregationType, number[]][], showSeriesNames = false) =>
+  render(
+    <SummaryStats
+      series={columns.map((_, si) => `series ${si}`)}
+      data={columns[0][1].map((_, day) => ({
+        date: new Date(Date.UTC(2026, 0, day + 1)),
+        values: columns.map(([, values]) => values[day]),
+      }))}
+      seriesColors={[]}
+      aggregations={columns.map(([aggregation]) => aggregation)}
+      showSeriesNames={showSeriesNames}
+      granularity={Granularity.WEEK}
+    />,
+  )
+
+it('prints people per bucket whole beside an average that is not', () => {
+  series([
+    [AggregationType.UNIQUE_USERS, [193, 993, 250]],
+    [AggregationType.PER_USER_AVG, [2, 3, 3]],
+  ])
+  expect(screen.getByText('479')).toBeTruthy()
+  expect(screen.getByText('2.67')).toBeTruthy()
+  expect(screen.getAllByText('per week')).toHaveLength(1)
+})
+
+it('names the bucket beside each split of people per bucket', () => {
+  series(
+    [
+      [AggregationType.UNIQUE_USERS, [10, 20]],
+      [AggregationType.UNIQUE_USERS, [4, 5]],
+    ],
+    true,
+  )
+  expect(screen.getAllByText('per week')).toHaveLength(2)
 })

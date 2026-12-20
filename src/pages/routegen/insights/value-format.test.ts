@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { VisualizationOptions_YAxisFormat as Format } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { formatValue } from './value-format'
+import { formatValue, formatValues } from './value-format'
 
 describe('formatValue', () => {
   it.each([
@@ -30,8 +30,10 @@ describe('formatValue', () => {
   })
 
   it.each([
-    [12.345, '12.345'],
+    [302.844, '302.84'],
+    [12.345, '12.35'],
     [0.004, '0.004'],
+    [0.0012345, '0.0012'],
   ])('prints Plain %s alike short and full', (value, text) => {
     expect(formatValue(value, Format.UNSPECIFIED, 'short')).toBe(text)
     expect(formatValue(value, Format.UNSPECIFIED, 'full')).toBe(text)
@@ -58,11 +60,19 @@ describe('formatValue', () => {
     [Format.UNSPECIFIED, '0'],
     [Format.NUMBER, '0'],
     [Format.COMPACT, '0'],
-    [Format.PERCENT, '0.0%'],
-    [Format.PERCENT_OF_HUNDRED, '0.0%'],
-  ])('prints a negative too small for format %s as %s', (format, text) => {
-    expect(formatValue(-0.0001, format, 'full')).toBe(text)
+    [Format.PERCENT, '0%'],
+    [Format.PERCENT_OF_HUNDRED, '0%'],
+  ])('prints a negative zero in format %s as %s', (format, text) => {
     expect(formatValue(-0, format, 'short')).toBe(text)
+  })
+
+  it.each([Format.NUMBER, Format.COMPACT])('drops the sign of a negative format %s rounds to nothing', format => {
+    expect(formatValue(-0.0001, format, 'full')).toBe('0')
+  })
+
+  it('prints Plain ticks 0.005 apart distinctly', () => {
+    const ticks = [0, 0.005, 0.01, 0.015, 0.02].map(tick => formatValue(tick, Format.UNSPECIFIED, 'short'))
+    expect(ticks).toEqual(['0', '0.005', '0.01', '0.015', '0.02'])
   })
 
   // An average of amounts is rarely a whole number of cents.
@@ -85,7 +95,23 @@ describe('formatValue', () => {
 
   it('keeps the sign of a negative it can print', () => {
     expect(formatValue(-0.004, Format.UNSPECIFIED, 'full')).toBe('-0.004')
-    expect(formatValue(-0.5, Format.PERCENT, 'full')).toBe('-50.0%')
+    expect(formatValue(-0.5, Format.PERCENT, 'full')).toBe('-50%')
+  })
+
+  // A conversion rate peaking at 0.23% gets ticks 0.05% apart.
+  it.each([
+    [Format.PERCENT, [0, 0.0005, 0.001, 0.0015, 0.002], ['0%', '0.05%', '0.1%', '0.15%', '0.2%']],
+    [Format.PERCENT_OF_HUNDRED, [0, 0.05, 0.1, 0.15, 0.2], ['0%', '0.05%', '0.1%', '0.15%', '0.2%']],
+  ])('prints small percent ticks apart in format %s', (format, ticks, labels) => {
+    expect(ticks.map(tick => formatValue(tick, format, 'short'))).toEqual(labels)
+  })
+
+  it.each([
+    [Format.PERCENT, 0.29, 123.45],
+    [Format.PERCENT_OF_HUNDRED, 29, 12_345],
+  ])('prints whole percents without decimals and large ones grouped in format %s', (format, whole, large) => {
+    expect(formatValue(whole, format, 'full')).toBe('29%')
+    expect(formatValue(large, format, 'full')).toBe('12,345%')
   })
 
   it.each([NaN, Infinity])('prints %s as a dash', value => {
@@ -150,5 +176,26 @@ describe('a size', () => {
     [999_960, '1 MB'],
   ])('of %s bytes carries into %s', (bytes, text) => {
     expect(formatValue(bytes, Format.SIZE_BYTES, 'short')).toBe(text)
+  })
+})
+
+describe('formatValues', () => {
+  it('prints Plain values side by side at one precision', () => {
+    expect(formatValues([36.5, 31.98, 26.23], Format.UNSPECIFIED, 'short')).toEqual(['36.50', '31.98', '26.23'])
+    expect(formatValues([1312.4, 912], Format.UNSPECIFIED, 'full')).toEqual(['1,312.40', '912.00'])
+  })
+
+  it('leaves whole numbers, tiny values and shortened ones as Plain prints them', () => {
+    expect(formatValues([448, 208], Format.UNSPECIFIED, 'short')).toEqual(['448', '208'])
+    expect(formatValues([0.004, 12.5], Format.UNSPECIFIED, 'short')).toEqual(['0.004', '12.50'])
+    expect(formatValues([8812.4, 12.5], Format.UNSPECIFIED, 'short')).toEqual(['8.8K', '12.50'])
+  })
+
+  it('aligns at the most decimals Plain gives any of them', () => {
+    expect(formatValues([0.014, 0.01], Format.UNSPECIFIED, 'short')).toEqual(['0.014', '0.010'])
+  })
+
+  it('leaves a format of its own alone', () => {
+    expect(formatValues([0.5, 0.256], Format.PERCENT, 'short')).toEqual(['50%', '25.6%'])
   })
 })

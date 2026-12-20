@@ -1,7 +1,8 @@
+import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { CountryActivity } from '@/components/activity-map-view'
 import { CountryFlag } from '@/components/country-flag'
 import { formatCountryName } from '@/lib/location'
-import { formatValue } from './value-format'
+import { formatValue, formatValues } from './value-format'
 
 const TOP = 5
 
@@ -11,27 +12,38 @@ const SCALE = `linear-gradient(to right, ${[0, 0.1, 0.25, 0.5, 0.75, 1]
   .map(at => `color-mix(in srgb, var(--chart-1) ${Math.round(16 + 74 * Math.sqrt(at))}%, transparent) ${at * 100}%`)
   .join(', ')})`
 
-// Shown only where a wide tile leaves room beside the world, which keeps its own proportions. Plain, as a map tile has
-// no format of its own.
-export const MapKey = ({ countries }: { countries: readonly CountryActivity[] }) => {
+// Shown only where a wide tile leaves room beside the world, which keeps its own proportions.
+export const MapKey = ({
+  countries,
+  valueFormat,
+}: {
+  countries: readonly CountryActivity[]
+  valueFormat?: VisualizationOptions_YAxisFormat
+}) => {
   if (countries.length === 0) return null
   const counts = countries.map(country => country.count)
+  const top = countries.slice(0, TOP)
+  const values = formatValues(
+    top.map(country => country.count),
+    valueFormat,
+    'short',
+  )
   return (
     <aside aria-label="Top countries" className="hidden w-44 shrink-0 flex-col justify-center gap-4 @min-[36rem]:flex">
       <ol className="space-y-1.5">
-        {countries.slice(0, TOP).map(country => (
+        {top.map((country, index) => (
           <li key={country.iso} className="flex items-center gap-2 text-xs">
             <CountryFlag code={country.iso} size={14} />
             <span className="min-w-0 flex-1 truncate text-muted-foreground">{formatCountryName(country.iso)}</span>
-            <span className="tabular-nums text-foreground">{formatValue(country.count, undefined, 'short')}</span>
+            <span className="tabular-nums text-foreground">{values[index]}</span>
           </li>
         ))}
       </ol>
       <div aria-hidden>
         <div className="h-1.5 rounded-full" style={{ background: SCALE }} />
         <div className="mt-1 flex justify-between text-xs text-muted-foreground tabular-nums">
-          <span>{formatValue(Math.min(...counts), undefined, 'short')}</span>
-          <span>{formatValue(Math.max(...counts), undefined, 'short')}</span>
+          <span>{formatValue(Math.min(...counts), valueFormat, 'short')}</span>
+          <span>{formatValue(Math.max(...counts), valueFormat, 'short')}</span>
         </div>
       </div>
     </aside>

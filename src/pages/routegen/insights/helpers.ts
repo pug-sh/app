@@ -30,7 +30,7 @@ import type { TopKState } from './top-k'
 // Total over AggregationType (`satisfies Record<...>`, as GRANULARITY_MAX_RANGE_MS does for
 // Granularity): a new member without an entry is a compile error rather than a silent 'sum', which
 // is the wrong answer for everything here that isn't already a count.
-export type SeriesCollapse = 'sum' | 'avg' | 'min' | 'max'
+export type SeriesCollapse = 'sum' | 'avg' | 'avg-count' | 'min' | 'max'
 
 export const SERIES_COLLAPSE = {
   // A spec that never set an aggregation carries UNSPECIFIED (proto enums default to 0, so `??`
@@ -38,7 +38,8 @@ export const SERIES_COLLAPSE = {
   [AggregationType.UNSPECIFIED]: 'sum',
   [AggregationType.TOTAL]: 'sum',
   [AggregationType.SUM]: 'sum',
-  [AggregationType.UNIQUE_USERS]: 'avg',
+  // A typical bucket's count of people: an average, which a headline prints as a whole number of them.
+  [AggregationType.UNIQUE_USERS]: 'avg-count',
   [AggregationType.PER_USER_AVG]: 'avg',
   [AggregationType.AVG]: 'avg',
   [AggregationType.MIN]: 'min',
@@ -67,7 +68,7 @@ export const collapseValues = (values: number[], collapse: SeriesCollapse) => {
   if (collapse === 'min') return Math.min(...values)
   if (collapse === 'max') return Math.max(...values)
   const total = values.reduce((sum, value) => sum + value, 0)
-  if (collapse === 'avg') return total / values.length
+  if (collapse === 'avg' || collapse === 'avg-count') return total / values.length
   return total
 }
 

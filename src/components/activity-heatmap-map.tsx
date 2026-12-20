@@ -13,7 +13,10 @@ type Props = {
   onCountrySelect?: (alpha2: string) => void
   // Alpha-2 ISO codes to highlight as selected (a bold accent outline). Empty/undefined = none.
   selected?: readonly string[]
+  formatCount?: (count: number) => string
 }
+
+const eventCount = (count: number) => `${count.toLocaleString('en-US')} events`
 
 const FILL_LAYER = 'countries-fill'
 const LINE_LAYER = 'countries-line'
@@ -43,7 +46,7 @@ const lineColorExpr = (dataHue: string, border: string): ExpressionSpecification
   border,
 ]
 
-const ActivityHeatmapMap = ({ countries, onCountrySelect, selected }: Props) => {
+const ActivityHeatmapMap = ({ countries, onCountrySelect, selected, formatCount = eventCount }: Props) => {
   const mapTheme = useMapTheme()
   const [tooltip, setTooltip] = useState<{ name: string; count: number; x: number; y: number } | null>(null)
 
@@ -216,7 +219,7 @@ const ActivityHeatmapMap = ({ countries, onCountrySelect, selected }: Props) => 
             className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-md bg-foreground px-2 py-1 text-xs text-background shadow-md"
             style={{ left: tooltip.x, top: tooltip.y - 8 }}
           >
-            {tooltip.name} {tooltip.count} events
+            {tooltip.name} · {formatCount(tooltip.count)}
           </div>
         )}
       </div>
