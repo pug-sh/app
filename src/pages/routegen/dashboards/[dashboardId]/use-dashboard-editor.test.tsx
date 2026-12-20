@@ -133,6 +133,7 @@ const editPurchases = (result: ReturnType<typeof renderEditor>['result'], spec: 
 beforeEach(() => {
   localStorage.clear()
   upsert.mockReset().mockResolvedValue({ dashboard })
+  get.mockReset()
 })
 
 describe('saving a dashboard', () => {
