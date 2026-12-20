@@ -27,6 +27,7 @@ import {
   disambiguateLabels,
   emptyReadsAsZero,
   sortFunnelSteps,
+  sortTrendSeries,
   specAggregationResolver,
   trendSeriesColor,
   trendSeriesNames,
@@ -124,7 +125,11 @@ export const InsightTileView = ({
     }
   }
 
-  const trendSeries = useMemo(() => (result.case === 'trends' ? [...result.value.series] : []), [result])
+  const kindOrder = useMemo(() => (spec?.events ?? []).map(entry => entry.event?.kind ?? ''), [spec?.events])
+  const trendSeries = useMemo(
+    () => (result.case === 'trends' ? sortTrendSeries(result.value.series, kindOrder) : []),
+    [result, kindOrder],
+  )
   const funnelSeriesList = useMemo(() => (result.case === 'funnel' ? result.value.series : []), [result])
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
@@ -133,7 +138,6 @@ export const InsightTileView = ({
     () => buildChartData(trendSeries, granularity, timeZone, fillRange),
     [trendSeries, granularity, timeZone, fillRange],
   )
-  const kindOrder = useMemo(() => (spec?.events ?? []).map(entry => entry.event?.kind ?? ''), [spec?.events])
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
   const funnelSeriesData = useMemo(() => {
     const labels = disambiguateLabels(
@@ -172,16 +176,13 @@ export const InsightTileView = ({
     return names
   }, [result.case, retentionCohorts, trendSeries, seriesLabel])
   const seriesColors = useMemo(() => {
-    // Breakdown splits (by $os, $utmSource, …) have no semantic palette identity,
-    // so color them by index for distinctness; coloring by the "event · value"
-    // label made every split inherit the event's family hue (all blue). Without a
-    // breakdown, keep the event kind's semantic color unless the caller names one.
+    // A caller's seriesColor wins on a lone series; otherwise see trendSeriesColor.
     if (result.case === 'trends') {
       if (seriesColor && trendSeries.length === 1) return [seriesColor]
-      return trendSeries.map((series, index) => trendSeriesColor(series, index))
+      return trendSeries.map((series, index) => trendSeriesColor(series, index, kindOrder))
     }
     return seriesNames.map((name, index) => getSeriesColor(name, index))
-  }, [result.case, trendSeries, seriesNames, themeRevision, seriesColor])
+  }, [result.case, trendSeries, kindOrder, seriesNames, themeRevision, seriesColor])
   // The prior window as a dashed reference series, in a receded shade of the live one's color.
   // Single-series only: a dashed twin per split doubles a breakdown's lines with no way to tell
   // which pairs with which, and the two windows' splits need not match.

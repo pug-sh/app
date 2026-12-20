@@ -8,6 +8,7 @@ import type { EventFilterEntry, EventFiltersController } from '@/hooks/use-event
 import type { FilterStateController } from '@/hooks/use-filter-state'
 import { getSeriesColor } from '@/lib/event-colors'
 import { eventEntryCap } from '../../insights/constants'
+import { eventRowColors } from '../../insights/helpers'
 import type { TopKState } from '../../insights/top-k'
 import { TopKControls } from '../../insights/top-k-controls'
 
@@ -76,8 +77,10 @@ export const InsightFields = ({
               schema={schema}
               schemaError={schemaError}
               showLetters={!isTopK && !isMap}
-              seriesColors={eventFilters.entries.map((entry, index) =>
-                getSeriesColor(entry.kind || `step ${index + 1}`, index),
+              seriesColors={eventRowColors(
+                eventFilters.entries,
+                eventFilters.validEntries,
+                insightType === InsightType.TRENDS,
               )}
               getEventColor={eventName => getSeriesColor(eventName).dot}
               renderRowExtra={renderRowExtra}

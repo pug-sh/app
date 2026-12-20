@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -420,4 +420,21 @@ describe('an edit to the board', () => {
     expect(localStorage.getItem('pug:dashboard-draft:d4')).toContain('Fourth')
     expect(tileDraws.count).toBe(drawn)
   })
+})
+
+// Edit starts over from the dashboard, so beside a kept draft it would throw the draft away.
+it('offers only Resume and Discard while a draft is kept', async () => {
+  open('/dashboards/d1', OrgRole.MEMBER)
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+  await act(async () => {})
+  const name = document.querySelector('[contenteditable="true"]') as HTMLElement
+  act(() => {
+    name.textContent = 'Kept'
+    fireEvent.input(name)
+  })
+  cleanup()
+
+  open('/dashboards/d1', OrgRole.MEMBER)
+  expect(await screen.findByRole('button', { name: 'Resume' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
 })

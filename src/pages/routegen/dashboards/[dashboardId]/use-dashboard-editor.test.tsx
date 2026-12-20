@@ -1,10 +1,13 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  type Dashboard,
   DashboardSchema,
   type DashboardsServiceUpsertRequest,
   InsightTileContentSchema,
@@ -14,12 +17,13 @@ import { AggregationType, type InsightQuerySpec, InsightType } from '@/api/genpr
 import { isDemoSessionAtom } from '@/auth/demo'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { createEntry } from '@/hooks/use-event-filters'
+import { refusedBecause } from '@/test/rpc-errors'
 import { pendingEditDashboardIdAtom } from '../dashboard.atoms'
 import { draftAtomFamily } from '../draft-storage'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
 import { TILE_TEMPLATES } from '../templates'
 
-const { upsert } = vi.hoisted(() => ({ upsert: vi.fn() }))
+const { upsert, get } = vi.hoisted(() => ({ upsert: vi.fn(), get: vi.fn() }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -28,7 +32,7 @@ vi.mock('@/api/rpc', async () => {
   return {
     orgsRPCAtom: atom({}),
     projectsRPCAtom: atom({}),
-    dashboardsRPCAtom: atom({ upsert }),
+    dashboardsRPCAtom: atom({ upsert, get }),
     insightsRPCAtom: atom({ getFilterSchema: async () => create(GetFilterSchemaResponseSchema) }),
   }
 })
@@ -204,6 +208,98 @@ describe('saving a dashboard', () => {
     })
     expect((upsert.mock.calls[0]?.[0] as DashboardsServiceUpsertRequest).displayName).toBe('Sales')
     expect(result.current.mode).toBe('view')
+  })
+})
+
+describe('saving over a change made elsewhere', () => {
+  const readAt = timestampFromDate(new Date('2026-12-21T09:00:00.123456Z'))
+  const changedAt = timestampFromDate(new Date('2026-12-21T09:05:00.654321Z'))
+  const opened = create(DashboardSchema, { ...dashboard, updateTime: readAt })
+  const changed = create(DashboardSchema, { ...dashboard, displayName: 'Revenue by region', updateTime: changedAt })
+
+  const renderWithDashboard = () =>
+    renderHook(
+      () => {
+        const [current, setCurrent] = useState<Dashboard | null>(opened)
+        return useDashboardEditor({ dashboardId: dashboard.id, dashboard: current, setDashboard: setCurrent })
+      },
+      { wrapper: ({ children }: { children: ReactNode }) => <Provider store={createStore()}>{children}</Provider> },
+    )
+
+  const sent = (call: number) => upsert.mock.calls[call]?.[0] as DashboardsServiceUpsertRequest
+
+  it('sends the update time the editor started from', async () => {
+    const { result } = renderWithDashboard()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: 'Sales' }))
+
+    await act(() => result.current.handleSave())
+
+    expect(sent(0).expectedUpdateTime).toEqual(readAt)
+  })
+
+  it('keeps the draft under the conflict banner, and saves over the change once resumed', async () => {
+    upsert.mockRejectedValueOnce(refusedBecause('DASHBOARD_CHANGED', Code.FailedPrecondition))
+    get.mockResolvedValue({ dashboard: changed })
+    const { result } = renderWithDashboard()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: 'Sales' }))
+
+    await act(() => result.current.handleSave())
+
+    expect(result.current.mode).toBe('view')
+    expect(result.current.effectiveDashboard?.displayName).toBe('Revenue by region')
+    expect(result.current.resumeBanner).toBe('conflict')
+    expect(result.current.storedDraft?.draft.displayName).toBe('Sales')
+
+    act(() => result.current.resumeEditing())
+    expect(result.current.dirtyCount).toBe(1)
+    await act(() => result.current.handleSave())
+
+    expect(sent(1).expectedUpdateTime).toEqual(changedAt)
+    expect(sent(1).displayName).toBe('Sales')
+    expect(result.current.mode).toBe('view')
+  })
+
+  it('adds back a tile deleted since, once resumed', async () => {
+    upsert.mockRejectedValueOnce(refusedBecause('DASHBOARD_CHANGED', Code.FailedPrecondition))
+    get.mockResolvedValue({ dashboard: create(DashboardSchema, { ...changed, tiles: dashboard.tiles.slice(0, 1) }) })
+    const { result } = renderWithDashboard()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: 'Sales' }))
+    await act(() => result.current.handleSave())
+
+    act(() => result.current.resumeEditing())
+    await act(() => result.current.handleSave())
+
+    expect(sent(1).tiles.map(tile => tile.id)).toEqual(['t1', ''])
+  })
+
+  it('keeps editing, and says the dashboard changed, when the change cannot be read', async () => {
+    const error = vi.spyOn(toast, 'error')
+    upsert.mockRejectedValueOnce(refusedBecause('DASHBOARD_CHANGED', Code.FailedPrecondition))
+    get.mockRejectedValue(new ConnectError('HTTP 503', Code.Unavailable))
+    const { result } = renderWithDashboard()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: 'Sales' }))
+
+    await act(() => result.current.handleSave())
+
+    expect(result.current.mode).toBe('edit')
+    expect(result.current.storedDraft?.draft.displayName).toBe('Sales')
+    expect(error).toHaveBeenCalledWith('This dashboard changed since you started editing. Reload it to see the change.')
+  })
+
+  it('reads nothing again after another refusal', async () => {
+    upsert.mockRejectedValueOnce(refusedBecause('SOMETHING_ELSE', Code.FailedPrecondition))
+    const { result } = renderWithDashboard()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: 'Sales' }))
+
+    await act(() => result.current.handleSave())
+
+    expect(get).not.toHaveBeenCalled()
+    expect(result.current.mode).toBe('edit')
   })
 })
 

@@ -191,3 +191,37 @@ it("steps and labels a tile's days in the active project's zone", () => {
     expect(container.textContent).toContain('Nov 12')
   })
 })
+
+// Two events of one kind come back as two series, in whatever order the server grouped them.
+it('names two events of one kind in the order the tile lists them', () => {
+  const store = createStore()
+  const point = (value: number) => create(DataPointSchema, { time: timestampFromDate(at(0)), value })
+  const { container } = render(
+    <Provider store={store}>
+      <InsightTileView
+        viewMode={DashboardTileViewMode.TABLE}
+        spec={create(InsightQuerySpecSchema, {
+          insightType: InsightType.TRENDS,
+          events: [
+            { event: { kind: 'click' }, aggregation: AggregationType.UNIQUE_USERS },
+            { event: { kind: 'click' }, aggregation: AggregationType.TOTAL },
+          ],
+        })}
+        result={{
+          case: 'trends',
+          value: create(TrendsResultSchema, {
+            series: [
+              create(TrendSeriesSchema, { eventIndex: 1, eventKind: 'click', points: [point(40)] }),
+              create(TrendSeriesSchema, { eventIndex: 0, eventKind: 'click', points: [point(7)] }),
+            ],
+          }),
+        }}
+        granularity={Granularity.HOUR}
+      />
+    </Provider>,
+  )
+  const headers = [...container.querySelectorAll('th')].map(cell => cell.textContent?.trim())
+  expect(headers.slice(-2)).toEqual(['click', 'click (2)'])
+  const cells = [...container.querySelectorAll('tbody tr:first-child td')].map(cell => cell.textContent?.trim())
+  expect(cells.slice(-2)).toEqual(['7', '40'])
+})

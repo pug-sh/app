@@ -74,10 +74,12 @@ import {
   buildChartData,
   canShareInsight,
   disambiguateLabels,
-  resolveSeriesAggregations,
+  eventRowColors,
   resultFor,
   shareCardTitle,
   sortFunnelSteps,
+  sortTrendSeries,
+  specAggregationResolver,
   trendSeriesColor,
   trendSeriesNames,
 } from './helpers'
@@ -420,14 +422,13 @@ const Insights = () => {
     if (unknownResultCase) console.warn('Unrecognized insight result case:', result.case)
   }, [unknownResultCase, result.case])
 
+  // A result stays up while the next query runs, so its series are read against the spec that asked for them.
+  const resultSpec = queried?.spec
+  const resultKinds = useMemo(() => (resultSpec?.events ?? []).map(entry => entry.event?.kind ?? ''), [resultSpec])
   const trendSeries = useMemo(() => {
     if (result.case !== 'trends') return EMPTY_ARRAY
-    return [...result.value.series].sort((a, b) => {
-      const ai = validEntries.findIndex(e => e.kind === a.eventKind)
-      const bi = validEntries.findIndex(e => e.kind === b.eventKind)
-      return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi)
-    })
-  }, [result, validEntries])
+    return sortTrendSeries(result.value.series, resultKinds)
+  }, [result, resultKinds])
 
   const emptySeriesResult =
     (result.case === 'retention' || result.case === 'funnel') && result.value.series.length === 0
@@ -479,24 +480,19 @@ const Insights = () => {
   }, [result.case, retentionCohorts, trendSeries])
 
   const seriesColors = useMemo(() => {
-    // Breakdown splits (by $os, $utmSource, ...) have no semantic palette identity,
-    // so color them by index for guaranteed distinctness. Coloring by the
-    // "event · value" label instead made every split inherit the event's family
-    // hue (e.g. all page_view-by-$os bars came out blue). Without a breakdown,
-    // keep the event kind's semantic color.
     if (result.case === 'trends') {
-      return trendSeries.map((s, i) => trendSeriesColor(s, i))
+      return trendSeries.map((s, i) => trendSeriesColor(s, i, resultKinds))
     }
     return seriesNames.map((name, i) => getSeriesColor(name, i))
-  }, [result.case, trendSeries, seriesNames, themeRevision])
+  }, [result.case, trendSeries, resultKinds, seriesNames, themeRevision])
 
   const seriesAggregations = useMemo(() => {
     if (result.case !== 'trends') return []
-    return resolveSeriesAggregations(validEntries, trendSeries)
-  }, [result.case, trendSeries, validEntries])
+    return trendSeries.map(specAggregationResolver(resultSpec))
+  }, [result.case, trendSeries, resultSpec])
   const eventFilterColors = useMemo(
-    () => eventFilters.entries.map((entry, i) => getSeriesColor(entry.kind || `step ${i + 1}`, i)),
-    [eventFilters.entries, themeRevision],
+    () => eventRowColors(eventFilters.entries, validEntries, isTrends),
+    [eventFilters.entries, validEntries, isTrends, themeRevision],
   )
   const chartData = useMemo<ChartPoint[]>(
     () => buildChartData(trendSeries, resultGranularity, reportingTimeZone, queried?.fillRange),
