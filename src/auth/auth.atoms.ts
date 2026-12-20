@@ -9,6 +9,7 @@ import { authRPCAtom, customersRPCAtom } from '@/api/rpc'
 import { resetBillingAtom } from '@/data/billing.atoms'
 import { openJoinedOrgsAtom, resetWorkspaceAtom } from '@/data/workspace.atoms'
 import { affiliateReferral } from '@/lib/affiliate'
+import { errorReason } from '@/lib/rpc-error'
 import { browserTimezone } from '@/lib/timezone'
 import { isDemoEnabled, isDemoSessionAtom } from './demo'
 import { customerIdAtom, jwtAtom, refreshTokenAtom } from './jwt.atoms'
@@ -84,6 +85,13 @@ export const signInAtom = atom(
     } catch (error) {
       const refused = ssoRefusal(error) ?? turnstileRefusal(error)
       if (refused) return refused
+      // The server gives one answer for a wrong password, an account without one, and no account at all.
+      if (errorReason(error) === 'INVALID_CREDENTIALS') {
+        return {
+          ok: false,
+          error: "That email and password don't match. New to Pug, or never set a password? Use an email link instead.",
+        }
+      }
       if (!(error instanceof ConnectError)) {
         console.error('signIn unexpected error', error)
         reportError(error)

@@ -53,7 +53,7 @@ const MODE_COPY = {
   },
   password: {
     title: 'Sign in with password',
-    blurb: 'Enter the password you set for your account',
+    blurb: 'For accounts with a password. New to Pug? Sign up with an email link.',
     submit: 'Sign in',
     toggle: 'Email me a sign-in link instead',
   },
