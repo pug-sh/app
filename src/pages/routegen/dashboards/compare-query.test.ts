@@ -1,13 +1,19 @@
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
-import { ComparePeriod } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ComparePeriod, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  AggregationType,
+  InsightQuerySpecSchema,
+  QueryRequestSchema,
+  SessionMetric,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { inZone } from '@/test/timezone'
 import {
   buildComparisonQuery,
+  compareBlockedReason,
   compareToFromPeriod,
   comparisonRange,
   formatCompareLabel,
@@ -264,5 +270,55 @@ describe('buildComparisonQuery', () => {
     expect(compareToFromPeriod(ComparePeriod.PRIOR)).toBe('prior')
     expect(compareToFromPeriod(ComparePeriod.UNSPECIFIED)).toBe('off')
     expect(compareToFromPeriod(undefined)).toBe('off')
+  })
+})
+
+describe('compareBlockedReason', () => {
+  const counted = (...aggregations: AggregationType[]) =>
+    create(InsightQuerySpecSchema, {
+      events: aggregations.map(aggregation => ({ event: { kind: 'page_view' }, aggregation })),
+    })
+
+  it('lets a chart compare one count or sum', () => {
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, counted(AggregationType.TOTAL))).toBeNull()
+    expect(compareBlockedReason(DashboardTileViewMode.AREA, counted(AggregationType.SUM))).toBeNull()
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, counted(AggregationType.UNIQUE_USERS))).toBeNull()
+  })
+
+  it('holds a chart to one series', () => {
+    const twoEvents = counted(AggregationType.TOTAL, AggregationType.TOTAL)
+    const split = create(InsightQuerySpecSchema, {
+      events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL }],
+      breakdowns: [{ property: '$os' }],
+    })
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, twoEvents)).toBe('Needs one event and no breakdown')
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, split)).toBe('Needs one event and no breakdown')
+  })
+
+  it('compares no average on a chart', () => {
+    for (const aggregation of [
+      AggregationType.AVG,
+      AggregationType.MIN,
+      AggregationType.MAX,
+      AggregationType.PER_USER_AVG,
+    ]) {
+      expect(compareBlockedReason(DashboardTileViewMode.LINE, counted(aggregation))).toBe('Needs a count or a sum')
+    }
+  })
+
+  it('reads a session metric as one series', () => {
+    const sessions = (metric: SessionMetric) => create(InsightQuerySpecSchema, { session: { metric } })
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, sessions(SessionMetric.SESSIONS))).toBeNull()
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, sessions(SessionMetric.AVG_DURATION))).toBe(
+      'Needs a count or a sum',
+    )
+  })
+
+  it('lets a KPI compare whatever makes up its figure', () => {
+    const split = create(InsightQuerySpecSchema, {
+      events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.AVG }],
+      breakdowns: [{ property: '$os' }],
+    })
+    expect(compareBlockedReason(DashboardTileViewMode.KPI, split)).toBeNull()
   })
 })

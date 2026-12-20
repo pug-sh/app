@@ -91,7 +91,13 @@ describe('dashboard tile editor bots', () => {
 })
 
 describe('dashboard tile editor compare', () => {
-  const tileDrawn = (viewMode: DashboardTileViewMode, breakdowns: { property: string }[] = []) =>
+  const tileDrawn = (
+    viewMode: DashboardTileViewMode,
+    {
+      breakdowns = [],
+      aggregations = [AggregationType.TOTAL],
+    }: { breakdowns?: { property: string }[]; aggregations?: AggregationType[] } = {},
+  ) =>
     create(DashboardTileSchema, {
       id: 'tile-1',
       viewMode,
@@ -100,12 +106,22 @@ describe('dashboard tile editor compare', () => {
         value: create(InsightTileContentSchema, {
           spec: create(InsightQuerySpecSchema, {
             insightType: InsightType.TRENDS,
-            events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL }],
+            events: aggregations.map(aggregation => ({
+              event: { kind: 'page_view' },
+              aggregation,
+              aggregationProperty: aggregation === AggregationType.AVG ? 'duration' : '',
+            })),
             breakdowns,
           }),
         }),
       },
     })
+  const priorOffered = (tile: DashboardTile) => {
+    const { unmount } = render(<DataTab tile={tile} onPatch={() => {}} />)
+    const offered = priorPeriod()?.getAttribute('aria-disabled') === 'false'
+    unmount()
+    return offered
+  }
 
   const priorPeriod = () => {
     fireEvent.click(screen.getByText('No compare'))
@@ -119,16 +135,23 @@ describe('dashboard tile editor compare', () => {
     expect(patches).toContainEqual({ compare: ComparePeriod.PRIOR })
   })
 
-  // A chart draws one dashed line, which would pair with no one split. A KPI reads its splits as one number.
-  it('holds it back from a line tile with a breakdown, and not from a KPI', () => {
-    const { unmount } = render(
-      <DataTab tile={tileDrawn(DashboardTileViewMode.LINE, [{ property: '$os' }])} onPatch={() => {}} />,
-    )
-    expect(priorPeriod()?.getAttribute('aria-disabled')).toBe('true')
-    unmount()
+  it('holds it back from a line tile with more than one series, or an average', () => {
+    const split = { breakdowns: [{ property: '$os' }] }
+    expect(priorOffered(tileDrawn(DashboardTileViewMode.LINE, split))).toBe(false)
+    expect(
+      priorOffered(
+        tileDrawn(DashboardTileViewMode.LINE, { aggregations: [AggregationType.TOTAL, AggregationType.TOTAL] }),
+      ),
+    ).toBe(false)
+    expect(priorOffered(tileDrawn(DashboardTileViewMode.LINE, { aggregations: [AggregationType.AVG] }))).toBe(false)
+  })
 
-    render(<DataTab tile={tileDrawn(DashboardTileViewMode.KPI, [{ property: '$os' }])} onPatch={() => {}} />)
-    expect(priorPeriod()?.getAttribute('aria-disabled')).toBe('false')
+  it('offers it to a KPI, whatever makes up its figure', () => {
+    const tile = tileDrawn(DashboardTileViewMode.KPI, {
+      breakdowns: [{ property: '$os' }],
+      aggregations: [AggregationType.AVG],
+    })
+    expect(priorOffered(tile)).toBe(true)
   })
 
   it('has nothing to compare on a bar tile', () => {

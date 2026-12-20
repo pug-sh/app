@@ -23,6 +23,7 @@ import { InsightsRowAggregationControls } from '../../insights/controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
 import { MapControls } from '../../insights/map-controls'
 import { UserFlowControls } from '../../insights/user-flow-controls'
+import { compareBlockedReason } from '../compare-query'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
 import { DEFAULT_DASHBOARD_TILE_VIEW_MODE } from '../tile-settings'
 import { InsightFields } from './insight-fields'
@@ -205,13 +206,6 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     [insightType, eventFilters.validEntries],
   )
 
-  // A chart's dashed line pairs with its only series. A KPI reads all its series as one number.
-  const compareDisabledReason = (period: ComparePeriod) => {
-    const severalSeries = spec.events.length > 1 || spec.breakdowns.length > 0
-    if (period !== ComparePeriod.PRIOR || tile.viewMode === DashboardTileViewMode.KPI || !severalSeries) return null
-    return 'Needs one event and no breakdown'
-  }
-
   const cookielessMatters = cookielessAffectsQuery({
     insightType,
     entries: eventFilters.validEntries,
@@ -284,7 +278,9 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
             options={COMPARE_OPTIONS}
             value={tile.compare}
             onChange={next => onPatch({ compare: next })}
-            isOptionDisabled={compareDisabledReason}
+            isOptionDisabled={period =>
+              period === ComparePeriod.PRIOR ? compareBlockedReason(tile.viewMode, spec) : null
+            }
           />
         </Section>
       ) : null}

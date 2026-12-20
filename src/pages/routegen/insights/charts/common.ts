@@ -160,6 +160,7 @@ export const useVendoredChartPrep = (
     },
     [seriesNames, seriesColors, comparison, valueFormat],
   )
+  const formatTick = useCallback((value: number) => formatValue(value, valueFormat, 'short'), [valueFormat])
 
   // Bucket labels must render in the project's reporting zone to match the
   // server-computed bucket boundaries, and vary by granularity. The axis and the
@@ -186,5 +187,5 @@ export const useVendoredChartPrep = (
     [granularity, timeZone, axisNeedsDay],
   )
 
-  return { chartData, tooltipRows, dateLabelFormatters }
+  return { chartData, tooltipRows, formatTick, dateLabelFormatters }
 }

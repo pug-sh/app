@@ -147,7 +147,7 @@ it('draws no prior line across two granularities', () => {
   expect(props?.comparison).toBeUndefined()
 })
 
-// A dashboard's chart draws no comparison, whatever its tile stores, so it must not call one empty.
+// A chart that can't draw the comparison (an offset shorter than its bucket) must not call it empty.
 it('passes on an empty comparison only where a comparison is drawn', () => {
   const compare = { empty: true, label: 'no prior data' } as const
   expect(draw({ comparePrior: true, compare })?.comparisonEmpty).toBe(true)

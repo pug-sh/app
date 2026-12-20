@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { VisualizationOptions_YAxisFormat as Format } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { formatValue } from './value-format'
 
@@ -19,9 +19,25 @@ describe('formatValue', () => {
     expect(formatValue(27_412, undefined, 'full')).toBe('27,412')
   })
 
-  // The locale is pinned, as the dates beside it are: en-IN would group 1,20,000.
-  it('groups in en-US', () => {
-    expect(formatValue(120_000, Format.NUMBER, 'full')).toBe('120,000')
+  it.each([
+    [12.345, '12.345'],
+    [0.004, '0.004'],
+  ])('prints Plain %s alike short and full', (value, text) => {
+    expect(formatValue(value, Format.UNSPECIFIED, 'short')).toBe(text)
+    expect(formatValue(value, Format.UNSPECIFIED, 'full')).toBe(text)
+  })
+
+  // Each formatter names its locale, as the dates beside them do: a German browser would read 12,5.
+  it('prints en-US in a browser set to another locale', async () => {
+    const BrowserNumberFormat = Intl.NumberFormat
+    vi.spyOn(Intl, 'NumberFormat').mockImplementation(function (locales, options) {
+      return new BrowserNumberFormat(locales ?? 'de-DE', options)
+    })
+    vi.resetModules()
+    const fresh = await import('./value-format')
+    expect(fresh.formatValue(12.5, Format.UNSPECIFIED, 'short')).toBe('12.5')
+    expect(fresh.formatValue(-27_412, Format.UNSPECIFIED, 'short')).toBe('-27,412')
+    expect(fresh.formatValue(1234.5, Format.NUMBER, 'full')).toBe('1,234.5')
   })
 
   it.each([NaN, Infinity])('prints %s as a dash', value => {

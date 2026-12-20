@@ -1,10 +1,9 @@
-import { memo, useCallback } from 'react'
+import { memo } from 'react'
 import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Line } from '@/components/charts/line'
 import { LineChart as VendoredLineChart } from '@/components/charts/line-chart'
 import type { SeriesColor } from '@/lib/event-colors'
-import { formatValue } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
@@ -36,7 +35,7 @@ export const LineChart = memo(function LineChart({
   comparison?: ChartComparison
   className?: string
 }) {
-  const { chartData, tooltipRows, dateLabelFormatters } = useVendoredChartPrep(
+  const { chartData, tooltipRows, formatTick, dateLabelFormatters } = useVendoredChartPrep(
     data,
     seriesNames,
     seriesColors,
@@ -45,7 +44,6 @@ export const LineChart = memo(function LineChart({
     valueFormat,
     comparison,
   )
-  const formatTick = useCallback((value: number) => formatValue(value, valueFormat, 'short'), [valueFormat])
   const notes = useChartNotes(chartData, dateLabelFormatters)
   const margin = useChartMargin(chartData, seriesNames.length, formatTick, { compare: !!comparison, ...notes.room })
 

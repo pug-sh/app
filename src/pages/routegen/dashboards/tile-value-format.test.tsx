@@ -48,7 +48,7 @@ const { InsightTileView } = await import('./insight-tile-view')
 const VALUE = '16m 40s'
 
 const at = (hour: number) => timestampFromDate(new Date(Date.UTC(2026, 6, 20, hour)))
-const result = {
+const peaking = (peak: number) => ({
   case: 'trends' as const,
   value: create(TrendsResultSchema, {
     series: [
@@ -56,44 +56,70 @@ const result = {
         eventKind: 'app_session',
         points: [
           create(DataPointSchema, { time: at(0), value: 0 }),
-          create(DataPointSchema, { time: at(1), value: 1_000_000 }),
+          create(DataPointSchema, { time: at(1), value: peak }),
         ],
       }),
     ],
   }),
-}
+})
 
-const renderTile = (viewMode: DashboardTileViewMode) =>
+const renderTile = (
+  viewMode: DashboardTileViewMode,
+  yAxisFormat = VisualizationOptions_YAxisFormat.DURATION_MS,
+  peak = 1_000_000,
+) =>
   render(
     <Provider store={createStore()}>
       <InsightTileView
-        tile={create(DashboardTileSchema, {
-          viewMode,
-          visualization: { yAxisFormat: VisualizationOptions_YAxisFormat.DURATION_MS },
-        })}
+        tile={create(DashboardTileSchema, { viewMode, visualization: { yAxisFormat } })}
         spec={create(InsightQuerySpecSchema, {
           insightType: InsightType.TRENDS,
           events: [{ event: { kind: 'app_session' }, aggregation: AggregationType.SUM, aggregationProperty: 'ms' }],
         })}
-        result={result}
+        result={peaking(peak)}
         granularity={Granularity.HOUR}
       />
     </Provider>,
   ).container
 
-it('prints a duration tile the same on its axis, tooltip, legend, table, pie and KPI', () => {
-  const line = renderTile(DashboardTileViewMode.LINE)
-  const yLabels = Array.from(line.querySelectorAll('div.absolute.overflow-hidden span'), span => span.textContent)
-  expect(yLabels).toContain(VALUE)
-  expect(line.querySelector('aside')?.textContent).toContain(VALUE)
-  expect(line.querySelector('p.tabular-nums')?.textContent).toBe(VALUE)
+const yLabels = (tile: HTMLElement) =>
+  Array.from(tile.querySelectorAll('div.absolute.overflow-hidden span'), span => span.textContent)
+const cells = (tile: HTMLElement) => Array.from(tile.querySelectorAll('td'), cell => cell.textContent)
 
-  const table = renderTile(DashboardTileViewMode.TABLE)
-  expect(Array.from(table.querySelectorAll('td'), cell => cell.textContent)).toContain(VALUE)
+it.each([
+  ['line', DashboardTileViewMode.LINE],
+  ['area', DashboardTileViewMode.AREA],
+  ['bar', DashboardTileViewMode.BAR_GROUPED],
+])("prints a duration the same on the %s chart's axis, tooltip and legend", (_, viewMode) => {
+  const chart = renderTile(viewMode)
+  expect(yLabels(chart)).toContain(VALUE)
+  expect(chart.querySelector('aside')?.textContent).toContain(VALUE)
+  expect(chart.querySelector('p.tabular-nums')?.textContent).toBe(VALUE)
+})
+
+it('prints a duration the same in a table, a pie and a KPI', () => {
+  expect(cells(renderTile(DashboardTileViewMode.TABLE))).toContain(VALUE)
 
   const pie = renderTile(DashboardTileViewMode.PIE)
   expect(pie.querySelector('[data-pie-active-label]')?.textContent).toBe(VALUE)
   expect(pie.querySelector('[data-pie-slice]')?.getAttribute('aria-label')).toContain(VALUE)
 
   expect(renderTile(DashboardTileViewMode.KPI).querySelector('.tabular-nums')?.textContent).toBe(VALUE)
+})
+
+it("shortens Plain only in the legend and the pie's centre", () => {
+  const plain = VisualizationOptions_YAxisFormat.UNSPECIFIED
+  const line = renderTile(DashboardTileViewMode.LINE, plain, 27_412)
+  expect(line.querySelector('p.tabular-nums')?.textContent).toBe('27.4K')
+  expect(line.querySelector('aside')?.textContent).toContain('27,412')
+
+  expect(cells(renderTile(DashboardTileViewMode.TABLE, plain, 27_412))).toContain('27,412')
+
+  const pie = renderTile(DashboardTileViewMode.PIE, plain, 27_412)
+  expect(pie.querySelector('[data-pie-active-label]')?.textContent).toBe('27.4K')
+  expect(pie.querySelector('[data-pie-slice]')?.getAttribute('aria-label')).toContain('27,412')
+
+  expect(renderTile(DashboardTileViewMode.KPI, plain, 27_412).querySelector('.tabular-nums')?.textContent).toBe(
+    '27,412',
+  )
 })

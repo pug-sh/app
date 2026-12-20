@@ -1,10 +1,16 @@
 import { create } from '@bufbuild/protobuf'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
-import { ComparePeriod } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { Granularity, type QueryRequest, QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ComparePeriod, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  Granularity,
+  type InsightQuerySpec,
+  type QueryRequest,
+  QueryRequestSchema,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { civilToInstant, type ZonedCivil, zonedCivil } from '@/lib/timezone'
+import { emptyReadsAsZero } from '../insights/helpers'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -124,6 +130,15 @@ const BUCKET_DAYS = {
 // month back under "1 week ago" on monthly buckets. The previous period names no offset, so it draws.
 export const drawsByBucket = (compareTo: Exclude<CompareTo, 'off'>, granularity: Granularity) =>
   compareTo === 'prior' || OFFSETS[compareTo].days >= BUCKET_DAYS[granularity]
+
+// A chart lays one dashed series over its one live series, bucket for bucket, so both windows must be gridded whole: a
+// count or sum is, an average starts at its first bucket with data. A KPI compares one figure, whatever makes it up.
+export const compareBlockedReason = (viewMode: DashboardTileViewMode, spec: InsightQuerySpec | undefined) => {
+  if (viewMode === DashboardTileViewMode.KPI) return null
+  if (!spec || spec.events.length > 1 || spec.breakdowns.length > 0) return 'Needs one event and no breakdown'
+  if (!emptyReadsAsZero(spec)) return 'Needs a count or a sum'
+  return null
+}
 
 // A month or a year back from a Sunday is rarely a Sunday, so a weekly line's first point would hold part
 // of a week. It goes back the nearest whole weeks instead.

@@ -4,7 +4,6 @@ import {
   type DashboardTile,
   DashboardTileViewMode,
   VisualizationOptions_LegendPosition,
-  VisualizationOptions_YAxisFormat,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   type Granularity,
@@ -112,7 +111,7 @@ export const InsightTileView = ({
   const projectTimeZone = useAtomValue(activeProjectTimezoneAtom)
   const timeZone = timeZoneProp ?? projectTimeZone
 
-  const valueFormat = tile?.visualization?.yAxisFormat ?? VisualizationOptions_YAxisFormat.UNSPECIFIED
+  const valueFormat = tile?.visualization?.yAxisFormat
   let legendPosition: 'top' | 'bottom' | 'right' | undefined
   if (tile) {
     const resolvedLegendPosition = resolveDashboardLegendPosition(tile.visualization?.legendPosition)
@@ -295,6 +294,7 @@ export const InsightTileView = ({
         valueFormat={valueFormat}
         comparison={chartComparison}
         comparisonEmpty={comparePrior && !!compare && 'empty' in compare}
+        comparisonFailed={comparePrior && compare && 'error' in compare ? compare : undefined}
         onComparisonCaption={onComparisonCaption}
         emptyQualifier={emptyQualifier}
         awaitingEvent={specHasNoSubject(spec)}

@@ -30,7 +30,8 @@ export const SummaryStats = ({
 }) => {
   const inlineWeight = lightNumbers ? 'font-normal' : 'font-medium'
   const format = (value: number) => formatValue(value, valueFormat, 'short')
-  // Plain prints up to three decimals, so an average of counts would read 12.333. The other formats set their own.
+  // An average of counts would read 12.333 in Plain. The other formats set their own precision, and rounding would
+  // zero a percent, which is stored as a fraction.
   const roundAverage = valueFormat === VisualizationOptions_YAxisFormat.UNSPECIFIED
   return (
     <div

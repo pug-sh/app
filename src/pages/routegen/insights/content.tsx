@@ -63,6 +63,20 @@ const ComparisonCaption = ({
   return <p className="shrink-0 text-xs text-faint">{COMPARE_CAPTIONS[caption]}</p>
 }
 
+export const CompareUnavailable = ({ label, retry }: { label: string; retry?: () => void }) => (
+  <>
+    Compare unavailable · {label}
+    {retry ? (
+      <>
+        {' · '}
+        <button type="button" className="text-link underline-offset-4 hover:underline" onClick={retry}>
+          Retry
+        </button>
+      </>
+    ) : null}
+  </>
+)
+
 export const InsightsContent = memo(function InsightsContent({
   error,
   retry,
@@ -93,6 +107,7 @@ export const InsightsContent = memo(function InsightsContent({
   valueFormat,
   comparison,
   comparisonEmpty = false,
+  comparisonFailed,
   onComparisonCaption,
   isMap = false,
   mapIncompleteReason = null,
@@ -148,6 +163,8 @@ export const InsightsContent = memo(function InsightsContent({
   comparison?: ChartComparison
   // The earlier window answered and held no data. There is no line to draw, and the caption says why.
   comparisonEmpty?: boolean
+  // The earlier window failed to load: there is no line, and Retry asks for it again.
+  comparisonFailed?: { label: string; retry?: () => void }
   // Hands the caption up instead of drawing it, so a shell rendering around this can fold it into
   // its own footer. Passing it suppresses the caption here, and the identity has to be stable.
   // Silence means no caption: a caller seeds its own state empty, since nothing reports on a view
@@ -561,6 +578,11 @@ export const InsightsContent = memo(function InsightsContent({
         )}
         {compareCaption && !allZero ? (
           <ComparisonCaption caption={compareCaption} report={onComparisonCaption} />
+        ) : null}
+        {drawsLines && comparisonFailed && !allZero ? (
+          <p className="shrink-0 text-xs text-muted-foreground">
+            <CompareUnavailable label={comparisonFailed.label} retry={comparisonFailed.retry} />
+          </p>
         ) : null}
       </div>
     )

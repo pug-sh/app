@@ -162,7 +162,6 @@ describe('chart edges', () => {
       }
     })
 
-    // Two units with a space between them make the longest labels any format draws.
     it(`${name}: fits duration labels`, () => {
       const data = HOURLY.map((p, i) => ({ ...p, values: [i * 1_234_567] }))
       const { container } = renderChart(Chart, data, VisualizationOptions_YAxisFormat.DURATION_MS)

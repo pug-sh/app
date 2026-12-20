@@ -316,6 +316,32 @@ describe('a line tile set to compare', () => {
     })
   }
 
+  const priorWindow = (request: QueryRequest) => request.timeRange!.from!.seconds < BigInt(DAY.from.getTime() / 1000)
+  const splits = (request: QueryRequest, values: Record<string, number[]>) => {
+    const from = Number(request.timeRange!.from!.seconds) * 1000
+    const series = Object.entries(values).map(([os, counts]) => ({
+      eventKind: 'page_view',
+      breakdown: { $os: os },
+      points: counts.map((value, hour) => ({ time: timestampFromDate(new Date(from + hour * 3_600_000)), value })),
+    }))
+    return create(QueryResponseSchema, { result: { case: 'trends', value: { series } } })
+  }
+  const lineTile = (request: QueryRequest) => (
+    <DashboardInsightContent
+      tile={create(DashboardTileSchema, {
+        id: 'line',
+        viewMode: DashboardTileViewMode.LINE,
+        compare: ComparePeriod.PRIOR,
+      })}
+      query={request}
+      defaultTimeRange={undefined}
+      timeRangeOverride={DAY}
+      granularityOverride={Granularity.HOUR}
+      queryKeyPrefix="test-line"
+    />
+  )
+  const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 20)))
+
   beforeEach(() => {
     query.mockReset().mockImplementation(async (request: QueryRequest) => hoursOf(request))
     list.mockReset().mockResolvedValue(create(ListResponseSchema))
@@ -323,21 +349,89 @@ describe('a line tile set to compare', () => {
 
   // The board passes no compareTo: the tile's own setting draws the line, as it shows the KPI's delta.
   it('draws the previous period as a dashed line', async () => {
-    const { container } = render(
-      <DashboardInsightContent
-        tile={create(DashboardTileSchema, {
-          id: 'line',
-          viewMode: DashboardTileViewMode.LINE,
-          compare: ComparePeriod.PRIOR,
-        })}
-        query={COUNT}
-        defaultTimeRange={undefined}
-        timeRangeOverride={DAY}
-        granularityOverride={Granularity.HOUR}
-        queryKeyPrefix="test-line"
-      />,
-    )
+    const { container } = render(lineTile(COUNT))
     await waitFor(() => expect(container.querySelector('path[stroke-dasharray]')).not.toBeNull())
     expect(screen.getByText('Dashed line is the previous period')).toBeTruthy()
+  })
+
+  // A setting kept through a new breakdown, or from a KPI's days: the Data tab no longer offers it.
+  describe('once split', () => {
+    const SPLIT = create(QueryRequestSchema, {
+      spec: {
+        insightType: InsightType.TRENDS,
+        events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL }],
+        breakdowns: [{ property: '$os' }],
+      },
+    })
+
+    it("draws no other split's previous period", async () => {
+      query.mockImplementation(async (request: QueryRequest) =>
+        priorWindow(request)
+          ? splits(request, { Android: [100, 200, 300], iOS: [1, 2, 3] })
+          : splits(request, { iOS: [3, 5, 4] }),
+      )
+      const { container } = render(lineTile(SPLIT))
+      await waitFor(() => expect(query).toHaveBeenCalled())
+      await settle()
+      expect(container.querySelector('path[stroke-dasharray]')).toBeNull()
+      expect(screen.queryByText('Dashed line is the previous period')).toBeNull()
+      expect(query).toHaveBeenCalledTimes(1)
+    })
+
+    it('says nothing of a previous period it could never draw', async () => {
+      query.mockImplementation(async (request: QueryRequest) =>
+        priorWindow(request) ? splits(request, {}) : splits(request, { Android: [1, 2, 3], iOS: [3, 5, 4] }),
+      )
+      render(lineTile(SPLIT))
+      await waitFor(() => expect(query).toHaveBeenCalled())
+      await settle()
+      expect(screen.queryByText('No data in the previous period')).toBeNull()
+      expect(query).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  // An average's grid starts at its first bucket with data, so the two windows can't be laid bucket for bucket.
+  it('compares no average', async () => {
+    const average = create(QueryRequestSchema, {
+      spec: {
+        insightType: InsightType.TRENDS,
+        events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.AVG, aggregationProperty: 'duration' }],
+      },
+    })
+    const { container } = render(lineTile(average))
+    await waitFor(() => expect(query).toHaveBeenCalled())
+    await settle()
+    expect(container.querySelector('path[stroke-dasharray]')).toBeNull()
+    expect(query).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for neither window until its aggregation has a property', async () => {
+    const unfinished = create(QueryRequestSchema, {
+      spec: {
+        insightType: InsightType.TRENDS,
+        events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.SUM }],
+      },
+    })
+    render(lineTile(unfinished))
+    await screen.findByText('Select a numeric property to run this aggregation')
+    await settle()
+    expect(query).not.toHaveBeenCalled()
+  })
+
+  it('says when the previous period failed, and runs it again from Retry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    let down = true
+    query.mockImplementation(async (request: QueryRequest) => {
+      if (priorWindow(request) && down) {
+        down = false
+        throw new ConnectError('down', Code.Unavailable)
+      }
+      return hoursOf(request)
+    })
+    const { container } = render(lineTile(COUNT))
+    expect(await screen.findByText(/Compare unavailable/)).toBeTruthy()
+    fireEvent.click(screen.getByText('Retry'))
+    await waitFor(() => expect(container.querySelector('path[stroke-dasharray]')).not.toBeNull())
+    expect(screen.queryByText(/Compare unavailable/)).toBeNull()
   })
 })

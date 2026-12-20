@@ -7,6 +7,7 @@ import { ParentSize } from '@/components/charts/chart-parent-size'
 import { AreaSparkline, useSparklineHover } from '@/components/charts/sparkline'
 import type { TimeRange } from '@/components/date-range-picker'
 import { cn } from '@/lib/utils'
+import { CompareUnavailable } from '../insights/content'
 import { collapseValues, SERIES_COLLAPSE, type SeriesAggregationResolver } from '../insights/helpers'
 import { toneTextClass } from './accent-palette'
 import { evaluateThresholds } from './thresholds'
@@ -156,15 +157,7 @@ export const KpiTile = ({
   const compareRow =
     compare && 'error' in compare ? (
       <div className="text-xs text-muted-foreground">
-        Compare unavailable · {compare.label}
-        {compare.retry ? (
-          <>
-            {' · '}
-            <button type="button" className="text-link underline-offset-4 hover:underline" onClick={compare.retry}>
-              Retry
-            </button>
-          </>
-        ) : null}
+        <CompareUnavailable label={compare.label} retry={compare.retry} />
       </div>
     ) : compare && 'pending' in compare ? (
       // Holds the row's space while the comparison loads, so the tile doesn't grow when it lands.

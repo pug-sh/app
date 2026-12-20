@@ -1,5 +1,5 @@
 import { useAtomValue } from 'jotai'
-import { memo, useCallback } from 'react'
+import { memo } from 'react'
 import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Area } from '@/components/charts/area'
@@ -7,7 +7,6 @@ import { AreaChart as VendoredAreaChart } from '@/components/charts/area-chart'
 import { Line } from '@/components/charts/line'
 import { resolvedThemeAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
-import { formatValue } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
@@ -42,7 +41,7 @@ export const AreaChart = memo(function AreaChart({
   comparison?: ChartComparison
   className?: string
 }) {
-  const { chartData, tooltipRows, dateLabelFormatters } = useVendoredChartPrep(
+  const { chartData, tooltipRows, formatTick, dateLabelFormatters } = useVendoredChartPrep(
     data,
     seriesNames,
     seriesColors,
@@ -51,7 +50,6 @@ export const AreaChart = memo(function AreaChart({
     valueFormat,
     comparison,
   )
-  const formatTick = useCallback((value: number) => formatValue(value, valueFormat, 'short'), [valueFormat])
   const polarity = useAtomValue(resolvedThemeAtom)
   const notes = useChartNotes(chartData, dateLabelFormatters)
   const margin = useChartMargin(chartData, seriesNames.length, formatTick, { compare: !!comparison, ...notes.room })

@@ -115,6 +115,31 @@ describe('dashboard pie view mode', () => {
   })
 })
 
+describe('format and compare options on a trends tile', () => {
+  const View = DashboardTileViewMode
+  it.each([
+    ['line', View.LINE, true, true],
+    ['area', View.AREA, true, true],
+    ['grouped bar', View.BAR_GROUPED, true, false],
+    ['stacked bar', View.BAR_STACKED, true, false],
+    ['table', View.TABLE, true, false],
+    ['KPI', View.KPI, true, true],
+    ['pie', View.PIE, true, false],
+    ['Sankey', View.SANKEY, false, false],
+    ['map', View.MAP, false, false],
+  ])('on a %s view', (_, viewMode, format, compare) => {
+    const tile = create(DashboardTileSchema, {
+      viewMode,
+      content: {
+        case: 'insight',
+        value: create(InsightTileContentSchema, { spec: { insightType: InsightType.TRENDS } }),
+      },
+    })
+    const { showValueFormat, showCompareOption } = tileOptionApplicability(tile)
+    expect({ showValueFormat, showCompareOption }).toEqual({ showValueFormat: format, showCompareOption: compare })
+  })
+})
+
 describe('tileDrawsNotes', () => {
   const tile = (insightType: InsightType, viewMode: DashboardTileViewMode) =>
     create(DashboardTileSchema, {

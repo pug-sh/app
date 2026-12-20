@@ -29,6 +29,7 @@ import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import {
   buildComparisonQuery,
   type CompareTo,
+  compareBlockedReason,
   compareToFromPeriod,
   drawsByBucket,
   formatCompareLabel,
@@ -202,7 +203,9 @@ export const DashboardInsightContent = ({
     { enabled: runs, debounceMs: 0 },
   )
 
-  const compareSetting = compareTo ?? compareToFromPeriod(tile?.compare)
+  // A stored compare outlives a new split or a switch from KPI, so it stands only where the Data tab would offer it.
+  const tileCompare = tile && !compareBlockedReason(tile.viewMode, effectiveQuery?.spec) ? tile.compare : undefined
+  const compareSetting = compareTo ?? compareToFromPeriod(tileCompare)
   const comparisonQuery = useMemo(
     () => buildComparisonQuery(effectiveQuery, compareWindow, compareSetting),
     [effectiveQuery, compareWindow, compareSetting],
@@ -224,7 +227,7 @@ export const DashboardInsightContent = ({
       if (!comparisonQuery) throw new Error('Missing comparison query')
       return answer(comparisonQuery, comparisonRefreshes, signal, show)
     },
-    { enabled: !!comparisonQuery && !!headers, debounceMs: 0 },
+    { enabled: runs && !!comparisonQuery, debounceMs: 0 },
   )
 
   useEffect(() => {
