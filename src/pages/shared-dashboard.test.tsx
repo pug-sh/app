@@ -340,7 +340,7 @@ it('takes any stored answer, and asks again while one is old', async () => {
 })
 
 // The server fails a tile inside an answer for the whole dashboard, so that alone can't fall back to the old one.
-it("keeps a tile's old answer up, still marked, when running it again fails", async () => {
+it("keeps a tile's old answer up, with its age in view, when running it again fails", async () => {
   onNov14()
   query.mockImplementation(async ({ maxAge }: SharedDashboardsServiceQueryRequest) => {
     const answered = clone(SharedDashboardsServiceQueryResponseSchema, response)
@@ -358,7 +358,8 @@ it("keeps a tile's old answer up, still marked, when running it again fails", as
   await act(() => new Promise(resolve => setTimeout(resolve, 50)))
   expect(container.textContent).not.toContain('query failed')
   const shell = screen.getByText('Meta-attributed Traffic').closest('.group') as HTMLElement
-  expect(within(shell).getByText('Updated 3h ago').closest('.text-caution')).not.toBeNull()
+  expect(within(shell).getByText('Updated 3h ago').closest('.hidden')).toBeNull()
+  expect(within(shell).queryByText('Updating…')).toBeNull()
 })
 
 // Asked again while old, each answer is made at its own age: the first 3 hours ago, the next one now.

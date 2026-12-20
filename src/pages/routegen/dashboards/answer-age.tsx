@@ -5,17 +5,23 @@ import { useRelativeTime } from '@/hooks/use-relative-time'
 import { formatDateTime } from '@/lib/timestamp'
 import { type AnswerAge, isOld } from './stored-answers'
 
-// Marked once the answer is old; until then it shows only on hover, in a tile at least 16rem wide.
+// An old answer says so while a newer one loads, and keeps its age in view if none arrives. A recent one shows its
+// age only on hover, in a tile at least 16rem wide.
 export const TileAnswerAge = ({ age }: { age: AnswerAge }) => {
   const relative = useRelativeTime(age.computedAt)
+  const old = isOld(age)
   return (
     <span
       className={[
-        'mt-1 ml-auto min-w-0 truncate text-xs',
-        isOld(age) ? 'text-caution' : 'hidden text-muted-foreground @min-[16rem]:group-hover:inline',
+        'mt-1 ml-auto min-w-0 truncate text-xs text-muted-foreground',
+        old ? '' : 'hidden @min-[16rem]:group-hover:inline',
       ].join(' ')}
     >
-      <HoverSwap primary={`Updated ${relative}`} secondary={formatDateTime(age.computedAt)} />
+      {old && age.updating ? (
+        'Updating…'
+      ) : (
+        <HoverSwap primary={`Updated ${relative}`} secondary={formatDateTime(age.computedAt)} />
+      )}
     </span>
   )
 }
