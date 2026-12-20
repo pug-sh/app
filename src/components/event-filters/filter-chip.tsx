@@ -39,7 +39,7 @@ export const FilterChip = ({
       if (!min || !max || rangeError) return
       onUpdate(createFilter(filter.property, filter.source, filter.operator, [min, max]))
     } else {
-      const next = resolvePropertyValue(filter.property, editInput.trim())
+      const next = editInput.trim()
       if (!next || valueError) return
       onUpdate(createFilter(filter.property, filter.source, filter.operator, next))
     }
@@ -61,7 +61,8 @@ export const FilterChip = ({
       setEditInput2('')
       return
     }
-    if (filter.kind === 'single') setEditInput(filter.value)
+    // The editor resolves what's typed and keeps what's picked; only a name stored before that resolves here.
+    if (filter.kind === 'single') setEditInput(resolvePropertyValue(filter.property, filter.value))
     if (filter.kind === 'range') {
       setEditInput(filter.min)
       setEditInput2(filter.max)
