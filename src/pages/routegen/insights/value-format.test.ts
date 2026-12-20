@@ -8,7 +8,11 @@ describe('formatValue', () => {
     [Format.NUMBER, 27_412.5, '27,412.5', '27,412.5'],
     [Format.COMPACT, 27_412.5, '27.4K', '27.4K'],
     [Format.PERCENT, 0.256, '25.6%', '25.6%'],
+    [Format.PERCENT_OF_HUNDRED, 25.6, '25.6%', '25.6%'],
     [Format.DURATION_MS, 1500, '1s 500ms', '1s 500ms'],
+    [Format.DURATION_SECONDS, 1.5, '1s 500ms', '1s 500ms'],
+    [Format.DURATION_MINUTES, 75, '1h 15m', '1h 15m'],
+    [Format.DURATION_HOURS, 30, '1d 6h', '1d 6h'],
   ])('prints format %s short and full', (format, value, short, full) => {
     expect(formatValue(value, format, 'short')).toBe(short)
     expect(formatValue(value, format, 'full')).toBe(full)
@@ -68,6 +72,15 @@ describe('a duration', () => {
     [86_399_999, '1d'],
   ])('of %sms carries into %s', (ms, text) => {
     expect(formatValue(ms, Format.DURATION_MS, 'full')).toBe(text)
+  })
+
+  it.each([
+    [Format.DURATION_MS, 5_400_000],
+    [Format.DURATION_SECONDS, 5400],
+    [Format.DURATION_MINUTES, 90],
+    [Format.DURATION_HOURS, 1.5],
+  ])('in format %s reads %s as the same hour and a half', (format, value) => {
+    expect(formatValue(value, format, 'full')).toBe('1h 30m')
   })
 
   it('groups its days', () => {

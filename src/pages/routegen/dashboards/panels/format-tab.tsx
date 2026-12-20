@@ -21,7 +21,11 @@ const VALUE_FORMAT_OPTIONS = [
   { label: 'Number', value: VisualizationOptions_YAxisFormat.NUMBER },
   { label: 'Compact (27K)', value: VisualizationOptions_YAxisFormat.COMPACT },
   { label: 'Percent (0 to 1)', value: VisualizationOptions_YAxisFormat.PERCENT },
+  { label: 'Percent (0 to 100)', value: VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED },
   { label: 'Duration (ms)', value: VisualizationOptions_YAxisFormat.DURATION_MS },
+  { label: 'Duration (s)', value: VisualizationOptions_YAxisFormat.DURATION_SECONDS },
+  { label: 'Duration (min)', value: VisualizationOptions_YAxisFormat.DURATION_MINUTES },
+  { label: 'Duration (h)', value: VisualizationOptions_YAxisFormat.DURATION_HOURS },
 ]
 
 type FormatTabProps = {

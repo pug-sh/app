@@ -47,8 +47,16 @@ export const formatValue = (value: number, format: VisualizationOptions_YAxisFor
       return compact.format(value)
     case VisualizationOptions_YAxisFormat.PERCENT:
       return `${(value * 100).toFixed(1)}%`
+    case VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED:
+      return `${value.toFixed(1)}%`
     case VisualizationOptions_YAxisFormat.DURATION_MS:
       return formatDuration(value)
+    case VisualizationOptions_YAxisFormat.DURATION_SECONDS:
+      return formatDuration(value * 1000)
+    case VisualizationOptions_YAxisFormat.DURATION_MINUTES:
+      return formatDuration(value * 60_000)
+    case VisualizationOptions_YAxisFormat.DURATION_HOURS:
+      return formatDuration(value * 3_600_000)
     default:
       // compactNumber shortens only from 1,000 up, and prints anything below in the browser's locale.
       return room === 'short' && value >= 1000 ? compactNumber(value) : plain.format(value)
