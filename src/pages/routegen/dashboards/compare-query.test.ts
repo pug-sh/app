@@ -4,6 +4,7 @@ import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import { ComparePeriod, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
+  Granularity,
   InsightQuerySpecSchema,
   QueryRequestSchema,
   SessionMetric,
@@ -266,6 +267,34 @@ describe('buildComparisonQuery', () => {
     )
   })
 
+  // The server counts from the exact start it's sent. A chart pairs the two windows bucket for bucket, so its earlier
+  // one starts on a whole bucket as the current one does; a total keeps the current window's length.
+  it("starts a chart's window on a whole bucket, and keeps a total's length", () => {
+    const hourly = create(QueryRequestSchema, { granularity: Granularity.HOUR })
+    const rolling = win(
+      { from: at(2026, 6, 21, 16, 30), to: at(2026, 6, 22, 16, 30) },
+      { from: at(2026, 6, 21, 16), to: at(2026, 6, 22, 16, 30) },
+    )
+    expect(buildComparisonQuery(hourly, rolling, 'prior', true)?.timeRange).toEqual(
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 6, 20, 15), to: at(2026, 6, 21, 16) })),
+    )
+    expect(buildComparisonQuery(hourly, rolling, 'prior')?.timeRange).toEqual(
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 6, 20, 15, 30), to: at(2026, 6, 21, 16) })),
+    )
+  })
+
+  it("starts a weekly chart's window on a Sunday", () => {
+    const weekly = create(QueryRequestSchema, { granularity: Granularity.WEEK })
+    // Last 30 days from a Wednesday, sent from the Sunday before.
+    const last30 = win(
+      { from: at(2026, 10, 16, 10), to: at(2026, 11, 16, 10) },
+      { from: at(2026, 10, 15), to: at(2026, 11, 16, 10) },
+    )
+    expect(buildComparisonQuery(weekly, last30, 'prior', true)?.timeRange).toEqual(
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 9, 11), to: at(2026, 10, 15) })),
+    )
+  })
+
   it("reads a dashboard tile's stored setting", () => {
     expect(compareToFromPeriod(ComparePeriod.PRIOR)).toBe('prior')
     expect(compareToFromPeriod(ComparePeriod.UNSPECIFIED)).toBe('off')
@@ -312,6 +341,18 @@ describe('compareBlockedReason', () => {
     expect(compareBlockedReason(DashboardTileViewMode.LINE, sessions(SessionMetric.AVG_DURATION))).toBe(
       'Needs a count or a sum',
     )
+  })
+
+  // A view that draws no comparison, or the line an unset view draws.
+  it('reads the view a tile draws', () => {
+    for (const viewMode of [
+      DashboardTileViewMode.BAR_GROUPED,
+      DashboardTileViewMode.TABLE,
+      DashboardTileViewMode.PIE,
+    ]) {
+      expect(compareBlockedReason(viewMode, counted(AggregationType.TOTAL))).toBe('Needs a line or area chart')
+    }
+    expect(compareBlockedReason(DashboardTileViewMode.UNSPECIFIED, counted(AggregationType.TOTAL))).toBeNull()
   })
 
   it('lets a KPI compare whatever makes up its figure', () => {

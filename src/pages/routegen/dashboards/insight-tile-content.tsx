@@ -32,6 +32,7 @@ import {
   compareBlockedReason,
   compareToFromPeriod,
   drawsByBucket,
+  drawsComparisonLine,
   formatCompareLabel,
   noDataText,
 } from './compare-query'
@@ -203,12 +204,13 @@ export const DashboardInsightContent = ({
     { enabled: runs, debounceMs: 0 },
   )
 
-  // A stored compare outlives a new split or a switch from KPI, so it stands only where the Data tab would offer it.
+  const pairsBuckets = drawsComparisonLine(tile?.viewMode ?? viewMode)
+  // A stored compare outlives a new split or a switch of view, so it stands only where the tile can draw it.
   const tileCompare = tile && !compareBlockedReason(tile.viewMode, effectiveQuery?.spec) ? tile.compare : undefined
   const compareSetting = compareTo ?? compareToFromPeriod(tileCompare)
   const comparisonQuery = useMemo(
-    () => buildComparisonQuery(effectiveQuery, compareWindow, compareSetting),
-    [effectiveQuery, compareWindow, compareSetting],
+    () => buildComparisonQuery(effectiveQuery, compareWindow, compareSetting, pairsBuckets),
+    [effectiveQuery, compareWindow, compareSetting, pairsBuckets],
   )
   const comparisonQueryKey = stringifyQueryKey({
     prefix: `${queryKeyPrefix}::compare`,

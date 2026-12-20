@@ -8,9 +8,11 @@ import {
   QueryRequestSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { civilToInstant, type ZonedCivil, zonedCivil } from '@/lib/timezone'
 import { emptyReadsAsZero } from '../insights/helpers'
+import { dashboardTileViewModeToViewMode } from './tile-settings'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -131,10 +133,18 @@ const BUCKET_DAYS = {
 export const drawsByBucket = (compareTo: Exclude<CompareTo, 'off'>, granularity: Granularity) =>
   compareTo === 'prior' || OFFSETS[compareTo].days >= BUCKET_DAYS[granularity]
 
+// A line or area chart draws the comparison as a dashed line, bucket for bucket; a KPI as a delta on its figure.
+export const drawsComparisonLine = (viewMode: DashboardTileViewMode | undefined) => {
+  if (viewMode === DashboardTileViewMode.KPI) return false
+  const drawn = dashboardTileViewModeToViewMode(viewMode)
+  return drawn === 'line' || drawn === 'area'
+}
+
 // A chart lays one dashed series over its one live series, bucket for bucket, so both windows must be gridded whole: a
 // count or sum is, an average starts at its first bucket with data. A KPI compares one figure, whatever makes it up.
 export const compareBlockedReason = (viewMode: DashboardTileViewMode, spec: InsightQuerySpec | undefined) => {
   if (viewMode === DashboardTileViewMode.KPI) return null
+  if (!drawsComparisonLine(viewMode)) return 'Needs a line or area chart'
   if (!spec || spec.events.length > 1 || spec.breakdowns.length > 0) return 'Needs one event and no breakdown'
   if (!emptyReadsAsZero(spec)) return 'Needs a count or a sum'
   return null
@@ -164,20 +174,25 @@ export const comparisonRange = (compareWindow: CompareWindow, compareTo: Exclude
 export const compareToFromPeriod = (period: ComparePeriod | undefined): CompareTo =>
   period === ComparePeriod.PRIOR ? 'prior' : 'off'
 
+// The server counts from the exact start it's sent. A chart pairs the two windows bucket for bucket, so `byBucket`
+// starts the earlier one on a whole bucket, like the current one; a total keeps the current window's length instead.
 export const buildComparisonQuery = (
   query: QueryRequest | undefined,
   compareWindow: CompareWindow,
   compareTo: CompareTo,
+  byBucket = false,
 ): QueryRequest | undefined => {
   if (!query) return undefined
   if (compareTo === 'off') return undefined
-  const { queried } = compareWindow
+  const { queried, timeZone } = compareWindow
   // A zero or negative-length window has nothing to compare against.
   if (queried.to.getTime() <= queried.from.getTime()) return undefined
 
+  const range = comparisonRange(compareWindow, compareTo)
+  const from = byBucket ? alignRangeStart(range, query.granularity, timeZone) : range.from
   return create(QueryRequestSchema, {
     ...query,
-    timeRange: create(TimeRangeSchema, toProtoTimeRange(comparisonRange(compareWindow, compareTo))),
+    timeRange: create(TimeRangeSchema, toProtoTimeRange({ from, to: range.to })),
   })
 }
 

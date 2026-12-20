@@ -254,12 +254,20 @@ export const InsightsContent = memo(function InsightsContent({
     </div>
   )
 
+  const compareFailedRow =
+    drawsLines && comparisonFailed ? (
+      <p className="shrink-0 text-xs text-muted-foreground">
+        <CompareUnavailable label={comparisonFailed.label} retry={comparisonFailed.retry} />
+      </p>
+    ) : null
+
+  // An empty period is where the previous one matters most, so a failed one is said here too.
   const renderNoEvents = () => (
     <div
       className={
         compact
-          ? 'flex h-full min-h-32 items-center justify-center text-muted-foreground'
-          : 'flex h-48 items-center justify-center text-muted-foreground'
+          ? 'flex h-full min-h-32 flex-col items-center justify-center gap-1 text-muted-foreground'
+          : 'flex h-48 flex-col items-center justify-center gap-1 text-muted-foreground'
       }
     >
       <p className="text-center text-sm">
@@ -267,6 +275,7 @@ export const InsightsContent = memo(function InsightsContent({
           .filter(Boolean)
           .join(' ')}
       </p>
+      {compareFailedRow}
     </div>
   )
 
@@ -579,11 +588,7 @@ export const InsightsContent = memo(function InsightsContent({
         {compareCaption && !allZero ? (
           <ComparisonCaption caption={compareCaption} report={onComparisonCaption} />
         ) : null}
-        {drawsLines && comparisonFailed && !allZero ? (
-          <p className="shrink-0 text-xs text-muted-foreground">
-            <CompareUnavailable label={comparisonFailed.label} retry={comparisonFailed.retry} />
-          </p>
-        ) : null}
+        {allZero ? null : compareFailedRow}
       </div>
     )
   }
