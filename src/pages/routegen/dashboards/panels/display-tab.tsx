@@ -64,13 +64,14 @@ export const DisplayTab = ({ tile, onPatch }: DisplayTabProps) => {
     ? tile.viewMode
     : (viewModeOptions[0]?.value ?? DEFAULT_DASHBOARD_TILE_VIEW_MODE)
   const { showViewMode, showKpiOptions, showLegendOption, showPieLabelOption } = tileOptionApplicability(tile)
+  const legendShown = showLegendOption && tile.visualization?.hideLegend !== true
   const icon = tile.header?.icon ?? ''
   const iconFromPicker = !TILE_ICON_PALETTE.some(each => each === icon)
 
   return (
     <div className="space-y-4">
-      {showViewMode || showLegendOption ? (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {showViewMode || legendShown ? (
+        <div className="flex flex-wrap items-center gap-2">
           {showViewMode ? (
             <OptionChip
               label="view"
@@ -79,25 +80,13 @@ export const DisplayTab = ({ tile, onPatch }: DisplayTabProps) => {
               onChange={next => onPatch({ viewMode: next })}
             />
           ) : null}
-          {showLegendOption ? (
-            <>
-              <div className="flex items-center gap-2 text-xs">
-                <Checkbox
-                  id="tile-show-legend"
-                  checked={tile.visualization?.hideLegend !== true}
-                  onCheckedChange={checked => setViz({ hideLegend: checked !== true })}
-                />
-                <label htmlFor="tile-show-legend">Show legend</label>
-              </div>
-              {tile.visualization?.hideLegend === true ? null : (
-                <OptionChip
-                  label="position"
-                  options={LEGEND_POSITION_OPTIONS}
-                  value={resolveDashboardLegendPosition(tile.visualization?.legendPosition)}
-                  onChange={legendPosition => setViz({ legendPosition })}
-                />
-              )}
-            </>
+          {legendShown ? (
+            <OptionChip
+              label="legend"
+              options={LEGEND_POSITION_OPTIONS}
+              value={resolveDashboardLegendPosition(tile.visualization?.legendPosition)}
+              onChange={legendPosition => setViz({ legendPosition })}
+            />
           ) : null}
         </div>
       ) : null}
@@ -185,6 +174,16 @@ export const DisplayTab = ({ tile, onPatch }: DisplayTabProps) => {
       </Section>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+        {showLegendOption ? (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="tile-show-legend"
+              checked={tile.visualization?.hideLegend !== true}
+              onCheckedChange={checked => setViz({ hideLegend: checked !== true })}
+            />
+            <label htmlFor="tile-show-legend">Show legend</label>
+          </div>
+        ) : null}
         <div className="flex items-center gap-2">
           <Checkbox
             id="tile-hide-title"

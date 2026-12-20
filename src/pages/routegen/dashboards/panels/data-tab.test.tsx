@@ -181,21 +181,25 @@ describe('dashboard tile editor compare', () => {
     })
   const priorOffered = (tile: DashboardTile) => {
     const { unmount } = render(<DataTab tile={tile} onPatch={() => {}} />)
-    const offered = priorPeriod()?.getAttribute('aria-disabled') === 'false'
+    const offered = priorPeriod().getAttribute('aria-disabled') !== 'true'
     unmount()
     return offered
   }
 
-  const priorPeriod = () => {
-    fireEvent.click(screen.getByText('No compare'))
-    return screen.getByText('Prior period').closest('button')
-  }
+  const priorPeriod = () => screen.getByRole('checkbox', { name: 'Compare to prior period' })
 
   it('offers the previous period on a line tile', () => {
     const patches: Partial<DashboardTile>[] = []
     render(<DataTab tile={tileDrawn(DashboardTileViewMode.LINE)} onPatch={patch => patches.push(patch)} />)
-    fireEvent.click(priorPeriod()!)
+    fireEvent.click(priorPeriod())
     expect(patches).toContainEqual({ compare: ComparePeriod.PRIOR })
+  })
+
+  it('reads unchecked while a stored comparison is blocked', () => {
+    const tile = tileDrawn(DashboardTileViewMode.LINE, { breakdowns: [{ property: '$os' }] })
+    tile.compare = ComparePeriod.PRIOR
+    render(<DataTab tile={tile} onPatch={() => {}} />)
+    expect(priorPeriod().getAttribute('aria-checked')).toBe('false')
   })
 
   it('holds it back from a line tile with more than one series, or an average', () => {
@@ -219,6 +223,6 @@ describe('dashboard tile editor compare', () => {
 
   it('has nothing to compare on a bar tile', () => {
     render(<DataTab tile={tileDrawn(DashboardTileViewMode.BAR_GROUPED)} onPatch={() => {}} />)
-    expect(screen.queryByText('No compare')).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Compare to prior period' })).toBeNull()
   })
 })

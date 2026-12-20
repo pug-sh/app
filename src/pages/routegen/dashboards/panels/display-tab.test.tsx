@@ -44,7 +44,7 @@ describe('DisplayTab legend options', () => {
     const onPatch = vi.fn()
     render(<DisplayTab tile={trendTile(DashboardTileViewMode.LINE)} onPatch={onPatch} />)
 
-    const position = screen.getByRole('button', { name: /position.*top/i })
+    const position = screen.getByRole('button', { name: /legend.*top/i })
     fireEvent.click(position)
     expect(screen.getByRole('button', { name: 'Top' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Bottom' })).toBeTruthy()
