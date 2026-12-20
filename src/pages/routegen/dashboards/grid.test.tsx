@@ -16,10 +16,42 @@ vi.mock('react-grid-layout/legacy', async importOriginal => {
   return { ...actual, Responsive }
 })
 
-const { DashboardGrid } = await import('./grid')
+const { DashboardGrid, rowBottom, settingsAnchor, withSettingsRow, withoutSettingsRow } = await import('./grid')
 
 it('lays tiles out at the measured container width from the first render', () => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900)
   render(<DashboardGrid tiles={[create(DashboardTileSchema, { id: 't1' })]} renderTile={() => null} />)
   expect(widths[0]).toBe(900)
+})
+
+// A's row runs to B's bottom, since B overlaps it; C sits below both.
+const staggered = [
+  { i: 'A', x: 0, y: 0, w: 6, h: 4 },
+  { i: 'B', x: 6, y: 2, w: 6, h: 6 },
+  { i: 'C', x: 0, y: 8, w: 12, h: 3 },
+]
+
+it('opens the settings under the whole row a tile sits in, and crosses no tile', () => {
+  expect(rowBottom(staggered, 'A')).toBe(8)
+  const opened = withSettingsRow(staggered, 'A', 5)
+  const strip = opened.find(item => item.i === '__settings__')
+  expect(strip).toMatchObject({ y: 8, h: 5 })
+  expect(opened.find(item => item.i === 'C')?.y).toBe(13)
+  for (const item of opened.filter(item => item !== strip)) {
+    expect(item.y + item.h <= 8 || item.y >= 13).toBe(true)
+  }
+})
+
+it('saves the layout as it was without the settings', () => {
+  expect(withoutSettingsRow(withSettingsRow(staggered, 'A', 5))).toEqual(staggered)
+})
+
+// KPIs stacked down the left beside taller charts: the first line no tile crosses is the board's foot.
+it('points at the tile from the strip, and nowhere when another tile stands between', () => {
+  const kpis = [0, 9, 18, 27, 36].map(y => ({ i: `k${y}`, x: 0, y, w: 4, h: 9 }))
+  const charts = [0, 15, 30].map(y => ({ i: `c${y}`, x: 4, y, w: 8, h: 15 }))
+  const board = [...kpis, ...charts]
+  expect(settingsAnchor(withSettingsRow(staggered, 'A', 5), 'A')).toBe(25)
+  expect(settingsAnchor(withSettingsRow(board, 'k0', 5), 'k0')).toBeNull()
+  expect(settingsAnchor(withSettingsRow(board, 'k36', 5), 'k36')).not.toBeNull()
 })

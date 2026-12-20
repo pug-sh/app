@@ -1,5 +1,5 @@
 import { useAtomValue, useSetAtom } from 'jotai'
-import { Loader2, PanelsTopLeft, Plus, Search } from 'lucide-react'
+import { PanelsTopLeft, Plus, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Can } from '@/auth/can'
 import Page from '@/components/layout/page'
@@ -10,23 +10,24 @@ import { Input } from '@/components/ui/input'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { useProjectNavigate } from '@/lib/project-path'
 import { toastRPCError } from '@/lib/rpc-error'
-import { UNTITLED_DASHBOARD_NAME } from './constants'
+import { newDashboardDraftKey } from './constants'
 import {
-  createDashboardAtom,
   dashboardListAtom,
   dashboardListErrorAtom,
   deleteDashboardAtom,
   fetchDashboardsAtom,
   pendingEditDashboardIdAtom,
 } from './dashboard.atoms'
+import { readStoredDraft } from './draft-storage'
 import { DashboardsPlaceholder } from './list-placeholder'
 import { DashboardListRow } from './list-row'
 import { AiSetupLink } from './mcp-guide-link'
 
-const NewDashboardButton = ({ creating, onClick }: { creating: boolean; onClick: () => void }) => (
-  <Button size="sm" onClick={onClick} disabled={creating}>
-    {creating ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-    New dashboard
+// Says so when New dashboard will reopen one left unsaved, which the list has no row for.
+const NewDashboardButton = ({ onClick, resumes }: { onClick: () => void; resumes: boolean }) => (
+  <Button size="sm" onClick={onClick}>
+    <Plus className="size-4" />
+    {resumes ? 'Continue new dashboard' : 'New dashboard'}
   </Button>
 )
 
@@ -35,14 +36,16 @@ const Dashboards = () => {
   const dashboards = useAtomValue(dashboardListAtom)
   const error = useAtomValue(dashboardListErrorAtom)
   const fetchDashboards = useSetAtom(fetchDashboardsAtom)
-  const createDashboard = useSetAtom(createDashboardAtom)
   const deleteDashboard = useSetAtom(deleteDashboardAtom)
   const setPendingEditId = useSetAtom(pendingEditDashboardIdAtom)
   const navigate = useProjectNavigate()
   const [query, setQuery] = useState('')
-  const [creating, setCreating] = useState(false)
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const unsavedNew = useMemo(
+    () => (project ? readStoredDraft(newDashboardDraftKey(project.id)) !== null : false),
+    [project],
+  )
 
   useEffect(() => {
     if (project) fetchDashboards()
@@ -56,18 +59,6 @@ const Dashboards = () => {
       `${dashboard.displayName} ${dashboard.description}`.toLowerCase().includes(normalizedQuery),
     )
   }, [dashboards, query])
-
-  const handleCreateDashboard = async () => {
-    setCreating(true)
-    try {
-      const dashboard = await createDashboard({ displayName: UNTITLED_DASHBOARD_NAME, description: '' })
-      if (dashboard) navigate(`/dashboards/${dashboard.id}`)
-    } catch (err) {
-      toastRPCError(err, 'Failed to create dashboard')
-    } finally {
-      setCreating(false)
-    }
-  }
 
   const handleConfirmDelete = async (id: string) => {
     setDeletingId(id)
@@ -108,7 +99,7 @@ const Dashboards = () => {
           title="No dashboards yet"
           action={
             <Can action="create" resource="dashboard">
-              <NewDashboardButton creating={creating} onClick={handleCreateDashboard} />
+              <NewDashboardButton onClick={() => navigate('/dashboards/new')} resumes={unsavedNew} />
             </Can>
           }
         />
@@ -120,7 +111,8 @@ const Dashboards = () => {
     }
 
     return (
-      <div className="divide-y divide-border/60 border-y border-border/60">
+      // One grid for every row, so each column lines up down the list.
+      <div className="divide-y divide-border/60 border-border/60 border-y md:grid md:grid-cols-[minmax(0,1fr)_auto_auto_auto] md:gap-x-8 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]">
         {filteredDashboards.map(dashboard => (
           <DashboardListRow
             key={dashboard.id}
@@ -145,7 +137,7 @@ const Dashboards = () => {
         <>
           <AiSetupLink />
           <Can action="create" resource="dashboard">
-            <NewDashboardButton creating={creating} onClick={handleCreateDashboard} />
+            <NewDashboardButton onClick={() => navigate('/dashboards/new')} resumes={unsavedNew} />
           </Can>
         </>
       }

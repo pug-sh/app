@@ -38,7 +38,28 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
     projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
   }
 })
-vi.mock('../grid', () => ({ DashboardGrid: () => null }))
+vi.mock('../grid', () => ({
+  DashboardGrid: ({
+    tiles,
+    onSelectTile,
+    settingsTileId,
+    renderSettings,
+  }: {
+    tiles: { id: string; displayName: string }[]
+    onSelectTile?: (id: string) => void
+    settingsTileId?: string | null
+    renderSettings?: (anchor: number) => ReactNode
+  }) => (
+    <>
+      {tiles.map(tile => (
+        <button key={tile.id} type="button" onClick={() => onSelectTile?.(tile.id)}>
+          Open {tile.displayName}
+        </button>
+      ))}
+      {settingsTileId ? renderSettings?.(50) : null}
+    </>
+  ),
+}))
 
 const { useDashboardEditor } = await import('./use-dashboard-editor')
 const { DashboardCanvas } = await import('./dashboard-canvas')
@@ -110,19 +131,17 @@ describe('saving a dashboard', () => {
     const error = vi.spyOn(toast, 'error')
     const { result } = renderEditor()
     editPurchases(result, trendSpec('purchase', AggregationType.SUM))
-    act(() => result.current.setRailCollapsed(true))
 
     await act(() => result.current.handleSave())
 
     expect(upsert).not.toHaveBeenCalled()
     expect(error).toHaveBeenCalledWith(expect.stringContaining('Purchases'))
-    // Its panel opens, with the property picker the toast asks for.
+    // Its settings open, with the property picker the toast asks for.
     expect(result.current.selectedTileId).toBe('t2')
-    expect(result.current.railCollapsed).toBe(false)
     expect(result.current.mode).toBe('edit')
   })
 
-  it('shows the property picker when the tile was already open on another tab', async () => {
+  it('opens the property picker again after its settings were closed', async () => {
     const store = createStore()
     store.set(pendingEditDashboardIdAtom, dashboard.id)
     render(
@@ -130,10 +149,11 @@ describe('saving a dashboard', () => {
         <Editor />
       </Provider>,
     )
+    fireEvent.click(screen.getByText('Open Signups'))
     fireEvent.click(screen.getByText('Total events'))
     fireEvent.click(await screen.findByRole('button', { name: 'Sum' }))
-    fireEvent.click(screen.getByRole('button', { name: 'display' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse panel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close tile settings' }))
+    expect(screen.queryByText('Select numeric property')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 

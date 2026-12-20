@@ -2,6 +2,8 @@ import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from 'd3-shape'
 import { useEffect, useState } from 'react'
 import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { contrast } from '@/lib/color/contrast'
+import { fromHex } from '@/lib/color/oklch'
 import type { SeriesColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
@@ -29,6 +31,17 @@ export const buildPieSlices = (
       color: seriesColors[index]?.line ?? 'var(--muted-foreground)',
     }
   })
+
+const WHITE = fromHex('#ffffff')
+const NEAR_BLACK = fromHex('#171717')
+
+// A label inside a slice is white or near-black, whichever its fill reads better against, in either mode. A fill
+// that isn't a hex is an ink token, a mid-tone in both modes, which near-black reads on in light and white in dark.
+const sliceInk = (fill: string) => {
+  if (!/^#[0-9a-f]{6}$/i.test(fill)) return 'fill-[#171717] dark:fill-white'
+  const ground = fromHex(fill)
+  return contrast(WHITE, ground) >= contrast(NEAR_BLACK, ground) ? 'fill-white' : 'fill-[#171717]'
+}
 
 const percent = (value: number, total: number) => `${((value / total) * 100).toFixed(1)}%`
 const labelName = (name: string, maxLength = 16) =>
@@ -127,10 +140,7 @@ export const PieChart = ({
                   y={labelY}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  className="pointer-events-none fill-white text-xs font-medium"
-                  stroke="rgba(0, 0, 0, 0.45)"
-                  strokeWidth="2.5"
-                  paintOrder="stroke"
+                  className={cn('pointer-events-none font-medium text-xs', sliceInk(arc.data.color))}
                   aria-hidden
                   data-pie-label={arc.data.name}
                 >

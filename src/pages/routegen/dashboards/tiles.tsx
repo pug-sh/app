@@ -46,11 +46,9 @@ export const TileShell = ({
 
   let header: ReactNode = null
   if (editing && onPatch) {
-    // Edit mode keeps the grip so the tile stays draggable. When the title is
-    // hidden in view mode, collapse to just the grip so the editor reflects
-    // that state; renaming stays available from the config panel header.
+    // Edit mode keeps the grip so the tile stays draggable, and shows a hidden title as hidden.
     header = <TileHeaderEdit tile={tile} onPatch={onPatch} hideTitle={hideTitle} flag={flag} />
-  } else if (!hideTitle) {
+  } else if (!hideTitle && (tile.displayName.trim() || tile.description.trim() || icon)) {
     header = (
       <div className={`flex min-w-0 shrink-0 items-start gap-2 pr-8 ${isKpi ? 'mb-1' : 'mb-3'}`}>
         {icon ? <TwemojiIcon emoji={icon} size={16} className="mt-0.5" /> : null}
@@ -58,7 +56,7 @@ export const TileShell = ({
           <div className="flex items-start gap-2">
             <h3
               className={
-                isKpi ? 'min-w-0 truncate text-sm font-normal text-muted-foreground' : 'min-w-0 truncate text-base'
+                isKpi ? 'min-w-16 truncate text-sm font-normal text-muted-foreground' : 'min-w-16 truncate text-base'
               }
             >
               {tile.displayName}
@@ -77,7 +75,7 @@ export const TileShell = ({
   return (
     <div
       className={[
-        'group relative flex h-full min-h-0 flex-col overflow-hidden rounded-lg p-4',
+        'group @container relative flex h-full min-h-0 flex-col overflow-hidden rounded-lg p-4',
         borderless ? '' : 'border border-border bg-background dark:border-foreground/15',
       ].join(' ')}
     >
@@ -148,7 +146,7 @@ const DashboardInsightTile = ({
       bodyRef={bodyRef}
       flag={
         age || flagged ? (
-          <span className="ml-auto flex shrink-0 items-start gap-2">
+          <span className="ml-auto flex min-w-0 items-start gap-2">
             {age ? <TileAnswerAge age={age} /> : null}
             {flagged ? <FilterOverlapFlag overlap={overlap} /> : null}
           </span>

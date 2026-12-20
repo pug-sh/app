@@ -1,8 +1,8 @@
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { compactNumber, shortenBy } from '@/lib/format'
 
-// Only Plain prints the two differently: 27.4K where room is short (the axis, the legend, the pie's centre), 27,412
-// in full.
+// Plain and money print the two differently: 27.4K where room is short (the axis, the legend, the pie's centre, the
+// map's key), 27,412 in full.
 type Room = 'short' | 'full'
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
@@ -51,35 +51,51 @@ const formatBytes = (bytes: number) => {
   return shortenBy(whole, BYTE_UNITS) ?? `${whole} B`
 }
 
-const print = (value: number, format: VisualizationOptions_YAxisFormat | undefined, room: Room) => {
-  switch (format) {
-    case VisualizationOptions_YAxisFormat.NUMBER:
-      return number.format(value)
-    case VisualizationOptions_YAxisFormat.COMPACT:
-      return compact.format(value)
-    case VisualizationOptions_YAxisFormat.PERCENT:
-      return `${(value * 100).toFixed(1)}%`
-    case VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED:
-      return `${value.toFixed(1)}%`
-    case VisualizationOptions_YAxisFormat.DURATION_MS:
-      return formatDuration(value)
-    case VisualizationOptions_YAxisFormat.DURATION_SECONDS:
-      return formatDuration(value * 1000)
-    case VisualizationOptions_YAxisFormat.DURATION_MINUTES:
-      return formatDuration(value * 60_000)
-    case VisualizationOptions_YAxisFormat.DURATION_HOURS:
-      return formatDuration(value * 3_600_000)
-    case VisualizationOptions_YAxisFormat.SIZE_BYTES:
-      return formatBytes(value)
-    default:
-      // compactNumber prints anything nearer zero than 1,000 in the browser's locale, so it gets only what it shortens.
-      return room === 'short' && Math.abs(value) >= 1000 ? compactNumber(value) : plain.format(value)
+// At the currency's own decimals in full. Where room is short a whole amount drops its .00, and one that rounds to
+// 1,000 or more shortens like Plain.
+const money = (currency: string) => {
+  const full = new Intl.NumberFormat('en-US', { style: 'currency', currency })
+  const whole = new Intl.NumberFormat('en-US', { style: 'currency', currency, trailingZeroDisplay: 'stripIfInteger' })
+  const short = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency,
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  })
+  const digits = full.resolvedOptions().maximumFractionDigits ?? 2
+  return (value: number, room: Room) => {
+    if (room === 'full') return full.format(value)
+    const rounded = Number(value.toFixed(digits))
+    return (Math.abs(rounded) >= 1000 ? short : whole).format(rounded)
   }
+}
+
+// compactNumber prints anything nearer zero than 1,000 in the browser's locale, so it gets only what it shortens.
+const printPlain = (value: number, room: Room) =>
+  room === 'short' && Math.abs(value) >= 1000 ? compactNumber(value) : plain.format(value)
+
+// Total, so a format added to the proto fails the type check until it prints.
+const PRINT: Record<VisualizationOptions_YAxisFormat, (value: number, room: Room) => string> = {
+  [VisualizationOptions_YAxisFormat.UNSPECIFIED]: printPlain,
+  [VisualizationOptions_YAxisFormat.NUMBER]: value => number.format(value),
+  [VisualizationOptions_YAxisFormat.COMPACT]: value => compact.format(value),
+  [VisualizationOptions_YAxisFormat.PERCENT]: value => `${(value * 100).toFixed(1)}%`,
+  [VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED]: value => `${value.toFixed(1)}%`,
+  [VisualizationOptions_YAxisFormat.DURATION_MS]: value => formatDuration(value),
+  [VisualizationOptions_YAxisFormat.DURATION_SECONDS]: value => formatDuration(value * 1000),
+  [VisualizationOptions_YAxisFormat.DURATION_MINUTES]: value => formatDuration(value * 60_000),
+  [VisualizationOptions_YAxisFormat.DURATION_HOURS]: value => formatDuration(value * 3_600_000),
+  [VisualizationOptions_YAxisFormat.SIZE_BYTES]: value => formatBytes(value),
+  [VisualizationOptions_YAxisFormat.CURRENCY_USD]: money('USD'),
+  [VisualizationOptions_YAxisFormat.CURRENCY_EUR]: money('EUR'),
+  [VisualizationOptions_YAxisFormat.CURRENCY_GBP]: money('GBP'),
+  [VisualizationOptions_YAxisFormat.CURRENCY_INR]: money('INR'),
+  [VisualizationOptions_YAxisFormat.CURRENCY_JPY]: money('JPY'),
 }
 
 export const formatValue = (value: number, format: VisualizationOptions_YAxisFormat | undefined, room: Room) => {
   if (!Number.isFinite(value)) return '–'
-  const text = print(value, format, room)
+  const text = (format === undefined ? printPlain : (PRINT[format] ?? printPlain))(value, room)
   // A negative the format rounds to nothing would read -0.
   return /^-[^1-9]*$/.test(text) ? text.slice(1) : text
 }

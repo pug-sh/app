@@ -216,6 +216,18 @@ describe('formatComparePeriodLabel', () => {
     expect(formatComparePeriodLabel(win({ from: at(2026, 6, 21, 9), to: at(2026, 6, 22, 9) }))).toBe('vs prior 24h')
     expect(formatComparePeriodLabel(win({ from: at(2026, 6, 15), to: at(2026, 6, 22, 9) }))).toBe('vs prior 7d')
   })
+
+  it('says weeks only for whole weeks', () => {
+    expect(formatComparePeriodLabel(win({ from: at(2026, 10, 20), to: at(2026, 11, 20, 9) }))).toBe('vs prior 30d')
+    expect(formatComparePeriodLabel(win({ from: at(2026, 10, 22), to: at(2026, 11, 20, 9) }))).toBe('vs prior 4w')
+  })
+
+  it('counts whole days across a clock change', () => {
+    inZone('America/New_York', () => {
+      expect(formatComparePeriodLabel(win({ from: at(2026, 2, 4), to: at(2026, 2, 11) }))).toBe('vs prior 7d')
+      expect(formatComparePeriodLabel(win({ from: at(2026, 2, 3), to: at(2026, 2, 17) }))).toBe('vs prior 2w')
+    })
+  })
 })
 
 // "Last 14 days" read at 20:57 on Mon Dec 14 2026: 14 days plus today's partial day.

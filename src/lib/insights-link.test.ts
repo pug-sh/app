@@ -107,7 +107,17 @@ describe('insightsSearchFromSpec', () => {
     const { eventFilters, insightType = TRENDS, parseWarning, ...state } = readFilterQueryParams(`?${search}`)
     expect(parseWarning).toBeNull()
     const includeBots = readIncludeBotsParam(`?${search}`)
-    return { ...state, spec: buildInsightSpec({ ...state, insightType, validEntries: eventFilters, includeBots }) }
+    return {
+      ...state,
+      spec: buildInsightSpec({
+        ...state,
+        insightType,
+        validEntries: eventFilters,
+        includeBots,
+        breakdownLimit: 0,
+        conversionWindow: undefined,
+      }),
+    }
   }
 
   it.each([

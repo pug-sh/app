@@ -34,6 +34,7 @@ import {
 } from './charts'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { countryCountsFromTopKRows } from './map'
+import { MapKey } from './map-key'
 import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
 
 // Rendered standalone here, or lowercased into a tile shell's footer by a hoisting caller:
@@ -455,9 +456,10 @@ export const InsightsContent = memo(function InsightsContent({
         </div>
       )
     }
-    return (
+    const countries = countryCountsFromTopKRows(topKRows)
+    const map = (
       <ActivityMapView
-        countries={countryCountsFromTopKRows(topKRows)}
+        countries={countries}
         loading={resultCase !== 'topK'}
         error={null}
         retry={retry}
@@ -466,6 +468,13 @@ export const InsightsContent = memo(function InsightsContent({
         // gets the same width-driven world frame the overview map panel uses.
         className={compact ? 'relative h-full min-h-0 overflow-hidden' : 'relative aspect-[1.2] max-h-[720px] w-full'}
       />
+    )
+    if (!compact) return map
+    return (
+      <div className="@container flex h-full min-h-0 gap-4">
+        <div className="relative min-w-0 flex-1">{map}</div>
+        <MapKey countries={countries} />
+      </div>
     )
   }
 

@@ -1,4 +1,13 @@
-import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef } from 'react'
+import {
+  type ComponentProps,
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useContainerWidth } from 'react-grid-layout'
 import { type LayoutItem, Responsive, type ResponsiveLayouts } from 'react-grid-layout/legacy'
 import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -64,6 +73,57 @@ const getLayoutsForTiles = (tiles: DashboardTile[]): DashboardLayouts => ({
   }),
 })
 
+const SETTINGS_ID = '__settings__'
+const rowsFor = (px: number) => Math.ceil((px + GRID_VERTICAL_GAP) / GRID_PITCH)
+
+// The bottom of the visual row a tile sits in: every tile its rows overlap, and theirs in turn.
+export const rowBottom = (items: readonly LayoutItem[], tileId: string) => {
+  const tile = items.find(item => item.i === tileId)
+  if (!tile) return undefined
+  let bottom = tile.y + tile.h
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const item of items) {
+      if (item.y < bottom && item.y + item.h > tile.y && item.y + item.h > bottom) {
+        bottom = item.y + item.h
+        grew = true
+      }
+    }
+  }
+  return bottom
+}
+
+// The settings open in a full-width item under the tile's row, so the tiles keep the widths they're viewed at.
+export const withSettingsRow = (items: readonly LayoutItem[], tileId: string, rows: number) => {
+  const at = rowBottom(items, tileId)
+  if (at === undefined) return [...items]
+  return [
+    ...items.map(item => (item.y >= at ? { ...item, y: item.y + rows } : item)),
+    { i: SETTINGS_ID, x: 0, y: at, w: DISPLAY_GRID_COLUMNS, h: rows, isDraggable: false, isResizable: false },
+  ]
+}
+
+// The strip's pointer, in percent across the board: over the tile's centre, or none when another tile stands between
+// the two, which it would point at instead.
+export const settingsAnchor = (items: readonly LayoutItem[], tileId: string) => {
+  const tile = items.find(item => item.i === tileId)
+  const strip = items.find(item => item.i === SETTINGS_ID)
+  if (!tile || !strip) return null
+  const centre = tile.x + tile.w / 2
+  const between = items.some(
+    item => item.y >= tile.y + tile.h && item.y < strip.y && item.x < centre && item.x + item.w > centre,
+  )
+  return between ? null : (centre / DISPLAY_GRID_COLUMNS) * 100
+}
+
+export const withoutSettingsRow = (items: readonly LayoutItem[]) => {
+  const row = items.find(item => item.i === SETTINGS_ID)
+  const rest = items.filter(item => item.i !== SETTINGS_ID)
+  if (!row) return rest
+  return rest.map(item => (item.y >= row.y + row.h ? { ...item, y: item.y - row.h } : item))
+}
+
 // Shaded tracks make each transparent gutter visible instead of representing
 // the grid with twelve misleading start lines.
 const GridGuides = () => {
@@ -98,6 +158,8 @@ export const DashboardGrid = ({
   globalFilters,
   storedAnswers,
   renderTile,
+  settingsTileId,
+  renderSettings,
 }: {
   tiles: DashboardTile[]
   mode?: DashboardMode
@@ -116,9 +178,35 @@ export const DashboardGrid = ({
   // Override how each tile's body renders. Defaults to the editable DashboardTileBody;
   // the public/read-only viewer passes a body that renders pre-computed results.
   renderTile?: (tile: DashboardTile) => ReactNode
+  // The tile whose settings show under its row, and the strip, given the tile's centre across the board in percent.
+  settingsTileId?: string | null
+  renderSettings?: (anchor: number | null) => ReactNode
 }) => {
-  const layouts = useMemo(() => getLayoutsForTiles(tiles), [tiles])
   const editable = mode === 'edit'
+  const settingsOpen = Boolean(settingsTileId && renderSettings && tiles.some(tile => tile.id === settingsTileId))
+  // The grid mounts a new item a render after its layout, so the strip is measured when its node arrives.
+  const [settingsNode, setSettingsNode] = useState<HTMLDivElement | null>(null)
+  const [settingsHeight, setSettingsHeight] = useState(360)
+  useLayoutEffect(() => {
+    if (!settingsNode) return
+    const observer = new ResizeObserver(() => setSettingsHeight(settingsNode.offsetHeight))
+    observer.observe(settingsNode)
+    setSettingsHeight(settingsNode.offsetHeight || 360)
+    return () => observer.disconnect()
+  }, [settingsNode])
+  useEffect(() => {
+    if (!settingsNode) return
+    // After react-grid-layout's 200ms move, so it scrolls to where the strip lands.
+    const timer = window.setTimeout(() => settingsNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 220)
+    return () => window.clearTimeout(timer)
+  }, [settingsNode, settingsTileId])
+
+  const layouts = useMemo(() => {
+    const base = getLayoutsForTiles(tiles)
+    if (!settingsOpen || !settingsTileId) return base
+    return { lg: withSettingsRow(base.lg ?? [], settingsTileId, rowsFor(settingsHeight)) }
+  }, [tiles, settingsOpen, settingsTileId, settingsHeight])
+  const anchor = settingsTileId ? settingsAnchor(layouts.lg ?? [], settingsTileId) : null
   const isMobile = useIsMobile()
   const highlightRef = useRef<HTMLDivElement>(null)
 
@@ -137,17 +225,17 @@ export const DashboardGrid = ({
   const persistLayout = (layout: readonly LayoutItem[]) => {
     if (!editable) return
     onLayoutsChange?.({
-      lg: layout.map(item => ({ ...item, ...displayPositionToStored(item) })),
+      lg: withoutSettingsRow(layout).map(item => ({ ...item, ...displayPositionToStored(item) })),
     })
   }
 
   const handleTileSelect = (tile: DashboardTile) => (event: React.MouseEvent) => {
     if (!editable || !onSelectTile) return
     const target = event.target as HTMLElement | null
-    // Don't steal presses on the resize handle, controls, or editable text.
+    // Don't steal presses on the grip, the resize handle, controls, or editable text.
     if (
       target?.closest(
-        '.react-resizable-handle, button, a, input, textarea, [contenteditable="true"], [data-no-drag="true"]',
+        '.tile-drag-handle, .react-resizable-handle, button, a, input, textarea, [contenteditable="true"], [data-no-drag="true"]',
       )
     )
       return
@@ -189,8 +277,7 @@ export const DashboardGrid = ({
   // Narrow viewports can't honor the proportional dashboard layout: a half-width
   // tile would be ~180px, a KPI ~60px. Stack every tile full-width in reading
   // order (top-to-bottom, then left-to-right) at its authored height, bypassing
-  // react-grid-layout entirely. Keyed off the viewport (not the grid container),
-  // so opening the edit config rail never trips it; drag/resize is desktop-only.
+  // react-grid-layout entirely. Keyed off the viewport; drag/resize is desktop-only.
   if (isMobile) {
     const ordered = [...tiles].sort((a, b) => {
       const pa = tilePosition(a)
@@ -203,9 +290,14 @@ export const DashboardGrid = ({
           const pos = tilePosition(tile)
           const height = Math.max(pos.h, getTileMinHeight(tile)) * GRID_PITCH
           return (
-            <div key={tile.id} className="group flex flex-col" style={{ height }}>
-              {renderTileContent(tile)}
-            </div>
+            <Fragment key={tile.id}>
+              <div data-tile-stack-item className="group flex flex-col" style={{ height }}>
+                {renderTileContent(tile)}
+              </div>
+              {settingsOpen && tile.id === settingsTileId ? (
+                <div ref={setSettingsNode}>{renderSettings?.(50)}</div>
+              ) : null}
+            </Fragment>
           )
         })}
       </div>
@@ -237,6 +329,11 @@ export const DashboardGrid = ({
             {renderTileContent(tile)}
           </div>
         ))}
+        {settingsOpen ? (
+          <div key={SETTINGS_ID} className="z-10">
+            <div ref={setSettingsNode}>{renderSettings?.(anchor)}</div>
+          </div>
+        ) : null}
       </ResponsiveGridLayoutWithWidth>
     </div>
   )

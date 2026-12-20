@@ -12,7 +12,7 @@ import { canAtom } from '@/auth/permissions'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
 import { fetchFilterSchemaAtom, filterSchemaAtom } from '../../events/filter-schema.atoms'
-import { pendingEditDashboardIdAtom, upsertDashboardAtom } from '../dashboard.atoms'
+import { createDashboardAtom, pendingEditDashboardIdAtom, upsertDashboardAtom } from '../dashboard.atoms'
 import {
   appendDraftTile,
   cloneForDraft,
@@ -22,7 +22,7 @@ import {
   patchTile,
   removeDraftTile,
 } from '../draft-state'
-import { clearDraftKey, draftAtomFamily } from '../draft-storage'
+import { clearDraftKey, draftAtomFamily, readStoredDraft } from '../draft-storage'
 import { buildDuplicateTileInput } from '../duplicate-tile'
 import type { DashboardLayouts } from '../grid'
 import { buildTemplateContext, type TileTemplate } from '../templates'
@@ -43,12 +43,18 @@ export const useDashboardEditor = ({
   dashboardId,
   dashboard,
   setDashboard,
+  fresh = false,
+  onDiscardFresh,
 }: {
   dashboardId: string | undefined
   dashboard: Dashboard | null
   setDashboard: (dashboard: Dashboard | null) => void
+  // A dashboard not created yet: it opens in edit mode, its Save creates it, and its Discard leaves.
+  fresh?: boolean
+  onDiscardFresh?: () => void
 }) => {
   const upsertDashboard = useSetAtom(upsertDashboardAtom)
+  const createDashboard = useSetAtom(createDashboardAtom)
   // Editing is gated to dashboard:update (UX-only; the server re-checks on save). Guarding
   // every entry point here, not just the buttons, keeps a viewer out of edit mode even via
   // the auto-edit-on-open and resume-draft paths.
@@ -58,8 +64,6 @@ export const useDashboardEditor = ({
   const [showPicker, setShowPicker] = useState(false)
   const [autoFocusName, setAutoFocusName] = useState(false)
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null)
-  const [railCollapsed, setRailCollapsed] = useState(false)
-  const [dataTabRequests, setDataTabRequests] = useState(0)
   const [highlightTileId, setHighlightTileId] = useState<string | null>(null)
   const draftAtom = useMemo(() => draftAtomFamily(dashboardId ?? '__no-dashboard__'), [dashboardId])
   const [storedDraft, setStoredDraft] = useAtom(draftAtom)
@@ -165,7 +169,7 @@ export const useDashboardEditor = ({
       })
       resetHistory()
       setMode('edit')
-      setSelectedTileId(dashboard.tiles[0]?.id ?? null)
+      setSelectedTileId(null)
       setAutoFocusName(opts?.focusName ?? false)
     },
     [dashboard, canEdit, setStoredDraft, resetHistory],
@@ -179,13 +183,37 @@ export const useDashboardEditor = ({
     setSelectedTileId(null)
   }, [dashboardId, setStoredDraft])
 
-  // A freshly created dashboard records its id in pendingEditDashboardIdAtom; once
-  // it has loaded here, open straight into edit mode with the name field focused.
+  // An empty dashboard opened from the list records its id in pendingEditDashboardIdAtom;
+  // once it has loaded here, open straight into edit mode with the name field focused.
   useEffect(() => {
     if (!dashboard || pendingEditId !== dashboard.id) return
     setPendingEditId(null)
     if (mode === 'view') enterEditMode({ focusName: true })
   }, [dashboard, pendingEditId, mode, enterEditMode, setPendingEditId])
+
+  // A new dashboard picks up where its last visit left off, or starts with its name selected.
+  const openedFresh = useRef(false)
+  useEffect(() => {
+    if (!fresh || openedFresh.current || !dashboard || !dashboardId || !canEdit) return
+    openedFresh.current = true
+    const stored = readStoredDraft(dashboardId)
+    if (stored) {
+      setStoredDraft(stored)
+      resetHistory()
+      setMode('edit')
+    } else {
+      enterEditMode({ focusName: true })
+    }
+  }, [fresh, dashboard, dashboardId, canEdit, setStoredDraft, resetHistory, enterEditMode])
+
+  // Another tab saved or discarded the draft this one was editing.
+  useEffect(() => {
+    if (mode !== 'edit' || storedDraft) return
+    setMode('view')
+    setSelectedTileId(null)
+    toast.info('This draft was saved or discarded in another tab')
+    if (fresh) onDiscardFresh?.()
+  }, [mode, storedDraft, fresh, onDiscardFresh])
 
   const effectiveDashboard = mode === 'edit' && storedDraft ? storedDraft.draft : dashboard
 
@@ -194,8 +222,9 @@ export const useDashboardEditor = ({
     return countDashboardChanges(storedDraft.viewSnapshot, storedDraft.draft)
   }, [storedDraft])
 
+  const savingRef = useRef(false)
   const handleSave = useCallback(async () => {
-    if (!storedDraft || !dashboardId) return
+    if (!storedDraft || !dashboardId || savingRef.current) return
     if (!storedDraft.draft.displayName.trim()) {
       toast.error('Dashboard name is required')
       return
@@ -206,13 +235,20 @@ export const useDashboardEditor = ({
         `Select a numeric property for the aggregation in ${incomplete.displayName.trim() || 'Untitled tile'}`,
       )
       setSelectedTileId(incomplete.id)
-      setRailCollapsed(false)
-      setDataTabRequests(count => count + 1)
       return
     }
+    savingRef.current = true
     setSaving(true)
     try {
-      const response = await upsertDashboard(buildUpsertRequest(storedDraft.draft))
+      let draft = storedDraft.draft
+      if (fresh && !draft.id) {
+        const created = await createDashboard({ displayName: draft.displayName, description: draft.description })
+        if (!created) throw new Error('Create returned no dashboard')
+        draft = { ...draft, id: created.id }
+        // A retry after a failed upsert writes to this dashboard instead of creating another.
+        setStoredDraft(prev => prev && { ...prev, draft: { ...prev.draft, id: created.id } })
+      }
+      const response = await upsertDashboard(buildUpsertRequest(draft))
       setDashboard(response)
       setStoredDraft(null)
       clearDraftKey(dashboardId)
@@ -221,26 +257,28 @@ export const useDashboardEditor = ({
     } catch (err) {
       toastRPCError(err, 'Failed to save dashboard')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
-  }, [dashboardId, setDashboard, setStoredDraft, storedDraft, upsertDashboard])
+  }, [dashboardId, fresh, createDashboard, setDashboard, setStoredDraft, storedDraft, upsertDashboard])
 
   const handleDiscard = useCallback(() => {
     exitEditMode()
-  }, [exitEditMode])
+    if (fresh) onDiscardFresh?.()
+  }, [exitEditMode, fresh, onDiscardFresh])
 
   // A viewSnapshot equal to the current dashboard is a safe resume; otherwise the
   // dashboard changed externally and we surface a conflict prompt.
   const resumeBanner = useMemo<'none' | 'resume' | 'conflict'>(() => {
-    if (!canEdit || mode !== 'view' || !dashboard || !storedDraft) return 'none'
+    if (fresh || !canEdit || mode !== 'view' || !dashboard || !storedDraft) return 'none'
     return equals(DashboardSchema, storedDraft.viewSnapshot, dashboard) ? 'resume' : 'conflict'
-  }, [dashboard, canEdit, mode, storedDraft])
+  }, [fresh, dashboard, canEdit, mode, storedDraft])
 
   const resumeEditing = useCallback(() => {
     if (!storedDraft || !canEdit) return
     resetHistory()
     setMode('edit')
-    setSelectedTileId(storedDraft.draft.tiles[0]?.id ?? null)
+    setSelectedTileId(null)
   }, [storedDraft, canEdit, resetHistory])
 
   const handleLayoutsChange = useCallback(
@@ -279,12 +317,11 @@ export const useDashboardEditor = ({
     [selectedTileId, commitDraft],
   )
 
-  // The Data tab keeps its own local editor state that only re-seeds on a tile switch
+  // The Data column keeps its own local editor state that only re-seeds on a tile switch
   // (see data-tab.tsx), so an undo that reverted the insight spec would leave the open
-  // panel out of sync, and its next edit would clobber the undo. Data-tab edits therefore
+  // panel out of sync, and its next edit would clobber the undo. Data column edits therefore
   // apply silently: they mutate the draft (so they still save) and invalidate redo, but
-  // record no undo step, so undo simply steps over them. The equals guard drops the no-op
-  // spec the tab re-emits on mount, so selecting a tile neither writes nor clears redo.
+  // record no undo step, so undo simply steps over them.
   const patchSelectedTileSilent = useCallback(
     (patch: Partial<DashboardTile>) => {
       if (!storedDraft || !selectedTileId) return
@@ -312,28 +349,18 @@ export const useDashboardEditor = ({
     [commitDraft],
   )
 
-  // Selecting a tile reveals the config rail so its settings are visible even if
-  // the rail was previously collapsed.
-  const selectTile = useCallback((tileId: string) => {
-    setSelectedTileId(tileId)
-    setRailCollapsed(false)
-  }, [])
-
   const deselectTile = useCallback(() => setSelectedTileId(null), [])
 
   const highlightTimerRef = useRef<number | null>(null)
-  const focusNewTile = useCallback(
-    (tileId: string) => {
-      selectTile(tileId)
-      setHighlightTileId(tileId)
-      if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current)
-      highlightTimerRef.current = window.setTimeout(
-        () => setHighlightTileId(current => (current === tileId ? null : current)),
-        1200,
-      )
-    },
-    [selectTile],
-  )
+  const focusNewTile = useCallback((tileId: string) => {
+    setSelectedTileId(tileId)
+    setHighlightTileId(tileId)
+    if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current)
+    highlightTimerRef.current = window.setTimeout(
+      () => setHighlightTileId(current => (current === tileId ? null : current)),
+      1200,
+    )
+  }, [])
 
   useEffect(
     () => () => {
@@ -400,9 +427,6 @@ export const useDashboardEditor = ({
     autoFocusName,
     selectedTileId,
     selectedTile,
-    railCollapsed,
-    setRailCollapsed,
-    dataTabRequests,
     highlightTileId,
     storedDraft,
     effectiveDashboard,
@@ -418,7 +442,7 @@ export const useDashboardEditor = ({
     redo,
     canUndo,
     canRedo,
-    selectTile,
+    selectTile: setSelectedTileId,
     deselectTile,
     patchSelectedTile,
     patchSelectedTileSilent,

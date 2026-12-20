@@ -14,6 +14,11 @@ describe('formatValue', () => {
     [Format.DURATION_MINUTES, 75, '1h 15m', '1h 15m'],
     [Format.DURATION_HOURS, 30, '1d 6h', '1d 6h'],
     [Format.SIZE_BYTES, 1_234_567, '1.2 MB', '1.2 MB'],
+    [Format.CURRENCY_USD, 27_412.5, '$27.4K', '$27,412.50'],
+    [Format.CURRENCY_EUR, 27_412.5, '€27.4K', '€27,412.50'],
+    [Format.CURRENCY_GBP, 27_412.5, '£27.4K', '£27,412.50'],
+    [Format.CURRENCY_INR, 27_412.5, '₹27.4K', '₹27,412.50'],
+    [Format.CURRENCY_JPY, 27_412.5, '¥27.4K', '¥27,413'],
   ])('prints format %s short and full', (format, value, short, full) => {
     expect(formatValue(value, format, 'short')).toBe(short)
     expect(formatValue(value, format, 'full')).toBe(full)
@@ -58,6 +63,23 @@ describe('formatValue', () => {
   ])('prints a negative too small for format %s as %s', (format, text) => {
     expect(formatValue(-0.0001, format, 'full')).toBe(text)
     expect(formatValue(-0, format, 'short')).toBe(text)
+  })
+
+  // An average of amounts is rarely a whole number of cents.
+  it('prints money at its own decimals, short and full alike below 1,000', () => {
+    expect(formatValue(34.578, Format.CURRENCY_USD, 'full')).toBe('$34.58')
+    expect(formatValue(34.578, Format.CURRENCY_USD, 'short')).toBe('$34.58')
+    expect(formatValue(34.578, Format.CURRENCY_JPY, 'full')).toBe('¥35')
+    expect(formatValue(-0.0001, Format.CURRENCY_USD, 'full')).toBe('$0.00')
+  })
+
+  // An axis from 0 to 1,200 reads $0, $200 ... $1K, $1.2K, not $200.00 beside $1.2K.
+  it('drops the cents of a whole amount where room is short, and carries one that rounds to 1,000', () => {
+    expect(formatValue(200, Format.CURRENCY_USD, 'short')).toBe('$200')
+    expect(formatValue(200, Format.CURRENCY_USD, 'full')).toBe('$200.00')
+    expect(formatValue(999.996, Format.CURRENCY_USD, 'short')).toBe('$1K')
+    expect(formatValue(999.6, Format.CURRENCY_JPY, 'short')).toBe('¥1K')
+    expect(formatValue(999.4, Format.CURRENCY_JPY, 'short')).toBe('¥999')
   })
 
   it('keeps the sign of a negative it can print', () => {

@@ -5,7 +5,7 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { DashboardDeleteConfirmation, type DashboardDeleteTarget } from '../delete-confirmation'
 import { EditBar } from '../edit-bar'
 import { DashboardGrid } from '../grid'
-import { McpGuideLink } from '../mcp-guide-link'
+import { AiSetupLink, McpGuideLink } from '../mcp-guide-link'
 import type { StoredAnswers } from '../stored-answers'
 import { InlineTemplatePicker } from '../template-picker'
 import { TileConfigPanel } from '../tile-config-panel'
@@ -54,9 +54,6 @@ export const DashboardCanvas = ({
     selectedTileId,
     selectedTile,
     highlightTileId,
-    railCollapsed,
-    setRailCollapsed,
-    dataTabRequests,
     showPicker,
     setShowPicker,
     handleLayoutsChange,
@@ -101,38 +98,53 @@ export const DashboardCanvas = ({
       {mode === 'view' && tileCount === 0 ? (
         <DashboardEmptyState title="No tiles yet" description="Click Edit to start adding tiles." />
       ) : (
-        <div className="flex min-h-0 gap-4">
-          <div className="min-w-0 flex-1 space-y-4">
-            {tileCount > 0 ? (
-              <DashboardGrid
-                tiles={effectiveDashboard?.tiles ?? []}
-                mode={mode}
-                selectedTileId={selectedTileId}
-                highlightTileId={highlightTileId}
-                globalTimeRange={globalTimeRange}
-                globalGranularity={tileGranularityOverride}
-                globalFilters={globalFilters}
-                storedAnswers={storedAnswers}
-                onLayoutsChange={handleLayoutsChange}
-                onSelectTile={mode === 'edit' ? selectTile : undefined}
-                onPatchTile={mode === 'edit' ? handlePatchTile : undefined}
-                onDuplicateTile={mode === 'edit' ? duplicateTile : undefined}
+        <div className="space-y-4">
+          {tileCount > 0 ? (
+            <DashboardGrid
+              tiles={effectiveDashboard?.tiles ?? []}
+              mode={mode}
+              selectedTileId={selectedTileId}
+              highlightTileId={highlightTileId}
+              globalTimeRange={globalTimeRange}
+              globalGranularity={tileGranularityOverride}
+              globalFilters={globalFilters}
+              storedAnswers={storedAnswers}
+              onLayoutsChange={handleLayoutsChange}
+              onSelectTile={mode === 'edit' ? selectTile : undefined}
+              onPatchTile={mode === 'edit' ? handlePatchTile : undefined}
+              onDuplicateTile={mode === 'edit' ? duplicateTile : undefined}
+              settingsTileId={mode === 'edit' ? selectedTileId : null}
+              renderSettings={anchor =>
+                selectedTile ? (
+                  <TileConfigPanel
+                    key={selectedTile.id}
+                    tile={selectedTile}
+                    anchor={anchor}
+                    onClose={deselectTile}
+                    onPatch={patchSelectedTile}
+                    onPatchSpec={patchSelectedTileSilent}
+                    onDelete={removeSelectedTile}
+                    onDuplicate={duplicateSelectedTile}
+                  />
+                ) : null
+              }
+            />
+          ) : null}
+          {mode === 'edit' ? (
+            tileCount === 0 ? (
+              <InlineTemplatePicker
+                onSelect={handleSelectTemplate}
+                context={templateContext}
+                hint={<BuildWithAgentHint />}
               />
-            ) : null}
-            {mode === 'edit' ? (
-              tileCount === 0 ? (
-                <InlineTemplatePicker
-                  onSelect={handleSelectTemplate}
-                  context={templateContext}
-                  hint={<BuildWithAgentHint />}
-                />
-              ) : showPicker ? (
-                <InlineTemplatePicker
-                  onSelect={handleSelectTemplate}
-                  onCancel={() => setShowPicker(false)}
-                  context={templateContext}
-                />
-              ) : (
+            ) : showPicker ? (
+              <InlineTemplatePicker
+                onSelect={handleSelectTemplate}
+                onCancel={() => setShowPicker(false)}
+                context={templateContext}
+              />
+            ) : (
+              <div className="space-y-2">
                 <button
                   type="button"
                   onClick={() => setShowPicker(true)}
@@ -141,22 +153,11 @@ export const DashboardCanvas = ({
                   <Plus className="size-4" />
                   Add tile
                 </button>
-              )
-            ) : null}
-          </div>
-          {mode === 'edit' && tileCount > 0 ? (
-            <TileConfigPanel
-              key={selectedTile?.id ?? '__none__'}
-              tile={selectedTile}
-              collapsed={railCollapsed}
-              dataTabRequests={dataTabRequests}
-              onToggleCollapse={() => setRailCollapsed(value => !value)}
-              onClose={deselectTile}
-              onPatch={patchSelectedTile}
-              onPatchSpec={patchSelectedTileSilent}
-              onDelete={removeSelectedTile}
-              onDuplicate={duplicateSelectedTile}
-            />
+                <div className="flex justify-end">
+                  <AiSetupLink />
+                </div>
+              </div>
+            )
           ) : null}
         </div>
       )}

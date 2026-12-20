@@ -14,7 +14,8 @@ import { civilToInstant, type ZonedCivil, zonedCivil } from '@/lib/timezone'
 import { emptyReadsAsZero } from '../insights/helpers'
 import { dashboardTileViewModeToViewMode } from './tile-settings'
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
 
 // Finest-first: priorUnit takes the first that fits.
 const CALENDAR_UNITS = ['day', 'week', 'month', 'year'] as const
@@ -227,10 +228,11 @@ export const formatComparePeriodLabel = (compareWindow: CompareWindow) => {
   if (unit !== 'duration') return PRIOR_UNIT_LABELS[unit]
 
   const { queried } = compareWindow
-  const days = Math.round(Math.max(0, queried.to.getTime() - queried.from.getTime()) / DAY_MS)
+  // Floored so a window running to now counts whole days, with an hour's give for a day a clock change shortened.
+  const days = Math.floor((Math.max(0, queried.to.getTime() - queried.from.getTime()) + HOUR_MS) / DAY_MS)
   if (days <= 1) return 'vs prior 24h'
   if (days < 14) return `vs prior ${days}d`
-  if (days < 60) return `vs prior ${Math.round(days / 7)}w`
+  if (days < 60) return days % 7 === 0 ? `vs prior ${days / 7}w` : `vs prior ${days}d`
   return `vs prior ${Math.round(days / 30)}mo`
 }
 

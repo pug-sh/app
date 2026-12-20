@@ -27,6 +27,11 @@ const VALUE_FORMAT_OPTIONS = [
   { label: 'Duration (min)', value: VisualizationOptions_YAxisFormat.DURATION_MINUTES },
   { label: 'Duration (h)', value: VisualizationOptions_YAxisFormat.DURATION_HOURS },
   { label: 'Size (bytes)', value: VisualizationOptions_YAxisFormat.SIZE_BYTES },
+  { label: 'Currency ($)', value: VisualizationOptions_YAxisFormat.CURRENCY_USD },
+  { label: 'Currency (€)', value: VisualizationOptions_YAxisFormat.CURRENCY_EUR },
+  { label: 'Currency (£)', value: VisualizationOptions_YAxisFormat.CURRENCY_GBP },
+  { label: 'Currency (₹)', value: VisualizationOptions_YAxisFormat.CURRENCY_INR },
+  { label: 'Currency (¥)', value: VisualizationOptions_YAxisFormat.CURRENCY_JPY },
 ]
 
 type FormatTabProps = {
@@ -64,7 +69,6 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
   }
 
   const { showKpiOptions, showValueFormat } = tileOptionApplicability(tile)
-  const hasAnyOption = showKpiOptions || showValueFormat
 
   return (
     <div className="space-y-4">
@@ -97,8 +101,6 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
           />
         </Section>
       ) : null}
-
-      {hasAnyOption ? null : <p className="text-muted-foreground text-xs">No format options for this insight type.</p>}
     </div>
   )
 }

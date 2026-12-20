@@ -36,7 +36,7 @@ import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import { formatValue } from '../insights/value-format'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
-import { type KpiCompare, KpiTile } from './kpi-tile'
+import { KpiAwaitingEvent, type KpiCompare, KpiTile } from './kpi-tile'
 import { specHasNoSubject } from './query'
 import { dashboardTileViewModeToViewMode, resolveDashboardLegendPosition } from './tile-settings'
 
@@ -229,6 +229,8 @@ export const InsightTileView = ({
               </Button>
             ) : null}
           </div>
+        ) : spec && specHasNoSubject(spec) ? (
+          <KpiAwaitingEvent />
         ) : (
           <KpiTile
             tile={tile}

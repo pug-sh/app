@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import type { SeriesColor } from '@/lib/event-colors'
+import { OTHERS_SERIES_COLOR, type SeriesColor } from '@/lib/event-colors'
 import { buildPieSlices, PieChart } from './pie-chart'
 import type { ChartPoint } from './types'
 
@@ -43,6 +43,40 @@ describe('PieChart', () => {
     expect(screen.queryByRole('img', { name: /unused/ })).toBeNull()
     expect(document.querySelector('[data-pie-label="loaded"]')).toBeTruthy()
     expect(document.querySelector('[data-pie-label="answered"]')).toBeTruthy()
+  })
+
+  // A dark outline smudges on pale slices, so the ink follows the fill.
+  it('sets a label in white on a deep slice and near-black on a pale one', () => {
+    render(
+      <PieChart
+        data={[{ date: new Date('2026-07-29T00:00:00Z'), values: [10, 10] }]}
+        seriesNames={['deep', 'pale']}
+        seriesColors={[
+          { line: '#1e3a8a', fill: '#1e3a8a1a', dot: '#1e3a8a' },
+          { line: '#e0b860', fill: '#e0b8601a', dot: '#e0b860' },
+        ]}
+        aggregations={[AggregationType.TOTAL, AggregationType.TOTAL]}
+      />,
+    )
+    const deep = document.querySelector('[data-pie-label="deep"]')
+    const pale = document.querySelector('[data-pie-label="pale"]')
+    expect(deep?.getAttribute('class')).toContain('fill-white')
+    expect(pale?.getAttribute('class')).toContain('fill-[#171717]')
+    expect(pale?.getAttribute('stroke')).toBeNull()
+  })
+
+  it('sets the remainder slice, drawn in an ink token, in the ink that reads on it in each mode', () => {
+    render(
+      <PieChart
+        data={[{ date: new Date('2026-07-29T00:00:00Z'), values: [10, 10] }]}
+        seriesNames={['deep', '$others']}
+        seriesColors={[{ line: '#1e3a8a', fill: '#1e3a8a1a', dot: '#1e3a8a' }, OTHERS_SERIES_COLOR]}
+        aggregations={[AggregationType.TOTAL, AggregationType.TOTAL]}
+      />,
+    )
+    const others = document.querySelector('[data-pie-label="$others"]')?.getAttribute('class')
+    expect(others).toContain('fill-[#171717]')
+    expect(others).toContain('dark:fill-white')
   })
 
   it('leaves legend rendering to the shared chart legend', () => {

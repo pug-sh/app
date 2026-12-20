@@ -104,6 +104,22 @@ export const DeltaBadge = ({
   )
 }
 
+export const KpiAwaitingEvent = () => (
+  <div className="flex h-full min-h-0 flex-col">
+    <p className="text-muted-foreground text-sm">Pick an event to start</p>
+    <svg aria-hidden viewBox="0 0 100 24" preserveAspectRatio="none" className="mt-3 min-h-0 w-full flex-1 text-faint">
+      <path
+        d="M0 18 C 12 17, 18 9, 30 11 S 48 19, 60 13 S 82 5, 100 7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.5}
+        strokeDasharray="4 4"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  </div>
+)
+
 export const KpiTile = ({
   tile,
   currentSeries,

@@ -23,12 +23,19 @@ export const ResumeBanner = ({
   onDiscard: () => void
   onResume: () => void
 }) => (
-  <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/25 bg-warning/10 px-4 py-2 text-sm">
+  <div
+    className={[
+      'flex items-center justify-between gap-3 rounded-lg border px-4 py-2 text-sm',
+      kind === 'resume'
+        ? 'border-border bg-card dark:border-foreground/15'
+        : 'border-warning/25 bg-warning/10 text-caution',
+    ].join(' ')}
+  >
     <div className="min-w-0">
-      <span className="font-medium text-caution">
-        {kind === 'resume' ? 'Resume editing' : 'Dashboard changed since you started'}
+      <span className="font-medium">{kind === 'resume' ? 'Unsaved edits' : 'Dashboard changed since you started'}</span>
+      <span className={kind === 'resume' ? 'ml-2 text-muted-foreground' : 'ml-2'}>
+        started {formatRelative(startedAt)}
       </span>
-      <span className="ml-2 text-caution">started {formatRelative(startedAt)}</span>
     </div>
     <div className="flex shrink-0 items-center gap-2">
       <Button size="sm" variant="ghost" onClick={onDiscard}>

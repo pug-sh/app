@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Button } from '@/components/ui/button'
 import { TileSectionHeader } from './editor-shared'
 import { TEMPLATE_GROUPS, type TemplateContext, TILE_TEMPLATES, type TileTemplate } from './templates'
@@ -14,6 +15,15 @@ type InlineTemplatePickerProps = {
   // directly and there is nothing to collapse back to.
   onCancel?: () => void
   hint?: ReactNode
+}
+
+// The project's own events a suggestion opens with, so it reads as this project's and not a stock one.
+const seededEvents = (template: TileTemplate, context: TemplateContext) => {
+  if (template.group !== 'suggested') return ''
+  const content = template.build(context).content
+  if (content.case !== 'insight') return ''
+  const kinds = content.value.spec?.events.flatMap(query => (query.event?.kind ? [query.event.kind] : [])) ?? []
+  return kinds.join(content.value.spec?.insightType === InsightType.FUNNEL ? ' → ' : ', ')
 }
 
 // Inline add-tile picker: renders the tile templates as a grid of light bordered
@@ -46,6 +56,7 @@ export const InlineTemplatePicker = ({ onSelect, onCancel, context, hint }: Inli
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {items.map(template => {
                   const Icon = template.icon
+                  const events = seededEvents(template, context)
                   return (
                     <button
                       key={template.id}
@@ -59,6 +70,11 @@ export const InlineTemplatePicker = ({ onSelect, onCancel, context, hint }: Inli
                       <span className="min-w-0">
                         <span className="block font-medium text-sm">{template.displayName}</span>
                         <span className="mt-0.5 block text-muted-foreground text-xs">{template.description}</span>
+                        {events ? (
+                          <span className="mt-1.5 block truncate font-mono text-muted-foreground text-xs">
+                            {events}
+                          </span>
+                        ) : null}
                       </span>
                     </button>
                   )

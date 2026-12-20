@@ -1,6 +1,6 @@
-import { create } from '@bufbuild/protobuf'
+import { create, equals } from '@bufbuild/protobuf'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
   ComparePeriod,
@@ -9,7 +9,7 @@ import {
   InsightTileContentSchema,
   MarkdownTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import IncludeCookielessToggle from '@/components/include-cookieless-toggle'
 import { OptionChip } from '@/components/option-chip'
@@ -87,6 +87,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   const [map, setMap] = useState(defaults.map)
   const [includeCookieless, setIncludeCookieless] = useState(defaults.includeCookieless)
   const [includeBots, setIncludeBots] = useState(defaults.includeBots)
+  const [kept] = useState({ breakdownLimit: defaults.breakdownLimit, conversionWindow: defaults.conversionWindow })
 
   // Truncate leftover event rows when switching to an insight type with a smaller
   // event cap (retention = 2, top-k and map = 1). See eventEntryCap.
@@ -129,8 +130,10 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
         map,
         includeCookieless,
         includeBots,
+        ...kept,
       }),
     [
+      kept,
       insightType,
       eventFilters.validEntries,
       filterState.propFilters,
@@ -144,8 +147,14 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   )
   const botsForced = specReadsBotOnlyData(spec)
 
+  // Opening a tile writes nothing: the first spec is the editor's reading of the saved one, not the saved one. Except
+  // bots a tile reads only with them, which a tile saved without them would never show.
+  const [openedSpec] = useState(spec)
+  const edited = useRef(botsForced && tile.content.case === 'insight' && !tile.content.value.spec?.includeBots)
   useEffect(() => {
     if (tile.content.case !== 'insight') return
+    if (!edited.current && equals(InsightQuerySpecSchema, spec, openedSpec)) return
+    edited.current = true
     const patch: Partial<DashboardTile> = {
       content: { case: 'insight', value: create(InsightTileContentSchema, { spec }) },
     }
@@ -169,8 +178,8 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     // closure every render and only *runs* the newest one, so the read is never stale, and the
     // silent patch lands synchronously in the draft the `tile` prop derives from. What the
     // exclusion does mean is that the reconciliation is fire-and-forget: a viewMode changed from
-    // outside this tab is not corrected until some editor state here changes. Harmless only
-    // because the Display tab offers a user-flow tile no view but Sankey.
+    // outside this column is not corrected until some editor state here changes. Harmless only
+    // because the Display column offers a user-flow tile no view but Sankey.
     // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above
   }, [spec])
 

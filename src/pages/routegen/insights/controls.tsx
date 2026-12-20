@@ -26,7 +26,7 @@ const RowAggregationPicker = memo(
   }) => {
     const aggregationAtom = useMemo(
       () =>
-        selectAtom(filtersAtom, entries => entries.find(e => e.id === entryId)?.aggregation ?? AggregationType.TOTAL),
+        selectAtom(filtersAtom, entries => entries.find(e => e.id === entryId)?.aggregation || AggregationType.TOTAL),
       [filtersAtom, entryId],
     )
     const value = useAtomValue(aggregationAtom)

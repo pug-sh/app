@@ -31,12 +31,12 @@ const specOf = (patch: Partial<DashboardTile>) =>
 const renderTile = (tile: DashboardTile) => {
   const patches: Partial<DashboardTile>[] = []
   render(<DataTab tile={tile} onPatch={patch => patches.push(patch)} />)
-  return () => specOf(patches[patches.length - 1])
+  return Object.assign(() => specOf(patches[patches.length - 1]), { patches })
 }
 
 const renderTab = (aggregation: AggregationType) => renderTile(tileWith(aggregation))
 
-const tileOn = (kind: string, includeBots: boolean) =>
+const tileOn = (kind: string, includeBots: boolean, aggregation = AggregationType.TOTAL) =>
   create(DashboardTileSchema, {
     id: 'tile-1',
     content: {
@@ -44,12 +44,75 @@ const tileOn = (kind: string, includeBots: boolean) =>
       value: create(InsightTileContentSchema, {
         spec: create(InsightQuerySpecSchema, {
           insightType: InsightType.TRENDS,
-          events: [{ event: { kind }, aggregation: AggregationType.TOTAL }],
+          events: [{ event: { kind }, aggregation }],
           includeBots,
         }),
       }),
     },
   })
+
+describe('dashboard tile editor on open', () => {
+  // Written by hand or over MCP: a limit the editor has no control for, and no flags set.
+  const splitTile = () =>
+    create(DashboardTileSchema, {
+      id: 'tile-1',
+      content: {
+        case: 'insight',
+        value: create(InsightTileContentSchema, {
+          spec: create(InsightQuerySpecSchema, {
+            insightType: InsightType.TRENDS,
+            events: [{ event: { kind: 'purchase' }, aggregation: AggregationType.UNIQUE_USERS }],
+            breakdowns: [{ property: 'category' }],
+            breakdownLimit: 4,
+          }),
+        }),
+      },
+    })
+
+  it('writes nothing when a tile is only opened', () => {
+    const spec = renderTile(splitTile())
+    expect(spec.patches).toEqual([])
+  })
+
+  // The server counts an unset measure as total events, and a tile written over MCP often leaves it unset.
+  it('names an unset measure as the total it counts', () => {
+    renderTab(AggregationType.UNSPECIFIED)
+    expect(screen.getByText('Total events')).toBeTruthy()
+  })
+
+  it("keeps the tile's own category limit through an edit", () => {
+    const spec = renderTile(splitTile())
+    fireEvent.click(screen.getByText('Cookieless excluded'))
+    expect(spec()?.breakdownLimit).toBe(4)
+  })
+
+  it("keeps a funnel's own conversion window through an edit", () => {
+    const spec = renderTile(
+      create(DashboardTileSchema, {
+        id: 'tile-1',
+        content: {
+          case: 'insight',
+          value: create(InsightTileContentSchema, {
+            spec: create(InsightQuerySpecSchema, {
+              insightType: InsightType.FUNNEL,
+              events: [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }],
+              conversionWindow: { seconds: 3600n },
+            }),
+          }),
+        },
+      }),
+    )
+    fireEvent.click(screen.getByText('Bots hidden'))
+    expect(spec()?.conversionWindow?.seconds).toBe(3600n)
+  })
+
+  // Saved over MCP without bots, a crawler tile reads nothing, so opening it is enough to write them in.
+  it('writes bots into a crawler tile saved without them', () => {
+    const spec = renderTile(tileOn('crawler_request', false, AggregationType.UNIQUE_USERS))
+    expect(spec.patches).toHaveLength(1)
+    expect(spec()?.includeBots).toBe(true)
+  })
+})
 
 describe('dashboard tile editor cookieless opt-in', () => {
   // The editor rebuilds the spec in an effect whose deps are hand-maintained under a
@@ -57,7 +120,6 @@ describe('dashboard tile editor cookieless opt-in', () => {
   // saves the old spec, silently and with nothing for lint to catch.
   it('re-patches the tile spec when the toggle is flipped', () => {
     const spec = renderTab(AggregationType.UNIQUE_USERS)
-    expect(spec()?.includeCookieless).toBe(false)
 
     fireEvent.click(screen.getByText('Cookieless excluded'))
 
@@ -73,7 +135,6 @@ describe('dashboard tile editor cookieless opt-in', () => {
 describe('dashboard tile editor bots', () => {
   it('keeps a saved choice and saves a flip', () => {
     const spec = renderTile(tileOn('page_view', true))
-    expect(spec()?.includeBots).toBe(true)
 
     fireEvent.click(screen.getByText('Bots shown'))
     expect(spec()?.includeBots).toBe(false)
@@ -84,9 +145,11 @@ describe('dashboard tile editor bots', () => {
 
   // With bots excluded a crawler tile reads nothing, so it saves them included and locks the chip.
   it('includes bots on a crawler tile whatever the chip said', () => {
-    const spec = renderTile(tileOn('crawler_request', false))
-    expect(spec()?.includeBots).toBe(true)
+    const spec = renderTile(tileOn('crawler_request', false, AggregationType.UNIQUE_USERS))
     expect(screen.getByText('Bots shown').closest('button')?.getAttribute('aria-disabled')).toBe('true')
+
+    fireEvent.click(screen.getByText('Cookieless excluded'))
+    expect(spec()?.includeBots).toBe(true)
   })
 })
 
