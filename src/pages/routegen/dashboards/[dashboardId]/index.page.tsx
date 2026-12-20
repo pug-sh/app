@@ -32,6 +32,7 @@ import { newDashboardDraftKey, UNTITLED_DASHBOARD_NAME } from '../constants'
 import { deleteDashboardAtom, fetchDashboardAtom, setDashboardVisibilityAtom } from '../dashboard.atoms'
 import { DashboardFilterBar } from '../dashboard-filter-bar'
 import { type DashboardDeleteTarget } from '../delete-confirmation'
+import { EditBar, SavedMark } from '../edit-bar'
 import { PageZoomContext } from '../insight-tile-content'
 import { withAnswerTime } from '../stored-answers'
 import { DashboardEmptyState } from '../tiles'
@@ -89,6 +90,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       : null,
   )
   const [loading, setLoading] = useState(false)
+  const [editBarAnchor, setEditBarAnchor] = useState<HTMLDivElement | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   // Seed the global range/granularity from the dashboard's saved default the first time it
@@ -312,6 +314,18 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   }
 
   const tiles = editor.effectiveDashboard?.tiles ?? []
+  const editBarProps = {
+    dirtyCount: editor.dirtyCount,
+    saving: editor.saving,
+    canSave: editor.canSave,
+    onSave: editor.handleSave,
+    onDiscard: editor.handleDiscard,
+    lastChange: editor.lastChange,
+    canUndo: editor.canUndo,
+    canRedo: editor.canRedo,
+    onUndo: editor.undo,
+    onRedo: editor.redo,
+  }
   const header = (
     <DashboardHeader
       dashboard={dashboard}
@@ -325,12 +339,19 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       onGranularityChange={setGlobalGranularity}
       answerTimes={answerTimes}
       onRefresh={handleRefresh}
+      canEdit={editor.canEdit}
       onEdit={() => editor.enterEditMode()}
       onRequestDelete={requestDeleteDashboard}
       deleting={deleting}
       shareId={dashboard.shareId}
       sharing={sharing}
       onTogglePublic={handleTogglePublic}
+      editActions={
+        <div ref={setEditBarAnchor} className="min-w-0">
+          <EditBar variant="inline" {...editBarProps} />
+        </div>
+      }
+      saved={editor.savedAt ? <SavedMark key={editor.savedAt} /> : null}
       filters={
         tiles.some(tile => tile.content.case === 'insight') ? (
           <DashboardFilterBar tiles={tiles} filters={globalFilters} onChange={handleGlobalFiltersChange} />
@@ -348,6 +369,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       <PageZoomContext value={zoomPage}>
         <DashboardCanvas
           editor={editor}
+          editBarAnchor={editBarAnchor}
           globalTimeRange={globalTimeRange}
           tileGranularityOverride={tileGranularityOverride}
           globalFilters={globalFilters}

@@ -73,12 +73,12 @@ export const TileConfigPanel = ({
     <section
       ref={ref}
       aria-label="Tile settings"
-      className="relative rounded-lg border border-border bg-card dark:border-foreground/15"
+      className="relative rounded-lg border border-border bg-background dark:border-foreground/15"
     >
       {anchor === null ? null : (
         <span
           aria-hidden
-          className="absolute -top-[7px] size-3 rotate-45 border-border border-t border-l bg-card dark:border-foreground/15"
+          className="absolute -top-[7px] size-3 rotate-45 border-border border-t border-l bg-background dark:border-foreground/15"
           style={{ left: `clamp(1rem, calc(${anchor}% - 6px), calc(100% - 1.75rem))` }}
         />
       )}
@@ -91,12 +91,12 @@ export const TileConfigPanel = ({
             className="font-medium text-sm outline-hidden"
           />
         </div>
-        <Button size="sm" variant="ghost" onClick={onDuplicate}>
-          <Copy className="size-3.5" />
+        <Button size="sm" variant="ghost" className="font-normal text-sm" onClick={onDuplicate}>
+          <Copy className="size-4" />
           Duplicate
         </Button>
-        <Button size="sm" variant="ghost" className="text-negative" onClick={onDelete}>
-          <Trash2 className="size-3.5" />
+        <Button size="sm" variant="ghost" className="font-normal text-negative text-sm" onClick={onDelete}>
+          <Trash2 className="size-4" />
           Delete
         </Button>
         <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label="Close tile settings">

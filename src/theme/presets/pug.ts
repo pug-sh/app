@@ -38,9 +38,9 @@ export const pug = {
         background: '#f6f6f7',
         foreground: '#4d4d4d',
         card: '#ffffff',
-        'card-foreground': '#0d0e10',
+        'card-foreground': '#4d4d4d',
         popover: '#ffffff',
-        'popover-foreground': '#0d0e10',
+        'popover-foreground': '#4d4d4d',
         primary: '#5a60c9',
         'primary-foreground': '#ffffff',
         // Blue used AS text (links, tinted icons). Decoupled from primary so each mode can tune it
@@ -83,7 +83,7 @@ export const pug = {
         'sidebar-border': '#e5e5ea',
         'sidebar-ring': '#5a60c9',
         'chart-background': '#f6f6f7',
-        'chart-foreground': '#0d0e10',
+        'chart-foreground': '#4d4d4d',
         'chart-foreground-muted': '#6c6e7f',
         'chart-label': '#6c6e7f',
         'chart-line-primary': '#666ed8',
@@ -92,7 +92,7 @@ export const pug = {
         'chart-grid': '#e5e5ea',
         'chart-brush-border': '#e5e5ea',
         'chart-tooltip-background': '#ffffff',
-        'chart-tooltip-foreground': '#0d0e10',
+        'chart-tooltip-foreground': '#4d4d4d',
         'chart-tooltip-muted': '#6c6e7f',
         'chart-marker-background': 'oklch(0.97 0.005 265)',
         'chart-marker-border': 'oklch(0.85 0.01 265)',
@@ -165,13 +165,12 @@ export const pug = {
         // The sidebar's near-black is the shell; the page panel sits a step above it, cards a step
         // above that.
         background: '#101011',
-        // Softer than the off-white that cards, menus and the sidebar keep: at body size it glares
-        // on these grounds. Text on fills stays white.
+        // Softer than the off-white the sidebar keeps: at body size it glares. Text on fills stays white.
         foreground: 'oklch(0.8 0.006 286)',
         card: '#1d1d1d',
-        'card-foreground': '#e5e5ea',
+        'card-foreground': 'oklch(0.8 0.006 286)',
         popover: '#242424',
-        'popover-foreground': '#e5e5ea',
+        'popover-foreground': 'oklch(0.8 0.006 286)',
         primary: '#5a60c9',
         'primary-foreground': '#ffffff',
         // Lighter than primary, which is too deep to read as text on these grounds.
@@ -213,7 +212,7 @@ export const pug = {
         'sidebar-border': 'oklch(1 0 0 / 0.055)',
         'sidebar-ring': '#8591f0',
         'chart-background': '#101011',
-        'chart-foreground': '#e5e5ea',
+        'chart-foreground': 'oklch(0.8 0.006 286)',
         'chart-foreground-muted': '#a0a0a0',
         'chart-label': '#a0a0a0',
         'chart-line-primary': '#666ed8',
@@ -222,7 +221,7 @@ export const pug = {
         'chart-grid': 'oklch(1 0 0 / 0.055)',
         'chart-brush-border': 'oklch(1 0 0 / 0.055)',
         'chart-tooltip-background': '#242424',
-        'chart-tooltip-foreground': '#e5e5ea',
+        'chart-tooltip-foreground': 'oklch(0.8 0.006 286)',
         'chart-tooltip-muted': '#a0a0a0',
         'chart-marker-background': '#242424',
         'chart-marker-border': '#424242',

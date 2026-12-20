@@ -224,7 +224,7 @@ export const InsightTileView = ({
           <div className="flex h-full flex-col items-start justify-center gap-2">
             <p className="line-clamp-2 text-sm font-medium">{error}</p>
             {onRetry ? (
-              <Button variant="outline" size="xs" onClick={onRetry}>
+              <Button variant="outline" size="xs" onClick={onRetry} data-retry>
                 Retry
               </Button>
             ) : null}

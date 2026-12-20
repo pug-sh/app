@@ -70,7 +70,7 @@ export const CompareUnavailable = ({ label, retry }: { label: string; retry?: ()
     {retry ? (
       <>
         {' · '}
-        <button type="button" className="text-link underline-offset-4 hover:underline" onClick={retry}>
+        <button type="button" className="text-link underline-offset-4 hover:underline" onClick={retry} data-retry>
           Retry
         </button>
       </>
@@ -522,7 +522,7 @@ export const InsightsContent = memo(function InsightsContent({
       <div className="flex flex-col items-center justify-center py-16">
         <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
         <p className="text-sm font-medium mb-1">{error}</p>
-        <Button variant="outline" size="sm" className="mt-2" onClick={retry}>
+        <Button variant="outline" size="sm" className="mt-2" onClick={retry} data-retry>
           Retry
         </Button>
       </div>

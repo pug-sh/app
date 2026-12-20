@@ -53,6 +53,33 @@ export const appendDraftTile = (dashboard: Dashboard, input: DashboardTileInput)
   return { ...dashboard, tiles: [...dashboard.tiles, tile] }
 }
 
+// A tile placed on a row line: everything from that line down moves below it. The line is read off the drawn,
+// compacted board, so each tile takes the row it's drawn on before anything moves.
+export const insertDraftTile = (
+  dashboard: Dashboard,
+  input: DashboardTileInput,
+  at: number,
+  drawnRows: ReadonlyMap<string, number>,
+): Dashboard => {
+  const appended = appendDraftTile(dashboard, input)
+  const added = appended.tiles.at(-1)
+  if (!added) return appended
+  const height = tilePosition(added).h
+  return {
+    ...appended,
+    tiles: appended.tiles.map(tile => {
+      const position = tilePosition(tile)
+      const y = tile === added ? at : (drawnRows.get(tile.id) ?? position.y)
+      const moved = tile === added || y < at ? y : y + height
+      if (moved === position.y) return tile
+      return {
+        ...tile,
+        position: create(GridPositionSchema, { x: position.x, y: moved, w: position.w, h: position.h }),
+      }
+    }),
+  }
+}
+
 export const removeDraftTile = (dashboard: Dashboard, tileId: string): Dashboard => ({
   ...dashboard,
   tiles: dashboard.tiles.filter(tile => tile.id !== tileId),
@@ -67,14 +94,37 @@ export const patchDashboardMetadata = (dashboard: Dashboard, patch: DashboardMet
   ...patch,
 })
 
-// Count the fields that differ between two dashboards (name, description, and
-// each added/removed/changed tile). Drives the dirty-count badge in edit mode.
+const unplaced = (tile: DashboardTile): DashboardTile => ({ ...tile, position: undefined })
+
+// The board compacts upward, so a layout is its tiles' order and sizes as drawn: each tile, in stored order, rises to
+// the lowest bottom above it in its columns. A tile added or removed, or a stored gap, then moves nothing drawn.
+const arrangement = (tiles: readonly DashboardTile[], kept: ReadonlySet<string>) => {
+  const drawn: { id: string; x: number; y: number; w: number; h: number }[] = []
+  const stored = tiles
+    .filter(tile => kept.has(tile.id))
+    .map(tile => {
+      const { x, y, w, h } = tilePosition(tile)
+      return { id: tile.id, x, y, w, h }
+    })
+    .sort((p, q) => p.y - q.y || p.x - q.x)
+  for (const p of stored) {
+    const above = drawn.filter(q => q.x < p.x + p.w && p.x < q.x + q.w).map(q => q.y + q.h)
+    drawn.push({ ...p, y: Math.max(0, ...above) })
+  }
+  return drawn
+    .sort((p, q) => p.y - q.y || p.x - q.x)
+    .map(p => `${p.id}:${p.x}:${p.w}:${p.h}`)
+    .join(' ')
+}
+
+// One per changed field or tile, plus one for the whole layout: a drag also moves every tile it pushes aside.
 export const countDashboardChanges = (a: Dashboard, b: Dashboard): number => {
   let count = 0
-  if (a.displayName !== b.displayName) count++
-  if (a.description !== b.description) count++
-  if (a.defaultTimeRange !== b.defaultTimeRange) count++
-  if (a.defaultGranularity !== b.defaultGranularity) count++
+  // A patched draft is a spread, which drops the defaults an unset field reads from the message's prototype.
+  if ((a.displayName ?? '') !== (b.displayName ?? '')) count++
+  if ((a.description ?? '') !== (b.description ?? '')) count++
+  if ((a.defaultTimeRange ?? 0) !== (b.defaultTimeRange ?? 0)) count++
+  if ((a.defaultGranularity ?? 0) !== (b.defaultGranularity ?? 0)) count++
   const aById = new Map(a.tiles.map(tile => [tile.id, tile]))
   const bById = new Map(b.tiles.map(tile => [tile.id, tile]))
   for (const id of new Set([...aById.keys(), ...bById.keys()])) {
@@ -84,7 +134,8 @@ export const countDashboardChanges = (a: Dashboard, b: Dashboard): number => {
       count++
       continue
     }
-    if (!equals(DashboardTileSchema, left, right)) count++
+    if (!equals(DashboardTileSchema, unplaced(left), unplaced(right))) count++
   }
-  return count
+  const kept = new Set(a.tiles.filter(tile => bById.has(tile.id)).map(tile => tile.id))
+  return arrangement(a.tiles, kept) === arrangement(b.tiles, kept) ? count : count + 1
 }

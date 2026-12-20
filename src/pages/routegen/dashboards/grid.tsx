@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react'
 import {
   type ComponentProps,
   Fragment,
@@ -43,6 +44,8 @@ const GRID_MIN_WIDTH = 2
 export type DashboardLayouts = ResponsiveLayouts<keyof typeof BREAKPOINTS>
 
 export type DashboardMode = 'view' | 'edit'
+
+export type LayoutChange = { kind: 'move' | 'resize'; tileId: string }
 
 const getTileType = (tile: DashboardTile): TileType => (tile.content.case === 'markdown' ? 'markdown' : 'insight')
 
@@ -96,15 +99,70 @@ export const rowBottom = (items: readonly LayoutItem[], tileId: string) => {
   return bottom
 }
 
+const withRowAt = (items: readonly LayoutItem[], at: number, rows: number) => [
+  ...items.map(item => (item.y >= at ? { ...item, y: item.y + rows } : item)),
+  { i: SETTINGS_ID, x: 0, y: at, w: DISPLAY_GRID_COLUMNS, h: rows, isDraggable: false, isResizable: false },
+]
+
 // The settings open in a full-width item under the tile's row, so the tiles keep the widths they're viewed at.
 export const withSettingsRow = (items: readonly LayoutItem[], tileId: string, rows: number) => {
   const at = rowBottom(items, tileId)
   if (at === undefined) return [...items]
-  return [
-    ...items.map(item => (item.y >= at ? { ...item, y: item.y + rows } : item)),
-    { i: SETTINGS_ID, x: 0, y: at, w: DISPLAY_GRID_COLUMNS, h: rows, isDraggable: false, isResizable: false },
-  ]
+  return withRowAt(items, at, rows)
 }
+
+// Where a tile can go between rows: every line no tile crosses, short of the board's bottom.
+export const rowCuts = (items: readonly LayoutItem[]) => {
+  const bottom = Math.max(0, ...items.map(item => item.y + item.h))
+  const cuts = new Set<number>()
+  for (const item of items) {
+    const at = rowBottom(items, item.i)
+    if (at !== undefined && at < bottom) cuts.add(at)
+  }
+  return [...cuts].sort((a, b) => a - b)
+}
+
+const WIDTH_NAMES: Record<number, string> = {
+  3: '¼ width',
+  4: '⅓ width',
+  6: '½ width',
+  8: '⅔ width',
+  9: '¾ width',
+  12: 'Full width',
+}
+
+const ResizeLabel = ({ w }: { w: number }) => {
+  const name = WIDTH_NAMES[w]
+  return (
+    <span
+      className={[
+        'pointer-events-none absolute right-7 bottom-2 z-30 rounded-md px-1.5 py-0.5 text-xs tabular-nums shadow-xs',
+        name ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background',
+      ].join(' ')}
+    >
+      {name ?? `${w} of ${DISPLAY_GRID_COLUMNS} columns`}
+    </span>
+  )
+}
+
+const GapInsert = ({ at, onInsert }: { at: number; onInsert: () => void }) => (
+  <div
+    className="group/gap absolute inset-x-0 z-10 flex items-center"
+    style={{ top: at * GRID_PITCH - GRID_VERTICAL_GAP, height: GRID_VERTICAL_GAP }}
+  >
+    <div className="h-px flex-1 bg-primary/40 opacity-0 transition-opacity group-focus-within/gap:opacity-100 group-hover/gap:opacity-100" />
+    <button
+      type="button"
+      aria-label="Add a tile here"
+      title="Add a tile here"
+      onClick={onInsert}
+      className="mx-2 flex size-6 items-center justify-center rounded-full border border-primary/40 bg-background text-link opacity-0 shadow-xs transition-opacity hover:bg-accent focus-visible:opacity-100 group-hover/gap:opacity-100"
+    >
+      <Plus className="size-3.5" />
+    </button>
+    <div className="h-px flex-1 bg-primary/40 opacity-0 transition-opacity group-focus-within/gap:opacity-100 group-hover/gap:opacity-100" />
+  </div>
+)
 
 // The strip's pointer, in percent across the board: over the tile's centre, or none when another tile stands between
 // the two, which it would point at instead.
@@ -140,9 +198,13 @@ const GridTileBody = memo(function GridTileBody({
 
 // Shaded tracks make each transparent gutter visible instead of representing
 // the grid with twelve misleading start lines.
-const GridGuides = () => {
+const GridGuides = ({ shown }: { shown: boolean }) => {
   return (
-    <div aria-hidden className="dashboard-grid-guides pointer-events-none absolute inset-0">
+    <div
+      aria-hidden
+      data-shown={shown || undefined}
+      className="dashboard-grid-guides pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-200 data-shown:opacity-100"
+    >
       <div
         className="grid h-full"
         style={{
@@ -174,6 +236,9 @@ export const DashboardGrid = ({
   renderTile,
   settingsTileId,
   renderSettings,
+  insertAt,
+  onInsertAt,
+  renderInsert,
 }: {
   tiles: DashboardTile[]
   mode?: DashboardMode
@@ -184,7 +249,7 @@ export const DashboardGrid = ({
   onDuplicateTile?: (tile: DashboardTile) => void
   onSelectTile?: (tileId: string) => void
   onPatchTile?: (tileId: string, patch: Partial<DashboardTile>) => void
-  onLayoutsChange?: (layouts: DashboardLayouts) => void
+  onLayoutsChange?: (layouts: DashboardLayouts, change?: LayoutChange) => void
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
   globalFilters?: readonly ActiveFilter[]
@@ -195,9 +260,15 @@ export const DashboardGrid = ({
   // The tile whose settings show under its row, and the strip, given the tile's centre across the board in percent.
   settingsTileId?: string | null
   renderSettings?: (anchor: number | null) => ReactNode
+  // A row line to open the tile picker on, between the rows above it and below.
+  insertAt?: number | null
+  onInsertAt?: (at: number, drawnRows: ReadonlyMap<string, number>) => void
+  renderInsert?: () => ReactNode
 }) => {
   const editable = mode === 'edit'
   const settingsOpen = Boolean(settingsTileId && renderSettings && tiles.some(tile => tile.id === settingsTileId))
+  const insertOpen = !settingsOpen && insertAt != null && !!renderInsert
+  const stripOpen = settingsOpen || insertOpen
   // The grid mounts a new item a render after its layout, so the strip is measured when its node arrives.
   const [settingsNode, setSettingsNode] = useState<HTMLDivElement | null>(null)
   const [settingsHeight, setSettingsHeight] = useState(360)
@@ -213,15 +284,29 @@ export const DashboardGrid = ({
     // After react-grid-layout's 200ms move, so it scrolls to where the strip lands.
     const timer = window.setTimeout(() => settingsNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 220)
     return () => window.clearTimeout(timer)
-  }, [settingsNode, settingsTileId])
+  }, [settingsNode, settingsTileId, insertAt])
 
+  const [insertRows, setInsertRows] = useState<ReadonlyMap<string, number>>(new Map())
   const layouts = useMemo(() => {
     const base = getLayoutsForTiles(tiles)
+    if (insertOpen && insertAt != null) {
+      // The line was read off the drawn board, which a stored gap (a deleted tile's) can sit above.
+      const drawnBase = (base.lg ?? []).map(item => ({ ...item, y: insertRows.get(item.i) ?? item.y }))
+      return { lg: withRowAt(drawnBase, insertAt, rowsFor(settingsHeight)) }
+    }
     if (!settingsOpen || !settingsTileId) return base
     return { lg: withSettingsRow(base.lg ?? [], settingsTileId, rowsFor(settingsHeight)) }
-  }, [tiles, settingsOpen, settingsTileId, settingsHeight])
+  }, [tiles, settingsOpen, settingsTileId, insertOpen, insertAt, insertRows, settingsHeight])
   const anchor = settingsTileId ? settingsAnchor(layouts.lg ?? [], settingsTileId) : null
   const isMobile = useIsMobile()
+  const [arranging, setArranging] = useState(false)
+  const [resizing, setResizing] = useState<{ id: string; w: number } | null>(null)
+  // What the grid drew, after compacting: a gap's line is read off it, not off the stored positions.
+  const [drawn, setDrawn] = useState<readonly LayoutItem[]>([])
+  const cuts = useMemo(
+    () => (editable && onInsertAt && !stripOpen ? rowCuts(drawn.filter(item => item.i !== SETTINGS_ID)) : []),
+    [editable, onInsertAt, stripOpen, drawn],
+  )
   const highlightRef = useRef<HTMLDivElement>(null)
 
   // Bring a just-added/duplicated tile into view so it never lands off-screen.
@@ -236,21 +321,23 @@ export const DashboardGrid = ({
   // final layout array directly; we deliberately do NOT read it from onLayoutChange
   // via a ref, because RGL fires the stop callback *before* that final onLayoutChange,
   // so the ref would still hold the pre-edit layout.
-  const persistLayout = (layout: readonly LayoutItem[]) => {
+  const persistLayout = (layout: readonly LayoutItem[], change: LayoutChange) => {
+    setArranging(false)
+    setResizing(null)
     if (!editable) return
-    onLayoutsChange?.({
-      lg: withoutSettingsRow(layout).map(item => ({ ...item, ...displayPositionToStored(item) })),
-    })
+    onLayoutsChange?.(
+      { lg: withoutSettingsRow(layout).map(item => ({ ...item, ...displayPositionToStored(item) })) },
+      change,
+    )
   }
 
   const handleTileSelect = (tile: DashboardTile) => (event: React.MouseEvent) => {
     if (!editable || !onSelectTile) return
     const target = event.target as HTMLElement | null
-    // Don't steal presses on the grip, the resize handle, controls, or editable text.
+    // Don't steal presses on the grip, the resize handle or controls. A press on the title selects the tile and still
+    // edits the title.
     if (
-      target?.closest(
-        '.tile-drag-handle, .react-resizable-handle, button, a, input, textarea, [contenteditable="true"], [data-no-drag="true"]',
-      )
+      target?.closest('.tile-drag-handle, .react-resizable-handle, button, a, input, textarea, [data-no-drag="true"]')
     )
       return
     onSelectTile(tile.id)
@@ -261,32 +348,39 @@ export const DashboardGrid = ({
   // grid-item root: react-grid-layout clones the root (wrapping it in
   // <DraggableCore>/<Resizable>) and overwrites its onMouseDown and ref with its
   // own. Props nested here are never clobbered.
-  const renderTileContent = (tile: DashboardTile) => (
-    <div
-      ref={highlightTileId === tile.id ? highlightRef : undefined}
-      onMouseDown={handleTileSelect(tile)}
-      className={[
-        'min-h-0 flex-1',
-        selectedTileId === tile.id ? 'rounded-lg outline outline-2 outline-primary/40 outline-offset-2' : '',
-        highlightTileId === tile.id ? 'rounded-lg outline outline-2 outline-amber-400 outline-offset-2' : '',
-      ].join(' ')}
-    >
-      {renderTile ? (
-        renderTile(tile)
-      ) : (
-        <GridTileBody
-          tile={tile}
-          editing={editable}
-          onPatchTile={editable ? onPatchTile : undefined}
-          globalTimeRange={globalTimeRange}
-          globalGranularity={globalGranularity}
-          globalFilters={globalFilters}
-          storedAnswers={storedAnswers}
-          onDuplicate={editable ? onDuplicateTile : undefined}
-        />
-      )}
-    </div>
-  )
+  const renderTileContent = (tile: DashboardTile) => {
+    const selected = editable && selectedTileId === tile.id
+    let ring = ''
+    if (selected) ring = 'outline-2 outline-primary/70'
+    else if (editable) ring = 'outline-1 outline-transparent hover:outline-foreground/20'
+    return (
+      <div
+        ref={highlightTileId === tile.id ? highlightRef : undefined}
+        onMouseDown={handleTileSelect(tile)}
+        data-selected={selected || undefined}
+        className={[
+          'group/tile min-h-0 flex-1 rounded-lg outline-offset-2 transition-[outline-color] duration-150',
+          ring ? `outline ${ring}` : '',
+          highlightTileId === tile.id ? 'dashboard-tile-arrive' : '',
+        ].join(' ')}
+      >
+        {renderTile ? (
+          renderTile(tile)
+        ) : (
+          <GridTileBody
+            tile={tile}
+            editing={editable}
+            onPatchTile={editable ? onPatchTile : undefined}
+            globalTimeRange={globalTimeRange}
+            globalGranularity={globalGranularity}
+            globalFilters={globalFilters}
+            storedAnswers={storedAnswers}
+            onDuplicate={editable ? onDuplicateTile : undefined}
+          />
+        )}
+      </div>
+    )
+  }
 
   // Narrow viewports can't honor the proportional dashboard layout: a half-width
   // tile would be ~180px, a KPI ~60px. Stack every tile full-width in reading
@@ -320,7 +414,20 @@ export const DashboardGrid = ({
 
   return (
     <div className="relative">
-      {editable ? <GridGuides /> : null}
+      {editable ? <GridGuides shown={arranging} /> : null}
+      {arranging || !onInsertAt
+        ? null
+        : cuts.map(at => (
+            <GapInsert
+              key={at}
+              at={at}
+              onInsert={() => {
+                const rows = new Map(drawn.map(item => [item.i, item.y]))
+                setInsertRows(rows)
+                onInsertAt(at, rows)
+              }}
+            />
+          ))}
       <ResponsiveGridLayoutWithWidth
         className="layout dashboard-grid"
         breakpoints={BREAKPOINTS}
@@ -334,18 +441,32 @@ export const DashboardGrid = ({
         isResizable={editable}
         draggableCancel="button, a, input, textarea, [contenteditable='true'], [data-no-drag='true'], .react-resizable-handle"
         draggableHandle=".tile-drag-handle"
-        onDragStop={layout => persistLayout(layout)}
-        onResizeStop={layout => persistLayout(layout)}
+        onLayoutChange={setDrawn}
+        onDrag={() => setArranging(true)}
+        onResizeStart={() => setArranging(true)}
+        onResize={(_layout, _old, item) => {
+          if (!item) return
+          setResizing(prev => (prev?.id === item.i && prev.w === item.w ? prev : { id: item.i, w: item.w }))
+        }}
+        onDragStop={(layout, _old, item) => persistLayout(layout, { kind: 'move', tileId: item?.i ?? '' })}
+        onResizeStop={(layout, _old, item) => persistLayout(layout, { kind: 'resize', tileId: item?.i ?? '' })}
       >
         {tiles.map(tile => (
           // Cards fill their cell; react-grid-layout supplies the fixed gutter.
           <div key={tile.id} className="group flex h-full min-h-0 flex-col">
             {renderTileContent(tile)}
+            {resizing?.id === tile.id ? <ResizeLabel w={resizing.w} /> : null}
           </div>
         ))}
-        {settingsOpen ? (
+        {stripOpen ? (
           <div key={SETTINGS_ID} className="z-10">
-            <div ref={setSettingsNode}>{renderSettings?.(anchor)}</div>
+            {/* It opens as the tiles below it move aside, over the same 200ms. */}
+            <div
+              ref={setSettingsNode}
+              className="duration-200 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2"
+            >
+              {settingsOpen ? renderSettings?.(anchor) : renderInsert?.()}
+            </div>
           </div>
         ) : null}
       </ResponsiveGridLayoutWithWidth>

@@ -3,6 +3,10 @@ import { type ReactNode, useState } from 'react'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { InlineEditableText } from './editor-shared'
 
+// Shown on the tile under the pointer or selected, and always where there's no hover.
+const GRIP_CLASS =
+  'cursor-grab text-faint opacity-0 transition-opacity active:cursor-grabbing group-hover/tile:opacity-100 group-data-selected/tile:opacity-100 pointer-coarse:opacity-100'
+
 // Edit-mode tile header: the grip is the *only* drag handle (matched by
 // react-grid-layout's draggableHandle), and the title/description are
 // inline-editable in place. When the title is hidden, collapse to just the grip
@@ -25,7 +29,7 @@ export const TileHeaderEdit = ({
     return (
       <div className="absolute top-4 right-10 z-10 flex items-start gap-2">
         {flag}
-        <span className="tile-drag-handle cursor-grab text-faint active:cursor-grabbing" aria-label="Drag to move tile">
+        <span className={`tile-drag-handle ${GRIP_CLASS}`} aria-label="Drag to move tile">
           <GripVertical className="size-4" />
         </span>
       </div>
@@ -39,10 +43,7 @@ export const TileHeaderEdit = ({
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
       }}
     >
-      <span
-        className="tile-drag-handle mt-0.5 shrink-0 cursor-grab text-faint active:cursor-grabbing"
-        aria-label="Drag to move tile"
-      >
+      <span className={`tile-drag-handle mt-0.5 shrink-0 ${GRIP_CLASS}`} aria-label="Drag to move tile">
         <GripVertical className="size-4" />
       </span>
       {hideTitle ? (
