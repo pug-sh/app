@@ -1,19 +1,33 @@
 import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { afterEach, expect, it, vi } from 'vitest'
 import { DashboardTileSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { keepFading } from '@/test/note-charts'
+import type { AnswerAge } from './stored-answers'
 
-// What a tile's chart draws is tested with the chart.
-vi.mock('./insight-tile-content', () => ({ DashboardInsightContent: () => null }))
+// What a tile's chart draws is tested with the chart; this one only reports the age its test sets.
+const { answer } = vi.hoisted(() => ({ answer: { age: undefined as AnswerAge | undefined } }))
+vi.mock('./insight-tile-content', async () => {
+  const { useEffect } = await import('react')
+  return {
+    DashboardInsightContent: ({ onAnswerAge }: { onAnswerAge?: (age: AnswerAge) => void }) => {
+      useEffect(() => {
+        if (answer.age) onAnswerAge?.(answer.age)
+      }, [onAnswerAge])
+      return null
+    },
+  }
+})
 
 const { DashboardTileBody } = await import('./tiles')
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.useRealTimers()
+  answer.age = undefined
 })
 
 const trend = (viewMode: DashboardTileViewMode) =>
@@ -72,4 +86,27 @@ it("a press in a tile's menu leaves the tile alone", async () => {
 it('the menu of a tile that draws no notes has nothing for them', async () => {
   await openMenu(DashboardTileViewMode.KPI)
   expect(items()).toEqual(['Duplicate'])
+})
+
+it("shows an answer's age once it turns old while the board is being edited", () => {
+  vi.useFakeTimers()
+  answer.age = { computedAt: new Date(Date.now() - 60_000), oldAt: new Date(Date.now() + 60_000) }
+  render(
+    <Provider store={createStore()}>
+      <DashboardTileBody
+        tile={trend(DashboardTileViewMode.LINE)}
+        editing
+        onPatch={() => {}}
+        storedAnswers={{ refreshes: 0, report: vi.fn() }}
+      />
+    </Provider>,
+  )
+  const shown = () => {
+    const age = screen.queryByText(/^Updated/)?.closest('.truncate')
+    return !!age && !age.classList.contains('hidden')
+  }
+  expect(shown()).toBe(false)
+
+  act(() => vi.advanceTimersByTime(90_000))
+  expect(shown()).toBe(true)
 })

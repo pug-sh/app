@@ -34,6 +34,24 @@ describe('EditBar', () => {
     expect(onRedo).toHaveBeenCalledOnce()
   })
 
+  it('offers Undo and Redo together while history is left both ways', () => {
+    const onUndo = vi.fn()
+    const onRedo = vi.fn()
+    render(
+      bar({
+        lastChange: { label: 'Moved Orders', undone: true, seq: 2 },
+        canUndo: true,
+        canRedo: true,
+        onUndo,
+        onRedo,
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    expect(onUndo).toHaveBeenCalledOnce()
+    expect(onRedo).toHaveBeenCalledOnce()
+  })
+
   it('names an undone change with nothing left to redo, and offers nothing', () => {
     render(bar({ lastChange: { label: 'Moved Orders', undone: true, seq: 2 } }))
     expect(screen.getByText('Undone: Moved Orders')).toBeTruthy()

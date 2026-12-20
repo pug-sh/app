@@ -7,8 +7,14 @@ import { McpGuideLink } from './mcp-guide-link'
 
 import './edit-bar.css'
 
-// The last step taken, or undone, so Undo or Redo says what it will do.
+// The last step taken, or undone.
 export type LastChange = { label: string; undone: boolean; seq: number }
+
+const HistoryButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
+  <button type="button" onClick={onClick} className="shrink-0 text-link underline-offset-4 hover:underline">
+    {label}
+  </button>
+)
 
 const LastChangeLine = ({
   change,
@@ -22,16 +28,14 @@ const LastChangeLine = ({
   canRedo: boolean
   onUndo: () => void
   onRedo: () => void
-}) => {
-  let action: { label: string; run: () => void } | null = null
-  if (change?.undone && canRedo) action = { label: 'Redo', run: onRedo }
-  if (change && !change.undone && canUndo) action = { label: 'Undo', run: onUndo }
-  return (
+}) => (
+  // Only the label's column shrinks, so Undo and Redo keep their room.
+  <span className="grid auto-cols-max grid-flow-col grid-cols-[minmax(0,auto)] items-center gap-2 text-xs">
     <span aria-live="polite" className="flex min-w-0 items-center">
       {change ? (
         <span
           key={change.seq}
-          className="flex min-w-0 items-center gap-2 text-xs duration-200 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1"
+          className="flex min-w-0 items-center gap-2 duration-200 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1"
         >
           <span aria-hidden className="text-faint">
             ·
@@ -39,20 +43,13 @@ const LastChangeLine = ({
           <span className="truncate text-muted-foreground">
             {change.undone ? `Undone: ${change.label}` : change.label}
           </span>
-          {action ? (
-            <button
-              type="button"
-              onClick={action.run}
-              className="shrink-0 text-link underline-offset-4 hover:underline"
-            >
-              {action.label}
-            </button>
-          ) : null}
         </span>
       ) : null}
     </span>
-  )
-}
+    {canUndo ? <HistoryButton label="Undo" onClick={onUndo} /> : null}
+    {canRedo ? <HistoryButton label="Redo" onClick={onRedo} /> : null}
+  </span>
+)
 
 type EditBarProps = {
   dirtyCount: number
@@ -116,8 +113,8 @@ export const EditBar = ({
       ref={barRef}
       className={
         floating
-          ? 'flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 shadow-sm dark:border-foreground/15'
-          : 'flex min-w-0 items-center justify-end gap-3'
+          ? 'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-card px-4 py-2 shadow-sm dark:border-foreground/15'
+          : 'flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2'
       }
     >
       {floating ? (
@@ -129,10 +126,10 @@ export const EditBar = ({
       <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
         {dirtyCount === 0 ? 'No changes' : changes}
       </span>
-      <span className={floating ? 'flex min-w-0 flex-1' : 'flex min-w-0 max-w-80'}>
+      <span className={floating ? 'flex flex-1' : 'flex max-w-80 flex-1'}>
         <LastChangeLine change={lastChange} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} />
       </span>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         {confirming ? (
           <span className="text-muted-foreground text-xs">Discard {changes}?</span>
         ) : canSave ? (

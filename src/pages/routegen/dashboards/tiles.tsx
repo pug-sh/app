@@ -18,7 +18,7 @@ import { applyDashboardFilters, dashboardFilterOverlap } from './dashboard-filte
 import { FilterOverlapFlag, filteredEmptyQualifier } from './filter-overlap-flag'
 import { DashboardInsightContent } from './insight-tile-content'
 import { getProtoRange } from './query'
-import { type AnswerAge, isOld, type StoredAnswers } from './stored-answers'
+import type { AnswerAge, StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
 import { tileDrawsNotes } from './tile-settings'
 
@@ -137,7 +137,6 @@ const DashboardInsightTile = ({
   const flagged = overlap.filters.length > 0 || overlap.splits.length > 0
 
   const [age, setAge] = useState<AnswerAge>()
-  const shownAge = age && (!editing || isOld(age)) ? age : undefined
   const report = storedAnswers?.report
   useEffect(() => {
     if (!report) return
@@ -152,9 +151,9 @@ const DashboardInsightTile = ({
       onPatch={onPatch}
       bodyRef={bodyRef}
       flag={
-        shownAge || flagged ? (
+        age || flagged ? (
           <span className="ml-auto flex min-w-0 items-start gap-2">
-            {shownAge ? <TileAnswerAge age={shownAge} /> : null}
+            {age ? <TileAnswerAge age={age} editing={editing} /> : null}
             {flagged ? <FilterOverlapFlag overlap={overlap} /> : null}
           </span>
         ) : null

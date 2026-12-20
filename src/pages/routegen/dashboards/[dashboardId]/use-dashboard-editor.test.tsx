@@ -15,6 +15,7 @@ import { isDemoSessionAtom } from '@/auth/demo'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { createEntry } from '@/hooks/use-event-filters'
 import { pendingEditDashboardIdAtom } from '../dashboard.atoms'
+import { draftAtomFamily } from '../draft-storage'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
 import { TILE_TEMPLATES } from '../templates'
 
@@ -181,6 +182,29 @@ describe('saving a dashboard', () => {
     expect(result.current.mode).toBe('view')
     expect(result.current.savedAt).not.toBeNull()
   })
+
+  it('takes no edit while a save is out, so Saved never covers a change it did not send', async () => {
+    let answer: (value: { dashboard: typeof dashboard }) => void = () => {}
+    upsert.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: 'Sales' }))
+
+    let saved: Promise<void> = Promise.resolve()
+    act(() => {
+      saved = result.current.handleSave()
+    })
+    act(() => result.current.patchDraftMeta({ displayName: 'Sales and returns' }))
+    act(() => result.current.undo())
+    expect(result.current.effectiveDashboard?.displayName).toBe('Sales')
+
+    await act(async () => {
+      answer({ dashboard })
+      await saved
+    })
+    expect((upsert.mock.calls[0]?.[0] as DashboardsServiceUpsertRequest).displayName).toBe('Sales')
+    expect(result.current.mode).toBe('view')
+  })
 })
 
 describe('a viewer', () => {
@@ -324,6 +348,39 @@ describe('adding a tile between rows', () => {
 
     act(() => result.current.openInsertAt(18, rows))
     act(() => result.current.undo())
+    expect(result.current.insertAt).toBeNull()
+  })
+
+  const rows = new Map([
+    ['t1', 0],
+    ['t2', 18],
+  ])
+
+  it("closes the picker when another tab's edit moves the rows its line was read off", () => {
+    const store = createStore()
+    const { result } = renderEditor(store)
+    act(() => result.current.enterEditMode())
+    act(() => result.current.openInsertAt(18, rows))
+
+    const draftAtom = draftAtomFamily(dashboard.id)
+    const stored = store.get(draftAtom)
+    if (!stored) throw new Error('No draft')
+    const moved = stored.draft.tiles.map(tile => ({ ...tile, position: { ...tile.position, y: 40 } }))
+    act(() => store.set(draftAtom, { ...stored, draft: { ...stored.draft, tiles: moved } as typeof dashboard }))
+
+    expect(result.current.insertAt).toBeNull()
+  })
+
+  it('starts the next session without the picker when another tab ended this one', () => {
+    const store = createStore()
+    const { result } = renderEditor(store)
+    act(() => result.current.enterEditMode())
+    act(() => result.current.openInsertAt(18, rows))
+
+    act(() => store.set(draftAtomFamily(dashboard.id), null))
+    expect(result.current.mode).toBe('view')
+    act(() => result.current.enterEditMode())
+
     expect(result.current.insertAt).toBeNull()
   })
 })

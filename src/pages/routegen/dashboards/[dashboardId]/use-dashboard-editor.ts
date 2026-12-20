@@ -86,11 +86,17 @@ export const useDashboardEditor = ({
   const [autoFocusName, setAutoFocusName] = useState(false)
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null)
   const [highlightTileId, setHighlightTileId] = useState<string | null>(null)
-  const [insert, setInsert] = useState<{ at: number; drawnRows: ReadonlyMap<string, number> } | null>(null)
+  const [insert, setInsert] = useState<{
+    at: number
+    drawnRows: ReadonlyMap<string, number>
+    draft: Dashboard
+  } | null>(null)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const draftAtom = useMemo(() => draftAtomFamily(dashboardId ?? '__no-dashboard__'), [dashboardId])
   const [storedDraft, setStoredDraft] = useAtom(draftAtom)
   const [pendingEditId, setPendingEditId] = useAtom(pendingEditDashboardIdAtom)
+  // Another tab's edit moves the rows the line was read off, and a new session starts without the strip.
+  const openInsert = insert && insert.draft === storedDraft?.draft ? insert : null
 
   // Undo/redo over the working draft. The whole draft is a small, cloneable proto
   // message, so history is just a stack of snapshots; it lives in refs (no need to
@@ -102,6 +108,8 @@ export const useDashboardEditor = ({
   const [canUndo, setCanUndo] = useState(false)
   const [canRedo, setCanRedo] = useState(false)
   const [lastChange, setLastChange] = useState<LastChange | null>(null)
+  // A save sends a snapshot and ends the session, so the draft takes no edit it would drop.
+  const savingRef = useRef(false)
 
   const syncHistory = useCallback(() => {
     setCanUndo(pastRef.current.length > 0)
@@ -128,7 +136,7 @@ export const useDashboardEditor = ({
   const commitDraft = useCallback(
     (updater: (draft: Dashboard) => Dashboard, label: string, coalesceKey?: string) => {
       const current = store.get(draftAtom)
-      if (!current) return
+      if (!current || savingRef.current) return
       const next = updater(current.draft)
       if (equals(DashboardSchema, current.draft, next)) return
       const now = Date.now()
@@ -153,7 +161,7 @@ export const useDashboardEditor = ({
   )
 
   const undo = useCallback(() => {
-    if (mode !== 'edit' || !storedDraft || pastRef.current.length === 0) return
+    if (mode !== 'edit' || !storedDraft || savingRef.current || pastRef.current.length === 0) return
     const step = pastRef.current.pop()
     if (!step) return
     futureRef.current.push({ draft: cloneForDraft(storedDraft.draft), label: step.label })
@@ -166,7 +174,7 @@ export const useDashboardEditor = ({
   }, [mode, storedDraft, setStoredDraft, syncHistory])
 
   const redo = useCallback(() => {
-    if (mode !== 'edit' || !storedDraft || futureRef.current.length === 0) return
+    if (mode !== 'edit' || !storedDraft || savingRef.current || futureRef.current.length === 0) return
     const step = futureRef.current.pop()
     if (!step) return
     pastRef.current.push({ draft: cloneForDraft(storedDraft.draft), label: step.label })
@@ -264,7 +272,6 @@ export const useDashboardEditor = ({
     return countDashboardChanges(storedDraft.viewSnapshot, storedDraft.draft)
   }, [storedDraft])
 
-  const savingRef = useRef(false)
   const handleSave = useCallback(async () => {
     if (!canSave) {
       toast.info("The demo doesn't keep changes")
@@ -385,7 +392,7 @@ export const useDashboardEditor = ({
   // apply silently: they invalidate redo and record no step, and reach every undo step too, so undo steps over them.
   const patchSelectedTileSilent = useCallback(
     (patch: Partial<DashboardTile>) => {
-      if (!storedDraft || !selectedTileId) return
+      if (!storedDraft || !selectedTileId || savingRef.current) return
       const nextDraft = patchTile(storedDraft.draft, selectedTileId, patch)
       if (equals(DashboardSchema, storedDraft.draft, nextDraft)) return
       coalesceRef.current = null
@@ -421,11 +428,16 @@ export const useDashboardEditor = ({
     setInsert(null)
   }, [])
 
-  const openInsertAt = useCallback((at: number, drawnRows: ReadonlyMap<string, number>) => {
-    setInsert({ at, drawnRows })
-    setSelectedTileId(null)
-    setShowPicker(false)
-  }, [])
+  const openInsertAt = useCallback(
+    (at: number, drawnRows: ReadonlyMap<string, number>) => {
+      const draft = store.get(draftAtom)?.draft
+      if (!draft) return
+      setInsert({ at, drawnRows, draft })
+      setSelectedTileId(null)
+      setShowPicker(false)
+    },
+    [store, draftAtom],
+  )
 
   const closeInsert = useCallback(() => setInsert(null), [])
 
@@ -474,8 +486,8 @@ export const useDashboardEditor = ({
     (template: TileTemplate) => {
       if (!storedDraft) return
       const tileInput = template.build(templateContext)
-      const nextDraft = insert
-        ? insertDraftTile(storedDraft.draft, tileInput, insert.at, insert.drawnRows)
+      const nextDraft = openInsert
+        ? insertDraftTile(storedDraft.draft, tileInput, openInsert.at, openInsert.drawnRows)
         : appendDraftTile(storedDraft.draft, tileInput)
       const newId = nextDraft.tiles[nextDraft.tiles.length - 1]?.id
       commitDraft(() => nextDraft, `Added ${tileName(nextDraft.tiles.at(-1))}`)
@@ -483,19 +495,19 @@ export const useDashboardEditor = ({
       setInsert(null)
       if (newId) focusNewTile(newId)
     },
-    [commitDraft, focusNewTile, storedDraft, templateContext, insert],
+    [commitDraft, focusNewTile, storedDraft, templateContext, openInsert],
   )
 
   const handleEscapeDeselect = useCallback(() => {
     // Esc closes the inline add-tile picker first if it's open; otherwise it
     // clears the current tile selection.
-    if (showPicker || insert) {
+    if (showPicker || openInsert) {
       setShowPicker(false)
       setInsert(null)
       return
     }
     setSelectedTileId(null)
-  }, [showPicker, insert])
+  }, [showPicker, openInsert])
 
   const openPicker = useCallback(() => {
     setShowPicker(true)
@@ -540,7 +552,7 @@ export const useDashboardEditor = ({
     lastChange,
     selectTile,
     openPicker,
-    insertAt: insert?.at ?? null,
+    insertAt: openInsert?.at ?? null,
     openInsertAt,
     closeInsert,
     savedAt,

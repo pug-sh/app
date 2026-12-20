@@ -53,6 +53,16 @@ describe('countDashboardChanges', () => {
     expect(countDashboardChanges(before, after)).toBe(1)
   })
 
+  it('counts an insert once on a board with a stored gap, where the stored rows run in another order', () => {
+    const before = board(['a', 0, 0], ['b', 0, 40], ['c', 36, 60])
+    const drawn = new Map([
+      ['a', 0],
+      ['b', 18],
+      ['c', 0],
+    ])
+    expect(countDashboardChanges(before, insertDraftTile(before, note, 18, drawn))).toBe(1)
+  })
+
   it('counts a drag once, however many tiles it pushed aside', () => {
     expect(
       countDashboardChanges(

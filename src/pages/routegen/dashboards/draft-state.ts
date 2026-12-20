@@ -96,18 +96,26 @@ export const patchDashboardMetadata = (dashboard: Dashboard, patch: DashboardMet
 
 const unplaced = (tile: DashboardTile): DashboardTile => ({ ...tile, position: undefined })
 
-// The board compacts upward, so a layout is its tiles' order and sizes: a tile added or removed shifts the rows of
-// the tiles below it without moving anything the board draws.
-const arrangement = (tiles: readonly DashboardTile[], kept: ReadonlySet<string>) =>
-  tiles
+// The board compacts upward, so a layout is its tiles' order and sizes as drawn: each tile, in stored order, rises to
+// the lowest bottom above it in its columns. A tile added or removed, or a stored gap, then moves nothing drawn.
+const arrangement = (tiles: readonly DashboardTile[], kept: ReadonlySet<string>) => {
+  const drawn: { id: string; x: number; y: number; w: number; h: number }[] = []
+  const stored = tiles
     .filter(tile => kept.has(tile.id))
     .map(tile => {
       const { x, y, w, h } = tilePosition(tile)
       return { id: tile.id, x, y, w, h }
     })
     .sort((p, q) => p.y - q.y || p.x - q.x)
+  for (const p of stored) {
+    const above = drawn.filter(q => q.x < p.x + p.w && p.x < q.x + q.w).map(q => q.y + q.h)
+    drawn.push({ ...p, y: Math.max(0, ...above) })
+  }
+  return drawn
+    .sort((p, q) => p.y - q.y || p.x - q.x)
     .map(p => `${p.id}:${p.x}:${p.w}:${p.h}`)
     .join(' ')
+}
 
 // One per changed field or tile, plus one for the whole layout: a drag also moves every tile it pushes aside.
 export const countDashboardChanges = (a: Dashboard, b: Dashboard): number => {

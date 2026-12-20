@@ -6,17 +6,14 @@ import { formatDateTime } from '@/lib/timestamp'
 import { type AnswerAge, isOld } from './stored-answers'
 
 // An old answer says so while a newer one loads, and keeps its age in view if none arrives. A recent one shows its
-// age only on hover, in a tile at least 16rem wide.
-export const TileAnswerAge = ({ age }: { age: AnswerAge }) => {
+// age only on hover, in a tile at least 16rem wide, and not while editing. It stays mounted, so its timer sees it age.
+export const TileAnswerAge = ({ age, editing }: { age: AnswerAge; editing?: boolean }) => {
   const relative = useRelativeTime(age.computedAt)
   const old = isOld(age)
+  let shown = ''
+  if (!old) shown = editing ? 'hidden' : 'hidden @min-[16rem]:group-hover:inline'
   return (
-    <span
-      className={[
-        'mt-1 ml-auto min-w-0 truncate text-xs text-muted-foreground',
-        old ? '' : 'hidden @min-[16rem]:group-hover:inline',
-      ].join(' ')}
-    >
+    <span className={['mt-1 ml-auto min-w-0 truncate text-xs text-muted-foreground', shown].join(' ')}>
       {old && age.updating ? (
         'Updating…'
       ) : (
