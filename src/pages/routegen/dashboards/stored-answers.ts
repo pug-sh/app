@@ -56,7 +56,7 @@ export const oldestAge = (ages: readonly (AnswerAge | undefined)[]) => {
   }
 }
 
-// An old answer shows while a newer one is asked for, and stays up, still marked, if that ask fails.
+// An old answer shows while a newer one is asked for, and stays up, its age in view, if that ask fails.
 export const replaceIfOld = async <T extends { age?: AnswerAge }>(
   first: T,
   again: () => Promise<T>,
