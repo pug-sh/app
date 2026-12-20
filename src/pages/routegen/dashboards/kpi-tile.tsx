@@ -7,6 +7,7 @@ import { ParentSize } from '@/components/charts/chart-parent-size'
 import { AreaSparkline, useSparklineHover } from '@/components/charts/sparkline'
 import type { TimeRange } from '@/components/date-range-picker'
 import { cn } from '@/lib/utils'
+import { CompareUnavailable } from '../insights/content'
 import { collapseValues, SERIES_COLLAPSE, type SeriesAggregationResolver } from '../insights/helpers'
 import { toneTextClass } from './accent-palette'
 import { evaluateThresholds } from './thresholds'
@@ -103,6 +104,22 @@ export const DeltaBadge = ({
   )
 }
 
+export const KpiAwaitingEvent = () => (
+  <div className="flex h-full min-h-0 flex-col">
+    <p className="text-muted-foreground text-sm">Pick an event to start</p>
+    <svg aria-hidden viewBox="0 0 100 24" preserveAspectRatio="none" className="mt-3 min-h-0 w-full flex-1 text-faint">
+      <path
+        d="M0 18 C 12 17, 18 9, 30 11 S 48 19, 60 13 S 82 5, 100 7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.5}
+        strokeDasharray="4 4"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  </div>
+)
+
 export const KpiTile = ({
   tile,
   currentSeries,
@@ -156,15 +173,7 @@ export const KpiTile = ({
   const compareRow =
     compare && 'error' in compare ? (
       <div className="text-xs text-muted-foreground">
-        Compare unavailable · {compare.label}
-        {compare.retry ? (
-          <>
-            {' · '}
-            <button type="button" className="text-link underline-offset-4 hover:underline" onClick={compare.retry}>
-              Retry
-            </button>
-          </>
-        ) : null}
+        <CompareUnavailable label={compare.label} retry={compare.retry} />
       </div>
     ) : compare && 'pending' in compare ? (
       // Holds the row's space while the comparison loads, so the tile doesn't grow when it lands.

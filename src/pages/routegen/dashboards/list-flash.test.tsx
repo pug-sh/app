@@ -82,7 +82,7 @@ describe('dashboards list', () => {
 })
 
 describe('AI setup on the dashboards list', () => {
-  it('goes when the dashboard header hides it', () => {
+  it('goes when a dashboard hides it', () => {
     listCall.promise = new Promise(() => {})
     const store = createStore()
     render(
@@ -92,7 +92,7 @@ describe('AI setup on the dashboards list', () => {
     )
     expect(screen.getByRole('link', { name: 'AI setup' })).toBeTruthy()
 
-    // What the header's X does.
+    // What the X under Add tile does.
     act(() => store.set(aiSetupHiddenAtom, true))
     expect(screen.queryByRole('link', { name: 'AI setup' })).toBeNull()
   })

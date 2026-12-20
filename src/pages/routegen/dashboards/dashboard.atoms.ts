@@ -55,8 +55,8 @@ export const fetchDashboardsAtom = atom(null, async (get, set) => {
   }
 })
 
-// One-shot signal: holds the id of a just-created dashboard so the detail page
-// can open it directly in edit mode. Consumed (reset to null) on first read.
+// One-shot signal: holds the id of an empty dashboard opened from the list, so the
+// detail page opens it in edit mode. Cleared once that dashboard loads.
 export const pendingEditDashboardIdAtom = atom<string | null>(null)
 
 // getOnInit, or a hidden link renders once before storage loads.
@@ -71,10 +71,9 @@ export const createDashboardAtom = atom(null, async (get, set, input: { displayN
   // On the atom rather than the button, so every entry point counts and a new one can't forget.
   // No displayName: that's the customer's text, and featureId already says what happened.
   trackFeature({ featureId: 'dashboard.create', featureName: 'New dashboard' })
-  await set(fetchDashboardsAtom)
-  const dashboard = resp.dashboard ?? null
-  if (dashboard) set(pendingEditDashboardIdAtom, dashboard.id)
-  return dashboard
+  // Not awaited: a first save records the id before anything else, or a stalled list leaves it creating another.
+  void set(fetchDashboardsAtom)
+  return resp.dashboard ?? null
 })
 
 export const deleteDashboardAtom = atom(null, async (get, set, id: string) => {

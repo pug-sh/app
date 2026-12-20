@@ -1,12 +1,11 @@
 const TWEMOJI_BASE = '/twemoji/'
 
-// Written as escapes so the file stays ASCII: chart increasing, bar chart, chart decreasing, NEW button, direct hit,
+// Written as escapes so the file stays ASCII: chart increasing, bar chart, chart decreasing, direct hit,
 // high voltage, rocket, sparkles, fire, light bulb.
 export const TILE_ICON_EMOJIS = [
   '\u{1f4c8}',
   '\u{1f4ca}',
   '\u{1f4c9}',
-  '\u{1f195}',
   '\u{1f3af}',
   '\u{26a1}',
   '\u{1f680}',
@@ -14,12 +13,6 @@ export const TILE_ICON_EMOJIS = [
   '\u{1f525}',
   '\u{1f4a1}',
 ] as const
-
-export type TileEmoji = (typeof TILE_ICON_EMOJIS)[number]
-
-const BUNDLED_TWEMOJI = new Set<string>(TILE_ICON_EMOJIS)
-
-export const usesTwemoji = (emoji: string): emoji is TileEmoji => BUNDLED_TWEMOJI.has(emoji)
 
 const ZERO_WIDTH_JOINER = 0x200d
 const VARIATION_SELECTOR_16 = 0xfe0f

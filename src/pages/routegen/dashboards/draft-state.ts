@@ -24,7 +24,7 @@ export const patchTile = (dashboard: Dashboard, tileId: string, patch: Partial<D
 })
 
 // Append a new tile built from a template or duplicate. We synthesize a local id
-// so the side panel can address it before Upsert assigns the real one. The tile
+// so its settings can address it before Upsert assigns the real one. The tile
 // is dropped directly below the bottommost existing tile.
 export const appendDraftTile = (dashboard: Dashboard, input: DashboardTileInput): Dashboard => {
   const localId = `draft-${Math.random().toString(36).slice(2, 10)}`

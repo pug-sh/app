@@ -1,6 +1,7 @@
 import { scaleLinear } from 'd3-scale'
 import { curveMonotoneX } from 'd3-shape'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from '@/components/charts/chart-phase'
 import type { LineProps } from '@/components/charts/line'
@@ -11,6 +12,7 @@ import {
 } from '@/components/charts/y-domain-utils'
 import type { SeriesColor } from '@/lib/event-colors'
 import { nextZoneBucket } from '@/lib/timezone'
+import { formatValue } from '../value-format'
 import {
   formatAxisDate,
   formatTooltipDate,
@@ -48,7 +50,7 @@ export const Y_TICK_COUNT = 6
 export const useChartMargin = (
   rows: Record<string, unknown>[],
   seriesCount: number,
-  formatValue: (value: number) => string,
+  formatTick: (value: number) => string,
   { compare = false, bars = false, stacked = false, row = 0, rail = 0, pill = 0 } = {},
 ) => {
   const left = useMemo(() => {
@@ -58,11 +60,11 @@ export const useChartMargin = (
       bars ? resolveComposedBarValueDomain(rows, keys, [], stacked) : resolveTimeSeriesYDomain(rows, keys, undefined),
     )
     const ticks = scaleLinear().domain(domain).ticks(Y_TICK_COUNT)
-    const widest = Math.max(0, ...ticks.map(tick => yAxisLabelWidth(formatValue(tick))))
+    const widest = Math.max(0, ...ticks.map(tick => yAxisLabelWidth(formatTick(tick))))
     // The table is for 12px, but text-xs is rem, so the browser's font size setting scales the labels.
     const rootScale = (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16
     return Math.ceil(widest * rootScale) + Y_LABEL_GAP
-  }, [rows, seriesCount, formatValue, compare, bars, stacked])
+  }, [rows, seriesCount, formatTick, compare, bars, stacked])
 
   // The axis fades its old labels out as a new domain lands, so a column that narrows at once would clip them.
   const [held, setHeld] = useState(left)
@@ -112,6 +114,7 @@ export const useVendoredChartPrep = (
   seriesColors: SeriesColor[],
   granularity: Granularity,
   timeZone: string,
+  valueFormat?: VisualizationOptions_YAxisFormat,
   comparison?: ChartComparison,
 ) => {
   const chartData = useMemo(() => {
@@ -144,7 +147,7 @@ export const useVendoredChartPrep = (
   // order is child order.
   const tooltipRows = useCallback(
     (point: Record<string, unknown>) => {
-      const value = (v: unknown) => (point[PENDING_KEY] ? '\u2013' : Number(v ?? 0).toLocaleString())
+      const value = (v: unknown) => (point[PENDING_KEY] ? '\u2013' : formatValue(Number(v ?? 0), valueFormat, 'full'))
       const rows = seriesNames.map((name, si) => ({
         color: seriesColors[si]?.line ?? '',
         label: name,
@@ -155,8 +158,9 @@ export const useVendoredChartPrep = (
       }
       return rows
     },
-    [seriesNames, seriesColors, comparison],
+    [seriesNames, seriesColors, comparison, valueFormat],
   )
+  const formatTick = useCallback((value: number) => formatValue(value, valueFormat, 'short'), [valueFormat])
 
   // Bucket labels must render in the project's reporting zone to match the
   // server-computed bucket boundaries, and vary by granularity. The axis and the
@@ -183,5 +187,5 @@ export const useVendoredChartPrep = (
     [granularity, timeZone, axisNeedsDay],
   )
 
-  return { chartData, tooltipRows, dateLabelFormatters }
+  return { chartData, tooltipRows, formatTick, dateLabelFormatters }
 }

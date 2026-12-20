@@ -1,5 +1,5 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
-import { ArrowRight, Globe, PanelsTopLeft, Trash2 } from 'lucide-react'
+import { ArrowRight, Globe, Trash2 } from 'lucide-react'
 import type { Dashboard } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Can } from '@/auth/can'
 import HoverSwap from '@/components/hover-swap'
@@ -9,9 +9,10 @@ import { formatRelative } from '@/hooks/use-relative-time'
 import { tsToDate } from '@/lib/timestamp'
 import { UNTITLED_DASHBOARD_NAME } from './constants'
 import { DashboardDeleteConfirmation } from './delete-confirmation'
+import { tilePosition } from './draft-state'
+import { STORED_GRID_COLUMNS } from './grid-layout'
 
-// 2-digit day keeps the absolute string a constant width so the hover-swap and
-// the meta grid columns line up across rows.
+// 2-digit day keeps every row's absolute time one width, so the labels line up.
 const formatDashboardTime = (date: Date) =>
   date.toLocaleString('en-US', {
     month: 'short',
@@ -36,6 +37,34 @@ const TimeStat = ({ label, ts }: { label: string; ts: Timestamp | undefined }) =
   )
 }
 
+// The top of the board, drawn small: a column and a row are about the same size on screen.
+const OUTLINE_ROWS = (STORED_GRID_COLUMNS * 2) / 3
+
+const LayoutOutline = ({ dashboard }: { dashboard: Dashboard }) => (
+  <svg
+    aria-hidden
+    viewBox={`0 0 ${STORED_GRID_COLUMNS} ${OUTLINE_ROWS}`}
+    className="mt-0.5 h-8 w-12 shrink-0 rounded-md bg-muted/60 p-1 text-muted-foreground/70 transition-colors group-hover:bg-muted group-hover:text-muted-foreground"
+  >
+    {dashboard.tiles.map(tile => {
+      const { x, y, w, h } = tilePosition(tile)
+      if (y >= OUTLINE_ROWS) return null
+      return (
+        <rect
+          key={tile.id}
+          x={x + 1}
+          y={y + 1}
+          width={Math.max(w - 2, 1)}
+          height={Math.max(h - 2, 1)}
+          rx={2}
+          fill="currentColor"
+          opacity={0.5}
+        />
+      )
+    })}
+  </svg>
+)
+
 type DashboardListRowProps = {
   dashboard: Dashboard
   pendingDelete: boolean
@@ -57,7 +86,7 @@ export const DashboardListRow = ({
 }: DashboardListRowProps) => {
   if (pendingDelete) {
     return (
-      <div className="py-2">
+      <div className="py-2 md:col-span-full">
         <DashboardDeleteConfirmation
           target={{ type: 'dashboard', dashboardId: dashboard.id, displayName: dashboard.displayName }}
           deleting={deleting}
@@ -77,15 +106,13 @@ export const DashboardListRow = ({
     <ProjectLink
       href={`/dashboards/${dashboard.id}`}
       onClick={() => {
-        // An empty dashboard has nothing to view — open it straight in edit mode.
+        // An empty dashboard has nothing to view, so open it straight in edit mode.
         if (dashboard.tiles.length === 0) onOpenEmpty()
       }}
-      className="group -mx-2 grid gap-3 rounded-lg px-2 py-4 transition-colors hover:bg-muted/40 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+      className="group -mx-2 grid gap-3 rounded-lg px-2 py-4 transition-colors hover:bg-muted/40 md:col-span-full md:grid-cols-subgrid md:items-center md:gap-x-8"
     >
       <div className="flex min-w-0 items-start gap-3">
-        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted/60 text-muted-foreground transition-colors group-hover:bg-muted">
-          <PanelsTopLeft className="size-4" />
-        </div>
+        <LayoutOutline dashboard={dashboard} />
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
             <p className="truncate text-sm font-medium text-foreground">
@@ -103,8 +130,8 @@ export const DashboardListRow = ({
           </p>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-muted-foreground md:grid md:grid-cols-[auto_auto_auto] md:items-center md:gap-x-8 lg:grid-cols-[auto_auto_auto_auto]">
-        <span className="font-mono tabular-nums md:text-right">{formatTileCount(dashboard.tiles.length)}</span>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-muted-foreground text-xs md:contents">
+        <span className="tabular-nums md:text-right">{formatTileCount(dashboard.tiles.length)}</span>
         <TimeStat label="Updated" ts={dashboard.updateTime} />
         <span className="hidden lg:block">
           {showCreated ? <TimeStat label="Created" ts={dashboard.createTime} /> : null}

@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import type { Duration } from '@bufbuild/protobuf/wkt'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { TimeRange as ProtoTimeRange } from '@/api/genproto/common/v1/time_pb'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -34,6 +35,8 @@ export type InsightEditorState = {
   map: MapState
   includeCookieless: boolean
   includeBots: boolean
+  breakdownLimit: number
+  conversionWindow: Duration | undefined
 }
 
 export const getProtoRange = (range?: ProtoTimeRange) => {
@@ -127,11 +130,16 @@ export const parseSpec = (spec?: InsightQuerySpec) => {
   }
 }
 
-export const getInsightEditorDefaults = (tile?: DashboardTile): InsightEditorState => ({
-  displayName: tile?.displayName ?? '',
-  description: tile?.description ?? '',
-  ...parseSpec(tile?.content.case === 'insight' ? tile.content.value.spec : undefined),
-})
+export const getInsightEditorDefaults = (tile?: DashboardTile): InsightEditorState => {
+  const spec = tile?.content.case === 'insight' ? tile.content.value.spec : undefined
+  return {
+    displayName: tile?.displayName ?? '',
+    description: tile?.description ?? '',
+    ...parseSpec(spec),
+    breakdownLimit: spec?.breakdownLimit ?? 0,
+    conversionWindow: spec?.conversionWindow,
+  }
+}
 
 type InsightSpecInput = {
   insightType: InsightType
@@ -149,6 +157,9 @@ type InsightSpecInput = {
   // would silently drop a saved tile's opt-in the next time the editor rebuilt its spec.
   includeCookieless: boolean
   includeBots: boolean
+  // The editor has no control for these, so a saved tile's own values ride through an edit. Required, as above.
+  breakdownLimit: number
+  conversionWindow: Duration | undefined
 }
 
 export const buildInsightSpec = (input: InsightSpecInput) => {
@@ -166,6 +177,8 @@ const buildSpecBody = ({
   topK,
   map,
   includeCookieless,
+  breakdownLimit,
+  conversionWindow,
 }: InsightSpecInput) => {
   const filterGroups =
     propFilters.length > 0 ? [{ filters: toProtoFilters(propFilters), operator: LogicalOperator.AND }] : []
@@ -221,7 +234,8 @@ const buildSpecBody = ({
           : '',
     })),
     breakdowns: breakdowns.map(property => ({ property })),
-    breakdownLimit: breakdowns.length > 0 ? BREAKDOWN_RESPONSE_LIMIT : 0,
+    breakdownLimit: breakdowns.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
+    conversionWindow: insightType === InsightType.FUNNEL ? conversionWindow : undefined,
     filterGroups,
     filterGroupsOperator: LogicalOperator.AND,
     includeCookieless,

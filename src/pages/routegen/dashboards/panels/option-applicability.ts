@@ -9,7 +9,7 @@ const CHART_VIEW_MODES = new Set([
 ])
 
 // Which display/format options actually affect a tile depends on its insight type
-// and view mode — see the render branches in insight-tile-view.tsx and
+// and view mode: see the render branches in insight-tile-view.tsx and
 // insights/content.tsx. Trends drives every chart/KPI option; funnel and retention
 // have fixed renderers that ignore them, and markdown is not an insight at all. The
 // panel uses these flags so it only surfaces options that do something.
@@ -26,15 +26,18 @@ export const tileOptionApplicability = (tile: DashboardTile) => {
   const isChart = isTrends && CHART_VIEW_MODES.has(viewMode)
   const isPie = isTrends && viewMode === DashboardTileViewMode.PIE
   const isTable = isTrends && viewMode === DashboardTileViewMode.TABLE
+  const isLineOrArea = isTrends && (viewMode === DashboardTileViewMode.LINE || viewMode === DashboardTileViewMode.AREA)
 
   return {
     // The view-mode picker changes the chart type for trends; user-flow and map tiles pick between
-    // that type's own layouts (currently one each — Sankey, Map).
+    // that type's own layouts (currently one each: Sankey, Map).
     showViewMode: isTrends || isUserFlow || isMap,
-    // KPI big-number tiles: thresholds, value format, sparkline.
+    // KPI big-number tiles: thresholds and the sparkline.
     showKpiOptions: isKpi,
-    // Cartesian charts have a Y-axis to format.
-    showAxisOptions: isChart,
+    // Every trends view prints its values in the tile's format.
+    showValueFormat: isKpi || isChart || isPie || isTable,
+    // The KPI's delta, or the dashed previous period on a line or area chart.
+    showCompareOption: isKpi || isLineOrArea,
     // The shared series legend renders for every non-KPI trends visualization.
     showLegendOption: isChart || isPie || isTable,
     // Slice labels are drawn only by the pie renderer.

@@ -1,122 +1,123 @@
-import { PanelRightClose, PanelRightOpen, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Copy, Trash2, X } from 'lucide-react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Button } from '@/components/ui/button'
 import { InlineEditableText } from './editor-shared'
 import { DataTab } from './panels/data-tab'
 import { DisplayTab } from './panels/display-tab'
 import { FormatTab } from './panels/format-tab'
-
-type Tab = 'data' | 'display' | 'format'
+import { tileOptionApplicability } from './panels/option-applicability'
 
 export type TileConfigPanelProps = {
-  tile: DashboardTile | null
-  collapsed: boolean
-  // Goes up when a refused save needs the Data tab: the tile may already be open on Display or Format.
-  dataTabRequests: number
-  onToggleCollapse: () => void
+  tile: DashboardTile
+  // Where the tile sits across the board, in percent, for the pointer on the strip's top edge.
+  anchor: number | null
   onClose: () => void
   onPatch: (patch: Partial<DashboardTile>) => void
-  // Insight-spec edits (the Data tab) bypass undo history: that tab owns its own
+  // Insight-spec edits (the Data column) bypass undo history: that column owns its own
   // editor state, so a recorded undo would desync it. See patchSelectedTileSilent.
   onPatchSpec: (patch: Partial<DashboardTile>) => void
   onDelete: () => void
   onDuplicate: () => void
 }
 
+const Column = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="min-w-0">
+    <div className="mb-3 flex items-center gap-2">
+      <span className="font-medium text-muted-foreground text-xs uppercase tracking-wider">{label}</span>
+      <div className="h-px flex-1 bg-border" />
+    </div>
+    {children}
+  </div>
+)
+
 export const TileConfigPanel = ({
   tile,
-  collapsed,
-  dataTabRequests,
-  onToggleCollapse,
+  anchor,
   onClose,
   onPatch,
   onPatchSpec,
   onDelete,
   onDuplicate,
 }: TileConfigPanelProps) => {
-  const [tab, setTab] = useState<Tab>('data')
-  useEffect(() => {
-    if (dataTabRequests > 0) setTab('data')
-  }, [dataTabRequests])
+  const { showKpiOptions, showValueFormat } = tileOptionApplicability(tile)
+  const hasFormat = showKpiOptions || showValueFormat
 
-  if (collapsed) {
-    return (
-      <aside className="sticky top-16 flex max-h-[calc(100svh-6rem)] w-10 shrink-0 flex-col items-center self-start border-border/60 border-l bg-background py-3">
-        <Button size="icon-xs" variant="ghost" onClick={onToggleCollapse} aria-label="Expand panel">
-          <PanelRightOpen className="size-4" />
-        </Button>
-      </aside>
-    )
-  }
+  // Any press in the app outside the strip and the tiles closes it. Tiles select themselves, and popups portal
+  // outside #root. It closes on the release: closing on the press moves what's below before the release lands, and
+  // the click on Add tile goes to whatever took its place.
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    let pressedOutside = false
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Element | null
+      pressedOutside =
+        !!target &&
+        !ref.current?.contains(target) &&
+        !!document.getElementById('root')?.contains(target) &&
+        !target.closest('.react-grid-item, [data-tile-stack-item]')
+    }
+    const onPointerUp = () => {
+      if (pressedOutside) onClose()
+      pressedOutside = false
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('pointerup', onPointerUp)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('pointerup', onPointerUp)
+    }
+  }, [onClose])
 
   return (
-    <aside className="sticky top-16 flex max-h-[calc(100svh-6rem)] w-80 shrink-0 flex-col self-start border-border/60 border-l bg-background">
-      <div className="flex items-center justify-between gap-2 border-border/60 border-b px-4 py-3">
-        {tile ? (
-          <div className="min-w-0 flex-1">
-            <InlineEditableText
-              value={tile.displayName}
-              onChange={next => onPatch({ displayName: next })}
-              placeholder="Untitled tile"
-              className="font-medium text-sm outline-hidden"
-            />
-          </div>
-        ) : (
-          <div className="min-w-0 flex-1 truncate font-medium text-sm">Tile settings</div>
-        )}
-        <div className="flex shrink-0 items-center gap-1">
-          <Button size="icon-xs" variant="ghost" onClick={onToggleCollapse} aria-label="Collapse panel">
-            <PanelRightClose className="size-4" />
-          </Button>
-          {tile ? (
-            <Button size="icon-xs" variant="ghost" onClick={onClose} aria-label="Deselect tile">
-              <X className="size-4" />
-            </Button>
+    <section
+      ref={ref}
+      aria-label="Tile settings"
+      className="relative rounded-lg border border-border bg-card dark:border-foreground/15"
+    >
+      {anchor === null ? null : (
+        <span
+          aria-hidden
+          className="absolute -top-[7px] size-3 rotate-45 border-border border-t border-l bg-card dark:border-foreground/15"
+          style={{ left: `clamp(1rem, calc(${anchor}% - 6px), calc(100% - 1.75rem))` }}
+        />
+      )}
+      <div className="flex items-center gap-2 border-border/60 border-b px-4 py-2.5">
+        <div className="min-w-0 flex-1">
+          <InlineEditableText
+            value={tile.displayName}
+            onChange={next => onPatch({ displayName: next })}
+            placeholder="Untitled tile"
+            className="font-medium text-sm outline-hidden"
+          />
+        </div>
+        <Button size="sm" variant="ghost" onClick={onDuplicate}>
+          <Copy className="size-3.5" />
+          Duplicate
+        </Button>
+        <Button size="sm" variant="ghost" className="text-negative" onClick={onDelete}>
+          <Trash2 className="size-3.5" />
+          Delete
+        </Button>
+        <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label="Close tile settings">
+          <X className="size-4" />
+        </Button>
+      </div>
+      <div className="grid gap-x-8 gap-y-6 p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Column label={tile.content.case === 'markdown' ? 'Text' : 'Data'}>
+          <DataTab tile={tile} onPatch={onPatchSpec} />
+        </Column>
+        <div className="min-w-0 space-y-6">
+          <Column label="Display">
+            <DisplayTab tile={tile} onPatch={onPatch} />
+          </Column>
+          {hasFormat ? (
+            <Column label="Format">
+              <FormatTab tile={tile} onPatch={onPatch} />
+            </Column>
           ) : null}
         </div>
       </div>
-
-      {tile ? (
-        <>
-          <div className="flex border-border/60 border-b px-2">
-            {(['data', 'display', 'format'] as const).map(t => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTab(t)}
-                className={[
-                  'px-3 py-2 font-medium text-xs uppercase tracking-wider transition-colors',
-                  tab === t
-                    ? 'border-primary border-b-2 text-foreground'
-                    : 'border-transparent border-b-2 text-muted-foreground hover:text-foreground',
-                ].join(' ')}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-auto p-4">
-            {tab === 'data' ? <DataTab tile={tile} onPatch={onPatchSpec} /> : null}
-            {tab === 'display' ? <DisplayTab tile={tile} onPatch={onPatch} /> : null}
-            {tab === 'format' ? <FormatTab tile={tile} onPatch={onPatch} /> : null}
-          </div>
-
-          <div className="flex items-center justify-between gap-2 border-border/60 border-t px-4 py-2">
-            <Button size="sm" variant="ghost" onClick={onDuplicate}>
-              Duplicate
-            </Button>
-            <Button size="sm" variant="ghost" className="text-negative" onClick={onDelete}>
-              Delete
-            </Button>
-          </div>
-        </>
-      ) : (
-        <div className="flex flex-1 items-center justify-center px-6 text-center text-muted-foreground text-sm">
-          Select a tile to edit its data, display, and format.
-        </div>
-      )}
-    </aside>
+    </section>
   )
 }

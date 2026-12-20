@@ -107,6 +107,7 @@ describe('event rows', () => {
     getEventExplorer.mockResolvedValueOnce(respond([event('e1', listedAt)]))
     render(<EventExplorer />)
     await screen.findByText('page_view')
+    await act(async () => {})
     const drawn = draws(listedAt)
 
     const store = getDefaultStore()

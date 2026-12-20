@@ -1,10 +1,13 @@
 import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from 'd3-shape'
 import { useEffect, useState } from 'react'
+import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { contrast } from '@/lib/color/contrast'
+import { fromHex } from '@/lib/color/oklch'
 import type { SeriesColor } from '@/lib/event-colors'
-import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
+import { formatValue } from '../value-format'
 import type { ChartPoint } from './types'
 
 export type PieSlice = {
@@ -29,6 +32,17 @@ export const buildPieSlices = (
     }
   })
 
+const WHITE = fromHex('#ffffff')
+const NEAR_BLACK = fromHex('#171717')
+
+// A label inside a slice is white or near-black, whichever its fill reads better against, in either mode. A fill
+// that isn't a hex is an ink token, a mid-tone in both modes, which near-black reads on in light and white in dark.
+const sliceInk = (fill: string) => {
+  if (!/^#[0-9a-f]{6}$/i.test(fill)) return 'fill-[#171717] dark:fill-white'
+  const ground = fromHex(fill)
+  return contrast(WHITE, ground) >= contrast(NEAR_BLACK, ground) ? 'fill-white' : 'fill-[#171717]'
+}
+
 const percent = (value: number, total: number) => `${((value / total) * 100).toFixed(1)}%`
 const labelName = (name: string, maxLength = 16) =>
   name.length > maxLength ? `${name.slice(0, maxLength - 1)}…` : name
@@ -50,6 +64,7 @@ export const PieChart = ({
   aggregations,
   compact = false,
   showLabels = true,
+  valueFormat,
   className,
 }: {
   data: ChartPoint[]
@@ -58,6 +73,7 @@ export const PieChart = ({
   aggregations: AggregationType[]
   compact?: boolean
   showLabels?: boolean
+  valueFormat?: VisualizationOptions_YAxisFormat
   className?: string
 }) => {
   const [activeName, setActiveName] = useState<string | null>(null)
@@ -112,7 +128,7 @@ export const PieChart = ({
                 data-pie-slice={arc.data.name}
                 tabIndex={0}
                 role="img"
-                aria-label={`${arc.data.name}: ${arc.data.value.toLocaleString()} (${percent(arc.data.value, total)})`}
+                aria-label={`${arc.data.name}: ${formatValue(arc.data.value, valueFormat, 'full')} (${percent(arc.data.value, total)})`}
                 onMouseEnter={() => setActiveName(arc.data.name)}
                 onMouseLeave={() => setActiveName(null)}
                 onFocus={() => setActiveName(arc.data.name)}
@@ -124,10 +140,7 @@ export const PieChart = ({
                   y={labelY}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  className="pointer-events-none fill-white text-xs font-medium"
-                  stroke="rgba(0, 0, 0, 0.45)"
-                  strokeWidth="2.5"
-                  paintOrder="stroke"
+                  className={cn('pointer-events-none font-medium text-xs', sliceInk(arc.data.color))}
                   aria-hidden
                   data-pie-label={arc.data.name}
                 >
@@ -148,10 +161,10 @@ export const PieChart = ({
           className="fill-foreground text-[22px] font-medium tabular-nums"
           data-pie-active-label
         >
-          {active ? labelName(active.name, 18) : compactNumber(total)}
+          {active ? labelName(active.name, 18) : formatValue(total, valueFormat, 'short')}
         </text>
         <text textAnchor="middle" y="18" className="fill-muted-foreground text-xs">
-          {active ? `${compactNumber(active.value)} · ${percent(active.value, total)}` : 'total'}
+          {active ? `${formatValue(active.value, valueFormat, 'short')} · ${percent(active.value, total)}` : 'total'}
         </text>
       </svg>
     </div>

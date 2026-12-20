@@ -1,13 +1,20 @@
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
-import { ComparePeriod } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ComparePeriod, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  AggregationType,
+  Granularity,
+  InsightQuerySpecSchema,
+  QueryRequestSchema,
+  SessionMetric,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { inZone } from '@/test/timezone'
 import {
   buildComparisonQuery,
+  compareBlockedReason,
   compareToFromPeriod,
   comparisonRange,
   formatCompareLabel,
@@ -20,9 +27,10 @@ import {
 const at = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo, d, h, mi)
 
 // Host zone, no alignment. Read lazily so it picks up whatever zone inZone installed.
-const win = (selected: TimeRange, queried = selected) => ({
+const win = (selected: TimeRange, queried = selected, granularity = Granularity.UNSPECIFIED) => ({
   queried,
   selected,
+  granularity,
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 })
 
@@ -140,12 +148,57 @@ describe('priorPeriodRange ignores the alignment that produced its queried windo
   })
 })
 
+// A day back from a window floored to Sunday lands inside it, and the chart called the overlap the previous period.
+describe('priorPeriodRange outgrows a day its buckets floored past', () => {
+  // Wednesday Jul 22 2026, read on weekly buckets: sent from Sunday the 19th.
+  const today = { from: at(2026, 6, 22), to: at(2026, 6, 22, 9) }
+
+  it('goes back a week on weekly buckets', () => {
+    const w = win(today, { from: at(2026, 6, 19), to: at(2026, 6, 22, 9) }, Granularity.WEEK)
+    expect(priorPeriodRange(w)).toEqual({ from: at(2026, 6, 12), to: at(2026, 6, 15, 9) })
+    expect(formatComparePeriodLabel(w)).toBe('vs prior week')
+  })
+
+  it('goes back a month on monthly buckets', () => {
+    const w = win(today, { from: at(2026, 6, 1), to: at(2026, 6, 22, 9) }, Granularity.MONTH)
+    const monthly = create(QueryRequestSchema, { granularity: Granularity.MONTH })
+    expect(buildComparisonQuery(monthly, { ...w, byBucket: true }, 'prior')?.timeRange).toEqual(
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 5, 1), to: at(2026, 5, 22, 9) })),
+    )
+    expect(formatComparePeriodLabel(w)).toBe('vs prior month')
+  })
+
+  // Early in the month a week back clears the floored start, and floors to June 1: one bucket of 25 days against two.
+  it("goes back a month on a monthly chart even where a week back clears the month's start", () => {
+    const w = win(
+      { from: at(2026, 6, 2), to: at(2026, 6, 2, 9) },
+      { from: at(2026, 6, 1), to: at(2026, 6, 2, 9) },
+      Granularity.MONTH,
+    )
+    const monthly = create(QueryRequestSchema, { granularity: Granularity.MONTH })
+    const chart = { ...w, byBucket: true }
+    expect(buildComparisonQuery(monthly, chart, 'prior')?.timeRange).toEqual(
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 5, 1), to: at(2026, 5, 2, 9) })),
+    )
+    expect(formatComparePeriodLabel(chart)).toBe('vs prior month')
+    // A total keeps its own length, a week back.
+    expect(priorPeriodRange(w)).toEqual({ from: at(2026, 5, 24), to: at(2026, 5, 25, 9) })
+  })
+
+  // Monday's week read on a Sunday spans two weekly buckets, so a week back still overlaps.
+  it('ends at the queried start when no whole bucket fits', () => {
+    const thisWeek = { from: at(2026, 6, 20), to: at(2026, 6, 26, 9) }
+    const w = win(thisWeek, { from: at(2026, 6, 19), to: at(2026, 6, 26, 9) }, Granularity.WEEK)
+    expect(priorPeriodRange(w).to).toEqual(at(2026, 6, 19))
+  })
+})
+
 // Both consumers floor `from` in the reporting zone, so the unit has to be read there too.
 describe('priorPeriodRange reads the calendar in the reporting zone', () => {
   it('recognises a reporting-zone midnight the host zone does not share', () => {
     inZone('America/New_York', () => {
       const range = { from: new Date('2026-07-21T18:30:00Z'), to: new Date('2026-07-22T03:30:00Z') }
-      const w = { queried: range, selected: range, timeZone: 'Asia/Kolkata' }
+      const w = { queried: range, selected: range, granularity: Granularity.UNSPECIFIED, timeZone: 'Asia/Kolkata' }
 
       expect(formatComparePeriodLabel(w)).toBe('vs prior day')
       expect(priorPeriodRange(w).from).toEqual(new Date('2026-07-20T18:30:00Z'))
@@ -156,7 +209,12 @@ describe('priorPeriodRange reads the calendar in the reporting zone', () => {
     inZone('UTC', () => {
       // Nov 2 2025, 00:00 to 23:59 in Los Angeles: a 25-hour day the host zone knows nothing about.
       const range = { from: new Date('2025-11-02T07:00:00Z'), to: new Date('2025-11-03T07:59:00Z') }
-      const w = { queried: range, selected: range, timeZone: 'America/Los_Angeles' }
+      const w = {
+        queried: range,
+        selected: range,
+        granularity: Granularity.UNSPECIFIED,
+        timeZone: 'America/Los_Angeles',
+      }
 
       expect(formatComparePeriodLabel(w)).toBe('vs prior day')
       expect(priorPeriodRange(w).from).toEqual(new Date('2025-11-01T07:00:00Z'))
@@ -174,6 +232,18 @@ describe('formatComparePeriodLabel', () => {
   it('keeps the length phrasing for rolling windows', () => {
     expect(formatComparePeriodLabel(win({ from: at(2026, 6, 21, 9), to: at(2026, 6, 22, 9) }))).toBe('vs prior 24h')
     expect(formatComparePeriodLabel(win({ from: at(2026, 6, 15), to: at(2026, 6, 22, 9) }))).toBe('vs prior 7d')
+  })
+
+  it('says weeks only for whole weeks', () => {
+    expect(formatComparePeriodLabel(win({ from: at(2026, 10, 20), to: at(2026, 11, 20, 9) }))).toBe('vs prior 30d')
+    expect(formatComparePeriodLabel(win({ from: at(2026, 10, 22), to: at(2026, 11, 20, 9) }))).toBe('vs prior 4w')
+  })
+
+  it('counts whole days across a clock change', () => {
+    inZone('America/New_York', () => {
+      expect(formatComparePeriodLabel(win({ from: at(2026, 2, 4), to: at(2026, 2, 11) }))).toBe('vs prior 7d')
+      expect(formatComparePeriodLabel(win({ from: at(2026, 2, 3), to: at(2026, 2, 17) }))).toBe('vs prior 2w')
+    })
   })
 })
 
@@ -220,7 +290,10 @@ describe('comparisonRange', () => {
   it('moves civil days in the reporting zone, across its DST change', () => {
     inZone('Asia/Kolkata', () => {
       const day = { from: new Date('2026-03-09T07:00:00Z'), to: new Date('2026-03-10T07:00:00Z') }
-      const range = comparisonRange({ queried: day, selected: day, timeZone: 'America/Los_Angeles' }, '1w')
+      const range = comparisonRange(
+        { queried: day, selected: day, granularity: Granularity.UNSPECIFIED, timeZone: 'America/Los_Angeles' },
+        '1w',
+      )
       expect(range.from).toEqual(new Date('2026-03-02T08:00:00Z'))
     })
   })
@@ -260,9 +333,99 @@ describe('buildComparisonQuery', () => {
     )
   })
 
+  // The server counts from the exact start it's sent. A chart pairs the two windows bucket for bucket, so its earlier
+  // one starts on a whole bucket as the current one does; a total keeps the current window's length.
+  it("starts a chart's window on a whole bucket, and keeps a total's length", () => {
+    const hourly = create(QueryRequestSchema, { granularity: Granularity.HOUR })
+    const rolling = win(
+      { from: at(2026, 6, 21, 16, 30), to: at(2026, 6, 22, 16, 30) },
+      { from: at(2026, 6, 21, 16), to: at(2026, 6, 22, 16, 30) },
+    )
+    expect(buildComparisonQuery(hourly, { ...rolling, byBucket: true }, 'prior')?.timeRange).toEqual(
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 6, 20, 15), to: at(2026, 6, 21, 16) })),
+    )
+    expect(buildComparisonQuery(hourly, rolling, 'prior')?.timeRange).toEqual(
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 6, 20, 15, 30), to: at(2026, 6, 21, 16) })),
+    )
+  })
+
+  it("starts a weekly chart's window on a Sunday", () => {
+    const weekly = create(QueryRequestSchema, { granularity: Granularity.WEEK })
+    // Last 30 days from a Wednesday, sent from the Sunday before.
+    const last30 = win(
+      { from: at(2026, 10, 16, 10), to: at(2026, 11, 16, 10) },
+      { from: at(2026, 10, 15), to: at(2026, 11, 16, 10) },
+    )
+    expect(buildComparisonQuery(weekly, { ...last30, byBucket: true }, 'prior')?.timeRange).toEqual(
+      create(TimeRangeSchema, toProtoTimeRange({ from: at(2026, 9, 11), to: at(2026, 10, 15) })),
+    )
+  })
+
   it("reads a dashboard tile's stored setting", () => {
     expect(compareToFromPeriod(ComparePeriod.PRIOR)).toBe('prior')
     expect(compareToFromPeriod(ComparePeriod.UNSPECIFIED)).toBe('off')
     expect(compareToFromPeriod(undefined)).toBe('off')
+  })
+})
+
+describe('compareBlockedReason', () => {
+  const counted = (...aggregations: AggregationType[]) =>
+    create(InsightQuerySpecSchema, {
+      events: aggregations.map(aggregation => ({ event: { kind: 'page_view' }, aggregation })),
+    })
+
+  it('lets a chart compare one count or sum', () => {
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, counted(AggregationType.TOTAL))).toBeNull()
+    expect(compareBlockedReason(DashboardTileViewMode.AREA, counted(AggregationType.SUM))).toBeNull()
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, counted(AggregationType.UNIQUE_USERS))).toBeNull()
+  })
+
+  it('holds a chart to one series', () => {
+    const twoEvents = counted(AggregationType.TOTAL, AggregationType.TOTAL)
+    const split = create(InsightQuerySpecSchema, {
+      events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL }],
+      breakdowns: [{ property: '$os' }],
+    })
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, twoEvents)).toBe('Needs one event and no breakdown')
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, split)).toBe('Needs one event and no breakdown')
+  })
+
+  it('compares no average on a chart', () => {
+    for (const aggregation of [
+      AggregationType.AVG,
+      AggregationType.MIN,
+      AggregationType.MAX,
+      AggregationType.PER_USER_AVG,
+    ]) {
+      expect(compareBlockedReason(DashboardTileViewMode.LINE, counted(aggregation))).toBe('Needs a count or a sum')
+    }
+  })
+
+  it('reads a session metric as one series', () => {
+    const sessions = (metric: SessionMetric) => create(InsightQuerySpecSchema, { session: { metric } })
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, sessions(SessionMetric.SESSIONS))).toBeNull()
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, sessions(SessionMetric.AVG_DURATION))).toBe(
+      'Needs a count or a sum',
+    )
+  })
+
+  // A view that draws no comparison, or the line an unset view draws.
+  it('reads the view a tile draws', () => {
+    for (const viewMode of [
+      DashboardTileViewMode.BAR_GROUPED,
+      DashboardTileViewMode.TABLE,
+      DashboardTileViewMode.PIE,
+    ]) {
+      expect(compareBlockedReason(viewMode, counted(AggregationType.TOTAL))).toBe('Needs a line or area chart')
+    }
+    expect(compareBlockedReason(DashboardTileViewMode.UNSPECIFIED, counted(AggregationType.TOTAL))).toBeNull()
+  })
+
+  it('lets a KPI compare whatever makes up its figure', () => {
+    const split = create(InsightQuerySpecSchema, {
+      events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.AVG }],
+      breakdowns: [{ property: '$os' }],
+    })
+    expect(compareBlockedReason(DashboardTileViewMode.KPI, split)).toBeNull()
   })
 })

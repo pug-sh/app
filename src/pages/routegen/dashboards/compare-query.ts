@@ -1,12 +1,21 @@
 import { create } from '@bufbuild/protobuf'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
-import { ComparePeriod } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { Granularity, type QueryRequest, QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ComparePeriod, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  Granularity,
+  type InsightQuerySpec,
+  type QueryRequest,
+  QueryRequestSchema,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { civilToInstant, type ZonedCivil, zonedCivil } from '@/lib/timezone'
+import { emptyReadsAsZero } from '../insights/helpers'
+import { dashboardTileViewModeToViewMode } from './tile-settings'
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
 
 // Finest-first: priorUnit takes the first that fits.
 const CALENDAR_UNITS = ['day', 'week', 'month', 'year'] as const
@@ -25,7 +34,10 @@ export type CompareOffset = Exclude<CompareTo, 'prior' | 'off'>
 export interface CompareWindow {
   queried: TimeRange
   selected: TimeRange
+  granularity: Granularity
   timeZone: string
+  // A chart pairs the two windows bucket for bucket; a total compares one figure.
+  byBucket?: boolean
 }
 
 const isCivilMidnight = (c: ZonedCivil) => !c.hour && !c.minute && !c.second && !c.ms
@@ -65,13 +77,31 @@ const shiftCalendar = (d: Date, unit: CalendarUnit, steps: number, timeZone: str
   return civilToInstant(shifted, timeZone)
 }
 
+const BUCKET_UNITS = {
+  [Granularity.UNSPECIFIED]: null,
+  [Granularity.MINUTE]: null,
+  [Granularity.HOUR]: null,
+  [Granularity.DAY]: 'day',
+  [Granularity.WEEK]: 'week',
+  [Granularity.MONTH]: 'month',
+} as const satisfies Record<Granularity, CalendarUnit | null>
+
 // The calendar period a window is a slice of: the smallest unit it starts on and still fits inside.
 // Measured by advancing the start a whole unit, or a 25-hour "Yesterday" reads as rolling.
-const priorUnit = ({ selected, timeZone }: CompareWindow): PriorUnit => {
+const priorUnit = ({ queried, selected, granularity, timeZone, byBucket }: CompareWindow): PriorUnit => {
   const from = zonedCivil(selected.from, timeZone)
   if (!isCivilMidnight(from)) return 'duration'
-  const unit = CALENDAR_UNITS.find(
+  const fits = CALENDAR_UNITS.findIndex(
     u => UNIT_STARTS[u](from) && selected.to <= shiftCalendar(selected.from, u, 1, timeZone),
+  )
+  if (fits < 0) return 'duration'
+  // Flooring can start the queried window a bucket earlier: Today on weekly buckets starts on Sunday, and a day
+  // back would land inside it. It goes back up to a whole bucket instead.
+  const bucket = BUCKET_UNITS[granularity]
+  const last = bucket ? Math.max(fits, CALENDAR_UNITS.indexOf(bucket)) : fits
+  // A chart's period spans a whole bucket: a week back from July's floors to June 1, and its one bucket holds 25 days.
+  const unit = CALENDAR_UNITS.slice(byBucket ? last : fits, last + 1).find(
+    u => shiftCalendar(queried.to, u, -1, timeZone) <= queried.from,
   )
   return unit ?? 'duration'
 }
@@ -125,6 +155,23 @@ const BUCKET_DAYS = {
 export const drawsByBucket = (compareTo: Exclude<CompareTo, 'off'>, granularity: Granularity) =>
   compareTo === 'prior' || OFFSETS[compareTo].days >= BUCKET_DAYS[granularity]
 
+// A line or area chart draws the comparison as a dashed line, bucket for bucket; a KPI as a delta on its figure.
+export const drawsComparisonLine = (viewMode: DashboardTileViewMode | undefined) => {
+  if (viewMode === DashboardTileViewMode.KPI) return false
+  const drawn = dashboardTileViewModeToViewMode(viewMode)
+  return drawn === 'line' || drawn === 'area'
+}
+
+// A chart lays one dashed series over its one live series, bucket for bucket, so both windows must be gridded whole: a
+// count or sum is, an average starts at its first bucket with data. A KPI compares one figure, whatever makes it up.
+export const compareBlockedReason = (viewMode: DashboardTileViewMode, spec: InsightQuerySpec | undefined) => {
+  if (viewMode === DashboardTileViewMode.KPI) return null
+  if (!drawsComparisonLine(viewMode)) return 'Needs a line or area chart'
+  if (!spec || spec.events.length > 1 || spec.breakdowns.length > 0) return 'Needs one event and no breakdown'
+  if (!emptyReadsAsZero(spec)) return 'Needs a count or a sum'
+  return null
+}
+
 // A month or a year back from a Sunday is rarely a Sunday, so a weekly line's first point would hold part
 // of a week. It goes back the nearest whole weeks instead.
 export const lineCompareTo = (compareTo: CompareTo, granularity: Granularity) => {
@@ -149,6 +196,8 @@ export const comparisonRange = (compareWindow: CompareWindow, compareTo: Exclude
 export const compareToFromPeriod = (period: ComparePeriod | undefined): CompareTo =>
   period === ComparePeriod.PRIOR ? 'prior' : 'off'
 
+// The server counts from the exact start it's sent. A chart pairs the two windows bucket for bucket, so `byBucket`
+// starts the earlier one on a whole bucket, like the current one; a total keeps the current window's length instead.
 export const buildComparisonQuery = (
   query: QueryRequest | undefined,
   compareWindow: CompareWindow,
@@ -156,13 +205,15 @@ export const buildComparisonQuery = (
 ): QueryRequest | undefined => {
   if (!query) return undefined
   if (compareTo === 'off') return undefined
-  const { queried } = compareWindow
+  const { queried, timeZone, byBucket } = compareWindow
   // A zero or negative-length window has nothing to compare against.
   if (queried.to.getTime() <= queried.from.getTime()) return undefined
 
+  const range = comparisonRange(compareWindow, compareTo)
+  const from = byBucket ? alignRangeStart(range, query.granularity, timeZone) : range.from
   return create(QueryRequestSchema, {
     ...query,
-    timeRange: create(TimeRangeSchema, toProtoTimeRange(comparisonRange(compareWindow, compareTo))),
+    timeRange: create(TimeRangeSchema, toProtoTimeRange({ from, to: range.to })),
   })
 }
 
@@ -179,10 +230,11 @@ export const formatComparePeriodLabel = (compareWindow: CompareWindow) => {
   if (unit !== 'duration') return PRIOR_UNIT_LABELS[unit]
 
   const { queried } = compareWindow
-  const days = Math.round(Math.max(0, queried.to.getTime() - queried.from.getTime()) / DAY_MS)
+  // Floored so a window running to now counts whole days, with an hour's give for a day a clock change shortened.
+  const days = Math.floor((Math.max(0, queried.to.getTime() - queried.from.getTime()) + HOUR_MS) / DAY_MS)
   if (days <= 1) return 'vs prior 24h'
   if (days < 14) return `vs prior ${days}d`
-  if (days < 60) return `vs prior ${Math.round(days / 7)}w`
+  if (days < 60) return days % 7 === 0 ? `vs prior ${days / 7}w` : `vs prior ${days}d`
   return `vs prior ${Math.round(days / 30)}mo`
 }
 

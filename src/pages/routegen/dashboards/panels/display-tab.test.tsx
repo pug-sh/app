@@ -1,13 +1,15 @@
 import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   DashboardTileSchema,
   DashboardTileViewMode,
   InsightTileContentSchema,
+  TileHeaderSchema,
   VisualizationOptions_LegendPosition,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { resolvePugEmojiData } from '@/components/emoji-picker/emoji-data'
 import { DisplayTab } from './display-tab'
 
 vi.mock('@/components/event-filters', () => ({ PropertyPickerList: () => null }))
@@ -42,7 +44,7 @@ describe('DisplayTab legend options', () => {
     const onPatch = vi.fn()
     render(<DisplayTab tile={trendTile(DashboardTileViewMode.LINE)} onPatch={onPatch} />)
 
-    const position = screen.getByRole('button', { name: /position.*top/i })
+    const position = screen.getByRole('button', { name: /legend.*top/i })
     fireEvent.click(position)
     expect(screen.getByRole('button', { name: 'Top' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Bottom' })).toBeTruthy()
@@ -108,5 +110,31 @@ describe('DisplayTab view-mode options', () => {
     fireEvent.click(screen.getByRole('button', { name: /view.*sankey/i }))
 
     expect(screen.getByRole('button', { name: 'Sankey' })).toBeTruthy()
+  })
+})
+
+describe('DisplayTab icon', () => {
+  const FOX = String.fromCodePoint(0x1f98a)
+  const more = () => screen.getByRole('button', { name: 'More emoji' })
+
+  // On a slow machine the first load can take longer than a test waits for what it draws.
+  beforeAll(() => Promise.all([import('@/components/emoji-picker/emoji-picker'), resolvePugEmojiData('en', {})]))
+
+  it('offers every other emoji beside the palette, and draws the one picked there', async () => {
+    const onPatch = vi.fn()
+    const { rerender } = render(<DisplayTab tile={trendTile()} onPatch={onPatch} />)
+    expect(more().querySelector('img')).toBeNull()
+
+    fireEvent.click(more())
+    // A search typed before the list is drawn is missed.
+    await screen.findByRole('gridcell', { name: 'Grinning face' })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search emoji' }), { target: { value: 'fox' } })
+    fireEvent.click(await screen.findByRole('gridcell', { name: 'Fox' }))
+    expect(onPatch).toHaveBeenLastCalledWith({ header: expect.objectContaining({ icon: FOX }) })
+
+    const tile = trendTile()
+    tile.header = create(TileHeaderSchema, { icon: FOX })
+    rerender(<DisplayTab tile={tile} onPatch={onPatch} />)
+    expect(more().querySelector('img')?.getAttribute('src')).toBe('/twemoji/1f98a.svg')
   })
 })

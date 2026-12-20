@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { DurationSchema } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import {
   type DashboardTile,
@@ -19,6 +20,8 @@ const build = (insightType: InsightType, includeCookieless: boolean, includeBots
     userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
     includeCookieless,
     includeBots,
+    breakdownLimit: 0,
+    conversionWindow: undefined,
   })
 
 const tileWith = (includeCookieless: boolean) =>
@@ -56,6 +59,25 @@ describe('buildInsightSpec bots', () => {
     for (const insightType of [InsightType.TRENDS, InsightType.FUNNEL, InsightType.TOP_K, InsightType.MAP]) {
       expect(build(insightType, false, false, 'crawler_request').includeBots).toBe(true)
     }
+  })
+})
+
+describe('buildInsightSpec conversion window', () => {
+  it('sends a kept window only with a funnel', () => {
+    const spec = (insightType: InsightType) =>
+      buildInsightSpec({
+        insightType,
+        validEntries: [createEntry('signup'), createEntry('purchase')],
+        propFilters: [],
+        breakdowns: [],
+        userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
+        includeCookieless: false,
+        includeBots: false,
+        breakdownLimit: 0,
+        conversionWindow: create(DurationSchema, { seconds: 3600n }),
+      })
+    expect(spec(InsightType.FUNNEL).conversionWindow?.seconds).toBe(3600n)
+    expect(spec(InsightType.TRENDS).conversionWindow).toBeUndefined()
   })
 })
 

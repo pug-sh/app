@@ -40,20 +40,20 @@ export const EditBar = ({
     onDiscard()
   }
 
+  const changes = `${dirtyCount} ${dirtyCount === 1 ? 'change' : 'changes'}`
+
   return (
     <div
       ref={barRef}
-      className="sticky top-0 z-30 -mx-1 flex items-center gap-3 rounded-lg border border-warning/25 bg-warning/10 px-4 py-2"
+      className="sticky top-0 z-30 -mx-1 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 shadow-xs dark:border-foreground/15"
     >
-      <span className="flex items-center gap-2 font-medium text-caution text-sm">
-        <Pencil className="size-3.5" />
+      <span className="flex items-center gap-2 font-medium text-foreground text-sm">
+        <Pencil className="size-3.5 text-muted-foreground" />
         Editing
       </span>
-      <span className="text-caution text-xs">
-        {dirtyCount} {dirtyCount === 1 ? 'change' : 'changes'}
-      </span>
+      <span className="text-muted-foreground text-xs tabular-nums">{dirtyCount === 0 ? 'No changes' : changes}</span>
       <div className="ml-auto flex items-center gap-2">
-        {confirming ? <span className="text-caution text-xs">Discard {dirtyCount} changes?</span> : null}
+        {confirming ? <span className="text-muted-foreground text-xs">Discard {changes}?</span> : null}
         <Button
           size="sm"
           variant="ghost"

@@ -1,6 +1,6 @@
-import { create } from '@bufbuild/protobuf'
+import { create, equals } from '@bufbuild/protobuf'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
   ComparePeriod,
@@ -9,23 +9,28 @@ import {
   InsightTileContentSchema,
   MarkdownTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import IncludeCookielessToggle from '@/components/include-cookieless-toggle'
 import { OptionChip } from '@/components/option-chip'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { type EventFilterEntry, useEventFilters } from '@/hooks/use-event-filters'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
-import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
+import { cn } from '@/lib/utils'
+import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
 import { eventEntryCap, INSIGHT_TYPES, isIncompleteNumericAggregation } from '../../insights/constants'
 import { InsightsRowAggregationControls } from '../../insights/controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
 import { MapControls } from '../../insights/map-controls'
 import { UserFlowControls } from '../../insights/user-flow-controls'
+import { compareBlockedReason } from '../compare-query'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
 import { DEFAULT_DASHBOARD_TILE_VIEW_MODE } from '../tile-settings'
 import { InsightFields } from './insight-fields'
+import { tileOptionApplicability } from './option-applicability'
 import { Section } from './section'
 
 type DataTabProps = {
@@ -52,11 +57,6 @@ const PINNED_VIEW_MODE: Partial<Record<InsightType, DashboardTileViewMode>> = {
 
 const PINNED_VIEW_MODES = new Set(Object.values(PINNED_VIEW_MODE))
 
-const COMPARE_OPTIONS = [
-  { label: 'No compare', value: ComparePeriod.UNSPECIFIED },
-  { label: 'Prior period', value: ComparePeriod.PRIOR },
-]
-
 export const DataTab = (props: DataTabProps) => {
   // Remount on tile change so useEventFilters/useFilterState re-seed cleanly.
   return <DataTabInner key={props.tile.id} {...props} />
@@ -68,12 +68,12 @@ const DataTabInner = ({ tile, onPatch }: DataTabProps) => {
 }
 
 const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
-  const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
+  const ensureSchema = useSetAtom(ensureFilterSchemaAtom)
   const schema = useAtomValue(filterSchemaAtom)
   const schemaError = useAtomValue(filterSchemaErrorAtom)
   useEffect(() => {
-    fetchSchema()
-  }, [fetchSchema])
+    ensureSchema()
+  }, [ensureSchema])
 
   const defaults = useMemo(() => getInsightEditorDefaults(tile), [tile])
   const [insightType, setInsightType] = useState(defaults.insightType)
@@ -85,6 +85,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   const [map, setMap] = useState(defaults.map)
   const [includeCookieless, setIncludeCookieless] = useState(defaults.includeCookieless)
   const [includeBots, setIncludeBots] = useState(defaults.includeBots)
+  const [kept] = useState({ breakdownLimit: defaults.breakdownLimit, conversionWindow: defaults.conversionWindow })
 
   // Truncate leftover event rows when switching to an insight type with a smaller
   // event cap (retention = 2, top-k and map = 1). See eventEntryCap.
@@ -127,8 +128,10 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
         map,
         includeCookieless,
         includeBots,
+        ...kept,
       }),
     [
+      kept,
       insightType,
       eventFilters.validEntries,
       filterState.propFilters,
@@ -142,8 +145,14 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   )
   const botsForced = specReadsBotOnlyData(spec)
 
+  // Opening a tile writes nothing: the first spec is the editor's reading of the saved one, not the saved one. Except
+  // bots a tile reads only with them, which a tile saved without them would never show.
+  const [openedSpec] = useState(spec)
+  const edited = useRef(botsForced && tile.content.case === 'insight' && !tile.content.value.spec?.includeBots)
   useEffect(() => {
     if (tile.content.case !== 'insight') return
+    if (!edited.current && equals(InsightQuerySpecSchema, spec, openedSpec)) return
+    edited.current = true
     const patch: Partial<DashboardTile> = {
       content: { case: 'insight', value: create(InsightTileContentSchema, { spec }) },
     }
@@ -167,8 +176,8 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     // closure every render and only *runs* the newest one, so the read is never stale, and the
     // silent patch lands synchronously in the draft the `tile` prop derives from. What the
     // exclusion does mean is that the reconciliation is fire-and-forget: a viewMode changed from
-    // outside this tab is not corrected until some editor state here changes. Harmless only
-    // because the Display tab offers a user-flow tile no view but Sankey.
+    // outside this column is not corrected until some editor state here changes. Harmless only
+    // because the Display column offers a user-flow tile no view but Sankey.
     // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above
   }, [spec])
 
@@ -256,30 +265,58 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
         ) : null}
       </Section>
 
-      <Section label="Visitors">
-        <div className="flex flex-wrap items-center gap-2">
-          {cookielessMatters ? (
-            <IncludeCookielessToggle
-              includeCookieless={includeCookieless}
-              personBased={isPersonBasedInsight(insightType, topK)}
-              onChange={setIncludeCookieless}
-            />
-          ) : null}
-          <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
-        </div>
-      </Section>
-
-      {tile.viewMode === DashboardTileViewMode.KPI ? (
-        <Section label="Compare">
-          <OptionChip
-            label="compare"
-            options={COMPARE_OPTIONS}
-            value={tile.compare}
-            onChange={next => onPatch({ compare: next })}
+      <div className="flex flex-wrap items-center gap-2">
+        {cookielessMatters ? (
+          <IncludeCookielessToggle
+            includeCookieless={includeCookieless}
+            personBased={isPersonBasedInsight(insightType, topK)}
+            onChange={setIncludeCookieless}
           />
-        </Section>
-      ) : null}
+        ) : null}
+        <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
+        {tileOptionApplicability(tile).showCompareOption ? (
+          <>
+            <span className="mx-0.5 h-4 w-px bg-border" />
+            <CompareCheckbox
+              compare={tile.compare}
+              blockedReason={compareBlockedReason(tile.viewMode, spec)}
+              onChange={compare => onPatch({ compare })}
+            />
+          </>
+        ) : null}
+      </div>
     </div>
+  )
+}
+
+// A blocked comparison reads unchecked because the tile draws without it; the stored choice returns
+// once the tile qualifies again.
+const CompareCheckbox = ({
+  compare,
+  blockedReason,
+  onChange,
+}: {
+  compare: ComparePeriod
+  blockedReason: string | null
+  onChange: (compare: ComparePeriod) => void
+}) => {
+  const control = (
+    <span className={cn('flex items-center gap-2 text-xs', blockedReason && 'text-faint')}>
+      <Checkbox
+        id="tile-compare-prior"
+        checked={compare === ComparePeriod.PRIOR && !blockedReason}
+        disabled={blockedReason != null}
+        onCheckedChange={checked => onChange(checked ? ComparePeriod.PRIOR : ComparePeriod.UNSPECIFIED)}
+      />
+      <label htmlFor="tile-compare-prior">Compare to prior period</label>
+    </span>
+  )
+  if (!blockedReason) return control
+  return (
+    <Tooltip>
+      <TooltipTrigger render={control} />
+      <TooltipContent className="text-xs">{blockedReason}</TooltipContent>
+    </Tooltip>
   )
 }
 

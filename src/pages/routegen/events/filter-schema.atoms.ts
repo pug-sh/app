@@ -36,3 +36,10 @@ export const fetchFilterSchemaAtom = atom(null, async (get, set, kindFilter?: st
     return null
   }
 })
+
+// Fetches the active project's schema unless it is loaded or loading; a failed read is fetched again.
+export const ensureFilterSchemaAtom = atom(null, (get, set) => {
+  const project = get(activeProjectAtom)
+  if (project && get(filterSchemaProjectIdAtom) === project.id && !get(filterSchemaErrorAtom)) return
+  return set(fetchFilterSchemaAtom)
+})

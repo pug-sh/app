@@ -29,8 +29,10 @@ import { userFlowSpecIncompleteReason } from '../insights/user-flow'
 import {
   buildComparisonQuery,
   type CompareTo,
+  compareBlockedReason,
   compareToFromPeriod,
   drawsByBucket,
+  drawsComparisonLine,
   formatCompareLabel,
   noDataText,
 } from './compare-query'
@@ -145,10 +147,17 @@ export const DashboardInsightContent = ({
     [effectiveTimeRange, effectiveGranularity, timeZone],
   )
 
-  // The prior period shifts the aligned window, but names its unit off the unaligned one.
+  // The prior period shifts the aligned window, and names its unit off the unaligned one unless flooring outgrew it.
+  const pairsBuckets = drawsComparisonLine(tile?.viewMode ?? viewMode)
   const compareWindow = useMemo(
-    () => ({ queried: alignedTimeRange, selected: effectiveTimeRange, timeZone }),
-    [alignedTimeRange, effectiveTimeRange, timeZone],
+    () => ({
+      queried: alignedTimeRange,
+      selected: effectiveTimeRange,
+      granularity: effectiveGranularity,
+      timeZone,
+      byBucket: pairsBuckets,
+    }),
+    [alignedTimeRange, effectiveTimeRange, effectiveGranularity, timeZone, pairsBuckets],
   )
 
   const effectiveQuery = useMemo(() => {
@@ -202,7 +211,9 @@ export const DashboardInsightContent = ({
     { enabled: runs, debounceMs: 0 },
   )
 
-  const compareSetting = compareTo ?? compareToFromPeriod(tile?.compare)
+  // A stored compare outlives a new split or a switch of view, so it stands only where the tile can draw it.
+  const tileCompare = tile && !compareBlockedReason(tile.viewMode, effectiveQuery?.spec) ? tile.compare : undefined
+  const compareSetting = compareTo ?? compareToFromPeriod(tileCompare)
   const comparisonQuery = useMemo(
     () => buildComparisonQuery(effectiveQuery, compareWindow, compareSetting),
     [effectiveQuery, compareWindow, compareSetting],
@@ -224,7 +235,7 @@ export const DashboardInsightContent = ({
       if (!comparisonQuery) throw new Error('Missing comparison query')
       return answer(comparisonQuery, comparisonRefreshes, signal, show)
     },
-    { enabled: !!comparisonQuery && !!headers, debounceMs: 0 },
+    { enabled: runs && !!comparisonQuery, debounceMs: 0 },
   )
 
   useEffect(() => {
@@ -289,7 +300,7 @@ export const DashboardInsightContent = ({
         pending={runs && data === undefined && error === null}
         onRetry={retry}
         compare={compare}
-        comparePrior={compareTo !== undefined && compareTo !== 'off' && drawsByBucket(compareTo, drawnGranularity)}
+        comparePrior={compareSetting !== 'off' && drawsByBucket(compareSetting, drawnGranularity)}
         compact={compact}
         kpiMetadata={kpiMetadata}
         lightMetrics={lightMetrics}

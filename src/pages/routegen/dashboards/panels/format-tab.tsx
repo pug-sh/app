@@ -16,12 +16,22 @@ import { ThresholdRuleEditor } from '../threshold-rule-editor'
 import { tileOptionApplicability } from './option-applicability'
 import { Section } from './section'
 
-const Y_FORMAT_OPTIONS = [
+const VALUE_FORMAT_OPTIONS = [
   { label: 'Plain', value: VisualizationOptions_YAxisFormat.UNSPECIFIED },
   { label: 'Number', value: VisualizationOptions_YAxisFormat.NUMBER },
   { label: 'Compact (27K)', value: VisualizationOptions_YAxisFormat.COMPACT },
-  { label: '%', value: VisualizationOptions_YAxisFormat.PERCENT },
+  { label: 'Percent (0 to 1)', value: VisualizationOptions_YAxisFormat.PERCENT },
+  { label: 'Percent (0 to 100)', value: VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED },
   { label: 'Duration (ms)', value: VisualizationOptions_YAxisFormat.DURATION_MS },
+  { label: 'Duration (s)', value: VisualizationOptions_YAxisFormat.DURATION_SECONDS },
+  { label: 'Duration (min)', value: VisualizationOptions_YAxisFormat.DURATION_MINUTES },
+  { label: 'Duration (h)', value: VisualizationOptions_YAxisFormat.DURATION_HOURS },
+  { label: 'Size (bytes)', value: VisualizationOptions_YAxisFormat.SIZE_BYTES },
+  { label: 'Currency ($)', value: VisualizationOptions_YAxisFormat.CURRENCY_USD },
+  { label: 'Currency (€)', value: VisualizationOptions_YAxisFormat.CURRENCY_EUR },
+  { label: 'Currency (£)', value: VisualizationOptions_YAxisFormat.CURRENCY_GBP },
+  { label: 'Currency (₹)', value: VisualizationOptions_YAxisFormat.CURRENCY_INR },
+  { label: 'Currency (¥)', value: VisualizationOptions_YAxisFormat.CURRENCY_JPY },
 ]
 
 type FormatTabProps = {
@@ -58,8 +68,7 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
     onPatch({ thresholds: tile.thresholds.filter((_, i) => i !== index) })
   }
 
-  const { showKpiOptions, showAxisOptions } = tileOptionApplicability(tile)
-  const hasAnyOption = showKpiOptions || showAxisOptions
+  const { showKpiOptions, showValueFormat } = tileOptionApplicability(tile)
 
   return (
     <div className="space-y-4">
@@ -82,18 +91,16 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
         </Section>
       ) : null}
 
-      {showKpiOptions || showAxisOptions ? (
-        <Section label="Y-axis format">
+      {showValueFormat ? (
+        <Section label="Number format">
           <OptionChip
             label="format"
-            options={Y_FORMAT_OPTIONS}
+            options={VALUE_FORMAT_OPTIONS}
             value={viz?.yAxisFormat ?? VisualizationOptions_YAxisFormat.UNSPECIFIED}
             onChange={fmt => setViz({ yAxisFormat: fmt })}
           />
         </Section>
       ) : null}
-
-      {hasAnyOption ? null : <p className="text-muted-foreground text-xs">No format options for this insight type.</p>}
     </div>
   )
 }

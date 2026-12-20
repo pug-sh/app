@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { BinaryWriter, WireType } from '@bufbuild/protobuf/wire'
 import { createValidator } from '@bufbuild/protovalidate'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { createStore, getDefaultStore } from 'jotai'
@@ -351,6 +352,18 @@ describe('the sign-in form atoms', () => {
 
     await expect(store.set(signInAtom, password)).resolves.toEqual({ ok: false, error, turnstile })
     await expect(store.set(requestMagicLinkAtom, link)).resolves.toEqual({ ok: false, error, turnstile })
+  })
+
+  it('says a refused password may belong to an account without one', async () => {
+    const refused = new ConnectError('invalid credentials', Code.Unauthenticated)
+    const errorInfo = new BinaryWriter().tag(1, WireType.LengthDelimited).string('INVALID_CREDENTIALS').finish()
+    refused.details.push({ type: 'google.rpc.ErrorInfo', value: errorInfo })
+    signInWithEmail.mockRejectedValue(refused)
+
+    await expect(createStore().set(signInAtom, password)).resolves.toEqual({
+      ok: false,
+      error: "That email and password don't match. New to Pug, or never set a password? Use an email link instead.",
+    })
   })
 
   it.each([

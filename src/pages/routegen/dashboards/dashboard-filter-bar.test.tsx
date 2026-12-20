@@ -20,9 +20,20 @@ vi.mock('@/api/rpc', async () => {
 vi.mock('@/data/workspace.atoms', () => ({ projectHeaderAtom: testHeaders }))
 // The real builder lists properties only inside its open popover; render them flat to assert on.
 vi.mock('@/components/event-filters/filter-builder', () => ({
-  FilterBuilder: ({ schema }: { schema: { customPropertyKeys: { name: string }[] } }) => (
-    <div data-testid="available">{schema.customPropertyKeys.map(key => key.name).join(',')}</div>
-  ),
+  FilterBuilder: ({
+    schema,
+    onOpen,
+  }: {
+    schema: { customPropertyKeys: { name: string }[] } | null
+    onOpen: () => void
+  }) =>
+    schema ? (
+      <div data-testid="available">{schema.customPropertyKeys.map(key => key.name).join(',')}</div>
+    ) : (
+      <button type="button" onClick={onOpen}>
+        Add filter
+      </button>
+    ),
 }))
 
 const { DashboardFilterBar } = await import('./dashboard-filter-bar')
@@ -47,6 +58,7 @@ const holdEveryRequest = () =>
         )
       }),
   )
+const openPicker = () => fireEvent.click(screen.getByText('Add filter'))
 const settle = async (request: string, value: unknown) => {
   await waitFor(() => expect(pending.has(request)).toBe(true))
   await act(async () => pending.get(request)?.(value))
@@ -59,6 +71,19 @@ beforeEach(() => {
 })
 
 describe('dashboard shared filter loading', () => {
+  it('asks for no schema until the picker opens', async () => {
+    getSchema.mockImplementation(({ eventKind }: { eventKind: string }) => Promise.resolve(eventKind ? scoped : base))
+    render(
+      <Provider>
+        <DashboardFilterBar tiles={[eventTile]} filters={[]} onChange={vi.fn()} />
+      </Provider>,
+    )
+    await act(async () => {})
+    expect(getSchema).not.toHaveBeenCalled()
+    openPicker()
+    await waitFor(() => expect(screen.getByTestId('available').textContent).toBe('shared'))
+  })
+
   it('waits for every event schema and offers no partial intersection on failure, then retries', async () => {
     let rejectPurchase = (_reason: Error) => {}
     getSchema.mockImplementation(({ eventKind }: { eventKind: string }) => {
@@ -73,6 +98,7 @@ describe('dashboard shared filter loading', () => {
         <DashboardFilterBar tiles={[eventTile]} filters={[]} onChange={vi.fn()} />
       </Provider>,
     )
+    openPicker()
     await waitFor(() => expect(getSchema).toHaveBeenCalledTimes(3))
     expect(screen.queryByTestId('available')).toBeNull()
     await act(async () => rejectPurchase(new Error('unavailable')))
@@ -90,6 +116,7 @@ describe('dashboard shared filter loading', () => {
         <DashboardFilterBar tiles={[eventTile]} filters={[]} onChange={vi.fn()} />
       </Provider>,
     )
+    openPicker()
     await settle('p1:', base)
     await settle('p1:signup', old)
     await settle('p1:purchase', old)
@@ -109,6 +136,7 @@ describe('dashboard shared filter loading', () => {
         <DashboardFilterBar tiles={[eventTile]} filters={[]} onChange={vi.fn()} />
       </Provider>,
     )
+    openPicker()
     await settle('p1:', base)
     await settle('p1:signup', old)
     await act(async () => store.set(testHeaders, { 'x-project-id': 'p2' }))
@@ -130,6 +158,7 @@ describe('dashboard shared filter loading', () => {
         <DashboardFilterBar tiles={[eventTile, unscopedTile]} filters={[]} onChange={vi.fn()} />
       </Provider>,
     )
+    openPicker()
     await waitFor(() => expect(screen.getByTestId('available').textContent).toBe('shared'))
     expect(getSchema.mock.calls.map(([request]) => request.eventKind).sort()).toEqual(['', 'purchase', 'signup'])
   })
@@ -143,6 +172,7 @@ describe('dashboard shared filter loading', () => {
         <DashboardFilterBar tiles={[unscopedTile]} filters={[]} onChange={vi.fn()} />
       </Provider>,
     )
+    openPicker()
     await waitFor(() => expect(screen.getByTestId('available').textContent).toBe('plan'))
     expect(getSchema).toHaveBeenCalledTimes(1)
   })
@@ -156,6 +186,7 @@ describe('dashboard shared filter loading', () => {
         <DashboardFilterBar tiles={[eventTile]} filters={filters} onChange={onChange} />
       </Provider>,
     )
+    openPicker()
     await screen.findByText('Could not load filters. Retry')
     expect(screen.getByText('tenant')).toBeTruthy()
     fireEvent.click(screen.getByText('Clear all'))

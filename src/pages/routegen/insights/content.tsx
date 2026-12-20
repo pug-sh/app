@@ -1,6 +1,7 @@
 import { useAtomValue } from 'jotai'
 import { TrendingUp } from 'lucide-react'
 import { memo, useEffect, useMemo } from 'react'
+import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
   type Granularity,
@@ -33,6 +34,7 @@ import {
 } from './charts'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
 import { countryCountsFromTopKRows } from './map'
+import { MapKey } from './map-key'
 import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
 
 // Rendered standalone here, or lowercased into a tile shell's footer by a hoisting caller:
@@ -62,6 +64,20 @@ const ComparisonCaption = ({
   return <p className="shrink-0 text-xs text-faint">{COMPARE_CAPTIONS[caption]}</p>
 }
 
+export const CompareUnavailable = ({ label, retry }: { label: string; retry?: () => void }) => (
+  <>
+    Compare unavailable · {label}
+    {retry ? (
+      <>
+        {' · '}
+        <button type="button" className="text-link underline-offset-4 hover:underline" onClick={retry}>
+          Retry
+        </button>
+      </>
+    ) : null}
+  </>
+)
+
 export const InsightsContent = memo(function InsightsContent({
   error,
   retry,
@@ -89,9 +105,10 @@ export const InsightsContent = memo(function InsightsContent({
   hideLegend,
   legendPosition,
   showPieLabels = true,
-  yTickFormatter,
+  valueFormat,
   comparison,
   comparisonEmpty = false,
+  comparisonFailed,
   onComparisonCaption,
   isMap = false,
   mapIncompleteReason = null,
@@ -141,12 +158,14 @@ export const InsightsContent = memo(function InsightsContent({
   legendPosition?: 'top' | 'bottom' | 'right'
   // Pie-only display option. Labels remain available to assistive technology when hidden visually.
   showPieLabels?: boolean
-  yTickFormatter?: (value: number) => string
+  valueFormat?: VisualizationOptions_YAxisFormat
   // The compare-vs-prior window, drawn as a dashed reference series. Only the two line-shaped views
   // take it; bars and the table read the live series alone.
   comparison?: ChartComparison
   // The earlier window answered and held no data. There is no line to draw, and the caption says why.
   comparisonEmpty?: boolean
+  // The earlier window failed to load: there is no line, and Retry asks for it again.
+  comparisonFailed?: { label: string; retry?: () => void }
   // Hands the caption up instead of drawing it, so a shell rendering around this can fold it into
   // its own footer. Passing it suppresses the caption here, and the identity has to be stable.
   // Silence means no caption: a caller seeds its own state empty, since nothing reports on a view
@@ -236,12 +255,20 @@ export const InsightsContent = memo(function InsightsContent({
     </div>
   )
 
+  const compareFailedRow =
+    drawsLines && comparisonFailed ? (
+      <p className="shrink-0 text-xs text-muted-foreground">
+        <CompareUnavailable label={comparisonFailed.label} retry={comparisonFailed.retry} />
+      </p>
+    ) : null
+
+  // An empty period is where the previous one matters most, so a failed one is said here too.
   const renderNoEvents = () => (
     <div
       className={
         compact
-          ? 'flex h-full min-h-32 items-center justify-center text-muted-foreground'
-          : 'flex h-48 items-center justify-center text-muted-foreground'
+          ? 'flex h-full min-h-32 flex-col items-center justify-center gap-1 text-muted-foreground'
+          : 'flex h-48 flex-col items-center justify-center gap-1 text-muted-foreground'
       }
     >
       <p className="text-center text-sm">
@@ -249,6 +276,7 @@ export const InsightsContent = memo(function InsightsContent({
           .filter(Boolean)
           .join(' ')}
       </p>
+      {compareFailedRow}
     </div>
   )
 
@@ -270,7 +298,7 @@ export const InsightsContent = memo(function InsightsContent({
           seriesNames={seriesNames}
           seriesColors={seriesColors}
           granularity={granularity}
-          yTickFormatter={yTickFormatter}
+          valueFormat={valueFormat}
           timeZone={timeZone}
           comparison={drawableComparison}
           className={chartClassName}
@@ -283,7 +311,7 @@ export const InsightsContent = memo(function InsightsContent({
           seriesNames={seriesNames}
           seriesColors={seriesColors}
           granularity={granularity}
-          yTickFormatter={yTickFormatter}
+          valueFormat={valueFormat}
           timeZone={timeZone}
           comparison={drawableComparison}
           className={chartClassName}
@@ -297,6 +325,7 @@ export const InsightsContent = memo(function InsightsContent({
           seriesColors={seriesColors}
           granularity={granularity}
           timeZone={timeZone}
+          valueFormat={valueFormat}
         />
       )
     if (viewMode === 'pie')
@@ -308,6 +337,7 @@ export const InsightsContent = memo(function InsightsContent({
           aggregations={seriesAggregations}
           compact={compact}
           showLabels={showPieLabels}
+          valueFormat={valueFormat}
           className={chartClassName}
         />
       )
@@ -319,7 +349,7 @@ export const InsightsContent = memo(function InsightsContent({
         granularity={granularity}
         timeZone={timeZone}
         stacked={viewMode === 'bar-stacked'}
-        yTickFormatter={yTickFormatter}
+        valueFormat={valueFormat}
         className={chartClassName}
       />
     )
@@ -426,9 +456,10 @@ export const InsightsContent = memo(function InsightsContent({
         </div>
       )
     }
-    return (
+    const countries = countryCountsFromTopKRows(topKRows)
+    const map = (
       <ActivityMapView
-        countries={countryCountsFromTopKRows(topKRows)}
+        countries={countries}
         loading={resultCase !== 'topK'}
         error={null}
         retry={retry}
@@ -437,6 +468,13 @@ export const InsightsContent = memo(function InsightsContent({
         // gets the same width-driven world frame the overview map panel uses.
         className={compact ? 'relative h-full min-h-0 overflow-hidden' : 'relative aspect-[1.2] max-h-[720px] w-full'}
       />
+    )
+    if (!compact) return map
+    return (
+      <div className="@container flex h-full min-h-0 gap-4">
+        <div className="relative min-w-0 flex-1">{map}</div>
+        <MapKey countries={countries} />
+      </div>
     )
   }
 
@@ -528,6 +566,7 @@ export const InsightsContent = memo(function InsightsContent({
         compact={compact}
         showSeriesNames={viewMode === 'pie' || breakdowns.length > 0}
         lightNumbers={lightNumbers}
+        valueFormat={valueFormat}
       />
     )
     const chart = <div className={compact ? 'h-full min-h-0 min-w-0 flex-1' : 'min-w-0'}>{renderChart()}</div>
@@ -558,6 +597,7 @@ export const InsightsContent = memo(function InsightsContent({
         {compareCaption && !allZero ? (
           <ComparisonCaption caption={compareCaption} report={onComparisonCaption} />
         ) : null}
+        {allZero ? null : compareFailedRow}
       </div>
     )
   }

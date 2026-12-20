@@ -35,7 +35,7 @@ describe('twemojiSrc', () => {
 
   it('keeps every tile icon at the file it had', () => {
     expect(TILE_ICON_EMOJIS.map(twemojiSrc)).toEqual(
-      ['1f4c8', '1f4ca', '1f4c9', '1f195', '1f3af', '26a1', '1f680', '2728', '1f525', '1f4a1'].map(
+      ['1f4c8', '1f4ca', '1f4c9', '1f3af', '26a1', '1f680', '2728', '1f525', '1f4a1'].map(
         stem => `/twemoji/${stem}.svg`,
       ),
     )

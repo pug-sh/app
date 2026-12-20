@@ -1,12 +1,12 @@
 import { useAtomValue } from 'jotai'
 import { memo } from 'react'
+import type { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Area } from '@/components/charts/area'
 import { AreaChart as VendoredAreaChart } from '@/components/charts/area-chart'
 import { Line } from '@/components/charts/line'
 import { resolvedThemeAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
-import { compactNumber } from '@/lib/format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
@@ -27,7 +27,7 @@ export const AreaChart = memo(function AreaChart({
   seriesNames,
   seriesColors,
   granularity,
-  yTickFormatter,
+  valueFormat,
   timeZone,
   comparison,
   className = 'h-70 w-full',
@@ -36,23 +36,23 @@ export const AreaChart = memo(function AreaChart({
   seriesNames: string[]
   seriesColors: SeriesColor[]
   granularity: Granularity
-  yTickFormatter?: (value: number) => string
+  valueFormat?: VisualizationOptions_YAxisFormat
   timeZone: string
   comparison?: ChartComparison
   className?: string
 }) {
-  const { chartData, tooltipRows, dateLabelFormatters } = useVendoredChartPrep(
+  const { chartData, tooltipRows, formatTick, dateLabelFormatters } = useVendoredChartPrep(
     data,
     seriesNames,
     seriesColors,
     granularity,
     timeZone,
+    valueFormat,
     comparison,
   )
-  const formatValue = yTickFormatter ?? compactNumber
   const polarity = useAtomValue(resolvedThemeAtom)
   const notes = useChartNotes(chartData, dateLabelFormatters)
-  const margin = useChartMargin(chartData, seriesNames.length, formatValue, { compare: !!comparison, ...notes.room })
+  const margin = useChartMargin(chartData, seriesNames.length, formatTick, { compare: !!comparison, ...notes.room })
 
   if (data.length === 0) return null
 
@@ -63,7 +63,7 @@ export const AreaChart = memo(function AreaChart({
         <VendoredAreaChart aspectRatio="auto" className={className} data={chartData} margin={margin}>
           <Grid />
           <XAxis />
-          <YAxis formatValue={formatValue} />
+          <YAxis formatValue={formatTick} />
           {/* Behind what comes after it. */}
           <AnnotationBands />
           {seriesNames.map((_, si) => (

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { twemojiSrc, usesTwemoji } from '@/lib/twemoji'
+import { twemojiSrc, twemojiStem } from '@/lib/twemoji'
+import { TWEMOJI_STEMS } from '@/lib/twemoji-manifest'
 import { cn } from '@/lib/utils'
 
 type TwemojiIconProps = {
@@ -10,7 +11,7 @@ type TwemojiIconProps = {
 
 export const TwemojiIcon = ({ emoji, className, size = 16 }: TwemojiIconProps) => {
   const [failed, setFailed] = useState(false)
-  if (!emoji || !usesTwemoji(emoji) || failed) return null
+  if (!emoji || !TWEMOJI_STEMS.has(twemojiStem(emoji)) || failed) return null
 
   return (
     <img

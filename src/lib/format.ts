@@ -6,11 +6,27 @@ export const isMobileOS = (os: string | undefined) => {
 
 const plainNumber = new Intl.NumberFormat()
 
+// Rounding can fill the unit it was picked for (999.96K is 1M), so the unit is picked again after it. Null below the
+// smallest unit.
+export const shortenBy = (v: number, units: readonly (readonly [size: number, suffix: string])[]) => {
+  const abs = Math.abs(v)
+  const first = units.find(([size]) => abs >= size)
+  if (!first) return null
+  const step = first[0] / 10
+  const rounded = Math.round(abs / step) * step
+  const [size, suffix] = units.find(([size]) => rounded >= size) ?? first
+  return `${v < 0 ? '-' : ''}${(rounded / size).toFixed(1).replace(/\.0$/, '')}${suffix}`
+}
+
+const COMPACT_UNITS = [
+  [1e9, 'B'],
+  [1e6, 'M'],
+  [1e3, 'K'],
+] as const
+
 export const compactNumber = (n: number | bigint) => {
   const v = Number(n)
-  if (v >= 1_000_000) return (v / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M'
-  if (v >= 1_000) return (v / 1_000).toFixed(1).replace(/\.0$/, '') + 'K'
-  return plainNumber.format(v)
+  return shortenBy(v, COMPACT_UNITS) ?? plainNumber.format(v)
 }
 
 // Money in its currency's own sign (`$49.99`, `€74.00`), read in en-US as the dashboard's other figures are. A

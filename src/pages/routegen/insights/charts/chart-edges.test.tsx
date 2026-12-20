@@ -1,6 +1,7 @@
 import { render, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ChartContextValue, ChartProvider } from '@/components/charts/chart-context'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
@@ -40,7 +41,6 @@ const HOURLY: ChartPoint[] = Array.from({ length: 5 }, (_, i) => ({
   values: [i],
 }))
 const THOUSANDS = HOURLY.map(p => ({ ...p, values: p.values.map(v => v * 25_000) }))
-const grouped = (value: number) => value.toLocaleString('en-US')
 
 const CHARTS = [
   ['line', LineChart],
@@ -48,7 +48,11 @@ const CHARTS = [
   ['bar', BarChart],
 ] as const
 
-const renderChart = (Chart: (typeof CHARTS)[number][1], data = HOURLY, yTickFormatter?: (value: number) => string) =>
+const renderChart = (
+  Chart: (typeof CHARTS)[number][1],
+  data = HOURLY,
+  valueFormat?: VisualizationOptions_YAxisFormat,
+) =>
   render(
     <Chart
       data={data}
@@ -56,7 +60,7 @@ const renderChart = (Chart: (typeof CHARTS)[number][1], data = HOURLY, yTickForm
       seriesColors={COLORS}
       granularity={Granularity.HOUR}
       timeZone="UTC"
-      yTickFormatter={yTickFormatter}
+      valueFormat={valueFormat}
     />,
   )
 
@@ -118,7 +122,7 @@ describe('chart edges', () => {
     // "100,000" overflowed it. Read off the labels the axis drew, so a change to upstream's domain shows here.
     it(`${name}: sizes the y label column to the widest label it draws`, () => {
       const short = fitsYLabels(renderChart(Chart).container)
-      const long = fitsYLabels(renderChart(Chart, THOUSANDS, grouped).container)
+      const long = fitsYLabels(renderChart(Chart, THOUSANDS, VisualizationOptions_YAxisFormat.NUMBER).container)
       expect(short).toBeLessThan(long)
     })
 
@@ -154,8 +158,15 @@ describe('chart edges', () => {
     it(`${name}: fits the labels upstream's domain and tick count decide`, () => {
       for (const peak of [8.5, 0.27, 0.35]) {
         const data = HOURLY.map((p, i) => ({ ...p, values: [i === 2 ? peak : 0] }))
-        fitsYLabels(renderChart(Chart, data, value => `${value}%`).container)
+        fitsYLabels(renderChart(Chart, data, VisualizationOptions_YAxisFormat.PERCENT).container)
       }
+    })
+
+    it(`${name}: fits duration labels`, () => {
+      const data = HOURLY.map((p, i) => ({ ...p, values: [i * 1_234_567] }))
+      const { container } = renderChart(Chart, data, VisualizationOptions_YAxisFormat.DURATION_MS)
+      fitsYLabels(container)
+      expect(yLabelColumn(container).labels).toContain('1h 23m')
     })
   }
 
@@ -180,7 +191,7 @@ describe('chart edges', () => {
           seriesColors={COLORS}
           granularity={Granularity.HOUR}
           timeZone="UTC"
-          yTickFormatter={grouped}
+          valueFormat={VisualizationOptions_YAxisFormat.NUMBER}
         />
       </StaticChartPreviewProvider>
     )

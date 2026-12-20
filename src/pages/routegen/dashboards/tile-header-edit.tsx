@@ -1,5 +1,5 @@
 import { GripVertical } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { InlineEditableText } from './editor-shared'
 
@@ -17,37 +17,58 @@ export const TileHeaderEdit = ({
   onPatch: (patch: Partial<DashboardTile>) => void
   hideTitle?: boolean
   flag?: ReactNode
-}) => (
-  <div className="mb-2 flex items-start gap-2 pr-8">
-    <span
-      className="tile-drag-handle mt-0.5 shrink-0 cursor-grab text-faint active:cursor-grabbing"
-      aria-label="Drag to move tile"
-    >
-      <GripVertical className="size-4" />
-    </span>
-    {hideTitle ? (
-      <span className="mt-0.5 text-faint text-xs italic">Title hidden</span>
-    ) : (
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <InlineEditableText
-              value={tile.displayName}
-              onChange={next => onPatch({ displayName: next })}
-              placeholder="Untitled tile"
-              className="font-medium text-sm outline-hidden"
-            />
-          </div>
-          {flag}
-        </div>
-        <InlineEditableText
-          value={tile.description}
-          onChange={next => onPatch({ description: next })}
-          placeholder="Add a description"
-          className="text-muted-foreground text-xs outline-hidden"
-        />
+}) => {
+  const [focused, setFocused] = useState(false)
+  // A tile with nothing in its header draws none when viewed, so the grip keeps out of the body's way. Not while a
+  // field has focus: emptying the title would take the field away mid-edit.
+  if (!focused && !hideTitle && !tile.displayName.trim() && !tile.description.trim() && !tile.header?.icon) {
+    return (
+      <div className="absolute top-4 right-10 z-10 flex items-start gap-2">
+        {flag}
+        <span className="tile-drag-handle cursor-grab text-faint active:cursor-grabbing" aria-label="Drag to move tile">
+          <GripVertical className="size-4" />
+        </span>
       </div>
-    )}
-    {hideTitle ? flag : null}
-  </div>
-)
+    )
+  }
+  return (
+    <div
+      className="mb-2 flex items-start gap-2 pr-8"
+      onFocus={() => setFocused(true)}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
+      }}
+    >
+      <span
+        className="tile-drag-handle mt-0.5 shrink-0 cursor-grab text-faint active:cursor-grabbing"
+        aria-label="Drag to move tile"
+      >
+        <GripVertical className="size-4" />
+      </span>
+      {hideTitle ? (
+        <span className="mt-0.5 text-faint text-xs italic">Title hidden</span>
+      ) : (
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-2">
+            <div className="min-w-16 flex-1">
+              <InlineEditableText
+                value={tile.displayName}
+                onChange={next => onPatch({ displayName: next })}
+                placeholder="Untitled tile"
+                className="font-medium text-sm outline-hidden"
+              />
+            </div>
+            {flag}
+          </div>
+          <InlineEditableText
+            value={tile.description}
+            onChange={next => onPatch({ description: next })}
+            placeholder="Add a description"
+            className="text-muted-foreground text-xs outline-hidden"
+          />
+        </div>
+      )}
+      {hideTitle ? flag : null}
+    </div>
+  )
+}

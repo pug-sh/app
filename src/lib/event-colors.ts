@@ -69,12 +69,12 @@ export const getIndexedColor = (index: number) => indexedColorIn(palette, index)
 /** A palette group's own colour, for what isn't an event: the one a theme sets for the group, or Pug's. */
 export const getGroupColor = (group: GroupName) => palette.events[ANCHORS[group]].dot
 
-// The trends $others series folds every value past the breakdown limit, so it recedes in the muted ink
-// the top-K list gives its $others row instead of taking a palette slot.
+// The trends $others series folds every value past the breakdown limit, so it takes no palette slot and recedes in
+// the faint tier: the muted ink outweighs most breakdown colours, and would draw the remainder as the loudest band.
 export const OTHERS_SERIES_COLOR: SeriesColor = {
-  line: 'var(--muted-foreground)',
-  fill: 'color-mix(in srgb, var(--muted-foreground) 10%, transparent)',
-  dot: 'var(--muted-foreground)',
+  line: 'var(--faint)',
+  fill: 'color-mix(in srgb, var(--faint) 10%, transparent)',
+  dot: 'var(--faint)',
 }
 
 const HEX6 = /^#[0-9a-f]{6}$/i

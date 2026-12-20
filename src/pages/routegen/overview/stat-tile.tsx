@@ -72,8 +72,8 @@ export const StatTile = ({
   // Off still hands the hook a window, which it never sends.
   const priorRange = useMemo(() => {
     if (compareTo === 'off') return alignedRange
-    return comparisonRange({ queried: alignedRange, selected: range, timeZone }, compareTo)
-  }, [alignedRange, range, timeZone, compareTo])
+    return comparisonRange({ queried: alignedRange, selected: range, granularity, timeZone }, compareTo)
+  }, [alignedRange, range, granularity, timeZone, compareTo])
 
   const { result, fresh, error, retry } = useTrafficQuery(scalarQuery, range, granularity, queryKeyPrefix)
   const {

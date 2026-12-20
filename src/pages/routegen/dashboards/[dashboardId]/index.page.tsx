@@ -1,11 +1,14 @@
+import { create } from '@bufbuild/protobuf'
 import { atom, useAtomValue, useSetAtom } from 'jotai'
 import { LayoutGrid } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackEvent, trackFeature } from '@/analytics/pug'
 import { reportError } from '@/analytics/sentry'
-import type { Dashboard } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
+import { type Dashboard, DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { customerIdAtom } from '@/auth/jwt.atoms'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { filterViolation } from '@/components/event-filters/filter-validation'
@@ -25,7 +28,7 @@ import { useProjectNavigate } from '@/lib/project-path'
 import { useRouteParams } from '@/lib/route-params'
 import { toastRPCError } from '@/lib/rpc-error'
 import { NotesPrint } from '../../insights/charts/notes-print'
-import { UNTITLED_DASHBOARD_NAME } from '../constants'
+import { newDashboardDraftKey, UNTITLED_DASHBOARD_NAME } from '../constants'
 import { deleteDashboardAtom, fetchDashboardAtom, setDashboardVisibilityAtom } from '../dashboard.atoms'
 import { DashboardFilterBar } from '../dashboard-filter-bar'
 import { type DashboardDeleteTarget } from '../delete-confirmation'
@@ -43,9 +46,11 @@ const resolveDefaultGranularity = (dashboard: Dashboard, range: TimeRange) => {
   return clampGranularity(dashboard.defaultGranularity, range)
 }
 
-const DashboardDetail = () => {
-  const { dashboardId } = useRouteParams<{ dashboardId: string }>()
+export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
+  const params = useRouteParams<{ dashboardId: string }>()
   const project = useAtomValue(activeProjectAtom)
+  const customerId = useAtomValue(customerIdAtom)
+  const dashboardId = fresh ? (project ? newDashboardDraftKey(project.id, customerId) : undefined) : params.dashboardId
   const fetchDashboard = useSetAtom(fetchDashboardAtom)
   const deleteDashboard = useSetAtom(deleteDashboardAtom)
   const setVisibility = useSetAtom(setDashboardVisibilityAtom)
@@ -71,7 +76,18 @@ const DashboardDetail = () => {
   }, [globalGranularity, globalTimeRange, ownRange])
 
   // Dashboard data
-  const [dashboard, setDashboard] = useState<Dashboard | null>(null)
+  // The fields the change count compares, set as a fetched one has them: the editor spreads its draft, which drops a
+  // field left unset, and the count then reads it as edited.
+  const [dashboard, setDashboard] = useState<Dashboard | null>(() =>
+    fresh
+      ? create(DashboardSchema, {
+          displayName: UNTITLED_DASHBOARD_NAME,
+          description: '',
+          defaultTimeRange: TimeRangePreset.UNSPECIFIED,
+          defaultGranularity: Granularity.UNSPECIFIED,
+        })
+      : null,
+  )
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -99,7 +115,7 @@ const DashboardDetail = () => {
   )
 
   const loadDashboard = useCallback(async () => {
-    if (!dashboardId) return
+    if (!dashboardId || fresh) return
     setLoading(true)
     setError(null)
     try {
@@ -115,7 +131,7 @@ const DashboardDetail = () => {
     } finally {
       setLoading(false)
     }
-  }, [dashboardId, fetchDashboard, seedGlobalControls])
+  }, [dashboardId, fresh, fetchDashboard, seedGlobalControls])
 
   useEffect(() => {
     if (project) loadDashboard()
@@ -125,10 +141,10 @@ const DashboardDetail = () => {
   // rides as a property. The ref keeps a refetch or a save from sending it again.
   const trackedViewRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!dashboard || trackedViewRef.current === dashboard.id) return
+    if (fresh || !dashboard || trackedViewRef.current === dashboard.id) return
     trackedViewRef.current = dashboard.id
     trackEvent('dashboard_viewed', { dashboardId: dashboard.id })
-  }, [dashboard])
+  }, [fresh, dashboard])
 
   // Global filters, mirrored to the URL query string.
   const [restoredFilters] = useState(() => {
@@ -198,6 +214,7 @@ const DashboardDetail = () => {
       setAnswerTimes(times => withAnswerTime(times, tileId, computedAt)),
     [setAnswerTimes],
   )
+  const storedAnswers = useMemo(() => ({ refreshes, report: reportAnswer }), [refreshes, reportAnswer])
   const handleRefresh = () => {
     trackFeature({ featureId: 'dashboard.refresh', featureName: 'Refresh dashboard' })
     let range = refreshTimeRange(globalTimeRange)
@@ -213,7 +230,16 @@ const DashboardDetail = () => {
   const tileGranularityOverride = resolveTileGranularity(globalGranularity, globalTimeRange)
 
   // Edit/draft state machine (selection, tile mutations, save/discard/resume).
-  const editor = useDashboardEditor({ dashboardId, dashboard, setDashboard })
+  const editor = useDashboardEditor({
+    dashboardId,
+    dashboard,
+    setDashboard,
+    fresh,
+    onDiscardFresh: () => navigate('/dashboards', { replace: true }),
+  })
+  useEffect(() => {
+    if (fresh && dashboard?.id) navigate(`/dashboards/${dashboard.id}`, { replace: true })
+  }, [fresh, dashboard, navigate])
 
   // Sharing flow (view-mode only; operates on the saved dashboard, not the draft).
   const [sharing, setSharing] = useState(false)
@@ -285,6 +311,7 @@ const DashboardDetail = () => {
     )
   }
 
+  const tiles = editor.effectiveDashboard?.tiles ?? []
   const header = (
     <DashboardHeader
       dashboard={dashboard}
@@ -304,26 +331,27 @@ const DashboardDetail = () => {
       shareId={dashboard.shareId}
       sharing={sharing}
       onTogglePublic={handleTogglePublic}
+      filters={
+        tiles.some(tile => tile.content.case === 'insight') ? (
+          <DashboardFilterBar tiles={tiles} filters={globalFilters} onChange={handleGlobalFiltersChange} />
+        ) : null
+      }
     />
   )
 
-  const tiles = editor.effectiveDashboard?.tiles ?? []
   // Without a range each tile draws one of its own, and no one of those is the page's to change. While the dashboard is
   // edited, the header doesn't have the picker that leads back out.
   const zoomPage = globalTimeRange && editor.mode === 'view' ? handleGlobalTimeRangeChange : undefined
 
   return (
     <Page title={dashboard.displayName} description={dashboard.description} header={header}>
-      {tiles.some(tile => tile.content.case === 'insight') ? (
-        <DashboardFilterBar tiles={tiles} filters={globalFilters} onChange={handleGlobalFiltersChange} />
-      ) : null}
       <PageZoomContext value={zoomPage}>
         <DashboardCanvas
           editor={editor}
           globalTimeRange={globalTimeRange}
           tileGranularityOverride={tileGranularityOverride}
           globalFilters={globalFilters}
-          storedAnswers={{ refreshes, report: reportAnswer }}
+          storedAnswers={storedAnswers}
           deleteTarget={deleteTarget}
           deleting={deleting}
           onCancelDelete={() => setDeleteTarget(null)}

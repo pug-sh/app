@@ -77,7 +77,17 @@ const AXIS_LABEL_MIN_GAP_PX = 16
 
 // Inter's advances at 12px, the larger of hinted and unhinted; unlisted glyphs get the widest digit's. An upper
 // bound: the y label column is sized off it, and a label wider than its column is clipped. Re-measure on a face change.
-const Y_LABEL_GLYPH_PX: Record<string, number> = { '1': 5, '.': 3.5, ',': 3.5, '%': 12, K: 8.5, M: 11, m: 11 }
+const Y_LABEL_GLYPH_PX: Record<string, number> = {
+  ' ': 3.5,
+  '1': 5,
+  '.': 3.5,
+  ',': 3.5,
+  '%': 12,
+  G: 9,
+  K: 8.5,
+  M: 11,
+  m: 11,
+}
 export const yAxisLabelWidth = (label: string) =>
   [...label].reduce((width, glyph) => width + (Y_LABEL_GLYPH_PX[glyph] ?? 8), 0)
 
