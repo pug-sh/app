@@ -171,10 +171,10 @@ export const InsightTileView = ({
       return retentionCohorts.map((cohort, index) => cohort.cohort || `Cohort ${index + 1}`)
     }
 
-    const names = trendSeriesNames(trendSeries)
+    const names = trendSeriesNames(trendSeries, kindOrder)
     if (seriesLabel && names.length === 1) return [seriesLabel]
     return names
-  }, [result.case, retentionCohorts, trendSeries, seriesLabel])
+  }, [result.case, retentionCohorts, trendSeries, kindOrder, seriesLabel])
   const seriesColors = useMemo(() => {
     // A caller's seriesColor wins on a lone series; otherwise see trendSeriesColor.
     if (result.case === 'trends') {

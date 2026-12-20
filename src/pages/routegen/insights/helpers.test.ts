@@ -506,6 +506,10 @@ describe('trendSeriesNames', () => {
     expect(trendSeriesNames([eventSeries(0, 'click'), eventSeries(1, 'click')])).toEqual(['click', 'click (2)'])
   })
 
+  it('counts the second event of a kind by its place in the spec when the first sent no series', () => {
+    expect(trendSeriesNames([eventSeries(1, 'click')], ['click', 'click'])).toEqual(['click (2)'])
+  })
+
   it('prefixes each value with its event when two events of one kind share a breakdown', () => {
     expect(
       trendSeriesNames([

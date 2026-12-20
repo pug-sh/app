@@ -476,8 +476,8 @@ const Insights = () => {
       return retentionCohorts.map((c, i) => c.cohort || `Cohort ${i + 1}`)
     }
 
-    return trendSeriesNames(trendSeries)
-  }, [result.case, retentionCohorts, trendSeries])
+    return trendSeriesNames(trendSeries, resultKinds)
+  }, [result.case, retentionCohorts, trendSeries, resultKinds])
 
   const seriesColors = useMemo(() => {
     if (result.case === 'trends') {

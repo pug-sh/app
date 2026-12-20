@@ -223,13 +223,18 @@ export const breakdownLabel = (breakdown: Record<string, string>, fallback: stri
 // The "event · value" prefix only earns its place when the chart holds more than one event, or an
 // all-events row's several kinds. With a single event (every Overview tile, and most insights) the
 // chart already says which event it is, and the prefix only repeats it on every row: "click · Linux",
-// "click · macOS", "click · Android". A second event of one kind reads "click (2)".
-export const trendSeriesNames = (trendSeries: TrendSeries[]) => {
+// "click · macOS", "click · Android". A second event of one kind reads "click (2)", counted in `kinds`, the spec's
+// event kinds, so it keeps its number when the first sends no series.
+export const trendSeriesNames = (trendSeries: TrendSeries[], kinds: readonly string[] = []) => {
+  const kindNames = disambiguateLabels([...kinds])
   const eventKey = (series: TrendSeries) => `${series.eventIndex}:${series.eventKind}`
   const events = new Map<string, string>()
   trendSeries.forEach((series, index) => {
     const key = eventKey(series)
-    if (!events.has(key)) events.set(key, series.eventKind || `Series ${index + 1}`)
+    if (events.has(key)) return
+    const at = seriesEventIndex(series, kinds)
+    const named = series.eventKind !== '' && kinds[at] === series.eventKind
+    events.set(key, named ? kindNames[at] : series.eventKind || `Series ${index + 1}`)
   })
   const labels = disambiguateLabels([...events.values()])
   const eventLabel = new Map([...events.keys()].map((key, index) => [key, labels[index]]))
