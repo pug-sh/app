@@ -38,8 +38,7 @@ const formatDuration = (ms: number) => {
   return rest > 0 ? `${text} ${rest}${next[0]}` : text
 }
 
-export const formatValue = (value: number, format: VisualizationOptions_YAxisFormat | undefined, room: Room) => {
-  if (!Number.isFinite(value)) return '–'
+const print = (value: number, format: VisualizationOptions_YAxisFormat | undefined, room: Room) => {
   switch (format) {
     case VisualizationOptions_YAxisFormat.NUMBER:
       return number.format(value)
@@ -58,7 +57,14 @@ export const formatValue = (value: number, format: VisualizationOptions_YAxisFor
     case VisualizationOptions_YAxisFormat.DURATION_HOURS:
       return formatDuration(value * 3_600_000)
     default:
-      // compactNumber shortens only from 1,000 up, and prints anything below in the browser's locale.
-      return room === 'short' && value >= 1000 ? compactNumber(value) : plain.format(value)
+      // compactNumber prints anything nearer zero than 1,000 in the browser's locale, so it gets only what it shortens.
+      return room === 'short' && Math.abs(value) >= 1000 ? compactNumber(value) : plain.format(value)
   }
+}
+
+export const formatValue = (value: number, format: VisualizationOptions_YAxisFormat | undefined, room: Room) => {
+  if (!Number.isFinite(value)) return '–'
+  const text = print(value, format, room)
+  // A negative the format rounds to nothing would read -0.
+  return /^-[^1-9]*$/.test(text) ? text.slice(1) : text
 }

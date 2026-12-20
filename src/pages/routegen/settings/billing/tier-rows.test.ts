@@ -62,5 +62,7 @@ describe('tierRows', () => {
     expect(tierRows([tier(1_050_000n, 2_000_000n)])[0].range).toBe('1,050,000 – 2M')
     expect(tierRows([tier(1_250n, 2_000_000n)])[0].range).toBe('1,250 – 2M')
     expect(tierRows([tier(1n, 2_000_000n)])[0].range).toBe('1 – 2M')
+    expect(tierRows([tier(1_500_000_000n, 2_000_000_000n)])[0].range).toBe('1.5B – 2B')
+    expect(tierRows([tier(1_234_500_000n, 2_000_000_000n)])[0].range).toBe('1,234,500,000 – 2B')
   })
 })

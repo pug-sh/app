@@ -40,8 +40,28 @@ describe('formatValue', () => {
     vi.resetModules()
     const fresh = await import('./value-format')
     expect(fresh.formatValue(12.5, Format.UNSPECIFIED, 'short')).toBe('12.5')
-    expect(fresh.formatValue(-27_412, Format.UNSPECIFIED, 'short')).toBe('-27,412')
+    expect(fresh.formatValue(-27_412, Format.UNSPECIFIED, 'full')).toBe('-27,412')
     expect(fresh.formatValue(1234.5, Format.NUMBER, 'full')).toBe('1,234.5')
+  })
+
+  it('shortens a negative in Plain as it does a positive', () => {
+    expect(formatValue(-27_412, Format.UNSPECIFIED, 'short')).toBe('-27.4K')
+  })
+
+  it.each([
+    [Format.UNSPECIFIED, '0'],
+    [Format.NUMBER, '0'],
+    [Format.COMPACT, '0'],
+    [Format.PERCENT, '0.0%'],
+    [Format.PERCENT_OF_HUNDRED, '0.0%'],
+  ])('prints a negative too small for format %s as %s', (format, text) => {
+    expect(formatValue(-0.0001, format, 'full')).toBe(text)
+    expect(formatValue(-0, format, 'short')).toBe(text)
+  })
+
+  it('keeps the sign of a negative it can print', () => {
+    expect(formatValue(-0.004, Format.UNSPECIFIED, 'full')).toBe('-0.004')
+    expect(formatValue(-0.5, Format.PERCENT, 'full')).toBe('-50.0%')
   })
 
   it.each([NaN, Infinity])('prints %s as a dash', value => {
