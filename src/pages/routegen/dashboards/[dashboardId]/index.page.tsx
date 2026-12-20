@@ -339,7 +339,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       onGranularityChange={setGlobalGranularity}
       answerTimes={answerTimes}
       onRefresh={handleRefresh}
-      canEdit={editor.canEdit}
+      canEdit={editor.canEdit && editor.resumeBanner === 'none'}
       onEdit={() => editor.enterEditMode()}
       onRequestDelete={requestDeleteDashboard}
       deleting={deleting}

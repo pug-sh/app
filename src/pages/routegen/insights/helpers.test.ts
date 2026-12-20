@@ -24,8 +24,10 @@ import {
   canShareInsight,
   collapseValues,
   emptyReadsAsZero,
+  eventRowColors,
   resultFor,
   SERIES_COLLAPSE,
+  sortTrendSeries,
   specAggregationResolver,
   trendSeriesColor,
   trendSeriesNames,
@@ -33,6 +35,17 @@ import {
 
 const series = (eventKind: string, breakdown: Record<string, string> = {}) =>
   create(TrendSeriesSchema, { eventKind, breakdown })
+
+const eventSeries = (eventIndex: number, eventKind: string, breakdown: Record<string, string> = {}) =>
+  create(TrendSeriesSchema, { eventIndex, eventKind, breakdown })
+
+const eventsSpec = (...events: [string, AggregationType][]) =>
+  create(InsightQuerySpecSchema, {
+    insightType: InsightType.TRENDS,
+    events: events.map(([kind, aggregation]) =>
+      create(EventQuerySchema, { event: create(EventFilterSchema, { kind }), aggregation }),
+    ),
+  })
 
 const sessionSpec = (metric: SessionMetric) =>
   create(InsightQuerySpecSchema, {
@@ -101,6 +114,33 @@ describe('specAggregationResolver on event specs', () => {
 
   it('falls back to TOTAL for an undefined spec', () => {
     expect(specAggregationResolver(undefined)(series('page_view'))).toBe(AggregationType.TOTAL)
+  })
+
+  it('reads each of two events of one kind by its index', () => {
+    const resolver = specAggregationResolver(
+      eventsSpec(['click', AggregationType.UNIQUE_USERS], ['click', AggregationType.TOTAL]),
+    )
+    expect(resolver(eventSeries(0, 'click'))).toBe(AggregationType.UNIQUE_USERS)
+    expect(resolver(eventSeries(1, 'click'))).toBe(AggregationType.TOTAL)
+  })
+
+  it('reads a series without an index, from an older backend, by its kind', () => {
+    const resolver = specAggregationResolver(
+      eventsSpec(['click', AggregationType.TOTAL], ['signup', AggregationType.UNIQUE_USERS]),
+    )
+    expect(resolver(series('signup'))).toBe(AggregationType.UNIQUE_USERS)
+  })
+})
+
+describe('sortTrendSeries', () => {
+  it("puts each event's series in the spec's order", () => {
+    const sorted = sortTrendSeries([eventSeries(1, 'click'), eventSeries(0, 'click')], ['click', 'click'])
+    expect(sorted.map(entry => entry.eventIndex)).toEqual([0, 1])
+  })
+
+  it('orders series without an index by their kind', () => {
+    const sorted = sortTrendSeries([series('signup'), series('page_view')], ['page_view', 'signup'])
+    expect(sorted.map(entry => entry.eventKind)).toEqual(['page_view', 'signup'])
   })
 })
 
@@ -268,6 +308,33 @@ describe('trendSeriesColor', () => {
   it('keeps the event colour on an unsplit series', () => {
     expect(trendSeriesColor(series('purchase'), 0)).toEqual(getSeriesColor('purchase', 0))
   })
+
+  // The signup between them sent no series, so the second purchase is drawn second but is the spec's third event.
+  it('tells two events of one kind apart by their place in the spec', () => {
+    const kinds = ['purchase', 'signup', 'purchase']
+    expect(trendSeriesColor(eventSeries(0, 'purchase'), 0, kinds)).toEqual(getIndexedColor(0))
+    expect(trendSeriesColor(eventSeries(2, 'purchase'), 1, kinds)).toEqual(getIndexedColor(2))
+    expect(trendSeriesColor(eventSeries(1, 'signup'), 2, kinds)).toEqual(getSeriesColor('signup', 2))
+  })
+})
+
+describe('eventRowColors', () => {
+  const rows = [{ kind: 'click' }, { kind: '' }, { kind: 'signup' }, { kind: 'click' }]
+  const sent = rows.filter(row => row.kind)
+
+  it('marks two trends rows of one kind by their index among the rows sent', () => {
+    expect(eventRowColors(rows, sent, true)).toEqual([
+      getIndexedColor(0),
+      getSeriesColor('step 2', 1),
+      getSeriesColor('signup', 2),
+      getIndexedColor(2),
+    ])
+  })
+
+  // A funnel draws each step in its event's colour, however many share it.
+  it('marks every other chart by kind', () => {
+    expect(eventRowColors(rows, sent, false)[3]).toEqual(getSeriesColor('click', 3))
+  })
 })
 
 describe('resultFor', () => {
@@ -433,5 +500,28 @@ describe('trendSeriesNames', () => {
       'page_view · Linux',
       'signup · (others)',
     ])
+  })
+
+  it('counts the second of two events of one kind', () => {
+    expect(trendSeriesNames([eventSeries(0, 'click'), eventSeries(1, 'click')])).toEqual(['click', 'click (2)'])
+  })
+
+  it('counts the second event of a kind by its place in the spec when the first sent no series', () => {
+    expect(trendSeriesNames([eventSeries(1, 'click')], ['click', 'click'])).toEqual(['click (2)'])
+  })
+
+  it('prefixes each value with its event when two events of one kind share a breakdown', () => {
+    expect(
+      trendSeriesNames([
+        eventSeries(0, 'click', { $os: 'Linux' }),
+        eventSeries(0, 'click', { $os: '$others' }),
+        eventSeries(1, 'click', { $os: 'Linux' }),
+        eventSeries(1, 'click', { $os: '$others' }),
+      ]),
+    ).toEqual(['click · Linux', 'click · (others)', 'click (2) · Linux', 'click (2) · (others)'])
+  })
+
+  it("names an all-events row's series by their kinds", () => {
+    expect(trendSeriesNames([eventSeries(0, 'click'), eventSeries(0, 'signup')])).toEqual(['click', 'signup'])
   })
 })

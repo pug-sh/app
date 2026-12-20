@@ -1,3 +1,4 @@
+import { isFieldSet } from '@bufbuild/protobuf'
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import {
   AggregationType,
@@ -10,6 +11,7 @@ import {
   SessionMetric,
   TopKQuery_Dimension,
   type TrendSeries,
+  TrendSeriesSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { getIndexedColor, getSeriesColor, OTHERS_SERIES_COLOR, type SeriesColor } from '@/lib/event-colors'
@@ -72,9 +74,21 @@ export const collapseValues = (values: number[], collapse: SeriesCollapse) => {
   return total
 }
 
-// An event row as the resolver below needs it: the two pages model rows differently (proto
-// EventQuery vs the event-filter UI entries), and neither shape is worth teaching a helper about.
 type EventAggregation = { kind: string; aggregation?: AggregationType }
+
+// The index in spec.events of the event a series counts, or -1 for none. A backend older than event_index sends
+// none, and merges two events of one kind into one series, so its series go to the first event of their kind.
+export const seriesEventIndex = (series: TrendSeries, kinds: readonly string[]) =>
+  isFieldSet(series, TrendSeriesSchema.field.eventIndex) ? series.eventIndex : kinds.indexOf(series.eventKind)
+
+// In the spec's event order, so each event's series sit together and the second of one kind reads "click (2)".
+export const sortTrendSeries = (series: readonly TrendSeries[], kinds: readonly string[]) => {
+  const rank = (entry: TrendSeries) => {
+    const index = seriesEventIndex(entry, kinds)
+    return index === -1 ? kinds.length : index
+  }
+  return [...series].sort((a, b) => rank(a) - rank(b))
+}
 
 export type SeriesAggregationResolver = (series: TrendSeries) => AggregationType
 
@@ -84,7 +98,7 @@ export type SeriesAggregationResolver = (series: TrendSeries) => AggregationType
 // series list it was built from, and a KPI's comparison window is a separate query with its own
 // series, which may differ in count and order (a breakdown value present in one window and not the
 // other). Handing it the current window's indices is how a compare delta goes wrong.
-export const seriesAggregationResolver = (
+const seriesAggregationResolver = (
   events: readonly EventAggregation[],
   sessionMetric?: SessionMetric,
 ): SeriesAggregationResolver => {
@@ -104,34 +118,28 @@ export const seriesAggregationResolver = (
     return () => only
   }
 
-  // Several rows: kind is the only link back. The backend keys series by (event_kind, breakdown)
-  // and TrendSeries carries no event index, so two rows of the same kind are indistinguishable
-  // here; it merges them into one series before this ever runs.
-  const byKind = new Map(events.map(entry => [entry.kind, entry.aggregation ?? AggregationType.TOTAL]))
+  const kinds = events.map(entry => entry.kind)
   let warned = false
   return series => {
-    const aggregation = byKind.get(series.eventKind)
-    if (aggregation !== undefined) return aggregation
+    const event = events[seriesEventIndex(series, kinds)]
+    if (event) return event.aggregation ?? AggregationType.TOTAL
     // No row claims this series, so there is no honest answer to give. Summing is the only guess
     // available and it is the wrong one for every collapse above that isn't 'sum' (inflating by
     // roughly the bucket count), so don't let it pass unremarked.
     if (!warned) {
       warned = true
-      console.error('Insights: no event row matches series kind', {
+      console.error('Insights: no event row matches series', {
+        index: series.eventIndex,
         kind: series.eventKind,
-        rows: [...byKind.keys()],
+        rows: kinds,
       })
     }
     return AggregationType.TOTAL
   }
 }
 
-export const resolveSeriesAggregations = (events: readonly EventAggregation[], series: TrendSeries[]) =>
-  series.map(seriesAggregationResolver(events))
-
 // Resolver for a proto spec, which is event-shaped or session-shaped. One call so a renderer that
-// handles both can't read the events and quietly forget the session metric; the Insights page builds
-// its rows from the filter UI instead and stays on resolveSeriesAggregations.
+// handles both can't read the events and quietly forget the session metric.
 export const specAggregationResolver = (spec: InsightQuerySpec | undefined) =>
   seriesAggregationResolver(
     (spec?.events ?? []).map(entry => ({ kind: entry.event?.kind ?? '', aggregation: entry.aggregation })),
@@ -212,27 +220,61 @@ export const breakdownLabel = (breakdown: Record<string, string>, fallback: stri
 // Names for trends series, for everything that displays them alike: chart tooltip and legend, table
 // headers, the summary grid. One source, so they can't disagree about what a series is called.
 //
-// The "event · value" prefix only earns its place when there is more than one event kind on the
-// chart to tell apart. With a single event (every Overview tile, and most insights) the chart
-// already says which event it is, and the prefix only repeats it on every row: "click · Linux",
-// "click · macOS", "click · Android". Keyed on distinct kinds rather than the number of event rows
-// because that is what the prefix disambiguates; same-kind rows would read alike either way, and the
-// backend merges them into one series before this runs.
-export const trendSeriesNames = (trendSeries: TrendSeries[]) => {
-  const showEventKind = new Set(trendSeries.map(series => series.eventKind)).size > 1
-  return trendSeries.map((series, index) => {
-    if (!hasBreakdown(series.breakdown)) return series.eventKind || `Series ${index + 1}`
+// The "event · value" prefix only earns its place when the chart holds more than one event, or an
+// all-events row's several kinds. With a single event (every Overview tile, and most insights) the
+// chart already says which event it is, and the prefix only repeats it on every row: "click · Linux",
+// "click · macOS", "click · Android". A second event of one kind reads "click (2)", counted in `kinds`, the spec's
+// event kinds, so it keeps its number when the first sends no series.
+export const trendSeriesNames = (trendSeries: TrendSeries[], kinds: readonly string[] = []) => {
+  const kindNames = disambiguateLabels([...kinds])
+  const eventKey = (series: TrendSeries) => `${series.eventIndex}:${series.eventKind}`
+  const events = new Map<string, string>()
+  trendSeries.forEach((series, index) => {
+    const key = eventKey(series)
+    if (events.has(key)) return
+    const at = seriesEventIndex(series, kinds)
+    const named = series.eventKind !== '' && kinds[at] === series.eventKind
+    events.set(key, named ? kindNames[at] : series.eventKind || `Series ${index + 1}`)
+  })
+  const labels = disambiguateLabels([...events.values()])
+  const eventLabel = new Map([...events.keys()].map((key, index) => [key, labels[index]]))
+  const showEvent = events.size > 1
+  return trendSeries.map(series => {
+    const event = eventLabel.get(eventKey(series)) ?? ''
+    if (!hasBreakdown(series.breakdown)) return event
     const value = breakdownLabel(series.breakdown, '')
-    if (showEventKind && series.eventKind) return `${series.eventKind} · ${value}`
+    if (showEvent && series.eventKind) return `${event} · ${value}`
     return value
   })
 }
 
+// Events that share a kind can't be told apart by it, so like breakdown values they are coloured by position: their
+// index among the events sent.
+const sharesKind = (kinds: readonly string[], kind: string) =>
+  kind !== '' && kinds.filter(other => other === kind).length > 1
+
 // Splits are coloured by index (see getIndexedColor), except the $others overflow; an unsplit series
-// keeps its event's colour.
-export const trendSeriesColor = (series: TrendSeries, index: number): SeriesColor => {
-  if (!hasBreakdown(series.breakdown)) return getSeriesColor(series.eventKind || `Series ${index + 1}`, index)
-  return isOthersBreakdown(series.breakdown) ? OTHERS_SERIES_COLOR : getIndexedColor(index)
+// keeps its event's colour unless another event shares its kind. `kinds`: the spec's event kinds, in order.
+export const trendSeriesColor = (series: TrendSeries, index: number, kinds: readonly string[] = []): SeriesColor => {
+  if (isOthersBreakdown(series.breakdown)) return OTHERS_SERIES_COLOR
+  if (hasBreakdown(series.breakdown)) return getIndexedColor(index)
+  if (sharesKind(kinds, series.eventKind)) return getIndexedColor(seriesEventIndex(series, kinds))
+  return getSeriesColor(series.eventKind || `Series ${index + 1}`, index)
+}
+
+// Event row markers in their series' colours. `sent` are the rows the query sends; only a trends chart draws two
+// events of one kind apart.
+export const eventRowColors = (
+  entries: readonly { kind: string }[],
+  sent: readonly { kind: string }[],
+  trends: boolean,
+) => {
+  const kinds = sent.map(entry => entry.kind)
+  return entries.map((entry, index) => {
+    const at = sent.indexOf(entry)
+    if (trends && at !== -1 && sharesKind(kinds, entry.kind)) return getIndexedColor(at)
+    return getSeriesColor(entry.kind || `step ${index + 1}`, index)
+  })
 }
 
 // An insight has no user-given name the way a dashboard tile does, so name it by what it plots.

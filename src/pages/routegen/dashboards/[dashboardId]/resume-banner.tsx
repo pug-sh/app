@@ -35,6 +35,7 @@ export const ResumeBanner = ({
       <span className="font-medium">{kind === 'resume' ? 'Unsaved edits' : 'Dashboard changed since you started'}</span>
       <span className={kind === 'resume' ? 'ml-2 text-muted-foreground' : 'ml-2'}>
         started {formatRelative(startedAt)}
+        {kind === 'conflict' ? '. Saving your edits replaces that change.' : null}
       </span>
     </div>
     <div className="flex shrink-0 items-center gap-2">

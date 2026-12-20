@@ -46,9 +46,12 @@ export const tileMissingAggregationProperty = (draft: Dashboard) =>
       ),
   )
 
-export const buildUpsertRequest = (draft: Dashboard): DashboardsServiceUpsertRequest =>
+// `base` is the dashboard as the editor last read it: the server refuses the save if it has changed since. Without
+// one, the save goes over any change.
+export const buildUpsertRequest = (draft: Dashboard, base?: Dashboard): DashboardsServiceUpsertRequest =>
   create(DashboardsServiceUpsertRequestSchema, {
     id: draft.id,
+    expectedUpdateTime: base?.updateTime,
     displayName: draft.displayName,
     description: draft.description,
     defaultTimeRange: draft.defaultTimeRange,

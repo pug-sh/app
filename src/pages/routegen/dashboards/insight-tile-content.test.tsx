@@ -168,6 +168,43 @@ describe('a tile whose data lands in one hour', () => {
     expect(barWidths(container)).toEqual(average)
   })
 
+  // Two click rows draw apart in two colours. Read against the next query's one row, they would share one.
+  it('colours a result by the query it answers', async () => {
+    const clicks = (...aggregations: AggregationType[]) =>
+      create(QueryRequestSchema, {
+        spec: {
+          insightType: InsightType.TRENDS,
+          events: aggregations.map(aggregation => ({ event: { kind: 'click' }, aggregation })),
+        },
+      })
+    const time = timestampFromDate(new Date('2026-01-01T07:00:00Z'))
+    query.mockImplementation(async () =>
+      create(QueryResponseSchema, {
+        result: {
+          case: 'trends',
+          value: {
+            series: [
+              { eventIndex: 0, eventKind: 'click', points: [{ time, value: 7 }] },
+              { eventIndex: 1, eventKind: 'click', points: [{ time, value: 40 }] },
+            ],
+          },
+        },
+      }),
+    )
+    const fills = (container: HTMLElement) =>
+      new Set(Array.from(container.querySelectorAll('g.series-bar rect')).map(rect => rect.getAttribute('fill')))
+    const { container, rerender } = render(
+      tile(DAY, Granularity.HOUR, clicks(AggregationType.UNIQUE_USERS, AggregationType.TOTAL)),
+    )
+    await waitFor(() => expect(fills(container).size).toBe(2))
+    const drawn = fills(container)
+
+    query.mockImplementation(() => new Promise(() => {}))
+    rerender(tile(DAY, Granularity.HOUR, clicks(AggregationType.TOTAL)))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    expect(fills(container)).toEqual(drawn)
+  })
+
   // One from a chart of other events is fainter.
   it('keeps its notes to the query it answers', async () => {
     const launch = personNote('Launch', '2026-01-01T07:10:00Z', { chartQuery: trendsOf('signup') })

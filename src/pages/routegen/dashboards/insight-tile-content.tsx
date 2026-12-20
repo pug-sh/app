@@ -294,7 +294,7 @@ export const DashboardInsightContent = ({
       <InsightTileView
         tile={tile}
         viewMode={viewMode}
-        spec={effectiveQuery?.spec}
+        spec={data?.spec ?? effectiveQuery?.spec}
         result={data?.result ?? { case: undefined, value: undefined }}
         granularity={drawnGranularity}
         fillRange={data?.fillRange}

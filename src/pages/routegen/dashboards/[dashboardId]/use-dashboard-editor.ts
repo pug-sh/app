@@ -2,6 +2,7 @@ import { create, equals } from '@bufbuild/protobuf'
 import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { reportError } from '@/analytics/sentry'
 import {
   type Dashboard,
   DashboardSchema,
@@ -11,9 +12,14 @@ import {
 import { isDemoSessionAtom } from '@/auth/demo'
 import { canAtom } from '@/auth/permissions'
 import { activeProjectAtom } from '@/data/workspace.atoms'
-import { toastRPCError } from '@/lib/rpc-error'
+import { errorReason, toastRPCError } from '@/lib/rpc-error'
 import { fetchFilterSchemaAtom, filterSchemaAtom } from '../../events/filter-schema.atoms'
-import { createDashboardAtom, pendingEditDashboardIdAtom, upsertDashboardAtom } from '../dashboard.atoms'
+import {
+  createDashboardAtom,
+  fetchDashboardAtom,
+  pendingEditDashboardIdAtom,
+  upsertDashboardAtom,
+} from '../dashboard.atoms'
 import {
   appendDraftTile,
   cloneForDraft,
@@ -75,6 +81,7 @@ export const useDashboardEditor = ({
 }) => {
   const upsertDashboard = useSetAtom(upsertDashboardAtom)
   const createDashboard = useSetAtom(createDashboardAtom)
+  const fetchDashboard = useSetAtom(fetchDashboardAtom)
   // Editing needs dashboard:update, or the demo, whose viewer may edit to try it but never saves (UX-only; the server
   // re-checks). Every entry point checks it, auto-edit-on-open and resume-draft included.
   const canSave = useAtomValue(canAtom)('update', 'dashboard')
@@ -309,7 +316,7 @@ export const useDashboardEditor = ({
         // Its tiles go with it, to the project it was made in; that project's draft keeps the id for its next Save.
         if (store.get(activeProjectAtom)?.id !== projectId) return
       }
-      const response = await upsertDashboard(buildUpsertRequest(draft))
+      const response = await upsertDashboard(buildUpsertRequest(draft, storedDraft.viewSnapshot))
       setDashboard(response)
       if (!replaced()) {
         setStoredDraft(null)
@@ -320,12 +327,42 @@ export const useDashboardEditor = ({
       setInsert(null)
       setSavedAt(Date.now())
     } catch (err) {
-      toastRPCError(err, 'Failed to save dashboard')
+      if (errorReason(err) !== 'DASHBOARD_CHANGED') {
+        toastRPCError(err, 'Failed to save dashboard')
+        return
+      }
+      // The draft stays, and the newer dashboard shows under the conflict banner, whose Resume anyway lets the next
+      // Save go over it.
+      const changed = 'This dashboard changed since you started editing.'
+      try {
+        const latest = await fetchDashboard(dashboardId)
+        if (!latest) throw new Error('Get returned no dashboard')
+        setDashboard(latest)
+        setMode('view')
+        setSelectedTileId(null)
+        setInsert(null)
+        toast.error(`${changed} Your edits are kept.`)
+      } catch (fetchErr) {
+        console.error('Failed to read the changed dashboard:', fetchErr)
+        reportError(fetchErr)
+        toast.error(`${changed} Reload it to see the change.`)
+      }
     } finally {
       savingRef.current = false
       setSaving(false)
     }
-  }, [dashboardId, canSave, fresh, store, createDashboard, setDashboard, setStoredDraft, storedDraft, upsertDashboard])
+  }, [
+    dashboardId,
+    canSave,
+    fresh,
+    store,
+    createDashboard,
+    fetchDashboard,
+    setDashboard,
+    setStoredDraft,
+    storedDraft,
+    upsertDashboard,
+  ])
 
   const handleDiscard = useCallback(() => {
     exitEditMode()
@@ -341,10 +378,19 @@ export const useDashboardEditor = ({
 
   const resumeEditing = useCallback(() => {
     if (!storedDraft || !canEdit) return
+    // Resuming past a conflict overwrites it: the draft is counted, and saved, against the dashboard as it is now. A
+    // tile deleted since is added again, under a new id.
+    if (resumeBanner === 'conflict' && dashboard) {
+      const live = new Set(dashboard.tiles.map(tile => tile.id))
+      const tiles = storedDraft.draft.tiles.map(tile =>
+        tile.id.startsWith('draft-') || live.has(tile.id) ? tile : { ...tile, id: `draft-${tile.id}` },
+      )
+      setStoredDraft({ ...storedDraft, draft: { ...storedDraft.draft, tiles }, viewSnapshot: cloneForDraft(dashboard) })
+    }
     resetHistory()
     setMode('edit')
     setSelectedTileId(null)
-  }, [storedDraft, canEdit, resetHistory])
+  }, [storedDraft, canEdit, resumeBanner, dashboard, setStoredDraft, resetHistory])
 
   const handleLayoutsChange = useCallback(
     (layouts: DashboardLayouts, change?: LayoutChange) => {
