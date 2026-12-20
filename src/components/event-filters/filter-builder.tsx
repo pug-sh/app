@@ -50,6 +50,7 @@ export const FilterBuilder = ({
   schema,
   schemaError,
   onAdd,
+  onOpen,
   kindFilter,
   onUserIdSet,
   sort,
@@ -57,6 +58,7 @@ export const FilterBuilder = ({
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
   onAdd: (filter: ActiveFilter) => void
+  onOpen?: () => void
   kindFilter?: string
   onUserIdSet?: (id: string) => void
   // Opt-in: an Activity group after the properties, and sort options under a property's operators.
@@ -177,7 +179,8 @@ export const FilterBuilder = ({
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
-    if (!next) reset()
+    if (next) onOpen?.()
+    else reset()
   }
 
   // Only a page that lists activity sorts gets the group: a heading over nothing reads as a list that failed.

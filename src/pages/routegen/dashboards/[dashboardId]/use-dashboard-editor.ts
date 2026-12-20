@@ -1,5 +1,5 @@
 import { create, equals } from '@bufbuild/protobuf'
-import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
@@ -97,24 +97,27 @@ export const useDashboardEditor = ({
   // keystroke) into one step; structural actions (add/remove/duplicate/layout) pass
   // no key, so each is its own step. The snapshot push happens here in the event
   // handler, never inside the setStoredDraft updater, so StrictMode's
-  // double-invoked updaters can't double-record.
+  // double-invoked updaters can't double-record. The draft is read from the store, so this and the callbacks built
+  // on it keep their identity across edits, which lets the grid's memoized tiles skip a render.
+  const store = useStore()
   const commitDraft = useCallback(
     (updater: (draft: Dashboard) => Dashboard, coalesceKey?: string) => {
-      if (!storedDraft) return
+      const current = store.get(draftAtom)
+      if (!current) return
       const now = Date.now()
       const last = coalesceRef.current
       const coalesce =
         coalesceKey !== undefined && last !== null && last.key === coalesceKey && now - last.at < HISTORY_COALESCE_MS
       if (!coalesce) {
-        pastRef.current.push(cloneForDraft(storedDraft.draft))
+        pastRef.current.push(cloneForDraft(current.draft))
         if (pastRef.current.length > HISTORY_LIMIT) pastRef.current.shift()
         futureRef.current = []
       }
       coalesceRef.current = coalesceKey === undefined ? null : { key: coalesceKey, at: now }
-      setStoredDraft({ ...storedDraft, draft: updater(storedDraft.draft) })
+      setStoredDraft({ ...current, draft: updater(current.draft) })
       syncHistory()
     },
-    [storedDraft, setStoredDraft, syncHistory],
+    [store, draftAtom, setStoredDraft, syncHistory],
   )
 
   const undo = useCallback(() => {
@@ -141,14 +144,14 @@ export const useDashboardEditor = ({
   // project-specific events (and gate tiles like Revenue). activeProjectAtom
   // starts null and resolves asynchronously, so the fetch is keyed on it: a
   // one-shot mount guard would latch before the project arrived and never fetch,
-  // leaving every suggested template seeding an empty tile. Fetch only when the
-  // project is known and the schema isn't already loaded.
+  // leaving every suggested template seeding an empty tile. Read once per edit:
+  // only edit mode offers templates, and a tile's settings read the same schema.
   const activeProject = useAtomValue(activeProjectAtom)
   const fetchFilterSchema = useSetAtom(fetchFilterSchemaAtom)
   const filterSchema = useAtomValue(filterSchemaAtom)
   useEffect(() => {
-    if (activeProject && !filterSchema) fetchFilterSchema()
-  }, [activeProject, filterSchema, fetchFilterSchema])
+    if (mode === 'edit' && activeProject) fetchFilterSchema()
+  }, [mode, activeProject, fetchFilterSchema])
   const templateContext = useMemo(() => buildTemplateContext(filterSchema), [filterSchema])
 
   const patchDraftMeta = useCallback(
@@ -371,13 +374,14 @@ export const useDashboardEditor = ({
 
   const duplicateTile = useCallback(
     (tile: DashboardTile) => {
-      if (!storedDraft) return
-      const nextDraft = appendDraftTile(storedDraft.draft, buildDuplicateTileInput(tile))
+      const current = store.get(draftAtom)
+      if (!current) return
+      const nextDraft = appendDraftTile(current.draft, buildDuplicateTileInput(tile))
       const newId = nextDraft.tiles[nextDraft.tiles.length - 1]?.id
       commitDraft(() => nextDraft)
       if (newId) focusNewTile(newId)
     },
-    [commitDraft, focusNewTile, storedDraft],
+    [commitDraft, focusNewTile, store, draftAtom],
   )
 
   const duplicateSelectedTile = useCallback(() => {

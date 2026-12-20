@@ -91,9 +91,9 @@ export const TileShell = ({
 }
 
 export const DashboardMarkdownTile = ({ tile, editing, onPatch }: TileContentProps) => {
-  if (tile.content.case !== 'markdown') return null
-
-  const html = renderMarkdownHTML(tile.content.value.body)
+  const body = tile.content.case === 'markdown' ? tile.content.value.body : undefined
+  const html = useMemo(() => (body === undefined ? '' : renderMarkdownHTML(body)), [body])
+  if (body === undefined) return null
 
   return (
     <TileShell tile={tile} editing={editing} onPatch={onPatch}>

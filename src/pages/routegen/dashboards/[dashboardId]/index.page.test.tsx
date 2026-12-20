@@ -19,7 +19,13 @@ import { drawnNotesAtom } from '@/data/annotations.atoms'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 
-const { query, getDashboard, list } = vi.hoisted(() => ({ query: vi.fn(), getDashboard: vi.fn(), list: vi.fn() }))
+const { query, getDashboard, list, getFilterSchema, tileDraws } = vi.hoisted(() => ({
+  query: vi.fn(),
+  getDashboard: vi.fn(),
+  list: vi.fn(),
+  getFilterSchema: vi.fn(),
+  tileDraws: { count: 0 },
+}))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -30,7 +36,7 @@ vi.mock('@/api/rpc', async () => {
     annotationsRPCAtom: atom({ list }),
     insightsRPCAtom: atom({
       query,
-      getFilterSchema: async () => create(GetFilterSchemaResponseSchema),
+      getFilterSchema,
       getPropertyValues: async () => ({ values: [] }),
     }),
   }
@@ -55,6 +61,7 @@ vi.mock('../insight-tile-view', async () => {
   const { ChartAnnotationsContext } = await import('@/pages/routegen/insights/charts/annotations-context')
   return {
     InsightTileView: () => {
+      tileDraws.count++
       const { notes = [], zoom } = use(ChartAnnotationsContext) ?? {}
       return (
         <>
@@ -132,6 +139,7 @@ const open = (url: string, role = OrgRole.VIEWER) => {
 beforeEach(() => {
   clearSchemaCache()
   query.mockReset().mockResolvedValue(create(QueryResponseSchema))
+  getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema))
   list.mockReset().mockResolvedValue(create(ListResponseSchema))
   getDashboard.mockReset().mockImplementation(async ({ id }: { id: string }) => ({ dashboard: dashboards[id] }))
 })
@@ -366,5 +374,45 @@ describe('dashboard stored answers', () => {
     open('/dashboards/d3')
     await waitFor(() => expect(queriesFor('visit').length).toBeGreaterThan(0))
     expect(window.location.search).not.toContain('tf=')
+  })
+})
+
+describe('filter schemas', () => {
+  it('asks for none while the board is viewed', async () => {
+    open('/dashboards/d1')
+    await waitFor(() => expect(queriesFor('signup').length).toBeGreaterThan(0))
+    await act(async () => {})
+    expect(getFilterSchema).not.toHaveBeenCalled()
+  })
+
+  it("asks for each once however often a tile's settings open", async () => {
+    open('/dashboards/d1', OrgRole.MEMBER)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    for (let i = 0; i < 2; i++) {
+      fireEvent.mouseDown(document.querySelector('[data-tile-stack-item] > div') as HTMLElement)
+      await screen.findByLabelText('Tile settings')
+      await act(async () => {})
+      fireEvent.click(screen.getByLabelText('Close tile settings'))
+      await waitFor(() => expect(screen.queryByLabelText('Tile settings')).toBeNull())
+    }
+    expect(getFilterSchema.mock.calls.map(([request]) => request.eventKind).sort()).toEqual(['', 'signup'])
+  })
+})
+
+describe('an edit to the board', () => {
+  it('draws no tile again', async () => {
+    open('/dashboards/d4', OrgRole.MEMBER)
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    await waitFor(() => expect(getFilterSchema).toHaveBeenCalled())
+    await act(async () => {})
+    const name = document.querySelector('[contenteditable="true"]') as HTMLElement
+    expect(name.textContent).toBe('Four')
+    const drawn = tileDraws.count
+    act(() => {
+      name.textContent = 'Fourth'
+      fireEvent.input(name)
+    })
+    expect(localStorage.getItem('pug:dashboard-draft:d4')).toContain('Fourth')
+    expect(tileDraws.count).toBe(drawn)
   })
 })

@@ -10,6 +10,8 @@ const FAILURE_TTL = 30_000 // 30 seconds
 const schemaCache = new Map<string, { data: GetFilterSchemaResponse; ts: number }>()
 const failureCache = new Map<string, number>()
 const inFlight = new Map<string, Promise<GetFilterSchemaResponse>>()
+// The project the cache was last read for: a switch empties it, so the next project's schemas are fresh.
+let cachedProjectId: string | undefined
 
 export const clearSchemaCache = () => {
   schemaCache.clear()
@@ -114,7 +116,8 @@ export const useGlobalFilterSchema = ({
   const projectId = headers?.['x-project-id'] ?? ''
 
   useEffect(() => {
-    clearSchemaCache()
+    if (cachedProjectId !== undefined && cachedProjectId !== projectId) clearSchemaCache()
+    cachedProjectId = projectId
   }, [projectId])
 
   const [result, setResult] = useState<{

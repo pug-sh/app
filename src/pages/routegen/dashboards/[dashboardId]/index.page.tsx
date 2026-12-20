@@ -212,6 +212,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       setAnswerTimes(times => withAnswerTime(times, tileId, computedAt)),
     [setAnswerTimes],
   )
+  const storedAnswers = useMemo(() => ({ refreshes, report: reportAnswer }), [refreshes, reportAnswer])
   const handleRefresh = () => {
     trackFeature({ featureId: 'dashboard.refresh', featureName: 'Refresh dashboard' })
     let range = refreshTimeRange(globalTimeRange)
@@ -348,7 +349,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
           globalTimeRange={globalTimeRange}
           tileGranularityOverride={tileGranularityOverride}
           globalFilters={globalFilters}
-          storedAnswers={{ refreshes, report: reportAnswer }}
+          storedAnswers={storedAnswers}
           deleteTarget={deleteTarget}
           deleting={deleting}
           onCancelDelete={() => setDeleteTarget(null)}

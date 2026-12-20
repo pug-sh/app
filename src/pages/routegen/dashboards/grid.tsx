@@ -1,7 +1,9 @@
 import {
   type ComponentProps,
   Fragment,
+  memo,
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -123,6 +125,18 @@ export const withoutSettingsRow = (items: readonly LayoutItem[]) => {
   if (!row) return rest
   return rest.map(item => (item.y >= row.y + row.h ? { ...item, y: item.y - row.h } : item))
 }
+
+// An edit to the board or to another tile leaves this one's chart alone.
+const GridTileBody = memo(function GridTileBody({
+  tile,
+  onPatchTile,
+  ...props
+}: Omit<ComponentProps<typeof DashboardTileBody>, 'onPatch'> & {
+  onPatchTile?: (tileId: string, patch: Partial<DashboardTile>) => void
+}) {
+  const onPatch = useCallback((patch: Partial<DashboardTile>) => onPatchTile?.(tile.id, patch), [onPatchTile, tile.id])
+  return <DashboardTileBody tile={tile} onPatch={onPatchTile ? onPatch : undefined} {...props} />
+})
 
 // Shaded tracks make each transparent gutter visible instead of representing
 // the grid with twelve misleading start lines.
@@ -260,10 +274,10 @@ export const DashboardGrid = ({
       {renderTile ? (
         renderTile(tile)
       ) : (
-        <DashboardTileBody
+        <GridTileBody
           tile={tile}
           editing={editable}
-          onPatch={editable && onPatchTile ? patch => onPatchTile(tile.id, patch) : undefined}
+          onPatchTile={editable ? onPatchTile : undefined}
           globalTimeRange={globalTimeRange}
           globalGranularity={globalGranularity}
           globalFilters={globalFilters}

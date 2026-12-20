@@ -22,13 +22,15 @@ export const DashboardFilterBar = ({
   const rpc = useAtomValue(insightsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const [attempt, setAttempt] = useState(0)
+  // Schemas load when the picker first opens: one per event on the board, for a filter most views never add.
+  const [wanted, setWanted] = useState(false)
   const kindsKey = JSON.stringify(dashboardEventKinds(tiles))
   const projectId = headers?.['x-project-id'] ?? ''
   const key = JSON.stringify([projectId, kindsKey, attempt])
   const [result, setResult] = useState<{ key: string; schema: GetFilterSchemaResponse | null } | null>(null)
 
   useEffect(() => {
-    if (!headers) return
+    if (!headers || !wanted) return
     let cancelled = false
     const fetchKind = (kind: string) =>
       fetchSchemaForKind(kind, rpc, headers, { force: attempt > 0 }).catch(err => {
@@ -47,15 +49,18 @@ export const DashboardFilterBar = ({
     return () => {
       cancelled = true
     }
-  }, [rpc, headers, kindsKey, key, attempt])
+  }, [rpc, headers, kindsKey, key, attempt, wanted])
 
   const current = result?.key === key ? result : null
-  let picker = <span className="text-xs text-muted-foreground">Loading filters…</span>
-  if (current?.schema) {
-    picker = (
-      <FilterBuilder schema={current.schema} schemaError={null} onAdd={filter => onChange([...filters, filter])} />
-    )
-  } else if (current) {
+  let picker = (
+    <FilterBuilder
+      schema={current?.schema ?? null}
+      schemaError={null}
+      onOpen={() => setWanted(true)}
+      onAdd={filter => onChange([...filters, filter])}
+    />
+  )
+  if (current && !current.schema) {
     picker = (
       <button type="button" className="text-xs text-negative" onClick={() => setAttempt(value => value + 1)}>
         Could not load filters. Retry

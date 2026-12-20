@@ -20,7 +20,7 @@ import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { cn } from '@/lib/utils'
-import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
+import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
 import { eventEntryCap, INSIGHT_TYPES, isIncompleteNumericAggregation } from '../../insights/constants'
 import { InsightsRowAggregationControls } from '../../insights/controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
@@ -68,12 +68,12 @@ const DataTabInner = ({ tile, onPatch }: DataTabProps) => {
 }
 
 const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
-  const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
+  const ensureSchema = useSetAtom(ensureFilterSchemaAtom)
   const schema = useAtomValue(filterSchemaAtom)
   const schemaError = useAtomValue(filterSchemaErrorAtom)
   useEffect(() => {
-    fetchSchema()
-  }, [fetchSchema])
+    ensureSchema()
+  }, [ensureSchema])
 
   const defaults = useMemo(() => getInsightEditorDefaults(tile), [tile])
   const [insightType, setInsightType] = useState(defaults.insightType)
