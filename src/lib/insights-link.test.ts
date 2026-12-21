@@ -70,6 +70,8 @@ const RETURNING = spec({
 
 const steps = ['signup', 'purchase'].map(kind => ({ event: { kind }, aggregation: AggregationType.TOTAL }))
 const STEPS = spec({ insightType: FUNNEL, events: steps })
+const rowsOf = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({ event: { kind: `event_${i}` }, aggregation: AggregationType.TOTAL }))
 
 const TOP_PAGES = spec({
   insightType: TOP_K,
@@ -318,8 +320,19 @@ describe('noteChartHref', () => {
       "the server's own count of split values",
       { insightType: TRENDS, events: [{ event: { kind: 'signup' } }], breakdowns: [{ property: '$os' }] },
     ],
+    // It keeps the first ones and drops the rest.
+    ['more events than a chart takes', { insightType: TRENDS, events: rowsOf(51) }],
+    ['more steps than a funnel takes', { insightType: FUNNEL, events: rowsOf(21) }],
+    ['more events than a retention takes', { insightType: RETENTION, events: rowsOf(3) }],
   ])('is missing for a chart the insights page cannot draw: %s', (_name, of) => {
     expect(noteChartHref(noteOn(of, '2026-05-02T09:00:00Z'), 'UTC')).toBeUndefined()
+  })
+
+  it.each<[string, SpecInit]>([
+    ['as many events as a chart takes', { insightType: TRENDS, events: rowsOf(50) }],
+    ['as many steps as a funnel takes', { insightType: FUNNEL, events: rowsOf(20) }],
+  ])('takes a chart at its limit: %s', (_name, of) => {
+    expect(noteChartHref(noteOn(of, '2026-05-02T09:00:00Z'), 'UTC')).toBeTruthy()
   })
 
   it('takes splits that keep as many values as it does', () => {

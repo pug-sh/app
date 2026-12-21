@@ -8,6 +8,7 @@ import { autoGranularity, clampRange } from '@/lib/granularity'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import { parseSpec } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan } from '@/pages/routegen/insights/charts/note-ranges'
+import { eventEntryCap } from '@/pages/routegen/insights/constants'
 
 const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP } = InsightType
 
@@ -40,6 +41,9 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
   if (spec.session || spec.conversionWindow || anyOf || isEither(spec.filterGroupsOperator, groups)) return false
   // It keeps as many split values as it always does.
   if (spec.breakdowns.length > 0 && spec.breakdownLimit !== BREAKDOWN_RESPONSE_LIMIT) return false
+  // It keeps only the first events its kind of chart takes.
+  const cap = eventEntryCap(spec.insightType)
+  if (cap !== undefined && parseSpec(spec).eventEntries.length > cap) return false
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
   // These have a row for each event, and none for every event at once.
   return [TRENDS, FUNNEL, RETENTION].includes(spec.insightType) && eventKinds(spec).length > 0
