@@ -49,5 +49,6 @@ beforeEach(() => {
 it('stops adding filters at 50', async () => {
   window.history.replaceState(null, '', `/profiles?${param('pf', filters(50))}`)
   render(<Profiles />)
-  expect(await screen.findByTitle('Up to 50 filters')).toBeTruthy()
+  const button = await screen.findByRole('button', { name: 'Filter', description: 'Up to 50 filters' })
+  expect(button.getAttribute('aria-disabled')).toBe('true')
 })

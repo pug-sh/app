@@ -43,6 +43,11 @@ const param = (key: string, value: unknown) => `${key}=${encodeURIComponent(JSON
 const filters = (n: number) =>
   Array.from({ length: n }, (_, i) => createFilter(`p${i}`, PropertySource.CUSTOM, FilterOperator.EQUALS, 'v'))
 const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ kind: `event_${i}`, filters: [] }))
+// A full list's add button: disabled, with its limit as the description a screen reader reads out.
+const full = async (name: string, limit: string) => {
+  const button = await screen.findByRole('button', { name, description: limit })
+  return button.getAttribute('aria-disabled') === 'true'
+}
 
 beforeEach(() => {
   getActivityFeed.mockReset().mockResolvedValue(create(GetActivityFeedResponseSchema, {}))
@@ -52,11 +57,11 @@ beforeEach(() => {
 it('stops adding filters at 20', async () => {
   window.history.replaceState(null, '', `/profiles/user-1/events?${param('pf', filters(20))}`)
   render(<UserActivity />)
-  expect(await screen.findByTitle('Up to 20 filters')).toBeTruthy()
+  expect(await full('Filter', 'Up to 20 filters')).toBeTruthy()
 })
 
 it('stops adding events at 50', async () => {
   window.history.replaceState(null, '', `/profiles/user-1/events?${param('ef', rows(50))}`)
   render(<UserActivity />)
-  expect(await screen.findByTitle('Up to 50 events')).toBeTruthy()
+  expect(await full('Event', 'Up to 50 events')).toBeTruthy()
 })

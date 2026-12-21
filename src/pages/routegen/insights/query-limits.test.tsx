@@ -61,22 +61,28 @@ beforeEach(() => {
     .mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series: [] } } }))
 })
 
+// A full list's add button: disabled, with its limit as the description a screen reader reads out.
+const full = async (name: string, limit: string) => {
+  const button = await screen.findByRole('button', { name, description: limit })
+  return button.getAttribute('aria-disabled') === 'true'
+}
+
 describe('adding to a chart at its limits', () => {
   it('stops adding events at 50', async () => {
     open(param('ef', rows(50)))
-    expect(await screen.findByTitle('Up to 50 events')).toBeTruthy()
+    expect(await full('Event', 'Up to 50 events')).toBeTruthy()
   })
 
   it('lets a chart of 49 events take one more', async () => {
     open(param('ef', rows(49)))
     await waitFor(() => expect(query).toHaveBeenCalled())
-    expect(screen.queryByTitle('Up to 50 events')).toBeNull()
+    expect(screen.queryByRole('button', { description: /^Up to/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Event' })).toBeTruthy()
   })
 
   it('stops a funnel at 20 steps', async () => {
     open(param('ef', rows(20)), `it=${InsightType.FUNNEL}`)
-    expect(await screen.findByTitle('Up to 20 steps')).toBeTruthy()
+    expect(await full('Event', 'Up to 20 steps')).toBeTruthy()
   })
 
   it('keeps the first 20 steps of a funnel it opens on, and says so', async () => {
@@ -90,18 +96,18 @@ describe('adding to a chart at its limits', () => {
 
   it('stops adding filters at 50', async () => {
     open(param('ef', rows(1)), param('pf', filters(50)))
-    expect(await screen.findByTitle('Up to 50 filters')).toBeTruthy()
+    expect(await full('Filter', 'Up to 50 filters')).toBeTruthy()
   })
 
   it('lets a chart of 49 filters take one more', async () => {
     open(param('ef', rows(1)), param('pf', filters(49)))
     await waitFor(() => expect(query).toHaveBeenCalled())
-    expect(screen.queryByTitle('Up to 50 filters')).toBeNull()
+    expect(screen.queryByRole('button', { description: /^Up to/ })).toBeNull()
   })
 
   it('stops adding filters to an event at 50 of its own', async () => {
     open(param('ef', rows(1, filters(50))))
-    expect(await screen.findByTitle('Up to 50 filters')).toBeTruthy()
+    expect(await full('Filter', 'Up to 50 filters')).toBeTruthy()
   })
 })
 
@@ -111,13 +117,13 @@ describe('the charts with a fixed shape', () => {
     open(param('ef', rows(2)), `it=${InsightType.RETENTION}`)
     await waitFor(() => expect(query).toHaveBeenCalled())
     expect(screen.queryByRole('button', { name: 'Event' })).toBeNull()
-    expect(screen.queryByTitle(/^Up to/)).toBeNull()
+    expect(screen.queryByRole('button', { description: /^Up to/ })).toBeNull()
   })
 
   it("stops adding filters to a user flow's scope at 50", async () => {
     const flow = { ...DEFAULT_USER_FLOW_CONFIG, scope: { kind: 'signup', filters: filters(50) } }
     open(`it=${InsightType.USER_FLOW}`, param('uf', flow))
-    expect(await screen.findByTitle('Up to 50 filters')).toBeTruthy()
+    expect(await full('Filter', 'Up to 50 filters')).toBeTruthy()
   })
 })
 

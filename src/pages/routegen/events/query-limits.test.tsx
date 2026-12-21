@@ -51,11 +51,13 @@ beforeEach(() => {
 it('stops adding filters at 20', async () => {
   window.history.replaceState(null, '', `/events?${param('pf', filters(20))}`)
   render(<EventExplorer />)
-  expect(await screen.findByTitle('Up to 20 filters')).toBeTruthy()
+  const button = await screen.findByRole('button', { name: 'Filter', description: 'Up to 20 filters' })
+  expect(button.getAttribute('aria-disabled')).toBe('true')
 })
 
 it('stops adding events at 50', async () => {
   window.history.replaceState(null, '', `/events?${param('ef', rows(50))}`)
   render(<EventExplorer />)
-  expect(await screen.findByTitle('Up to 50 events')).toBeTruthy()
+  const button = await screen.findByRole('button', { name: 'Event', description: 'Up to 50 events' })
+  expect(button.getAttribute('aria-disabled')).toBe('true')
 })

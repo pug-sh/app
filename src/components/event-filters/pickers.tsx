@@ -1,9 +1,10 @@
 import { Check, Plus, X } from 'lucide-react'
-import { startTransition, useMemo, useState } from 'react'
+import { startTransition, useId, useMemo, useState } from 'react'
 import type { EventNameMeta, GetFilterSchemaResponse, PropertyKeyMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { getSeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { QUERY_LIMITS } from '@/lib/query-limits'
@@ -291,19 +292,37 @@ export const BreakdownChip = ({ property, onRemove }: { property: string; onRemo
   </span>
 )
 
-// An add control that can take nothing more, in its place and faint, with the reason on hover.
-export const DisabledAddChip = ({ label, reason }: { label: string; reason: string }) => (
-  <span
-    className={cn(
-      'inline-flex items-center gap-1 border border-dashed border-border rounded-md px-2 h-7 text-xs',
-      'text-faint cursor-not-allowed',
-    )}
-    title={reason}
-  >
-    <Plus className="w-3 h-3" />
-    {label}
-  </span>
-)
+// An add control that can take nothing more, in its place and faint. It stays a focusable button, as OptionChip's
+// disabled options do, so the reason shows on focus as well as hover, and a screen reader reads it as the description.
+export const DisabledAddChip = ({ label, reason }: { label: string; reason: string }) => {
+  const reasonId = useId()
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby={reasonId}
+              className={cn(
+                'inline-flex items-center gap-1 border border-dashed border-border rounded-md px-2 h-7 text-xs',
+                'text-faint cursor-not-allowed',
+              )}
+            >
+              <Plus className="w-3 h-3" />
+              {label}
+            </button>
+          }
+        />
+        <TooltipContent>{reason}</TooltipContent>
+      </Tooltip>
+      <span id={reasonId} hidden>
+        {reason}
+      </span>
+    </>
+  )
+}
 
 export const BreakdownBuilder = ({
   schema,
