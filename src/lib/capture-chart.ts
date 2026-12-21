@@ -9,6 +9,7 @@
 // loadFontFaceCss); without it the chart text falls back to the system stack.
 
 import interWoff2 from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url'
+import { snapshotCanvas } from '@/lib/canvas-snapshot'
 
 // Force both overflow axes open with !important (overriding the stylesheet's overflow
 // class). On live elements, measureFullSize saves and restores these exact properties.
@@ -283,20 +284,23 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
   inlineComputedStyles(node, clone, unclip)
   // A cloned canvas keeps its element but not its pixels.
   const canvases = node.querySelectorAll('canvas')
-  clone.querySelectorAll('canvas').forEach((copy, i) => {
-    const source = canvases[i]
-    if (!source) return
-    const img = document.createElement('img')
-    try {
-      img.src = source.toDataURL()
-    } catch (error) {
-      console.error('Failed to read a canvas for share card', error)
-      return
-    }
-    img.style.cssText = copy.style.cssText
-    img.className = copy.className
-    copy.replaceWith(img)
-  })
+  const copies = clone.querySelectorAll('canvas')
+  await Promise.all(
+    [...copies].map(async (copy, i) => {
+      const source = canvases[i]
+      if (!source) return
+      const img = document.createElement('img')
+      try {
+        img.src = await snapshotCanvas(source, EXPORT_SCALE)
+      } catch (error) {
+        console.error('Failed to read a canvas for share card', error)
+        return
+      }
+      img.style.cssText = copy.style.cssText
+      img.className = copy.className
+      copy.replaceWith(img)
+    }),
+  )
   // A control, which print leaves out too.
   for (const control of clone.querySelectorAll('.print\\:hidden')) control.remove()
   await embedImages(clone)

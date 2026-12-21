@@ -3,6 +3,7 @@ import type { ExpressionSpecification, MapLayerMouseEvent, StyleSpecification } 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MapUnavailable } from '@/components/map-unavailable'
 import { useMaplibreMap, useMapTheme } from '@/hooks/use-maplibre-map'
+import { registerCanvasSnapshot } from '@/lib/canvas-snapshot'
 import { COUNTRIES_VIEW_ASPECT, COUNTRIES_VIEW_BOUNDS, resolveThemeColors } from '@/lib/maplibre'
 import { ALPHA2_TO_M49, loadWorldCountries } from '@/lib/world-countries'
 import type { CountryActivity } from './activity-map-view'
@@ -194,6 +195,21 @@ const ActivityHeatmapMap = ({ countries, onCountrySelect, selected, formatCount 
     map.setPaintProperty(FILL_LAYER, 'fill-color', fillColorExpr(dataHue, mutedForeground))
     map.setPaintProperty(LINE_LAYER, 'line-color', lineColorExpr(dataHue, border))
   }, [mapTheme, ready, mapRef, worldCountries])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    return registerCanvasSnapshot(map.getCanvas(), async scale => {
+      const ratio = map.getPixelRatio()
+      map.setPixelRatio(Math.max(ratio, scale))
+      await new Promise(resolve => map.once('idle', resolve))
+      try {
+        return map.getCanvas().toDataURL()
+      } finally {
+        map.setPixelRatio(ratio)
+      }
+    })
+  }, [mapRef, ready])
 
   // Keep the canvas sized to the container.
   useEffect(() => {
