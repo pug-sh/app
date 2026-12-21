@@ -535,16 +535,18 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
+  // A tile says it in text alone, as it does when nothing was recorded: an icon there pushes a long reason out of a
+  // narrow tile.
   if (limitReason) {
     return (
       <div
         className={
           compact
-            ? 'flex h-full min-h-32 flex-col items-center justify-center px-4 text-muted-foreground'
+            ? 'flex h-full min-h-32 flex-col items-center justify-center text-muted-foreground'
             : 'flex flex-col items-center justify-center py-16 text-muted-foreground'
         }
       >
-        <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
+        {compact ? null : <TrendingUp className="w-10 h-10 mb-4 opacity-15" />}
         <p className="max-w-sm text-center text-sm">{limitReason}</p>
       </div>
     )

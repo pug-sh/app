@@ -238,7 +238,7 @@ export const InsightTileView = ({
       <div className="h-full min-h-0 overflow-hidden">
         {limitReason ? (
           <div className="flex h-full flex-col items-start justify-center">
-            <p className="line-clamp-3 text-sm text-muted-foreground" title={limitReason}>
+            <p className="line-clamp-4 text-sm text-muted-foreground" title={limitReason}>
               {limitReason}
             </p>
           </div>
