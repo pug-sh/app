@@ -44,6 +44,15 @@ it("shows a refused query in the server's own words, without its code", async ()
   await waitFor(() => expect(result.current.error).toBe(TOO_LARGE))
 })
 
+// Every consumer reads an empty error as none, and would draw an empty chart or a link no longer shared.
+it('keeps the code on a refusal that says nothing', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const refusal = new ConnectError('', Code.InvalidArgument)
+  const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(refusal), { debounceMs: 0 }))
+
+  await waitFor(() => expect(result.current.error).toBe('[invalid_argument]'))
+})
+
 it('keeps the code on any other failure', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const outage = new ConnectError('upstream connect error', Code.Unavailable)

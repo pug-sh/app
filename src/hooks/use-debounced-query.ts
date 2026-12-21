@@ -7,9 +7,13 @@ export const stringifyQueryKey = (value: unknown) =>
   JSON.stringify(value, (_key, nextValue) => (typeof nextValue === 'bigint' ? nextValue.toString() : nextValue))
 
 // A refusal is the server's answer to this query and says what to change, so it shows as the server wrote it. Any
-// other failure keeps its code, which tells an outage from a bug.
+// other failure keeps its code, which tells an outage from a bug, and so does a refusal that says nothing: every
+// consumer reads an empty error as none.
 const failureMessage = (err: unknown) => {
-  if (err instanceof ConnectError) return err.code === Code.InvalidArgument ? err.rawMessage : err.message
+  if (err instanceof ConnectError) {
+    if (err.code === Code.InvalidArgument && err.rawMessage) return err.rawMessage
+    return err.message
+  }
   if (err instanceof Error) return `Unexpected error: ${err.message}`
   return 'Query failed'
 }
