@@ -24,7 +24,7 @@ const mount = () => {
         anchor={50}
         onClose={onClose}
         onPatch={() => {}}
-        onPatchSpec={() => {}}
+        onWidth={() => {}}
         onDelete={() => {}}
         onDuplicate={() => {}}
       />

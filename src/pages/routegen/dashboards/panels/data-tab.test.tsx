@@ -106,6 +106,24 @@ describe('dashboard tile editor on open', () => {
     expect(spec()?.conversionWindow?.seconds).toBe(3600n)
   })
 
+  it('writes nothing when a tile holding more rows than its type takes is only opened', () => {
+    const spec = renderTile(
+      create(DashboardTileSchema, {
+        id: 'tile-1',
+        content: {
+          case: 'insight',
+          value: create(InsightTileContentSchema, {
+            spec: create(InsightQuerySpecSchema, {
+              insightType: InsightType.RETENTION,
+              events: [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }, { event: { kind: 'refund' } }],
+            }),
+          }),
+        },
+      }),
+    )
+    expect(spec.patches).toEqual([])
+  })
+
   // Saved over MCP without bots, a crawler tile reads nothing, so opening it is enough to write them in.
   it('writes bots into a crawler tile saved without them', () => {
     const spec = renderTile(tileOn('crawler_request', false, AggregationType.UNIQUE_USERS))

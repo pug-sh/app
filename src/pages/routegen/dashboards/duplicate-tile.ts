@@ -13,8 +13,7 @@ import {
 import { tilePosition } from './draft-state'
 
 // Build an input for a duplicate of `source`. The position carries the source's
-// size; appendDraftTile drops it below the bottommost tile, so the y here is just
-// a sensible starting point.
+// size and column; addPlacedTile picks where it goes.
 export const buildDuplicateTileInput = (source: DashboardTile): DashboardTileInput => {
   const pos = tilePosition(source)
   return create(DashboardTileInputSchema, {

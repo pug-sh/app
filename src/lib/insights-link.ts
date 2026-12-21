@@ -2,7 +2,7 @@ import { useLocationProperty } from 'wouter/use-browser-location'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { Granularity, type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
+import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
 import { eventKinds } from '@/lib/chart-query-label'
 import { autoGranularity, clampRange } from '@/lib/granularity'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
@@ -38,6 +38,8 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
   const groups = spec.filterGroups.filter(({ filters }) => filters.length > 0)
   const anyOf = groups.some(({ operator, filters }) => isEither(operator, filters))
   if (spec.session || spec.conversionWindow || anyOf || isEither(spec.filterGroupsOperator, groups)) return false
+  // It keeps as many split values as it always does.
+  if (spec.breakdowns.length > 0 && spec.breakdownLimit !== BREAKDOWN_RESPONSE_LIMIT) return false
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
   // These have a row for each event, and none for every event at once.
   return [TRENDS, FUNNEL, RETENTION].includes(spec.insightType) && eventKinds(spec).length > 0
@@ -77,10 +79,14 @@ const windowAround = (note: Annotation, timeZone: string) => {
 // with one which that page can't draw.
 export const noteChartHref = (note: Annotation, timeZone: string) => {
   const { chartQuery } = note
-  if (!chartQuery || !drawnByInsights(chartQuery)) return undefined
+  if (!chartQuery) return undefined
   const { range, granularity } = windowAround(note, timeZone)
-  return `/insights?${insightsSearchFromSpec(chartQuery, range, granularity)}`
+  return chartHref(chartQuery, range, granularity)
 }
+
+// The insights page drawing a chart's query, or none where that page would draw other numbers.
+export const chartHref = (spec: InsightQuerySpec, range: { from: Date; to: Date }, granularity: Granularity) =>
+  drawnByInsights(spec) ? `/insights?${insightsSearchFromSpec(spec, range, granularity)}` : undefined
 
 // The insights page reads its URL only as it mounts. So a link to a chart gives its entry in the history a key, and the
 // page mounts anew when that changes: for a chart opened from the page itself, and for the way back.

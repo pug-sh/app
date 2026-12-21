@@ -21,7 +21,6 @@ import {
   upsertDashboardAtom,
 } from '../dashboard.atoms'
 import {
-  appendDraftTile,
   cloneForDraft,
   countDashboardChanges,
   type DashboardMetaPatch,
@@ -34,6 +33,7 @@ import { clearDraftKey, draftAtomFamily, readStoredDraft } from '../draft-storag
 import { buildDuplicateTileInput } from '../duplicate-tile'
 import type { LastChange } from '../edit-bar'
 import type { DashboardLayouts, LayoutChange } from '../grid'
+import { addPlacedTile, displayPositionToStored, drawnLayout, type Nudge, nudgeTile, resizeTile } from '../grid-layout'
 import { buildTemplateContext, type TileTemplate } from '../templates'
 import { buildUpsertRequest, tileMissingAggregationProperty, tileWithInvalidFormula } from '../upsert-dashboard'
 import { useEditorShortcuts } from '../use-editor-shortcuts'
@@ -43,6 +43,7 @@ import { useEditorShortcuts } from '../use-editor-shortcuts'
 // name, which fires per keystroke) within this window into a single undo step.
 const HISTORY_LIMIT = 50
 const HISTORY_COALESCE_MS = 500
+const DELETED_TOAST = 'dashboard-tile-deleted'
 
 type Step = { draft: Dashboard; label: string }
 
@@ -115,6 +116,8 @@ export const useDashboardEditor = ({
   const [canUndo, setCanUndo] = useState(false)
   const [canRedo, setCanRedo] = useState(false)
   const [lastChange, setLastChange] = useState<LastChange | null>(null)
+  const [rewinds, setRewinds] = useState(0)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   // A save sends a snapshot and ends the session, so the draft takes no edit it would drop.
   const savingRef = useRef(false)
 
@@ -134,7 +137,7 @@ export const useDashboardEditor = ({
 
   // Apply a mutation to the working draft and record it for undo. A coalesceKey
   // collapses a rapid burst of edits to the same target (typing a title fires per
-  // keystroke) into one step; structural actions (add/remove/duplicate/layout) pass
+  // keystroke) into one step; an add, a delete, a duplicate and a drag pass
   // no key, so each is its own step. The snapshot push happens here in the event
   // handler, never inside the setStoredDraft updater, so StrictMode's
   // double-invoked updaters can't double-record. The draft is read from the store, so this and the callbacks built
@@ -177,6 +180,7 @@ export const useDashboardEditor = ({
     setStoredDraft({ ...storedDraft, draft: { ...step.draft, id: storedDraft.draft.id } })
     setInsert(null)
     setLastChange(prev => ({ label: step.label, undone: true, seq: (prev?.seq ?? 0) + 1 }))
+    setRewinds(count => count + 1)
     syncHistory()
   }, [mode, storedDraft, setStoredDraft, syncHistory])
 
@@ -189,6 +193,7 @@ export const useDashboardEditor = ({
     setStoredDraft({ ...storedDraft, draft: { ...step.draft, id: storedDraft.draft.id } })
     setInsert(null)
     setLastChange(prev => ({ label: step.label, undone: false, seq: (prev?.seq ?? 0) + 1 }))
+    setRewinds(count => count + 1)
     syncHistory()
   }, [mode, storedDraft, setStoredDraft, syncHistory])
 
@@ -216,7 +221,7 @@ export const useDashboardEditor = ({
   )
 
   const enterEditMode = useCallback(
-    (opts?: { focusName?: boolean }) => {
+    (opts?: { focusName?: boolean; tileId?: string }) => {
       if (!dashboard || !canEdit) return
       setStoredDraft({
         draft: cloneForDraft(dashboard),
@@ -225,7 +230,7 @@ export const useDashboardEditor = ({
       })
       resetHistory()
       setMode('edit')
-      setSelectedTileId(null)
+      setSelectedTileId(opts?.tileId ?? null)
       setAutoFocusName(opts?.focusName ?? false)
     },
     [dashboard, canEdit, setStoredDraft, resetHistory],
@@ -399,7 +404,7 @@ export const useDashboardEditor = ({
   }, [storedDraft, canEdit, resumeBanner, dashboard, setStoredDraft, resetHistory])
 
   const handleLayoutsChange = useCallback(
-    (layouts: DashboardLayouts, change?: LayoutChange) => {
+    (layouts: DashboardLayouts, change?: LayoutChange, coalesceKey?: string) => {
       if (mode !== 'edit') return
       const items = layouts.lg
       if (!items) return
@@ -407,20 +412,44 @@ export const useDashboardEditor = ({
       let label = 'Arranged tiles'
       if (change) label = `${change.kind === 'move' ? 'Moved' : 'Resized'} ${tileName(tile)}`
       // Single uniform layout: write each item's geometry back as the tile's
-      // canonical grid position. One drag/resize stop = one undo step (no key).
-      commitDraft(draft => {
-        let next = draft
-        for (const item of items) {
-          const id = item.i as string
-          if (!next.tiles.some(tile => tile.id === id)) continue
-          next = patchTile(next, id, {
-            position: create(GridPositionSchema, { x: item.x, y: item.y, w: item.w, h: item.h }),
-          })
-        }
-        return next
-      }, label)
+      // canonical grid position. A drag's stop is one step; the arrows pass a key, so a burst of presses is one too.
+      commitDraft(
+        draft => {
+          let next = draft
+          for (const item of items) {
+            const id = item.i as string
+            if (!next.tiles.some(tile => tile.id === id)) continue
+            next = patchTile(next, id, {
+              position: create(GridPositionSchema, { x: item.x, y: item.y, w: item.w, h: item.h }),
+            })
+          }
+          return next
+        },
+        label,
+        coalesceKey,
+      )
     },
     [mode, commitDraft, store, draftAtom],
+  )
+
+  // The arrow keys and the width presets, as a drag would leave the board.
+  const arrangeTile = useCallback(
+    (
+      tileId: string,
+      kind: LayoutChange['kind'],
+      arrange: (drawn: ReturnType<typeof drawnLayout>) => typeof drawn | null,
+    ) => {
+      const draft = store.get(draftAtom)?.draft
+      if (!draft) return
+      const arranged = arrange(drawnLayout(draft.tiles))
+      if (!arranged) return
+      handleLayoutsChange(
+        { lg: arranged.map(item => ({ ...item, ...displayPositionToStored(item) })) },
+        { kind, tileId },
+        `layout:${kind}:${tileId}`,
+      )
+    },
+    [store, draftAtom, handleLayoutsChange],
   )
 
   const selectedTile = useMemo(() => {
@@ -428,41 +457,66 @@ export const useDashboardEditor = ({
     return storedDraft.draft.tiles.find(tile => tile.id === selectedTileId) ?? null
   }, [mode, selectedTileId, storedDraft])
 
+  // What a tile writes as it opens takes no step: Undo would take it back, and the panel, opened again, write it again.
+  // It reaches every step too, or one restored after the panel has closed would bring the old tile back.
   const patchSelectedTile = useCallback(
-    (patch: Partial<DashboardTile>) => {
+    (patch: Partial<DashboardTile>, opening = false) => {
       if (!selectedTileId) return
+      if (opening) {
+        const current = store.get(draftAtom)
+        if (!current || savingRef.current) return
+        for (const step of [...pastRef.current, ...futureRef.current]) {
+          step.draft = patchTile(step.draft, selectedTileId, patch)
+        }
+        setStoredDraft({ ...current, draft: patchTile(current.draft, selectedTileId, patch) })
+        return
+      }
       const key = `tile:${selectedTileId}:${Object.keys(patch).join(',')}`
       const tile = store.get(draftAtom)?.draft.tiles.find(t => t.id === selectedTileId)
       commitDraft(draft => patchTile(draft, selectedTileId, patch), describeTilePatch(tile, patch), key)
     },
-    [selectedTileId, commitDraft, store, draftAtom],
+    [selectedTileId, commitDraft, store, draftAtom, setStoredDraft],
   )
 
-  // The Data column keeps its own local editor state that only re-seeds on a tile switch
-  // (see data-tab.tsx), so an undo that reverted the insight spec would leave the open
-  // panel out of sync, and its next edit would clobber the undo. Data column edits therefore
-  // apply silently: they invalidate redo and record no step, and reach every undo step too, so undo steps over them.
-  const patchSelectedTileSilent = useCallback(
-    (patch: Partial<DashboardTile>) => {
-      if (!storedDraft || !selectedTileId || savingRef.current) return
-      const nextDraft = patchTile(storedDraft.draft, selectedTileId, patch)
-      if (equals(DashboardSchema, storedDraft.draft, nextDraft)) return
-      coalesceRef.current = null
-      futureRef.current = []
-      for (const step of pastRef.current) step.draft = patchTile(step.draft, selectedTileId, patch)
-      setStoredDraft({ ...storedDraft, draft: nextDraft })
-      setLastChange(prev => (prev?.undone ? null : prev))
-      syncHistory()
+  // A toast's Undo outlives the render it was made in.
+  const undoRef = useRef(undo)
+  useEffect(() => {
+    undoRef.current = undo
+  }, [undo])
+  useEffect(() => {
+    if (mode === 'edit') return
+    toast.dismiss(DELETED_TOAST)
+    setShortcutsOpen(false)
+  }, [mode])
+
+  // Nothing is gone until Save, so a delete asks nothing and offers its undo instead.
+  const removeTile = useCallback(
+    (tileId: string) => {
+      const tile = store.get(draftAtom)?.draft.tiles.find(t => t.id === tileId)
+      if (!tile) return
+      const label = `Deleted ${tileName(tile)}`
+      commitDraft(draft => removeDraftTile(draft, tileId), label)
+      const deleted = store.get(draftAtom)?.draft
+      if (!deleted || deleted.tiles.some(t => t.id === tileId)) return
+      setSelectedTileId(current => (current === tileId ? null : current))
+      toast.message(label, {
+        id: DELETED_TOAST,
+        action: {
+          label: 'Undo',
+          // Only while the draft is still the one the delete left: Undo restores the whole draft, so it would also take
+          // back a later edit, this tab's or another's.
+          onClick: () => {
+            if (store.get(draftAtom)?.draft === deleted) undoRef.current()
+          },
+        },
+      })
     },
-    [selectedTileId, storedDraft, setStoredDraft, syncHistory],
+    [commitDraft, store, draftAtom],
   )
 
   const removeSelectedTile = useCallback(() => {
-    if (!selectedTileId) return
-    const tile = store.get(draftAtom)?.draft.tiles.find(t => t.id === selectedTileId)
-    commitDraft(draft => removeDraftTile(draft, selectedTileId), `Deleted ${tileName(tile)}`)
-    setSelectedTileId(null)
-  }, [selectedTileId, commitDraft, store, draftAtom])
+    if (selectedTileId) removeTile(selectedTileId)
+  }, [selectedTileId, removeTile])
 
   const handlePatchTile = useCallback(
     (tileId: string, patch: Partial<DashboardTile>) => {
@@ -522,7 +576,7 @@ export const useDashboardEditor = ({
     (tile: DashboardTile) => {
       const current = store.get(draftAtom)
       if (!current) return
-      const nextDraft = appendDraftTile(current.draft, buildDuplicateTileInput(tile))
+      const nextDraft = addPlacedTile(current.draft, buildDuplicateTileInput(tile), tile.id)
       const newId = nextDraft.tiles[nextDraft.tiles.length - 1]?.id
       commitDraft(() => nextDraft, `Duplicated ${tileName(tile)}`)
       if (newId) focusNewTile(newId)
@@ -534,20 +588,50 @@ export const useDashboardEditor = ({
     if (selectedTile) duplicateTile(selectedTile)
   }, [duplicateTile, selectedTile])
 
+  const nudgeSelectedTile = useCallback(
+    (nudge: Nudge) => {
+      if (selectedTileId) arrangeTile(selectedTileId, 'move', drawn => nudgeTile(drawn, selectedTileId, nudge))
+    },
+    [selectedTileId, arrangeTile],
+  )
+
+  const resizeSelectedTile = useCallback(
+    (nudge: Nudge) => {
+      if (!selectedTileId) return
+      arrangeTile(selectedTileId, 'resize', drawn => {
+        const tile = drawn.find(item => item.i === selectedTileId)
+        if (!tile) return null
+        if (nudge === 'left' || nudge === 'right')
+          return resizeTile(drawn, selectedTileId, { w: tile.w + (nudge === 'right' ? 1 : -1) })
+        return resizeTile(drawn, selectedTileId, { h: tile.h + (nudge === 'down' ? 1 : -1) })
+      })
+    },
+    [selectedTileId, arrangeTile],
+  )
+
+  // A preset width, in the board's columns.
+  const setTileWidth = useCallback(
+    (tileId: string, w: number) => arrangeTile(tileId, 'resize', drawn => resizeTile(drawn, tileId, { w })),
+    [arrangeTile],
+  )
+
+  // A tile added from the picker below the board goes beside the tile selected when it opened, or since.
+  const addBesideRef = useRef<string | null>(null)
+
   const handleSelectTemplate = useCallback(
     (template: TileTemplate) => {
       if (!storedDraft) return
       const tileInput = template.build(templateContext)
       const nextDraft = openInsert
         ? insertDraftTile(storedDraft.draft, tileInput, openInsert.at, openInsert.drawnRows)
-        : appendDraftTile(storedDraft.draft, tileInput)
+        : addPlacedTile(storedDraft.draft, tileInput, selectedTileId ?? addBesideRef.current)
       const newId = nextDraft.tiles[nextDraft.tiles.length - 1]?.id
       commitDraft(() => nextDraft, `Added ${tileName(nextDraft.tiles.at(-1))}`)
       setShowPicker(false)
       setInsert(null)
       if (newId) focusNewTile(newId)
     },
-    [commitDraft, focusNewTile, storedDraft, templateContext, openInsert],
+    [commitDraft, focusNewTile, storedDraft, templateContext, openInsert, selectedTileId],
   )
 
   const handleEscapeDeselect = useCallback(() => {
@@ -562,9 +646,13 @@ export const useDashboardEditor = ({
   }, [showPicker, openInsert])
 
   const openPicker = useCallback(() => {
+    addBesideRef.current = selectedTileId
+    setSelectedTileId(null)
     setShowPicker(true)
     setInsert(null)
-  }, [])
+  }, [selectedTileId])
+
+  const toggleShortcuts = useCallback(() => setShortcutsOpen(open => !open), [])
 
   useEditorShortcuts({
     active: mode === 'edit',
@@ -574,6 +662,13 @@ export const useDashboardEditor = ({
     onAdd: openPicker,
     onUndo: undo,
     onRedo: redo,
+    selected: selectedTile !== null,
+    onRemove: removeSelectedTile,
+    onDuplicate: duplicateSelectedTile,
+    onNudge: nudgeSelectedTile,
+    onResize: resizeSelectedTile,
+    onToggleShortcuts: toggleShortcuts,
+    onEdit: canEdit && resumeBanner === 'none' ? enterEditMode : undefined,
   })
 
   return {
@@ -610,12 +705,16 @@ export const useDashboardEditor = ({
     savedAt,
     deselectTile,
     patchSelectedTile,
-    patchSelectedTileSilent,
+    removeTile,
     removeSelectedTile,
     handlePatchTile,
     duplicateTile,
     duplicateSelectedTile,
+    setTileWidth,
     handleSelectTemplate,
     templateContext,
+    rewinds,
+    shortcutsOpen,
+    setShortcutsOpen,
   }
 }
