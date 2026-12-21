@@ -715,3 +715,14 @@ describe('a tile over a query limit', () => {
     expect(query).not.toHaveBeenCalled()
   })
 })
+
+it("shows a refused query in the server's own words", async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const refusal = 'the query is larger than 256 KiB; use fewer events, filters or values'
+  query.mockReset().mockRejectedValue(new ConnectError(refusal, Code.InvalidArgument))
+  list.mockReset().mockResolvedValue(create(ListResponseSchema))
+  render(tile(DAY))
+
+  expect(await screen.findByText(refusal)).toBeTruthy()
+  expect(screen.getByText('Retry')).toBeTruthy()
+})

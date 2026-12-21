@@ -1,10 +1,18 @@
-import { ConnectError } from '@connectrpc/connect'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 // Build a stable string key from an arbitrary query-input object. Proto fields are
 // often bigint, which JSON.stringify rejects, so coerce those to strings.
 export const stringifyQueryKey = (value: unknown) =>
   JSON.stringify(value, (_key, nextValue) => (typeof nextValue === 'bigint' ? nextValue.toString() : nextValue))
+
+// A refusal is the server's answer to this query and says what to change, so it shows as the server wrote it. Any
+// other failure keeps its code, which tells an outage from a bug.
+const failureMessage = (err: unknown) => {
+  if (err instanceof ConnectError) return err.code === Code.InvalidArgument ? err.rawMessage : err.message
+  if (err instanceof Error) return `Unexpected error: ${err.message}`
+  return 'Query failed'
+}
 
 export const useDebouncedQuery = <T>(
   queryKey: string,
@@ -52,13 +60,7 @@ export const useDebouncedQuery = <T>(
           console.error(`Query failed [${queryKey.slice(0, 80)}]:`, err)
           setData(undefined)
           setDataKey(undefined)
-          const message =
-            err instanceof ConnectError
-              ? err.message
-              : err instanceof Error
-                ? `Unexpected error: ${err.message}`
-                : 'Query failed'
-          setError(message)
+          setError(failureMessage(err))
         }
       } finally {
         if (!cancelled) setLoading(false)
