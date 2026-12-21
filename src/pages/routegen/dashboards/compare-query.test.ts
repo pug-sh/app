@@ -390,6 +390,27 @@ describe('compareBlockedReason', () => {
     expect(compareBlockedReason(DashboardTileViewMode.LINE, split)).toBe('Needs one event and no breakdown')
   })
 
+  it('lets a chart compare one formula over hidden events', () => {
+    const formulas = (hidden: boolean, ...expressions: string[]) =>
+      create(InsightQuerySpecSchema, {
+        events: [
+          { event: { kind: 'visit' }, hidden },
+          { event: { kind: 'signup' }, hidden },
+        ],
+        formulas: expressions.map(expression => ({ expression })),
+      })
+    const blocked = 'Needs one formula, every event hidden and no breakdown'
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, formulas(true, 'B / A'))).toBeNull()
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, formulas(false, 'B / A'))).toBe(blocked)
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, formulas(true, 'B / A', 'A'))).toBe(blocked)
+    const split = create(InsightQuerySpecSchema, {
+      events: [{ event: { kind: 'visit' }, hidden: true }],
+      formulas: [{ expression: 'A' }],
+      breakdowns: [{ property: '$os' }],
+    })
+    expect(compareBlockedReason(DashboardTileViewMode.LINE, split)).toBe(blocked)
+  })
+
   it('compares no average on a chart', () => {
     for (const aggregation of [
       AggregationType.AVG,

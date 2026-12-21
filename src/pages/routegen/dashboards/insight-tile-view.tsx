@@ -20,17 +20,14 @@ import type { ChartComparison } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
+import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
 import {
   alignComparisonValues,
   breakdownLabel,
-  buildChartData,
   disambiguateLabels,
   emptyReadsAsZero,
   sortFunnelSteps,
   sortTrendSeries,
-  specAggregationResolver,
-  trendSeriesColor,
-  trendSeriesNames,
 } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { topKSpecIncompleteReason } from '../insights/top-k'
@@ -53,6 +50,8 @@ export const InsightTileView = ({
   tile,
   viewMode,
   spec,
+  tileSpec = spec,
+  answersTileSpec = true,
   result,
   granularity,
   error,
@@ -75,7 +74,12 @@ export const InsightTileView = ({
   // + viz options apply) or just a viewMode (for overview/static tiles).
   tile?: DashboardTile
   viewMode?: DashboardTileViewMode
+  // The spec the result answers.
   spec: InsightQuerySpec | undefined
+  // The tile's own, when `spec` is the query's: its formulas and hidden events draw over the result.
+  tileSpec?: InsightQuerySpec
+  // Whether the result was asked for `tileSpec`'s rows as they are: until then its formulas wait for the next one.
+  answersTileSpec?: boolean
   result: QueryResponse['result']
   granularity: Granularity
   error?: string | null
@@ -135,10 +139,12 @@ export const InsightTileView = ({
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
   const userFlowResult = useMemo(() => (result.case === 'userFlow' ? result.value : undefined), [result])
-  const chartData = useMemo(
-    () => buildChartData(trendSeries, granularity, timeZone, fillRange),
-    [trendSeries, granularity, timeZone, fillRange],
+  const draw = useTrendsDraw(spec, tileSpec, answersTileSpec)
+  const drawing = useMemo(
+    () => drawTrends(trendSeries, draw, granularity, timeZone, fillRange),
+    [trendSeries, draw, granularity, timeZone, fillRange, themeRevision],
   )
+  const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
   const funnelSeriesData = useMemo(() => {
     const labels = disambiguateLabels(
@@ -172,42 +178,47 @@ export const InsightTileView = ({
       return retentionCohorts.map((cohort, index) => cohort.cohort || `Cohort ${index + 1}`)
     }
 
-    const names = trendSeriesNames(trendSeries, kindOrder)
-    if (seriesLabel && names.length === 1) return [seriesLabel]
-    return names
-  }, [result.case, retentionCohorts, trendSeries, kindOrder, seriesLabel])
+    if (seriesLabel && drawing.names.length === 1) return [seriesLabel]
+    return drawing.names
+  }, [result.case, retentionCohorts, drawing, seriesLabel])
   const seriesColors = useMemo(() => {
-    // A caller's seriesColor wins on a lone series; otherwise see trendSeriesColor.
+    // A caller's seriesColor wins on a lone series; otherwise see drawTrends.
     if (result.case === 'trends') {
-      if (seriesColor && trendSeries.length === 1) return [seriesColor]
-      return trendSeries.map((series, index) => trendSeriesColor(series, index, kindOrder))
+      if (seriesColor && drawing.colors.length === 1) return [seriesColor]
+      return drawing.colors
     }
     return seriesNames.map((name, index) => getSeriesColor(name, index))
-  }, [result.case, trendSeries, kindOrder, seriesNames, themeRevision, seriesColor])
+  }, [result.case, drawing, seriesNames, themeRevision, seriesColor])
   // The prior window as a dashed reference series, in a receded shade of the live one's color.
   // Single-series only: a dashed twin per split doubles a breakdown's lines with no way to tell
   // which pairs with which, and the two windows' splits need not match.
   const chartComparison = useMemo<ChartComparison | undefined>(() => {
     if (!(comparePrior && compare && 'series' in compare)) return undefined
-    // An all-events tile can split the prior window by kind, where one dashed series would be part of its total.
-    if (trendSeries.length !== 1 || compare.series.length !== 1 || chartData.length === 0) return undefined
     // One window can land at a new granularity before the other, and its buckets can't be laid over the other's.
-    if (compare.granularity !== granularity) return undefined
+    if (compare.granularity !== granularity || chartData.length === 0) return undefined
     // Gridded over its own window as the current one is, so bucket i is the same hour or day into each, and cut to
-    // the buckets the current axis drew: it stops at the bucket in progress.
-    const prior = buildChartData(compare.series, compare.granularity, timeZone, compare.fillRange)
+    // the buckets the current axis drew: it stops at the bucket in progress. A formula runs on it as it does here.
+    const prior = drawTrends(compare.series, draw, compare.granularity, timeZone, compare.fillRange)
+    // An all-events tile can split the prior window by kind, where one dashed series would be part of its total.
+    if (drawing.names.length !== 1 || prior.names.length !== 1) return undefined
     const values = alignComparisonValues(
-      prior.slice(0, chartData.length).map(point => point.values[0]),
+      prior.chartData.slice(0, chartData.length).map(point => point.values[0]),
       chartData.length,
     )
     const color = seriesColors[0]
-    if (values.length === 0 || !color) return undefined
+    // A prior formula that divides by zero throughout draws no line to caption.
+    if (values.length === 0 || !color || values.every(Number.isNaN)) return undefined
     return { label: compare.label, values, color: fadedSeriesColor(color) }
-  }, [comparePrior, compare, trendSeries.length, chartData.length, seriesColors, granularity, timeZone])
-  // One resolver, two result sets: the series below and (for a KPI) the comparison window, which
-  // is its own query and must not be read through this one's indices.
-  const aggregationFor = useMemo(() => specAggregationResolver(spec), [spec])
-  const seriesAggregations = useMemo(() => trendSeries.map(aggregationFor), [trendSeries, aggregationFor])
+  }, [comparePrior, compare, draw, drawing, chartData.length, seriesColors, granularity, timeZone])
+  // A KPI shows its first formula over every breakdown value, in both windows, and nothing without an answer.
+  const kpiFormula = useMemo(() => {
+    const [formula] = draw.formulas
+    if (!formula || result.case !== 'trends') return undefined
+    const current = formulaFigure(trendSeries, draw, formula, granularity, timeZone, fillRange)
+    if (!(compare && 'series' in compare)) return { current, prior: undefined }
+    const prior = formulaFigure(compare.series, draw, formula, compare.granularity, timeZone, compare.fillRange)
+    return { current, prior: prior.total }
+  }, [draw, result.case, compare, trendSeries, granularity, timeZone, fillRange])
   const hasIncompleteNumericAggregation = useMemo(
     () =>
       (spec?.events ?? []).some(entry => isIncompleteNumericAggregation(entry.aggregation, entry.aggregationProperty)),
@@ -237,7 +248,8 @@ export const InsightTileView = ({
           <KpiTile
             tile={tile}
             currentSeries={trendSeries}
-            aggregationFor={aggregationFor}
+            aggregationFor={draw.aggregationFor}
+            formula={kpiFormula}
             compare={compare}
             formatValue={value => formatValue(value, valueFormat, 'full')}
             formatDate={date => formatTooltipDate(date, granularity, timeZone)}
@@ -272,7 +284,9 @@ export const InsightTileView = ({
         chartData={chartData}
         seriesNames={seriesNames}
         seriesColors={seriesColors}
-        seriesAggregations={seriesAggregations}
+        seriesAggregations={drawing.aggregations}
+        seriesTotals={drawing.totals}
+        recorded={drawing.recorded}
         viewMode={effectiveViewMode}
         granularity={granularity}
         breakdowns={breakdowns}

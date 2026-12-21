@@ -35,7 +35,7 @@ import { buildDuplicateTileInput } from '../duplicate-tile'
 import type { LastChange } from '../edit-bar'
 import type { DashboardLayouts, LayoutChange } from '../grid'
 import { buildTemplateContext, type TileTemplate } from '../templates'
-import { buildUpsertRequest, tileMissingAggregationProperty } from '../upsert-dashboard'
+import { buildUpsertRequest, tileMissingAggregationProperty, tileWithInvalidFormula } from '../upsert-dashboard'
 import { useEditorShortcuts } from '../use-editor-shortcuts'
 
 // Undo/redo history caps: bound the snapshot stack so a long edit session can't grow
@@ -295,6 +295,12 @@ export const useDashboardEditor = ({
         `Select a numeric property for the aggregation in ${incomplete.displayName.trim() || 'Untitled tile'}`,
       )
       setSelectedTileId(incomplete.id)
+      return
+    }
+    const broken = tileWithInvalidFormula(storedDraft.draft)
+    if (broken) {
+      toast.error(`Fix the formula in ${broken.tile.displayName.trim() || 'Untitled tile'}. ${broken.error}`)
+      setSelectedTileId(broken.tile.id)
       return
     }
     savingRef.current = true

@@ -1,6 +1,6 @@
 import type { PrimitiveAtom } from 'jotai'
 import { useAtom } from 'jotai'
-import { useCallback } from 'react'
+import { type ReactNode, useCallback } from 'react'
 import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry } from '@/hooks/use-event-filters'
@@ -20,6 +20,8 @@ export const EventFilterBar = ({
   renderRowExtra,
   maxEvents,
   getEventColor,
+  extraRows,
+  addActions,
 }: {
   filtersAtom: PrimitiveAtom<EventFilterEntry[]>
   events?: EventNameMeta[]
@@ -34,6 +36,8 @@ export const EventFilterBar = ({
   ) => React.ReactNode
   maxEvents?: number
   getEventColor?: (eventName: string) => string
+  extraRows?: ReactNode
+  addActions?: ReactNode
 }) => {
   const [entries, setEntries] = useAtom(filtersAtom)
   const safeEvents = events ?? EMPTY_EVENTS
@@ -65,6 +69,7 @@ export const EventFilterBar = ({
           getEventColor={getEventColor}
         />
       ))}
+      {extraRows}
       {(maxEvents === undefined || entries.length < maxEvents) && (
         <div className="flex items-center gap-2">
           {showLetters && entries.length > 0 && <span className="w-7" />}
@@ -78,6 +83,7 @@ export const EventFilterBar = ({
             schemaError={schemaError}
             getEventColor={getEventColor}
           />
+          {addActions}
         </div>
       )}
     </div>

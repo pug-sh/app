@@ -29,11 +29,14 @@ export const SummaryStats = ({
   lightNumbers = false,
   valueFormat,
   granularity,
+  totals,
 }: {
   series: string[]
   data: ChartPoint[]
   seriesColors: SeriesColor[]
   aggregations: AggregationType[]
+  // Headlines that aren't their series' values collapsed: a formula's is the formula of its rows' totals.
+  totals?: (number | undefined)[]
   compact?: boolean
   showSeriesNames?: boolean
   lightNumbers?: boolean
@@ -43,14 +46,17 @@ export const SummaryStats = ({
   const inlineWeight = lightNumbers ? 'font-normal' : 'font-medium'
   const format = (value: number) => formatValue(value, valueFormat, 'short')
   // An average of counts would read 12.33 in Plain. The other formats set their own precision, and rounding would
-  // zero a percent stored as a fraction.
-  const roundAverage =
+  // zero a percent stored as a fraction, as it would a formula's rate.
+  const plain =
     (valueFormat?.kind ?? VisualizationOptions_YAxisFormat.UNSPECIFIED) === VisualizationOptions_YAxisFormat.UNSPECIFIED
-  const columns = series.map((_, si) => data.map(d => d.values[si] ?? 0))
+  const roundAverage = (si: number) => plain && totals?.[si] === undefined
+  const columns = series.map((_, si) => data.map(d => d.values[si] ?? 0).filter(value => !Number.isNaN(value)))
   const collapses = series.map((_, si) => SERIES_COLLAPSE[aggregations[si] ?? AggregationType.TOTAL])
   // People print whole, so only the other headlines share a precision.
   const aligned = formatValues(
-    columns.flatMap((vals, si) => (collapses[si] === 'avg-count' ? [] : [collapseValues(vals, collapses[si])])),
+    columns.flatMap((vals, si) =>
+      collapses[si] === 'avg-count' ? [] : [totals?.[si] ?? collapseValues(vals, collapses[si])],
+    ),
     valueFormat,
     'short',
   )
@@ -76,10 +82,10 @@ export const SummaryStats = ({
       {series.map((name, si) => {
         const vals = columns[si]
         const total = vals.reduce((a, b) => a + b, 0)
-        const avg = vals.length > 0 ? total / vals.length : 0
-        const average = format(roundAverage ? Math.round(avg) : avg)
-        const min = vals.length > 0 ? Math.min(...vals) : 0
-        const max = Math.max(...vals, 0)
+        const avg = vals.length > 0 ? total / vals.length : Number.NaN
+        const average = format(roundAverage(si) ? Math.round(avg) : avg)
+        const min = vals.length > 0 ? Math.min(...vals) : Number.NaN
+        const max = vals.length > 0 ? Math.max(...vals) : Number.NaN
         const aggregation = aggregations[si] ?? AggregationType.TOTAL
 
         const collapse = collapses[si]

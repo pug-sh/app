@@ -1,0 +1,288 @@
+import { clone, create } from '@bufbuild/protobuf'
+import { type Timestamp, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { useMemo, useRef } from 'react'
+import {
+  AggregationType,
+  FormulaSchema,
+  type Granularity,
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
+  type TrendSeries,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { TimeRange } from '@/components/date-range-picker'
+import { getIndexedColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
+import type { ChartPoint } from './charts/types'
+import { EMPTY_ARRAY } from './constants'
+import { evaluateFormula, type FormulaNode, parseFormula, rowsRead } from './formula'
+import type { WrittenFormula } from './formula-state'
+import {
+  aggregationReadsAsZero,
+  breakdownLabel,
+  buildChartData,
+  collapseValues,
+  disambiguateLabels,
+  hasBreakdown,
+  isOthersBreakdown,
+  SERIES_COLLAPSE,
+  type SeriesAggregationResolver,
+  seriesEventIndex,
+  specAggregationResolver,
+  trendSeriesColor,
+  trendSeriesNames,
+} from './helpers'
+
+// `index` is the formula's place among those written, which its colour follows. `expression` is the one it draws.
+export type DrawnFormula = { index: number; label: string; node: FormulaNode } & WrittenFormula
+
+// How to draw a trends answer: the asking spec's rows, in order, with the on-screen spec's hidden flags and formulas.
+export type TrendsDraw = {
+  kinds: readonly string[]
+  rows: readonly { aggregation: AggregationType; hidden: boolean }[]
+  formulas: readonly DrawnFormula[]
+  aggregationFor: SeriesAggregationResolver
+}
+
+type RowGroup = { breakdown: Record<string, string>; rows: number[][] }
+
+const breakdownKey = (breakdown: Record<string, string>) => {
+  const keys = Object.keys(breakdown).sort()
+  return JSON.stringify(keys.map(key => [key, breakdown[key]]))
+}
+
+// Each row's values per bucket for one breakdown value, or with `merged` for all of them at once. A row's series of
+// one value are added up: an all-events row has one per kind.
+const groupRows = (series: readonly TrendSeries[], grid: ChartPoint[], draw: TrendsDraw, merged: boolean) => {
+  const groups = new Map<string, RowGroup>()
+  const group = (key: string, breakdown: Record<string, string>) => {
+    let found = groups.get(key)
+    if (!found) {
+      found = { breakdown, rows: draw.rows.map(() => grid.map(() => Number.NaN)) }
+      groups.set(key, found)
+    }
+    return found
+  }
+  series.forEach((entry, si) => {
+    const row = seriesEventIndex(entry, draw.kinds)
+    if (row < 0 || row >= draw.rows.length) return
+    const values = (merged ? group('', {}) : group(breakdownKey(entry.breakdown), entry.breakdown)).rows[row]
+    grid.forEach((point, t) => {
+      const value = point.values[si]
+      if (!Number.isNaN(value)) values[t] = Number.isNaN(values[t]) ? value : values[t] + value
+    })
+  })
+  if (merged) group('', {})
+  // A row with no series for a value reads as it would in an empty bucket.
+  for (const { rows } of groups.values()) {
+    rows.forEach((values, r) => {
+      if (!aggregationReadsAsZero(draw.rows[r].aggregation)) return
+      values.forEach((value, t) => {
+        if (Number.isNaN(value)) values[t] = 0
+      })
+    })
+  }
+  return [...groups.values()]
+}
+
+const rowTotal = (values: number[], aggregation: AggregationType) => {
+  const present = values.filter(value => !Number.isNaN(value))
+  if (present.length === 0) return aggregationReadsAsZero(aggregation) ? 0 : Number.NaN
+  return collapseValues(present, SERIES_COLLAPSE[aggregation])
+}
+
+const formulaAt = (node: FormulaNode, { rows }: RowGroup, t: number) =>
+  evaluateFormula(
+    node,
+    rows.map(values => values[t]),
+  )
+
+// The formula of its rows' totals when every row it reads adds up. Any other row's total is a bucket's (unique users
+// average over the window), which beside a sum would make a ratio many times any of its buckets, so the formula's
+// buckets are averaged instead.
+const formulaTotal = (node: FormulaNode, group: RowGroup, draw: TrendsDraw) => {
+  if (rowsRead(node).every(row => SERIES_COLLAPSE[draw.rows[row]?.aggregation] === 'sum')) {
+    return evaluateFormula(
+      node,
+      group.rows.map((values, r) => rowTotal(values, draw.rows[r].aggregation)),
+    )
+  }
+  const buckets = (group.rows[0] ?? []).map((_, t) => formulaAt(node, group, t)).filter(value => !Number.isNaN(value))
+  return buckets.length > 0 ? collapseValues(buckets, 'avg') : Number.NaN
+}
+
+const valueGrid = (
+  series: readonly TrendSeries[],
+  draw: TrendsDraw,
+  granularity: Granularity,
+  timeZone: string,
+  range?: TimeRange,
+) => {
+  const readsAsZero = series.map(entry => aggregationReadsAsZero(draw.aggregationFor(entry)))
+  return buildChartData(series, granularity, timeZone, range, index => (readsAsZero[index] ? 0 : Number.NaN))
+}
+
+// The rows that aren't hidden, then each formula once per breakdown value. A row draws as it always has, with an
+// empty bucket at 0; a formula has no value where a row it reads has none.
+export const drawTrends = (
+  series: readonly TrendSeries[],
+  draw: TrendsDraw,
+  granularity: Granularity,
+  timeZone: string,
+  range?: TimeRange,
+) => {
+  const grid = valueGrid(series, draw, granularity, timeZone, range)
+  const rowNames = trendSeriesNames(series, draw.kinds)
+  const shown = series.flatMap((entry, index) =>
+    draw.rows[seriesEventIndex(entry, draw.kinds)]?.hidden ? [] : [index],
+  )
+  const groups = draw.formulas.length > 0 ? groupRows(series, grid, draw, false) : []
+  const split = groups.some(group => hasBreakdown(group.breakdown))
+  const formulas = draw.formulas.flatMap(formula => groups.map(group => ({ formula, group })))
+
+  return {
+    chartData: grid.map((point, t) => ({
+      date: point.date,
+      values: [
+        ...shown.map(si => (Number.isNaN(point.values[si]) ? 0 : point.values[si])),
+        ...formulas.map(({ formula, group }) => formulaAt(formula.node, group, t)),
+      ],
+    })),
+    names: [
+      ...shown.map(si => rowNames[si]),
+      ...formulas.map(({ formula, group }) =>
+        split ? `${formula.label} · ${breakdownLabel(group.breakdown, '')}` : formula.label,
+      ),
+    ],
+    // A split formula's colours follow every series' own, which a split row takes by its place in `series`.
+    colors: [
+      ...shown.map(si => trendSeriesColor(series[si], si, draw.kinds)),
+      ...formulas.map(({ formula, group }, j) => {
+        if (isOthersBreakdown(group.breakdown)) return OTHERS_SERIES_COLOR
+        return getIndexedColor(split ? series.length + j : formula.index)
+      }),
+    ],
+    aggregations: [...shown.map(si => draw.aggregationFor(series[si])), ...formulas.map(() => AggregationType.TOTAL)],
+    // Set for a formula only: a row's values collapse as they always have.
+    totals: [
+      ...shown.map(() => undefined),
+      ...formulas.map(({ formula, group }) => formulaTotal(formula.node, group, draw)),
+    ],
+    // Whether any row, hidden ones included, has a value: a formula can be 0 or have none where its rows do.
+    recorded: grid.some(point => point.values.some(value => value !== 0 && !Number.isNaN(value))),
+  }
+}
+
+export type FormulaFigure = { total: number; points: { time: Timestamp; value: number }[] }
+
+// A KPI's formula over every breakdown value at once: each row's values added up, then the formula, over the window
+// and for each bucket where it has a value.
+export const formulaFigure = (
+  series: readonly TrendSeries[],
+  draw: TrendsDraw,
+  formula: DrawnFormula,
+  granularity: Granularity,
+  timeZone: string,
+  range?: TimeRange,
+): FormulaFigure => {
+  const grid = valueGrid(series, draw, granularity, timeZone, range)
+  const [group] = groupRows(series, grid, draw, true)
+  return {
+    total: formulaTotal(formula.node, group, draw),
+    points: grid.flatMap((point, t) => {
+      const value = formulaAt(formula.node, group, t)
+      return Number.isNaN(value) ? [] : [{ time: timestampFromDate(point.date), value }]
+    }),
+  }
+}
+
+type LastValid = { expressions: string[]; rows: number; drawn: (DrawnFormula | undefined)[] }
+
+// A formula written, removed or emptied moves the others along: each is found again by its text, in order.
+const carried = (before: LastValid, formulas: readonly WrittenFormula[]) => {
+  let from = 0
+  return formulas.map(({ expression }) => {
+    const at = before.expressions.indexOf(expression, from)
+    if (at < 0) return undefined
+    from = at + 1
+    return before.drawn[at]
+  })
+}
+
+// The formulas a chart draws, named: each that parses against the chart's rows, or while one doesn't, the last version
+// that did, so its line stays while it's typed. A new count of rows forgets those, as letters may have moved.
+const useDrawnFormulas = (formulas: readonly WrittenFormula[], rows: number) => {
+  const lastValid = useRef<LastValid>({ expressions: [], rows: 0, drawn: [] })
+  return useMemo(() => {
+    const before = lastValid.current
+    let drawn: (DrawnFormula | undefined)[] = []
+    if (before.rows === rows) {
+      drawn = before.expressions.length === formulas.length ? before.drawn : carried(before, formulas)
+    }
+    lastValid.current = { expressions: formulas.map(formula => formula.expression), rows, drawn }
+    const named = formulas.flatMap((formula, index) => {
+      const parsed = parseFormula(formula.expression, rows)
+      if ('node' in parsed) {
+        const { expression, name } = formula
+        drawn[index] = { index, label: expression.trim(), node: parsed.node, expression, name }
+      }
+      const last = drawn[index]
+      return last ? [{ ...last, index, label: formula.name.trim() || last.label, name: formula.name }] : []
+    })
+    const labels = disambiguateLabels(named.map(({ label }) => label))
+    return named.map((formula, index) => ({ ...formula, label: labels[index] }))
+  }, [formulas, rows])
+}
+
+type DrawSource = { formulas: readonly WrittenFormula[]; events: readonly { hidden?: boolean }[] }
+
+// `answered` is the spec the answer came from, and `current` whether it was asked for the rows on screen as they are.
+// `own` is the one on screen, whose formulas and hidden events draw over that answer, since a query leaves them out. A
+// hidden event shows while no formula draws.
+export const useTrendsDraw = (
+  answered: InsightQuerySpec | undefined,
+  own: DrawSource | undefined,
+  current = true,
+): TrendsDraw => {
+  const formulas = useDrawnFormulas(own?.formulas ?? EMPTY_ARRAY, own?.events.length ?? 0)
+  const last = useRef<{ answered: InsightQuerySpec | undefined; draw: TrendsDraw }>(undefined)
+  return useMemo(() => {
+    const events = answered?.events ?? []
+    // A row changed since the answer: the screen's letters and flags may no longer line up with its rows, even at the
+    // same count (removing a row re-letters the formulas after it, and adding one restores the count), so the answer
+    // draws as it last did until the next one lands.
+    const lined = !own || (current && own.events.length === events.length)
+    const kept = last.current
+    if (!lined && kept && kept.answered === answered) return kept.draw
+    const drawn = lined ? formulas : EMPTY_ARRAY
+    const draw = {
+      kinds: events.map(entry => entry.event?.kind ?? ''),
+      rows: events.map((entry, index) => ({
+        aggregation: entry.aggregation,
+        hidden: drawn.length > 0 && own?.events[index]?.hidden === true,
+      })),
+      formulas: drawn,
+      aggregationFor: specAggregationResolver(answered),
+    }
+    last.current = { answered, draw }
+    return draw
+  }, [answered, own, formulas, current])
+}
+
+// The chart a note is written on: the answer's spec with the formulas `draw` draws over it, and the events they hide.
+export const drawnSpec = (answered: InsightQuerySpec | undefined, draw: TrendsDraw) => {
+  if (!answered || draw.formulas.length === 0) return answered
+  const spec = clone(InsightQuerySpecSchema, answered)
+  spec.formulas = draw.formulas.map(({ expression, name }) => create(FormulaSchema, { expression, name }))
+  spec.events.forEach((entry, index) => {
+    entry.hidden = draw.rows[index]?.hidden === true
+  })
+  return spec
+}
+
+// What a query sends: Query ignores formulas and hidden events, and a half-typed one would fail validation.
+export const withoutFormulas = (spec: InsightQuerySpec) => {
+  if (spec.formulas.length === 0 && !spec.events.some(entry => entry.hidden)) return spec
+  const sent = clone(InsightQuerySpecSchema, spec)
+  sent.formulas = []
+  for (const entry of sent.events) entry.hidden = false
+  return sent
+}

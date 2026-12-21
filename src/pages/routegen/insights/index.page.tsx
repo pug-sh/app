@@ -47,7 +47,6 @@ import { useOpenedChart } from '@/lib/insights-link'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
-import type { ChartPoint } from './charts'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
@@ -69,9 +68,11 @@ import {
 import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from './cookieless'
+import { AddFormulaButton, FormulaRows, RowVisibilityToggle } from './formula-editor'
+import { drawnSpec, drawTrends, useTrendsDraw } from './formula-series'
+import { useFormulas, writtenFormulas } from './formula-state'
 import {
   breakdownLabel,
-  buildChartData,
   canShareInsight,
   disambiguateLabels,
   eventRowColors,
@@ -79,9 +80,6 @@ import {
   shareCardTitle,
   sortFunnelSteps,
   sortTrendSeries,
-  specAggregationResolver,
-  trendSeriesColor,
-  trendSeriesNames,
 } from './helpers'
 import { buildMapQuery, DEFAULT_MAP, mapIncompleteReason } from './map'
 import { MapControls } from './map-controls'
@@ -139,6 +137,7 @@ const Insights = () => {
 
   // Local query state.
   const eventFilters = useEventFilters(initialFilterState.eventFilters)
+  const formulas = useFormulas(initialFilterState.formulas, eventFilters.filtersAtom)
   const [timeRange, setTimeRange] = useState<TimeRange | undefined>(
     () => initialFilterState.timeRange ?? DEFAULT_INSIGHTS_RANGE(),
   )
@@ -224,6 +223,7 @@ const Insights = () => {
   useEffect(() => {
     writeFilterQueryParams(eventFilters.entries, propFilters, {
       insightType,
+      formulas: isTrends ? formulas.formulas : undefined,
       granularity,
       timeRange,
       breakdowns,
@@ -235,6 +235,8 @@ const Insights = () => {
     writeIncludeBotsParam(includeBots)
   }, [
     eventFilters.entries,
+    formulas.formulas,
+    isTrends,
     propFilters,
     insightType,
     granularity,
@@ -340,7 +342,8 @@ const Insights = () => {
   ])
 
   const queryKey = JSON.stringify({
-    entries: eventFilters.entries,
+    // Without hidden: hiding an event redraws the answer rather than asking again.
+    entries: eventFilters.entries.map(({ hidden: _, ...entry }) => entry),
     timeRange,
     insightType,
     granularity,
@@ -437,6 +440,17 @@ const Insights = () => {
     if (emptySeriesResult) console.warn('Empty series in result: expected at least one')
   }, [emptySeriesResult])
 
+  const drawnBy = useMemo(
+    () => ({ formulas: isTrends ? writtenFormulas(formulas.formulas) : [], events: validEntries }),
+    [isTrends, formulas.formulas, validEntries],
+  )
+  const draw = useTrendsDraw(resultSpec, drawnBy, resultKey === queryKey)
+  const drawing = useMemo(
+    () => drawTrends(trendSeries, draw, resultGranularity, reportingTimeZone, queried?.fillRange),
+    [trendSeries, draw, resultGranularity, reportingTimeZone, queried?.fillRange, themeRevision],
+  )
+  const noteChart = useMemo(() => drawnSpec(resultSpec, draw), [resultSpec, draw])
+
   // Chart and table data shaping.
   const retentionSeriesList = useMemo(() => {
     if (result.case !== 'retention') return EMPTY_ARRAY
@@ -476,27 +490,18 @@ const Insights = () => {
       return retentionCohorts.map((c, i) => c.cohort || `Cohort ${i + 1}`)
     }
 
-    return trendSeriesNames(trendSeries, resultKinds)
-  }, [result.case, retentionCohorts, trendSeries, resultKinds])
+    return drawing.names
+  }, [result.case, retentionCohorts, drawing])
 
   const seriesColors = useMemo(() => {
-    if (result.case === 'trends') {
-      return trendSeries.map((s, i) => trendSeriesColor(s, i, resultKinds))
-    }
+    if (result.case === 'trends') return drawing.colors
     return seriesNames.map((name, i) => getSeriesColor(name, i))
-  }, [result.case, trendSeries, resultKinds, seriesNames, themeRevision])
+  }, [result.case, drawing, seriesNames, themeRevision])
 
-  const seriesAggregations = useMemo(() => {
-    if (result.case !== 'trends') return []
-    return trendSeries.map(specAggregationResolver(resultSpec))
-  }, [result.case, trendSeries, resultSpec])
+  const seriesAggregations = result.case === 'trends' ? drawing.aggregations : EMPTY_ARRAY
   const eventFilterColors = useMemo(
     () => eventRowColors(eventFilters.entries, validEntries, isTrends),
     [eventFilters.entries, validEntries, isTrends, themeRevision],
-  )
-  const chartData = useMemo<ChartPoint[]>(
-    () => buildChartData(trendSeries, resultGranularity, reportingTimeZone, queried?.fillRange),
-    [trendSeries, resultGranularity, reportingTimeZone, queried?.fillRange],
   )
   const userFlowResult = useMemo(() => (result.case === 'userFlow' ? result.value : undefined), [result])
 
@@ -517,20 +522,36 @@ const Insights = () => {
     resultKey,
   })
 
+  const hasFormulas = draw.formulas.length > 0
   const renderRowExtra = useMemo(() => {
     if (!isTrends) return undefined
 
     return (entry: EventFilterEntry, rowSchema: GetFilterSchemaResponse | null, rowSchemaError: string | null) => (
-      <InsightsRowAggregationControls
-        entry={entry}
-        rowSchema={rowSchema}
-        rowSchemaError={rowSchemaError}
-        filtersAtom={eventFilters.filtersAtom}
-        setAggregation={eventFilters.setAggregation}
-        setAggregationProperty={eventFilters.setAggregationProperty}
-      />
+      <>
+        <InsightsRowAggregationControls
+          entry={entry}
+          rowSchema={rowSchema}
+          rowSchemaError={rowSchemaError}
+          filtersAtom={eventFilters.filtersAtom}
+          setAggregation={eventFilters.setAggregation}
+          setAggregationProperty={eventFilters.setAggregationProperty}
+        />
+        {hasFormulas ? (
+          <RowVisibilityToggle
+            hidden={entry.hidden === true}
+            onChange={hidden => eventFilters.setHidden(entry.id, hidden)}
+          />
+        ) : null}
+      </>
     )
-  }, [eventFilters.filtersAtom, eventFilters.setAggregation, eventFilters.setAggregationProperty, isTrends])
+  }, [
+    eventFilters.filtersAtom,
+    eventFilters.setAggregation,
+    eventFilters.setAggregationProperty,
+    eventFilters.setHidden,
+    hasFormulas,
+    isTrends,
+  ])
 
   // Page render.
   if (!project) return <NoProject title="Insights" icon={TrendingUp} />
@@ -608,6 +629,8 @@ const Insights = () => {
                 getEventColor={getEventColorDot}
                 renderRowExtra={renderRowExtra}
                 maxEvents={maxEvents}
+                extraRows={isTrends ? <FormulaRows formulas={formulas} rows={validEntries.length} /> : null}
+                addActions={isTrends && validEntries.length > 0 ? <AddFormulaButton formulas={formulas} /> : null}
               />
               {isRetention && (
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -691,7 +714,7 @@ const Insights = () => {
           <AnnotationsProvider
             range={queried?.range ?? timeRange}
             granularity={resultGranularity}
-            chartQuery={queried?.spec}
+            chartQuery={noteChart}
             onZoom={handleTimeRangeChange}
           >
             <InsightsContent
@@ -704,10 +727,12 @@ const Insights = () => {
               isTrends={isTrends}
               isUserFlow={isUserFlow}
               hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}
-              chartData={chartData}
+              chartData={drawing.chartData}
               seriesNames={seriesNames}
               seriesColors={seriesColors}
               seriesAggregations={seriesAggregations}
+              seriesTotals={result.case === 'trends' ? drawing.totals : undefined}
+              recorded={result.case === 'trends' ? drawing.recorded : undefined}
               viewMode={viewMode}
               granularity={resultGranularity}
               breakdowns={breakdowns}

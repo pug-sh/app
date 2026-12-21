@@ -78,6 +78,9 @@ export const CompareUnavailable = ({ label, retry }: { label: string; retry?: ()
   </>
 )
 
+// A bucket with no value, as where a formula divides by zero, has as little to draw as a zero.
+const hasValue = (value: number) => value !== 0 && !Number.isNaN(value)
+
 export const InsightsContent = memo(function InsightsContent({
   error,
   retry,
@@ -92,6 +95,8 @@ export const InsightsContent = memo(function InsightsContent({
   seriesNames,
   seriesColors,
   seriesAggregations,
+  seriesTotals,
+  recorded,
   viewMode,
   granularity,
   breakdowns,
@@ -139,6 +144,9 @@ export const InsightsContent = memo(function InsightsContent({
   seriesNames: string[]
   seriesColors: SeriesColor[]
   seriesAggregations: AggregationType[]
+  seriesTotals?: (number | undefined)[]
+  // Whether the answer's rows have any value, hidden ones included (see drawTrends).
+  recorded?: boolean
   viewMode: ViewMode
   granularity: Granularity
   breakdowns: string[]
@@ -200,7 +208,8 @@ export const InsightsContent = memo(function InsightsContent({
   const drawsLines = viewMode === 'line' || viewMode === 'area'
   const drawableComparison = drawsLines ? comparison : undefined
   // A zero window still draws when the prior one isn't: a collapse to zero is what compare is for.
-  const allZero = chartData.every(d => d.values.every(v => v === 0)) && !drawableComparison?.values.some(v => v !== 0)
+  const allZero =
+    !recorded && !chartData.some(d => d.values.some(hasValue)) && !drawableComparison?.values.some(hasValue)
   const hasFunnelData = funnelSeriesData.some(s => s.steps.some(step => step.count > 0))
   let compareCaption: CompareCaption | undefined
   if (drawableComparison) compareCaption = 'line'
@@ -209,7 +218,9 @@ export const InsightsContent = memo(function InsightsContent({
   // user-resized dashboard tile; forcing 120px can make its square SVG overflow and get clipped.
   const chartClassName = compact ? cn('h-full w-full', viewMode !== 'pie' && 'min-h-[120px]') : undefined
   const collapsedPieSlices =
-    viewMode === 'pie' ? buildPieSlices(chartData, seriesNames, seriesColors, seriesAggregations) : EMPTY_ARRAY
+    viewMode === 'pie'
+      ? buildPieSlices(chartData, seriesNames, seriesColors, seriesAggregations, seriesTotals)
+      : EMPTY_ARRAY
   const pieHasNegativeValue = collapsedPieSlices.some(slice => slice.value < 0)
   const pieSlices = collapsedPieSlices.filter(slice => slice.value > 0)
   const pieLegendData: ChartPoint[] =
@@ -335,6 +346,7 @@ export const InsightsContent = memo(function InsightsContent({
           seriesNames={seriesNames}
           seriesColors={seriesColors}
           aggregations={seriesAggregations}
+          totals={seriesTotals}
           compact={compact}
           showLabels={showPieLabels}
           valueFormat={valueFormat}
@@ -565,6 +577,7 @@ export const InsightsContent = memo(function InsightsContent({
         data={viewMode === 'pie' ? pieLegendData : chartData}
         seriesColors={viewMode === 'pie' ? pieLegendColors : seriesColors}
         aggregations={viewMode === 'pie' ? pieLegendAggregations : seriesAggregations}
+        totals={viewMode === 'pie' ? undefined : seriesTotals}
         compact={compact}
         showSeriesNames={viewMode === 'pie' || breakdowns.length > 0}
         lightNumbers={lightNumbers}

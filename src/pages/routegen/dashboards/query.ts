@@ -18,6 +18,7 @@ import { createEntry } from '@/hooks/use-event-filters'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { tsToDate } from '@/lib/timestamp'
 import { isIncompleteNumericAggregation, NUMERIC_AGGREGATIONS } from '../insights/constants'
+import { type FormulaEntry, parseSpecFormulas, type WrittenFormula, writtenFormulas } from '../insights/formula-state'
 import { buildMapQuery, DEFAULT_MAP, type MapState, parseMapFromSpec } from '../insights/map'
 import { buildTopKQuery, DEFAULT_TOP_K, parseTopKFromSpec, type TopKState } from '../insights/top-k'
 import { buildUserFlowQuery, parseUserFlowConfig, type UserFlowConfig } from '../insights/user-flow'
@@ -28,6 +29,7 @@ export type InsightEditorState = {
   description: string
   insightType: InsightType
   eventEntries: EventFilterEntry[]
+  formulas: FormulaEntry[]
   propFilters: ActiveFilter[]
   breakdowns: string[]
   userFlowConfig: UserFlowConfig
@@ -52,6 +54,7 @@ export const parseSpecEntries = (spec?: InsightQuerySpec) =>
       filters: (entry.event?.filters ?? []).map(filter => fromProtoFilter(filter)),
       aggregation: entry.aggregation,
       aggregationProperty: entry.aggregationProperty,
+      hidden: entry.hidden,
     }),
   )
 
@@ -119,6 +122,7 @@ export const parseSpec = (spec?: InsightQuerySpec) => {
       insightType === InsightType.TOP_K || insightType === InsightType.MAP
         ? parseSpecScopeEntries(spec)
         : parseSpecEntries(spec),
+    formulas: parseSpecFormulas(spec),
     propFilters: parseSpecPropFilters(spec),
     breakdowns: parseSpecBreakdowns(spec),
     userFlowConfig: parseUserFlowConfig(spec?.userFlow),
@@ -144,6 +148,8 @@ export const getInsightEditorDefaults = (tile?: DashboardTile): InsightEditorSta
 type InsightSpecInput = {
   insightType: InsightType
   validEntries: EventFilterEntry[]
+  // Required, as an omitted list would drop a saved tile's formulas. Kept on trends only.
+  formulas: readonly WrittenFormula[]
   propFilters: ActiveFilter[]
   breakdowns: string[]
   // Required, unlike topK: defaulting it would substitute a *valid* event-kind flow for a caller
@@ -171,6 +177,7 @@ export const buildInsightSpec = (input: InsightSpecInput) => {
 const buildSpecBody = ({
   insightType,
   validEntries,
+  formulas,
   propFilters,
   breakdowns,
   userFlowConfig,
@@ -219,8 +226,10 @@ const buildSpecBody = ({
     })
   }
 
+  const written = insightType === InsightType.TRENDS && validEntries.length > 0 ? writtenFormulas(formulas) : []
   return create(InsightQuerySpecSchema, {
     insightType,
+    formulas: written,
     events: validEntries.map(entry => ({
       event: {
         kind: entry.kind,
@@ -232,6 +241,7 @@ const buildSpecBody = ({
         insightType === InsightType.TRENDS && NUMERIC_AGGREGATIONS.has(entry.aggregation ?? AggregationType.TOTAL)
           ? (entry.aggregationProperty ?? '')
           : '',
+      hidden: written.length > 0 && entry.hidden === true,
     })),
     breakdowns: breakdowns.map(property => ({ property })),
     breakdownLimit: breakdowns.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,

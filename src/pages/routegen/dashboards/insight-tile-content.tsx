@@ -22,6 +22,7 @@ import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
 import type { CompareCaption } from '../insights/content'
+import { drawnSpec, useTrendsDraw, withoutFormulas } from '../insights/formula-series'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { topKSpecIncompleteReason } from '../insights/top-k'
@@ -164,6 +165,7 @@ export const DashboardInsightContent = ({
     if (!query) return undefined
     return create(QueryRequestSchema, {
       ...query,
+      spec: query.spec && withoutFormulas(query.spec),
       granularity: effectiveGranularity,
       timeRange: create(TimeRangeSchema, toProtoTimeRange(alignedTimeRange)),
     })
@@ -211,8 +213,9 @@ export const DashboardInsightContent = ({
     { enabled: runs, debounceMs: 0 },
   )
 
-  // A stored compare outlives a new split or a switch of view, so it stands only where the tile can draw it.
-  const tileCompare = tile && !compareBlockedReason(tile.viewMode, effectiveQuery?.spec) ? tile.compare : undefined
+  // A stored compare outlives a new split or a switch of view, so it stands only where the tile can draw it. It reads
+  // the tile's own spec, as the query's has no formulas.
+  const tileCompare = tile && !compareBlockedReason(tile.viewMode, query?.spec) ? tile.compare : undefined
   const compareSetting = compareTo ?? compareToFromPeriod(tileCompare)
   const comparisonQuery = useMemo(
     () => buildComparisonQuery(effectiveQuery, compareWindow, compareSetting),
@@ -280,6 +283,11 @@ export const DashboardInsightContent = ({
   ])
 
   const drawnGranularity = data?.granularity ?? effectiveGranularity
+  const shownSpec = data?.spec ?? effectiveQuery?.spec
+  // The draw InsightTileView makes from these same specs, so a note keeps the formula the tile shows.
+  const answersTileSpec = dataKey === queryKey
+  const draw = useTrendsDraw(shownSpec, query?.spec, answersTileSpec)
+  const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
 
   // Its notes are read over the window it draws: the drawn result's, so while another range loads they stay on the
   // buckets on screen. An Overview tile with no range picked keeps a window of its own, so no one window would match
@@ -288,13 +296,15 @@ export const DashboardInsightContent = ({
     <AnnotationsProvider
       range={data?.range ?? effectiveTimeRange}
       granularity={drawnGranularity}
-      chartQuery={data?.spec}
+      chartQuery={noteChart}
       onZoom={zoomPage}
     >
       <InsightTileView
         tile={tile}
         viewMode={viewMode}
-        spec={data?.spec ?? effectiveQuery?.spec}
+        spec={shownSpec}
+        tileSpec={query?.spec}
+        answersTileSpec={answersTileSpec}
         result={data?.result ?? { case: undefined, value: undefined }}
         granularity={drawnGranularity}
         fillRange={data?.fillRange}

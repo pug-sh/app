@@ -44,9 +44,14 @@ const WEEK = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-07T
 const TRENDS_OF_TWO = spec({
   insightType: TRENDS,
   events: [
-    { event: { kind: 'signup', filters: [is('$country', 'IN')] }, aggregation: AggregationType.UNIQUE_USERS },
+    {
+      event: { kind: 'signup', filters: [is('$country', 'IN')] },
+      aggregation: AggregationType.UNIQUE_USERS,
+      hidden: true,
+    },
     { event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' },
   ],
+  formulas: [{ expression: 'B / A', name: 'Per buyer' }],
   ...filteredBy(is('$browser', 'Firefox'), over('amount', '10')),
   breakdowns: [{ property: '$os' }, { property: 'plan' }],
   breakdownLimit: 25,

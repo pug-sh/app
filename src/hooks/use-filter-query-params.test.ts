@@ -8,6 +8,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SortDirection } from '@/components/event-filters/sort-options'
 import type { ProfileSort, ProfileSortColumn } from '@/pages/routegen/profiles/_sort'
+import { createEntry } from './use-event-filters'
 import {
   filterQuerySearch,
   insightsEventFiltersSearch,
@@ -94,6 +95,48 @@ describe('user-flow config restore', () => {
 
     expect(userFlowConfig.scope.kind).toBe('')
     expect(parseWarning).toContain('user flow')
+  })
+})
+
+describe('formulas in a link', () => {
+  const read = (formulas: unknown) => readFilterQueryParams(`?fm=${encodeURIComponent(JSON.stringify(formulas))}`)
+
+  it("drops a formula past the proto's limits, keeps at most ten, and says so", () => {
+    const long = read([{ expression: 'A'.repeat(201) }, { expression: 'B / A', name: 'Rate' }])
+    expect(long.formulas.map(formula => formula.expression)).toEqual(['B / A'])
+    expect(long.parseWarning).toContain('formulas')
+
+    const many = read(Array.from({ length: 12 }, () => ({ expression: 'A' })))
+    expect(many.formulas).toHaveLength(10)
+    expect(many.parseWarning).toContain('formulas')
+  })
+
+  it('moves its letters up past an event it drops, and keeps them past an event with no kind yet', () => {
+    const ef = [
+      { kind: 'visit', filters: [] },
+      { kind: '', filters: [] },
+      { kind: 'signup' },
+      { kind: 'purchase', filters: [] },
+    ]
+    const search = new URLSearchParams({ ef: JSON.stringify(ef), fm: JSON.stringify([{ expression: 'C / A' }]) })
+    const restored = readFilterQueryParams(`?${search}`)
+    expect(restored.eventFilters.map(entry => entry.kind)).toEqual(['visit', 'purchase'])
+    expect(restored.formulas.map(formula => formula.expression)).toEqual(['B / A'])
+
+    search.set('fm', JSON.stringify([{ expression: 'B / A' }]))
+    expect(readFilterQueryParams(`?${search}`).formulas.map(formula => formula.expression)).toEqual(['? / A'])
+  })
+
+  it('hides no event without a formula', () => {
+    const hidden = { ...createEntry('visit'), hidden: true }
+    const without = filterQuerySearch(new URL(window.location.origin), { eventFilters: [hidden], propFilters: [] })
+    expect(new URLSearchParams(without).get('ef')).not.toContain('hidden')
+    const withFormula = filterQuerySearch(new URL(window.location.origin), {
+      eventFilters: [hidden],
+      propFilters: [],
+      formulas: [{ expression: 'A', name: '' }],
+    })
+    expect(new URLSearchParams(withFormula).get('ef')).toContain('"hidden":true')
   })
 })
 

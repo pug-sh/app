@@ -27,6 +27,17 @@ describe('PieChart', () => {
     ).toEqual([30, 6, 0])
   })
 
+  it("takes a formula's slice from its total, not its buckets", () => {
+    const slices = buildPieSlices(
+      data,
+      ['loaded', 'rate'],
+      COLORS,
+      [AggregationType.TOTAL, AggregationType.TOTAL],
+      [undefined, 0.25],
+    )
+    expect(slices.map(slice => slice.value)).toEqual([30, 0.25])
+  })
+
   it('renders positive series as accessible slices and omits empty ones', () => {
     render(
       <PieChart

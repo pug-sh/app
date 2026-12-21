@@ -24,6 +24,9 @@ import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from 
 import { eventEntryCap, INSIGHT_TYPES, isIncompleteNumericAggregation } from '../../insights/constants'
 import { InsightsRowAggregationControls } from '../../insights/controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
+import { parseFormula } from '../../insights/formula'
+import { RowVisibilityToggle } from '../../insights/formula-editor'
+import { useFormulas } from '../../insights/formula-state'
 import { MapControls } from '../../insights/map-controls'
 import { UserFlowControls } from '../../insights/user-flow-controls'
 import { compareBlockedReason } from '../compare-query'
@@ -78,6 +81,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   const defaults = useMemo(() => getInsightEditorDefaults(tile), [tile])
   const [insightType, setInsightType] = useState(defaults.insightType)
   const eventFilters = useEventFilters(defaults.eventEntries)
+  const formulas = useFormulas(defaults.formulas, eventFilters.filtersAtom)
   const filterState = useFilterState(defaults.propFilters)
   const [breakdowns, setBreakdowns] = useState<string[]>(defaults.breakdowns)
   const [userFlowConfig, setUserFlowConfig] = useState(defaults.userFlowConfig)
@@ -121,6 +125,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
       buildInsightSpec({
         insightType,
         validEntries: eventFilters.validEntries,
+        formulas: formulas.formulas,
         propFilters: filterState.propFilters,
         breakdowns,
         userFlowConfig,
@@ -134,6 +139,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
       kept,
       insightType,
       eventFilters.validEntries,
+      formulas.formulas,
       filterState.propFilters,
       breakdowns,
       userFlowConfig,
@@ -188,21 +194,40 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     setBreakdowns(current => current.filter(p => p !== property))
   }
 
+  const hasFormulas = formulas.formulas.some(
+    formula => 'node' in parseFormula(formula.expression, eventFilters.validEntries.length),
+  )
   // Per-event measure picker (Total events / Unique users / Sum / …). Only TRENDS
-  // supports per-event aggregation; funnel and retention always use total counts.
+  // supports per-event aggregation; funnel and retention always use total counts. With a formula, the eye that hides
+  // the row.
   const renderRowExtra = useMemo(() => {
     if (insightType !== InsightType.TRENDS) return undefined
     return (entry: EventFilterEntry, rowSchema: GetFilterSchemaResponse | null, rowSchemaError: string | null) => (
-      <InsightsRowAggregationControls
-        entry={entry}
-        rowSchema={rowSchema}
-        rowSchemaError={rowSchemaError}
-        filtersAtom={eventFilters.filtersAtom}
-        setAggregation={eventFilters.setAggregation}
-        setAggregationProperty={eventFilters.setAggregationProperty}
-      />
+      <>
+        <InsightsRowAggregationControls
+          entry={entry}
+          rowSchema={rowSchema}
+          rowSchemaError={rowSchemaError}
+          filtersAtom={eventFilters.filtersAtom}
+          setAggregation={eventFilters.setAggregation}
+          setAggregationProperty={eventFilters.setAggregationProperty}
+        />
+        {hasFormulas ? (
+          <RowVisibilityToggle
+            hidden={entry.hidden === true}
+            onChange={hidden => eventFilters.setHidden(entry.id, hidden)}
+          />
+        ) : null}
+      </>
     )
-  }, [insightType, eventFilters.filtersAtom, eventFilters.setAggregation, eventFilters.setAggregationProperty])
+  }, [
+    insightType,
+    hasFormulas,
+    eventFilters.filtersAtom,
+    eventFilters.setAggregation,
+    eventFilters.setAggregationProperty,
+    eventFilters.setHidden,
+  ])
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
@@ -259,6 +284,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
           removeBreakdown={removeBreakdown}
           renderRowExtra={renderRowExtra}
           topKEditor={{ value: topK, onChange: setTopK }}
+          formulas={formulas}
         />
         {hasIncompleteNumericAggregation ? (
           <p className="mt-2 text-xs text-muted-foreground">Select a numeric property to run this aggregation.</p>
