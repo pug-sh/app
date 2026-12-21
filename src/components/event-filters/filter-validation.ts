@@ -1,18 +1,19 @@
 import { create } from '@bufbuild/protobuf'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { type FilterOperator, PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
-import { requestValidator } from '@/lib/query-limits'
+import { FilterOperator, PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import { limitSentence, limitViolation, requestValidator } from '@/lib/query-limits'
 import { type ActiveFilter, createFilter } from './filter-model'
 import { toProtoFilters } from './filter-proto'
 
+const protoFilter = (filter: ActiveFilter) => create(PropertyFilterSchema, toProtoFilters([filter])[0])
+
 // The same rules the transport enforces on every request.
-const validate = (filter: ActiveFilter) =>
-  requestValidator.validate(PropertyFilterSchema, create(PropertyFilterSchema, toProtoFilters([filter])[0]))
+const validate = (filter: ActiveFilter) => requestValidator.validate(PropertyFilterSchema, protoFilter(filter))
 
 // The transport refuses a whole request over one invalid filter, so a bad dashboard filter would fail every tile.
 export const filterViolation = (filter: ActiveFilter) => {
   const result = validate(filter)
-  if (result.kind === 'invalid') return result.violations[0].message
+  if (result.kind === 'invalid') return limitSentence(result.violations[0]) ?? result.violations[0].message
   return result.error?.message
 }
 
@@ -23,10 +24,10 @@ const NOT_NUMBERS = 'Enter valid numbers'
 const hintFor = (filter: ActiveFilter, notNumber: string) => {
   const result = validate(filter)
   if (result.kind === 'invalid') {
-    const { ruleId, message } = result.violations[0]
-    if (ruleId === 'property_filter.numeric_value_required') return notNumber
-    if (ruleId === 'property_filter.between_ordered_values') return "Min can't be above max"
-    return message
+    const violation = result.violations[0]
+    if (violation.ruleId === 'property_filter.numeric_value_required') return notNumber
+    if (violation.ruleId === 'property_filter.between_ordered_values') return "Min can't be above max"
+    return limitSentence(violation) ?? violation.message
   }
   // `between_ordered_values` compares with double(), which throws on a non-numeric string instead of
   // failing, so a bound that is not a number can surface as an evaluation error rather than a violation.
@@ -62,3 +63,11 @@ export const rangeInvalidBounds = (operator: FilterOperator, min: string, max: s
   if (!minBad && !maxBad) return { min: true, max: true }
   return { min: minBad, max: maxBad }
 }
+
+// Why the request validator would refuse a list of values, too many or one too long, or undefined if it would
+// take them. Checked on the whole list a filter would hold, before a value is added to it.
+export const listHint = (values: readonly string[]) =>
+  limitViolation(
+    PropertyFilterSchema,
+    protoFilter(createFilter('list', PropertySource.CUSTOM, FilterOperator.IN, [...values])),
+  )

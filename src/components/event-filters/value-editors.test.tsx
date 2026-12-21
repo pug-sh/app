@@ -122,6 +122,55 @@ describe('MultiValueEditor on an unlabelled property', () => {
   })
 })
 
+describe('MultiValueEditor at the limits of a filter', () => {
+  const typed = () => screen.getByPlaceholderText<HTMLInputElement>('Type value, Enter/comma to add')
+  const many = (n: number) => Array.from({ length: n }, (_, i) => `v${i}`)
+  const emoji = (n: number) => String.fromCodePoint(0x1f600).repeat(n)
+  const enter = (text: string) => {
+    fireEvent.change(typed(), { target: { value: text } })
+    fireEvent.keyDown(typed(), { key: 'Enter' })
+  }
+
+  it('refuses a paste that takes a filter past its most values, and keeps the text', () => {
+    const { onAdd } = multi({ property: '$browser', values: many(999) })
+    enter('a, b')
+    expect(onAdd).not.toHaveBeenCalled()
+    expect(typed().value).toBe('a, b')
+    expect(screen.getByText('A filter can have at most 1,000 values')).toBeTruthy()
+  })
+
+  it('takes a paste that stays within the limit once repeats are dropped', () => {
+    const { onAdd } = multi({ property: '$browser', values: many(1000) })
+    enter('v1, v2')
+    expect(onAdd).toHaveBeenCalledWith(['v1', 'v2'])
+    expect(screen.queryByText('A filter can have at most 1,000 values')).toBeNull()
+  })
+
+  it('refuses a value over the most characters, and keeps the text', () => {
+    const { onAdd } = multi({ property: '$browser' })
+    enter(`short, ${emoji(1025)}`)
+    expect(onAdd).not.toHaveBeenCalled()
+    expect(typed().value).toBe(`short, ${emoji(1025)}`)
+    expect(screen.getByText('A value can be at most 1,024 characters')).toBeTruthy()
+  })
+
+  it('counts characters as the server does, not the units they are stored in', () => {
+    const { onAdd } = multi({ property: '$browser' })
+    enter(emoji(1024))
+    expect(onAdd).toHaveBeenCalledWith([emoji(1024)])
+  })
+
+  it('refuses a suggestion picked past the most values, and still lets a picked one go', () => {
+    const { onToggle } = multi({ property: '$browser', values: many(1000), suggestions: ['Firefox', 'v3'] })
+    fireEvent.click(screen.getByRole('option', { name: 'Firefox' }))
+    expect(onToggle).not.toHaveBeenCalled()
+    expect(screen.getByText('A filter can have at most 1,000 values')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('option', { name: 'v3' }))
+    expect(onToggle).toHaveBeenCalledWith('v3')
+  })
+})
+
 describe('SingleValueEditor on $country', () => {
   it('shows a picked country by name and stores its code', () => {
     const onChange = vi.fn()
