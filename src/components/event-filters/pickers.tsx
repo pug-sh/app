@@ -1,11 +1,12 @@
 import { Check, Plus, X } from 'lucide-react'
 import { startTransition, useMemo, useState } from 'react'
-import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { EventNameMeta, GetFilterSchemaResponse, PropertyKeyMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { getSeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
+import { QUERY_LIMITS } from '@/lib/query-limits'
 import { cn } from '@/lib/utils'
 
 const getSchemaEmptyMessage = (schema: GetFilterSchemaResponse | null, schemaError: string | null): string => {
@@ -31,6 +32,14 @@ const PickerGroupItems = ({ group }: { group: PickerGroup }) => (
   </CommandGroup>
 )
 
+// Ingest takes a property name of any length, but no query takes one past the limit, so no picker offers it. A
+// name longer in UTF-16 units can still fit: the server counts characters.
+const queryable = (keys: PropertyKeyMeta[] = []) => {
+  const max = QUERY_LIMITS.propertyLength
+  if (max === undefined) return keys
+  return keys.filter(key => key.name.length <= max || Array.from(key.name).length <= max)
+}
+
 export const PropertyPickerList = ({
   schema,
   schemaError,
@@ -50,9 +59,9 @@ export const PropertyPickerList = ({
   trailingGroup?: PickerGroup
 }) => {
   const selected = mode.kind === 'multi-select' ? mode.selected : null
-  const hasSystem = schema && schema.autoPropertyKeys.length > 0
-  const hasCustom = schema && schema.customPropertyKeys.length > 0
-  const hasProfile = schema && schema.profilePropertyKeys.length > 0
+  const autoKeys = queryable(schema?.autoPropertyKeys)
+  const customKeys = queryable(schema?.customPropertyKeys)
+  const profileKeys = queryable(schema?.profilePropertyKeys)
   const schemaMessage = getSchemaEmptyMessage(schema, schemaError)
 
   return (
@@ -66,9 +75,9 @@ export const PropertyPickerList = ({
           <CommandEmpty className="py-4 text-xs">{schemaMessage}</CommandEmpty>
         )}
         {extraGroup && <PickerGroupItems group={extraGroup} />}
-        {hasSystem && (
+        {autoKeys.length > 0 && (
           <CommandGroup heading="System">
-            {schema.autoPropertyKeys.map(pk => (
+            {autoKeys.map(pk => (
               <CommandItem
                 key={pk.name}
                 value={pk.name}
@@ -86,9 +95,9 @@ export const PropertyPickerList = ({
             ))}
           </CommandGroup>
         )}
-        {hasCustom && (
+        {customKeys.length > 0 && (
           <CommandGroup heading="Custom">
-            {schema.customPropertyKeys.map(pk => (
+            {customKeys.map(pk => (
               <CommandItem
                 key={pk.name}
                 value={pk.name}
@@ -106,9 +115,9 @@ export const PropertyPickerList = ({
             ))}
           </CommandGroup>
         )}
-        {hasProfile && (
+        {profileKeys.length > 0 && (
           <CommandGroup heading="Profile">
-            {schema.profilePropertyKeys.map(pk => (
+            {profileKeys.map(pk => (
               <CommandItem
                 key={pk.name}
                 value={pk.name}
