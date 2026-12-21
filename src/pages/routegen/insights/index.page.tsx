@@ -444,7 +444,7 @@ const Insights = () => {
     () => ({ formulas: isTrends ? writtenFormulas(formulas.formulas) : [], events: validEntries }),
     [isTrends, formulas.formulas, validEntries],
   )
-  const draw = useTrendsDraw(resultSpec, drawnBy)
+  const draw = useTrendsDraw(resultSpec, drawnBy, resultKey === queryKey)
   const drawing = useMemo(
     () => drawTrends(trendSeries, draw, resultGranularity, reportingTimeZone, queried?.fillRange),
     [trendSeries, draw, resultGranularity, reportingTimeZone, queried?.fillRange, themeRevision],

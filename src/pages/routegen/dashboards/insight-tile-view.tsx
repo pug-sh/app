@@ -51,6 +51,7 @@ export const InsightTileView = ({
   viewMode,
   spec,
   tileSpec = spec,
+  answersTileSpec = true,
   result,
   granularity,
   error,
@@ -77,6 +78,8 @@ export const InsightTileView = ({
   spec: InsightQuerySpec | undefined
   // The tile's own, when `spec` is the query's: its formulas and hidden events draw over the result.
   tileSpec?: InsightQuerySpec
+  // Whether the result was asked for `tileSpec`'s rows as they are: until then its formulas wait for the next one.
+  answersTileSpec?: boolean
   result: QueryResponse['result']
   granularity: Granularity
   error?: string | null
@@ -136,7 +139,7 @@ export const InsightTileView = ({
   const retentionSeriesList = useMemo(() => (result.case === 'retention' ? result.value.series : []), [result])
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
   const userFlowResult = useMemo(() => (result.case === 'userFlow' ? result.value : undefined), [result])
-  const draw = useTrendsDraw(spec, tileSpec)
+  const draw = useTrendsDraw(spec, tileSpec, answersTileSpec)
   const drawing = useMemo(
     () => drawTrends(trendSeries, draw, granularity, timeZone, fillRange),
     [trendSeries, draw, granularity, timeZone, fillRange, themeRevision],

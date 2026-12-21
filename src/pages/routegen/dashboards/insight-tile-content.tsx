@@ -285,7 +285,8 @@ export const DashboardInsightContent = ({
   const drawnGranularity = data?.granularity ?? effectiveGranularity
   const shownSpec = data?.spec ?? effectiveQuery?.spec
   // The draw InsightTileView makes from these same specs, so a note keeps the formula the tile shows.
-  const draw = useTrendsDraw(shownSpec, query?.spec)
+  const answersTileSpec = dataKey === queryKey
+  const draw = useTrendsDraw(shownSpec, query?.spec, answersTileSpec)
   const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
 
   // Its notes are read over the window it draws: the drawn result's, so while another range loads they stay on the
@@ -303,6 +304,7 @@ export const DashboardInsightContent = ({
         viewMode={viewMode}
         spec={shownSpec}
         tileSpec={query?.spec}
+        answersTileSpec={answersTileSpec}
         result={data?.result ?? { case: undefined, value: undefined }}
         granularity={drawnGranularity}
         fillRange={data?.fillRange}

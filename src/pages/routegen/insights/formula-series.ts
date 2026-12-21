@@ -194,15 +194,30 @@ export const formulaFigure = (
   }
 }
 
+type LastValid = { expressions: string[]; rows: number; drawn: (DrawnFormula | undefined)[] }
+
+// A formula written, removed or emptied moves the others along: each is found again by its text, in order.
+const carried = (before: LastValid, formulas: readonly WrittenFormula[]) => {
+  let from = 0
+  return formulas.map(({ expression }) => {
+    const at = before.expressions.indexOf(expression, from)
+    if (at < 0) return undefined
+    from = at + 1
+    return before.drawn[at]
+  })
+}
+
 // The formulas a chart draws, named: each that parses against the chart's rows, or while one doesn't, the last version
-// that did, so its line stays while it's typed. A new count of formulas or rows forgets those, as letters may have moved.
+// that did, so its line stays while it's typed. A new count of rows forgets those, as letters may have moved.
 const useDrawnFormulas = (formulas: readonly WrittenFormula[], rows: number) => {
-  const lastValid = useRef({ count: 0, rows: 0, drawn: [] as (DrawnFormula | undefined)[] })
+  const lastValid = useRef<LastValid>({ expressions: [], rows: 0, drawn: [] })
   return useMemo(() => {
-    if (lastValid.current.count !== formulas.length || lastValid.current.rows !== rows) {
-      lastValid.current = { count: formulas.length, rows, drawn: [] }
+    const before = lastValid.current
+    let drawn: (DrawnFormula | undefined)[] = []
+    if (before.rows === rows) {
+      drawn = before.expressions.length === formulas.length ? before.drawn : carried(before, formulas)
     }
-    const { drawn } = lastValid.current
+    lastValid.current = { expressions: formulas.map(formula => formula.expression), rows, drawn }
     const named = formulas.flatMap((formula, index) => {
       const parsed = parseFormula(formula.expression, rows)
       if ('node' in parsed) {
@@ -210,7 +225,7 @@ const useDrawnFormulas = (formulas: readonly WrittenFormula[], rows: number) => 
         drawn[index] = { index, label: expression.trim(), node: parsed.node, expression, name }
       }
       const last = drawn[index]
-      return last ? [{ ...last, label: formula.name.trim() || last.label, name: formula.name }] : []
+      return last ? [{ ...last, index, label: formula.name.trim() || last.label, name: formula.name }] : []
     })
     const labels = disambiguateLabels(named.map(({ label }) => label))
     return named.map((formula, index) => ({ ...formula, label: labels[index] }))
@@ -219,16 +234,22 @@ const useDrawnFormulas = (formulas: readonly WrittenFormula[], rows: number) => 
 
 type DrawSource = { formulas: readonly WrittenFormula[]; events: readonly { hidden?: boolean }[] }
 
-// `answered` is the spec the answer came from. `own` is the one on screen, whose formulas and hidden events draw over
-// that answer, since a query leaves them out. A hidden event shows while no formula draws.
-export const useTrendsDraw = (answered: InsightQuerySpec | undefined, own: DrawSource | undefined): TrendsDraw => {
+// `answered` is the spec the answer came from, and `current` whether it was asked for the rows on screen as they are.
+// `own` is the one on screen, whose formulas and hidden events draw over that answer, since a query leaves them out. A
+// hidden event shows while no formula draws.
+export const useTrendsDraw = (
+  answered: InsightQuerySpec | undefined,
+  own: DrawSource | undefined,
+  current = true,
+): TrendsDraw => {
   const formulas = useDrawnFormulas(own?.formulas ?? EMPTY_ARRAY, own?.events.length ?? 0)
   const last = useRef<{ answered: InsightQuerySpec | undefined; draw: TrendsDraw }>(undefined)
   return useMemo(() => {
     const events = answered?.events ?? []
-    // A row added or removed since the answer: the screen's letters and flags no longer line up with its rows, so the
-    // answer draws as it last did until the next one lands.
-    const lined = !own || own.events.length === events.length
+    // A row changed since the answer: the screen's letters and flags may no longer line up with its rows, even at the
+    // same count (removing a row re-letters the formulas after it, and adding one restores the count), so the answer
+    // draws as it last did until the next one lands.
+    const lined = !own || (current && own.events.length === events.length)
     const kept = last.current
     if (!lined && kept && kept.answered === answered) return kept.draw
     const drawn = lined ? formulas : EMPTY_ARRAY
@@ -243,7 +264,7 @@ export const useTrendsDraw = (answered: InsightQuerySpec | undefined, own: DrawS
     }
     last.current = { answered, draw }
     return draw
-  }, [answered, own, formulas])
+  }, [answered, own, formulas, current])
 }
 
 // The chart a note is written on: the answer's spec with the formulas `draw` draws over it, and the events they hide.

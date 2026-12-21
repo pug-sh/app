@@ -174,6 +174,36 @@ describe('useTrendsDraw', () => {
     expect(result.current).toBe(before)
   })
 
+  it('waits for an answer to the rows on screen, even once their count is back to its own', () => {
+    const spec = asked('visit', 'signup')
+    const { result, rerender } = renderHook(props => useTrendsDraw(props.spec, props.own, props.current), {
+      initialProps: { spec, own: onScreen(2, formula('B')), current: true },
+    })
+    const before = result.current
+    // Visits removed, which letters signups A, then a row added before the next answer: its A is still visits.
+    rerender({ spec, own: onScreen(1, formula('A')), current: false })
+    rerender({ spec, own: onScreen(2, formula('A')), current: false })
+    expect(result.current).toBe(before)
+
+    rerender({ spec: asked('signup', 'click'), own: onScreen(2, formula('A')), current: true })
+    expect(result.current.formulas.map(drawn => drawn.expression)).toEqual(['A'])
+  })
+
+  it("keeps a half-typed formula's last version while another is written or removed", () => {
+    const spec = asked('visit', 'signup')
+    const drawn = () => result.current.formulas.map(({ index, expression }) => [index, expression])
+    const { result, rerender } = mount(spec, onScreen(2, formula('B / A')))
+    rerender({ spec, own: onScreen(2, formula('B /')) })
+    // A blank formula above it written: the half-typed one moves down a place, and its line with it.
+    rerender({ spec, own: onScreen(2, formula('A'), formula('B /')) })
+    expect(drawn()).toEqual([
+      [0, 'A'],
+      [1, 'B / A'],
+    ])
+    rerender({ spec, own: onScreen(2, formula('B /')) })
+    expect(drawn()).toEqual([[0, 'B / A']])
+  })
+
   it("forgets a formula's last version once its rows change", () => {
     const { result, rerender } = mount(asked('visit', 'signup'), onScreen(2, formula('B / A')))
     rerender({ spec: asked('signup'), own: onScreen(1, formula('A / ?')) })
