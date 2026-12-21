@@ -37,6 +37,7 @@ import {
   formatCompareLabel,
   noDataText,
 } from './compare-query'
+import { tileLimitReason } from './dashboard-filters'
 import { InsightTileView } from './insight-tile-view'
 import type { KpiCompare } from './kpi-tile'
 import { getInitialGranularity, getProtoRange, specHasIncompleteNumericAggregation, specHasNoSubject } from './query'
@@ -106,7 +107,7 @@ export const DashboardInsightContent = ({
   compact?: boolean
   kpiMetadata?: string
   lightMetrics?: boolean
-  // Suppress the chart's value·avg·peak summary row (forwarded to InsightTileView's hideSummary).
+  // Suppress the chart's value, average and peak summary row (forwarded to InsightTileView's hideSummary).
   hideSummary?: boolean
   seriesLabel?: string
   seriesColor?: SeriesColor
@@ -202,7 +203,10 @@ export const DashboardInsightContent = ({
     return replaceIfOld(await ask(ANY_AGE_MS), () => ask(oldAfterMs(request.granularity)), { signal, show })
   }
 
-  const runs = !!effectiveQuery && !!headers && queryReady(effectiveQuery)
+  // A tile over a limit sends nothing, its comparison included: the server would refuse it.
+  const savedSpec = tile?.content.case === 'insight' ? tile.content.value.spec : undefined
+  const limitReason = useMemo(() => tileLimitReason(savedSpec, query?.spec), [savedSpec, query?.spec])
+  const runs = !!effectiveQuery && !!headers && !limitReason && queryReady(effectiveQuery)
   const projectId = headers?.['x-project-id'] ?? ''
   const queryKey = stringifyQueryKey({
     prefix: queryKeyPrefix,
@@ -320,6 +324,7 @@ export const DashboardInsightContent = ({
         granularity={drawnGranularity}
         fillRange={data?.fillRange}
         error={error}
+        limitReason={limitReason}
         pending={runs && data === undefined && error === null}
         onRetry={retry}
         compare={compare}

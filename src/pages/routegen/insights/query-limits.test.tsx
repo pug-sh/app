@@ -120,3 +120,13 @@ describe('the charts with a fixed shape', () => {
     expect(await screen.findByTitle('Up to 50 filters')).toBeTruthy()
   })
 })
+
+describe('a chart over a limit', () => {
+  it('is not sent, and says why', async () => {
+    open(param('ef', rows(1)), param('pf', filters(51)))
+
+    expect(await screen.findByText('A chart can have at most 50 filters.')).toBeTruthy()
+    await new Promise(resolve => setTimeout(resolve, 400))
+    expect(query).not.toHaveBeenCalled()
+  })
+})

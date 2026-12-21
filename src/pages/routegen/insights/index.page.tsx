@@ -9,6 +9,7 @@ import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   AggregationType,
   Granularity,
+  InsightQuerySpecSchema,
   InsightType,
   QueryRequestSchema,
   UserFlowQuery_NodeKind,
@@ -44,7 +45,7 @@ import { DEFAULT_INSIGHTS_RANGE, fmtDateRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { useOpenedChart } from '@/lib/insights-link'
-import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
+import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
@@ -346,6 +347,13 @@ const Insights = () => {
     includeBots,
   ])
 
+  // A chart over a limit the server refuses on is not sent: the chart area says which. A link can hold more filters
+  // than the controls add.
+  const limitReason = useMemo(() => {
+    const sentence = limitViolation(InsightQuerySpecSchema, create(InsightQuerySpecSchema, spec))
+    return sentence ? `${sentence}.` : null
+  }, [spec])
+
   const queryKey = JSON.stringify({
     // Without hidden: hiding an event redraws the answer rather than asking again.
     entries: eventFilters.entries.map(({ hidden: _, ...entry }) => entry),
@@ -407,7 +415,7 @@ const Insights = () => {
       return resultFor(request, resp)
     },
     {
-      enabled: !!project && !!timeRange && queryConfigured(),
+      enabled: !!project && !!timeRange && !limitReason && queryConfigured(),
     },
   )
 
@@ -729,6 +737,7 @@ const Insights = () => {
             onZoom={handleTimeRangeChange}
           >
             <InsightsContent
+              limitReason={limitReason}
               error={error}
               retry={retry}
               unknownResultCase={unknownResultCase}

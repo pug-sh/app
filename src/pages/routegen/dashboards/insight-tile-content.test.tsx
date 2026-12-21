@@ -4,6 +4,8 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
   ComparePeriod,
@@ -13,11 +15,13 @@ import {
 import {
   AggregationType,
   Granularity,
+  InsightQuerySpecSchema,
   InsightType,
   type QueryRequest,
   QueryRequestSchema,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { createFilter } from '@/components/event-filters/filter-model'
 import { markerOf, personNote, trendsOf } from '@/test/note-charts'
 
 const { query, list } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn() }))
@@ -47,6 +51,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 })
 
 const { DashboardInsightContent } = await import('./insight-tile-content')
+const { applyDashboardFilters } = await import('./dashboard-filters')
 
 const DAY = { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2026-01-02T00:00:00Z') }
 const DAY_MS = 86_400_000
@@ -640,5 +645,73 @@ describe('a line tile set to compare', () => {
     fireEvent.click(screen.getByText('Retry'))
     await waitFor(() => expect(container.querySelector('path[stroke-dasharray]')).not.toBeNull())
     expect(screen.queryByText(/Compare unavailable/)).toBeNull()
+  })
+})
+
+describe('a tile over a query limit', () => {
+  const events = (n: number) => Array.from({ length: n }, (_, i) => ({ event: { kind: `event_${i}` } }))
+  const crowded = create(QueryRequestSchema, { spec: { insightType: InsightType.TRENDS, events: events(51) } })
+
+  beforeEach(() => {
+    query.mockReset().mockResolvedValue(requestsAt('2026-01-01T07:00:00Z'))
+    list.mockReset().mockResolvedValue(create(ListResponseSchema))
+  })
+
+  it('asks for nothing, and says why', async () => {
+    render(tile(DAY, Granularity.HOUR, crowded))
+
+    expect(await screen.findByText('This tile is over a query limit. A chart can have at most 50 events.')).toBeTruthy()
+    expect(query).not.toHaveBeenCalled()
+  })
+
+  it('says why as a KPI too', async () => {
+    render(
+      <DashboardInsightContent
+        tile={create(DashboardTileSchema, { id: 'kpi', viewMode: DashboardTileViewMode.KPI })}
+        query={crowded}
+        defaultTimeRange={undefined}
+        timeRangeOverride={DAY}
+        granularityOverride={Granularity.DAY}
+        queryKeyPrefix="test-kpi-limit"
+      />,
+    )
+
+    expect(await screen.findByText('This tile is over a query limit. A chart can have at most 50 events.')).toBeTruthy()
+    expect(query).not.toHaveBeenCalled()
+  })
+
+  it("says when the board's filters took it over", async () => {
+    // Groups ORed together, as only a tile made outside the editor has them: each takes the board's filter.
+    const saved = create(InsightQuerySpecSchema, {
+      insightType: InsightType.TRENDS,
+      events: events(1),
+      filterGroupsOperator: LogicalOperator.OR,
+      filterGroups: [0, 1].map(group => ({
+        operator: LogicalOperator.OR,
+        filters: Array.from({ length: 30 }, (_, i) => ({
+          property: `p${group}_${i}`,
+          operator: FilterOperator.EQUALS,
+          value: 'v',
+        })),
+      })),
+    })
+    const plan = createFilter('plan', PropertySource.PROFILE, FilterOperator.EQUALS, 'pro')
+    render(
+      <DashboardInsightContent
+        tile={create(DashboardTileSchema, { id: 'mcp', content: { case: 'insight', value: { spec: saved } } })}
+        query={create(QueryRequestSchema, { spec: applyDashboardFilters(saved, [plan]) })}
+        defaultTimeRange={undefined}
+        timeRangeOverride={DAY}
+        granularityOverride={Granularity.HOUR}
+        queryKeyPrefix="test-board-limit"
+      />,
+    )
+
+    expect(
+      await screen.findByText(
+        "This board's filters take this tile over a query limit. A chart can have at most 50 filter groups.",
+      ),
+    ).toBeTruthy()
+    expect(query).not.toHaveBeenCalled()
   })
 })
