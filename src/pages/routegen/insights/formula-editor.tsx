@@ -91,7 +91,11 @@ const FormulaRow = ({
         <p className="truncate text-xs text-negative" title={error}>
           {error}
         </p>
-      ) : null}
+      ) : (
+        <p className="hidden text-xs text-muted-foreground group-focus-within:block">
+          Combine row letters with + - * / and ( ). B / A * 100 is B as a % of A.
+        </p>
+      )}
     </div>
   )
 }
