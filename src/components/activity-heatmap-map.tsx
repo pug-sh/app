@@ -56,6 +56,8 @@ const ActivityHeatmapMap = ({ countries, onCountrySelect, selected, formatCount 
     style: EMPTY_STYLE,
     bounds: COUNTRIES_VIEW_BOUNDS,
     renderWorldCopies: false,
+    // Share reads the canvas back through toDataURL, which is blank once WebGL has presented the frame.
+    canvasContextAttributes: { preserveDrawingBuffer: true },
     attributionControl: false,
     dragPan: false,
     scrollZoom: false,

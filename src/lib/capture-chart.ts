@@ -281,6 +281,22 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
 
   const clone = node.cloneNode(true) as HTMLElement
   inlineComputedStyles(node, clone, unclip)
+  // A cloned canvas keeps its element but not its pixels.
+  const canvases = node.querySelectorAll('canvas')
+  clone.querySelectorAll('canvas').forEach((copy, i) => {
+    const source = canvases[i]
+    if (!source) return
+    const img = document.createElement('img')
+    try {
+      img.src = source.toDataURL()
+    } catch (error) {
+      console.error('Failed to read a canvas for share card', error)
+      return
+    }
+    img.style.cssText = copy.style.cssText
+    img.className = copy.className
+    copy.replaceWith(img)
+  })
   // A control, which print leaves out too.
   for (const control of clone.querySelectorAll('.print\\:hidden')) control.remove()
   await embedImages(clone)
@@ -334,7 +350,9 @@ export const loadBrandLogo = (theme: 'light' | 'dark') => {
     .then(response => (response.ok ? response.text() : Promise.reject(new Error('logo missing'))))
     .then(markup => {
       const plated = theme === 'dark' ? markup : stripBadgePlate(markup)
-      const sized = /<svg[^>]*\swidth=/.test(plated) ? plated : plated.replace('<svg', '<svg width="64" height="64"')
+      const sized = plated.replace(/<svg\b[^>]*>/, tag =>
+        tag.replace(/\s(width|height)="[^"]*"/g, '').replace('<svg', '<svg width="64" height="64"'),
+      )
       const url = URL.createObjectURL(new Blob([sized], { type: 'image/svg+xml' }))
       return loadImage(url, 64, 64).finally(() => URL.revokeObjectURL(url))
     })
