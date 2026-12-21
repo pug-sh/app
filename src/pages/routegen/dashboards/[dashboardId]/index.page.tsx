@@ -325,6 +325,9 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     canRedo: editor.canRedo,
     onUndo: editor.undo,
     onRedo: editor.redo,
+    onAdd: editor.openPicker,
+    shortcutsOpen: editor.shortcutsOpen,
+    onShortcutsOpenChange: editor.setShortcutsOpen,
   }
   const header = (
     <DashboardHeader

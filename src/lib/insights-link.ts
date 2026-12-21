@@ -77,10 +77,14 @@ const windowAround = (note: Annotation, timeZone: string) => {
 // with one which that page can't draw.
 export const noteChartHref = (note: Annotation, timeZone: string) => {
   const { chartQuery } = note
-  if (!chartQuery || !drawnByInsights(chartQuery)) return undefined
+  if (!chartQuery) return undefined
   const { range, granularity } = windowAround(note, timeZone)
-  return `/insights?${insightsSearchFromSpec(chartQuery, range, granularity)}`
+  return chartHref(chartQuery, range, granularity)
 }
+
+// The insights page drawing a chart's query, or none where that page would draw other numbers.
+export const chartHref = (spec: InsightQuerySpec, range: { from: Date; to: Date }, granularity: Granularity) =>
+  drawnByInsights(spec) ? `/insights?${insightsSearchFromSpec(spec, range, granularity)}` : undefined
 
 // The insights page reads its URL only as it mounts. So a link to a chart gives its entry in the history a key, and the
 // page mounts anew when that changes: for a chart opened from the page itself, and for the way back.

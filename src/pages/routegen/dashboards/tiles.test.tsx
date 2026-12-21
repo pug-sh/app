@@ -9,11 +9,20 @@ import { keepFading } from '@/test/note-charts'
 import type { AnswerAge } from './stored-answers'
 
 // What a tile's chart draws is tested with the chart; this one only reports the age its test sets.
-const { answer } = vi.hoisted(() => ({ answer: { age: undefined as AnswerAge | undefined } }))
+const { answer } = vi.hoisted(() => ({
+  answer: { age: undefined as AnswerAge | undefined, refreshes: undefined as number | undefined },
+}))
 vi.mock('./insight-tile-content', async () => {
   const { useEffect } = await import('react')
   return {
-    DashboardInsightContent: ({ onAnswerAge }: { onAnswerAge?: (age: AnswerAge) => void }) => {
+    DashboardInsightContent: ({
+      onAnswerAge,
+      refreshes,
+    }: {
+      onAnswerAge?: (age: AnswerAge) => void
+      refreshes?: number
+    }) => {
+      answer.refreshes = refreshes
       useEffect(() => {
         if (answer.age) onAnswerAge?.(answer.age)
       }, [onAnswerAge])
@@ -28,6 +37,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.useRealTimers()
   answer.age = undefined
+  answer.refreshes = undefined
 })
 
 const trend = (viewMode: DashboardTileViewMode) =>
@@ -109,4 +119,73 @@ it("shows an answer's age once it turns old while the board is being edited", ()
 
   act(() => vi.advanceTimersByTime(90_000))
   expect(shown()).toBe(true)
+})
+
+const signups = (viewMode: DashboardTileViewMode) =>
+  create(DashboardTileSchema, {
+    id: 't1',
+    displayName: 'Visitors',
+    viewMode,
+    content: {
+      case: 'insight',
+      value: { spec: { insightType: InsightType.TRENDS, events: [{ event: { kind: 'signup' } }] } },
+    },
+  })
+
+it('an edited tile has every action of its own in its menu, Delete last', async () => {
+  const onRemove = vi.fn()
+  render(
+    <Provider store={createStore()}>
+      <DashboardTileBody
+        tile={signups(DashboardTileViewMode.LINE)}
+        editing
+        onPatch={() => {}}
+        onDuplicate={() => {}}
+        onRemove={onRemove}
+      />
+    </Provider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+  await screen.findByRole('menu')
+  expect(items()).toEqual(['Duplicate', 'Open in Insights', 'Hide notes', 'Delete'])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  expect(onRemove).toHaveBeenCalledWith('t1')
+})
+
+it("a viewed tile's menu opens it in Insights, runs it again, and edits it", async () => {
+  const onEdit = vi.fn()
+  render(
+    <Provider store={createStore()}>
+      <DashboardTileBody
+        tile={signups(DashboardTileViewMode.LINE)}
+        onEdit={onEdit}
+        storedAnswers={{ refreshes: 2, report: vi.fn() }}
+      />
+    </Provider>,
+  )
+  expect(screen.getByRole('button', { name: 'Share chart' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+  await screen.findByRole('menu')
+  expect(items()).toEqual(['Open in Insights', 'Refresh this tile', 'Edit tile', 'Hide notes'])
+  const link = screen.getByRole('menuitem', { name: 'Open in Insights' })
+  expect(link.getAttribute('href')).toMatch(/^\/insights\?.*signup/)
+
+  expect(answer.refreshes).toBe(2)
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Refresh this tile' }))
+  expect(answer.refreshes).toBe(3)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit tile' }))
+  expect(onEdit).toHaveBeenCalledWith('t1')
+})
+
+it("a viewer's menu has no Edit tile, and a chart Insights can't draw has no link", async () => {
+  render(
+    <Provider store={createStore()}>
+      <DashboardTileBody tile={trend(DashboardTileViewMode.LINE)} storedAnswers={{ refreshes: 0, report: vi.fn() }} />
+    </Provider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+  await screen.findByRole('menu')
+  expect(items()).toEqual(['Refresh this tile', 'Hide notes'])
 })

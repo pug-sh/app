@@ -1,15 +1,18 @@
 import { create } from '@bufbuild/protobuf'
-import { Copy, MoreHorizontal, Share, TrendingUp } from 'lucide-react'
+import { ChartLine, Copy, MoreHorizontal, Pencil, RefreshCw, Share, Trash2, TrendingUp } from 'lucide-react'
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { trackFeature } from '@/analytics/pug'
 import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { type Granularity, QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import ProjectLink from '@/components/project-link'
 import { ShareChartButton } from '@/components/share-chart-button'
 import { TwemojiIcon } from '@/components/twemoji-icon'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { fmtDateRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
+import { chartEntry, chartHref } from '@/lib/insights-link'
 import { renderMarkdownHTML } from '@/lib/markdown'
 import { NotesMenuItem } from '../insights/charts/notes-control'
 import { accentStripClass } from './accent-palette'
@@ -17,7 +20,7 @@ import { TileAnswerAge } from './answer-age'
 import { applyDashboardFilters, dashboardFilterOverlap } from './dashboard-filters'
 import { FilterOverlapFlag, filteredEmptyQualifier } from './filter-overlap-flag'
 import { DashboardInsightContent } from './insight-tile-content'
-import { getProtoRange } from './query'
+import { getInitialGranularity, getProtoRange } from './query'
 import type { AnswerAge, StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
 import { tileDrawsNotes } from './tile-settings'
@@ -37,7 +40,14 @@ export const TileShell = ({
   children,
   bodyRef,
   flag,
-}: TileContentProps & { children: ReactNode; bodyRef?: RefObject<HTMLDivElement | null>; flag?: ReactNode }) => {
+  twoActions = false,
+}: TileContentProps & {
+  children: ReactNode
+  bodyRef?: RefObject<HTMLDivElement | null>
+  flag?: ReactNode
+  // Whether two buttons share the top right corner, Share and the tile's menu, rather than one.
+  twoActions?: boolean
+}) => {
   const hideTitle = tile.header?.hideTitle === true
   const accent = tile.header?.accentColor ?? ''
   const icon = tile.header?.icon ?? ''
@@ -50,7 +60,9 @@ export const TileShell = ({
     header = <TileHeaderEdit tile={tile} onPatch={onPatch} hideTitle={hideTitle} flag={flag} />
   } else if (!hideTitle && (tile.displayName.trim() || tile.description.trim() || icon)) {
     header = (
-      <div className={`flex min-w-0 shrink-0 items-start gap-2 pr-8 ${isKpi ? 'mb-1' : 'mb-3'}`}>
+      <div
+        className={`flex min-w-0 shrink-0 items-start gap-2 ${twoActions ? 'pr-16' : 'pr-8'} ${isKpi ? 'mb-1' : 'mb-3'}`}
+      >
         {icon ? <TwemojiIcon emoji={icon} size={16} className="mt-0.5" /> : null}
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
@@ -68,8 +80,8 @@ export const TileShell = ({
       </div>
     )
   } else if (flag) {
-    // Clear of the share and tile-menu buttons at right-4.
-    header = <div className="absolute top-4 right-12 z-10">{flag}</div>
+    // Clear of the share and tile-menu buttons.
+    header = <div className={`absolute top-4 z-10 ${twoActions ? 'right-20' : 'right-12'}`}>{flag}</div>
   }
 
   return (
@@ -150,6 +162,7 @@ const DashboardInsightTile = ({
       editing={editing}
       onPatch={onPatch}
       bodyRef={bodyRef}
+      twoActions={!editing}
       flag={
         age || flagged ? (
           <span className="ml-auto flex min-w-0 items-start gap-2">
@@ -186,11 +199,48 @@ const formatTileMeta = (tile: DashboardTile, globalTimeRange?: TimeRange, filter
   return filtered ? `${fmtDateRange(range)} · Filtered` : fmtDateRange(range)
 }
 
+// The insights page with a tile's chart, over the range and with the filters the board draws it with.
+const OpenInInsightsItem = ({
+  tile,
+  globalTimeRange,
+  globalGranularity,
+  globalFilters,
+}: {
+  tile: DashboardTile
+  globalTimeRange?: TimeRange
+  globalGranularity?: Granularity
+  globalFilters?: readonly ActiveFilter[]
+}) => {
+  const spec = applyDashboardFilters(
+    tile.content.case === 'insight' ? tile.content.value.spec : undefined,
+    globalFilters ?? NO_FILTERS,
+  )
+  if (!spec) return null
+  const query = create(QueryRequestSchema, { spec })
+  const range = globalTimeRange ?? resolveDashboardTimeRangePreset(undefined, getProtoRange(query.timeRange))
+  const href = chartHref(spec, range, globalGranularity ?? getInitialGranularity(query))
+  if (!href) return null
+  return (
+    <DropdownMenuItem
+      render={<ProjectLink href={href} state={chartEntry()} />}
+      onClick={() => trackFeature({ featureId: 'dashboard.tile_open_insights', featureName: 'Open tile in Insights' })}
+    >
+      <ChartLine className="size-4" />
+      Open in Insights
+    </DropdownMenuItem>
+  )
+}
+
+const CORNER_BUTTON =
+  'absolute top-4 z-20 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100'
+
 export const DashboardTileBody = ({
   tile,
   editing,
   onPatch,
   onDuplicate,
+  onRemove,
+  onEdit,
   globalTimeRange,
   globalGranularity,
   globalFilters,
@@ -200,6 +250,9 @@ export const DashboardTileBody = ({
   editing?: boolean
   onPatch?: (patch: Partial<DashboardTile>) => void
   onDuplicate?: (tile: DashboardTile) => void
+  onRemove?: (tileId: string) => void
+  // Outside edit mode, for someone who can edit: edit the board with this tile selected.
+  onEdit?: (tileId: string) => void
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
   globalFilters?: readonly ActiveFilter[]
@@ -208,7 +261,19 @@ export const DashboardTileBody = ({
   // Points at just the chart region so the share button snapshots the chart as-is,
   // then draws its own card chrome (editable title + time range) around it.
   const chartRef = useRef<HTMLDivElement>(null)
-  const canShare = !editing && tile.content.case === 'insight'
+  const insight = tile.content.case === 'insight'
+  const canShare = !editing && insight
+
+  // This tile's own Refreshes, on top of the board's.
+  const [refreshes, setRefreshes] = useState(0)
+  const answers = useMemo(
+    () => storedAnswers && { ...storedAnswers, refreshes: storedAnswers.refreshes + refreshes },
+    [storedAnswers, refreshes],
+  )
+  const canRefresh = !editing && insight && !!storedAnswers
+
+  const notes = tileDrawsNotes(tile)
+  const menu = editing ? !!onDuplicate || !!onRemove : insight || !!onEdit
 
   return (
     <div className="group relative h-full min-h-0">
@@ -223,7 +288,7 @@ export const DashboardTileBody = ({
             globalTimeRange={globalTimeRange}
             globalGranularity={globalGranularity}
             globalFilters={globalFilters}
-            storedAnswers={storedAnswers}
+            storedAnswers={answers}
             bodyRef={chartRef}
           />
         )}
@@ -242,14 +307,14 @@ export const DashboardTileBody = ({
               title="Share chart"
               data-no-drag="true"
               onMouseDown={event => event.stopPropagation()}
-              className="absolute top-4 right-4 z-20 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100"
+              className={`${CORNER_BUTTON} ${menu ? 'right-11' : 'right-4'}`}
             >
               <Share className="size-4" />
             </Button>
           }
         />
       ) : null}
-      {onDuplicate ? (
+      {menu ? (
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -257,7 +322,7 @@ export const DashboardTileBody = ({
                 variant="ghost"
                 size="icon-xs"
                 aria-label="Tile menu"
-                className="absolute top-4 right-4 z-20 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100"
+                className={`${CORNER_BUTTON} right-4`}
                 onMouseDown={event => event.stopPropagation()}
               />
             }
@@ -265,12 +330,43 @@ export const DashboardTileBody = ({
             <MoreHorizontal className="size-3.5" />
           </DropdownMenuTrigger>
           {/* The tile is around the menu for React, and a press that reached it would select it. */}
-          <DropdownMenuContent align="end" className="w-32" onMouseDown={event => event.stopPropagation()}>
-            <DropdownMenuItem onClick={() => onDuplicate(tile)}>
-              <Copy className="size-4" />
-              Duplicate
-            </DropdownMenuItem>
-            {tileDrawsNotes(tile) ? <NotesMenuItem /> : null}
+          <DropdownMenuContent align="end" className="w-44" onMouseDown={event => event.stopPropagation()}>
+            {editing && onDuplicate ? (
+              <DropdownMenuItem onClick={() => onDuplicate(tile)}>
+                <Copy className="size-4" />
+                Duplicate
+              </DropdownMenuItem>
+            ) : null}
+            <OpenInInsightsItem
+              tile={tile}
+              globalTimeRange={globalTimeRange}
+              globalGranularity={globalGranularity}
+              globalFilters={globalFilters}
+            />
+            {canRefresh ? (
+              <DropdownMenuItem
+                onClick={() => {
+                  trackFeature({ featureId: 'dashboard.tile_refresh', featureName: 'Refresh tile' })
+                  setRefreshes(count => count + 1)
+                }}
+              >
+                <RefreshCw className="size-4" />
+                Refresh this tile
+              </DropdownMenuItem>
+            ) : null}
+            {!editing && onEdit ? (
+              <DropdownMenuItem onClick={() => onEdit(tile.id)}>
+                <Pencil className="size-4" />
+                Edit tile
+              </DropdownMenuItem>
+            ) : null}
+            {notes ? <NotesMenuItem /> : null}
+            {editing && onRemove ? (
+              <DropdownMenuItem variant="destructive" onClick={() => onRemove(tile.id)}>
+                <Trash2 className="size-4" />
+                Delete
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}

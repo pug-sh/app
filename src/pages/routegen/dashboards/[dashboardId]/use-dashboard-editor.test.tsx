@@ -124,7 +124,7 @@ const editPurchases = (result: ReturnType<typeof renderEditor>['result'], spec: 
   act(() => result.current.enterEditMode())
   act(() => result.current.selectTile('t2'))
   act(() =>
-    result.current.patchSelectedTileSilent({
+    result.current.patchSelectedTile({
       content: { case: 'insight', value: create(InsightTileContentSchema, { spec }) },
     }),
   )
@@ -198,6 +198,29 @@ describe('saving a dashboard', () => {
 
     expect(upsert).not.toHaveBeenCalled()
     expect(screen.getByText('Select numeric property')).toBeTruthy()
+  })
+
+  it('undoes a Data column edit, and the column shows the tile it restored', async () => {
+    const store = createStore()
+    store.set(pendingEditDashboardIdAtom, dashboard.id)
+    render(
+      <Provider store={store}>
+        <Editor />
+      </Provider>,
+    )
+    fireEvent.click(screen.getByText('Open Signups'))
+    fireEvent.click(screen.getByText('Total events'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Sum' }))
+    expect(screen.getByText('Select numeric property')).toBeTruthy()
+
+    act(() => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }))
+    })
+
+    expect(screen.queryByText('Select numeric property')).toBeNull()
+    expect(screen.getByText('Total events')).toBeTruthy()
+    const spec = store.get(draftAtomFamily(dashboard.id))?.draft.tiles[0]?.content
+    expect(spec?.case === 'insight' ? spec.value.spec?.events[0]?.aggregation : undefined).toBe(AggregationType.TOTAL)
   })
 
   it('sends the Sum once its property is chosen', async () => {
@@ -397,25 +420,29 @@ describe('the last change', () => {
     expect(result.current.canUndo).toBe(false)
   })
 
-  it('steps over a Data column edit, which Undo leaves in place', () => {
+  it('takes back a Data column edit, and seeds the column again from what it restored', () => {
     const { result } = renderEditor()
     act(() => result.current.enterEditMode())
     act(() => result.current.handlePatchTile('t1', { displayName: 'Trials' }))
     const sum = trendSpec('purchase', AggregationType.SUM, 'amount')
     act(() => result.current.selectTile('t2'))
     act(() =>
-      result.current.patchSelectedTileSilent({
+      result.current.patchSelectedTile({
         content: { case: 'insight', value: create(InsightTileContentSchema, { spec: sum }) },
       }),
     )
-    expect(result.current.lastChange).toMatchObject({ label: 'Renamed Trials', undone: false })
+    expect(result.current.lastChange).toMatchObject({ label: 'Edited Purchases', undone: false })
+    const rewinds = result.current.rewinds
 
     act(() => result.current.undo())
 
     const tiles = result.current.effectiveDashboard?.tiles ?? []
-    expect(tiles.find(tile => tile.id === 't1')?.displayName).toBe('Signups')
+    expect(tiles.find(tile => tile.id === 't1')?.displayName).toBe('Trials')
     const purchases = tiles.find(tile => tile.id === 't2')?.content
-    expect(purchases?.case === 'insight' ? purchases.value.spec : undefined).toEqual(sum)
+    expect(purchases?.case === 'insight' ? purchases.value.spec : undefined).toEqual(
+      trendSpec('purchase', AggregationType.TOTAL),
+    )
+    expect(result.current.rewinds).toBe(rewinds + 1)
   })
 
   it('names a deleted tile', () => {
@@ -508,5 +535,149 @@ describe('adding a tile between rows', () => {
     act(() => result.current.enterEditMode())
 
     expect(result.current.insertAt).toBeNull()
+  })
+})
+
+describe('deleting a tile', () => {
+  const undoOf = (message: ReturnType<typeof vi.spyOn>) => {
+    const action = (message.mock.calls.at(-1)?.[1] as { action?: { onClick: () => void } } | undefined)?.action
+    if (!action) throw new Error('No Undo on the toast')
+    return action.onClick
+  }
+
+  it('removes it at once, and its toast takes it back', () => {
+    const message = vi.spyOn(toast, 'message')
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t1'))
+    act(() => result.current.removeTile('t1'))
+
+    expect(result.current.effectiveDashboard?.tiles.map(tile => tile.id)).toEqual(['t2'])
+    expect(result.current.selectedTileId).toBeNull()
+    expect(message).toHaveBeenCalledWith('Deleted Signups', expect.anything())
+
+    act(() => undoOf(message)())
+    expect(result.current.effectiveDashboard?.tiles.map(tile => tile.id)).toEqual(['t1', 't2'])
+  })
+
+  it("leaves a later change alone, which the toast's Undo would otherwise take back", () => {
+    const message = vi.spyOn(toast, 'message')
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.removeTile('t1'))
+    act(() => result.current.handlePatchTile('t2', { displayName: 'Orders' }))
+
+    act(() => undoOf(message)())
+    const tiles = result.current.effectiveDashboard?.tiles ?? []
+    expect(tiles.map(tile => [tile.id, tile.displayName])).toEqual([['t2', 'Orders']])
+  })
+})
+
+describe('placing a new tile', () => {
+  const position = (result: ReturnType<typeof renderEditor>['result'], id?: string) => {
+    const tiles = result.current.effectiveDashboard?.tiles ?? []
+    const { x, y, w, h } = (id ? tiles.find(tile => tile.id === id) : tiles.at(-1))?.position ?? {}
+    return { x, y, w, h }
+  }
+
+  it('puts a duplicate beside the tile it copies', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    const signups = result.current.effectiveDashboard?.tiles[0]
+    if (!signups) throw new Error('No tile')
+    act(() => result.current.duplicateTile(signups))
+    expect(position(result)).toEqual({ x: 36, y: 0, w: 36, h: 18 })
+  })
+
+  it('puts a tile from the picker beside the tile selected when it opened', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t2'))
+    act(() => result.current.openPicker())
+    expect(result.current.selectedTileId).toBeNull()
+    act(() => result.current.handleSelectTemplate(textNote))
+    expect(position(result)).toMatchObject({ x: 36, y: 18 })
+  })
+
+  it('sets a preset width, moving the tile in from the edge', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.setTileWidth('t1', 12))
+    expect(position(result, 't1')).toEqual({ x: 0, y: 0, w: 72, h: 18 })
+    expect(result.current.lastChange).toMatchObject({ label: 'Resized Signups' })
+  })
+})
+
+describe('editor keys', () => {
+  const press = (key: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+    act(() => {
+      target.dispatchEvent(event)
+    })
+    return event
+  }
+  const ids = (result: ReturnType<typeof renderEditor>['result']) =>
+    (result.current.effectiveDashboard?.tiles ?? []).map(tile => tile.id)
+
+  it('moves the selected tile past its neighbour, one undo step for a burst of presses', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t2'))
+    press('ArrowUp')
+    const y = (id: string) => result.current.effectiveDashboard?.tiles.find(tile => tile.id === id)?.position?.y
+    expect([y('t2'), y('t1')]).toEqual([0, 18])
+    expect(result.current.lastChange).toMatchObject({ label: 'Moved Purchases' })
+    press('ArrowRight')
+    act(() => result.current.undo())
+    expect([y('t2'), y('t1')]).toEqual([18, 0])
+  })
+
+  it('widens the selected tile with Shift, and leaves the arrows to the page with none selected', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    expect(press('ArrowDown').defaultPrevented).toBe(false)
+    act(() => result.current.selectTile('t1'))
+    press('ArrowRight', { shiftKey: true })
+    expect(result.current.effectiveDashboard?.tiles[0]?.position?.w).toBe(42)
+  })
+
+  it('deletes and duplicates the selected tile', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t1'))
+    press('d', { metaKey: true })
+    expect(ids(result)).toHaveLength(3)
+    act(() => result.current.selectTile('t1'))
+    press('Delete')
+    expect(ids(result)).not.toContain('t1')
+  })
+
+  it('leaves every key to a field that has focus', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t1'))
+    const field = document.createElement('input')
+    document.body.append(field)
+    expect(press('Backspace', {}, field).defaultPrevented).toBe(false)
+    press('ArrowLeft', {}, field)
+    press('?', { shiftKey: true }, field)
+    expect(ids(result)).toEqual(['t1', 't2'])
+    expect(result.current.shortcutsOpen).toBe(false)
+    field.remove()
+  })
+
+  it('lists the shortcuts on ?, and edits the dashboard on E from view mode', () => {
+    const { result } = renderEditor()
+    press('e')
+    expect(result.current.mode).toBe('edit')
+    press('?', { shiftKey: true })
+    expect(result.current.shortcutsOpen).toBe(true)
+  })
+
+  it('opens edit mode on a tile, selected', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode({ tileId: 't2' }))
+    expect(result.current.mode).toBe('edit')
+    expect(result.current.selectedTileId).toBe('t2')
   })
 })

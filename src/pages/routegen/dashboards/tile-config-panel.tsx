@@ -14,9 +14,7 @@ export type TileConfigPanelProps = {
   anchor: number | null
   onClose: () => void
   onPatch: (patch: Partial<DashboardTile>) => void
-  // Insight-spec edits (the Data column) bypass undo history: that column owns its own
-  // editor state, so a recorded undo would desync it. See patchSelectedTileSilent.
-  onPatchSpec: (patch: Partial<DashboardTile>) => void
+  onWidth: (w: number) => void
   onDelete: () => void
   onDuplicate: () => void
 }
@@ -36,7 +34,7 @@ export const TileConfigPanel = ({
   anchor,
   onClose,
   onPatch,
-  onPatchSpec,
+  onWidth,
   onDelete,
   onDuplicate,
 }: TileConfigPanelProps) => {
@@ -55,7 +53,7 @@ export const TileConfigPanel = ({
         !!target &&
         !ref.current?.contains(target) &&
         !!document.getElementById('root')?.contains(target) &&
-        !target.closest('.react-grid-item, [data-tile-stack-item]')
+        !target.closest('.react-grid-item, [data-tile-stack-item], [data-keeps-tile]')
     }
     const onPointerUp = () => {
       if (pressedOutside) onClose()
@@ -105,11 +103,11 @@ export const TileConfigPanel = ({
       </div>
       <div className="grid gap-x-8 gap-y-6 p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Column label={tile.content.case === 'markdown' ? 'Text' : 'Data'}>
-          <DataTab tile={tile} onPatch={onPatchSpec} />
+          <DataTab tile={tile} onPatch={onPatch} />
         </Column>
         <div className="min-w-0 space-y-6">
           <Column label="Display">
-            <DisplayTab tile={tile} onPatch={onPatch} />
+            <DisplayTab tile={tile} onPatch={onPatch} onWidth={onWidth} />
           </Column>
           {hasFormat ? (
             <Column label="Format">

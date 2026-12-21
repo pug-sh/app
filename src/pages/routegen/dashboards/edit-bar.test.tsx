@@ -14,6 +14,9 @@ const bar = (props: Partial<Parameters<typeof EditBar>[0]>) => (
     canRedo={false}
     onUndo={vi.fn()}
     onRedo={vi.fn()}
+    onAdd={vi.fn()}
+    shortcutsOpen={false}
+    onShortcutsOpenChange={vi.fn()}
     {...props}
   />
 )
@@ -80,6 +83,9 @@ describe('FloatingEditBar', () => {
     canRedo: false,
     onUndo: vi.fn(),
     onRedo: vi.fn(),
+    onAdd: vi.fn(),
+    shortcutsOpen: false,
+    onShortcutsOpenChange: vi.fn(),
   }
 
   it('stays out of the way while the header holds the bar, and shows when nothing does', () => {
