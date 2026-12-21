@@ -1,16 +1,13 @@
 import { create } from '@bufbuild/protobuf'
-import { createValidator } from '@bufbuild/protovalidate'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { type FilterOperator, PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
-import { validationRegistry } from '@/network/transport'
+import { requestValidator } from '@/lib/query-limits'
 import { type ActiveFilter, createFilter } from './filter-model'
 import { toProtoFilters } from './filter-proto'
 
-// The same rules the transport enforces on every request, read from the descriptors the backend publishes.
-const validator = createValidator({ registry: validationRegistry })
-
+// The same rules the transport enforces on every request.
 const validate = (filter: ActiveFilter) =>
-  validator.validate(PropertyFilterSchema, create(PropertyFilterSchema, toProtoFilters([filter])[0]))
+  requestValidator.validate(PropertyFilterSchema, create(PropertyFilterSchema, toProtoFilters([filter])[0]))
 
 // The transport refuses a whole request over one invalid filter, so a bad dashboard filter would fail every tile.
 export const filterViolation = (filter: ActiveFilter) => {
