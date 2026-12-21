@@ -139,9 +139,8 @@ export type InvalidIdentify = Message<"sdk.profiles.v1.InvalidIdentify"> & {
   index: number;
 
   /**
-   * The rules it broke, e.g. "external_id: external_id must not start with the
-   * reserved 'cookieless-' prefix". At most 10, then one more entry that counts
-   * the rest, e.g. "and 3 more".
+   * The first rule it broke, e.g. "external_id: external_id must not start with
+   * the reserved 'cookieless-' prefix".
    *
    * @generated from field: repeated string violations = 2;
    */
