@@ -216,12 +216,18 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       setAnswerTimes(times => withAnswerTime(times, tileId, computedAt)),
     [setAnswerTimes],
   )
-  const storedAnswers = useMemo(() => ({ refreshes, report: reportAnswer }), [refreshes, reportAnswer])
+  const refreshedRange = useCallback(() => {
+    // The own range has no preset label to resolve again, so resolve the saved default: an edit may have changed it.
+    if (ownRange && dashboard) return resolveDashboardTimeRangePreset(dashboard.defaultTimeRange)
+    return refreshTimeRange(globalTimeRange)
+  }, [ownRange, dashboard, globalTimeRange])
+  const storedAnswers = useMemo(
+    () => ({ refreshes, report: reportAnswer, refreshedRange }),
+    [refreshes, reportAnswer, refreshedRange],
+  )
   const handleRefresh = () => {
     trackFeature({ featureId: 'dashboard.refresh', featureName: 'Refresh dashboard' })
-    let range = refreshTimeRange(globalTimeRange)
-    // The own range carries no preset label to resolve again, so resolve the saved default: an edit may have changed it.
-    if (ownRange && dashboard) range = resolveDashboardTimeRangePreset(dashboard.defaultTimeRange)
+    const range = refreshedRange()
     setGlobalTimeRange(range)
     setGlobalGranularity(granularity => clampGranularity(granularity, range))
     setRefreshes(count => count + 1)

@@ -264,8 +264,10 @@ export const DashboardTileBody = ({
   const insight = tile.content.case === 'insight'
   const canShare = !editing && insight
 
-  // This tile's own Refreshes, on top of the board's.
+  // This tile's own Refreshes, on top of the board's, and the range the last one moved it to while the board's stands.
   const [refreshes, setRefreshes] = useState(0)
+  const [refreshed, setRefreshed] = useState<{ board?: TimeRange; range?: TimeRange }>()
+  const timeRange = refreshed && refreshed.board === globalTimeRange ? refreshed.range : globalTimeRange
   const answers = useMemo(
     () => storedAnswers && { ...storedAnswers, refreshes: storedAnswers.refreshes + refreshes },
     [storedAnswers, refreshes],
@@ -285,7 +287,7 @@ export const DashboardTileBody = ({
             tile={tile}
             editing={editing}
             onPatch={onPatch}
-            globalTimeRange={globalTimeRange}
+            globalTimeRange={timeRange}
             globalGranularity={globalGranularity}
             globalFilters={globalFilters}
             storedAnswers={answers}
@@ -297,7 +299,7 @@ export const DashboardTileBody = ({
         <ShareChartButton
           targetRef={chartRef}
           defaultTitle={tile.displayName}
-          meta={formatTileMeta(tile, globalTimeRange, (globalFilters?.length ?? 0) > 0)}
+          meta={formatTileMeta(tile, timeRange, (globalFilters?.length ?? 0) > 0)}
           fallbackName={`chart-${tile.id}`}
           trigger={
             <Button
@@ -339,7 +341,7 @@ export const DashboardTileBody = ({
             ) : null}
             <OpenInInsightsItem
               tile={tile}
-              globalTimeRange={globalTimeRange}
+              globalTimeRange={timeRange}
               globalGranularity={globalGranularity}
               globalFilters={globalFilters}
             />
@@ -347,6 +349,7 @@ export const DashboardTileBody = ({
               <DropdownMenuItem
                 onClick={() => {
                   trackFeature({ featureId: 'dashboard.tile_refresh', featureName: 'Refresh tile' })
+                  setRefreshed({ board: globalTimeRange, range: storedAnswers?.refreshedRange() })
                   setRefreshes(count => count + 1)
                 }}
               >

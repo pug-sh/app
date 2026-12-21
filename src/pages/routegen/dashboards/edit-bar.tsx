@@ -76,7 +76,13 @@ const ShortcutsButton = ({ open, onOpenChange }: { open: boolean; onOpenChange: 
   <Popover open={open} onOpenChange={onOpenChange}>
     <PopoverTrigger
       render={
-        <Button size="icon-sm" variant="ghost" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts"
+          data-keeps-tile
+        >
           <Keyboard className="size-4" />
         </Button>
       }
@@ -97,7 +103,7 @@ const ShortcutsButton = ({ open, onOpenChange }: { open: boolean; onOpenChange: 
   </Popover>
 )
 
-// Whether the element is on screen; true where that can't be told.
+// Whether the element is on screen; true while unwatched or where that can't be told.
 const useInView = (node: HTMLElement | null, watch: boolean) => {
   const [inView, setInView] = useState(true)
   useEffect(() => {
@@ -196,7 +202,7 @@ export const EditBar = ({
         <LastChangeLine change={lastChange} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} />
       </span>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-        {/* It keeps the selected tile, which the new one goes beside. */}
+        {/* Pressing it leaves the selected tile selected, for the new one to go beside. */}
         <Button size="sm" variant="ghost" data-keeps-tile onClick={onAdd} disabled={saving}>
           <Plus className="size-4" />
           Add tile

@@ -38,7 +38,8 @@ import { Section } from './section'
 
 type DataTabProps = {
   tile: DashboardTile
-  onPatch: (patch: Partial<DashboardTile>) => void
+  // `opening` marks what a tile writes as it opens (bots a crawler tile was saved without), which is no edit.
+  onPatch: (patch: Partial<DashboardTile>, opening?: boolean) => void
 }
 
 // Each insight type puts something different in this section, and "Events" is actively wrong for
@@ -80,7 +81,8 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
 
   const defaults = useMemo(() => getInsightEditorDefaults(tile), [tile])
   const [insightType, setInsightType] = useState(defaults.insightType)
-  const eventFilters = useEventFilters(defaults.eventEntries)
+  // Rows past the type's cap go before the first spec, so opening such a tile writes nothing either.
+  const eventFilters = useEventFilters(defaults.eventEntries.slice(0, eventEntryCap(defaults.insightType)))
   const formulas = useFormulas(defaults.formulas, eventFilters.filtersAtom)
   const filterState = useFilterState(defaults.propFilters)
   const [breakdowns, setBreakdowns] = useState<string[]>(defaults.breakdowns)
@@ -155,7 +157,10 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   // bots a tile reads only with them, which a tile saved without them would never show.
   const [openedSpec] = useState(spec)
   const edited = useRef(botsForced && tile.content.case === 'insight' && !tile.content.value.spec?.includeBots)
+  const opening = useRef(true)
   useEffect(() => {
+    const opened = opening.current
+    opening.current = false
     if (tile.content.case !== 'insight') return
     if (!edited.current && equals(InsightQuerySpecSchema, spec, openedSpec)) return
     edited.current = true
@@ -171,16 +176,16 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     } else if (PINNED_VIEW_MODES.has(tile.viewMode)) {
       patch.viewMode = DEFAULT_DASHBOARD_TILE_VIEW_MODE
     }
-    onPatch(patch)
+    onPatch(patch, opened)
     // Keyed on `spec`, which every editor input feeds. Exclude `tile` and `onPatch`: this fires
     // only on editor-state changes, not on parent re-renders that produce a new tile object
     // identity. In-place mutation of the same tile from outside the panel will not re-seed local
-    // editor state. DataTab is keyed by tile.id so cross-tile switches do re-seed cleanly.
+    // editor state. DataTab is keyed by tile.id, and the panel by undo and redo, so those re-seed cleanly.
     //
     // The viewMode reconciliation above reads `tile.viewMode` as a decision input, not just as a
     // guard, so it is worth being explicit that the exclusion is still safe: React rebuilds this
     // closure every render and only *runs* the newest one, so the read is never stale, and the
-    // silent patch lands synchronously in the draft the `tile` prop derives from. What the
+    // patch lands synchronously in the draft the `tile` prop derives from. What the
     // exclusion does mean is that the reconciliation is fire-and-forget: a viewMode changed from
     // outside this column is not corrected until some editor state here changes. Harmless only
     // because the Display column offers a user-flow tile no view but Sankey.

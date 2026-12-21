@@ -13,7 +13,7 @@ export type TileConfigPanelProps = {
   // Where the tile sits across the board, in percent, for the pointer on the strip's top edge.
   anchor: number | null
   onClose: () => void
-  onPatch: (patch: Partial<DashboardTile>) => void
+  onPatch: (patch: Partial<DashboardTile>, opening?: boolean) => void
   onWidth: (w: number) => void
   onDelete: () => void
   onDuplicate: () => void
@@ -53,7 +53,7 @@ export const TileConfigPanel = ({
         !!target &&
         !ref.current?.contains(target) &&
         !!document.getElementById('root')?.contains(target) &&
-        !target.closest('.react-grid-item, [data-tile-stack-item], [data-keeps-tile]')
+        !target.closest('.react-grid-item, [data-tile-stack-item], [data-keeps-tile], [data-sonner-toaster]')
     }
     const onPointerUp = () => {
       if (pressedOutside) onClose()

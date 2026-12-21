@@ -4,13 +4,18 @@ import { createStore, Provider } from 'jotai'
 import { afterEach, expect, it, vi } from 'vitest'
 import { DashboardTileSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { TimeRange } from '@/components/date-range-picker'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { keepFading } from '@/test/note-charts'
 import type { AnswerAge } from './stored-answers'
 
 // What a tile's chart draws is tested with the chart; this one only reports the age its test sets.
 const { answer } = vi.hoisted(() => ({
-  answer: { age: undefined as AnswerAge | undefined, refreshes: undefined as number | undefined },
+  answer: {
+    age: undefined as AnswerAge | undefined,
+    refreshes: undefined as number | undefined,
+    timeRange: undefined as TimeRange | undefined,
+  },
 }))
 vi.mock('./insight-tile-content', async () => {
   const { useEffect } = await import('react')
@@ -18,11 +23,14 @@ vi.mock('./insight-tile-content', async () => {
     DashboardInsightContent: ({
       onAnswerAge,
       refreshes,
+      timeRangeOverride,
     }: {
       onAnswerAge?: (age: AnswerAge) => void
       refreshes?: number
+      timeRangeOverride?: TimeRange
     }) => {
       answer.refreshes = refreshes
+      answer.timeRange = timeRangeOverride
       useEffect(() => {
         if (answer.age) onAnswerAge?.(answer.age)
       }, [onAnswerAge])
@@ -38,6 +46,7 @@ afterEach(() => {
   vi.useRealTimers()
   answer.age = undefined
   answer.refreshes = undefined
+  answer.timeRange = undefined
 })
 
 const trend = (viewMode: DashboardTileViewMode) =>
@@ -107,7 +116,7 @@ it("shows an answer's age once it turns old while the board is being edited", ()
         tile={trend(DashboardTileViewMode.LINE)}
         editing
         onPatch={() => {}}
-        storedAnswers={{ refreshes: 0, report: vi.fn() }}
+        storedAnswers={{ refreshes: 0, report: vi.fn(), refreshedRange: () => undefined }}
       />
     </Provider>,
   )
@@ -159,7 +168,7 @@ it("a viewed tile's menu opens it in Insights, runs it again, and edits it", asy
       <DashboardTileBody
         tile={signups(DashboardTileViewMode.LINE)}
         onEdit={onEdit}
-        storedAnswers={{ refreshes: 2, report: vi.fn() }}
+        storedAnswers={{ refreshes: 2, report: vi.fn(), refreshedRange: () => undefined }}
       />
     </Provider>,
   )
@@ -179,10 +188,39 @@ it("a viewed tile's menu opens it in Insights, runs it again, and edits it", asy
   expect(onEdit).toHaveBeenCalledWith('t1')
 })
 
+// The board's range was resolved when it loaded, so a tile asking again over it would never show the hours since.
+it("a tile's Refresh moves the board's range to now, until the board's range changes", async () => {
+  const loaded = { from: new Date(2026, 11, 20, 9), to: new Date(2026, 11, 21, 9), label: 'Last 24 hours' }
+  const now = { from: new Date(2026, 11, 20, 11), to: new Date(2026, 11, 21, 11), label: 'Last 24 hours' }
+  const picked = { from: new Date(2026, 11, 14), to: new Date(2026, 11, 21), label: 'Last 7 days' }
+  const store = createStore()
+  const body = (range: TimeRange) => (
+    <Provider store={store}>
+      <DashboardTileBody
+        tile={signups(DashboardTileViewMode.LINE)}
+        globalTimeRange={range}
+        storedAnswers={{ refreshes: 0, report: vi.fn(), refreshedRange: () => now }}
+      />
+    </Provider>
+  )
+  const { rerender } = render(body(loaded))
+  expect(answer.timeRange).toBe(loaded)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Refresh this tile' }))
+  expect(answer.timeRange).toBe(now)
+
+  rerender(body(picked))
+  expect(answer.timeRange).toBe(picked)
+})
+
 it("a viewer's menu has no Edit tile, and a chart Insights can't draw has no link", async () => {
   render(
     <Provider store={createStore()}>
-      <DashboardTileBody tile={trend(DashboardTileViewMode.LINE)} storedAnswers={{ refreshes: 0, report: vi.fn() }} />
+      <DashboardTileBody
+        tile={trend(DashboardTileViewMode.LINE)}
+        storedAnswers={{ refreshes: 0, report: vi.fn(), refreshedRange: () => undefined }}
+      />
     </Provider>,
   )
   fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))

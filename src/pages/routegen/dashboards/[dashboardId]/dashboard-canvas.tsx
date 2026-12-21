@@ -167,7 +167,7 @@ export const DashboardCanvas = ({
                 renderSettings={anchor =>
                   selectedTile ? (
                     <TileConfigPanel
-                      // An undo or redo seeds the Data column's own state again from the tile it restored.
+                      // Remounts on undo and redo, so the Data column seeds again from the tile restored.
                       key={`${selectedTile.id}:${rewinds}`}
                       tile={selectedTile}
                       anchor={anchor}

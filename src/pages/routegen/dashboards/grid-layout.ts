@@ -11,9 +11,7 @@ import {
 import { TILE_MIN_H } from './constants'
 import { appendDraftTile, tilePosition } from './draft-state'
 
-// Positions are stored in the API's original 72-unit coordinate system so this
-// UI improvement stays wire-compatible with existing dashboards and servers.
-// The editor renders those positions on a familiar 12-column grid.
+// Positions are stored in the API's 72 columns, which every dashboard and server reads; the editor draws them on 12.
 export const STORED_GRID_COLUMNS = 72
 export const DISPLAY_GRID_COLUMNS = 12
 export const GRID_UNIT_SCALE = STORED_GRID_COLUMNS / DISPLAY_GRID_COLUMNS
@@ -36,17 +34,15 @@ export const displayPositionToStored = ({ x, y, w, h }: Position): Position => (
   h,
 })
 
-// Min heights in fine rows (~18px each). Charts need real height; KPI tiles are
-// compact (single number ± sparkline); markdown sits in between.
+// Min heights in fine rows (~18px each): a chart needs real height, a KPI or a text tile less.
 const KPI_MIN_H = 9
 export const getTileMinHeight = (tile: DashboardTile) => {
   if (tile.content.case === 'markdown') return TILE_MIN_H
   return tile.content.case === 'insight' && tile.viewMode === DashboardTileViewMode.KPI ? KPI_MIN_H : 15
 }
 
-// Build react-grid-layout's single-breakpoint layout from each tile's stored
-// position. Min width/height come from the tile kind, not storage, so a tile whose
-// kind min shrank (e.g. a KPI tile) can still be resized down past a stale min.
+// The grid's items from each tile's stored position. Min width/height come from the tile kind, not storage, so a
+// tile whose kind min shrank (e.g. a KPI tile) can still be resized down past a stale min.
 export const layoutForTiles = (tiles: readonly DashboardTile[]): LayoutItem[] =>
   tiles.map(tile => {
     const pos = storedPositionToDisplay(tilePosition(tile))
@@ -63,7 +59,7 @@ export const layoutForTiles = (tiles: readonly DashboardTile[]): LayoutItem[] =>
     }
   })
 
-// It moves the items it's given, so it gets copies.
+// verticalCompactor moves the items it's given, so it gets copies.
 const compact = (items: readonly LayoutItem[]) => [
   ...verticalCompactor.compact(cloneLayout(items), DISPLAY_GRID_COLUMNS),
 ]
@@ -138,17 +134,19 @@ const columnsFrom = (preferred: number[]) => [
   ...new Set([...preferred, ...Array.from({ length: DISPLAY_GRID_COLUMNS }, (_, x) => x)]),
 ]
 
-// Where a new tile goes: beside the tile it came from when that row has room, else into room in the last row. None
-// means below every tile.
+// Where a new tile goes: in the row of the tile it came from when that row has room, else into room in the last row.
+// None means below every tile. Room counts only where the tile would stay, not rise as the board packs.
 export const placeNewTile = (
   items: readonly LayoutItem[],
   size: Pick<Position, 'w' | 'h'>,
   besideId?: string | null,
 ): Pick<Position, 'x' | 'y'> | null => {
-  const fits = (x: number, y: number) =>
-    x >= 0 &&
-    x + size.w <= DISPLAY_GRID_COLUMNS &&
-    !items.some(item => overlapsColumns(item, { x, y, ...size }) && overlapsRows(item, { x, y, ...size }))
+  const fits = (x: number, y: number) => {
+    const spot = { x, y, w: size.w, h: size.h }
+    if (x < 0 || x + size.w > DISPLAY_GRID_COLUMNS) return false
+    if (items.some(item => overlapsColumns(item, spot) && overlapsRows(item, spot))) return false
+    return y === 0 || items.some(item => overlapsColumns(item, spot) && item.y + item.h === y)
+  }
   const beside = besideId ? items.find(item => item.i === besideId) : undefined
   if (beside) {
     const x = columnsFrom([beside.x + beside.w, beside.x - size.w]).find(x => fits(x, beside.y))

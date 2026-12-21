@@ -10,8 +10,8 @@ const ownsKeys = (target: EventTarget | null) =>
     'input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], [role="dialog"], [role="slider"]',
   )
 
-// Editor keyboard shortcuts + an unsaved-changes guard, both scoped to edit mode.
-// Esc is intentionally non-destructive (deselect only) — exiting edit stays explicit.
+// Editor keyboard shortcuts and an unsaved-changes guard, in edit mode; E alone works outside it.
+// Esc only deselects: leaving edit mode stays explicit.
 export const useEditorShortcuts = ({
   active,
   dirty,
@@ -35,7 +35,6 @@ export const useEditorShortcuts = ({
   onAdd: () => void
   onUndo: () => void
   onRedo: () => void
-  // Whether a tile is selected, for the keys that act on it.
   selected: boolean
   onRemove: () => void
   onDuplicate: () => void
@@ -73,7 +72,7 @@ export const useEditorShortcuts = ({
         return
       }
       if (mod && event.key.toLowerCase() === 's') {
-        if (!dirty) return // nothing to save — leave the browser's default alone
+        if (!dirty) return // nothing to save: leave the browser's default alone
         event.preventDefault() // beat the browser's native "save page" dialog
         onSave()
         return

@@ -1,6 +1,7 @@
 import { type Timestamp, timestampDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { TimeRange } from '@/components/date-range-picker'
 import { nextZoneBucket } from '@/lib/timezone'
 
 const MINUTE_MS = 60_000
@@ -78,6 +79,8 @@ export const replaceIfOld = async <T extends { age?: AnswerAge }>(
 export type StoredAnswers = {
   refreshes: number
   report: (tileId: string, computedAt: Date | undefined) => void
+  // The board's range as its Refresh would move it now, for a tile's own Refresh.
+  refreshedRange: () => TimeRange | undefined
 }
 
 export const withAnswerTime = (times: ReadonlyMap<string, number>, tileId: string, computedAt: Date | undefined) => {

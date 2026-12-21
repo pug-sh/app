@@ -1,5 +1,8 @@
+import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
+import { DashboardSchema, DashboardTileInputSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
+  addPlacedTile,
   DISPLAY_GRID_COLUMNS,
   displayPositionToStored,
   nudgeTile,
@@ -42,8 +45,17 @@ describe('moving a tile with the arrow keys', () => {
     expect(nudgeTile(board, 'C', 'down')).toBeNull()
   })
 
+  it('passes only the nearest tile above', () => {
+    const stack = [at('A', 0, 0, 12, 10), at('B', 0, 10, 12, 10), at('C', 0, 20, 12, 10)]
+    expect(spots(nudgeTile(stack, 'C', 'up'))).toEqual({ A: [0, 0, 12, 10], C: [0, 10, 12, 10], B: [0, 20, 12, 10] })
+  })
+
+  it('stops at the edge of the board', () => {
+    expect(nudgeTile([at('A', 8, 0, 4, 10)], 'A', 'right')).toBeNull()
+  })
+
   // A chart and a note over four KPIs: the note's column meets two of them.
-  it('leaves a row of other widths whole', () => {
+  it('passes the tile below as a drag would, rather than trading places with it', () => {
     const kpis = [at('K1', 0, 25, 3, 15), at('K2', 3, 25, 3, 15), at('K3', 6, 25, 3, 15), at('K4', 9, 25, 3, 15)]
     const shop = [at('R', 0, 0, 8, 25), at('M', 8, 0, 4, 25), ...kpis, at('Map', 0, 40, 8, 15), at('P', 8, 40, 4, 15)]
     expect(spots(nudgeTile(shop, 'M', 'down'))).toEqual({
@@ -100,5 +112,24 @@ describe('placing a new tile', () => {
 
   it('stays out of the row below when it is taller than the room beside the tile', () => {
     expect(placeNewTile([at('A', 0, 0, 6, 5), at('C', 0, 5, 12, 8)], { w: 6, h: 10 }, 'A')).toBeNull()
+  })
+
+  // The board packs upward, so it would be drawn beside A.
+  it('takes no room the tile would rise out of', () => {
+    expect(placeNewTile([at('A', 0, 0, 6, 18), at('B', 0, 18, 6, 18)], { w: 6, h: 18 }, 'B')).toBeNull()
+  })
+})
+
+describe('adding a tile to a dashboard', () => {
+  const tile = (id: string, x: number) => ({
+    id,
+    position: { x, y: 0, w: 36, h: 18 },
+    content: { case: 'insight' as const, value: {} },
+  })
+
+  it('puts it below a full row, over no other tile', () => {
+    const full = create(DashboardSchema, { id: 'd1', tiles: [tile('A', 0), tile('B', 36)] })
+    const input = create(DashboardTileInputSchema, { position: { x: 0, y: 0, w: 36, h: 18 } })
+    expect(addPlacedTile(full, input, 'A').tiles.at(-1)?.position).toMatchObject({ x: 0, y: 19 })
   })
 })

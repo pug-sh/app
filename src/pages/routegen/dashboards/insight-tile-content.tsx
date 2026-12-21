@@ -108,7 +108,8 @@ export const DashboardInsightContent = ({
   seriesColor?: SeriesColor
   onComparisonCaption?: (caption: CompareCaption | undefined) => void
   emptyQualifier?: string
-  // Set on a board, which takes stored answers. Its Refresh bumps it to run the tile again. The Overview stays live.
+  // Set on a board, which takes stored answers. Its Refresh, or the tile's own, bumps it to run the tile again. The
+  // Overview stays live.
   refreshes?: number
   // The oldest answer the tile shows, its comparison included.
   onAnswerAge?: (age: AnswerAge | undefined) => void

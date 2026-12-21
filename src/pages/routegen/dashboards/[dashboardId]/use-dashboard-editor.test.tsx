@@ -13,7 +13,12 @@ import {
   InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
-import { AggregationType, type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { isDemoSessionAtom } from '@/auth/demo'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { createEntry } from '@/hooks/use-event-filters'
@@ -111,7 +116,7 @@ const Editor = () => (
     globalTimeRange={undefined}
     tileGranularityOverride={undefined}
     globalFilters={[]}
-    storedAnswers={{ refreshes: 0, report: vi.fn() }}
+    storedAnswers={{ refreshes: 0, report: vi.fn(), refreshedRange: () => undefined }}
     deleteTarget={null}
     deleting={false}
     onCancelDelete={vi.fn()}
@@ -221,6 +226,72 @@ describe('saving a dashboard', () => {
     expect(screen.getByText('Total events')).toBeTruthy()
     const spec = store.get(draftAtomFamily(dashboard.id))?.draft.tiles[0]?.content
     expect(spec?.case === 'insight' ? spec.value.spec?.events[0]?.aggregation : undefined).toBe(AggregationType.TOTAL)
+
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, bubbles: true }),
+      )
+    })
+    expect(screen.getByText('Select numeric property')).toBeTruthy()
+  })
+
+  // Saved over MCP without bots, a crawler tile reads nothing, so opening it writes them in. That is no edit to take
+  // back: as a step, each Undo took it back and the panel, opened again, wrote it again.
+  it('takes no step for what a tile writes as it opens, so Undo goes past it', () => {
+    const crawlers = create(DashboardSchema, {
+      id: 'd1',
+      displayName: 'Revenue',
+      tiles: [
+        insightTile('t1', 'Signups', trendSpec('signup', AggregationType.TOTAL), 0),
+        insightTile(
+          't2',
+          'Crawlers',
+          create(InsightQuerySpecSchema, {
+            insightType: InsightType.TRENDS,
+            events: [{ event: { kind: 'crawler_request' }, aggregation: AggregationType.TOTAL }],
+          }),
+          18,
+        ),
+      ],
+    })
+    const store = createStore()
+    store.set(pendingEditDashboardIdAtom, crawlers.id)
+    let editor: ReturnType<typeof useDashboardEditor> | undefined
+    const Crawlers = () => {
+      editor = useDashboardEditor({ dashboardId: crawlers.id, dashboard: crawlers, setDashboard: vi.fn() })
+      return (
+        <DashboardCanvas
+          editor={editor}
+          globalTimeRange={undefined}
+          tileGranularityOverride={undefined}
+          globalFilters={[]}
+          storedAnswers={{ refreshes: 0, report: vi.fn(), refreshedRange: () => undefined }}
+          deleteTarget={null}
+          deleting={false}
+          onCancelDelete={vi.fn()}
+          onConfirmDelete={vi.fn()}
+        />
+      )
+    }
+    render(
+      <Provider store={store}>
+        <Crawlers />
+      </Provider>,
+    )
+    const tile = (id: string) => store.get(draftAtomFamily(crawlers.id))?.draft.tiles.find(each => each.id === id)
+    const bots = () => {
+      const content = tile('t2')?.content
+      return content?.case === 'insight' ? content.value.spec?.includeBots : undefined
+    }
+
+    act(() => editor?.handlePatchTile('t1', { displayName: 'Trials' }))
+    fireEvent.click(screen.getByText('Open Crawlers'))
+    expect(bots()).toBe(true)
+
+    act(() => editor?.undo())
+    expect(tile('t1')?.displayName).toBe('Signups')
+    expect(bots()).toBe(true)
+    expect(editor?.canRedo).toBe(true)
   })
 
   it('sends the Sum once its property is chosen', async () => {
@@ -589,14 +660,31 @@ describe('placing a new tile', () => {
     expect(position(result)).toEqual({ x: 36, y: 0, w: 36, h: 18 })
   })
 
-  it('puts a tile from the picker beside the tile selected when it opened', () => {
+  it('puts a tile from the picker beside the tile selected when it opened, or since', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t1'))
+    act(() => result.current.openPicker())
+    expect(result.current.selectedTileId).toBeNull()
+    act(() => result.current.handleSelectTemplate(textNote))
+    expect(position(result)).toMatchObject({ x: 36, y: 0 })
+
+    act(() => result.current.undo())
+    act(() => result.current.selectTile('t2'))
+    act(() => result.current.openPicker())
+    act(() => result.current.selectTile('t1'))
+    act(() => result.current.handleSelectTemplate(textNote))
+    expect(position(result)).toMatchObject({ x: 36, y: 0 })
+  })
+
+  // The board packs upward, so room beside Purchases would draw the tile beside Signups.
+  it('puts it below every tile when the room beside its tile would let it rise', () => {
     const { result } = renderEditor()
     act(() => result.current.enterEditMode())
     act(() => result.current.selectTile('t2'))
     act(() => result.current.openPicker())
-    expect(result.current.selectedTileId).toBeNull()
     act(() => result.current.handleSelectTemplate(textNote))
-    expect(position(result)).toMatchObject({ x: 36, y: 18 })
+    expect(position(result)).toMatchObject({ x: 0, y: 37 })
   })
 
   it('sets a preset width, moving the tile in from the edge', () => {
@@ -666,12 +754,61 @@ describe('editor keys', () => {
     field.remove()
   })
 
+  it('leaves the keys to the page once the selected tile is undone away', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t1'))
+    press('d', { metaKey: true })
+    press('z', { metaKey: true })
+    expect(ids(result)).toEqual(['t1', 't2'])
+    expect(press('ArrowDown').defaultPrevented).toBe(false)
+    expect(press('Backspace').defaultPrevented).toBe(false)
+  })
+
+  it('leaves the keys to an open menu', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t2'))
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    const item = document.createElement('div')
+    item.setAttribute('role', 'menuitem')
+    menu.append(item)
+    document.body.append(menu)
+    press('ArrowUp', {}, item)
+    press('Delete', {}, item)
+    expect(result.current.effectiveDashboard?.tiles.map(tile => [tile.id, tile.position?.y])).toEqual([
+      ['t1', 0],
+      ['t2', 18],
+    ])
+    menu.remove()
+  })
+
   it('lists the shortcuts on ?, and edits the dashboard on E from view mode', () => {
     const { result } = renderEditor()
     press('e')
     expect(result.current.mode).toBe('edit')
     press('?', { shiftKey: true })
     expect(result.current.shortcutsOpen).toBe(true)
+  })
+
+  it('takes no E typed into a field, or while a draft waits to be resumed', () => {
+    const field = document.createElement('input')
+    document.body.append(field)
+    const { result, unmount } = renderEditor()
+    press('e', {}, field)
+    expect(result.current.mode).toBe('view')
+    field.remove()
+    unmount()
+
+    const store = createStore()
+    const draft = create(DashboardSchema, { ...dashboard, displayName: 'Unsaved' })
+    store.set(draftAtomFamily(dashboard.id), { draft, viewSnapshot: dashboard, startedAt: 1 })
+    const waiting = renderEditor(store).result
+    expect(waiting.current.resumeBanner).toBe('resume')
+    press('e')
+    expect(waiting.current.mode).toBe('view')
+    expect(store.get(draftAtomFamily(dashboard.id))?.draft.displayName).toBe('Unsaved')
   })
 
   it('opens edit mode on a tile, selected', () => {
