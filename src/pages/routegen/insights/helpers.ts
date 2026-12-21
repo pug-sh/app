@@ -154,11 +154,13 @@ const ZERO_WHEN_EMPTY = new Set([
   AggregationType.UNIQUE_USERS,
 ])
 
+export const aggregationReadsAsZero = (aggregation: AggregationType) => ZERO_WHEN_EMPTY.has(aggregation)
+
 export const emptyReadsAsZero = (spec: InsightQuerySpec | undefined) => {
   const aggregations = spec?.session
     ? [SESSION_METRIC_AGGREGATION[spec.session.metric]]
     : (spec?.events ?? []).map(entry => entry.aggregation)
-  return aggregations.length > 0 && aggregations.every(aggregation => ZERO_WHEN_EMPTY.has(aggregation))
+  return aggregations.length > 0 && aggregations.every(aggregationReadsAsZero)
 }
 
 // The same for one session metric, as a SESSION_STATS answer carries several: its spec sets no single metric, which
@@ -225,7 +227,7 @@ export const breakdownLabel = (breakdown: Record<string, string>, fallback: stri
 // chart already says which event it is, and the prefix only repeats it on every row: "click · Linux",
 // "click · macOS", "click · Android". A second event of one kind reads "click (2)", counted in `kinds`, the spec's
 // event kinds, so it keeps its number when the first sends no series.
-export const trendSeriesNames = (trendSeries: TrendSeries[], kinds: readonly string[] = []) => {
+export const trendSeriesNames = (trendSeries: readonly TrendSeries[], kinds: readonly string[] = []) => {
   const kindNames = disambiguateLabels([...kinds])
   const eventKey = (series: TrendSeries) => `${series.eventIndex}:${series.eventKind}`
   const events = new Map<string, string>()
@@ -370,11 +372,13 @@ const fillBucketGrid = (instants: number[], granularity: Granularity, timeZone: 
 
 // Trends drop empty buckets, and the vendored chart sizes bars by row count but places them by time, so a gapped
 // axis overlaps them: rebuild a continuous grid, out to the queried range (up to now) when given one.
+// `empty` is what a series reads in a bucket it has no point for.
 export const buildChartData = (
-  trendSeries: TrendSeries[],
+  trendSeries: readonly TrendSeries[],
   granularity: Granularity,
   timeZone: string,
   range?: TimeRange,
+  empty: (index: number) => number = () => 0,
 ): ChartPoint[] => {
   if (trendSeries.length === 0) return []
 
@@ -400,7 +404,7 @@ export const buildChartData = (
 
   return fillBucketGrid(instants, granularity, timeZone, end).map(ms => ({
     date: new Date(ms),
-    values: valuesByInstant.map(byInstant => byInstant.get(ms) ?? 0),
+    values: valuesByInstant.map((byInstant, index) => byInstant.get(ms) ?? empty(index)),
   }))
 }
 

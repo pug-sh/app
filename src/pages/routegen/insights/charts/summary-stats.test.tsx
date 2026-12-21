@@ -23,6 +23,37 @@ it('rounds a Plain average of counts to a whole count', () => {
   expect(averageText()).toBe('2')
 })
 
+it("leaves a formula's average unrounded, and heads it with the formula's total", () => {
+  render(
+    <SummaryStats
+      series={['Rate']}
+      data={[0.1, 0.3].map((value, day) => ({ date: new Date(Date.UTC(2026, 0, day + 1)), values: [value] }))}
+      seriesColors={[]}
+      aggregations={[AggregationType.TOTAL]}
+      totals={[0.25]}
+    />,
+  )
+  expect(averageText()).toBe('0.2')
+  expect(screen.getByText('0.25')).toBeTruthy()
+})
+
+it("reads a formula's buckets with no value as nothing, not as zeros", () => {
+  render(
+    <SummaryStats
+      series={['Rate']}
+      data={[0.2, Number.NaN, 0.4].map((value, day) => ({
+        date: new Date(Date.UTC(2026, 0, day + 1)),
+        values: [value],
+      }))}
+      seriesColors={[]}
+      aggregations={[AggregationType.TOTAL]}
+      totals={[0.3]}
+    />,
+  )
+  expect(averageText()).toBe('0.3')
+  expect(screen.getByText('peak').nextElementSibling?.textContent).toBe('0.4')
+})
+
 it('leaves a Percent average to its own precision', () => {
   legend([0.25, 0.5], { kind: VisualizationOptions_YAxisFormat.PERCENT })
   expect(averageText()).toBe('37.5%')

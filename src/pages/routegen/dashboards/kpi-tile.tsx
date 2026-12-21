@@ -8,6 +8,7 @@ import { AreaSparkline, useSparklineHover } from '@/components/charts/sparkline'
 import type { TimeRange } from '@/components/date-range-picker'
 import { cn } from '@/lib/utils'
 import { CompareUnavailable } from '../insights/content'
+import type { FormulaFigure } from '../insights/formula-series'
 import { collapseValues, SERIES_COLLAPSE, type SeriesAggregationResolver } from '../insights/helpers'
 import { toneTextClass } from './accent-palette'
 import { evaluateThresholds } from './thresholds'
@@ -25,6 +26,8 @@ type KpiTileProps = {
   // Resolves a series to the aggregation that produced it. Applies to `compare`'s series too, which
   // is why it's a function: that's a different query's result and shares nothing but the spec.
   aggregationFor: SeriesAggregationResolver
+  // Takes the place of the series' figure and sparkline, in both windows.
+  formula?: { current: FormulaFigure; prior: number | undefined }
   compare?: KpiCompare
   formatValue: (value: number) => string
   formatDate: (date: Date) => string
@@ -124,6 +127,7 @@ export const KpiTile = ({
   tile,
   currentSeries,
   aggregationFor,
+  formula,
   compare,
   formatValue,
   formatDate,
@@ -132,14 +136,14 @@ export const KpiTile = ({
   zeroWhenEmpty = false,
   pending = false,
 }: KpiTileProps) => {
-  const current = useMemo(
-    () => (zeroWhenEmpty && currentSeries.length === 0 ? 0 : summarize(currentSeries, aggregationFor)),
-    [currentSeries, aggregationFor, zeroWhenEmpty],
-  )
-  const prior = useMemo(
-    () => (compare && 'series' in compare ? summarize(compare.series, aggregationFor) : undefined),
-    [compare, aggregationFor],
-  )
+  const current = useMemo(() => {
+    if (formula) return formula.current.total
+    return zeroWhenEmpty && currentSeries.length === 0 ? 0 : summarize(currentSeries, aggregationFor)
+  }, [formula, currentSeries, aggregationFor, zeroWhenEmpty])
+  const prior = useMemo(() => {
+    if (!compare || !('series' in compare)) return undefined
+    return formula ? formula.prior : summarize(compare.series, aggregationFor)
+  }, [formula, compare, aggregationFor])
   const tone = useMemo(() => evaluateThresholds(current, tile.thresholds), [current, tile.thresholds])
 
   // No threshold tone → body ink. The accent strip is the affordance for the header's chosen
@@ -147,10 +151,10 @@ export const KpiTile = ({
   const numberColor = tone === null ? undefined : toneTextClass(tone)
   const delta = prior !== undefined ? formatDelta(current, prior) : null
 
-  const sparkPoints = useMemo(() => currentSeries[0]?.points ?? [], [currentSeries])
+  const sparkPoints = useMemo(() => formula?.current.points ?? currentSeries[0]?.points ?? [], [formula, currentSeries])
   const showSparkline = tile.visualization?.hideSparkline !== true && sparkPoints.length >= 2
-  // The sparkline draws only the first series, while the headline totals them all.
-  const readout = showSparkline && currentSeries.length === 1
+  // The sparkline draws only the first series, while the headline totals them all. A formula draws in both.
+  const readout = showSparkline && (formula !== undefined || currentSeries.length === 1)
   const hover = useSparklineHover()
   const hovered = readout && hover.index !== null ? sparkPoints[hover.index] : undefined
 

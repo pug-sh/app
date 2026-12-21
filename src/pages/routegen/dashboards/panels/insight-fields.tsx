@@ -8,6 +8,8 @@ import type { EventFilterEntry, EventFiltersController } from '@/hooks/use-event
 import type { FilterStateController } from '@/hooks/use-filter-state'
 import { getSeriesColor } from '@/lib/event-colors'
 import { eventEntryCap } from '../../insights/constants'
+import { AddFormulaButton, FormulaRows } from '../../insights/formula-editor'
+import type { FormulasController } from '../../insights/formula-state'
 import { eventRowColors } from '../../insights/helpers'
 import type { TopKState } from '../../insights/top-k'
 import { TopKControls } from '../../insights/top-k-controls'
@@ -31,6 +33,7 @@ export type InsightFieldsProps = {
     rowSchema: GetFilterSchemaResponse | null,
     rowSchemaError: string | null,
   ) => ReactNode
+  formulas?: FormulasController
 }
 
 export const InsightFields = ({
@@ -46,6 +49,7 @@ export const InsightFields = ({
   removeBreakdown,
   topKEditor,
   renderRowExtra,
+  formulas,
 }: InsightFieldsProps) => {
   const isRetention = insightType === InsightType.RETENTION
   const isUserFlow = insightType === InsightType.USER_FLOW
@@ -54,6 +58,8 @@ export const InsightFields = ({
   const { propFilters, addFilter, updateFilter, removeFilter } = filterState
 
   const maxEvents = eventEntryCap(insightType)
+  const rows = eventFilters.validEntries.length
+  const formulaEditor = insightType === InsightType.TRENDS ? formulas : undefined
 
   return (
     <div className="space-y-3">
@@ -85,6 +91,8 @@ export const InsightFields = ({
               getEventColor={eventName => getSeriesColor(eventName).dot}
               renderRowExtra={renderRowExtra}
               maxEvents={maxEvents}
+              extraRows={formulaEditor ? <FormulaRows formulas={formulaEditor} rows={rows} /> : null}
+              addActions={formulaEditor && rows > 0 ? <AddFormulaButton formulas={formulaEditor} /> : null}
             />
             {isRetention ? (
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">

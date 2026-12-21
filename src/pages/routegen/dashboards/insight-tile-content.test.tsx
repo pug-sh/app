@@ -417,6 +417,36 @@ describe('a line tile set to compare', () => {
     expect(screen.getByText('Dashed line is the previous period')).toBeTruthy()
   })
 
+  it('draws the previous period of a formula, and asks for neither window with it', async () => {
+    query.mockImplementation(async (request: QueryRequest) => {
+      const from = Number(request.timeRange!.from!.seconds) * 1000
+      const points = (counts: number[]) =>
+        counts.map((value, hour) => ({ time: timestampFromDate(new Date(from + hour * 3_600_000)), value }))
+      const series = [
+        { eventIndex: 0, eventKind: 'page_view', points: points([10, 20, 40]) },
+        { eventIndex: 1, eventKind: 'signup', points: points([1, 4, 4]) },
+      ]
+      return create(QueryResponseSchema, { result: { case: 'trends', value: { series } } })
+    })
+    const rate = create(QueryRequestSchema, {
+      spec: {
+        insightType: InsightType.TRENDS,
+        events: [
+          { event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL, hidden: true },
+          { event: { kind: 'signup' }, aggregation: AggregationType.TOTAL, hidden: true },
+        ],
+        formulas: [{ expression: 'B / A' }],
+      },
+    })
+    const { container } = render(lineTile(rate))
+    await waitFor(() => expect(container.querySelector('path[stroke-dasharray]')).not.toBeNull())
+    expect(query).toHaveBeenCalledTimes(2)
+    for (const [request] of query.mock.calls as [QueryRequest][]) {
+      expect(request.spec?.formulas).toEqual([])
+      expect(request.spec?.events.map(entry => entry.hidden)).toEqual([false, false])
+    }
+  })
+
   // A setting kept through a new breakdown, or from a KPI's days: the Data tab no longer offers it.
   describe('once split', () => {
     const SPLIT = create(QueryRequestSchema, {

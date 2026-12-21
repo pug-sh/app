@@ -18,6 +18,7 @@ import { isDemoSessionAtom } from '@/auth/demo'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { createEntry } from '@/hooks/use-event-filters'
 import { refusedBecause } from '@/test/rpc-errors'
+import { createFormula } from '../../insights/formula-state'
 import { pendingEditDashboardIdAtom } from '../dashboard.atoms'
 import { draftAtomFamily } from '../draft-storage'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
@@ -149,6 +150,34 @@ describe('saving a dashboard', () => {
     // Its settings open, with the property picker the toast asks for.
     expect(result.current.selectedTileId).toBe('t2')
     expect(result.current.mode).toBe('edit')
+  })
+
+  it('sends nothing while a formula reads a row its tile lacks, and sends it with its hidden events once fixed', async () => {
+    const error = vi.spyOn(toast, 'error')
+    const rate = (expression: string) =>
+      buildInsightSpec({
+        ...getInsightEditorDefaults(),
+        insightType: InsightType.TRENDS,
+        validEntries: [createEntry('visit', { hidden: true }), createEntry('purchase', { hidden: true })],
+        formulas: [createFormula(expression, 'Conversion')],
+      })
+    const { result } = renderEditor()
+    editPurchases(result, rate('C / A'))
+
+    await act(() => result.current.handleSave())
+
+    expect(upsert).not.toHaveBeenCalled()
+    expect(error).toHaveBeenCalledWith("Fix the formula in Purchases. There's no row C. This chart has rows A and B.")
+    expect(result.current.selectedTileId).toBe('t2')
+
+    editPurchases(result, rate('B / A'))
+    await act(() => result.current.handleSave())
+
+    const request = upsert.mock.calls[0]?.[0] as DashboardsServiceUpsertRequest
+    const sent = request.tiles.find(tile => tile.id === 't2')?.content
+    const spec = sent?.case === 'insight' ? sent.value.spec : undefined
+    expect(spec?.formulas).toMatchObject([{ expression: 'B / A', name: 'Conversion' }])
+    expect(spec?.events.map(entry => entry.hidden)).toEqual([true, true])
   })
 
   it('opens the property picker again after its settings were closed', async () => {

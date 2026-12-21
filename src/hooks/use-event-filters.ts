@@ -12,6 +12,8 @@ export type EventFilterEntry = {
   readonly filters: readonly ActiveFilter[]
   readonly aggregation?: AggregationType
   readonly aggregationProperty?: string
+  // Off the chart, and only while the chart has a formula.
+  readonly hidden?: boolean
 }
 
 const requiresAggregationProperty = (aggregation: AggregationType) =>
@@ -20,18 +22,24 @@ const requiresAggregationProperty = (aggregation: AggregationType) =>
   aggregation === AggregationType.MIN ||
   aggregation === AggregationType.MAX
 
-const newEntryId = () =>
+export const newEntryId = () =>
   (crypto.randomUUID?.() ?? `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`) as EntryId
 
 export const createEntry = (
   kind: string,
-  opts?: { filters?: readonly ActiveFilter[]; aggregation?: AggregationType; aggregationProperty?: string },
+  opts?: {
+    filters?: readonly ActiveFilter[]
+    aggregation?: AggregationType
+    aggregationProperty?: string
+    hidden?: boolean
+  },
 ): EventFilterEntry => ({
   id: newEntryId(),
   kind,
   filters: opts?.filters ?? [],
   ...(opts?.aggregation !== undefined && { aggregation: opts.aggregation }),
   ...(opts?.aggregationProperty !== undefined && { aggregationProperty: opts.aggregationProperty }),
+  ...(opts?.hidden && { hidden: true }),
 })
 
 export const serializeEntry = (e: EventFilterEntry) => ({
@@ -39,6 +47,7 @@ export const serializeEntry = (e: EventFilterEntry) => ({
   filters: e.filters,
   ...(e.aggregation !== undefined && { aggregation: e.aggregation }),
   ...(e.aggregationProperty !== undefined && { aggregationProperty: e.aggregationProperty }),
+  ...(e.hidden && { hidden: true }),
 })
 
 export type EventFiltersController = {
@@ -47,6 +56,7 @@ export type EventFiltersController = {
   readonly filtersAtom: PrimitiveAtom<EventFilterEntry[]>
   readonly setAggregation: (id: EntryId, aggregation: AggregationType) => void
   readonly setAggregationProperty: (id: EntryId, aggregationProperty: string) => void
+  readonly setHidden: (id: EntryId, hidden: boolean) => void
   readonly reset: (nextEntries?: EventFilterEntry[]) => void
 }
 
@@ -80,6 +90,13 @@ export const useEventFilters = (defaultEntries: EventFilterEntry[] = []): EventF
     [setEntries],
   )
 
+  const setHidden = useCallback(
+    (id: EntryId, hidden: boolean) => {
+      setEntries(prev => prev.map(e => (e.id === id ? { ...e, hidden } : e)))
+    },
+    [setEntries],
+  )
+
   const reset = useCallback(
     (nextEntries: EventFilterEntry[] = []) => {
       setEntries(nextEntries)
@@ -87,5 +104,5 @@ export const useEventFilters = (defaultEntries: EventFilterEntry[] = []): EventF
     [setEntries],
   )
 
-  return { entries, validEntries, filtersAtom, setAggregation, setAggregationProperty, reset } as const
+  return { entries, validEntries, filtersAtom, setAggregation, setAggregationProperty, setHidden, reset } as const
 }

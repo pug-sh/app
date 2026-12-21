@@ -8,7 +8,7 @@ import {
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, AggregationTypeSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { validationRegistry } from '@/network/transport'
-import { buildUpsertRequest, tileMissingAggregationProperty } from './upsert-dashboard'
+import { buildUpsertRequest, tileMissingAggregationProperty, tileWithInvalidFormula } from './upsert-dashboard'
 
 // The transport refuses an upsert that breaks this rule before sending it, so the save check has to flag exactly
 // the drafts the rule refuses: a check that misses one sends a request that fails, and one that flags too many
@@ -61,5 +61,35 @@ const cases = [InsightType.TRENDS, InsightType.FUNNEL, InsightType.RETENTION].fl
 describe('the save check', () => {
   it.each(cases)('agrees with the request validator on $name', ({ draft }) => {
     expect(tileMissingAggregationProperty(draft) !== undefined).toBe(refusedByTheRule(draft))
+  })
+})
+
+describe('the formula check', () => {
+  const draft = (...expressions: string[]) =>
+    create(DashboardSchema, {
+      tiles: [
+        {
+          id: 't1',
+          displayName: 'Signups',
+          content: {
+            case: 'insight',
+            value: {
+              spec: {
+                insightType: InsightType.TRENDS,
+                events: [{ event: { kind: 'visit' } }, { event: { kind: 'signup' } }],
+                formulas: expressions.map(expression => ({ expression })),
+              },
+            },
+          },
+        },
+      ],
+    })
+
+  it('names the tile of a formula that reads a row it lacks', () => {
+    const found = tileWithInvalidFormula(draft('C / A'))
+    expect(found?.tile.id).toBe('t1')
+    expect(found?.error).toBe("There's no row C. This chart has rows A and B.")
+    expect(tileWithInvalidFormula(draft('B / A'))).toBeUndefined()
+    expect(tileWithInvalidFormula(draft('B / A', 'C'))?.error).toBe("There's no row C. This chart has rows A and B.")
   })
 })

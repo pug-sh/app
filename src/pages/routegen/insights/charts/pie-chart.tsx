@@ -20,13 +20,14 @@ export const buildPieSlices = (
   seriesNames: string[],
   seriesColors: SeriesColor[],
   aggregations: AggregationType[],
+  totals?: (number | undefined)[],
 ) =>
   seriesNames.map((name, index) => {
     const values = data.map(point => point.values[index] ?? 0)
     const aggregation = aggregations[index] ?? AggregationType.TOTAL
     return {
       name,
-      value: collapseValues(values, SERIES_COLLAPSE[aggregation]),
+      value: totals?.[index] ?? collapseValues(values, SERIES_COLLAPSE[aggregation]),
       color: seriesColors[index]?.line ?? 'var(--muted-foreground)',
     }
   })
@@ -61,6 +62,7 @@ export const PieChart = ({
   seriesNames,
   seriesColors,
   aggregations,
+  totals,
   compact = false,
   showLabels = true,
   valueFormat,
@@ -70,13 +72,14 @@ export const PieChart = ({
   seriesNames: string[]
   seriesColors: SeriesColor[]
   aggregations: AggregationType[]
+  totals?: (number | undefined)[]
   compact?: boolean
   showLabels?: boolean
   valueFormat?: ValueFormat
   className?: string
 }) => {
   const [activeName, setActiveName] = useState<string | null>(null)
-  const collapsed = buildPieSlices(data, seriesNames, seriesColors, aggregations)
+  const collapsed = buildPieSlices(data, seriesNames, seriesColors, aggregations, totals)
   const hasNegativeValue = collapsed.some(slice => slice.value < 0)
   const slices = collapsed.filter(slice => slice.value > 0)
   const total = slices.reduce((sum, slice) => sum + slice.value, 0)

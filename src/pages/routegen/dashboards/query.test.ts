@@ -15,6 +15,7 @@ const build = (insightType: InsightType, includeCookieless: boolean, includeBots
   buildInsightSpec({
     insightType,
     validEntries: [createEntry(kind, { aggregation: AggregationType.UNIQUE_USERS })],
+    formulas: [],
     propFilters: [],
     breakdowns: [],
     userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
@@ -68,6 +69,7 @@ describe('buildInsightSpec conversion window', () => {
       buildInsightSpec({
         insightType,
         validEntries: [createEntry('signup'), createEntry('purchase')],
+        formulas: [],
         propFilters: [],
         breakdowns: [],
         userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
@@ -113,5 +115,31 @@ describe('getInsightEditorDefaults bots', () => {
   // must not keep them.
   it('does not read a crawler tile saved flag as the choice', () => {
     expect(getInsightEditorDefaults(tileOn('crawler_request', false)).includeBots).toBe(false)
+  })
+})
+
+describe('buildInsightSpec formulas', () => {
+  const spec = (insightType: InsightType, ...expressions: string[]) =>
+    buildInsightSpec({
+      insightType,
+      validEntries: [createEntry('visit', { hidden: true }), createEntry('signup', { hidden: true })],
+      formulas: expressions.map(expression => ({ expression, name: '' })),
+      propFilters: [],
+      breakdowns: [],
+      userFlowConfig: DEFAULT_USER_FLOW_CONFIG,
+      includeCookieless: false,
+      includeBots: false,
+      breakdownLimit: 0,
+      conversionWindow: undefined,
+    })
+  const hidden = (built: ReturnType<typeof spec>) => built.events.map(entry => entry.hidden)
+
+  // The server refuses a hidden event with no formula, and a formula off trends.
+  it('keeps the written formulas of a trend, and hides events only beside one', () => {
+    expect(spec(InsightType.TRENDS, ' B / A ', '').formulas.map(formula => formula.expression)).toEqual(['B / A'])
+    expect(hidden(spec(InsightType.TRENDS, 'B / A'))).toEqual([true, true])
+    expect(hidden(spec(InsightType.TRENDS, ' '))).toEqual([false, false])
+    expect(spec(InsightType.FUNNEL, 'B / A').formulas).toEqual([])
+    expect(hidden(spec(InsightType.FUNNEL, 'B / A'))).toEqual([false, false])
   })
 })

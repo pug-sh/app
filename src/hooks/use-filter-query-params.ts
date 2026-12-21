@@ -6,6 +6,13 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry, serializeEntry } from '@/hooks/use-event-filters'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
+import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH } from '@/pages/routegen/insights/formula'
+import {
+  createFormula,
+  type FormulaEntry,
+  type WrittenFormula,
+  writtenFormulas,
+} from '@/pages/routegen/insights/formula-state'
 import { type MapState, normalizeMapState } from '@/pages/routegen/insights/map'
 import { normalizeTopKState, type TopKState } from '@/pages/routegen/insights/top-k'
 import {
@@ -52,6 +59,7 @@ const VALID_OPERATORS = new Set([
 ])
 
 const EVENT_FILTERS_PARAM = 'ef'
+const FORMULAS_PARAM = 'fm'
 const PROP_FILTERS_PARAM = 'pf'
 const INSIGHT_TYPE_PARAM = 'it'
 export const GRANULARITY_PARAM = 'gr'
@@ -147,7 +155,17 @@ const parseEventFilterEntry = (value: unknown): EventFilterEntry | null => {
     filters,
     aggregation,
     ...(aggregationProperty ? { aggregationProperty } : {}),
+    hidden: v.hidden === true,
   })
+}
+
+// The proto's limits, which the editor's inputs keep to too.
+const parseFormulaEntry = (value: unknown): FormulaEntry | null => {
+  if (!value || typeof value !== 'object') return null
+  const { expression, name = '' } = value as Record<string, unknown>
+  if (typeof expression !== 'string' || !expression.trim() || expression.length > MAX_EXPRESSION_LENGTH) return null
+  if (typeof name !== 'string' || name.length > MAX_NAME_LENGTH) return null
+  return createFormula(expression, name)
 }
 
 const parseJSONParam = (raw: string | null): unknown => {
@@ -236,6 +254,10 @@ export const readFilterQueryParams = (search = window.location.search) => {
   const hasMp = params.has(MAP_PARAM)
 
   const rawBreakdowns = parseJSONParam(params.get(BREAKDOWNS_PARAM))
+  const rawFormulas = parseJSONParam(params.get(FORMULAS_PARAM))
+  const formulas = Array.isArray(rawFormulas)
+    ? (rawFormulas.map(parseFormulaEntry).filter(Boolean) as FormulaEntry[]).slice(0, MAX_FORMULAS)
+    : []
   const eventFilters = Array.isArray(rawEventFilters)
     ? (rawEventFilters.map(parseEventFilterEntry).filter(Boolean) as EventFilterEntry[])
     : []
@@ -268,6 +290,9 @@ export const readFilterQueryParams = (search = window.location.search) => {
     const capHit = new Set(validBreakdowns).size > BREAKDOWN_MAX
     const suffix = capHit ? ` (max ${BREAKDOWN_MAX})` : ''
     warnings.push(`${droppedBreakdowns} breakdown${droppedBreakdowns === 1 ? '' : 's'}${suffix}`)
+  }
+  if (params.get(FORMULAS_PARAM) && (!Array.isArray(rawFormulas) || formulas.length < rawFormulas.length)) {
+    warnings.push('formulas')
   }
   const rawTopK = parseJSONParam(params.get(TOP_K_PARAM))
   const topK =
@@ -306,6 +331,7 @@ export const readFilterQueryParams = (search = window.location.search) => {
 
   return {
     eventFilters,
+    formulas,
     propFilters,
     insightType,
     granularity,
@@ -323,6 +349,7 @@ export const readFilterQueryParams = (search = window.location.search) => {
 
 type FilterQueryOptions = {
   insightType?: InsightType
+  formulas?: readonly WrittenFormula[]
   granularity?: Granularity
   timeRange?: TimeRange
   breakdowns?: string[]
@@ -349,7 +376,13 @@ export const filterQuerySearch = (
     setOrDelete(next, key, value.length > 0 ? JSON.stringify(value) : undefined)
   }
 
-  setJSONParam(EVENT_FILTERS_PARAM, eventFilters.map(serializeEntry))
+  const formulas = writtenFormulas(opts.formulas ?? [])
+  // Without a formula, no event is hidden.
+  setJSONParam(
+    EVENT_FILTERS_PARAM,
+    eventFilters.map(entry => serializeEntry(formulas.length > 0 ? entry : { ...entry, hidden: false })),
+  )
+  setJSONParam(FORMULAS_PARAM, formulas)
   setJSONParam(PROP_FILTERS_PARAM, propFilters)
   setJSONParam(BREAKDOWNS_PARAM, opts.breakdowns ?? [])
 

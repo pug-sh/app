@@ -226,3 +226,36 @@ describe('dashboard tile editor compare', () => {
     expect(screen.queryByRole('checkbox', { name: 'Compare to prior period' })).toBeNull()
   })
 })
+
+describe('dashboard tile formulas', () => {
+  const rateTile = (...expressions: string[]) =>
+    create(DashboardTileSchema, {
+      id: 'tile-1',
+      content: {
+        case: 'insight',
+        value: create(InsightTileContentSchema, {
+          spec: create(InsightQuerySpecSchema, {
+            insightType: InsightType.TRENDS,
+            events: ['visit', 'signup'].map(kind => ({ event: { kind }, hidden: expressions.length > 0 })),
+            formulas: expressions.map(expression => ({ expression, name: 'Rate' })),
+          }),
+        }),
+      },
+    })
+
+  it('writes a formula as it is typed, hiding every event', () => {
+    const spec = renderTile(rateTile())
+    fireEvent.click(screen.getByRole('button', { name: 'Formula' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Formula' }), { target: { value: 'B / A' } })
+    expect(spec()?.formulas.map(formula => formula.expression)).toEqual(['B / A'])
+    expect(spec()?.events.map(entry => entry.hidden)).toEqual([true, true])
+  })
+
+  it('writes nothing when a tile with a formula is only opened, and shows an event again from its eye', () => {
+    const spec = renderTile(rateTile('B / A'))
+    expect(spec.patches).toEqual([])
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hide from the chart', pressed: true })[0])
+    expect(spec()?.events.map(entry => entry.hidden)).toEqual([false, true])
+    expect(spec()?.formulas).toMatchObject([{ expression: 'B / A', name: 'Rate' }])
+  })
+})

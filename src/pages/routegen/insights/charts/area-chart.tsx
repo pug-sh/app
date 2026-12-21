@@ -66,9 +66,11 @@ export const AreaChart = memo(function AreaChart({
           <YAxis formatValue={formatTick} />
           {/* Behind what comes after it. */}
           <AnnotationBands />
+          {/* A formula with no value in a bucket leaves a gap there. */}
           {seriesNames.map((_, si) => (
             <Area
               key={si}
+              connectNulls={false}
               curve={SERIES_CURVE}
               dataKey={`series${si}`}
               fill={seriesColors[si]?.line}

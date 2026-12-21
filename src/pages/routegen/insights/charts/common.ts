@@ -96,6 +96,7 @@ export type ChartComparison = { label: string; values: number[]; color: SeriesCo
 // a stale plot after a y-domain tween or a height change. The area chart takes it as a series like any dataKey child.
 export const compareLineProps = (stroke: string) =>
   ({
+    connectNulls: false,
     curve: SERIES_CURVE,
     dataKey: COMPARE_KEY,
     fadeEdges: false,
@@ -104,6 +105,10 @@ export const compareLineProps = (stroke: string) =>
     strokeDasharray: '6,4',
     strokeWidth: 1.5,
   }) satisfies LineProps
+
+// A bucket with no value, as where a formula divides by zero. The vendored path drops NaN, but its hover reads NaN as a
+// number and scales it to the top of the plot: null skips both.
+const plotted = (value: number) => (Number.isNaN(value) ? null : value)
 
 // Prep shared by the vendored-chart wrappers (area, line, bar). `date` stays a
 // real Date: the wrappers inject the formatted labels via the context override.
@@ -131,9 +136,9 @@ export const useVendoredChartPrep = (
 
       const row: Record<string, unknown> = { date: point.date }
       seriesNames.forEach((_, si) => {
-        row[`series${si}`] = point.values[si] ?? 0
+        row[`series${si}`] = plotted(point.values[si] ?? 0)
       })
-      if (comparison) row[COMPARE_KEY] = comparison.values[index] ?? 0
+      if (comparison) row[COMPARE_KEY] = plotted(comparison.values[index] ?? 0)
       if (point.pending) row[PENDING_KEY] = true
       return row
     })
@@ -146,7 +151,8 @@ export const useVendoredChartPrep = (
   // order is child order.
   const tooltipRows = useCallback(
     (point: Record<string, unknown>) => {
-      const value = (v: unknown) => (point[PENDING_KEY] ? '\u2013' : formatValue(Number(v ?? 0), valueFormat, 'full'))
+      const value = (v: unknown) =>
+        point[PENDING_KEY] ? '\u2013' : formatValue(v === null ? Number.NaN : Number(v ?? 0), valueFormat, 'full')
       const rows = seriesNames.map((name, si) => ({
         color: seriesColors[si]?.line ?? '',
         label: name,

@@ -225,3 +225,124 @@ it('names two events of one kind in the order the tile lists them', () => {
   const cells = [...container.querySelectorAll('tbody tr:first-child td')].map(cell => cell.textContent?.trim())
   expect(cells.slice(-2)).toEqual(['7', '40'])
 })
+
+const rows = (visits: number[], signups: number[]) => [
+  create(TrendSeriesSchema, {
+    eventIndex: 0,
+    eventKind: 'visit',
+    points: visits.map((value, i) => create(DataPointSchema, { time: timestampFromDate(at(i)), value })),
+  }),
+  create(TrendSeriesSchema, {
+    eventIndex: 1,
+    eventKind: 'signup',
+    points: signups.map((value, i) => create(DataPointSchema, { time: timestampFromDate(at(i)), value })),
+  }),
+]
+
+const pair = create(InsightQuerySpecSchema, {
+  insightType: InsightType.TRENDS,
+  events: [{ event: { kind: 'visit' } }, { event: { kind: 'signup' } }],
+})
+const rate = (...expressions: string[]) =>
+  create(InsightQuerySpecSchema, {
+    insightType: InsightType.TRENDS,
+    events: [
+      { event: { kind: 'visit' }, hidden: true },
+      { event: { kind: 'signup' }, hidden: true },
+    ],
+    formulas: expressions.map(expression => ({ expression })),
+  })
+const trends = (visits: number[], signups: number[]) => ({
+  case: 'trends' as const,
+  value: create(TrendsResultSchema, { series: rows(visits, signups) }),
+})
+const tileOf = (viewMode: DashboardTileViewMode) => create(DashboardTileSchema, { viewMode })
+
+it('shows a KPI its first formula, and compares it with the formula of the previous period', () => {
+  const { container } = render(
+    <Provider store={createStore()}>
+      <InsightTileView
+        tile={tileOf(DashboardTileViewMode.KPI)}
+        spec={pair}
+        tileSpec={rate('B / A * 100', 'A')}
+        result={trends([10, 30], [1, 9])}
+        compare={{
+          series: rows([10, 10], [1, 3]),
+          label: 'vs prior day',
+          granularity: Granularity.HOUR,
+          fillRange: undefined,
+        }}
+        granularity={Granularity.HOUR}
+      />
+    </Provider>,
+  )
+  expect(container.querySelector('.tabular-nums')?.textContent).toBe('25')
+  expect(container.querySelector('[translate="no"]')?.textContent).toBe('25.0%')
+})
+
+it('shows a formula KPI no figure while it has no answer', () => {
+  const { container } = render(
+    <Provider store={createStore()}>
+      <InsightTileView
+        tile={tileOf(DashboardTileViewMode.KPI)}
+        spec={pair}
+        tileSpec={rate('A + B')}
+        result={{ case: undefined, value: undefined }}
+        granularity={Granularity.HOUR}
+      />
+    </Provider>,
+  )
+  expect(container.querySelector('.tabular-nums')?.textContent).toBe('\u2013')
+})
+
+it('draws a formula with no value or a zero while its events have data', () => {
+  for (const [visits, signups] of [
+    [
+      [10, 30],
+      [0, 0],
+    ],
+    [
+      [0, 0],
+      [3, 7],
+    ],
+  ]) {
+    const { container, unmount } = render(
+      <Provider store={createStore()}>
+        <InsightTileView
+          tile={tileOf(DashboardTileViewMode.LINE)}
+          spec={pair}
+          tileSpec={rate('B / A')}
+          result={trends(visits, signups)}
+          granularity={Granularity.HOUR}
+        />
+      </Provider>,
+    )
+    expect(container.textContent).not.toContain('No events recorded')
+    unmount()
+  }
+})
+
+it('draws the previous period of a formula through the same formula', async () => {
+  const { container } = render(
+    <Provider store={createStore()}>
+      <InsightTileView
+        tile={tileOf(DashboardTileViewMode.LINE)}
+        spec={pair}
+        tileSpec={rate('B / A * 100')}
+        result={trends([10, 30], [1, 9])}
+        compare={{
+          series: rows([10, 10], [20, 20]),
+          label: 'vs prior day',
+          granularity: Granularity.HOUR,
+          fillRange: undefined,
+        }}
+        comparePrior
+        granularity={Granularity.HOUR}
+      />
+    </Provider>,
+  )
+  await act(() => new Promise(resolve => setTimeout(resolve, 1000)))
+  // The prior window's formula is 200 in both buckets, where its visits alone would be 10.
+  const labels = [...container.querySelectorAll('span')].map(span => Number(span.textContent?.trim()))
+  expect(Math.max(...labels.filter(Number.isFinite))).toBeGreaterThanOrEqual(200)
+})

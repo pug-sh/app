@@ -10,6 +10,7 @@ import {
   MarkdownTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { isIncompleteNumericAggregation } from '../insights/constants'
+import { formulaError } from '../insights/formula-state'
 import { tilePosition } from './draft-state'
 
 // Strip server-assigned fields and copy the rest into a DashboardTileInput.
@@ -45,6 +46,15 @@ export const tileMissingAggregationProperty = (draft: Dashboard) =>
         isIncompleteNumericAggregation(event.aggregation, event.aggregationProperty),
       ),
   )
+
+// The first tile with a formula that won't parse, which the server would refuse too, and what is wrong with it.
+export const tileWithInvalidFormula = (draft: Dashboard) => {
+  for (const tile of draft.tiles) {
+    const error = tile.content.case === 'insight' ? formulaError(tile.content.value.spec) : undefined
+    if (error) return { tile, error }
+  }
+  return undefined
+}
 
 // `base` is the dashboard as the editor last read it: the server refuses the save if it has changed since. Without
 // one, the save goes over any change.

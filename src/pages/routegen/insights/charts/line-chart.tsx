@@ -60,11 +60,13 @@ export const LineChart = memo(function LineChart({
           {/* Behind what comes after it. */}
           <AnnotationBands />
           {/* Line defaults fadeEdges on (Area defaults it off): a faded first/last
-              bucket reads as uncertain data when those are real values. */}
+              bucket reads as uncertain data when those are real values. A formula
+              with no value in a bucket leaves a gap there. */}
           {seriesNames.map((_, si) => (
             <Line
               key={si}
               curve={SERIES_CURVE}
+              connectNulls={false}
               dataKey={`series${si}`}
               fadeEdges={false}
               stroke={seriesColors[si]?.line}
