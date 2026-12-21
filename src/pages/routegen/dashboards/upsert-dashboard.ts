@@ -9,6 +9,8 @@ import {
   InsightTileContentSchema,
   MarkdownTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { limitViolation } from '@/lib/query-limits'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { formulaError } from '../insights/formula-state'
 import { tilePosition } from './draft-state'
@@ -52,6 +54,16 @@ export const tileWithInvalidFormula = (draft: Dashboard) => {
   for (const tile of draft.tiles) {
     const error = tile.content.case === 'insight' ? formulaError(tile.content.value.spec) : undefined
     if (error) return { tile, error }
+  }
+  return undefined
+}
+
+// The first tile whose query breaks a limit the server would refuse the save on too, and that limit in plain words.
+export const tileOverQueryLimit = (draft: Dashboard) => {
+  for (const tile of draft.tiles) {
+    const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
+    const reason = spec && limitViolation(InsightQuerySpecSchema, spec)
+    if (reason) return { tile, reason }
   }
   return undefined
 }

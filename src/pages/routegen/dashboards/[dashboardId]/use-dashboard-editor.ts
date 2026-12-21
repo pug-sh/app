@@ -35,7 +35,12 @@ import type { LastChange } from '../edit-bar'
 import type { DashboardLayouts, LayoutChange } from '../grid'
 import { addPlacedTile, displayPositionToStored, drawnLayout, type Nudge, nudgeTile, resizeTile } from '../grid-layout'
 import { buildTemplateContext, type TileTemplate } from '../templates'
-import { buildUpsertRequest, tileMissingAggregationProperty, tileWithInvalidFormula } from '../upsert-dashboard'
+import {
+  buildUpsertRequest,
+  tileMissingAggregationProperty,
+  tileOverQueryLimit,
+  tileWithInvalidFormula,
+} from '../upsert-dashboard'
 import { useEditorShortcuts } from '../use-editor-shortcuts'
 
 // Undo/redo history caps: bound the snapshot stack so a long edit session can't grow
@@ -306,6 +311,12 @@ export const useDashboardEditor = ({
     if (broken) {
       toast.error(`Fix the formula in ${broken.tile.displayName.trim() || 'Untitled tile'}. ${broken.error}`)
       setSelectedTileId(broken.tile.id)
+      return
+    }
+    const over = tileOverQueryLimit(storedDraft.draft)
+    if (over) {
+      toast.error(`Fix the query in ${tileName(over.tile)}. ${over.reason}.`)
+      setSelectedTileId(over.tile.id)
       return
     }
     savingRef.current = true
