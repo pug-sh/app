@@ -31,8 +31,8 @@ import {
   trendSeriesNames,
 } from './helpers'
 
-// `index` is the formula's place among those written, which its colour follows.
-export type DrawnFormula = { index: number; label: string; node: FormulaNode }
+// `index` is the formula's place among those written, which its colour follows. `expression` is the one it draws.
+export type DrawnFormula = { index: number; label: string; node: FormulaNode } & WrittenFormula
 
 // How to draw a trends answer: the asking spec's rows, in order, with the on-screen spec's hidden flags and formulas.
 export type TrendsDraw = {
@@ -205,9 +205,12 @@ const useDrawnFormulas = (formulas: readonly WrittenFormula[], rows: number) => 
     const { drawn } = lastValid.current
     const named = formulas.flatMap((formula, index) => {
       const parsed = parseFormula(formula.expression, rows)
-      if ('node' in parsed) drawn[index] = { index, label: formula.expression.trim(), node: parsed.node }
+      if ('node' in parsed) {
+        const { expression, name } = formula
+        drawn[index] = { index, label: expression.trim(), node: parsed.node, expression, name }
+      }
       const last = drawn[index]
-      return last ? [{ ...last, label: formula.name.trim() || last.label }] : []
+      return last ? [{ ...last, label: formula.name.trim() || last.label, name: formula.name }] : []
     })
     const labels = disambiguateLabels(named.map(({ label }) => label))
     return named.map((formula, index) => ({ ...formula, label: labels[index] }))
@@ -243,15 +246,13 @@ export const useTrendsDraw = (answered: InsightQuerySpec | undefined, own: DrawS
   }, [answered, own, formulas])
 }
 
-// The chart a note is written on: the answer's spec with the screen's formulas that parse, and the events they hide.
-export const drawnSpec = (answered: InsightQuerySpec | undefined, own: DrawSource | undefined) => {
-  if (!answered || !own || own.events.length !== answered.events.length) return answered
-  const formulas = own.formulas.filter(formula => 'node' in parseFormula(formula.expression, own.events.length))
-  if (formulas.length === 0) return answered
+// The chart a note is written on: the answer's spec with the formulas `draw` draws over it, and the events they hide.
+export const drawnSpec = (answered: InsightQuerySpec | undefined, draw: TrendsDraw) => {
+  if (!answered || draw.formulas.length === 0) return answered
   const spec = clone(InsightQuerySpecSchema, answered)
-  spec.formulas = formulas.map(({ expression, name }) => create(FormulaSchema, { expression, name }))
+  spec.formulas = draw.formulas.map(({ expression, name }) => create(FormulaSchema, { expression, name }))
   spec.events.forEach((entry, index) => {
-    entry.hidden = own.events[index]?.hidden === true
+    entry.hidden = draw.rows[index]?.hidden === true
   })
   return spec
 }

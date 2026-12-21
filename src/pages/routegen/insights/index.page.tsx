@@ -449,7 +449,7 @@ const Insights = () => {
     () => drawTrends(trendSeries, draw, resultGranularity, reportingTimeZone, queried?.fillRange),
     [trendSeries, draw, resultGranularity, reportingTimeZone, queried?.fillRange, themeRevision],
   )
-  const noteChart = useMemo(() => drawnSpec(queried?.spec, drawnBy), [queried?.spec, drawnBy])
+  const noteChart = useMemo(() => drawnSpec(resultSpec, draw), [resultSpec, draw])
 
   // Chart and table data shaping.
   const retentionSeriesList = useMemo(() => {

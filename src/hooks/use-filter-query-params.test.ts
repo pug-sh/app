@@ -111,6 +111,22 @@ describe('formulas in a link', () => {
     expect(many.parseWarning).toContain('formulas')
   })
 
+  it('moves its letters up past an event it drops, and keeps them past an event with no kind yet', () => {
+    const ef = [
+      { kind: 'visit', filters: [] },
+      { kind: '', filters: [] },
+      { kind: 'signup' },
+      { kind: 'purchase', filters: [] },
+    ]
+    const search = new URLSearchParams({ ef: JSON.stringify(ef), fm: JSON.stringify([{ expression: 'C / A' }]) })
+    const restored = readFilterQueryParams(`?${search}`)
+    expect(restored.eventFilters.map(entry => entry.kind)).toEqual(['visit', 'purchase'])
+    expect(restored.formulas.map(formula => formula.expression)).toEqual(['B / A'])
+
+    search.set('fm', JSON.stringify([{ expression: 'B / A' }]))
+    expect(readFilterQueryParams(`?${search}`).formulas.map(formula => formula.expression)).toEqual(['? / A'])
+  })
+
   it('hides no event without a formula', () => {
     const hidden = { ...createEntry('visit'), hidden: true }
     const without = filterQuerySearch(new URL(window.location.origin), { eventFilters: [hidden], propFilters: [] })

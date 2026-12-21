@@ -346,3 +346,42 @@ it('draws the previous period of a formula through the same formula', async () =
   const labels = [...container.querySelectorAll('span')].map(span => Number(span.textContent?.trim()))
   expect(Math.max(...labels.filter(Number.isFinite))).toBeGreaterThanOrEqual(200)
 })
+
+it('draws a formula with a value while its events have none', () => {
+  const { container } = render(
+    <Provider store={createStore()}>
+      <InsightTileView
+        tile={tileOf(DashboardTileViewMode.LINE)}
+        spec={pair}
+        tileSpec={rate('A + 1')}
+        result={trends([0, 0], [0, 0])}
+        granularity={Granularity.HOUR}
+      />
+    </Provider>,
+  )
+  expect(container.textContent).not.toContain('No events recorded')
+})
+
+it('captions no previous period where its formula has no value', () => {
+  const onComparisonCaption = vi.fn()
+  render(
+    <Provider store={createStore()}>
+      <InsightTileView
+        tile={tileOf(DashboardTileViewMode.LINE)}
+        spec={pair}
+        tileSpec={rate('B / A')}
+        result={trends([10, 30], [1, 9])}
+        compare={{
+          series: rows([0, 0], [4, 4]),
+          label: 'vs prior day',
+          granularity: Granularity.HOUR,
+          fillRange: undefined,
+        }}
+        comparePrior
+        granularity={Granularity.HOUR}
+        onComparisonCaption={onComparisonCaption}
+      />
+    </Provider>,
+  )
+  expect(onComparisonCaption).not.toHaveBeenCalledWith('line')
+})

@@ -6,7 +6,7 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry, serializeEntry } from '@/hooks/use-event-filters'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
-import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH } from '@/pages/routegen/insights/formula'
+import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, withoutRows } from '@/pages/routegen/insights/formula'
 import {
   createFormula,
   type FormulaEntry,
@@ -139,6 +139,11 @@ const parseActiveFilter = (value: unknown): ActiveFilter | null => {
   return null
 }
 
+const namesKind = (value: unknown) => {
+  const kind = value && typeof value === 'object' ? (value as Record<string, unknown>).kind : undefined
+  return typeof kind === 'string' && kind.trim() !== ''
+}
+
 const parseEventFilterEntry = (value: unknown): EventFilterEntry | null => {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
@@ -254,12 +259,20 @@ export const readFilterQueryParams = (search = window.location.search) => {
   const hasMp = params.has(MAP_PARAM)
 
   const rawBreakdowns = parseJSONParam(params.get(BREAKDOWNS_PARAM))
+  const rawEvents: unknown[] = Array.isArray(rawEventFilters) ? rawEventFilters : []
+  const parsedEvents = rawEvents.map(parseEventFilterEntry)
+  const eventFilters = parsedEvents.filter(Boolean) as EventFilterEntry[]
+  // A formula's letters count the events with a kind, so one of those that fails to parse moves the later ones up.
+  const droppedRows = parsedEvents
+    .filter((_, index) => namesKind(rawEvents[index]))
+    .flatMap((entry, row) => (entry ? [] : [row]))
   const rawFormulas = parseJSONParam(params.get(FORMULAS_PARAM))
   const formulas = Array.isArray(rawFormulas)
-    ? (rawFormulas.map(parseFormulaEntry).filter(Boolean) as FormulaEntry[]).slice(0, MAX_FORMULAS)
-    : []
-  const eventFilters = Array.isArray(rawEventFilters)
-    ? (rawEventFilters.map(parseEventFilterEntry).filter(Boolean) as EventFilterEntry[])
+    ? (rawFormulas.map(parseFormulaEntry).filter(Boolean) as FormulaEntry[])
+        .slice(0, MAX_FORMULAS)
+        .map(formula =>
+          droppedRows.length > 0 ? { ...formula, expression: withoutRows(formula.expression, droppedRows) } : formula,
+        )
     : []
   const propFilters = Array.isArray(rawPropFilters)
     ? (rawPropFilters.map(parseActiveFilter).filter(Boolean) as ActiveFilter[])

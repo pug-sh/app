@@ -22,7 +22,7 @@ import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
 import type { CompareCaption } from '../insights/content'
-import { drawnSpec, withoutFormulas } from '../insights/formula-series'
+import { drawnSpec, useTrendsDraw, withoutFormulas } from '../insights/formula-series'
 import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { topKSpecIncompleteReason } from '../insights/top-k'
@@ -283,7 +283,10 @@ export const DashboardInsightContent = ({
   ])
 
   const drawnGranularity = data?.granularity ?? effectiveGranularity
-  const noteChart = useMemo(() => drawnSpec(data?.spec, query?.spec), [data?.spec, query?.spec])
+  const shownSpec = data?.spec ?? effectiveQuery?.spec
+  // The draw InsightTileView makes from these same specs, so a note keeps the formula the tile shows.
+  const draw = useTrendsDraw(shownSpec, query?.spec)
+  const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
 
   // Its notes are read over the window it draws: the drawn result's, so while another range loads they stay on the
   // buckets on screen. An Overview tile with no range picked keeps a window of its own, so no one window would match
@@ -298,7 +301,7 @@ export const DashboardInsightContent = ({
       <InsightTileView
         tile={tile}
         viewMode={viewMode}
-        spec={data?.spec ?? effectiveQuery?.spec}
+        spec={shownSpec}
         tileSpec={query?.spec}
         result={data?.result ?? { case: undefined, value: undefined }}
         granularity={drawnGranularity}

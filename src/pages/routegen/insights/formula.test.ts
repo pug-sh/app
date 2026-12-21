@@ -37,6 +37,10 @@ describe('evaluateFormula', () => {
     expect(run('1 / (A / B)', [1, 0])).toBeNaN()
     expect(run('A + 1', [Number.NaN])).toBeNaN()
     expect(run('10 ** 400', [0])).toBeNaN()
+    expect(run('(A / B) ** 0', [1, 0])).toBeNaN()
+    expect(run('A ** 0', [Number.NaN])).toBeNaN()
+    expect(run('1 / 10 ** 400', [0])).toBeNaN()
+    expect(run('A ** 0', [5])).toBe(1)
   })
 })
 

@@ -174,6 +174,8 @@ const evaluate = (node: FormulaNode, rows: readonly number[]): number => {
     case 'binary': {
       const left = evaluate(node.left, rows)
       const right = evaluate(node.right, rows)
+      // Or NaN ** 0 would be 1, and 1 / (A / 0) would be 0.
+      if (!Number.isFinite(left) || !Number.isFinite(right)) return Number.NaN
       switch (node.operator) {
         case '+':
           return left + right
@@ -181,11 +183,10 @@ const evaluate = (node: FormulaNode, rows: readonly number[]): number => {
           return left - right
         case '*':
           return left * right
-        // Not Infinity, which a later division would turn back into 0: 1 / (A / 0).
         case '/':
-          return right === 0 ? Number.NaN : left / right
+          return left / right
         case '%':
-          return right === 0 ? Number.NaN : left % right
+          return left % right
         case '**':
           return left ** right
       }

@@ -209,7 +209,7 @@ export const InsightsContent = memo(function InsightsContent({
   const drawableComparison = drawsLines ? comparison : undefined
   // A zero window still draws when the prior one isn't: a collapse to zero is what compare is for.
   const allZero =
-    !(recorded ?? chartData.some(d => d.values.some(hasValue))) && !drawableComparison?.values.some(hasValue)
+    !recorded && !chartData.some(d => d.values.some(hasValue)) && !drawableComparison?.values.some(hasValue)
   const hasFunnelData = funnelSeriesData.some(s => s.steps.some(step => step.count > 0))
   let compareCaption: CompareCaption | undefined
   if (drawableComparison) compareCaption = 'line'

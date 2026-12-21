@@ -203,7 +203,8 @@ export const InsightTileView = ({
       chartData.length,
     )
     const color = seriesColors[0]
-    if (values.length === 0 || !color) return undefined
+    // A prior formula that divides by zero throughout draws no line to caption.
+    if (values.length === 0 || !color || values.every(Number.isNaN)) return undefined
     return { label: compare.label, values, color: fadedSeriesColor(color) }
   }, [comparePrior, compare, draw, drawing, chartData.length, seriesColors, granularity, timeZone])
   // A KPI shows its first formula over every breakdown value, in both windows, and nothing without an answer.

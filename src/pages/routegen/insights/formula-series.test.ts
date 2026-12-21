@@ -39,7 +39,7 @@ const formulaDraw = (
   return {
     kinds: KINDS,
     rows: aggregations.map(aggregation => ({ aggregation, hidden })),
-    formulas: [{ index: 0, label: 'Rate', node: parsed.node }],
+    formulas: [{ index: 0, label: 'Rate', node: parsed.node, expression, name: 'Rate' }],
     aggregationFor: entry => aggregations[entry.eventIndex],
   }
 }
@@ -182,13 +182,36 @@ describe('useTrendsDraw', () => {
 })
 
 describe('drawnSpec', () => {
-  it("gives a note the screen's formulas that parse, and the events they hide", () => {
+  // As a page builds it: the draw from the answer's spec and the screen, then the note's chart from that draw.
+  const noted = (spec: ReturnType<typeof asked>, own: ReturnType<typeof onScreen>) =>
+    renderHook(
+      props => {
+        const draw = useTrendsDraw(props.spec, props.own)
+        return drawnSpec(props.spec, draw)
+      },
+      { initialProps: { spec, own } },
+    )
+
+  it('gives a note the formulas the chart draws, and the events they hide', () => {
     const spec = asked('visit', 'signup')
-    const noted = drawnSpec(spec, onScreen(2, formula('B / A', 'Rate'), formula('B /')))
-    expect(noted?.formulas).toMatchObject([{ expression: 'B / A', name: 'Rate' }])
-    expect(noted?.events.map(entry => entry.hidden)).toEqual([true, true])
-    expect(drawnSpec(spec, onScreen(2, formula('B /')))).toBe(spec)
-    expect(drawnSpec(spec, onScreen(1, formula('A')))).toBe(spec)
+    const { result, rerender } = noted(spec, onScreen(2, formula('B / A', 'Rate'), formula('A')))
+    expect(result.current?.formulas).toMatchObject([
+      { expression: 'B / A', name: 'Rate' },
+      { expression: 'A', name: '' },
+    ])
+    expect(result.current?.events.map(entry => entry.hidden)).toEqual([true, true])
+
+    // Half typed, the chart keeps the line it drew, and so does a note written on it.
+    rerender({ spec, own: onScreen(2, formula('B /', 'Rate'), formula('A')) })
+    expect(result.current?.formulas.map(drawn => drawn.expression)).toEqual(['B / A', 'A'])
+    // A row more on screen than the answer has: the answer draws as it last did.
+    rerender({ spec, own: onScreen(3, formula('B / A', 'Rate'), formula('A')) })
+    expect(result.current?.formulas.map(drawn => drawn.expression)).toEqual(['B / A', 'A'])
+  })
+
+  it('gives a note the plain answer while no formula draws', () => {
+    const spec = asked('visit', 'signup')
+    expect(noted(spec, onScreen(2, formula('B /'))).result.current).toBe(spec)
   })
 })
 
