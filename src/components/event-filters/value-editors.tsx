@@ -1,5 +1,5 @@
 import { Check, X } from 'lucide-react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CountryFlag } from '@/components/country-flag'
 import { Button } from '@/components/ui/button'
 import {
@@ -162,6 +162,16 @@ export const MultiValueEditor = ({
   const [hint, setHint] = useState<string>()
   const hintId = useId()
 
+  // The list scrolls past a few rows, or a long one pushes the input and its hint off screen. Its end, the newest
+  // values, stays beside the input: scrolled there on open and on each add, and left alone on a removal.
+  const chipList = useRef<HTMLDivElement>(null)
+  const shownCount = useRef(0)
+  useLayoutEffect(() => {
+    const list = chipList.current
+    if (list && values.length > shownCount.current) list.scrollTop = list.scrollHeight
+    shownCount.current = values.length
+  }, [values.length])
+
   // Checked on the list the filter would hold: past a limit the add is refused, and the typed text kept to fix.
   const refused = (added: string[]) => {
     const next = listHint(mergeUniqueValues(values, added))
@@ -179,7 +189,7 @@ export const MultiValueEditor = ({
   return (
     <div>
       {values.length > 0 && (
-        <div className="flex flex-wrap gap-1 px-3 pt-2">
+        <div ref={chipList} className="flex max-h-32 flex-wrap gap-1 overflow-y-auto px-3 pt-2">
           {values.map(v => (
             <span
               key={v}
