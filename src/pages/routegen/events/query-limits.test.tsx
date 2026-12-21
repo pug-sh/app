@@ -1,7 +1,11 @@
 import { create } from '@bufbuild/protobuf'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import {
+  GetFilterSchemaResponseSchema,
+  PropertySource,
+  PropertyValueType,
+} from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { GetEventExplorerResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
@@ -47,12 +51,24 @@ beforeEach(() => {
   getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema, {}))
 })
 
-// The explorer's request holds fewer filters than a chart's.
-it('stops adding filters at 20', async () => {
+// The explorer's request holds fewer filters than a chart's. A full list takes no filter, but + Filter also sorts
+// and picks the user, and neither adds one.
+it('stops adding filters at 20, and still sorts and picks a user', async () => {
+  getFilterSchema.mockResolvedValue(
+    create(GetFilterSchemaResponseSchema, {
+      autoPropertyKeys: [{ name: '$browser', valueType: PropertyValueType.STRING }],
+    }),
+  )
   window.history.replaceState(null, '', `/events?${param('pf', filters(20))}`)
   render(<EventExplorer />)
-  const button = await screen.findByRole('button', { name: 'Filter', description: 'Up to 20 filters' })
-  expect(button.getAttribute('aria-disabled')).toBe('true')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+  expect(await screen.findByRole('option', { name: 'User ID' })).toBeTruthy()
+  fireEvent.click(await screen.findByRole('option', { name: /^\$browser/ }))
+
+  expect(screen.getByText('Up to 20 filters')).toBeTruthy()
+  expect(screen.queryByText('equals')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Sort A to Z' })).toBeTruthy()
 })
 
 it('stops adding events at 50', async () => {

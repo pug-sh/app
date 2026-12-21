@@ -1,7 +1,11 @@
 import { create } from '@bufbuild/protobuf'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import {
+  GetFilterSchemaResponseSchema,
+  PropertySource,
+  PropertyValueType,
+} from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 
@@ -46,9 +50,20 @@ beforeEach(() => {
   getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema, {}))
 })
 
-it('stops adding filters at 50', async () => {
+// A full list takes no filter, but + Filter also sorts, which adds none.
+it('stops adding filters at 50, and still sorts', async () => {
+  getFilterSchema.mockResolvedValue(
+    create(GetFilterSchemaResponseSchema, {
+      profilePropertyKeys: [{ name: 'plan', valueType: PropertyValueType.STRING }],
+    }),
+  )
   window.history.replaceState(null, '', `/profiles?${param('pf', filters(50))}`)
   render(<Profiles />)
-  const button = await screen.findByRole('button', { name: 'Filter', description: 'Up to 50 filters' })
-  expect(button.getAttribute('aria-disabled')).toBe('true')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+  fireEvent.click(await screen.findByRole('option', { name: 'plan' }))
+
+  expect(screen.getByText('Up to 50 filters')).toBeTruthy()
+  expect(screen.queryByText('equals')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Sort A to Z' })).toBeTruthy()
 })

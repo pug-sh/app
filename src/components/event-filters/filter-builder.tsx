@@ -64,7 +64,7 @@ export const FilterBuilder = ({
   onUserIdSet?: (id: string) => void
   // Opt-in: an Activity group after the properties, and sort options under a property's operators.
   sort?: FilterBuilderSort
-  // Set once the filters it adds to are full.
+  // Set once the filters it adds to are full: it turns faint, or stays open for its sorts and User ID.
   disabled?: { reason: string }
 }) => {
   const [open, setOpen] = useState(false)
@@ -225,7 +225,9 @@ export const FilterBuilder = ({
     </div>
   )
 
-  if (disabled) return <DisabledAddChip label="Filter" reason={disabled.reason} />
+  // A full list takes no filter. Where + Filter also sorts or picks the user, neither of which adds one, it stays open
+  // for those, with the limit in place of the filter operators.
+  if (disabled && !sort && !onUserIdSet) return <DisabledAddChip label="Filter" reason={disabled.reason} />
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
@@ -256,7 +258,10 @@ export const FilterBuilder = ({
           />
         )}
 
-        {step === 'operator' && !activity && (
+        {step === 'operator' && !activity && disabled && (
+          <p className="px-3 py-2 text-xs text-muted-foreground">{disabled.reason}</p>
+        )}
+        {step === 'operator' && !activity && !disabled && (
           <div className="max-h-72 overflow-auto p-1">
             {operatorOptions.map(o => (
               <button
