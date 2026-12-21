@@ -34,7 +34,7 @@ export const useNoteLink = (owner: string | undefined, loaded: WindowNotes | nul
       if (!store.get(openNotesAtom)) store.set(openNotesAtom, { owner, ids: [linked], mode: 'read' })
       return
     }
-    // It may well be past the earliest 1,000, which the page says its charts leave out.
+    // It may well be past the ones read, which the page says its charts leave out.
     if (loaded.overflow) return
     setMayHave(owners => owners.filter(other => other !== owner))
     if (store.get(mayHaveLinkedAtom).length > 0) return

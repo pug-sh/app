@@ -1539,7 +1539,7 @@ describe('writing a note', () => {
       })
     rpc.list.mockResolvedValueOnce(page(1, 'p2')).mockResolvedValueOnce(page(2, 'p3'))
     const { container } = await renderChart(OrgRole.MEMBER, [])
-    await screen.findByText(/^Showing the earliest 1,000 notes/)
+    await screen.findByText(/^Showing only the earliest notes/)
 
     hold(rpc.list)
     await openComposer(container, 3)
@@ -2730,12 +2730,12 @@ describe('a link to a note', () => {
     rpc.list.mockResolvedValueOnce(create(ListResponseSchema, { nextPageToken: 'more' }))
     rpc.list.mockResolvedValueOnce(create(ListResponseSchema, { nextPageToken: 'more' }))
     const { redraw } = await renderPage(OrgRole.VIEWER, [LINKED], withNotes(lineChart(RISING)))
-    await screen.findByText(/^Showing the earliest 1,000 notes/)
+    await screen.findByText(/^Showing only the earliest notes/)
 
     await redraw(withNotes(lineChart(startingOn(10, 11, 12)), may(10, 13)))
     await settle()
 
-    expect(screen.queryByText(/^Showing the earliest 1,000 notes/)).toBeNull()
+    expect(screen.queryByText(/^Showing only the earliest notes/)).toBeNull()
     expect(screen.queryByText(GONE)).toBeNull()
   })
 

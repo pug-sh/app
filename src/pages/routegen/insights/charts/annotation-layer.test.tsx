@@ -225,7 +225,7 @@ describe('the rail', () => {
     const { container } = await renderChart(OrgRole.MEMBER, [])
 
     // Over the plot's bottom left corner, clear of the rail under it.
-    const notice = await screen.findByText('Showing the earliest 1,000 notes: pick a shorter range for later ones')
+    const notice = await screen.findByText('Showing only the earliest notes: pick a shorter range for later ones')
     expect(cornerOf(notice).y).toBeLessThan(plotTop(container) + plotHeight(container))
     expect(await marker(/^500 notes, May\s1/)).toBeTruthy()
     hover(container, 3)
@@ -233,6 +233,23 @@ describe('the rail', () => {
     // They open in the drawer, where a member manages them.
     expect(within(await openNotes(/^500 notes, May\s2/)).getByText('Note 2.0')).toBeTruthy()
     // A thousand notes and a list of 500 take seconds on a busy machine.
+  }, 30_000)
+
+  // A page can hold fewer notes than asked for and still not be the last, when the server leaves out notes it can't
+  // show, so the notice names no count it may not have.
+  it('says the later notes are left out without a count, when pages run short', async () => {
+    const page = (day: number, nextPageToken: string) =>
+      create(ListResponseSchema, {
+        annotations: Array.from({ length: 499 }, (_, i) => personNote(`Note ${day}.${i}`, `2026-05-0${day}T09:00:00Z`)),
+        nextPageToken,
+      })
+    rpc.list.mockResolvedValueOnce(page(1, 'p2')).mockResolvedValueOnce(page(2, 'p3'))
+    await renderChart(OrgRole.MEMBER, [])
+
+    expect(
+      await screen.findByText(/^Showing only the earliest notes: pick a shorter range for later ones$/),
+    ).toBeTruthy()
+    expect(screen.queryByText(/1,000/)).toBeNull()
   }, 30_000)
 
   it('names a chip by its note, and the bucket it is in the way the chart does', async () => {
