@@ -305,8 +305,27 @@ describe('noteChartHref', () => {
         filterGroupsOperator: OR,
       },
     ],
+    [
+      'fewer split values than it keeps',
+      {
+        insightType: TRENDS,
+        events: [{ event: { kind: 'signup' } }],
+        breakdowns: [{ property: '$os' }],
+        breakdownLimit: 4,
+      },
+    ],
+    [
+      "the server's own count of split values",
+      { insightType: TRENDS, events: [{ event: { kind: 'signup' } }], breakdowns: [{ property: '$os' }] },
+    ],
   ])('is missing for a chart the insights page cannot draw: %s', (_name, of) => {
     expect(noteChartHref(noteOn(of, '2026-05-02T09:00:00Z'), 'UTC')).toBeUndefined()
+  })
+
+  it('takes splits that keep as many values as it does', () => {
+    const of = { insightType: TRENDS, events: [{ event: { kind: 'signup' } }], breakdowns: [{ property: '$os' }] }
+
+    expect(noteChartHref(noteOn({ ...of, breakdownLimit: 25 }, '2026-05-02T09:00:00Z'), 'UTC')).toBeTruthy()
   })
 
   it('takes an OR that joins nothing', () => {

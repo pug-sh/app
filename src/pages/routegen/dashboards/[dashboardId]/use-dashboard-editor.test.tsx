@@ -116,7 +116,7 @@ const Editor = () => (
     globalTimeRange={undefined}
     tileGranularityOverride={undefined}
     globalFilters={[]}
-    storedAnswers={{ refreshes: 0, report: vi.fn(), refreshedRange: () => undefined }}
+    storedAnswers={{ refreshes: 0, report: vi.fn(), refreshed: () => ({ range: undefined, granularity: undefined }) }}
     deleteTarget={null}
     deleting={false}
     onCancelDelete={vi.fn()}
@@ -265,7 +265,11 @@ describe('saving a dashboard', () => {
           globalTimeRange={undefined}
           tileGranularityOverride={undefined}
           globalFilters={[]}
-          storedAnswers={{ refreshes: 0, report: vi.fn(), refreshedRange: () => undefined }}
+          storedAnswers={{
+            refreshes: 0,
+            report: vi.fn(),
+            refreshed: () => ({ range: undefined, granularity: undefined }),
+          }}
           deleteTarget={null}
           deleting={false}
           onCancelDelete={vi.fn()}
@@ -285,9 +289,17 @@ describe('saving a dashboard', () => {
     }
 
     act(() => editor?.handlePatchTile('t1', { displayName: 'Trials' }))
+    act(() => editor?.handlePatchTile('t1', { description: 'Paid' }))
+    act(() => editor?.undo())
     fireEvent.click(screen.getByText('Open Crawlers'))
     expect(bots()).toBe(true)
+    // Closed, so the panel can't write it again into the tile a step restores.
+    act(() => editor?.deselectTile())
 
+    act(() => editor?.redo())
+    expect(tile('t1')?.description).toBe('Paid')
+    expect(bots()).toBe(true)
+    act(() => editor?.undo())
     act(() => editor?.undo())
     expect(tile('t1')?.displayName).toBe('Signups')
     expect(bots()).toBe(true)
@@ -637,6 +649,24 @@ describe('deleting a tile', () => {
     act(() => result.current.enterEditMode())
     act(() => result.current.removeTile('t1'))
     act(() => result.current.handlePatchTile('t2', { displayName: 'Orders' }))
+
+    act(() => undoOf(message)())
+    const tiles = result.current.effectiveDashboard?.tiles ?? []
+    expect(tiles.map(tile => [tile.id, tile.displayName])).toEqual([['t2', 'Orders']])
+  })
+
+  it("leaves another tab's later change alone too", () => {
+    const message = vi.spyOn(toast, 'message')
+    const store = createStore()
+    const { result } = renderEditor(store)
+    act(() => result.current.enterEditMode())
+    act(() => result.current.removeTile('t1'))
+
+    const draftAtom = draftAtomFamily(dashboard.id)
+    const stored = store.get(draftAtom)
+    if (!stored) throw new Error('No draft')
+    const renamed = stored.draft.tiles.map(tile => ({ ...tile, displayName: 'Orders' }))
+    act(() => store.set(draftAtom, { ...stored, draft: { ...stored.draft, tiles: renamed } as typeof dashboard }))
 
     act(() => undoOf(message)())
     const tiles = result.current.effectiveDashboard?.tiles ?? []

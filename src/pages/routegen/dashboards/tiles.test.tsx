@@ -1,12 +1,16 @@
 import { create } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
+import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { DashboardTileSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
+import { TIME_FROM_PARAM } from '@/hooks/use-filter-query-params'
+import { fmtDateRange } from '@/lib/date-presets'
 import { keepFading } from '@/test/note-charts'
+import type { ShownAnswer } from './insight-tile-content'
 import type { AnswerAge } from './stored-answers'
 
 // What a tile's chart draws is tested with the chart; this one only reports the age its test sets.
@@ -15,6 +19,15 @@ const { answer } = vi.hoisted(() => ({
     age: undefined as AnswerAge | undefined,
     refreshes: undefined as number | undefined,
     timeRange: undefined as TimeRange | undefined,
+    granularity: undefined as Granularity | undefined,
+    shown: undefined as ShownAnswer | undefined,
+    shareMeta: undefined as string | undefined,
+  },
+}))
+vi.mock('@/components/share-chart-button', () => ({
+  ShareChartButton: ({ meta, trigger }: { meta: string; trigger: ReactNode }) => {
+    answer.shareMeta = meta
+    return trigger
   },
 }))
 vi.mock('./insight-tile-content', async () => {
@@ -22,18 +35,24 @@ vi.mock('./insight-tile-content', async () => {
   return {
     DashboardInsightContent: ({
       onAnswerAge,
+      onShown,
       refreshes,
       timeRangeOverride,
+      granularityOverride,
     }: {
       onAnswerAge?: (age: AnswerAge) => void
+      onShown?: (shown: ShownAnswer) => void
       refreshes?: number
       timeRangeOverride?: TimeRange
+      granularityOverride?: Granularity
     }) => {
       answer.refreshes = refreshes
       answer.timeRange = timeRangeOverride
+      answer.granularity = granularityOverride
       useEffect(() => {
         if (answer.age) onAnswerAge?.(answer.age)
-      }, [onAnswerAge])
+        if (answer.shown) onShown?.(answer.shown)
+      }, [onAnswerAge, onShown])
       return null
     },
   }
@@ -47,6 +66,9 @@ afterEach(() => {
   answer.age = undefined
   answer.refreshes = undefined
   answer.timeRange = undefined
+  answer.granularity = undefined
+  answer.shown = undefined
+  answer.shareMeta = undefined
 })
 
 const trend = (viewMode: DashboardTileViewMode) =>
@@ -116,7 +138,11 @@ it("shows an answer's age once it turns old while the board is being edited", ()
         tile={trend(DashboardTileViewMode.LINE)}
         editing
         onPatch={() => {}}
-        storedAnswers={{ refreshes: 0, report: vi.fn(), refreshedRange: () => undefined }}
+        storedAnswers={{
+          refreshes: 0,
+          report: vi.fn(),
+          refreshed: () => ({ range: undefined, granularity: undefined }),
+        }}
       />
     </Provider>,
   )
@@ -168,7 +194,11 @@ it("a viewed tile's menu opens it in Insights, runs it again, and edits it", asy
       <DashboardTileBody
         tile={signups(DashboardTileViewMode.LINE)}
         onEdit={onEdit}
-        storedAnswers={{ refreshes: 2, report: vi.fn(), refreshedRange: () => undefined }}
+        storedAnswers={{
+          refreshes: 2,
+          report: vi.fn(),
+          refreshed: () => ({ range: undefined, granularity: undefined }),
+        }}
       />
     </Provider>,
   )
@@ -188,9 +218,10 @@ it("a viewed tile's menu opens it in Insights, runs it again, and edits it", asy
   expect(onEdit).toHaveBeenCalledWith('t1')
 })
 
+const loaded = { from: new Date(2026, 11, 20, 9), to: new Date(2026, 11, 21, 9), label: 'Last 24 hours' }
+
 // The board's range was resolved when it loaded, so a tile asking again over it would never show the hours since.
 it("a tile's Refresh moves the board's range to now, until the board's range changes", async () => {
-  const loaded = { from: new Date(2026, 11, 20, 9), to: new Date(2026, 11, 21, 9), label: 'Last 24 hours' }
   const now = { from: new Date(2026, 11, 20, 11), to: new Date(2026, 11, 21, 11), label: 'Last 24 hours' }
   const picked = { from: new Date(2026, 11, 14), to: new Date(2026, 11, 21), label: 'Last 7 days' }
   const store = createStore()
@@ -199,7 +230,7 @@ it("a tile's Refresh moves the board's range to now, until the board's range cha
       <DashboardTileBody
         tile={signups(DashboardTileViewMode.LINE)}
         globalTimeRange={range}
-        storedAnswers={{ refreshes: 0, report: vi.fn(), refreshedRange: () => now }}
+        storedAnswers={{ refreshes: 0, report: vi.fn(), refreshed: () => ({ range: now, granularity: undefined }) }}
       />
     </Provider>
   )
@@ -214,12 +245,70 @@ it("a tile's Refresh moves the board's range to now, until the board's range cha
   expect(answer.timeRange).toBe(picked)
 })
 
+// A default saved since the board loaded can be a month, which hourly buckets can't cover.
+it("a tile's Refresh takes the buckets the board's would, until the board's change", async () => {
+  const month = { from: new Date(2026, 10, 21), to: new Date(2026, 11, 21), label: 'Last 30 days' }
+  const store = createStore()
+  const body = (granularity: Granularity) => (
+    <Provider store={store}>
+      <DashboardTileBody
+        tile={signups(DashboardTileViewMode.LINE)}
+        globalTimeRange={loaded}
+        globalGranularity={granularity}
+        storedAnswers={{
+          refreshes: 0,
+          report: vi.fn(),
+          refreshed: () => ({ range: month, granularity: Granularity.DAY }),
+        }}
+      />
+    </Provider>
+  )
+  const { rerender } = render(body(Granularity.HOUR))
+  fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Refresh this tile' }))
+  expect([answer.timeRange, answer.granularity]).toEqual([month, Granularity.DAY])
+
+  rerender(body(Granularity.MINUTE))
+  expect([answer.timeRange, answer.granularity]).toEqual([loaded, Granularity.MINUTE])
+})
+
+it('names, and opens in Insights, the chart on screen while the next one loads', async () => {
+  const month = { from: new Date(2026, 10, 21), to: new Date(2026, 11, 21), label: 'Last 30 days' }
+  answer.shown = { range: loaded, granularity: Granularity.HOUR }
+  render(
+    <Provider store={createStore()}>
+      <DashboardTileBody
+        tile={signups(DashboardTileViewMode.LINE)}
+        globalTimeRange={loaded}
+        globalGranularity={Granularity.HOUR}
+        storedAnswers={{
+          refreshes: 0,
+          report: vi.fn(),
+          refreshed: () => ({ range: month, granularity: Granularity.DAY }),
+        }}
+      />
+    </Provider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Refresh this tile' }))
+  expect(answer.timeRange).toBe(month)
+
+  expect(answer.shareMeta).toBe(fmtDateRange(loaded))
+  fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+  const href = (await screen.findByRole('menuitem', { name: 'Open in Insights' })).getAttribute('href') ?? ''
+  expect(new URLSearchParams(href.split('?')[1]).get(TIME_FROM_PARAM)).toBe(String(loaded.from.getTime()))
+})
+
 it("a viewer's menu has no Edit tile, and a chart Insights can't draw has no link", async () => {
   render(
     <Provider store={createStore()}>
       <DashboardTileBody
         tile={trend(DashboardTileViewMode.LINE)}
-        storedAnswers={{ refreshes: 0, report: vi.fn(), refreshedRange: () => undefined }}
+        storedAnswers={{
+          refreshes: 0,
+          report: vi.fn(),
+          refreshed: () => ({ range: undefined, granularity: undefined }),
+        }}
       />
     </Provider>,
   )

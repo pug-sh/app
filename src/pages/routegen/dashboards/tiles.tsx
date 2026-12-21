@@ -19,7 +19,7 @@ import { accentStripClass } from './accent-palette'
 import { TileAnswerAge } from './answer-age'
 import { applyDashboardFilters, dashboardFilterOverlap } from './dashboard-filters'
 import { FilterOverlapFlag, filteredEmptyQualifier } from './filter-overlap-flag'
-import { DashboardInsightContent } from './insight-tile-content'
+import { DashboardInsightContent, type ShownAnswer } from './insight-tile-content'
 import { getInitialGranularity, getProtoRange } from './query'
 import type { AnswerAge, StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
@@ -132,12 +132,14 @@ const DashboardInsightTile = ({
   globalFilters,
   storedAnswers,
   bodyRef,
+  onShown,
 }: TileContentProps & {
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
   globalFilters?: readonly ActiveFilter[]
   storedAnswers?: StoredAnswers
   bodyRef?: RefObject<HTMLDivElement | null>
+  onShown?: (shown: ShownAnswer) => void
 }) => {
   const filters = globalFilters ?? NO_FILTERS
   const savedSpec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
@@ -182,6 +184,7 @@ const DashboardInsightTile = ({
         emptyQualifier={filteredEmptyQualifier(overlap, filters.length > 0)}
         refreshes={storedAnswers?.refreshes}
         onAnswerAge={storedAnswers ? setAge : undefined}
+        onShown={onShown}
         compact
       />
     </TileShell>
@@ -264,10 +267,19 @@ export const DashboardTileBody = ({
   const insight = tile.content.case === 'insight'
   const canShare = !editing && insight
 
-  // This tile's own Refreshes, on top of the board's, and the range the last one moved it to while the board's stands.
+  // This tile's own Refreshes, on top of the board's, and the range and buckets the last one moved it to while the
+  // board's stand.
   const [refreshes, setRefreshes] = useState(0)
-  const [refreshed, setRefreshed] = useState<{ board?: TimeRange; range?: TimeRange }>()
-  const timeRange = refreshed && refreshed.board === globalTimeRange ? refreshed.range : globalTimeRange
+  const [refreshed, setRefreshed] = useState<{
+    board: [TimeRange | undefined, Granularity | undefined]
+    range?: TimeRange
+    granularity?: Granularity
+  }>()
+  const stands = !!refreshed && refreshed.board[0] === globalTimeRange && refreshed.board[1] === globalGranularity
+  const timeRange = stands ? refreshed.range : globalTimeRange
+  const granularity = stands ? refreshed.granularity : globalGranularity
+  // The chart on screen stays up while the next one loads, so Share names its range and Open in Insights opens it.
+  const [shown, setShown] = useState<ShownAnswer>()
   const answers = useMemo(
     () => storedAnswers && { ...storedAnswers, refreshes: storedAnswers.refreshes + refreshes },
     [storedAnswers, refreshes],
@@ -288,10 +300,11 @@ export const DashboardTileBody = ({
             editing={editing}
             onPatch={onPatch}
             globalTimeRange={timeRange}
-            globalGranularity={globalGranularity}
+            globalGranularity={granularity}
             globalFilters={globalFilters}
             storedAnswers={answers}
             bodyRef={chartRef}
+            onShown={setShown}
           />
         )}
       </div>
@@ -299,7 +312,7 @@ export const DashboardTileBody = ({
         <ShareChartButton
           targetRef={chartRef}
           defaultTitle={tile.displayName}
-          meta={formatTileMeta(tile, timeRange, (globalFilters?.length ?? 0) > 0)}
+          meta={formatTileMeta(tile, shown?.range ?? timeRange, (globalFilters?.length ?? 0) > 0)}
           fallbackName={`chart-${tile.id}`}
           trigger={
             <Button
@@ -341,15 +354,15 @@ export const DashboardTileBody = ({
             ) : null}
             <OpenInInsightsItem
               tile={tile}
-              globalTimeRange={timeRange}
-              globalGranularity={globalGranularity}
+              globalTimeRange={shown?.range ?? timeRange}
+              globalGranularity={shown?.granularity ?? granularity}
               globalFilters={globalFilters}
             />
             {canRefresh ? (
               <DropdownMenuItem
                 onClick={() => {
                   trackFeature({ featureId: 'dashboard.tile_refresh', featureName: 'Refresh tile' })
-                  setRefreshed({ board: globalTimeRange, range: storedAnswers?.refreshedRange() })
+                  setRefreshed({ board: [globalTimeRange, globalGranularity], ...storedAnswers?.refreshed() })
                   setRefreshes(count => count + 1)
                 }}
               >

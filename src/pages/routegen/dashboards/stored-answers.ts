@@ -79,8 +79,8 @@ export const replaceIfOld = async <T extends { age?: AnswerAge }>(
 export type StoredAnswers = {
   refreshes: number
   report: (tileId: string, computedAt: Date | undefined) => void
-  // The board's range as its Refresh would move it now, for a tile's own Refresh.
-  refreshedRange: () => TimeRange | undefined
+  // The board's range, and its tiles' buckets, as its Refresh would leave them now, for a tile's own Refresh.
+  refreshed: () => { range: TimeRange | undefined; granularity: Granularity | undefined }
 }
 
 export const withAnswerTime = (times: ReadonlyMap<string, number>, tileId: string, computedAt: Date | undefined) => {

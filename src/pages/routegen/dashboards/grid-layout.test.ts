@@ -132,4 +132,12 @@ describe('adding a tile to a dashboard', () => {
     const input = create(DashboardTileInputSchema, { position: { x: 0, y: 0, w: 36, h: 18 } })
     expect(addPlacedTile(full, input, 'A').tiles.at(-1)?.position).toMatchObject({ x: 0, y: 19 })
   })
+
+  it('keeps the width it was placed at, which an old position would round to another', () => {
+    const old = (id: string, x: number, w: number) => ({ ...tile(id, x), position: { x, y: 0, w, h: 18 } })
+    const board = create(DashboardSchema, { id: 'd1', tiles: [old('A', 3, 15), old('B', 30, 42)] })
+    const input = create(DashboardTileInputSchema, { position: { x: 3, y: 18, w: 15, h: 18 } })
+    const position = addPlacedTile(board, input, 'A').tiles.at(-1)?.position
+    expect(position && storedPositionToDisplay(position)).toMatchObject({ x: 3, y: 0, w: 2 })
+  })
 })

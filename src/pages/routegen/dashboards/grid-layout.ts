@@ -173,9 +173,13 @@ export const addPlacedTile = (dashboard: Dashboard, input: DashboardTileInput, b
     ...appended,
     tiles: appended.tiles.map(tile => {
       const { x, y, w, h } = tilePosition(tile)
-      const at = tile === added ? { x: spot.x * GRID_UNIT_SCALE, y: spot.y } : { x, y: rows.get(tile.id) ?? y }
-      if (at.x === x && at.y === y) return tile
-      return { ...tile, position: create(GridPositionSchema, { ...at, w, h }) }
+      // An old position's width can round to another at another column, so the new tile keeps the one it was placed at.
+      const at =
+        tile === added
+          ? { x: spot.x * GRID_UNIT_SCALE, y: spot.y, w: size.w * GRID_UNIT_SCALE }
+          : { x, y: rows.get(tile.id) ?? y, w }
+      if (at.x === x && at.y === y && at.w === w) return tile
+      return { ...tile, position: create(GridPositionSchema, { ...at, h }) }
     }),
   }
 }

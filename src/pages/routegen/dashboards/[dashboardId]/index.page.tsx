@@ -221,10 +221,13 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     if (ownRange && dashboard) return resolveDashboardTimeRangePreset(dashboard.defaultTimeRange)
     return refreshTimeRange(globalTimeRange)
   }, [ownRange, dashboard, globalTimeRange])
-  const storedAnswers = useMemo(
-    () => ({ refreshes, report: reportAnswer, refreshedRange }),
-    [refreshes, reportAnswer, refreshedRange],
-  )
+  const storedAnswers = useMemo(() => {
+    const refreshed = () => {
+      const range = refreshedRange()
+      return { range, granularity: resolveTileGranularity(clampGranularity(globalGranularity, range), range) }
+    }
+    return { refreshes, report: reportAnswer, refreshed }
+  }, [refreshes, reportAnswer, refreshedRange, globalGranularity])
   const handleRefresh = () => {
     trackFeature({ featureId: 'dashboard.refresh', featureName: 'Refresh dashboard' })
     const range = refreshedRange()

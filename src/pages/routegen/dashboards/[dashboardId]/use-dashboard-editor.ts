@@ -458,14 +458,17 @@ export const useDashboardEditor = ({
   }, [mode, selectedTileId, storedDraft])
 
   // What a tile writes as it opens takes no step: Undo would take it back, and the panel, opened again, write it again.
+  // It reaches every step too, or one restored after the panel has closed would bring the old tile back.
   const patchSelectedTile = useCallback(
     (patch: Partial<DashboardTile>, opening = false) => {
       if (!selectedTileId) return
       if (opening) {
         const current = store.get(draftAtom)
-        if (current && !savingRef.current) {
-          setStoredDraft({ ...current, draft: patchTile(current.draft, selectedTileId, patch) })
+        if (!current || savingRef.current) return
+        for (const step of [...pastRef.current, ...futureRef.current]) {
+          step.draft = patchTile(step.draft, selectedTileId, patch)
         }
+        setStoredDraft({ ...current, draft: patchTile(current.draft, selectedTileId, patch) })
         return
       }
       const key = `tile:${selectedTileId}:${Object.keys(patch).join(',')}`
@@ -493,16 +496,17 @@ export const useDashboardEditor = ({
       if (!tile) return
       const label = `Deleted ${tileName(tile)}`
       commitDraft(draft => removeDraftTile(draft, tileId), label)
-      if (store.get(draftAtom)?.draft.tiles.some(t => t.id === tileId)) return
-      const step = pastRef.current.at(-1)
+      const deleted = store.get(draftAtom)?.draft
+      if (!deleted || deleted.tiles.some(t => t.id === tileId)) return
       setSelectedTileId(current => (current === tileId ? null : current))
       toast.message(label, {
         id: DELETED_TOAST,
         action: {
           label: 'Undo',
-          // Only while it is still the last step: a later one would be what Undo takes back.
+          // Only while the draft is still the one the delete left: Undo restores the whole draft, so it would also take
+          // back a later edit, this tab's or another's.
           onClick: () => {
-            if (pastRef.current.at(-1) === step) undoRef.current()
+            if (store.get(draftAtom)?.draft === deleted) undoRef.current()
           },
         },
       })

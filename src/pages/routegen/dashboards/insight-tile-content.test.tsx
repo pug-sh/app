@@ -143,6 +143,39 @@ describe('a tile whose data lands in one hour', () => {
     for (const width of barWidths(container)) expect(width).toBeLessThan(WIDTH / 7)
   })
 
+  // What names the chart (Share's label, Open in Insights) names the result on screen, at the range picked for it.
+  it('reports the range picked for the result on screen, until the next one lands', async () => {
+    const onShown = vi.fn()
+    const shownTile = (range: typeof DAY, granularity: Granularity) => (
+      <DashboardInsightContent
+        query={QUERY}
+        defaultTimeRange={undefined}
+        timeRangeOverride={range}
+        granularityOverride={granularity}
+        viewMode={DashboardTileViewMode.LINE}
+        queryKeyPrefix="test-tile"
+        onShown={onShown}
+      />
+    )
+    const { rerender } = render(shownTile(ROLLING, Granularity.HOUR))
+    await waitFor(() => expect(onShown).toHaveBeenLastCalledWith({ range: ROLLING, granularity: Granularity.HOUR }))
+
+    let land: (response: unknown) => void = () => {}
+    query.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          land = resolve
+        }),
+    )
+    const week = { from: new Date('2025-12-26T00:00:00Z'), to: DAY.to }
+    rerender(shownTile(week, Granularity.DAY))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    expect(onShown).toHaveBeenLastCalledWith({ range: ROLLING, granularity: Granularity.HOUR })
+
+    await act(async () => land(requestsAt('2026-01-01T00:00:00Z')))
+    await waitFor(() => expect(onShown).toHaveBeenLastCalledWith({ range: week, granularity: Granularity.DAY }))
+  })
+
   // An average's empty hours have no value. Drawn under the next query's count, it would gain 23 zero hours.
   it('keeps a result to the fill rule of the query it answers', async () => {
     const purchases = (aggregation: AggregationType) =>
