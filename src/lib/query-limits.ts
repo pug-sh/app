@@ -52,10 +52,25 @@ export const FUNNEL_MAX_STEPS = 20
 
 export const formatLimit = (limit: number) => limit.toLocaleString('en-US')
 
-// Why an add control is off once its list is full, or undefined while there is room or no limit.
+// Why an add control is off once its list is full.
+export const limitReason = (max: number, noun: string) => `Up to ${formatLimit(max)} ${noun}`
+
+// The reason an add control is off, or undefined while its list has room or no limit.
 export const limitReached = (count: number, max: number | undefined, noun: string) => {
   if (max === undefined || count < max) return undefined
-  return { reason: `Up to ${formatLimit(max)} ${noun}` }
+  return { reason: limitReason(max, noun) }
+}
+
+const chartEvents = (max: string) => `A chart can have at most ${max} events`
+const FUNNEL_STEPS = `A funnel can have at most ${formatLimit(FUNNEL_MAX_STEPS)} steps`
+
+// The most events a chart takes, what a person calls them, and the limit in words: a funnel's steps, or any
+// other chart's events.
+export const chartEventLimit = (funnel: boolean) => {
+  if (funnel) return { max: FUNNEL_MAX_STEPS, noun: 'steps', sentence: FUNNEL_STEPS }
+  const max = QUERY_LIMITS.events
+  if (max === undefined) return undefined
+  return { max, noun: 'events', sentence: chartEvents(formatLimit(max)) }
 }
 
 // The Insights page and the tile editor write their filters as one group, which a person reads as the chart's.
@@ -65,7 +80,7 @@ const groupFilters = (max: string, groups: number) => {
 }
 
 const LIST_SENTENCES = new Map<DescField, (max: string, groups: number) => string>([
-  [InsightQuerySpecSchema.field.events, max => `A chart can have at most ${max} events`],
+  [InsightQuerySpecSchema.field.events, chartEvents],
   [InsightQuerySpecSchema.field.filterGroups, max => `A chart can have at most ${max} filter groups`],
   [InsightQuerySpecSchema.field.breakdowns, max => `A chart can have at most ${max} breakdowns`],
   [FilterGroupSchema.field.filters, groupFilters],
@@ -88,9 +103,7 @@ const lastField = (path: Path) => path.findLast((item): item is DescField => ite
 // A broken limit in plain words, or undefined for a rule that is not a limit. `groups` is how many filter
 // groups sit beside a group with too many filters.
 export const limitSentence = (violation: Violation, groups = 1) => {
-  if (violation.ruleId === 'insight_query_spec.funnel_max_steps') {
-    return `A funnel can have at most ${formatLimit(FUNNEL_MAX_STEPS)} steps`
-  }
+  if (violation.ruleId === 'insight_query_spec.funnel_max_steps') return FUNNEL_STEPS
   const field = lastField(violation.field)
   if (!field) return undefined
   if (violation.ruleId === 'repeated.max_items') {

@@ -44,6 +44,7 @@ import { DEFAULT_INSIGHTS_RANGE, fmtDateRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { useOpenedChart } from '@/lib/insights-link'
+import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
@@ -53,6 +54,8 @@ import { NotesPrint } from './charts/notes-print'
 import {
   EMPTY_ARRAY,
   EMPTY_RESULT,
+  eventCapNotice,
+  eventCapReason,
   eventEntryCap,
   GRANULARITIES,
   GRANULARITY_VALUES,
@@ -188,13 +191,15 @@ const Insights = () => {
   const { filtersAtom, reset: resetFilters } = eventFilters
 
   // Truncate leftover event rows when switching to an insight type with a smaller
-  // event cap (retention = 2, top-k = 1). See eventEntryCap.
+  // event cap (retention = 2, top-k = 1, funnel = 20), or opening a link with more. See eventEntryCap.
   useEffect(() => {
     const cap = eventEntryCap(insightType)
     if (cap === undefined) return
     const entries = store.get(filtersAtom)
     if (entries.length <= cap) return
     resetFilters(entries.slice(0, cap))
+    const notice = eventCapNotice(insightType)
+    if (notice) toast.warning(notice, { id: 'event-cap' })
   }, [insightType, store, filtersAtom, resetFilters])
 
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
@@ -629,6 +634,7 @@ const Insights = () => {
                 getEventColor={getEventColorDot}
                 renderRowExtra={renderRowExtra}
                 maxEvents={maxEvents}
+                capReason={eventCapReason(insightType)}
                 extraRows={isTrends ? <FormulaRows formulas={formulas} rows={validEntries.length} /> : null}
                 addActions={isTrends && validEntries.length > 0 ? <AddFormulaButton formulas={formulas} /> : null}
               />
@@ -673,7 +679,12 @@ const Insights = () => {
               onUpdate={next => updateFilter(i, next)}
             />
           ))}
-          <FilterBuilder schema={globalSchema} schemaError={globalSchemaError} onAdd={addFilter} />
+          <FilterBuilder
+            schema={globalSchema}
+            schemaError={globalSchemaError}
+            onAdd={addFilter}
+            disabled={limitReached(propFilters.length, QUERY_LIMITS.groupFilters, 'filters')}
+          />
           {cookielessMatters && (
             <IncludeCookielessToggle
               includeCookieless={includeCookieless}

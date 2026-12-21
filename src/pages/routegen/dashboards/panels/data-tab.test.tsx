@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { toast } from 'sonner'
+import { describe, expect, it, vi } from 'vitest'
 import {
   ComparePeriod,
   type DashboardTile,
@@ -25,8 +26,8 @@ const tileWith = (aggregation: AggregationType) =>
     },
   })
 
-const specOf = (patch: Partial<DashboardTile>) =>
-  patch.content?.case === 'insight' ? patch.content.value.spec : undefined
+const specOf = (patch?: Partial<DashboardTile>) =>
+  patch?.content?.case === 'insight' ? patch.content.value.spec : undefined
 
 const renderTile = (tile: DashboardTile) => {
   const patches: Partial<DashboardTile>[] = []
@@ -275,5 +276,54 @@ describe('dashboard tile formulas', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Hide from the chart', pressed: true })[0])
     expect(spec()?.events.map(entry => entry.hidden)).toEqual([false, true])
     expect(spec()?.formulas).toMatchObject([{ expression: 'B / A', name: 'Rate' }])
+  })
+})
+
+// Written over MCP, or saved before the limits: the server refuses to draw it, and the board to be saved with it.
+describe('a tile opened with more events than its chart takes', () => {
+  const tileOf = (insightType: InsightType, count: number) =>
+    create(DashboardTileSchema, {
+      id: 'tile-1',
+      content: {
+        case: 'insight',
+        value: create(InsightTileContentSchema, {
+          spec: create(InsightQuerySpecSchema, {
+            insightType,
+            events: Array.from({ length: count }, (_, i) => ({
+              event: { kind: `event_${i}` },
+              aggregation: AggregationType.TOTAL,
+            })),
+          }),
+        }),
+      },
+    })
+
+  it('keeps the first 20 steps of a funnel in the draft, and says so', () => {
+    const warning = vi.spyOn(toast, 'warning')
+    const spec = renderTile(tileOf(InsightType.FUNNEL, 22))
+    expect(spec()?.events.map(row => row.event?.kind)).toEqual(Array.from({ length: 20 }, (_, i) => `event_${i}`))
+    expect(warning).toHaveBeenCalledWith('A funnel can have at most 20 steps. Kept the first 20.', expect.anything())
+  })
+
+  it('keeps the first 50 events of a chart', () => {
+    const warning = vi.spyOn(toast, 'warning')
+    const spec = renderTile(tileOf(InsightType.TRENDS, 51))
+    expect(spec()?.events).toHaveLength(50)
+    expect(warning).toHaveBeenCalledWith('A chart can have at most 50 events. Kept the first 50.', expect.anything())
+  })
+
+  it('writes nothing for a chart at its limit', () => {
+    const warning = vi.spyOn(toast, 'warning')
+    const spec = renderTile(tileOf(InsightType.TRENDS, 50))
+    expect(spec.patches).toEqual([])
+    expect(warning).not.toHaveBeenCalled()
+  })
+
+  // Undo would bring the rows back, and the tile opened again would cut them again.
+  it('writes the cut as the tile opens, which takes no step of its own', () => {
+    const onPatch = vi.fn()
+    render(<DataTab tile={tileOf(InsightType.TRENDS, 51)} onPatch={onPatch} />)
+    expect(onPatch).toHaveBeenCalledTimes(1)
+    expect(onPatch.mock.calls[0][1]).toBe(true)
   })
 })

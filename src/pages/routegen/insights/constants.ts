@@ -1,4 +1,5 @@
 import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { chartEventLimit, formatLimit, limitReason } from '@/lib/query-limits'
 
 export const GRANULARITIES = [
   { label: 'Hour', value: Granularity.HOUR },
@@ -43,13 +44,36 @@ export const INSIGHT_TYPES = [
 
 export const INSIGHT_TYPE_VALUES = INSIGHT_TYPES.map(x => x.value) as InsightType[]
 
-// Max event entries an insight type accepts. Retention takes 2 (cohort + return);
-// top-k and map take 1 (the optional scope event); trends/funnel are uncapped.
-// Single source of truth for the maxEvents UI cap and the truncate-on-type-switch effect.
+// Retention takes 2 events (cohort + return), top-k and map 1 (the optional scope event): their shape, not a
+// limit, so their "+ Event" just goes once full. Every other chart is held to the server's limit, and says so.
+const isShaped = (insightType: InsightType) =>
+  insightType === InsightType.RETENTION || insightType === InsightType.TOP_K || insightType === InsightType.MAP
+
+const eventLimit = (insightType: InsightType) => {
+  if (isShaped(insightType)) return undefined
+  return chartEventLimit(insightType === InsightType.FUNNEL)
+}
+
+// Max event entries an insight type accepts. Single source of truth for the maxEvents UI cap and the
+// truncate-on-type-switch effect.
 export const eventEntryCap = (insightType: InsightType): number | undefined => {
   if (insightType === InsightType.RETENTION) return 2
   if (insightType === InsightType.TOP_K || insightType === InsightType.MAP) return 1
-  return undefined
+  return eventLimit(insightType)?.max
+}
+
+// Why "+ Event" is off at the cap, for a chart held to a limit.
+export const eventCapReason = (insightType: InsightType) => {
+  const limit = eventLimit(insightType)
+  if (!limit) return undefined
+  return limitReason(limit.max, limit.noun)
+}
+
+// What a truncation says when a chart opens on, or switches to, more events than its limit.
+export const eventCapNotice = (insightType: InsightType) => {
+  const limit = eventLimit(insightType)
+  if (!limit) return undefined
+  return `${limit.sentence}. Kept the first ${formatLimit(limit.max)}.`
 }
 
 // Every member here is a trends chart that `renderChart` can draw. There is deliberately no

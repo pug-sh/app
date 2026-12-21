@@ -282,6 +282,20 @@ export const BreakdownChip = ({ property, onRemove }: { property: string; onRemo
   </span>
 )
 
+// An add control that can take nothing more, in its place and faint, with the reason on hover.
+export const DisabledAddChip = ({ label, reason }: { label: string; reason: string }) => (
+  <span
+    className={cn(
+      'inline-flex items-center gap-1 border border-dashed border-border rounded-md px-2 h-7 text-xs',
+      'text-faint cursor-not-allowed',
+    )}
+    title={reason}
+  >
+    <Plus className="w-3 h-3" />
+    {label}
+  </span>
+)
+
 export const BreakdownBuilder = ({
   schema,
   schemaError,
@@ -301,18 +315,7 @@ export const BreakdownBuilder = ({
   const existing = useMemo(() => new Set(breakdowns), [breakdowns])
 
   if (disabled) {
-    return (
-      <span
-        className={cn(
-          'inline-flex items-center gap-1 border border-dashed border-border rounded-md px-2 h-7 text-xs',
-          'text-faint cursor-not-allowed',
-        )}
-        title={disabled.reason}
-      >
-        <Plus className="w-3 h-3" />
-        Breakdown
-      </span>
-    )
+    return <DisabledAddChip label="Breakdown" reason={disabled.reason} />
   }
 
   return (

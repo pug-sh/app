@@ -3,6 +3,7 @@ import { FilterBuilder, FilterChip } from '@/components/event-filters'
 import { useScopedSchema } from '@/components/event-filters/hooks'
 import { EventChip } from '@/components/event-filters/pickers'
 import { getSeriesColor } from '@/lib/event-colors'
+import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import type { UserFlowScope } from './user-flow'
 
 export const UserFlowScopeControls = ({
@@ -32,7 +33,7 @@ export const UserFlowScopeControls = ({
             const trimmed = kind.trim()
             // Filters are scoped to the event kind they were built against, so they only survive
             // a no-op change. Carrying them to a different kind would send property filters the
-            // new event may not have — silently changing the result, or failing validation.
+            // new event may not have, silently changing the result or failing validation.
             onChange({
               kind: trimmed,
               filters: trimmed === scope.kind.trim() ? scope.filters : [],
@@ -58,7 +59,14 @@ export const UserFlowScopeControls = ({
               />
             ))
           : null}
-        {scope.kind ? <FilterBuilder schema={scopedSchema} schemaError={scopedSchemaError} onAdd={addFilter} /> : null}
+        {scope.kind ? (
+          <FilterBuilder
+            schema={scopedSchema}
+            schemaError={scopedSchemaError}
+            onAdd={addFilter}
+            disabled={limitReached(scope.filters.length, QUERY_LIMITS.eventFilters, 'filters')}
+          />
+        ) : null}
       </div>
       <p className="text-xs text-muted-foreground">
         Scope limits which events can become nodes. Leave empty to include all events.

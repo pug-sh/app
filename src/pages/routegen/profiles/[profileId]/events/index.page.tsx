@@ -25,6 +25,7 @@ import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { botOf, deviceModelOf, platformOf, referrerDomain } from '@/lib/auto-properties'
 import { refreshTimeRange } from '@/lib/date-presets'
+import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { useRouteParams } from '@/lib/route-params'
 import { rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet } from '@/lib/struct'
@@ -389,12 +390,19 @@ const UserActivity = () => {
           events={schema?.events}
           schema={schema}
           schemaError={schemaError}
+          maxEvents={QUERY_LIMITS.feedEvents}
+          capReason={limitReached(eventFilters.entries.length, QUERY_LIMITS.feedEvents, 'events')?.reason}
         />
         <div className="flex flex-wrap items-center gap-2">
           {propFilters.map((f, i) => (
             <FilterChip key={i} filter={f} onRemove={() => removeFilter(i)} onUpdate={next => updateFilter(i, next)} />
           ))}
-          <FilterBuilder schema={globalSchema} schemaError={globalSchemaError} onAdd={addFilter} />
+          <FilterBuilder
+            schema={globalSchema}
+            schemaError={globalSchemaError}
+            onAdd={addFilter}
+            disabled={limitReached(propFilters.length, QUERY_LIMITS.feedFilters, 'filters')}
+          />
         </div>
       </div>
 

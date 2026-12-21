@@ -9,7 +9,7 @@ import { type ActiveFilter, createFilter, FILTER_OPERATORS } from './filter-mode
 import { getAllowedOperators, getPropertyMeta } from './filter-operators'
 import { numberHint, rangeHint, rangeInvalidBounds } from './filter-validation'
 import { useSuggestions } from './hooks'
-import { PropertyPickerList } from './pickers'
+import { DisabledAddChip, PropertyPickerList } from './pickers'
 import {
   type FilterBuilderSort,
   type SortActivityOption,
@@ -54,6 +54,7 @@ export const FilterBuilder = ({
   kindFilter,
   onUserIdSet,
   sort,
+  disabled,
 }: {
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
@@ -63,6 +64,8 @@ export const FilterBuilder = ({
   onUserIdSet?: (id: string) => void
   // Opt-in: an Activity group after the properties, and sort options under a property's operators.
   sort?: FilterBuilderSort
+  // Set once the filters it adds to are full.
+  disabled?: { reason: string }
 }) => {
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState<BuilderStep>('property')
@@ -221,6 +224,8 @@ export const FilterBuilder = ({
       )}
     </div>
   )
+
+  if (disabled) return <DisabledAddChip label="Filter" reason={disabled.reason} />
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
