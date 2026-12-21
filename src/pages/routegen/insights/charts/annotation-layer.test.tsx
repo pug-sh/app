@@ -1,9 +1,10 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
-import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { ListResponseSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { annotationsRevisionAtom } from '@/data/annotations.atoms'
@@ -31,6 +32,7 @@ import {
   pointAt,
   pointAway,
   pointerAt,
+  pugNote,
   RISING,
   rangeNote,
   renderChart,
@@ -659,6 +661,22 @@ describe('a range in the rail', () => {
       // It has 28 px of its own over the row of markers.
       expect(plotHeight(container)).toBe(290)
       expect([chipsDrawn(), [...barsDrawn()], bandOf('**Winter** sale')]).toEqual([[], [], null])
+    })
+
+    // A burst's is dashed too: pug wrote it, and nobody can edit it.
+    it.each([
+      ["a person's", WINTER, false],
+      [
+        'one pug wrote',
+        pugNote('Traffic from one source', '2026-04-20T09:00:00Z', Origin.TRAFFIC_SOURCE, {
+          endTime: timestampFromDate(new Date('2026-05-20T00:00:00Z')),
+        }),
+        true,
+      ],
+    ])('has a dashed border only for a note pug wrote: %s', async (_name, note, dashed) => {
+      await renderChart(OrgRole.VIEWER, [note])
+
+      expect((await marker(/: all of this window$/)).classList.contains('border-dashed')).toBe(dashed)
     })
 
     // Beside the words, nothing of it would be left to read there.

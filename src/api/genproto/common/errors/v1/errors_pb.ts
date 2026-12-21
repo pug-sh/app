@@ -891,7 +891,7 @@ export enum ErrorReason {
   ANNOTATION_NOT_FOUND = 112,
 
   /**
-   * The annotation is a burst note, which can be dismissed but not edited.
+   * Pug wrote the annotation, so it can be dismissed but not edited.
    * Connect code is FAILED_PRECONDITION.
    *
    * @generated from enum value: ERROR_REASON_ANNOTATION_NOT_EDITABLE = 113;

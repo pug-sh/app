@@ -14,6 +14,7 @@ import {
   CreateRequestSchema,
   type ListResponse,
   ListResponseSchema,
+  Origin,
   UpdateRequestSchema,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -45,6 +46,7 @@ import {
   openComposer,
   openNotes,
   personNote,
+  pugNote,
   RISING,
   rangeNote,
   renderChart,
@@ -471,6 +473,16 @@ describe('acting on a note', () => {
 
     await openNotes(/^Bots/)
     expect(actions()).toEqual(['Copy link', 'Dismiss', 'Add note', 'Close'])
+  })
+
+  it("treats every note pug writes as a burst: Dismiss, no Edit, pug's mark", async () => {
+    await renderChart(OrgRole.MEMBER, [
+      pugNote('Fewer visitors', '2026-05-03T09:00:00Z', Origin.TRAFFIC_GAP, { category: Category.DATA }),
+    ])
+
+    const note = await openNotes(/^Fewer visitors/)
+    expect(actions()).toEqual(['Copy link', 'Dismiss', 'Add note', 'Close'])
+    expect(note.querySelector('img[src="/logo.svg"]')).not.toBeNull()
   })
 
   it.each([

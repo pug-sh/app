@@ -19,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dashboard/annotations/v1/annotations.proto.
  */
 export const file_dashboard_annotations_v1_annotations: GenFile = /*@__PURE__*/
-  fileDesc("CipkYXNoYm9hcmQvYW5ub3RhdGlvbnMvdjEvYW5ub3RhdGlvbnMucHJvdG8SGGRhc2hib2FyZC5hbm5vdGF0aW9ucy52MSKkBAoKQW5ub3RhdGlvbhIKCgJpZBgBIAEoCRIuCgpzdGFydF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEdGV4dBgEIAEoCRIwCgZvcmlnaW4YBSABKA4yIC5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuT3JpZ2luEhsKE2F1dGhvcl9kaXNwbGF5X25hbWUYBiABKAkSNwoFYnVyc3QYByABKAsyJi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQnVyc3REZXRhaWxzSAASLwoLY3JlYXRlX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC3VwZGF0ZV90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVlbW9qaRgKIAEoCRIxCghjYXRlZ29yeRgLIAEoDjIfLmNvbW1vbi5hbm5vdGF0aW9ucy52MS5DYXRlZ29yeRILCgN1cmkYDCABKAkSDwoHb25nb2luZxgNIAEoCBI5CgtjaGFydF9xdWVyeRgOIAEoCzIkLnNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0UXVlcnlTcGVjEgwKBGV0YWcYDyABKAlCCQoHZGV0YWlsc1gCIrACCgxCdXJzdERldGFpbHMSGQoRbmV3X3Zpc2l0b3JfY291bnQYASABKAMSFwoPcGFnZV92aWV3X2NvdW50GAIgASgDEh4KFnJlZmVycmVkX3Zpc2l0b3JfY291bnQYAyABKAMSIAoYc2V0dXBfcGVha192aXNpdG9yX2NvdW50GAQgASgDEiQKHHByb2plY3RfbWVkaWFuX3Zpc2l0b3JfY291bnQYBSABKAMSEAoIaG9zdG5hbWUYBiABKAkSDwoHYnJvd3NlchgHIAEoCRIXCg9icm93c2VyX3ZlcnNpb24YCCABKAkSCgoCb3MYCSABKAkSEgoKb3NfdmVyc2lvbhgKIAEoCRITCgtzY3JlZW5fc2l6ZRgLIAEoCRIRCgl0aW1lX3pvbmUYDCABKAlYAiK8AgoLTGlzdFJlcXVlc3QSNgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBrpIA8gBARI0CghlbmRfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBrpIA8gBARIdCglwYWdlX3NpemUYAyABKAVCCrpIBxoFGPQDKAASOAoKcGFnZV90b2tlbhgEIAEoCUIkukghch8yHV4kfF5bMC05XXsxLDE4fV9bMC05YS12XXsyMH0kOmS6SGEaXwoZZW5kX3RpbWVfYWZ0ZXJfc3RhcnRfdGltZRIhZW5kX3RpbWUgbXVzdCBiZSBhZnRlciBzdGFydF90aW1lGh90aGlzLmVuZF90aW1lID4gdGhpcy5zdGFydF90aW1lWAIiZAoMTGlzdFJlc3BvbnNlEjkKC2Fubm90YXRpb25zGAEgAygLMiQuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkFubm90YXRpb24SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJWAIikwYKDUNyZWF0ZVJlcXVlc3QSHwoEdGV4dBgBIAEoCUIRukgOyAEBcgkQARj0A7oBAQASQQoKc3RhcnRfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCEbpIDsgBAbIBCCoGCICHtcMDEhYKBWVtb2ppGAMgASgJQge6SARyAihAEjsKCGNhdGVnb3J5GAQgASgOMh8uY29tbW9uLmFubm90YXRpb25zLnYxLkNhdGVnb3J5Qgi6SAWCAQIQARKDAQoDdXJpGAUgASgJQna6SHO6AWsKCXVyaV9odHRwcxIhdXJpIG11c3QgYmUgZW1wdHkgb3IgYW4gaHR0cHMgVVJJGjt0aGlzID09ICcnIHx8ICh0aGlzLnN0YXJ0c1dpdGgoJ2h0dHBzOi8vJykgJiYgdGhpcy5pc1VyaSgpKXIDGIAQEjwKCGVuZF90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIOukgLsgEIKgYIgIe1wwMSDwoHb25nb2luZxgHIAEoCBI5CgtjaGFydF9xdWVyeRgIIAEoCzIkLnNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0UXVlcnlTcGVjOrYCukiyAhrQAQoMcmFuZ2VfbGVuZ3RoEjZlbmRfdGltZSBtdXN0IGJlIDEgbWludXRlIHRvIDQwMCBkYXlzIGFmdGVyIHN0YXJ0X3RpbWUahwEhaGFzKHRoaXMuZW5kX3RpbWUpIHx8ICh0aGlzLmVuZF90aW1lIC0gdGhpcy5zdGFydF90aW1lID49IGR1cmF0aW9uKCc2MHMnKSAmJiB0aGlzLmVuZF90aW1lIC0gdGhpcy5zdGFydF90aW1lIDw9IGR1cmF0aW9uKCczNDU2MDAwMHMnKSkaXQoTb25nb2luZ193aXRob3V0X2VuZBIfYW4gb25nb2luZyBub3RlIGhhcyBubyBlbmRfdGltZRolISh0aGlzLm9uZ29pbmcgJiYgaGFzKHRoaXMuZW5kX3RpbWUpKVgCIkwKDkNyZWF0ZVJlc3BvbnNlEjgKCmFubm90YXRpb24YASABKAsyJC5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQW5ub3RhdGlvblgCIpgOCg1VcGRhdGVSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSQSHAoEdGV4dBgCIAEoCUIOukgLcgkQARj0A7oBAQASPgoKc3RhcnRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDrpIC7IBCCoGCICHtcMDEhYKBWVtb2ppGAQgASgJQge6SARyAihAEjsKCGNhdGVnb3J5GAUgASgOMh8uY29tbW9uLmFubm90YXRpb25zLnYxLkNhdGVnb3J5Qgi6SAWCAQIQARKDAQoDdXJpGAYgASgJQna6SHO6AWsKCXVyaV9odHRwcxIhdXJpIG11c3QgYmUgZW1wdHkgb3IgYW4gaHR0cHMgVVJJGjt0aGlzID09ICcnIHx8ICh0aGlzLnN0YXJ0c1dpdGgoJ2h0dHBzOi8vJykgJiYgdGhpcy5pc1VyaSgpKXIDGIAQEq8CCgt1cGRhdGVfbWFzaxgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE1hc2tC/QG6SPkBugH1AQoRdXBkYXRlX21hc2tfcGF0aHMSaXVwZGF0ZV9tYXNrIGNhbiBuYW1lIG9ubHkgdGV4dCwgc3RhcnRfdGltZSwgZW1vamksIGNhdGVnb3J5LCB1cmksIGVuZF90aW1lLCBvbmdvaW5nIGFuZCBjaGFydF9xdWVyeSwgb3IgKhp1dGhpcy5wYXRocy5hbGwocCwgcCBpbiBbJ3RleHQnLCAnc3RhcnRfdGltZScsICdlbW9qaScsICdjYXRlZ29yeScsICd1cmknLCAnZW5kX3RpbWUnLCAnb25nb2luZycsICdjaGFydF9xdWVyeScsICcqJ10pEjwKCGVuZF90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIOukgLsgEIKgYIgIe1wwMSDwoHb25nb2luZxgJIAEoCBI5CgtjaGFydF9xdWVyeRgKIAEoCzIkLnNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0UXVlcnlTcGVjEiIKBGV0YWcYCyABKAlCFLpIEXIPMg1eWzAtOV17MSwyMH0kOsUHukjBBxqrAQoNdGV4dF9yZXF1aXJlZBIxdGV4dCBpcyByZXF1aXJlZCB1bmxlc3MgdXBkYXRlX21hc2sgbGVhdmVzIGl0IG91dBpnaGFzKHRoaXMudGV4dCkgfHwgKGhhcyh0aGlzLnVwZGF0ZV9tYXNrKSAmJiAhdGhpcy51cGRhdGVfbWFzay5wYXRocy5leGlzdHMocCwgcCA9PSAndGV4dCcgfHwgcCA9PSAnKicpKRrDAQoTc3RhcnRfdGltZV9yZXF1aXJlZBI3c3RhcnRfdGltZSBpcyByZXF1aXJlZCB1bmxlc3MgdXBkYXRlX21hc2sgbGVhdmVzIGl0IG91dBpzaGFzKHRoaXMuc3RhcnRfdGltZSkgfHwgKGhhcyh0aGlzLnVwZGF0ZV9tYXNrKSAmJiAhdGhpcy51cGRhdGVfbWFzay5wYXRocy5leGlzdHMocCwgcCA9PSAnc3RhcnRfdGltZScgfHwgcCA9PSAnKicpKRrKAgoMcmFuZ2VfbGVuZ3RoEjNlbmRfdGltZSBtdXN0IGJlIGF0IGxlYXN0IDEgbWludXRlIGFmdGVyIHN0YXJ0X3RpbWUahAIhaGFzKHRoaXMuZW5kX3RpbWUpIHx8ICFoYXModGhpcy5zdGFydF90aW1lKSB8fCAoaGFzKHRoaXMudXBkYXRlX21hc2spICYmICEodGhpcy51cGRhdGVfbWFzay5wYXRocy5leGlzdHMocCwgcCA9PSAnc3RhcnRfdGltZScgfHwgcCA9PSAnKicpICYmIHRoaXMudXBkYXRlX21hc2sucGF0aHMuZXhpc3RzKHAsIHAgPT0gJ2VuZF90aW1lJyB8fCBwID09ICcqJykpKSB8fCB0aGlzLmVuZF90aW1lIC0gdGhpcy5zdGFydF90aW1lID49IGR1cmF0aW9uKCc2MHMnKRr9AQoTb25nb2luZ193aXRob3V0X2VuZBIfYW4gb25nb2luZyBub3RlIGhhcyBubyBlbmRfdGltZRrEASEodGhpcy5vbmdvaW5nICYmIGhhcyh0aGlzLmVuZF90aW1lKSkgfHwgKGhhcyh0aGlzLnVwZGF0ZV9tYXNrKSAmJiAhKHRoaXMudXBkYXRlX21hc2sucGF0aHMuZXhpc3RzKHAsIHAgPT0gJ29uZ29pbmcnIHx8IHAgPT0gJyonKSAmJiB0aGlzLnVwZGF0ZV9tYXNrLnBhdGhzLmV4aXN0cyhwLCBwID09ICdlbmRfdGltZScgfHwgcCA9PSAnKicpKSlYAiJMCg5VcGRhdGVSZXNwb25zZRI4Cgphbm5vdGF0aW9uGAEgASgLMiQuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkFubm90YXRpb25YAiJbCg1EZWxldGVSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSQSIgoEZXRhZxgCIAEoCUIUukgRcg8yDV5bMC05XXsxLDIwfSRYAiISCg5EZWxldGVSZXNwb25zZVgCKkcKBk9yaWdpbhIWChJPUklHSU5fVU5TUEVDSUZJRUQQABIRCg1PUklHSU5fUEVSU09OEAESEAoMT1JJR0lOX0JVUlNUEAIwAjKCAwoSQW5ub3RhdGlvbnNTZXJ2aWNlElUKBExpc3QSJS5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuTGlzdFJlcXVlc3QaJi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuTGlzdFJlc3BvbnNlElsKBkNyZWF0ZRInLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5DcmVhdGVSZXF1ZXN0GiguZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkNyZWF0ZVJlc3BvbnNlElsKBlVwZGF0ZRInLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5VcGRhdGVSZXF1ZXN0GiguZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLlVwZGF0ZVJlc3BvbnNlElsKBkRlbGV0ZRInLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5EZWxldGVSZXF1ZXN0GiguZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkRlbGV0ZVJlc3BvbnNlQl9aT2dpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vZGFzaGJvYXJkL2Fubm90YXRpb25zL3YxO2Fubm90YXRpb25zdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate, file_common_annotations_v1_annotations, file_google_protobuf_field_mask, file_google_protobuf_timestamp, file_shared_insights_v1_insights]);
+  fileDesc("CipkYXNoYm9hcmQvYW5ub3RhdGlvbnMvdjEvYW5ub3RhdGlvbnMucHJvdG8SGGRhc2hib2FyZC5hbm5vdGF0aW9ucy52MSKyBQoKQW5ub3RhdGlvbhIKCgJpZBgBIAEoCRIuCgpzdGFydF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEdGV4dBgEIAEoCRIwCgZvcmlnaW4YBSABKA4yIC5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuT3JpZ2luEhsKE2F1dGhvcl9kaXNwbGF5X25hbWUYBiABKAkSNwoFYnVyc3QYByABKAsyJi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQnVyc3REZXRhaWxzSAASSAoOdHJhZmZpY19zb3VyY2UYECABKAsyLi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuVHJhZmZpY1NvdXJjZURldGFpbHNIABJCCgt0cmFmZmljX2dhcBgRIAEoCzIrLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5UcmFmZmljR2FwRGV0YWlsc0gAEi8KC2NyZWF0ZV90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgt1cGRhdGVfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZW1vamkYCiABKAkSMQoIY2F0ZWdvcnkYCyABKA4yHy5jb21tb24uYW5ub3RhdGlvbnMudjEuQ2F0ZWdvcnkSCwoDdXJpGAwgASgJEg8KB29uZ29pbmcYDSABKAgSOQoLY2hhcnRfcXVlcnkYDiABKAsyJC5zaGFyZWQuaW5zaWdodHMudjEuSW5zaWdodFF1ZXJ5U3BlYxIMCgRldGFnGA8gASgJQgkKB2RldGFpbHNYAiKwAgoMQnVyc3REZXRhaWxzEhkKEW5ld192aXNpdG9yX2NvdW50GAEgASgDEhcKD3BhZ2Vfdmlld19jb3VudBgCIAEoAxIeChZyZWZlcnJlZF92aXNpdG9yX2NvdW50GAMgASgDEiAKGHNldHVwX3BlYWtfdmlzaXRvcl9jb3VudBgEIAEoAxIkChxwcm9qZWN0X21lZGlhbl92aXNpdG9yX2NvdW50GAUgASgDEhAKCGhvc3RuYW1lGAYgASgJEg8KB2Jyb3dzZXIYByABKAkSFwoPYnJvd3Nlcl92ZXJzaW9uGAggASgJEgoKAm9zGAkgASgJEhIKCm9zX3ZlcnNpb24YCiABKAkSEwoLc2NyZWVuX3NpemUYCyABKAkSEQoJdGltZV96b25lGAwgASgJWAIimQEKFFRyYWZmaWNTb3VyY2VEZXRhaWxzEhcKD3JlZmVycmVyX2RvbWFpbhgBIAEoCRIVCg12aXNpdG9yX2NvdW50GAIgASgDEh4KFnBlYWtfZGF5X3Zpc2l0b3JfY291bnQYAyABKAMSEQoJZGF5X2NvdW50GAQgASgFEhwKFHVzdWFsX2RhaWx5X3Zpc2l0b3JzGAUgASgBWAIimAEKEVRyYWZmaWNHYXBEZXRhaWxzEiEKGXVzdWFsX2RhaWx5X3Zpc2l0b3JfY291bnQYASABKAMSIgoaZmlyc3Rfd2luZG93X3Zpc2l0b3JfY291bnQYAiABKAMSIwobc2Vjb25kX3dpbmRvd192aXNpdG9yX2NvdW50GAMgASgDEhUKDXZpc2l0b3JfY291bnQYBCABKANYAiK8AgoLTGlzdFJlcXVlc3QSNgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBrpIA8gBARI0CghlbmRfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCBrpIA8gBARIdCglwYWdlX3NpemUYAyABKAVCCrpIBxoFGPQDKAASOAoKcGFnZV90b2tlbhgEIAEoCUIkukghch8yHV4kfF5bMC05XXsxLDE4fV9bMC05YS12XXsyMH0kOmS6SGEaXwoZZW5kX3RpbWVfYWZ0ZXJfc3RhcnRfdGltZRIhZW5kX3RpbWUgbXVzdCBiZSBhZnRlciBzdGFydF90aW1lGh90aGlzLmVuZF90aW1lID4gdGhpcy5zdGFydF90aW1lWAIiZAoMTGlzdFJlc3BvbnNlEjkKC2Fubm90YXRpb25zGAEgAygLMiQuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkFubm90YXRpb24SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJWAIikwYKDUNyZWF0ZVJlcXVlc3QSHwoEdGV4dBgBIAEoCUIRukgOyAEBcgkQARj0A7oBAQASQQoKc3RhcnRfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCEbpIDsgBAbIBCCoGCICHtcMDEhYKBWVtb2ppGAMgASgJQge6SARyAihAEjsKCGNhdGVnb3J5GAQgASgOMh8uY29tbW9uLmFubm90YXRpb25zLnYxLkNhdGVnb3J5Qgi6SAWCAQIQARKDAQoDdXJpGAUgASgJQna6SHO6AWsKCXVyaV9odHRwcxIhdXJpIG11c3QgYmUgZW1wdHkgb3IgYW4gaHR0cHMgVVJJGjt0aGlzID09ICcnIHx8ICh0aGlzLnN0YXJ0c1dpdGgoJ2h0dHBzOi8vJykgJiYgdGhpcy5pc1VyaSgpKXIDGIAQEjwKCGVuZF90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIOukgLsgEIKgYIgIe1wwMSDwoHb25nb2luZxgHIAEoCBI5CgtjaGFydF9xdWVyeRgIIAEoCzIkLnNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0UXVlcnlTcGVjOrYCukiyAhrQAQoMcmFuZ2VfbGVuZ3RoEjZlbmRfdGltZSBtdXN0IGJlIDEgbWludXRlIHRvIDQwMCBkYXlzIGFmdGVyIHN0YXJ0X3RpbWUahwEhaGFzKHRoaXMuZW5kX3RpbWUpIHx8ICh0aGlzLmVuZF90aW1lIC0gdGhpcy5zdGFydF90aW1lID49IGR1cmF0aW9uKCc2MHMnKSAmJiB0aGlzLmVuZF90aW1lIC0gdGhpcy5zdGFydF90aW1lIDw9IGR1cmF0aW9uKCczNDU2MDAwMHMnKSkaXQoTb25nb2luZ193aXRob3V0X2VuZBIfYW4gb25nb2luZyBub3RlIGhhcyBubyBlbmRfdGltZRolISh0aGlzLm9uZ29pbmcgJiYgaGFzKHRoaXMuZW5kX3RpbWUpKVgCIkwKDkNyZWF0ZVJlc3BvbnNlEjgKCmFubm90YXRpb24YASABKAsyJC5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQW5ub3RhdGlvblgCIpgOCg1VcGRhdGVSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSQSHAoEdGV4dBgCIAEoCUIOukgLcgkQARj0A7oBAQASPgoKc3RhcnRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDrpIC7IBCCoGCICHtcMDEhYKBWVtb2ppGAQgASgJQge6SARyAihAEjsKCGNhdGVnb3J5GAUgASgOMh8uY29tbW9uLmFubm90YXRpb25zLnYxLkNhdGVnb3J5Qgi6SAWCAQIQARKDAQoDdXJpGAYgASgJQna6SHO6AWsKCXVyaV9odHRwcxIhdXJpIG11c3QgYmUgZW1wdHkgb3IgYW4gaHR0cHMgVVJJGjt0aGlzID09ICcnIHx8ICh0aGlzLnN0YXJ0c1dpdGgoJ2h0dHBzOi8vJykgJiYgdGhpcy5pc1VyaSgpKXIDGIAQEq8CCgt1cGRhdGVfbWFzaxgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE1hc2tC/QG6SPkBugH1AQoRdXBkYXRlX21hc2tfcGF0aHMSaXVwZGF0ZV9tYXNrIGNhbiBuYW1lIG9ubHkgdGV4dCwgc3RhcnRfdGltZSwgZW1vamksIGNhdGVnb3J5LCB1cmksIGVuZF90aW1lLCBvbmdvaW5nIGFuZCBjaGFydF9xdWVyeSwgb3IgKhp1dGhpcy5wYXRocy5hbGwocCwgcCBpbiBbJ3RleHQnLCAnc3RhcnRfdGltZScsICdlbW9qaScsICdjYXRlZ29yeScsICd1cmknLCAnZW5kX3RpbWUnLCAnb25nb2luZycsICdjaGFydF9xdWVyeScsICcqJ10pEjwKCGVuZF90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIOukgLsgEIKgYIgIe1wwMSDwoHb25nb2luZxgJIAEoCBI5CgtjaGFydF9xdWVyeRgKIAEoCzIkLnNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0UXVlcnlTcGVjEiIKBGV0YWcYCyABKAlCFLpIEXIPMg1eWzAtOV17MSwyMH0kOsUHukjBBxqrAQoNdGV4dF9yZXF1aXJlZBIxdGV4dCBpcyByZXF1aXJlZCB1bmxlc3MgdXBkYXRlX21hc2sgbGVhdmVzIGl0IG91dBpnaGFzKHRoaXMudGV4dCkgfHwgKGhhcyh0aGlzLnVwZGF0ZV9tYXNrKSAmJiAhdGhpcy51cGRhdGVfbWFzay5wYXRocy5leGlzdHMocCwgcCA9PSAndGV4dCcgfHwgcCA9PSAnKicpKRrDAQoTc3RhcnRfdGltZV9yZXF1aXJlZBI3c3RhcnRfdGltZSBpcyByZXF1aXJlZCB1bmxlc3MgdXBkYXRlX21hc2sgbGVhdmVzIGl0IG91dBpzaGFzKHRoaXMuc3RhcnRfdGltZSkgfHwgKGhhcyh0aGlzLnVwZGF0ZV9tYXNrKSAmJiAhdGhpcy51cGRhdGVfbWFzay5wYXRocy5leGlzdHMocCwgcCA9PSAnc3RhcnRfdGltZScgfHwgcCA9PSAnKicpKRrKAgoMcmFuZ2VfbGVuZ3RoEjNlbmRfdGltZSBtdXN0IGJlIGF0IGxlYXN0IDEgbWludXRlIGFmdGVyIHN0YXJ0X3RpbWUahAIhaGFzKHRoaXMuZW5kX3RpbWUpIHx8ICFoYXModGhpcy5zdGFydF90aW1lKSB8fCAoaGFzKHRoaXMudXBkYXRlX21hc2spICYmICEodGhpcy51cGRhdGVfbWFzay5wYXRocy5leGlzdHMocCwgcCA9PSAnc3RhcnRfdGltZScgfHwgcCA9PSAnKicpICYmIHRoaXMudXBkYXRlX21hc2sucGF0aHMuZXhpc3RzKHAsIHAgPT0gJ2VuZF90aW1lJyB8fCBwID09ICcqJykpKSB8fCB0aGlzLmVuZF90aW1lIC0gdGhpcy5zdGFydF90aW1lID49IGR1cmF0aW9uKCc2MHMnKRr9AQoTb25nb2luZ193aXRob3V0X2VuZBIfYW4gb25nb2luZyBub3RlIGhhcyBubyBlbmRfdGltZRrEASEodGhpcy5vbmdvaW5nICYmIGhhcyh0aGlzLmVuZF90aW1lKSkgfHwgKGhhcyh0aGlzLnVwZGF0ZV9tYXNrKSAmJiAhKHRoaXMudXBkYXRlX21hc2sucGF0aHMuZXhpc3RzKHAsIHAgPT0gJ29uZ29pbmcnIHx8IHAgPT0gJyonKSAmJiB0aGlzLnVwZGF0ZV9tYXNrLnBhdGhzLmV4aXN0cyhwLCBwID09ICdlbmRfdGltZScgfHwgcCA9PSAnKicpKSlYAiJMCg5VcGRhdGVSZXNwb25zZRI4Cgphbm5vdGF0aW9uGAEgASgLMiQuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkFubm90YXRpb25YAiJbCg1EZWxldGVSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSQSIgoEZXRhZxgCIAEoCUIUukgRcg8yDV5bMC05XXsxLDIwfSRYAiISCg5EZWxldGVSZXNwb25zZVgCKnoKBk9yaWdpbhIWChJPUklHSU5fVU5TUEVDSUZJRUQQABIRCg1PUklHSU5fUEVSU09OEAESEAoMT1JJR0lOX0JVUlNUEAISGQoVT1JJR0lOX1RSQUZGSUNfU09VUkNFEAMSFgoST1JJR0lOX1RSQUZGSUNfR0FQEAQwAjKCAwoSQW5ub3RhdGlvbnNTZXJ2aWNlElUKBExpc3QSJS5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuTGlzdFJlcXVlc3QaJi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuTGlzdFJlc3BvbnNlElsKBkNyZWF0ZRInLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5DcmVhdGVSZXF1ZXN0GiguZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkNyZWF0ZVJlc3BvbnNlElsKBlVwZGF0ZRInLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5VcGRhdGVSZXF1ZXN0GiguZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLlVwZGF0ZVJlc3BvbnNlElsKBkRlbGV0ZRInLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5EZWxldGVSZXF1ZXN0GiguZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkRlbGV0ZVJlc3BvbnNlQl9aT2dpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vZGFzaGJvYXJkL2Fubm90YXRpb25zL3YxO2Fubm90YXRpb25zdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate, file_common_annotations_v1_annotations, file_google_protobuf_field_mask, file_google_protobuf_timestamp, file_shared_insights_v1_insights]);
 
 /**
  * A note pinned to a moment, or to a span, on the project's charts.
@@ -40,9 +40,9 @@ export type Annotation = Message<"dashboard.annotations.v1.Annotation"> & {
   startTime?: Timestamp | undefined;
 
   /**
-   * When the note ends: exclusive on a person's range, inclusive on a burst
-   * note, where it is the last new visitor's arrival. Unset on a point and on
-   * an ongoing note.
+   * When the note ends: inclusive on a burst note, where it is the last new
+   * visitor's arrival, and exclusive on every other range. Unset on a point
+   * and on an ongoing note.
    *
    * @generated from field: google.protobuf.Timestamp end_time = 3;
    */
@@ -60,15 +60,15 @@ export type Annotation = Message<"dashboard.annotations.v1.Annotation"> & {
 
   /**
    * The author's display name, or the part of their email before the @ when
-   * they never set one. Empty on a burst note, and once the author's account
-   * is deleted.
+   * they never set one. Empty on a note pug wrote, and once the author's
+   * account is deleted.
    *
    * @generated from field: string author_display_name = 6;
    */
   authorDisplayName: string;
 
   /**
-   * What pug saw, by the kind of note. Only a burst note has details.
+   * What pug saw, by the kind of note. Only a note pug wrote has details.
    *
    * @generated from oneof dashboard.annotations.v1.Annotation.details
    */
@@ -80,6 +80,22 @@ export type Annotation = Message<"dashboard.annotations.v1.Annotation"> & {
      */
     value: BurstDetails;
     case: "burst";
+  } | {
+    /**
+     * What pug saw from the traffic source.
+     *
+     * @generated from field: dashboard.annotations.v1.TrafficSourceDetails traffic_source = 16;
+     */
+    value: TrafficSourceDetails;
+    case: "trafficSource";
+  } | {
+    /**
+     * What pug saw when the visitors fell.
+     *
+     * @generated from field: dashboard.annotations.v1.TrafficGapDetails traffic_gap = 17;
+     */
+    value: TrafficGapDetails;
+    case: "trafficGap";
   } | { case: undefined; value?: undefined };
 
   /**
@@ -233,6 +249,99 @@ export const BurstDetailsSchema: GenMessage<BurstDetails> = /*@__PURE__*/
   messageDesc(file_dashboard_annotations_v1_annotations, 1);
 
 /**
+ * What pug saw from a traffic source that brought far more visitors than
+ * usual.
+ *
+ * @generated from message dashboard.annotations.v1.TrafficSourceDetails
+ */
+export type TrafficSourceDetails = Message<"dashboard.annotations.v1.TrafficSourceDetails"> & {
+  /**
+   * The referrer's domain, without a leading www.
+   *
+   * @generated from field: string referrer_domain = 1;
+   */
+  referrerDomain: string;
+
+  /**
+   * Distinct visitors from it over the note's span.
+   *
+   * @generated from field: int64 visitor_count = 2;
+   */
+  visitorCount: bigint;
+
+  /**
+   * Its busiest day's distinct visitors.
+   *
+   * @generated from field: int64 peak_day_visitor_count = 3;
+   */
+  peakDayVisitorCount: bigint;
+
+  /**
+   * The days it brought far more visitors than usual, in the project's time
+   * zone.
+   *
+   * @generated from field: int32 day_count = 4;
+   */
+  dayCount: number;
+
+  /**
+   * Its average day over the 28 days before the first of them.
+   *
+   * @generated from field: double usual_daily_visitors = 5;
+   */
+  usualDailyVisitors: number;
+};
+
+/**
+ * Describes the message dashboard.annotations.v1.TrafficSourceDetails.
+ * Use `create(TrafficSourceDetailsSchema)` to create a new message.
+ */
+export const TrafficSourceDetailsSchema: GenMessage<TrafficSourceDetails> = /*@__PURE__*/
+  messageDesc(file_dashboard_annotations_v1_annotations, 2);
+
+/**
+ * What pug saw when the project's visitors fell far below usual.
+ *
+ * @generated from message dashboard.annotations.v1.TrafficGapDetails
+ */
+export type TrafficGapDetails = Message<"dashboard.annotations.v1.TrafficGapDetails"> & {
+  /**
+   * The usual day's distinct visitors that the fall was judged against.
+   *
+   * @generated from field: int64 usual_daily_visitor_count = 1;
+   */
+  usualDailyVisitorCount: bigint;
+
+  /**
+   * Distinct visitors in the earlier of the two quiet 24 hours.
+   *
+   * @generated from field: int64 first_window_visitor_count = 2;
+   */
+  firstWindowVisitorCount: bigint;
+
+  /**
+   * Distinct visitors in the later of them.
+   *
+   * @generated from field: int64 second_window_visitor_count = 3;
+   */
+  secondWindowVisitorCount: bigint;
+
+  /**
+   * Distinct visitors over the note's span.
+   *
+   * @generated from field: int64 visitor_count = 4;
+   */
+  visitorCount: bigint;
+};
+
+/**
+ * Describes the message dashboard.annotations.v1.TrafficGapDetails.
+ * Use `create(TrafficGapDetailsSchema)` to create a new message.
+ */
+export const TrafficGapDetailsSchema: GenMessage<TrafficGapDetails> = /*@__PURE__*/
+  messageDesc(file_dashboard_annotations_v1_annotations, 3);
+
+/**
  * @generated from message dashboard.annotations.v1.ListRequest
  */
 export type ListRequest = Message<"dashboard.annotations.v1.ListRequest"> & {
@@ -271,7 +380,7 @@ export type ListRequest = Message<"dashboard.annotations.v1.ListRequest"> & {
  * Use `create(ListRequestSchema)` to create a new message.
  */
 export const ListRequestSchema: GenMessage<ListRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 2);
+  messageDesc(file_dashboard_annotations_v1_annotations, 4);
 
 /**
  * @generated from message dashboard.annotations.v1.ListResponse
@@ -295,7 +404,7 @@ export type ListResponse = Message<"dashboard.annotations.v1.ListResponse"> & {
  * Use `create(ListResponseSchema)` to create a new message.
  */
 export const ListResponseSchema: GenMessage<ListResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 3);
+  messageDesc(file_dashboard_annotations_v1_annotations, 5);
 
 /**
  * @generated from message dashboard.annotations.v1.CreateRequest
@@ -365,7 +474,7 @@ export type CreateRequest = Message<"dashboard.annotations.v1.CreateRequest"> & 
  * Use `create(CreateRequestSchema)` to create a new message.
  */
 export const CreateRequestSchema: GenMessage<CreateRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 4);
+  messageDesc(file_dashboard_annotations_v1_annotations, 6);
 
 /**
  * @generated from message dashboard.annotations.v1.CreateResponse
@@ -382,7 +491,7 @@ export type CreateResponse = Message<"dashboard.annotations.v1.CreateResponse"> 
  * Use `create(CreateResponseSchema)` to create a new message.
  */
 export const CreateResponseSchema: GenMessage<CreateResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 5);
+  messageDesc(file_dashboard_annotations_v1_annotations, 7);
 
 /**
  * @generated from message dashboard.annotations.v1.UpdateRequest
@@ -477,7 +586,7 @@ export type UpdateRequest = Message<"dashboard.annotations.v1.UpdateRequest"> & 
  * Use `create(UpdateRequestSchema)` to create a new message.
  */
 export const UpdateRequestSchema: GenMessage<UpdateRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 6);
+  messageDesc(file_dashboard_annotations_v1_annotations, 8);
 
 /**
  * @generated from message dashboard.annotations.v1.UpdateResponse
@@ -494,7 +603,7 @@ export type UpdateResponse = Message<"dashboard.annotations.v1.UpdateResponse"> 
  * Use `create(UpdateResponseSchema)` to create a new message.
  */
 export const UpdateResponseSchema: GenMessage<UpdateResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 7);
+  messageDesc(file_dashboard_annotations_v1_annotations, 9);
 
 /**
  * @generated from message dashboard.annotations.v1.DeleteRequest
@@ -518,7 +627,7 @@ export type DeleteRequest = Message<"dashboard.annotations.v1.DeleteRequest"> & 
  * Use `create(DeleteRequestSchema)` to create a new message.
  */
 export const DeleteRequestSchema: GenMessage<DeleteRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 8);
+  messageDesc(file_dashboard_annotations_v1_annotations, 10);
 
 /**
  * @generated from message dashboard.annotations.v1.DeleteResponse
@@ -531,7 +640,7 @@ export type DeleteResponse = Message<"dashboard.annotations.v1.DeleteResponse"> 
  * Use `create(DeleteResponseSchema)` to create a new message.
  */
 export const DeleteResponseSchema: GenMessage<DeleteResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 9);
+  messageDesc(file_dashboard_annotations_v1_annotations, 11);
 
 /**
  * Who wrote a note.
@@ -557,6 +666,21 @@ export enum Origin {
    * @generated from enum value: ORIGIN_BURST = 2;
    */
   BURST = 2,
+
+  /**
+   * Pug wrote it for a traffic source that brought far more visitors than
+   * usual.
+   *
+   * @generated from enum value: ORIGIN_TRAFFIC_SOURCE = 3;
+   */
+  TRAFFIC_SOURCE = 3,
+
+  /**
+   * Pug wrote it when the project's visitors fell far below usual.
+   *
+   * @generated from enum value: ORIGIN_TRAFFIC_GAP = 4;
+   */
+  TRAFFIC_GAP = 4,
 }
 
 /**
@@ -567,8 +691,9 @@ export const OriginSchema: GenEnum<Origin> = /*@__PURE__*/
 
 /**
  * Annotations are notes pinned to a time on a project's charts: notes that
- * people write, and burst notes that pug writes when it finds an automated
- * burst in the project's web traffic. The project comes from the x-project-id
+ * people write, and notes that pug writes about the project's web traffic: an
+ * automated burst, a traffic source that brought far more visitors than usual,
+ * or visitors falling far below usual. The project comes from the x-project-id
  * header.
  *
  * @generated from service dashboard.annotations.v1.AnnotationsService
@@ -576,7 +701,9 @@ export const OriginSchema: GenEnum<Origin> = /*@__PURE__*/
 export const AnnotationsService: GenService<{
   /**
    * Lists the notes that overlap [start_time, end_time), by start time and then
-   * id. Soft-deleted burst notes are left out. A page_size of 0 means 100.
+   * id. Soft-deleted notes pug wrote are left out, and so is a note of an
+   * origin this server doesn't know. A page_size of 0 means 100; a page may
+   * hold fewer notes and still have a next_page_token.
    *
    * @generated from rpc dashboard.annotations.v1.AnnotationsService.List
    */
@@ -604,7 +731,7 @@ export const AnnotationsService: GenService<{
    * named field the request leaves unset; an empty mask changes nothing.
    * Without an etag the last write wins. When etag is set and the note
    * changed since, it gets ABORTED with ANNOTATION_CHANGED and nothing
-   * changes. A burst note can't be edited: it gets
+   * changes. A note pug wrote can't be edited: it gets
    * FAILED_PRECONDITION with ANNOTATION_NOT_EDITABLE. An emoji is checked as
    * Create checks it. A change that leaves the note's range invalid together
    * with the fields it keeps, such as ongoing on a note that keeps its end,
@@ -618,9 +745,10 @@ export const AnnotationsService: GenService<{
     output: typeof UpdateResponseSchema;
   },
   /**
-   * Deletes a note. A person's note is deleted. A burst note is soft-deleted,
-   * as in AIP-164: it gets a delete time, List leaves it out, and its row stays,
-   * so that later passes extend it instead of noting the burst again. There is
+   * Deletes a note. A person's note is deleted. A note pug wrote is
+   * soft-deleted, as in AIP-164: it gets a delete time, List leaves it out,
+   * and its row stays, so that later passes extend it instead of writing it
+   * again. There is
    * no Undelete. A note already deleted is NOT_FOUND. When etag is set and
    * the note changed since, it gets ABORTED with ANNOTATION_CHANGED and
    * nothing changes.

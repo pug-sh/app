@@ -1,6 +1,7 @@
 import { memo } from 'react'
-import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TwemojiText } from '@/components/twemoji-img'
+import { isPugOrigin } from '@/lib/note-origin'
 import { cn } from '@/lib/utils'
 import { type RangeSpan, useNoteNumbers } from './chart-notes'
 import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
@@ -185,7 +186,7 @@ export function WindowPill({
         className={cn(
           'absolute flex cursor-pointer items-center rounded-full border bg-background pr-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-disabled:cursor-default dark:border-foreground/15',
           alone ? 'pl-1' : 'pl-2.5',
-          alone && note.origin === Origin.BURST && 'border-dashed',
+          alone && isPugOrigin(note.origin) && 'border-dashed',
           allMuted && 'text-muted-foreground',
         )}
         style={{ left, top: 0, maxWidth, height: PILL_HEIGHT, borderColor: alone ? color : undefined }}
