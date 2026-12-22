@@ -10,6 +10,7 @@ import {
   type Dashboard,
   DashboardSchema,
   type DashboardsServiceUpsertRequest,
+  GridPositionSchema,
   InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -27,7 +28,7 @@ import { createFormula } from '../../insights/formula-state'
 import { pendingEditDashboardIdAtom } from '../dashboard.atoms'
 import { draftAtomFamily } from '../draft-storage'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
-import { TILE_TEMPLATES } from '../templates'
+import { buildTemplateContext, TILE_TEMPLATES } from '../templates'
 
 const { upsert, get } = vi.hoisted(() => ({ upsert: vi.fn(), get: vi.fn() }))
 
@@ -86,6 +87,8 @@ const trendSpec = (kind: string, aggregation: AggregationType, aggregationProper
     insightType: InsightType.TRENDS,
     validEntries: [createEntry(kind, { aggregation, aggregationProperty })],
   })
+
+const textNote = TILE_TEMPLATES.find(template => template.id === 'text-note') ?? TILE_TEMPLATES[0]
 
 const insightTile = (id: string, displayName: string, spec: InsightQuerySpec, y: number) => ({
   id,
@@ -567,7 +570,50 @@ describe('the last change', () => {
   })
 })
 
-const textNote = TILE_TEMPLATES.find(template => template.id === 'text-note') ?? TILE_TEMPLATES[0]
+describe('starting from a dashboard template', () => {
+  const template = {
+    id: 'test',
+    displayName: 'Product overview',
+    description: '',
+    icon: TILE_TEMPLATES[0].icon,
+    tiles: () =>
+      [36, 36, 72].map(w => {
+        const tile = textNote.build(buildTemplateContext(null))
+        tile.position = create(GridPositionSchema, { w, h: 18 })
+        return tile
+      }),
+  }
+  const start = (displayName: string, before?: (editor: ReturnType<typeof useDashboardEditor>) => void) => {
+    const empty = create(DashboardSchema, { id: 'd1', displayName })
+    const editor = renderHook(() =>
+      useDashboardEditor({ dashboardId: 'd1', dashboard: empty, setDashboard: vi.fn() }),
+    ).result
+    act(() => editor.current.enterEditMode())
+    act(() => before?.(editor.current))
+    act(() => editor.current.handleSelectDashboardTemplate(template))
+    return editor
+  }
+
+  it('fills two tiles a row, names an unnamed dashboard, and goes in one undo', () => {
+    const editor = start('Untitled dashboard')
+    expect(editor.current.effectiveDashboard?.tiles.map(({ position }) => [position?.x, position?.y])).toEqual([
+      [0, 0],
+      [36, 0],
+      [0, 19],
+    ])
+    expect(editor.current.effectiveDashboard?.displayName).toBe('Product overview')
+    act(() => editor.current.undo())
+    expect(editor.current.effectiveDashboard).toMatchObject({ displayName: 'Untitled dashboard', tiles: [] })
+  })
+
+  it('closes a tile picker opened on the empty board', () => {
+    expect(start('Untitled dashboard', editor => editor.openPicker()).current.showPicker).toBe(false)
+  })
+
+  it('leaves a name someone gave', () => {
+    expect(start('Q4 goals').current.effectiveDashboard?.displayName).toBe('Q4 goals')
+  })
+})
 
 describe('adding a tile between rows', () => {
   it('puts it on the line it was asked for, under the rows above and over the rest', () => {

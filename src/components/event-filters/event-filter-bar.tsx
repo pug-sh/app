@@ -46,6 +46,7 @@ export const EventFilterBar = ({
   const [entries, setEntries] = useAtom(filtersAtom)
   const safeEvents = events ?? EMPTY_EVENTS
   const eventsLoaded = events !== undefined
+  const canAdd = maxEvents === undefined || entries.length < maxEvents
 
   const addEvent = useCallback(
     (kind: string) => {
@@ -57,7 +58,7 @@ export const EventFilterBar = ({
   )
 
   let addControl: ReactNode = null
-  if (maxEvents === undefined || entries.length < maxEvents) {
+  if (canAdd) {
     addControl = (
       <EventChip
         value=""
@@ -92,7 +93,7 @@ export const EventFilterBar = ({
         />
       ))}
       {extraRows}
-      {addControl && (
+      {(addControl || addActions) && (
         <div className="flex items-center gap-2">
           {showLetters && entries.length > 0 && <span className="w-7" />}
           {addControl}

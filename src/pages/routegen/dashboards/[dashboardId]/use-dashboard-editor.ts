@@ -14,12 +14,14 @@ import { canAtom } from '@/auth/permissions'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { errorReason, toastRPCError } from '@/lib/rpc-error'
 import { fetchFilterSchemaAtom, filterSchemaAtom } from '../../events/filter-schema.atoms'
+import { UNTITLED_DASHBOARD_NAME } from '../constants'
 import {
   createDashboardAtom,
   fetchDashboardAtom,
   pendingEditDashboardIdAtom,
   upsertDashboardAtom,
 } from '../dashboard.atoms'
+import type { DashboardTemplate } from '../dashboard-templates'
 import {
   cloneForDraft,
   countDashboardChanges,
@@ -35,12 +37,7 @@ import type { LastChange } from '../edit-bar'
 import type { DashboardLayouts, LayoutChange } from '../grid'
 import { addPlacedTile, displayPositionToStored, drawnLayout, type Nudge, nudgeTile, resizeTile } from '../grid-layout'
 import { buildTemplateContext, type TileTemplate } from '../templates'
-import {
-  buildUpsertRequest,
-  tileMissingAggregationProperty,
-  tileOverQueryLimit,
-  tileWithInvalidFormula,
-} from '../upsert-dashboard'
+import { buildUpsertRequest, unsavableTile } from '../upsert-dashboard'
 import { useEditorShortcuts } from '../use-editor-shortcuts'
 
 // Undo/redo history caps: bound the snapshot stack so a long edit session can't grow
@@ -299,24 +296,10 @@ export const useDashboardEditor = ({
       toast.error('Dashboard name is required')
       return
     }
-    const incomplete = tileMissingAggregationProperty(storedDraft.draft)
-    if (incomplete) {
-      toast.error(
-        `Select a numeric property for the aggregation in ${incomplete.displayName.trim() || 'Untitled tile'}`,
-      )
-      setSelectedTileId(incomplete.id)
-      return
-    }
-    const broken = tileWithInvalidFormula(storedDraft.draft)
-    if (broken) {
-      toast.error(`Fix the formula in ${broken.tile.displayName.trim() || 'Untitled tile'}. ${broken.error}`)
-      setSelectedTileId(broken.tile.id)
-      return
-    }
-    const over = tileOverQueryLimit(storedDraft.draft)
-    if (over) {
-      toast.error(`Fix the query in ${tileName(over.tile)}. ${over.reason}.`)
-      setSelectedTileId(over.tile.id)
+    const unsavable = unsavableTile(storedDraft.draft)
+    if (unsavable) {
+      toast.error(unsavable.error)
+      setSelectedTileId(unsavable.tile.id)
       return
     }
     savingRef.current = true
@@ -645,6 +628,18 @@ export const useDashboardEditor = ({
     [commitDraft, focusNewTile, storedDraft, templateContext, openInsert, selectedTileId],
   )
 
+  const handleSelectDashboardTemplate = useCallback(
+    (template: DashboardTemplate) => {
+      commitDraft(draft => {
+        const named = draft.displayName.trim() && draft.displayName !== UNTITLED_DASHBOARD_NAME
+        const filled = template.tiles(templateContext).reduce((board, tile) => addPlacedTile(board, tile), draft)
+        return named ? filled : { ...filled, displayName: template.displayName }
+      }, `Started from ${template.displayName}`)
+      setShowPicker(false)
+    },
+    [commitDraft, templateContext],
+  )
+
   const handleEscapeDeselect = useCallback(() => {
     // Esc closes the inline add-tile picker first if it's open; otherwise it
     // clears the current tile selection.
@@ -723,6 +718,7 @@ export const useDashboardEditor = ({
     duplicateSelectedTile,
     setTileWidth,
     handleSelectTemplate,
+    handleSelectDashboardTemplate,
     templateContext,
     rewinds,
     shortcutsOpen,

@@ -74,6 +74,8 @@ const REASON_MESSAGES: Partial<Record<string, string>> = {
   ANNOTATION_EMOJI_UNSUPPORTED: "pug can't draw that emoji yet. Pick another one.",
   ANNOTATION_NOT_FOUND: 'This note was deleted.',
   ANNOTATION_RANGE_INVALID: 'The end must be 1 minute to 400 days after the start.',
+  DASHBOARD_NOT_FOUND: 'This dashboard was deleted.',
+  DASHBOARD_TILE_LIMIT: 'A dashboard holds at most 100 tiles.',
 }
 
 // Unknown is how a dropped connection or a client-side proto check arrives, and Internal is the

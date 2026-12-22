@@ -48,7 +48,9 @@ import { useOpenedChart } from '@/lib/insights-link'
 import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
+import { buildInsightSpec } from '../dashboards/query'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
+import { AddToDashboardButton } from './add-to-dashboard-button'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
@@ -192,7 +194,7 @@ const Insights = () => {
   const { filtersAtom, reset: resetFilters } = eventFilters
 
   // Truncate leftover event rows when switching to an insight type with a smaller
-  // event cap (retention = 2, top-k = 1, funnel = 20), or opening a link with more. See eventEntryCap.
+  // event cap (funnel = 20, retention = 2, top-k and map = 1), or opening a link with more. See eventEntryCap.
   useEffect(() => {
     const cap = eventEntryCap(insightType)
     if (cap === undefined) return
@@ -566,6 +568,25 @@ const Insights = () => {
     isTrends,
   ])
 
+  const chartTitle = shareCardTitle({ insightType, eventKinds: schemaEventKinds(), topK })
+  // The page's own spec leaves out what only changes the drawing: the formulas, and the events they hide.
+  const tileSpec = () =>
+    buildInsightSpec({
+      insightType,
+      validEntries,
+      formulas: formulas.formulas,
+      propFilters,
+      breakdowns,
+      userFlowConfig,
+      topK,
+      map,
+      includeCookieless,
+      includeBots,
+      breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
+      conversionWindow: undefined,
+      savedGroups: undefined,
+    })
+
   // Page render.
   if (!project) return <NoProject title="Insights" icon={TrendingUp} />
 
@@ -574,14 +595,19 @@ const Insights = () => {
       title="Insights"
       description={getPageDescription(insightType)}
       actions={
-        canShare ? (
-          <ShareChartButton
-            targetRef={chartRef}
-            defaultTitle={shareCardTitle({ insightType, eventKinds: schemaEventKinds(), topK })}
-            meta={timeRange ? fmtDateRange(timeRange) : ''}
-            fallbackName="insight"
-          />
-        ) : null
+        <>
+          {canShare ? (
+            <ShareChartButton
+              targetRef={chartRef}
+              defaultTitle={chartTitle}
+              meta={timeRange ? fmtDateRange(timeRange) : ''}
+              fallbackName="insight"
+            />
+          ) : null}
+          {queryConfigured() ? (
+            <AddToDashboardButton title={chartTitle} spec={tileSpec()} viewMode={viewMode} range={timeRange} />
+          ) : null}
+        </>
       }
     >
       <div

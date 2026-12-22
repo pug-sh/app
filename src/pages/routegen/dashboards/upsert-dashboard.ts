@@ -40,7 +40,7 @@ export const tileToInput = (tile: DashboardTile): DashboardTileInput =>
 // The first tile with an event whose Sum, Average, Min or Max has no property. The request validator refuses
 // those in any insight type, and the editor can leave one behind (a measure picked before its property), so
 // a save checks the draft first and points at the tile instead of sending a request that can only fail.
-export const tileMissingAggregationProperty = (draft: Dashboard) =>
+export const tileMissingAggregationProperty = (draft: Pick<Dashboard, 'tiles'>) =>
   draft.tiles.find(
     tile =>
       tile.content.case === 'insight' &&
@@ -50,7 +50,7 @@ export const tileMissingAggregationProperty = (draft: Dashboard) =>
   )
 
 // The first tile with a formula that won't parse, which the server would refuse too, and what is wrong with it.
-export const tileWithInvalidFormula = (draft: Dashboard) => {
+export const tileWithInvalidFormula = (draft: Pick<Dashboard, 'tiles'>) => {
   for (const tile of draft.tiles) {
     const error = tile.content.case === 'insight' ? formulaError(tile.content.value.spec) : undefined
     if (error) return { tile, error }
@@ -59,13 +59,26 @@ export const tileWithInvalidFormula = (draft: Dashboard) => {
 }
 
 // The first tile whose query breaks a limit the server would refuse the save on too, and that limit in plain words.
-export const tileOverQueryLimit = (draft: Dashboard) => {
+export const tileOverQueryLimit = (draft: Pick<Dashboard, 'tiles'>) => {
   for (const tile of draft.tiles) {
     const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
     const reason = spec && limitViolation(InsightQuerySpecSchema, spec)
     if (reason) return { tile, reason }
   }
   return undefined
+}
+
+// The first tile the server would refuse, and what to say about it.
+export const unsavableTile = (draft: Pick<Dashboard, 'tiles'>) => {
+  const nameOf = (tile: DashboardTile) => tile.displayName.trim() || 'Untitled tile'
+  const incomplete = tileMissingAggregationProperty(draft)
+  if (incomplete) {
+    return { tile: incomplete, error: `Select a numeric property for the aggregation in ${nameOf(incomplete)}` }
+  }
+  const broken = tileWithInvalidFormula(draft)
+  if (broken) return { tile: broken.tile, error: `Fix the formula in ${nameOf(broken.tile)}. ${broken.error}` }
+  const over = tileOverQueryLimit(draft)
+  return over && { tile: over.tile, error: `Fix the query in ${nameOf(over.tile)}. ${over.reason}.` }
 }
 
 // `base` is the dashboard as the editor last read it: the server refuses the save if it has changed since. Without

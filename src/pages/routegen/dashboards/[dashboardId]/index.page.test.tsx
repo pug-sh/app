@@ -19,7 +19,8 @@ import { drawnNotesAtom } from '@/data/annotations.atoms'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 
-const { query, getDashboard, list, getFilterSchema, tileDraws } = vi.hoisted(() => ({
+const { query, getDashboard, dashboardWrites, list, getFilterSchema, tileDraws } = vi.hoisted(() => ({
+  dashboardWrites: { list: vi.fn(), create: vi.fn(), upsert: vi.fn() },
   query: vi.fn(),
   getDashboard: vi.fn(),
   list: vi.fn(),
@@ -32,7 +33,7 @@ vi.mock('@/api/rpc', async () => {
   return {
     orgsRPCAtom: atom({}),
     projectsRPCAtom: atom({}),
-    dashboardsRPCAtom: atom({ get: getDashboard }),
+    dashboardsRPCAtom: atom({ get: getDashboard, ...dashboardWrites }),
     annotationsRPCAtom: atom({ list }),
     insightsRPCAtom: atom({
       query,
@@ -466,4 +467,32 @@ it('offers only Resume and Discard while a draft is kept', async () => {
   open('/dashboards/d1', OrgRole.MEMBER)
   expect(await screen.findByRole('button', { name: 'Resume' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+})
+
+it('fills an empty dashboard from a template', async () => {
+  getDashboard.mockResolvedValue({
+    dashboard: create(DashboardSchema, { id: 'd5', displayName: 'Untitled dashboard' }),
+  })
+  getFilterSchema.mockResolvedValue(
+    create(GetFilterSchemaResponseSchema, { events: [{ name: 'page_view', count: 10n }] }),
+  )
+  open('/dashboards/d5', OrgRole.MEMBER)
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^Product overview/ }))
+  await waitFor(() => expect(document.querySelectorAll('[data-tile-stack-item]')).toHaveLength(3))
+  expect(document.querySelector('[contenteditable="true"]')?.textContent).toBe('Product overview')
+})
+
+it('duplicates the dashboard from its menu', async () => {
+  const success = vi.spyOn(toast, 'success').mockReturnValue(1)
+  dashboardWrites.list.mockResolvedValue({ dashboards: [] })
+  dashboardWrites.create.mockResolvedValue({
+    dashboard: create(DashboardSchema, { id: 'new', displayName: 'Copy of One' }),
+  })
+  dashboardWrites.upsert.mockResolvedValue({ dashboard: dashboards.d1 })
+  open('/dashboards/d1', OrgRole.MEMBER)
+  fireEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate dashboard' }))
+  await waitFor(() => expect(success).toHaveBeenCalledWith('Created Copy of One', expect.anything()))
+  expect(dashboardWrites.upsert.mock.calls[0]?.[0]).toMatchObject({ id: 'new', tiles: [{ id: '' }] })
 })

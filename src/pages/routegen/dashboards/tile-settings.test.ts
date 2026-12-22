@@ -14,6 +14,7 @@ import {
   getInitialDashboardTileViewMode,
   resolveDashboardLegendPosition,
   tileDrawsNotes,
+  tileViewModeFor,
 } from './tile-settings'
 
 describe('dashboard legend position', () => {
@@ -170,5 +171,17 @@ describe('tileDrawsNotes', () => {
     expect(tileDrawsNotes(create(DashboardTileSchema, { content: { case: 'markdown', value: { body: 'Hi' } } }))).toBe(
       false,
     )
+  })
+})
+
+describe('the view a chart from Insights takes as a tile', () => {
+  it('is the one on screen for trends, and the only one the type has otherwise', () => {
+    const views = ['line', 'area', 'bar-grouped', 'bar-stacked', 'pie', 'table'] as const
+    expect(views.map(view => dashboardTileViewModeToViewMode(tileViewModeFor(InsightType.TRENDS, view)))).toEqual(views)
+    expect(tileViewModeFor(InsightType.FUNNEL, 'line')).toBe(DashboardTileViewMode.BAR_GROUPED)
+    expect(tileViewModeFor(InsightType.RETENTION, 'line')).toBe(DashboardTileViewMode.TABLE)
+    expect(tileViewModeFor(InsightType.TOP_K, 'pie')).toBe(DashboardTileViewMode.TABLE)
+    expect(tileViewModeFor(InsightType.USER_FLOW, 'line')).toBe(DashboardTileViewMode.SANKEY)
+    expect(tileViewModeFor(InsightType.MAP, 'line')).toBe(DashboardTileViewMode.MAP)
   })
 })

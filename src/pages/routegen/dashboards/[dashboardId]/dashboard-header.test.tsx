@@ -1,10 +1,22 @@
 import { create } from '@bufbuild/protobuf'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { atom, Provider } from 'jotai'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { DashboardHeader } from './dashboard-header'
+
+const { org } = vi.hoisted(() => ({ org: { role: 0 } }))
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return { ...actual, activeOrgAtom: atom(() => ({ id: 'o1', ...org })) }
+})
+const { DashboardHeader } = await import('./dashboard-header')
+
+beforeEach(() => {
+  org.role = OrgRole.UNSPECIFIED
+})
 
 const withTiles = create(DashboardSchema, { id: 'd1', displayName: 'One', tiles: [{ id: 't1' }] })
 const noop = () => {}
@@ -26,6 +38,7 @@ const mount = (Header: typeof DashboardHeader, { dashboard = withTiles, editing 
         onRefresh={noop}
         canEdit={canEdit}
         onEdit={noop}
+        onDuplicate={noop}
         onRequestDelete={noop}
         deleting={false}
         shareId=""
@@ -89,5 +102,30 @@ describe('the notes control in the dashboard header', () => {
   it('is not while the dashboard is edited', () => {
     mount(DashboardHeader, { dashboard: drawing(LINE), editing: true })
     expect(screen.queryByText('notes')).toBeNull()
+  })
+})
+
+describe('the More actions menu', () => {
+  const items = async (role: OrgRole, editing = false) => {
+    org.role = role
+    mount(DashboardHeader, { editing })
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    await screen.findByRole('menu')
+    return screen.getAllByRole('menuitem').map(item => item.textContent)
+  }
+
+  it('duplicates and deletes', async () => {
+    expect(await items(OrgRole.MEMBER)).toEqual(['Duplicate dashboard', 'Delete dashboard'])
+  })
+
+  // It copies the dashboard as saved, which would leave the edits on screen out.
+  it('leaves Duplicate out while the dashboard is edited', async () => {
+    expect(await items(OrgRole.MEMBER, true)).toEqual(['Delete dashboard'])
+  })
+
+  it('is not there for a viewer', () => {
+    org.role = OrgRole.VIEWER
+    mount(DashboardHeader)
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull()
   })
 })

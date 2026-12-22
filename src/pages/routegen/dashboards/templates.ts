@@ -111,7 +111,7 @@ const insightContent = (insightType: InsightType, events: SeedEvent[] = []) => (
 
 // Registry keyed by id so adding a new TileTemplateId forces a matching entry
 // at compile time (TS errors on missing keys).
-const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
+export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
   'kpi-big-number': {
     id: 'kpi-big-number',
     group: 'blank',
