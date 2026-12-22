@@ -99,7 +99,11 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   const [map, setMap] = useState(defaults.map)
   const [includeCookieless, setIncludeCookieless] = useState(defaults.includeCookieless)
   const [includeBots, setIncludeBots] = useState(defaults.includeBots)
-  const [kept] = useState({ breakdownLimit: defaults.breakdownLimit, conversionWindow: defaults.conversionWindow })
+  const [kept] = useState({
+    breakdownLimit: defaults.breakdownLimit,
+    conversionWindow: defaults.conversionWindow,
+    savedGroups: defaults.savedGroups,
+  })
 
   const isUserFlow = insightType === InsightType.USER_FLOW
 

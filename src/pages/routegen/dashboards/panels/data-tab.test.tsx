@@ -1,15 +1,19 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   ComparePeriod,
+  DashboardSchema,
   type DashboardTile,
   DashboardTileSchema,
   DashboardTileViewMode,
   InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { tileOverQueryLimit } from '../upsert-dashboard'
 import { DataTab } from './data-tab'
 
 const tileWith = (aggregation: AggregationType) =>
@@ -367,5 +371,91 @@ describe('a tile switched to a type that takes fewer events', () => {
     pickType('Retention')
     expect(spec.patches.map(kindsOf)).toEqual([['event_0', 'event_1']])
     expect(warning).not.toHaveBeenCalled()
+  })
+})
+
+// Written over MCP: the editor lists every filter, and has no control for the groups they are in.
+describe('a tile saved with its filters in groups', () => {
+  const { AND, OR } = LogicalOperator
+  const is = (property: string, value: string) => ({
+    property,
+    source: PropertySource.CUSTOM,
+    operator: FilterOperator.EQUALS,
+    value,
+  })
+  const some = (property: string, count: number) => Array.from({ length: count }, (_, i) => is(`${property}_${i}`, 'v'))
+
+  const grouped = (init: MessageInitShape<typeof InsightQuerySpecSchema>) => {
+    const saved = create(InsightQuerySpecSchema, init)
+    const tile = create(DashboardTileSchema, {
+      id: 'tile-1',
+      content: { case: 'insight', value: create(InsightTileContentSchema, { spec: saved }) },
+    })
+    return { saved, tile, spec: renderTile(tile) }
+  }
+
+  const SIGNUPS = { insightType: InsightType.TRENDS, events: [{ event: { kind: 'signup' } }] }
+  // Either country, or a paid plan.
+  const EITHER = {
+    filterGroups: [
+      { operator: OR, filters: [is('country', 'india'), is('country', 'nepal')] },
+      { operator: AND, filters: [is('plan', 'pro')] },
+    ],
+    filterGroupsOperator: OR,
+  }
+  const FLAT = [is('country', 'india'), is('country', 'nepal'), is('plan', 'pro')]
+
+  const chip = (value: string) => screen.getByText(value).closest('button') as HTMLElement
+  const setValue = (from: string, to: string) => {
+    fireEvent.click(chip(from))
+    fireEvent.change(screen.getByPlaceholderText('Type a value...'), { target: { value: to } })
+    fireEvent.click(screen.getByText('Apply'))
+  }
+
+  it('can still be saved after another edit, where the filters fit only apart', () => {
+    const filterGroups = [some('a', 30), some('b', 30)].map(filters => ({ operator: AND, filters }))
+    const { saved, tile, spec } = grouped({ ...SIGNUPS, filterGroups, filterGroupsOperator: AND })
+    fireEvent.click(screen.getByText('Bots hidden'))
+    expect(spec()?.includeBots).toBe(true)
+    expect(spec()?.filterGroups).toEqual(saved.filterGroups)
+    const board = create(DashboardSchema, { tiles: [{ ...tile, ...spec.patches[0] }] })
+    expect(tileOverQueryLimit(board)).toBeUndefined()
+  })
+
+  it.each([
+    ['trends', SIGNUPS],
+    ['a user flow', { insightType: InsightType.USER_FLOW }],
+    ['a ranking', { insightType: InsightType.TOP_K }],
+    ['a map', { insightType: InsightType.MAP }],
+  ])('keeps either of its groups through another edit, on %s', (_, chart) => {
+    const { saved, spec } = grouped({ ...chart, ...EITHER })
+    fireEvent.click(screen.getByText('Bots hidden'))
+    expect(spec()?.insightType).toBe(chart.insightType)
+    expect(spec()?.includeBots).toBe(true)
+    expect(spec()?.filterGroups).toEqual(saved.filterGroups)
+    expect(spec()?.filterGroupsOperator).toBe(OR)
+  })
+
+  it('joins every filter in one group once one is removed', () => {
+    const { spec } = grouped({ ...SIGNUPS, ...EITHER })
+    fireEvent.click(chip('nepal').nextElementSibling as HTMLElement)
+    expect(spec()?.filterGroups).toMatchObject([{ operator: AND, filters: [FLAT[0], FLAT[2]] }])
+    expect(spec()?.filterGroupsOperator).toBe(AND)
+  })
+
+  // The server refuses a group without a filter.
+  it('has no group once its last filter is removed', () => {
+    const { spec } = grouped({ ...SIGNUPS, filterGroups: [{ operator: AND, filters: [is('plan', 'pro')] }] })
+    fireEvent.click(chip('pro').nextElementSibling as HTMLElement)
+    expect(spec()?.filterGroups).toEqual([])
+  })
+
+  it('has its own groups again once a changed filter is put back', () => {
+    const { saved, spec } = grouped({ ...SIGNUPS, ...EITHER })
+    setValue('pro', 'team')
+    expect(spec()?.filterGroups).toMatchObject([{ operator: AND, filters: [FLAT[0], FLAT[1], is('plan', 'team')] }])
+    setValue('team', 'pro')
+    expect(spec()?.filterGroups).toEqual(saved.filterGroups)
+    expect(spec()?.filterGroupsOperator).toBe(OR)
   })
 })

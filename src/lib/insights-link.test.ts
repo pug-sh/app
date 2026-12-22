@@ -129,6 +129,7 @@ describe('insightsSearchFromSpec', () => {
         includeBots,
         breakdownLimit: 0,
         conversionWindow: undefined,
+        savedGroups: undefined,
       }),
     }
   }
