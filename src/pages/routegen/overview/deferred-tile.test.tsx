@@ -1,8 +1,9 @@
 import { create, toJsonString } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { Window as HappyDOMWindow } from 'happy-dom'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
@@ -90,6 +91,19 @@ describe('a tile held back', () => {
     unmount()
     render(tile('France'))
     expect(options()).toEqual([{ root: null, rootMargin: '300px 0px' }])
+  })
+
+  // Left on the panel, which no longer scrolls on a phone, the observer would count every tile as near.
+  it('watches whichever box scrolls once the window crosses to a phone and back', () => {
+    const resize = (to: number) => act(() => (window as unknown as HappyDOMWindow).happyDOM.setViewport({ width: to }))
+    const roots = () => [...ScreenObserver.watching].map(observer => observer.options?.root)
+    const width = window.innerWidth
+    onTestFinished(() => resize(width))
+    const { container } = render(<div style={{ overflowY: 'auto' }}>{tile('France')}</div>)
+    resize(500)
+    expect(roots()).toEqual([null])
+    resize(width)
+    expect(roots()).toEqual([container.firstChild])
   })
 
   it('is built by the first press of Tab, which would pass over it', () => {

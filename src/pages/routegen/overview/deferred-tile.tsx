@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useState } from 'react'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 import { OverviewTileShell } from './overview-tile-shell'
 
@@ -23,24 +24,28 @@ export const DeferredTile = ({
   children: ReactNode
 }) => {
   const [near, setNear] = useState(false)
-  const watch = useCallback((box: HTMLDivElement) => {
-    const observer = new IntersectionObserver(
-      entries => {
-        if (entries.some(entry => entry.isIntersecting)) setNear(true)
-      },
-      { root: scrollerOf(box), rootMargin: '300px 0px' },
-    )
-    observer.observe(box)
-    // Tab only stops at controls that exist, so it would pass over a tile that isn't built.
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Tab') setNear(true)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      observer.disconnect()
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [])
+  const isMobile = useIsMobile()
+  const watch = useCallback(
+    (box: HTMLDivElement) => {
+      const observer = new IntersectionObserver(
+        entries => {
+          if (entries.some(entry => entry.isIntersecting)) setNear(true)
+        },
+        { root: isMobile ? null : scrollerOf(box), rootMargin: '300px 0px' },
+      )
+      observer.observe(box)
+      // Tab only stops at controls that exist, so it would pass over a tile that isn't built.
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === 'Tab') setNear(true)
+      }
+      document.addEventListener('keydown', onKeyDown)
+      return () => {
+        observer.disconnect()
+        document.removeEventListener('keydown', onKeyDown)
+      }
+    },
+    [isMobile],
+  )
 
   if (near) return children
   return (
