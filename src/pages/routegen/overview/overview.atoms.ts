@@ -22,6 +22,9 @@ const storedOverviewModeAtom = atomWithStorage('pug:overviewMode', 'traffic', un
 // did before it, until the page loads again.
 export const sessionStatsRefusedAtom = atom(false)
 
+// The same for USUAL_RANGE: the chart then asks for nothing beside its own answer.
+export const usualRangeRefusedAtom = atom(false)
+
 const isOverviewMode = (value: string): value is OverviewMode => value === 'traffic' || value === 'product'
 
 // Ids predate the rename from web to traffic; renaming one would end the shipped series and restart it at
