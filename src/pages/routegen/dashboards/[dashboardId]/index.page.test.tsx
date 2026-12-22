@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -13,14 +13,20 @@ import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { type Dashboard, DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
-import { InsightType, type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  Granularity,
+  InsightType,
+  type QueryRequest,
+  QueryResponseSchema,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { drawnNotesAtom } from '@/data/annotations.atoms'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { dashboardListAtom, fetchDashboardAtom, fetchDashboardsAtom } from '../dashboard.atoms'
 
 const { query, getDashboard, dashboardWrites, list, getFilterSchema, tileDraws } = vi.hoisted(() => ({
-  dashboardWrites: { list: vi.fn(), create: vi.fn(), upsert: vi.fn() },
+  dashboardWrites: { list: vi.fn(), create: vi.fn(), upsert: vi.fn(), update: vi.fn(), delete: vi.fn() },
   query: vi.fn(),
   getDashboard: vi.fn(),
   list: vi.fn(),
@@ -123,9 +129,8 @@ const spanDays = ({ timeRange }: QueryRequest) =>
     ? (timestampDate(timeRange.to).getTime() - timestampDate(timeRange.from).getTime()) / 86_400_000
     : 0
 
-const open = (url: string, role = OrgRole.VIEWER) => {
+const open = (url: string, role = OrgRole.VIEWER, store = createStore()) => {
   window.history.replaceState(null, '', url)
-  const store = createStore()
   store.set(activeOrgAtom, create(OrgSchema, { id: 'o1', role }))
   render(
     <Provider store={store}>
@@ -136,6 +141,31 @@ const open = (url: string, role = OrgRole.VIEWER) => {
   )
   return store
 }
+
+// Opens a dashboard as a click in the list does, on the list's copy of it.
+const openListed = async (copy: Dashboard, role?: OrgRole, search = '') => {
+  const store = createStore()
+  dashboardWrites.list.mockResolvedValue({ dashboards: [dashboards.d1, copy] })
+  await store.set(fetchDashboardsAtom)
+  return open(`/dashboards/${copy.id}${search}`, role, store)
+}
+
+const holdRead = () => {
+  let answer = (_: unknown) => {}
+  getDashboard.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+  return (dashboard: Dashboard) => act(async () => answer({ dashboard }))
+}
+
+const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 50)))
+
+const nameField = () => document.querySelector('[contenteditable="true"]') as HTMLElement
+const rename = (text: string) =>
+  act(() => {
+    nameField().textContent = text
+    fireEvent.input(nameField())
+  })
+const save = () => act(async () => fireEvent.keyDown(window, { key: 's', ctrlKey: true }))
+const urlParam = (name: string) => new URLSearchParams(window.location.search).get(name)
 
 beforeEach(() => {
   clearSchemaCache()
@@ -216,11 +246,340 @@ describe('dashboard default range', () => {
   it('queries each tile once, over the saved default range', async () => {
     open('/dashboards/d3')
     await waitFor(() => expect(queriesFor('visit').length).toBeGreaterThan(0))
-    await act(() => new Promise(resolve => setTimeout(resolve, 50)))
+    await settle()
     const requests = queriesFor('visit')
     expect(requests).toHaveLength(1)
     expect(spanDays(requests[0])).toBeGreaterThan(20)
   })
+})
+
+const ranged = `?gr=${Granularity.DAY}&tf=${DRAGGED.from.getTime()}&tt=${DRAGGED.to.getTime()}`
+
+describe('the range and granularity it opens on', () => {
+  const weekly = Object.assign(clone(DashboardSchema, dashboards.d3), { defaultGranularity: Granularity.WEEK })
+  // As a click in the list opens it, and as a reload or a link does.
+  const openings = [
+    ['the list', (search = '') => openListed(weekly, undefined, search)],
+    ['a link', async (search = '') => open(`/dashboards/d3${search}`)],
+  ] as const
+  const asked = async () => {
+    await waitFor(() => expect(queriesFor('visit')).toHaveLength(1))
+    await settle()
+    expect(queriesFor('visit')).toHaveLength(1)
+    return queriesFor('visit')[0]
+  }
+  beforeEach(() => {
+    getDashboard.mockResolvedValue({ dashboard: weekly })
+  })
+
+  it.each(openings)('are the saved defaults, from %s', async (_, openIt) => {
+    await openIt()
+    const request = await asked()
+    expect(spanDays(request)).toBeGreaterThan(20)
+    expect(request.granularity).toBe(Granularity.WEEK)
+  })
+
+  it.each(openings)("are the URL's, from %s", async (_, openIt) => {
+    await openIt(ranged)
+    const request = await asked()
+    expect(spanDays(request)).toBeLessThan(4)
+    expect(request.granularity).toBe(Granularity.DAY)
+    expect(urlParam('tf')).toBe(`${DRAGGED.from.getTime()}`)
+  })
+
+  // The URL of a dashboard on its own range holds the granularity alone, so this is what a reload opens. Hours don't
+  // fit 30 days.
+  it.each([
+    [Granularity.MONTH, Granularity.MONTH],
+    [Granularity.HOUR, Granularity.DAY],
+  ])('are its own range at the granularity in the URL, as far as that fits (%i)', async (picked, sent) => {
+    open(`/dashboards/d3?gr=${picked}`)
+    const request = await asked()
+    expect(spanDays(request)).toBeGreaterThan(20)
+    expect(request.granularity).toBe(sent)
+    expect(urlParam('tf')).toBeNull()
+  })
+})
+
+describe('a dashboard opened from the list', () => {
+  const version = (minute: number, fields: Partial<Dashboard>) =>
+    Object.assign(clone(DashboardSchema, dashboards.d4), {
+      projectId: 'p1',
+      updateTime: timestampFromDate(new Date(Date.UTC(2026, 11, 21, 9, minute))),
+      ...fields,
+    })
+  const older = version(0, { displayName: 'Older', defaultTimeRange: TimeRangePreset.LAST_7_DAYS })
+  const newer = version(1, { displayName: 'Newer', description: 'Theirs', defaultGranularity: Granularity.WEEK })
+  const newest = version(2, { displayName: 'Newest' })
+  const heading = () => screen.getByRole('heading', { level: 1 }).textContent
+  const FAILED = 'Failed to load the latest version of this dashboard'
+
+  afterEach(() => vi.useRealTimers())
+
+  it('draws and queries its tiles at once, and not again when the read finds it unchanged', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const answer = holdRead()
+    await openListed(newer)
+    await waitFor(() => expect(queriesFor('purchase')).toHaveLength(1))
+    await settle()
+    expect(heading()).toBe('Newer')
+    expect(spanDays(queriesFor('signup')[0])).toBeGreaterThan(20)
+
+    const drawn = tileDraws.count
+    // Tiles saved together share a create time, so List and Get can order them differently.
+    const reordered = clone(DashboardSchema, newer)
+    reordered.tiles.reverse()
+    // Past the minute a window is floored to, or asking again would look the same.
+    vi.setSystemTime(Date.now() + 61_000)
+    await answer(reordered)
+    await settle()
+    expect(query).toHaveBeenCalledTimes(2)
+    expect(tileDraws.count).toBe(drawn)
+  })
+
+  it('takes a newer version once it is read, with the range that one opens on', async () => {
+    const answer = holdRead()
+    const store = await openListed(older)
+    await waitFor(() => expect(queriesFor('signup')).toHaveLength(1))
+    expect(spanDays(queriesFor('signup')[0])).toBeLessThan(10)
+
+    await answer(newer)
+    expect(heading()).toBe('Newer')
+    await waitFor(() => expect(queriesFor('signup')).toHaveLength(2))
+    expect(spanDays(queriesFor('signup')[1])).toBeGreaterThan(20)
+    expect(store.get(dashboardListAtom)).toEqual([dashboards.d1, newer])
+  })
+
+  it('keeps a range picked before the newer version is read', async () => {
+    const answer = holdRead()
+    await openListed(older)
+    const [zoomIn] = await screen.findAllByRole('button', { name: 'Zoom in' })
+    fireEvent.click(zoomIn)
+
+    await answer(newer)
+    expect(heading()).toBe('Newer')
+    expect(urlParam('tf')).toBe(`${DRAGGED.from.getTime()}`)
+  })
+
+  it('keeps a save made before the first read lands', async () => {
+    const answer = holdRead()
+    dashboardWrites.upsert.mockResolvedValue({ dashboard: newest })
+    const store = await openListed(older, OrgRole.MEMBER)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    rename('Newest')
+    await save()
+    expect(heading()).toBe('Newest')
+
+    await answer(newer)
+    expect(heading()).toBe('Newest')
+    expect(store.get(dashboardListAtom)?.[1]).toEqual(newest)
+  })
+
+  it('shares it without undoing a change it has not read yet', async () => {
+    const answer = holdRead()
+    getDashboard.mockResolvedValue({ dashboard: newer })
+    dashboardWrites.update.mockResolvedValue({ dashboard: version(2, { displayName: 'Newer', shareId: 's1' }) })
+    const store = await openListed(older, OrgRole.MEMBER)
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    fireEvent.click(await screen.findByRole('switch'))
+
+    expect(await screen.findByRole('button', { name: 'Public' })).toBeTruthy()
+    expect(dashboardWrites.update.mock.calls[0]?.[0]).toMatchObject({
+      displayName: 'Newer',
+      description: 'Theirs',
+      defaultTimeRange: TimeRangePreset.LAST_30_DAYS,
+      defaultGranularity: Granularity.WEEK,
+      isPublic: true,
+    })
+    await answer(newer)
+    expect(screen.getByRole('button', { name: 'Public' })).toBeTruthy()
+    expect(store.get(dashboardListAtom)?.[1].shareId).toBe('s1')
+  })
+
+  // The answer to a save has no share_id, and the read behind the next open is no newer than it.
+  it('stays public after a save, opened again too', async () => {
+    getDashboard.mockResolvedValue({ dashboard: version(0, { shareId: 's1' }) })
+    dashboardWrites.upsert.mockResolvedValue({ dashboard: clone(DashboardSchema, newer) })
+    const store = await openListed(version(0, { shareId: 's1' }), OrgRole.MEMBER)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    rename('Newer')
+    await save()
+    expect(screen.getByRole('button', { name: 'Public' })).toBeTruthy()
+
+    cleanup()
+    getDashboard.mockResolvedValue({ dashboard: version(1, { displayName: 'Newer', shareId: 's1' }) })
+    open('/dashboards/d4', OrgRole.MEMBER, store)
+    await settle()
+    expect(screen.getByRole('button', { name: 'Public' })).toBeTruthy()
+  })
+
+  it('keeps a granularity picked before the newer version is read', async () => {
+    const answer = holdRead()
+    await openListed(older)
+    fireEvent.click(screen.getByRole('button', { name: /granularity/i }))
+    fireEvent.click(await screen.findByText('Month'))
+    expect(urlParam('gr')).toBe(`${Granularity.MONTH}`)
+
+    await answer(newer)
+    expect(heading()).toBe('Newer')
+    expect(urlParam('gr')).toBe(`${Granularity.MONTH}`)
+    await waitFor(() => expect(spanDays(queriesFor('signup').at(-1) as QueryRequest)).toBeGreaterThan(20))
+  })
+
+  it('leaves a range from the URL cleared once the newer version is read', async () => {
+    const answer = holdRead()
+    await openListed(older, undefined, ranged)
+    fireEvent.click(screen.getByRole('button', { name: /May 2/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Default range' }))
+    expect(urlParam('tf')).toBeNull()
+
+    await answer(newer)
+    expect(heading()).toBe('Newer')
+    expect(urlParam('tf')).toBeNull()
+  })
+
+  it('starts an edit over on a newer version while nothing is edited', async () => {
+    const answer = holdRead()
+    await openListed(older, OrgRole.MEMBER)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    act(() => nameField().focus())
+    await answer(newer)
+    expect(nameField().textContent).toBe('Newer')
+
+    dashboardWrites.upsert.mockClear().mockResolvedValue({ dashboard: newest })
+    rename('Newest')
+    await save()
+    expect(dashboardWrites.upsert.mock.calls[0]?.[0].expectedUpdateTime).toEqual(newer.updateTime)
+    expect(heading()).toBe('Newest')
+  })
+
+  it('says at once that a newer version was read under an edit, and keeps the edit', async () => {
+    const error = vi.spyOn(toast, 'error')
+    const answer = holdRead()
+    await openListed(older, OrgRole.MEMBER)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    rename('Mine')
+    await answer(newer)
+
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      'This dashboard changed since you started editing. Your edits are kept.',
+    )
+    expect(heading()).toBe('Newer')
+    fireEvent.click(screen.getByRole('button', { name: 'Resume anyway' }))
+    expect(nameField().textContent).toBe('Mine')
+  })
+
+  it('stays under an edit when the read finds it deleted, and goes once the edit ends', async () => {
+    let fail = (_: unknown) => {}
+    getDashboard.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+    await openListed(older, OrgRole.MEMBER)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    rename('Mine')
+    await act(async () => fail(new ConnectError('dashboard not found', Code.NotFound)))
+
+    expect(screen.getByText("This dashboard was deleted, so your edits can't be saved")).toBeTruthy()
+    expect(nameField().textContent).toBe('Mine')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Discard' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm discard' }))
+    expect(await screen.findByText('Dashboard not found')).toBeTruthy()
+  })
+
+  it('never says not found while it is deleted from here', async () => {
+    let fail = (_: unknown) => {}
+    getDashboard.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+    dashboardWrites.delete.mockReturnValue(new Promise(() => {}))
+    await openListed(older, OrgRole.ADMIN)
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete dashboard' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    await act(async () => fail(new ConnectError('dashboard not found', Code.NotFound)))
+    expect(screen.queryByText('Dashboard not found')).toBeNull()
+  })
+
+  it('goes once the read finds it deleted', async () => {
+    getDashboard.mockRejectedValue(new ConnectError('dashboard not found', Code.NotFound))
+    await openListed(older)
+    expect(await screen.findByText('Dashboard not found')).toBeTruthy()
+    expect(screen.queryByText('Older')).toBeNull()
+  })
+
+  it('stays when the read fails, and says so until a retry works', async () => {
+    getDashboard.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+    await openListed(older)
+    const failure = await screen.findByText(FAILED)
+    expect(heading()).toBe('Older')
+
+    const answer = holdRead()
+    const retry = screen.getByRole('button', { name: 'Retry' })
+    fireEvent.click(retry)
+    expect(retry.textContent).toBe('Retrying…')
+    // A browser takes the focus off a button that has the attribute.
+    expect(retry.hasAttribute('disabled')).toBe(false)
+    await answer(newer)
+    expect(failure.isConnected).toBe(false)
+    expect(heading()).toBe('Newer')
+  })
+
+  it.each(['before', 'after'])('says nothing of a read that failed %s a save', async when => {
+    let fail = (_: unknown) => {}
+    getDashboard.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+    const failRead = () => act(async () => fail(new ConnectError('down', Code.Unavailable)))
+    dashboardWrites.upsert.mockResolvedValue({ dashboard: newest })
+    await openListed(older, OrgRole.MEMBER)
+    if (when === 'before') await failRead()
+    expect(screen.queryAllByText(FAILED)).toHaveLength(when === 'before' ? 1 : 0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    rename('Newest')
+    await save()
+    if (when === 'after') await failRead()
+    expect(heading()).toBe('Newest')
+    expect(screen.queryByText(FAILED)).toBeNull()
+  })
+
+  // The list a first save starts can hold the dashboard from before its tiles.
+  it('waits for the read when its copy has no tiles', async () => {
+    const answer = holdRead()
+    await openListed(version(0, { tiles: [] }))
+    expect(screen.getByRole('status', { name: 'Loading dashboard' })).toBeTruthy()
+    await answer(newer)
+    expect(heading()).toBe('Newer')
+  })
+})
+
+it('shows a skeleton on a direct link, and never says not found first', async () => {
+  const shown: (string | null)[] = []
+  const observer = new MutationObserver(records => {
+    for (const { addedNodes } of records) for (const node of addedNodes) shown.push(node.textContent)
+  })
+  observer.observe(document.body, { childList: true, subtree: true })
+  const answer = holdRead()
+  open('/dashboards/d1')
+  expect(screen.getByRole('status', { name: 'Loading dashboard' })).toBeTruthy()
+  await answer(dashboards.d1)
+  observer.disconnect()
+  expect(shown.join()).toContain('One')
+  expect(shown.join()).not.toContain('Dashboard not found')
+})
+
+it('says a direct link failed to load, not that its dashboard is gone, when the read fails', async () => {
+  getDashboard.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+  open('/dashboards/d1')
+  expect(await screen.findByText('Failed to load dashboard')).toBeTruthy()
+  expect(screen.queryByText('Dashboard not found')).toBeNull()
+})
+
+// A late answer would otherwise bring back a deleted one.
+it('never adds a dashboard the list does not have', async () => {
+  const store = createStore()
+  const d1 = Object.assign(clone(DashboardSchema, dashboards.d1), { projectId: 'p1' })
+  dashboardWrites.list.mockResolvedValue({ dashboards: [d1] })
+  await store.set(fetchDashboardsAtom)
+  getDashboard.mockResolvedValue({
+    dashboard: create(DashboardSchema, { id: 'd4', projectId: 'p1', updateTime: timestampFromDate(new Date()) }),
+  })
+  await store.set(fetchDashboardAtom, 'd4')
+  expect(store.get(dashboardListAtom)).toEqual([d1])
 })
 
 it('reads its notes over the saved default range', async () => {
@@ -253,7 +612,7 @@ it('reads its notes once for tiles over one window', async () => {
 
   await waitFor(() => expect(queriesFor('purchase').length).toBeGreaterThan(0))
   await waitFor(() => expect(list).toHaveBeenCalled())
-  await act(() => new Promise(resolve => setTimeout(resolve, 50)))
+  await settle()
   expect(list).toHaveBeenCalledTimes(1)
 })
 
@@ -277,7 +636,7 @@ describe('a zoom in to one of its charts', () => {
     fireEvent.click(button)
 
     await waitFor(() => expect([queried('signup'), queried('purchase')]).toEqual([DRAGGED, DRAGGED]))
-    expect(new URLSearchParams(window.location.search).get('tf')).toBe(`${DRAGGED.from.getTime()}`)
+    expect(urlParam('tf')).toBe(`${DRAGGED.from.getTime()}`)
   })
 
   // Each of its tiles then has a range of its own, and no one of them is the page's to change.
@@ -344,7 +703,7 @@ describe('dashboard stored answers', () => {
     })
     open('/dashboards/d3')
     await waitFor(() => expect(maxAgesFor('visit')).toEqual([DAY_MS, HOUR_MS]))
-    await act(() => new Promise(resolve => setTimeout(resolve, 50)))
+    await settle()
     expect(tileAgeShown()).toEqual(['Updated 3h ago'])
   })
 
@@ -411,13 +770,9 @@ describe('an edit to the board', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
     await waitFor(() => expect(getFilterSchema).toHaveBeenCalled())
     await act(async () => {})
-    const name = document.querySelector('[contenteditable="true"]') as HTMLElement
-    expect(name.textContent).toBe('Four')
+    expect(nameField().textContent).toBe('Four')
     const drawn = tileDraws.count
-    act(() => {
-      name.textContent = 'Fourth'
-      fireEvent.input(name)
-    })
+    rename('Fourth')
     expect(localStorage.getItem('pug:dashboard-draft:d4')).toContain('Fourth')
     expect(tileDraws.count).toBe(drawn)
   })
@@ -428,11 +783,7 @@ it('offers only Resume and Discard while a draft is kept', async () => {
   open('/dashboards/d1', OrgRole.MEMBER)
   fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
   await act(async () => {})
-  const name = document.querySelector('[contenteditable="true"]') as HTMLElement
-  act(() => {
-    name.textContent = 'Kept'
-    fireEvent.input(name)
-  })
+  rename('Kept')
   cleanup()
 
   open('/dashboards/d1', OrgRole.MEMBER)
@@ -451,7 +802,7 @@ it('fills an empty dashboard from a template', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
   fireEvent.click(await screen.findByRole('button', { name: /^Product overview/ }))
   await waitFor(() => expect(document.querySelectorAll('[data-tile-stack-item]')).toHaveLength(3))
-  expect(document.querySelector('[contenteditable="true"]')?.textContent).toBe('Product overview')
+  expect(nameField().textContent).toBe('Product overview')
 })
 
 it('duplicates the dashboard from its menu', async () => {

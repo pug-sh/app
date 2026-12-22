@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf'
-import { atom, useAtomValue, useSetAtom } from 'jotai'
+import { Code, ConnectError } from '@connectrpc/connect'
+import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { LayoutGrid } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -13,8 +14,8 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { filterViolation } from '@/components/event-filters/filter-validation'
 import Page from '@/components/layout/page'
-import LoadingSpinner from '@/components/loading-spinner'
 import NoProject from '@/components/no-project'
+import { Button } from '@/components/ui/button'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import {
   readPropFiltersParam,
@@ -29,9 +30,15 @@ import { useRouteParams } from '@/lib/route-params'
 import { toastRPCError } from '@/lib/rpc-error'
 import { NotesPrint } from '../../insights/charts/notes-print'
 import { newDashboardDraftKey, UNTITLED_DASHBOARD_NAME } from '../constants'
-import { deleteDashboardAtom, fetchDashboardAtom, setDashboardVisibilityAtom } from '../dashboard.atoms'
+import {
+  dashboardListAtom,
+  deleteDashboardAtom,
+  fetchDashboardAtom,
+  setDashboardVisibilityAtom,
+} from '../dashboard.atoms'
 import { DashboardFilterBar } from '../dashboard-filter-bar'
 import { type DashboardDeleteTarget } from '../delete-confirmation'
+import { dashboardVersion } from '../draft-state'
 import { EditBar, SavedMark } from '../edit-bar'
 import { PageZoomContext } from '../insight-tile-content'
 import { withAnswerTime } from '../stored-answers'
@@ -39,6 +46,7 @@ import { DashboardEmptyState } from '../tiles'
 import { useDuplicateDashboard } from '../use-duplicate-dashboard'
 import { DashboardCanvas } from './dashboard-canvas'
 import { DashboardHeader } from './dashboard-header'
+import { DashboardSkeleton } from './dashboard-skeleton'
 import { useDashboardEditor } from './use-dashboard-editor'
 
 // "Auto" derives from the range; an explicit saved pick is clamped to that range's cap. The two
@@ -46,6 +54,22 @@ import { useDashboardEditor } from './use-dashboard-editor'
 const resolveDefaultGranularity = (dashboard: Dashboard, range: TimeRange) => {
   if (dashboard.defaultGranularity === Granularity.UNSPECIFIED) return autoGranularity(range)
   return clampGranularity(dashboard.defaultGranularity, range)
+}
+
+// The range and granularity a dashboard opens on. A picked range (from the URL, a shared or bookmarked link) wins over
+// the saved default; with neither, the range stays empty and each tile draws the last 7 days.
+const openingControls = (picked: { timeRange?: TimeRange; granularity?: Granularity }, dashboard: Dashboard | null) => {
+  const { timeRange, granularity: pickedGranularity } = picked
+  if (timeRange || !isDashboardTimeRangePreset(dashboard?.defaultTimeRange)) {
+    const granularity = pickedGranularity ?? autoGranularity(timeRange)
+    return { range: timeRange, own: false, granularity, pickedGranularity }
+  }
+  const range = resolveDashboardTimeRangePreset(dashboard.defaultTimeRange)
+  if (pickedGranularity === undefined) {
+    return { range, own: true, granularity: resolveDefaultGranularity(dashboard, range), pickedGranularity }
+  }
+  // Clamped to the range's cap: it was picked for the range the dashboard had then.
+  return { range, own: true, granularity: clampGranularity(pickedGranularity, range), pickedGranularity }
 }
 
 export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
@@ -59,17 +83,18 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   const duplicateDashboard = useDuplicateDashboard()
   const navigate = useProjectNavigate()
 
-  // Global time and granularity controls, mirrored to the URL query string, all but the dashboard's own range (below).
-  const initialGlobalOverrides = useMemo(() => readTimeGranularityQueryParams(), [])
-  const [globalTimeRange, setGlobalTimeRange] = useState<TimeRange | undefined>(() => initialGlobalOverrides.timeRange)
-  const [globalGranularity, setGlobalGranularity] = useState(() => {
-    if (initialGlobalOverrides.granularity !== undefined) return initialGlobalOverrides.granularity
-    return autoGranularity(initialGlobalOverrides.timeRange)
+  // The list holds every dashboard whole, so one opened from it is drawn at once and read again behind. An empty copy
+  // waits for the read: a list read during a first save can hold the dashboard from before its tiles.
+  const store = useStore()
+  const [listed] = useState(() => {
+    const copy = fresh ? undefined : store.get(dashboardListAtom)?.find(({ id }) => id === dashboardId)
+    return copy?.tiles.length ? copy : null
   })
 
-  // Whether the range is the dashboard's own. That one stays out of the URL: as times, a reload the next day would ask
-  // for yesterday's window, which no stored answer matches.
-  const [ownRange, setOwnRange] = useState(false)
+  // Global time and granularity controls, mirrored to the URL query string. All but the dashboard's own range (`own`): as
+  // times, a reload the next day would ask for yesterday's window, which no stored answer matches.
+  const [controls, setControls] = useState(() => openingControls(readTimeGranularityQueryParams(), listed))
+  const { range: globalTimeRange, granularity: globalGranularity, own: ownRange } = controls
 
   useEffect(() => {
     writeTimeGranularityQueryParams({
@@ -89,53 +114,52 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
           defaultTimeRange: TimeRangePreset.UNSPECIFIED,
           defaultGranularity: Granularity.UNSPECIFIED,
         })
-      : null,
+      : listed,
   )
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(!fresh)
   const [editBarAnchor, setEditBarAnchor] = useState<HTMLDivElement | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // What was drawn when a read failed, null for nothing, so a save or a share that replaces it ends the failure too.
+  const [failedOver, setFailedOver] = useState<Dashboard | null>()
+  const readFailed = failedOver === dashboard
+  const [missing, setMissing] = useState(false)
 
-  // Seed the global range/granularity from the dashboard's saved default the first time it
-  // loads, but only when the user didn't arrive with an explicit range in the URL (a
-  // shared/bookmarked link wins), and only once per dashboard (so it never clobbers a pick
-  // made afterward, including after a save). With no saved default the controls stay empty
-  // and each tile falls back to its own range.
-  const seededDashboardIdRef = useRef<string | null>(null)
-  const seedGlobalControls = useCallback(
-    (loaded: Dashboard) => {
-      if (seededDashboardIdRef.current === loaded.id) return
-      seededDashboardIdRef.current = loaded.id
-      if (initialGlobalOverrides.timeRange || !isDashboardTimeRangePreset(loaded.defaultTimeRange)) return
-      const range = resolveDashboardTimeRangePreset(loaded.defaultTimeRange)
-      setGlobalTimeRange(range)
-      setOwnRange(true)
-      // Keep a URL granularity if present, clamped to the range's cap: it was picked for the range the dashboard had
-      // then. Else honor the saved default granularity, else derive it from the range ("Auto").
-      const urlGranularity = initialGlobalOverrides.granularity
-      if (urlGranularity === undefined) setGlobalGranularity(resolveDefaultGranularity(loaded, range))
-      else setGlobalGranularity(clampGranularity(urlGranularity, range))
-    },
-    [initialGlobalOverrides],
-  )
+  // What is on screen when an answer lands: by then a save can have replaced the dashboard.
+  const shownRef = useRef(dashboard)
+  useEffect(() => {
+    shownRef.current = dashboard
+  }, [dashboard])
 
   const loadDashboard = useCallback(async () => {
     if (!dashboardId || fresh) return
+    const before = shownRef.current
     setLoading(true)
-    setError(null)
     try {
       const nextDashboard = await fetchDashboard(dashboardId)
-      // Batched with setDashboard: seeding after the tiles mounted made every tile query twice.
-      if (nextDashboard) seedGlobalControls(nextDashboard)
+      setFailedOver(undefined)
+      if (!nextDashboard) {
+        setMissing(true)
+        return
+      }
+      const drawn = shownRef.current
+      if (drawn && dashboardVersion(nextDashboard) <= dashboardVersion(drawn)) return
+      // Batched with setDashboard: set after the tiles mounted, they made every tile query twice.
+      setControls(prev =>
+        prev.range && !prev.own ? prev : openingControls({ granularity: prev.pickedGranularity }, nextDashboard),
+      )
       setDashboard(nextDashboard)
     } catch (err) {
       console.error('fetchDashboard failed:', err)
       reportError(err)
-      setError('Failed to load dashboard')
-      setDashboard(null)
+      if (err instanceof ConnectError && err.code === Code.NotFound) {
+        setFailedOver(undefined)
+        setMissing(true)
+      } else {
+        setFailedOver(before)
+      }
     } finally {
       setLoading(false)
     }
-  }, [dashboardId, fresh, fetchDashboard, seedGlobalControls])
+  }, [dashboardId, fresh, fetchDashboard])
 
   useEffect(() => {
     if (project) loadDashboard()
@@ -189,21 +213,20 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     setGlobalFilters(next)
   }
 
-  // Clearing the range restores the dashboard's saved default. The seed above only runs once
-  // per id, so without this tiles drop to the hardcoded 7-day fallback and never come back.
+  // Clearing the range restores the dashboard's saved default, or tiles would drop to the last 7 days.
   const handleGlobalTimeRangeChange = useCallback(
     (range: TimeRange | undefined) => {
-      if (!range && dashboard && isDashboardTimeRangePreset(dashboard.defaultTimeRange)) {
-        const restored = resolveDashboardTimeRangePreset(dashboard.defaultTimeRange)
-        setGlobalTimeRange(restored)
-        setOwnRange(true)
-        setGlobalGranularity(resolveDefaultGranularity(dashboard, restored))
+      if (!range && isDashboardTimeRangePreset(dashboard?.defaultTimeRange)) {
+        setControls(openingControls({}, dashboard))
         return
       }
       const clamped = clampRange(range)
-      setGlobalTimeRange(clamped)
-      setOwnRange(false)
-      setGlobalGranularity(g => clampGranularity(g, clamped))
+      setControls(prev => ({
+        ...prev,
+        range: clamped,
+        own: false,
+        granularity: clampGranularity(prev.granularity, clamped),
+      }))
     },
     [dashboard],
   )
@@ -233,8 +256,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   const handleRefresh = () => {
     trackFeature({ featureId: 'dashboard.refresh', featureName: 'Refresh dashboard' })
     const range = refreshedRange()
-    setGlobalTimeRange(range)
-    setGlobalGranularity(granularity => clampGranularity(granularity, range))
+    setControls(prev => ({ ...prev, range, granularity: clampGranularity(prev.granularity, range) }))
     setRefreshes(count => count + 1)
   }
 
@@ -262,7 +284,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       if (!dashboard) return
       setSharing(true)
       try {
-        setDashboard(await setVisibility({ dashboard, isPublic: next }))
+        setDashboard(await setVisibility({ id: dashboard.id, isPublic: next }))
       } catch (err) {
         toastRPCError(err, 'Failed to update sharing')
       } finally {
@@ -298,20 +320,20 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     }
   }, [dashboard, deleteDashboard, deleteTarget, navigate])
 
+  // A deleted dashboard goes, but not from under an edit, whose draft nothing else shows. One being deleted from here
+  // leaves by its own navigation.
+  useEffect(() => {
+    if (missing && editor.mode === 'view' && !deleting) setDashboard(null)
+  }, [missing, editor.mode, deleting])
+
   if (!project) return <NoProject title="Dashboards" icon={LayoutGrid} />
 
-  if (loading) {
-    return (
-      <Page title="Dashboards" description="Loading dashboard">
-        <LoadingSpinner />
-      </Page>
-    )
-  }
+  if (loading && !dashboard) return <DashboardSkeleton />
 
-  if (error) {
+  if (readFailed && !dashboard) {
     return (
       <Page title="Dashboards" description="Dashboard unavailable">
-        <DashboardEmptyState title={error} description="Try reloading this dashboard." />
+        <DashboardEmptyState title="Failed to load dashboard" description="Try reloading this dashboard." />
       </Page>
     )
   }
@@ -350,7 +372,9 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       globalTimeRange={globalTimeRange}
       globalGranularity={globalGranularity}
       onTimeRangeChange={handleGlobalTimeRangeChange}
-      onGranularityChange={setGlobalGranularity}
+      onGranularityChange={granularity =>
+        setControls(prev => ({ ...prev, granularity, pickedGranularity: granularity }))
+      }
       answerTimes={answerTimes}
       onRefresh={handleRefresh}
       canEdit={editor.canEdit && editor.resumeBanner === 'none'}
@@ -381,6 +405,24 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
 
   return (
     <Page title={dashboard.displayName} description={dashboard.description} header={header}>
+      {missing && editor.mode === 'edit' ? (
+        <p className="mb-4 text-muted-foreground text-sm">This dashboard was deleted, so your edits can't be saved</p>
+      ) : null}
+      {readFailed ? (
+        <div className="mb-4 flex items-center gap-2 text-muted-foreground text-sm">
+          Failed to load the latest version of this dashboard
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={loading}
+            focusableWhenDisabled
+            className="aria-disabled:opacity-50 print:hidden"
+            onClick={loadDashboard}
+          >
+            {loading ? 'Retrying…' : 'Retry'}
+          </Button>
+        </div>
+      ) : null}
       <PageZoomContext value={zoomPage}>
         <DashboardCanvas
           editor={editor}

@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { lazyWithRetry } from './lazy'
 
 describe('lazyWithRetry', () => {
-  it('renders a component preloaded before it mounts without showing the fallback', async () => {
+  it.each(['preload', 'prefetch'] as const)('renders without the fallback after a %s', async load => {
     const Page = lazyWithRetry(() => Promise.resolve({ default: () => <p>page</p> }))
-    await Page.preload()
+    await Page[load]()
 
     render(
       <Suspense fallback={<p>loading</p>}>
@@ -71,13 +71,35 @@ describe('lazyWithRetry', () => {
     expect(mounts).toBe(1)
   })
 
-  it('reloads when a chunk fails to preload its stylesheet', async () => {
+  it.each([
+    'Unable to preload CSS for /assets/vendor-maplibre.css',
+    // Safari's, for a script.
+    'Importing a module script failed.',
+  ])('reloads when a chunk fails with "%s"', async message => {
     const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const Page = lazyWithRetry(() => Promise.reject(new Error('Unable to preload CSS for /assets/vendor-maplibre.css')))
+    const Page = lazyWithRetry(() => Promise.reject(new Error(message)))
 
     void Page.preload()
 
     await vi.waitFor(() => expect(reload).toHaveBeenCalled())
+  })
+
+  it('reloads for a failed prefetch only once its page opens', async () => {
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const loader = vi.fn(() => Promise.reject(new Error('Unable to preload CSS for /assets/page.css')))
+    const Page = lazyWithRetry(loader, 'prefetched')
+
+    await Page.prefetch()
+    expect(reload).not.toHaveBeenCalled()
+
+    render(
+      <Suspense fallback={null}>
+        <Page />
+      </Suspense>,
+    )
+    await vi.waitFor(() => expect(reload).toHaveBeenCalled())
+    expect(loader).toHaveBeenCalledOnce()
   })
 })

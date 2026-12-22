@@ -511,6 +511,16 @@ The backend enforces a max time-range span per granularity (buf.validate CEL con
   - `autoGranularity(range)`: resolve `UNSPECIFIED` ("Auto") to a concrete value at the consumption point (including before passing a granularity down to dashboard tiles). This is the only place the auto ladder lives. Note: `autoGranularity` (coarser-biased default) and `clampGranularity` (finest-that-still-fits) deliberately use **different** ladders; they can return different granularities for the same range.
 - Behavior must be identical across Insights, Overview, and Dashboard (the three current consumers): same disabled options, same clamp-to-finest-valid on range change, same `autoGranularity` resolution of "Auto".
 
+### Opening a dashboard
+
+- **One opened from the list is drawn from the list's copy, then read again.** The list holds every dashboard whole, so nothing on screen waits for the read. Only an answer with a newer `update_time` replaces what is drawn (`dashboardVersion`): tiles saved together share a create time, so comparing whole dashboards finds changes that aren't there. A range or granularity picked before the read lands stays. A copy with no tiles waits for the read. A failed read keeps the dashboard up with a Retry above it, until something newer is drawn; one that finds it deleted takes it down.
+- **An edit can begin before the read lands.** A newer version then starts it over when nothing is edited yet; otherwise it ends under the conflict banner at once, since the server would refuse its save. A dashboard found deleted stays up until the edit ends: nothing else shows its draft.
+- **A read, a save or a share gives the list its newer copy**, through `keepListedAtom`. Without it, a dashboard saved and opened again before the list is read shows as it was before the save. It never adds a dashboard the list doesn't have, since a late answer would bring back a deleted one.
+- **A save's answer has no `share_id`**, so `upsertDashboardAtom` keeps the one the edit began with. The server refuses a save over a share changed since.
+- **Sharing reads the dashboard again first.** `Update` overwrites the name and defaults and checks no version, and the page's copy can be older than what is saved.
+- **The list loads the code of the dashboard's page** (`prefetch`). Without it the first one opened waits at least 300 ms, as long as React keeps a suspended page's fallback up. `preload` is for a page that is about to show: when its code fails to load, it reloads the tab.
+- **Placeholders.** A reload or a direct link shows `DashboardSkeleton`, laid out like the header over a typical dashboard. A tile shows its own until its first answer (`pending`): a bar for a figure, a block for a chart, on the Overview too, whose lists and map still spin.
+
 ### Stored dashboard answers
 
 Boards and public links ask the server for stored answers with `max_age`. The Overview and the Insights page send none and stay live. The Overview draws with `DashboardInsightContent` too, so the component asks for stored answers only when a board passes it `refreshes`.

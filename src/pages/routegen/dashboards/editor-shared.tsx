@@ -27,10 +27,12 @@ export const InlineEditableText = ({
   className?: string
 }) => {
   const ref = useRef<HTMLDivElement>(null)
+  const typedRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (!ref.current) return
-    if (document.activeElement === ref.current) return
+    // Writing back what is being typed would move the caret.
+    if (document.activeElement === ref.current && value === typedRef.current) return
     const nextValue = multiline ? value : value.replace(/\s+/g, ' ').trim()
     const currentValue = multiline ? (ref.current.innerText ?? '') : (ref.current.textContent ?? '')
     if (currentValue !== nextValue) {
@@ -63,7 +65,10 @@ export const InlineEditableText = ({
         ref={ref}
         contentEditable={!disabled}
         suppressContentEditableWarning
-        onInput={event => onChange(multiline ? event.currentTarget.innerText : (event.currentTarget.textContent ?? ''))}
+        onInput={event => {
+          typedRef.current = multiline ? event.currentTarget.innerText : (event.currentTarget.textContent ?? '')
+          onChange(typedRef.current)
+        }}
         onBlur={onBlur}
         onKeyDown={event => {
           if (!multiline && event.key === 'Enter') {

@@ -26,6 +26,7 @@ import {
   cloneForDraft,
   countDashboardChanges,
   type DashboardMetaPatch,
+  dashboardVersion,
   insertDraftTile,
   patchDashboardMetadata,
   patchTile,
@@ -37,7 +38,7 @@ import type { LastChange } from '../edit-bar'
 import type { DashboardLayouts, LayoutChange } from '../grid'
 import { addPlacedTile, displayPositionToStored, drawnLayout, type Nudge, nudgeTile, resizeTile } from '../grid-layout'
 import { buildTemplateContext, type TileTemplate } from '../templates'
-import { buildUpsertRequest, unsavableTile } from '../upsert-dashboard'
+import { unsavableTile } from '../upsert-dashboard'
 import { useEditorShortcuts } from '../use-editor-shortcuts'
 
 // Undo/redo history caps: bound the snapshot stack so a long edit session can't grow
@@ -46,6 +47,7 @@ import { useEditorShortcuts } from '../use-editor-shortcuts'
 const HISTORY_LIMIT = 50
 const HISTORY_COALESCE_MS = 500
 const DELETED_TOAST = 'dashboard-tile-deleted'
+const CHANGED = 'This dashboard changed since you started editing.'
 
 type Step = { draft: Dashboard; label: string }
 
@@ -286,6 +288,29 @@ export const useDashboardEditor = ({
     return countDashboardChanges(storedDraft.viewSnapshot, storedDraft.draft)
   }, [storedDraft])
 
+  // The draft stays, and the newer dashboard shows under the conflict banner, whose Resume anyway lets the next Save go
+  // over it.
+  const showConflict = useCallback(() => {
+    setMode('view')
+    setSelectedTileId(null)
+    setInsert(null)
+    toast.error(`${CHANGED} Your edits are kept.`)
+  }, [])
+
+  // The edit can begin on the list's copy, before the read behind it finds a newer version. A save's own version can be
+  // read before its answer lands, so this waits for the save.
+  useEffect(() => {
+    if (mode !== 'edit' || saving || !dashboard || !storedDraft) return
+    if (dashboardVersion(dashboard) <= dashboardVersion(storedDraft.viewSnapshot)) return
+    if (dirtyCount > 0) {
+      showConflict()
+      return
+    }
+    setStoredDraft({ ...storedDraft, draft: cloneForDraft(dashboard), viewSnapshot: cloneForDraft(dashboard) })
+    resetHistory()
+    setRewinds(count => count + 1)
+  }, [mode, saving, dashboard, storedDraft, dirtyCount, showConflict, setStoredDraft, resetHistory])
+
   const handleSave = useCallback(async () => {
     if (!canSave) {
       toast.info("The demo doesn't keep changes")
@@ -321,7 +346,7 @@ export const useDashboardEditor = ({
         // Its tiles go with it, to the project it was made in; that project's draft keeps the id for its next Save.
         if (store.get(activeProjectAtom)?.id !== projectId) return
       }
-      const response = await upsertDashboard(buildUpsertRequest(draft, storedDraft.viewSnapshot))
+      const response = await upsertDashboard(draft, storedDraft.viewSnapshot)
       setDashboard(response)
       if (!replaced()) {
         setStoredDraft(null)
@@ -336,21 +361,15 @@ export const useDashboardEditor = ({
         toastRPCError(err, 'Failed to save dashboard')
         return
       }
-      // The draft stays, and the newer dashboard shows under the conflict banner, whose Resume anyway lets the next
-      // Save go over it.
-      const changed = 'This dashboard changed since you started editing.'
       try {
         const latest = await fetchDashboard(dashboardId)
         if (!latest) throw new Error('Get returned no dashboard')
         setDashboard(latest)
-        setMode('view')
-        setSelectedTileId(null)
-        setInsert(null)
-        toast.error(`${changed} Your edits are kept.`)
+        showConflict()
       } catch (fetchErr) {
         console.error('Failed to read the changed dashboard:', fetchErr)
         reportError(fetchErr)
-        toast.error(`${changed} Reload it to see the change.`)
+        toast.error(`${CHANGED} Reload it to see the change.`)
       }
     } finally {
       savingRef.current = false
@@ -365,6 +384,7 @@ export const useDashboardEditor = ({
     fetchDashboard,
     setDashboard,
     setStoredDraft,
+    showConflict,
     storedDraft,
     upsertDashboard,
   ])
@@ -374,11 +394,11 @@ export const useDashboardEditor = ({
     if (fresh) onDiscardFresh?.()
   }, [exitEditMode, fresh, onDiscardFresh])
 
-  // A viewSnapshot equal to the current dashboard is a safe resume; otherwise the
-  // dashboard changed externally and we surface a conflict prompt.
+  // A dashboard newer than the draft's viewSnapshot changed since, which is a conflict. One older than it is the list's
+  // copy, about to be read again.
   const resumeBanner = useMemo<'none' | 'resume' | 'conflict'>(() => {
     if (fresh || !canEdit || mode !== 'view' || !dashboard || !storedDraft) return 'none'
-    return equals(DashboardSchema, storedDraft.viewSnapshot, dashboard) ? 'resume' : 'conflict'
+    return dashboardVersion(dashboard) > dashboardVersion(storedDraft.viewSnapshot) ? 'conflict' : 'resume'
   }, [fresh, dashboard, canEdit, mode, storedDraft])
 
   const resumeEditing = useCallback(() => {
