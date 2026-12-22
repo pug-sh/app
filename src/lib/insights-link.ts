@@ -5,6 +5,7 @@ import { Granularity, type InsightQuerySpec, InsightType } from '@/api/genproto/
 import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
 import { eventKinds } from '@/lib/chart-query-label'
 import { autoGranularity, clampRange } from '@/lib/granularity'
+import { QUERY_LIMITS } from '@/lib/query-limits'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import { parseSpec } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan } from '@/pages/routegen/insights/charts/note-ranges'
@@ -41,9 +42,13 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
   if (spec.session || spec.conversionWindow || anyOf || isEither(spec.filterGroupsOperator, groups)) return false
   // It keeps as many split values as it always does.
   if (spec.breakdowns.length > 0 && spec.breakdownLimit !== BREAKDOWN_RESPONSE_LIMIT) return false
+  const { eventEntries, propFilters } = parseSpec(spec)
   // It keeps only the first events its kind of chart takes.
-  const cap = eventEntryCap(spec.insightType)
-  if (cap !== undefined && parseSpec(spec).eventEntries.length > cap) return false
+  const eventCap = eventEntryCap(spec.insightType)
+  if (eventCap !== undefined && eventEntries.length > eventCap) return false
+  // It writes every group's filters as one, which takes only so many.
+  const filterCap = QUERY_LIMITS.groupFilters
+  if (filterCap !== undefined && propFilters.length > filterCap) return false
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
   // These have a row for each event, and none for every event at once.
   return [TRENDS, FUNNEL, RETENTION].includes(spec.insightType) && eventKinds(spec).length > 0

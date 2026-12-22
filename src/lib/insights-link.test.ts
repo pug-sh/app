@@ -38,6 +38,12 @@ const over = (property: string, value: string) => ({
   value,
 })
 const filteredBy = (...filters: ReturnType<typeof is>[]) => ({ filterGroups: [{ operator: AND, filters }] })
+const groupsOf = (...sizes: number[]) => ({
+  filterGroups: sizes.map((size, group) => ({
+    operator: AND,
+    filters: Array.from({ length: size }, (_, i) => is(`p${group}_${i}`, 'v')),
+  })),
+})
 
 const WEEK = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-07T23:59:59.999Z') }
 
@@ -324,6 +330,8 @@ describe('noteChartHref', () => {
     ['more events than a chart takes', { insightType: TRENDS, events: rowsOf(51) }],
     ['more steps than a funnel takes', { insightType: FUNNEL, events: rowsOf(21) }],
     ['more events than a retention takes', { insightType: RETENTION, events: rowsOf(3) }],
+    // It writes them as one group, where a tile's own and its board's are two.
+    ['more filters than one group takes', { insightType: TRENDS, events: rowsOf(1), ...groupsOf(30, 21) }],
   ])('is missing for a chart the insights page cannot draw: %s', (_name, of) => {
     expect(noteChartHref(noteOn(of, '2026-05-02T09:00:00Z'), 'UTC')).toBeUndefined()
   })
@@ -331,6 +339,7 @@ describe('noteChartHref', () => {
   it.each<[string, SpecInit]>([
     ['as many events as a chart takes', { insightType: TRENDS, events: rowsOf(50) }],
     ['as many steps as a funnel takes', { insightType: FUNNEL, events: rowsOf(20) }],
+    ['as many filters as one group takes', { insightType: TRENDS, events: rowsOf(1), ...groupsOf(30, 20) }],
   ])('takes a chart at its limit: %s', (_name, of) => {
     expect(noteChartHref(noteOn(of, '2026-05-02T09:00:00Z'), 'UTC')).toBeTruthy()
   })
