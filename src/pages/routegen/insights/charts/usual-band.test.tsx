@@ -130,4 +130,22 @@ describe('a band of usual values', () => {
     expect(tooltipRows(chartData[1]).at(-1)).toMatchObject({ label: 'Usual', value: '5' })
     expect(tooltipRows(chartData[2]).map(row => row.label)).toEqual(['Visitors', 'vs prior day'])
   })
+
+  // Beside the pointer, a phone's chart has no room for two full numbers, and its tile cuts the box off.
+  it('prints a long range as the axis does', () => {
+    const band = {
+      label: 'Usual',
+      ranges: [
+        { low: 828_951, high: 1_163_659 },
+        { low: 940, high: 1_060 },
+        { low: 1_204, high: 1_249 },
+      ],
+    }
+    const { result } = renderHook(() =>
+      useVendoredChartPrep(DATA, ['Visitors'], COLORS, Granularity.HOUR, 'UTC', undefined, undefined, band),
+    )
+    const { chartData, tooltipRows } = result.current
+
+    expect(chartData.map(point => tooltipRows(point).at(-1)?.value)).toEqual(['829K to 1.2M', '940 to 1.1K', '1.2K'])
+  })
 })

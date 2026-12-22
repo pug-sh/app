@@ -11,7 +11,7 @@ import {
 } from '@/components/charts/y-domain-utils'
 import { fadedColor, type SeriesColor } from '@/lib/event-colors'
 import { nextZoneBucket } from '@/lib/timezone'
-import { formatValue, type ValueFormat } from '../value-format'
+import { formatValue, type Room, type ValueFormat } from '../value-format'
 import {
   formatAxisDate,
   formatTooltipDate,
@@ -165,8 +165,8 @@ export const useVendoredChartPrep = (
   // position, in child order, and a band has no dot.
   const tooltipRows = useCallback(
     (point: Record<string, unknown>) => {
-      const value = (v: unknown) =>
-        point[PENDING_KEY] ? '\u2013' : formatValue(v === null ? Number.NaN : Number(v ?? 0), valueFormat, 'full')
+      const value = (v: unknown, room: Room = 'full') =>
+        point[PENDING_KEY] ? '\u2013' : formatValue(v === null ? Number.NaN : Number(v ?? 0), valueFormat, room)
       const rows = seriesNames.map((name, si) => ({
         color: seriesColors[si]?.line ?? '',
         label: name,
@@ -176,8 +176,9 @@ export const useVendoredChartPrep = (
         rows.push({ color: comparison.color.line, label: comparison.label, value: value(point[COMPARE_KEY]) })
       }
       if (band && point[BAND_LOW_KEY] !== undefined) {
-        const low = value(point[BAND_LOW_KEY])
-        const high = value(point[BAND_HIGH_KEY])
+        // Short, as on the axis: beside the pointer, a phone's chart has no room for two full numbers.
+        const low = value(point[BAND_LOW_KEY], 'short')
+        const high = value(point[BAND_HIGH_KEY], 'short')
         rows.push({
           color: fadedColor(seriesColors[0]?.line ?? ''),
           label: band.label,
