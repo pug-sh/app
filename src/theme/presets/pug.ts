@@ -5,13 +5,14 @@ import type { ThemeFile } from '../format'
 // text are plain greys. Chart-1 and the breakdown colours are the vendored charts' own hues,
 // calmed (CHART_DEFAULTS). Status text, heatmaps and name chips are Pug's own.
 
-// Pug in high contrast: roots only, and every other token is solved to the high-contrast targets, headroom over
-// validation's floors. Light sits on pure white; dark on a near-black ink ground with light fills carrying dark text,
-// so a button reads as a shape against the canvas as well. The tracked builtin-themes.css turns any change into a diff.
+// Pug in high contrast: roots, and the heatmap cells other themes measure theirs from. Every other token is solved to
+// the high-contrast targets, headroom over validation's floors. Light sits on pure white; dark on a near-black ink
+// ground with light fills carrying dark text, so a button reads as a shape against the canvas as well. The tracked
+// builtin-themes.css turns any change into a diff.
 const HIGH_INKS = { 'heat-ink-dark': '#000000', 'heat-ink-light': '#ffffff' } as const
 
 // Retention heatmap, value intensity low to high, in the primary's hue. Light runs pale to deep; dark runs from just
-// above the page up to the button's indigo, so a low cell stays quiet on the dark canvas.
+// above the page toward the button's indigo, so a low cell stays quiet on the dark canvas.
 const HEAT = {
   light: {
     'heat-1': '#ecefff',
@@ -239,7 +240,7 @@ export const pug = {
         'chart-scale-05': 'oklch(0.7 0.13 265)',
         'chart-scale-pattern-color': 'oklch(0.2 0.012 265)',
         ...HEAT.dark,
-        // The dark sidebar's off-white: the cells never get bright enough to want dark text.
+        // Every cell takes the light ink, the sidebar's off-white: none is bright enough to want dark text.
         'heat-ink-dark': '#101011',
         'heat-ink-light': '#e5e5ea',
         'heat-1-ink': '#e5e5ea',

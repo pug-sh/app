@@ -7,11 +7,12 @@ import clay from './__fixtures__/clay.json'
 import frozen from './__fixtures__/pug-modes.json'
 import { BUILTINS, builtinRoots } from './builtin'
 import { modeInputs, statusHue } from './derive'
+import { FLOORS } from './floors'
 import { parseThemeObject, type ThemeFamily } from './format'
+import { pug as pugPreset } from './presets/pug'
 import { resolveTokens } from './resolve'
 import { solveFitted } from './solve'
-import { ACCESS_MODES, type AccessMode, type Polarity, STANDARD_ACCESS } from './tokens'
-import { FLOORS } from './validate'
+import { ACCESS_MODES, type AccessMode, type Polarity, STANDARD_ACCESS, type TokenName } from './tokens'
 
 const [, HIGH, BLIND, BOTH] = ACCESS_MODES
 
@@ -122,6 +123,17 @@ describe('high contrast', () => {
       expect(high[token as keyof typeof heat].l).toBeCloseTo(l - (0.22 - 0.13), 3)
     }
     expect(high['heat-7'].l).toBeCloseTo(0.28, 3)
+  })
+
+  it('moves a ramp’s stop that matches Pug’s with the rest of the ramp', () => {
+    const shared = pugPreset.variants.light.colors['heat-1']
+    const own = { 'heat-2': '#d5dcff', 'heat-3': '#b9c3ff', 'heat-4': '#96a2ff' }
+    const of = theme('light', { primary: '#171717', 'heat-1': shared, ...own })
+    const ramp = of.variants.light?.colors as Record<TokenName, Oklch>
+    const high = tokensIn(of, 'light', HIGH)
+    const moved = high['heat-2'].l - ramp['heat-2'].l
+    expect(moved).toBeGreaterThan(0)
+    expect(high['heat-1'].l - ramp['heat-1'].l).toBeCloseTo(moved, 6)
   })
 
   it('takes a hand-tuned value over the computed one', () => {

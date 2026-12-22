@@ -3,10 +3,12 @@ import { contrast } from '../lib/color/contrast'
 import { deltaE } from '../lib/color/cvd'
 import type { Oklch } from '../lib/color/oklch'
 import { BUILTINS, builtinRoots } from './builtin'
+import { heatFloor } from './floors'
 import { parseThemeObject, type Variant } from './format'
 import { dependenciesOf, evaluate, isRoot } from './registry'
 import { RESOLUTION_ORDER, resolveTokens } from './resolve'
 import { TOKENS, type TokenName } from './tokens'
+import { HEAT_STOPS } from './validate'
 
 const pug = BUILTINS.pug
 
@@ -106,6 +108,54 @@ describe('a partial theme', () => {
     const { tokens, provenance } = resolve({ background: 'oklch(0.97 0.02 90)' })
     expect(provenance['chart-1']).toBe('built-in')
     expect(tokens['chart-1']).toEqual(pug.variants.light?.colors['chart-1'])
+  })
+
+  it('draws the heatmap in a new primary’s hue, at Pug’s contrast against the page', () => {
+    const { tokens } = resolve({ primary: 'oklch(0.6 0.2 40)' })
+    const light = pug.variants.light?.colors as Record<TokenName, Oklch>
+    for (const n of HEAT_STOPS) {
+      const cell = tokens[`heat-${n}`]
+      expect(cell.h, `heat-${n}`).toBeCloseTo(40 + light[`heat-${n}`].h - light.primary.h, 3)
+      expect(contrast(cell, tokens.background)).toBeCloseTo(contrast(light[`heat-${n}`], light.background), 3)
+    }
+  })
+
+  it('lifts the dark heatmap with a lighter page, so its lowest cell still sits above it', () => {
+    const parsed = parseThemeObject({
+      version: 1,
+      name: 'partial',
+      variants: { dark: { colors: { background: 'oklch(0.32 0.02 260)' } } },
+    })
+    if (!parsed.ok) throw new Error('did not parse')
+    const { tokens } = resolveTokens(parsed.family.variants.dark, 'dark', 'standard', builtinRoots('dark', 'standard'))
+    const dark = pug.variants.dark?.colors as Record<TokenName, Oklch>
+    for (const n of HEAT_STOPS) {
+      const cell = tokens[`heat-${n}`]
+      expect(cell.l, `heat-${n}`).toBeGreaterThan(tokens.background.l)
+      expect(contrast(cell, tokens.background)).toBeCloseTo(contrast(dark[`heat-${n}`], dark.background), 3)
+    }
+  })
+
+  // Mid-tone greens, where Pug's dark and light heat inks both fall short of the floor.
+  it.each([
+    ['light', '#16a34a'],
+    ['dark', '#15803d'],
+  ] as const)('gives %s heat text black or white where neither of its inks reads', (polarity, fill) => {
+    const parsed = parseThemeObject({
+      version: 1,
+      name: 'partial',
+      variants: { [polarity]: { colors: { 'heat-4': fill } } },
+    })
+    if (!parsed.ok) throw new Error('did not parse')
+    const variant = parsed.family.variants[polarity]
+    const { tokens } = resolveTokens(variant, polarity, 'standard', builtinRoots(polarity, 'standard'))
+    const cell = tokens['heat-4']
+    const floor = heatFloor(polarity, 'standard')
+    expect(Math.max(contrast(tokens['heat-ink-dark'], cell), contrast(tokens['heat-ink-light'], cell))).toBeLessThan(
+      floor,
+    )
+    expect(contrast(tokens['heat-4-ink'], cell)).toBeGreaterThanOrEqual(floor)
+    expect(tokens['heat-4-ink'].c).toBe(0)
   })
 
   it('keeps a dark shell as deep as Pug’s on a lighter page, and a step below a darker one', () => {
