@@ -23,17 +23,20 @@ vi.mock('@/components/event-filters/filter-builder', () => ({
   FilterBuilder: ({
     schema,
     onOpen,
+    disabled,
   }: {
     schema: { customPropertyKeys: { name: string }[] } | null
     onOpen: () => void
-  }) =>
-    schema ? (
-      <div data-testid="available">{schema.customPropertyKeys.map(key => key.name).join(',')}</div>
-    ) : (
+    disabled?: { reason: string }
+  }) => {
+    if (disabled) return <span title={disabled.reason}>Filter</span>
+    if (schema) return <div data-testid="available">{schema.customPropertyKeys.map(key => key.name).join(',')}</div>
+    return (
       <button type="button" onClick={onOpen}>
         Add filter
       </button>
-    ),
+    )
+  },
 }))
 
 const { DashboardFilterBar } = await import('./dashboard-filter-bar')
@@ -191,5 +194,26 @@ describe('dashboard shared filter loading', () => {
     expect(screen.getByText('tenant')).toBeTruthy()
     fireEvent.click(screen.getByText('Clear all'))
     expect(onChange).toHaveBeenCalledWith([])
+  })
+})
+
+describe('dashboard filters at their limit', () => {
+  const filters = (n: number) =>
+    Array.from({ length: n }, (_, i) => createFilter(`p${i}`, PropertySource.CUSTOM, FilterOperator.EQUALS, 'v'))
+  const bar = (count: number) =>
+    render(
+      <Provider>
+        <DashboardFilterBar tiles={[eventTile]} filters={filters(count)} onChange={vi.fn()} />
+      </Provider>,
+    )
+
+  it('stops adding filters at 50', () => {
+    bar(50)
+    expect(screen.getByTitle('Up to 50 filters')).toBeTruthy()
+  })
+
+  it('takes a 50th', () => {
+    bar(49)
+    expect(screen.queryByTitle('Up to 50 filters')).toBeNull()
   })
 })

@@ -16,6 +16,7 @@ import {
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
+import { limitViolation } from '@/lib/query-limits'
 
 const scopedQuery = (spec: InsightQuerySpec) => spec.session ?? spec.userFlow ?? spec.topK ?? spec.map
 
@@ -95,4 +96,15 @@ export const applyDashboardFilters = (spec: InsightQuerySpec | undefined, filter
     filterGroupsOperator: LogicalOperator.AND,
     filterGroups: [...groups, create(FilterGroupSchema, { operator: LogicalOperator.AND, filters: dashboardFilters })],
   })
+}
+
+// Why a tile isn't drawn: its own query breaks a limit the server refuses on, or the board's filters take it past one.
+// A tile with nothing saved (the Overview's) answers for what it sends. Undefined when it keeps to every limit.
+export const tileLimitReason = (saved: InsightQuerySpec | undefined, sent: InsightQuerySpec | undefined) => {
+  const own = saved ?? sent
+  const ownSentence = own && limitViolation(InsightQuerySpecSchema, own)
+  if (ownSentence) return `This tile is over a query limit. ${ownSentence}.`
+  const sentSentence = sent && sent !== own && limitViolation(InsightQuerySpecSchema, sent)
+  if (sentSentence) return `This board's filters take this tile over a query limit. ${sentSentence}.`
+  return undefined
 }

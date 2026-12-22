@@ -9,6 +9,7 @@ import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   AggregationType,
   Granularity,
+  InsightQuerySpecSchema,
   InsightType,
   QueryRequestSchema,
   UserFlowQuery_NodeKind,
@@ -16,7 +17,6 @@ import {
 import { insightsRPCAtom } from '@/api/rpc'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { BreakdownBuilder, BreakdownChip, EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
-import { MAX_FILTERS } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import IncludeCookielessToggle from '@/components/include-cookieless-toggle'
@@ -45,6 +45,7 @@ import { DEFAULT_INSIGHTS_RANGE, fmtDateRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { useOpenedChart } from '@/lib/insights-link'
+import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { buildInsightSpec } from '../dashboards/query'
@@ -56,6 +57,8 @@ import { NotesPrint } from './charts/notes-print'
 import {
   EMPTY_ARRAY,
   EMPTY_RESULT,
+  eventCapNotice,
+  eventCapReason,
   eventEntryCap,
   GRANULARITIES,
   GRANULARITY_VALUES,
@@ -191,12 +194,15 @@ const Insights = () => {
   const { filtersAtom, reset: resetFilters } = eventFilters
 
   // Truncate leftover event rows when switching to an insight type with a smaller
-  // event cap (funnel = 20, retention = 2, top-k and map = 1). See eventEntryCap.
+  // event cap (funnel = 20, retention = 2, top-k and map = 1), or opening a link with more. See eventEntryCap.
   useEffect(() => {
     const cap = eventEntryCap(insightType)
+    if (cap === undefined) return
     const entries = store.get(filtersAtom)
     if (entries.length <= cap) return
     resetFilters(entries.slice(0, cap))
+    const notice = eventCapNotice(insightType)
+    if (notice) toast.warning(notice, { id: 'event-cap' })
   }, [insightType, store, filtersAtom, resetFilters])
 
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
@@ -343,6 +349,13 @@ const Insights = () => {
     includeBots,
   ])
 
+  // A chart over a limit the server refuses on is not sent: the chart area says which. A link can hold more filters
+  // than the controls add.
+  const limitReason = useMemo(() => {
+    const sentence = limitViolation(InsightQuerySpecSchema, create(InsightQuerySpecSchema, spec))
+    return sentence ? `${sentence}.` : null
+  }, [spec])
+
   const queryKey = JSON.stringify({
     // Without hidden: hiding an event redraws the answer rather than asking again.
     entries: eventFilters.entries.map(({ hidden: _, ...entry }) => entry),
@@ -404,7 +417,7 @@ const Insights = () => {
       return resultFor(request, resp)
     },
     {
-      enabled: !!project && !!timeRange && queryConfigured(),
+      enabled: !!project && !!timeRange && !limitReason && queryConfigured(),
     },
   )
 
@@ -571,6 +584,7 @@ const Insights = () => {
       includeBots,
       breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
       conversionWindow: undefined,
+      savedGroups: undefined,
     })
 
   // Page render.
@@ -591,7 +605,13 @@ const Insights = () => {
             />
           ) : null}
           {queryConfigured() ? (
-            <AddToDashboardButton title={chartTitle} spec={tileSpec()} viewMode={viewMode} range={timeRange} />
+            <AddToDashboardButton
+              title={chartTitle}
+              spec={tileSpec()}
+              limitReason={limitReason}
+              viewMode={viewMode}
+              range={timeRange}
+            />
           ) : null}
         </>
       }
@@ -654,6 +674,7 @@ const Insights = () => {
                 getEventColor={getEventColorDot}
                 renderRowExtra={renderRowExtra}
                 maxEvents={maxEvents}
+                capReason={eventCapReason(insightType)}
                 extraRows={isTrends ? <FormulaRows formulas={formulas} rows={validEntries.length} /> : null}
                 addActions={isTrends && validEntries.length > 0 ? <AddFormulaButton formulas={formulas} /> : null}
               />
@@ -698,9 +719,12 @@ const Insights = () => {
               onUpdate={next => updateFilter(i, next)}
             />
           ))}
-          {propFilters.length < MAX_FILTERS ? (
-            <FilterBuilder schema={globalSchema} schemaError={globalSchemaError} onAdd={addFilter} />
-          ) : null}
+          <FilterBuilder
+            schema={globalSchema}
+            schemaError={globalSchemaError}
+            onAdd={addFilter}
+            disabled={limitReached(propFilters.length, QUERY_LIMITS.groupFilters, 'filters')}
+          />
           {cookielessMatters && (
             <IncludeCookielessToggle
               includeCookieless={includeCookieless}
@@ -745,6 +769,7 @@ const Insights = () => {
             onZoom={handleTimeRangeChange}
           >
             <InsightsContent
+              limitReason={limitReason}
               error={error}
               retry={retry}
               unknownResultCase={unknownResultCase}

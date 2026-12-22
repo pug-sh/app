@@ -83,6 +83,7 @@ export const CompareUnavailable = ({ label, retry }: { label: string; retry?: ()
 const hasValue = (value: number) => value !== 0 && !Number.isNaN(value)
 
 export const InsightsContent = memo(function InsightsContent({
+  limitReason,
   error,
   retry,
   unknownResultCase,
@@ -133,6 +134,9 @@ export const InsightsContent = memo(function InsightsContent({
   pending = false,
   timeZone: timeZoneProp,
 }: {
+  // Why the query wasn't sent: it breaks a limit the server refuses on. Drawn before anything else, as a result
+  // still held from an earlier query no longer answers this one.
+  limitReason?: string | null
   error: string | null
   retry: () => void
   unknownResultCase: boolean
@@ -532,6 +536,23 @@ export const InsightsContent = memo(function InsightsContent({
         timeZone={timeZone}
         seriesColors={seriesColors}
       />
+    )
+  }
+
+  // A tile says it in text alone, as it does when nothing was recorded: an icon there pushes a long reason out of a
+  // narrow tile.
+  if (limitReason) {
+    return (
+      <div
+        className={
+          compact
+            ? 'flex h-full min-h-32 flex-col items-center justify-center text-muted-foreground'
+            : 'flex flex-col items-center justify-center py-16 text-muted-foreground'
+        }
+      >
+        {compact ? null : <TrendingUp className="w-10 h-10 mb-4 opacity-15" />}
+        <p className="max-w-sm text-center text-sm">{limitReason}</p>
+      </div>
     )
   }
 

@@ -61,13 +61,13 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => true }))
 vi.mock('@/components/share-chart-button', () => ({ ShareChartButton: () => null }))
 const DRAGGED = { from: new Date('2026-05-02T00:00:00Z'), to: new Date('2026-05-04T23:59:59.999Z') }
-// A tile's chart stands in as what it is handed, its notes and a way to zoom in: what it does with them is the charts',
-// tested there.
+// A tile's chart stands in as what it is handed, its notes, a way to zoom in and why it can't run: what it does with
+// them is the charts', tested there.
 vi.mock('../insight-tile-view', async () => {
   const { use } = await import('react')
   const { ChartAnnotationsContext } = await import('@/pages/routegen/insights/charts/annotations-context')
   return {
-    InsightTileView: () => {
+    InsightTileView: ({ limitReason }: { limitReason?: string }) => {
       tileDraws.count++
       const { notes = [], zoom } = use(ChartAnnotationsContext) ?? {}
       return (
@@ -80,6 +80,7 @@ vi.mock('../insight-tile-view', async () => {
               Zoom in
             </button>
           ) : null}
+          {limitReason ? <p>{limitReason}</p> : null}
         </>
       )
     },
@@ -192,6 +193,34 @@ describe('dashboard page filters', () => {
       description: expect.stringMatching(/^plan: .*not be empty/),
     })
     expect(window.location.search).not.toContain('plan')
+  })
+
+  describe('with a restored filter over a limit', () => {
+    const long = createFilter('plan', PropertySource.CUSTOM, FilterOperator.EQUALS, 'x'.repeat(1025))
+    const REASON = "This board's filters take this tile over a query limit. A value can be at most 1,024 characters."
+    const takeOff = (value: string) =>
+      fireEvent.click(screen.getByText(value).closest('button')?.nextElementSibling as HTMLElement)
+
+    // Left out, the tiles would draw more than the link asked for.
+    it('keeps it, and has every tile say which limit', async () => {
+      const warning = vi.spyOn(toast, 'warning').mockClear()
+      open(`/dashboards/d4?${pf([tenant, long])}`)
+      expect(await screen.findAllByText(REASON)).toHaveLength(2)
+      expect(query).not.toHaveBeenCalled()
+      expect(warning).not.toHaveBeenCalled()
+      expect(window.location.search).toContain('plan')
+    })
+
+    it('takes another one off, and runs again once it is off itself', async () => {
+      open(`/dashboards/d1?${pf([tenant, long])}`)
+      await screen.findByText(REASON)
+      takeOff('acme')
+      await waitFor(() => expect(screen.queryByText('tenant')).toBeNull())
+      expect(query).not.toHaveBeenCalled()
+      takeOff(long.kind === 'single' ? long.value : '')
+      await waitFor(() => expect(queriesFor('signup').length).toBeGreaterThan(0))
+      for (const request of queriesFor('signup')) expect(filteredOn(request)).toEqual([])
+    })
   })
 
   it('warns about a restored filter it cannot read', async () => {

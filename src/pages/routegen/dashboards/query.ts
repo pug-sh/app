@@ -1,10 +1,12 @@
-import { create } from '@bufbuild/protobuf'
+import { create, equals } from '@bufbuild/protobuf'
 import type { Duration } from '@bufbuild/protobuf/wkt'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { TimeRange as ProtoTimeRange } from '@/api/genproto/common/v1/time_pb'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
+  type FilterGroup,
+  FilterGroupSchema,
   Granularity,
   type InsightQuerySpec,
   InsightQuerySpecSchema,
@@ -16,6 +18,7 @@ import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filt
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry } from '@/hooks/use-event-filters'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
+import { QUERY_LIMITS } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
 import { isIncompleteNumericAggregation, NUMERIC_AGGREGATIONS } from '../insights/constants'
 import { type FormulaEntry, parseSpecFormulas, type WrittenFormula, writtenFormulas } from '../insights/formula-state'
@@ -23,6 +26,8 @@ import { buildMapQuery, DEFAULT_MAP, type MapState, parseMapFromSpec } from '../
 import { buildTopKQuery, DEFAULT_TOP_K, parseTopKFromSpec, type TopKState } from '../insights/top-k'
 import { buildUserFlowQuery, parseUserFlowConfig, type UserFlowConfig } from '../insights/user-flow'
 import { BREAKDOWN_RESPONSE_LIMIT } from './constants'
+
+type FilterGroups = Pick<InsightQuerySpec, 'filterGroups' | 'filterGroupsOperator'>
 
 export type InsightEditorState = {
   displayName: string
@@ -39,6 +44,7 @@ export type InsightEditorState = {
   includeBots: boolean
   breakdownLimit: number
   conversionWindow: Duration | undefined
+  savedGroups: FilterGroups | undefined
 }
 
 export const getProtoRange = (range?: ProtoTimeRange) => {
@@ -58,7 +64,7 @@ export const parseSpecEntries = (spec?: InsightQuerySpec) =>
     }),
   )
 
-export const parseSpecPropFilters = (spec?: InsightQuerySpec) =>
+export const parseSpecPropFilters = (spec?: Pick<InsightQuerySpec, 'filterGroups'>) =>
   (spec?.filterGroups ?? []).flatMap(group => group.filters.map(filter => fromProtoFilter(filter)))
 
 export const parseSpecBreakdowns = (spec?: InsightQuerySpec) =>
@@ -142,6 +148,7 @@ export const getInsightEditorDefaults = (tile?: DashboardTile): InsightEditorSta
     ...parseSpec(spec),
     breakdownLimit: spec?.breakdownLimit ?? 0,
     conversionWindow: spec?.conversionWindow,
+    savedGroups: spec,
   }
 }
 
@@ -166,12 +173,35 @@ type InsightSpecInput = {
   // The editor has no control for these, so a saved tile's own values ride through an edit. Required, as above.
   breakdownLimit: number
   conversionWindow: Duration | undefined
+  // The same, while the list of filters reads as it was saved (see filterGroupsFor).
+  savedGroups: FilterGroups | undefined
 }
 
 export const buildInsightSpec = (input: InsightSpecInput) => {
   const spec = buildSpecBody(input)
   spec.includeBots = input.includeBots || specReadsBotOnlyData(spec)
   return spec
+}
+
+const oneGroup = (filters: ActiveFilter[]) =>
+  create(FilterGroupSchema, { operator: LogicalOperator.AND, filters: toProtoFilters(filters) })
+
+// One group, or several where the filters are more than one takes: joined by AND, they ask for the same.
+const andGroups = (filters: ActiveFilter[]) => {
+  const size = QUERY_LIMITS.groupFilters ?? filters.length
+  const groups: FilterGroup[] = []
+  for (let start = 0; start < filters.length; start += size) groups.push(oneGroup(filters.slice(start, start + size)))
+  return groups
+}
+
+// The editor lists a tile's filters without their groups. While that list reads as it was saved, the saved groups are
+// written back, or an OR among them would become an AND. A changed list is all ANDed.
+const filterGroupsFor = (propFilters: ActiveFilter[], saved: FilterGroups | undefined): FilterGroups => {
+  if (propFilters.length === 0) return { filterGroups: [], filterGroupsOperator: LogicalOperator.AND }
+  if (saved && equals(FilterGroupSchema, oneGroup(propFilters), oneGroup(parseSpecPropFilters(saved)))) {
+    return { filterGroups: saved.filterGroups, filterGroupsOperator: saved.filterGroupsOperator }
+  }
+  return { filterGroups: andGroups(propFilters), filterGroupsOperator: LogicalOperator.AND }
 }
 
 const buildSpecBody = ({
@@ -186,9 +216,9 @@ const buildSpecBody = ({
   includeCookieless,
   breakdownLimit,
   conversionWindow,
+  savedGroups,
 }: InsightSpecInput) => {
-  const filterGroups =
-    propFilters.length > 0 ? [{ filters: toProtoFilters(propFilters), operator: LogicalOperator.AND }] : []
+  const filters = filterGroupsFor(propFilters, savedGroups)
 
   // Top-k specs carry no events/breakdowns (the backend rejects them); the
   // scope event rides inside topK instead.
@@ -196,8 +226,7 @@ const buildSpecBody = ({
     return create(InsightQuerySpecSchema, {
       insightType,
       topK: buildTopKQuery(topK ?? DEFAULT_TOP_K, validEntries[0]),
-      filterGroups,
-      filterGroupsOperator: LogicalOperator.AND,
+      ...filters,
       includeCookieless,
     })
   }
@@ -208,8 +237,7 @@ const buildSpecBody = ({
     return create(InsightQuerySpecSchema, {
       insightType,
       map: buildMapQuery(map ?? DEFAULT_MAP, validEntries[0]),
-      filterGroups,
-      filterGroupsOperator: LogicalOperator.AND,
+      ...filters,
       includeCookieless,
     })
   }
@@ -220,8 +248,7 @@ const buildSpecBody = ({
     return create(InsightQuerySpecSchema, {
       insightType,
       userFlow: buildUserFlowQuery(userFlowConfig),
-      filterGroups,
-      filterGroupsOperator: LogicalOperator.AND,
+      ...filters,
       includeCookieless,
     })
   }
@@ -246,8 +273,7 @@ const buildSpecBody = ({
     breakdowns: breakdowns.map(property => ({ property })),
     breakdownLimit: breakdowns.length > 0 ? breakdownLimit || BREAKDOWN_RESPONSE_LIMIT : 0,
     conversionWindow: insightType === InsightType.FUNNEL ? conversionWindow : undefined,
-    filterGroups,
-    filterGroupsOperator: LogicalOperator.AND,
+    ...filters,
     includeCookieless,
     includeStepTiming: false,
   })

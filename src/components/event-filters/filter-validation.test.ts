@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { createFilter } from './filter-model'
-import { filterViolation, numberHint, rangeHint, rangeInvalidBounds } from './filter-validation'
+import { filterViolation, listHint, numberHint, rangeHint, rangeInvalidBounds } from './filter-validation'
 
 const tenant = createFilter('tenant', PropertySource.PROFILE, FilterOperator.IN, ['acme', 'other'])
 
@@ -101,5 +101,37 @@ describe.each([
     expect(rangeInvalidBounds(operator, '5', '10')).toEqual({ min: false, max: false })
     expect(rangeInvalidBounds(operator, '5', '')).toEqual({ min: false, max: false })
     expect(rangeInvalidBounds(operator, 'abc', '')).toEqual({ min: false, max: false })
+  })
+})
+
+describe('the limits a value is held to', () => {
+  // Each one code point and two UTF-16 units: the server counts code points.
+  const emoji = (n: number) => String.fromCodePoint(0x1f600).repeat(n)
+  const many = (n: number) => Array.from({ length: n }, (_, i) => `v${i}`)
+  const LONG_VALUE = 'A value can be at most 1,024 characters'
+
+  it('words a value over the most characters plainly, in every editor', () => {
+    expect(numberHint(FilterOperator.EQUALS, emoji(1025))).toBe(LONG_VALUE)
+    expect(rangeHint(FilterOperator.BETWEEN, '1', '1.'.padEnd(1025, '0'))).toBe(LONG_VALUE)
+    expect(listHint(['a', emoji(1025)])).toBe(LONG_VALUE)
+  })
+
+  it('counts characters, not the units they are stored in', () => {
+    expect(numberHint(FilterOperator.EQUALS, emoji(1024))).toBeUndefined()
+    expect(listHint([emoji(1024)])).toBeUndefined()
+  })
+
+  it('words a list over the most values plainly', () => {
+    expect(listHint(many(1000))).toBeUndefined()
+    expect(listHint(many(1001))).toBe('A filter can have at most 1,000 values')
+  })
+
+  it('leaves a dashboard filter over one to the tiles', () => {
+    const plan = (operator: FilterOperator, payload: string | string[]) =>
+      filterViolation(createFilter('plan', PropertySource.CUSTOM, operator, payload))
+    expect(plan(FilterOperator.IN, many(1001))).toBeUndefined()
+    expect(plan(FilterOperator.EQUALS, emoji(1025))).toBeUndefined()
+    // However short it gets, this one can't run.
+    expect(plan(FilterOperator.GT, emoji(1025))).toMatch(/valid numbers/)
   })
 })

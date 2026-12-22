@@ -5,11 +5,14 @@ import { toast } from 'sonner'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { routes } from '@/pages/routes'
 
-const { rpc } = vi.hoisted(() => ({
+const { rpc, reportError } = vi.hoisted(() => ({
   rpc: { list: vi.fn(), get: vi.fn(), create: vi.fn(), upsert: vi.fn(), delete: vi.fn() },
+  reportError: vi.fn(),
 }))
+vi.mock('@/analytics/sentry', () => ({ reportError }))
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return { orgsRPCAtom: atom({}), projectsRPCAtom: atom({}), dashboardsRPCAtom: atom(rpc) }
@@ -56,6 +59,7 @@ beforeEach(() => {
   }))
   rpc.upsert.mockReset().mockResolvedValue({ dashboard: growth })
   rpc.delete.mockReset().mockResolvedValue({})
+  reportError.mockReset()
 })
 
 it('loads the code of the page its rows open', async () => {
@@ -82,6 +86,21 @@ it('says when a dashboard could not be duplicated', async () => {
   await open()
   await choose('Duplicate')
   await waitFor(() => expect(failure).toHaveBeenCalled())
+  expect(reportError).toHaveBeenCalled()
+})
+
+it('creates no copy of a dashboard the server would not save, and says what to fix in it', async () => {
+  const failure = vi.spyOn(toast, 'error').mockReturnValue(1)
+  const events = Array.from({ length: 51 }, () => ({ event: { kind: 'page_view' } }))
+  const crowded = { case: 'insight' as const, value: { spec: { insightType: InsightType.TRENDS, events } } }
+  const tiles = [...saved.tiles, { id: 't2', displayName: 'Visitors', content: crowded }]
+  rpc.get.mockResolvedValue({ dashboard: create(DashboardSchema, { id: 'd1', displayName: 'Growth', tiles }) })
+  await open()
+  await choose('Duplicate')
+  await waitFor(() => expect(failure).toHaveBeenCalled())
+  expect(failure.mock.calls[0]?.[0]).toBe('Fix the query in Visitors. A chart can have at most 50 events.')
+  expect(rpc.create).not.toHaveBeenCalled()
+  expect(reportError).not.toHaveBeenCalled()
 })
 
 it('makes one copy however often it is asked while making it', async () => {

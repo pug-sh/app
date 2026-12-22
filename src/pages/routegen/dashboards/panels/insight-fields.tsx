@@ -3,12 +3,12 @@ import type { ReactNode } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { BreakdownBuilder, BreakdownChip, EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
-import { MAX_FILTERS } from '@/components/event-filters/filter-model'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { EventFilterEntry, EventFiltersController } from '@/hooks/use-event-filters'
 import type { FilterStateController } from '@/hooks/use-filter-state'
 import { getSeriesColor } from '@/lib/event-colors'
-import { eventEntryCap } from '../../insights/constants'
+import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
+import { eventCapReason, eventEntryCap } from '../../insights/constants'
 import { AddFormulaButton, FormulaRows } from '../../insights/formula-editor'
 import type { FormulasController } from '../../insights/formula-state'
 import { eventRowColors } from '../../insights/helpers'
@@ -92,6 +92,7 @@ export const InsightFields = ({
               getEventColor={eventName => getSeriesColor(eventName).dot}
               renderRowExtra={renderRowExtra}
               maxEvents={maxEvents}
+              capReason={eventCapReason(insightType)}
               extraRows={formulaEditor ? <FormulaRows formulas={formulaEditor} rows={rows} /> : null}
               addActions={formulaEditor && rows > 0 ? <AddFormulaButton formulas={formulaEditor} /> : null}
             />
@@ -135,9 +136,12 @@ export const InsightFields = ({
             onUpdate={next => updateFilter(index, next)}
           />
         ))}
-        {propFilters.length < MAX_FILTERS ? (
-          <FilterBuilder schema={globalSchema} schemaError={globalSchemaError} onAdd={addFilter} />
-        ) : null}
+        <FilterBuilder
+          schema={globalSchema}
+          schemaError={globalSchemaError}
+          onAdd={addFilter}
+          disabled={limitReached(propFilters.length, QUERY_LIMITS.groupFilters, 'filters')}
+        />
         {/* Breakdowns don't apply to top-k or map (the dimension is the breakdown) or user flow. */}
         {!isTopK && !isMap && !isUserFlow && (
           <>

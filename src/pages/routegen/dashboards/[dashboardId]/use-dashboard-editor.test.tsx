@@ -188,6 +188,36 @@ describe('saving a dashboard', () => {
     expect(spec?.events.map(entry => entry.hidden)).toEqual([true, true])
   })
 
+  it('sends nothing while a tile is over a query limit, and points at it', async () => {
+    const error = vi.spyOn(toast, 'error')
+    const crowded = buildInsightSpec({
+      ...getInsightEditorDefaults(),
+      insightType: InsightType.TRENDS,
+      validEntries: Array.from({ length: 51 }, (_, i) => createEntry(`event_${i}`)),
+    })
+    const { result } = renderEditor()
+    editPurchases(result, crowded)
+
+    await act(() => result.current.handleSave())
+
+    expect(upsert).not.toHaveBeenCalled()
+    expect(error).toHaveBeenCalledWith('Fix the query in Purchases. A chart can have at most 50 events.')
+    expect(result.current.selectedTileId).toBe('t2')
+  })
+
+  it("says why in the server's own words when it refuses the board", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const error = vi.spyOn(toast, 'error')
+    const refusal = 'the query is larger than 256 KiB; use fewer events, filters or values'
+    upsert.mockRejectedValue(new ConnectError(refusal, Code.InvalidArgument))
+    const { result } = renderEditor()
+    editPurchases(result, trendSpec('refund', AggregationType.TOTAL))
+
+    await act(() => result.current.handleSave())
+
+    expect(error).toHaveBeenCalledWith(refusal)
+  })
+
   it('opens the property picker again after its settings were closed', async () => {
     const store = createStore()
     store.set(pendingEditDashboardIdAtom, dashboard.id)

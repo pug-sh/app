@@ -177,6 +177,14 @@ it('waits for a formula that reads no row to be fixed', async () => {
   expect(button()?.title).toMatch(/^Fix the formula first\. ./)
 })
 
+// As a tile this chart would be within the limits, its filters split into two groups, but the page draws none of it.
+it('waits for a chart over a limit to be fixed', async () => {
+  const filters = Array.from({ length: 51 }, (_, i) => filter(`p${i}`))
+  await open(`${param('ef', [signup])}&${param('pf', filters)}`)
+  expect(button()?.disabled).toBe(true)
+  expect(button()?.title).toBe('Fix the query first. A chart can have at most 50 filters.')
+})
+
 it('is not there before an event is picked', async () => {
   await open('')
   expect(button()).toBeNull()

@@ -109,7 +109,7 @@ export const hasFilter = (filters: readonly ActiveFilter[], property: string, va
 export const filtersExcept = (filters: readonly ActiveFilter[], exceptProperty?: string) =>
   exceptProperty ? filters.filter(filter => filter.property !== exceptProperty) : [...filters]
 
-// One AND group, identical to the Insights page's buildInsightSpec. Empty in → no groups.
+// One AND group, as the Insights page writes its filters. None in, no groups.
 export const filterGroupFields = (filters: readonly ActiveFilter[]) => ({
   filterGroups: filters.length > 0 ? [{ filters: toProtoFilters(filters), operator: LogicalOperator.AND }] : [],
   filterGroupsOperator: LogicalOperator.AND,

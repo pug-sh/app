@@ -4,9 +4,10 @@ import { X } from 'lucide-react'
 import { memo, useCallback } from 'react'
 import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
+import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { FilterBuilder } from './filter-builder'
 import { FilterChip } from './filter-chip'
-import { type ActiveFilter, MAX_FILTERS } from './filter-model'
+import type { ActiveFilter } from './filter-model'
 import { useScopedSchema } from './hooks'
 import { EventChip } from './pickers'
 
@@ -122,14 +123,13 @@ export const EventQueryRow = memo(
                   onUpdate={next => onUpdateFilter(fi, next)}
                 />
               ))}
-              {entry.filters.length < MAX_FILTERS && (
-                <FilterBuilder
-                  schema={resolvedSchema}
-                  schemaError={resolvedSchemaError}
-                  onAdd={onAddFilter}
-                  kindFilter={entry.kind}
-                />
-              )}
+              <FilterBuilder
+                schema={resolvedSchema}
+                schemaError={resolvedSchemaError}
+                onAdd={onAddFilter}
+                kindFilter={entry.kind}
+                disabled={limitReached(entry.filters.length, QUERY_LIMITS.eventFilters, 'filters')}
+              />
               {scopedSchemaError && (
                 <button
                   type="button"

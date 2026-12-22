@@ -10,15 +10,18 @@ import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dash
 import {
   type InsightQuerySpec,
   InsightQuerySpecSchema,
+  InsightType,
   TopKQuery_Dimension,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
+import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import {
   applyDashboardFilters,
   commonDashboardSchema,
   dashboardEventKinds,
   dashboardFilterOverlap,
+  tileLimitReason,
 } from './dashboard-filters'
 
 const tenant = createFilter('tenant', PropertySource.PROFILE, FilterOperator.IN, ['acme', 'other'])
@@ -180,5 +183,50 @@ describe('dashboard filter overlap', () => {
     const own = spec({ filterGroups: [{ filters: [chrome] }], breakdowns: [{ property: '$browser' }] })
     expect(dashboardFilterOverlap(own, [])).toEqual({ filters: [], splits: [] })
     expect(dashboardFilterOverlap(undefined, [browser])).toEqual({ filters: [], splits: [] })
+  })
+})
+
+describe('a tile over a query limit', () => {
+  const filters = (n: number, prefix = 'p') =>
+    Array.from({ length: n }, (_, i) =>
+      createFilter(`${prefix}${i}`, PropertySource.CUSTOM, FilterOperator.EQUALS, 'v'),
+    )
+  const events = (n: number) => Array.from({ length: n }, (_, i) => ({ event: { kind: `event_${i}` } }))
+  const trends = (fields: Parameters<typeof create<typeof InsightQuerySpecSchema>>[1] = {}) =>
+    create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, events: events(1), ...fields })
+  const grouped = (...groups: ReturnType<typeof filters>[]) => ({
+    filterGroups: groups.map(group => ({ operator: LogicalOperator.AND, filters: toProtoFilters(group) })),
+  })
+
+  it('blames the tile when its own query is over', () => {
+    const saved = trends({ events: events(51) })
+    expect(tileLimitReason(saved, saved)).toBe('This tile is over a query limit. A chart can have at most 50 events.')
+  })
+
+  it("words a tile's one group of filters as the chart's", () => {
+    const saved = trends(grouped(filters(51)))
+    expect(tileLimitReason(saved, applyDashboardFilters(saved, [plan]))).toBe(
+      'This tile is over a query limit. A chart can have at most 50 filters.',
+    )
+  })
+
+  it("blames the board's filters when only they take the tile over", () => {
+    // Two groups ORed together, each ORing 30 filters: the board's filter goes into every one of the 60 terms.
+    const saved = trends({
+      filterGroupsOperator: LogicalOperator.OR,
+      filterGroups: [filters(30, 'a'), filters(30, 'b')].map(group => ({
+        operator: LogicalOperator.OR,
+        filters: toProtoFilters(group),
+      })),
+    })
+    expect(tileLimitReason(saved, saved)).toBeUndefined()
+    expect(tileLimitReason(saved, applyDashboardFilters(saved, [plan]))).toBe(
+      "This board's filters take this tile over a query limit. A chart can have at most 50 filter groups.",
+    )
+  })
+
+  it('runs a tile of 50 filters under 50 board filters, a group of each', () => {
+    const saved = trends(grouped(filters(50)))
+    expect(tileLimitReason(saved, applyDashboardFilters(saved, filters(50, 'board')))).toBeUndefined()
   })
 })

@@ -199,7 +199,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     writePropFiltersParam(globalFilters)
   }, [globalFilters])
   const handleGlobalFiltersChange = (filters: ActiveFilter[]) => {
-    // An emptied in chip is a removal; any other filter that can't run is refused, keeping the one it replaced.
+    // An emptied in chip is a removal; any other malformed filter is refused, keeping the one it replaced.
     const next = filters.filter(filter => filter.kind !== 'multi' || filter.values.length > 0)
     for (const filter of next) {
       const violation = filterViolation(filter)

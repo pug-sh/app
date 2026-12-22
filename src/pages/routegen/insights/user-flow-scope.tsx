@@ -1,9 +1,9 @@
 import type { EventNameMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterBuilder, FilterChip } from '@/components/event-filters'
-import { MAX_FILTERS } from '@/components/event-filters/filter-model'
 import { useScopedSchema } from '@/components/event-filters/hooks'
 import { EventChip } from '@/components/event-filters/pickers'
 import { getSeriesColor } from '@/lib/event-colors'
+import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import type { UserFlowScope } from './user-flow'
 
 export const UserFlowScopeControls = ({
@@ -33,7 +33,7 @@ export const UserFlowScopeControls = ({
             const trimmed = kind.trim()
             // Filters are scoped to the event kind they were built against, so they only survive
             // a no-op change. Carrying them to a different kind would send property filters the
-            // new event may not have — silently changing the result, or failing validation.
+            // new event may not have, silently changing the result or failing validation.
             onChange({
               kind: trimmed,
               filters: trimmed === scope.kind.trim() ? scope.filters : [],
@@ -59,8 +59,13 @@ export const UserFlowScopeControls = ({
               />
             ))
           : null}
-        {scope.kind && scope.filters.length < MAX_FILTERS ? (
-          <FilterBuilder schema={scopedSchema} schemaError={scopedSchemaError} onAdd={addFilter} />
+        {scope.kind ? (
+          <FilterBuilder
+            schema={scopedSchema}
+            schemaError={scopedSchemaError}
+            onAdd={addFilter}
+            disabled={limitReached(scope.filters.length, QUERY_LIMITS.eventFilters, 'filters')}
+          />
         ) : null}
       </div>
       <p className="text-xs text-muted-foreground">

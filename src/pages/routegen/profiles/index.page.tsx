@@ -28,6 +28,7 @@ import { useFilterState } from '@/hooks/use-filter-state'
 import { useIncludeBots } from '@/hooks/use-include-bots'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { compactNumber } from '@/lib/format'
+import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
@@ -432,7 +433,13 @@ const Profiles = () => {
               onRemove={() => handleSort(DEFAULT_PROFILE_SORT)}
             />
           )}
-          <FilterBuilder schema={profileSchema} schemaError={schemaError} onAdd={addFilter} sort={filterSort} />
+          <FilterBuilder
+            schema={profileSchema}
+            schemaError={schemaError}
+            onAdd={addFilter}
+            sort={filterSort}
+            disabled={limitReached(propFilters.length, QUERY_LIMITS.profileFilters, 'filters')}
+          />
           <IncludeBotsToggle includeBots={includeBots} onChange={setIncludeBots} />
           {/* Sits in the sticky bar, not the page header, so it stays reachable once you scroll. The
               ml-4 keeps the icon off the filter controls: butted straight against them, it reads as

@@ -8,6 +8,7 @@ import { FilterChip } from '@/components/event-filters/filter-chip'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { fetchSchemaForKind } from '@/hooks/use-global-filter-schema'
+import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { commonDashboardSchema, dashboardEventKinds } from './dashboard-filters'
 
 export const DashboardFilterBar = ({
@@ -58,6 +59,7 @@ export const DashboardFilterBar = ({
       schemaError={null}
       onOpen={() => setWanted(true)}
       onAdd={filter => onChange([...filters, filter])}
+      disabled={limitReached(filters.length, QUERY_LIMITS.groupFilters, 'filters')}
     />
   )
   if (current && !current.schema) {

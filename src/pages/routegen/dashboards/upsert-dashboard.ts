@@ -9,6 +9,8 @@ import {
   InsightTileContentSchema,
   MarkdownTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { limitViolation } from '@/lib/query-limits'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { formulaError } from '../insights/formula-state'
 import { tilePosition } from './draft-state'
@@ -56,6 +58,16 @@ export const tileWithInvalidFormula = (draft: Pick<Dashboard, 'tiles'>) => {
   return undefined
 }
 
+// The first tile whose query breaks a limit the server would refuse the save on too, and that limit in plain words.
+export const tileOverQueryLimit = (draft: Pick<Dashboard, 'tiles'>) => {
+  for (const tile of draft.tiles) {
+    const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
+    const reason = spec && limitViolation(InsightQuerySpecSchema, spec)
+    if (reason) return { tile, reason }
+  }
+  return undefined
+}
+
 // The first tile the server would refuse, and what to say about it.
 export const unsavableTile = (draft: Pick<Dashboard, 'tiles'>) => {
   const nameOf = (tile: DashboardTile) => tile.displayName.trim() || 'Untitled tile'
@@ -64,7 +76,9 @@ export const unsavableTile = (draft: Pick<Dashboard, 'tiles'>) => {
     return { tile: incomplete, error: `Select a numeric property for the aggregation in ${nameOf(incomplete)}` }
   }
   const broken = tileWithInvalidFormula(draft)
-  return broken && { tile: broken.tile, error: `Fix the formula in ${nameOf(broken.tile)}. ${broken.error}` }
+  if (broken) return { tile: broken.tile, error: `Fix the formula in ${nameOf(broken.tile)}. ${broken.error}` }
+  const over = tileOverQueryLimit(draft)
+  return over && { tile: over.tile, error: `Fix the query in ${nameOf(over.tile)}. ${over.reason}.` }
 }
 
 // `base` is the dashboard as the editor last read it: the server refuses the save if it has changed since. Without
