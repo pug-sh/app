@@ -998,10 +998,12 @@ export type DashboardsServiceAddTilesRequest = Message<"dashboard.dashboards.v1.
   dashboardId: string;
 
   /**
-   * Saved as sent, but for two fields the server settles. A position gives only
-   * the tile's size (w and h), and without one the tile takes its kind's size:
-   * the server picks where it goes. A display_name the dashboard already uses
-   * takes a number, as in "Signups (2)".
+   * Saved as sent, but for position and display_name. The server picks where a
+   * tile goes and keeps the size its position is drawn at: whole columns of 6
+   * units, at least 2, cut at the grid's right edge, and at least 15 rows (9 for
+   * a KPI or markdown). x affects that width, so send a copied position whole.
+   * Without a position a tile takes its kind's width and its row's height. A
+   * display_name already in use, ignoring case, takes a number: "Signups (2)".
    *
    * @generated from field: repeated dashboard.dashboards.v1.DashboardTileInput tiles = 2;
    */
@@ -1333,7 +1335,8 @@ export const DashboardsService: GenService<{
    * changes no existing tile, so it takes no expected_update_time, but it moves
    * the dashboard's update_time: an Upsert that sends the older time is refused
    * and can't drop the new tiles. More than 100 tiles in all is refused with
-   * InvalidArgument and DASHBOARD_TILE_LIMIT.
+   * InvalidArgument and DASHBOARD_TILE_LIMIT. Sending a call again adds its tiles
+   * again, so after a lost answer read the dashboard before retrying.
    *
    * @generated from rpc dashboard.dashboards.v1.DashboardsService.AddTiles
    */
