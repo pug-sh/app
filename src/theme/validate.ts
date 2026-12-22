@@ -95,7 +95,7 @@ export const FLOORS: Record<Polarity, Floors> = {
     data: 4.05,
     avatars: 6.72,
     identity: 4.5,
-    heat: 2.83,
+    heat: 4.24,
   },
   dark: {
     v2: {
@@ -132,7 +132,7 @@ export const FLOORS: Record<Polarity, Floors> = {
     data: 4.08,
     avatars: 6.72,
     identity: 4.5,
-    heat: 2.83,
+    heat: 4.18,
   },
 }
 
