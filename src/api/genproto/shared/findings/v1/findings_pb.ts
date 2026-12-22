@@ -186,8 +186,9 @@ export type Finding = Message<"shared.findings.v1.Finding"> & {
   observed?: Observed | undefined;
 
   /**
-   * The project's notes that start up to 24 hours before time_range or overlap it, at most 20,
-   * the nearest to its start first. A note near a change is context, not its cause.
+   * The project's notes that start up to 24 hours before time_range or overlap it, the nearest to
+   * its start first. At most 20: when more are near, notes people wrote are kept before those pug
+   * wrote. A note near a change is context, not its cause.
    *
    * @generated from field: repeated shared.findings.v1.NearbyNote nearby = 11;
    */

@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file common/events/v1/navigation_events.proto.
  */
 export const file_common_events_v1_navigation_events: GenFile = /*@__PURE__*/
-  fileDesc("Cihjb21tb24vZXZlbnRzL3YxL25hdmlnYXRpb25fZXZlbnRzLnByb3RvEhBjb21tb24uZXZlbnRzLnYxIigKElBhZ2VWaWV3UHJvcGVydGllczoSgrUYCXBhZ2Vfdmlld5K1GAEBImAKFFNjcmVlblZpZXdQcm9wZXJ0aWVzEhsKC3NjcmVlbl9uYW1lGAEgASgJQga6SAPIAQESFAoMc2NyZWVuX2NsYXNzGAIgASgJOhWCtRgLc2NyZWVuX3ZpZXeStRgCAgMibQoPQ2xpY2tQcm9wZXJ0aWVzEg0KBWNsYXNzGAEgASgJEgoKAmlkGAIgASgJEgsKA3RhZxgDIAEoCRIMCgR0ZXh0GAQgASgJEgkKAXgYBSABKAUSCQoBeRgGIAEoBToOgrUYBWNsaWNrkrUYAQEibwoTUmFnZUNsaWNrUHJvcGVydGllcxIcCgtjbGlja19jb3VudBgBIAEoBUIHukgEGgIoAhIPCgdlbGVtZW50GAIgASgJEgkKAXgYAyABKAUSCQoBeRgEIAEoBToTgrUYCnJhZ2VfY2xpY2uStRgBASJfChNEZWFkQ2xpY2tQcm9wZXJ0aWVzEg8KB2VsZW1lbnQYASABKAkSDAoEdGV4dBgCIAEoCRIJCgF4GAMgASgFEgkKAXkYBCABKAU6E4K1GApkZWFkX2NsaWNrkrUYAQEiXAoQU2Nyb2xsUHJvcGVydGllcxIaCgdwZXJjZW50GAEgASgFQgm6SAYaBBhkKAASGQoIc2Nyb2xsX3kYAiABKAVCB7pIBBoCKAA6EYK1GAZzY3JvbGyStRgDAQIDQlhaSGdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vY29tbW9uL2V2ZW50cy92MTtjb21tb25ldmVudHN2MZIDCzgDQALCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate, file_common_events_v1_options]);
+  fileDesc("Cihjb21tb24vZXZlbnRzL3YxL25hdmlnYXRpb25fZXZlbnRzLnByb3RvEhBjb21tb24uZXZlbnRzLnYxIigKElBhZ2VWaWV3UHJvcGVydGllczoSgrUYCXBhZ2Vfdmlld5K1GAEBImAKFFNjcmVlblZpZXdQcm9wZXJ0aWVzEhsKC3NjcmVlbl9uYW1lGAEgASgJQga6SAPIAQESFAoMc2NyZWVuX2NsYXNzGAIgASgJOhWCtRgLc2NyZWVuX3ZpZXeStRgCAgMiewoPQ2xpY2tQcm9wZXJ0aWVzEg0KBWNsYXNzGAEgASgJEgoKAmlkGAIgASgJEgsKA3RhZxgDIAEoCRIMCgR0ZXh0GAQgASgJEgkKAXgYBSABKAUSCQoBeRgGIAEoBRIMCgRocmVmGAcgASgJOg6CtRgFY2xpY2uStRgBASJvChNSYWdlQ2xpY2tQcm9wZXJ0aWVzEhwKC2NsaWNrX2NvdW50GAEgASgFQge6SAQaAigCEg8KB2VsZW1lbnQYAiABKAkSCQoBeBgDIAEoBRIJCgF5GAQgASgFOhOCtRgKcmFnZV9jbGlja5K1GAEBIl8KE0RlYWRDbGlja1Byb3BlcnRpZXMSDwoHZWxlbWVudBgBIAEoCRIMCgR0ZXh0GAIgASgJEgkKAXgYAyABKAUSCQoBeRgEIAEoBToTgrUYCmRlYWRfY2xpY2uStRgBASJcChBTY3JvbGxQcm9wZXJ0aWVzEhoKB3BlcmNlbnQYASABKAVCCbpIBhoEGGQoABIZCghzY3JvbGxfeRgCIAEoBUIHukgEGgIoADoRgrUYBnNjcm9sbJK1GAMBAgNCWFpIZ2l0aHViLmNvbS9wdWctc2gvcHVnL2ludGVybmFsL2dlbi9wcm90by9jb21tb24vZXZlbnRzL3YxO2NvbW1vbmV2ZW50c3YxkgMLOANAAsI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_common_events_v1_options]);
 
 /**
  * Web page navigation. Use screen_view for native mobile screens.
@@ -102,6 +102,21 @@ export type ClickProperties = Message<"common.events.v1.ClickProperties"> & {
    * @generated from field: int32 y = 6;
    */
   y: number;
+
+  /**
+   * Where the clicked link goes, when the click was on a link or inside one:
+   * the origin and path of a web address, or only the scheme of any other link.
+   * "redacted" stands for the number, address or invite code in a phone, text,
+   * email, WhatsApp or Telegram link, as in "tel:redacted",
+   * "https://wa.me/redacted", "https://t.me/redacted" and
+   * "https://api.whatsapp.com/send?phone=redacted", the one query kept. A link
+   * that only shares the page has no "redacted", as in "mailto:". Unset for a
+   * click on anything else, for a link to a script or to a place on the same
+   * page, and inside an element marked data-pug-no-capture or contenteditable.
+   *
+   * @generated from field: string href = 7;
+   */
+  href: string;
 };
 
 /**
