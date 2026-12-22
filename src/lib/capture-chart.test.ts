@@ -76,6 +76,24 @@ test('leaves out the controls print leaves out', async () => {
   expect(markup).not.toContain('Add a note')
 })
 
+test('drops the edge fade of a scroller it opens, and keeps any other', async () => {
+  const node = mountNode()
+  const fade = 'mask-image: linear-gradient(black, transparent)'
+  node.innerHTML = `<div id="scroller" style="overflow-y: auto; ${fade}">long</div><div id="still" style="${fade}">short</div>`
+  Object.defineProperties(node.querySelector('#scroller'), {
+    scrollHeight: { value: 900 },
+    clientHeight: { value: 400 },
+  })
+
+  await captureElementToImage(node)
+
+  const markup = decodeURIComponent(srcs[0])
+  const styleOf = (id: string) => markup.match(new RegExp(`<div[^>]*id="${id}"[^>]*>`))?.[0]
+  expect(styleOf('scroller')).toContain('overflow-y: visible')
+  expect(styleOf('scroller')).not.toContain('linear-gradient')
+  expect(styleOf('still')).toContain('linear-gradient')
+})
+
 // The snapshot is an image, and an image loads nothing by address: a flag or an emoji would be missing from it.
 test('takes the images in it along', async () => {
   const icon = vi.fn(async (_url: string) => new Response(new Blob(['<svg/>'], { type: 'image/svg+xml' })))

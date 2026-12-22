@@ -31,7 +31,12 @@ const inlineComputedStyles = (source: Element, target: Element, unclip: Set<Elem
   // Re-open scroll regions (and the wrappers between them and the captured root) so
   // the full content lays out in the snapshot instead of the scrolled-into-view
   // slice; otherwise horizontally/vertically scrollable tiles export clipped.
-  if (unclip.has(source)) openOverflow(style)
+  if (unclip.has(source)) {
+    openOverflow(style)
+    // A scroller's edge fade is cut to its own box, so it would hide everything just opened.
+    style.setProperty('mask-image', 'none', 'important')
+    style.setProperty('-webkit-mask-image', 'none', 'important')
+  }
   // The width pinned above leaves no slack, so a label that fits on screen still ellipsizes here.
   if (computed.textOverflow === 'ellipsis' && source.scrollWidth <= source.clientWidth) {
     style.setProperty('text-overflow', 'clip')
