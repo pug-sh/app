@@ -607,6 +607,7 @@ describe('saveProjectThemeAtom', () => {
     store.set(activeProjectAtom, two)
     answer({ project: create(ProjectSchema, { id: 'p1', displayName: 'One', orgId: 'org-a', defaultTheme: 'pug' }) })
     await saving
+    expect(projectsUpdateMeta).toHaveBeenCalledWith({ defaultTheme: 'pug' }, { headers: { 'x-project-id': 'p1' } })
     expect(store.get(activeProjectAtom)).toBe(two)
     expect(store.get(projectsAtom)[0].defaultTheme).toBe('pug')
   })

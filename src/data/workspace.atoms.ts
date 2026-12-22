@@ -1,5 +1,4 @@
 import { create, isFieldSet } from '@bufbuild/protobuf'
-import { createValidator } from '@bufbuild/protovalidate'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { atom } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
@@ -9,6 +8,7 @@ import { type Project, UpdateMetaRequestSchema } from '@/api/genproto/dashboard/
 import { orgsRPCAtom, projectsRPCAtom } from '@/api/rpc'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { browserTimezone } from '@/lib/timezone'
+import { loadValidator } from '@/network/load-validator'
 import { isUrlTarget, parseReference } from '@/theme/reference'
 import { parsePugThemeFile } from '@/theme/repository'
 
@@ -399,21 +399,20 @@ export const projectHeaderAtom = atom(get => {
   return { 'x-project-id': project.id }
 })
 
-// Checked here first: the transport's own proto check throws Code.Unknown, which rpcErrorMessage swaps
-// for the caller's wording, and a reference's rules are the whole reason a save is refused.
-const requestValidator = createValidator()
-
 // Sets the active project's default theme ('' clears it) and puts the stored project back. Only
 // default_theme is sent: UpdateMeta is a partial update. A refusal is rethrown and changes nothing.
 export const saveProjectThemeAtom = atom(null, async (get, set, reference: string) => {
   const project = get(activeProjectAtom)
   const headers = get(projectHeaderAtom)
   if (!project || !headers) return
-  const checked = requestValidator.validate(
+  // Checked here first: the transport's own proto check throws Code.Unknown, which rpcErrorMessage swaps
+  // for the caller's wording, and a reference's rules are the whole reason a save is refused.
+  const validator = await loadValidator()
+  const checked = validator?.validate(
     UpdateMetaRequestSchema,
     create(UpdateMetaRequestSchema, { defaultTheme: reference }),
   )
-  if (checked.kind === 'invalid') {
+  if (checked?.kind === 'invalid') {
     const reason = checked.violations.map(v => v.message).join('; ')
     throw new ConnectError(`${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`, Code.InvalidArgument)
   }

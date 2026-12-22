@@ -14,7 +14,8 @@ import {
   QueryRequestSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ListRequestSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
-import { FUNNEL_MAX_STEPS, formatLimit, limitViolation, maxItems, QUERY_LIMITS, requestValidator } from './query-limits'
+import { validator } from '@/network/validator'
+import { FUNNEL_MAX_STEPS, formatLimit, limitViolation, maxItems, QUERY_LIMITS } from './query-limits'
 
 const filters = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ property: `p${i}`, operator: FilterOperator.EQUALS, value: 'v' }))
@@ -27,7 +28,7 @@ const trends = { insightType: InsightType.TRENDS, events: events(1) }
 
 // What the request check refuses, as `path rule`.
 const refused = <Desc extends DescMessage>(schema: Desc, init: MessageInitShape<Desc>) => {
-  const result = requestValidator.validate(schema, create(schema, init))
+  const result = validator.validate(schema, create(schema, init))
   if (result.kind === 'error') throw result.error
   if (result.kind === 'valid') return []
   return result.violations.map(v => `${pathToString(v.field)} ${v.ruleId}`.trim())
@@ -246,7 +247,14 @@ describe('a broken limit, in words', () => {
     expect(filter({ property: 'p', operator: FilterOperator.GT, value: 'abc' })).toBeUndefined()
   })
 
-  it('says nothing of a message within every limit', () => {
-    expect(spec({ insightType: InsightType.TRENDS, events: events(50) })).toBeUndefined()
+  it('says nothing of a message at every limit', () => {
+    const groups = Array.from({ length: 50 }, () => ({ filters: filters(50) }))
+    const breakdowns = Array.from({ length: 5 }, () => ({ property: 'p'.repeat(1024) }))
+    const crowded = Array.from({ length: 50 }, () => ({ event: { kind: 'k'.repeat(255), filters: filters(50) } }))
+    expect(spec({ insightType: InsightType.TRENDS, events: crowded, filterGroups: groups, breakdowns })).toBeUndefined()
+    expect(spec({ insightType: InsightType.FUNNEL, events: events(20) })).toBeUndefined()
+    expect(
+      filter({ property: 'p', operator: FilterOperator.IN, values: [...values(999), emoji(1024)] }),
+    ).toBeUndefined()
   })
 })

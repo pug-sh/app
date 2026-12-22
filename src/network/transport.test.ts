@@ -30,7 +30,8 @@ vi.mock('@connectrpc/connect', async importOriginal => ({
   createClient: () => ({ refreshSession }),
 }))
 
-const { transportAtom, validationRegistry } = await import('./transport')
+const { transportAtom } = await import('./transport')
+const { validationRegistry } = await import('./validator')
 const { JWT_KEY, jwtAtom, readStored, REFRESH_KEY, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 const { ssoBlockAtom } = await import('@/auth/sso-required')
 
@@ -268,19 +269,21 @@ describe('the request check', () => {
     vi.unstubAllGlobals()
   })
 
-  // Custom, because a '$' key passes even when the rule's enum can't resolve: CEL's || drops the error.
-  it("sends a custom property's value lookup", async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(JSON.stringify({ values: ['pro'] }), { headers: { 'content-type': 'application/json' } }),
-      ),
+  // An empty key breaks a rule. The refusal is an answer like any other, so it goes to the caller and not to Sentry.
+  it('leaves a read to the server, which runs the same rules', async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ code: 'invalid_argument', message: 'property_key: value is required' }), {
+          status: 400,
+          headers: { 'content-type': 'application/json' },
+        }),
     )
+    vi.stubGlobal('fetch', fetch)
 
-    const response = await lookup()
+    await expect(lookup('')).rejects.toMatchObject({ code: Code.InvalidArgument })
 
-    expect(response.message.values).toEqual(['pro'])
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(captureException).not.toHaveBeenCalled()
   })
 
   // The same object, because that is what Sentry marks: a screen reporting it again sends nothing.
@@ -405,14 +408,17 @@ describe('the request check', () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
 
-    const error = await lookup('').catch((e: unknown) => e)
+    const error = await store
+      .get(transportAtom)
+      .unary(AnnotationsService.method.create, undefined, undefined, undefined, { text: '' })
+      .catch((e: unknown) => e)
 
     expect(error).toBeInstanceOf(ConnectError)
     expect(fetch).not.toHaveBeenCalled()
     expect(captureException).toHaveBeenCalledTimes(1)
     expect(captureException.mock.calls[0][0]).toBe(error)
     expect(captureException.mock.calls[0][1]).toEqual({
-      tags: { rpc: 'shared.insights.v1.InsightsService/GetPropertyValues' },
+      tags: { rpc: 'dashboard.annotations.v1.AnnotationsService/Create' },
     })
   })
 

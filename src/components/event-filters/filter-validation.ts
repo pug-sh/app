@@ -1,16 +1,17 @@
 import { create } from '@bufbuild/protobuf'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
-import { limitSentence, limitViolation, requestValidator } from '@/lib/query-limits'
+import { limitSentence, limitViolation } from '@/lib/query-limits'
+import { validator } from '@/network/validator'
 import { type ActiveFilter, createFilter } from './filter-model'
 import { toProtoFilters } from './filter-proto'
 
 const protoFilter = (filter: ActiveFilter) => create(PropertyFilterSchema, toProtoFilters([filter])[0])
 
-// The same rules the transport enforces on every request.
-const validate = (filter: ActiveFilter) => requestValidator.validate(PropertyFilterSchema, protoFilter(filter))
+// The same rules the server enforces on every request.
+const validate = (filter: ActiveFilter) => validator.validate(PropertyFilterSchema, protoFilter(filter))
 
-// The transport refuses a whole request over one invalid filter, so a bad dashboard filter would fail every tile. One
+// The server refuses a whole request over one invalid filter, so a bad dashboard filter would fail every tile. One
 // that is only over a limit is left to the tiles, which say so: without it, they would draw more than was asked for.
 export const filterViolation = (filter: ActiveFilter) => {
   const result = validate(filter)

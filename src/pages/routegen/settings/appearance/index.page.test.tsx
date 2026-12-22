@@ -5,6 +5,7 @@ import { createStore, Provider } from 'jotai'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { loadValidator } from '@/network/load-validator'
 import { fakeResponse } from '@/test/fake-response'
 import { serveByUrl } from '@/test/serve'
 import { applyTheme, findTile, MOSS, openTheme, panel, themeList, tile } from '@/test/theme-gallery'
@@ -43,6 +44,8 @@ const {
 } = await import('@/data/theme.atoms')
 const { activeOrgAtom, activeProjectAtom, projectsAtom } = await import('@/data/workspace.atoms')
 const Appearance = (await import('./index.page')).default
+// A save waits for it, and its first load on a busy machine can outlast waitFor.
+await import('@/network/validator')
 
 const grape = JSON.stringify({ version: 1, name: 'Grape', variants: { dark: { colors: { background: '#1e1b2e' } } } })
 const muddy = JSON.stringify({
@@ -1054,8 +1057,9 @@ describe('Project default', () => {
       fireEvent.click(button)
       fireEvent.click(button)
       expect(button.getAttribute('aria-disabled')).toBe('true')
-      expect(updateMeta).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(updateMeta).toHaveBeenCalled())
       await act(async () => finish({ project: projectWith('pug') }))
+      expect(updateMeta).toHaveBeenCalledTimes(1)
     })
 
     // Review Focus 2.
@@ -1122,6 +1126,8 @@ describe('Project default', () => {
       const held = within(panel()).getByRole('button', { name: 'Project default' })
       expect(held.getAttribute('aria-disabled')).toBe('true')
       fireEvent.click(held)
+      // A save would leave only once the rules engine is there.
+      await act(() => loadValidator())
       expect(updateMeta).not.toHaveBeenCalled()
     })
 
