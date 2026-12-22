@@ -1,17 +1,29 @@
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { useCallback, useMemo, useState } from 'react'
 import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity, QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { queryInsights } from '@/api/insights-query'
+import { insightsRPCAtom } from '@/api/rpc'
 import type { TimeRange } from '@/components/date-range-picker'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { compiledThemeAtom } from '@/data/theme.atoms'
+import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
+import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { toHex } from '@/lib/color/oklch'
+import { cn } from '@/lib/utils'
 import { seriesColor } from '@/theme/data-palette'
 import { type CompareTo, compareOffsetText, lineCompareTo, noDataText } from '../dashboards/compare-query'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import { COMPARE_CAPTIONS, type CompareCaption } from '../insights/content'
+import { usualRangeRefusedAtom } from './overview.atoms'
 import { OverviewTileShell } from './overview-tile-shell'
+import { refusesInsightType } from './session-stats'
+import { getTrafficStat, type TrafficStatId } from './traffic-queries'
+import { USUAL_EXPLAINED, usualHours, usualRangeQuery, usualSentence, usualWindow } from './usual-range'
 
 type Props = {
+  // The stat the chart draws, to say what is usual for it. The crawler charts draw none of them.
+  statId?: TrafficStatId
   statLabel: string
   navName: string
   query: QueryRequest
@@ -29,6 +41,7 @@ const compareText = (compareTo: Exclude<CompareTo, 'off'>, caption: CompareCapti
 // Its own component so the compare caption's state flip re-renders this tile alone, held one level
 // up it also re-rendered the six stat tiles, both breakdown panels and the MapLibre map beside it.
 export const TrafficChartTile = ({
+  statId,
   statLabel,
   navName,
   query,
@@ -49,13 +62,55 @@ export const TrafficChartTile = ({
     (caption: CompareCaption | undefined) => setReported(caption && { request, caption }),
     [request],
   )
-  // Matched to the request: the chart reports a replaced comparison gone a render later.
-  const caption = lineTo !== 'off' && reported?.request === request ? ` · ${compareText(lineTo, reported.caption)}` : ''
+
+  // What is usual is a second question. The chart doesn't wait for it, and shows nothing of one that fails.
+  const headers = useAtomValue(projectHeaderAtom)
+  const insightsRPC = useAtomValue(insightsRPCAtom)
+  const timeZone = useAtomValue(activeProjectTimezoneAtom)
+  const refused = useAtomValue(usualRangeRefusedAtom)
+  const setRefused = useSetAtom(usualRangeRefusedAtom)
+  const question = useMemo(() => {
+    if (!statId || getTrafficStat(statId).format !== 'count') return undefined
+    const window = usualWindow(range, granularity, timeZone)
+    return window && { stat: { id: statId, label: statLabel }, window, query: usualRangeQuery(query, window) }
+  }, [statId, statLabel, query, range, granularity, timeZone])
+  const projectId = headers?.['x-project-id'] ?? ''
+  const usualKey = useMemo(
+    () => stringifyQueryKey({ prefix: `${queryKeyPrefix}::usual`, projectId, query: question?.query }),
+    [queryKeyPrefix, projectId, question],
+  )
+  const { data: usual, dataKey } = useDebouncedQuery(
+    usualKey,
+    async signal => {
+      if (!question) return undefined
+      try {
+        const { result } = await queryInsights(insightsRPC, question.query, headers, signal)
+        if (result.case !== 'usualRange') return undefined
+        return {
+          // Under the chart's own spec, by which the chart knows it for the line on screen.
+          band: query.spec && { spec: query.spec, hours: usualHours(result.value.points) },
+          sentence: usualSentence(result.value, question.stat, question.window, timeZone),
+        }
+      } catch (err) {
+        if (!refusesInsightType(err)) throw err
+        setRefused(true)
+        return undefined
+      }
+    },
+    { enabled: !!headers && !!question && !refused, debounceMs: 0 },
+  )
+  const [bandDrawn, setBandDrawn] = useState(false)
+
+  const legend = [
+    // Matched to the request: the chart reports a replaced comparison gone a render later.
+    lineTo !== 'off' && reported?.request === request && compareText(lineTo, reported.caption),
+    bandDrawn && 'shaded band is a usual day',
+  ].filter(Boolean)
 
   return (
     <OverviewTileShell
       title={statLabel}
-      footer={`via ${navName}${caption}`}
+      footer={`via ${navName}${legend.length > 0 ? ` · ${legend.join(', ')}` : ''}`}
       contentClassName="flex flex-col"
       className="h-[420px]"
     >
@@ -69,6 +124,8 @@ export const TrafficChartTile = ({
           queryKeyPrefix={queryKeyPrefix}
           compareTo={lineTo}
           onComparisonCaption={reportCaption}
+          usual={usual?.band}
+          onBandDrawn={setBandDrawn}
           compact
           lightMetrics
           hideSummary
@@ -76,6 +133,21 @@ export const TrafficChartTile = ({
           seriesColor={color}
         />
       </div>
+      {usual?.sentence && (
+        <Tooltip>
+          <TooltipTrigger
+            aria-description={USUAL_EXPLAINED}
+            className={cn(
+              'mt-2 -mb-1 shrink-0 cursor-help self-start text-left text-xs text-muted-foreground tabular-nums',
+              // The last answer's line is held blank while the next one loads, so the chart changes height once.
+              dataKey !== usualKey && 'invisible',
+            )}
+          >
+            {usual.sentence}
+          </TooltipTrigger>
+          <TooltipContent align="start">{USUAL_EXPLAINED}</TooltipContent>
+        </Tooltip>
+      )}
     </OverviewTileShell>
   )
 }

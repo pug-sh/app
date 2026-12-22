@@ -1,16 +1,25 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { act, render, screen, waitFor } from '@testing-library/react'
-import { type ReactNode, useLayoutEffect } from 'react'
+import { Code, ConnectError } from '@connectrpc/connect'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import { type ComponentProps, type ReactNode, useLayoutEffect } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   DataPointSchema,
   Granularity,
   InsightType,
   type QueryRequest,
   TrendSeriesSchema,
+  UsualRangeResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { createFilter } from '@/components/event-filters/filter-model'
+import { errorFromBody } from '@/test/rpc-errors'
 import type { CompareTo } from '../dashboards/compare-query'
+import refusal from './__fixtures__/session-stats-unknown-type.json'
+import { USUAL_EXPLAINED } from './usual-range'
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
 
@@ -61,10 +70,12 @@ const nothing = { result: { case: 'trends', value: { series: [] } } }
 
 // Held, as the page memoizes both: a new one is a new request, whatever compare says.
 const QUERY = buildTrafficStatQuery('page_view', 'users', InsightType.TRENDS)
+const IN_INDIA = createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, 'IN')
 const RANGE = { from: at(0), to: at(3) }
 
 const tile = (compareTo: CompareTo = 'prior', granularity = Granularity.HOUR) => (
   <TrafficChartTile
+    statId="users"
     statLabel="Visitors"
     navName="page_view"
     query={QUERY}
@@ -80,6 +91,10 @@ const starts = () =>
     const from = (req as QueryRequest).timeRange?.from
     return from ? timestampDate(from) : undefined
   })
+const asked = (type: InsightType) =>
+  query.mock.calls.filter(([req]) => (req as QueryRequest).spec?.insightType === type)
+// Requests go out on a timer, so one that shouldn't exist may not have been sent yet.
+const timers = () => act(() => new Promise(resolve => setTimeout(resolve, 0)))
 
 const startOf = (req: QueryRequest) => (req.timeRange?.from ? timestampDate(req.timeRange.from).getTime() : undefined)
 const footer = () => document.querySelector('p.text-faint')?.textContent
@@ -106,7 +121,7 @@ describe('TrafficChartTile footer', () => {
 
     render(tile())
 
-    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(asked(InsightType.TRENDS)).toHaveLength(2))
     expect(screen.getByText('via page_view')).toBeTruthy()
   })
 
@@ -142,8 +157,8 @@ describe('TrafficChartTile footer', () => {
       startOf(req) === at(0).getTime() ? trends([4, 9, 6, 7]) : yearBack,
     )
     render(tile('1y'))
-    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
-    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    await waitFor(() => expect(asked(InsightType.TRENDS)).toHaveLength(2))
+    await timers()
     expect(footer()).toBe('via page_view')
 
     await act(async () => release(nothing))
@@ -154,18 +169,17 @@ describe('TrafficChartTile footer', () => {
   it('leaves the footer alone when neither window holds data', async () => {
     query.mockResolvedValue(nothing)
     render(tile('1y'))
-    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
-    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    await waitFor(() => expect(asked(InsightType.TRENDS)).toHaveLength(2))
+    await timers()
     expect(footer()).toBe('via page_view')
   })
 
-  it('draws no dashed line and sends one query when compare is off', async () => {
+  it('draws no dashed line and asks for no earlier window when compare is off', async () => {
     query.mockResolvedValue(trends([4, 9, 6, 7]))
     render(tile('off'))
     await waitFor(() => expect(query).toHaveBeenCalled())
-    // Requests go out on a timer, so a comparison that shouldn't exist may not have been sent yet.
-    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
-    expect(query).toHaveBeenCalledTimes(1)
+    await timers()
+    expect(asked(InsightType.TRENDS)).toHaveLength(1)
     expect(screen.getByText('via page_view')).toBeTruthy()
   })
 
@@ -268,7 +282,7 @@ describe('TrafficChartTile footer', () => {
     query.mockResolvedValue(trends([4, 9, 6, 7]))
     render(tile(offset, Granularity.MONTH))
     await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
-    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    await timers()
     expect(footer()).toBe('via page_view')
   })
 
@@ -287,5 +301,172 @@ describe('TrafficChartTile footer', () => {
     render(tile(offset, Granularity.WEEK))
     await waitFor(() => expect(starts()).toContainEqual(new Date(sunday)))
     await waitFor(() => expect(footer()).toBe(`via page_view · dashed line is ${text} earlier`))
+  })
+})
+
+describe('what is usual', () => {
+  // A range for each hour in `hours`, as the server gives one only where it can.
+  const usual = (total: number, usualTotal?: number, hours = [0, 1, 2]) => ({
+    result: {
+      case: 'usualRange',
+      value: create(UsualRangeResultSchema, {
+        total,
+        usualTotal,
+        points: hours.map(hour => ({ time: timestampFromDate(at(hour)), low: 3, high: 8 })),
+      }),
+    },
+  })
+  const serve = (answer: () => unknown, chart: unknown = trends([4, 9, 6, 7])) =>
+    query.mockImplementation(async (req: QueryRequest) =>
+      req.spec?.insightType === InsightType.USUAL_RANGE ? answer() : chart,
+    )
+
+  type TileProps = ComponentProps<typeof TrafficChartTile>
+  const view = (change: Partial<TileProps> = {}) => <TrafficChartTile {...tile().props} {...change} />
+  const says = () => screen.queryByRole('button', { name: /usually about/ })
+  const washIsDrawn = () =>
+    [...document.querySelectorAll<SVGStopElement>('linearGradient[id^="area-gradient-series0"] stop')].some(
+      stop => Number(stop.style.stopOpacity) > 0,
+    )
+
+  it('asks once beside the chart, says it, and names the band', async () => {
+    serve(() => usual(22, 18))
+    render(view())
+    await waitFor(() =>
+      expect(footer()).toBe('via page_view · dashed line is the previous period, shaded band is a usual day'),
+    )
+    expect(says()?.textContent).toBe('22 visitors by 03:00, usually about 18')
+    expect(washIsDrawn()).toBe(false)
+    expect(asked(InsightType.USUAL_RANGE)).toHaveLength(1)
+  })
+
+  it.each<[string, Partial<TileProps>]>([
+    ['bounce rate', { statId: 'bounceRate' }],
+    ['pages in a session', { statId: 'pagesPerSession' }],
+    ['the length of a visit', { statId: 'avgDuration' }],
+    ['a chart that draws none of the stats', { statId: undefined }],
+    ['daily buckets', { granularity: Granularity.DAY }],
+    ['a week by the hour', { range: { from: at(0), to: at(7 * 24) } }],
+  ])('asks nothing for %s', async (_, change) => {
+    serve(() => usual(22, 18))
+    render(view(change))
+    await waitFor(() => expect(footer()).toBe('via page_view · dashed line is the previous period'))
+    await timers()
+    expect(asked(InsightType.USUAL_RANGE)).toHaveLength(0)
+  })
+
+  it('names the band alone with compare off', async () => {
+    serve(() => usual(22, 18))
+    render(view({ compareTo: 'off' }))
+    await waitFor(() => expect(footer()).toBe('via page_view · shaded band is a usual day'))
+  })
+
+  it('says it with nobody yet today', async () => {
+    serve(() => usual(0, 18), nothing)
+    render(view())
+    await waitFor(() => expect(says()?.textContent).toBe('0 visitors by 03:00, usually about 18'))
+    expect(footer()).toBe('via page_view')
+  })
+
+  // As Last 24 hours gives a project two weeks old on a Monday.
+  it('names the band without a sentence', async () => {
+    serve(() => usual(22))
+    render(view())
+    await waitFor(() => expect(footer()).toContain('shaded band is a usual day'))
+    expect(says()).toBeNull()
+  })
+
+  it('names no band for one hour, and keeps the fill', async () => {
+    serve(() => usual(4, 5, [0]), trends([4, 9]))
+    render(view({ range: { from: at(0), to: at(1) } }))
+    await waitFor(() => expect(says()?.textContent).toBe('4 visitors by 01:00, usually about 5'))
+    await waitFor(() => expect(washIsDrawn()).toBe(true))
+    expect(footer()).toBe('via page_view · dashed line is the previous period')
+  })
+
+  it.each<[string, () => unknown]>([
+    ['nothing can be said', () => usual(22, undefined, [])],
+    [
+      'the request fails',
+      () => {
+        throw new ConnectError('down', Code.Unavailable)
+      },
+    ],
+    ['the answer is of another type', () => trends([1])],
+  ])('shows the chart as before when %s', async (_, answer) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    serve(answer)
+    render(view())
+    await waitFor(() => expect(footer()).toBe('via page_view · dashed line is the previous period'))
+    await waitFor(() => expect(asked(InsightType.USUAL_RANGE)).toHaveLength(1))
+    await timers()
+    expect(says()).toBeNull()
+    expect(footer()).toBe('via page_view · dashed line is the previous period')
+    expect(washIsDrawn()).toBe(true)
+  })
+
+  // A server that predates the type refuses it every time; one that is down answers later.
+  it.each([
+    ['an older server once', errorFromBody(refusal), 1],
+    ['a server that was down again', new ConnectError('down', Code.Unavailable), 2],
+  ])('asks %s', async (_, failure, times) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    serve(() => {
+      throw failure
+    })
+    const store = createStore()
+    const { rerender } = render(view(), { wrapper: props => <Provider store={store} {...props} /> })
+    await waitFor(() => expect(asked(InsightType.USUAL_RANGE)).toHaveLength(1))
+    await waitFor(() => expect(footer()).toBe('via page_view · dashed line is the previous period'))
+
+    rerender(view({ range: { from: at(1), to: at(4) } }))
+    await waitFor(() => expect(asked(InsightType.TRENDS)).toHaveLength(4))
+    await timers()
+    expect(asked(InsightType.USUAL_RANGE)).toHaveLength(times)
+  })
+
+  // The hook keeps its last answer while the next one loads.
+  it.each<[string, Partial<TileProps>, string]>([
+    ['range', { range: { from: at(1), to: at(4) } }, '30 visitors, usually about 25'],
+    [
+      'filters',
+      { query: buildTrafficStatQuery('page_view', 'users', InsightType.TRENDS, [IN_INDIA]) },
+      '30 visitors by 03:00, usually about 25',
+    ],
+  ])('drops the sentence in the render that changes the %s, and keeps its line', async (_, change, next) => {
+    serve(() => usual(22, 18))
+    const seen: (string | undefined)[] = []
+    const Probe = ({ changed }: { changed: boolean }) => {
+      useLayoutEffect(() => {
+        seen.push(says()?.classList.contains('invisible') ? 'invisible' : says()?.textContent)
+      }, [changed])
+      return null
+    }
+    const probed = (changed: boolean) => (
+      <>
+        {view(changed ? change : {})}
+        <Probe changed={changed} />
+      </>
+    )
+    const { rerender } = render(probed(false))
+    await waitFor(() => expect(says()?.textContent).toBe('22 visitors by 03:00, usually about 18'))
+    expect(says()?.classList.contains('invisible')).toBe(false)
+
+    serve(() => usual(30, 25))
+    rerender(probed(true))
+    expect(seen.at(-1)).toBe('invisible')
+    await waitFor(() => expect(says()?.textContent).toBe(next))
+    expect(says()?.classList.contains('invisible')).toBe(false)
+  })
+
+  it('explains itself on focus, and to a screen reader', async () => {
+    serve(() => usual(22, 18))
+    render(view())
+    await waitFor(() => expect(says()).toBeTruthy())
+    expect(says()?.getAttribute('aria-description')).toBe(USUAL_EXPLAINED)
+    expect(screen.queryByText(USUAL_EXPLAINED)).toBeNull()
+
+    fireEvent.focus(says()!)
+    expect(await screen.findByText(USUAL_EXPLAINED)).toBeTruthy()
   })
 })
