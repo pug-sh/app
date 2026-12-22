@@ -1,11 +1,32 @@
 import { useAtomValue } from 'jotai'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import {
+  type CSSProperties,
+  type MouseEvent,
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { TooltipBox } from '@/components/charts/tooltip/tooltip-box'
+import { TooltipContent, TooltipHeader } from '@/components/charts/tooltip/tooltip-content'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { getSeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import type { SankeyChartData } from '../user-flow'
 import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
-import { layoutSankey, sankeyExtent, sankeyLinkPath } from './sankey-layout'
+import {
+  type LaidOutLink,
+  type LaidOutNode,
+  layoutSankey,
+  type SankeyLayout,
+  sankeyExtent,
+  sankeyLinkPath,
+} from './sankey-layout'
+import './sankey-chart.css'
 
 const NODE_WIDTH = 12
 const NODE_PADDING = 18
@@ -57,7 +78,48 @@ const truncateLabel = (text: string, maxPx: number) => {
   return `${text.slice(0, maxChars - 1)}…`
 }
 
-type Hover = { kind: 'link' | 'node'; index: number; x: number; y: number }
+const RIBBON_OPACITY = 0.35
+const LIT_RIBBON_OPACITY = 0.6
+const FADED_OPACITY = 0.3
+
+type Shape = { kind: 'link' | 'node'; index: number }
+
+const shapeAt = (target: EventTarget): Shape | null => {
+  const shape = (target as Element).closest('[data-link], [data-node]')
+  if (!shape) return null
+  const link = shape.getAttribute('data-link')
+  if (link !== null) return { kind: 'link', index: Number(link) }
+  return { kind: 'node', index: Number(shape.getAttribute('data-node')) }
+}
+
+type Lit = { links: Set<number>; nodes: Set<number> }
+
+// A hovered shape's ribbons and the nodes they join stay lit while the rest fades, so a hover answers
+// "where did these sessions come from and go" without a second interaction.
+const litAround = (shape: Shape, links: readonly LaidOutLink[]) => {
+  const lit: Lit = { links: new Set(), nodes: new Set() }
+  if (shape.kind === 'node') lit.nodes.add(shape.index)
+  links.forEach((link, index) => {
+    const joins =
+      shape.kind === 'link' ? index === shape.index : link.source === shape.index || link.target === shape.index
+    if (!joins) return
+    lit.links.add(index)
+    lit.nodes.add(link.source).add(link.target)
+  })
+  return lit
+}
+
+const stepRange = (nodes: readonly LaidOutNode[]) => {
+  const depths = nodes.map(node => node.stepDepth)
+  if (depths.length === 0) return { first: 0, last: 0, count: 0 }
+  const first = Math.min(...depths)
+  const last = Math.max(...depths)
+  return { first, last, count: last - first + 1 }
+}
+
+// The server sends the biggest first, and an element moved to a new rank restarts its draw-in.
+const inKeyOrder = (keys: string[]) =>
+  keys.map((key, index) => ({ key, index })).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
 
 export const SankeyChart = ({
   data: sankeyData,
@@ -66,14 +128,16 @@ export const SankeyChart = ({
   data: SankeyChartData
   className?: string
 }) => {
-  const unitLabel = 'sessions'
   // The outer box positions the hover card; the inner one scrolls and carries the fade
   // mask. Keeping them apart is what stops the mask from dimming the card near an edge.
   const viewportRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [edges, setEdges] = useState({ above: false, below: false })
-  const [hovered, setHovered] = useState<Hover | null>(null)
+  // Kept with the graph it was read off. A refetch rebuilds the layout under a resting cursor, which
+  // fires no mousemove to correct the index, and one still *in range* would report another node's figures.
+  const [hover, setHover] = useState<{ graph: SankeyChartData; shape: Shape } | null>(null)
+  const [pointer, setPointer] = useState({ x: 0, y: 0 })
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
   const themeRevision = useAtomValue(themeRevisionAtom)
 
@@ -87,15 +151,6 @@ export const SankeyChart = ({
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-
-  // The hovered index is captured against a layout that a refetch rebuilds, and useDebouncedQuery
-  // keeps serving the old response until the new one lands, so the stale chart stays interactive.
-  // A resting cursor fires no mousemove to correct the index, and one that is still *in range*
-  // reports a different node's figures under the old node's name, and the resolved-datum guard below
-  // only catches indices past the end. Clear it when the data changes.
-  useEffect(() => {
-    setHovered(null)
-  }, [sankeyData])
 
   // Which edges have content past them. Compared with a 1px slack because scrollHeight and
   // clientHeight are rounded independently and can disagree by a subpixel at the bottom,
@@ -186,46 +241,28 @@ export const SankeyChart = ({
     () => layout.nodes.map(node => getSeriesColor(node.name).line),
     [layout.nodes, themeRevision],
   )
-  const linkColors = useMemo(
-    () => layout.links.map(link => getSeriesColor(link.sourceName).line),
-    [layout.links, themeRevision],
-  )
+  const steps = useMemo(() => stepRange(layout.nodes), [layout.nodes])
+  // Every user flow on a board draws gradients of its own, so their ids can't repeat.
+  const gradientId = useId()
+  const drawing = { layout, steps, gutters, width: canvas.width, nodeColors, gradientId }
 
-  const depths = layout.nodes.map(node => node.stepDepth)
-  const firstDepth = depths.length > 0 ? Math.min(...depths) : 0
-  const lastDepth = depths.length > 0 ? Math.max(...depths) : 0
-  const stepCount = depths.length > 0 ? lastDepth - firstDepth + 1 : 0
-
-  // A middle column's label reads into the gap before the next column, which is far wider
-  // than a gutter, and sizing it by the gutter truncated names that had room to spare.
-  const columnXs = [...new Set(layout.nodes.map(node => node.x))].sort((a, b) => a - b)
-  const columnGap = columnXs.length > 1 ? columnXs[1] - columnXs[0] : canvas.width
-  const labelWidth = (depth: number) => {
-    if (depth === firstDepth) return gutters.left - LABEL_OFFSET * 2
-    if (depth === lastDepth) return gutters.right - LABEL_OFFSET * 2
-    return columnGap - NODE_WIDTH - LABEL_OFFSET * 2
-  }
-
+  const hovered = hover?.graph === sankeyData ? hover.shape : null
+  const lit = useMemo(() => (hovered ? litAround(hovered, layout.links) : null), [hovered, layout.links])
   const hoveredLink = hovered?.kind === 'link' ? layout.links[hovered.index] : undefined
   const hoveredNode = hovered?.kind === 'node' ? layout.nodes[hovered.index] : undefined
 
-  // A node's own ribbons stay lit while it is hovered, so the hover answers "where did
-  // these sessions come from and go" without a second interaction.
-  const isLinkLit = (index: number) => {
-    if (hovered?.kind === 'link') return hovered.index === index
-    if (hovered?.kind === 'node') {
-      const link = layout.links[index]
-      return link.source === hovered.index || link.target === hovered.index
-    }
-    return false
-  }
-
   // Measured against the outer box, which does not scroll, so these are simply where the
   // cursor is. The card lives in that same box, so no scroll offset enters into it.
-  const track = (kind: Hover['kind'], index: number) => (event: { clientX: number; clientY: number }) => {
+  const track = (event: MouseEvent) => {
     const rect = viewportRef.current?.getBoundingClientRect()
     if (!rect) return
-    setHovered({ kind, index, x: event.clientX - rect.left, y: event.clientY - rect.top })
+    const shape = shapeAt(event.target)
+    setHover(prev => {
+      if (!shape) return null
+      const same = prev?.graph === sankeyData && prev.shape.kind === shape.kind && prev.shape.index === shape.index
+      return same ? prev : { graph: sankeyData, shape }
+    })
+    if (shape) setPointer({ x: event.clientX - rect.left, y: event.clientY - rect.top })
   }
 
   // No early return before the tree below: the ResizeObserver attaches to `scrollRef` from a
@@ -245,62 +282,29 @@ export const SankeyChart = ({
             width={canvas.width}
             height={drawnHeight}
             role="img"
-            aria-label={`User flow: ${plural(layout.links.length, 'transition')} across ${plural(stepCount, 'step')}`}
+            aria-label={`User flow: ${plural(layout.links.length, 'transition')} across ${plural(steps.count, 'step')}`}
+            onMouseMove={track}
+            onMouseLeave={() => setHover(null)}
           >
-            <g>
-              {layout.links.map((link, index) => (
-                <path
-                  key={`${link.source}-${link.target}-${index}`}
-                  d={sankeyLinkPath(link)}
-                  fill="none"
-                  stroke={linkColors[index]}
-                  strokeOpacity={isLinkLit(index) ? 0.5 : 0.25}
-                  strokeWidth={link.thickness}
-                  onMouseMove={track('link', index)}
-                  onMouseLeave={() => setHovered(null)}
-                />
-              ))}
+            {/* Faded as one, with only the lit shapes drawn again over it: fading each shape restyles all
+                350 of a busy flow on every frame. */}
+            <g className="sankey-draw-in transition-opacity duration-200" opacity={lit ? FADED_OPACITY : 1}>
+              <Flow {...drawing} />
             </g>
-
-            <g>
-              {layout.nodes.map((node, index) => (
-                <rect
-                  key={node.id}
-                  x={node.x}
-                  y={node.y}
-                  width={node.width}
-                  height={node.height}
-                  fill={nodeColors[index]}
-                  fillOpacity={hovered?.kind === 'node' && hovered.index === index ? 1 : 0.85}
-                  rx={2}
-                  onMouseMove={track('node', index)}
-                  onMouseLeave={() => setHovered(null)}
-                />
-              ))}
-            </g>
-
-            {/* Labels last so they stay legible over the ribbons they cross. */}
-            <g>
-              {layout.nodes.map((node, index) => {
-                // The first column reads into the left gutter; every other column reads
-                // rightward, which keeps the last column's text inside the right gutter.
-                const onLeft = node.stepDepth === firstDepth
-                return (
-                  <text
-                    key={node.id}
-                    x={onLeft ? node.x - LABEL_OFFSET : node.x + node.width + LABEL_OFFSET}
-                    y={node.y + node.height / 2}
-                    textAnchor={onLeft ? 'end' : 'start'}
-                    dominantBaseline="middle"
-                    className="cursor-default fill-foreground text-xs"
-                    onMouseMove={track('node', index)}
-                    onMouseLeave={() => setHovered(null)}
-                  >
-                    {truncateLabel(node.name, labelWidth(node.stepDepth))}
-                  </text>
-                )
-              })}
-            </g>
+            <AnimatePresence>
+              {lit ? (
+                <motion.g
+                  key="lit"
+                  className="pointer-events-none"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <Flow {...drawing} lit={lit} />
+                </motion.g>
+              ) : null}
+            </AnimatePresence>
           </svg>
         ) : null}
       </div>
@@ -315,47 +319,152 @@ export const SankeyChart = ({
           .sort((a, b) => b.value - a.value)
           .map((link, index) => (
             <li key={`flow-${link.source}-${link.target}-${index}`}>
-              {link.sourceName} to {link.targetName}: {compactNumber(link.value)} {unitLabel}
+              {link.sourceName} to {link.targetName}: {compactNumber(link.value)} sessions
             </li>
           ))}
       </ul>
 
-      {/* Gated on the resolved datum, not just on `hovered`: a refetch or resize rebuilds the
-          layout, and a stored index past the end of the new arrays otherwise rendered an empty
-          bordered card floating over the chart. */}
-      {hovered && (hoveredLink || hoveredNode) ? (
-        <div
-          className="pointer-events-none absolute z-10 rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs shadow-sm"
-          style={{
-            left: hovered.x,
-            top: hovered.y,
-            transform: `translate(${hovered.x > size.width / 2 ? 'calc(-100% - 8px)' : '8px'}, -50%)`,
-          }}
-        >
-          {hoveredLink ? (
-            <>
-              <p className="font-medium text-foreground">
-                {hoveredLink.sourceName} → {hoveredLink.targetName}
-              </p>
-              <p className="mt-0.5 font-mono tabular-nums text-muted-foreground">
-                {compactNumber(hoveredLink.value)} {unitLabel}
-              </p>
-            </>
-          ) : null}
-
-          {hoveredNode ? (
-            <NodeSummary
-              node={hoveredNode}
-              unitLabel={unitLabel}
-              isEntryColumn={hoveredNode.stepDepth === firstDepth}
-              isTerminalColumn={hoveredNode.stepDepth === lastDepth}
-            />
-          ) : null}
-        </div>
-      ) : null}
+      {/* Gated on the resolved datum, not just on `hovered`: a box too small to lay out has no shapes,
+          and an index into them otherwise rendered an empty card floating over the chart. */}
+      <TooltipBox
+        className="w-max max-w-[clamp(10rem,50%-1rem,20rem)] wrap-anywhere"
+        containerRef={viewportRef}
+        containerWidth={size.width}
+        containerHeight={size.height}
+        visible={hoveredLink !== undefined || hoveredNode !== undefined}
+        x={pointer.x}
+        y={pointer.y}
+      >
+        {hoveredLink ? (
+          <TooltipContent
+            title={`${hoveredLink.sourceName} → ${hoveredLink.targetName}`}
+            rows={[
+              { color: nodeColors[hoveredLink.source], label: 'Sessions', value: compactNumber(hoveredLink.value) },
+            ]}
+          />
+        ) : null}
+        {hoveredNode && hovered ? (
+          <NodeSummary
+            node={hoveredNode}
+            color={nodeColors[hovered.index]}
+            isEntryColumn={hoveredNode.stepDepth === steps.first}
+            isTerminalColumn={hoveredNode.stepDepth === steps.last}
+          />
+        ) : null}
+      </TooltipBox>
     </div>
   )
 }
+
+// The ribbons, the nodes and their names, or just the ones a hover lights up.
+const Flow = memo(
+  ({
+    layout: { nodes, links },
+    steps,
+    gutters,
+    width,
+    nodeColors,
+    gradientId,
+    lit,
+  }: {
+    layout: SankeyLayout
+    steps: ReturnType<typeof stepRange>
+    gutters: { left: number; right: number }
+    width: number
+    nodeColors: string[]
+    gradientId: string
+    lit?: Lit
+  }) => {
+    // A middle column's label reads into the gap before the next column, which is far wider
+    // than a gutter, and sizing it by the gutter truncated names that had room to spare.
+    const columnXs = [...new Set(nodes.map(node => node.x))].sort((a, b) => a - b)
+    const columnGap = columnXs.length > 1 ? columnXs[1] - columnXs[0] : width
+    const labelWidth = (depth: number) => {
+      if (depth === steps.first) return gutters.left - LABEL_OFFSET * 2
+      if (depth === steps.last) return gutters.right - LABEL_OFFSET * 2
+      return columnGap - NODE_WIDTH - LABEL_OFFSET * 2
+    }
+    const linkOrder = inKeyOrder(links.map(link => `${nodes[link.source].id} ${nodes[link.target].id}`))
+    const nodeOrder = inKeyOrder(nodes.map(node => node.id))
+
+    return (
+      <>
+        {/* In the plot's own coordinates: a level ribbon's box has no height, which a gradient sized
+            to it can't be drawn on. */}
+        {lit ? null : (
+          <defs>
+            {links.map((link, index) => (
+              <linearGradient
+                key={`${link.source}-${link.target}`}
+                id={`${gradientId}-${index}`}
+                gradientUnits="userSpaceOnUse"
+                x1={link.sourceX}
+                x2={link.targetX}
+              >
+                <stop stopColor={nodeColors[link.source]} />
+                <stop offset="1" stopColor={nodeColors[link.target]} />
+              </linearGradient>
+            ))}
+          </defs>
+        )}
+
+        <g fill="none" strokeOpacity={lit ? LIT_RIBBON_OPACITY : RIBBON_OPACITY}>
+          {linkOrder.map(({ key, index }) => {
+            if (lit && !lit.links.has(index)) return null
+            const link = links[index]
+            return (
+              <path
+                key={key}
+                data-link={index}
+                style={{ '--step': nodes[link.source].stepDepth - steps.first } as CSSProperties}
+                d={sankeyLinkPath(link)}
+                pathLength={1}
+                stroke={`url(#${gradientId}-${index})`}
+                strokeWidth={link.thickness}
+              />
+            )
+          })}
+        </g>
+
+        {/* After the ribbons, and outlined in the canvas colour: a lit ribbon leaves a bare name under
+            4.5:1 on nearly every event's colour. */}
+        <g>
+          {nodeOrder.map(({ key, index }) => {
+            if (lit && !lit.nodes.has(index)) return null
+            const node = nodes[index]
+            // The first column reads into the left gutter; every other column reads
+            // rightward, which keeps the last column's text inside the right gutter.
+            const onLeft = node.stepDepth === steps.first
+            return (
+              <g
+                key={key}
+                data-node={index}
+                style={
+                  { '--step': node.stepDepth - steps.first, '--name-from': onLeft ? '8px' : '-8px' } as CSSProperties
+                }
+              >
+                <rect x={node.x} y={node.y} width={node.width} height={node.height} fill={nodeColors[index]} rx={3} />
+                <text
+                  x={onLeft ? node.x - LABEL_OFFSET : node.x + node.width + LABEL_OFFSET}
+                  y={node.y + node.height / 2}
+                  textAnchor={onLeft ? 'end' : 'start'}
+                  dominantBaseline="middle"
+                  paintOrder="stroke"
+                  strokeLinejoin="round"
+                  strokeWidth={3}
+                  strokeOpacity={0.65}
+                  className="cursor-default fill-foreground stroke-chart-background text-xs"
+                >
+                  {truncateLabel(node.name, labelWidth(node.stepDepth))}
+                </text>
+              </g>
+            )
+          })}
+        </g>
+      </>
+    )
+  },
+)
 
 // Entry and terminal nodes have only one side, so each gets the sentence that is true for it
 // rather than a "0 continued" that reads like a bug.
@@ -368,12 +477,12 @@ export const SankeyChart = ({
 // nothing and let the chart's caption carry it.
 const NodeSummary = ({
   node,
-  unitLabel,
+  color,
   isEntryColumn,
   isTerminalColumn,
 }: {
-  node: { name: string; stepDepth: number; inflow: number; outflow: number; value: number }
-  unitLabel: string
+  node: LaidOutNode
+  color: string
   isEntryColumn: boolean
   isTerminalColumn: boolean
 }) => {
@@ -383,21 +492,25 @@ const NodeSummary = ({
 
   return (
     <>
-      <p className="font-medium text-foreground">{node.name}</p>
-      <p className="mt-0.5 text-muted-foreground">Step {node.stepDepth + 1}</p>
-      <p className="mt-1 font-mono tabular-nums text-foreground">
-        {compactNumber(node.value)} {unitLabel}
-      </p>
-      {isEntryColumn && node.inflow === 0 ? <p className="mt-0.5 text-muted-foreground">Entry point</p> : null}
-      {isTerminalColumn && node.inflow > 0 && node.outflow === 0 ? (
-        <p className="mt-0.5 text-muted-foreground">Flow ends here</p>
-      ) : null}
-      {bothSides && ended > 0 ? (
-        <p className="mt-0.5 font-mono tabular-nums text-muted-foreground">
-          {compactNumber(node.outflow)} continued ({share}%) · {compactNumber(ended)} ended
-        </p>
-      ) : null}
-      {bothSides && ended === 0 ? <p className="mt-0.5 text-muted-foreground">All continued</p> : null}
+      <TooltipHeader>
+        {node.name}
+        <p className="mt-0.5 font-normal text-chart-tooltip-muted text-xs">Step {node.stepDepth + 1}</p>
+      </TooltipHeader>
+      <TooltipContent rows={[{ color, label: 'Sessions', value: compactNumber(node.value) }]}>
+        <div className="text-chart-tooltip-muted text-xs tabular-nums">
+          {isEntryColumn && node.inflow === 0 ? <p>Entry point</p> : null}
+          {isTerminalColumn && node.inflow > 0 && node.outflow === 0 ? <p>Flow ends here</p> : null}
+          {bothSides && ended > 0 ? (
+            <>
+              <p>
+                {compactNumber(node.outflow)} continued ({share}%)
+              </p>
+              <p>{compactNumber(ended)} ended</p>
+            </>
+          ) : null}
+          {bothSides && ended === 0 ? <p>All continued</p> : null}
+        </div>
+      </TooltipContent>
     </>
   )
 }
