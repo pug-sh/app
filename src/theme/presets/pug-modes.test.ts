@@ -10,6 +10,7 @@ import { CHART_DEFAULTS, groupOf } from '../data-palette'
 import { fitFor } from '../fit'
 import { parseThemeObject } from '../format'
 import { ACCESS_MODES, type AccessMode, type Polarity, STANDARD_ACCESS } from '../tokens'
+import { HEAT_STOPS } from '../validate'
 
 const [, HIGH, BLIND, BOTH] = ACCESS_MODES
 
@@ -56,6 +57,14 @@ describe.each(['light', 'dark'] as const)('Pug’s modes, %s', polarity => {
     expect(compileIn(polarity, HIGH).data.categorical.map(c => c.line)).toEqual(
       CHART_DEFAULTS[polarity].map(fitFor(polarity, 'high', canvas)),
     )
+  })
+})
+
+describe.each(['light', 'dark'] as const)('Pug’s retention heatmap, %s', polarity => {
+  it.each(ACCESS_MODES)('stands out from the page more at each stop, $contrast contrast, $vision vision', access => {
+    const { tokens } = compileIn(polarity, access)
+    const against = HEAT_STOPS.map(n => contrast(tokens[`heat-${n}`], tokens.background))
+    for (let i = 1; i < against.length; i++) expect(against[i], `heat-${i + 1}`).toBeGreaterThan(against[i - 1])
   })
 })
 

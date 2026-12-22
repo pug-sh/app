@@ -1,0 +1,54 @@
+/* A flow draws in step by step (--step, from its first): nodes open, their names slide clear of them, and ribbons run
+   on to the next step at the pace the other charts reveal. */
+.sankey-draw-in :is(rect, text, path) {
+  animation: 400ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--step) * 110ms) backwards;
+}
+
+.sankey-draw-in rect {
+  animation-name: sankey-node;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.sankey-draw-in text {
+  animation-name: sankey-name;
+}
+
+.sankey-draw-in path {
+  animation-name: sankey-ribbon;
+  animation-duration: 1100ms;
+  animation-timing-function: cubic-bezier(0.85, 0, 0.15, 1);
+  animation-delay: calc(var(--step) * 110ms + 120ms);
+}
+
+@keyframes sankey-node {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+
+@keyframes sankey-name {
+  from {
+    opacity: 0;
+    transform: translateX(var(--name-from));
+  }
+}
+
+/* Dashed only while it runs, so a drawn ribbon is a plain stroke. Its pathLength is 1. */
+@keyframes sankey-ribbon {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sankey-draw-in :is(rect, text, path) {
+    animation: none;
+  }
+}

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 const ALLOWED: Record<string, string> = {
   'https://themes.pug.sh': 'gated by VITE_AIR_GAP',
   'https://favicons.pug.sh': 'gated by VITE_AIR_GAP',
+  'https://app.chatwoot.com': 'gated by VITE_CHATWOOT_WEBSITE_TOKEN',
   'https://challenges.cloudflare.com': 'gated by a Turnstile key',
   'https://accounts.google.com': 'label, compared with a provider’s issuer',
   'https://cdn.pugs.dev': 'label, text in an SDK snippet',
