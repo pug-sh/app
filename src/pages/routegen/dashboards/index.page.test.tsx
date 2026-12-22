@@ -1,0 +1,98 @@
+import { create } from '@bufbuild/protobuf'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import { toast } from 'sonner'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+
+const { rpc } = vi.hoisted(() => ({
+  rpc: { list: vi.fn(), get: vi.fn(), create: vi.fn(), upsert: vi.fn(), delete: vi.fn() },
+}))
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { orgsRPCAtom: atom({}), projectsRPCAtom: atom({}), dashboardsRPCAtom: atom(rpc) }
+})
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return {
+    ...actual,
+    activeOrgAtom: atom({ id: 'o1', role: OrgRole.ADMIN }),
+    activeProjectAtom: atom({ id: 'p1', displayName: 'P1' }),
+    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+  }
+})
+const Dashboards = (await import('./index.page')).default
+
+const growth = create(DashboardSchema, { id: 'd1', displayName: 'Growth', shareId: 's1' })
+const saved = create(DashboardSchema, {
+  id: 'd1',
+  displayName: 'Growth',
+  shareId: 's1',
+  tiles: [{ id: 't1', displayName: 'Added elsewhere' }],
+})
+
+const open = () =>
+  act(async () => {
+    render(
+      <Provider store={createStore()}>
+        <Dashboards />
+      </Provider>,
+    )
+  })
+const choose = async (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: 'Dashboard menu' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name }))
+}
+
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  rpc.list.mockReset().mockResolvedValue({ dashboards: [growth] })
+  rpc.get.mockReset().mockResolvedValue({ dashboard: saved })
+  rpc.create.mockReset().mockImplementation(async fields => ({
+    dashboard: create(DashboardSchema, { ...fields, id: 'new' }),
+  }))
+  rpc.upsert.mockReset().mockResolvedValue({ dashboard: growth })
+  rpc.delete.mockReset().mockResolvedValue({})
+})
+
+it('duplicates a dashboard as it is saved now, not as the list read it', async () => {
+  const success = vi.spyOn(toast, 'success').mockReturnValue(1)
+  await open()
+  await choose('Duplicate')
+  await waitFor(() => expect(success).toHaveBeenCalled())
+  expect(success.mock.calls[0]).toMatchObject(['Created Copy of Growth', { description: "The copy isn't public." }])
+  expect(rpc.upsert.mock.calls[0]?.[0]).toMatchObject({
+    id: 'new',
+    tiles: [{ id: '', displayName: 'Added elsewhere' }],
+  })
+})
+
+it('says when a dashboard could not be duplicated', async () => {
+  const failure = vi.spyOn(toast, 'error').mockReturnValue(1)
+  rpc.upsert.mockRejectedValue(new Error('down'))
+  await open()
+  await choose('Duplicate')
+  await waitFor(() => expect(failure).toHaveBeenCalled())
+})
+
+it('keeps its rows when a refresh fails, and says so until one works', async () => {
+  vi.spyOn(toast, 'success').mockReturnValue(1)
+  await open()
+  rpc.list.mockRejectedValueOnce(new Error('down'))
+  await choose('Duplicate')
+  expect(await screen.findByText('Failed to load dashboards')).toBeTruthy()
+  expect(screen.getByText('Growth')).toBeTruthy()
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retry' })))
+  expect(screen.queryByText('Failed to load dashboards')).toBeNull()
+})
+
+it('drops a deleted row even when the refresh after it fails', async () => {
+  await open()
+  rpc.list.mockRejectedValueOnce(new Error('down'))
+  await choose('Delete')
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Delete' })))
+  expect(rpc.delete).toHaveBeenCalled()
+  expect(screen.queryByText('Growth')).toBeNull()
+})

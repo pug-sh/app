@@ -1,14 +1,23 @@
 import { create } from '@bufbuild/protobuf'
-import { atom, type Getter } from 'jotai'
+import { atom, type ExtractAtomValue, type Getter } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import { trackFeature } from '@/analytics/pug'
-import type { Dashboard, DashboardsServiceUpsertRequest } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { reportError } from '@/analytics/sentry'
+import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
+import type {
+  Dashboard,
+  DashboardsServiceUpsertRequest,
+  DashboardTileInput,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
+  DashboardsServiceAddTilesRequestSchema,
   DashboardsServiceDeleteRequestSchema,
   DashboardsServiceUpdateRequestSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { dashboardsRPCAtom } from '@/api/rpc'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
+import { UNTITLED_DASHBOARD_NAME } from './constants'
+import { buildUpsertRequest } from './upsert-dashboard'
 
 type DashboardListState = {
   projectId: string
@@ -50,7 +59,7 @@ export const fetchDashboardsAtom = atom(null, async (get, set) => {
   } catch (err) {
     if (stale()) return []
     console.error('fetchDashboards failed:', err)
-    set(dashboardListStateAtom, { projectId, dashboards: [], error: 'Failed to load dashboards' })
+    set(dashboardListStateAtom, { projectId, dashboards: get(dashboardListAtom), error: 'Failed to load dashboards' })
     return []
   }
 })
@@ -85,6 +94,11 @@ export const deleteDashboardAtom = atom(null, async (get, set, id: string) => {
   // The list's delete is an icon-only, hover-revealed row action. Click autocapture reports it as
   // tag `svg` with no text, so without this the click is unattributable.
   trackFeature({ featureId: 'dashboard.delete', featureName: 'Delete dashboard' })
+  // Here too, as a refresh that fails keeps the list it had.
+  const listed = ownedState(get)
+  if (listed?.dashboards) {
+    set(dashboardListStateAtom, { ...listed, dashboards: listed.dashboards.filter(dashboard => dashboard.id !== id) })
+  }
   return (await set(fetchDashboardsAtom)) ?? []
 })
 
@@ -131,4 +145,86 @@ export const upsertDashboardAtom = atom(null, async (get, _set, input: Dashboard
   const resp = await dashboardsRPC.upsert(input, { headers })
   if (!resp.dashboard) throw new Error('Upsert returned no dashboard')
   return resp.dashboard
+})
+
+const MAX_NAME_LENGTH = 150
+export const dashboardName = (name: string) => [...name].slice(0, MAX_NAME_LENGTH).join('')
+
+type DashboardsRPC = ExtractAtomValue<typeof dashboardsRPCAtom>
+type NewDashboard = { displayName: string; description?: string; defaultTimeRange?: TimeRangePreset }
+
+// Creates a dashboard and fills it. One that can't be filled is deleted again. The caller's headers go on every call,
+// since the workspace can move to another project meanwhile.
+const createFilled = async (
+  dashboardsRPC: DashboardsRPC,
+  headers: Record<string, string>,
+  fields: NewDashboard,
+  fill: (id: string) => Promise<unknown>,
+) => {
+  const { dashboard } = await dashboardsRPC.create(fields, { headers })
+  if (!dashboard) throw new Error('Create returned no dashboard')
+  try {
+    await fill(dashboard.id)
+  } catch (err) {
+    try {
+      await dashboardsRPC.delete(create(DashboardsServiceDeleteRequestSchema, { id: dashboard.id }), { headers })
+    } catch (deleteErr) {
+      console.error('Failed to delete the empty dashboard:', deleteErr)
+      reportError(deleteErr)
+    }
+    throw err
+  }
+  return dashboard
+}
+
+export type AddTarget = Dashboard | { newName: string; defaultTimeRange: TimeRangePreset }
+type AddToDashboard = {
+  target: AddTarget
+  tile: DashboardTileInput
+  feature: Parameters<typeof trackFeature>[0]
+}
+
+export const addToDashboardAtom = atom(null, async (get, set, { target, tile, feature }: AddToDashboard) => {
+  const headers = get(projectHeaderAtom)
+  if (!headers) throw new Error('No active project')
+  const dashboardsRPC = get(dashboardsRPCAtom)
+  const add = (dashboardId: string) =>
+    dashboardsRPC.addTiles(create(DashboardsServiceAddTilesRequestSchema, { dashboardId, tiles: [tile] }), { headers })
+  try {
+    let dashboard: Dashboard
+    if ('newName' in target) {
+      const fields = { displayName: dashboardName(target.newName), defaultTimeRange: target.defaultTimeRange }
+      dashboard = await createFilled(dashboardsRPC, headers, fields, add)
+      trackFeature({ featureId: 'dashboard.create', featureName: 'New dashboard' })
+    } else {
+      await add(target.id)
+      dashboard = target
+    }
+    trackFeature(feature)
+    return dashboard
+  } finally {
+    void set(fetchDashboardsAtom)
+  }
+})
+
+// Reads the dashboard again, since the page's copy can be older than what is saved. Sharing stays off, as a new
+// dashboard has it.
+export const duplicateDashboardAtom = atom(null, async (get, set, id: string) => {
+  const headers = get(projectHeaderAtom)
+  if (!headers) throw new Error('No active project')
+  const dashboardsRPC = get(dashboardsRPCAtom)
+  try {
+    const { dashboard: source } = await dashboardsRPC.get({ id }, { headers })
+    if (!source) throw new Error('Get returned no dashboard')
+    const displayName = dashboardName(`Copy of ${source.displayName || UNTITLED_DASHBOARD_NAME}`)
+    const tiles = source.tiles.map(tile => ({ ...tile, id: '' }))
+    const fields = { displayName, description: source.description }
+    const copy = await createFilled(dashboardsRPC, headers, fields, copyId =>
+      dashboardsRPC.upsert(buildUpsertRequest({ ...source, id: copyId, displayName, tiles }), { headers }),
+    )
+    trackFeature({ featureId: 'dashboard.duplicate', featureName: 'Duplicate dashboard' })
+    return copy
+  } finally {
+    void set(fetchDashboardsAtom)
+  }
 })

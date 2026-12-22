@@ -46,7 +46,9 @@ import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReaso
 import { useOpenedChart } from '@/lib/insights-link'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
+import { buildInsightSpec } from '../dashboards/query'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
+import { AddToDashboardButton } from './add-to-dashboard-button'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
@@ -553,6 +555,24 @@ const Insights = () => {
     isTrends,
   ])
 
+  const chartTitle = shareCardTitle({ insightType, eventKinds: schemaEventKinds(), topK })
+  // The page's own spec leaves out what only changes the drawing: the formulas, and the events they hide.
+  const tileSpec = () =>
+    buildInsightSpec({
+      insightType,
+      validEntries,
+      formulas: formulas.formulas,
+      propFilters,
+      breakdowns,
+      userFlowConfig,
+      topK,
+      map,
+      includeCookieless,
+      includeBots,
+      breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
+      conversionWindow: undefined,
+    })
+
   // Page render.
   if (!project) return <NoProject title="Insights" icon={TrendingUp} />
 
@@ -561,14 +581,19 @@ const Insights = () => {
       title="Insights"
       description={getPageDescription(insightType)}
       actions={
-        canShare ? (
-          <ShareChartButton
-            targetRef={chartRef}
-            defaultTitle={shareCardTitle({ insightType, eventKinds: schemaEventKinds(), topK })}
-            meta={timeRange ? fmtDateRange(timeRange) : ''}
-            fallbackName="insight"
-          />
-        ) : null
+        <>
+          {canShare ? (
+            <ShareChartButton
+              targetRef={chartRef}
+              defaultTitle={chartTitle}
+              meta={timeRange ? fmtDateRange(timeRange) : ''}
+              fallbackName="insight"
+            />
+          ) : null}
+          {queryConfigured() ? (
+            <AddToDashboardButton title={chartTitle} spec={tileSpec()} viewMode={viewMode} range={timeRange} />
+          ) : null}
+        </>
       }
     >
       <div

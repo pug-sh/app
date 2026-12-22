@@ -8,7 +8,7 @@ import { FloatingEditBar } from '../edit-bar'
 import { DashboardGrid } from '../grid'
 import { McpGuideLink } from '../mcp-guide-link'
 import type { StoredAnswers } from '../stored-answers'
-import { InlineTemplatePicker } from '../template-picker'
+import { DashboardTemplatePicker, InlineTemplatePicker } from '../template-picker'
 import { TileConfigPanel } from '../tile-config-panel'
 import { DashboardEmptyState } from '../tiles'
 import { ResumeBanner } from './resume-banner'
@@ -79,6 +79,7 @@ export const DashboardCanvas = ({
     handlePatchTile,
     duplicateTile,
     handleSelectTemplate,
+    handleSelectDashboardTemplate,
     patchSelectedTile,
     removeTile,
     removeSelectedTile,
@@ -183,11 +184,14 @@ export const DashboardCanvas = ({
             ) : null}
             {mode === 'edit' ? (
               tileCount === 0 ? (
-                <InlineTemplatePicker
-                  onSelect={handleSelectTemplate}
-                  context={templateContext}
-                  hint={<BuildWithAgentHint />}
-                />
+                <>
+                  <DashboardTemplatePicker context={templateContext} onSelect={handleSelectDashboardTemplate} />
+                  <InlineTemplatePicker
+                    onSelect={handleSelectTemplate}
+                    context={templateContext}
+                    hint={<BuildWithAgentHint />}
+                  />
+                </>
               ) : showPicker ? (
                 // Opened from the edit bar or a shortcut, it can be far below.
                 <div ref={scrollIntoViewOnMount}>

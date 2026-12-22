@@ -1,7 +1,8 @@
-import { X } from 'lucide-react'
+import { type LucideIcon, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Button } from '@/components/ui/button'
+import { type DashboardTemplate, dashboardTemplatesFor } from './dashboard-templates'
 import { TileSectionHeader } from './editor-shared'
 import { TEMPLATE_GROUPS, type TemplateContext, TILE_TEMPLATES, type TileTemplate } from './templates'
 
@@ -24,6 +25,67 @@ const seededEvents = (template: TileTemplate, context: TemplateContext) => {
   if (content.case !== 'insight') return ''
   const kinds = content.value.spec?.events.flatMap(query => (query.event?.kind ? [query.event.kind] : [])) ?? []
   return kinds.join(content.value.spec?.insightType === InsightType.FUNNEL ? ' → ' : ', ')
+}
+
+const TemplateOption = ({
+  icon: Icon,
+  displayName,
+  description,
+  children,
+  onClick,
+}: {
+  icon: LucideIcon
+  displayName: string
+  description: string
+  children?: ReactNode
+  onClick: () => void
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="flex items-start gap-3 rounded-lg border border-border bg-background p-3 text-left transition-colors hover:border-foreground/20 dark:border-foreground/15 dark:hover:border-foreground/25"
+  >
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted/60 text-muted-foreground">
+      <Icon className="size-4" />
+    </span>
+    <span className="min-w-0">
+      <span className="block font-medium text-sm">{displayName}</span>
+      <span className="mt-0.5 block text-muted-foreground text-xs">{description}</span>
+      {children}
+    </span>
+  </button>
+)
+
+// Whole dashboards for an empty one to start from, each with the tiles this project's events can fill.
+export const DashboardTemplatePicker = ({
+  context,
+  onSelect,
+}: {
+  context: TemplateContext
+  onSelect: (template: DashboardTemplate) => void
+}) => {
+  const templates = dashboardTemplatesFor(context)
+  if (templates.length === 0) return null
+  return (
+    <div className="rounded-lg border border-border/60 p-4">
+      <p className="mb-3 font-medium text-sm">Start from a template</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {templates.map(({ template, tiles }) => (
+          <TemplateOption
+            key={template.id}
+            icon={template.icon}
+            displayName={template.displayName}
+            description={template.description}
+            onClick={() => onSelect(template)}
+          >
+            <span className="mt-1.5 block text-muted-foreground text-xs">
+              {tiles.map(tile => tile.displayName).join(', ')}
+            </span>
+          </TemplateOption>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 // Inline add-tile picker: renders the tile templates as a grid of light bordered
@@ -55,28 +117,19 @@ export const InlineTemplatePicker = ({ onSelect, onCancel, context, hint }: Inli
               <TileSectionHeader title={label} />
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {items.map(template => {
-                  const Icon = template.icon
                   const events = seededEvents(template, context)
                   return (
-                    <button
+                    <TemplateOption
                       key={template.id}
-                      type="button"
+                      icon={template.icon}
+                      displayName={template.displayName}
+                      description={template.description}
                       onClick={() => onSelect(template)}
-                      className="flex items-start gap-3 rounded-lg border border-border bg-background p-3 text-left transition-colors hover:border-foreground/20 dark:border-foreground/15 dark:hover:border-foreground/25"
                     >
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted/60 text-muted-foreground">
-                        <Icon className="size-4" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block font-medium text-sm">{template.displayName}</span>
-                        <span className="mt-0.5 block text-muted-foreground text-xs">{template.description}</span>
-                        {events ? (
-                          <span className="mt-1.5 block truncate font-mono text-muted-foreground text-xs">
-                            {events}
-                          </span>
-                        ) : null}
-                      </span>
-                    </button>
+                      {events ? (
+                        <span className="mt-1.5 block truncate font-mono text-muted-foreground text-xs">{events}</span>
+                      ) : null}
+                    </TemplateOption>
                   )
                 })}
               </div>
