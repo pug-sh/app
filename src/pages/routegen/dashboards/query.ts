@@ -5,6 +5,7 @@ import type { TimeRange as ProtoTimeRange } from '@/api/genproto/common/v1/time_
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
+  type FilterGroup,
   FilterGroupSchema,
   Granularity,
   type InsightQuerySpec,
@@ -17,6 +18,7 @@ import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filt
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry } from '@/hooks/use-event-filters'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
+import { QUERY_LIMITS } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
 import { isIncompleteNumericAggregation, NUMERIC_AGGREGATIONS } from '../insights/constants'
 import { type FormulaEntry, parseSpecFormulas, type WrittenFormula, writtenFormulas } from '../insights/formula-state'
@@ -184,16 +186,22 @@ export const buildInsightSpec = (input: InsightSpecInput) => {
 const oneGroup = (filters: ActiveFilter[]) =>
   create(FilterGroupSchema, { operator: LogicalOperator.AND, filters: toProtoFilters(filters) })
 
+// One group, or several where the filters are more than one takes: joined by AND, they ask for the same.
+const andGroups = (filters: ActiveFilter[]) => {
+  const size = QUERY_LIMITS.groupFilters ?? filters.length
+  const groups: FilterGroup[] = []
+  for (let start = 0; start < filters.length; start += size) groups.push(oneGroup(filters.slice(start, start + size)))
+  return groups
+}
+
 // The editor lists a tile's filters without their groups. While that list reads as it was saved, the saved groups are
-// written back: joined into one, an OR would become an AND, and more filters than one group takes could not be saved.
-// A changed list is one AND group.
+// written back, or an OR among them would become an AND. A changed list is all ANDed.
 const filterGroupsFor = (propFilters: ActiveFilter[], saved: FilterGroups | undefined): FilterGroups => {
   if (propFilters.length === 0) return { filterGroups: [], filterGroupsOperator: LogicalOperator.AND }
-  const group = oneGroup(propFilters)
-  if (saved && equals(FilterGroupSchema, group, oneGroup(parseSpecPropFilters(saved)))) {
+  if (saved && equals(FilterGroupSchema, oneGroup(propFilters), oneGroup(parseSpecPropFilters(saved)))) {
     return { filterGroups: saved.filterGroups, filterGroupsOperator: saved.filterGroupsOperator }
   }
-  return { filterGroups: [group], filterGroupsOperator: LogicalOperator.AND }
+  return { filterGroups: andGroups(propFilters), filterGroupsOperator: LogicalOperator.AND }
 }
 
 const buildSpecBody = ({

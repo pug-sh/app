@@ -422,6 +422,24 @@ describe('a tile saved with its filters in groups', () => {
     expect(tileOverQueryLimit(board)).toBeUndefined()
   })
 
+  it('can still be saved after one of its filters is changed, where they fit only apart', () => {
+    const filterGroups = [[is('plan', 'pro'), ...some('a', 29)], some('b', 30)].map(filters => ({
+      operator: AND,
+      filters,
+    }))
+    const { tile, spec } = grouped({ ...SIGNUPS, filterGroups, filterGroupsOperator: AND })
+    setValue('pro', 'team')
+    const written = spec()?.filterGroups ?? []
+    expect(written.flatMap(group => group.filters)).toMatchObject([
+      is('plan', 'team'),
+      ...some('a', 29),
+      ...some('b', 30),
+    ])
+    expect(new Set([spec()?.filterGroupsOperator, ...written.map(group => group.operator)])).toEqual(new Set([AND]))
+    const board = create(DashboardSchema, { tiles: [{ ...tile, ...spec.patches.at(-1) }] })
+    expect(tileOverQueryLimit(board)).toBeUndefined()
+  })
+
   it.each([
     ['trends', SIGNUPS],
     ['a user flow', { insightType: InsightType.USER_FLOW }],

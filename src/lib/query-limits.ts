@@ -73,7 +73,7 @@ export const chartEventLimit = (funnel: boolean) => {
   return { max, noun: 'events', sentence: chartEvents(formatLimit(max)) }
 }
 
-// The Insights page and the tile editor write their filters as one group, which a person reads as the chart's.
+// The Insights page writes its filters as one group, which a person reads as the chart's.
 const groupFilters = (max: string, groups: number) => {
   if (groups > 1) return `A filter group can have at most ${max} filters`
   return `A chart can have at most ${max} filters`
