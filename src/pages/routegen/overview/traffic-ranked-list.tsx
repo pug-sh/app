@@ -16,7 +16,6 @@ export const TrafficRankedList = <Row extends RankedRow>({
   formatLabel,
   dimensionLabel,
   metricControl,
-  barColor,
 }: {
   rows: Row[]
   // The caller's promise that the rows add up to the whole, the tail in an $others row: over a cut list, a
@@ -30,8 +29,6 @@ export const TrafficRankedList = <Row extends RankedRow>({
   formatLabel?: (row: Row) => string
   dimensionLabel?: string
   metricControl?: ReactNode
-  // A palette colour per row unless the rows carry their own, as event kinds do.
-  barColor?: (row: Row) => string
 }) => {
   if (rows.length === 0) {
     return <div className="flex h-full items-center justify-center text-xs text-faint">No data</div>
@@ -57,8 +54,7 @@ export const TrafficRankedList = <Row extends RankedRow>({
         const active = isActive?.(row) ?? false
         const label = formatLabel ? formatLabel(row) : row.label
         const canClick = !!onRowClick && !row.muted
-        let fill = barColor?.(row) ?? getIndexedColor(index).dot
-        if (row.muted) fill = 'var(--muted-foreground)'
+        const fill = row.muted ? 'var(--muted-foreground)' : getIndexedColor(index).dot
         const barWidth = maxValue > 0 ? Math.min(Math.max((row.value / maxValue) * 100, 0.5), 100) : 0
 
         const content = (
