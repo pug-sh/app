@@ -1,5 +1,5 @@
 import { create, equals } from '@bufbuild/protobuf'
-import { useAtomValue, useSetAtom, useStore } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -22,7 +22,13 @@ import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
-import { eventCapNotice, eventEntryCap, INSIGHT_TYPES, isIncompleteNumericAggregation } from '../../insights/constants'
+import {
+  eventCapNotice,
+  eventEntryCap,
+  eventShapeCap,
+  INSIGHT_TYPES,
+  isIncompleteNumericAggregation,
+} from '../../insights/constants'
 import { InsightsRowAggregationControls } from '../../insights/controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
 import { parseFormula } from '../../insights/formula'
@@ -82,18 +88,9 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
 
   const defaults = useMemo(() => getInsightEditorDefaults(tile), [tile])
   const [insightType, setInsightType] = useState(defaults.insightType)
-  // Rows past the type's cap go before the first spec, so opening such a tile writes nothing either.
-  const eventFilters = useEventFilters(defaults.eventEntries.slice(0, eventEntryCap(defaults.insightType)))
-  // Unless they are past a chart's limit, saved over MCP or before the limits: the server would refuse to draw that
-  // tile, and the board to be saved with it, so the cut goes into the draft as the tile opens, and says so.
-  const [openedPastLimit] = useState(() => {
-    const cap = eventEntryCap(defaults.insightType)
-    if (cap === undefined || defaults.eventEntries.length <= cap) return undefined
-    return eventCapNotice(defaults.insightType)
-  })
-  useEffect(() => {
-    if (openedPastLimit) toast.warning(openedPastLimit, { id: 'event-cap' })
-  }, [openedPastLimit])
+  // Rows past the type's shape are dropped before the first spec, so opening such a tile writes nothing either. Rows
+  // past a limit stay: the tile names the limit, and whoever opened it picks which to remove.
+  const eventFilters = useEventFilters(defaults.eventEntries.slice(0, eventShapeCap(defaults.insightType)))
   const formulas = useFormulas(defaults.formulas, eventFilters.filtersAtom)
   const filterState = useFilterState(defaults.propFilters)
   const [breakdowns, setBreakdowns] = useState<string[]>(defaults.breakdowns)
@@ -103,21 +100,6 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   const [includeCookieless, setIncludeCookieless] = useState(defaults.includeCookieless)
   const [includeBots, setIncludeBots] = useState(defaults.includeBots)
   const [kept] = useState({ breakdownLimit: defaults.breakdownLimit, conversionWindow: defaults.conversionWindow })
-
-  // Truncate leftover event rows when switching to an insight type with a smaller event cap (retention = 2,
-  // top-k and map = 1, funnel = 20). See eventEntryCap. The server would refuse to draw that tile and the
-  // board to be saved with it, so the shorter rows go into the draft.
-  const store = useStore()
-  const { filtersAtom, reset: resetEntries } = eventFilters
-  useEffect(() => {
-    const cap = eventEntryCap(insightType)
-    if (cap === undefined) return
-    const entries = store.get(filtersAtom)
-    if (entries.length <= cap) return
-    resetEntries(entries.slice(0, cap))
-    const notice = eventCapNotice(insightType)
-    if (notice) toast.warning(notice, { id: 'event-cap' })
-  }, [insightType, store, filtersAtom, resetEntries])
 
   const isUserFlow = insightType === InsightType.USER_FLOW
 
@@ -168,12 +150,9 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   const botsForced = specReadsBotOnlyData(spec)
 
   // Opening a tile writes nothing: the first spec is the editor's reading of the saved one, not the saved one. Except
-  // bots a tile reads only with them, which a tile saved without them would never show, and rows past a chart's limit.
+  // bots a tile reads only with them, which a tile saved without them would never show.
   const [openedSpec] = useState(spec)
-  const edited = useRef(
-    (botsForced && tile.content.case === 'insight' && !tile.content.value.spec?.includeBots) ||
-      openedPastLimit !== undefined,
-  )
+  const edited = useRef(botsForced && tile.content.case === 'insight' && !tile.content.value.spec?.includeBots)
   const opening = useRef(true)
   useEffect(() => {
     const opened = opening.current
@@ -208,6 +187,18 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     // because the Display column offers a user-flow tile no view but Sankey.
     // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above
   }, [spec])
+
+  // A type that takes fewer events keeps the first ones (see eventEntryCap). The rest go with the switch, in one write:
+  // an effect would first put every event under the new type in the draft, and would cut a tile that is only opened.
+  const changeInsightType = (next: InsightType) => {
+    if (next === insightType) return
+    setInsightType(next)
+    const cap = eventEntryCap(next)
+    if (cap === undefined || eventFilters.entries.length <= cap) return
+    eventFilters.reset(eventFilters.entries.slice(0, cap))
+    const notice = eventCapNotice(next)
+    if (notice) toast.warning(notice, { id: 'event-cap' })
+  }
 
   const addBreakdown = (property: string) => {
     setBreakdowns(current => (current.includes(property) || current.length >= 5 ? current : [...current, property]))
@@ -270,12 +261,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   return (
     <div className="space-y-4">
       <Section label="Insight type">
-        <OptionChip
-          label="insight"
-          options={INSIGHT_TYPES}
-          value={insightType}
-          onChange={next => setInsightType(next)}
-        />
+        <OptionChip label="insight" options={INSIGHT_TYPES} value={insightType} onChange={changeInsightType} />
       </Section>
 
       <Section label={sectionLabel(insightType)}>

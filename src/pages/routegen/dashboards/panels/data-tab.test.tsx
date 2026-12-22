@@ -123,6 +123,7 @@ describe('dashboard tile editor on open', () => {
       }),
     )
     expect(spec.patches).toEqual([])
+    expect(screen.queryByText('refund')).toBeNull()
   })
 
   // Saved over MCP without bots, a crawler tile reads nothing, so opening it is enough to write them in.
@@ -279,51 +280,92 @@ describe('dashboard tile formulas', () => {
   })
 })
 
-// Written over MCP, or saved before the limits: the server refuses to draw it, and the board to be saved with it.
-describe('a tile opened with more events than its chart takes', () => {
-  const tileOf = (insightType: InsightType, count: number) =>
-    create(DashboardTileSchema, {
-      id: 'tile-1',
-      content: {
-        case: 'insight',
-        value: create(InsightTileContentSchema, {
-          spec: create(InsightQuerySpecSchema, {
-            insightType,
-            events: Array.from({ length: count }, (_, i) => ({
-              event: { kind: `event_${i}` },
-              aggregation: AggregationType.TOTAL,
-            })),
-          }),
+const tileOf = (insightType: InsightType, count: number) =>
+  create(DashboardTileSchema, {
+    id: 'tile-1',
+    content: {
+      case: 'insight',
+      value: create(InsightTileContentSchema, {
+        spec: create(InsightQuerySpecSchema, {
+          insightType,
+          events: Array.from({ length: count }, (_, i) => ({
+            event: { kind: `event_${i}` },
+            aggregation: AggregationType.TOTAL,
+          })),
         }),
-      },
-    })
-
-  it('keeps the first 20 steps of a funnel in the draft, and says so', () => {
-    const warning = vi.spyOn(toast, 'warning')
-    const spec = renderTile(tileOf(InsightType.FUNNEL, 22))
-    expect(spec()?.events.map(row => row.event?.kind)).toEqual(Array.from({ length: 20 }, (_, i) => `event_${i}`))
-    expect(warning).toHaveBeenCalledWith('A funnel can have at most 20 steps. Kept the first 20.', expect.anything())
+      }),
+    },
   })
 
-  it('keeps the first 50 events of a chart', () => {
-    const warning = vi.spyOn(toast, 'warning')
-    const spec = renderTile(tileOf(InsightType.TRENDS, 51))
-    expect(spec()?.events).toHaveLength(50)
-    expect(warning).toHaveBeenCalledWith('A chart can have at most 50 events. Kept the first 50.', expect.anything())
-  })
+const kindsOf = (patch: Partial<DashboardTile>) => specOf(patch)?.events.map(row => row.event?.kind)
+const rowsShown = () => screen.getAllByText(/^event_\d+$/).length
 
-  it('writes nothing for a chart at its limit', () => {
+const pickType = (type: string) => {
+  fireEvent.click(screen.getByText('insight'))
+  fireEvent.click(screen.getByRole('button', { name: type }))
+}
+
+// Written over MCP, or saved before the limits. The server refuses to draw it, and the board to be saved with it, so
+// the tile names the limit, and whoever opens it picks which events to remove.
+describe('a tile opened with more events than its chart takes', () => {
+  // Neither of a row's remove buttons has a name.
+  const removeFirstRow = () => fireEvent.click(document.querySelectorAll('.lucide-x')[0])
+
+  it.each([
+    ['chart', InsightType.TRENDS, 51],
+    ['funnel', InsightType.FUNNEL, 22],
+  ])('shows every event of a %s, and writes nothing', (_, insightType, count) => {
     const warning = vi.spyOn(toast, 'warning')
-    const spec = renderTile(tileOf(InsightType.TRENDS, 50))
+    const spec = renderTile(tileOf(insightType, count))
+    expect(rowsShown()).toBe(count)
     expect(spec.patches).toEqual([])
     expect(warning).not.toHaveBeenCalled()
   })
 
-  // Undo would bring the rows back, and the tile opened again would cut them again.
-  it('writes the cut as the tile opens, which takes no step of its own', () => {
+  it('offers another event only once enough are removed', () => {
+    renderTile(tileOf(InsightType.TRENDS, 51))
+    const full = () => screen.queryByText('Up to 50 events') !== null
+    expect(full()).toBe(true)
+    removeFirstRow()
+    expect(full()).toBe(true)
+    removeFirstRow()
+    expect(full()).toBe(false)
+  })
+
+  // Unmarked, so it takes a step Undo can take back. Two over, so the list written is still past the limit.
+  it('writes the rest when an event is removed, as any edit', () => {
     const onPatch = vi.fn()
-    render(<DataTab tile={tileOf(InsightType.TRENDS, 51)} onPatch={onPatch} />)
+    render(<DataTab tile={tileOf(InsightType.FUNNEL, 22)} onPatch={onPatch} />)
+    removeFirstRow()
     expect(onPatch).toHaveBeenCalledTimes(1)
-    expect(onPatch.mock.calls[0][1]).toBe(true)
+    const [patch, opening] = onPatch.mock.calls[0]
+    expect(kindsOf(patch)).toEqual(Array.from({ length: 21 }, (_, i) => `event_${i + 1}`))
+    expect(opening).toBe(false)
+  })
+
+  it('keeps every event when its own type is picked again', () => {
+    const spec = renderTile(tileOf(InsightType.FUNNEL, 22))
+    pickType('Funnel')
+    expect(rowsShown()).toBe(22)
+    expect(spec.patches).toEqual([])
+  })
+})
+
+// One write, or a step back could land on the new type still holding every event.
+describe('a tile switched to a type that takes fewer events', () => {
+  it('keeps the first 20 steps of a funnel, and says so', () => {
+    const warning = vi.spyOn(toast, 'warning')
+    const spec = renderTile(tileOf(InsightType.TRENDS, 22))
+    pickType('Funnel')
+    expect(spec.patches.map(kindsOf)).toEqual([Array.from({ length: 20 }, (_, i) => `event_${i}`)])
+    expect(warning).toHaveBeenCalledWith('A funnel can have at most 20 steps. Kept the first 20.', expect.anything())
+  })
+
+  it('keeps the two events of a retention chart, and says nothing', () => {
+    const warning = vi.spyOn(toast, 'warning')
+    const spec = renderTile(tileOf(InsightType.TRENDS, 3))
+    pickType('Retention')
+    expect(spec.patches.map(kindsOf)).toEqual([['event_0', 'event_1']])
+    expect(warning).not.toHaveBeenCalled()
   })
 })
