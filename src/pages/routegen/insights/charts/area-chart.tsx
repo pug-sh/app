@@ -3,14 +3,25 @@ import { memo } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Area } from '@/components/charts/area'
 import { AreaChart as VendoredAreaChart } from '@/components/charts/area-chart'
+import { Band } from '@/components/charts/band'
 import { Line } from '@/components/charts/line'
-import { resolvedThemeAtom } from '@/data/theme.atoms'
+import { accessModeAtom, resolvedThemeAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
+import { cn } from '@/lib/utils'
 import { type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
-import { type ChartComparison, compareLineProps, SERIES_CURVE, useChartMargin, useVendoredChartPrep } from './common'
+import {
+  BAND_HIGH_KEY,
+  BAND_LOW_KEY,
+  type ChartBand,
+  type ChartComparison,
+  compareLineProps,
+  SERIES_CURVE,
+  useChartMargin,
+  useVendoredChartPrep,
+} from './common'
 import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
 import type { ChartPoint } from './types'
@@ -18,6 +29,12 @@ import { Grid, YAxis } from './y-axis'
 
 // Upstream's 0.4 wash reads calm on dark but loud on light.
 const FILL_OPACITY = { light: 0.1, dark: 0.4 } as const
+
+const BAND_OPACITY = { light: 0.15, dark: 0.24 } as const
+// The fill under the line fades out as the band fades in: one wash on top of the other would hide the band. A
+// transition goes by the style it arrives at, so the class is only needed while there is a band.
+const WASH_FADES =
+  'motion-safe:[&_[id^=area-gradient]_stop]:transition-[stop-opacity] motion-safe:[&_[id^=area-gradient]_stop]:duration-300'
 
 // Wraps the vendored chart (src/components/charts); never edit that directory.
 // Series colors, tooltip rows and date labels are ours to inject; the chart
@@ -30,6 +47,7 @@ export const AreaChart = memo(function AreaChart({
   valueFormat,
   timeZone,
   comparison,
+  band,
   className = 'h-70 w-full',
 }: {
   data: ChartPoint[]
@@ -39,6 +57,7 @@ export const AreaChart = memo(function AreaChart({
   valueFormat?: ValueFormat
   timeZone: string
   comparison?: ChartComparison
+  band?: ChartBand
   className?: string
 }) {
   const { chartData, tooltipRows, formatTick, dateLabelFormatters } = useVendoredChartPrep(
@@ -49,23 +68,51 @@ export const AreaChart = memo(function AreaChart({
     timeZone,
     valueFormat,
     comparison,
+    band,
   )
   const polarity = useAtomValue(resolvedThemeAtom)
+  const { contrast } = useAtomValue(accessModeAtom)
   const notes = useChartNotes(chartData, dateLabelFormatters)
-  const margin = useChartMargin(chartData, seriesNames.length, formatTick, { compare: !!comparison, ...notes.room })
+  const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
+    compare: !!comparison,
+    band: !!band,
+    ...notes.room,
+  })
 
   if (data.length === 0) return null
+
+  // The band's faint fill is under 3:1 against the page, so high contrast outlines it.
+  const bandEdge = contrast === 'high' ? undefined : false
 
   // aspectRatio="auto" so height comes from className, matching the other charts.
   return (
     <DateLabelProvider value={dateLabelFormatters}>
       <ChartNotesProvider value={notes}>
-        <VendoredAreaChart aspectRatio="auto" className={className} data={chartData} margin={margin}>
+        <VendoredAreaChart
+          aspectRatio="auto"
+          className={cn(className, band && WASH_FADES)}
+          data={chartData}
+          margin={margin}
+        >
           <Grid />
           <XAxis />
           <YAxis formatValue={formatTick} />
           {/* Behind what comes after it. */}
           <AnnotationBands />
+          {band ? (
+            <Band
+              className="chart-band duration-300 motion-safe:animate-in motion-safe:fade-in"
+              curve={SERIES_CURVE}
+              fill={seriesColors[0]?.line}
+              fillOpacity={BAND_OPACITY[polarity]}
+              lowerKey={BAND_LOW_KEY}
+              lowerStroke={bandEdge}
+              showInTooltip={false}
+              strokeOpacity={0.6}
+              upperKey={BAND_HIGH_KEY}
+              upperStroke={bandEdge}
+            />
+          ) : null}
           {/* A formula with no value in a bucket leaves a gap there. */}
           {seriesNames.map((_, si) => (
             <Area
@@ -74,7 +121,7 @@ export const AreaChart = memo(function AreaChart({
               curve={SERIES_CURVE}
               dataKey={`series${si}`}
               fill={seriesColors[si]?.line}
-              fillOpacity={FILL_OPACITY[polarity]}
+              fillOpacity={band ? 0 : FILL_OPACITY[polarity]}
               stroke={seriesColors[si]?.line}
             />
           ))}

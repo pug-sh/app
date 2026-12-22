@@ -9,7 +9,7 @@ import {
   resolveComposedBarValueDomain,
   resolveTimeSeriesYDomain,
 } from '@/components/charts/y-domain-utils'
-import type { SeriesColor } from '@/lib/event-colors'
+import { fadedColor, type SeriesColor } from '@/lib/event-colors'
 import { nextZoneBucket } from '@/lib/timezone'
 import { formatValue, type ValueFormat } from '../value-format'
 import {
@@ -50,11 +50,12 @@ export const useChartMargin = (
   rows: Record<string, unknown>[],
   seriesCount: number,
   formatTick: (value: number) => string,
-  { compare = false, bars = false, stacked = false, row = 0, rail = 0, pill = 0 } = {},
+  { compare = false, band = false, bars = false, stacked = false, row = 0, rail = 0, pill = 0 } = {},
 ) => {
   const left = useMemo(() => {
     const keys = Array.from({ length: seriesCount }, (_, si) => `series${si}`)
     if (compare) keys.push(COMPARE_KEY)
+    if (band) keys.push(BAND_LOW_KEY, BAND_HIGH_KEY)
     const domain = niceYDomain(
       bars ? resolveComposedBarValueDomain(rows, keys, [], stacked) : resolveTimeSeriesYDomain(rows, keys, undefined),
     )
@@ -63,7 +64,7 @@ export const useChartMargin = (
     // The table is for 12px, but text-xs is rem, so the browser's font size setting scales the labels.
     const rootScale = (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16
     return Math.ceil(widest * rootScale) + Y_LABEL_GAP
-  }, [rows, seriesCount, formatTick, compare, bars, stacked])
+  }, [rows, seriesCount, formatTick, compare, band, bars, stacked])
 
   // The axis fades its old labels out as a new domain lands, so a column that narrows at once would clip them.
   const [held, setHeld] = useState(left)
@@ -84,13 +85,20 @@ export const useChartMargin = (
   }
 }
 
-// Prefixed so it can't collide with a `series${i}` index.
+// Prefixed so they can't collide with a `series${i}` index.
 export const COMPARE_KEY = '__compare'
+export const BAND_LOW_KEY = '__bandLow'
+export const BAND_HIGH_KEY = '__bandHigh'
 const PENDING_KEY = '__pending'
 
 // The compare-vs-prior window. `values` is already laid over this window's buckets by the caller
 // (alignComparisonValues), one per row of `data`.
 export type ChartComparison = { label: string; values: number[]; color: SeriesColor }
+
+export type BandRange = { low: number; high: number }
+
+// What is usual for each bucket: one entry per row of `data`, undefined where a bucket has none.
+export type ChartBand = { label: string; ranges: (BandRange | undefined)[] }
 
 // Dashed along its whole stroke, not by a dash tail, whose overlay upstream re-measures on its own deps only, so it kept
 // a stale plot after a y-domain tween or a height change. The area chart takes it as a series like any dataKey child.
@@ -120,6 +128,7 @@ export const useVendoredChartPrep = (
   timeZone: string,
   valueFormat?: ValueFormat,
   comparison?: ChartComparison,
+  band?: ChartBand,
 ) => {
   const chartData = useMemo(() => {
     let warned = false
@@ -139,16 +148,21 @@ export const useVendoredChartPrep = (
         row[`series${si}`] = plotted(point.values[si] ?? 0)
       })
       if (comparison) row[COMPARE_KEY] = plotted(comparison.values[index] ?? 0)
+      const range = band?.ranges[index]
+      if (range) {
+        row[BAND_LOW_KEY] = range.low
+        row[BAND_HIGH_KEY] = range.high
+      }
       if (point.pending) row[PENDING_KEY] = true
       return row
     })
-  }, [data, seriesNames, comparison])
+  }, [data, seriesNames, comparison, band])
 
   // Without this the tooltip prints the raw dataKey ("series0"): the vendored
   // chart has no equivalent of recharts' chartConfig label map.
   //
-  // Comparison row last: the tooltip colors its hover dots from these rows by position, and its own
-  // order is child order.
+  // Comparison row after the series, and the band's last: the tooltip colors its hover dots from these rows by
+  // position, in child order, and a band has no dot.
   const tooltipRows = useCallback(
     (point: Record<string, unknown>) => {
       const value = (v: unknown) =>
@@ -161,9 +175,18 @@ export const useVendoredChartPrep = (
       if (comparison) {
         rows.push({ color: comparison.color.line, label: comparison.label, value: value(point[COMPARE_KEY]) })
       }
+      if (band && point[BAND_LOW_KEY] !== undefined) {
+        const low = value(point[BAND_LOW_KEY])
+        const high = value(point[BAND_HIGH_KEY])
+        rows.push({
+          color: fadedColor(seriesColors[0]?.line ?? ''),
+          label: band.label,
+          value: low === high ? low : `${low} to ${high}`,
+        })
+      }
       return rows
     },
-    [seriesNames, seriesColors, comparison, valueFormat],
+    [seriesNames, seriesColors, comparison, band, valueFormat],
   )
   const formatTick = useCallback((value: number) => formatValue(value, valueFormat, 'short'), [valueFormat])
 
