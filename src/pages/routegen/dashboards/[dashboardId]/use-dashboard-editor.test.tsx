@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
@@ -356,10 +356,10 @@ describe('saving over a change made elsewhere', () => {
   const opened = create(DashboardSchema, { ...dashboard, updateTime: readAt })
   const changed = create(DashboardSchema, { ...dashboard, displayName: 'Revenue by region', updateTime: changedAt })
 
-  const renderWithDashboard = () =>
+  const renderWithDashboard = (read = opened) =>
     renderHook(
       () => {
-        const [current, setCurrent] = useState<Dashboard | null>(opened)
+        const [current, setCurrent] = useState<Dashboard | null>(read)
         return useDashboardEditor({ dashboardId: dashboard.id, dashboard: current, setDashboard: setCurrent })
       },
       { wrapper: ({ children }: { children: ReactNode }) => <Provider store={createStore()}>{children}</Provider> },
@@ -398,6 +398,57 @@ describe('saving over a change made elsewhere', () => {
     expect(sent(1).expectedUpdateTime).toEqual(changedAt)
     expect(sent(1).displayName).toBe('Sales')
     expect(result.current.mode).toBe('view')
+  })
+
+  // List and Get can order tiles saved together differently.
+  it('sees no change in the same version read with its tiles in another order', () => {
+    const { result, unmount } = renderWithDashboard()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: 'Sales' }))
+    unmount()
+
+    const reordered = clone(DashboardSchema, opened)
+    reordered.tiles.reverse()
+    expect(renderWithDashboard(reordered).result.current.resumeBanner).toBe('resume')
+    expect(renderWithDashboard(changed).result.current.resumeBanner).toBe('conflict')
+  })
+
+  // The list's copy, drawn until the read behind it lands.
+  it('sees no change in a copy older than the one the draft began on', () => {
+    const { result, unmount } = renderWithDashboard(changed)
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: 'Sales' }))
+    unmount()
+
+    const { result: reopened } = renderWithDashboard(opened)
+    expect(reopened.current.resumeBanner).toBe('resume')
+    act(() => reopened.current.resumeEditing())
+    expect(reopened.current.storedDraft?.viewSnapshot.updateTime).toEqual(changedAt)
+  })
+
+  it('takes its own save, read before the answer to it lands, for no change', async () => {
+    const error = vi.spyOn(toast, 'error')
+    let answer = (_: unknown) => {}
+    upsert.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    const read = { current: (_: Dashboard) => {} }
+    const { result } = renderHook(
+      () => {
+        const [current, setCurrent] = useState<Dashboard | null>(opened)
+        read.current = setCurrent
+        return useDashboardEditor({ dashboardId: dashboard.id, dashboard: current, setDashboard: setCurrent })
+      },
+      { wrapper: ({ children }: { children: ReactNode }) => <Provider store={createStore()}>{children}</Provider> },
+    )
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: changed.displayName }))
+    act(() => void result.current.handleSave())
+    act(() => read.current(changed))
+    expect(result.current.mode).toBe('edit')
+
+    await act(async () => answer({ dashboard: changed }))
+    expect(result.current.mode).toBe('view')
+    expect(result.current.resumeBanner).toBe('none')
+    expect(error).not.toHaveBeenCalled()
   })
 
   it('adds back a tile deleted since, once resumed', async () => {

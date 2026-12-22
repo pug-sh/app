@@ -151,6 +151,29 @@ it.each([
   expect(container.querySelector('.tabular-nums')?.textContent).toBe(shown)
 })
 
+it.each([
+  ['a trend', InsightType.TRENDS],
+  ['a funnel', InsightType.FUNNEL],
+  ['a retention grid', InsightType.RETENTION],
+  ['a ranking', InsightType.TOP_K],
+  ['a flow', InsightType.USER_FLOW],
+  ['a map', InsightType.MAP],
+])('holds a placeholder while %s loads', (_, insightType) => {
+  const { container } = render(
+    <Provider store={createStore()}>
+      <InsightTileView
+        viewMode={DashboardTileViewMode.LINE}
+        spec={create(InsightQuerySpecSchema, { insightType })}
+        result={pending}
+        pending
+        granularity={Granularity.DAY}
+        compact
+      />
+    </Provider>,
+  )
+  expect(container.textContent).toBe('Loading')
+})
+
 // Two Asia/Kolkata days at IST midnight (18:30 UTC the day before), as the server buckets them.
 const istDay = (day: number) => timestampFromDate(new Date(Date.UTC(2026, 10, day - 1, 18, 30)))
 

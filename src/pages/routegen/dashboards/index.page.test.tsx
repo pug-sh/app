@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { DashboardSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { routes } from '@/pages/routes'
 
 const { rpc } = vi.hoisted(() => ({
   rpc: { list: vi.fn(), get: vi.fn(), create: vi.fn(), upsert: vi.fn(), delete: vi.fn() },
@@ -55,6 +56,12 @@ beforeEach(() => {
   }))
   rpc.upsert.mockReset().mockResolvedValue({ dashboard: growth })
   rpc.delete.mockReset().mockResolvedValue({})
+})
+
+it('loads the code of the page its rows open', async () => {
+  const prefetch = vi.spyOn(routes['/p/:projectId/dashboards/:dashboardId'].component, 'prefetch')
+  await open()
+  expect(prefetch).toHaveBeenCalled()
 })
 
 it('duplicates a dashboard as it is saved now, not as the list read it', async () => {

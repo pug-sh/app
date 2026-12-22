@@ -11,6 +11,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ActivityMapView } from '@/components/activity-map-view'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { getSeriesColor, type SeriesColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
@@ -129,6 +130,7 @@ export const InsightsContent = memo(function InsightsContent({
   lightNumbers = false,
   emptyQualifier,
   awaitingEvent = false,
+  pending = false,
   timeZone: timeZoneProp,
 }: {
   error: string | null
@@ -197,6 +199,8 @@ export const InsightsContent = memo(function InsightsContent({
   emptyQualifier?: string
   // A tile with no event never sends a request, so it must not claim to be loading.
   awaitingEvent?: boolean
+  // The first answer is on its way, and "No data yet" would read as that answer.
+  pending?: boolean
   // Overrides the active project's zone; InsightTileView always passes the one it resolved.
   timeZone?: string
 }) {
@@ -528,6 +532,14 @@ export const InsightsContent = memo(function InsightsContent({
         timeZone={timeZone}
         seriesColors={seriesColors}
       />
+    )
+  }
+
+  if (pending) {
+    return (
+      <Skeleton className="h-full bg-muted-foreground/8">
+        <span className="sr-only">Loading</span>
+      </Skeleton>
     )
   }
 
