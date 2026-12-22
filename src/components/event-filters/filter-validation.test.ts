@@ -126,9 +126,12 @@ describe('the limits a value is held to', () => {
     expect(listHint(many(1001))).toBe('A filter can have at most 1,000 values')
   })
 
-  it("words a dashboard filter's limit plainly too", () => {
-    expect(filterViolation(createFilter('p', PropertySource.CUSTOM, FilterOperator.IN, many(1001)))).toBe(
-      'A filter can have at most 1,000 values',
-    )
+  it('leaves a dashboard filter over one to the tiles', () => {
+    const plan = (operator: FilterOperator, payload: string | string[]) =>
+      filterViolation(createFilter('plan', PropertySource.CUSTOM, operator, payload))
+    expect(plan(FilterOperator.IN, many(1001))).toBeUndefined()
+    expect(plan(FilterOperator.EQUALS, emoji(1025))).toBeUndefined()
+    // However short it gets, this one can't run.
+    expect(plan(FilterOperator.GT, emoji(1025))).toMatch(/valid numbers/)
   })
 })

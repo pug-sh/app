@@ -10,10 +10,11 @@ const protoFilter = (filter: ActiveFilter) => create(PropertyFilterSchema, toPro
 // The same rules the transport enforces on every request.
 const validate = (filter: ActiveFilter) => requestValidator.validate(PropertyFilterSchema, protoFilter(filter))
 
-// The transport refuses a whole request over one invalid filter, so a bad dashboard filter would fail every tile.
+// The transport refuses a whole request over one invalid filter, so a bad dashboard filter would fail every tile. One
+// that is only over a limit is left to the tiles, which say so: without it, they would draw more than was asked for.
 export const filterViolation = (filter: ActiveFilter) => {
   const result = validate(filter)
-  if (result.kind === 'invalid') return limitSentence(result.violations[0]) ?? result.violations[0].message
+  if (result.kind === 'invalid') return result.violations.find(violation => !limitSentence(violation))?.message
   return result.error?.message
 }
 
