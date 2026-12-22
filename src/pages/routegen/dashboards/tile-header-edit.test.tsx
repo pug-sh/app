@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import { type DashboardTile, DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { InlineEditableText } from './editor-shared'
 import { TileHeaderEdit } from './tile-header-edit'
 
 const Header = ({ displayName }: { displayName: string }) => {
@@ -39,4 +40,17 @@ describe('the edit-mode tile header', () => {
     expect(titleField()).toBeNull()
     expect(screen.getByText('Updated 3h ago')).toBeTruthy()
   })
+})
+
+it('shows what another tab puts back after replacing what was typed here', () => {
+  const text = (value: string) => <InlineEditableText value={value} onChange={() => {}} placeholder="Name" />
+  const { rerender } = render(text(''))
+  const field = titleField() as HTMLElement
+  act(() => field.focus())
+  field.textContent = 'Mine'
+  fireEvent.input(field)
+  for (const value of ['Mine', 'Theirs', 'Mine']) {
+    rerender(text(value))
+    expect(field.textContent).toBe(value)
+  }
 })

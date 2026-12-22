@@ -1,6 +1,7 @@
 import { create, equals } from '@bufbuild/protobuf'
-import { useAtomValue, useSetAtom, useStore } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import {
   ComparePeriod,
@@ -21,7 +22,13 @@ import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
 import { cn } from '@/lib/utils'
 import { ensureFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../../events/filter-schema.atoms'
-import { eventEntryCap, INSIGHT_TYPES, isIncompleteNumericAggregation } from '../../insights/constants'
+import {
+  eventCapNotice,
+  eventEntryCap,
+  eventShapeCap,
+  INSIGHT_TYPES,
+  isIncompleteNumericAggregation,
+} from '../../insights/constants'
 import { InsightsRowAggregationControls } from '../../insights/controls'
 import { cookielessAffectsQuery, isPersonBasedInsight } from '../../insights/cookieless'
 import { parseFormula } from '../../insights/formula'
@@ -38,7 +45,8 @@ import { Section } from './section'
 
 type DataTabProps = {
   tile: DashboardTile
-  onPatch: (patch: Partial<DashboardTile>) => void
+  // `opening` marks what a tile writes as it opens (bots a crawler tile was saved without), which is no edit.
+  onPatch: (patch: Partial<DashboardTile>, opening?: boolean) => void
 }
 
 // Each insight type puts something different in this section, and "Events" is actively wrong for
@@ -80,7 +88,9 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
 
   const defaults = useMemo(() => getInsightEditorDefaults(tile), [tile])
   const [insightType, setInsightType] = useState(defaults.insightType)
-  const eventFilters = useEventFilters(defaults.eventEntries)
+  // Rows past the type's shape are dropped before the first spec, so opening such a tile writes nothing either. Rows
+  // past a limit stay: the tile names the limit, and whoever opened it picks which to remove.
+  const eventFilters = useEventFilters(defaults.eventEntries.slice(0, eventShapeCap(defaults.insightType)))
   const formulas = useFormulas(defaults.formulas, eventFilters.filtersAtom)
   const filterState = useFilterState(defaults.propFilters)
   const [breakdowns, setBreakdowns] = useState<string[]>(defaults.breakdowns)
@@ -89,19 +99,11 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   const [map, setMap] = useState(defaults.map)
   const [includeCookieless, setIncludeCookieless] = useState(defaults.includeCookieless)
   const [includeBots, setIncludeBots] = useState(defaults.includeBots)
-  const [kept] = useState({ breakdownLimit: defaults.breakdownLimit, conversionWindow: defaults.conversionWindow })
-
-  // Truncate leftover event rows when switching to an insight type with a smaller
-  // event cap (retention = 2, top-k and map = 1). See eventEntryCap.
-  const store = useStore()
-  const { filtersAtom, reset: resetEntries } = eventFilters
-  useEffect(() => {
-    const cap = eventEntryCap(insightType)
-    if (cap === undefined) return
-    const entries = store.get(filtersAtom)
-    if (entries.length <= cap) return
-    resetEntries(entries.slice(0, cap))
-  }, [insightType, store, filtersAtom, resetEntries])
+  const [kept] = useState({
+    breakdownLimit: defaults.breakdownLimit,
+    conversionWindow: defaults.conversionWindow,
+    savedGroups: defaults.savedGroups,
+  })
 
   const isUserFlow = insightType === InsightType.USER_FLOW
 
@@ -155,7 +157,10 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   // bots a tile reads only with them, which a tile saved without them would never show.
   const [openedSpec] = useState(spec)
   const edited = useRef(botsForced && tile.content.case === 'insight' && !tile.content.value.spec?.includeBots)
+  const opening = useRef(true)
   useEffect(() => {
+    const opened = opening.current
+    opening.current = false
     if (tile.content.case !== 'insight') return
     if (!edited.current && equals(InsightQuerySpecSchema, spec, openedSpec)) return
     edited.current = true
@@ -171,21 +176,33 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
     } else if (PINNED_VIEW_MODES.has(tile.viewMode)) {
       patch.viewMode = DEFAULT_DASHBOARD_TILE_VIEW_MODE
     }
-    onPatch(patch)
+    onPatch(patch, opened)
     // Keyed on `spec`, which every editor input feeds. Exclude `tile` and `onPatch`: this fires
     // only on editor-state changes, not on parent re-renders that produce a new tile object
     // identity. In-place mutation of the same tile from outside the panel will not re-seed local
-    // editor state. DataTab is keyed by tile.id so cross-tile switches do re-seed cleanly.
+    // editor state. DataTab is keyed by tile.id, and the panel by undo and redo, so those re-seed cleanly.
     //
     // The viewMode reconciliation above reads `tile.viewMode` as a decision input, not just as a
     // guard, so it is worth being explicit that the exclusion is still safe: React rebuilds this
     // closure every render and only *runs* the newest one, so the read is never stale, and the
-    // silent patch lands synchronously in the draft the `tile` prop derives from. What the
+    // patch lands synchronously in the draft the `tile` prop derives from. What the
     // exclusion does mean is that the reconciliation is fire-and-forget: a viewMode changed from
     // outside this column is not corrected until some editor state here changes. Harmless only
     // because the Display column offers a user-flow tile no view but Sankey.
     // biome-ignore lint/correctness/useExhaustiveDependencies: see comment above
   }, [spec])
+
+  // A type that takes fewer events keeps the first ones (see eventEntryCap). The rest go with the switch, in one write:
+  // an effect would first put every event under the new type in the draft, and would cut a tile that is only opened.
+  const changeInsightType = (next: InsightType) => {
+    if (next === insightType) return
+    setInsightType(next)
+    const cap = eventEntryCap(next)
+    if (cap === undefined || eventFilters.entries.length <= cap) return
+    eventFilters.reset(eventFilters.entries.slice(0, cap))
+    const notice = eventCapNotice(next)
+    if (notice) toast.warning(notice, { id: 'event-cap' })
+  }
 
   const addBreakdown = (property: string) => {
     setBreakdowns(current => (current.includes(property) || current.length >= 5 ? current : [...current, property]))
@@ -197,7 +214,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   const hasFormulas = formulas.formulas.some(
     formula => 'node' in parseFormula(formula.expression, eventFilters.validEntries.length),
   )
-  // Per-event measure picker (Total events / Unique users / Sum / …). Only TRENDS
+  // Per-event measure picker (Total events / Unique users / Sum / ...). Only TRENDS
   // supports per-event aggregation; funnel and retention always use total counts. With a formula, the eye that hides
   // the row.
   const renderRowExtra = useMemo(() => {
@@ -248,12 +265,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   return (
     <div className="space-y-4">
       <Section label="Insight type">
-        <OptionChip
-          label="insight"
-          options={INSIGHT_TYPES}
-          value={insightType}
-          onChange={next => setInsightType(next)}
-        />
+        <OptionChip label="insight" options={INSIGHT_TYPES} value={insightType} onChange={changeInsightType} />
       </Section>
 
       <Section label={sectionLabel(insightType)}>

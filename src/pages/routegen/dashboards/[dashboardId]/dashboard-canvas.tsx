@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react'
+import { useCallback } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
@@ -7,11 +8,15 @@ import { FloatingEditBar } from '../edit-bar'
 import { DashboardGrid } from '../grid'
 import { McpGuideLink } from '../mcp-guide-link'
 import type { StoredAnswers } from '../stored-answers'
-import { InlineTemplatePicker } from '../template-picker'
+import { DashboardTemplatePicker, InlineTemplatePicker } from '../template-picker'
 import { TileConfigPanel } from '../tile-config-panel'
 import { DashboardEmptyState } from '../tiles'
 import { ResumeBanner } from './resume-banner'
 import type { useDashboardEditor } from './use-dashboard-editor'
+
+const scrollIntoViewOnMount = (node: HTMLDivElement | null) => {
+  node?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+}
 
 const BuildWithAgentHint = () => (
   <>
@@ -74,14 +79,22 @@ export const DashboardCanvas = ({
     handlePatchTile,
     duplicateTile,
     handleSelectTemplate,
+    handleSelectDashboardTemplate,
     patchSelectedTile,
-    patchSelectedTileSilent,
+    removeTile,
     removeSelectedTile,
     duplicateSelectedTile,
+    setTileWidth,
     templateContext,
+    rewinds,
+    enterEditMode,
+    canEdit,
+    shortcutsOpen,
+    setShortcutsOpen,
   } = editor
 
   const tileCount = effectiveDashboard?.tiles.length ?? 0
+  const editTile = useCallback((tileId: string) => enterEditMode({ tileId }), [enterEditMode])
 
   return (
     <>
@@ -98,6 +111,9 @@ export const DashboardCanvas = ({
           canRedo={canRedo}
           onUndo={undo}
           onRedo={redo}
+          onAdd={openPicker}
+          shortcutsOpen={shortcutsOpen}
+          onShortcutsOpenChange={setShortcutsOpen}
         />
       ) : null}
       <div className="space-y-6">
@@ -137,6 +153,8 @@ export const DashboardCanvas = ({
                 onSelectTile={mode === 'edit' ? selectTile : undefined}
                 onPatchTile={mode === 'edit' ? handlePatchTile : undefined}
                 onDuplicateTile={mode === 'edit' ? duplicateTile : undefined}
+                onRemoveTile={mode === 'edit' ? removeTile : undefined}
+                onEditTile={mode === 'view' && canEdit && resumeBanner === 'none' ? editTile : undefined}
                 settingsTileId={mode === 'edit' ? selectedTileId : null}
                 insertAt={mode === 'edit' ? insertAt : null}
                 onInsertAt={mode === 'edit' ? openInsertAt : undefined}
@@ -150,12 +168,13 @@ export const DashboardCanvas = ({
                 renderSettings={anchor =>
                   selectedTile ? (
                     <TileConfigPanel
-                      key={selectedTile.id}
+                      // Remounts on undo and redo, so the Data column seeds again from the tile restored.
+                      key={`${selectedTile.id}:${rewinds}`}
                       tile={selectedTile}
                       anchor={anchor}
                       onClose={deselectTile}
                       onPatch={patchSelectedTile}
-                      onPatchSpec={patchSelectedTileSilent}
+                      onWidth={w => setTileWidth(selectedTile.id, w)}
                       onDelete={removeSelectedTile}
                       onDuplicate={duplicateSelectedTile}
                     />
@@ -165,17 +184,23 @@ export const DashboardCanvas = ({
             ) : null}
             {mode === 'edit' ? (
               tileCount === 0 ? (
-                <InlineTemplatePicker
-                  onSelect={handleSelectTemplate}
-                  context={templateContext}
-                  hint={<BuildWithAgentHint />}
-                />
+                <>
+                  <DashboardTemplatePicker context={templateContext} onSelect={handleSelectDashboardTemplate} />
+                  <InlineTemplatePicker
+                    onSelect={handleSelectTemplate}
+                    context={templateContext}
+                    hint={<BuildWithAgentHint />}
+                  />
+                </>
               ) : showPicker ? (
-                <InlineTemplatePicker
-                  onSelect={handleSelectTemplate}
-                  onCancel={() => setShowPicker(false)}
-                  context={templateContext}
-                />
+                // Opened from the edit bar or a shortcut, it can be far below.
+                <div ref={scrollIntoViewOnMount}>
+                  <InlineTemplatePicker
+                    onSelect={handleSelectTemplate}
+                    onCancel={() => setShowPicker(false)}
+                    context={templateContext}
+                  />
+                </div>
               ) : (
                 <button
                   type="button"

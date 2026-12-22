@@ -37,12 +37,16 @@ import {
   formatCompareLabel,
   noDataText,
 } from './compare-query'
+import { tileLimitReason } from './dashboard-filters'
 import { InsightTileView } from './insight-tile-view'
 import type { KpiCompare } from './kpi-tile'
 import { getInitialGranularity, getProtoRange, specHasIncompleteNumericAggregation, specHasNoSubject } from './query'
 import { ANY_AGE_MS, type AnswerAge, answerAge, endsNow, oldAfterMs, oldestAge, replaceIfOld } from './stored-answers'
 
-type TileAnswer = ReturnType<typeof resultFor> & { age?: AnswerAge }
+type TileAnswer = ReturnType<typeof resultFor> & { age?: AnswerAge; picked?: TimeRange }
+
+// The range picked for the answer on screen, which its query's was aligned from, and its buckets.
+export type ShownAnswer = { range: TimeRange; granularity: Granularity }
 
 // Sets the range of the page a tile is on to one dragged across the tile's chart. A context, since the two are many
 // components apart. A page without a range of its own to change leaves it out.
@@ -86,6 +90,7 @@ export const DashboardInsightContent = ({
   emptyQualifier,
   refreshes,
   onAnswerAge,
+  onShown,
 }: {
   // Pass either a full DashboardTile (for dashboard pages, where threshold + compare
   // + viz options apply) or just a viewMode (for overview/static tiles).
@@ -102,16 +107,18 @@ export const DashboardInsightContent = ({
   compact?: boolean
   kpiMetadata?: string
   lightMetrics?: boolean
-  // Suppress the chart's value·avg·peak summary row (forwarded to InsightTileView's hideSummary).
+  // Suppress the chart's value, average and peak summary row (forwarded to InsightTileView's hideSummary).
   hideSummary?: boolean
   seriesLabel?: string
   seriesColor?: SeriesColor
   onComparisonCaption?: (caption: CompareCaption | undefined) => void
   emptyQualifier?: string
-  // Set on a board, which takes stored answers. Its Refresh bumps it to run the tile again. The Overview stays live.
+  // Set on a board, which takes stored answers. Its Refresh, or the tile's own, bumps it to run the tile again. The
+  // Overview stays live.
   refreshes?: number
   // The oldest answer the tile shows, its comparison included.
   onAnswerAge?: (age: AnswerAge | undefined) => void
+  onShown?: (shown: ShownAnswer) => void
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -196,7 +203,10 @@ export const DashboardInsightContent = ({
     return replaceIfOld(await ask(ANY_AGE_MS), () => ask(oldAfterMs(request.granularity)), { signal, show })
   }
 
-  const runs = !!effectiveQuery && !!headers && queryReady(effectiveQuery)
+  // A tile over a limit sends nothing, its comparison included: the server would refuse it.
+  const savedSpec = tile?.content.case === 'insight' ? tile.content.value.spec : undefined
+  const limitReason = useMemo(() => tileLimitReason(savedSpec, query?.spec), [savedSpec, query?.spec])
+  const runs = !!effectiveQuery && !!headers && !limitReason && queryReady(effectiveQuery)
   const projectId = headers?.['x-project-id'] ?? ''
   const queryKey = stringifyQueryKey({
     prefix: queryKeyPrefix,
@@ -208,7 +218,8 @@ export const DashboardInsightContent = ({
     queryKey,
     async (signal, show) => {
       if (!effectiveQuery) throw new Error('Missing tile query')
-      return answer(effectiveQuery, mainRefreshes, signal, show)
+      const tag = (shown: TileAnswer) => ({ ...shown, picked: effectiveTimeRange })
+      return tag(await answer(effectiveQuery, mainRefreshes, signal, early => show(tag(early))))
     },
     { enabled: runs, debounceMs: 0 },
   )
@@ -241,6 +252,10 @@ export const DashboardInsightContent = ({
     },
     { enabled: runs && !!comparisonQuery, debounceMs: 0 },
   )
+
+  useEffect(() => {
+    if (data?.picked) onShown?.({ range: data.picked, granularity: data.granularity })
+  }, [onShown, data])
 
   useEffect(() => {
     const age = oldestAge([data?.age, comparisonDataKey === comparisonQueryKey ? comparisonData?.age : undefined])
@@ -309,6 +324,7 @@ export const DashboardInsightContent = ({
         granularity={drawnGranularity}
         fillRange={data?.fillRange}
         error={error}
+        limitReason={limitReason}
         pending={runs && data === undefined && error === null}
         onRetry={retry}
         compare={compare}

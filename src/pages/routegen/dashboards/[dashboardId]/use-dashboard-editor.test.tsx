@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
@@ -10,10 +10,16 @@ import {
   type Dashboard,
   DashboardSchema,
   type DashboardsServiceUpsertRequest,
+  GridPositionSchema,
   InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
-import { AggregationType, type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { isDemoSessionAtom } from '@/auth/demo'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { createEntry } from '@/hooks/use-event-filters'
@@ -22,7 +28,7 @@ import { createFormula } from '../../insights/formula-state'
 import { pendingEditDashboardIdAtom } from '../dashboard.atoms'
 import { draftAtomFamily } from '../draft-storage'
 import { buildInsightSpec, getInsightEditorDefaults } from '../query'
-import { TILE_TEMPLATES } from '../templates'
+import { buildTemplateContext, TILE_TEMPLATES } from '../templates'
 
 const { upsert, get } = vi.hoisted(() => ({ upsert: vi.fn(), get: vi.fn() }))
 
@@ -82,6 +88,8 @@ const trendSpec = (kind: string, aggregation: AggregationType, aggregationProper
     validEntries: [createEntry(kind, { aggregation, aggregationProperty })],
   })
 
+const textNote = TILE_TEMPLATES.find(template => template.id === 'text-note') ?? TILE_TEMPLATES[0]
+
 const insightTile = (id: string, displayName: string, spec: InsightQuerySpec, y: number) => ({
   id,
   displayName,
@@ -111,7 +119,7 @@ const Editor = () => (
     globalTimeRange={undefined}
     tileGranularityOverride={undefined}
     globalFilters={[]}
-    storedAnswers={{ refreshes: 0, report: vi.fn() }}
+    storedAnswers={{ refreshes: 0, report: vi.fn(), refreshed: () => ({ range: undefined, granularity: undefined }) }}
     deleteTarget={null}
     deleting={false}
     onCancelDelete={vi.fn()}
@@ -124,7 +132,7 @@ const editPurchases = (result: ReturnType<typeof renderEditor>['result'], spec: 
   act(() => result.current.enterEditMode())
   act(() => result.current.selectTile('t2'))
   act(() =>
-    result.current.patchSelectedTileSilent({
+    result.current.patchSelectedTile({
       content: { case: 'insight', value: create(InsightTileContentSchema, { spec }) },
     }),
   )
@@ -180,6 +188,36 @@ describe('saving a dashboard', () => {
     expect(spec?.events.map(entry => entry.hidden)).toEqual([true, true])
   })
 
+  it('sends nothing while a tile is over a query limit, and points at it', async () => {
+    const error = vi.spyOn(toast, 'error')
+    const crowded = buildInsightSpec({
+      ...getInsightEditorDefaults(),
+      insightType: InsightType.TRENDS,
+      validEntries: Array.from({ length: 51 }, (_, i) => createEntry(`event_${i}`)),
+    })
+    const { result } = renderEditor()
+    editPurchases(result, crowded)
+
+    await act(() => result.current.handleSave())
+
+    expect(upsert).not.toHaveBeenCalled()
+    expect(error).toHaveBeenCalledWith('Fix the query in Purchases. A chart can have at most 50 events.')
+    expect(result.current.selectedTileId).toBe('t2')
+  })
+
+  it("says why in the server's own words when it refuses the board", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const error = vi.spyOn(toast, 'error')
+    const refusal = 'the query is larger than 256 KiB; use fewer events, filters or values'
+    upsert.mockRejectedValue(new ConnectError(refusal, Code.InvalidArgument))
+    const { result } = renderEditor()
+    editPurchases(result, trendSpec('refund', AggregationType.TOTAL))
+
+    await act(() => result.current.handleSave())
+
+    expect(error).toHaveBeenCalledWith(refusal)
+  })
+
   it('opens the property picker again after its settings were closed', async () => {
     const store = createStore()
     store.set(pendingEditDashboardIdAtom, dashboard.id)
@@ -198,6 +236,107 @@ describe('saving a dashboard', () => {
 
     expect(upsert).not.toHaveBeenCalled()
     expect(screen.getByText('Select numeric property')).toBeTruthy()
+  })
+
+  it('undoes a Data column edit, and the column shows the tile it restored', async () => {
+    const store = createStore()
+    store.set(pendingEditDashboardIdAtom, dashboard.id)
+    render(
+      <Provider store={store}>
+        <Editor />
+      </Provider>,
+    )
+    fireEvent.click(screen.getByText('Open Signups'))
+    fireEvent.click(screen.getByText('Total events'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Sum' }))
+    expect(screen.getByText('Select numeric property')).toBeTruthy()
+
+    act(() => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, bubbles: true }))
+    })
+
+    expect(screen.queryByText('Select numeric property')).toBeNull()
+    expect(screen.getByText('Total events')).toBeTruthy()
+    const spec = store.get(draftAtomFamily(dashboard.id))?.draft.tiles[0]?.content
+    expect(spec?.case === 'insight' ? spec.value.spec?.events[0]?.aggregation : undefined).toBe(AggregationType.TOTAL)
+
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, bubbles: true }),
+      )
+    })
+    expect(screen.getByText('Select numeric property')).toBeTruthy()
+  })
+
+  // Saved over MCP without bots, a crawler tile reads nothing, so opening it writes them in. That is no edit to take
+  // back: as a step, each Undo took it back and the panel, opened again, wrote it again.
+  it('takes no step for what a tile writes as it opens, so Undo goes past it', () => {
+    const crawlers = create(DashboardSchema, {
+      id: 'd1',
+      displayName: 'Revenue',
+      tiles: [
+        insightTile('t1', 'Signups', trendSpec('signup', AggregationType.TOTAL), 0),
+        insightTile(
+          't2',
+          'Crawlers',
+          create(InsightQuerySpecSchema, {
+            insightType: InsightType.TRENDS,
+            events: [{ event: { kind: 'crawler_request' }, aggregation: AggregationType.TOTAL }],
+          }),
+          18,
+        ),
+      ],
+    })
+    const store = createStore()
+    store.set(pendingEditDashboardIdAtom, crawlers.id)
+    let editor: ReturnType<typeof useDashboardEditor> | undefined
+    const Crawlers = () => {
+      editor = useDashboardEditor({ dashboardId: crawlers.id, dashboard: crawlers, setDashboard: vi.fn() })
+      return (
+        <DashboardCanvas
+          editor={editor}
+          globalTimeRange={undefined}
+          tileGranularityOverride={undefined}
+          globalFilters={[]}
+          storedAnswers={{
+            refreshes: 0,
+            report: vi.fn(),
+            refreshed: () => ({ range: undefined, granularity: undefined }),
+          }}
+          deleteTarget={null}
+          deleting={false}
+          onCancelDelete={vi.fn()}
+          onConfirmDelete={vi.fn()}
+        />
+      )
+    }
+    render(
+      <Provider store={store}>
+        <Crawlers />
+      </Provider>,
+    )
+    const tile = (id: string) => store.get(draftAtomFamily(crawlers.id))?.draft.tiles.find(each => each.id === id)
+    const bots = () => {
+      const content = tile('t2')?.content
+      return content?.case === 'insight' ? content.value.spec?.includeBots : undefined
+    }
+
+    act(() => editor?.handlePatchTile('t1', { displayName: 'Trials' }))
+    act(() => editor?.handlePatchTile('t1', { description: 'Paid' }))
+    act(() => editor?.undo())
+    fireEvent.click(screen.getByText('Open Crawlers'))
+    expect(bots()).toBe(true)
+    // Closed, so the panel can't write it again into the tile a step restores.
+    act(() => editor?.deselectTile())
+
+    act(() => editor?.redo())
+    expect(tile('t1')?.description).toBe('Paid')
+    expect(bots()).toBe(true)
+    act(() => editor?.undo())
+    act(() => editor?.undo())
+    expect(tile('t1')?.displayName).toBe('Signups')
+    expect(bots()).toBe(true)
+    expect(editor?.canRedo).toBe(true)
   })
 
   it('sends the Sum once its property is chosen', async () => {
@@ -247,10 +386,10 @@ describe('saving over a change made elsewhere', () => {
   const opened = create(DashboardSchema, { ...dashboard, updateTime: readAt })
   const changed = create(DashboardSchema, { ...dashboard, displayName: 'Revenue by region', updateTime: changedAt })
 
-  const renderWithDashboard = () =>
+  const renderWithDashboard = (read = opened) =>
     renderHook(
       () => {
-        const [current, setCurrent] = useState<Dashboard | null>(opened)
+        const [current, setCurrent] = useState<Dashboard | null>(read)
         return useDashboardEditor({ dashboardId: dashboard.id, dashboard: current, setDashboard: setCurrent })
       },
       { wrapper: ({ children }: { children: ReactNode }) => <Provider store={createStore()}>{children}</Provider> },
@@ -289,6 +428,57 @@ describe('saving over a change made elsewhere', () => {
     expect(sent(1).expectedUpdateTime).toEqual(changedAt)
     expect(sent(1).displayName).toBe('Sales')
     expect(result.current.mode).toBe('view')
+  })
+
+  // List and Get can order tiles saved together differently.
+  it('sees no change in the same version read with its tiles in another order', () => {
+    const { result, unmount } = renderWithDashboard()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: 'Sales' }))
+    unmount()
+
+    const reordered = clone(DashboardSchema, opened)
+    reordered.tiles.reverse()
+    expect(renderWithDashboard(reordered).result.current.resumeBanner).toBe('resume')
+    expect(renderWithDashboard(changed).result.current.resumeBanner).toBe('conflict')
+  })
+
+  // The list's copy, drawn until the read behind it lands.
+  it('sees no change in a copy older than the one the draft began on', () => {
+    const { result, unmount } = renderWithDashboard(changed)
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: 'Sales' }))
+    unmount()
+
+    const { result: reopened } = renderWithDashboard(opened)
+    expect(reopened.current.resumeBanner).toBe('resume')
+    act(() => reopened.current.resumeEditing())
+    expect(reopened.current.storedDraft?.viewSnapshot.updateTime).toEqual(changedAt)
+  })
+
+  it('takes its own save, read before the answer to it lands, for no change', async () => {
+    const error = vi.spyOn(toast, 'error')
+    let answer = (_: unknown) => {}
+    upsert.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    const read = { current: (_: Dashboard) => {} }
+    const { result } = renderHook(
+      () => {
+        const [current, setCurrent] = useState<Dashboard | null>(opened)
+        read.current = setCurrent
+        return useDashboardEditor({ dashboardId: dashboard.id, dashboard: current, setDashboard: setCurrent })
+      },
+      { wrapper: ({ children }: { children: ReactNode }) => <Provider store={createStore()}>{children}</Provider> },
+    )
+    act(() => result.current.enterEditMode())
+    act(() => result.current.patchDraftMeta({ displayName: changed.displayName }))
+    act(() => void result.current.handleSave())
+    act(() => read.current(changed))
+    expect(result.current.mode).toBe('edit')
+
+    await act(async () => answer({ dashboard: changed }))
+    expect(result.current.mode).toBe('view')
+    expect(result.current.resumeBanner).toBe('none')
+    expect(error).not.toHaveBeenCalled()
   })
 
   it('adds back a tile deleted since, once resumed', async () => {
@@ -397,25 +587,29 @@ describe('the last change', () => {
     expect(result.current.canUndo).toBe(false)
   })
 
-  it('steps over a Data column edit, which Undo leaves in place', () => {
+  it('takes back a Data column edit, and seeds the column again from what it restored', () => {
     const { result } = renderEditor()
     act(() => result.current.enterEditMode())
     act(() => result.current.handlePatchTile('t1', { displayName: 'Trials' }))
     const sum = trendSpec('purchase', AggregationType.SUM, 'amount')
     act(() => result.current.selectTile('t2'))
     act(() =>
-      result.current.patchSelectedTileSilent({
+      result.current.patchSelectedTile({
         content: { case: 'insight', value: create(InsightTileContentSchema, { spec: sum }) },
       }),
     )
-    expect(result.current.lastChange).toMatchObject({ label: 'Renamed Trials', undone: false })
+    expect(result.current.lastChange).toMatchObject({ label: 'Edited Purchases', undone: false })
+    const rewinds = result.current.rewinds
 
     act(() => result.current.undo())
 
     const tiles = result.current.effectiveDashboard?.tiles ?? []
-    expect(tiles.find(tile => tile.id === 't1')?.displayName).toBe('Signups')
+    expect(tiles.find(tile => tile.id === 't1')?.displayName).toBe('Trials')
     const purchases = tiles.find(tile => tile.id === 't2')?.content
-    expect(purchases?.case === 'insight' ? purchases.value.spec : undefined).toEqual(sum)
+    expect(purchases?.case === 'insight' ? purchases.value.spec : undefined).toEqual(
+      trendSpec('purchase', AggregationType.TOTAL),
+    )
+    expect(result.current.rewinds).toBe(rewinds + 1)
   })
 
   it('names a deleted tile', () => {
@@ -427,7 +621,50 @@ describe('the last change', () => {
   })
 })
 
-const textNote = TILE_TEMPLATES.find(template => template.id === 'text-note') ?? TILE_TEMPLATES[0]
+describe('starting from a dashboard template', () => {
+  const template = {
+    id: 'test',
+    displayName: 'Product overview',
+    description: '',
+    icon: TILE_TEMPLATES[0].icon,
+    tiles: () =>
+      [36, 36, 72].map(w => {
+        const tile = textNote.build(buildTemplateContext(null))
+        tile.position = create(GridPositionSchema, { w, h: 18 })
+        return tile
+      }),
+  }
+  const start = (displayName: string, before?: (editor: ReturnType<typeof useDashboardEditor>) => void) => {
+    const empty = create(DashboardSchema, { id: 'd1', displayName })
+    const editor = renderHook(() =>
+      useDashboardEditor({ dashboardId: 'd1', dashboard: empty, setDashboard: vi.fn() }),
+    ).result
+    act(() => editor.current.enterEditMode())
+    act(() => before?.(editor.current))
+    act(() => editor.current.handleSelectDashboardTemplate(template))
+    return editor
+  }
+
+  it('fills two tiles a row, names an unnamed dashboard, and goes in one undo', () => {
+    const editor = start('Untitled dashboard')
+    expect(editor.current.effectiveDashboard?.tiles.map(({ position }) => [position?.x, position?.y])).toEqual([
+      [0, 0],
+      [36, 0],
+      [0, 19],
+    ])
+    expect(editor.current.effectiveDashboard?.displayName).toBe('Product overview')
+    act(() => editor.current.undo())
+    expect(editor.current.effectiveDashboard).toMatchObject({ displayName: 'Untitled dashboard', tiles: [] })
+  })
+
+  it('closes a tile picker opened on the empty board', () => {
+    expect(start('Untitled dashboard', editor => editor.openPicker()).current.showPicker).toBe(false)
+  })
+
+  it('leaves a name someone gave', () => {
+    expect(start('Q4 goals').current.effectiveDashboard?.displayName).toBe('Q4 goals')
+  })
+})
 
 describe('adding a tile between rows', () => {
   it('puts it on the line it was asked for, under the rows above and over the rest', () => {
@@ -508,5 +745,233 @@ describe('adding a tile between rows', () => {
     act(() => result.current.enterEditMode())
 
     expect(result.current.insertAt).toBeNull()
+  })
+})
+
+describe('deleting a tile', () => {
+  const undoOf = (message: ReturnType<typeof vi.spyOn>) => {
+    const action = (message.mock.calls.at(-1)?.[1] as { action?: { onClick: () => void } } | undefined)?.action
+    if (!action) throw new Error('No Undo on the toast')
+    return action.onClick
+  }
+
+  it('removes it at once, and its toast takes it back', () => {
+    const message = vi.spyOn(toast, 'message')
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t1'))
+    act(() => result.current.removeTile('t1'))
+
+    expect(result.current.effectiveDashboard?.tiles.map(tile => tile.id)).toEqual(['t2'])
+    expect(result.current.selectedTileId).toBeNull()
+    expect(message).toHaveBeenCalledWith('Deleted Signups', expect.anything())
+
+    act(() => undoOf(message)())
+    expect(result.current.effectiveDashboard?.tiles.map(tile => tile.id)).toEqual(['t1', 't2'])
+  })
+
+  it("leaves a later change alone, which the toast's Undo would otherwise take back", () => {
+    const message = vi.spyOn(toast, 'message')
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.removeTile('t1'))
+    act(() => result.current.handlePatchTile('t2', { displayName: 'Orders' }))
+
+    act(() => undoOf(message)())
+    const tiles = result.current.effectiveDashboard?.tiles ?? []
+    expect(tiles.map(tile => [tile.id, tile.displayName])).toEqual([['t2', 'Orders']])
+  })
+
+  it("leaves another tab's later change alone too", () => {
+    const message = vi.spyOn(toast, 'message')
+    const store = createStore()
+    const { result } = renderEditor(store)
+    act(() => result.current.enterEditMode())
+    act(() => result.current.removeTile('t1'))
+
+    const draftAtom = draftAtomFamily(dashboard.id)
+    const stored = store.get(draftAtom)
+    if (!stored) throw new Error('No draft')
+    const renamed = stored.draft.tiles.map(tile => ({ ...tile, displayName: 'Orders' }))
+    act(() => store.set(draftAtom, { ...stored, draft: { ...stored.draft, tiles: renamed } as typeof dashboard }))
+
+    act(() => undoOf(message)())
+    const tiles = result.current.effectiveDashboard?.tiles ?? []
+    expect(tiles.map(tile => [tile.id, tile.displayName])).toEqual([['t2', 'Orders']])
+  })
+})
+
+describe('placing a new tile', () => {
+  const position = (result: ReturnType<typeof renderEditor>['result'], id?: string) => {
+    const tiles = result.current.effectiveDashboard?.tiles ?? []
+    const { x, y, w, h } = (id ? tiles.find(tile => tile.id === id) : tiles.at(-1))?.position ?? {}
+    return { x, y, w, h }
+  }
+
+  it('puts a duplicate beside the tile it copies', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    const signups = result.current.effectiveDashboard?.tiles[0]
+    if (!signups) throw new Error('No tile')
+    act(() => result.current.duplicateTile(signups))
+    expect(position(result)).toEqual({ x: 36, y: 0, w: 36, h: 18 })
+  })
+
+  it('puts a tile from the picker beside the tile selected when it opened, or since', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t1'))
+    act(() => result.current.openPicker())
+    expect(result.current.selectedTileId).toBeNull()
+    act(() => result.current.handleSelectTemplate(textNote))
+    expect(position(result)).toMatchObject({ x: 36, y: 0 })
+
+    act(() => result.current.undo())
+    act(() => result.current.selectTile('t2'))
+    act(() => result.current.openPicker())
+    act(() => result.current.selectTile('t1'))
+    act(() => result.current.handleSelectTemplate(textNote))
+    expect(position(result)).toMatchObject({ x: 36, y: 0 })
+  })
+
+  // The board packs upward, so room beside Purchases would draw the tile beside Signups.
+  it('puts it below every tile when the room beside its tile would let it rise', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t2'))
+    act(() => result.current.openPicker())
+    act(() => result.current.handleSelectTemplate(textNote))
+    expect(position(result)).toMatchObject({ x: 0, y: 37 })
+  })
+
+  it('sets a preset width, moving the tile in from the edge', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.setTileWidth('t1', 12))
+    expect(position(result, 't1')).toEqual({ x: 0, y: 0, w: 72, h: 18 })
+    expect(result.current.lastChange).toMatchObject({ label: 'Resized Signups' })
+  })
+})
+
+describe('editor keys', () => {
+  const press = (key: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+    act(() => {
+      target.dispatchEvent(event)
+    })
+    return event
+  }
+  const ids = (result: ReturnType<typeof renderEditor>['result']) =>
+    (result.current.effectiveDashboard?.tiles ?? []).map(tile => tile.id)
+
+  it('moves the selected tile past its neighbour, one undo step for a burst of presses', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t2'))
+    press('ArrowUp')
+    const y = (id: string) => result.current.effectiveDashboard?.tiles.find(tile => tile.id === id)?.position?.y
+    expect([y('t2'), y('t1')]).toEqual([0, 18])
+    expect(result.current.lastChange).toMatchObject({ label: 'Moved Purchases' })
+    press('ArrowRight')
+    act(() => result.current.undo())
+    expect([y('t2'), y('t1')]).toEqual([18, 0])
+  })
+
+  it('widens the selected tile with Shift, and leaves the arrows to the page with none selected', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    expect(press('ArrowDown').defaultPrevented).toBe(false)
+    act(() => result.current.selectTile('t1'))
+    press('ArrowRight', { shiftKey: true })
+    expect(result.current.effectiveDashboard?.tiles[0]?.position?.w).toBe(42)
+  })
+
+  it('deletes and duplicates the selected tile', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t1'))
+    press('d', { metaKey: true })
+    expect(ids(result)).toHaveLength(3)
+    act(() => result.current.selectTile('t1'))
+    press('Delete')
+    expect(ids(result)).not.toContain('t1')
+  })
+
+  it('leaves every key to a field that has focus', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t1'))
+    const field = document.createElement('input')
+    document.body.append(field)
+    expect(press('Backspace', {}, field).defaultPrevented).toBe(false)
+    press('ArrowLeft', {}, field)
+    press('?', { shiftKey: true }, field)
+    expect(ids(result)).toEqual(['t1', 't2'])
+    expect(result.current.shortcutsOpen).toBe(false)
+    field.remove()
+  })
+
+  it('leaves the keys to the page once the selected tile is undone away', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t1'))
+    press('d', { metaKey: true })
+    press('z', { metaKey: true })
+    expect(ids(result)).toEqual(['t1', 't2'])
+    expect(press('ArrowDown').defaultPrevented).toBe(false)
+    expect(press('Backspace').defaultPrevented).toBe(false)
+  })
+
+  it('leaves the keys to an open menu', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode())
+    act(() => result.current.selectTile('t2'))
+    const menu = document.createElement('div')
+    menu.setAttribute('role', 'menu')
+    const item = document.createElement('div')
+    item.setAttribute('role', 'menuitem')
+    menu.append(item)
+    document.body.append(menu)
+    press('ArrowUp', {}, item)
+    press('Delete', {}, item)
+    expect(result.current.effectiveDashboard?.tiles.map(tile => [tile.id, tile.position?.y])).toEqual([
+      ['t1', 0],
+      ['t2', 18],
+    ])
+    menu.remove()
+  })
+
+  it('lists the shortcuts on ?, and edits the dashboard on E from view mode', () => {
+    const { result } = renderEditor()
+    press('e')
+    expect(result.current.mode).toBe('edit')
+    press('?', { shiftKey: true })
+    expect(result.current.shortcutsOpen).toBe(true)
+  })
+
+  it('takes no E typed into a field, or while a draft waits to be resumed', () => {
+    const field = document.createElement('input')
+    document.body.append(field)
+    const { result, unmount } = renderEditor()
+    press('e', {}, field)
+    expect(result.current.mode).toBe('view')
+    field.remove()
+    unmount()
+
+    const store = createStore()
+    const draft = create(DashboardSchema, { ...dashboard, displayName: 'Unsaved' })
+    store.set(draftAtomFamily(dashboard.id), { draft, viewSnapshot: dashboard, startedAt: 1 })
+    const waiting = renderEditor(store).result
+    expect(waiting.current.resumeBanner).toBe('resume')
+    press('e')
+    expect(waiting.current.mode).toBe('view')
+    expect(store.get(draftAtomFamily(dashboard.id))?.draft.displayName).toBe('Unsaved')
+  })
+
+  it('opens edit mode on a tile, selected', () => {
+    const { result } = renderEditor()
+    act(() => result.current.enterEditMode({ tileId: 't2' }))
+    expect(result.current.mode).toBe('edit')
+    expect(result.current.selectedTileId).toBe('t2')
   })
 })

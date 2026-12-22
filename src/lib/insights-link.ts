@@ -1,13 +1,20 @@
 import { useLocationProperty } from 'wouter/use-browser-location'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { Granularity, type InsightQuerySpec, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
+import {
+  Granularity,
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
 import { eventKinds } from '@/lib/chart-query-label'
 import { autoGranularity, clampRange } from '@/lib/granularity'
+import { limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import { parseSpec } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan } from '@/pages/routegen/insights/charts/note-ranges'
+import { eventEntryCap } from '@/pages/routegen/insights/constants'
 
 const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP } = InsightType
 
@@ -38,6 +45,15 @@ const drawnByInsights = (spec: InsightQuerySpec) => {
   const groups = spec.filterGroups.filter(({ filters }) => filters.length > 0)
   const anyOf = groups.some(({ operator, filters }) => isEither(operator, filters))
   if (spec.session || spec.conversionWindow || anyOf || isEither(spec.filterGroupsOperator, groups)) return false
+  // It keeps as many split values as it always does.
+  if (spec.breakdowns.length > 0 && spec.breakdownLimit !== BREAKDOWN_RESPONSE_LIMIT) return false
+  const { eventEntries, propFilters } = parseSpec(spec)
+  // It keeps only the first events its kind of chart takes.
+  const eventCap = eventEntryCap(spec.insightType)
+  if (eventCap !== undefined && eventEntries.length > eventCap) return false
+  // It writes every group's filters as one, which takes only so many.
+  const filterCap = QUERY_LIMITS.groupFilters
+  if (filterCap !== undefined && propFilters.length > filterCap) return false
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
   // These have a row for each event, and none for every event at once.
   return [TRENDS, FUNNEL, RETENTION].includes(spec.insightType) && eventKinds(spec).length > 0
@@ -77,9 +93,16 @@ const windowAround = (note: Annotation, timeZone: string) => {
 // with one which that page can't draw.
 export const noteChartHref = (note: Annotation, timeZone: string) => {
   const { chartQuery } = note
-  if (!chartQuery || !drawnByInsights(chartQuery)) return undefined
+  if (!chartQuery) return undefined
   const { range, granularity } = windowAround(note, timeZone)
-  return `/insights?${insightsSearchFromSpec(chartQuery, range, granularity)}`
+  return chartHref(chartQuery, range, granularity)
+}
+
+// The insights page drawing a chart's query, or none where that page would draw other numbers. Nor is there one for a
+// chart over a limit, which runs nowhere: its tile says so by the same check.
+export const chartHref = (spec: InsightQuerySpec, range: { from: Date; to: Date }, granularity: Granularity) => {
+  if (!drawnByInsights(spec) || limitViolation(InsightQuerySpecSchema, spec)) return undefined
+  return `/insights?${insightsSearchFromSpec(spec, range, granularity)}`
 }
 
 // The insights page reads its URL only as it mounts. So a link to a chart gives its entry in the history a key, and the

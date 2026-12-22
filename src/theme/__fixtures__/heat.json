@@ -1,37 +1,79 @@
 [
   {
     "min": 0,
-    "fill": "#dcfce7",
-    "ink": "#14532d"
+    "light": {
+      "fill": "#ecefff",
+      "ink": "#26295d"
+    },
+    "dark": {
+      "fill": "#202332",
+      "ink": "#e5e5ea"
+    }
   },
   {
     "min": 10,
-    "fill": "#86efac",
-    "ink": "#14532d"
+    "light": {
+      "fill": "#cdd4f7",
+      "ink": "#26295d"
+    },
+    "dark": {
+      "fill": "#282c46",
+      "ink": "#e5e5ea"
+    }
   },
   {
     "min": 20,
-    "fill": "#4ade80",
-    "ink": "#14532d"
+    "light": {
+      "fill": "#adb6ee",
+      "ink": "#26295d"
+    },
+    "dark": {
+      "fill": "#31355b",
+      "ink": "#e5e5ea"
+    }
   },
   {
     "min": 35,
-    "fill": "#16a34a",
-    "ink": "#f8fafc"
+    "light": {
+      "fill": "#8a95df",
+      "ink": "#26295d"
+    },
+    "dark": {
+      "fill": "#393f71",
+      "ink": "#e5e5ea"
+    }
   },
   {
     "min": 50,
-    "fill": "#15803d",
-    "ink": "#f8fafc"
+    "light": {
+      "fill": "#646cc1",
+      "ink": "#ffffff"
+    },
+    "dark": {
+      "fill": "#424987",
+      "ink": "#e5e5ea"
+    }
   },
   {
     "min": 65,
-    "fill": "#166534",
-    "ink": "#f8fafc"
+    "light": {
+      "fill": "#5057a6",
+      "ink": "#ffffff"
+    },
+    "dark": {
+      "fill": "#4c539d",
+      "ink": "#e5e5ea"
+    }
   },
   {
     "min": 80,
-    "fill": "#14532d",
-    "ink": "#f8fafc"
+    "light": {
+      "fill": "#3f448a",
+      "ink": "#ffffff"
+    },
+    "dark": {
+      "fill": "#565db1",
+      "ink": "#e5e5ea"
+    }
   }
 ]

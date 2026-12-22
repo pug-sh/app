@@ -13,17 +13,16 @@ import {
 } from 'react'
 import { useContainerWidth } from 'react-grid-layout'
 import { type LayoutItem, Responsive, type ResponsiveLayouts } from 'react-grid-layout/legacy'
-import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { BREAKPOINTS, TILE_MIN_H } from './constants'
+import { BREAKPOINTS } from './constants'
 import { tilePosition } from './draft-state'
-import { DISPLAY_GRID_COLUMNS, displayPositionToStored, storedPositionToDisplay } from './grid-layout'
+import { DISPLAY_GRID_COLUMNS, displayPositionToStored, getTileMinHeight, layoutForTiles } from './grid-layout'
 import type { StoredAnswers } from './stored-answers'
 import { DashboardTileBody } from './tiles'
-import type { TileType } from './types'
 
 import 'react-grid-layout/css/styles.css'
 import './grid.css'
@@ -39,44 +38,12 @@ const ResponsiveGridLayoutWithWidth = (props: Omit<ComponentProps<typeof Respons
 const GRID_PITCH = 18
 const GRID_HORIZONTAL_GAP = 16
 const GRID_VERTICAL_GAP = 16
-const GRID_MIN_WIDTH = 2
 
 export type DashboardLayouts = ResponsiveLayouts<keyof typeof BREAKPOINTS>
 
 export type DashboardMode = 'view' | 'edit'
 
 export type LayoutChange = { kind: 'move' | 'resize'; tileId: string }
-
-const getTileType = (tile: DashboardTile): TileType => (tile.content.case === 'markdown' ? 'markdown' : 'insight')
-
-// Min heights in fine rows (~18px each). Charts need real height; KPI tiles are
-// compact (single number ± sparkline); markdown sits in between.
-const getKindMinHeight = (kind: TileType) => (kind === 'insight' ? 15 : TILE_MIN_H)
-const KPI_MIN_H = 9
-const isKpiTile = (tile: DashboardTile) =>
-  tile.content.case === 'insight' && tile.viewMode === DashboardTileViewMode.KPI
-
-const getTileMinHeight = (tile: DashboardTile) => (isKpiTile(tile) ? KPI_MIN_H : getKindMinHeight(getTileType(tile)))
-
-// Build react-grid-layout's single-breakpoint layout from each tile's stored
-// position. Min width/height come from the tile kind, not storage, so a tile whose
-// kind min shrank (e.g. a KPI tile) can still be resized down past a stale min.
-const getLayoutsForTiles = (tiles: DashboardTile[]): DashboardLayouts => ({
-  lg: tiles.map(tile => {
-    const pos = storedPositionToDisplay(tilePosition(tile))
-    const minH = getTileMinHeight(tile)
-    return {
-      i: tile.id,
-      x: pos.x,
-      y: pos.y,
-      w: pos.w,
-      h: Math.max(pos.h, minH),
-      minW: GRID_MIN_WIDTH,
-      minH,
-      static: false,
-    }
-  }),
-})
 
 const SETTINGS_ID = '__settings__'
 const rowsFor = (px: number) => Math.ceil((px + GRID_VERTICAL_GAP) / GRID_PITCH)
@@ -226,6 +193,8 @@ export const DashboardGrid = ({
   selectedTileId,
   highlightTileId,
   onDuplicateTile,
+  onRemoveTile,
+  onEditTile,
   onSelectTile,
   onPatchTile,
   onLayoutsChange,
@@ -247,6 +216,9 @@ export const DashboardGrid = ({
   // A just-added tile to briefly highlight and scroll into view.
   highlightTileId?: string | null
   onDuplicateTile?: (tile: DashboardTile) => void
+  onRemoveTile?: (tileId: string) => void
+  // Outside edit mode: edit the board with this tile selected.
+  onEditTile?: (tileId: string) => void
   onSelectTile?: (tileId: string) => void
   onPatchTile?: (tileId: string, patch: Partial<DashboardTile>) => void
   onLayoutsChange?: (layouts: DashboardLayouts, change?: LayoutChange) => void
@@ -288,14 +260,14 @@ export const DashboardGrid = ({
 
   const [insertRows, setInsertRows] = useState<ReadonlyMap<string, number>>(new Map())
   const layouts = useMemo(() => {
-    const base = getLayoutsForTiles(tiles)
+    const base = layoutForTiles(tiles)
     if (insertOpen && insertAt != null) {
       // The line was read off the drawn board, which a stored gap (a deleted tile's) can sit above.
-      const drawnBase = (base.lg ?? []).map(item => ({ ...item, y: insertRows.get(item.i) ?? item.y }))
+      const drawnBase = base.map(item => ({ ...item, y: insertRows.get(item.i) ?? item.y }))
       return { lg: withRowAt(drawnBase, insertAt, rowsFor(settingsHeight)) }
     }
-    if (!settingsOpen || !settingsTileId) return base
-    return { lg: withSettingsRow(base.lg ?? [], settingsTileId, rowsFor(settingsHeight)) }
+    if (!settingsOpen || !settingsTileId) return { lg: base }
+    return { lg: withSettingsRow(base, settingsTileId, rowsFor(settingsHeight)) }
   }, [tiles, settingsOpen, settingsTileId, insertOpen, insertAt, insertRows, settingsHeight])
   const anchor = settingsTileId ? settingsAnchor(layouts.lg ?? [], settingsTileId) : null
   const isMobile = useIsMobile()
@@ -376,6 +348,8 @@ export const DashboardGrid = ({
             globalFilters={globalFilters}
             storedAnswers={storedAnswers}
             onDuplicate={editable ? onDuplicateTile : undefined}
+            onRemove={editable ? onRemoveTile : undefined}
+            onEdit={editable ? undefined : onEditTile}
           />
         )}
       </div>

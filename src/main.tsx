@@ -1,6 +1,7 @@
 import { Component, type ReactNode, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
+import { initChat } from './analytics/chatwoot'
 import { initAnalytics } from './analytics/pug'
 import { initSentry } from './analytics/sentry'
 import { demoHandoffUrl } from './auth/demo'
@@ -82,6 +83,7 @@ const rootOptions = initSentry()
 // effect would run after first paint, and only stays single-fire as long as it has no destroy()
 // cleanup for StrictMode's remount to trip.
 initAnalytics()
+initChat()
 
 // Before React mounts: a session's first requests can refresh its token, and leaving mid-refresh strands the old one,
 // which the backend then reads as reuse and revokes the whole session.

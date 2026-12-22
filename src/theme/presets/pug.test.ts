@@ -39,8 +39,8 @@ describe.each(['light', 'dark'] as const)('Pug %s', polarity => {
     expect(value('identity-surface')).toBe(canonical(tokens.identity[polarity].surface))
     expect(value('identity-ink')).toBe(canonical(tokens.identity[polarity].ink))
     heat.forEach((stop, i) => {
-      expect(value(`heat-${i + 1}` as TokenName)).toBe(canonical(stop.fill))
-      expect(value(`heat-${i + 1}-ink` as TokenName)).toBe(canonical(stop.ink))
+      expect(value(`heat-${i + 1}` as TokenName)).toBe(canonical(stop[polarity].fill))
+      expect(value(`heat-${i + 1}-ink` as TokenName)).toBe(canonical(stop[polarity].ink))
     })
   })
 

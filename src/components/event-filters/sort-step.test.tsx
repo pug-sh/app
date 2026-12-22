@@ -39,20 +39,26 @@ const activity: SortActivityOption[] = [
   { id: 'views', label: 'Views', valueKind: 'number' },
 ]
 
-// Renders the builder and opens it. `fail` swaps in a schema that failed to load.
+// Renders the builder and opens it. `fail` swaps in a schema that failed to load. `full` renders it over a full
+// filter list, and `userId` with the User ID step.
 const mount = ({
   sorting = true,
   initial = schema,
   activitySorts = activity,
   sortDisabledReason,
+  full = false,
+  userId = false,
 }: {
   sorting?: boolean
   initial?: GetFilterSchemaResponse | null
   activitySorts?: SortActivityOption[]
   sortDisabledReason?: (property: string, source: PropertySource) => string | null
+  full?: boolean
+  userId?: boolean
 } = {}) => {
   const onAdd = vi.fn()
   const onSort = vi.fn()
+  const onUserIdSet = vi.fn()
   const sort = sorting
     ? {
         activity: activitySorts,
@@ -63,12 +69,19 @@ const mount = ({
     : undefined
   const view = (current: GetFilterSchemaResponse | null, schemaError: string | null) => (
     <Provider>
-      <FilterBuilder schema={current} schemaError={schemaError} onAdd={onAdd} sort={sort} />
+      <FilterBuilder
+        schema={current}
+        schemaError={schemaError}
+        onAdd={onAdd}
+        sort={sort}
+        onUserIdSet={userId ? onUserIdSet : undefined}
+        disabled={full ? { reason: 'Up to 20 filters' } : undefined}
+      />
     </Provider>
   )
   const { rerender } = render(view(initial, null))
   fireEvent.click(screen.getByText('Filter'))
-  return { onAdd, onSort, fail: (message: string) => rerender(view(null, message)) }
+  return { onAdd, onSort, onUserIdSet, fail: (message: string) => rerender(view(null, message)) }
 }
 
 const inDocumentOrder = (...elements: Element[]) =>
@@ -191,5 +204,55 @@ describe('the sort step in + Filter', () => {
     mount({ activitySorts: [] })
     await screen.findByRole('option', { name: 'plan' })
     expect(screen.queryByText('Activity')).toBeNull()
+  })
+})
+
+// A full list takes no more filters, but a sort or the user adds none, so + Filter stays open for them where the page
+// offers them.
+describe('+ Filter over a full filter list', () => {
+  it('offers the sorts, with the limit in place of the operators', async () => {
+    const { onAdd, onSort } = mount({ full: true })
+    fireEvent.click(await screen.findByRole('option', { name: 'plan' }))
+
+    expect(screen.getByText('Up to 20 filters')).toBeTruthy()
+    expect(screen.queryByText('equals')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Sort Z to A' }))
+    expect(onSort).toHaveBeenCalledWith({ kind: 'property', property: 'plan', source: PropertySource.PROFILE }, 'desc')
+    expect(onAdd).not.toHaveBeenCalled()
+  })
+
+  it("says only the limit for a property it can't sort by", async () => {
+    mount({ full: true })
+    fireEvent.click(await screen.findByRole('option', { name: 'first name' }))
+
+    expect(screen.getByText('Up to 20 filters')).toBeTruthy()
+    expect(screen.queryByText('equals')).toBeNull()
+    expect(screen.queryAllByRole('button', { name: /^Sort / })).toHaveLength(0)
+  })
+
+  it('still sorts by activity', async () => {
+    const { onSort } = mount({ full: true })
+    fireEvent.click(await screen.findByRole('option', { name: 'Views' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sort Lowest first' }))
+
+    expect(onSort).toHaveBeenCalledWith({ kind: 'activity', id: 'views' }, 'asc')
+  })
+
+  it('still picks the user', async () => {
+    const { onAdd, onUserIdSet } = mount({ full: true, sorting: false, userId: true })
+    fireEvent.click(await screen.findByRole('option', { name: 'User ID' }))
+    fireEvent.change(screen.getByPlaceholderText('Type a value...'), { target: { value: 'user-42' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+
+    expect(onUserIdSet).toHaveBeenCalledWith('user-42')
+    expect(onAdd).not.toHaveBeenCalled()
+  })
+
+  it('turns faint and names the limit where it only adds filters', () => {
+    mount({ full: true, sorting: false })
+
+    const button = screen.getByRole('button', { name: 'Filter', description: 'Up to 20 filters' })
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(screen.queryByRole('option')).toBeNull()
   })
 })

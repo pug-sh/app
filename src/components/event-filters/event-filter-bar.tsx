@@ -5,7 +5,7 @@ import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/comm
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry } from '@/hooks/use-event-filters'
 import { EventQueryRow } from './event-query-row'
-import { EventChip } from './pickers'
+import { DisabledAddChip, EventChip } from './pickers'
 
 const EMPTY_EVENTS: EventNameMeta[] = []
 const SERIES_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -19,6 +19,7 @@ export const EventFilterBar = ({
   seriesColors,
   renderRowExtra,
   maxEvents,
+  capReason,
   getEventColor,
   extraRows,
   addActions,
@@ -35,6 +36,9 @@ export const EventFilterBar = ({
     schemaError: string | null,
   ) => React.ReactNode
   maxEvents?: number
+  // Why "+ Event" is off at maxEvents. Without one the control is hidden there, for a chart whose fixed number
+  // of events is its shape.
+  capReason?: string
   getEventColor?: (eventName: string) => string
   extraRows?: ReactNode
   addActions?: ReactNode
@@ -42,6 +46,7 @@ export const EventFilterBar = ({
   const [entries, setEntries] = useAtom(filtersAtom)
   const safeEvents = events ?? EMPTY_EVENTS
   const eventsLoaded = events !== undefined
+  const canAdd = maxEvents === undefined || entries.length < maxEvents
 
   const addEvent = useCallback(
     (kind: string) => {
@@ -51,6 +56,24 @@ export const EventFilterBar = ({
     },
     [setEntries],
   )
+
+  let addControl: ReactNode = null
+  if (canAdd) {
+    addControl = (
+      <EventChip
+        value=""
+        onChange={kind => {
+          if (kind) addEvent(kind)
+        }}
+        events={safeEvents}
+        eventsLoaded={eventsLoaded}
+        schemaError={schemaError}
+        getEventColor={getEventColor}
+      />
+    )
+  } else if (capReason) {
+    addControl = <DisabledAddChip label="Event" reason={capReason} />
+  }
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -70,19 +93,10 @@ export const EventFilterBar = ({
         />
       ))}
       {extraRows}
-      {(maxEvents === undefined || entries.length < maxEvents) && (
+      {(addControl || addActions) && (
         <div className="flex items-center gap-2">
           {showLetters && entries.length > 0 && <span className="w-7" />}
-          <EventChip
-            value=""
-            onChange={kind => {
-              if (kind) addEvent(kind)
-            }}
-            events={safeEvents}
-            eventsLoaded={eventsLoaded}
-            schemaError={schemaError}
-            getEventColor={getEventColor}
-          />
+          {addControl}
           {addActions}
         </div>
       )}

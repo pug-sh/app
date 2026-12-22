@@ -15,6 +15,8 @@ import { OptionChip } from '@/components/option-chip'
 import { TwemojiIcon } from '@/components/twemoji-icon'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ACCENT_TOKENS, accentStripClass } from '../accent-palette'
+import { tilePosition } from '../draft-state'
+import { storedPositionToDisplay } from '../grid-layout'
 import { TILE_ICON_PALETTE, tileIcon } from '../tile-icons'
 import {
   DASHBOARD_TILE_VIEW_MODES,
@@ -36,12 +38,22 @@ const LEGEND_POSITION_OPTIONS = [
   { label: 'Right', value: VisualizationOptions_LegendPosition.RIGHT },
 ]
 
+// Of the board's 12 columns.
+const WIDTHS = [
+  { w: 3, label: '¼', name: 'Quarter width' },
+  { w: 4, label: '⅓', name: 'Third width' },
+  { w: 6, label: '½', name: 'Half width' },
+  { w: 8, label: '⅔', name: 'Two thirds width' },
+  { w: 12, label: 'Full', name: 'Full width' },
+]
+
 type DisplayTabProps = {
   tile: DashboardTile
   onPatch: (patch: Partial<DashboardTile>) => void
+  onWidth?: (w: number) => void
 }
 
-export const DisplayTab = ({ tile, onPatch }: DisplayTabProps) => {
+export const DisplayTab = ({ tile, onPatch, onWidth }: DisplayTabProps) => {
   // Spread the existing message so a patch from this tab preserves fields owned by
   // the Format tab (and vice versa): both tabs edit the same tile. create()
   // clones-or-defaults so the base is always a complete message.
@@ -67,6 +79,7 @@ export const DisplayTab = ({ tile, onPatch }: DisplayTabProps) => {
   const legendShown = showLegendOption && tile.visualization?.hideLegend !== true
   const icon = tile.header?.icon ?? ''
   const iconFromPicker = !TILE_ICON_PALETTE.some(each => each === icon)
+  const width = storedPositionToDisplay(tilePosition(tile)).w
 
   return (
     <div className="space-y-4">
@@ -89,6 +102,26 @@ export const DisplayTab = ({ tile, onPatch }: DisplayTabProps) => {
             />
           ) : null}
         </div>
+      ) : null}
+
+      {onWidth ? (
+        <Section label="Width">
+          <div className="flex flex-wrap gap-1.5">
+            {WIDTHS.map(({ w, label, name }) => (
+              <button
+                key={w}
+                type="button"
+                aria-label={name}
+                aria-pressed={width === w}
+                title={name}
+                className={`${ICON_CELL_CLASS} ${iconCellState(width === w)} ${w === 12 ? 'w-auto px-2 text-xs' : 'text-sm'}`}
+                onClick={() => onWidth(w)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Section>
       ) : null}
 
       <Section label="Icon">

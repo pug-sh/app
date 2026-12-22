@@ -1,14 +1,19 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { toast } from 'sonner'
+import { describe, expect, it, vi } from 'vitest'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   ComparePeriod,
+  DashboardSchema,
   type DashboardTile,
   DashboardTileSchema,
   DashboardTileViewMode,
   InsightTileContentSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { tileOverQueryLimit } from '../upsert-dashboard'
 import { DataTab } from './data-tab'
 
 const tileWith = (aggregation: AggregationType) =>
@@ -25,8 +30,8 @@ const tileWith = (aggregation: AggregationType) =>
     },
   })
 
-const specOf = (patch: Partial<DashboardTile>) =>
-  patch.content?.case === 'insight' ? patch.content.value.spec : undefined
+const specOf = (patch?: Partial<DashboardTile>) =>
+  patch?.content?.case === 'insight' ? patch.content.value.spec : undefined
 
 const renderTile = (tile: DashboardTile) => {
   const patches: Partial<DashboardTile>[] = []
@@ -104,6 +109,25 @@ describe('dashboard tile editor on open', () => {
     )
     fireEvent.click(screen.getByText('Bots hidden'))
     expect(spec()?.conversionWindow?.seconds).toBe(3600n)
+  })
+
+  it('writes nothing when a tile holding more rows than its type takes is only opened', () => {
+    const spec = renderTile(
+      create(DashboardTileSchema, {
+        id: 'tile-1',
+        content: {
+          case: 'insight',
+          value: create(InsightTileContentSchema, {
+            spec: create(InsightQuerySpecSchema, {
+              insightType: InsightType.RETENTION,
+              events: [{ event: { kind: 'signup' } }, { event: { kind: 'purchase' } }, { event: { kind: 'refund' } }],
+            }),
+          }),
+        },
+      }),
+    )
+    expect(spec.patches).toEqual([])
+    expect(screen.queryByText('refund')).toBeNull()
   })
 
   // Saved over MCP without bots, a crawler tile reads nothing, so opening it is enough to write them in.
@@ -227,6 +251,61 @@ describe('dashboard tile editor compare', () => {
   })
 })
 
+describe('the limits a query has', () => {
+  const tileHolding = (insightType: InsightType, events: number, filters = 0) =>
+    create(DashboardTileSchema, {
+      id: 'tile-1',
+      content: {
+        case: 'insight',
+        value: create(InsightTileContentSchema, {
+          spec: create(InsightQuerySpecSchema, {
+            insightType,
+            events: Array.from({ length: events }, (_, i) => ({ event: { kind: `event_${i}` } })),
+            filterGroups: filters
+              ? [
+                  {
+                    filters: Array.from({ length: filters }, (_, i) => ({
+                      property: `key_${i}`,
+                      operator: FilterOperator.IS_SET,
+                    })),
+                  },
+                ]
+              : [],
+          }),
+        }),
+      },
+    })
+  const offered = (tile: DashboardTile) => {
+    const { unmount } = render(<DataTab tile={tile} onPatch={() => {}} />)
+    // At its limit a control stays, faint, to say why it is off.
+    const usable = (label: string) =>
+      screen.queryAllByText(label).filter(text => !text.closest('[aria-disabled="true"]')).length
+    const shown = {
+      event: usable('Event') > 0,
+      formula: usable('Formula') > 0,
+      // Each event row has a Filter button of its own.
+      filters: usable('Filter'),
+    }
+    unmount()
+    return shown
+  }
+
+  it('takes 50 events on a trend, and a formula past them', () => {
+    expect(offered(tileHolding(InsightType.TRENDS, 49))).toMatchObject({ event: true, formula: true })
+    expect(offered(tileHolding(InsightType.TRENDS, 50))).toMatchObject({ event: false, formula: true })
+  })
+
+  it('takes 20 steps in a funnel', () => {
+    expect(offered(tileHolding(InsightType.FUNNEL, 19)).event).toBe(true)
+    expect(offered(tileHolding(InsightType.FUNNEL, 20)).event).toBe(false)
+  })
+
+  it('takes 50 filters', () => {
+    expect(offered(tileHolding(InsightType.TRENDS, 1, 49)).filters).toBe(2)
+    expect(offered(tileHolding(InsightType.TRENDS, 1, 50)).filters).toBe(1)
+  })
+})
+
 describe('dashboard tile formulas', () => {
   const rateTile = (...expressions: string[]) =>
     create(DashboardTileSchema, {
@@ -257,5 +336,199 @@ describe('dashboard tile formulas', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Hide from the chart', pressed: true })[0])
     expect(spec()?.events.map(entry => entry.hidden)).toEqual([false, true])
     expect(spec()?.formulas).toMatchObject([{ expression: 'B / A', name: 'Rate' }])
+  })
+})
+
+const tileOf = (insightType: InsightType, count: number) =>
+  create(DashboardTileSchema, {
+    id: 'tile-1',
+    content: {
+      case: 'insight',
+      value: create(InsightTileContentSchema, {
+        spec: create(InsightQuerySpecSchema, {
+          insightType,
+          events: Array.from({ length: count }, (_, i) => ({
+            event: { kind: `event_${i}` },
+            aggregation: AggregationType.TOTAL,
+          })),
+        }),
+      }),
+    },
+  })
+
+const kindsOf = (patch: Partial<DashboardTile>) => specOf(patch)?.events.map(row => row.event?.kind)
+const rowsShown = () => screen.getAllByText(/^event_\d+$/).length
+
+const pickType = (type: string) => {
+  fireEvent.click(screen.getByText('insight'))
+  fireEvent.click(screen.getByRole('button', { name: type }))
+}
+
+// Written over MCP, or saved before the limits. The server refuses to draw it, and the board to be saved with it, so
+// the tile names the limit, and whoever opens it picks which events to remove.
+describe('a tile opened with more events than its chart takes', () => {
+  // Neither of a row's remove buttons has a name.
+  const removeFirstRow = () => fireEvent.click(document.querySelectorAll('.lucide-x')[0])
+
+  it.each([
+    ['chart', InsightType.TRENDS, 51],
+    ['funnel', InsightType.FUNNEL, 22],
+  ])('shows every event of a %s, and writes nothing', (_, insightType, count) => {
+    const warning = vi.spyOn(toast, 'warning')
+    const spec = renderTile(tileOf(insightType, count))
+    expect(rowsShown()).toBe(count)
+    expect(spec.patches).toEqual([])
+    expect(warning).not.toHaveBeenCalled()
+  })
+
+  it('offers another event only once enough are removed', () => {
+    renderTile(tileOf(InsightType.TRENDS, 51))
+    const full = () => screen.queryByText('Up to 50 events') !== null
+    expect(full()).toBe(true)
+    removeFirstRow()
+    expect(full()).toBe(true)
+    removeFirstRow()
+    expect(full()).toBe(false)
+  })
+
+  // Unmarked, so it takes a step Undo can take back. Two over, so the list written is still past the limit.
+  it('writes the rest when an event is removed, as any edit', () => {
+    const onPatch = vi.fn()
+    render(<DataTab tile={tileOf(InsightType.FUNNEL, 22)} onPatch={onPatch} />)
+    removeFirstRow()
+    expect(onPatch).toHaveBeenCalledTimes(1)
+    const [patch, opening] = onPatch.mock.calls[0]
+    expect(kindsOf(patch)).toEqual(Array.from({ length: 21 }, (_, i) => `event_${i + 1}`))
+    expect(opening).toBe(false)
+  })
+
+  it('keeps every event when its own type is picked again', () => {
+    const spec = renderTile(tileOf(InsightType.FUNNEL, 22))
+    pickType('Funnel')
+    expect(rowsShown()).toBe(22)
+    expect(spec.patches).toEqual([])
+  })
+})
+
+// One write, or a step back could land on the new type still holding every event.
+describe('a tile switched to a type that takes fewer events', () => {
+  it('keeps the first 20 steps of a funnel, and says so', () => {
+    const warning = vi.spyOn(toast, 'warning')
+    const spec = renderTile(tileOf(InsightType.TRENDS, 22))
+    pickType('Funnel')
+    expect(spec.patches.map(kindsOf)).toEqual([Array.from({ length: 20 }, (_, i) => `event_${i}`)])
+    expect(warning).toHaveBeenCalledWith('A funnel can have at most 20 steps. Kept the first 20.', expect.anything())
+  })
+
+  it('keeps the two events of a retention chart, and says nothing', () => {
+    const warning = vi.spyOn(toast, 'warning')
+    const spec = renderTile(tileOf(InsightType.TRENDS, 3))
+    pickType('Retention')
+    expect(spec.patches.map(kindsOf)).toEqual([['event_0', 'event_1']])
+    expect(warning).not.toHaveBeenCalled()
+  })
+})
+
+// Written over MCP: the editor lists every filter, and has no control for the groups they are in.
+describe('a tile saved with its filters in groups', () => {
+  const { AND, OR } = LogicalOperator
+  const is = (property: string, value: string) => ({
+    property,
+    source: PropertySource.CUSTOM,
+    operator: FilterOperator.EQUALS,
+    value,
+  })
+  const some = (property: string, count: number) => Array.from({ length: count }, (_, i) => is(`${property}_${i}`, 'v'))
+
+  const grouped = (init: MessageInitShape<typeof InsightQuerySpecSchema>) => {
+    const saved = create(InsightQuerySpecSchema, init)
+    const tile = create(DashboardTileSchema, {
+      id: 'tile-1',
+      content: { case: 'insight', value: create(InsightTileContentSchema, { spec: saved }) },
+    })
+    return { saved, tile, spec: renderTile(tile) }
+  }
+
+  const SIGNUPS = { insightType: InsightType.TRENDS, events: [{ event: { kind: 'signup' } }] }
+  // Either country, or a paid plan.
+  const EITHER = {
+    filterGroups: [
+      { operator: OR, filters: [is('country', 'india'), is('country', 'nepal')] },
+      { operator: AND, filters: [is('plan', 'pro')] },
+    ],
+    filterGroupsOperator: OR,
+  }
+  const FLAT = [is('country', 'india'), is('country', 'nepal'), is('plan', 'pro')]
+
+  const chip = (value: string) => screen.getByText(value).closest('button') as HTMLElement
+  const setValue = (from: string, to: string) => {
+    fireEvent.click(chip(from))
+    fireEvent.change(screen.getByPlaceholderText('Type a value...'), { target: { value: to } })
+    fireEvent.click(screen.getByText('Apply'))
+  }
+
+  it('can still be saved after another edit, where the filters fit only apart', () => {
+    const filterGroups = [some('a', 30), some('b', 30)].map(filters => ({ operator: AND, filters }))
+    const { saved, tile, spec } = grouped({ ...SIGNUPS, filterGroups, filterGroupsOperator: AND })
+    fireEvent.click(screen.getByText('Bots hidden'))
+    expect(spec()?.includeBots).toBe(true)
+    expect(spec()?.filterGroups).toEqual(saved.filterGroups)
+    const board = create(DashboardSchema, { tiles: [{ ...tile, ...spec.patches[0] }] })
+    expect(tileOverQueryLimit(board)).toBeUndefined()
+  })
+
+  it('can still be saved after one of its filters is changed, where they fit only apart', () => {
+    const filterGroups = [[is('plan', 'pro'), ...some('a', 29)], some('b', 30)].map(filters => ({
+      operator: AND,
+      filters,
+    }))
+    const { tile, spec } = grouped({ ...SIGNUPS, filterGroups, filterGroupsOperator: AND })
+    setValue('pro', 'team')
+    const written = spec()?.filterGroups ?? []
+    expect(written.flatMap(group => group.filters)).toMatchObject([
+      is('plan', 'team'),
+      ...some('a', 29),
+      ...some('b', 30),
+    ])
+    expect(new Set([spec()?.filterGroupsOperator, ...written.map(group => group.operator)])).toEqual(new Set([AND]))
+    const board = create(DashboardSchema, { tiles: [{ ...tile, ...spec.patches.at(-1) }] })
+    expect(tileOverQueryLimit(board)).toBeUndefined()
+  })
+
+  it.each([
+    ['trends', SIGNUPS],
+    ['a user flow', { insightType: InsightType.USER_FLOW }],
+    ['a ranking', { insightType: InsightType.TOP_K }],
+    ['a map', { insightType: InsightType.MAP }],
+  ])('keeps either of its groups through another edit, on %s', (_, chart) => {
+    const { saved, spec } = grouped({ ...chart, ...EITHER })
+    fireEvent.click(screen.getByText('Bots hidden'))
+    expect(spec()?.insightType).toBe(chart.insightType)
+    expect(spec()?.includeBots).toBe(true)
+    expect(spec()?.filterGroups).toEqual(saved.filterGroups)
+    expect(spec()?.filterGroupsOperator).toBe(OR)
+  })
+
+  it('joins every filter in one group once one is removed', () => {
+    const { spec } = grouped({ ...SIGNUPS, ...EITHER })
+    fireEvent.click(chip('nepal').nextElementSibling as HTMLElement)
+    expect(spec()?.filterGroups).toMatchObject([{ operator: AND, filters: [FLAT[0], FLAT[2]] }])
+    expect(spec()?.filterGroupsOperator).toBe(AND)
+  })
+
+  // The server refuses a group without a filter.
+  it('has no group once its last filter is removed', () => {
+    const { spec } = grouped({ ...SIGNUPS, filterGroups: [{ operator: AND, filters: [is('plan', 'pro')] }] })
+    fireEvent.click(chip('pro').nextElementSibling as HTMLElement)
+    expect(spec()?.filterGroups).toEqual([])
+  })
+
+  it('has its own groups again once a changed filter is put back', () => {
+    const { saved, spec } = grouped({ ...SIGNUPS, ...EITHER })
+    setValue('pro', 'team')
+    expect(spec()?.filterGroups).toMatchObject([{ operator: AND, filters: [FLAT[0], FLAT[1], is('plan', 'team')] }])
+    setValue('team', 'pro')
+    expect(spec()?.filterGroups).toEqual(saved.filterGroups)
+    expect(spec()?.filterGroupsOperator).toBe(OR)
   })
 })

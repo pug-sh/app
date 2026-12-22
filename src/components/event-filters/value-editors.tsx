@@ -1,5 +1,5 @@
 import { Check, X } from 'lucide-react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CountryFlag } from '@/components/country-flag'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,7 +20,8 @@ import {
   resolvePropertyValue,
 } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
-import { splitValues } from './utils'
+import { listHint } from './filter-validation'
+import { mergeUniqueValues, splitValues } from './utils'
 
 const filterInputCls =
   'h-7 px-2 text-xs rounded-md border border-input bg-background outline-none focus:ring-1 focus:ring-ring aria-invalid:border-destructive aria-invalid:focus:ring-destructive/40 font-mono'
@@ -158,16 +159,37 @@ export const MultiValueEditor = ({
   footer?: React.ReactNode
 }) => {
   const [multiInput, setMultiInput] = useState('')
+  const [hint, setHint] = useState<string>()
+  const hintId = useId()
+
+  // The list scrolls past a few rows, or a long one pushes the input and its hint off screen. Its end, the newest
+  // values, stays beside the input: scrolled there on open and on each add, and left alone on a removal.
+  const chipList = useRef<HTMLDivElement>(null)
+  const shownCount = useRef(0)
+  useLayoutEffect(() => {
+    const list = chipList.current
+    if (list && values.length > shownCount.current) list.scrollTop = list.scrollHeight
+    shownCount.current = values.length
+  }, [values.length])
+
+  // Checked on the list the filter would hold: past a limit the add is refused, and the typed text kept to fix.
+  const refused = (added: string[]) => {
+    const next = listHint(mergeUniqueValues(values, added))
+    setHint(next)
+    return next !== undefined
+  }
 
   const addInput = () => {
-    onAdd(splitValues(multiInput).map(value => resolvePropertyValue(property, value)))
+    const added = splitValues(multiInput).map(value => resolvePropertyValue(property, value))
+    if (refused(added)) return
+    onAdd(added)
     setMultiInput('')
   }
 
   return (
     <div>
       {values.length > 0 && (
-        <div className="flex flex-wrap gap-1 px-3 pt-2">
+        <div ref={chipList} className="flex max-h-32 flex-wrap gap-1 overflow-y-auto px-3 pt-2">
           {values.map(v => (
             <span
               key={v}
@@ -179,30 +201,45 @@ export const MultiValueEditor = ({
               <span className="truncate" title={v}>
                 {propertyValueLabel(property, v)}
               </span>
-              <button type="button" onClick={() => onRemove(v)} className="text-muted-foreground hover:text-foreground">
+              <button
+                type="button"
+                onClick={() => {
+                  setHint(undefined)
+                  onRemove(v)
+                }}
+                className="text-muted-foreground hover:text-foreground"
+              >
                 <X className="w-2.5 h-2.5" />
               </button>
             </span>
           ))}
         </div>
       )}
-      <div className="p-2 border-b border-border/60 flex items-center gap-1.5 min-w-0">
-        <input
-          placeholder="Type value, Enter/comma to add"
-          value={multiInput}
-          onChange={e => setMultiInput(e.target.value)}
-          onKeyDown={e => {
-            if (e.key === 'Enter' || e.key === ',') {
-              e.preventDefault()
-              addInput()
-            }
-          }}
-          className={cn(filterInputCls, 'flex-1 min-w-0', labelsPropertyValues(property) && 'font-sans')}
-          autoFocus
-        />
-        <Button size="sm" variant="outline" className="h-7 text-xs px-2 shrink-0" onClick={addInput}>
-          Add
-        </Button>
+      <div className="p-2 border-b border-border/60">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <input
+            placeholder="Type value, Enter/comma to add"
+            value={multiInput}
+            onChange={e => {
+              setHint(undefined)
+              setMultiInput(e.target.value)
+            }}
+            onKeyDown={e => {
+              if (e.key === 'Enter' || e.key === ',') {
+                e.preventDefault()
+                addInput()
+              }
+            }}
+            aria-invalid={hint !== undefined}
+            aria-describedby={hint ? hintId : undefined}
+            className={cn(filterInputCls, 'flex-1 min-w-0', labelsPropertyValues(property) && 'font-sans')}
+            autoFocus
+          />
+          <Button size="sm" variant="outline" className="h-7 text-xs px-2 shrink-0" onClick={addInput}>
+            Add
+          </Button>
+        </div>
+        {hint && <FieldHint id={hintId}>{hint}</FieldHint>}
       </div>
       <ValueOptionList
         property={property}
@@ -210,7 +247,13 @@ export const MultiValueEditor = ({
         loaded={loaded}
         error={error}
         selected={values}
-        onSelect={option => onToggle(option.value)}
+        className={hint ? HINT_ROOM_LIST : undefined}
+        onSelect={option => {
+          // Taking a value off always fits; putting one on is checked like a typed one.
+          if (!values.includes(option.value) && refused([option.value])) return
+          setHint(undefined)
+          onToggle(option.value)
+        }}
       />
       {footer}
     </div>

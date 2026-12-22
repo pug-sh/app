@@ -37,6 +37,7 @@ import { isCookielessId } from '@/lib/cookieless'
 import { CRAWLER_REQUEST_EVENT, crawlerOf, isCrawlerId, readsBotOnlyData } from '@/lib/crawlers'
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
 import { getSeriesColor } from '@/lib/event-colors'
+import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet, structToEntries } from '@/lib/struct'
 import { formatDateTime, toProtoTimeRange, tsToDate } from '@/lib/timestamp'
@@ -469,6 +470,8 @@ const EventExplorer = () => {
           events={schema?.events}
           schema={schema}
           schemaError={schemaError}
+          maxEvents={QUERY_LIMITS.explorerEvents}
+          capReason={limitReached(eventFilters.entries.length, QUERY_LIMITS.explorerEvents, 'events')?.reason}
         />
         <div className="flex items-center gap-2 flex-wrap">
           {userFilter && (
@@ -521,6 +524,7 @@ const EventExplorer = () => {
             onAdd={addFilter}
             onUserIdSet={userFilter ? undefined : setUserFilter}
             sort={filterSort}
+            disabled={limitReached(propFilters.length, QUERY_LIMITS.explorerFilters, 'filters')}
           />
           <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
           {visible.length > 0 && (

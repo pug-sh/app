@@ -9,7 +9,7 @@ import { type ActiveFilter, createFilter, FILTER_OPERATORS } from './filter-mode
 import { getAllowedOperators, getPropertyMeta } from './filter-operators'
 import { numberHint, rangeHint, rangeInvalidBounds } from './filter-validation'
 import { useSuggestions } from './hooks'
-import { PropertyPickerList } from './pickers'
+import { DisabledAddChip, PropertyPickerList } from './pickers'
 import {
   type FilterBuilderSort,
   type SortActivityOption,
@@ -54,6 +54,7 @@ export const FilterBuilder = ({
   kindFilter,
   onUserIdSet,
   sort,
+  disabled,
 }: {
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
@@ -63,6 +64,8 @@ export const FilterBuilder = ({
   onUserIdSet?: (id: string) => void
   // Opt-in: an Activity group after the properties, and sort options under a property's operators.
   sort?: FilterBuilderSort
+  // Set once the filters it adds to are full: it turns faint, or stays open for its sorts and User ID.
+  disabled?: { reason: string }
 }) => {
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState<BuilderStep>('property')
@@ -222,6 +225,10 @@ export const FilterBuilder = ({
     </div>
   )
 
+  // A full list takes no filter. Where + Filter also sorts or picks the user, neither of which adds one, it stays open
+  // for those, with the limit in place of the filter operators.
+  if (disabled && !sort && !onUserIdSet) return <DisabledAddChip label="Filter" reason={disabled.reason} />
+
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger
@@ -251,7 +258,10 @@ export const FilterBuilder = ({
           />
         )}
 
-        {step === 'operator' && !activity && (
+        {step === 'operator' && !activity && disabled && (
+          <p className="px-3 py-2 text-xs text-muted-foreground">{disabled.reason}</p>
+        )}
+        {step === 'operator' && !activity && !disabled && (
           <div className="max-h-72 overflow-auto p-1">
             {operatorOptions.map(o => (
               <button

@@ -3,12 +3,13 @@ import { worstDeltaE } from '../lib/color/cvd'
 import { clamp01, fromHex, type Oklch } from '../lib/color/oklch'
 import { BUILTINS, builtinRoots } from './builtin'
 import { EVENT_COLORS, groupOf } from './data-palette'
+import { FLOORS } from './floors'
 import type { DataSpec, ModeBlock, ThemeFamily, Variant } from './format'
 import { highInkTarget } from './registry'
 import { resolveTokens } from './resolve'
 import { bisectLightness, fitted, solveFitted } from './solve'
 import { type AccessMode, type Contrast, type Polarity, TOKENS, type TokenName } from './tokens'
-import { FLOORS, V14_APART } from './validate'
+import { V14_APART } from './validate'
 
 // What a theme becomes in a mode: the colours and data the registry resolves. Colours a theme set are carried across,
 // a mode block's values win over anything computed, and whatever's left falls to Pug's version of the mode. Pug itself
@@ -25,19 +26,15 @@ const NO_DATA: DataSpec = { groups: {}, events: {}, adapt: true }
 const FILLS = ['primary', 'destructive', 'success', 'warning'] as const
 const CHARTS = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'] as const
 const RAMPS = [
-  'chart-scale-01',
-  'chart-scale-02',
-  'chart-scale-03',
-  'chart-scale-04',
-  'chart-scale-05',
-  'chart-scale-pattern-color',
-  'heat-1',
-  'heat-2',
-  'heat-3',
-  'heat-4',
-  'heat-5',
-  'heat-6',
-  'heat-7',
+  [
+    'chart-scale-01',
+    'chart-scale-02',
+    'chart-scale-03',
+    'chart-scale-04',
+    'chart-scale-05',
+    'chart-scale-pattern-color',
+  ],
+  ['heat-1', 'heat-2', 'heat-3', 'heat-4', 'heat-5', 'heat-6', 'heat-7'],
 ] as const
 
 /** A colour keeps at least this much more contrast in high contrast than it had at standard. */
@@ -100,9 +97,13 @@ const highContrastColors = (variant: Variant | undefined, polarity: Polarity) =>
     if (color) colors[token] = solveFitted(paper, polarity, Math.max(LINE_TARGET, ownContrast(token)), color.c, color.h)
   }
   const moved = paper.l - standard.background.l
-  for (const token of RAMPS) {
-    const color = own(token)
-    if (color) colors[token] = fitted(clamp01(color.l + moved), color.c, color.h)
+  // A ramp moves whole once any stop is the theme's own: a stop that happens to equal Pug's is still part of it.
+  for (const ramp of RAMPS) {
+    if (!ramp.some(token => own(token))) continue
+    for (const token of ramp) {
+      const color = set[token]
+      if (color) colors[token] = fitted(clamp01(color.l + moved), color.c, color.h)
+    }
   }
   return { ...colors, ...variant?.modes?.['high-contrast']?.colors }
 }

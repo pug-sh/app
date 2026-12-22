@@ -9,6 +9,7 @@ import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   AggregationType,
   Granularity,
+  InsightQuerySpecSchema,
   InsightType,
   QueryRequestSchema,
   UserFlowQuery_NodeKind,
@@ -44,15 +45,20 @@ import { DEFAULT_INSIGHTS_RANGE, fmtDateRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { useOpenedChart } from '@/lib/insights-link'
+import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
+import { buildInsightSpec } from '../dashboards/query'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
+import { AddToDashboardButton } from './add-to-dashboard-button'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
 import {
   EMPTY_ARRAY,
   EMPTY_RESULT,
+  eventCapNotice,
+  eventCapReason,
   eventEntryCap,
   GRANULARITIES,
   GRANULARITY_VALUES,
@@ -188,13 +194,15 @@ const Insights = () => {
   const { filtersAtom, reset: resetFilters } = eventFilters
 
   // Truncate leftover event rows when switching to an insight type with a smaller
-  // event cap (retention = 2, top-k = 1). See eventEntryCap.
+  // event cap (funnel = 20, retention = 2, top-k and map = 1), or opening a link with more. See eventEntryCap.
   useEffect(() => {
     const cap = eventEntryCap(insightType)
     if (cap === undefined) return
     const entries = store.get(filtersAtom)
     if (entries.length <= cap) return
     resetFilters(entries.slice(0, cap))
+    const notice = eventCapNotice(insightType)
+    if (notice) toast.warning(notice, { id: 'event-cap' })
   }, [insightType, store, filtersAtom, resetFilters])
 
   const { schema: globalSchema, schemaError: globalSchemaError } = useGlobalFilterSchema({
@@ -341,6 +349,13 @@ const Insights = () => {
     includeBots,
   ])
 
+  // A chart over a limit the server refuses on is not sent: the chart area says which. A link can hold more filters
+  // than the controls add.
+  const limitReason = useMemo(() => {
+    const sentence = limitViolation(InsightQuerySpecSchema, create(InsightQuerySpecSchema, spec))
+    return sentence ? `${sentence}.` : null
+  }, [spec])
+
   const queryKey = JSON.stringify({
     // Without hidden: hiding an event redraws the answer rather than asking again.
     entries: eventFilters.entries.map(({ hidden: _, ...entry }) => entry),
@@ -402,7 +417,7 @@ const Insights = () => {
       return resultFor(request, resp)
     },
     {
-      enabled: !!project && !!timeRange && queryConfigured(),
+      enabled: !!project && !!timeRange && !limitReason && queryConfigured(),
     },
   )
 
@@ -553,6 +568,25 @@ const Insights = () => {
     isTrends,
   ])
 
+  const chartTitle = shareCardTitle({ insightType, eventKinds: schemaEventKinds(), topK })
+  // The page's own spec leaves out what only changes the drawing: the formulas, and the events they hide.
+  const tileSpec = () =>
+    buildInsightSpec({
+      insightType,
+      validEntries,
+      formulas: formulas.formulas,
+      propFilters,
+      breakdowns,
+      userFlowConfig,
+      topK,
+      map,
+      includeCookieless,
+      includeBots,
+      breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
+      conversionWindow: undefined,
+      savedGroups: undefined,
+    })
+
   // Page render.
   if (!project) return <NoProject title="Insights" icon={TrendingUp} />
 
@@ -561,14 +595,25 @@ const Insights = () => {
       title="Insights"
       description={getPageDescription(insightType)}
       actions={
-        canShare ? (
-          <ShareChartButton
-            targetRef={chartRef}
-            defaultTitle={shareCardTitle({ insightType, eventKinds: schemaEventKinds(), topK })}
-            meta={timeRange ? fmtDateRange(timeRange) : ''}
-            fallbackName="insight"
-          />
-        ) : null
+        <>
+          {canShare ? (
+            <ShareChartButton
+              targetRef={chartRef}
+              defaultTitle={chartTitle}
+              meta={timeRange ? fmtDateRange(timeRange) : ''}
+              fallbackName="insight"
+            />
+          ) : null}
+          {queryConfigured() ? (
+            <AddToDashboardButton
+              title={chartTitle}
+              spec={tileSpec()}
+              limitReason={limitReason}
+              viewMode={viewMode}
+              range={timeRange}
+            />
+          ) : null}
+        </>
       }
     >
       <div
@@ -629,6 +674,7 @@ const Insights = () => {
                 getEventColor={getEventColorDot}
                 renderRowExtra={renderRowExtra}
                 maxEvents={maxEvents}
+                capReason={eventCapReason(insightType)}
                 extraRows={isTrends ? <FormulaRows formulas={formulas} rows={validEntries.length} /> : null}
                 addActions={isTrends && validEntries.length > 0 ? <AddFormulaButton formulas={formulas} /> : null}
               />
@@ -673,7 +719,12 @@ const Insights = () => {
               onUpdate={next => updateFilter(i, next)}
             />
           ))}
-          <FilterBuilder schema={globalSchema} schemaError={globalSchemaError} onAdd={addFilter} />
+          <FilterBuilder
+            schema={globalSchema}
+            schemaError={globalSchemaError}
+            onAdd={addFilter}
+            disabled={limitReached(propFilters.length, QUERY_LIMITS.groupFilters, 'filters')}
+          />
           {cookielessMatters && (
             <IncludeCookielessToggle
               includeCookieless={includeCookieless}
@@ -718,6 +769,7 @@ const Insights = () => {
             onZoom={handleTimeRangeChange}
           >
             <InsightsContent
+              limitReason={limitReason}
               error={error}
               retry={retry}
               unknownResultCase={unknownResultCase}

@@ -2,13 +2,14 @@ import { composite, contrast } from '../lib/color/contrast'
 import { worstDeltaE } from '../lib/color/cvd'
 import { fromHex, type Oklch } from '../lib/color/oklch'
 import { type CompiledDataPalette, EVENT_COLORS, groupOf } from './data-palette'
+import { FLOORS, type Floors, HIGH, heatFloor } from './floors'
 import { error, type Issue, type RuleId, warning } from './format'
 import { IDENTITY_HUES, identityContrast, syntaxGround } from './registry'
 import type { Contrast, Polarity, TokenName, Vision } from './tokens'
 
 // Validation rules V1–V11 and V14. V12 and V13 are raised while parsing, and so is V5 for a surface the file
 // sets see-through; here V5 catches an input the registry derived from a see-through line. Standard
-// floors are Pug's own measured ratio less 10%, pinned below as constants so retuning Pug forces a
+// floors are Pug's own measured ratio less 10%, pinned in floors.ts so retuning Pug forces a
 // deliberate floor update: the floors test re-measures them. High-contrast floors are the spec's APCA
 // Lc 90 / 75 / 60 in WCAG terms (12 / 7 / 4.5), with 7:1 text on fills and 3:1 for lines and data,
 // and never below the standard floor, where that asks for more.
@@ -37,7 +38,6 @@ export const V2_PAIRS: { ink: TokenName; grounds: Ground[]; cls: InkClass }[] = 
   { ink: 'faint', grounds: ['background', 'card', 'popover'], cls: 'faint' },
 ]
 
-const HIGH = { body: 12, secondary: 7, faint: 4.5, fill: 7, data: 3, identity: 4.5, heat: 4.5, nonText: 3 }
 const FILL_STANDARD = 4.5
 export const FILL_PAIRS: [TokenName, TokenName][] = [
   ['primary-foreground', 'primary'],
@@ -49,92 +49,6 @@ const BLACK = { l: 0, c: 0, h: 0, alpha: 1 }
 // warning vs either 0.051 and failure vs success 0.143, so the solver meets this and it still means something. Pug's
 // standard dark measures 0.005.
 export const V14_APART = 0.05
-
-export type Floors = {
-  v2: Record<string, number>
-  data: number
-  avatars: number
-  identity: number
-  heat: number
-}
-
-/** Pinned standard floors per mode. Regenerate with measureFloors() when Pug is retuned. */
-export const FLOORS: Record<Polarity, Floors> = {
-  light: {
-    v2: {
-      'foreground@background': 7,
-      'foreground@card': 7,
-      'foreground@popover': 7,
-      'card-foreground@card': 7,
-      'popover-foreground@popover': 7,
-      'sidebar-foreground@sidebar': 7,
-      'sidebar-accent-foreground@sidebar-accent': 7,
-      'muted-foreground@background': 4.19,
-      'muted-foreground@card': 4.52,
-      'muted-foreground@popover': 4.52,
-      'muted-foreground@muted': 4.05,
-      'secondary-foreground@secondary': 6.81,
-      'accent-foreground@accent': 6.81,
-      'link@background': 4.42,
-      'link@card': 4.78,
-      'positive@background': 6.31,
-      'positive@card': 6.82,
-      'caution@background': 6.32,
-      'caution@card': 6.83,
-      'negative@background': 6.32,
-      'negative@card': 6.83,
-      'chart-label@chart-background': 4.19,
-      'chart-marker-foreground@chart-marker-background': 7,
-      'syntax-keyword@syntax': 4.32,
-      'syntax-string@syntax': 4.67,
-      'syntax-class@syntax': 4.53,
-      'faint@background': 2.66,
-      'faint@card': 2.87,
-      'faint@popover': 2.87,
-    },
-    data: 4.05,
-    avatars: 6.72,
-    identity: 4.5,
-    heat: 2.83,
-  },
-  dark: {
-    v2: {
-      'foreground@background': 7,
-      'foreground@card': 7,
-      'foreground@popover': 7,
-      'card-foreground@card': 7,
-      'popover-foreground@popover': 7,
-      'sidebar-foreground@sidebar': 7,
-      'sidebar-accent-foreground@sidebar-accent': 7,
-      'muted-foreground@background': 6.54,
-      'muted-foreground@card': 5.8,
-      'muted-foreground@popover': 5.34,
-      'muted-foreground@muted': 5.34,
-      'secondary-foreground@secondary': 7,
-      'accent-foreground@accent': 6.53,
-      'link@background': 5.95,
-      'link@card': 5.27,
-      'positive@background': 6.91,
-      'positive@card': 6.12,
-      'caution@background': 6.78,
-      'caution@card': 6.01,
-      'negative@background': 6.13,
-      'negative@card': 5.43,
-      'chart-label@chart-background': 6.54,
-      'chart-marker-foreground@chart-marker-background': 7,
-      'syntax-keyword@syntax': 7,
-      'syntax-string@syntax': 7,
-      'syntax-class@syntax': 7,
-      'faint@background': 3.4,
-      'faint@card': 3.01,
-      'faint@popover': 2.77,
-    },
-    data: 4.08,
-    avatars: 6.72,
-    identity: 4.5,
-    heat: 2.83,
-  },
-}
 
 export type Subject = {
   tokens: Record<TokenName, Oklch>
@@ -158,7 +72,7 @@ const dataColors = (data: CompiledDataPalette) => [
 const minOf = (values: number[]) => Math.min(...values)
 
 // Each ratio is measured one way, shared by the floor generator and the rules, so the two can't drift.
-const HEAT_STOPS = [1, 2, 3, 4, 5, 6, 7] as const
+export const HEAT_STOPS = [1, 2, 3, 4, 5, 6, 7] as const
 const heatRatio = (t: Record<TokenName, Oklch>, n: (typeof HEAT_STOPS)[number]) =>
   contrast(t[`heat-${n}-ink`], t[`heat-${n}`])
 const dataRatio = (hex: string, canvas: Oklch) => contrast(fromHex(hex), canvas)
@@ -281,11 +195,11 @@ export const validateTheme = (s: Subject): Issue[] => {
   }
 
   // V10: heatmap cell text.
-  const heatFloor = high ? Math.max(HIGH.heat, floors.heat) : floors.heat
+  const heatLevel = heatFloor(s.polarity, s.contrast)
   for (const n of HEAT_STOPS) {
     const measured = heatRatio(t, n)
-    if (measured < heatFloor)
-      warn('V10', `heat-${n}-ink`, `heat-${n}-ink is ${ratio(measured)}; needs ${ratio(heatFloor)}`)
+    if (measured < heatLevel)
+      warn('V10', `heat-${n}-ink`, `heat-${n}-ink is ${ratio(measured)}; needs ${ratio(heatLevel)}`)
   }
 
   // V11: in high contrast, lines must be visible as non-text.

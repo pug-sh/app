@@ -23,6 +23,7 @@ const build = (insightType: InsightType, includeCookieless: boolean, includeBots
     includeBots,
     breakdownLimit: 0,
     conversionWindow: undefined,
+    savedGroups: undefined,
   })
 
 const tileWith = (includeCookieless: boolean) =>
@@ -77,6 +78,7 @@ describe('buildInsightSpec conversion window', () => {
         includeBots: false,
         breakdownLimit: 0,
         conversionWindow: create(DurationSchema, { seconds: 3600n }),
+        savedGroups: undefined,
       })
     expect(spec(InsightType.FUNNEL).conversionWindow?.seconds).toBe(3600n)
     expect(spec(InsightType.TRENDS).conversionWindow).toBeUndefined()
@@ -131,6 +133,7 @@ describe('buildInsightSpec formulas', () => {
       includeBots: false,
       breakdownLimit: 0,
       conversionWindow: undefined,
+      savedGroups: undefined,
     })
   const hidden = (built: ReturnType<typeof spec>) => built.events.map(entry => entry.hidden)
 

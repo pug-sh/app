@@ -42,9 +42,7 @@ describe('filter proto round trip', () => {
 
   // protobuf-es keeps an unrecognised open-enum value, so a spec written by another build can carry
   // an operator this one has no arity for. Falling through to `single` discarded the payload and
-  // emitted `values: []` — the filter silently stopped filtering and every number went *up*. Worse,
-  // merely opening the Data tab rebuilds and persists the spec, and it does so on the silent patch
-  // path that records no undo step.
+  // emitted `values: []`: the filter silently stopped filtering and every number went *up*.
   it('keeps a list payload it cannot classify rather than discarding it', () => {
     const filter = stored({ operator: FilterOperator.UNSPECIFIED, values: ['ios', 'android'] })
 

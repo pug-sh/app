@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { useProjectNavigate } from '@/lib/project-path'
 import { toastRPCError } from '@/lib/rpc-error'
+import { routes } from '@/pages/routes'
 import { newDashboardDraftKey } from './constants'
 import {
   dashboardListAtom,
@@ -23,6 +24,7 @@ import { readStoredDraft } from './draft-storage'
 import { DashboardsPlaceholder } from './list-placeholder'
 import { DashboardListRow } from './list-row'
 import { AiSetupLink } from './mcp-guide-link'
+import { useDuplicateDashboard } from './use-duplicate-dashboard'
 
 // Says so when New dashboard will reopen one left unsaved, which the list has no row for.
 const NewDashboardButton = ({ onClick, resumes }: { onClick: () => void; resumes: boolean }) => (
@@ -38,6 +40,7 @@ const Dashboards = () => {
   const error = useAtomValue(dashboardListErrorAtom)
   const fetchDashboards = useSetAtom(fetchDashboardsAtom)
   const deleteDashboard = useSetAtom(deleteDashboardAtom)
+  const duplicateDashboard = useDuplicateDashboard()
   const setPendingEditId = useSetAtom(pendingEditDashboardIdAtom)
   const navigate = useProjectNavigate()
   const [query, setQuery] = useState('')
@@ -52,6 +55,11 @@ const Dashboards = () => {
   useEffect(() => {
     if (project) fetchDashboards()
   }, [fetchDashboards, project])
+
+  // The list already holds each dashboard, so its page's code is all that opening the first one would wait for.
+  useEffect(() => {
+    void routes['/p/:projectId/dashboards/:dashboardId'].component.prefetch()
+  }, [])
 
   const filteredDashboards = useMemo(() => {
     if (!dashboards) return []
@@ -78,9 +86,7 @@ const Dashboards = () => {
 
   // Pick which state the body should render: spinner, an error/empty placeholder, or the list.
   const renderBody = () => {
-    if (!dashboards) return <LoadingSpinner />
-
-    if (error) {
+    if (error && !dashboards) {
       return (
         <DashboardsPlaceholder
           icon={PanelsTopLeft}
@@ -93,6 +99,8 @@ const Dashboards = () => {
         />
       )
     }
+
+    if (!dashboards) return <LoadingSpinner />
 
     if (dashboards.length === 0) {
       return (
@@ -124,6 +132,7 @@ const Dashboards = () => {
             onRequestDelete={() => setPendingDeleteId(dashboard.id)}
             onCancelDelete={() => setPendingDeleteId(null)}
             onConfirmDelete={() => handleConfirmDelete(dashboard.id)}
+            onDuplicate={() => duplicateDashboard(dashboard)}
             onOpenEmpty={() => setPendingEditId(dashboard.id)}
           />
         ))}
@@ -154,6 +163,15 @@ const Dashboards = () => {
               placeholder="Search dashboards"
               className="pl-8"
             />
+          </div>
+        ) : null}
+
+        {error && dashboards ? (
+          <div className="flex items-center gap-2 text-muted-foreground text-sm">
+            {error}
+            <Button variant="outline" size="sm" onClick={() => fetchDashboards()}>
+              Retry
+            </Button>
           </div>
         ) : null}
 

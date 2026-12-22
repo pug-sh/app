@@ -55,6 +55,7 @@ export const InsightTileView = ({
   result,
   granularity,
   error,
+  limitReason,
   pending = false,
   onRetry,
   compare,
@@ -83,6 +84,8 @@ export const InsightTileView = ({
   result: QueryResponse['result']
   granularity: Granularity
   error?: string | null
+  // Why the query wasn't sent: it breaks a limit the server refuses on. Drawn in place of any answer.
+  limitReason?: string
   // No answer yet to a query that has been sent.
   pending?: boolean
   onRetry?: () => void
@@ -93,7 +96,7 @@ export const InsightTileView = ({
   compact?: boolean
   kpiMetadata?: string
   lightMetrics?: boolean
-  // Suppress the chart's value·avg·peak summary row, folded into the hideLegend gate that renders it.
+  // Suppress the chart's value, average and peak summary row, folded into the hideLegend gate that renders it.
   hideSummary?: boolean
   // Name a single-series trend after what it measures. The traffic chart scopes every stat to the
   // navigation event, so the backend labels all six series `page_view`, meaningless in a tooltip
@@ -233,7 +236,13 @@ export const InsightTileView = ({
   if (tile && resolvedViewMode === DashboardTileViewMode.KPI && !isTopK && !isMap) {
     return (
       <div className="h-full min-h-0 overflow-hidden">
-        {error ? (
+        {limitReason ? (
+          <div className="flex h-full flex-col items-start justify-center">
+            <p className="line-clamp-4 text-sm text-muted-foreground" title={limitReason}>
+              {limitReason}
+            </p>
+          </div>
+        ) : error ? (
           <div className="flex h-full flex-col items-start justify-center gap-2">
             <p className="line-clamp-2 text-sm font-medium">{error}</p>
             {onRetry ? (
@@ -266,6 +275,7 @@ export const InsightTileView = ({
   return (
     <div className="h-full min-h-0 overflow-hidden">
       <InsightsContent
+        limitReason={limitReason}
         error={error ?? null}
         retry={onRetry ?? noop}
         unknownResultCase={
@@ -318,6 +328,7 @@ export const InsightTileView = ({
         onComparisonCaption={onComparisonCaption}
         emptyQualifier={emptyQualifier}
         awaitingEvent={specHasNoSubject(spec)}
+        pending={pending}
         compact={compact}
         lightNumbers={lightMetrics}
         timeZone={timeZone}
