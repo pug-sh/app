@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -398,6 +398,139 @@ describe('a KPI tile', () => {
   })
 })
 
+// Hours from the start of whichever window is asked for, so both windows draw. No counts is no series, as a count
+// over a window with nothing in it comes back.
+const hoursOf = (request: QueryRequest, counts = [3, 5, 4]) => {
+  const from = Number(request.timeRange!.from!.seconds) * 1000
+  const points = counts.map((value, hour) => ({
+    time: timestampFromDate(new Date(from + hour * 3_600_000)),
+    value,
+  }))
+  const series = counts.length > 0 ? [{ eventKind: 'page_view', points }] : []
+  return create(QueryResponseSchema, { result: { case: 'trends', value: { series } } })
+}
+
+describe('a chart given what is usual', () => {
+  const HOUR_MS = 3_600_000
+  const NEXT_DAY = { from: DAY.to, to: new Date(DAY.to.getTime() + DAY_MS) }
+  const views = (...systems: string[]) =>
+    create(QueryRequestSchema, {
+      spec: {
+        insightType: InsightType.TRENDS,
+        events: [
+          {
+            event: {
+              kind: 'page_view',
+              filters: systems.map(value => ({ property: '$os', operator: FilterOperator.EQUALS, value })),
+            },
+            aggregation: AggregationType.TOTAL,
+          },
+        ],
+      },
+    })
+  const PLAIN = views()
+  const FILTERED = views('iOS')
+  // Each side builds its own message, so the two are told apart by what they hold.
+  const usualAt = (request: QueryRequest, ...starts: number[]) => ({
+    spec: clone(InsightQuerySpecSchema, request.spec!),
+    hours: new Map(starts.map(start => [start, { low: 2, high: 8 }])),
+  })
+  // For the three hours that hold counts.
+  const usualFor = (request: QueryRequest, range = DAY) =>
+    usualAt(request, ...[0, 1, 2].map(hour => range.from.getTime() + hour * HOUR_MS))
+
+  type ContentProps = Parameters<typeof DashboardInsightContent>[0]
+  const chart = (request: QueryRequest, usual: ContentProps['usual'], props: Partial<ContentProps> = {}) => (
+    <DashboardInsightContent
+      query={request}
+      defaultTimeRange={undefined}
+      timeRangeOverride={DAY}
+      granularityOverride={Granularity.HOUR}
+      viewMode={DashboardTileViewMode.AREA}
+      queryKeyPrefix="test-usual"
+      seriesColor={{ line: '#4c8dff', fill: '#4c8dff1a', dot: '#4c8dff' }}
+      usual={usual}
+      {...props}
+    />
+  )
+  const bands = (container: HTMLElement) => container.querySelectorAll('g.chart-band')
+
+  // Holds back the next answer until it is released.
+  const holdBack = () => {
+    let release = () => {}
+    query.mockImplementation(
+      (request: QueryRequest) =>
+        new Promise(resolve => {
+          release = () => resolve(hoursOf(request))
+        }),
+    )
+    return () => act(async () => release())
+  }
+
+  beforeEach(() => {
+    query.mockReset().mockImplementation(async (request: QueryRequest) => hoursOf(request))
+    list.mockReset().mockResolvedValue(create(ListResponseSchema))
+  })
+
+  it('draws a band only behind the line its own filters drew', async () => {
+    const { container, rerender } = render(chart(PLAIN, usualFor(PLAIN)))
+    await waitFor(() => expect(bands(container)).toHaveLength(1))
+
+    // The band's answer is in first.
+    const release = holdBack()
+    rerender(chart(FILTERED, usualFor(FILTERED)))
+    expect(bands(container)).toHaveLength(0)
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+
+    await release()
+    await waitFor(() => expect(bands(container)).toHaveLength(1))
+  })
+
+  it('keeps the band on the line it belongs to while another range loads', async () => {
+    const { container, rerender } = render(chart(PLAIN, usualFor(PLAIN)))
+    await waitFor(() => expect(bands(container)).toHaveLength(1))
+
+    holdBack()
+    rerender(chart(PLAIN, usualFor(PLAIN), { timeRangeOverride: NEXT_DAY }))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    expect(bands(container)).toHaveLength(1)
+  })
+
+  it.each([
+    ['no events', []],
+    ['only zeros', [0, 0, 0]],
+  ])('says when a band is drawn, and when it goes with a range that has %s', async (_, counts) => {
+    const onBandDrawn = vi.fn()
+    const { rerender } = render(chart(PLAIN, usualFor(PLAIN), { onBandDrawn }))
+    await waitFor(() => expect(onBandDrawn).toHaveBeenLastCalledWith(true))
+
+    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, counts))
+    rerender(chart(PLAIN, usualFor(PLAIN, NEXT_DAY), { timeRangeOverride: NEXT_DAY, onBandDrawn }))
+    expect(await screen.findByText('No events recorded in this period')).toBeTruthy()
+    expect(onBandDrawn).toHaveBeenLastCalledWith(false)
+  })
+
+  const midnights = [DAY.from.getTime(), DAY.to.getTime()]
+  it.each<[string, ContentProps['usual'], Partial<ContentProps>?]>([
+    ['the hours of another day', usualFor(PLAIN, NEXT_DAY)],
+    // A day starts with an hour that has a range, but its count is not that hour's.
+    [
+      'daily buckets',
+      usualAt(PLAIN, ...midnights),
+      { granularityOverride: Granularity.DAY, timeRangeOverride: { from: DAY.from, to: NEXT_DAY.to } },
+    ],
+    ['a line chart', usualFor(PLAIN), { viewMode: DashboardTileViewMode.LINE }],
+    ['a chart with no usual at all', undefined],
+  ])('draws none for %s', async (_, usual, props) => {
+    const onBandDrawn = vi.fn()
+    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, [3]))
+    const { container } = render(chart(PLAIN, usual, { ...props, onBandDrawn }))
+    await waitFor(() => expect(container.querySelector('path[stroke="#4c8dff"]')).not.toBeNull())
+    expect(bands(container)).toHaveLength(0)
+    expect(onBandDrawn).not.toHaveBeenCalledWith(true)
+  })
+})
+
 describe('a line tile set to compare', () => {
   const COUNT = create(QueryRequestSchema, {
     spec: {
@@ -405,18 +538,6 @@ describe('a line tile set to compare', () => {
       events: [{ event: { kind: 'page_view' }, aggregation: AggregationType.TOTAL }],
     },
   })
-  // Hours from the start of whichever window is asked for, so both windows draw. No counts is no series, as a count
-  // over a window with nothing in it comes back.
-  const hoursOf = (request: QueryRequest, counts = [3, 5, 4]) => {
-    const from = Number(request.timeRange!.from!.seconds) * 1000
-    const points = counts.map((value, hour) => ({
-      time: timestampFromDate(new Date(from + hour * 3_600_000)),
-      value,
-    }))
-    const series = counts.length > 0 ? [{ eventKind: 'page_view', points }] : []
-    return create(QueryResponseSchema, { result: { case: 'trends', value: { series } } })
-  }
-
   const priorWindow = (request: QueryRequest) => request.timeRange!.from!.seconds < BigInt(DAY.from.getTime() / 1000)
   const splits = (request: QueryRequest, values: Record<string, number[]>) => {
     const from = Number(request.timeRange!.from!.seconds) * 1000
