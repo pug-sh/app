@@ -74,6 +74,11 @@ const RETURNING = spec({
   ...filteredBy(is('$country', 'IN')),
 })
 
+const signupsWith = (filters: number) => ({
+  insightType: TRENDS,
+  events: [{ event: { kind: 'signup', filters: groupsOf(filters).filterGroups[0].filters } }],
+})
+
 const steps = ['signup', 'purchase'].map(kind => ({ event: { kind }, aggregation: AggregationType.TOTAL }))
 const STEPS = spec({ insightType: FUNNEL, events: steps })
 const rowsOf = (count: number) =>
@@ -333,6 +338,12 @@ describe('noteChartHref', () => {
     ['more events than a retention takes', { insightType: RETENTION, events: rowsOf(3) }],
     // It writes them as one group, where a tile's own and its board's are two.
     ['more filters than one group takes', { insightType: TRENDS, events: rowsOf(1), ...groupsOf(30, 21) }],
+    // Over a limit itself, it runs nowhere.
+    ['more filters than an event takes', signupsWith(51)],
+    [
+      'a longer value than a filter takes',
+      { insightType: TRENDS, events: rowsOf(1), ...filteredBy(is('$browser', 'x'.repeat(1025))) },
+    ],
   ])('is missing for a chart the insights page cannot draw: %s', (_name, of) => {
     expect(noteChartHref(noteOn(of, '2026-05-02T09:00:00Z'), 'UTC')).toBeUndefined()
   })
@@ -341,6 +352,7 @@ describe('noteChartHref', () => {
     ['as many events as a chart takes', { insightType: TRENDS, events: rowsOf(50) }],
     ['as many steps as a funnel takes', { insightType: FUNNEL, events: rowsOf(20) }],
     ['as many filters as one group takes', { insightType: TRENDS, events: rowsOf(1), ...groupsOf(30, 20) }],
+    ['as many filters as an event takes', signupsWith(50)],
   ])('takes a chart at its limit: %s', (_name, of) => {
     expect(noteChartHref(noteOn(of, '2026-05-02T09:00:00Z'), 'UTC')).toBeTruthy()
   })
