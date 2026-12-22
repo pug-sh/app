@@ -329,8 +329,9 @@ const AppSidebar = () => {
         <AccountMenu />
         <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
           <WhatsNew />
+          <div className="flex-1 group-data-[collapsible=icon]:hidden" />
           <SupportChat />
-          <ThemeModeSwitch className="ml-auto group-data-[collapsible=icon]:hidden" />
+          <ThemeModeSwitch className="group-data-[collapsible=icon]:hidden" />
           {/* Desktop has no header, so this and Cmd/Ctrl+B are the toggle; on mobile the header keeps its own. */}
           <SidebarTrigger className="text-muted-foreground max-md:hidden" />
         </div>
