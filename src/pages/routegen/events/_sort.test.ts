@@ -44,8 +44,8 @@ const eventAtoZ: EventSort = { key: { kind: 'column', column: 'event' }, directi
 const eventZtoA: EventSort = { key: { kind: 'column', column: 'event' }, direction: 'desc' }
 const country = property('$country')
 
-// GetEventExplorer is unary, so the transport runs these rules in the browser before sending: a request they
-// refuse never leaves, and the list shows an error instead.
+// GetEventExplorer is a read, so these rules first run on the server, and the list shows an error for a request they
+// refuse.
 const validator = createValidator({
   registry: createRegistry(file_shared_activity_v1_activity, file_common_v1_filters, file_common_v1_filter_schema),
 })

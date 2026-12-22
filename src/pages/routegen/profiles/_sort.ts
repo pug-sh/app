@@ -10,6 +10,7 @@ import {
   sortDirections,
   sortValueKind,
 } from '@/components/event-filters/sort-options'
+import { PROPERTY_NAME } from '@/lib/query-limits'
 
 // The page's one sort. The headers, the chip, + Filter and the URL all read and change this value, so they
 // can't disagree. The server does the sorting: the list is paged on its sort key, so ordering the loaded
@@ -82,9 +83,6 @@ export const columnHeaderSort = (sort: ProfileSort, column: ProfileSortColumn): 
   return { key: { kind: 'column', column }, direction: sortDirections(COLUMNS[column].valueKind)[0] }
 }
 
-// The server's rule on ProfileListSortProperty.property, copied: a trait name it would refuse is never offered.
-const TRAIT_NAME = /^\$?[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)*$/
-
 const isSortColumn = (id: string): id is ProfileSortColumn => Object.hasOwn(COLUMNS, id)
 
 // The one check of what the list can sort by. + Filter offers a sort only where this returns one, and a link
@@ -99,7 +97,7 @@ export const toProfileSort = (target: SortTarget, direction: SortDirection): Pro
   if (source === PropertySource.AUTO && Object.hasOwn(PROFILE_AUTO_PROPERTIES, property)) {
     return { key: { kind: 'property', property, source }, direction }
   }
-  if (source === PropertySource.PROFILE && TRAIT_NAME.test(property)) {
+  if (source === PropertySource.PROFILE && PROPERTY_NAME.test(property)) {
     return { key: { kind: 'property', property, source }, direction }
   }
   return undefined

@@ -10,7 +10,8 @@ vi.mock('@sentry/react', async importOriginal => ({
   captureException,
 }))
 
-const { transportAtom } = await import('./transport')
+// Each test is a tab of its own, since a tab loads the rules once.
+let transportAtom: typeof import('./transport').transportAtom
 
 // A note with no text, which the server refuses too.
 const save = () =>
@@ -28,8 +29,9 @@ const refusing = () =>
       }),
   )
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetModules()
+  transportAtom = (await import('./transport')).transportAtom
 })
 
 afterEach(() => {
@@ -51,7 +53,7 @@ it('sends a save when the file with its rules is gone, and reports it', async ()
   expect(captureException).toHaveBeenCalledTimes(1)
 })
 
-it('sends a save once the download of its rules has stalled for 3 seconds', async () => {
+it('holds a save for a stalled download of its rules for 3 seconds, and the next one not at all', async () => {
   vi.useFakeTimers()
   vi.doMock('./validator', () => new Promise(() => {}))
   const fetch = refusing()
@@ -61,7 +63,32 @@ it('sends a save once the download of its rules has stalled for 3 seconds', asyn
   await vi.advanceTimersByTimeAsync(2_900)
   expect(fetch).not.toHaveBeenCalled()
   await vi.advanceTimersByTimeAsync(100)
-
-  expect(await saved).toMatchObject({ code: Code.InvalidArgument })
   expect(fetch).toHaveBeenCalledTimes(1)
+  expect(await saved).toMatchObject({ code: Code.InvalidArgument })
+
+  void save()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+it('reports a download that fails after the save has gone out', async () => {
+  vi.useFakeTimers()
+  let fail!: (error: Error) => void
+  vi.doMock(
+    './validator',
+    () =>
+      new Promise((_, reject) => {
+        fail = reject
+      }),
+  )
+  vi.stubGlobal('fetch', refusing())
+
+  const saved = save()
+  await vi.advanceTimersByTimeAsync(3_000)
+  await saved
+  expect(captureException).not.toHaveBeenCalled()
+  fail(new TypeError('Failed to fetch dynamically imported module'))
+  await vi.advanceTimersByTimeAsync(0)
+
+  expect(captureException).toHaveBeenCalledTimes(1)
 })

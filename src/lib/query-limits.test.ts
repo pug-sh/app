@@ -26,7 +26,7 @@ const values = (n: number) => Array.from({ length: n }, (_, i) => `v${i}`)
 const emoji = (n: number) => String.fromCodePoint(0x1f600).repeat(n)
 const trends = { insightType: InsightType.TRENDS, events: events(1) }
 
-// What the request check refuses, as `path rule`.
+// What the rules engine refuses, as `path rule`.
 const refused = <Desc extends DescMessage>(schema: Desc, init: MessageInitShape<Desc>) => {
   const result = validator.validate(schema, create(schema, init))
   if (result.kind === 'error') throw result.error
@@ -139,7 +139,7 @@ it('reads a limit for every field the app stops on', () => {
   }
 })
 
-it.each(cases)('stops at the limit the request check holds $name to', ({ limit, rule, refusals }) => {
+it.each(cases)('stops at the limit the rules engine holds $name to', ({ limit, rule, refusals }) => {
   if (limit === undefined) throw new Error('no limit read')
   expect(refusals(limit)).not.toContain(rule)
   expect(refusals(limit + 1)).toContain(rule)
@@ -243,7 +243,7 @@ describe('a broken limit, in words', () => {
     expect(limitViolation(QueryRequestSchema, request)).toBe('A chart can have at most 50 filters')
   })
 
-  it('leaves a rule that is not a limit to the request check', () => {
+  it('leaves a rule that is not a limit to the server', () => {
     expect(filter({ property: 'p', operator: FilterOperator.GT, value: 'abc' })).toBeUndefined()
   })
 

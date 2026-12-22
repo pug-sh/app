@@ -27,14 +27,14 @@ import {
 import { ssoBlockAtom, ssoRequiredOf } from '@/auth/sso-required'
 import { loadValidator } from './load-validator'
 
-// Requests that only read, which are what a page opens with. The rules engine is slow to start, so the server alone
-// checks these.
-const READS = /^(Get|List|BatchGet|Query|Search|Describe|Discover)/
+// Reads, which are what a page opens with, and the session's own calls, which carry nothing anyone typed. The rules
+// engine is slow to start, so the server alone checks these.
+export const UNCHECKED = /^(Get|List|BatchGet|Query|Describe|Discover|RefreshSession|SignOut|DemoSignIn)/
 
 const rpcTag = (req: UnaryRequest | StreamRequest) => ({ rpc: `${req.service.typeName}/${req.method.name}` })
 
 const protovalidate: Interceptor = next => async req => {
-  if (!req.stream && !READS.test(req.method.name)) {
+  if (!req.stream && !UNCHECKED.test(req.method.name)) {
     const validator = await loadValidator()
     const result = validator?.validate(req.method.input, req.message)
     if (result?.kind === 'invalid') {

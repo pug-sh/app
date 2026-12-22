@@ -82,6 +82,8 @@ const REASON_MESSAGES: Partial<Record<string, string>> = {
 // server's "internal error": neither says anything the caller's wording doesn't say better.
 export const rpcErrorMessage = (err: unknown, fallback: string) => {
   if (!(err instanceof ConnectError) || err.code === Code.Unknown || err.code === Code.Internal) return fallback
+  // The server's proto check, which names proto fields and patterns.
+  if (err.rawMessage.startsWith('validation error')) return fallback
   return REASON_MESSAGES[errorReason(err) ?? ''] ?? extractRPCErrorMessage(err)
 }
 

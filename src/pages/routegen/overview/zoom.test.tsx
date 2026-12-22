@@ -7,6 +7,7 @@ import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_s
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { showEverything } from '@/test/on-screen'
 
 const { getFilterSchema, query } = vi.hoisted(() => ({ getFilterSchema: vi.fn(), query: vi.fn() }))
 
@@ -80,6 +81,7 @@ it("a zoom in to one of the Overview's charts is the page's range from then on",
 
 // Under "Default range" each of its tiles has a range of its own, and no one of those is the page's to change.
 it('product analytics offers one only while the page has a range', async () => {
+  showEverything()
   await open()
   pick('view', 'Product analytics')
   await waitFor(() => expect(zooms()).not.toHaveLength(0))

@@ -14,11 +14,14 @@ vi.mock('@bufbuild/protovalidate', async importOriginal => {
 })
 
 const Overview = (await import('./index.page')).default
+// The shell, whose imports every page pays for.
+await import('@/App')
+await import('@/components/layout/sidebar')
 
 afterEach(() => vi.unstubAllGlobals())
 
-// It takes longer to start than the rest of the page. The transport is real here, since it runs the check on a save.
-it('opens both views without the rules engine', async () => {
+// It is slow to start. The transport is real here, since it runs the check on a save.
+it('opens both views without the rules engine, and the shell around them', async () => {
   const fetch = vi.fn(async (url: string) => {
     const body = url.endsWith('/GetFilterSchema') ? { events: [{ name: 'page_view', count: '1' }] } : {}
     return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })

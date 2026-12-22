@@ -10,7 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type FieldRules, field as fieldRules, message as messageRules } from '@/api/genproto/buf/validate/validate_pb'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { AnnotationsService } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { BillingService } from '@/api/genproto/dashboard/billing/v1/billing_pb'
 import { DashboardsService } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { MCPGrantsService } from '@/api/genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
+import { OrgsService } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { ProjectsService } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { AuthService, SSORequiredSchema } from '@/api/genproto/public/auth/v1/auth_pb'
 import { AggregationType, InsightsService } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ProfilesService } from '@/api/genproto/shared/profiles/v1/profiles_pb'
@@ -30,7 +34,7 @@ vi.mock('@connectrpc/connect', async importOriginal => ({
   createClient: () => ({ refreshSession }),
 }))
 
-const { transportAtom } = await import('./transport')
+const { transportAtom, UNCHECKED } = await import('./transport')
 const { validationRegistry } = await import('./validator')
 const { JWT_KEY, jwtAtom, readStored, REFRESH_KEY, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 const { ssoBlockAtom } = await import('@/auth/sso-required')
@@ -267,6 +271,34 @@ describe('the request check', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  // A save it misses goes out unchecked, and a read or a sign-out it takes waits for the rules engine.
+  it('covers every kind of save, and no read or session call', () => {
+    const auth = AuthService.method
+    const saves = [
+      auth.signInWithEmail,
+      auth.requestMagicLink,
+      auth.completeMagicLink,
+      BillingService.method.confirmCheckout,
+      MCPGrantsService.method.approveAuthorization,
+      OrgsService.method.setDomainSettings,
+      OrgsService.method.addDomain,
+      OrgsService.method.verifyDomain,
+      OrgsService.method.inviteMember,
+      OrgsService.method.resendInvite,
+    ]
+    const others = [
+      auth.refreshSession,
+      auth.signOut,
+      auth.demoSignIn,
+      auth.discoverSignIn,
+      MCPGrantsService.method.describeAuthorization,
+      ProjectsService.method.batchGet,
+    ]
+    const names = (methods: { name: string }[]) => methods.map(({ name }) => name)
+
+    expect(names([...saves, ...others]).filter(name => UNCHECKED.test(name))).toEqual(names(others))
   })
 
   // An empty key breaks a rule. The refusal is an answer like any other, so it goes to the caller and not to Sentry.

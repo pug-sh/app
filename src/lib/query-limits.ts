@@ -7,7 +7,6 @@ import {
   type MessageShape,
 } from '@bufbuild/protobuf'
 import { isReflectList, isReflectMessage, type ReflectMessage, reflect } from '@bufbuild/protobuf/reflect'
-import type { Violation } from '@bufbuild/protovalidate'
 import {
   type FieldRules,
   field as fieldRules,
@@ -45,6 +44,11 @@ export const maxLength = (field: DescField) => {
   if (type.case !== 'string' || !isFieldSet(type.value, StringRulesSchema.field.maxLen)) return undefined
   return Number(type.value.maxLen)
 }
+
+// The strictest of the server's rules for a property's name. Ingest takes any name, so one this refuses is never
+// offered.
+const { type: propertyRules } = rulesOf(PropertyFilterSchema.field.property)
+export const PROPERTY_NAME = new RegExp(propertyRules.case === 'string' ? propertyRules.value.pattern : '')
 
 // The limits the app stops at before the server refuses, read off the protos so no number is written twice.
 export const QUERY_LIMITS = {
@@ -114,39 +118,23 @@ const stringNoun = (field: DescField) => {
   return undefined
 }
 
-// `groups` is how many filter groups sit beside a group with too many filters.
-const listSentence = (field: DescField, groups = 1) => {
-  const max = maxItems(field)
-  const sentence = LIST_SENTENCES.get(field)
-  if (max === undefined || !sentence) return undefined
-  return sentence(formatLimit(max), groups)
-}
-
-const lengthSentence = (field: DescField) => {
-  const max = maxLength(field)
-  const noun = stringNoun(field)
-  if (max === undefined || !noun) return undefined
-  return `${noun} can be at most ${formatLimit(max)} characters`
-}
-
-// A broken limit in plain words, or undefined for a rule that is not a limit.
-export const limitSentence = (violation: Violation) => {
-  const field = violation.field.findLast((item): item is DescField => item.kind === 'field')
-  if (field && violation.ruleId === 'repeated.max_items') return listSentence(field)
-  if (field && violation.ruleId === 'string.max_len') return lengthSentence(field)
-  return undefined
-}
-
-// In the order the request check reports them. `siblings` is how many items the list holding the message has.
-function* brokenLimits(message: ReflectMessage, siblings = 1): Generator<string | undefined> {
+// Fields in order, then the funnel's steps, as the rules engine lists them. `siblings` is how many items the list
+// holding the message has.
+function* brokenLimits(message: ReflectMessage, siblings = 1): Generator<string, undefined> {
   for (const field of message.fields) {
     if (!message.isSet(field)) continue
     const value = message.get(field)
     const items = isReflectList(value) ? [...value] : [value]
-    if (items.length > (maxItems(field) ?? Infinity)) yield listSentence(field, siblings)
+    const most = maxItems(field) ?? Infinity
+    const sentence = LIST_SENTENCES.get(field)
+    if (sentence && items.length > most) yield sentence(formatLimit(most), siblings)
+    const longest = maxLength(field) ?? Infinity
+    const noun = stringNoun(field)
     for (const item of items) {
       if (isReflectMessage(item)) yield* brokenLimits(item, items.length)
-      if (typeof item === 'string' && [...item].length > (maxLength(field) ?? Infinity)) yield lengthSentence(field)
+      if (noun && typeof item === 'string' && [...item].length > longest) {
+        yield `${noun} can be at most ${formatLimit(longest)} characters`
+      }
     }
   }
   const spec = message.message
@@ -154,9 +142,7 @@ function* brokenLimits(message: ReflectMessage, siblings = 1): Generator<string 
   if (spec.events.length > FUNNEL_MAX_STEPS) yield FUNNEL_STEPS
 }
 
-// The first limit a message breaks, in plain words, or undefined when it keeps to every limit. Every chart asks this
-// before it runs, so it reads the numbers off the fields: the rules engine is slow to start. The rest is the server's.
-export const limitViolation = <Desc extends DescMessage>(schema: Desc, message: MessageShape<Desc>) => {
-  for (const sentence of brokenLimits(reflect(schema, message))) if (sentence) return sentence
-  return undefined
-}
+// The first limit a message breaks, in plain words, or undefined when it keeps to every limit. The Overview's charts ask
+// this before they run, so it reads the fields' options itself: the rules engine is slow to start.
+export const limitViolation = <Desc extends DescMessage>(schema: Desc, message: MessageShape<Desc>) =>
+  brokenLimits(reflect(schema, message)).next().value

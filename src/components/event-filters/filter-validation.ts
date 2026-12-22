@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
-import { limitSentence, limitViolation } from '@/lib/query-limits'
+import { limitViolation } from '@/lib/query-limits'
 import { validator } from '@/network/validator'
 import { type ActiveFilter, createFilter } from './filter-model'
 import { toProtoFilters } from './filter-proto'
@@ -11,11 +11,13 @@ const protoFilter = (filter: ActiveFilter) => create(PropertyFilterSchema, toPro
 // The same rules the server enforces on every request.
 const validate = (filter: ActiveFilter) => validator.validate(PropertyFilterSchema, protoFilter(filter))
 
+const LIMIT_RULES = ['repeated.max_items', 'string.max_len']
+
 // The server refuses a whole request over one invalid filter, so a bad dashboard filter would fail every tile. One
 // that is only over a limit is left to the tiles, which say so: without it, they would draw more than was asked for.
 export const filterViolation = (filter: ActiveFilter) => {
   const result = validate(filter)
-  if (result.kind === 'invalid') return result.violations.find(violation => !limitSentence(violation))?.message
+  if (result.kind === 'invalid') return result.violations.find(({ ruleId }) => !LIMIT_RULES.includes(ruleId))?.message
   return result.error?.message
 }
 
@@ -29,7 +31,7 @@ const hintFor = (filter: ActiveFilter, notNumber: string) => {
     const violation = result.violations[0]
     if (violation.ruleId === 'property_filter.numeric_value_required') return notNumber
     if (violation.ruleId === 'property_filter.between_ordered_values') return "Min can't be above max"
-    return limitSentence(violation) ?? violation.message
+    return limitViolation(PropertyFilterSchema, protoFilter(filter)) ?? violation.message
   }
   // `between_ordered_values` compares with double(), which throws on a non-numeric string instead of
   // failing, so a bound that is not a number can surface as an evaluation error rather than a violation.
@@ -37,7 +39,7 @@ const hintFor = (filter: ActiveFilter, notNumber: string) => {
   return undefined
 }
 
-// Why the request validator would refuse this range, or undefined if it would take it. Silent until both
+// Why the server would refuse this range, or undefined if it would take it. Silent until both
 // bounds are typed, so the hint does not nag on a half-filled pair. Trims as the commit handlers do, so
 // what passes here is exactly what gets sent.
 export const rangeHint = (operator: FilterOperator, min: string, max: string) => {
@@ -66,8 +68,8 @@ export const rangeInvalidBounds = (operator: FilterOperator, min: string, max: s
   return { min: minBad, max: maxBad }
 }
 
-// Why the request validator would refuse a list of values, too many or one too long, or undefined if it would
-// take them. Checked on the whole list a filter would hold, before a value is added to it.
+// Why the server would refuse a list of values, too many or one too long, or undefined if it would take them.
+// Checked on the whole list a filter would hold, before a value is added to it.
 export const listHint = (values: readonly string[]) =>
   limitViolation(
     PropertyFilterSchema,

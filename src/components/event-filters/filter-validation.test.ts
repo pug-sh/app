@@ -7,7 +7,7 @@ import { filterViolation, listHint, numberHint, rangeHint, rangeInvalidBounds } 
 const tenant = createFilter('tenant', PropertySource.PROFILE, FilterOperator.IN, ['acme', 'other'])
 
 describe('filterViolation', () => {
-  it('reports why the request validator would refuse a filter', () => {
+  it('reports why the server would refuse a filter', () => {
     const amount = (operator: FilterOperator, payload: string | string[]) =>
       filterViolation(createFilter('amount', PropertySource.CUSTOM, operator, payload))
     expect(filterViolation(tenant)).toBeUndefined()
