@@ -1,9 +1,31 @@
 import { create } from '@bufbuild/protobuf'
-import { ChartLine, Copy, MoreHorizontal, Pencil, RefreshCw, Share, Trash2, TrendingUp } from 'lucide-react'
-import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { useAtomValue } from 'jotai'
+import {
+  ChartLine,
+  Copy,
+  MoreHorizontal,
+  PanelsTopLeft,
+  Pencil,
+  RefreshCw,
+  Share,
+  Trash2,
+  TrendingUp,
+} from 'lucide-react'
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
 import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { type Granularity, QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { canAtom } from '@/auth/permissions'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import ProjectLink from '@/components/project-link'
@@ -16,14 +38,17 @@ import { chartEntry, chartHref } from '@/lib/insights-link'
 import { renderMarkdownHTML } from '@/lib/markdown'
 import { NotesMenuItem } from '../insights/charts/notes-control'
 import { accentStripClass } from './accent-palette'
+import { AddToDashboard } from './add-to-dashboard'
 import { TileAnswerAge } from './answer-age'
 import { applyDashboardFilters, dashboardFilterOverlap } from './dashboard-filters'
+import { buildDuplicateTileInput } from './duplicate-tile'
 import { FilterOverlapFlag, filteredEmptyQualifier } from './filter-overlap-flag'
 import { DashboardInsightContent, type ShownAnswer } from './insight-tile-content'
 import { getInitialGranularity, getProtoRange } from './query'
 import type { AnswerAge, StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
 import { tileDrawsNotes } from './tile-settings'
+import { unsavableTile } from './upsert-dashboard'
 
 const NO_FILTERS: readonly ActiveFilter[] = []
 
@@ -191,14 +216,18 @@ const DashboardInsightTile = ({
   )
 }
 
-// Build the time-range label ("May 13" to "Jun 12") shown in the shared card's corner,
-// mirroring how the insight content resolves its effective range: the global
-// override wins, else the tile's embedded spec, else defaults. Marked Filtered
-// while dashboard filters apply.
-const formatTileMeta = (tile: DashboardTile, globalTimeRange?: TimeRange, filtered = false) => {
-  if (tile.content.case !== 'insight') return ''
+// The range a tile's chart draws, resolved as the insight content does: the global override wins, else the tile's
+// embedded spec, else defaults. A text tile has none.
+const tileRange = (tile: DashboardTile, globalTimeRange?: TimeRange) => {
+  if (tile.content.case !== 'insight') return undefined
   const query = create(QueryRequestSchema, { spec: tile.content.value.spec })
-  const range = globalTimeRange ?? resolveDashboardTimeRangePreset(undefined, getProtoRange(query.timeRange))
+  return globalTimeRange ?? resolveDashboardTimeRangePreset(undefined, getProtoRange(query.timeRange))
+}
+
+// The range ("May 13" to "Jun 12") in the shared card's corner, marked Filtered while dashboard filters apply.
+const formatTileMeta = (tile: DashboardTile, globalTimeRange?: TimeRange, filtered = false) => {
+  const range = tileRange(tile, globalTimeRange)
+  if (!range) return ''
   return filtered ? `${fmtDateRange(range)} · Filtered` : fmtDateRange(range)
 }
 
@@ -233,6 +262,21 @@ const OpenInInsightsItem = ({
     </DropdownMenuItem>
   )
 }
+
+// The menu's keys move between its items and find one by its first letters, so they stay out of the list's search. Esc
+// still closes it.
+const keepKeys = (event: KeyboardEvent) => {
+  if (event.key !== 'Escape') event.stopPropagation()
+}
+
+// The list opens under the pointer, so a double-click's second click would pick its first dashboard.
+const dropSecondClick = (event: MouseEvent) => {
+  if (event.detail > 1) event.stopPropagation()
+}
+
+const COPY_FEATURE = { featureId: 'dashboard.tile_copy', featureName: 'Copy tile to dashboard' }
+// With the list in it the popup is no menu, and it shows names someone gave.
+const COPY_POPUP = { role: 'dialog', 'aria-label': 'Copy to dashboard', 'data-pug-no-capture': true }
 
 const CORNER_BUTTON =
   'absolute top-4 z-20 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100'
@@ -286,6 +330,19 @@ export const DashboardTileBody = ({
   )
   const canRefresh = !editing && insight && !!storedAnswers
 
+  // The demo's viewer can edit, but never saves.
+  const canCopy = useAtomValue(canAtom)('update', 'dashboard') && !!editing && !!onDuplicate
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [copying, setCopying] = useState(false)
+  const handleCopy = () => {
+    const unsavable = unsavableTile({ tiles: [tile] })
+    if (unsavable) {
+      toast.error(unsavable.error)
+      return
+    }
+    setCopying(true)
+  }
+
   const notes = tileDrawsNotes(tile)
   const menu = editing ? !!onDuplicate || !!onRemove : insight || !!onEdit
 
@@ -330,7 +387,13 @@ export const DashboardTileBody = ({
         />
       ) : null}
       {menu ? (
-        <DropdownMenu>
+        <DropdownMenu
+          open={menuOpen}
+          onOpenChange={open => {
+            setMenuOpen(open)
+            if (open) setCopying(false)
+          }}
+        >
           <DropdownMenuTrigger
             render={
               <Button
@@ -345,44 +408,69 @@ export const DashboardTileBody = ({
             <MoreHorizontal className="size-3.5" />
           </DropdownMenuTrigger>
           {/* The tile is around the menu for React, and a press that reached it would select it. */}
-          <DropdownMenuContent align="end" className="w-44" onMouseDown={event => event.stopPropagation()}>
-            {editing && onDuplicate ? (
-              <DropdownMenuItem onClick={() => onDuplicate(tile)}>
-                <Copy className="size-4" />
-                Duplicate
-              </DropdownMenuItem>
-            ) : null}
-            <OpenInInsightsItem
-              tile={tile}
-              globalTimeRange={shown?.range ?? timeRange}
-              globalGranularity={shown?.granularity ?? granularity}
-              globalFilters={globalFilters}
-            />
-            {canRefresh ? (
-              <DropdownMenuItem
-                onClick={() => {
-                  trackFeature({ featureId: 'dashboard.tile_refresh', featureName: 'Refresh tile' })
-                  setRefreshed({ board: [globalTimeRange, globalGranularity], ...storedAnswers?.refreshed() })
-                  setRefreshes(count => count + 1)
-                }}
-              >
-                <RefreshCw className="size-4" />
-                Refresh this tile
-              </DropdownMenuItem>
-            ) : null}
-            {!editing && onEdit ? (
-              <DropdownMenuItem onClick={() => onEdit(tile.id)}>
-                <Pencil className="size-4" />
-                Edit tile
-              </DropdownMenuItem>
-            ) : null}
-            {notes ? <NotesMenuItem /> : null}
-            {editing && onRemove ? (
-              <DropdownMenuItem variant="destructive" onClick={() => onRemove(tile.id)}>
-                <Trash2 className="size-4" />
-                Delete
-              </DropdownMenuItem>
-            ) : null}
+          <DropdownMenuContent
+            align="end"
+            className={copying ? 'w-72 p-0' : 'w-44'}
+            onMouseDown={event => event.stopPropagation()}
+            {...(copying ? COPY_POPUP : {})}
+          >
+            {copying ? (
+              <div onKeyDown={keepKeys} onClickCapture={dropSecondClick}>
+                <AddToDashboard
+                  tile={buildDuplicateTileInput(tile)}
+                  range={tileRange(tile, shown?.range ?? timeRange)}
+                  feature={COPY_FEATURE}
+                  excludeId={tile.dashboardId}
+                  onClose={() => setMenuOpen(false)}
+                />
+              </div>
+            ) : (
+              <>
+                {editing && onDuplicate ? (
+                  <DropdownMenuItem onClick={() => onDuplicate(tile)}>
+                    <Copy className="size-4" />
+                    Duplicate
+                  </DropdownMenuItem>
+                ) : null}
+                {canCopy ? (
+                  <DropdownMenuItem closeOnClick={false} onClick={handleCopy}>
+                    <PanelsTopLeft className="size-4" />
+                    Copy to dashboard
+                  </DropdownMenuItem>
+                ) : null}
+                <OpenInInsightsItem
+                  tile={tile}
+                  globalTimeRange={shown?.range ?? timeRange}
+                  globalGranularity={shown?.granularity ?? granularity}
+                  globalFilters={globalFilters}
+                />
+                {canRefresh ? (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      trackFeature({ featureId: 'dashboard.tile_refresh', featureName: 'Refresh tile' })
+                      setRefreshed({ board: [globalTimeRange, globalGranularity], ...storedAnswers?.refreshed() })
+                      setRefreshes(count => count + 1)
+                    }}
+                  >
+                    <RefreshCw className="size-4" />
+                    Refresh this tile
+                  </DropdownMenuItem>
+                ) : null}
+                {!editing && onEdit ? (
+                  <DropdownMenuItem onClick={() => onEdit(tile.id)}>
+                    <Pencil className="size-4" />
+                    Edit tile
+                  </DropdownMenuItem>
+                ) : null}
+                {notes ? <NotesMenuItem /> : null}
+                {editing && onRemove ? (
+                  <DropdownMenuItem variant="destructive" onClick={() => onRemove(tile.id)}>
+                    <Trash2 className="size-4" />
+                    Delete
+                  </DropdownMenuItem>
+                ) : null}
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}

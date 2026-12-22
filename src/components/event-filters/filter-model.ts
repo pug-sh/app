@@ -31,6 +31,9 @@ export const activeFilterSchema = z.discriminatedUnion('kind', [
 // restorable/runnable split exists to prevent. One declaration makes that unrepresentable.
 export type ActiveFilter = z.infer<typeof activeFilterSchema>
 
+// What one FilterGroup or EventFilter takes.
+export const MAX_FILTERS = 50
+
 export const FILTER_OPERATORS: readonly {
   value: FilterOperator
   label: string

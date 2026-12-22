@@ -16,6 +16,7 @@ import {
 import { insightsRPCAtom } from '@/api/rpc'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { BreakdownBuilder, BreakdownChip, EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
+import { MAX_FILTERS } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import IncludeCookielessToggle from '@/components/include-cookieless-toggle'
@@ -46,7 +47,9 @@ import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReaso
 import { useOpenedChart } from '@/lib/insights-link'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
+import { buildInsightSpec } from '../dashboards/query'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
+import { AddToDashboardButton } from './add-to-dashboard-button'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
@@ -188,10 +191,9 @@ const Insights = () => {
   const { filtersAtom, reset: resetFilters } = eventFilters
 
   // Truncate leftover event rows when switching to an insight type with a smaller
-  // event cap (retention = 2, top-k = 1). See eventEntryCap.
+  // event cap (funnel = 20, retention = 2, top-k and map = 1). See eventEntryCap.
   useEffect(() => {
     const cap = eventEntryCap(insightType)
-    if (cap === undefined) return
     const entries = store.get(filtersAtom)
     if (entries.length <= cap) return
     resetFilters(entries.slice(0, cap))
@@ -553,6 +555,24 @@ const Insights = () => {
     isTrends,
   ])
 
+  const chartTitle = shareCardTitle({ insightType, eventKinds: schemaEventKinds(), topK })
+  // The page's own spec leaves out what only changes the drawing: the formulas, and the events they hide.
+  const tileSpec = () =>
+    buildInsightSpec({
+      insightType,
+      validEntries,
+      formulas: formulas.formulas,
+      propFilters,
+      breakdowns,
+      userFlowConfig,
+      topK,
+      map,
+      includeCookieless,
+      includeBots,
+      breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
+      conversionWindow: undefined,
+    })
+
   // Page render.
   if (!project) return <NoProject title="Insights" icon={TrendingUp} />
 
@@ -561,14 +581,19 @@ const Insights = () => {
       title="Insights"
       description={getPageDescription(insightType)}
       actions={
-        canShare ? (
-          <ShareChartButton
-            targetRef={chartRef}
-            defaultTitle={shareCardTitle({ insightType, eventKinds: schemaEventKinds(), topK })}
-            meta={timeRange ? fmtDateRange(timeRange) : ''}
-            fallbackName="insight"
-          />
-        ) : null
+        <>
+          {canShare ? (
+            <ShareChartButton
+              targetRef={chartRef}
+              defaultTitle={chartTitle}
+              meta={timeRange ? fmtDateRange(timeRange) : ''}
+              fallbackName="insight"
+            />
+          ) : null}
+          {queryConfigured() ? (
+            <AddToDashboardButton title={chartTitle} spec={tileSpec()} viewMode={viewMode} range={timeRange} />
+          ) : null}
+        </>
       }
     >
       <div
@@ -673,7 +698,9 @@ const Insights = () => {
               onUpdate={next => updateFilter(i, next)}
             />
           ))}
-          <FilterBuilder schema={globalSchema} schemaError={globalSchemaError} onAdd={addFilter} />
+          {propFilters.length < MAX_FILTERS ? (
+            <FilterBuilder schema={globalSchema} schemaError={globalSchemaError} onAdd={addFilter} />
+          ) : null}
           {cookielessMatters && (
             <IncludeCookielessToggle
               includeCookieless={includeCookieless}

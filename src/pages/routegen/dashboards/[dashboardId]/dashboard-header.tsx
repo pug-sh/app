@@ -1,10 +1,11 @@
-import type { Atom } from 'jotai'
-import { CalendarRange, Clock, Edit3, MoreHorizontal, RefreshCw, Trash2 } from 'lucide-react'
+import { type Atom, useAtomValue } from 'jotai'
+import { CalendarRange, Clock, Copy, Edit3, MoreHorizontal, RefreshCw, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import type { Dashboard } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Can } from '@/auth/can'
+import { canAtom } from '@/auth/permissions'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { OptionChip } from '@/components/option-chip'
 import { Button } from '@/components/ui/button'
@@ -24,6 +25,43 @@ import {
 } from './controls-helpers'
 import { ShareControl } from './share-popover'
 
+// Duplicate copies the dashboard as it is saved, so an edit in progress goes without it.
+const DashboardMenu = ({
+  onDuplicate,
+  onRequestDelete,
+  deleting,
+}: {
+  onDuplicate?: () => void
+  onRequestDelete: () => void
+  deleting: boolean
+}) => {
+  const can = useAtomValue(canAtom)
+  const canDuplicate = onDuplicate && can('create', 'dashboard')
+  const canDelete = can('delete', 'dashboard')
+  if (!canDuplicate && !canDelete) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label="More actions" />}>
+        <MoreHorizontal className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        {canDuplicate ? (
+          <DropdownMenuItem onClick={onDuplicate}>
+            <Copy className="size-4" />
+            Duplicate dashboard
+          </DropdownMenuItem>
+        ) : null}
+        {canDelete ? (
+          <DropdownMenuItem variant="destructive" onClick={onRequestDelete} disabled={deleting}>
+            <Trash2 className="size-4" />
+            Delete dashboard
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export const DashboardHeader = ({
   dashboard,
   editing,
@@ -38,6 +76,7 @@ export const DashboardHeader = ({
   onRefresh,
   canEdit,
   onEdit,
+  onDuplicate,
   onRequestDelete,
   deleting,
   shareId,
@@ -60,6 +99,7 @@ export const DashboardHeader = ({
   onRefresh: () => void
   canEdit: boolean
   onEdit: () => void
+  onDuplicate: () => void
   onRequestDelete: () => void
   deleting: boolean
   shareId: string
@@ -117,19 +157,11 @@ export const DashboardHeader = ({
             </>
           )}
           {dashboard.id ? (
-            <Can action="delete" resource="dashboard">
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label="More actions" />}>
-                  <MoreHorizontal className="size-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
-                  <DropdownMenuItem variant="destructive" onClick={onRequestDelete} disabled={deleting}>
-                    <Trash2 className="size-4" />
-                    Delete dashboard
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </Can>
+            <DashboardMenu
+              onDuplicate={editing ? undefined : onDuplicate}
+              onRequestDelete={onRequestDelete}
+              deleting={deleting}
+            />
           ) : null}
         </div>
       </div>

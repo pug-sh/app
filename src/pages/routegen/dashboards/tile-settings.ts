@@ -82,6 +82,27 @@ export const dashboardTileViewModeToViewMode = (mode: DashboardTileViewMode | un
   }
 }
 
+const TILE_VIEW_OF: Record<ViewMode, DashboardTileViewMode> = {
+  line: DashboardTileViewMode.LINE,
+  area: DashboardTileViewMode.AREA,
+  'bar-grouped': DashboardTileViewMode.BAR_GROUPED,
+  'bar-stacked': DashboardTileViewMode.BAR_STACKED,
+  pie: DashboardTileViewMode.PIE,
+  table: DashboardTileViewMode.TABLE,
+}
+
+// Every other type is drawn one way, whatever view the page last had. The server picks the same ones for an agent.
+const TILE_VIEW_OF_TYPE: Partial<Record<InsightType, DashboardTileViewMode>> = {
+  [InsightType.FUNNEL]: DashboardTileViewMode.BAR_GROUPED,
+  [InsightType.RETENTION]: DashboardTileViewMode.TABLE,
+  [InsightType.TOP_K]: DashboardTileViewMode.TABLE,
+  [InsightType.USER_FLOW]: DashboardTileViewMode.SANKEY,
+  [InsightType.MAP]: DashboardTileViewMode.MAP,
+}
+
+export const tileViewModeFor = (insightType: InsightType, viewMode: ViewMode) =>
+  TILE_VIEW_OF_TYPE[insightType] ?? TILE_VIEW_OF[viewMode]
+
 // Whether a tile's chart has notes. A trend's number, pie and table have none.
 export const tileDrawsNotes = ({ content, viewMode }: DashboardTile) =>
   content.case === 'insight' &&

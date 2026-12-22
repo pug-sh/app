@@ -43,13 +43,14 @@ export const INSIGHT_TYPES = [
 
 export const INSIGHT_TYPE_VALUES = INSIGHT_TYPES.map(x => x.value) as InsightType[]
 
-// Max event entries an insight type accepts. Retention takes 2 (cohort + return);
-// top-k and map take 1 (the optional scope event); trends/funnel are uncapped.
+// Max event entries an insight type accepts, as InsightQuerySpec's rules have it. Retention takes 2 (cohort + return);
+// top-k and map take 1 (the optional scope event).
 // Single source of truth for the maxEvents UI cap and the truncate-on-type-switch effect.
-export const eventEntryCap = (insightType: InsightType): number | undefined => {
+export const eventEntryCap = (insightType: InsightType) => {
   if (insightType === InsightType.RETENTION) return 2
   if (insightType === InsightType.TOP_K || insightType === InsightType.MAP) return 1
-  return undefined
+  if (insightType === InsightType.FUNNEL) return 20
+  return 50
 }
 
 // Every member here is a trends chart that `renderChart` can draw. There is deliberately no

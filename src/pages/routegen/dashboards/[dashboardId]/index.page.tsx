@@ -36,6 +36,7 @@ import { EditBar, SavedMark } from '../edit-bar'
 import { PageZoomContext } from '../insight-tile-content'
 import { withAnswerTime } from '../stored-answers'
 import { DashboardEmptyState } from '../tiles'
+import { useDuplicateDashboard } from '../use-duplicate-dashboard'
 import { DashboardCanvas } from './dashboard-canvas'
 import { DashboardHeader } from './dashboard-header'
 import { useDashboardEditor } from './use-dashboard-editor'
@@ -55,6 +56,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   const fetchDashboard = useSetAtom(fetchDashboardAtom)
   const deleteDashboard = useSetAtom(deleteDashboardAtom)
   const setVisibility = useSetAtom(setDashboardVisibilityAtom)
+  const duplicateDashboard = useDuplicateDashboard()
   const navigate = useProjectNavigate()
 
   // Global time and granularity controls, mirrored to the URL query string, all but the dashboard's own range (below).
@@ -353,6 +355,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       onRefresh={handleRefresh}
       canEdit={editor.canEdit && editor.resumeBanner === 'none'}
       onEdit={() => editor.enterEditMode()}
+      onDuplicate={() => duplicateDashboard(dashboard)}
       onRequestDelete={requestDeleteDashboard}
       deleting={deleting}
       shareId={dashboard.shareId}

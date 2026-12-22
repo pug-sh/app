@@ -1,10 +1,13 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
-import { ArrowRight, Globe, Trash2 } from 'lucide-react'
+import { useAtomValue } from 'jotai'
+import { ArrowRight, Copy, Globe, MoreHorizontal, Trash2 } from 'lucide-react'
 import type { Dashboard } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { Can } from '@/auth/can'
+import { canAtom } from '@/auth/permissions'
 import HoverSwap from '@/components/hover-swap'
 import ProjectLink from '@/components/project-link'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { formatRelative } from '@/hooks/use-relative-time'
 import { tsToDate } from '@/lib/timestamp'
 import { UNTITLED_DASHBOARD_NAME } from './constants'
@@ -72,6 +75,7 @@ type DashboardListRowProps = {
   onRequestDelete: () => void
   onCancelDelete: () => void
   onConfirmDelete: () => void
+  onDuplicate: () => void
   onOpenEmpty: () => void
 }
 
@@ -82,8 +86,13 @@ export const DashboardListRow = ({
   onRequestDelete,
   onCancelDelete,
   onConfirmDelete,
+  onDuplicate,
   onOpenEmpty,
 }: DashboardListRowProps) => {
+  const can = useAtomValue(canAtom)
+  const canDuplicate = can('create', 'dashboard')
+  const canDelete = can('delete', 'dashboard')
+
   if (pendingDelete) {
     return (
       <div className="py-2 md:col-span-full">
@@ -137,20 +146,44 @@ export const DashboardListRow = ({
           {showCreated ? <TimeStat label="Created" ts={dashboard.createTime} /> : null}
         </span>
         <span className="flex items-center justify-end gap-1">
-          <Can action="delete" resource="dashboard">
-            <button
-              type="button"
-              aria-label="Delete dashboard"
+          {canDuplicate || canDelete ? (
+            // The row is a link, and the menu is inside it for React, though not on the page.
+            <span
               onClick={event => {
                 event.preventDefault()
                 event.stopPropagation()
-                onRequestDelete()
               }}
-              className="rounded p-1 text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-negative group-hover:opacity-100"
             >
-              <Trash2 className="size-4" />
-            </button>
-          </Can>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="Dashboard menu"
+                      className="text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100"
+                    />
+                  }
+                >
+                  <MoreHorizontal className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-36">
+                  {canDuplicate ? (
+                    <DropdownMenuItem onClick={onDuplicate}>
+                      <Copy className="size-4" />
+                      Duplicate
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canDelete ? (
+                    <DropdownMenuItem variant="destructive" onClick={onRequestDelete}>
+                      <Trash2 className="size-4" />
+                      Delete
+                    </DropdownMenuItem>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </span>
+          ) : null}
           <ArrowRight className="size-4 opacity-0 transition-opacity group-hover:opacity-100" />
         </span>
       </div>

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { BreakdownBuilder, BreakdownChip, EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
+import { MAX_FILTERS } from '@/components/event-filters/filter-model'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { EventFilterEntry, EventFiltersController } from '@/hooks/use-event-filters'
 import type { FilterStateController } from '@/hooks/use-filter-state'
@@ -134,7 +135,9 @@ export const InsightFields = ({
             onUpdate={next => updateFilter(index, next)}
           />
         ))}
-        <FilterBuilder schema={globalSchema} schemaError={globalSchemaError} onAdd={addFilter} />
+        {propFilters.length < MAX_FILTERS ? (
+          <FilterBuilder schema={globalSchema} schemaError={globalSchemaError} onAdd={addFilter} />
+        ) : null}
         {/* Breakdowns don't apply to top-k or map (the dimension is the breakdown) or user flow. */}
         {!isTopK && !isMap && !isUserFlow && (
           <>
