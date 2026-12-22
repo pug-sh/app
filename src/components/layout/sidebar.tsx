@@ -22,6 +22,7 @@ import UsageMeter from '@/components/billing/usage-meter'
 import { WhatsNew } from '@/components/changelog/whats-new'
 import { AccountMenu } from '@/components/layout/account-menu'
 import { SECTION_LABELS } from '@/components/layout/sections'
+import { SupportChat } from '@/components/layout/support-chat'
 import { ThemeModeSwitch } from '@/components/layout/theme-mode-switch'
 import { NameChip } from '@/components/name-chip'
 import { Input } from '@/components/ui/input'
@@ -328,6 +329,7 @@ const AppSidebar = () => {
         <AccountMenu />
         <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
           <WhatsNew />
+          <SupportChat />
           <ThemeModeSwitch className="ml-auto group-data-[collapsible=icon]:hidden" />
           {/* Desktop has no header, so this and Cmd/Ctrl+B are the toggle; on mobile the header keeps its own. */}
           <SidebarTrigger className="text-muted-foreground max-md:hidden" />

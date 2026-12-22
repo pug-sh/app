@@ -3,6 +3,7 @@ import { AlertCircle } from 'lucide-react'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Route, useLocation, useRoute, useRouter } from 'wouter'
+import ChatIdentity from '@/analytics/chat-identity'
 import AnalyticsIdentity from '@/analytics/identity'
 import { isAuthenticatedAtom } from '@/auth/auth.atoms'
 import { AuthSplit } from '@/auth/auth-split'
@@ -533,6 +534,7 @@ const App = () => {
         identifying. Kept near the line that decides it so the two can't drift apart.
       */}
       <AnalyticsIdentity awaitWorkspace={mountsWorkspace} />
+      <ChatIdentity />
       {content()}
       {mountsWorkspace ? <WorkspaceBootstrap /> : null}
       {mountsWorkspace ? <LandingPreload /> : null}

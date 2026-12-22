@@ -20,7 +20,7 @@ const RING = { sidebar: 'ring-sidebar', page: 'ring-background' }
 
 type MarkProps = { className?: string; on?: keyof typeof RING }
 
-const UnreadMark = ({ className, on = 'sidebar' }: MarkProps) => (
+export const UnreadMark = ({ className, on = 'sidebar' }: MarkProps) => (
   <span aria-hidden className={cn('pointer-events-none relative flex size-2', className)}>
     <span className="absolute inline-flex size-full animate-ping rounded-full bg-link opacity-60 [animation-iteration-count:3] motion-reduce:hidden" />
     <span className={cn('relative inline-flex size-2 rounded-full bg-link ring-2', RING[on])} />
