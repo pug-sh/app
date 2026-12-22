@@ -1,7 +1,8 @@
 import { composite, contrast } from '../lib/color/contrast'
 import { normHue, type Oklch } from '../lib/color/oklch'
 import { builtinRoots } from './builtin'
-import { bisectLightness, solveLightness } from './solve'
+import { heatFloor } from './floors'
+import { bisectLightness, solveFitted, solveLightness } from './solve'
 import { type Contrast, POLARITIES, type Polarity, TOKENS, type TokenName } from './tokens'
 
 // The token registry: how every token a theme leaves out is computed from the ones it set (VSCode's
@@ -22,6 +23,7 @@ export type Rule =
   | { f: 'hueText'; hue: number; tier: Tier }
   | { f: 'onFill'; fill: TokenName }
   | { f: 'translucent'; ground: TokenName }
+  | { f: 'heat'; base: TokenName; source: TokenName }
   | { f: 'pick'; cell: TokenName; a: TokenName; b: TokenName }
 
 // A root is a token's whole definition or nothing: a per-mode or high-contrast branch always computes.
@@ -44,6 +46,7 @@ const textFrom = (source: TokenName, tier: Tier = 'secondary'): Formula => ({
   ground: 'background',
   tier,
 })
+const heat: Formula = { f: 'heat', base: 'background', source: 'primary' }
 const pick = (cell: TokenName): Formula => ({ f: 'pick', cell, a: 'heat-ink-dark', b: 'heat-ink-light' })
 
 const RULES: Record<TokenName, Def> = {
@@ -118,13 +121,13 @@ const RULES: Record<TokenName, Def> = {
   'chart-scale-04': root,
   'chart-scale-05': root,
   'chart-scale-pattern-color': root,
-  'heat-1': root,
-  'heat-2': root,
-  'heat-3': root,
-  'heat-4': root,
-  'heat-5': root,
-  'heat-6': root,
-  'heat-7': root,
+  'heat-1': heat,
+  'heat-2': heat,
+  'heat-3': heat,
+  'heat-4': heat,
+  'heat-5': heat,
+  'heat-6': heat,
+  'heat-7': heat,
   'heat-ink-dark': root,
   'heat-ink-light': root,
   'heat-1-ink': pick('heat-1'),
@@ -160,6 +163,8 @@ const HIGH_TARGETS: Record<Tier, number> = { body: 13, secondary: 8, faint: 4.8,
 // Inks on a filled control: the light candidate is Pug's own (per mode), the dark one pure black. Pug's
 // is pure white, as high contrast's always is, and against white or black every fill clears 4.5:1.
 const BLACK_ON_FILL = { l: 0, c: 0 }
+const WHITE = { l: 1, c: 0, h: 0, alpha: 1 }
+const BLACK = { l: 0, c: 0, h: 0, alpha: 1 }
 
 export const IDENTITY_HUES = Array.from({ length: 12 }, (_, i) => i * 30)
 
@@ -307,8 +312,22 @@ export const evaluate = (token: TokenName, polarity: Polarity, level: Contrast, 
     }
     case 'translucent':
       return { l: p.l, c: p.c, h: hueOf(get(rule.ground), p), alpha: p.alpha }
-    case 'pick':
-      return higherContrast(get(rule.a), get(rule.b), get(rule.cell))
+    case 'heat': {
+      // Measured from Pug at this level, not at load: high contrast steps from Pug High Contrast's own cells.
+      const pug = builtinRoots(polarity, level)
+      const cell = pug[token]
+      const source = get(rule.source)
+      const reference = pug[rule.source]
+      const c = source.c >= reference.c ? cell.c : (cell.c * source.c) / reference.c
+      const h = source.c < GREY ? cell.h : normHue(source.h + cell.h - reference.h)
+      return solveFitted(get(rule.base), polarity, contrast(cell, pug[rule.base]), c, h)
+    }
+    case 'pick': {
+      const cell = get(rule.cell)
+      const best = higherContrast(get(rule.a), get(rule.b), cell)
+      // Where neither reaches the floor, black or white: one of them always clears 4.58:1.
+      return contrast(best, cell) >= heatFloor(polarity, level) ? best : higherContrast(WHITE, BLACK, cell)
+    }
   }
 }
 
@@ -331,6 +350,8 @@ const readsOf = (rule: Rule): TokenName[] => {
       return [rule.fill]
     case 'translucent':
       return [rule.ground]
+    case 'heat':
+      return [rule.base, rule.source]
     case 'pick':
       return [rule.cell, rule.a, rule.b]
   }

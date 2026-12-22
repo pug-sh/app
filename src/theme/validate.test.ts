@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { contrast } from '../lib/color/contrast'
 import { formatColor } from '../lib/color/parse'
 import { BUILTINS } from './builtin'
 import { compileVariant } from './compile'
+import { FLOORS } from './floors'
 import { parseThemeObject, type ThemeFile } from './format'
 import { ACCESS_MODES, type AccessMode, type Polarity, STANDARD_ACCESS, SURFACES, type TokenName } from './tokens'
-import { FILL_PAIRS, FLOORS, measureFloors, V2_PAIRS } from './validate'
+import { FILL_PAIRS, HEAT_STOPS, measureFloors, V2_PAIRS } from './validate'
 
 const compileFile = (file: ThemeFile, polarity: Polarity, access = STANDARD_ACCESS) => {
   const parsed = parseThemeObject(file)
@@ -67,7 +69,7 @@ describe('each rule fires', () => {
     ],
     ['V8', { version: 1, name: 't', variants: { light: { data: { avatars: ['#202020'] } } } }, 'light'],
     ['V9', theme({ 'identity-ink': 'oklch(0.93 0.035 0)' }), 'light'],
-    ['V10', theme({ 'heat-4-ink': '#16a34a' }), 'light'],
+    ['V10', theme({ 'heat-4-ink': '#8a95df' }), 'light'],
     ['V11', theme({ border: 'oklch(0.97 0 0)' }, { contrast: 'high' }), 'light'],
   ] as const)('%s', (rule, file, polarity) => {
     expect(rules(file as ThemeFile, polarity)).toContain(rule)
@@ -134,13 +136,14 @@ describe.each(ACCESS_MODES)('partial themes across canvases, $contrast contrast,
     ),
   )
 
-  it(`has zero warnings for all ${cases.length} combinations`, () => {
+  it(`has zero warnings, and a heatmap that stands out more at each stop, for all ${cases.length} combinations`, () => {
     const failures = cases.flatMap(({ polarity, l, h, c, primary }) => {
       const colors: Record<string, string> = { background: formatColor({ l, c, h, alpha: 1 }) }
       if (primary) colors.primary = primary
-      return compileFile(theme(colors, {}, polarity), polarity, access).report.map(
-        i => `${polarity} ${colors.background}: ${i.message}`,
-      )
+      const { tokens, report } = compileFile(theme(colors, {}, polarity), polarity, access)
+      const heat = HEAT_STOPS.map(n => contrast(tokens[`heat-${n}`], tokens.background))
+      const flat = HEAT_STOPS.filter((_, i) => i > 0 && heat[i] <= heat[i - 1]).map(n => `heat-${n} stands out no more`)
+      return [...report.map(i => i.message), ...flat].map(m => `${polarity} ${colors.background}: ${m}`)
     })
     expect(failures).toEqual([])
   }, 30_000)
@@ -195,5 +198,14 @@ describe('rule boundaries', () => {
   ] as const)('V3: white text on %s (%s) warns: %s', (fill, contrast, warns) => {
     const report = issuesFor(theme({ primary: fill, 'primary-foreground': '#ffffff' }, { contrast }))
     expect(report.some(i => i.rule === 'V3' && i.path === 'primary-foreground')).toBe(warns)
+  })
+
+  // White on #777777 is about 4.48:1: past the standard floor, short of high contrast's 4.5.
+  it.each([
+    ['standard', []],
+    ['high', ['heat-5-ink']],
+  ] as const)('V10: white text on a #777777 cell (%s) warns at %j', (contrast, paths) => {
+    const report = issuesFor(theme({ 'heat-5': '#777777', 'heat-5-ink': '#ffffff' }, { contrast }))
+    expect(report.filter(i => i.rule === 'V10').map(i => i.path)).toEqual(paths)
   })
 })
