@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { useProjectNavigate } from '@/lib/project-path'
 import { toastRPCError } from '@/lib/rpc-error'
+import { routes } from '@/pages/routes'
 import { newDashboardDraftKey } from './constants'
 import {
   dashboardListAtom,
@@ -54,6 +55,11 @@ const Dashboards = () => {
   useEffect(() => {
     if (project) fetchDashboards()
   }, [fetchDashboards, project])
+
+  // The list already holds each dashboard, so its page's code is all that opening the first one would wait for.
+  useEffect(() => {
+    void routes['/p/:projectId/dashboards/:dashboardId'].component.prefetch()
+  }, [])
 
   const filteredDashboards = useMemo(() => {
     if (!dashboards) return []

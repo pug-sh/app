@@ -328,6 +328,7 @@ export const InsightTileView = ({
         onComparisonCaption={onComparisonCaption}
         emptyQualifier={emptyQualifier}
         awaitingEvent={specHasNoSubject(spec)}
+        pending={pending}
         compact={compact}
         lightNumbers={lightMetrics}
         timeZone={timeZone}

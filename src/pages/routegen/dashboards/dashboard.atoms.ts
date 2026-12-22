@@ -4,11 +4,7 @@ import { atomWithStorage } from 'jotai/utils'
 import { trackFeature } from '@/analytics/pug'
 import { reportError } from '@/analytics/sentry'
 import type { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
-import type {
-  Dashboard,
-  DashboardsServiceUpsertRequest,
-  DashboardTileInput,
-} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import type { Dashboard, DashboardTileInput } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   DashboardsServiceAddTilesRequestSchema,
   DashboardsServiceDeleteRequestSchema,
@@ -17,6 +13,7 @@ import {
 import { dashboardsRPCAtom } from '@/api/rpc'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { UNTITLED_DASHBOARD_NAME } from './constants'
+import { dashboardVersion } from './draft-state'
 import { buildUpsertRequest, unsavableTile } from './upsert-dashboard'
 
 type DashboardListState = {
@@ -37,6 +34,9 @@ const ownedState = (get: Getter) => {
 export const dashboardListAtom = atom(get => ownedState(get)?.dashboards ?? null)
 export const dashboardListErrorAtom = atom(get => ownedState(get)?.error ?? null)
 
+// The second when neither is newer.
+const newerOf = (a: Dashboard, b: Dashboard) => (dashboardVersion(a) > dashboardVersion(b) ? a : b)
+
 export const fetchDashboardsAtom = atom(null, async (get, set) => {
   const headers = get(projectHeaderAtom)
   const projectId = get(activeProjectAtom)?.id
@@ -54,14 +54,26 @@ export const fetchDashboardsAtom = atom(null, async (get, set) => {
   try {
     const resp = await dashboardsRPC.list({}, { headers })
     if (stale()) return []
-    set(dashboardListStateAtom, { projectId, dashboards: resp.dashboards, error: null })
-    return resp.dashboards
+    // A save or a read that landed meanwhile can hold a newer copy than this answer.
+    const copies = new Map(get(dashboardListAtom)?.map(copy => [copy.id, copy]))
+    const dashboards = resp.dashboards.map(answered => newerOf(copies.get(answered.id) ?? answered, answered))
+    set(dashboardListStateAtom, { projectId, dashboards, error: null })
+    return dashboards
   } catch (err) {
     if (stale()) return []
     console.error('fetchDashboards failed:', err)
     set(dashboardListStateAtom, { projectId, dashboards: get(dashboardListAtom), error: 'Failed to load dashboards' })
     return []
   }
+})
+
+// A dashboard's page opens on the list's copy, so each newer answer replaces it: otherwise one saved, then opened again
+// before the list is read again, would show as it was before the save.
+const keepListedAtom = atom(null, (get, set, answered: Dashboard) => {
+  const listed = get(dashboardListStateAtom)
+  if (!listed?.dashboards || listed.projectId !== answered.projectId) return
+  const dashboards = listed.dashboards.map(copy => (copy.id === answered.id ? newerOf(answered, copy) : copy))
+  set(dashboardListStateAtom, { ...listed, dashboards })
 })
 
 // One-shot signal: holds the id of an empty dashboard opened from the list, so the
@@ -102,48 +114,56 @@ export const deleteDashboardAtom = atom(null, async (get, set, id: string) => {
   return (await set(fetchDashboardsAtom)) ?? []
 })
 
-export const fetchDashboardAtom = atom(null, async (get, _set, id: string) => {
+export const fetchDashboardAtom = atom(null, async (get, set, id: string) => {
   const headers = get(projectHeaderAtom)
   if (!headers || !id) return null
 
   const dashboardsRPC = get(dashboardsRPCAtom)
   const resp = await dashboardsRPC.get({ id }, { headers })
-  return resp.dashboard ?? null
+  if (!resp.dashboard) return null
+  set(keepListedAtom, resp.dashboard)
+  return resp.dashboard
 })
 
 // Toggle public sharing. The backend mints/clears Dashboard.shareId based on
-// isPublic. Sends the current saved metadata (update overwrites it), never an
-// unsaved draft: the caller passes the server-fetched dashboard.
+// isPublic. Update overwrites the name and defaults too, so the dashboard is read
+// again first: the page's copy can be older than what is saved.
 export const setDashboardVisibilityAtom = atom(
   null,
-  async (get, _set, input: { dashboard: Dashboard; isPublic: boolean }) => {
+  async (get, set, { id, isPublic }: { id: string; isPublic: boolean }) => {
     const headers = get(projectHeaderAtom)
     if (!headers) throw new Error('No active project')
 
     const dashboardsRPC = get(dashboardsRPCAtom)
+    const { dashboard: saved } = await dashboardsRPC.get({ id }, { headers })
+    if (!saved) throw new Error('Get returned no dashboard')
     const resp = await dashboardsRPC.update(
       create(DashboardsServiceUpdateRequestSchema, {
-        id: input.dashboard.id,
-        displayName: input.dashboard.displayName,
-        description: input.dashboard.description,
-        defaultTimeRange: input.dashboard.defaultTimeRange,
-        defaultGranularity: input.dashboard.defaultGranularity,
-        isPublic: input.isPublic,
+        id,
+        displayName: saved.displayName,
+        description: saved.description,
+        defaultTimeRange: saved.defaultTimeRange,
+        defaultGranularity: saved.defaultGranularity,
+        isPublic,
       }),
       { headers },
     )
     if (!resp.dashboard) throw new Error('Update returned no dashboard')
+    set(keepListedAtom, resp.dashboard)
     return resp.dashboard
   },
 )
 
-export const upsertDashboardAtom = atom(null, async (get, _set, input: DashboardsServiceUpsertRequest) => {
+export const upsertDashboardAtom = atom(null, async (get, set, draft: Dashboard, base: Dashboard) => {
   const headers = get(projectHeaderAtom)
   if (!headers) throw new Error('No active project')
 
   const dashboardsRPC = get(dashboardsRPCAtom)
-  const resp = await dashboardsRPC.upsert(input, { headers })
+  const resp = await dashboardsRPC.upsert(buildUpsertRequest(draft, base), { headers })
   if (!resp.dashboard) throw new Error('Upsert returned no dashboard')
+  // Upsert's answer leaves out the share. The base has it: sharing changed since would have refused the save.
+  if (base.shareId) resp.dashboard.shareId ||= base.shareId
+  set(keepListedAtom, resp.dashboard)
   return resp.dashboard
 })
 

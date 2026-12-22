@@ -11,6 +11,11 @@ import {
 
 export const cloneForDraft = (source: Dashboard): Dashboard => clone(DashboardSchema, source)
 
+// When the dashboard last changed, which is also what the server checks a save against. Comparing whole dashboards finds
+// changes that aren't there: tiles saved together share a create time, so List and Get can order them differently.
+export const dashboardVersion = ({ updateTime }: Dashboard) =>
+  updateTime ? updateTime.seconds * 1_000_000_000n + BigInt(updateTime.nanos) : 0n
+
 const DEFAULT_POSITION = { x: 0, y: 0, w: 36, h: 18 }
 
 // A tile's grid position in fine-grid units. The single read path for tile
