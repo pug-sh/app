@@ -34,6 +34,9 @@ const ownedState = (get: Getter) => {
 export const dashboardListAtom = atom(get => ownedState(get)?.dashboards ?? null)
 export const dashboardListErrorAtom = atom(get => ownedState(get)?.error ?? null)
 
+// The second when neither is newer.
+const newerOf = (a: Dashboard, b: Dashboard) => (dashboardVersion(a) > dashboardVersion(b) ? a : b)
+
 export const fetchDashboardsAtom = atom(null, async (get, set) => {
   const headers = get(projectHeaderAtom)
   const projectId = get(activeProjectAtom)?.id
@@ -51,8 +54,11 @@ export const fetchDashboardsAtom = atom(null, async (get, set) => {
   try {
     const resp = await dashboardsRPC.list({}, { headers })
     if (stale()) return []
-    set(dashboardListStateAtom, { projectId, dashboards: resp.dashboards, error: null })
-    return resp.dashboards
+    // A save or a read that landed meanwhile can hold a newer copy than this answer.
+    const copies = new Map(get(dashboardListAtom)?.map(copy => [copy.id, copy]))
+    const dashboards = resp.dashboards.map(answered => newerOf(copies.get(answered.id) ?? answered, answered))
+    set(dashboardListStateAtom, { projectId, dashboards, error: null })
+    return dashboards
   } catch (err) {
     if (stale()) return []
     console.error('fetchDashboards failed:', err)
@@ -66,9 +72,7 @@ export const fetchDashboardsAtom = atom(null, async (get, set) => {
 const keepListedAtom = atom(null, (get, set, answered: Dashboard) => {
   const listed = get(dashboardListStateAtom)
   if (!listed?.dashboards || listed.projectId !== answered.projectId) return
-  const dashboards = listed.dashboards.map(copy =>
-    copy.id === answered.id && dashboardVersion(answered) > dashboardVersion(copy) ? answered : copy,
-  )
+  const dashboards = listed.dashboards.map(copy => (copy.id === answered.id ? newerOf(answered, copy) : copy))
   set(dashboardListStateAtom, { ...listed, dashboards })
 })
 

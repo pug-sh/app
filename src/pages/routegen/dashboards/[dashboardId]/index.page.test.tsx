@@ -375,6 +375,22 @@ describe('a dashboard opened from the list', () => {
     expect(store.get(dashboardListAtom)?.[1]).toEqual(newest)
   })
 
+  // Both answers land before React draws either.
+  it('keeps a save answered just before the first read', async () => {
+    const answer = holdRead()
+    let answerSave = (_: unknown) => {}
+    dashboardWrites.upsert.mockReturnValue(new Promise(resolve => (answerSave = resolve)))
+    await openListed(older, OrgRole.MEMBER)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    rename('Newest')
+    await save()
+    await act(async () => {
+      answerSave({ dashboard: newest })
+      await answer(newer)
+    })
+    expect(heading()).toBe('Newest')
+  })
+
   it('shares it without undoing a change it has not read yet', async () => {
     const answer = holdRead()
     getDashboard.mockResolvedValue({ dashboard: newer })
@@ -567,6 +583,22 @@ it('says a direct link failed to load, not that its dashboard is gone, when the 
   open('/dashboards/d1')
   expect(await screen.findByText('Failed to load dashboard')).toBeTruthy()
   expect(screen.queryByText('Dashboard not found')).toBeNull()
+})
+
+it('keeps a copy newer than a late list answer, and drops one that answer lacks', async () => {
+  const store = createStore()
+  const at = (id: string, minute: number) =>
+    create(DashboardSchema, { id, projectId: 'p1', updateTime: timestampFromDate(new Date(minute * 60_000)) })
+  dashboardWrites.list.mockResolvedValue({ dashboards: [at('d1', 1), at('d2', 1), at('d3', 1)] })
+  await store.set(fetchDashboardsAtom)
+  let answer = (_: unknown) => {}
+  dashboardWrites.list.mockReturnValue(new Promise(resolve => (answer = resolve)))
+  const listing = store.set(fetchDashboardsAtom)
+  getDashboard.mockResolvedValue({ dashboard: at('d1', 3) })
+  await store.set(fetchDashboardAtom, 'd1')
+  answer({ dashboards: [at('d1', 1), at('d2', 2)] })
+  await listing
+  expect(store.get(dashboardListAtom)).toEqual([at('d1', 3), at('d2', 2)])
 })
 
 // A late answer would otherwise bring back a deleted one.

@@ -106,7 +106,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   // Dashboard data
   // The fields the change count compares, set as a fetched one has them: the editor spreads its draft, which drops a
   // field left unset, and the count then reads it as edited.
-  const [dashboard, setDashboard] = useState<Dashboard | null>(() =>
+  const [dashboard, drawDashboard] = useState<Dashboard | null>(() =>
     fresh
       ? create(DashboardSchema, {
           displayName: UNTITLED_DASHBOARD_NAME,
@@ -123,11 +123,12 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   const readFailed = failedOver === dashboard
   const [missing, setMissing] = useState(false)
 
-  // What is on screen when an answer lands: by then a save can have replaced the dashboard.
+  // What an answer is compared with: by the time it lands a save can have replaced the dashboard, drawn yet or not.
   const shownRef = useRef(dashboard)
-  useEffect(() => {
-    shownRef.current = dashboard
-  }, [dashboard])
+  const setDashboard = useCallback((next: Dashboard | null) => {
+    shownRef.current = next
+    drawDashboard(next)
+  }, [])
 
   const loadDashboard = useCallback(async () => {
     if (!dashboardId || fresh) return
@@ -159,7 +160,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     } finally {
       setLoading(false)
     }
-  }, [dashboardId, fresh, fetchDashboard])
+  }, [dashboardId, fresh, fetchDashboard, setDashboard])
 
   useEffect(() => {
     if (project) loadDashboard()
@@ -291,7 +292,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
         setSharing(false)
       }
     },
-    [dashboard, setVisibility],
+    [dashboard, setVisibility, setDashboard],
   )
 
   // Delete flow
@@ -324,7 +325,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   // leaves by its own navigation.
   useEffect(() => {
     if (missing && editor.mode === 'view' && !deleting) setDashboard(null)
-  }, [missing, editor.mode, deleting])
+  }, [missing, editor.mode, deleting, setDashboard])
 
   if (!project) return <NoProject title="Dashboards" icon={LayoutGrid} />
 

@@ -102,4 +102,11 @@ describe('lazyWithRetry', () => {
     await vi.waitFor(() => expect(reload).toHaveBeenCalled())
     expect(loader).toHaveBeenCalledOnce()
   })
+
+  // Its page then renders without a preload, so nothing else would clear the count.
+  it('gives a later load every retry again once a prefetch works', async () => {
+    sessionStorage.setItem('chunk-retry:retried', '1')
+    await lazyWithRetry(() => Promise.resolve({ default: () => null }), 'retried').prefetch()
+    expect(sessionStorage.getItem('chunk-retry:retried')).toBeNull()
+  })
 })

@@ -37,6 +37,7 @@ export const InlineEditableText = ({
     const currentValue = multiline ? (ref.current.innerText ?? '') : (ref.current.textContent ?? '')
     if (currentValue !== nextValue) {
       ref.current.textContent = nextValue
+      typedRef.current = null
     }
   }, [multiline, value])
 

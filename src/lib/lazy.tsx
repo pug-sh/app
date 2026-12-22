@@ -15,9 +15,7 @@ const isChunkLoadError = (error: unknown): boolean => {
 // sessionStorage needs no try-catch here: main.tsx refuses to start without working storage.
 const loadWithRetry = async (loader: () => Promise<Module>, storageKey: string) => {
   try {
-    const module = await loader()
-    sessionStorage.removeItem(storageKey)
-    return module
+    return await loader()
   } catch (error) {
     if (!isChunkLoadError(error)) throw error
 
@@ -30,7 +28,6 @@ const loadWithRetry = async (loader: () => Promise<Module>, storageKey: string) 
       return new Promise<Module>(() => {})
     }
 
-    sessionStorage.removeItem(storageKey)
     reportError(error)
     return {
       default: () => (
@@ -56,7 +53,10 @@ export const lazyWithRetry = (loader: () => Promise<Module>, name?: string) => {
   let loading: Promise<Module> | undefined
   let loaded: Module | undefined
   const fetchOnce = () => (fetching ??= loader())
-  const keep = (module: Module) => (loaded = module)
+  const keep = (module: Module) => {
+    sessionStorage.removeItem(storageKey)
+    return (loaded = module)
+  }
   const preload = () => {
     if (loading) return loading
     loading = loadWithRetry(fetchOnce, storageKey).then(keep)
