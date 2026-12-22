@@ -538,7 +538,10 @@ const App = () => {
       {content()}
       {mountsWorkspace ? <WorkspaceBootstrap /> : null}
       {mountsWorkspace ? <LandingPreload /> : null}
-      <Toaster position="bottom-right" />
+      {/* Outside <main>, and a toast can name a dashboard, project or domain. */}
+      <div data-pug-no-capture>
+        <Toaster position="bottom-right" />
+      </div>
     </>
   )
 }

@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   ComparePeriod,
   type DashboardTile,
@@ -242,6 +243,58 @@ describe('dashboard tile editor compare', () => {
   it('has nothing to compare on a bar tile', () => {
     render(<DataTab tile={tileDrawn(DashboardTileViewMode.BAR_GROUPED)} onPatch={() => {}} />)
     expect(screen.queryByRole('checkbox', { name: 'Compare to prior period' })).toBeNull()
+  })
+})
+
+describe('the limits a query has', () => {
+  const tileHolding = (insightType: InsightType, events: number, filters = 0) =>
+    create(DashboardTileSchema, {
+      id: 'tile-1',
+      content: {
+        case: 'insight',
+        value: create(InsightTileContentSchema, {
+          spec: create(InsightQuerySpecSchema, {
+            insightType,
+            events: Array.from({ length: events }, (_, i) => ({ event: { kind: `event_${i}` } })),
+            filterGroups: filters
+              ? [
+                  {
+                    filters: Array.from({ length: filters }, (_, i) => ({
+                      property: `key_${i}`,
+                      operator: FilterOperator.IS_SET,
+                    })),
+                  },
+                ]
+              : [],
+          }),
+        }),
+      },
+    })
+  const offered = (tile: DashboardTile) => {
+    const { unmount } = render(<DataTab tile={tile} onPatch={() => {}} />)
+    const shown = {
+      event: screen.queryByText('Event') !== null,
+      formula: screen.queryByRole('button', { name: 'Formula' }) !== null,
+      // Each event row has a Filter button of its own.
+      filters: screen.queryAllByText('Filter').length,
+    }
+    unmount()
+    return shown
+  }
+
+  it('takes 50 events on a trend, and a formula past them', () => {
+    expect(offered(tileHolding(InsightType.TRENDS, 49))).toMatchObject({ event: true, formula: true })
+    expect(offered(tileHolding(InsightType.TRENDS, 50))).toMatchObject({ event: false, formula: true })
+  })
+
+  it('takes 20 steps in a funnel', () => {
+    expect(offered(tileHolding(InsightType.FUNNEL, 19)).event).toBe(true)
+    expect(offered(tileHolding(InsightType.FUNNEL, 20)).event).toBe(false)
+  })
+
+  it('takes 50 filters', () => {
+    expect(offered(tileHolding(InsightType.TRENDS, 1, 49)).filters).toBe(2)
+    expect(offered(tileHolding(InsightType.TRENDS, 1, 50)).filters).toBe(1)
   })
 })
 

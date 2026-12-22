@@ -94,12 +94,11 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   const [kept] = useState({ breakdownLimit: defaults.breakdownLimit, conversionWindow: defaults.conversionWindow })
 
   // Truncate leftover event rows when switching to an insight type with a smaller
-  // event cap (retention = 2, top-k and map = 1). See eventEntryCap.
+  // event cap (funnel = 20, retention = 2, top-k and map = 1). See eventEntryCap.
   const store = useStore()
   const { filtersAtom, reset: resetEntries } = eventFilters
   useEffect(() => {
     const cap = eventEntryCap(insightType)
-    if (cap === undefined) return
     const entries = store.get(filtersAtom)
     if (entries.length <= cap) return
     resetEntries(entries.slice(0, cap))

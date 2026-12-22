@@ -1,4 +1,5 @@
 import { useSetAtom } from 'jotai'
+import { useRef } from 'react'
 import { toast } from 'sonner'
 import type { Dashboard } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { useProjectNavigate } from '@/lib/project-path'
@@ -8,7 +9,10 @@ import { duplicateDashboardAtom } from './dashboard.atoms'
 export const useDuplicateDashboard = () => {
   const duplicateDashboard = useSetAtom(duplicateDashboardAtom)
   const navigate = useProjectNavigate()
+  const running = useRef(new Set<string>())
   return async (source: Dashboard) => {
+    if (running.current.has(source.id)) return
+    running.current.add(source.id)
     const id = toast.loading('Duplicating the dashboard')
     try {
       const copy = await duplicateDashboard(source.id)
@@ -19,6 +23,8 @@ export const useDuplicateDashboard = () => {
       })
     } catch (err) {
       toastRPCError(err, 'Failed to duplicate dashboard', { id })
+    } finally {
+      running.current.delete(source.id)
     }
   }
 }

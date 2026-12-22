@@ -1,5 +1,6 @@
 import type { EventNameMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterBuilder, FilterChip } from '@/components/event-filters'
+import { MAX_FILTERS } from '@/components/event-filters/filter-model'
 import { useScopedSchema } from '@/components/event-filters/hooks'
 import { EventChip } from '@/components/event-filters/pickers'
 import { getSeriesColor } from '@/lib/event-colors'
@@ -58,7 +59,9 @@ export const UserFlowScopeControls = ({
               />
             ))
           : null}
-        {scope.kind ? <FilterBuilder schema={scopedSchema} schemaError={scopedSchemaError} onAdd={addFilter} /> : null}
+        {scope.kind && scope.filters.length < MAX_FILTERS ? (
+          <FilterBuilder schema={scopedSchema} schemaError={scopedSchemaError} onAdd={addFilter} />
+        ) : null}
       </div>
       <p className="text-xs text-muted-foreground">
         Scope limits which events can become nodes. Leave empty to include all events.

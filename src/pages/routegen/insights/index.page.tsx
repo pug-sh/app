@@ -16,6 +16,7 @@ import {
 import { insightsRPCAtom } from '@/api/rpc'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import { BreakdownBuilder, BreakdownChip, EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
+import { MAX_FILTERS } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import IncludeCookielessToggle from '@/components/include-cookieless-toggle'
@@ -190,10 +191,9 @@ const Insights = () => {
   const { filtersAtom, reset: resetFilters } = eventFilters
 
   // Truncate leftover event rows when switching to an insight type with a smaller
-  // event cap (retention = 2, top-k = 1). See eventEntryCap.
+  // event cap (funnel = 20, retention = 2, top-k and map = 1). See eventEntryCap.
   useEffect(() => {
     const cap = eventEntryCap(insightType)
-    if (cap === undefined) return
     const entries = store.get(filtersAtom)
     if (entries.length <= cap) return
     resetFilters(entries.slice(0, cap))
@@ -698,7 +698,9 @@ const Insights = () => {
               onUpdate={next => updateFilter(i, next)}
             />
           ))}
-          <FilterBuilder schema={globalSchema} schemaError={globalSchemaError} onAdd={addFilter} />
+          {propFilters.length < MAX_FILTERS ? (
+            <FilterBuilder schema={globalSchema} schemaError={globalSchemaError} onAdd={addFilter} />
+          ) : null}
           {cookielessMatters && (
             <IncludeCookielessToggle
               includeCookieless={includeCookieless}

@@ -6,7 +6,7 @@ import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/comm
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { FilterBuilder } from './filter-builder'
 import { FilterChip } from './filter-chip'
-import type { ActiveFilter } from './filter-model'
+import { type ActiveFilter, MAX_FILTERS } from './filter-model'
 import { useScopedSchema } from './hooks'
 import { EventChip } from './pickers'
 
@@ -122,12 +122,14 @@ export const EventQueryRow = memo(
                   onUpdate={next => onUpdateFilter(fi, next)}
                 />
               ))}
-              <FilterBuilder
-                schema={resolvedSchema}
-                schemaError={resolvedSchemaError}
-                onAdd={onAddFilter}
-                kindFilter={entry.kind}
-              />
+              {entry.filters.length < MAX_FILTERS && (
+                <FilterBuilder
+                  schema={resolvedSchema}
+                  schemaError={resolvedSchemaError}
+                  onAdd={onAddFilter}
+                  kindFilter={entry.kind}
+                />
+              )}
               {scopedSchemaError && (
                 <button
                   type="button"

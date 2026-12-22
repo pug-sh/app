@@ -1243,6 +1243,15 @@ describe('signing in as someone else in this tab', () => {
   }, 10_000)
 })
 
+it('keeps what a toast says out of click capture', async () => {
+  mountApp('/', { signedIn: false })
+  act(() => {
+    toast.success('Added to Growth')
+  })
+  expect((await screen.findByText('Added to Growth')).closest('[data-pug-no-capture]')).not.toBeNull()
+  toast.dismiss()
+})
+
 // Through the real App: the signed-in shell sets the title, so only a workspace that is up gets named.
 describe('the tab title', () => {
   beforeEach(() => {

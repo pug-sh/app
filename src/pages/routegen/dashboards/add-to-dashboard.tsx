@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { DASHBOARD_TIME_RANGE_PRESETS, fmtDateRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { useProjectNavigate } from '@/lib/project-path'
-import { toastRPCError } from '@/lib/rpc-error'
+import { errorReason, toastRPCError } from '@/lib/rpc-error'
 import { UNTITLED_DASHBOARD_NAME } from './constants'
 import {
   type AddTarget,
@@ -66,15 +66,24 @@ export const AddToDashboard = ({ tile, range, feature, excludeId, onClose }: Add
   const add = async (target: AddTarget) => {
     onClose()
     const id = toast.loading('Adding to the dashboard')
+    const open = (dashboardId: string) => ({ label: 'Open', onClick: () => navigate(`/dashboards/${dashboardId}`) })
     try {
       const { id: dashboardId, displayName } = await addToDashboard({ target, tile, feature })
       toast.success(`Added to ${displayName || UNTITLED_DASHBOARD_NAME}`, {
         id,
         description: rangeNote(range, target.defaultTimeRange),
-        action: { label: 'Open', onClick: () => navigate(`/dashboards/${dashboardId}`) },
+        action: open(dashboardId),
       })
     } catch (err) {
-      toastRPCError(err, 'Failed to add to the dashboard', { id })
+      // The server gives a reason when it refuses. Without one the answer may be what was lost, not the tile.
+      const unsure = !('newName' in target) && !errorReason(err)
+      toastRPCError(err, 'Failed to add to the dashboard', {
+        id,
+        ...(unsure && {
+          description: 'The tile may be there anyway. Check before you add it again.',
+          action: open(target.id),
+        }),
+      })
     }
   }
 

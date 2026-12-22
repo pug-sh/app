@@ -77,6 +77,20 @@ it('says when a dashboard could not be duplicated', async () => {
   await waitFor(() => expect(failure).toHaveBeenCalled())
 })
 
+it('makes one copy however often it is asked while making it', async () => {
+  const success = vi.spyOn(toast, 'success').mockReturnValue(1)
+  let answer = (_: unknown) => {}
+  rpc.get.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+  await open()
+  await choose('Duplicate')
+  await choose('Duplicate')
+  expect(rpc.get).toHaveBeenCalledTimes(1)
+  await act(async () => answer({ dashboard: saved }))
+  await waitFor(() => expect(success).toHaveBeenCalledTimes(1))
+  await choose('Duplicate')
+  await waitFor(() => expect(success).toHaveBeenCalledTimes(2))
+})
+
 it('keeps its rows when a refresh fails, and says so until one works', async () => {
   vi.spyOn(toast, 'success').mockReturnValue(1)
   await open()

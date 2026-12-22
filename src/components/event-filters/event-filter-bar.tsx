@@ -42,6 +42,7 @@ export const EventFilterBar = ({
   const [entries, setEntries] = useAtom(filtersAtom)
   const safeEvents = events ?? EMPTY_EVENTS
   const eventsLoaded = events !== undefined
+  const canAdd = maxEvents === undefined || entries.length < maxEvents
 
   const addEvent = useCallback(
     (kind: string) => {
@@ -70,19 +71,21 @@ export const EventFilterBar = ({
         />
       ))}
       {extraRows}
-      {(maxEvents === undefined || entries.length < maxEvents) && (
+      {(canAdd || addActions) && (
         <div className="flex items-center gap-2">
           {showLetters && entries.length > 0 && <span className="w-7" />}
-          <EventChip
-            value=""
-            onChange={kind => {
-              if (kind) addEvent(kind)
-            }}
-            events={safeEvents}
-            eventsLoaded={eventsLoaded}
-            schemaError={schemaError}
-            getEventColor={getEventColor}
-          />
+          {canAdd && (
+            <EventChip
+              value=""
+              onChange={kind => {
+                if (kind) addEvent(kind)
+              }}
+              events={safeEvents}
+              eventsLoaded={eventsLoaded}
+              schemaError={schemaError}
+              getEventColor={getEventColor}
+            />
+          )}
           {addActions}
         </div>
       )}

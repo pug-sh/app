@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { Code } from '@connectrpc/connect'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { toast } from 'sonner'
@@ -161,9 +161,20 @@ describe('adding to a dashboard', () => {
     await open()
     await pick(/Growth/)
     expect(failure.mock.calls[0]?.[0]).toBe('A dashboard holds at most 100 tiles.')
+    expect(failure.mock.calls[0]?.[1]).not.toHaveProperty('action')
     expect(success).not.toHaveBeenCalled()
     expect(track).not.toHaveBeenCalled()
     expect(rpc.delete).not.toHaveBeenCalled()
+  })
+
+  it('offers the dashboard to check when no answer came back', async () => {
+    rpc.addTiles.mockRejectedValue(new ConnectError('Failed to fetch'))
+    await open()
+    await pick(/Growth/)
+    expect(failure.mock.calls[0]).toMatchObject([
+      'Failed to add to the dashboard',
+      { description: 'The tile may be there anyway. Check before you add it again.', action: { label: 'Open' } },
+    ])
   })
 })
 
