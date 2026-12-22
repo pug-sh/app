@@ -17,7 +17,7 @@ import {
 import { dashboardsRPCAtom } from '@/api/rpc'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { UNTITLED_DASHBOARD_NAME } from './constants'
-import { buildUpsertRequest } from './upsert-dashboard'
+import { buildUpsertRequest, unsavableTile } from './upsert-dashboard'
 
 type DashboardListState = {
   projectId: string
@@ -207,6 +207,9 @@ export const addToDashboardAtom = atom(null, async (get, set, { target, tile, fe
   }
 })
 
+// A dashboard whose copy the server would refuse, with what to fix in it. Shown as it is, and not reported.
+export class DuplicateRefused extends Error {}
+
 // Reads the dashboard again, since the page's copy can be older than what is saved. Sharing stays off, as a new
 // dashboard has it.
 export const duplicateDashboardAtom = atom(null, async (get, set, id: string) => {
@@ -216,6 +219,9 @@ export const duplicateDashboardAtom = atom(null, async (get, set, id: string) =>
   try {
     const { dashboard: source } = await dashboardsRPC.get({ id }, { headers })
     if (!source) throw new Error('Get returned no dashboard')
+    // What is saved can be older than a limit.
+    const unsavable = unsavableTile(source)
+    if (unsavable) throw new DuplicateRefused(unsavable.error)
     const displayName = dashboardName(`Copy of ${source.displayName || UNTITLED_DASHBOARD_NAME}`)
     const tiles = source.tiles.map(tile => ({ ...tile, id: '' }))
     const fields = { displayName, description: source.description }

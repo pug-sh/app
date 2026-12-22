@@ -29,7 +29,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 vi.mock('./insight-tile-content', () => ({ DashboardInsightContent: () => null }))
 const { DashboardTileBody } = await import('./tiles')
 
-const tile = (aggregation = AggregationType.TOTAL) =>
+const tile = (aggregation = AggregationType.TOTAL, events = 1) =>
   create(DashboardTileSchema, {
     id: 'draft-1',
     dashboardId: 'd1',
@@ -39,7 +39,10 @@ const tile = (aggregation = AggregationType.TOTAL) =>
     content: {
       case: 'insight',
       value: {
-        spec: { insightType: InsightType.TRENDS, events: [{ event: { kind: 'page_view' }, aggregation }] },
+        spec: {
+          insightType: InsightType.TRENDS,
+          events: Array.from({ length: events }, () => ({ event: { kind: 'page_view' }, aggregation })),
+        },
       },
     },
   })
@@ -119,6 +122,14 @@ it('says what a tile the server would refuse needs, and lists nothing', async ()
   await openMenu({ shown: tile(AggregationType.SUM) })
   fireEvent.click(copyItem() as HTMLElement)
   expect(error).toHaveBeenCalledWith('Select a numeric property for the aggregation in Visitors')
+  expect(rpc.list).not.toHaveBeenCalled()
+})
+
+it('says which limit a tile is over, and lists nothing', async () => {
+  const error = vi.spyOn(toast, 'error').mockReturnValue(1)
+  await openMenu({ shown: tile(AggregationType.TOTAL, 51) })
+  fireEvent.click(copyItem() as HTMLElement)
+  expect(error).toHaveBeenCalledWith('Fix the query in Visitors. A chart can have at most 50 events.')
   expect(rpc.list).not.toHaveBeenCalled()
 })
 

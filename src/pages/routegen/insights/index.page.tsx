@@ -605,7 +605,13 @@ const Insights = () => {
             />
           ) : null}
           {queryConfigured() ? (
-            <AddToDashboardButton title={chartTitle} spec={tileSpec()} viewMode={viewMode} range={timeRange} />
+            <AddToDashboardButton
+              title={chartTitle}
+              spec={tileSpec()}
+              limitReason={limitReason}
+              viewMode={viewMode}
+              range={timeRange}
+            />
           ) : null}
         </>
       }

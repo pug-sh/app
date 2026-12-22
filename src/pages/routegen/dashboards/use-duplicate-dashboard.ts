@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import type { Dashboard } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { useProjectNavigate } from '@/lib/project-path'
 import { toastRPCError } from '@/lib/rpc-error'
-import { duplicateDashboardAtom } from './dashboard.atoms'
+import { DuplicateRefused, duplicateDashboardAtom } from './dashboard.atoms'
 
 export const useDuplicateDashboard = () => {
   const duplicateDashboard = useSetAtom(duplicateDashboardAtom)
@@ -22,7 +22,8 @@ export const useDuplicateDashboard = () => {
         action: { label: 'Open', onClick: () => navigate(`/dashboards/${copy.id}`) },
       })
     } catch (err) {
-      toastRPCError(err, 'Failed to duplicate dashboard', { id })
+      if (err instanceof DuplicateRefused) toast.error(err.message, { id })
+      else toastRPCError(err, 'Failed to duplicate dashboard', { id })
     } finally {
       running.current.delete(source.id)
     }

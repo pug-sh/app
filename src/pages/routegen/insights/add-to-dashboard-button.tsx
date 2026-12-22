@@ -18,24 +18,26 @@ const FEATURE = { featureId: 'insights.add_to_dashboard', featureName: 'Add to d
 export const AddToDashboardButton = ({
   title,
   spec,
+  limitReason,
   viewMode,
   range,
 }: {
   title: string
   spec: InsightQuerySpec
+  // The limit the chart is over, which keeps the page from drawing it.
+  limitReason: string | null
   viewMode: ViewMode
   range: TimeRange | undefined
 }) => {
   const [open, setOpen] = useState(false)
   const error = formulaError(spec)
+  let blocked: string | undefined
+  if (error) blocked = `Fix the formula first. ${error}`
+  else if (limitReason) blocked = `Fix the query first. ${limitReason}`
   return (
     <Can action="update" resource="dashboard">
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          render={
-            <Button variant="outline" size="sm" disabled={!!error} title={error && `Fix the formula first. ${error}`} />
-          }
-        >
+        <PopoverTrigger render={<Button variant="outline" size="sm" disabled={!!blocked} title={blocked} />}>
           <PanelsTopLeft className="size-4" />
           Add to dashboard
         </PopoverTrigger>
