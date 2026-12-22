@@ -1,7 +1,7 @@
 // endorsely.js on pug.sh sets it with Domain=pug.sh, so app.pug.sh can read it.
 const REFERRAL_COOKIE = 'endorsely_referral'
-// The server's rule. The transport validates every request, so a cookie longer than the field's
-// 64-character cap would fail the sign-in itself rather than just go unattributed.
+// The server's rule. A sign-in is checked against the field's 64-character cap before it is sent, so a longer cookie
+// would fail the sign-in itself rather than just go unattributed.
 const REFERRAL_SHAPE = /^[A-Za-z0-9_-]{1,64}$/
 
 // The affiliate referral this browser arrived with, or undefined, so a request without one leaves the field unset.

@@ -30,7 +30,7 @@ const schema = create(GetFilterSchemaResponseSchema, {
     { name: 'seats', valueType: PropertyValueType.INTEGER },
     { name: 'renews', valueType: PropertyValueType.DATETIME },
     { name: 'beta', valueType: PropertyValueType.BOOLEAN },
-    { name: 'first name', valueType: PropertyValueType.STRING },
+    { name: 'first_name', valueType: PropertyValueType.STRING },
   ],
 })
 
@@ -62,7 +62,7 @@ const mount = ({
   const sort = sorting
     ? {
         activity: activitySorts,
-        canSortProperty: (property: string) => property !== 'first name',
+        canSortProperty: (property: string) => property !== 'first_name',
         sortDisabledReason,
         onSort,
       }
@@ -164,7 +164,7 @@ describe('the sort step in + Filter', () => {
   // The server refuses a trait name outside its pattern, so offering the sort would only fail the list.
   it("offers no sort for a property the page can't sort by", async () => {
     mount()
-    fireEvent.click(await screen.findByRole('option', { name: 'first name' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'first_name' }))
 
     expect(screen.getByText('equals')).toBeTruthy()
     expect(screen.queryAllByRole('button', { name: /^Sort / })).toHaveLength(0)
@@ -223,7 +223,7 @@ describe('+ Filter over a full filter list', () => {
 
   it("says only the limit for a property it can't sort by", async () => {
     mount({ full: true })
-    fireEvent.click(await screen.findByRole('option', { name: 'first name' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'first_name' }))
 
     expect(screen.getByText('Up to 20 filters')).toBeTruthy()
     expect(screen.queryByText('equals')).toBeNull()

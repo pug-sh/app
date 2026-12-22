@@ -2,9 +2,10 @@ import { create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { act, render, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { Granularity, InsightType, type QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { showEverything } from '@/test/on-screen'
 import type { CompareTo } from '../dashboards/compare-query'
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
@@ -80,6 +81,9 @@ const DASHED_LINES = 2
 
 // Every badge and dashed line asks for its comparison window, so each could drift to a window of its own.
 describe('one compare setting', () => {
+  beforeEach(() => showEverything())
+  afterEach(() => vi.unstubAllGlobals())
+
   it('moves both dashed lines and every badge on the page to the same window', async () => {
     query.mockImplementation(answer)
     render(view('1w'))

@@ -55,7 +55,7 @@ export const SERIES_COLLAPSE = {
 // averaging is the only reading a series affords; the exact window figure is the separate scalar
 // query the traffic stat tiles show. Total over SessionMetric, as SERIES_COLLAPSE is over AggregationType.
 const SESSION_METRIC_AGGREGATION = {
-  // Rejected by buf.validate before it can be sent; here so the map stays a compile-time check.
+  // The server refuses it; here so the map stays a compile-time check.
   [SessionMetric.UNSPECIFIED]: AggregationType.TOTAL,
   [SessionMetric.SESSIONS]: AggregationType.TOTAL,
   [SessionMetric.AVG_DURATION]: AggregationType.AVG,

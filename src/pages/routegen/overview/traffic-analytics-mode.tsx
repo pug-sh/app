@@ -12,6 +12,7 @@ import { useProjectNavigate } from '@/lib/project-path'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
 import type { CompareTo } from '../dashboards/compare-query'
 import { CrawlerSection } from './crawler-section'
+import { DeferredTile } from './deferred-tile'
 import type { GlobalOverrides } from './global-overrides'
 import OverviewSectionHeader from './overview-section-header'
 import { TrafficBreakdownPanel } from './traffic-breakdown-panel'
@@ -192,23 +193,31 @@ const TrafficAnalyticsView = ({
                 queryKeyPrefix="overview-traffic-sources"
                 {...panelProps}
               />
-              <TrafficMapPanel footer={panels.mapFooter} queryKeyPrefix="overview-traffic-map" {...panelProps} />
-              <TrafficBreakdownPanel
-                config={panels.locations}
-                queryKeyPrefix="overview-traffic-locations"
-                {...panelProps}
-              />
-              <TrafficBreakdownPanel
-                config={panels.devices}
-                queryKeyPrefix="overview-traffic-devices"
-                {...panelProps}
-              />
-              <TrafficBreakdownPanel
-                config={panels.events}
-                queryKeyPrefix="overview-traffic-events"
-                onEventClick={openEventInInsights}
-                {...panelProps}
-              />
+              <DeferredTile title="Map" className="h-auto w-full aspect-[1.2] max-h-[720px] min-h-[420px]">
+                <TrafficMapPanel footer={panels.mapFooter} queryKeyPrefix="overview-traffic-map" {...panelProps} />
+              </DeferredTile>
+              <DeferredTile title={panels.locations.title} className="min-h-[420px]">
+                <TrafficBreakdownPanel
+                  config={panels.locations}
+                  queryKeyPrefix="overview-traffic-locations"
+                  {...panelProps}
+                />
+              </DeferredTile>
+              <DeferredTile title={panels.devices.title} className="min-h-[420px]">
+                <TrafficBreakdownPanel
+                  config={panels.devices}
+                  queryKeyPrefix="overview-traffic-devices"
+                  {...panelProps}
+                />
+              </DeferredTile>
+              <DeferredTile title={panels.events.title} className="min-h-[420px]">
+                <TrafficBreakdownPanel
+                  config={panels.events}
+                  queryKeyPrefix="overview-traffic-events"
+                  onEventClick={openEventInInsights}
+                  {...panelProps}
+                />
+              </DeferredTile>
             </div>
           </section>
         </div>

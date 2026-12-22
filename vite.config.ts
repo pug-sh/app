@@ -130,6 +130,8 @@ export default defineConfig({
           ) {
             return 'vendor-maplibre'
           }
+          // The rules engine, which most pages never need: network/load-validator.ts asks for it when something is saved.
+          if (/\/@bufbuild\/(cel|cel-spec|re2|protovalidate)\//.test(id)) return 'vendor-validation'
           if (id.includes('/@bufbuild/') || id.includes('/@connectrpc/')) return 'vendor-proto'
           // Dynamically imported by checkout.ts alone; in vendor-misc every visitor pays for it
           // on first paint.

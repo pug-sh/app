@@ -1,6 +1,6 @@
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 
-// The proto rule on every zone field. The transport checks it before sending, so a zone outside it fails the request.
+// The proto rule on every zone field: a zone outside it fails the request.
 const SENDABLE_ZONE = /^[A-Za-z0-9_+/-]{0,64}$/
 
 // Browser IANA zone, e.g. "Asia/Kolkata", or '' (UTC to the server) when the engine has none or reports

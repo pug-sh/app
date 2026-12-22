@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -8,11 +8,13 @@ type Props = {
   children: ReactNode
   contentClassName?: string
   className?: string
+  ref?: Ref<HTMLDivElement>
 }
 
-export function OverviewTileShell({ title, footer, meta, children, contentClassName, className }: Props) {
+export function OverviewTileShell({ title, footer, meta, children, contentClassName, className, ref }: Props) {
   return (
     <div
+      ref={ref}
       className={cn(
         'flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-background p-4 dark:border-foreground/15',
         className,

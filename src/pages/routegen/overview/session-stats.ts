@@ -3,7 +3,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { violatedFields } from '@/lib/rpc-error'
 
 // A server that predates SESSION_STATS reads the type's name as unset, so it refuses the type. No server that
-// knows the type refuses that field: the transport checks every request against this build's rules first.
+// knows the type refuses that field, since the request always names it.
 export const refusesSessionStats = (err: unknown) =>
   err instanceof ConnectError && err.code === Code.InvalidArgument && violatedFields(err).includes('spec.insight_type')
 
