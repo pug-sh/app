@@ -8,6 +8,7 @@ import { AnnotationSchema, ListResponseSchema } from '@/api/genproto/dashboard/a
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { showEverything } from '@/test/on-screen'
 import { inZoneAsync } from '@/test/timezone'
 
 const { getFilterSchema, list, query } = vi.hoisted(() => ({
@@ -65,6 +66,7 @@ describe("the Overview's notes", () => {
   })
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllGlobals()
     vi.resetAllMocks()
   })
 
@@ -107,6 +109,7 @@ describe("the Overview's notes", () => {
   // breakdowns. No one window over the page would match both.
   it("start on the first day each product tile's own window draws", () =>
     inZoneAsync('UTC', async () => {
+      showEverything()
       open()
       await waitFor(() => expect(list).toHaveBeenCalled())
       pick('view', 'Product analytics')

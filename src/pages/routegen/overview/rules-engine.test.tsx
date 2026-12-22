@@ -4,6 +4,7 @@ import { createStore, Provider } from 'jotai'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { showEverything } from '@/test/on-screen'
 
 const engine = vi.hoisted(() => ({ loaded: false }))
 
@@ -23,6 +24,7 @@ it('opens both views without the rules engine', async () => {
     return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
   })
   vi.stubGlobal('fetch', fetch)
+  showEverything()
   const queries = () => fetch.mock.calls.filter(([url]) => url.endsWith('/Query')).length
   const store = createStore()
   store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', displayName: 'Test' }))

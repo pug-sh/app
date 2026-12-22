@@ -22,6 +22,7 @@ import {
   type CrawlerPurpose,
 } from './crawler-queries'
 import { CrawlerTable } from './crawler-table'
+import { DeferredTile } from './deferred-tile'
 import type { GlobalOverrides } from './global-overrides'
 import OverviewSectionHeader from './overview-section-header'
 import { OverviewTileShell } from './overview-tile-shell'
@@ -291,6 +292,7 @@ export const CrawlerSection = ({
   const [selected, setSelected] = useState<TileId>('answers')
   const visitsNav = selected === AI_VISITS ? navName : undefined
   const chartPurpose = selected === AI_VISITS ? 'answers' : selected
+  const chartLabel = visitsNav ? AI_VISITS_LABEL : purposeLabel(chartPurpose)
   const chartQuery = useMemo(() => {
     if (visitsNav) return buildAiVisitsQuery(visitsNav, InsightType.TRENDS)
     return buildCrawlerPurposeQuery(chartPurpose, InsightType.TRENDS, filters)
@@ -311,43 +313,62 @@ export const CrawlerSection = ({
           <TrafficFilterBar filters={filters} onRemove={dropFilter} onClear={clearFilters} />
           <div className={cn('grid grid-cols-2 gap-3 sm:grid-cols-3', navName ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
             {CRAWLER_PURPOSES.map(purpose => (
-              <PurposeTile
-                key={purpose}
-                purpose={purpose}
-                selected={!visitsNav && purpose === chartPurpose}
-                onSelect={setSelected}
-                filters={filters}
-                compareTo={compareTo}
-                {...period}
-              />
+              <DeferredTile key={purpose} title={purposeLabel(purpose)} className="h-[9.25rem]">
+                <PurposeTile
+                  purpose={purpose}
+                  selected={!visitsNav && purpose === chartPurpose}
+                  onSelect={setSelected}
+                  filters={filters}
+                  compareTo={compareTo}
+                  {...period}
+                />
+              </DeferredTile>
             ))}
             {navName && (
-              <AiVisitsTile
-                navName={navName}
-                selected={!!visitsNav}
-                onSelect={setSelected}
-                compareTo={compareTo}
-                {...period}
-              />
+              <DeferredTile title={AI_VISITS_LABEL} className="h-[9.25rem]">
+                <AiVisitsTile
+                  navName={navName}
+                  selected={!!visitsNav}
+                  onSelect={setSelected}
+                  compareTo={compareTo}
+                  {...period}
+                />
+              </DeferredTile>
             )}
           </div>
-          <TrafficChartTile
-            statLabel={visitsNav ? AI_VISITS_LABEL : purposeLabel(chartPurpose)}
-            navName={visitsNav || CRAWLER_REQUEST_EVENT}
-            query={chartQuery}
-            queryKeyPrefix={`overview-crawlers-chart-${visitsNav ? AI_VISITS : chartPurpose}`}
-            compareTo={compareTo}
-            {...period}
-          />
-          <CrawlerTable filters={filters} reportsStatusCodes={reportsStatusCodes} onAddFilter={addFilter} {...period} />
-          <div className={cn('grid grid-cols-1 gap-3.5', navName && 'lg:grid-cols-2')}>
-            <CrawlerPagesPanel
+          <DeferredTile title={chartLabel} className="h-[420px]">
+            <TrafficChartTile
+              statLabel={chartLabel}
+              navName={visitsNav || CRAWLER_REQUEST_EVENT}
+              query={chartQuery}
+              queryKeyPrefix={`overview-crawlers-chart-${visitsNav ? AI_VISITS : chartPurpose}`}
+              compareTo={compareTo}
+              {...period}
+            />
+          </DeferredTile>
+          {/* As tall as the table's tile before its rows arrive. */}
+          <DeferredTile title="Who reads your site" className="h-[254px]">
+            <CrawlerTable
               filters={filters}
               reportsStatusCodes={reportsStatusCodes}
               onAddFilter={addFilter}
               {...period}
             />
-            {navName && <AiVisitsPanel navName={navName} {...period} />}
+          </DeferredTile>
+          <div className={cn('grid grid-cols-1 gap-3.5', navName && 'lg:grid-cols-2')}>
+            <DeferredTile title="Pages" className="min-h-[420px]">
+              <CrawlerPagesPanel
+                filters={filters}
+                reportsStatusCodes={reportsStatusCodes}
+                onAddFilter={addFilter}
+                {...period}
+              />
+            </DeferredTile>
+            {navName && (
+              <DeferredTile title={AI_VISITS_LABEL} className="min-h-[420px]">
+                <AiVisitsPanel navName={navName} {...period} />
+              </DeferredTile>
+            )}
           </div>
         </>
       ) : (

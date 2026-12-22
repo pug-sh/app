@@ -513,6 +513,16 @@ The backend enforces a max time-range span per granularity (buf.validate CEL con
   - `autoGranularity(range)`: resolve `UNSPECIFIED` ("Auto") to a concrete value at the consumption point (including before passing a granularity down to dashboard tiles). This is the only place the auto ladder lives. Note: `autoGranularity` (coarser-biased default) and `clampGranularity` (finest-that-still-fits) deliberately use **different** ladders; they can return different granularities for the same range.
 - Behavior must be identical across Insights, Overview, and Dashboard (the three current consumers): same disabled options, same clamp-to-finest-valid on range change, same `autoGranularity` resolution of "Auto".
 
+### The Overview's lower tiles
+
+`DeferredTile` (`overview/deferred-tile.tsx`) builds a tile, and so sends its queries, once the page has scrolled within 300px of it, and keeps it from then on. What waits is the map and everything from there down in Traffic analytics, and the platform breakdown and everything from there down in Product analytics.
+
+- **The empty tile has the real one's title and size**, so nothing moves when it is built and a screen reader still meets its heading. The size is a class at the call site: change a tile's height in both places.
+- **A press of Tab builds every tile.** Tab only stops at controls that exist, so in a short or zoomed-in window it would pass over the ones still waiting.
+- **It prints a line saying it isn't loaded**, as any part a page holds back does (see Printing).
+- **The crawlers' setup hint is never held back.** It asks for nothing.
+- **In tests nothing is ever on screen**, since happy-dom's `IntersectionObserver` never reports. A test of a lower tile calls `showEverything` (`src/test/on-screen.ts`). Without it, a check that something is absent passes because the whole tile is.
+
 ### Opening a dashboard
 
 - **One opened from the list is drawn from the list's copy, then read again.** The list holds every dashboard whole, so nothing on screen waits for the read. Only an answer with a newer `update_time` replaces what is drawn (`dashboardVersion`): tiles saved together share a create time, so comparing whole dashboards finds changes that aren't there. A range or granularity picked before the read lands stays. A copy with no tiles waits for the read. A failed read keeps the dashboard up with a Retry above it, until something newer is drawn; one that finds it deleted takes it down.
