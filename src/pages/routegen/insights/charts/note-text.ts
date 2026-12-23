@@ -111,7 +111,7 @@ const titleLine = (text: string) => {
   return first.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, '')
 }
 
-export const noteTitle = (text: string) => withoutMarks(titleLine(text))
+export const noteTitle = (note: Annotation) => withoutMarks(titleLine(noteText(note)))
 
 // A note's title, still in Markdown, and the text to show under it. A list, a quote or code stays whole there: without
 // its first line it would say something else.
@@ -178,7 +178,8 @@ const burstText = (burst: BurstDetails) => {
   if (referred === 0n) referrers = 'None'
   else if (referred === visitors) referrers = 'All'
   const pages = Math.max(1, Math.round(Number(burst.pageViewCount) / Number(visitors)))
-  const came = `All${burst.hostname && ` to ${burst.hostname},`} from one setup that usually brings ${usual}`
+  // Not "usually": the peak leaves out the setup's other bursts, which may come daily.
+  const came = `All${burst.hostname && ` to ${burst.hostname},`} from one setup that otherwise brings ${usual}`
   return `${counted(visitors, 'new visitor')}, likely automated
 ${came}${setup && `: ${setup}`}. ${referrers} with a referrer, about ${counted(BigInt(pages), 'page')} each.`
 }
@@ -186,3 +187,6 @@ ${came}${setup && `: ${setup}`}. ${referrers} with a referrer, about ${counted(B
 // What a note says. A burst is told from its counts: the text it comes with is one sentence, too long for a title.
 export const noteText = ({ text, details }: Pick<Annotation, 'text' | 'details'>) =>
   details.case === 'burst' && details.value.newVisitorCount > 0n ? burstText(details.value) : text
+
+// What a burst says under its title. No other note has it.
+export const burstSentence = (note: Annotation) => (note.details.case === 'burst' ? splitNote(noteText(note)).body : '')

@@ -8,7 +8,7 @@ import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
 import { NoteIcon, useCategoryColor } from './note-chip'
 import { NoteHoverCard } from './note-hover-card'
 import { MAX_LANES } from './note-ranges'
-import { noteText, noteTitle } from './note-text'
+import { noteTitle } from './note-text'
 import {
   CHIP_ICON,
   chipWidth,
@@ -181,7 +181,7 @@ export function WindowPill({
         type="button"
         aria-haspopup="dialog"
         // Its parts would be read out as two.
-        aria-label={`${alone ? noteTitle(noteText(note)) : several}: all of this window`}
+        aria-label={`${alone ? noteTitle(note) : several}: all of this window`}
         aria-disabled={stack.every(each => pending.includes(each)) || undefined}
         className={cn(
           'absolute flex cursor-pointer items-center rounded-full border bg-background pr-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-disabled:cursor-default dark:border-foreground/15',
@@ -195,7 +195,7 @@ export function WindowPill({
         onClick={e => onOpen(stack, e.currentTarget)}
       >
         {alone ? <NoteIcon note={note} size={CHIP_ICON} className={cn('mr-1', allMuted && 'opacity-60')} /> : null}
-        <span className="truncate">{alone ? <TwemojiText>{noteTitle(noteText(note))}</TwemojiText> : several}</span>
+        <span className="truncate">{alone ? <TwemojiText>{noteTitle(note)}</TwemojiText> : several}</span>
         {maxWidth >= MIN_WORDED_PLOT ? <span className="shrink-0">: all of this window</span> : null}
       </button>
     </NoteHoverCard>

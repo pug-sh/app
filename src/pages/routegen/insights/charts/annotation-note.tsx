@@ -1,10 +1,11 @@
-import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { type CSSProperties, Fragment, type ReactNode } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TwemojiText } from '@/components/twemoji-img'
 import { cn } from '@/lib/utils'
 import { NoteIcon } from './note-chip'
-import { BLOCKS, MARKUP, noteAuthor, noteText, noteTitle, withoutScheme } from './note-text'
+import { formatSpan } from './note-ranges'
+import { BLOCKS, burstSentence, MARKUP, noteAuthor, noteText, noteTitle, withoutScheme } from './note-text'
 
 // Not bg-muted, which is the popover's own tone in dark.
 const CODE = 'rounded bg-accent px-1 font-mono'
@@ -124,17 +125,22 @@ export const NoteText = ({ text, className }: { text: string; className?: string
   <div className={cn('space-y-1 break-words', className)}>{drawBlocks(text.replaceAll('\t', '    '))}</div>
 )
 
-// A note's text, its time where formatTime gives one, and who wrote it. A name can be long, and the hover box cuts what
-// doesn't fit, so the time is first.
+// A note's text, its time where formatTime gives one, and who wrote it. The hover box cuts what doesn't fit, so the
+// time is before the name, which can be long, and a burst's sentence is last.
 export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (date: Date) => string }) {
-  const time = note.startTime && formatTime(timestampDate(note.startTime))
+  const { startTime, endTime } = note
+  const time = startTime && formatTime(timestampDate(startTime))
+  const sentence = burstSentence(note)
+  const length = sentence && startTime && endTime && formatSpan(timestampMs(endTime) - timestampMs(startTime))
   return (
     <>
-      <NoteText text={noteText(note)} />
+      <NoteText text={sentence ? noteTitle(note) : noteText(note)} />
       <p className="text-muted-foreground">
         {time ? <>{time} &middot; </> : null}
+        {length ? <>{length} &middot; </> : null}
         {noteAuthor(note)}
       </p>
+      {sentence ? <NoteText text={sentence} /> : null}
     </>
   )
 }
@@ -161,7 +167,7 @@ const During = ({ ranges, muted, lines }: { ranges: Annotation[]; muted: Readonl
           {/* The first has "During:" beside it. A comma is cut with its name, or would stand apart from it. */}
           <span className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3rem)]')}>
             <NoteIcon note={note} size={14} className={cn('mr-1 align-[-2px]', muted.has(note.id) && 'opacity-60')} />
-            <TwemojiText>{noteTitle(noteText(note))}</TwemojiText>
+            <TwemojiText>{noteTitle(note)}</TwemojiText>
             {i < named.length - 1 ? ',' : null}
           </span>
         </Fragment>

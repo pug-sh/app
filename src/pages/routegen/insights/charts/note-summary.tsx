@@ -5,7 +5,7 @@ import { categoryLabel } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
 import { LINK } from './annotation-note'
 import { NoteChip } from './note-chip'
-import { formatNoteWhen, noteAuthor, noteText, noteTitle, publicSite, siteOf } from './note-text'
+import { formatNoteWhen, noteAuthor, noteTitle, publicSite, siteOf } from './note-text'
 
 // A note in a list: its mark, title, time, author and category. In spans, since a list's button can hold nothing
 // bigger.
@@ -24,7 +24,7 @@ export function NoteSummary({
       <NoteChip note={note} />
       <span className="min-w-0">
         <span className={cn('block break-words', titleClassName)}>
-          <TwemojiText>{noteTitle(noteText(note))}</TwemojiText>
+          <TwemojiText>{noteTitle(note)}</TwemojiText>
         </span>
         <span className="block text-muted-foreground">
           {formatNoteWhen(note, timeZone)} &middot; {noteAuthor(note)}

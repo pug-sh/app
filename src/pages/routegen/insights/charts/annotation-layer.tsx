@@ -30,7 +30,7 @@ import { fmtDay } from './helpers'
 import { NoteChip, useCategoryColor } from './note-chip'
 import { NoteHoverCard } from './note-hover-card'
 import { noteShape } from './note-ranges'
-import { formatNoteWhen, noteText, noteTitle } from './note-text'
+import { formatNoteWhen, noteTitle } from './note-text'
 import { openNotesAtom } from './notes-drawer-state'
 import {
   CHIP_ICON,
@@ -135,7 +135,7 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
       if (others.length > 0 || noteShape(note) === 'point') {
         const from = labels.tooltip(bucket)
         const to = labels.tooltip(bucketAt(chip.last))
-        const what = others.length > 0 ? `${chip.notes.length} notes` : noteTitle(noteText(note))
+        const what = others.length > 0 ? `${chip.notes.length} notes` : noteTitle(note)
         chips.push({ ...chip, key, bucket, label: `${what}, ${from === to ? from : `${from} to ${to}`}` })
         continue
       }
@@ -145,7 +145,7 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
         ...chip,
         key,
         bucket,
-        label: `${noteTitle(noteText(note))}, ${formatNoteWhen(note, timeZone)}`,
+        label: `${noteTitle(note)}, ${formatNoteWhen(note, timeZone)}`,
         brief: range?.brief,
         live: range?.live,
         started: start && `started ${fmtDay(start, timeZone)}`,

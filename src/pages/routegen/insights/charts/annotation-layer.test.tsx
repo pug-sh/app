@@ -1067,7 +1067,10 @@ describe('pointing at a marker', () => {
 })
 
 describe("a bucket's notes", () => {
-  const TWO = [burstNote('Bots', '2026-05-02T10:00:00Z'), personNote('Launch', '2026-05-02T11:00:00Z')]
+  const TWO = [
+    burstNote('Bots', '2026-05-02T10:00:00Z', { newVisitorCount: 222n, pageViewCount: 230n }),
+    personNote('Launch', '2026-05-02T11:00:00Z'),
+  ]
 
   it("show in the chart's hover box, with who wrote each", async () => {
     const { container } = await renderChart(OrgRole.VIEWER, [
@@ -1078,8 +1081,9 @@ describe("a bucket's notes", () => {
 
     hover(container, 2)
 
-    expect(await screen.findByText('Bots')).toBeTruthy()
-    expect(screen.getByText(/^10:00 . pug$/)).toBeTruthy()
+    // The sentence comes last: the box cuts what doesn't fit.
+    const box = (await screen.findByText(/^10:00 . 30 minutes . pug$/)).closest('.z-50')
+    expect(box?.textContent).toMatch(/222 new visitors, likely automated10:00 .* pugAll from one setup .* at most 3 in/)
     expect(screen.getByText(/^11:00 . Ada$/)).toBeTruthy()
     expect(screen.getByText(/^12:00 . Former member$/)).toBeTruthy()
   })
@@ -1090,7 +1094,7 @@ describe("a bucket's notes", () => {
 
     hover(container, 2)
 
-    const box = (await screen.findByText('Bots')).closest('.z-50') as HTMLElement
+    const box = (await screen.findByText(/^222 new visitors/)).closest('.z-50') as HTMLElement
     const drawn = [...box.querySelectorAll('img')].map(img => img.getAttribute('src'))
     expect(drawn).toEqual(['/twemoji/1f916.svg', '/twemoji/1f4cc.svg'])
   })

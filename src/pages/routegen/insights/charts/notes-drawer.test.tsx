@@ -309,23 +309,42 @@ describe('reading', () => {
     const note = within(await openNotes(/^222 new visitors, likely automated/))
 
     expect(screen.getByRole('dialog', { name: '222 new visitors, likely automated' })).toBeTruthy()
-    expect(note.getByText(/^All from one setup that usually brings at most 3 in half an hour: Linux\. /)).toBeTruthy()
+    expect(note.getByText(/^All from one setup that otherwise brings at most 3 in half an hour: Linux\. /)).toBeTruthy()
   })
 
   it("titles pug's other notes with their first sentence, and a person's with their first line", async () => {
     await renderChart(OrgRole.VIEWER, [
-      pugNote('20 visitors from a.example.com. Top page: /b.', '2026-05-02T09:00:00Z', Origin.TRAFFIC_SOURCE),
+      pugNote('5 visitors from b.example.com on May 1.', '2026-05-01T00:00:00Z', Origin.TRAFFIC_SOURCE),
+      pugNote(
+        '20 visitors from a.example.com on May 2, usually none. Top landing page: /b.',
+        '2026-05-02T00:00:00Z',
+        Origin.TRAFFIC_SOURCE,
+      ),
       personNote('Shipped. All of it', '2026-05-03T09:00:00Z'),
     ])
 
+    await openNotes(/^5 visitors/)
+    expect(screen.getByRole('dialog', { name: '5 visitors from b.example.com on May 1' })).toBeTruthy()
+    escape()
+    await closed()
+
     const note = within(await openNotes(/^20 visitors/))
-    expect(screen.getByRole('dialog', { name: '20 visitors from a.example.com' })).toBeTruthy()
-    expect(note.getByText('Top page: /b.')).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: '20 visitors from a.example.com on May 2, usually none' })).toBeTruthy()
+    expect(note.getByText('Top landing page: /b.')).toBeTruthy()
     escape()
     await closed()
 
     await openNotes(/^Shipped/)
     expect(screen.getByRole('dialog', { name: 'Shipped. All of it' })).toBeTruthy()
+  })
+
+  it('keeps a page whole in the title, whatever its path holds', async () => {
+    const text = 'New page /docs/1. Getting started drew 24 visitors on May 2'
+    await renderChart(OrgRole.VIEWER, [pugNote(`${text}.`, '2026-05-02T00:00:00Z', Origin.PAGE_LAUNCH)])
+
+    await openNotes(/^New page/)
+
+    expect(screen.getByRole('dialog', { name: text })).toBeTruthy()
   })
 
   // Its first item names it, but would be missing from the list if it were taken out as the title.

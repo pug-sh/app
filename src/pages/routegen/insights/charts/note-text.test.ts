@@ -32,7 +32,7 @@ describe('noteTitle', () => {
     ['2. second', 'second'],
     ['> quoted', 'quoted'],
     ['```\nv2.1\n```', 'v2.1'],
-  ])('titles %j as %j', (text, title) => expect(noteTitle(text)).toBe(title))
+  ])('titles %j as %j', (text, title) => expect(noteTitle(create(AnnotationSchema, { text }))).toBe(title))
 
   // Most notes are plain text, which a title must not read marks into any more than the note itself does.
   it.each([
@@ -46,7 +46,7 @@ describe('noteTitle', () => {
     'user_id_ is gone',
     // A fence that never closes, which the drawer shows as text too.
     '```example',
-  ])('leaves %j as typed', text => expect(noteTitle(text)).toBe(text))
+  ])('leaves %j as typed', text => expect(noteTitle(create(AnnotationSchema, { text }))).toBe(text))
 })
 
 describe('splitNote', () => {
@@ -145,7 +145,7 @@ describe('publicSite', () => {
 })
 
 describe('noteText', () => {
-  const SETUP = { os: 'Linux', browser: 'Google Chrome', browserVersion: '158.0.1', screenSize: '2560\u00d71440' }
+  const SETUP = { os: 'Linux', browser: 'Google Chrome', browserVersion: '158.0.1', screenSize: '2560x1440' }
   const burst = (counts: MessageInitShape<typeof BurstDetailsSchema>) =>
     noteText(
       create(AnnotationSchema, {
@@ -156,25 +156,26 @@ describe('noteText', () => {
 
   it.each([
     [
-      'a setup never seen before',
+      'a setup with no usual',
       { newVisitorCount: 222n, pageViewCount: 230n, hostname: 'demo.example.com', ...SETUP },
-      '222 new visitors, likely automated\nAll to demo.example.com, from one setup that usually brings no one: Linux, Google Chrome 158, 2560\u00d71440. None with a referrer, about 1 page each.',
+      '222 new visitors, likely automated\nAll to demo.example.com, from one setup that otherwise brings no one: Linux, Google Chrome 158, 2560x1440. None with a referrer, about 1 page each.',
     ],
     [
       'a setup that has a usual',
       {
         newVisitorCount: 1200n,
-        pageViewCount: 2400n,
-        referredVisitorCount: 5n,
+        pageViewCount: 2300n,
+        referredVisitorCount: 1100n,
         setupPeakVisitorCount: 3n,
         os: 'Linux',
+        browser: 'Firefox',
       },
-      '1,200 new visitors, likely automated\nAll from one setup that usually brings at most 3 in half an hour: Linux. 5 of them with a referrer, about 2 pages each.',
+      '1,200 new visitors, likely automated\nAll from one setup that otherwise brings at most 3 in half an hour: Linux, Firefox. 1,100 of them with a referrer, about 2 pages each.',
     ],
     [
       'a setup that said nothing of itself',
-      { newVisitorCount: 40n, referredVisitorCount: 40n, browserVersion: '158' },
-      '40 new visitors, likely automated\nAll from one setup that usually brings no one. All with a referrer, about 1 page each.',
+      { newVisitorCount: 60n, pageViewCount: 60n, referredVisitorCount: 60n, browserVersion: '158' },
+      '60 new visitors, likely automated\nAll from one setup that otherwise brings no one. All with a referrer, about 1 page each.',
     ],
   ])('tells a burst from %s', (_, counts, text) => expect(burst(counts)).toBe(text))
 

@@ -57,6 +57,17 @@ describe('NoteHoverCard', () => {
     expect(card.textContent).toMatch(/UTC . pug$/)
   })
 
+  it.each([
+    ['says what a burst says under its title', [], true],
+    ['leaves that out of a stack', [note('Launch', 2)], false],
+  ])('%s', async (_, others, says) => {
+    const details = { case: 'burst', value: { newVisitorCount: 222n, pageViewCount: 230n } }
+    const card = await openCard([note('Bots', 1, { origin: Origin.BURST, details }), ...others])
+
+    expect(within(card).getByText('222 new visitors, likely automated')).toBeTruthy()
+    expect(within(card).queryByText(/^All from one setup/) !== null).toBe(says)
+  })
+
   it('names its category, when it has one', async () => {
     const card = await openCard([
       note('Launch', 1, { category: Category.RELEASE }),

@@ -4,7 +4,7 @@ import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ArrowLeft, Plus, X } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
@@ -328,7 +328,15 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
                   {...popupProps}
                 >
                   {body}
-                  <Popover.Close render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}>
+                  <Popover.Close
+                    render={
+                      <Button
+                        variant="ghost"
+                        className="absolute top-3 right-3 dark:hover:bg-foreground/5"
+                        size="icon-sm"
+                      />
+                    }
+                  >
                     <X aria-hidden />
                     <span className="sr-only">Close</span>
                   </Popover.Close>
@@ -440,10 +448,10 @@ function NoteList({
           <li key={note.id}>
             <button
               type="button"
-              className="w-full cursor-pointer rounded-md px-2 py-1.5 text-left outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="w-full cursor-pointer rounded-md px-2 py-1.5 text-left text-xs outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring/50"
               onClick={() => onOpen(note)}
             >
-              <NoteSummary note={note} timeZone={timeZone} titleClassName="line-clamp-2" />
+              <NoteSummary note={note} timeZone={timeZone} titleClassName="line-clamp-2 text-[13px]" />
             </button>
           </li>
         ))}
@@ -517,39 +525,24 @@ function NoteView({
   // Whoever wrote or changed it last knew that it runs.
   const lastKnown = Math.max(start.getTime(), note.updateTime ? timestampMs(note.updateTime) : 0, kept)
   const asks = mayEnd && now.getTime() - lastKnown >= STILL_RUNNING_AFTER_MS
-  const endButton = mayEnd ? (
-    <Button
-      variant="outline"
-      size="sm"
-      {...waits}
-      aria-disabled={busy || problem !== undefined}
-      title={problem}
-      onClick={() => {
-        const at = floorToMinute(new Date())
-        if (rangeError(start, at, false)) setExplained(true)
-        else void run(() => onEnd(at))
-      }}
-    >
-      End now
-    </Button>
-  ) : null
 
   const pugWrote = isPugOrigin(note.origin)
-  // pug's text is one line, whose first sentence says what happened.
-  const { title, body } = splitNote(pugWrote ? noteText(note).replace(/^(.+?)\.(?: |$)/, '$1\n') : noteText(note))
+  // pug's one-line texts say what happened in their first sentence: all of it for a new page, whose path may hold ". ".
+  const first = note.origin === Origin.PAGE_LAUNCH ? /^(.+)\.$/ : /^(.+?)\.(?: |$)/
+  const { title, body } = splitNote(pugWrote ? noteText(note).replace(first, '$1\n') : noteText(note))
   const author = noteAuthor(note)
   const chartHref = noteChartHref(note, timeZone)
   return (
     <>
       {back ? (
-        <Button variant="ghost" size="xs" className="-ml-2 self-start text-muted-foreground" onClick={back.onClick}>
+        <Button variant="ghost" size="xs" className={cn(QUIET, '-ml-2 self-start')} onClick={back.onClick}>
           <ArrowLeft aria-hidden />
           Back to {back.to}
         </Button>
       ) : null}
       <div className="flex gap-2">
         <NoteChip note={note} />
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-3 pt-0.5 text-[13px]">
           <div>
             <NoteTitle sheet={sheet} className="pr-8 font-normal break-words">
               {markUp(title)}
@@ -557,7 +550,7 @@ function NoteView({
             <NoteDescription sheet={sheet}>{formatNoteWhen(note, timeZone, now)}</NoteDescription>
           </div>
           {body ? <NoteText text={body} className="space-y-2 text-pretty" /> : null}
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="flex min-w-0 items-center gap-1.5">
               {pugWrote ? (
                 <img src="/logo.svg" alt="" className="size-4" />
@@ -572,7 +565,7 @@ function NoteView({
             <NoteSite uri={note.uri} />
           </div>
           {note.chartQuery ? (
-            <div className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
               <p className="min-w-0 break-words">Written on: {chartQueryLabel(note.chartQuery)}</p>
               {chartHref ? (
                 <ProjectLink href={chartHref} state={chartEntry()} className={cn(LINK, 'flex h-6 items-center')}>
@@ -581,20 +574,34 @@ function NoteView({
               ) : null}
             </div>
           ) : null}
-          {asks ? (
+          {mayEnd ? (
             <div className="flex flex-wrap items-center gap-2">
-              <p className="mr-auto">Still running?</p>
-              {endButton}
-              <Button variant="ghost" size="sm" onClick={onKeep}>
-                Keep going
+              {asks ? <p className="mr-auto">Still running?</p> : null}
+              <Button
+                variant="outline"
+                size="sm"
+                {...waits}
+                aria-disabled={busy || problem !== undefined}
+                title={problem}
+                onClick={() => {
+                  const at = floorToMinute(new Date())
+                  if (rangeError(start, at, false)) setExplained(true)
+                  else void run(() => onEnd(at))
+                }}
+              >
+                End now
               </Button>
+              {asks ? (
+                <Button variant="ghost" size="sm" className="dark:hover:bg-foreground/5" onClick={onKeep}>
+                  Keep going
+                </Button>
+              ) : null}
             </div>
           ) : null}
           <FieldError>{(explained && problem) || error}</FieldError>
         </div>
       </div>
       <div className="-mx-4 -mb-4 flex flex-wrap items-center gap-1 border-t px-2 py-2">
-        {asks ? null : endButton}
         {canWrite && !pugWrote ? (
           <Button variant="ghost" size="sm" {...waits} className={cn(QUIET, waits.className)} onClick={onEdit}>
             Edit
