@@ -79,13 +79,13 @@ describe('KpiTile', () => {
         create(DataPointSchema, { time: timestampFromDate(new Date(Date.UTC(2026, 6, i + 1))), value }),
       ),
     })
-  const kpi = (currentSeries: TrendSeries[]) => (
+  const kpi = (currentSeries: TrendSeries[], formatValue: (value: number) => string = String) => (
     <KpiTile
       tile={create(DashboardTileSchema)}
       currentSeries={currentSeries}
       aggregationFor={() => AggregationType.TOTAL}
       compare={{ series: [series([75])], label: 'vs previous', granularity: Granularity.DAY, fillRange: undefined }}
-      formatValue={String}
+      formatValue={formatValue}
       formatDate={date => date.toISOString().slice(0, 10)}
     />
   )
@@ -104,6 +104,38 @@ describe('KpiTile', () => {
     expect(screen.getByText('120')).toBeTruthy()
     expect(screen.queryByText('2026-07-03')).toBeNull()
     expect(screen.getByText('vs previous').closest('.invisible')).toBeNull()
+  })
+
+  // The largest font size a figure may take, as a percentage of its tile's width.
+  const fit = (text: string) => Number.parseFloat(screen.getByText(text).style.getPropertyValue('--fit'))
+
+  // happy-dom lays nothing out, so each figure comes with the width Chrome gives it, in em.
+  it.each([
+    ['$1,234,567.89', 6.96],
+    ['1,053,585', 4.85],
+    ['1,111,111', 4.85],
+    ['23h 59m', 4.15],
+  ])('shrinks %s to one whole line in a narrow tile', (text, ems) => {
+    render(kpi([series([10, 20])], () => text))
+    expect(fit(text) * ems).toBeLessThanOrEqual(100)
+    expect(fit(text) * ems).toBeGreaterThan(85)
+    const figure = screen.getByText(text)
+    expect(figure.className).toMatch(/\btext-\[clamp\([^)]*var\(--fit\)/)
+    expect(figure.classList).toContain('truncate')
+    // The unit measures the window when the tile is no container.
+    expect(figure.closest('.\\@container')).toBeTruthy()
+  })
+
+  it('keeps one size over a hovered bucket, unless the bucket needs more room', () => {
+    const { container, rerender } = render(kpi([series([10, 20, 5, 40, 50])]))
+    const size = fit('125')
+    fireEvent.pointerMove(sparklineIn(container), { clientX: 100 })
+    expect(fit('5')).toBe(size)
+
+    rerender(kpi([series([0.5, 0.25, 1234.25, 0, 0])]))
+    const longer = fit('1234.25')
+    fireEvent.pointerLeave(sparklineIn(container))
+    expect(longer).toBeLessThan(fit('1235'))
   })
 
   it('leaves a multi-series headline on the window', () => {
