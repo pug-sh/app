@@ -1,6 +1,4 @@
-import type { GetBillingStatusResponse } from '@/api/genproto/dashboard/billing/v1/billing_pb'
 import type { GetUsageResponse, UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
-import { hasLiveSubscription } from '@/lib/billing'
 import { getIndexedColor } from '@/lib/event-colors'
 import { tsToDate, validDate } from '@/lib/timestamp'
 import type { ChartPoint } from '../../insights/charts/types'
@@ -47,15 +45,6 @@ export const orgPeriod = (startMs: number | undefined, endMs: number | undefined
   const span = to.getTime() - from.getTime()
   if (!(span > 0 && span <= 400 * DAY_MS)) return null
   return { from, to, label: billing ? 'Current billing period' : 'Current period' }
-}
-
-// A live subscription's period in the meter's whole UTC days, except that after a change of subscription the
-// meter skips the days the previous one counted.
-export const billingWindow = (status: GetBillingStatusResponse | null) => {
-  if (!status || !hasLiveSubscription(status)) return null
-  const start = validDate(tsToDate(status.currentPeriodStart))
-  const end = validDate(tsToDate(status.currentPeriodEnd))
-  return orgPeriod(start?.getTime(), end?.getTime(), true)
 }
 
 export const resolveUsageWindow = (picked: UsageRange, period: OrgPeriod | null) => {
@@ -233,16 +222,6 @@ export const buildUsageSeries = (
     rejected,
     windowTotal: projectTotals.reduce((sum, p) => sum + p.total, 0),
   }
-}
-
-// A lone figure has no caution line to carry, so a dropped row or a capped response fails it rather than
-// understating it.
-export const windowEvents = (usage: GetUsageResponse, range: { from: Date; to: Date }) => {
-  const series = buildUsageSeries(usage.daily, range, id => id)
-  const complete = series.malformed + series.outOfWindow === 0 && usage.daily.length < DAILY_ROW_CAP
-  const state = windowState(usage, range, complete)
-  if (state.kind === 'metered') return { usedEvents: series.windowTotal, meterError: false }
-  return { usedEvents: null, meterError: state.kind === 'unreadable' }
 }
 
 // Colored by index, as a breakdown. ProjectTotal.seriesIndex indexes into this array.

@@ -18,7 +18,7 @@ vi.mock('@/api/rpc', async () => {
 
 const { jwtAtom } = await import('@/auth/jwt.atoms')
 const { loadGrantsAtom } = await import('./grants.atoms')
-const AiConnections = (await import('./index.page')).default
+const AiConnections = (await import('./ai-connections')).default
 
 const grantInit = {
   id: 'd3uqa6s1m7j9b2c4e5g1',
@@ -165,7 +165,7 @@ describe('AI connections', () => {
     vi.stubEnv('VITE_API_BASE_URL', 'https://api.pug.sh')
     vi.resetModules()
     const { jwtAtom: cloudJwtAtom } = await import('@/auth/jwt.atoms')
-    const CloudAiConnections = (await import('./index.page')).default
+    const CloudAiConnections = (await import('./ai-connections')).default
     mount(CloudAiConnections, cloudJwtAtom)
 
     const claude = await screen.findByRole('link', { name: "Pug in Claude's directory" })
@@ -174,15 +174,23 @@ describe('AI connections', () => {
     expect(chatgpt.getAttribute('href')).toBe(
       'https://chatgpt.com/plugins/plugin_asdk_app_6af72bdabb608191b3fcd1b20baa12bc',
     )
-    expect(screen.getByText(/^Connect Claude or ChatGPT from its listing/)).toBeTruthy()
+    expect(screen.getByText(/Connect Claude or ChatGPT from its listing/)).toBeTruthy()
     expect(screen.getByText('https://api.pug.sh/mcp')).toBeTruthy()
   })
 
-  it("says so where the server doesn't let apps connect", async () => {
-    listGrants.mockResolvedValue(create(ListGrantsResponseSchema, { oauthEnabled: false }))
+  it.each([
+    [
+      'lets no app connect',
+      () => listGrants.mockResolvedValue(create(ListGrantsResponseSchema, { oauthEnabled: false })),
+    ],
+    ['has no such service', () => listGrants.mockRejectedValue(new ConnectError('nope', Code.Unimplemented))],
+  ])('is gone where the server %s', async (_, answer) => {
+    answer()
     mount()
+    expect(screen.getByText('AI connections')).toBeTruthy()
 
-    expect(await screen.findByText("This Pug server doesn't let apps connect.")).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText('AI connections')).toBeNull())
+    expect(screen.queryByText('Connected apps')).toBeNull()
     expect(screen.queryByText('http://vitest.invalid/mcp')).toBeNull()
   })
 

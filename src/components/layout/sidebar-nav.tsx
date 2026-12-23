@@ -82,7 +82,7 @@ export const SidebarNav = () => {
             <SidebarMenu className="gap-1">
               {items.map(item => {
                 // Settings opens on its first tab, so pointing at the link downloads that tab's code, not the redirect's.
-                const href = `${prefix}/${item.path === 'settings' ? 'settings/general' : item.path}`
+                const href = `${prefix}/${item.path === 'settings' ? 'settings/project' : item.path}`
                 return (
                   <SidebarMenuItem key={item.path}>
                     <SidebarMenuButton

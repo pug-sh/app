@@ -19,7 +19,7 @@ const ALLOWED: Record<string, string> = {
   'https://docs.pug.sh': 'link, and the changelog feed, gated by VITE_CHANGELOG_ENABLED and VITE_AIR_GAP',
   'https://claude.ai': 'link',
   'https://chatgpt.com': 'link',
-  'https://api.pug.sh': 'label, compared with the API’s /mcp',
+  'https://api.pug.sh': 'label, compared with the API’s address',
   'https://discord.gg': 'link',
   'https://www.reddit.com': 'link',
   'https://openstreetmap.org': 'link, map attribution',
