@@ -100,8 +100,15 @@ const mount = () => {
 
 const isDisabled = (el: HTMLElement) => el.getAttribute('aria-disabled') === 'true' || el.hasAttribute('data-disabled')
 
+// Both are drawn at once, and disabled until the domains have been read.
+const press = async (name: 'Add domain' | 'Add connection') => {
+  const button = () => screen.getByRole('button', { name }) as HTMLButtonElement
+  await waitFor(() => expect(button().disabled).toBe(false))
+  fireEvent.click(button())
+}
+
 const typeDomain = async (value: string) => {
-  fireEvent.click(await screen.findByRole('button', { name: 'Add domain' }))
+  await press('Add domain')
   fireEvent.change(screen.getByPlaceholderText('acme.com'), { target: { value } })
   fireEvent.click(screen.getByRole('button', { name: 'Add domain' }))
 }
@@ -585,6 +592,19 @@ describe('SSO connections', () => {
     expect(screen.getByText(`${window.location.origin}/oauth/callback/${acmeSSO.id}`)).toBeTruthy()
   })
 
+  // Landing after a removal, the domains' first answer would still mark that connection's as taken.
+  it('lists none to change until the domains have been read', async () => {
+    let land = () => {}
+    listDomains.mockReturnValue(new Promise(resolve => (land = () => resolve(listing([signedInByAcmeSSO])))))
+    listSSOConnections.mockResolvedValue(connectionListing([acmeSSO]))
+    mount()
+    await act(async () => {})
+    expect(screen.queryByText('Acme SSO')).toBeNull()
+
+    await act(async () => land())
+    expect(screen.getByRole('button', { name: 'Remove Acme SSO' })).toBeTruthy()
+  })
+
   it('sets one up for a verified domain', async () => {
     listDomains.mockResolvedValue(listing([verified, pending]))
     listSSOConnections.mockResolvedValueOnce(connectionListing([])).mockResolvedValue(connectionListing([acmeSSO]))
@@ -592,7 +612,7 @@ describe('SSO connections', () => {
     vi.spyOn(toast, 'success').mockImplementation(() => '')
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add connection' }))
+    await press('Add connection')
     fill('Button label', 'Acme SSO')
     fill('Issuer URL', ' https://acme.okta.com ')
     fill('Client ID', 'acme-client')
@@ -621,7 +641,7 @@ describe('SSO connections', () => {
     listSSOConnections.mockResolvedValue(connectionListing([acmeSSO]))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add connection' }))
+    await press('Add connection')
 
     expect(screen.getByRole('checkbox', { name: 'acme.com' }).getAttribute('aria-checked')).toBe('false')
     expect(screen.getByRole('checkbox', { name: 'globex.com' }).getAttribute('aria-checked')).toBe('true')
@@ -631,7 +651,7 @@ describe('SSO connections', () => {
     listDomains.mockResolvedValue(listing([verified, create(OrgDomainSchema, globexInit)]))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add connection' }))
+    await press('Add connection')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('Pick at least one domain')).toBeTruthy()
@@ -656,13 +676,13 @@ describe('SSO connections', () => {
     vi.spyOn(toast, 'success').mockImplementation(() => '')
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add connection' }))
+    await press('Add connection')
     fill('Button label', 'Acme SSO')
     fill('Issuer URL', 'https://acme.okta.com')
     fill('Client ID', 'acme-client')
     fill('Client secret', 's3cret')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Add connection' }))
+    await press('Add connection')
 
     expect(screen.getByRole('checkbox', { name: 'acme.com' }).getAttribute('aria-checked')).toBe('false')
   })
@@ -733,7 +753,7 @@ describe('SSO connections', () => {
     removeDomain.mockResolvedValue({})
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add connection' }))
+    await press('Add connection')
     fireEvent.click(screen.getByRole('button', { name: 'Remove acme.com' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove?' }))
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'acme.com' })).toBeNull())
@@ -793,7 +813,7 @@ describe('SSO connections', () => {
     listDomains.mockResolvedValue(listing([verified]))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add connection' }))
+    await press('Add connection')
     fill('Issuer URL', issuer)
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -821,7 +841,7 @@ describe('SSO connections', () => {
     listDomains.mockResolvedValue(listing([create(OrgDomainSchema, { ...verifiedInit, ssoConnectionElsewhere: true })]))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add connection' }))
+    await press('Add connection')
 
     expect(isDisabled(screen.getByRole('checkbox', { name: 'acme.com' }))).toBe(true)
     expect(screen.getByText("Another organization's connection signs it in.")).toBeTruthy()
@@ -832,7 +852,7 @@ describe('SSO connections', () => {
     listSSOConnections.mockResolvedValue(connectionListing([acmeSSO]))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Add connection' }))
+    await press('Add connection')
 
     expect(isDisabled(screen.getByRole('checkbox', { name: 'acme.com' }))).toBe(true)
     expect(screen.getByText('Acme SSO signs it in.')).toBeTruthy()
@@ -882,8 +902,8 @@ describe('SSO connections', () => {
     listDomains.mockResolvedValue(listing([pending]))
     mount()
 
-    expect(((await screen.findByRole('button', { name: 'Add connection' })) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('Verify a domain first.')).toBeTruthy()
+    expect(await screen.findByText('Verify a domain first.')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Add connection' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('says when connections are off on this server, and keeps the domains', async () => {
@@ -900,7 +920,7 @@ describe('SSO connections', () => {
       ),
     ).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Add connection' })).toBeNull()
-    expect(screen.getByText('acme.com')).toBeTruthy()
+    expect(await screen.findByText('acme.com')).toBeTruthy()
   })
 
   it("doesn't toast connections being off on every reload", async () => {

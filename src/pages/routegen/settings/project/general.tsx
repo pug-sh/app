@@ -7,7 +7,7 @@ import SectionHeader from '@/components/section-header'
 import { FieldError } from '@/components/ui/field'
 import { updateProjectAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
-import { browserTimezone, isUtcZone } from '@/lib/timezone'
+import { browserTimezone, isUtcZone, SENDABLE_ZONE } from '@/lib/timezone'
 import CopyValue from '../copy-value'
 import { NameField } from '../name-field'
 import { Saved, useSaved } from '../saved'
@@ -23,9 +23,13 @@ const TimezoneField = ({ id, stored }: { id: string; stored: string }) => {
   const [error, setError] = useState<string | null>(null)
 
   const pick = async (zone: string) => {
-    if (zone === stored) return
-    setSaving(zone)
     setError(null)
+    if (zone === stored) return
+    if (!SENDABLE_ZONE.test(zone)) {
+      setError('Enter a timezone such as America/New_York')
+      return
+    }
+    setSaving(zone)
     try {
       await updateProject({ reportingTimezone: zone })
       flashSaved()

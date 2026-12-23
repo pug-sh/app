@@ -220,6 +220,24 @@ describe('the name', () => {
     expect(updateMeta).toHaveBeenCalledWith({ displayName: 'Renamed' }, { headers: { 'x-project-id': doomed.id } })
   })
 
+  // A reset mid-save unlocks the field, and the save's own reset then drops what was typed since.
+  it('drops a draft on Escape, but not one being saved', async () => {
+    updateMeta.mockReturnValue(new Promise(() => {}))
+    mountPage(OrgRole.ADMIN)
+    const input = screen.getByLabelText('Name') as HTMLInputElement
+
+    fireEvent.change(input, { target: { value: 'Draft' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(input.value).toBe('Doomed')
+
+    fireEvent.change(input, { target: { value: 'Renamed' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(updateMeta).toHaveBeenCalled())
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(input.value).toBe('Renamed')
+    expect(input.readOnly).toBe(true)
+  })
+
   it('is read, not edited, by anyone but an admin', () => {
     mountPage(OrgRole.MEMBER)
     expect(screen.getByText('Doomed')).toBeTruthy()
@@ -275,5 +293,44 @@ describe('the reporting timezone', () => {
 
     expect(await screen.findByText('The server refused Asia/Tokyo')).toBeTruthy()
     expect(screen.getByLabelText('Reporting timezone').textContent).toBe('Europe/Berlin')
+  })
+
+  // A browser with no list of zones takes free text.
+  it('turns a malformed zone away before sending it', () => {
+    vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue([])
+    mountPage(OrgRole.ADMIN, create(ProjectSchema, onZone))
+    const input = screen.getByLabelText('Reporting timezone')
+
+    fireEvent.change(input, { target: { value: 'America/New York' } })
+    fireEvent.blur(input)
+    expect(updateMeta).not.toHaveBeenCalled()
+    expect(screen.getByText('Enter a timezone such as America/New_York')).toBeTruthy()
+
+    fireEvent.change(input, { target: { value: 'Europe/Berlin' } })
+    fireEvent.blur(input)
+    expect(screen.queryByText('Enter a timezone such as America/New_York')).toBeNull()
+  })
+
+  // Each saves on its own, so the first save's answer can land last, still holding the other's old value.
+  it('keeps a name and a zone saved at once, whichever answer lands last', async () => {
+    const answers: ((resp: unknown) => void)[] = []
+    updateMeta.mockImplementation(() => new Promise(resolve => answers.push(resolve)))
+    const store = mountPage(OrgRole.ADMIN, create(ProjectSchema, onZone))
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Renamed' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await pick('Asia/Tokyo')
+    await waitFor(() => expect(answers).toHaveLength(2))
+
+    const renamed = { ...onZone, displayName: 'Renamed' }
+    await act(async () =>
+      answers[1]({ project: create(ProjectSchema, { ...renamed, reportingTimezone: 'Asia/Tokyo' }) }),
+    )
+    await act(async () => answers[0]({ project: create(ProjectSchema, renamed) }))
+
+    const both = { displayName: 'Renamed', reportingTimezone: 'Asia/Tokyo' }
+    expect(store.get(activeProjectAtom)).toMatchObject(both)
+    expect(store.get(projectsAtom)[0]).toMatchObject(both)
   })
 })

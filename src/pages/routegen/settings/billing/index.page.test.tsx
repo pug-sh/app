@@ -629,6 +629,24 @@ describe('the plan catalog', () => {
     expect(screen.queryByText('Plans')).toBeNull()
   })
 
+  // Unread, it may hold a deal.
+  it('lets a live subscriber retry a catalog that failed to load', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    let answer: ((resp: { plans: unknown[] }) => void) | undefined
+    getBillingStatus.mockResolvedValue(subscribed({ purchasable: true }))
+    listPlans
+      .mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+      .mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    renderPage()
+    expect(await screen.findByText('Failed to load plans')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('status', { name: 'Loading plans' })).toBeTruthy()
+
+    await act(async () => answer?.({ plans: [usagePlan(), deal()] }))
+    expect(screen.getByText('Acme Enterprise')).toBeTruthy()
+  })
+
   // Someone who can buy is here to pick a plan, and the usage under it is long.
   it.each([
     [OrgRole.ADMIN, 'above'],

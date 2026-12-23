@@ -54,7 +54,7 @@ export const NameField = ({
             readOnly={isSubmitting}
             aria-invalid={!!errors.name}
             onKeyDown={e => {
-              if (e.key === 'Escape') form.reset()
+              if (e.key === 'Escape' && !isSubmitting) form.reset()
             }}
           />
           {isDirty && (

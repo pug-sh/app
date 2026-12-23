@@ -281,9 +281,11 @@ const Billing = () => {
 
   // Someone who can buy is here to pick a plan, so the list leads instead of trailing the usage.
   const upgradeFirst = canBuy && !subscribed
-  // A subscriber's own plan is drawn above, so the list is for them only when it holds another, such as a deal.
+  // A subscriber's own plan is drawn above, so the list is for them only when it holds another, such as a deal, or
+  // couldn't be read.
   const another = !!plans?.items.some(plan => plan.slug !== status?.plan?.slug)
-  const plansSection = canBrowsePlans && (!subscribed || another) && (
+  const unread = plans ? !!plans.error : planAttempt > 0
+  const plansSection = canBrowsePlans && (!subscribed || another || unread) && (
     <section>
       <SectionHeader title="Plans" description={plansNote(subscribed, canBuy)} />
       {planList()}

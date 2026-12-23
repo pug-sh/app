@@ -259,8 +259,10 @@ const Usage = () => {
   const state = loaded && windowState(loaded.usage, loaded.range, series.projectTotals.length > 0 || unusable === 0)
   const metered = state?.kind === 'metered'
   const unmeteredDays = loaded && metered ? unmeteredTailDays(loaded.range, state.meteredAt) : 0
-  // The free allowance is for the current period, so a total of any other window isn't measured against it.
-  const allowanceFor = (events: number) => (shown.key === CURRENT_PERIOD ? allowanceUsage(status, events) : null)
+  // The free allowance is for the current period, so a total of any other window isn't measured against it. That goes
+  // for the last period's too, on screen until this one's lands.
+  const current = shown.key === CURRENT_PERIOD && shown.range.from.getTime() === currentPeriod?.from.getTime()
+  const allowanceFor = (events: number) => (current ? allowanceUsage(status, events) : null)
   const allowance = metered ? allowanceFor(series.windowTotal) : null
 
   const figure = () => {

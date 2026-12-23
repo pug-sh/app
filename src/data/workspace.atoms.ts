@@ -1,10 +1,10 @@
-import { create, isFieldSet } from '@bufbuild/protobuf'
+import { clone, create, isFieldSet } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { atom } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import { trackEvent, trackFeature } from '@/analytics/pug'
 import { type ListResponse, ListResponseSchema, type Org } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
-import { type Project, UpdateMetaRequestSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { type Project, ProjectSchema, UpdateMetaRequestSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { orgsRPCAtom, projectsRPCAtom } from '@/api/rpc'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { browserTimezone } from '@/lib/timezone'
@@ -399,13 +399,13 @@ export const projectHeaderAtom = atom(get => {
   return { 'x-project-id': project.id }
 })
 
-// A project is held twice: the open one, and its row in the switcher.
-const keepProjectAtom = atom(null, (get, set, saved: Project) => {
-  if (get(activeProjectAtom)?.id === saved.id) set(activeProjectAtom, saved)
-  set(
-    projectsAtom,
-    get(projectsAtom).map(p => (p.id === saved.id ? saved : p)),
-  )
+// A project is held twice: the open one, and its row in the switcher. Only what a save changed is kept, never the whole
+// project it answers with: when two overlap, the first one's answer can land last, holding the other's old value.
+const keepProjectAtom = atom(null, (get, set, id: string, changes: Partial<Project>) => {
+  const keep = (p: Project) => (p.id === id ? Object.assign(clone(ProjectSchema, p), changes) : p)
+  const open = get(activeProjectAtom)
+  if (open) set(activeProjectAtom, keep(open))
+  set(projectsAtom, get(projectsAtom).map(keep))
 })
 
 // UpdateMeta leaves what isn't sent as it was. A '' timezone is sent, and means UTC.
@@ -415,13 +415,13 @@ export const updateProjectAtom = atom(
     const project = get(activeProjectAtom)
     const headers = get(projectHeaderAtom)
     if (!project || !headers) return
-    const resp = await get(projectsRPCAtom).updateMeta(changes, { headers })
-    set(keepProjectAtom, resp.project ?? { ...project, ...changes })
+    await get(projectsRPCAtom).updateMeta(changes, { headers })
+    set(keepProjectAtom, project.id, changes)
   },
 )
 
-// Sets the active project's default theme ('' clears it) and puts the stored project back. Only
-// default_theme is sent: UpdateMeta is a partial update. A refusal is rethrown and changes nothing.
+// Sets the active project's default theme ('' clears it). Only default_theme is sent: UpdateMeta is a
+// partial update. A refusal is rethrown and changes nothing.
 export const saveProjectThemeAtom = atom(null, async (get, set, reference: string) => {
   const project = get(activeProjectAtom)
   const headers = get(projectHeaderAtom)
@@ -442,7 +442,7 @@ export const saveProjectThemeAtom = atom(null, async (get, set, reference: strin
   if (resp.project && resp.project.defaultTheme !== reference) {
     throw new ConnectError('This server can’t store a default theme yet.', Code.FailedPrecondition)
   }
-  set(keepProjectAtom, resp.project ?? { ...project, defaultTheme: reference })
+  set(keepProjectAtom, project.id, { defaultTheme: reference })
   const pinned = reference.includes('#')
   const official = parsePugThemeFile(parseReference(reference)?.target ?? '')
   if (official) {
@@ -456,7 +456,7 @@ export const saveProjectThemeAtom = atom(null, async (get, set, reference: strin
 })
 
 // The project's reporting zone, for rendering bucketed times as the server cut them. '' reads as UTC: older
-// projects hold it.
+// projects hold it, and so does one just set to UTC, until the next load.
 export const activeProjectTimezoneAtom = atom(get => get(activeProjectAtom)?.reportingTimezone || 'UTC')
 
 export const resetWorkspaceAtom = atom(null, (_, set) => {

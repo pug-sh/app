@@ -563,9 +563,9 @@ describe('usage: the current period', () => {
 })
 
 describe('usage: the free allowance', () => {
-  // Begun five days ago, so `recent` is inside it.
-  const onPlan = (status: BillingStatus, extra: { includedEvents?: bigint } = {}) => {
-    const start = daysAgo(5)
+  // `recent` is inside any of these.
+  const onPlan = (status: BillingStatus, extra: { includedEvents?: bigint } = {}, startDaysAgo = 5) => {
+    const start = daysAgo(startDaysAgo)
     start.setUTCHours(0, 0, 0, 0)
     const end = new Date(start)
     end.setUTCMonth(end.getUTCMonth() + 1)
@@ -620,6 +620,24 @@ describe('usage: the free allowance', () => {
 
     pickRange('Last 12 months')
     await screen.findByText('900,000', HEADLINE)
+    expect(headline()).toBe('900,000')
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByText(/every event is still collected/)).toBeNull()
+  })
+
+  // A tab left open keeps the old period up until the new one's usage lands, and for good if it never does.
+  it('stops measuring a period once the next has begun', async () => {
+    const period = onPlan(BillingStatus.FREE, {}, 20)
+    getUsage
+      .mockResolvedValueOnce(usage([day(recent(), 'p1', 900_000)], period))
+      .mockRejectedValueOnce(new Error('down'))
+    const { rerender } = mount()
+    await screen.findByText(/every event is still collected/)
+
+    onPlan(BillingStatus.FREE)
+    rerender(<Usage />)
+    await screen.findByText(/Showing the last data that loaded/)
+
     expect(headline()).toBe('900,000')
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.queryByText(/every event is still collected/)).toBeNull()

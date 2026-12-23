@@ -309,6 +309,9 @@ const Sso = () => {
       "New people on your domains who don't sign in through SSO start with no organization until someone invites them."
   }
 
+  // None until the domains are in: landing after a removal, their first answer would still mark its domains as taken.
+  const listed = settings ? connections : []
+
   // Every option is drawn whether or not it can be used yet: that is how an admin learns what a domain is for.
   return (
     <>
@@ -393,7 +396,7 @@ const Sso = () => {
           <p className="text-sm text-muted-foreground">{connectionsNote}</p>
         ) : (
           <>
-            {connections.map(c =>
+            {listed.map(c =>
               editingConnection === c.id ? (
                 <ConnectionForm
                   key={c.id}
