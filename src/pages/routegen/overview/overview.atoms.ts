@@ -1,9 +1,11 @@
-import { atom, type Getter } from 'jotai'
+import { atom, type Getter, type Setter } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
 import { trackFeature } from '@/analytics/pug'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { insightsRPCAtom } from '@/api/rpc'
+import { customerIdAtom } from '@/auth/jwt.atoms'
+import { recallSchema, rememberSchema } from '@/data/remembered'
 import { storedPrefsAtom } from '@/data/stored-prefs'
 import { activeProjectAtom, lastOrgIdAtom, lastProjectByOrgAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
@@ -59,6 +61,8 @@ type OverviewSchemaState = {
   error: string | null
   // The boot prefetch, until a fetch adopts it.
   prefetch?: Promise<GetFilterSchemaResponse>
+  // The schema is the last visit's, and the prefetch hasn't answered.
+  remembered?: boolean
 }
 
 const overviewSchemaStateAtom = atom<OverviewSchemaState | null>(null)
@@ -74,6 +78,12 @@ const ownedState = (get: Getter) => {
 export const overviewSchemaAtom = atom(get => ownedState(get)?.schema ?? null)
 export const overviewSchemaErrorAtom = atom(get => ownedState(get)?.error ?? null)
 
+// An answer, which the next visit starts from.
+const landSchema = (get: Getter, set: Setter, projectId: string, schema: GetFilterSchemaResponse) => {
+  set(overviewSchemaStateAtom, { projectId, schema, error: null })
+  rememberSchema(get(customerIdAtom), projectId, schema)
+}
+
 // Asked at boot alongside the workspace. Only for the last project opened in the stored org: a project
 // this account can't open is refused as Unauthenticated, which makes the transport refresh the session.
 export const prefetchOverviewSchemaAtom = atom(null, (get, set, routeProjectId: string | null) => {
@@ -82,14 +92,15 @@ export const prefetchOverviewSchemaAtom = atom(null, (get, set, routeProjectId: 
   const current = get(overviewSchemaStateAtom)
   if (current?.prefetch && current.projectId === projectId) return
   const prefetch = get(insightsRPCAtom).getFilterSchema({}, { headers: { 'x-project-id': projectId } })
-  const pending = { projectId, schema: null, error: null, prefetch }
+  const schema = recallSchema(get(customerIdAtom), projectId)
+  const pending = { projectId, schema, error: null, prefetch, remembered: schema !== null }
   set(overviewSchemaStateAtom, pending)
   const settle = (state: OverviewSchemaState | null) => {
     if (get(overviewSchemaStateAtom) === pending) set(overviewSchemaStateAtom, state)
   }
   // A fetch that adopted it reports a failure itself; otherwise drop it, so the first fetch asks again.
   prefetch.then(
-    schema => settle({ ...pending, schema }),
+    schema => settle({ ...pending, schema, remembered: false }),
     () => settle(null),
   )
 })
@@ -103,8 +114,8 @@ export const fetchOverviewSchemaAtom = atom(null, async (get, set) => {
   if (!headers || !projectId) return
   // Only the first fetch adopts the prefetch: a retry, or a later visit, asks again.
   const owned = ownedState(get)
-  if (owned?.prefetch && owned.schema) {
-    set(overviewSchemaStateAtom, { projectId, schema: owned.schema, error: null })
+  if (owned?.prefetch && owned.schema && !owned.remembered) {
+    landSchema(get, set, projectId, owned.schema)
     return
   }
   // A null schema is what the page reads as "still loading", so a return visit keeps the last one while it asks again.
@@ -115,7 +126,7 @@ export const fetchOverviewSchemaAtom = atom(null, async (get, set) => {
   try {
     const resp = await (owned?.prefetch ?? insightsRPC.getFilterSchema({}, { headers }))
     if (stale()) return
-    set(overviewSchemaStateAtom, { projectId, schema: resp, error: null })
+    landSchema(get, set, projectId, resp)
   } catch (err) {
     if (stale()) return
     if (ownedState(get)?.schema) {
@@ -137,7 +148,7 @@ export const pollOverviewSchemaAtom = atom(null, async (get, set) => {
   try {
     const resp = await insightsRPC.getFilterSchema({}, { headers })
     if (get(activeProjectAtom)?.id !== projectId) return false
-    set(overviewSchemaStateAtom, { projectId, schema: resp, error: null })
+    landSchema(get, set, projectId, resp)
     return true
   } catch (err) {
     console.error('overview schema poll failed', err)

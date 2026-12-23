@@ -83,6 +83,7 @@ describe('dashboard map view mode', () => {
       showCompareOption: false,
       showLegendOption: false,
       showPieLabelOption: false,
+      showAnalysis: false,
     })
   })
 })
@@ -112,6 +113,7 @@ describe('dashboard pie view mode', () => {
       showCompareOption: false,
       showLegendOption: true,
       showPieLabelOption: true,
+      showAnalysis: false,
     })
   })
 })
@@ -126,8 +128,9 @@ describe('format and compare options on a trends tile', () => {
     ['table', View.TABLE, true, false],
     ['KPI', View.KPI, true, true],
     ['pie', View.PIE, true, false],
-    ['Sankey', View.SANKEY, false, false],
-    ['map', View.MAP, false, false],
+    // Both draw a trend as a line.
+    ['Sankey', View.SANKEY, true, true],
+    ['map', View.MAP, true, true],
   ])('on a %s view', (_, viewMode, format, compare) => {
     const tile = create(DashboardTileSchema, {
       viewMode,

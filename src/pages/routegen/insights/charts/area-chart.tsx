@@ -10,6 +10,7 @@ import { Line } from '@/components/charts/line'
 import { accessModeAtom, resolvedThemeAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
+import type { Goal } from '../analysis'
 import { type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
@@ -27,6 +28,7 @@ import {
 } from './common'
 import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
+import { GOAL_KEYS, GoalLines } from './goal-lines'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
 
@@ -77,6 +79,7 @@ export const AreaChart = memo(function AreaChart({
   comparison,
   band,
   takesBand = false,
+  goals = [],
   className = 'h-70 w-full',
 }: {
   data: ChartPoint[]
@@ -89,6 +92,7 @@ export const AreaChart = memo(function AreaChart({
   band?: ChartBand
   // Set where a band can come. Keep it for the chart's life: changed as the line glides, it stops the line there.
   takesBand?: boolean
+  goals?: readonly Goal[]
   className?: string
 }) {
   const { chartData, tooltipRows, formatTick, dateLabelFormatters } = useVendoredChartPrep(
@@ -97,9 +101,7 @@ export const AreaChart = memo(function AreaChart({
     seriesColors,
     granularity,
     timeZone,
-    valueFormat,
-    comparison,
-    band,
+    { valueFormat, comparison, band, goals },
   )
   const polarity = useAtomValue(resolvedThemeAtom)
   const { contrast } = useAtomValue(accessModeAtom)
@@ -107,6 +109,7 @@ export const AreaChart = memo(function AreaChart({
   const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
     compare: !!comparison,
     band: !!band,
+    goals: goals.length > 0,
     atOnce: takesBand,
     ...notes.room,
   })
@@ -170,6 +173,7 @@ export const AreaChart = memo(function AreaChart({
           ) : null}
           {/* Behind what comes after it. */}
           <AnnotationBands />
+          {goals.length > 0 ? <GoalLines goals={goals} valueFormat={valueFormat} {...GOAL_KEYS} /> : null}
           {/* A formula with no value in a bucket leaves a gap there. */}
           {seriesNames.map((_, si) => (
             <Area

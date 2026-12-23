@@ -11,6 +11,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { getIndexedColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
+import { type Analysis, rowTransform } from './analysis'
 import type { ChartPoint } from './charts/types'
 import { EMPTY_ARRAY } from './constants'
 import { evaluateFormula, type FormulaNode, parseFormula, rowsRead } from './formula'
@@ -121,31 +122,65 @@ const valueGrid = (
 }
 
 // The rows that aren't hidden, then each formula once per breakdown value. A row draws as it always has, with an
-// empty bucket at 0; a formula has no value where a row it reads has none.
+// empty bucket at 0; a formula has no value where a row it reads has none. A rolling average or a running total is
+// taken of the rows and the formulas run on those, so a 7-day conversion is 7 days of signups over 7 days of visits.
 export const drawTrends = (
   series: readonly TrendSeries[],
   draw: TrendsDraw,
   granularity: Granularity,
   timeZone: string,
   range?: TimeRange,
+  analysis?: Pick<Analysis, 'rolling' | 'runningTotal'>,
+  covered = range,
 ) => {
   const grid = valueGrid(series, draw, granularity, timeZone, range)
   const rowNames = trendSeriesNames(series, draw.kinds)
   const shown = series.flatMap((entry, index) =>
     draw.rows[seriesEventIndex(entry, draw.kinds)]?.hidden ? [] : [index],
   )
-  const groups = draw.formulas.length > 0 ? groupRows(series, grid, draw, false) : []
+  const groupsOver = (buckets: ChartPoint[]) =>
+    draw.formulas.length > 0 ? groupRows(series, buckets, draw, false) : []
+  const groups = groupsOver(grid)
   const split = groups.some(group => hasBreakdown(group.breakdown))
   const formulas = draw.formulas.flatMap(formula => groups.map(group => ({ formula, group })))
 
-  return {
-    chartData: grid.map((point, t) => ({
+  const layOut = (
+    buckets: ChartPoint[],
+    rowGroups: RowGroup[],
+    change: (values: number[]) => number[],
+    changeForFormula = change,
+  ): ChartPoint[] => {
+    const lines = shown.map(si => change(buckets.map(point => point.values[si])))
+    const read = rowGroups.map(group => ({ ...group, rows: group.rows.map(changeForFormula) }))
+    return buckets.map((point, t) => ({
       date: point.date,
       values: [
-        ...shown.map(si => (Number.isNaN(point.values[si]) ? 0 : point.values[si])),
-        ...formulas.map(({ formula, group }) => formulaAt(formula.node, group, t)),
+        ...lines.map(values => values[t]),
+        ...draw.formulas.flatMap(({ node }) => read.map(group => formulaAt(node, group, t))),
       ],
-    })),
+    }))
+  }
+  const points = layOut(
+    grid,
+    groups,
+    values => values.map(value => (Number.isNaN(value) ? 0 : value)),
+    values => values,
+  )
+
+  // An average counts every empty bucket the answer covers, and the chart can start after some of them.
+  const whole = covered === range ? grid : valueGrid(series, draw, granularity, timeZone, covered)
+  const dates = whole.map(point => point.date)
+  const transform = rowTransform(analysis, dates, granularity, timeZone, covered, grid.length)
+  let chartData = points
+  if (transform) {
+    const drawn = new Set(grid.map(point => point.date.getTime()))
+    chartData = layOut(whole, groupsOver(whole), transform).filter(point => drawn.has(point.date.getTime()))
+  }
+
+  return {
+    // Each bucket's own values, which the legend and the pie add up, and what the chart draws of them.
+    points,
+    chartData,
     names: [
       ...shown.map(si => rowNames[si]),
       ...formulas.map(({ formula, group }) =>

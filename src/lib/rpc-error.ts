@@ -2,6 +2,7 @@ import { BinaryReader, WireType } from '@bufbuild/protobuf/wire'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { type ExternalToast, toast } from 'sonner'
 import { reportError } from '@/analytics/sentry'
+import { REFRESH_KEY, readStored } from '@/auth/jwt.atoms'
 
 // The reason code in the server's google.rpc.ErrorInfo detail. That proto isn't generated here, so this
 // reads field 1, the reason, off the wire.
@@ -90,5 +91,7 @@ export const rpcErrorMessage = (err: unknown, fallback: string) => {
 export const toastRPCError = (err: unknown, fallback: string, ...options: [ExternalToast?]) => {
   console.error(fallback + ':', err)
   reportError(err)
+  // The transport says when a session ends.
+  if (err instanceof ConnectError && err.code === Code.Unauthenticated && !readStored(REFRESH_KEY)) return
   toast.error(rpcErrorMessage(err, fallback), ...options)
 }

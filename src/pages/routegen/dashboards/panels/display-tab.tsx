@@ -9,11 +9,12 @@ import {
   VisualizationOptions_LegendPosition,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { EmojiPopover } from '@/components/emoji-picker/emoji-button'
 import { OptionChip } from '@/components/option-chip'
 import { TwemojiIcon } from '@/components/twemoji-icon'
 import { Checkbox } from '@/components/ui/checkbox'
+import { AnalysisControls } from '../../insights/analysis-controls'
 import { ACCENT_TOKENS, accentStripClass } from '../accent-palette'
 import { tilePosition } from '../draft-state'
 import { storedPositionToDisplay } from '../grid-layout'
@@ -21,6 +22,7 @@ import { TILE_ICON_PALETTE, tileIcon } from '../tile-icons'
 import {
   DASHBOARD_TILE_VIEW_MODES,
   DEFAULT_DASHBOARD_TILE_VIEW_MODE,
+  dashboardTileViewModeToViewMode,
   MAP_TILE_VIEW_MODES,
   resolveDashboardLegendPosition,
   USER_FLOW_TILE_VIEW_MODES,
@@ -51,9 +53,11 @@ type DisplayTabProps = {
   tile: DashboardTile
   onPatch: (patch: Partial<DashboardTile>) => void
   onWidth?: (w: number) => void
+  // The board's, which names the windows of a rolling average.
+  granularity?: Granularity
 }
 
-export const DisplayTab = ({ tile, onPatch, onWidth }: DisplayTabProps) => {
+export const DisplayTab = ({ tile, onPatch, onWidth, granularity = Granularity.DAY }: DisplayTabProps) => {
   // Spread the existing message so a patch from this tab preserves fields owned by
   // the Format tab (and vice versa): both tabs edit the same tile. create()
   // clones-or-defaults so the base is always a complete message.
@@ -63,7 +67,8 @@ export const DisplayTab = ({ tile, onPatch, onWidth }: DisplayTabProps) => {
   const setViz = (next: Partial<VisualizationOptions>) =>
     onPatch({ visualization: { ...create(VisualizationOptionsSchema, tile.visualization), ...next } })
 
-  const insightType = tile.content.case === 'insight' ? tile.content.value.spec?.insightType : undefined
+  const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
+  const insightType = spec?.insightType
   let viewModeOptions: readonly { label: string; value: DashboardTileViewMode }[] = DASHBOARD_TILE_VIEW_MODES
   if (insightType === InsightType.USER_FLOW) viewModeOptions = USER_FLOW_TILE_VIEW_MODES
   if (insightType === InsightType.MAP) viewModeOptions = MAP_TILE_VIEW_MODES
@@ -75,7 +80,8 @@ export const DisplayTab = ({ tile, onPatch, onWidth }: DisplayTabProps) => {
   const viewModeValue = viewModeOptions.some(option => option.value === tile.viewMode)
     ? tile.viewMode
     : (viewModeOptions[0]?.value ?? DEFAULT_DASHBOARD_TILE_VIEW_MODE)
-  const { showViewMode, showKpiOptions, showLegendOption, showPieLabelOption } = tileOptionApplicability(tile)
+  const { showViewMode, showKpiOptions, showLegendOption, showPieLabelOption, showAnalysis } =
+    tileOptionApplicability(tile)
   const legendShown = showLegendOption && tile.visualization?.hideLegend !== true
   const icon = tile.header?.icon ?? ''
   const iconFromPicker = !TILE_ICON_PALETTE.some(each => each === icon)
@@ -102,6 +108,18 @@ export const DisplayTab = ({ tile, onPatch, onWidth }: DisplayTabProps) => {
             />
           ) : null}
         </div>
+      ) : null}
+
+      {showAnalysis ? (
+        <Section label="Analysis">
+          <AnalysisControls
+            viz={tile.visualization}
+            view={dashboardTileViewModeToViewMode(tile.viewMode)}
+            granularity={granularity}
+            spec={spec}
+            onChange={setViz}
+          />
+        </Section>
       ) : null}
 
       {onWidth ? (

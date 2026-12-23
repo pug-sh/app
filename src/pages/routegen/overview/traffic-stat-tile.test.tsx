@@ -138,6 +138,21 @@ describe('TrafficStatTile', () => {
     expect(screen.getByText('Loading')).toBeTruthy()
   })
 
+  // happy-dom lays nothing out, so this pins what keeps the tile whole. A duration has a space to break at, and its
+  // second line crushed the label above it. Without the container, cqi measures the window and never shrinks a figure.
+  it('keeps a figure on one line, sized by its tile', async () => {
+    query.mockImplementation(async (req: QueryRequest) =>
+      req.spec?.insightType === InsightType.TRENDS
+        ? trends([])
+        : { result: { case: 'segmentation', value: { total: 754 } } },
+    )
+    render(statTile('avgDuration', { from: day(1), to: day(4) }, 'prior'))
+    const figure = await screen.findByText('12m 34s')
+    expect(figure.classList).toContain('whitespace-nowrap')
+    expect(figure.className).toMatch(/\d+cqi/)
+    expect(figure.parentElement?.classList).toContain('@container')
+  })
+
   it('reads a hovered zero bucket into the headline in place of the delta', async () => {
     query.mockImplementation(async (req: QueryRequest) =>
       req.spec?.insightType === InsightType.TRENDS

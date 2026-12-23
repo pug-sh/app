@@ -1,5 +1,5 @@
 import { create, isFieldSet } from '@bufbuild/protobuf'
-import { ConnectError } from '@connectrpc/connect'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { createStore } from 'jotai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type ListResponse, ListResponseSchema, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -68,10 +68,14 @@ const {
   deleteProjectAtom,
   fetchOrgsAtom,
   fetchProjectsAtom,
+  lastOrgIdAtom,
+  openRememberedAtom,
   orgsAtom,
   projectsAtom,
   projectsLoadedAtom,
+  recallWorkspaceAtom,
   refreshOrgsAtom,
+  rememberWorkspaceAtom,
   renameOrgAtom,
   resetWorkspaceAtom,
   saveProjectThemeAtom,
@@ -79,6 +83,7 @@ const {
   workspaceErrorAtom,
   workspaceSettledAtom,
 } = await import('./workspace.atoms')
+const { recallWorkspace } = await import('./remembered')
 const { trackEvent } = await import('@/analytics/pug')
 const { loadValidator } = await import('@/network/load-validator')
 const { jwtAtom } = await import('@/auth/jwt.atoms')
@@ -215,6 +220,144 @@ describe('commitProjectsAtom', () => {
 
     expect(store.set(commitProjectsAtom, { orgId: 'org-a', projects: projectsOfA })).toBe(false)
     expect(store.get(projectsAtom)).toEqual([])
+  })
+})
+
+describe('the workspace the last visit ended in', () => {
+  const remembered = () => ({ org: org('org-a'), projects: [project('a1'), project('a2')] })
+  const visited = () => {
+    const store = createStore()
+    store.set(jwtAtom, jwtFor('cust-1'))
+    store.set(lastOrgIdAtom, 'org-a')
+    store.set(activeOrgAtom, orgA)
+    store.set(commitProjectsAtom, { orgId: 'org-a', projects: projectsOfA })
+    store.set(rememberWorkspaceAtom)
+    return store
+  }
+
+  it('is recalled for the bare address and for its own projects, not for a link to another', () => {
+    const store = visited()
+    expect(store.set(recallWorkspaceAtom, null)).toEqual({ org: orgA, projects: projectsOfA })
+    expect(store.set(recallWorkspaceAtom, 'a2')).toEqual({ org: orgA, projects: projectsOfA })
+    expect(store.set(recallWorkspaceAtom, 'b1')).toBeNull()
+  })
+
+  it('keeps a rename, and is gone once the workspace is torn down', async () => {
+    const store = visited()
+    await store.set(renameOrgAtom, { orgId: 'org-a', displayName: 'Renamed' })
+    store.set(rememberWorkspaceAtom)
+    expect(store.set(recallWorkspaceAtom, null)?.org.displayName).toBe('Renamed')
+
+    store.set(resetWorkspaceAtom)
+    store.set(lastOrgIdAtom, 'org-a')
+    expect(store.set(recallWorkspaceAtom, null)).toBeNull()
+  })
+
+  it('opens at once, and leaves what comes back the same as it is', async () => {
+    orgsGet.mockResolvedValue({ org: org('org-a') })
+    batchGet.mockResolvedValue({ projects: [project('a1'), project('a2'), project('a3')] })
+    const store = createStore()
+    const last = remembered()
+
+    const confirming = store.set(openRememberedAtom, last)
+    expect(store.get(bootstrapStatusAtom)).toBe('ready')
+    expect(store.get(projectsLoadedAtom)).toBe(true)
+    store.set(activeProjectAtom, last.projects[0])
+    expect(await confirming).toBeNull()
+
+    // A page keyed on either would ask its questions again.
+    expect(store.get(activeOrgAtom)).toBe(last.org)
+    expect(store.get(activeProjectAtom)).toBe(last.projects[0])
+    expect(store.get(projectsAtom).map(p => p.id)).toEqual(['a1', 'a2', 'a3'])
+  })
+
+  it('takes a rename from the answer', async () => {
+    orgsGet.mockResolvedValue({ org: create(OrgSchema, { id: 'org-a', displayName: 'New org' }) })
+    batchGet.mockResolvedValue({ projects: [create(ProjectSchema, { id: 'a1', displayName: 'New name' })] })
+    const store = createStore()
+    const last = remembered()
+
+    const confirming = store.set(openRememberedAtom, last)
+    store.set(activeProjectAtom, last.projects[0])
+    expect(await confirming).toBeNull()
+
+    expect(store.get(activeOrgAtom)?.displayName).toBe('New org')
+    expect(store.get(activeProjectAtom)?.displayName).toBe('New name')
+  })
+
+  it('closes a project that is gone', async () => {
+    orgsGet.mockResolvedValue({ org: org('org-a') })
+    batchGet.mockResolvedValue({ projects: [project('a2')] })
+    const store = createStore()
+    const last = remembered()
+
+    const confirming = store.set(openRememberedAtom, last)
+    store.set(activeProjectAtom, last.projects[0])
+    expect(await confirming).toBe('project')
+
+    expect(store.get(activeProjectAtom)).toBeNull()
+  })
+
+  it('closes an org they were removed from, and forgets it', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const refusal = new ConnectError('not a member of this org', Code.PermissionDenied)
+    orgsGet.mockRejectedValue(refusal)
+    batchGet.mockRejectedValue(refusal)
+    const store = visited()
+
+    expect(await store.set(openRememberedAtom, remembered())).toBe('org')
+
+    expect(store.get(activeOrgAtom)).toBeNull()
+    expect(store.get(bootstrapStatusAtom)).toBe('idle')
+    expect(recallWorkspace('cust-1', 'org-a')).toBeNull()
+  })
+
+  it('asks once more for what a failed call left unchecked', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const down = new ConnectError('unavailable', Code.Unavailable)
+    orgsGet.mockRejectedValueOnce(down).mockResolvedValue({
+      org: create(OrgSchema, { id: 'org-a', displayName: 'New org' }),
+    })
+    batchGet.mockRejectedValueOnce(down).mockResolvedValue({ projects: [project('a2')] })
+    const store = createStore()
+    const last = remembered()
+
+    const confirming = store.set(openRememberedAtom, last)
+    store.set(activeProjectAtom, last.projects[0])
+    expect(await confirming).toBe('project')
+
+    expect(store.get(activeOrgAtom)?.displayName).toBe('New org')
+    expect(store.get(projectsAtom).map(p => p.id)).toEqual(['a2'])
+  })
+
+  it('stays up when the server can’t be reached', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    orgsGet.mockRejectedValue(new Error('Failed to fetch'))
+    batchGet.mockRejectedValue(new Error('Failed to fetch'))
+    const store = createStore()
+    const last = remembered()
+
+    expect(await store.set(openRememberedAtom, last)).toBeNull()
+
+    expect(store.get(bootstrapStatusAtom)).toBe('ready')
+    expect(store.get(activeOrgAtom)).toBe(last.org)
+    expect(store.get(projectsAtom)).toBe(last.projects)
+  })
+
+  it('drops an answer that lands on something newer', async () => {
+    let land = (_: unknown) => {}
+    orgsGet.mockReturnValue(new Promise(resolve => (land = resolve)))
+    batchGet.mockResolvedValue({ projects: [project('a1')] })
+    const store = createStore()
+
+    const confirming = store.set(openRememberedAtom, remembered())
+    store.set(selectOrgAtom, orgB)
+    store.set(commitProjectsAtom, { orgId: 'org-b', projects: projectsOfB })
+    land({ org: create(OrgSchema, { id: 'org-a', displayName: 'New org' }) })
+    await confirming
+
+    expect(store.get(activeOrgAtom)).toBe(orgB)
+    expect(store.get(projectsAtom)).toBe(projectsOfB)
   })
 })
 

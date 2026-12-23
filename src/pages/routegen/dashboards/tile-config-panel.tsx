@@ -1,6 +1,7 @@
 import { Copy, Trash2, X } from 'lucide-react'
 import { type ReactNode, useEffect, useRef } from 'react'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Button } from '@/components/ui/button'
 import { InlineEditableText } from './editor-shared'
 import { DataTab } from './panels/data-tab'
@@ -12,6 +13,7 @@ export type TileConfigPanelProps = {
   tile: DashboardTile
   // Where the tile sits across the board, in percent, for the pointer on the strip's top edge.
   anchor: number | null
+  granularity: Granularity | undefined
   onClose: () => void
   onPatch: (patch: Partial<DashboardTile>, opening?: boolean) => void
   onWidth: (w: number) => void
@@ -32,6 +34,7 @@ const Column = ({ label, children }: { label: string; children: ReactNode }) => 
 export const TileConfigPanel = ({
   tile,
   anchor,
+  granularity,
   onClose,
   onPatch,
   onWidth,
@@ -107,7 +110,7 @@ export const TileConfigPanel = ({
         </Column>
         <div className="min-w-0 space-y-6">
           <Column label="Display">
-            <DisplayTab tile={tile} onPatch={onPatch} onWidth={onWidth} />
+            <DisplayTab tile={tile} onPatch={onPatch} onWidth={onWidth} granularity={granularity} />
           </Column>
           {hasFormat ? (
             <Column label="Format">

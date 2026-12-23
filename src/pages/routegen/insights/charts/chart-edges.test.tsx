@@ -262,6 +262,40 @@ describe('chart edges', () => {
     expect(yLabelColumn(container).labels).toContain('120,000')
   })
 
+  for (const [name, Chart] of CHARTS) {
+    it(`${name}: fits the y labels to a goal above the peak`, () => {
+      const { container } = render(
+        <Chart
+          data={HOURLY}
+          seriesNames={['page_view']}
+          seriesColors={COLORS}
+          granularity={Granularity.HOUR}
+          timeZone="UTC"
+          valueFormat={{ kind: VisualizationOptions_YAxisFormat.NUMBER }}
+          goals={[{ value: 120_000, label: 'Plan' }]}
+        />,
+      )
+      fitsYLabels(container)
+      expect(yLabelColumn(container).labels).toContain('120,000')
+    })
+  }
+
+  it('bar: ends a percent stack at 100%, though its shares can add up to a hair more', () => {
+    const { container } = render(
+      <BarChart
+        data={HOURLY.map(p => ({ ...p, values: [27, 20, 5] }))}
+        seriesNames={['a', 'b', 'c']}
+        seriesColors={[...COLORS, ...COLORS, ...COLORS]}
+        granularity={Granularity.HOUR}
+        timeZone="UTC"
+        stacked
+        percentStack
+      />,
+    )
+    fitsYLabels(container)
+    expect(yLabelColumn(container).labels.at(-1)).toBe('100%')
+  })
+
   it('bar: fits the y labels to the stacks, not the tallest bar', () => {
     const { container } = render(
       <BarChart
@@ -306,4 +340,58 @@ describe('chart edges', () => {
     expect(pill?.style.getPropertyValue('--pill-x')).toBe(`${margin.left + innerWidth}`)
     expect(pill?.style.translate).toContain(`clamp(calc(var(--pill-x) * -1px), -50%, calc(${WIDTH}px`)
   })
+})
+
+it('a percent stack with a loss runs from -100% to 100%', () => {
+  const { container } = render(
+    <BarChart
+      data={HOURLY.map(p => ({ ...p, values: [3, -1] }))}
+      seriesNames={['a', 'b']}
+      seriesColors={[...COLORS, ...COLORS]}
+      granularity={Granularity.HOUR}
+      timeZone="UTC"
+      stacked
+      percentStack
+    />,
+  )
+  fitsYLabels(container)
+  const { labels } = yLabelColumn(container)
+  expect([labels[0], labels.at(-1)]).toEqual(['-100%', '100%'])
+})
+
+it('a percent stack runs from 0 to 100%', () => {
+  const { container } = render(
+    <BarChart
+      data={HOURLY.map(p => ({ ...p, values: [27, 20, 5] }))}
+      seriesNames={['a', 'b', 'c']}
+      seriesColors={[...COLORS, ...COLORS, ...COLORS]}
+      granularity={Granularity.HOUR}
+      timeZone="UTC"
+      stacked
+      percentStack
+    />,
+  )
+  const { labels } = yLabelColumn(container)
+  expect([labels[0], labels.at(-1)]).toEqual(['0%', '100%'])
+})
+
+it('fits the y labels to the lowest of two goals', () => {
+  for (const [, Chart] of CHARTS) {
+    const { container } = render(
+      <Chart
+        data={HOURLY}
+        seriesNames={['page_view']}
+        seriesColors={COLORS}
+        granularity={Granularity.HOUR}
+        timeZone="UTC"
+        valueFormat={{ kind: VisualizationOptions_YAxisFormat.NUMBER }}
+        goals={[
+          { value: 4, label: '' },
+          { value: -120_000, label: 'Floor' },
+        ]}
+      />,
+    )
+    fitsYLabels(container)
+    expect(yLabelColumn(container).labels).toContain('-120,000')
+  }
 })

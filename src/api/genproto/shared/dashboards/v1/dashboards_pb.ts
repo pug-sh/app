@@ -458,8 +458,10 @@ export const DashboardsService: GenService<{
    * Get returns one dashboard: its time window, its tiles and its update_time.
    * Each tile has its id, its name, its spec (insight tiles) or markdown, its
    * chart and its position on the 12-column grid. A trends tile also draws its
-   * spec's formulas and leaves off each event with hidden set. Pass update_time
-   * to upsert_dashboard when you edit the dashboard.
+   * spec's formulas and leaves off each event with hidden set. It may also draw a
+   * rolling average, a running total or shares of each bucket, set in the app and
+   * not returned here. Pass update_time to upsert_dashboard when you edit the
+   * dashboard.
    *
    * @generated from rpc shared.dashboards.v1.DashboardsService.Get
    */

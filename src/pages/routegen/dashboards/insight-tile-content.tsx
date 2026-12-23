@@ -353,6 +353,7 @@ export const DashboardInsightContent = ({
         result={data?.result ?? { case: undefined, value: undefined }}
         granularity={drawnGranularity}
         fillRange={data?.fillRange}
+        coveredRange={data?.coveredRange}
         error={error}
         limitReason={limitReason}
         pending={runs && data === undefined && error === null}

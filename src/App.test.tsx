@@ -90,6 +90,7 @@ const {
 } = await import('@/data/workspace.atoms')
 const { customerIdAtom, jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 const { isDemoSessionAtom } = await import('@/auth/demo')
+const { recallWorkspace, rememberWorkspace } = await import('@/data/remembered')
 const { SidebarProvider } = await import('@/components/ui/sidebar')
 const AppSidebar = (await import('@/components/layout/sidebar')).default
 
@@ -1047,8 +1048,9 @@ describe("a link to a project in another of the account's orgs", () => {
   })
 
   // A signed-in browser restores the org it last had open, so this is how most such links arrive.
-  it('settles only on its project when the restored org is another', async () => {
+  it.each([false, true])('settles only on its project when the restored org is another (remembered %s)', async kept => {
     const store = bootStore('org-a')
+    if (kept) rememberWorkspace('cust-1', { org: orgA, projects })
     const settled: string[] = []
     store.sub(workspaceSettledAtom, () => {
       if (!store.get(workspaceSettledAtom)) return
@@ -1245,6 +1247,210 @@ describe('a restored session while its workspace boots', () => {
   })
 })
 
+// Through the real App, on a browser that remembers the workspace the last visit ended in.
+describe('a return visit', () => {
+  const orgB = create(OrgSchema, { id: 'org-b', displayName: 'Org B' })
+  const gone = create(ProjectSchema, { id: 'gone', displayName: 'Gone' })
+  const overview = routes['/p/:projectId/overview'].component
+  const remember = (list = projects) => rememberWorkspace('cust-1', { org: orgA, projects: list })
+
+  beforeEach(() => {
+    orgsGet.mockResolvedValue({ org: orgA })
+    orgsList.mockResolvedValue({ orgs: [orgA] })
+    batchGet.mockResolvedValue({ projects })
+  })
+
+  // Startup reads the address bar, not the router.
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('opens before the server answers', async () => {
+    orgsGet.mockReturnValue(new Promise(() => {}))
+    batchGet.mockReturnValue(new Promise(() => {}))
+    remember()
+    const { history } = mountApp('/')
+
+    await waitFor(() => expect(history.at(-1)).toBe('/p/p1/overview'))
+    expect(document.title).toBe('First · Org A · Overview · Pug')
+  })
+
+  // React keeps a loading screen up for 300 ms once a page has suspended, which undoes what opening early gains.
+  it("waits for the page's code, but not for a download that hangs", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const preload = vi.spyOn(overview, 'preload').mockReturnValue(new Promise(() => {}))
+      remember()
+      const { store } = mountApp('/')
+
+      await waitFor(() => expect(preload).toHaveBeenCalledTimes(2))
+      await act(async () => {
+        vi.advanceTimersByTime(PREFETCH_DEADLINE_MS / 2)
+      })
+      expect(store.get(bootstrapStatusAtom)).toBe('loading-org')
+      await act(async () => {
+        vi.advanceTimersByTime(PREFETCH_DEADLINE_MS / 2)
+      })
+      expect(store.get(bootstrapStatusAtom)).toBe('ready')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('moves on when the project it opened is gone', async () => {
+    let land = (_: unknown) => {}
+    batchGet.mockReturnValue(new Promise(resolve => (land = resolve)))
+    const message = vi.spyOn(toast, 'message')
+    remember([gone, ...projects])
+    const { history } = mountApp('/')
+    await waitFor(() => expect(history.at(-1)).toBe('/p/gone/overview'))
+
+    await act(async () => land({ projects }))
+
+    await waitFor(() => expect(history.at(-1)).toBe('/p/p1/overview'))
+    expect(screen.queryByText('Project not found')).toBeNull()
+    expect(history).not.toContain('/p/gone/overview')
+    expect(message).not.toHaveBeenCalled()
+  })
+
+  it('keeps the page picked from the menu when the project it opened is gone', async () => {
+    let land = (_: unknown) => {}
+    batchGet.mockReturnValue(new Promise(resolve => (land = resolve)))
+    remember([gone, ...projects])
+    const { history } = mountApp('/')
+    await waitFor(() => expect(history.at(-1)).toBe('/p/gone/overview'))
+    fireEvent.click(await screen.findByRole('link', { name: 'Members' }))
+    expect(history.at(-1)).toBe('/p/gone/members')
+    window.history.replaceState(null, '', '/p/gone/members')
+
+    await act(async () => land({ projects }))
+
+    await waitFor(() => expect(history.at(-1)).toBe('/p/p1/members'))
+  })
+
+  it('says so when a linked project is gone', async () => {
+    let land = (_: unknown) => {}
+    batchGet.mockReturnValue(new Promise(resolve => (land = resolve)))
+    remember([gone, ...projects])
+    const { store, history } = mountApp('/p/gone/overview')
+    await waitFor(() => expect(store.get(activeProjectAtom)?.id).toBe('gone'))
+
+    await act(async () => land({ projects }))
+
+    expect(await screen.findByText('Project not found')).toBeTruthy()
+    expect(history.at(-1)).toBe('/p/gone/overview')
+  })
+
+  describe('to an address with a page but no project', () => {
+    let land = (_: unknown) => {}
+    beforeEach(() => {
+      batchGet.mockReturnValue(new Promise(resolve => (land = resolve)))
+      remember([gone, ...projects])
+      window.history.replaceState(null, '', '/members')
+    })
+
+    const mountUnanswered = async () => {
+      const app = mountApp('/members')
+      await waitFor(() => expect(batchGet).toHaveBeenCalled())
+      expect(app.store.get(bootstrapStatusAtom)).toBe('loading-org')
+      return app
+    }
+
+    it('keeps the page when the project it left is gone', async () => {
+      const { history } = await mountUnanswered()
+
+      await act(async () => land({ projects }))
+
+      await waitFor(() => expect(history.at(-1)).toBe('/p/p1/members'))
+    })
+
+    it('keeps the address when the session turns out to be over', async () => {
+      const { store, history } = await mountUnanswered()
+
+      await act(async () => store.set(refreshTokenAtom, ''))
+
+      expect(history.at(-1)).toBe('/members')
+    })
+  })
+
+  it.each(['before', 'after'])('opens another org for someone removed from it, told %s it is drawn', async when => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const message = vi.spyOn(toast, 'message').mockImplementation(() => '')
+    const refusal = new ConnectError('not a member of this org', Code.PermissionDenied)
+    let refuse = () => {}
+    orgsGet.mockImplementation(() =>
+      when === 'before' ? Promise.reject(refusal) : new Promise((_, reject) => (refuse = () => reject(refusal))),
+    )
+    orgsList.mockResolvedValue({ orgs: [orgB] })
+    const projectsOfB = [create(ProjectSchema, { id: 'b1', displayName: 'B First' })]
+    batchGet.mockImplementation(({ orgId }: { orgId: string }) =>
+      orgId === 'org-b' ? Promise.resolve({ projects: projectsOfB }) : Promise.reject(refusal),
+    )
+    remember()
+    const { history } = mountApp('/')
+    if (when === 'after') await waitFor(() => expect(history.at(-1)).toBe('/p/p1/overview'))
+
+    await act(async () => refuse())
+
+    await waitFor(() => expect(history.at(-1)).toBe('/p/b1/overview'))
+    expect(message).toHaveBeenCalledExactlyOnceWith('Your previous organization is no longer available')
+  })
+
+  it('opens nothing over a sign-in that landed while its code was downloading', async () => {
+    let arrive = () => {}
+    const preload = vi
+      .spyOn(overview, 'preload')
+      .mockReturnValue(new Promise(resolve => (arrive = () => resolve({ default: () => null }))))
+    orgsGet.mockImplementation(({ orgId }: { orgId: string }) =>
+      Promise.resolve({ org: orgId === 'org-b' ? orgB : orgA }),
+    )
+    vi.spyOn(toast, 'success').mockImplementation(() => '')
+    remember()
+    const { store } = mountApp('/')
+    await waitFor(() => expect(preload).toHaveBeenCalledTimes(2))
+
+    await act(async () => store.set(openJoinedOrgsAtom, ['org-b']))
+    await waitFor(() => expect(store.get(bootstrapStatusAtom)).toBe('ready'))
+    await act(async () => arrive())
+
+    expect(store.get(activeOrgAtom)?.id).toBe('org-b')
+  })
+
+  it('opens even when its page throws while loading', async () => {
+    vi.spyOn(overview, 'preload').mockRejectedValue(new Error('module threw'))
+    orgsGet.mockReturnValue(new Promise(() => {}))
+    batchGet.mockReturnValue(new Promise(() => {}))
+    remember()
+    const { history } = mountApp('/')
+
+    await waitFor(() => expect(history.at(-1)).toBe('/p/p1/overview'))
+  })
+
+  it('opens the org a sign-in joined over it', async () => {
+    orgsGet.mockImplementation(({ orgId }: { orgId: string }) =>
+      Promise.resolve({ org: orgId === 'org-b' ? orgB : orgA }),
+    )
+    vi.spyOn(toast, 'success').mockImplementation(() => '')
+    remember()
+    const { store } = mountApp('/')
+    await waitFor(() => expect(store.get(activeProjectAtom)?.id).toBe('p1'))
+
+    await act(async () => store.set(openJoinedOrgsAtom, ['org-b']))
+
+    await waitFor(() => expect(store.get(activeOrgAtom)?.id).toBe('org-b'))
+    expect(orgsGet).toHaveBeenLastCalledWith({ orgId: 'org-b' })
+  })
+
+  it('remembers what is open, and nothing once the session ends', async () => {
+    const store = mount()
+    await waitFor(() => expect(recallWorkspace('cust-1', 'org-a')).toEqual({ org: orgA, projects }))
+
+    act(() => store.set(refreshTokenAtom, ''))
+
+    await waitFor(() => expect(recallWorkspace('cust-1', 'org-a')).toBeNull())
+  })
+})
+
 // Through the real App: /magic-link navigates into it in the same tick the token changes hands.
 describe('signing in as someone else in this tab', () => {
   const orgB = create(OrgSchema, { id: 'org-b', displayName: 'Org B' })
@@ -1276,7 +1482,7 @@ describe('signing in as someone else in this tab', () => {
 })
 
 it('keeps what a toast says out of click capture', async () => {
-  mountApp('/', { signedIn: false })
+  await act(async () => mountApp('/', { signedIn: false }))
   act(() => {
     toast.success('Added to Growth')
   })

@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   AggregationType,
   DataPointSchema,
@@ -100,6 +100,33 @@ describe('drawTrends', () => {
   it('counts the answer as recorded where a row has a value, whatever its formula comes to', () => {
     expect(draw([series(0, [5, 5]), series(1, [0, 0])], formulaDraw('B / A')).recorded).toBe(true)
     expect(draw([series(0, [0, 0]), series(1, [0, 0])], formulaDraw('B / A')).recorded).toBe(false)
+  })
+
+  it('runs a formula on the averages of its rows, and leaves the totals and the buckets behind them alone', () => {
+    const rows = [series(0, [10, 30, 20]), series(1, [1, 9, 2])]
+    const plain = draw(rows, formulaDraw('B / A', undefined, false))
+    const averaged = drawTrends(rows, formulaDraw('B / A', undefined, false), Granularity.DAY, 'UTC', undefined, {
+      rolling: 2,
+      runningTotal: false,
+    })
+    expect(values(averaged, 0)).toEqual([10, 20, 25])
+    // Two days of signups over two days of visits, not the mean of two days' rates.
+    expect(values(averaged, 2)).toEqual([0.1, 10 / 40, 11 / 50])
+    expect(averaged.points).toEqual(plain.chartData)
+    expect(averaged.totals).toEqual(plain.totals)
+  })
+
+  it('adds up each row before its formula for a running total', () => {
+    const drawing = drawTrends(
+      [series(0, [10, undefined, 30]), series(1, [1, 4, 5])],
+      formulaDraw('B / A', undefined, false),
+      Granularity.DAY,
+      'UTC',
+      undefined,
+      { runningTotal: true },
+    )
+    expect(values(drawing, 0)).toEqual([10, 10, 40])
+    expect(values(drawing, 2)).toEqual([0.1, 0.5, 0.25])
   })
 
   it('draws as before with no formula', () => {
@@ -256,4 +283,77 @@ describe('withoutFormulas', () => {
     expect(sent.events[0].hidden).toBe(false)
     expect(spec.formulas).toHaveLength(1)
   })
+})
+
+it('averages a property over the days that have it', () => {
+  const averageRow = {
+    ...formulaDraw('A'),
+    formulas: [],
+    kinds: ['signup'],
+    rows: [{ aggregation: AggregationType.AVG, hidden: false }],
+    aggregationFor: () => AggregationType.AVG,
+  }
+  const rolling = { rolling: 2, runningTotal: false }
+  const drawing = drawTrends([series(0, [10, undefined, 30])], averageRow, Granularity.DAY, 'UTC', undefined, rolling)
+  expect(values(drawing, 0)).toEqual([10, 10, 30])
+})
+
+describe('an answer covering empty days the chart leaves out', () => {
+  const covered = { from: day(-2), to: new Date(day(3).getTime() - 1) }
+  const rolling = { rolling: 4, runningTotal: false }
+  const over = (input: TrendSeries[], by: TrendsDraw, analysis?: typeof rolling, span = covered) =>
+    drawTrends(input, by, Granularity.DAY, 'UTC', undefined, analysis, span)
+
+  it('counts them in an average, and nowhere else', () => {
+    const users = formulaDraw('A - B', [AggregationType.UNIQUE_USERS, AggregationType.UNIQUE_USERS], false)
+    const rows = [series(0, [40, 80, 80]), series(1, [20, 20, 20])]
+    const plain = draw(rows, users)
+    expect(over(rows, users)).toEqual(plain)
+
+    const averaged = over(rows, users, rolling)
+    expect(values(averaged, 0)).toEqual([40 / 3, 30, 50])
+    expect(values(averaged, 2)).toEqual([20 / 3, 20, 35])
+    expect({ ...averaged, chartData: undefined }).toEqual({ ...plain, chartData: undefined })
+  })
+
+  it('keeps the second of the only two days it draws, though that one is still filling', () => {
+    const midday = { from: day(-2), to: new Date(day(1).getTime() + 43_200_000) }
+    const drawing = over([series(0, [40, 80])], formulaDraw('A', undefined, false), rolling, midday)
+    expect(values(drawing, 0)).toEqual([40 / 3, 30])
+  })
+})
+
+it('has no average for the day a range stops in, here or in the formula', () => {
+  const range = { from: new Date(Date.UTC(2026, 11, 1)), to: new Date(Date.UTC(2026, 11, 3, 9)) }
+  const rows = [series(0, [10, 30, 20]), series(1, [1, 9, 2])]
+  const drawing = drawTrends(rows, formulaDraw('B / A', undefined, false), Granularity.DAY, 'UTC', range, {
+    rolling: 2,
+    runningTotal: false,
+  })
+  expect(values(drawing, 0)).toEqual([10, 20, Number.NaN])
+  expect(values(drawing, 2)).toEqual([0.1, 0.25, Number.NaN])
+})
+
+it('ends a day at midnight in the reporting zone', () => {
+  // Midnight in Kolkata is 18:30 the day before in UTC, so at 09:00 UTC the 3rd has hours to run there.
+  vi.useFakeTimers({ now: Date.UTC(2026, 11, 3, 9) })
+  const points = [1, 2, 3].map(day => ({
+    time: timestampFromDate(new Date(Date.UTC(2026, 10, 29 + day, 18, 30))),
+    value: 10,
+  }))
+  const drawing = drawTrends(
+    [create(TrendSeriesSchema, { eventKind: 'signup', points })],
+    {
+      ...formulaDraw('A'),
+      formulas: [],
+      kinds: ['signup'],
+      rows: [{ aggregation: AggregationType.TOTAL, hidden: false }],
+    },
+    Granularity.DAY,
+    'Asia/Kolkata',
+    undefined,
+    { rolling: 2, runningTotal: false },
+  )
+  vi.useRealTimers()
+  expect(values(drawing, 0)).toEqual([10, 10, Number.NaN])
 })

@@ -197,6 +197,7 @@ describe('formatValues', () => {
 
   it('leaves whole numbers, tiny values and shortened ones as Plain prints them', () => {
     expect(formatValues([448, 208], { kind: Format.UNSPECIFIED }, 'short')).toEqual(['448', '208'])
+    expect(formatValues([448, Number.NaN], { kind: Format.UNSPECIFIED }, 'full')).toEqual(['448', '–'])
     expect(formatValues([0.004, 12.5], { kind: Format.UNSPECIFIED }, 'short')).toEqual(['0.004', '12.50'])
     expect(formatValues([8812.4, 12.5], { kind: Format.UNSPECIFIED }, 'short')).toEqual(['8.8K', '12.50'])
   })

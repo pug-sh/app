@@ -183,8 +183,8 @@ const Overview = () => {
     </div>
   ) : null
 
-  // Null schema is the only "not answered yet" signal. Don't reintroduce an in-flight flag, which
-  // reads false on the first commit and flashes the setup screen over a project that has events.
+  // A null schema means there is none to draw yet, the last visit's or the server's. Don't reintroduce an in-flight
+  // flag, which reads false on the first commit and flashes the setup screen over a project that has events.
   return (
     <Page title="Overview" description={SECTION_DESCRIPTIONS.overview} actions={pageActions}>
       {error ? (
