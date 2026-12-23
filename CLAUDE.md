@@ -677,7 +677,7 @@ A deploy reaches Cloudflare's servers one by one, so for up to half a minute a p
 
 - **`public/assets/404.html` makes a missing file a 404 that no browser keeps.** Pages sends the nearest `404.html` above a path it has no file for. Never add one at the top of `public/`: a page's address has no file either, so every one of them would become a 404.
 - **`reloadWhenFilesArrive` (`index.html`) gets the page going again.** It asks past the browser for each file it has a wrong answer to, waits for the ones still missing and reloads, five times at most, then leaves a message with Refresh. It is inline because the app's own first script can be the missing one, and it still handles the 200, which another host may send. `lazyWithRetry` calls it for the files that load later.
-- **happy-dom loads no files**, so `startup-recovery.test.ts` runs the real script but fails the tags by hand. Check a change to it in a browser too, against a server that leaves a file out for a few seconds.
+- **happy-dom loads no files**, so `startup-recovery.test.ts` runs the real script but fails the tags by hand. Check a change to it in browsers too, with each request landing on an old or a new build for some seconds. Holding back one file isn't enough: that hid how a reload in Safari asks for every file again, which used up all five while the servers still differed.
 
 ### Source maps
 
