@@ -8,6 +8,7 @@ import { DashboardsService } from './genproto/dashboard/dashboards/v1/dashboards
 import { MCPGrantsService } from './genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
 import { OrgsService } from './genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectsService } from './genproto/dashboard/projects/v1/projects_pb'
+import { TrackingHealthService } from './genproto/dashboard/trackinghealth/v1/tracking_health_pb'
 import { UsageService } from './genproto/dashboard/usage/v1/usage_pb'
 import { AuthService } from './genproto/public/auth/v1/auth_pb'
 import { SharedDashboardsService } from './genproto/public/dashboards/v1/dashboards_pb'
@@ -40,3 +41,4 @@ export const insightsRPCAtom = atom(get => createClient(InsightsService, get(tra
 export const activityRPCAtom = atom(get => createClient(ActivityService, get(transportAtom)))
 export const profilesRPCAtom = atom(get => createClient(ProfilesService, get(transportAtom)))
 export const annotationsRPCAtom = atom(get => createClient(AnnotationsService, get(transportAtom)))
+export const trackingHealthRPCAtom = atom(get => createClient(TrackingHealthService, get(transportAtom)))

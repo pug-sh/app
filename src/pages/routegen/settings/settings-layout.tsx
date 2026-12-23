@@ -33,9 +33,11 @@ const SettingsLayout = ({ children }: { children: ReactNode }) => {
     can('read', 'billing') &&
     (!billing.loaded || (!!billing.error && !billing.unsupported) || !!billing.status?.billingEnabled)
 
-  // One tab per thing being set, from the project outward: it, its organization, that organization's bill, then you.
+  // From the project outward: it, the events it sends, its organization, that organization's bill, then you. Tracking
+  // health sets nothing, but as a section of Project, where Settings opens, it would run its checks on every visit.
   const tabs = [
     { path: 'project', label: 'Project', description: 'Name, timezone and API keys for this project' },
+    { path: 'tracking-health', label: 'Tracking health', description: 'Problems in the events this project sends' },
     {
       path: 'organization',
       label: 'Organization',

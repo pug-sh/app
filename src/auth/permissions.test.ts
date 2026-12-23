@@ -52,3 +52,12 @@ describe('annotation grants', () => {
     expect(can(OrgRole.MEMBER)(action, 'annotation')).toBe(true)
   })
 })
+
+describe('tracking health grants', () => {
+  it.each([OrgRole.VIEWER, OrgRole.MEMBER, OrgRole.ADMIN])('lets role %s read it, and no more', role => {
+    expect(can(role)('read', 'tracking_health')).toBe(true)
+    for (const action of ['create', 'update', 'delete'] as const) {
+      expect(can(role)(action, 'tracking_health')).toBe(false)
+    }
+  })
+})

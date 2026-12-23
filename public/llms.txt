@@ -16,6 +16,7 @@ Where things are, for pointing someone at a page:
 - `/p/<projectId>/events`: raw events across all users
 - `/p/<projectId>/members`: the organization's members and invitations
 - `/p/<projectId>/settings/project`: the project's name, reporting timezone, ID and API keys
+- `/p/<projectId>/settings/tracking-health`: problems in the events the project sends, such as an old SDK or email addresses, and how to fix them
 - `/p/<projectId>/settings/organization`: the organization's name, and for admins its verified domains and SSO
 - `/p/<projectId>/settings/billing`: event usage across the organization, with the plan and the bill on Pug Cloud
 - `/p/<projectId>/settings/account`: your email and password, and the apps such as Claude that read your projects and edit dashboards as you, with where to connect and disconnect them

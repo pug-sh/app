@@ -1,0 +1,132 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import {
+  type ClocksAheadDetailsSchema,
+  EmailAddressPlaceKind,
+  type EmailAddressPlaceSchema,
+  GetTrackingHealthResponseSchema,
+  TrackingCheckKind,
+  type TrackingCheckSchema,
+  TrackingCheckState,
+} from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
+
+const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT } = TrackingCheckKind
+const { OK, INFO, WARN, UNKNOWN } = TrackingCheckState
+const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
+
+export type Check = MessageInitShape<typeof TrackingCheckSchema>
+
+// When the tests read an answer.
+export const NOW = new Date('2026-12-22T16:10:00Z')
+
+export const at = (iso: string) => timestampFromDate(new Date(iso))
+
+const FINE: Check[] = [
+  { kind: OLD_BROWSER_SDK, state: OK, details: { case: 'oldBrowserSdk', value: { firstFixedVersion: '0.0.4' } } },
+  { kind: EMAIL_ADDRESSES, state: OK, details: { case: 'emailAddresses', value: {} } },
+  { kind: CLOCKS_AHEAD, state: OK, details: { case: 'clocksAhead', value: { checkedEventCount: 80_000n } } },
+  {
+    kind: BEFORE_PROJECT,
+    state: OK,
+    details: { case: 'beforeProject', value: { projectCreateTime: at('2026-09-02T10:00:00Z') } },
+  },
+]
+
+// What the server sends when all is fine, but for the checks passed in, each in the place of its kind.
+export const answer = (...changed: Check[]) =>
+  create(GetTrackingHealthResponseSchema, {
+    startTime: at('2026-11-22T16:10:00Z'),
+    endTime: at('2026-12-22T16:10:00Z'),
+    checks: FINE.map(check => changed.find(({ kind }) => kind === check.kind) ?? check),
+  })
+
+export const failed = (kind: TrackingCheckKind): Check => ({ kind, state: UNKNOWN })
+
+export const sdkCheck = (eventCount: bigint, versions: Record<string, bigint>): Check => ({
+  kind: OLD_BROWSER_SDK,
+  state: WARN,
+  eventCount,
+  oldestEventTime: at('2026-11-23T08:00:00Z'),
+  newestEventTime: at('2026-12-22T16:06:00Z'),
+  details: {
+    case: 'oldBrowserSdk',
+    value: {
+      firstFixedVersion: '0.0.4',
+      versions: Object.entries(versions).map(([version, count]) => ({ version, eventCount: count })),
+    },
+  },
+})
+
+// Its newest event is one at the site's own domain, a minute old, which no place's date may take.
+export const emailCheck = (
+  state: TrackingCheckState,
+  ...places: MessageInitShape<typeof EmailAddressPlaceSchema>[]
+): Check => ({
+  kind: EMAIL_ADDRESSES,
+  state,
+  eventCount: 120n,
+  oldestEventTime: at('2026-11-23T08:00:00Z'),
+  newestEventTime: at('2026-12-22T16:09:00Z'),
+  details: { case: 'emailAddresses', value: { places } },
+})
+
+export const clocksCheck = (
+  state: TrackingCheckState,
+  eventCount: bigint,
+  details: MessageInitShape<typeof ClocksAheadDetailsSchema>,
+  newest = '2026-12-22T16:10:00Z',
+): Check => ({
+  kind: CLOCKS_AHEAD,
+  state,
+  eventCount,
+  oldestEventTime: at('2026-11-23T08:00:00Z'),
+  newestEventTime: at(newest),
+  details: { case: 'clocksAhead', value: details },
+})
+
+export const beforeCheck = (eventCount: bigint): Check => ({
+  kind: BEFORE_PROJECT,
+  state: INFO,
+  eventCount,
+  oldestEventTime: at('2025-02-08T12:00:00Z'),
+  newestEventTime: at('2026-09-01T12:00:00Z'),
+  details: { case: 'beforeProject', value: { projectCreateTime: at('2026-09-02T10:00:00Z') } },
+})
+
+export const oldSdk = sdkCheck(9_260n, { '0.0.2': 9_114n, '0.0.1': 146n })
+
+export const emails = emailCheck(
+  WARN,
+  {
+    kind: PROPERTY,
+    name: 'email',
+    addressCount: 38n,
+    externalAddressCount: 38n,
+    newestExternalAddressTime: at('2026-12-22T13:10:00Z'),
+  },
+  {
+    kind: CLICK_TEXT,
+    addressCount: 20n,
+    externalAddressCount: 6n,
+    newestExternalAddressTime: at('2026-12-20T09:00:00Z'),
+  },
+  { kind: URL, addressCount: 9n },
+)
+export const oneEmail = emailCheck(INFO, {
+  kind: PROPERTY,
+  name: 'contact',
+  addressCount: 1n,
+  externalAddressCount: 1n,
+  newestExternalAddressTime: at('2026-12-17T09:00:00Z'),
+})
+
+// The day starts at midnight in Asia/Kolkata, on the evening before in UTC.
+export const LATE_DAY = {
+  checkedEventCount: 80_000n,
+  worstDayStartTime: at('2026-12-10T18:30:00Z'),
+  worstDayShare: 0.18,
+}
+export const badDay = clocksCheck(WARN, 1_900n, LATE_DAY)
+export const fewAhead = clocksCheck(INFO, 180n, { checkedEventCount: 80_000n })
+export const manyAhead = clocksCheck(INFO, 312n, { checkedEventCount: 488n })
+export const noEvents: Check = { kind: CLOCKS_AHEAD, state: OK, details: { case: 'clocksAhead', value: {} } }
