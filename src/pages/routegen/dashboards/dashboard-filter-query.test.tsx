@@ -9,7 +9,7 @@ import { Granularity, InsightType, type QueryRequest } from '@/api/genproto/shar
 import { createFilter } from '@/components/event-filters/filter-model'
 
 const { queryRPC, emptyQualifiers, shareMeta } = vi.hoisted(() => ({
-  queryRPC: vi.fn(async (_query: QueryRequest) => ({ result: undefined })),
+  queryRPC: vi.fn(async (_query: QueryRequest) => ({ result: { case: undefined } })),
   emptyQualifiers: new Map<string, string | undefined>(),
   shareMeta: new Map<string, string>(),
 }))
