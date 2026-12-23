@@ -46,9 +46,9 @@ export const initAnalytics = () => {
   })
 
   // Clicks stay on deliberately. What keeps that safe is the `data-pug-no-capture` marker on <main>
-  // in App.tsx: click and dead-click capture send the clicked element's innerText, and in this app
-  // that text is customer data.
-  // The marker blanks text under the content region while still counting the interaction, so app
+  // in App.tsx: click and dead-click capture send the clicked element's innerText, and a click on a
+  // link also sends its address. In this app both are customer data.
+  // The marker keeps both out under the content region while still counting the interaction, so app
   // chrome (sidebar, header) keeps meaningful labels and the data surfaces send structure only.
   // Buttons inside <main> are covered by explicit trackFeature() calls instead (see below).
 }
@@ -62,10 +62,10 @@ export const trackEvent: TrackFn = (kind: string, props?: Parameters<TrackFn>[1]
 
 // The answer to "what buttons are users clicking".
 //
-// Click autocapture can't answer it here on its own: it sends only tag/id/class/innerText, this
-// app's buttons carry no ids and Tailwind-soup classes, and an icon-only button (every hover-
-// revealed row action) reports tag `svg` with empty text, as SVG elements have no innerText. On top
-// of that the <main> marker blanks the label text of the very buttons we care about.
+// Click autocapture can't answer it here on its own: of a button it sends only tag/id/class/innerText,
+// this app's carry no ids and Tailwind-soup classes, and an icon-only one (every hover-revealed row
+// action) reports tag `svg` with empty text, as SVG elements have no innerText. On top of that the
+// <main> marker blanks the label text of the very buttons we care about.
 //
 // So the buttons that matter get named explicitly. `feature_used` is the well-known event built
 // for this, which makes the question a single featureId breakdown in Insights rather than an
@@ -80,9 +80,9 @@ export const trackFeature = ({ featureId, featureName }: { featureId: string; fe
 // Identity. externalId stays the JWT's customerId, and the email is a trait rather than the ID it
 // looks like it could be: a profile is keyed by (project, externalId) with no rename path, so an
 // address would strand the profile the day someone changes theirs, and post-identify it is the
-// distinct ID stamped on every event and held in plaintext in the identity cookie the SDK shares
-// across .pug.sh. As a trait it still identifies the person, on the profile's secondary line,
-// though not as the label: resolveIdentity prefers only a *name* trait over the external ID.
+// distinct ID stamped on every event and held in plaintext in app.pug.sh's localStorage. As a trait
+// it still identifies the person, on the profile's secondary line, though not as the label:
+// resolveIdentity prefers only a *name* trait over the external ID.
 //
 // CustomerTraits is a closed shape, not Record<string, string>, because this is the one call that
 // attaches persistent identity: a PII boundary. Our own first-party account labels only, never a

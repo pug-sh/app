@@ -408,8 +408,8 @@ const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
           data-pug-no-capture blanks the text our own click/dead-click capture would otherwise read
           out of this subtree. Everything a page renders here belongs to a customer (their
           end-users' emails and distinct IDs, their property values, their event names), and that
-          text has no business in our analytics. Clicks still count; only the free text is dropped,
-          and structural fields (tag/id/class/coords) still ride along.
+          text has no business in our analytics. Clicks still count; only the free text and a link's
+          address are dropped, and structural fields (tag/id/class/coords) still ride along.
 
           It sits on <main> rather than on each table or detail pane by design: the SDK resolves the
           marker with closest(), so one boundary covers every page that will ever mount here,

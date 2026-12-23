@@ -60,6 +60,32 @@ describe('maskEvent', () => {
     expect(masked.customProperties).toEqual({ action: 'http://localhost:3000/magic-link' })
   })
 
+  // The app's links carry the same IDs as its pages, so a clicked one is masked the same way.
+  it('masks where a clicked link goes', () => {
+    const masked = maskEvent(
+      event(
+        { $url: 'https://app.pug.sh/p/42/overview', $referrer: '' },
+        { tag: 'A', href: 'https://app.pug.sh/p/42/profiles/jane%40example.com/sessions/01J2' },
+        'click',
+      ),
+    )
+
+    expect(masked.customProperties).toEqual({
+      tag: 'A',
+      href: 'https://app.pug.sh/p/42/profiles/:profileId/sessions/:sessionId',
+    })
+  })
+
+  // The SDK has already taken the address out of a mailto link. It has no path to mask, and rebuilding
+  // it from an origin would send "null".
+  it('keeps the scheme of a clicked link that is not a web address', () => {
+    const masked = maskEvent(
+      event({ $url: 'https://app.pug.sh/', $referrer: '' }, { href: 'mailto:redacted' }, 'click'),
+    )
+
+    expect(masked.customProperties).toEqual({ href: 'mailto:redacted' })
+  })
+
   // customProperties values are the caller's own types, so `action` is not necessarily a URL string.
   it('leaves a non-string action alone', () => {
     const masked = maskEvent(event({ $url: 'https://app.pug.sh/', $referrer: '' }, { action: 42 }, 'form_submit'))

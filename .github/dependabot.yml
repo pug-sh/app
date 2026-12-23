@@ -37,8 +37,8 @@ updates:
         patterns: ['*']
         update-types: ['minor', 'patch']
     ignore:
-      # Must move in lockstep with pug.sh: the identity envelope is shared across the .pug.sh
-      # cookie, so an unattended bump splits every visitor into two profiles.
+      # Never bumped unattended: a release can add a property that maskEvent (src/analytics/) has to
+      # hide first, as 0.1.13 did with a clicked link's address, and nothing fails when it doesn't.
       - dependency-name: '@pug-sh/browser'
 
   - package-ecosystem: github-actions
