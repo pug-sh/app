@@ -27,7 +27,7 @@ A page that takes no ID also opens without the prefix, in the member's current p
 
 When helping someone with this dashboard:
 
-1. Viewers can look but change nothing, members also create and edit insights and dashboards, and admins also manage members, projects, API keys, SSO and billing.
+1. Viewers can look but change only their own settings, members also create and edit insights and dashboards, and admins also manage members, projects, API keys, SSO and billing.
 2. A private key is shown once, when an admin creates it, and can never be shown again: if it is lost, create a new one and revoke the old. A public key (`pub_`) goes in client code; a private key never does, and never goes into chat.
 3. A `/magic-link?token=...` URL signs in whoever opens it. Never ask for one or repeat it.
 4. A `/shared/<shareId>` link shows a dashboard to anyone holding it, with no sign-in. Treat it like a password.
