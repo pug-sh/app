@@ -407,6 +407,31 @@ describe('what is usual', () => {
     expect(!!footerHeld()).toBe(room)
   })
 
+  it.each<[string, Partial<TileProps>, boolean]>([
+    ['leaves room again once a filter that left too few visitors is taken off', {}, true],
+    ['leaves none when another filter takes its place', { query: visitorsFrom('US') }, false],
+  ])('%s', async (_, next, room) => {
+    serve(() => usual(22, undefined, []))
+    const { rerender } = render(view({ query: FROM_INDIA }), storeOf(true))
+    await waitFor(() => expect(held()).toBeNull())
+
+    let land: (answer: unknown) => void = () => {}
+    serve(
+      () =>
+        new Promise(resolve => {
+          land = resolve
+        }),
+    )
+    rerender(view(next))
+    expect(!!held()).toBe(room)
+    expect(!!footerHeld()).toBe(room)
+    await waitFor(() => expect(asked(InsightType.USUAL_RANGE)).toHaveLength(2))
+
+    await act(async () => land(usual(30, 25)))
+    await waitFor(() => expect(said()).toBe('30 visitors by 03:00, usually about 25'))
+    expect(held()).toBeNull()
+  })
+
   it.each<[string, Partial<TileProps>]>([
     ['bounce rate', { statId: 'bounceRate' }],
     ['pages in a session', { statId: 'pagesPerSession' }],
@@ -521,6 +546,8 @@ describe('what is usual', () => {
     serve(() => usual(30, 25))
     rerender(probed(true))
     expect(seen.at(-1)).toBe('invisible')
+    // It holds its own room, so nothing else does.
+    expect(held()).toBeNull()
     // The comparison's words are gone already, and the old band's stay with the old line.
     expect(footer()).toBe('via page_view · shaded band is a usual day')
     expect(footerHeld()).toBe(WITH_BAND)

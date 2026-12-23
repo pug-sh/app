@@ -87,6 +87,7 @@ export const TrafficChartTile = ({
     [queryKeyPrefix, projectId, question],
   )
   const asksUsual = !!headers && !!question && !refused
+  const unfiltered = query.spec?.filterGroups.length === 0
   const {
     data: usual,
     dataKey,
@@ -100,7 +101,7 @@ export const TrafficChartTile = ({
         if (result.case !== 'usualRange') return undefined
         const sentence = usualSentence(result.value, question.stat, question.window, timeZone)
         // A filter can leave too few visitors to say, which tells nothing of the project.
-        if (query.spec?.filterGroups.length === 0 && had !== !!sentence) remember({ had: !!sentence })
+        if (unfiltered && had !== !!sentence) remember({ had: !!sentence })
         return {
           // Under the chart's own spec and range, by which the chart knows it for the line on screen.
           band: query.spec && {
@@ -124,9 +125,12 @@ export const TrafficChartTile = ({
   const [matched, setMatched] = useState<UsualBand>()
   const saysUsual = dataKey === usualKey && !!usual?.band && usual.band === matched
 
-  // It lands after the chart, which would shrink for the sentence, and on a phone for a second line of the footer.
-  const firstUsual = asksUsual && dataKey === undefined && !usualError
-  const roomForBand = firstUsual ? had : (usual?.band?.hours.size ?? 0) > 1
+  // It lands after the chart, which would shrink for the sentence, and on a phone for a second line of the footer. A
+  // sentence already there holds the room for the next. Without one, the project's last tells, though past the first
+  // answer only for a question with no filter: the filter may be why there is none.
+  const usualComing = asksUsual && dataKey !== usualKey && !usualError
+  const leavesRoom = usualComing && had && (dataKey === undefined || unfiltered)
+  const roomForBand = leavesRoom || (usual?.band?.hours.size ?? 0) > 1
 
   const footer = (caption: CompareCaption | undefined, band: boolean) => {
     const legend = [lineTo !== 'off' && caption && compareText(lineTo, caption), band && 'shaded band is a usual day']
@@ -172,7 +176,9 @@ export const TrafficChartTile = ({
           seriesColor={color}
         />
       </div>
-      {firstUsual && had && <Skeleton className="mt-2.5 -mb-0.5 h-3 w-56 shrink-0 bg-muted-foreground/15" />}
+      {leavesRoom && !usual?.sentence && (
+        <Skeleton className="mt-2.5 -mb-0.5 h-3 w-56 shrink-0 bg-muted-foreground/15" />
+      )}
       {usual?.sentence && (
         <Tooltip>
           <TooltipTrigger
