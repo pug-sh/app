@@ -31,7 +31,6 @@ const ProjectHealth = ({ projectId, timeZone }: { projectId: string; timeZone: s
   const now = useNow()
 
   const check = useCallback(async () => {
-    running.current?.abort()
     const request = new AbortController()
     running.current = request
     const { signal } = request
@@ -109,7 +108,9 @@ const ProjectHealth = ({ projectId, timeZone }: { projectId: string; timeZone: s
         <p className="mt-1 text-xs text-muted-foreground">
           {last ? last.health.note : 'This usually takes a few seconds.'}
         </p>
-        {last && failure && <LoadError className="mt-4" message={FAILED_AGAIN} retry={() => void check()} />}
+        {last && failure && (
+          <LoadError className="mt-4" message={FAILED_AGAIN} retry={() => void check()} disabled={checking} />
+        )}
         {!last && <WaitingChecks />}
         {last && last.health.findings.length > 0 && (
           <Checks findings={last.health.findings} now={now} checking={checking} onTryAgain={checkAgain} />

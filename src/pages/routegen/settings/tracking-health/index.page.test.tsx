@@ -207,22 +207,22 @@ describe('Tracking health: asking', () => {
     expect(screen.getByText('Checked just now')).toBeTruthy()
   })
 
-  it('waits for the newest answer when Retry is pressed twice', async () => {
+  it('holds Retry while it checks, so a second press sends nothing and the focus stays', async () => {
     await open(oldSdk)
     fireEvent.click(again())
     await requests[1].fail(down())
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(requests).toHaveLength(4)
-    expect(requests[2].signal.aborted).toBe(true)
-    await requests[2].land(answer())
-    expect(top()).toBe('1 thing to fix')
-    expect(held(again())).toBe(true)
+    const retry = screen.getByRole('button', { name: 'Retry' })
+    expect(held(retry)).toBe(false)
+    retry.focus()
+    fireEvent.click(retry)
+    expect(held(retry)).toBe(true)
+    fireEvent.click(retry)
+    expect(requests).toHaveLength(3)
+    expect(document.activeElement).toBe(retry)
 
-    await requests[3].land(answer(oneEmail))
-    expect(top()).toBe('1 thing to look at')
-    expect(held(again())).toBe(false)
+    await requests[2].fail(down())
+    expect(held(retry)).toBe(false)
   })
 
   it('offers Retry when the first check fails', async () => {
