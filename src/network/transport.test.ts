@@ -51,13 +51,24 @@ const lookup = (propertyKey = 'plan', { signal, timeoutMs }: { signal?: AbortSig
   })
 
 // The payload is all the transport reads.
-const jwtExpiringIn = (seconds: number) =>
-  `e30.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + seconds, sub: 'customer' }))}.signature`
+const jwtExpiringIn = (seconds: number, sub = 'customer') =>
+  `e30.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + seconds, sub }))}.signature`
 
 const answered = () => new Response('{}', { headers: { 'content-type': 'application/json' } })
 
 const lapsed = jwtExpiringIn(-60)
 const fresh = jwtExpiringIn(3600)
+const someoneElses = jwtExpiringIn(3600, 'someone-else')
+
+// A server that answers every token but this one.
+const refusing = (token: string) =>
+  vi.fn(async (_: string, init: RequestInit) => {
+    if (new Headers(init.headers).get('authorization') !== `Bearer ${token}`) return answered()
+    return new Response(JSON.stringify({ code: 'unauthenticated', message: 'token expired' }), {
+      status: 401,
+      headers: { 'content-type': 'application/json' },
+    })
+  })
 
 // The other tab's refresh lands in storage while this one waits for the lock.
 const waitBehind = (otherTab: { access: string; refresh: string }) => {
@@ -166,6 +177,17 @@ describe('a refresh another tab got to first', () => {
     expect(lock.releasedWith).toBe('next')
   })
 
+  it('sends nothing once another tab has signed in as someone else', async () => {
+    waitBehind({ access: someoneElses, refresh: 'theirs' })
+    const fetch = vi.fn(answered)
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(request()).rejects.toMatchObject({ code: Code.Unauthenticated })
+
+    expect(fetch).not.toHaveBeenCalled()
+    expect(store.get(jwtAtom)).toBe(someoneElses)
+  })
+
   it('sends nothing once another tab has ended the session', async () => {
     waitBehind({ access: '', refresh: '' })
     const fetch = vi.fn()
@@ -175,6 +197,93 @@ describe('a refresh another tab got to first', () => {
 
     expect(refreshSession).not.toHaveBeenCalled()
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+// Sign-in and sign-out don't wait for a refresh, so either can land before its answer does.
+describe('a refresh answered after the stored session has changed', () => {
+  const meanwhile = (access: string, refresh: string, answer: () => Promise<unknown>) =>
+    refreshSession.mockImplementation(() => {
+      localStorage.setItem(JWT_KEY, JSON.stringify(access))
+      localStorage.setItem(REFRESH_KEY, JSON.stringify(refresh))
+      return answer()
+    })
+  const renewed = async () => ({ token: fresh, refreshToken: 'next' })
+  const refused = async () => {
+    throw new ConnectError('session expired', Code.Unauthenticated)
+  }
+  const stored = () => ({ access: readStored(JWT_KEY), refresh: readStored(REFRESH_KEY) })
+
+  beforeEach(() => {
+    store.set(jwtAtom, lapsed)
+    store.set(refreshTokenAtom, 'current')
+    refreshSession.mockReset()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    ['someone else has signed in', someoneElses, 'theirs'],
+    ['they have signed out', '', ''],
+  ])('leaves it as it is and sends nothing once %s', async (_, access, refresh) => {
+    meanwhile(access, refresh, renewed)
+    const fetch = vi.fn(answered)
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(request()).rejects.toMatchObject({ code: Code.Unauthenticated })
+
+    expect(stored()).toEqual({ access, refresh })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['someone else has signed in', someoneElses, 'theirs'],
+    ['they have signed in again', fresh, 'newer'],
+    ['they have signed out', '', ''],
+  ])('leaves it as it is and says nothing when refused, once %s', async (_, access, refresh) => {
+    const error = vi.spyOn(toast, 'error').mockImplementation(() => '')
+    meanwhile(access, refresh, refused)
+
+    await expect(request()).rejects.toMatchObject({ code: Code.Unauthenticated })
+
+    expect(stored()).toEqual({ access, refresh })
+    expect(error).not.toHaveBeenCalled()
+  })
+
+  // Tabs without Web Locks can refresh at the same time. The server then replaces the token it gave the first, so this
+  // answer has the one that works.
+  it('is stored when another tab has only renewed the same session', async () => {
+    meanwhile(jwtExpiringIn(3000), 'replaced', renewed)
+    vi.stubGlobal('fetch', vi.fn(answered))
+
+    await request()
+
+    expect(stored()).toEqual({ access: fresh, refresh: 'next' })
+  })
+})
+
+describe('an access token', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    ['missing', ''],
+    ['unreadable', 'not a token'],
+    ['about to lapse', jwtExpiringIn(10)],
+  ])('is renewed before the request goes out when it is %s', async (_, token) => {
+    store.set(jwtAtom, token)
+    store.set(refreshTokenAtom, 'current')
+    refreshSession.mockReset()
+    refreshSession.mockResolvedValue({ token: fresh, refreshToken: 'next' })
+    const fetch = vi.fn(async (_: string, _init: RequestInit) => answered())
+    vi.stubGlobal('fetch', fetch)
+
+    await request()
+
+    expect(new Headers(fetch.mock.calls[0][1].headers).get('authorization')).toBe(`Bearer ${fresh}`)
   })
 })
 
@@ -212,20 +321,24 @@ describe('a token the server refuses before it lapses here', () => {
     store.set(refreshTokenAtom, 'current')
     refreshSession.mockReset()
     refreshSession.mockResolvedValue({ token: renewed, refreshToken: 'next' })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (_: string, init: RequestInit) => {
-        if (new Headers(init.headers).get('authorization') !== `Bearer ${fresh}`) return answered()
-        return new Response(JSON.stringify({ code: 'unauthenticated', message: 'token expired' }), {
-          status: 401,
-          headers: { 'content-type': 'application/json' },
-        })
-      }),
-    )
+    vi.stubGlobal('fetch', refusing(fresh))
 
     await request()
 
     expect(refreshSession).toHaveBeenCalledExactlyOnceWith({ refreshToken: 'current' })
+  })
+
+  it('is not sent again as someone else who has signed in from another tab since', async () => {
+    store.set(jwtAtom, fresh)
+    store.set(refreshTokenAtom, 'current')
+    waitBehind({ access: someoneElses, refresh: 'theirs' })
+    const fetch = refusing(fresh)
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(request()).rejects.toMatchObject({ code: Code.Unauthenticated })
+
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(store.get(jwtAtom)).toBe(someoneElses)
   })
 })
 

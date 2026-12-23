@@ -71,8 +71,7 @@ const eventsByKey = (key: string, value: unknown) => {
 const familyHash = (family: ThemeFamily) => hashString(JSON.stringify(family, eventsByKey))
 
 export type TextCheck =
-  | { ok: true; family: ThemeFamily; issues: Issue[]; hash: string }
-  | { ok: false; issues: Issue[] }
+  { ok: true; family: ThemeFamily; issues: Issue[]; hash: string } | { ok: false; issues: Issue[] }
 
 /** Parses and validates a theme file's text, for an install or a fetch: errors make it unusable. */
 export const checkThemeText = (text: string, modes = ACCESS_MODES): TextCheck => {

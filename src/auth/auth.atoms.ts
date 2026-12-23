@@ -20,8 +20,7 @@ import { ssoBlockAtom, ssoRequiredOf } from './sso-required'
 // Result shape shared by every auth write atom: `error` is present iff the call failed.
 // ssoRequired: refused because the account must sign in through SSO; show its providers, not error.
 export type AuthResult =
-  | { ok: true }
-  | { ok: false; error: string; ssoRequired?: SSORequired; turnstile?: 'failed' | 'unavailable' }
+  { ok: true } | { ok: false; error: string; ssoRequired?: SSORequired; turnstile?: 'failed' | 'unavailable' }
 
 const ssoRefusal = (error: unknown): AuthResult | undefined => {
   const ssoRequired = ssoRequiredOf(error)

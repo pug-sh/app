@@ -50,16 +50,7 @@ export const useChartMargin = (
   rows: Record<string, unknown>[],
   seriesCount: number,
   formatTick: (value: number) => string,
-  {
-    compare = false,
-    band = false,
-    bars = false,
-    stacked = false,
-    row = 0,
-    rail = 0,
-    pill = 0,
-    tweenMs = DEFAULT_Y_DOMAIN_TWEEN_MS,
-  } = {},
+  { compare = false, band = false, bars = false, stacked = false, row = 0, rail = 0, pill = 0, atOnce = false } = {},
 ) => {
   const left = useMemo(() => {
     const keys = Array.from({ length: seriesCount }, (_, si) => `series${si}`)
@@ -78,18 +69,19 @@ export const useChartMargin = (
   // The axis fades its old labels out as a new domain lands, so a column that narrows at once would clip them.
   const [held, setHeld] = useState(left)
   useEffect(() => {
+    if (atOnce) return
     if (left >= held) {
       setHeld(left)
       return
     }
-    const id = setTimeout(() => setHeld(left), tweenMs)
+    const id = setTimeout(() => setHeld(left), DEFAULT_Y_DOMAIN_TWEEN_MS)
     return () => clearTimeout(id)
-  }, [left, held, tweenMs])
+  }, [atOnce, left, held])
 
   return {
     ...CHART_MARGIN,
     top: (pill > 0 ? pill + PILL_GAP : 0) + Math.max(row, CHART_MARGIN.top),
-    left: Math.max(left, held),
+    left: atOnce ? left : Math.max(left, held),
     bottom: rail > 0 ? RAIL_AXIS_HEIGHT + rail : AXIS_HEIGHT,
   }
 }
