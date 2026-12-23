@@ -196,10 +196,13 @@ export const readHealth = (answer: GetTrackingHealthResponse, timeZone: string, 
   // One that failed, or found events dated in the future, says there may be some.
   const fine = [OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD].every(kind => marked('fine').some(f => f.kind === kind))
   if (counted === 0n && fine) {
+    // The last check counts all of the project's events, so its row can still be here.
+    const left = findings.filter(({ mark }) => mark !== 'fine')
+    const nothing = left.length > 0 ? 'nothing else' : 'nothing'
     return {
       title: `No events in ${window}`,
-      note: "There's nothing to check until this project sends some.",
-      findings: findings.filter(({ mark }) => mark !== 'fine'),
+      note: `There's ${nothing} to check until this project sends some.`,
+      findings: left,
     }
   }
 

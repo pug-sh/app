@@ -263,14 +263,15 @@ describe('the top line', () => {
     })
   })
 
-  it('keeps the row about earlier events after an import', () => {
-    const imported = answer(noEvents, beforeCheck(2_480n))
-    expect(readHealth(imported, 'UTC', NOW).title).toBe('No events in the last 30 days')
-    expect(kindsIn(imported)).toEqual([BEFORE_PROJECT])
-  })
-
-  it('keeps that row when it could not be checked', () => {
-    expect(kindsIn(answer(noEvents, failed(BEFORE_PROJECT)))).toEqual([BEFORE_PROJECT])
+  it.each<[name: string, check: Check]>([
+    ['found some, as after an import', beforeCheck(2_480n)],
+    ['failed', failed(BEFORE_PROJECT)],
+  ])('keeps the row about earlier events when that check %s, and says there is nothing else', (_, check) => {
+    expect(top(noEvents, check)).toEqual([
+      'No events in the last 30 days',
+      "There's nothing else to check until this project sends some.",
+    ])
+    expect(kindsIn(answer(noEvents, check))).toEqual([BEFORE_PROJECT])
   })
 
   it('does not say there were no events when a check failed', () => {
