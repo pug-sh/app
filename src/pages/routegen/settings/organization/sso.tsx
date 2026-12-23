@@ -23,10 +23,10 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
+import { PendingSwitch } from '../pending-switch'
 import SettingRow from '../setting-row'
 import { ConnectionForm, type ConnectionFormData } from './connection-form'
 import { ConnectionRow } from './connection-row'
@@ -51,9 +51,6 @@ const DomainsHeader = ({ count }: { count?: number }) => (
     description="Prove your organization owns a domain with a DNS record. Where Google sign-in is available, signing in with a Google Workspace account on a verified domain counts as SSO."
   />
 )
-
-// A switch drawn before its answer would show a setting nobody has read yet.
-const pendingSwitch = <Skeleton className="inline-block h-4.5 w-8 rounded-full bg-muted-foreground/15 align-middle" />
 
 // ListSSOConnections's only FailedPrecondition is connections being off on the server.
 const connectionsNoteFor = (err: unknown) => {
@@ -464,7 +461,7 @@ const Sso = () => {
                 }
               />
             ) : (
-              pendingSwitch
+              <PendingSwitch />
             )
           }
         />
@@ -506,7 +503,7 @@ const Sso = () => {
                 onCheckedChange={on => save({ autoJoinRole, membersCanCreateOrgs: on })}
               />
             ) : (
-              pendingSwitch
+              <PendingSwitch />
             )
           }
         >

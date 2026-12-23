@@ -1,31 +1,42 @@
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
+import { GetSubscriptionResponseSchema } from '@/api/genproto/dashboard/alerts/v1/alerts_pb'
 import { GetBillingStatusResponseSchema } from '@/api/genproto/dashboard/billing/v1/billing_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetUsageResponseSchema } from '@/api/genproto/dashboard/usage/v1/usage_pb'
 import { jwtFor } from '@/test/jwt'
 
-const { getBillingStatus, getUsage } = vi.hoisted(() => ({ getBillingStatus: vi.fn(), getUsage: vi.fn() }))
+const { getBillingStatus, getSubscription, getUsage } = vi.hoisted(() => ({
+  getBillingStatus: vi.fn(),
+  getSubscription: vi.fn(),
+  getUsage: vi.fn(),
+}))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { billingRPCAtom: atom({ getBillingStatus }), usageRPCAtom: atom({ getUsage }) }
+  return {
+    alertsRPCAtom: atom({ getSubscription }),
+    billingRPCAtom: atom({ getBillingStatus }),
+    usageRPCAtom: atom({ getUsage }),
+  }
 })
 
 const { billingAtom } = await import('@/data/billing.atoms')
-const { activeOrgAtom } = await import('@/data/workspace.atoms')
+const { activeOrgAtom, activeProjectAtom } = await import('@/data/workspace.atoms')
 const { jwtAtom } = await import('@/auth/jwt.atoms')
+const { alertSubscriptionAtom } = await import('./notifications/alerts.atoms')
 const SettingsLayout = (await import('./settings-layout')).default
 
-const mount = (tab: string, role = OrgRole.ADMIN) => {
-  const store = createStore()
+const mount = (tab: string, role = OrgRole.ADMIN, store = createStore()) => {
   store.set(jwtAtom, jwtFor('cust-1'))
   store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'A', role }))
+  store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', displayName: 'P' }))
   const { hook } = memoryLocation({ path: `/p/p1/settings/${tab}` })
   render(
     <Provider store={store}>
@@ -51,6 +62,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   getBillingStatus.mockResolvedValue(create(GetBillingStatusResponseSchema, { billingEnabled: true }))
   getUsage.mockResolvedValue(create(GetUsageResponseSchema, { usedEvents: 1n, counted: true }))
+  getSubscription.mockResolvedValue(create(GetSubscriptionResponseSchema, { subscribed: true }))
 })
 
 describe('the tabs', () => {
@@ -103,5 +115,54 @@ describe('the usage tab', () => {
     getBillingStatus.mockRejectedValue(new ConnectError('down', Code.Unavailable))
     await settled(mount('project'))
     expect(tabs()[3]).toBe('Usage & billing')
+  })
+})
+
+describe('the notifications tab', () => {
+  const sent = create(GetSubscriptionResponseSchema, { subscribed: true, deliveryEnabled: true })
+  const answered = (store: ReturnType<typeof mount>) =>
+    waitFor(() => expect(store.get(alertSubscriptionAtom)).not.toBeNull())
+
+  it.each([
+    ['an admin', OrgRole.ADMIN],
+    ['a member', OrgRole.MEMBER],
+    ['a viewer', OrgRole.VIEWER],
+  ])('comes last, for %s too, where the server sends alert emails', async (_, role) => {
+    getSubscription.mockResolvedValue(sent)
+    const store = mount('project', role)
+    await settled(store)
+    await answered(store)
+    expect(tabs().slice(-2)).toEqual(['Appearance', 'Notifications'])
+  })
+
+  it("isn't there where the server sends none", async () => {
+    await answered(mount('project'))
+    expect(tabs()).not.toContain('Notifications')
+  })
+
+  it("isn't there when the server couldn't say", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    getSubscription.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+    await answered(mount('project'))
+    expect(tabs()).not.toContain('Notifications')
+  })
+
+  // The unsubscribe page links to it, and without its tab the layout would mark Project as the open one.
+  it('is there while it is the open one, whatever the answer', async () => {
+    const store = mount('notifications')
+    const open = () => screen.getByRole('link', { current: 'page' }).textContent
+    expect(open()).toBe('Notifications')
+    await answered(store)
+    expect(open()).toBe('Notifications')
+  })
+
+  it('is there from the first moment of a later visit', async () => {
+    getSubscription.mockResolvedValueOnce(sent).mockReturnValue(new Promise(() => {}))
+    const store = mount('project')
+    await answered(store)
+    cleanup()
+
+    mount('project', OrgRole.ADMIN, store)
+    expect(tabs()).toContain('Notifications')
   })
 })

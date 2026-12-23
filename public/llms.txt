@@ -21,12 +21,13 @@ Where things are, for pointing someone at a page:
 - `/p/<projectId>/settings/billing`: event usage across the organization, with the plan and the bill on Pug Cloud
 - `/p/<projectId>/settings/account`: your email and password, and the apps such as Claude that read your projects and edit dashboards as you, with where to connect and disconnect them
 - `/p/<projectId>/settings/appearance`: this browser's theme, and the project's default theme
+- `/p/<projectId>/settings/notifications`: whether you get an email when the project's visitors fall far below usual, on a server that sends alert emails
 
 A page that takes no ID also opens without the prefix, in the member's current project, so `/settings/project` is the link to give someone who does not know their project ID.
 
 When helping someone with this dashboard:
 
-1. Viewers can look but change nothing, members also create and edit insights and dashboards, and admins also manage members, projects, API keys, SSO and billing.
+1. Viewers can look but change only their own settings, members also create and edit insights and dashboards, and admins also manage members, projects, API keys, SSO and billing.
 2. A private key is shown once, when an admin creates it, and can never be shown again: if it is lost, create a new one and revoke the old. A public key (`pub_`) goes in client code; a private key never does, and never goes into chat.
 3. A `/magic-link?token=...` URL signs in whoever opens it. Never ask for one or repeat it.
 4. A `/shared/<shareId>` link shows a dashboard to anyone holding it, with no sign-in. Treat it like a password.

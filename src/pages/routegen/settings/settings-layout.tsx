@@ -1,13 +1,15 @@
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { type ReactNode, useEffect } from 'react'
 import { useLocation } from 'wouter'
 import { useCan } from '@/auth/can'
 import { isDemoSessionAtom } from '@/auth/demo'
 import Page from '@/components/layout/page'
 import ProjectLink from '@/components/project-link'
+import { activeProjectAtom } from '@/data/workspace.atoms'
 import { useBilling } from '@/hooks/use-billing'
 import { useRouteParams } from '@/lib/route-params'
 import { cn } from '@/lib/utils'
+import { alertSubscriptionAtom, loadAlertSubscriptionAtom } from './notifications/alerts.atoms'
 
 // A phone shows about three of the tabs, so the open one can be past the edge.
 const intoView = (tab: HTMLAnchorElement | null) => tab?.scrollIntoView({ block: 'nearest', inline: 'center' })
@@ -18,6 +20,9 @@ const SettingsLayout = ({ children }: { children: ReactNode }) => {
   const isDemo = useAtomValue(isDemoSessionAtom)
   const can = useCan()
   const billing = useBilling()
+  const activeProjectId = useAtomValue(activeProjectAtom)?.id
+  const alerts = useAtomValue(alertSubscriptionAtom)
+  const loadAlerts = useSetAtom(loadAlertSubscriptionAtom)
 
   // Settings is hidden in the read-only demo: it exposes the shared demo account's email/password
   // and org config. The sidebar entry is dropped (DEMO_HIDDEN_PATHS in sidebar-nav.tsx); this guards a
@@ -26,12 +31,23 @@ const SettingsLayout = ({ children }: { children: ReactNode }) => {
     if (isDemo && projectId) navigate(`/p/${projectId}/overview`, { replace: true })
   }, [isDemo, projectId, navigate])
 
+  // On every visit, since the link in an alert email changes the choice too.
+  useEffect(() => {
+    if (activeProjectId) void loadAlerts()
+  }, [activeProjectId, loadAlerts])
+
   if (isDemo) return null
 
   // Named while the answer is coming and when it fails, so the label changes only where billing is really off.
   const hasBilling =
     can('read', 'billing') &&
     (!billing.loaded || (!!billing.error && !billing.unsupported) || !!billing.status?.billingEnabled)
+
+  // Active tab comes from the URL segment after /settings/ (source of truth, not state).
+  const currentTab = location.match(/\/settings\/([^/]+)/)?.[1]
+  // Only where the server sends alert emails, or the tab would offer a choice about nothing. The page that an email's
+  // unsubscribe link opens links here, so the tab is there while it is the open one, whatever the answer.
+  const hasNotifications = !!alerts?.deliveryEnabled || currentTab === 'notifications'
 
   // From the project outward: it, the events it sends, its organization, that organization's bill, then you. Tracking
   // health sets nothing, but as a section of Project, where Settings opens, it would run its checks on every visit.
@@ -55,9 +71,15 @@ const SettingsLayout = ({ children }: { children: ReactNode }) => {
     { path: 'account', label: 'Account', description: 'Your account, the same in every organization' },
     { path: 'appearance', label: 'Appearance', description: 'Theme and colours for you and this project' },
   ]
+  // Last, so nothing moves when the answer adds it.
+  if (hasNotifications) {
+    tabs.push({
+      path: 'notifications',
+      label: 'Notifications',
+      description: 'Which emails you get about this project',
+    })
+  }
 
-  // Active tab comes from the URL segment after /settings/ (source of truth, not state).
-  const currentTab = location.match(/\/settings\/([^/]+)/)?.[1]
   const activeTab = tabs.find(tab => tab.path === currentTab) ?? tabs[0]
 
   return (
