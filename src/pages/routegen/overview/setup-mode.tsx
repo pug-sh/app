@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import { highlight, type LanguageName } from 'sugar-high'
 import { ApiKeyKind, type Project } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import CopyableCode from '@/components/copyable-code'
-import LoadingSpinner from '@/components/loading-spinner'
 import ProjectLink from '@/components/project-link'
 import SectionHeader from '@/components/section-header'
 import { Button } from '@/components/ui/button'
@@ -16,12 +15,12 @@ import { pollOverviewSchemaAtom } from './overview.atoms'
 import { PLATFORM_ORDER, PLATFORMS, type PlatformId } from './setup-platforms'
 
 // Stands in for the project's public key in the snippets when there is none to show. Once the key
-// state resolves, that is a fact — every public key was revoked — and the placeholder is honest,
+// state resolves, that is a fact (every public key was revoked) and the placeholder is honest,
 // where an empty string would silently ship a broken init. While the key is still unresolved it is
 // not a fact, so those snippets withhold Copy instead (see publicKeyPending).
 const PUBLIC_KEY_PLACEHOLDER = 'YOUR_PUBLIC_KEY'
 
-// `copyable` is opt-out so a caller can suppress Copy for code it knows is provisional — the
+// `copyable` is opt-out so a caller can suppress Copy for code it knows is provisional: the
 // placeholder below reads exactly like the docs' own "fill this in" convention, so a copy taken
 // mid-load is indistinguishable from a finished snippet and fails only once it is running in the
 // user's app.
@@ -38,7 +37,7 @@ const CodeBlock = ({
 }) => {
   const { copied, copy } = useCopyToClipboard()
   // sugar-high returns an HTML string of token spans colored via `--sh-*` CSS vars (themed in
-  // index.css under `.sugar-high`). Safe to inject because the input is trusted — our own static
+  // index.css under `.sugar-high`). Safe to inject because the input is trusted: our own static
   // snippets plus the project's backend-issued public key, never user input. (sugar-high also
   // entity-escapes the code, but the safety rests on the trusted input, not the highlighter.)
   const html = useMemo(() => highlight(code, { lang }), [code, lang])
@@ -70,7 +69,7 @@ const SetupMode = ({ project }: { project: Project }) => {
 
   const platform = PLATFORMS[platformId]
 
-  // Any public key authenticates the project, so take the first one — the backend resolves a
+  // Any public key authenticates the project, so take the first one: the backend resolves a
   // project by the key's own token, with no notion of a primary. It can be absent: every public
   // key is revocable, including the starter one created with the project.
   const publicKey = keys.find(k => k.kind === ApiKeyKind.PUBLIC)?.key ?? ''
@@ -80,7 +79,7 @@ const SetupMode = ({ project }: { project: Project }) => {
   const publicKeyPending = keysLoading || !!keysError
 
   // Poll for the project's first events every 5s. When they land, overviewSchemaAtom gains an
-  // event and the page swaps to the dashboard — unmounting this screen and clearing the interval.
+  // event and the page swaps to the dashboard, unmounting this screen and clearing the interval.
   // The request is skipped while the tab is backgrounded (document.hidden).
   useEffect(() => {
     const id = setInterval(() => {
@@ -94,7 +93,7 @@ const SetupMode = ({ project }: { project: Project }) => {
     try {
       // An explicit user action deserves feedback the silent background poll skips.
       const ok = await poll()
-      if (!ok) toast.error('Could not check for events — please try again')
+      if (!ok) toast.error('Could not check for events. Please try again.')
     } finally {
       setRefreshing(false)
     }
@@ -107,18 +106,16 @@ const SetupMode = ({ project }: { project: Project }) => {
         <div className="max-w-xl">
           <CopyableCode label="Project ID" value={project.id} />
         </div>
-        {keysLoading ? (
-          <LoadingSpinner />
-        ) : keysError ? (
+        {keysError ? (
           <div className="mt-3 flex items-center gap-3">
             <p className="text-sm text-muted-foreground">{keysError}</p>
             <Button variant="outline" size="sm" onClick={reloadKeys} disabled={keysRefreshing}>
               Retry
             </Button>
           </div>
-        ) : publicKey ? (
+        ) : keysLoading || publicKey ? (
           <div className="max-w-xl">
-            <CopyableCode label="Public Key" value={publicKey} />
+            <CopyableCode label="Public Key" value={publicKey || null} />
           </div>
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">
@@ -176,8 +173,8 @@ const SetupMode = ({ project }: { project: Project }) => {
             The server SDK authenticates with a private key.{' '}
             <ProjectLink href="/settings/api-keys" className="text-link underline-offset-4 hover:underline">
               Create one in settings
-            </ProjectLink>{' '}
-            — it is shown once, when created.
+            </ProjectLink>
+            . It is shown once, when created.
           </p>
         )}
 
@@ -188,7 +185,7 @@ const SetupMode = ({ project }: { project: Project }) => {
               code={section.code(project.id, publicKey || PUBLIC_KEY_PLACEHOLDER)}
               lang={section.lang}
               copyable={!(publicKeyPending && section.credential === 'public')}
-              // Which platform's which snippet got copied — the strongest activation signal on this
+              // Which platform's which snippet got copied: the strongest activation signal on this
               // screen. platformId is stable ('web'/'node'/…); section.label is our own fixed
               // section name, never customer text.
               context={`sdk_snippet:${platformId}:${section.label}`}
@@ -203,7 +200,7 @@ const SetupMode = ({ project }: { project: Project }) => {
           <span className="relative inline-flex size-2 rounded-full bg-link" />
         </span>
         <p className="text-xs text-muted-foreground">
-          Waiting for your first events — this page switches to your dashboard automatically.
+          Waiting for your first events. This page switches to your dashboard automatically.
         </p>
         <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>
           <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} />

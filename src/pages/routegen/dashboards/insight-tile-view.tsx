@@ -329,6 +329,7 @@ export const InsightTileView = ({
         emptyQualifier={emptyQualifier}
         awaitingEvent={specHasNoSubject(spec)}
         pending={pending}
+        stale={!answersTileSpec}
         compact={compact}
         lightNumbers={lightMetrics}
         timeZone={timeZone}

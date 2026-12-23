@@ -8,11 +8,10 @@ import type { Profile } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { LocationLabel } from '@/components/country-flag'
 import HoverSwap from '@/components/hover-swap'
 import Page from '@/components/layout/page'
-import LoadingSpinner from '@/components/loading-spinner'
 import { PlatformLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
-import { projectsLoadedAtom } from '@/data/workspace.atoms'
+import { Skeleton } from '@/components/ui/skeleton'
 import { formatRelative, useRelativeTime } from '@/hooks/use-relative-time'
 import { isCookielessId } from '@/lib/cookieless'
 import { CRAWLER_CATEGORY_PROPERTY, isCrawlerId } from '@/lib/crawlers'
@@ -137,7 +136,7 @@ const HeaderAvatar = ({
       {identity && ProfileAvatar ? (
         <ProfileAvatar identity={identity} bot={bot} className="size-10 rounded-md" />
       ) : (
-        <div className="size-10 rounded-md bg-foreground/10" />
+        <Skeleton className="size-10 bg-muted-foreground/15" />
       )}
       {children && <span className="absolute -bottom-0.5 -right-0.5">{children}</span>}
     </div>
@@ -262,7 +261,7 @@ const PersonHeader = ({ profile }: { profile: Profile }) => {
 // A grey block centred in a line as tall as the text it stands for.
 const TextPlaceholder = ({ line = 'h-4', block }: { line?: string; block: string }) => (
   <div className={cn('flex items-center', line)}>
-    <div className={cn('rounded-sm bg-foreground/10', block)} />
+    <Skeleton className={cn('rounded-sm bg-muted-foreground/15', block)} />
   </div>
 )
 
@@ -284,7 +283,7 @@ const PersonHeaderPlaceholder = () => (
         {['events', 'sessions', 'pageviews'].map(stat => (
           <div key={stat} className="flex flex-col items-end">
             <TextPlaceholder line="h-8" block="h-6 w-12" />
-            <TextPlaceholder block="h-3 w-16" />
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">{stat}</p>
           </div>
         ))}
       </div>
@@ -430,11 +429,8 @@ const ProfileShell = ({ children }: { children: ReactNode }) => {
   const { profileId = '' } = useRouteParams<{ profileId: string }>()
   const [location] = useLocation()
   const prefix = useProjectPrefix()
-  // ProjectSync renders before the project list lands, when every read would come back empty.
-  const projectsLoaded = useAtomValue(projectsLoadedAtom)
   const base = `/profiles/${encodeURIComponent(profileId)}`
 
-  if (!projectsLoaded) return <LoadingSpinner />
   if (!isCookielessId(profileId) && !isCrawlerId(profileId)) {
     // Keyed, or a tab keeps the last person's rows while the next one's load.
     return (

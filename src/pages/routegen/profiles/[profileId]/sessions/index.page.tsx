@@ -5,12 +5,15 @@ import type { ProfileSession } from '@/api/genproto/shared/activity/v1/activity_
 import { ProfileSessionSort } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activityRPCAtom } from '@/api/rpc'
 import HoverSwap from '@/components/hover-swap'
-import LoadingSpinner from '@/components/loading-spinner'
+import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
 import { PlatformLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
+import { SkeletonRows } from '@/components/skeleton-rows'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
+import { stringifyQueryKey } from '@/hooks/use-debounced-query'
+import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow } from '@/hooks/use-relative-time'
 import { useRouteParams } from '@/lib/route-params'
 import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
@@ -87,14 +90,16 @@ const ProfileSessions = () => {
   return <SessionsBody key={profileId} profileId={profileId} />
 }
 
+const SKELETON_BLOCKS = ['h-3 w-14', 'h-3 w-25', 'h-3 w-11', 'h-3 w-4', 'h-3 w-34']
+
 const SessionsBody = ({ profileId }: { profileId: string }) => {
   const activityRPC = useAtomValue(activityRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
-  const [sessions, setSessions] = useState<ProfileSession[]>([])
-  const [nextToken, setNextToken] = useState('')
+  const [sortKey, setSortKey] = useState<SortKey>('started')
+  const query = stringifyQueryKey({ projectId: headers?.['x-project-id'], profileId, sortKey })
+  const { rows: sessions, nextToken, setAnswer } = useLastAnswer<ProfileSession>('person sessions', query)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
-  const [sortKey, setSortKey] = useState<SortKey>('started')
   const requestRef = useRef(0)
   const now = useNow()
 
@@ -111,8 +116,9 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
         // A sort change re-issues while the previous request is in flight, and a stale answer
         // landing last would store its cursor under the new sort's header.
         if (seq !== requestRef.current) return
-        setSessions(prev => (pageToken ? [...prev, ...resp.sessions] : resp.sessions))
-        setNextToken(resp.nextPageToken)
+        const { sessions: rows, nextPageToken: nextToken } = resp
+        if (pageToken) setAnswer(prev => prev && { ...prev, rows: [...prev.rows, ...rows], nextToken })
+        else setAnswer({ query, rows, nextToken, updated: new Date() })
       } catch (err) {
         if (seq !== requestRef.current) return
         toastRPCError(err, 'Failed to load sessions')
@@ -121,15 +127,14 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
         if (seq === requestRef.current) setLoading(false)
       }
     },
-    [profileId, headers, activityRPC, sortKey],
+    [profileId, headers, activityRPC, sortKey, query, setAnswer],
   )
 
   useEffect(() => {
     fetchSessions()
   }, [fetchSessions])
 
-  if (loading && sessions.length === 0) return <LoadingSpinner />
-  if (error && sessions.length === 0) {
+  if (error && !sessions?.length) {
     return (
       <div className="flex flex-col items-center justify-center py-16">
         <AlertCircle className="w-10 h-10 mb-4 opacity-15" />
@@ -140,7 +145,9 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
       </div>
     )
   }
-  if (sessions.length === 0) return <p className="text-xs text-muted-foreground">No sessions yet for this profile.</p>
+  if (sessions?.length === 0) {
+    return <p className="text-xs text-muted-foreground">No sessions yet for this profile.</p>
+  }
 
   const SortHeader = ({ k, label }: { k: SortKey; label: string }) => (
     <th
@@ -157,9 +164,18 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
 
   return (
     <>
+      {error && !error.pageToken && (
+        <LoadError className="mb-2" message={error.message} retry={() => fetchSessions()} />
+      )}
       {/* <main> clips sideways overflow, so a table wider than the screen scrolls in here. */}
       <div className="overflow-x-auto">
         <table className="w-full">
+          {/* Set, so the columns stay put when the rows land. */}
+          <colgroup>
+            {['16%', '21%', '18%', '15%', '30%'].map(width => (
+              <col key={width} style={{ width }} />
+            ))}
+          </colgroup>
           <thead>
             <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
               <th className="py-2 pr-4 text-left font-medium">Session</th>
@@ -169,22 +185,21 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
               <th className="py-2 pr-4 text-left font-medium">Device</th>
             </tr>
           </thead>
+          {!sessions && <SkeletonRows className="h-10.5" blocks={SKELETON_BLOCKS} />}
           <tbody>
-            {sessions.map(s => (
+            {sessions?.map(s => (
               <SessionRow key={s.sessionId} session={s} profileId={profileId} now={now} />
             ))}
           </tbody>
         </table>
       </div>
 
-      {error && (
-        <div className="mt-4 mb-2 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-          <AlertCircle className="w-3.5 h-3.5" />
-          <span>{error.message}</span>
-          <Button variant="outline" size="sm" className="h-6 text-xs" onClick={() => fetchSessions(error.pageToken)}>
-            Retry
-          </Button>
-        </div>
+      {error?.pageToken && (
+        <LoadError
+          className="mt-4 mb-2 justify-center"
+          message={error.message}
+          retry={() => fetchSessions(error.pageToken)}
+        />
       )}
 
       {!error && nextToken && (

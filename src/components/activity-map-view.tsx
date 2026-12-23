@@ -1,7 +1,9 @@
-import { Globe, Loader2 } from 'lucide-react'
+import { Globe } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { reportError } from '@/analytics/sentry'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
 
 // The way back is a reload, not another try: Safari keeps a failed download, so asking again changes nothing there.
 const MapLoadFailed = () => (
@@ -42,10 +44,11 @@ type ActivityMapViewProps = {
   formatCount?: (count: number) => string
 }
 
-const Spinner = ({ className }: { className: string }) => (
-  <div className={`${className} flex items-center justify-center`}>
-    <Loader2 className="size-4 animate-spin text-muted-foreground/70" />
-  </div>
+// The faint block a chart's place takes while it loads.
+const Pending = ({ className }: { className: string }) => (
+  <Skeleton className={cn('bg-muted-foreground/8', className)}>
+    <span className="sr-only">Loading</span>
+  </Skeleton>
 )
 
 export const ActivityMapView = ({
@@ -61,7 +64,7 @@ export const ActivityMapView = ({
 }: ActivityMapViewProps) => {
   const stateClass = className ?? 'absolute inset-0'
 
-  if (loading && countries.length === 0) return <Spinner className={stateClass} />
+  if (loading && countries.length === 0) return <Pending className={stateClass} />
 
   if (error) {
     return (
@@ -88,7 +91,7 @@ export const ActivityMapView = ({
 
   return (
     <div className={stateClass}>
-      <Suspense fallback={<Spinner className="absolute inset-0" />}>
+      <Suspense fallback={<Pending className="h-full" />}>
         <ActivityHeatmapMap
           countries={countries}
           onCountrySelect={onCountrySelect}

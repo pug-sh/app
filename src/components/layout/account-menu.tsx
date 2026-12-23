@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
+import { Skeleton } from '@/components/ui/skeleton'
 
 export const AccountMenu = () => {
   const email = useAtomValue(meAtom)?.email
@@ -20,6 +21,7 @@ export const AccountMenu = () => {
   const fetchMe = useSetAtom(fetchMeAtom)
   const signOut = useSetAtom(signOutAtom)
   const isDemo = useAtomValue(isDemoSessionAtom)
+  const label = email ?? (meStatus === 'error' ? 'Account' : null)
 
   useEffect(() => {
     if (meStatus === 'idle') fetchMe()
@@ -41,9 +43,13 @@ export const AccountMenu = () => {
             }
             data-pug-no-capture
           >
-            <NameChip name={email} fallback="A" className="size-8 rounded-full text-sm" />
+            {label ? (
+              <NameChip name={email} fallback="A" className="size-8 rounded-full text-sm" />
+            ) : (
+              <Skeleton className="size-8 shrink-0 rounded-full bg-muted-foreground/15" />
+            )}
             <span className="min-w-0 flex-1 truncate text-left group-data-[collapsible=icon]:hidden">
-              {email ?? 'Account'}
+              {label ?? <Skeleton className="h-3 w-28 bg-muted-foreground/15" />}
             </span>
             <ChevronsUpDown className="ml-auto size-3.5 text-muted-foreground group-data-[collapsible=icon]:hidden" />
           </DropdownMenuTrigger>

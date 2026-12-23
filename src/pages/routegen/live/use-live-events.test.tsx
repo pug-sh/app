@@ -139,6 +139,23 @@ describe('live polling', () => {
     expect(result.current.arrivals).toBe(0)
   })
 
+  // Cleared as each poll went out, the error blinked: a first load that kept failing looked live for a moment each time.
+  it('keeps its error through the next poll, until one answers', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    getEventExplorer.mockRejectedValueOnce(new Error('down'))
+    const { result } = await mount()
+    expect(result.current.error).toBeTruthy()
+
+    let land = (_: ReturnType<typeof respond>) => {}
+    getEventExplorer.mockReturnValueOnce(new Promise(resolve => (land = resolve)))
+    await advance(LIVE_POLL_MS)
+    expect(getEventExplorer).toHaveBeenCalledTimes(2)
+    expect(result.current.error).toBeTruthy()
+
+    await act(async () => land(respond()))
+    expect(result.current.error).toBeNull()
+  })
+
   it('stops the timer and the listener on unmount', async () => {
     const { unmount } = await mount()
     unmount()

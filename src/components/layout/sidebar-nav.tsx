@@ -1,0 +1,123 @@
+import { useAtomValue } from 'jotai'
+import {
+  BookOpen,
+  ContactRound,
+  LayoutDashboard,
+  PanelsTopLeft,
+  Radio,
+  Settings,
+  TrendingUp,
+  Users,
+} from 'lucide-react'
+import { Link, useLocation } from 'wouter'
+import { isDemoSessionAtom } from '@/auth/demo'
+import { SECTION_LABELS, sectionOf } from '@/components/layout/sections'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from '@/components/ui/sidebar'
+import { Skeleton } from '@/components/ui/skeleton'
+import { activeProjectAtom } from '@/data/workspace.atoms'
+import { useRouteProjectId } from '@/lib/project-path'
+
+const navGroups = [
+  {
+    label: null,
+    items: [
+      { path: 'overview', label: SECTION_LABELS.overview, icon: LayoutDashboard },
+      { path: 'live', label: SECTION_LABELS.live, icon: Radio },
+      { path: 'dashboards', label: SECTION_LABELS.dashboards, icon: PanelsTopLeft },
+      { path: 'insights', label: SECTION_LABELS.insights, icon: TrendingUp },
+    ],
+  },
+  {
+    label: 'Data',
+    items: [
+      { path: 'profiles', label: SECTION_LABELS.profiles, icon: ContactRound },
+      { path: 'events', label: SECTION_LABELS.events, icon: BookOpen },
+    ],
+  },
+  {
+    label: 'Workspace',
+    items: [
+      { path: 'members', label: SECTION_LABELS.members, icon: Users },
+      { path: 'settings', label: SECTION_LABELS.settings, icon: Settings },
+    ],
+  },
+]
+
+// Nav paths hidden during the read-only demo. Settings exposes the shared demo account's
+// email/password + org config; its /settings route is guarded in SettingsLayout as well.
+const DEMO_HIDDEN_PATHS = ['settings']
+
+export const SidebarNav = () => {
+  const [location] = useLocation()
+  const activeProject = useAtomValue(activeProjectAtom)
+  const isDemo = useAtomValue(isDemoSessionAtom)
+  const { setOpenMobile } = useSidebar()
+
+  const projectId = useRouteProjectId() ?? activeProject?.id
+  const prefix = projectId ? `/p/${projectId}` : ''
+  const section = sectionOf(location)?.section ?? 'overview'
+
+  return (
+    <SidebarContent>
+      {navGroups.map((group, groupIndex) => {
+        const items = isDemo ? group.items.filter(item => !DEMO_HIDDEN_PATHS.includes(item.path)) : group.items
+        if (items.length === 0) return null
+        return (
+          <SidebarGroup key={group.label ?? groupIndex} className="py-1 first:pt-2">
+            {group.label ? (
+              <SidebarGroupLabel className="h-7 text-xs font-medium uppercase tracking-wider text-faint">
+                {group.label}
+              </SidebarGroupLabel>
+            ) : null}
+            <SidebarMenu className="gap-1">
+              {items.map(item => {
+                // Settings opens on its first tab, so pointing at the link downloads that tab's code, not the redirect's.
+                const href = `${prefix}/${item.path === 'settings' ? 'settings/general' : item.path}`
+                return (
+                  <SidebarMenuItem key={item.path}>
+                    <SidebarMenuButton
+                      render={<Link href={href} />}
+                      isActive={item.path === section}
+                      tooltip={item.label}
+                      onClick={() => setOpenMobile(false)}
+                      className="data-active:shadow-[0_0_0_1px_var(--sidebar-border),0_1px_2px_0_rgb(0_0_0/0.05)]"
+                    >
+                      <item.icon />
+                      <span>{item.label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              })}
+            </SidebarMenu>
+          </SidebarGroup>
+        )
+      })}
+    </SidebarContent>
+  )
+}
+
+// The sidebar until its code and the workspace are here: the menu itself, and grey where the project's name goes.
+export const SidebarSkeleton = () => (
+  <Sidebar collapsible="icon" variant="inset">
+    <SidebarHeader>
+      <div className="flex h-12 items-center gap-2 p-2 group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:p-0">
+        <Skeleton className="size-8 shrink-0 bg-muted-foreground/15" />
+        <div className="space-y-1.5 group-data-[collapsible=icon]:hidden">
+          <Skeleton className="h-2.5 w-20 bg-muted-foreground/15" />
+          <Skeleton className="h-3 w-28 bg-muted-foreground/15" />
+        </div>
+      </div>
+    </SidebarHeader>
+    <SidebarNav />
+  </Sidebar>
+)

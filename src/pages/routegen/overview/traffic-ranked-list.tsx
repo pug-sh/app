@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Skeleton } from '@/components/ui/skeleton'
 import { getIndexedColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -17,7 +18,8 @@ export const TrafficRankedList = <Row extends RankedRow>({
   dimensionLabel,
   metricControl,
 }: {
-  rows: Row[]
+  // Null until answered.
+  rows: Row[] | null
   // The caller's promise that the rows add up to the whole, the tail in an $others row: over a cut list, a
   // share would mean % of shown.
   showShare?: boolean
@@ -30,8 +32,36 @@ export const TrafficRankedList = <Row extends RankedRow>({
   dimensionLabel?: string
   metricControl?: ReactNode
 }) => {
-  if (rows.length === 0) {
+  if (rows?.length === 0) {
     return <div className="flex h-full items-center justify-center text-xs text-faint">No data</div>
+  }
+
+  const head = dimensionLabel && (
+    <div className="sticky top-0 z-20 mb-1 flex items-center gap-2 border-b border-border/50 bg-background px-2 pt-0.5 pb-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+      <span className="min-w-0 flex-1 truncate">{dimensionLabel}</span>
+      {/* min-w, not w: a long metric name ("Screen views") right-aligns over the value column and
+          borrows space from the dimension label rather than wrapping to a second line. */}
+      <span className="flex min-w-20 shrink-0 items-center justify-end whitespace-nowrap">{metricControl}</span>
+      {showShare && <span className="w-11 shrink-0 text-right">%</span>}
+    </div>
+  )
+
+  if (!rows) {
+    return (
+      // As wide as a list beside its scrollbar, so the columns stay put when a long one lands.
+      <div className="h-full overflow-hidden [scrollbar-gutter:stable]">
+        {head}
+        <span className="sr-only">Loading</span>
+        {Array.from({ length: 10 }, (_, row) => (
+          <div key={row} className="mb-0.5 flex h-7 items-center gap-1.5 px-2">
+            {renderLeading && <Skeleton className="size-4 bg-muted-foreground/15" />}
+            <Skeleton className="h-3 w-28 bg-muted-foreground/15" />
+            <Skeleton className="ml-auto h-3 w-8 bg-muted-foreground/15" />
+            {showShare && <Skeleton className="ml-3.5 h-3 w-8 bg-muted-foreground/15" />}
+          </div>
+        ))}
+      </div>
+    )
   }
 
   // The catch-all is often larger than every ranked row, so it doesn't set the scale.
@@ -41,15 +71,7 @@ export const TrafficRankedList = <Row extends RankedRow>({
 
   return (
     <div className="h-full min-h-0 overflow-y-auto overflow-x-hidden">
-      {dimensionLabel && (
-        <div className="sticky top-0 z-20 mb-1 flex items-center gap-2 border-b border-border/50 bg-background px-2 pt-0.5 pb-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase">
-          <span className="min-w-0 flex-1 truncate">{dimensionLabel}</span>
-          {/* min-w, not w: a long metric name ("Screen views") right-aligns over the value column and
-              borrows space from the dimension label rather than wrapping to a second line. */}
-          <span className="flex min-w-20 shrink-0 items-center justify-end whitespace-nowrap">{metricControl}</span>
-          {showShare && <span className="w-11 shrink-0 text-right">%</span>}
-        </div>
-      )}
+      {head}
       {rows.map((row, index) => {
         const active = isActive?.(row) ?? false
         const label = formatLabel ? formatLabel(row) : row.label

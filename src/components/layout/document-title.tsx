@@ -3,18 +3,15 @@ import { useEffect } from 'react'
 import { useLocation } from 'wouter'
 import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
 import { projectIdOf } from '@/lib/project-path'
-import { SECTION_LABELS } from './sections'
+import { SECTION_LABELS, sectionOf } from './sections'
 
 // What index.html ships, and what a tab says outside a workspace.
 const APP_TITLE = 'Pug'
 
-// Looked up as own keys only: a URL is free text, and `constructor` is on every object's prototype.
-const labels: Readonly<Record<string, string>> = SECTION_LABELS
-
-// The section a page belongs to, never the page itself: a profile's ID is often an end-user's email.
+// Never the page itself: a profile's ID is often an end-user's email.
 const sectionLabel = (path: string) => {
-  const section = path.match(/^\/p\/[^/]+\/([^/]+)/)?.[1]
-  return section && Object.hasOwn(labels, section) ? labels[section] : undefined
+  const page = sectionOf(path)
+  return page ? SECTION_LABELS[page.section] : undefined
 }
 
 // A name someone gave it, or nothing: a blank one would leave an empty slot, and `default` is what signup

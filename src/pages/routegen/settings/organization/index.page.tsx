@@ -15,7 +15,7 @@ import { toastRPCError } from '@/lib/rpc-error'
 
 // trim() before min(1), so a name of nothing but spaces is rejected here rather than saved: the
 // length check runs on the trimmed value, and the resolver hands the trimmed string to the RPC.
-// Without it the rename path stores '   ' — the switcher then lists an org with no visible name —
+// Without it the rename path stores '   ', and the switcher then lists an org with no visible name,
 // while the create path trims to '' and gets a protovalidate throw instead of a field error.
 const orgSchema = z.object({
   displayName: z
@@ -82,7 +82,7 @@ const Organization = () => {
       if (!created) throw new Error('Create returned no org')
       setShowCreateOrg(false)
       createOrgForm.reset()
-      // createOrg makes the new org active, which strands the /p/:projectId in the URL — it names a
+      // createOrg makes the new org active, which strands the /p/:projectId in the URL: it names a
       // project of the org we just left. The new org has none of its own to land on, so hand the
       // route back to ProjectRedirect.
       navigate('/', { replace: true })
@@ -199,22 +199,26 @@ const Organization = () => {
                 <form onSubmit={createOrgForm.handleSubmit(handleCreateOrg)} className="max-w-sm">
                   <Field data-invalid={!!createOrgForm.formState.errors.displayName}>
                     <div className="flex items-center gap-2">
-                      <Input
-                        {...createOrgForm.register('displayName')}
-                        placeholder="New organization name"
-                        autoFocus
-                        maxLength={150}
-                        disabled={creatingOrg}
-                        aria-invalid={!!createOrgForm.formState.errors.displayName}
-                        className="h-8"
-                        onKeyDown={e => {
-                          if (e.key === 'Escape') {
-                            setShowCreateOrg(false)
-                            createOrgForm.reset()
-                          }
-                        }}
-                      />
-                      {creatingOrg && <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />}
+                      <div className="relative flex-1">
+                        <Input
+                          {...createOrgForm.register('displayName')}
+                          placeholder="New organization name"
+                          autoFocus
+                          maxLength={150}
+                          disabled={creatingOrg}
+                          aria-invalid={!!createOrgForm.formState.errors.displayName}
+                          className="h-8"
+                          onKeyDown={e => {
+                            if (e.key === 'Escape') {
+                              setShowCreateOrg(false)
+                              createOrgForm.reset()
+                            }
+                          }}
+                        />
+                        {creatingOrg && (
+                          <Loader2 className="absolute top-2 right-2 size-4 animate-spin text-muted-foreground" />
+                        )}
+                      </div>
                       <button
                         type="button"
                         onClick={() => {

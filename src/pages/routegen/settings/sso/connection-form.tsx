@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2 } from 'lucide-react'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { DomainStatus, type OrgDomain, type SSOConnection } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { connectionRedirectURI } from '@/auth/oidc'
+import BusyLabel from '@/components/busy-label'
 import CopyableCode from '@/components/copyable-code'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -231,8 +231,7 @@ export const ConnectionForm = ({
           Cancel
         </Button>
         <Button type="submit" size="sm" disabled={saving}>
-          {saving && <Loader2 className="animate-spin" />}
-          Save
+          <BusyLabel busy={saving}>Save</BusyLabel>
         </Button>
       </div>
     </form>

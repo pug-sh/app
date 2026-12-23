@@ -10,7 +10,19 @@ const Tile = ({ className }: { className: string }) => (
   </div>
 )
 
-// Laid out like DashboardHeader over a row of figures and a row of charts, so a typical dashboard lands in place.
+// A row of figures over a row of charts, as a typical dashboard has.
+export const TilesSkeleton = () => (
+  <div role="status" aria-label="Loading dashboard" className="grid gap-4 md:grid-cols-12">
+    <Tile className="h-40.5 md:col-span-3 md:h-36.5" />
+    <Tile className="h-40.5 md:col-span-3 md:h-36.5" />
+    <Tile className="h-40.5 md:col-span-3 md:h-36.5" />
+    <Tile className="h-40.5 md:col-span-3 md:h-36.5" />
+    <Tile className="h-81 md:col-span-6 md:h-77" />
+    <Tile className="h-81 md:col-span-6 md:h-77" />
+  </div>
+)
+
+// Laid out like DashboardHeader over its tiles, so a typical dashboard lands in place.
 export const DashboardSkeleton = () => (
   <Page
     title="Dashboards"
@@ -31,13 +43,6 @@ export const DashboardSkeleton = () => (
       </div>
     }
   >
-    <div role="status" aria-label="Loading dashboard" className="grid gap-4 md:grid-cols-12">
-      <Tile className="h-40.5 md:col-span-3 md:h-36.5" />
-      <Tile className="h-40.5 md:col-span-3 md:h-36.5" />
-      <Tile className="h-40.5 md:col-span-3 md:h-36.5" />
-      <Tile className="h-40.5 md:col-span-3 md:h-36.5" />
-      <Tile className="h-81 md:col-span-6 md:h-77" />
-      <Tile className="h-81 md:col-span-6 md:h-77" />
-    </div>
+    <TilesSkeleton />
   </Page>
 )

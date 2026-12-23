@@ -16,6 +16,7 @@ import {
   type SessionStat,
   type VisitorDeviceType,
 } from '@/components/live-map/live-visitors'
+import { Skeleton } from '@/components/ui/skeleton'
 import { deviceModelOf } from '@/lib/auto-properties'
 import { getSeriesColor } from '@/lib/event-colors'
 import { formatLocality } from '@/lib/location'
@@ -156,5 +157,21 @@ const VisitorRow = ({ visitor, journey, stat, selected, highlighted, onClick, on
     </li>
   )
 }
+
+// As tall as a real row, line for line.
+export const VisitorRowSkeletons = ({ rows }: { rows: number }) => (
+  <div role="status" aria-label="Loading visitors" className="space-y-0.5">
+    {Array.from({ length: rows }, (_, i) => (
+      <div key={i} className="flex h-17 gap-2.5 px-2 py-1.5">
+        <Skeleton className="size-8 shrink-0 rounded-full bg-muted-foreground/15" />
+        <div>
+          <Skeleton className="mt-1 h-3 w-32 bg-muted-foreground/15" />
+          <Skeleton className="mt-2 h-3 w-44 bg-muted-foreground/15" />
+          <Skeleton className="mt-1.5 h-3 w-36 bg-muted-foreground/15" />
+        </div>
+      </div>
+    ))}
+  </div>
+)
 
 export default VisitorRow

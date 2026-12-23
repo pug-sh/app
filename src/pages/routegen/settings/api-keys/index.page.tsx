@@ -7,8 +7,8 @@ import { projectsRPCAtom } from '@/api/rpc'
 import { Can } from '@/auth/can'
 import CopyableCode from '@/components/copyable-code'
 import HoverSwap from '@/components/hover-swap'
-import LoadingSpinner from '@/components/loading-spinner'
 import SectionHeader from '@/components/section-header'
+import { SkeletonRows } from '@/components/skeleton-rows'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,6 +19,8 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatRelative } from '@/hooks/use-relative-time'
 import { toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
+
+const SKELETON_BLOCKS = ['h-3 w-full max-w-16', 'mr-4 h-5 w-15', 'h-3 w-full max-w-42', 'h-3 w-10', []]
 
 const AUTH_DOCS_URL = 'https://docs.pug.sh/docs/get-started/authentication'
 
@@ -185,9 +187,7 @@ const ApiKeys = () => {
 
         {newPrivateKey && <NewPrivateKey value={newPrivateKey} onDismiss={() => setNewPrivateKey(null)} />}
 
-        {loading ? (
-          <LoadingSpinner />
-        ) : error ? (
+        {error ? (
           <div className="flex items-center gap-3">
             <p className="text-sm text-muted-foreground">{error}</p>
             <Button variant="outline" size="sm" onClick={reload} disabled={refreshing}>
@@ -196,8 +196,16 @@ const ApiKeys = () => {
           </div>
         ) : (
           <>
-            {keys.length > 0 ? (
+            {loading || keys.length > 0 ? (
               <table className="w-full">
+                {/* Set, so the columns stay put when the keys land. */}
+                <colgroup>
+                  <col className="w-[32%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[33%]" />
+                  <col className="w-[17%]" />
+                  <col className="w-[5%]" />
+                </colgroup>
                 <thead>
                   <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     <th className="py-2 pr-4 text-left font-medium">Name</th>
@@ -207,6 +215,7 @@ const ApiKeys = () => {
                     <th className="w-8" />
                   </tr>
                 </thead>
+                {loading && <SkeletonRows className="h-10.75" blocks={SKELETON_BLOCKS} rows={2} />}
                 <tbody>
                   {keys.map(k => {
                     const created = tsToDate(k.createTime)
@@ -272,7 +281,7 @@ const ApiKeys = () => {
 
             {/* Creating a key is admin-only (api_key:create); everyone else just sees the list. */}
             <Can action="create" resource="api_key">
-              {showCreate ? (
+              {loading ? null : showCreate ? (
                 <div className="mt-3 flex items-center gap-2">
                   <Input
                     ref={inputRef}

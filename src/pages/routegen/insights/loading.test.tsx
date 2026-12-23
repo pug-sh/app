@@ -1,0 +1,104 @@
+import { create } from '@bufbuild/protobuf'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { type ReactNode, useLayoutEffect } from 'react'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { InsightType, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+
+const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { insightsRPCAtom: atom({ query, getFilterSchema }) }
+})
+
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return {
+    ...actual,
+    activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
+    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+    activeProjectTimezoneAtom: atom('UTC'),
+  }
+})
+
+const Insights = (await import('./index.page')).default
+
+const NO_DATA = 'No data yet'
+const NOTHING_RECORDED = 'No events recorded in this period'
+const chart = (type: InsightType) =>
+  `/insights?it=${type}&ef=${encodeURIComponent(JSON.stringify([{ kind: 'page_view', filters: [] }]))}`
+
+let land = (_: unknown) => {}
+
+beforeEach(() => {
+  query.mockReset().mockImplementation(() => new Promise(resolve => (land = resolve)))
+  getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema, {}))
+})
+
+it('never says a chart opened from a link has no data before its answer', async () => {
+  window.history.replaceState(null, '', chart(InsightType.TRENDS))
+  await act(async () => {
+    render(<Insights />)
+  })
+  expect(screen.queryByText(NO_DATA)).toBeNull()
+  await vi.waitFor(() => expect(query).toHaveBeenCalled())
+  expect(screen.queryByText(NO_DATA)).toBeNull()
+
+  await act(async () => land(create(QueryResponseSchema, { result: { case: 'trends', value: {} } })))
+  expect(screen.getByText(NOTHING_RECORDED)).toBeTruthy()
+})
+
+// A layout effect reads the first commit, before the effect that starts the query.
+it('never says so in the first commit either', async () => {
+  let first = ''
+  const FirstCommit = ({ children }: { children: ReactNode }) => {
+    useLayoutEffect(() => void (first = document.body.textContent ?? ''), [])
+    return children
+  }
+  window.history.replaceState(null, '', chart(InsightType.TRENDS))
+  await act(async () => void render(<Insights />, { wrapper: FirstCommit }))
+  expect(first).toContain('Loading')
+  expect(first).not.toContain(NO_DATA)
+})
+
+it("never says a chart of another type has no data while the last one's result is held", async () => {
+  window.history.replaceState(null, '', chart(InsightType.TRENDS))
+  await act(async () => {
+    render(<Insights />)
+  })
+  await vi.waitFor(() => expect(query).toHaveBeenCalled())
+  await act(async () => land(create(QueryResponseSchema, { result: { case: 'trends', value: {} } })))
+
+  fireEvent.click(screen.getByText('insight'))
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Retention' })))
+  expect(screen.queryByText(NO_DATA)).toBeNull()
+})
+
+it.each([
+  ['trends', InsightType.TRENDS, { case: 'trends', value: {} }],
+  ['top-k', InsightType.TOP_K, { case: 'topK', value: {} }],
+  ['map', InsightType.MAP, { case: 'topK', value: {} }],
+] as const)("never takes an empty %s answer for a changed question's", async (_, type, result) => {
+  const NOTHING = /No events recorded|No location data/
+  window.history.replaceState(null, '', chart(type))
+  await act(async () => void render(<Insights />))
+  await vi.waitFor(() => expect(query).toHaveBeenCalledOnce())
+  await act(async () => land(create(QueryResponseSchema, { result })))
+  expect(document.body.textContent).toMatch(NOTHING)
+
+  await act(async () => void fireEvent.click(screen.getByText('Bots hidden')))
+  await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+  expect(document.body.textContent).not.toMatch(NOTHING)
+  await act(async () => land(create(QueryResponseSchema, { result })))
+  expect(document.body.textContent).toMatch(NOTHING)
+})
+
+it('still asks for an event when none is picked', async () => {
+  window.history.replaceState(null, '', '/insights')
+  await act(async () => {
+    render(<Insights />)
+  })
+  expect(screen.getByText(NO_DATA)).toBeTruthy()
+})

@@ -164,6 +164,14 @@ describe('overview crawler section', () => {
     expect(query).not.toHaveBeenCalled()
   })
 
+  it('never says there is nothing before its answers', async () => {
+    query.mockImplementation(() => new Promise(() => {}))
+    renderSection()
+    expect(await screen.findAllByText('Loading')).not.toHaveLength(0)
+    expect(screen.queryByText('No data')).toBeNull()
+    expect(screen.queryByText('No crawler requests in this period')).toBeNull()
+  })
+
   // Every crawler request is bot-tagged, so a query without include_bots reads nothing. Visits are people.
   it('asks for crawler requests with bots included, and for visits from AI without them', async () => {
     renderSection()

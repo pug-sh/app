@@ -2,7 +2,6 @@ import { ContactRound } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import LoadingSpinner from '@/components/loading-spinner'
 import ProjectLink from '@/components/project-link'
 import { defaultRange } from '@/lib/date-presets'
 import { autoGranularity } from '@/lib/granularity'
@@ -37,7 +36,7 @@ const NoProfilesYet = () => (
 // session metrics leave bots out, and a consented visit from anyone else leaves a listed person.
 const CookielessCount = ({ nav }: { nav: NavEvent }) => {
   // The date pickers' Last 30 days, fixed for the mount so the count and the Overview link share one
-  // window. A refresh asks again by remounting this: the page shows its spinner while the list reloads.
+  // window. A refresh asks again by remounting this: it reads the schema again, and clears it meanwhile.
   const [range] = useState(defaultRange)
   // Overview's Sessions tile request, unchanged, so in Traffic mode the tile shows this number.
   const query = useMemo(() => buildTrafficStatQuery(nav.name, 'sessions', InsightType.SEGMENTATION), [nav.name])
@@ -49,8 +48,8 @@ const CookielessCount = ({ nav }: { nav: NavEvent }) => {
   )
 
   // Not `loading` alone: the hook's first render reports neither loading nor data, and reading that as
-  // an answer would draw the generic state for a commit before the spinner.
-  if (error === null && (answered === undefined || loading)) return <LoadingSpinner />
+  // an answer would draw the generic state for a commit before the count.
+  if (error === null && (answered === undefined || loading)) return <EmptyFrame title="No profiles yet" />
 
   const total = result.case === 'segmentation' ? result.value.total : 0
   if (error !== null || total <= 0) return <NoProfilesYet />
@@ -92,7 +91,7 @@ export const ProfilesEmptyState = ({
   if (schemaFailed) return <NoProfilesYet />
   // The count needs the schema's navigation event, and the generic state now could be swapped for the
   // count a moment later.
-  if (!schema) return <LoadingSpinner />
+  if (!schema) return <EmptyFrame title="No profiles yet" />
 
   const nav = resolveNavEvent(schema.events)
   if (!nav) return <NoProfilesYet />

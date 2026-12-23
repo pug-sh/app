@@ -97,6 +97,8 @@ describe('TrafficBreakdownPanel', () => {
     renderPanel()
 
     expect(screen.queryByText('No data')).toBeNull()
+    // The tab, and the column's heading over the grey rows.
+    expect(screen.queryAllByText('Referrer')).toHaveLength(2)
 
     await settleFirst('referrer.example')
     await waitFor(() => expect(screen.getByText('referrer.example')).toBeTruthy())

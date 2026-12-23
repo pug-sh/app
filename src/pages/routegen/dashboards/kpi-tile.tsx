@@ -6,6 +6,7 @@ import type { Granularity, TrendSeries } from '@/api/genproto/shared/insights/v1
 import { ParentSize } from '@/components/charts/chart-parent-size'
 import { AreaSparkline, useSparklineHover } from '@/components/charts/sparkline'
 import type { TimeRange } from '@/components/date-range-picker'
+import PendingFigure from '@/components/pending-figure'
 import { cn } from '@/lib/utils'
 import { CompareUnavailable } from '../insights/content'
 import type { FormulaFigure } from '../insights/formula-series'
@@ -67,14 +68,6 @@ export const formatDelta = (current: number, prior: number): { pct: number; labe
   const pct = ((current - prior) / Math.abs(prior)) * 100
   return { pct, label: `${Math.abs(pct).toFixed(1)}%` }
 }
-
-// A dash reads as a window with nothing in it, so a figure still on its way takes this instead.
-export const PendingFigure = () => (
-  <>
-    <span aria-hidden className="inline-block h-[0.75em] w-[2.5em] animate-pulse rounded-md bg-muted-foreground/15" />
-    <span className="sr-only">Loading</span>
-  </>
-)
 
 export const DeltaBadge = ({
   pct,

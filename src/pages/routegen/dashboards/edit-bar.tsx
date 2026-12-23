@@ -1,5 +1,6 @@
-import { Check, Keyboard, Loader2, Pencil, Plus } from 'lucide-react'
+import { Check, Keyboard, Pencil, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import BusyLabel from '@/components/busy-label'
 import { DemoSignUpLink } from '@/components/demo-banner'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -228,8 +229,7 @@ export const EditBar = ({
         </Button>
         {canSave ? (
           <Button size="sm" onClick={onSave} disabled={saving || dirtyCount === 0}>
-            {saving ? <Loader2 className="size-4 animate-spin" /> : null}
-            Save
+            <BusyLabel busy={saving}>Save</BusyLabel>
           </Button>
         ) : (
           <DemoSignUpLink className={buttonVariants({ size: 'sm' })}>Sign up to save</DemoSignUpLink>
