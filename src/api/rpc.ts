@@ -1,6 +1,7 @@
 import { createClient } from '@connectrpc/connect'
 import { atom } from 'jotai'
 import { publicTransportAtom, transportAtom } from '@/network/transport'
+import { AlertsService } from './genproto/dashboard/alerts/v1/alerts_pb'
 import { AnnotationsService } from './genproto/dashboard/annotations/v1/annotations_pb'
 import { BillingService } from './genproto/dashboard/billing/v1/billing_pb'
 import { CustomersService } from './genproto/dashboard/customers/v1/customers_pb'
@@ -41,4 +42,6 @@ export const insightsRPCAtom = atom(get => createClient(InsightsService, get(tra
 export const activityRPCAtom = atom(get => createClient(ActivityService, get(transportAtom)))
 export const profilesRPCAtom = atom(get => createClient(ProfilesService, get(transportAtom)))
 export const annotationsRPCAtom = atom(get => createClient(AnnotationsService, get(transportAtom)))
+// The caller's own choice about the project's alert emails.
+export const alertsRPCAtom = atom(get => createClient(AlertsService, get(transportAtom)))
 export const trackingHealthRPCAtom = atom(get => createClient(TrackingHealthService, get(transportAtom)))
