@@ -41,12 +41,16 @@ import {
   lastProjectByOrgAtom,
   loadOrgAtom,
   missingProjectAtom,
+  openRememberedAtom,
   orgsAtom,
+  PREFETCH_DEADLINE_MS,
   prefetchProjectsAtom,
   projectsAtom,
   projectsLoadedAtom,
+  recallWorkspaceAtom,
   refreshOrgsAtom,
   rememberLastProjectAtom,
+  rememberWorkspaceAtom,
   resetWorkspaceAtom,
   selectOrgAtom,
   workspaceErrorAtom,
@@ -125,6 +129,10 @@ const FetchedThemeSync = () => {
   return null
 }
 
+// The code for what a signed-in load shows first. Settles even when some of it fails: what draws it then says so.
+const preloadLanding = (landing: string) =>
+  Promise.allSettled([AppSidebar.preload(), Router.preload(), routes[landing].component.preload()])
+
 // Preloads what a signed-in load shows first while the workspace boots, not after it. Reads the address
 // bar rather than the router's location, which would rerun this on every navigation.
 const LandingPreload = () => {
@@ -134,10 +142,8 @@ const LandingPreload = () => {
   useEffect(() => {
     if (!authenticated) return
     const { pathname } = window.location
-    void AppSidebar.preload()
-    void Router.preload()
     const landing = landingRoute(parser, pathname)
-    void routes[landing].component.preload()
+    void preloadLanding(landing)
     if (landing === OVERVIEW_ROUTE) prefetchOverviewSchema(projectIdOf(pathname))
   }, [authenticated, parser, prefetchOverviewSchema])
   return null
@@ -171,6 +177,8 @@ export const SessionUrlGuard = () => {
   return null
 }
 
+const sayOrgGone = () => toast.message('Your previous organization is no longer available')
+
 // Exported for its tests: this owns the only default project pick in the app, and the rules it
 // follows (defer to the route, restore the last visit, then fall back to the first) are each a
 // separate bug when dropped.
@@ -185,6 +193,11 @@ export const WorkspaceBootstrap = () => {
   const routeProjectId = useRouteProjectId()
   const [lastOrgId, setLastOrgId] = useAtom(lastOrgIdAtom)
   const [joinedOrgIds, setJoinedOrgIds] = useAtom(joinedOrgIdsAtom)
+  const [, navigate] = useLocation()
+  const { parser } = useRouter()
+  const recallWorkspace = useSetAtom(recallWorkspaceAtom)
+  const openRemembered = useSetAtom(openRememberedAtom)
+  const rememberWorkspace = useSetAtom(rememberWorkspaceAtom)
   const loadOrg = useSetAtom(loadOrgAtom)
   const fetchOrgs = useSetAtom(fetchOrgsAtom)
   const fetchProjects = useSetAtom(fetchProjectsAtom)
@@ -222,6 +235,22 @@ export const WorkspaceBootstrap = () => {
     let cancelled = false
     ;(async () => {
       const joinedOrgId = joinedOrgIds[0]
+      // An address with a page but no project waits for the server: opened early, it would take on the remembered
+      // project, and lose its page if that project or the session is gone.
+      const namesOnlyPage = !routeProjectId && window.location.pathname !== '/'
+      const remembered = joinedOrgId || namesOnlyPage ? null : recallWorkspace(routeProjectId)
+      if (remembered) {
+        // Opened before its code is in, the page suspends, and React then keeps a loading screen up for 300 ms: most of
+        // what this saves. A download that hangs doesn't hold up the rest.
+        const deadline = new Promise(resolve => setTimeout(resolve, PREFETCH_DEADLINE_MS))
+        await Promise.race([preloadLanding(landingRoute(parser, window.location.pathname)), deadline])
+        if (cancelled) return
+        const gone = await openRemembered(remembered)
+        if (gone === 'org') sayOrgGone()
+        // An address that named no project moves on to another. One that did says the project isn't found.
+        if (gone && !routeProjectId) navigate('/', { replace: true })
+        return
+      }
       const restoreOrgId = joinedOrgId || lastOrgId
       if (restoreOrgId) {
         // Both calls need only the org id, so they go out together rather than the list waiting on
@@ -256,7 +285,7 @@ export const WorkspaceBootstrap = () => {
           if (org.id !== lastOrgId) setLastOrgId(org.id)
           return
         }
-        if (org === null && !joinedOrgId) toast.message('Your previous organization is no longer available')
+        if (org === null && !joinedOrgId) sayOrgGone()
       }
       const list = await fetchOrgs()
       if (cancelled) return
@@ -297,6 +326,10 @@ export const WorkspaceBootstrap = () => {
     lastOrgId,
     setLastOrgId,
     setActiveOrg,
+    recallWorkspace,
+    openRemembered,
+    navigate,
+    parser,
     loadOrg,
     prefetchProjects,
     commitProjects,
@@ -344,8 +377,8 @@ export const WorkspaceBootstrap = () => {
     // briefly active for everything watching activeProjectAtom. The page itself is shielded by
     // ProjectSync's gate, but workspaceSettledAtom isn't, and reports a settled workspace around the
     // wrong project. Only default when the URL has no opinion, or names a project this org doesn't have:
-    // by 'ready' bootstrap has looked in the account's other orgs, so ProjectSync renders "Project not
-    // found" and needs a sane fallback behind it.
+    // unless one of the account's other orgs has it, ProjectSync renders "Project not found" and needs a
+    // sane fallback behind it.
     if (routeProjectId && projects.some(project => project.id === routeProjectId)) return
     // The URL has no opinion, so restore the last project visited in this org before falling back to
     // the first: landing on the bare app URL should return you where you left off, the way lastOrgId
@@ -359,6 +392,8 @@ export const WorkspaceBootstrap = () => {
     if (status !== 'needs-selection' || !activeOrg) return
     setStatus('ready')
   }, [activeOrg, status, setStatus])
+
+  useEffect(() => rememberWorkspace(), [activeOrg, projects, projectsLoaded, rememberWorkspace])
 
   // Remember the last project visited per org, to restore when switching orgs. Stamped with the
   // signed-in customer inside the atom, so one account can't be handed the other's project when two

@@ -17,6 +17,7 @@ vi.mock('@/api/rpc', async () => {
 })
 
 const { activeProjectAtom, lastOrgIdAtom, rememberLastProjectAtom } = await import('@/data/workspace.atoms')
+const { recallSchema, rememberSchema } = await import('@/data/remembered')
 const { jwtAtom } = await import('@/auth/jwt.atoms')
 const { fetchOverviewSchemaAtom, overviewSchemaAtom, overviewSchemaErrorAtom, prefetchOverviewSchemaAtom } =
   await import('./overview.atoms')
@@ -43,6 +44,7 @@ describe('the overview schema prefetch', () => {
     await store.set(fetchOverviewSchemaAtom)
     expect(getFilterSchema).toHaveBeenCalledTimes(1)
     expect(getFilterSchema).toHaveBeenCalledWith({}, { headers: { 'x-project-id': 'p1' } })
+    expect(recallSchema('cust-1', 'p1')).toEqual(schema)
 
     await store.set(fetchOverviewSchemaAtom)
     expect(getFilterSchema).toHaveBeenCalledTimes(2)
@@ -79,6 +81,40 @@ describe('the overview schema prefetch', () => {
     expect(store.get(overviewSchemaErrorAtom)).toBeNull()
     expect(store.get(overviewSchemaAtom)).toBe(schema)
     expect(getFilterSchema).toHaveBeenCalledTimes(2)
+  })
+
+  it("shows the last visit's list until the answer lands, and keeps that for the next", async () => {
+    let land = (_: typeof schema) => {}
+    getFilterSchema.mockReturnValue(new Promise(resolve => (land = resolve)))
+    const lastVisit = create(GetFilterSchemaResponseSchema, { events: [{ name: 'signup', count: 3n }] })
+    rememberSchema('cust-1', 'p1', lastVisit)
+    const store = restoring()
+    store.set(prefetchOverviewSchemaAtom, null)
+    store.set(activeProjectAtom, p1)
+    expect(store.get(overviewSchemaAtom)).toEqual(lastVisit)
+
+    const fetching = store.set(fetchOverviewSchemaAtom)
+    expect(store.get(overviewSchemaAtom)).toEqual(lastVisit)
+    land(schema)
+    await fetching
+
+    expect(store.get(overviewSchemaAtom)).toBe(schema)
+    expect(recallSchema('cust-1', 'p1')).toEqual(schema)
+    expect(getFilterSchema).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps the last visit's list up when the answer doesn't come", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    getFilterSchema.mockRejectedValue(new Error('offline'))
+    rememberSchema('cust-1', 'p1', schema)
+    const store = restoring()
+    store.set(prefetchOverviewSchemaAtom, null)
+    store.set(activeProjectAtom, p1)
+
+    await store.set(fetchOverviewSchemaAtom)
+
+    expect(store.get(overviewSchemaAtom)).toEqual(schema)
+    expect(store.get(overviewSchemaErrorAtom)).toBeNull()
   })
 
   it('leaves alone a project the bootstrap will not restore', () => {
