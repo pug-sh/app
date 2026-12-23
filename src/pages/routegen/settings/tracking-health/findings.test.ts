@@ -10,12 +10,20 @@ import {
 import {
   answer,
   at,
+  badDay,
   beforeCheck,
   type Check,
   clocksCheck,
   emailCheck,
+  emails,
   failed,
+  fewAhead,
+  LATE_DAY,
+  manyAhead,
   NOW,
+  noEvents,
+  oldSdk,
+  oneEmail,
   sdkCheck,
 } from '@/test/tracking-health'
 import { type Mark, readHealth } from './findings'
@@ -25,31 +33,6 @@ const { UNSPECIFIED, OK, INFO, WARN } = TrackingCheckState
 const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 
 const KOLKATA = 'Asia/Kolkata'
-
-const oldSdk = sdkCheck(9_260n, { '0.0.2': 9_114n, '0.0.1': 146n })
-const emails = emailCheck(
-  WARN,
-  {
-    kind: PROPERTY,
-    name: 'email',
-    addressCount: 38n,
-    externalAddressCount: 38n,
-    newestExternalAddressTime: at('2026-12-22T13:10:00Z'),
-  },
-  {
-    kind: CLICK_TEXT,
-    addressCount: 20n,
-    externalAddressCount: 6n,
-    newestExternalAddressTime: at('2026-12-20T09:00:00Z'),
-  },
-  { kind: URL, addressCount: 9n },
-)
-const oneEmail = emailCheck(INFO, { kind: PROPERTY, name: 'contact', addressCount: 1n, externalAddressCount: 1n })
-const lateDay = { checkedEventCount: 80_000n, worstDayStartTime: at('2026-12-10T18:30:00Z'), worstDayShare: 0.18 }
-const badDay = clocksCheck(WARN, 1_900n, lateDay)
-const fewAhead = clocksCheck(INFO, 180n, { checkedEventCount: 80_000n })
-const manyAhead = clocksCheck(INFO, 312n, { checkedEventCount: 488n })
-const noEvents: Check = { kind: CLOCKS_AHEAD, state: OK, details: { case: 'clocksAhead', value: {} } }
 
 const one = (check: Check, zone = 'UTC') =>
   readHealth(answer(check), zone, NOW).findings.find(({ kind }) => kind === check.kind)
@@ -118,10 +101,10 @@ describe('what a check says', () => {
       KOLKATA,
     ],
     [
-      'a clock years ahead',
-      clocksCheck(WARN, 1_900n, lateDay, '2031-01-03T03:42:00Z'),
+      'a clock years ahead, just past midnight',
+      clocksCheck(WARN, 1_900n, LATE_DAY, '2031-01-02T18:42:00Z'),
       'warn',
-      'On Dec 11, 18% of events were dated 5 minutes or more after they arrived, so some may count on the wrong hour or day. The latest is dated Jan 3, 2031, 09:12.',
+      'On Dec 11, 18% of events were dated 5 minutes or more after they arrived, so some may count on the wrong hour or day. The latest is dated Jan 3, 2031, 00:12.',
       KOLKATA,
     ],
     [
@@ -303,7 +286,7 @@ describe('the top line', () => {
   })
 
   it('takes the length of the window from the answer', () => {
-    const week = (...checks: Check[]) => ({ ...answer(...checks), startTime: at('2026-12-15T06:00:00Z') })
+    const week = (...checks: Check[]) => ({ ...answer(...checks), startTime: at('2026-12-15T16:10:00Z') })
     expect(readHealth(week(), 'UTC', NOW).note).toBe('Pug checked the last 7 days of events.')
     expect(readHealth(week(noEvents), 'UTC', NOW).title).toBe('No events in the last 7 days')
   })

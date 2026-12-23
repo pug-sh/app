@@ -17,7 +17,7 @@ import { fmtDay, fmtInZone } from '../../insights/charts/helpers'
 const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT } = TrackingCheckKind
 
 // In the order they are drawn. The first three count the window's events, the last all of the project's.
-export const CHECK_KINDS = [OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT]
+const CHECK_KINDS = [OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT]
 
 // `look` is a note that may be a problem, which Pug can't tell.
 export type Mark = 'warn' | 'look' | 'note' | 'fine' | 'unknown'
