@@ -94,15 +94,18 @@ const readToken = (atomRef: typeof jwtAtom, key: string) => store.get(atomRef) |
 const getAccessToken = () => readToken(jwtAtom, JWT_KEY)
 const getRefreshToken = () => readToken(refreshTokenAtom, REFRESH_KEY)
 
-// Treat a token within 15s of expiry as expired (clock-skew leeway), so the refresh lands before the server would
-// reject it. A token that doesn't parse counts as expired.
-const accessTokenExpired = (token: string): boolean => {
+// Undefined for a token that doesn't parse.
+const claimsOf = (token: string) => {
   try {
-    return readJWT(token).exp * 1000 <= Date.now() + 15_000
+    return readJWT(token)
   } catch {
-    return true
+    return undefined
   }
 }
+
+// Treat a token within 15s of expiry as expired (clock-skew leeway), so the refresh lands before the server would
+// reject it. A token that doesn't parse counts as expired.
+const accessTokenExpired = (token: string) => (claimsOf(token)?.exp ?? 0) * 1000 <= Date.now() + 15_000
 
 // Dedicated client for RefreshSession, deliberately WITHOUT authBearer so a
 // refresh call can't recurse into the refresh logic.
@@ -157,18 +160,27 @@ const MAYBE_ROTATED = [Code.Unknown, Code.Internal, Code.Unavailable, Code.Deadl
 // and return null, letting the caller's request fail normally and retry later.
 // Conflating the two would log active users out on infrastructure noise, the
 // exact failure this whole feature exists to avoid.
+//
+// Sign-in and sign-out don't wait for the answer, so it may be about a session
+// that storage no longer holds. It must not undo either.
 const doRefresh = async (refreshToken: string): Promise<string | null> => {
   if (!refreshToken) return null
   const ask = () => refreshClient.refreshSession({ refreshToken })
+  const replaced = () => readStored(REFRESH_KEY) !== refreshToken
   try {
     const resp = await ask().catch(err => {
       if (err instanceof ConnectError && MAYBE_ROTATED.includes(err.code)) return ask()
       throw err
     })
+    // While the same account is signed in, the pair is stored: without Web Locks another tab may have renewed this
+    // session too, and the server has then replaced the token it gave that tab with this one.
+    if (replaced() && claimsOf(readStored(JWT_KEY))?.sub !== claimsOf(resp.token)?.sub) return null
     setSessionTokens({ accessToken: resp.token, refreshToken: resp.refreshToken })
     return resp.token
   } catch (err) {
     if (err instanceof ConnectError && err.code === Code.Unauthenticated) {
+      // A refusal is about the token sent. A newer one gets its own answer when it's used.
+      if (replaced()) return null
       clearSession()
       // The domain now requires SSO: sign-in shows its providers instead of a generic expiry.
       // The demo's own origin has no sign-in to send anyone to; it signs straight back in.
@@ -183,15 +195,23 @@ const doRefresh = async (refreshToken: string): Promise<string | null> => {
   }
 }
 
+// What a request goes on with when its own token has lapsed or was refused. Null once someone else has signed in, here or
+// in another tab: the request is the first account's, and that token would send it as the second's.
+const renew = async (token: string) => {
+  const fresh = await refreshAccessToken()
+  const account = claimsOf(token)?.sub
+  return fresh && account && claimsOf(fresh)?.sub !== account ? null : fresh
+}
+
 const authBearer: Interceptor = next => async req => {
   let token = getAccessToken()
   // Proactively refresh an expired/missing access token while a refresh token
   // exists, so the first request after the access window doesn't have to 401 first.
   if ((!token || accessTokenExpired(token)) && getRefreshToken()) {
-    token = (await refreshAccessToken()) ?? ''
+    token = (await renew(token)) ?? ''
     if (!token) {
-      // doRefresh already cleared the session (authoritative) or kept it (transient).
-      // Either way there's no usable access token, so don't send a doomed request.
+      // doRefresh already cleared the session (authoritative) or kept it (transient), or the
+      // session is over or someone else's by now. Whichever it is, there's no token to send this with.
       throw new ConnectError('not authenticated', Code.Unauthenticated)
     }
   }
@@ -212,7 +232,7 @@ const authBearer: Interceptor = next => async req => {
     // death is decided only inside doRefresh. If the retry still 401s, that's
     // authorization, not an expired session; let it propagate untouched.
     if (!getRefreshToken()) throw err
-    const fresh = await refreshAccessToken()
+    const fresh = await renew(token)
     if (!fresh) throw err
     req.header.set('authorization', `Bearer ${fresh}`)
     return await next(req)
