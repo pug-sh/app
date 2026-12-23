@@ -25,7 +25,7 @@ vi.mock('@/analytics/sentry', () => ({ reportError }))
 const e = (...codePoints: number[]) => String.fromCodePoint(...codePoints)
 const ROCKET = e(0x1f680)
 const ROCK = e(0x1faa8)
-const THUMBS_UP = e(0x1f44d, 0xfe0f)
+const THUMBS_UP = e(0x1f44d)
 
 describe('shortcodeMatches', () => {
   const find = async (query: string, limit?: number) =>

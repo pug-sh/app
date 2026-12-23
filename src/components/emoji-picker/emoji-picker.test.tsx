@@ -12,8 +12,8 @@ const e = (...codePoints: number[]) => String.fromCodePoint(...codePoints)
 const ROCKET = e(0x1f680)
 const PACKAGE = e(0x1f4e6)
 const PARTY = e(0x1f389)
-// As the picker's grid spells it. A category's suggestion does without the U+FE0F.
-const PACKAGE_IN_GRID = e(0x1f4e6, 0xfe0f)
+// As Emojibase 17 spelled it in the grid, so notes and Recent can still hold it.
+const PACKAGE_BEFORE = e(0x1f4e6, 0xfe0f)
 // What Pug suggests for a release.
 const SUGGESTED = [ROCKET, PACKAGE, e(0x1f3f7, 0xfe0f), e(0x2728), PARTY, e(0x1f6e0, 0xfe0f)]
 
@@ -152,19 +152,21 @@ it('shows only what a search finds', async () => {
 })
 
 it('puts a pick first in Recent, once, whichever way it is spelled', async () => {
+  localStorage.setItem('pug:emoji:ada', JSON.stringify({ recent: [ROCKET, PACKAGE_BEFORE] }))
   const { onSelect } = renderButton()
   await open()
-  expect(row('Recent')).toBeNull()
+  expect(drawn(row('Recent'))).toEqual([ROCKET, PACKAGE_BEFORE])
   type('package')
   fireEvent.click(await inGrid('Package'))
-  expect(onSelect).toHaveBeenLastCalledWith(PACKAGE_IN_GRID)
+  expect(onSelect).toHaveBeenLastCalledWith(PACKAGE)
   await closed()
 
   await open()
-  expect(drawn(row('Recent'))).toEqual([PACKAGE_IN_GRID])
+  expect(drawn(row('Recent'))).toEqual([PACKAGE, ROCKET])
   fireEvent.click(within(row('Suggested') as HTMLElement).getByRole('button', { name: ROCKET }))
   await closed()
   await open()
+  expect(drawn(row('Recent'))).toEqual([ROCKET, PACKAGE])
   fireEvent.click(within(row('Suggested') as HTMLElement).getByRole('button', { name: PACKAGE }))
   expect(onSelect).toHaveBeenLastCalledWith(PACKAGE)
   await closed()
@@ -174,14 +176,14 @@ it('puts a pick first in Recent, once, whichever way it is spelled', async () =>
 })
 
 it('marks the emoji the note has, whichever way it is spelled', async () => {
-  renderButton({ value: PACKAGE })
+  renderButton({ value: PACKAGE_BEFORE })
   await open()
   const marked = () => drawn(screen.getByRole('dialog').querySelector('[aria-current]'))
   expect(marked()).toEqual([PACKAGE])
 
   type('package')
   await inGrid('Package')
-  expect(marked()).toEqual([PACKAGE_IN_GRID])
+  expect(marked()).toEqual([PACKAGE])
 })
 
 it("keeps each person's skin tone", async () => {
