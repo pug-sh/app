@@ -9,8 +9,7 @@ export type SortDirection = 'asc' | 'desc'
 export type SortValueKind = 'text' | 'number' | 'date'
 
 export type SortTarget =
-  | { kind: 'activity'; id: string }
-  | { kind: 'property'; property: string; source: PropertySource }
+  { kind: 'activity'; id: string } | { kind: 'property'; property: string; source: PropertySource }
 
 // A sortable column that isn't a property, listed in its own group after the properties.
 export type SortActivityOption = { id: string; label: string; valueKind: SortValueKind }
