@@ -476,6 +476,15 @@ describe('saved accounts', () => {
     expect(saved()).toEqual([expect.objectContaining({ customerId: 'cust-1', email: 'ana@acme.com' })])
   })
 
+  it('asks for the account once however many screens want it', async () => {
+    const store = createStore()
+    store.set(jwtAtom, token)
+    await Promise.all([store.set(fetchMeAtom), store.set(fetchMeAtom)])
+    expect(getMe).toHaveBeenCalledTimes(1)
+    await store.set(fetchMeAtom)
+    expect(getMe).toHaveBeenCalledTimes(2)
+  })
+
   it('saves nothing for a GetMe about another customer', async () => {
     const store = createStore()
     store.set(sessionSignInAtom, { customerId: 'cust-1', method: 'password', at: 1 })

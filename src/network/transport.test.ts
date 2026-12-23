@@ -38,6 +38,7 @@ const { transportAtom, UNCHECKED } = await import('./transport')
 const { validationRegistry } = await import('./validator')
 const { JWT_KEY, jwtAtom, readStored, REFRESH_KEY, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 const { ssoBlockAtom } = await import('@/auth/sso-required')
+const { toastRPCError } = await import('@/lib/rpc-error')
 
 const store = getDefaultStore()
 
@@ -128,6 +129,16 @@ describe('a refused session refresh', () => {
 
     expect(store.get(ssoBlockAtom)).toBeNull()
     expect(error).toHaveBeenCalledWith('Session expired. Please sign in again.')
+  })
+
+  it("isn't reported again by the call that ran into it", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const error = vi.spyOn(toast, 'error').mockImplementation(() => '')
+    refreshSession.mockRejectedValue(new ConnectError('session expired', Code.Unauthenticated))
+
+    toastRPCError(await request().catch(err => err), 'Failed to load profiles')
+
+    expect(error).toHaveBeenCalledExactlyOnceWith('Session expired. Please sign in again.')
   })
 
   it("says nothing on the demo's own origin, which signs straight back in", async () => {

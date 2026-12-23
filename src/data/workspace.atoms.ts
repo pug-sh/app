@@ -1,9 +1,9 @@
-import { clone, create, isFieldSet } from '@bufbuild/protobuf'
+import { clone, create, equals, isFieldSet } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { atom } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import { trackEvent, trackFeature } from '@/analytics/pug'
-import { type ListResponse, ListResponseSchema, type Org } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { type ListResponse, ListResponseSchema, type Org, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { type Project, ProjectSchema, UpdateMetaRequestSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { orgsRPCAtom, projectsRPCAtom } from '@/api/rpc'
 import { customerIdAtom } from '@/auth/jwt.atoms'
@@ -11,6 +11,7 @@ import { browserTimezone } from '@/lib/timezone'
 import { loadValidator } from '@/network/load-validator'
 import { isUrlTarget, parseReference } from '@/theme/reference'
 import { parsePugThemeFile } from '@/theme/repository'
+import { forgetWorkspace, type RememberedWorkspace, recallWorkspace, rememberWorkspace } from './remembered'
 
 // Synchronous initial read avoids a first-render flash.
 export const LAST_ORG_ID_KEY = 'pug:lastOrgId'
@@ -127,7 +128,7 @@ export const bootstrapStatusAtom = atom<BootstrapStatus>('idle')
 // Projects
 export const projectsAtom = atom<Project[]>([])
 
-// Which org's project list is loaded, or null while a fetch is in flight or none has run. An empty
+// Which org's project list is held, the server's or the last visit's, or null while there is neither. An empty
 // `projectsAtom` can't answer that on its own: it means both "not fetched yet" and "this org has no
 // projects", and only the first is worth waiting on. A failed fetch counts as loaded: see the catch
 // in fetchProjectsAtom.
@@ -205,6 +206,57 @@ export const commitProjectsAtom = atom(
   },
 )
 
+// The workspace the last visit ended in, unless the address names a project it doesn't hold.
+export const recallWorkspaceAtom = atom(null, (get, _set, routeProjectId: string | null) => {
+  const remembered = recallWorkspace(get(customerIdAtom), get(lastOrgIdAtom))
+  if (!routeProjectId) return remembered
+  return remembered?.projects.some(project => project.id === routeProjectId) ? remembered : null
+})
+
+export const rememberWorkspaceAtom = atom(null, get => {
+  const customerId = get(customerIdAtom)
+  const org = get(activeOrgAtom)
+  if (customerId && org && get(projectsLoadedAtom)) rememberWorkspace(customerId, { org, projects: get(projectsAtom) })
+})
+
+// Opens the remembered workspace, then asks for it as a restore does. An answer that lands on something newer than what
+// was remembered is dropped, and an org or project that came back the same is left as it is: pages keyed on it would ask
+// their questions again. Resolves to which of the two is gone, if either is.
+export const openRememberedAtom = atom(null, async (get, set, { org, projects }: RememberedWorkspace) => {
+  set(activeOrgAtom, org)
+  set(commitProjectsAtom, { orgId: org.id, projects })
+  set(bootstrapStatusAtom, 'ready')
+
+  const list = () =>
+    get(projectsRPCAtom)
+      .batchGet({ orgId: org.id })
+      .catch(err => {
+        console.error('openRemembered failed:', err)
+        return null
+      })
+  const listing = list()
+  // Nothing else asks before a reload, so a call that fails is made once more.
+  let currentOrg = await set(loadOrgAtom, org.id)
+  if (currentOrg === undefined) currentOrg = await set(loadOrgAtom, org.id)
+  if (get(activeOrgAtom) === org) {
+    if (currentOrg === null) {
+      set(closeOrgAtom)
+      return 'org'
+    }
+    if (currentOrg && !equals(OrgSchema, currentOrg, org)) set(activeOrgAtom, currentOrg)
+  }
+
+  const listed = (await listing) ?? (await list())
+  if (!listed || get(projectsAtom) !== projects) return null
+  set(projectsAtom, listed.projects)
+  const open = get(activeProjectAtom)
+  if (!open) return null
+  const current = listed.projects.find(project => project.id === open.id)
+  // Null when it's gone, or '/' would lead back to it before another is picked.
+  if (!current || !equals(ProjectSchema, current, open)) set(activeProjectAtom, current ?? null)
+  return current ? null : 'project'
+})
+
 // The org of those given that has the project, and its list; null when all answered without it, undefined when one
 // didn't answer. Lists each org since Get answers 401 for a project the account can't see, costing a token refresh.
 export const findProjectOrgAtom = atom(null, (_get, set, { projectId, orgs }: { projectId: string; orgs: Org[] }) =>
@@ -249,7 +301,8 @@ export const projectsLoadedAtom = atom(get => {
 // It also can't see ProjectSync adopting the URL's project, which happens after this reports
 // settled. What keeps that honest is App's bootstrap declining to default-pick when the route names
 // a project, and opening the project's org before 'ready' when that's another one, so there's only
-// ever one pick. Remove either and this quietly under-reports again.
+// ever one pick. Remove either and this quietly under-reports again. The exception is a remembered
+// workspace, settled before the server confirms it: when its org or project is gone, a second pick follows.
 export const workspaceSettledAtom = atom(get => {
   const status = get(bootstrapStatusAtom)
   // The org picker counts as settled only while it's still waiting on the user: selectOrg sets the
@@ -377,6 +430,17 @@ export const renameOrgAtom = atom(
   },
 )
 
+// Back to finding an org to open, for someone who is no longer in this one.
+const closeOrgAtom = atom(null, (_get, set) => {
+  forgetWorkspace()
+  set(activeOrgAtom, null)
+  set(lastOrgIdAtom, '')
+  set(activeProjectAtom, null)
+  set(projectsAtom, [])
+  set(projectsOrgIdAtom, null)
+  set(bootstrapStatusAtom, 'idle')
+})
+
 export const leaveOrgAtom = atom(null, async (get, set, orgId: string) => {
   const orgsRPC = get(orgsRPCAtom)
   await orgsRPC.leave({ orgId })
@@ -384,12 +448,7 @@ export const leaveOrgAtom = atom(null, async (get, set, orgId: string) => {
     orgsAtom,
     get(orgsAtom).filter(o => o.id !== orgId),
   )
-  set(activeOrgAtom, null)
-  set(lastOrgIdAtom, '')
-  set(activeProjectAtom, null)
-  set(projectsAtom, [])
-  set(projectsOrgIdAtom, null)
-  set(bootstrapStatusAtom, 'idle')
+  set(closeOrgAtom)
 })
 
 // Project-scoped header (auth is handled by interceptor)
@@ -460,6 +519,7 @@ export const saveProjectThemeAtom = atom(null, async (get, set, reference: strin
 export const activeProjectTimezoneAtom = atom(get => get(activeProjectAtom)?.reportingTimezone || 'UTC')
 
 export const resetWorkspaceAtom = atom(null, (_, set) => {
+  forgetWorkspace()
   set(orgsAtom, [])
   set(canCreateOrgAtom, false)
   set(activeOrgAtom, null)
