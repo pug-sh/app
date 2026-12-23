@@ -1,40 +1,46 @@
 import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
+import { renderToString } from 'react-dom/server'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { InvitationStatus, OrgInvitationSchema, OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import {
+  InvitationStatus,
+  OrgInvitationSchema,
+  OrgMemberSchema,
+  OrgRole,
+  OrgSchema,
+} from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 
-const { inviteMember, listInvitations, resendInvite } = vi.hoisted(() => ({
+const { inviteMember, listInvitations, listMembers, removeMember, resendInvite, updateMemberRole } = vi.hoisted(() => ({
   inviteMember: vi.fn(),
   listInvitations: vi.fn(),
+  listMembers: vi.fn(),
+  removeMember: vi.fn(),
   resendInvite: vi.fn(),
+  updateMemberRole: vi.fn(),
 }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return {
-    orgsRPCAtom: atom({
-      listMembers: vi.fn(async () => ({ members: [] })),
-      listInvitations,
-      inviteMember,
-      resendInvite,
-    }),
+    orgsRPCAtom: atom({ listMembers, listInvitations, inviteMember, removeMember, resendInvite, updateMemberRole }),
   }
 })
 
 const { activeOrgAtom } = await import('@/data/workspace.atoms')
 const Members = (await import('./index.page')).default
 
-const renderMembers = () => {
+const page = () => {
   const store = createStore()
   store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'Acme', role: OrgRole.ADMIN }))
-  render(
+  return (
     <Provider store={store}>
       <Members />
-    </Provider>,
+    </Provider>
   )
 }
+const renderMembers = () => render(page())
 
 const invitation = (id: string, expiresAt: string) =>
   create(OrgInvitationSchema, {
@@ -46,12 +52,116 @@ const invitation = (id: string, expiresAt: string) =>
     status: InvitationStatus.PENDING,
   })
 
+const member = (name: string) =>
+  create(OrgMemberSchema, { customerId: name, displayName: name, email: `${name}@acme.com`, role: OrgRole.MEMBER })
+
 const LAPSED = '2000-01-01T00:00:00Z'
 const LIVE = '2099-01-01T00:00:00Z'
 
 beforeEach(() => {
+  listMembers.mockReset().mockResolvedValue({ members: [] })
   listInvitations.mockResolvedValue({ invitations: [] })
-  inviteMember.mockClear()
+  inviteMember.mockReset().mockResolvedValue({})
+  removeMember.mockReset().mockResolvedValue({})
+})
+
+// A reload here would take the list off the screen while it loads.
+describe('the list', () => {
+  // The first commit alone: an effect starts the request, and render() would have run it.
+  it('is on its way, not empty, before the first answer', () => {
+    expect(renderToString(page())).toContain('Loading members')
+  })
+
+  it('shows a new role at once, and the old one again when it is refused', async () => {
+    vi.spyOn(toast, 'error').mockImplementation(() => '')
+    let refuse = () => {}
+    updateMemberRole.mockReturnValue(new Promise((_, reject) => (refuse = () => reject(new Error('down')))))
+    listMembers.mockResolvedValue({ members: [member('ana')] })
+    renderMembers()
+
+    const role = await screen.findByRole('combobox')
+    fireEvent.click(role)
+    const admin = await screen.findByRole('option', { name: 'Admin' })
+    fireEvent.pointerDown(admin)
+    fireEvent.click(admin)
+    await waitFor(() => expect(role.textContent).toContain('Admin'))
+
+    refuse()
+    await waitFor(() => expect(role.textContent).toContain('Member'))
+  })
+
+  it('takes a new invitation in place', async () => {
+    listMembers.mockResolvedValue({ members: [member('ana')] })
+    listInvitations.mockResolvedValue({ invitations: [invitation('older', LIVE)] })
+    inviteMember.mockResolvedValue({ invitation: invitation('newer', LIVE) })
+    renderMembers()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Invite member' }))
+    const input = screen.getByPlaceholderText('colleague@company.com')
+    fireEvent.change(input, { target: { value: 'newer@acme.com' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    await screen.findByText('newer@acme.com')
+    const listed = screen.getAllByText(/er@acme.com$/).map(row => row.textContent)
+    expect(listed).toEqual(['newer@acme.com', 'older@acme.com'])
+    expect(listMembers).toHaveBeenCalledOnce()
+  })
+
+  it('reads the invitations again after an invite when they failed to load', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(toast, 'error').mockImplementation(() => '')
+    listMembers.mockResolvedValue({ members: [member('ana')] })
+    listInvitations.mockRejectedValueOnce(new Error('down'))
+    inviteMember.mockResolvedValue({ invitation: invitation('newer', LIVE) })
+    renderMembers()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Invite member' }))
+    const input = screen.getByPlaceholderText('colleague@company.com')
+    fireEvent.change(input, { target: { value: 'newer@acme.com' } })
+    listInvitations.mockResolvedValue({ invitations: [invitation('newer', LIVE), invitation('older', LIVE)] })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByText('older@acme.com')).toBeTruthy()
+    expect(screen.getAllByText('newer@acme.com')).toHaveLength(1)
+    expect(listMembers).toHaveBeenCalledOnce()
+  })
+
+  it("keeps a member removed when another one's new role is refused after", async () => {
+    vi.spyOn(toast, 'error').mockImplementation(() => '')
+    let refuse = () => {}
+    updateMemberRole.mockReturnValue(new Promise((_, reject) => (refuse = () => reject(new Error('down')))))
+    listMembers.mockResolvedValue({ members: [member('ana'), member('bo')] })
+    renderMembers()
+
+    const [role] = await screen.findAllByRole('combobox')
+    fireEvent.click(role)
+    const admin = await screen.findByRole('option', { name: 'Admin' })
+    fireEvent.pointerDown(admin)
+    fireEvent.click(admin)
+    await waitFor(() => expect(role.textContent).toContain('Admin'))
+
+    const row = screen.getByText('bo@acme.com').closest('.group') as HTMLElement
+    fireEvent.click(within(row).getAllByRole('button', { hidden: true }).at(-1) as HTMLElement)
+    fireEvent.click(within(row).getByText('Remove?'))
+    await waitFor(() => expect(screen.queryByText('bo@acme.com')).toBeNull())
+
+    refuse()
+    await waitFor(() => expect(role.textContent).toContain('Member'))
+    expect(screen.queryByText('bo@acme.com')).toBeNull()
+  })
+
+  it('drops a removed member in place', async () => {
+    listMembers.mockResolvedValue({ members: [member('ana'), member('bo')] })
+    renderMembers()
+
+    const row = (await screen.findByText('bo@acme.com')).closest('.group') as HTMLElement
+    fireEvent.click(within(row).getAllByRole('button').at(-1) as HTMLElement)
+    fireEvent.click(within(row).getByText('Remove?'))
+
+    await waitFor(() => expect(screen.queryByText('bo@acme.com')).toBeNull())
+    expect(screen.getByText('ana@acme.com')).toBeTruthy()
+    expect(listMembers).toHaveBeenCalledOnce()
+  })
 })
 
 describe('inviting a member', () => {

@@ -290,7 +290,7 @@ it('reads the notes of the result it draws while the next query runs', async () 
     `/insights?ef=${ef}&gr=${Granularity.HOUR}&tf=${from.getTime()}&tt=${jan(8).getTime()}`,
   )
   render(<Insights />)
-  await waitFor(() => expect(screen.queryByText('Pick an event above to start')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('Loading')).toBeNull())
   expect(listed()).toEqual([[from, jan(8)]])
 
   let land: (response: unknown) => void = () => {}

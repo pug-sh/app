@@ -158,10 +158,16 @@ const CrawlerPagesPanel = ({
     if (problems) return buildCrawlerProblemsQuery(queryFilters)
     return buildCrawlerPagesQuery('purpose' in tab ? tab.purpose : undefined, queryFilters)
   }, [problems, tab, queryFilters])
-  const { result, error, retry } = useTrafficQuery(baseQuery, range, granularity, `overview-crawlers-pages-${tab.id}`)
+  const { result, fresh, error, retry } = useTrafficQuery(
+    baseQuery,
+    range,
+    granularity,
+    `overview-crawlers-pages-${tab.id}`,
+  )
 
   // One page can fail with more than one status, so a problem row is keyed by both.
-  const rows = useMemo<PageRow[]>(() => {
+  const rows = useMemo<PageRow[] | null>(() => {
+    if (result.case === undefined) return null
     const emptyLabel = emptyValueLabel('$pathname')
     if (result.case === 'topK') return topKToRankedRows(result.value.rows, emptyLabel)
     if (result.case !== 'trends') return []
@@ -186,9 +192,9 @@ const CrawlerPagesPanel = ({
     )
   } else {
     body = (
-      <PanelBody error={error} retry={retry} pending={result.case === undefined}>
+      <PanelBody error={error} retry={retry}>
         <TrafficRankedList
-          rows={rows}
+          rows={fresh || rows?.length ? rows : null}
           showShare={!problems}
           onRowClick={row => onAddFilter('$pathname', row.label)}
           isActive={row => hasFilter(filters, '$pathname', row.label)}
@@ -221,8 +227,11 @@ const AiVisitsPanel = ({ navName, range, granularity }: Period & { navName: stri
   const [activeId, setActiveId] = useState<(typeof AI_VISIT_TABS)[number]['id']>('sources')
   const tab = AI_VISIT_TABS.find(candidate => candidate.id === activeId) ?? AI_VISIT_TABS[0]
   const baseQuery = useMemo(() => buildAiVisitsBreakdownQuery(navName, tab.property), [navName, tab])
-  const { result, error, retry } = useTrafficQuery(baseQuery, range, granularity, `overview-ai-visits-${tab.id}`)
-  const rows = useMemo(() => (result.case === 'trends' ? rankSessionBreakdown(result.value.series) : []), [result])
+  const { result, fresh, error, retry } = useTrafficQuery(baseQuery, range, granularity, `overview-ai-visits-${tab.id}`)
+  const rows = useMemo(() => {
+    if (result.case === undefined) return null
+    return result.case === 'trends' ? rankSessionBreakdown(result.value.series) : []
+  }, [result])
 
   return (
     <OverviewTileShell
@@ -232,9 +241,9 @@ const AiVisitsPanel = ({ navName, range, granularity }: Period & { navName: stri
       meta={<TabStrip tabs={AI_VISIT_TABS} activeId={tab.id} onSelect={setActiveId} />}
     >
       <div className="absolute inset-0">
-        <PanelBody error={error} retry={retry} pending={result.case === undefined}>
+        <PanelBody error={error} retry={retry}>
           <TrafficRankedList
-            rows={rows}
+            rows={fresh || rows?.length ? rows : null}
             renderLeading={tab.id === 'sources' ? sourceLeading : undefined}
             dimensionLabel={tab.dimension}
             metricControl="Visits"

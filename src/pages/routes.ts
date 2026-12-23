@@ -50,11 +50,14 @@ for (const [key, loader] of Object.entries(pages).sort(([a], [b]) => compareRout
 
 export const OVERVIEW_ROUTE = '/p/:projectId/overview'
 
+export const routeOf = (parser: Parser, pathname: string) =>
+  Object.keys(routes).find(route => matchRoute(parser, route, pathname)[0])
+
 // Like ProjectRedirect: a path no route claims lands on the overview, and a project-less one keeps its page.
 export const landingRoute = (parser: Parser, pathname: string) => {
   if (!pathname.startsWith('/p/')) {
     const kept = `/p/:projectId${pathname}`
     return kept in routes ? kept : OVERVIEW_ROUTE
   }
-  return Object.keys(routes).find(route => matchRoute(parser, route, pathname)[0]) ?? OVERVIEW_ROUTE
+  return routeOf(parser, pathname) ?? OVERVIEW_ROUTE
 }

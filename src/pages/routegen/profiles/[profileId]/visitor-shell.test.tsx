@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { createStore, type PrimitiveAtom, Provider } from 'jotai'
+import { createStore, Provider } from 'jotai'
 import { Suspense } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Router } from 'wouter'
@@ -37,16 +37,12 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
   return {
     ...actual,
     activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
-    projectHeaderAtom: atom<{ 'x-project-id': string } | undefined>({ 'x-project-id': 'p1' }),
-    projectsLoadedAtom: atom(true),
+    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
   }
 })
 
 const ProfileShell = (await import('./_shell')).default
 const { profileFamilyAtom } = await import('./_data')
-const workspace = await import('@/data/workspace.atoms')
-const headerAtom = workspace.projectHeaderAtom as PrimitiveAtom<{ 'x-project-id': string } | undefined>
-const loadedAtom = workspace.projectsLoadedAtom as PrimitiveAtom<boolean>
 
 const VISITOR = 'cookieless-Xk2v9QmT4rLw8bZp'
 const start = new Date('2026-10-24T10:00:00Z')
@@ -74,11 +70,11 @@ const respond = (sessions: ReturnType<typeof session>[], lastEvent = start) => {
 const headerLoaded = () => screen.findByText('First seen')
 
 // Awaited, or React never retries the shell once the visitor atom resolves.
-const renderShell = async (path: string, store = createStore()) => {
+const renderShell = async (path: string) => {
   const { hook, history } = memoryLocation({ path, record: true })
   await act(async () => {
     render(
-      <Provider store={store}>
+      <Provider>
         <Router hook={hook}>
           <Route path="/p/:projectId/profiles/:profileId/*?">
             <Suspense fallback={null}>
@@ -176,21 +172,6 @@ describe('cookieless visitor shell', () => {
 
     await screen.findByText('No events for this visitor')
     expect(screen.queryByText('No profile found')).toBeNull()
-  })
-
-  it('waits for the project list instead of saying there are no events', async () => {
-    respond([session('aaaaaaaa-1', 3)])
-    const store = createStore()
-    store.set(loadedAtom, false)
-    store.set(headerAtom, undefined)
-    await renderShell(`/p/p1/profiles/${VISITOR}/events`, store)
-    expect(screen.queryByText('No events for this visitor')).toBeNull()
-
-    await act(async () => {
-      store.set(headerAtom, { 'x-project-id': 'p1' })
-      store.set(loadedAtom, true)
-    })
-    await headerLoaded()
   })
 
   it('keeps the tabs up and retries when the summary fails', async () => {

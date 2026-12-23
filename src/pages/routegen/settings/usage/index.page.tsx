@@ -5,10 +5,11 @@ import { trackFeature } from '@/analytics/pug'
 import type { GetUsageResponse } from '@/api/genproto/dashboard/usage/v1/usage_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { usageRPCAtom } from '@/api/rpc'
-import LoadingSpinner from '@/components/loading-spinner'
 import { OptionChip } from '@/components/option-chip'
+import PendingFigure from '@/components/pending-figure'
 import SectionHeader from '@/components/section-header'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeOrgAtom, projectsAtom, projectsLoadedAtom } from '@/data/workspace.atoms'
 import { useBilling } from '@/hooks/use-billing'
@@ -39,7 +40,7 @@ type Loaded = ReturnType<typeof resolveUsageWindow> & { usage: GetUsageResponse 
 const NO_RANGE = { from: new Date(0), to: new Date(0) }
 const LOAD_FAILED = 'Failed to load usage'
 
-// Connect applies no deadline of its own, so a stalled socket would leave the page on a spinner.
+// Connect applies no deadline of its own, so a stalled socket would leave the page loading.
 const LOAD_TIMEOUT_MS = 20_000
 
 const BILLING_WAIT_MS = 3_000
@@ -101,6 +102,13 @@ const RejectedRows = ({ malformed, outOfWindow }: { malformed: number; outOfWind
       </p>
     )}
   </>
+)
+
+const EventsHeader = () => (
+  <SectionHeader
+    title="Events"
+    description="Distinct events recorded across every project in this organization. Counted in UTC, so days and periods here won't line up with a project reporting in another timezone."
+  />
 )
 
 const Usage = () => {
@@ -214,14 +222,58 @@ const Usage = () => {
   // Keyed on themeRevision: the palette is module state (see lib/event-colors.ts).
   const seriesColors = useMemo(() => usageSeriesColors(series.names), [series.names, themeRevision])
 
-  if (!loaded) {
-    if (!error) return <LoadingSpinner />
+  // Once a window is on screen, names that one, not the pending pick.
+  const shown = loaded ?? resolveUsageWindow(picked, currentPeriod)
+  // Keyed, so a range menu opened early survives the first answer.
+  const controls = (
+    <div key="controls" className="flex items-center justify-between gap-2">
+      {loaded || billingSettled ? (
+        <OptionChip
+          label="range"
+          icon={CalendarRange}
+          options={rangeOptions(shown.periodLabel ?? currentPeriod?.label)}
+          value={shown.key}
+          onChange={key => {
+            // A pick that failed is still `picked`, and setPicked bails on an unchanged value.
+            if (key === picked) load()
+            else setPicked(key)
+            trackFeature({ featureId: 'usage.range', featureName: 'Usage range' })
+          }}
+        />
+      ) : (
+        <Skeleton className="h-7 w-42 bg-muted-foreground/15" />
+      )}
+      <Button variant="ghost" size="sm" onClick={refresh} disabled={fetching} aria-label="Refresh usage">
+        <RefreshCw className={fetching && loaded ? 'size-3.5 animate-spin' : 'size-3.5'} />
+      </Button>
+    </div>
+  )
+
+  if (!loaded && !error) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
-        <p className="mb-1 text-sm font-medium">{error}</p>
-        <Button variant="outline" size="sm" className="mt-2" onClick={load} disabled={fetching}>
-          Try again
-        </Button>
+      <div className="space-y-8 max-w-4xl">
+        {controls}
+        <section role="status" aria-label="Loading usage">
+          <EventsHeader />
+          <div className="text-4xl">
+            <PendingFigure />
+          </div>
+          <Skeleton className="mt-2.5 mb-0.5 h-3 w-56 bg-muted-foreground/15" />
+          <Skeleton className="mt-6 h-70 bg-muted-foreground/8" />
+        </section>
+      </div>
+    )
+  }
+  if (!loaded) {
+    return (
+      <div className="space-y-8 max-w-4xl">
+        {controls}
+        <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
+          <p className="mb-1 text-sm font-medium">{error}</p>
+          <Button variant="outline" size="sm" className="mt-2" onClick={load} disabled={fetching}>
+            Try again
+          </Button>
+        </div>
       </div>
     )
   }
@@ -237,30 +289,10 @@ const Usage = () => {
         <p className="text-xs text-negative first-letter:uppercase">{error}. Showing the last data that loaded.</p>
       )}
 
-      <div className="flex items-center justify-between gap-2">
-        {/* Names the window on screen, not the pending pick. */}
-        <OptionChip
-          label="range"
-          icon={CalendarRange}
-          options={rangeOptions(loaded.periodLabel ?? currentPeriod?.label)}
-          value={loaded.key}
-          onChange={key => {
-            // A pick that failed is still `picked`, and setPicked bails on an unchanged value.
-            if (key === picked) load()
-            else setPicked(key)
-            trackFeature({ featureId: 'usage.range', featureName: 'Usage range' })
-          }}
-        />
-        <Button variant="ghost" size="sm" onClick={refresh} disabled={fetching} aria-label="Refresh usage">
-          <RefreshCw className={fetching ? 'size-3.5 animate-spin' : 'size-3.5'} />
-        </Button>
-      </div>
+      {controls}
 
       <section>
-        <SectionHeader
-          title="Events"
-          description="Distinct events recorded across every project in this organization. Counted in UTC, so days and periods here won't line up with a project reporting in another timezone."
-        />
+        <EventsHeader />
 
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <WindowTotal state={state} total={series.windowTotal} />

@@ -179,7 +179,7 @@ export const fetchProjectsAtom = atom(null, async (get, set) => {
 })
 
 // Returns the list rather than committing it: the org may not be active yet when it lands. Null on
-// failure or past the deadline, which keeps a hung call from holding 'ready' on a bare spinner.
+// failure or past the deadline, which keeps a hung call from holding up 'ready'.
 export const PREFETCH_DEADLINE_MS = 2000
 
 export const prefetchProjectsAtom = atom(null, async (get, _set, orgId: string) => {

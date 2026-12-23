@@ -26,12 +26,14 @@ export const CopyForAI = ({
   events,
   rows,
   truncated,
+  disabled,
 }: {
   sessionId: string
   profileId: string
   events: ActivityEvent[]
   rows: Row[]
   truncated: boolean
+  disabled: boolean
 }) => {
   const [open, setOpen] = useState(false)
   // Ticked again on every open, so an earlier choice to include everything can't carry into a later copy unnoticed.
@@ -60,7 +62,7 @@ export const CopyForAI = ({
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
         render={
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" disabled={disabled}>
             <Sparkles className="size-4" />
             Copy for AI
           </Button>

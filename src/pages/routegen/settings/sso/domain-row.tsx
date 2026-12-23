@@ -1,6 +1,7 @@
 import { Loader2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { DomainStatus, DomainVerificationMethod, type OrgDomain } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import BusyLabel from '@/components/busy-label'
 import CopyableCode from '@/components/copyable-code'
 import StatusLabel from '@/components/status-label'
 import { Button } from '@/components/ui/button'
@@ -91,8 +92,7 @@ export const DomainRow = ({
           <>
             <StatusLabel tone="caution">Pending</StatusLabel>
             <Button variant="outline" size="sm" className="shrink-0" onClick={onVerify} disabled={verifying}>
-              {verifying && <Loader2 className="animate-spin" />}
-              Verify now
+              <BusyLabel busy={verifying}>Verify now</BusyLabel>
             </Button>
           </>
         )}

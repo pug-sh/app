@@ -214,6 +214,16 @@ describe('the overview while the person is looked up', () => {
     expect(rpc.getActivityFeed).toHaveBeenCalledOnce()
   })
 
+  it('never says there are none before the recent events land', async () => {
+    await visit('user_42')
+    await lookup.give(ada)
+    expect(await screen.findByText('Recent activity')).toBeTruthy()
+    expect(screen.queryByText('No events yet for this profile.')).toBeNull()
+
+    await events.give(create(GetActivityFeedResponseSchema, {}))
+    expect(screen.getByText('No events yet for this profile.')).toBeTruthy()
+  })
+
   it('says the recent events failed once the traits are in', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     await visit('user_42')

@@ -4,6 +4,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Route, Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
@@ -139,6 +140,19 @@ const mount = () =>
       </Router>
     </Provider>,
   )
+
+// The first commit alone: an effect sends the request, and render() would have run it.
+it('never says a link is no longer available before its answer', () => {
+  const html = renderToString(
+    <Router ssrPath="/shared/share-1">
+      <Route path="/shared/:shareId">
+        <SharedDashboard />
+      </Route>
+    </Router>,
+  )
+  expect(html).not.toContain('Dashboard not available')
+  expect(html).toContain('Loading dashboard')
+})
 
 // A public viewer has no project to read the zone from. Stepped in UTC, the grid slots a zero at UTC
 // midnight between these IST days, so the floor reads 0, not 4, and the labels land a day early.

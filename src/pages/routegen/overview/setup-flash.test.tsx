@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
-import { render, screen, waitFor } from '@testing-library/react'
-import { Provider } from 'jotai'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 
@@ -56,27 +56,32 @@ const schemaWith = (eventNames: string[]) =>
   create(GetFilterSchemaResponseSchema, { events: eventNames.map(name => ({ name, count: BigInt(1) })) })
 
 // A fresh store per test, or the module-level schema atom carries the previous case's answer in.
-const renderOverview = () =>
+const renderOverview = (store = createStore()) =>
   render(
-    <Provider>
+    <Provider store={store}>
       <Overview />
     </Provider>,
   )
 
-describe('overview setup screen', () => {
-  beforeEach(() => {
-    setupRenders.count = 0
-    schemaCall.promise = new Promise((resolve, reject) => {
-      schemaCall.resolve = resolve
-      schemaCall.reject = reject
-    })
+const askAgain = () => {
+  schemaCall.promise = new Promise((resolve, reject) => {
+    schemaCall.resolve = resolve
+    schemaCall.reject = reject
   })
+}
 
+beforeEach(() => {
+  setupRenders.count = 0
+  askAgain()
+})
+
+describe('overview setup screen', () => {
   it('never renders while the schema is still in flight', async () => {
-    const { container } = renderOverview()
+    renderOverview()
 
     expect(setupRenders.count).toBe(0)
-    expect(container.querySelector('.animate-spin')).toBeTruthy()
+    expect(screen.queryByRole('status', { name: 'Loading overview' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Build your own/ })).toBeTruthy()
 
     schemaCall.resolve(schemaWith(['page_view']))
     await waitFor(() => expect(screen.getByTestId('traffic-body')).toBeTruthy())
@@ -90,6 +95,7 @@ describe('overview setup screen', () => {
 
     schemaCall.resolve(schemaWith([]))
     await waitFor(() => expect(screen.getByTestId('setup-body')).toBeTruthy())
+    expect(screen.queryByRole('link', { name: /Build your own/ })).toBeNull()
   })
 
   it('shows a retryable error instead of the setup screen when the fetch fails', async () => {
@@ -100,5 +106,38 @@ describe('overview setup screen', () => {
 
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
     expect(setupRenders.count).toBe(0)
+  })
+})
+
+describe('coming back to the overview', () => {
+  const visited = async () => {
+    const store = createStore()
+    const { unmount } = renderOverview(store)
+    schemaCall.resolve(schemaWith(['page_view']))
+    await screen.findByTestId('traffic-body')
+    unmount()
+    askAgain()
+    return store
+  }
+
+  it('keeps the page up while the schema is read again', async () => {
+    const store = await visited()
+
+    renderOverview(store)
+    expect(screen.queryByTestId('traffic-body')).toBeTruthy()
+
+    await act(async () => schemaCall.resolve(schemaWith([])))
+    expect(screen.queryByTestId('setup-body')).toBeTruthy()
+  })
+
+  it('keeps the page up when that read fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const store = await visited()
+
+    renderOverview(store)
+    await act(async () => schemaCall.reject(new Error('boom')))
+
+    expect(screen.queryByTestId('traffic-body')).toBeTruthy()
+    expect(screen.queryByText('Failed to load project overview')).toBeNull()
   })
 })

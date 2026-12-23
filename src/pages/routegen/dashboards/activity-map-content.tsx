@@ -80,7 +80,7 @@ export const useActivityMapData = ({
     query: effectiveQuery,
   })
 
-  const { data, loading, error, retry } = useDebouncedQuery(
+  const { data, dataKey, error, retry } = useDebouncedQuery(
     queryKey,
     async signal => {
       if (!effectiveQuery) throw new Error('Missing activity map query')
@@ -94,7 +94,8 @@ export const useActivityMapData = ({
 
   return {
     countries,
-    loading,
+    // Not the hook's own flag, which is still false on the first render: the map would say there is no data.
+    loading: !error && dataKey !== queryKey,
     error,
     retry,
     effectiveQuery,

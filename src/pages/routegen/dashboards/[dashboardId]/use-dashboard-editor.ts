@@ -202,10 +202,7 @@ export const useDashboardEditor = ({
   }, [mode, storedDraft, setStoredDraft, syncHistory])
 
   // Resolve the project's events so suggested templates can seed real,
-  // project-specific events (and gate tiles like Revenue). activeProjectAtom
-  // starts null and resolves asynchronously, so the fetch is keyed on it: a
-  // one-shot mount guard would latch before the project arrived and never fetch,
-  // leaving every suggested template seeding an empty tile. Read once per edit:
+  // project-specific events (and gate tiles like Revenue). Read once per edit:
   // only edit mode offers templates, and a tile's settings read the same schema.
   const activeProject = useAtomValue(activeProjectAtom)
   const fetchFilterSchema = useSetAtom(fetchFilterSchemaAtom)

@@ -23,7 +23,7 @@ vi.mock('@/api/rpc', async () => {
     // expects.
     billingRPCAtom: atom({ getBillingStatus: vi.fn(() => new Promise(() => {})) }),
     usageRPCAtom: atom({ getUsage: vi.fn(() => new Promise(() => {})) }),
-    // The account menu's GetMe; unresolved, its trigger reads 'Account'.
+    // The account menu's GetMe; unresolved, its trigger stays grey.
     customersRPCAtom: atom({ getMe: vi.fn(() => new Promise(() => {})) }),
   }
 })
@@ -39,7 +39,7 @@ vi.mock('@/analytics/pug', () => ({
 
 const { SidebarProvider, SidebarTrigger } = await import('@/components/ui/sidebar')
 const AppSidebar = (await import('@/components/layout/sidebar')).default
-const { activeOrgAtom, activeProjectAtom, projectsAtom } = await import('@/data/workspace.atoms')
+const { activeOrgAtom, activeProjectAtom, commitProjectsAtom, projectsAtom } = await import('@/data/workspace.atoms')
 const { jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 const { themeModeAtom } = await import('@/data/theme.atoms')
 
@@ -79,6 +79,27 @@ const mount = async (path: string) => {
   expect(document.querySelector('[data-mobile="true"]')).not.toBeNull()
   return { history, nav, store }
 }
+
+it('asks for a project only once the org turns out to have none', () => {
+  orgsList.mockResolvedValue({ orgs: [orgA] })
+  const store = createStore()
+  store.set(refreshTokenAtom, 'refresh-token')
+  store.set(jwtAtom, jwtFor('cust-1'))
+  store.set(activeOrgAtom, orgA)
+  render(
+    <Provider store={store}>
+      <SidebarProvider>
+        <AppSidebar />
+      </SidebarProvider>
+    </Provider>,
+  )
+  expect(screen.getByRole('button', { name: 'Org A' })).toBeTruthy()
+
+  act(() => {
+    store.set(commitProjectsAtom, { orgId: orgA.id, projects: [] })
+  })
+  expect(screen.getByText('Select project')).toBeTruthy()
+})
 
 describe('the sidebar on mobile', () => {
   beforeEach(() => {
