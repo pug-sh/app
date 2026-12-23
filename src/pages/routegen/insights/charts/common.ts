@@ -50,7 +50,16 @@ export const useChartMargin = (
   rows: Record<string, unknown>[],
   seriesCount: number,
   formatTick: (value: number) => string,
-  { compare = false, band = false, bars = false, stacked = false, row = 0, rail = 0, pill = 0 } = {},
+  {
+    compare = false,
+    band = false,
+    bars = false,
+    stacked = false,
+    row = 0,
+    rail = 0,
+    pill = 0,
+    tweenMs = DEFAULT_Y_DOMAIN_TWEEN_MS,
+  } = {},
 ) => {
   const left = useMemo(() => {
     const keys = Array.from({ length: seriesCount }, (_, si) => `series${si}`)
@@ -73,9 +82,9 @@ export const useChartMargin = (
       setHeld(left)
       return
     }
-    const id = setTimeout(() => setHeld(left), DEFAULT_Y_DOMAIN_TWEEN_MS)
+    const id = setTimeout(() => setHeld(left), tweenMs)
     return () => clearTimeout(id)
-  }, [left, held])
+  }, [left, held, tweenMs])
 
   return {
     ...CHART_MARGIN,

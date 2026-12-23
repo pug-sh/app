@@ -21,6 +21,7 @@ import {
   QueryRequestSchema,
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { markerOf, personNote, trendsOf } from '@/test/note-charts'
 
@@ -485,6 +486,30 @@ describe('a chart given what is usual', () => {
 
     await release()
     await waitFor(() => expect(bands(container)).toHaveLength(1))
+  })
+
+  // The chart has to know that bands come, or the axis's tween takes each new one along.
+  it('has a new band stay where it lands', async () => {
+    const onBandDrawn = vi.fn()
+    const still = (request: QueryRequest) => (
+      <StaticChartPreviewProvider>{chart(request, usualFor(request), { onBandDrawn })}</StaticChartPreviewProvider>
+    )
+    const { container, rerender } = render(still(PLAIN))
+    await waitFor(() => expect(bands(container)).toHaveLength(1))
+
+    const moves: MutationRecord[] = []
+    const watch = new MutationObserver(records =>
+      moves.push(...records.filter(({ target }) => (target as Element).closest('g.chart-band'))),
+    )
+    watch.observe(container, { attributeFilter: ['d'], subtree: true })
+    query.mockImplementation(async (request: QueryRequest) => hoursOf(request, [300, 500, 400]))
+    rerender(still(FILTERED))
+    expect(bands(container)).toHaveLength(0)
+    await waitFor(() => expect(bands(container)).toHaveLength(1))
+    for (let frame = 0; frame < 20; frame++) await act(() => new Promise(resolve => setTimeout(resolve, 25)))
+    watch.disconnect()
+
+    expect(moves).toHaveLength(0)
   })
 
   it('keeps the band on the line it belongs to while another range loads', async () => {
