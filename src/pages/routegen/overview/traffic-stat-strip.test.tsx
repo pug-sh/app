@@ -136,6 +136,17 @@ const last12Months = () => {
   return preset.resolve()
 }
 
+// happy-dom lays nothing out, so this pins what decides the columns. Going by the window, six tiles shared what the
+// sidebar left of it, and at 1024px most of their names were cut.
+it("goes six across by the strip's own width, not the window's", async () => {
+  serve({ stats: () => sessionStats() })
+  mount()
+  await waitFor(() => expect(statsRequests()).toHaveLength(1))
+  const grid = tile('Visitors').parentElement
+  expect(grid?.className.match(/\S*grid-cols-6/g)).toEqual([expect.stringMatching(/^@min-\[\d+rem\]:/)])
+  expect(grid?.parentElement?.classList).toContain('@container')
+})
+
 describe('TrafficStatStrip on a server that knows SESSION_STATS', () => {
   it('draws the four session tiles from one request', async () => {
     serve({
