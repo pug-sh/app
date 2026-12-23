@@ -533,6 +533,7 @@ describe('a range in the rail', () => {
 
   describe('that is still going', () => {
     const SINCE = (start: string) => personNote('Outage', start, { ongoing: true })
+    const DEPLOY = rangeNote('Deploy', '2026-05-01T09:00:00Z', '2026-05-01T10:00:00Z')
     const liveDots = () => [...document.querySelectorAll<HTMLElement>('[data-note-live]')]
 
     beforeEach(() => {
@@ -551,10 +552,7 @@ describe('a range in the rail', () => {
 
     // As an incident of the last few hours is, on a chart of days.
     it('has it on its marker while it is shorter than a bucket', async () => {
-      await renderChart(OrgRole.VIEWER, [
-        SINCE('2026-05-03T09:00:00Z'),
-        rangeNote('Deploy', '2026-05-01T09:00:00Z', '2026-05-01T10:00:00Z'),
-      ])
+      await renderChart(OrgRole.VIEWER, [SINCE('2026-05-03T09:00:00Z'), DEPLOY])
       const chip = await marker(/^Outage/)
 
       expect(barsDrawn()).toHaveLength(0)
@@ -562,6 +560,22 @@ describe('a range in the rail', () => {
       expect([...chip.children]).toEqual(liveDots())
       // As long as its marker, the second, waits to come in.
       expect(liveDots()[0].style.animationDelay).toBe('0.1s')
+    })
+
+    it.each([
+      ['while the first ones come in', 1_500, '0.1s'],
+      ['once the first ones are in', 2_000, '0s'],
+    ])('has it with its marker when that comes %s', async (_, after, delay) => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+      vi.setSystemTime(new Date('2026-05-03T12:00:00Z'))
+      const { store } = await renderChart(OrgRole.VIEWER, [DEPLOY])
+      await act(() => vi.advanceTimersByTimeAsync(after))
+
+      serveNotes([DEPLOY, SINCE('2026-05-03T09:00:00Z')])
+      await act(async () => store.set(annotationsRevisionAtom, n => n + 1))
+      await act(() => vi.advanceTimersByTimeAsync(200))
+
+      expect(liveDots()[0].style.animationDelay).toBe(delay)
     })
 
     it('has none in a window that is over', async () => {

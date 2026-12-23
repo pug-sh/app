@@ -55,7 +55,7 @@ const ADD_DROP = 4
 // bklit brings its markers in a tenth of a second apart, which over a long row would take seconds.
 const STAGGER_S = 0.1
 const MAX_STAGGER = 10
-const staggerOf = (i: number) => Math.min(i, MAX_STAGGER) * STAGGER_S
+const staggerOf = (i: number, settled: boolean) => (settled ? 0 : Math.min(i, MAX_STAGGER) * STAGGER_S)
 // Long enough for a marker's spring to settle.
 const SETTLE_S = 0.6
 
@@ -162,6 +162,16 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   const chips = useChips(annotations, labels)
   const spans = useRangeSpans()
   const pressed = useRef<Element>(undefined)
+
+  // Markers come in one after another as the chart first draws them, and at once after that: MarkerGroup waits as long
+  // before each change of its own, its fan included. Notes that land meanwhile start the wait over.
+  const ready = isChartInteractionPhase(chartPhase)
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (!ready) return
+    const timer = setTimeout(() => setSettled(true), (MAX_STAGGER * STAGGER_S + SETTLE_S) * 1000)
+    return () => clearTimeout(timer)
+  }, [ready, chips])
 
   const [card, setCard] = useState<OpenCard>()
   const lit = chips.find(({ key }) => key === card?.key)
@@ -288,7 +298,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   )
   const onMarkerLeave = useCallback(() => leavePlot(plotRef.current), [])
 
-  if (!container || !isChartInteractionPhase(chartPhase)) return null
+  if (!container || !ready) return null
 
   // The chip or "+" an event is on.
   const hitAt = (target: EventTarget) => {
@@ -344,6 +354,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
       <MotionConfig reducedMotion="user">
         <NoteMarkers
           chips={chips}
+          settled={settled}
           muted={muted}
           active={active}
           onHover={onMarkerHover}
@@ -485,6 +496,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               />
               <RailChips
                 chips={chips}
+                settled={settled}
                 cardKey={card?.key}
                 muted={muted}
                 onCardChange={onCardChange}
@@ -526,19 +538,13 @@ interface MarkerProps {
 // for the one whose bucket it comes to or leaves.
 const NoteMarkers = memo(function NoteMarkers({
   chips,
+  settled,
   active,
   onHover,
   onLeave,
   ...props
-}: MarkerProps & { chips: Chip[]; active?: string; onLeave: () => void }) {
+}: MarkerProps & { chips: Chip[]; settled: boolean; active?: string; onLeave: () => void }) {
   const { margin, innerHeight, containerRef } = useChartStable()
-  // They come in one after another as the chart first draws them, and at once after that: MarkerGroup waits as long
-  // before each change of its own, its fan included.
-  const [settled, setSettled] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(true), (MAX_STAGGER * STAGGER_S + SETTLE_S) * 1000)
-    return () => clearTimeout(timer)
-  }, [])
 
   // A marker fans its notes out over the top of the chart, which a tile would cut off, so it fans them out in a layer
   // of the page's own, put over the chart while a marker has the pointer.
@@ -590,7 +596,7 @@ const NoteMarkers = memo(function NoteMarkers({
               key={chip.key}
               chip={chip}
               active={chip.key === active}
-              delay={settled ? 0 : staggerOf(i)}
+              delay={staggerOf(i, settled)}
               plotHeight={innerHeight}
               marginLeft={margin.left}
               marginTop={margin.top}
@@ -675,9 +681,10 @@ interface ChipProps {
 // A pointer move along the chart draws the toolbar again, and none of these: all that they get stays the same.
 const RailChips = memo(function RailChips({
   chips,
+  settled,
   cardKey,
   ...props
-}: ChipProps & { chips: Chip[]; cardKey?: string }) {
+}: ChipProps & { chips: Chip[]; settled: boolean; cardKey?: string }) {
   const numbersOf = useNoteNumbers()
   return chips.map((chip, i) => (
     <ChipButton
@@ -685,7 +692,7 @@ const RailChips = memo(function RailChips({
       chip={chip}
       open={chip.key === cardKey}
       number={numbersOf(chip.notes)}
-      delay={staggerOf(i)}
+      delay={staggerOf(i, settled)}
       {...props}
     />
   ))
