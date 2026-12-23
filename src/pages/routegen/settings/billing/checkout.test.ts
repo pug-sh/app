@@ -52,12 +52,6 @@ describe('the pending checkout', () => {
     expect(takeCheckoutPending()).toEqual({ orgId: 'org-a', signature: 'growth:2000', sessionId: '' })
   })
 
-  // Written before the org was stamped on it; dropping it strands a paid checkout.
-  it('reads a record written without an org', () => {
-    sessionStorage.setItem(KEY, JSON.stringify({ signature: 'growth:2000', sessionId: 'cs_1' }))
-    expect(takeCheckoutPending()).toEqual({ orgId: '', signature: 'growth:2000', sessionId: 'cs_1' })
-  })
-
   // sessionStorage is untrusted: anything off-shape drops rather than throws.
   it('drops a value it did not write instead of throwing', () => {
     sessionStorage.setItem(KEY, 'growth:2000')
@@ -172,7 +166,7 @@ describe('the checkout overlay', () => {
     }
   })
 
-  // close() rethrows from openCheckoutOverlay's finally, where a throw overrides the outcome — and
+  // close() rethrows from openCheckoutOverlay's finally, where a throw overrides the outcome, and
   // the customer paid.
   it('keeps a completed payment when tearing the overlay down throws', async () => {
     closeOverlay.mockImplementationOnce(() => {

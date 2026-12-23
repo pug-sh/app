@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 
 type Props = {
   title: ReactNode
-  footer: string
+  footer: ReactNode
   meta?: ReactNode
   children: ReactNode
   contentClassName?: string

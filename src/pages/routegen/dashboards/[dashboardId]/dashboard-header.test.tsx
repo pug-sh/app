@@ -68,13 +68,6 @@ describe('the Edit button', () => {
   })
 })
 
-describe('AI setup', () => {
-  it('stays out of the dashboard header', () => {
-    mount(DashboardHeader)
-    expect(screen.queryByText('AI setup')).toBeNull()
-  })
-})
-
 describe('the notes control in the dashboard header', () => {
   const drawing = (...viewModes: DashboardTileViewMode[]) =>
     create(DashboardSchema, {

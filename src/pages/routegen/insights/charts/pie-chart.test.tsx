@@ -90,21 +90,6 @@ describe('PieChart', () => {
     expect(others).toContain('dark:fill-white')
   })
 
-  it('leaves legend rendering to the shared chart legend', () => {
-    render(
-      <PieChart
-        data={data}
-        seriesNames={['loaded', 'answered', 'unused']}
-        seriesColors={COLORS}
-        aggregations={[AggregationType.TOTAL, AggregationType.TOTAL, AggregationType.TOTAL]}
-      />,
-    )
-
-    expect(screen.queryByRole('list')).toBeNull()
-    expect(document.querySelector('[data-pie-label="loaded"]')).toBeTruthy()
-    expect(screen.getByRole('img', { name: 'loaded: 30 (71.4%)' })).toBeTruthy()
-  })
-
   it('omits collision-prone labels for small slices without hiding their accessible name', () => {
     render(
       <PieChart

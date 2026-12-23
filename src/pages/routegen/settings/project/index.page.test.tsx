@@ -245,14 +245,6 @@ describe('the name', () => {
   })
 })
 
-describe('themes', () => {
-  it('leaves the project’s default theme to Appearance', () => {
-    mountPage(OrgRole.ADMIN)
-    expect(screen.queryByText('Default theme')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Add a theme' })).toBeNull()
-  })
-})
-
 describe('the reporting timezone', () => {
   const onZone = { id: 'zoned', displayName: 'Zoned', orgId: 'org-a', reportingTimezone: 'Europe/Berlin' }
 

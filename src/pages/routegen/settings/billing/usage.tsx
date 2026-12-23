@@ -122,23 +122,6 @@ const EmptyWindow = ({ unusable, metered }: { unusable: number; metered: boolean
   )
 }
 
-const RejectedRows = ({ malformed, outOfWindow }: { malformed: number; outOfWindow: number }) => (
-  <>
-    {malformed > 0 && (
-      <p className="mt-2 text-xs text-caution">
-        {malformed === 1 ? '1 usage row' : `${malformed} usage rows`} could not be read and{' '}
-        {malformed === 1 ? 'is' : 'are'} missing from these totals.
-      </p>
-    )}
-    {outOfWindow > 0 && (
-      <p className="mt-2 text-xs text-caution">
-        {outOfWindow === 1 ? '1 usage row' : `${outOfWindow} usage rows`} fell outside the requested window and{' '}
-        {outOfWindow === 1 ? 'is' : 'are'} missing from these totals.
-      </p>
-    )}
-  </>
-)
-
 const Usage = () => {
   const org = useAtomValue(activeOrgAtom)
   const projects = useAtomValue(projectsAtom)
@@ -240,12 +223,9 @@ const Usage = () => {
   )
 
   useEffect(() => {
-    if (series.malformed === 0 && series.outOfWindow === 0) return
-    console.error(
-      `usage: ${series.malformed} unreadable and ${series.outOfWindow} out-of-window cell(s) in response for org ${org?.id ?? 'unknown'}`,
-      series.rejected,
-    )
-  }, [series.malformed, series.outOfWindow, series.rejected, org])
+    if (series.outOfWindow === 0) return
+    console.error(`usage: ${series.outOfWindow} out-of-window cell(s) in response for org ${org?.id ?? 'unknown'}`)
+  }, [series.outOfWindow, org])
 
   // Keyed on themeRevision: the palette is module state (see lib/event-colors.ts).
   const seriesColors = useMemo(() => usageSeriesColors(series.names), [series.names, themeRevision])
@@ -255,8 +235,8 @@ const Usage = () => {
 
   // Once a window is on screen, names that one, not the pending pick.
   const shown = loaded ?? resolveUsageWindow(picked, currentPeriod)
-  const unusable = series.malformed + series.outOfWindow
-  const state = loaded && windowState(loaded.usage, loaded.range, series.projectTotals.length > 0 || unusable === 0)
+  const state =
+    loaded && windowState(loaded.usage, loaded.range, series.projectTotals.length > 0 || series.outOfWindow === 0)
   const metered = state?.kind === 'metered'
   const unmeteredDays = loaded && metered ? unmeteredTailDays(loaded.range, state.meteredAt) : 0
   // The free allowance is for the current period, so a total of any other window isn't measured against it. That goes
@@ -311,7 +291,12 @@ const Usage = () => {
         </p>
         {metered && (
           <>
-            <RejectedRows malformed={series.malformed} outOfWindow={series.outOfWindow} />
+            {series.outOfWindow > 0 && (
+              <p className="mt-2 text-xs text-caution">
+                {series.outOfWindow === 1 ? '1 usage row' : `${series.outOfWindow} usage rows`} fell outside the
+                requested window and {series.outOfWindow === 1 ? 'is' : 'are'} missing from these totals.
+              </p>
+            )}
             {unmeteredDays > 0 && (
               <p className="mt-2 text-xs text-caution">
                 {unmeteredDays === 1 ? 'Today is' : `The ${unmeteredDays} days through today are`} unmetered, not zero.
@@ -336,7 +321,7 @@ const Usage = () => {
               stacked
             />
           ) : (
-            <EmptyWindow unusable={unusable} metered={metered && unmeteredDays === 0} />
+            <EmptyWindow unusable={series.outOfWindow} metered={metered && unmeteredDays === 0} />
           )}
         </div>
       </>

@@ -14,7 +14,7 @@ import { toProtoTimeRange } from '@/lib/timestamp'
 import { type CompareTo, comparisonRange } from '../dashboards/compare-query'
 import { sessionMetricReadsAsZero } from '../insights/helpers'
 import { sessionStatsRefusedAtom } from './overview.atoms'
-import { comparisonFits, refusesSessionStats } from './session-stats'
+import { comparisonFits, refusesInsightType } from './session-stats'
 import { StatTileView, sparkPoints } from './stat-tile'
 import {
   buildSessionStatsQuery,
@@ -90,7 +90,7 @@ export const TrafficStatStrip = ({
       } catch (err) {
         // Read here, since the hook keeps only the message. An older server's refusal is no failure: the tiles ask
         // it their own questions instead.
-        if (!refusesSessionStats(err)) throw err
+        if (!refusesInsightType(err)) throw err
         setRefused(true)
         return undefined
       }
