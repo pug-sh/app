@@ -80,9 +80,9 @@ export const trackFeature = ({ featureId, featureName }: { featureId: string; fe
 // Identity. externalId stays the JWT's customerId, and the email is a trait rather than the ID it
 // looks like it could be: a profile is keyed by (project, externalId) with no rename path, so an
 // address would strand the profile the day someone changes theirs, and post-identify it is the
-// distinct ID stamped on every event and held in plaintext in the identity cookie the SDK shares
-// across .pug.sh. As a trait it still identifies the person, on the profile's secondary line,
-// though not as the label: resolveIdentity prefers only a *name* trait over the external ID.
+// distinct ID stamped on every event and held in plaintext in app.pug.sh's localStorage. As a trait
+// it still identifies the person, on the profile's secondary line, though not as the label:
+// resolveIdentity prefers only a *name* trait over the external ID.
 //
 // CustomerTraits is a closed shape, not Record<string, string>, because this is the one call that
 // attaches persistent identity: a PII boundary. Our own first-party account labels only, never a
