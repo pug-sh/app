@@ -206,6 +206,27 @@ describe('chart edges', () => {
     await waitFor(() => expect(fitsYLabels(container)).toBeLessThan(wide), { timeout: 2000 })
   })
 
+  // The plot moves with its column, and a band is to stay where it lands.
+  it('area: narrows the y label column at once on a chart that takes a band, and cuts no label', () => {
+    const chart = (data: ChartPoint[]) => (
+      <StaticChartPreviewProvider>
+        <AreaChart
+          data={data}
+          seriesNames={['page_view']}
+          seriesColors={COLORS}
+          granularity={Granularity.HOUR}
+          timeZone="UTC"
+          takesBand
+        />
+      </StaticChartPreviewProvider>
+    )
+    const { container, rerender } = render(chart(THOUSANDS))
+    const wide = fitsYLabels(container)
+
+    rerender(chart(HOURLY))
+    expect(fitsYLabels(container)).toBeLessThan(wide)
+  })
+
   // The overview's traffic chart takes its axis from whichever period peaks higher.
   for (const [name, Chart] of CHARTS.slice(0, 2)) {
     it(`${name}: fits the y labels to a prior period that out-peaks this one`, () => {

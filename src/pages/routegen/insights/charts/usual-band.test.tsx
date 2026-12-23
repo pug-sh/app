@@ -3,17 +3,26 @@ import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { themeContrastAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { AreaChart } from './area-chart'
 import { type ChartBand, useVendoredChartPrep } from './common'
 import type { ChartPoint } from './types'
 
+const parent = vi.hoisted(() => ({ resize: (_: number) => {} }))
+
 // happy-dom reports the container as 0x0, and an unsized chart renders nothing.
-vi.mock('@/components/charts/chart-parent-size', () => ({
-  ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) =>
-    children({ width: 800, height: 400 }),
-}))
+vi.mock('@/components/charts/chart-parent-size', async () => {
+  const { useState } = await import('react')
+  return {
+    ParentSize: ({ children }: { children: (size: { width: number; height: number }) => ReactNode }) => {
+      const [width, setWidth] = useState(800)
+      parent.resize = setWidth
+      return children({ width, height: 400 })
+    },
+  }
+})
 
 const COLORS: SeriesColor[] = [{ line: '#4c8dff', fill: '#4c8dff1a', dot: '#4c8dff' }]
 
@@ -37,7 +46,7 @@ const COMPARISON = {
   color: { line: '#4c8dff99', fill: '#4c8dff1a', dot: '#4c8dff99' },
 }
 
-const chart = (band?: ChartBand, data = DATA) => (
+const chart = (band?: ChartBand, data = DATA, takesBand = false) => (
   <AreaChart
     data={data}
     seriesNames={['Visitors']}
@@ -45,6 +54,7 @@ const chart = (band?: ChartBand, data = DATA) => (
     granularity={Granularity.HOUR}
     timeZone="UTC"
     band={band}
+    takesBand={takesBand}
   />
 )
 
@@ -174,5 +184,56 @@ describe('a band of usual values', () => {
     const { chartData, tooltipRows } = result.current
 
     expect(chartData.map(point => tooltipRows(point).at(-1)?.value)).toEqual(['829K to 1.2M', '940 to 1.1K', '1.2K'])
+  })
+})
+
+// Only the line moves. The vendored band would be wiped in, glide and morph with it.
+describe('a chart that takes a band', () => {
+  const FIRST = hourly(10, 20, 30)
+  const NEXT = hourly(20, 10, 40)
+  const LAST_BAND = { ...BAND, ranges: BAND.ranges.map(() => ({ low: 5, high: 50 })) }
+  const shapeOf = (path: Element) => path.getAttribute('d')
+  const still = (band: ChartBand | undefined, data: ChartPoint[]) => (
+    <StaticChartPreviewProvider>{chart(band, data, true)}</StaticChartPreviewProvider>
+  )
+
+  it('draws the band whole while the line is wiped in', () => {
+    const { container } = render(chart(BAND, FIRST, true))
+    expect(line(container).closest('g[clip-path]')).not.toBeNull()
+    expect(bandPaths(container)[0].closest('g[clip-path]')).toBeNull()
+  })
+
+  // Static skips the reveal, during which nothing glides.
+  it.each<[string, ChartBand | undefined, ChartPoint[], ChartPoint[]]>([
+    ['with the line', undefined, FIRST, NEXT],
+    ['once the line is at rest', undefined, FIRST, FIRST],
+    ['in place of the last one', LAST_BAND, FIRST, NEXT],
+    ['as the y labels get narrower', undefined, hourly(10_000, 20_000, 30_000), NEXT],
+  ])('keeps a band that comes %s where it lands, and glides the line', async (_, last, before, after) => {
+    const { container, rerender } = render(still(last, before))
+    await settle(24)
+    rerender(still(BAND, after))
+    const landed = shapeOf(bandPaths(container)[0])
+    const from = shapeOf(line(container))
+    await settle(24)
+
+    expect(shapeOf(bandPaths(container)[0])).toBe(landed)
+    expect(shapeOf(line(container))).not.toBe(from)
+  })
+
+  // As when the sidebar folds. The vendored line glides to a new width, and a band already there would part from it.
+  it('keeps the band and the line together as the width changes', async () => {
+    const { container } = render(still(BAND, FIRST))
+    await settle(24)
+    const right = (path: Element) =>
+      Math.max(...Array.from(shapeOf(path)?.matchAll(/([\d.]+),/g) ?? [], ([, x]) => Number(x)))
+    const before = right(line(container))
+
+    act(() => parent.resize(1000))
+    expect(right(line(container))).toBe(before)
+    expect(right(bandPaths(container)[0])).toBe(before)
+    await settle(24)
+    expect(right(line(container))).toBe(before + 200)
+    expect(right(bandPaths(container)[0])).toBe(before + 200)
   })
 })

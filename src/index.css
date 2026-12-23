@@ -271,6 +271,14 @@
   }
 }
 
+/* The fill under a chart's line. By fill-opacity, which is painted with the line: an opacity fade gets a layer of its
+   own, and that stayed behind as the line moved. */
+@keyframes wash-in {
+  from {
+    fill-opacity: 0;
+  }
+}
+
 /* sugar-high palette for the SDK setup snippets. Everything reads theme tokens: keyword, string
    and class have their own (syntax-*), solved against the snippet's bg-muted/50 ground. */
 .sugar-high {

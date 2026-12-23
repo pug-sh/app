@@ -3,12 +3,13 @@ import { type ReactNode, useState } from 'react'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { InlineEditableText } from './editor-shared'
 
-// Shown on the tile under the pointer or selected, and always where there's no hover.
+// Shown on the tile under the pointer or selected, and always where there's no hover. Unselectable, or a drag's text
+// selection reaches the title beside it and leaves it focused, taking the next Delete.
 const GRIP_CLASS =
-  'cursor-grab text-faint opacity-0 transition-opacity active:cursor-grabbing group-hover/tile:opacity-100 group-data-selected/tile:opacity-100 pointer-coarse:opacity-100'
+  'cursor-grab select-none text-faint opacity-0 transition-opacity active:cursor-grabbing group-hover/tile:opacity-100 group-data-selected/tile:opacity-100 pointer-coarse:opacity-100'
 
 // Edit-mode tile header: the grip is the *only* drag handle (matched by
-// react-grid-layout's draggableHandle), and the title/description are
+// react-grid-layout's dragConfig.handle), and the title/description are
 // inline-editable in place. When the title is hidden, collapse to just the grip
 // plus a muted hint so the editor reflects the hidden state.
 export const TileHeaderEdit = ({

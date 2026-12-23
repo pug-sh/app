@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react'
 import {
   type ComponentProps,
+  type FocusEvent,
   Fragment,
   memo,
   type ReactNode,
@@ -11,8 +12,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useContainerWidth } from 'react-grid-layout'
-import { type LayoutItem, Responsive, type ResponsiveLayouts } from 'react-grid-layout/legacy'
+import { type LayoutItem, ResponsiveGridLayout, type ResponsiveLayouts, useContainerWidth } from 'react-grid-layout'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -28,9 +28,9 @@ import 'react-grid-layout/css/styles.css'
 import './grid.css'
 
 // Without measureBeforeMount the grid lays out at a default 1280px, then slides every tile to the real width.
-const ResponsiveGridLayoutWithWidth = (props: Omit<ComponentProps<typeof Responsive>, 'width'>) => {
+const ResponsiveGridLayoutWithWidth = (props: Omit<ComponentProps<typeof ResponsiveGridLayout>, 'width'>) => {
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true })
-  return <div ref={containerRef}>{mounted ? <Responsive {...props} width={width} /> : null}</div>
+  return <div ref={containerRef}>{mounted ? <ResponsiveGridLayout {...props} width={width} /> : null}</div>
 }
 
 // The editor renders a familiar 12-column grid with fixed gutters while the API
@@ -185,6 +185,13 @@ const GridGuides = ({ shown }: { shown: boolean }) => {
       </div>
     </div>
   )
+}
+
+// A handle pressed with the mouse would keep focus, and with it the arrows and Delete meant for the selected tile. It
+// goes on release: a blur mid-press stops the browser scrolling as a resize reaches the edge.
+const releasePressedHandle = ({ target }: FocusEvent<HTMLElement>) => {
+  if (!target.matches('.react-resizable-handle:not(:focus-visible)')) return
+  window.addEventListener('pointerup', () => target.blur(), { once: true })
 }
 
 export const DashboardGrid = ({
@@ -387,7 +394,7 @@ export const DashboardGrid = ({
   }
 
   return (
-    <div className="relative">
+    <div className="relative" onFocus={releasePressedHandle}>
       {editable ? <GridGuides shown={arranging} /> : null}
       {arranging || !onInsertAt
         ? null
@@ -410,11 +417,13 @@ export const DashboardGrid = ({
         rowHeight={GRID_PITCH - GRID_VERTICAL_GAP}
         margin={[GRID_HORIZONTAL_GAP, GRID_VERTICAL_GAP]}
         containerPadding={[0, 0]}
-        compactType="vertical"
-        isDraggable={editable}
-        isResizable={editable}
-        draggableCancel="button, a, input, textarea, [contenteditable='true'], [data-no-drag='true'], .react-resizable-handle"
-        draggableHandle=".tile-drag-handle"
+        dragConfig={{
+          enabled: editable,
+          handle: '.tile-drag-handle',
+          cancel:
+            "button, a, input, textarea, [contenteditable='true'], [data-no-drag='true'], .react-resizable-handle",
+        }}
+        resizeConfig={{ enabled: editable }}
         onLayoutChange={setDrawn}
         onDrag={() => setArranging(true)}
         onResizeStart={() => setArranging(true)}

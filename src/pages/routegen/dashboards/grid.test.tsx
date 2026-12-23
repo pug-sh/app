@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { type ComponentProps, useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -7,13 +7,13 @@ import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dash
 const { widths } = vi.hoisted(() => ({ widths: [] as number[] }))
 
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }))
-vi.mock('react-grid-layout/legacy', async importOriginal => {
-  const actual = await importOriginal<typeof import('react-grid-layout/legacy')>()
-  const Responsive = (props: ComponentProps<typeof actual.Responsive>) => {
+vi.mock('react-grid-layout', async importOriginal => {
+  const actual = await importOriginal<typeof import('react-grid-layout')>()
+  const ResponsiveGridLayout = (props: ComponentProps<typeof actual.ResponsiveGridLayout>) => {
     widths.push(props.width)
-    return <actual.Responsive {...props} />
+    return <actual.ResponsiveGridLayout {...props} />
   }
-  return { ...actual, Responsive }
+  return { ...actual, ResponsiveGridLayout }
 })
 
 const { DashboardGrid, rowBottom, rowCuts, settingsAnchor, withSettingsRow, withoutSettingsRow } = await import(
@@ -78,6 +78,24 @@ it('selects a tile from a press on its title, which stays editable', () => {
   )
   fireEvent.mouseDown(screen.getByText('Title'))
   expect(onSelectTile).toHaveBeenCalledWith('t1')
+})
+
+it('keeps focus on a resize handle reached by keyboard, and not on one the mouse has let go of', () => {
+  const { container } = render(
+    <DashboardGrid mode="edit" tiles={[create(DashboardTileSchema, { id: 't1' })]} renderTile={() => null} />,
+  )
+  const handle = container.querySelector<HTMLElement>('.react-resizable-handle') as HTMLElement
+  act(() => handle.focus())
+  fireEvent.pointerUp(window)
+  expect(document.activeElement).toBe(handle)
+
+  act(() => handle.blur())
+  // happy-dom matches :focus-visible on any focus; a browser doesn't after a mouse press.
+  vi.spyOn(handle, 'matches').mockReturnValue(true)
+  act(() => handle.focus())
+  expect(document.activeElement).toBe(handle)
+  fireEvent.pointerUp(window)
+  expect(document.activeElement).not.toBe(handle)
 })
 
 it('opens the picker on the line that was clicked, where a stored gap sits above the drawn one', () => {
