@@ -1,10 +1,11 @@
-import { useAtomValue, useSetAtom } from 'jotai'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { useCallback, useMemo, useState } from 'react'
 import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity, QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { queryInsights } from '@/api/insights-query'
 import { insightsRPCAtom } from '@/api/rpc'
 import type { TimeRange } from '@/components/date-range-picker'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { compiledThemeAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
@@ -15,7 +16,7 @@ import { seriesColor } from '@/theme/data-palette'
 import { type CompareTo, compareOffsetText, lineCompareTo, noDataText } from '../dashboards/compare-query'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import { COMPARE_CAPTIONS, type CompareCaption } from '../insights/content'
-import { usualRangeRefusedAtom } from './overview.atoms'
+import { hadUsualAtom, usualRangeRefusedAtom } from './overview.atoms'
 import { OverviewTileShell } from './overview-tile-shell'
 import { refusesInsightType } from './session-stats'
 import { getTrafficStat, type TrafficStatId } from './traffic-queries'
@@ -80,17 +81,26 @@ export const TrafficChartTile = ({
     return window && { stat: { id: statId, label: statLabel }, picked, window, query: usualRangeQuery(query, window) }
   }, [statId, statLabel, query, fromMs, toMs, granularity, timeZone])
   const projectId = headers?.['x-project-id'] ?? ''
+  const [{ had }, remember] = useAtom(hadUsualAtom(projectId))
   const usualKey = useMemo(
     () => stringifyQueryKey({ prefix: `${queryKeyPrefix}::usual`, projectId, query: question?.query }),
     [queryKeyPrefix, projectId, question],
   )
-  const { data: usual, dataKey } = useDebouncedQuery(
+  const asksUsual = !!headers && !!question && !refused
+  const {
+    data: usual,
+    dataKey,
+    error: usualError,
+  } = useDebouncedQuery(
     usualKey,
     async signal => {
       if (!question) return undefined
       try {
         const { result } = await queryInsights(insightsRPC, question.query, headers, signal)
         if (result.case !== 'usualRange') return undefined
+        const sentence = usualSentence(result.value, question.stat, question.window, timeZone)
+        // A filter can leave too few visitors to say, which tells nothing of the project.
+        if (query.spec?.filterGroups.length === 0 && had !== !!sentence) remember({ had: !!sentence })
         return {
           // Under the chart's own spec and range, by which the chart knows it for the line on screen.
           band: query.spec && {
@@ -98,7 +108,7 @@ export const TrafficChartTile = ({
             range: question.picked,
             hours: usualHours(result.value.points),
           },
-          sentence: usualSentence(result.value, question.stat, question.window, timeZone),
+          sentence,
         }
       } catch (err) {
         if (!refusesInsightType(err)) throw err
@@ -106,20 +116,35 @@ export const TrafficChartTile = ({
         return undefined
       }
     },
-    { enabled: !!headers && !!question && !refused, debounceMs: 0 },
+    { enabled: asksUsual, debounceMs: 0 },
   )
   const [bandDrawn, setBandDrawn] = useState(false)
 
-  const legend = [
-    // Matched to the request: the chart reports a replaced comparison gone a render later.
-    lineTo !== 'off' && reported?.request === request && compareText(lineTo, reported.caption),
-    bandDrawn && 'shaded band is a usual day',
-  ].filter(Boolean)
+  // It lands after the chart, which would shrink for the sentence, and on a phone for a second line of the footer.
+  const firstUsual = asksUsual && dataKey === undefined && !usualError
+  const roomForBand = firstUsual ? had : (usual?.band?.hours.size ?? 0) > 1
+
+  const footer = (caption: CompareCaption | undefined, band: boolean) => {
+    const legend = [lineTo !== 'off' && caption && compareText(lineTo, caption), band && 'shaded band is a usual day']
+    const words = legend.filter(Boolean).join(', ')
+    return `via ${navName}${words && ` · ${words}`}`
+  }
+  // Matched to the request: the chart reports a replaced comparison gone a render later.
+  const shown = footer(reported?.request === request ? reported.caption : undefined, bandDrawn)
 
   return (
     <OverviewTileShell
       title={statLabel}
-      footer={`via ${navName}${legend.length > 0 ? ` · ${legend.join(', ')}` : ''}`}
+      footer={
+        roomForBand ? (
+          <span className="grid grid-cols-1 *:[grid-area:1/1]">
+            <span>{shown}</span>
+            <span className="invisible">{footer('line', true)}</span>
+          </span>
+        ) : (
+          shown
+        )
+      }
       contentClassName="flex flex-col"
       className="h-[420px]"
     >
@@ -142,6 +167,7 @@ export const TrafficChartTile = ({
           seriesColor={color}
         />
       </div>
+      {firstUsual && had && <Skeleton className="mt-2.5 -mb-0.5 h-3 w-56 shrink-0 bg-muted-foreground/15" />}
       {usual?.sentence && (
         <Tooltip>
           <TooltipTrigger

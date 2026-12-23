@@ -46,6 +46,7 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
     children({ width: 800, height: 300 }),
 }))
 
+const { hadUsualAtom } = await import('./overview.atoms')
 const { buildTrafficStatQuery } = await import('./traffic-queries')
 const { TrafficChartTile } = await import('./traffic-chart-tile')
 
@@ -97,7 +98,12 @@ const asked = (type: InsightType) =>
 const timers = () => act(() => new Promise(resolve => setTimeout(resolve, 0)))
 
 const startOf = (req: QueryRequest) => (req.timeRange?.from ? timestampDate(req.timeRange.from).getTime() : undefined)
-const footer = () => document.querySelector('p.text-faint')?.textContent
+// The words on screen, and the hidden ones that keep the lines the footer takes with a band.
+const footer = () => {
+  const words = document.querySelector('p.text-faint')
+  return (words?.querySelector('span > span') ?? words)?.textContent
+}
+const footerHeld = () => document.querySelector('p.text-faint .invisible')?.textContent
 
 // Data in the window on screen (Jul 20) and none in any window before it.
 const nothingBefore = async (req: QueryRequest) =>
@@ -328,6 +334,13 @@ describe('what is usual', () => {
   type TileProps = ComponentProps<typeof TrafficChartTile>
   const view = (change: Partial<TileProps> = {}) => <TrafficChartTile {...tile().props} {...change} />
   const says = () => screen.queryByRole('button', { name: /usually about/ })
+  const held = () => document.querySelector('[data-slot="skeleton"].h-3')
+  const WITH_BAND = 'via page_view · dashed line is the previous period, shaded band is a usual day'
+  const storeOf = (had = false) => {
+    const store = createStore()
+    if (had) store.set(hadUsualAtom('p1'), { had })
+    return { wrapper: ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider> }
+  }
   const washIsDrawn = () =>
     [...document.querySelectorAll<SVGStopElement>('linearGradient[id^="area-gradient-series0"] stop')].some(
       stop => Number(stop.style.stopOpacity) > 0,
@@ -336,12 +349,60 @@ describe('what is usual', () => {
   it('asks once beside the chart, says it, and names the band', async () => {
     serve(() => usual(22, 18))
     render(view())
-    await waitFor(() =>
-      expect(footer()).toBe('via page_view · dashed line is the previous period, shaded band is a usual day'),
-    )
+    await waitFor(() => expect(footer()).toBe(WITH_BAND))
     expect(says()?.textContent).toBe('22 visitors by 03:00, usually about 18')
     expect(washIsDrawn()).toBe(false)
     expect(asked(InsightType.USUAL_RANGE)).toHaveLength(1)
+  })
+
+  // On a busy site it lands well after the line, and the chart would shrink for it under someone reading.
+  it('leaves room for it from the start once a visit has had it', async () => {
+    const visit = storeOf()
+    serve(() => usual(22, 18))
+    const first = render(view(), visit)
+    expect(held()).toBeNull()
+    await waitFor(() => expect(footer()).toBe(WITH_BAND))
+    expect(localStorage.getItem('pug:usual:p1')).toBe('{"had":true}')
+    first.unmount()
+
+    let land: (answer: unknown) => void = () => {}
+    serve(
+      () =>
+        new Promise(resolve => {
+          land = resolve
+        }),
+    )
+    render(view(), visit)
+    expect(held()).toBeTruthy()
+    expect(footerHeld()).toBe(WITH_BAND)
+    await waitFor(() => expect(footer()).toBe('via page_view · dashed line is the previous period'))
+    expect(held()).toBeTruthy()
+    expect(footerHeld()).toBe(WITH_BAND)
+
+    await act(async () => land(usual(30, 25)))
+    expect(says()?.textContent).toBe('30 visitors by 03:00, usually about 25')
+    expect(held()).toBeNull()
+    expect(footer()).toBe(WITH_BAND)
+  })
+
+  it.each<[string, Partial<TileProps>, boolean]>([
+    ['leaves none on the next visit when the project has none any more', {}, false],
+    [
+      'still leaves it when only a filter left too few visitors',
+      { query: buildTrafficStatQuery('page_view', 'users', InsightType.TRENDS, [IN_INDIA]) },
+      true,
+    ],
+  ])('%s', async (_, change, room) => {
+    const visit = storeOf(true)
+    serve(() => usual(22, undefined, []))
+    const first = render(view(change), visit)
+    await waitFor(() => expect(held()).toBeNull())
+    expect(footerHeld()).toBeUndefined()
+    first.unmount()
+
+    render(view(), visit)
+    expect(!!held()).toBe(room)
+    expect(!!footerHeld()).toBe(room)
   })
 
   it.each<[string, Partial<TileProps>]>([
@@ -353,7 +414,9 @@ describe('what is usual', () => {
     ['a week by the hour', { range: { from: at(0), to: at(7 * 24) } }],
   ])('asks nothing for %s', async (_, change) => {
     serve(() => usual(22, 18))
-    render(view(change))
+    render(view(change), storeOf(true))
+    expect(held()).toBeNull()
+    expect(footerHeld()).toBeUndefined()
     await waitFor(() => expect(footer()).toBe('via page_view · dashed line is the previous period'))
     await timers()
     expect(asked(InsightType.USUAL_RANGE)).toHaveLength(0)
@@ -400,11 +463,13 @@ describe('what is usual', () => {
   ])('shows the chart as before when %s', async (_, answer) => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     serve(answer)
-    render(view())
+    render(view(), storeOf(true))
     await waitFor(() => expect(footer()).toBe('via page_view · dashed line is the previous period'))
     await waitFor(() => expect(asked(InsightType.USUAL_RANGE)).toHaveLength(1))
     await timers()
     expect(says()).toBeNull()
+    expect(held()).toBeNull()
+    expect(footerHeld()).toBeUndefined()
     expect(footer()).toBe('via page_view · dashed line is the previous period')
     expect(washIsDrawn()).toBe(true)
   })
@@ -437,7 +502,7 @@ describe('what is usual', () => {
       { query: buildTrafficStatQuery('page_view', 'users', InsightType.TRENDS, [IN_INDIA]) },
       '30 visitors by 03:00, usually about 25',
     ],
-  ])('drops the sentence in the render that changes the %s, and keeps its line', async (_, change, next) => {
+  ])('drops the sentence in the render that changes the %s, and keeps both lines', async (_, change, next) => {
     serve(() => usual(22, 18))
     const seen: (string | undefined)[] = []
     const Probe = ({ changed }: { changed: boolean }) => {
@@ -459,8 +524,12 @@ describe('what is usual', () => {
     serve(() => usual(30, 25))
     rerender(probed(true))
     expect(seen.at(-1)).toBe('invisible')
+    // The comparison's words are gone already, and the old band's stay with the old line.
+    expect(footer()).toBe('via page_view · shaded band is a usual day')
+    expect(footerHeld()).toBe(WITH_BAND)
     await waitFor(() => expect(says()?.textContent).toBe(next))
     expect(says()?.classList.contains('invisible')).toBe(false)
+    expect(footerHeld()).toBe(WITH_BAND)
   })
 
   // The last hour of the line now holds more than the band allows for.

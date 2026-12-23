@@ -1,8 +1,10 @@
 import { atom, type Getter } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
+import { atomFamily } from 'jotai-family'
 import { trackFeature } from '@/analytics/pug'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { insightsRPCAtom } from '@/api/rpc'
+import { storedPrefsAtom } from '@/data/stored-prefs'
 import { activeProjectAtom, lastOrgIdAtom, lastProjectByOrgAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
 import { type Bindings, pickBindings } from './tile-bindings'
@@ -24,6 +26,14 @@ export const sessionStatsRefusedAtom = atom(false)
 
 // The same for USUAL_RANGE: the chart then asks for nothing beside its own answer.
 export const usualRangeRefusedAtom = atom(false)
+
+// Whether a project's last answer said what is usual, kept in this browser. Only a busy project's does, and only the
+// answer tells, so the chart leaves room for the next one by the last.
+export const hadUsualAtom = atomFamily((projectId: string) =>
+  storedPrefsAtom(`pug:usual:${projectId}`, stored => ({
+    had: (stored as { had?: unknown } | null)?.had === true,
+  })),
+)
 
 const isOverviewMode = (value: string): value is OverviewMode => value === 'traffic' || value === 'product'
 
