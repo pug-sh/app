@@ -187,9 +187,11 @@ const GridGuides = ({ shown }: { shown: boolean }) => {
   )
 }
 
-// A handle pressed with the mouse would keep focus, and with it the arrows and Delete meant for the selected tile.
+// A handle pressed with the mouse would keep focus, and with it the arrows and Delete meant for the selected tile. It
+// goes on release: a blur mid-press stops the browser scrolling as a resize reaches the edge.
 const releasePressedHandle = ({ target }: FocusEvent<HTMLElement>) => {
-  if (target.matches('.react-resizable-handle:not(:focus-visible)')) target.blur()
+  if (!target.matches('.react-resizable-handle:not(:focus-visible)')) return
+  window.addEventListener('pointerup', () => target.blur(), { once: true })
 }
 
 export const DashboardGrid = ({

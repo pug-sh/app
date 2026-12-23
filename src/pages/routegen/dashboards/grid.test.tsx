@@ -80,18 +80,21 @@ it('selects a tile from a press on its title, which stays editable', () => {
   expect(onSelectTile).toHaveBeenCalledWith('t1')
 })
 
-it('keeps focus on a resize handle reached by keyboard, and not on one pressed with the mouse', () => {
+it('keeps focus on a resize handle reached by keyboard, and not on one the mouse has let go of', () => {
   const { container } = render(
     <DashboardGrid mode="edit" tiles={[create(DashboardTileSchema, { id: 't1' })]} renderTile={() => null} />,
   )
   const handle = container.querySelector<HTMLElement>('.react-resizable-handle') as HTMLElement
   act(() => handle.focus())
+  fireEvent.pointerUp(window)
   expect(document.activeElement).toBe(handle)
 
   act(() => handle.blur())
   // happy-dom matches :focus-visible on any focus; a browser doesn't after a mouse press.
   vi.spyOn(handle, 'matches').mockReturnValue(true)
   act(() => handle.focus())
+  expect(document.activeElement).toBe(handle)
+  fireEvent.pointerUp(window)
   expect(document.activeElement).not.toBe(handle)
 })
 
