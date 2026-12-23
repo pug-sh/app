@@ -127,6 +127,8 @@ const clearMe = (set: Setter) => {
 const GET_ME_DEADLINE_MS = 10_000
 
 export const fetchMeAtom = atom(null, async (get, set) => {
+  // Already on its way: the analytics and chat identities both ask in the commit that finds a session.
+  if (get(meStatusAtom) === 'loading') return null
   const customerId = get(customerIdAtom)
   const customersRPC = get(customersRPCAtom)
   // Or the previous account's address stays readable under the new key while the request runs.
