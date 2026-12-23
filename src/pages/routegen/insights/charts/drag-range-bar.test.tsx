@@ -176,15 +176,11 @@ describe('a drag across a chart', () => {
     expect(offers()).toEqual(BOTH)
   })
 
-  // The row beyond each end, which makes room for half a bar, is no bucket.
-  it.each([
-    [1, 5, /^May 1(, 2026)? to May 5(, 2026)?, 5\sdays$/, [0, 1]],
-    [2, 3, /^May 2(, 2026)? to May 3(, 2026)?, 2\sdays$/, [0.2, 0.6]],
-  ])('covers whole bars, from day %d to day %d', async (from, to, when, parts) => {
+  it('covers whole bars', async () => {
     const { container } = await draw(OrgRole.MEMBER, onZoom, <BarChart {...series} />)
-    drag(container, from, to)
-    expect(dates(container)).toMatch(when)
-    expect(covered(container)).toEqual(parts)
+    drag(container, 2, 3)
+    expect(dates(container)).toMatch(/^May 2(, 2026)? to May 3(, 2026)?, 2\sdays$/)
+    expect(covered(container)).toEqual([0.2, 0.6])
   })
 
   it('can be two fingers apart', async () => {

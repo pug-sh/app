@@ -10,15 +10,16 @@ import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { type Project, ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { jwtFor } from '@/test/jwt'
 
-const { batchGet, deleteProject, updateMeta } = vi.hoisted(() => ({
+const { batchGet, deleteProject, listApiKeys, updateMeta } = vi.hoisted(() => ({
   batchGet: vi.fn(),
   deleteProject: vi.fn(),
+  listApiKeys: vi.fn(),
   updateMeta: vi.fn(),
 }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { projectsRPCAtom: atom({ batchGet, delete: deleteProject, updateMeta }) }
+  return { projectsRPCAtom: atom({ batchGet, delete: deleteProject, listApiKeys, updateMeta }) }
 })
 
 vi.mock('@/analytics/pug', () => ({
@@ -34,7 +35,7 @@ const { WorkspaceBootstrap } = await import('@/App')
 const { ProjectRedirect, ProjectSync } = await import('@/pages/router')
 const { jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 const { activeOrgAtom, activeProjectAtom, bootstrapStatusAtom, projectsAtom } = await import('@/data/workspace.atoms')
-const General = (await import('./index.page')).default
+const ProjectSettings = (await import('./index.page')).default
 
 const orgAs = (role: OrgRole) => create(OrgSchema, { id: 'org-a', displayName: 'Org A', role })
 const project = (id: string, displayName: string) => create(ProjectSchema, { id, displayName, orgId: 'org-a' })
@@ -46,15 +47,17 @@ const spare = project('spare', 'Spare')
 const CONFIRM_LABEL = 'Type the project name to confirm'
 const deleteButton = () => screen.getByRole('button', { name: 'Delete project' }) as HTMLButtonElement
 
-const mountPage = (role: OrgRole) => {
+const mountPage = (role: OrgRole, open = doomed) => {
   const store = createStore()
   store.set(activeOrgAtom, orgAs(role))
-  store.set(activeProjectAtom, doomed)
+  store.set(projectsAtom, [open, kept])
+  store.set(activeProjectAtom, open)
   render(
     <Provider store={store}>
-      <General />
+      <ProjectSettings />
     </Provider>,
   )
+  return store
 }
 
 // Through the bootstrap and the real Switch: where a delete lands is decided by the default pick and
@@ -67,15 +70,15 @@ const mountApp = ({ before, after }: { before: Project[]; after: Project[] }) =>
   store.set(jwtAtom, jwtFor('cust-1'))
   store.set(bootstrapStatusAtom, 'ready')
   store.set(activeOrgAtom, orgAs(OrgRole.ADMIN))
-  const { hook, history, navigate } = memoryLocation({ path: `/p/${doomed.id}/settings/general`, record: true })
+  const { hook, history, navigate } = memoryLocation({ path: `/p/${doomed.id}/settings/project`, record: true })
   render(
     <Provider store={store}>
       <Router hook={hook}>
         <WorkspaceBootstrap />
         <Switch>
-          <Route path="/p/:projectId/settings/general">
+          <Route path="/p/:projectId/settings/project">
             <ProjectSync>
-              <General />
+              <ProjectSettings />
             </ProjectSync>
           </Route>
           <Route path="/p/:projectId/overview">
@@ -101,6 +104,7 @@ const confirmDelete = async () => {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  listApiKeys.mockResolvedValue({ apiKeys: [] })
 })
 
 describe('deleting a project', () => {
@@ -177,7 +181,7 @@ describe('deleting a project', () => {
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('Failed to delete project'))
     await waitFor(() => expect(deleteButton().disabled).toBe(false))
     expect((screen.getByLabelText(CONFIRM_LABEL) as HTMLInputElement).value).toBe(doomed.displayName)
-    expect(history).toEqual([`/p/${doomed.id}/settings/general`])
+    expect(history).toEqual([`/p/${doomed.id}/settings/project`])
     expect(store.get(activeProjectAtom)?.id).toBe(doomed.id)
   })
 
@@ -190,44 +194,135 @@ describe('deleting a project', () => {
     await confirmDelete()
     act(() => {
       store.set(activeProjectAtom, kept)
-      navigateTo(`/p/${kept.id}/settings/general`)
+      navigateTo(`/p/${kept.id}/settings/project`)
     })
     await act(async () => landDelete())
 
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(`Deleted ${doomed.displayName}`))
-    expect(history.at(-1)).toBe(`/p/${kept.id}/settings/general`)
+    expect(history.at(-1)).toBe(`/p/${kept.id}/settings/project`)
     expect(store.get(activeProjectAtom)).toBe(kept)
     expect(store.get(projectsAtom)).toEqual([kept, spare])
     expect(batchGet).toHaveBeenCalledTimes(1)
   })
 })
 
-describe('themes', () => {
-  it('leaves the project’s default theme to Appearance', () => {
+describe('the name', () => {
+  // The switcher lists every project from a list of its own.
+  it('changes in the switcher too', async () => {
+    updateMeta.mockResolvedValue({ project: project(doomed.id, 'Renamed') })
+    const store = mountPage(OrgRole.ADMIN)
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: '  Renamed ' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(store.get(activeProjectAtom)?.displayName).toBe('Renamed'))
+    expect(store.get(projectsAtom).map(p => p.displayName)).toEqual(['Renamed', 'Kept'])
+    expect(updateMeta).toHaveBeenCalledWith({ displayName: 'Renamed' }, { headers: { 'x-project-id': doomed.id } })
+  })
+
+  // A reset mid-save unlocks the field, and the save's own reset then drops what was typed since.
+  it('drops a draft on Escape, but not one being saved', async () => {
+    updateMeta.mockReturnValue(new Promise(() => {}))
     mountPage(OrgRole.ADMIN)
-    expect(screen.queryByText('Default theme')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Add a theme' })).toBeNull()
+    const input = screen.getByLabelText('Name') as HTMLInputElement
+
+    fireEvent.change(input, { target: { value: 'Draft' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(input.value).toBe('Doomed')
+
+    fireEvent.change(input, { target: { value: 'Renamed' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(updateMeta).toHaveBeenCalled())
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(input.value).toBe('Renamed')
+    expect(input.readOnly).toBe(true)
+  })
+
+  it('is read, not edited, by anyone but an admin', () => {
+    mountPage(OrgRole.MEMBER)
+    expect(screen.getByText('Doomed')).toBeTruthy()
+    expect(screen.queryByLabelText('Name')).toBeNull()
   })
 })
 
 describe('the reporting timezone', () => {
+  const onZone = { id: 'zoned', displayName: 'Zoned', orgId: 'org-a', reportingTimezone: 'Europe/Berlin' }
+
   // The server stores UTC as Etc/UTC, which the picker's list doesn't carry: it has to read as UTC.
   it.each([
     ['an admin', OrgRole.ADMIN],
     ['a viewer', OrgRole.VIEWER],
   ])('shows a project stored on Etc/UTC as UTC to %s', (_, role) => {
-    const store = createStore()
-    store.set(activeOrgAtom, orgAs(role))
-    store.set(
-      activeProjectAtom,
-      create(ProjectSchema, { id: 'utc', displayName: 'Utc', orgId: 'org-a', reportingTimezone: 'Etc/UTC' }),
-    )
-    render(
-      <Provider store={store}>
-        <General />
-      </Provider>,
-    )
+    mountPage(role, create(ProjectSchema, { ...onZone, reportingTimezone: 'Etc/UTC' }))
     expect(screen.queryByText('Etc/UTC')).toBeNull()
     expect(screen.getByText('UTC')).toBeTruthy()
+  })
+
+  const pick = async (zone: string) => {
+    fireEvent.click(screen.getByLabelText('Reporting timezone'))
+    fireEvent.click(await screen.findByRole('option', { name: zone }))
+  }
+
+  it('saves a zone as it is picked, and nothing else with it', async () => {
+    updateMeta.mockResolvedValue({ project: create(ProjectSchema, { ...onZone, reportingTimezone: 'Asia/Tokyo' }) })
+    const store = mountPage(OrgRole.ADMIN, create(ProjectSchema, onZone))
+
+    await pick('Asia/Tokyo')
+
+    await waitFor(() => expect(store.get(activeProjectAtom)?.reportingTimezone).toBe('Asia/Tokyo'))
+    expect(updateMeta).toHaveBeenCalledWith(
+      { reportingTimezone: 'Asia/Tokyo' },
+      { headers: { 'x-project-id': 'zoned' } },
+    )
+  })
+
+  // Its own list can be older than the browser's.
+  it('says which zone the server refused, and keeps the stored one', async () => {
+    updateMeta.mockRejectedValue(new ConnectError('unknown zone', Code.InvalidArgument))
+    mountPage(OrgRole.ADMIN, create(ProjectSchema, onZone))
+
+    await pick('Asia/Tokyo')
+
+    expect(await screen.findByText('The server refused Asia/Tokyo')).toBeTruthy()
+    expect(screen.getByLabelText('Reporting timezone').textContent).toBe('Europe/Berlin')
+  })
+
+  // A browser with no list of zones takes free text.
+  it('turns a malformed zone away before sending it', () => {
+    vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue([])
+    mountPage(OrgRole.ADMIN, create(ProjectSchema, onZone))
+    const input = screen.getByLabelText('Reporting timezone')
+
+    fireEvent.change(input, { target: { value: 'America/New York' } })
+    fireEvent.blur(input)
+    expect(updateMeta).not.toHaveBeenCalled()
+    expect(screen.getByText('Enter a timezone such as America/New_York')).toBeTruthy()
+
+    fireEvent.change(input, { target: { value: 'Europe/Berlin' } })
+    fireEvent.blur(input)
+    expect(screen.queryByText('Enter a timezone such as America/New_York')).toBeNull()
+  })
+
+  // Each saves on its own, so the first save's answer can land last, still holding the other's old value.
+  it('keeps a name and a zone saved at once, whichever answer lands last', async () => {
+    const answers: ((resp: unknown) => void)[] = []
+    updateMeta.mockImplementation(() => new Promise(resolve => answers.push(resolve)))
+    const store = mountPage(OrgRole.ADMIN, create(ProjectSchema, onZone))
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Renamed' } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    await pick('Asia/Tokyo')
+    await waitFor(() => expect(answers).toHaveLength(2))
+
+    const renamed = { ...onZone, displayName: 'Renamed' }
+    await act(async () =>
+      answers[1]({ project: create(ProjectSchema, { ...renamed, reportingTimezone: 'Asia/Tokyo' }) }),
+    )
+    await act(async () => answers[0]({ project: create(ProjectSchema, renamed) }))
+
+    const both = { displayName: 'Renamed', reportingTimezone: 'Asia/Tokyo' }
+    expect(store.get(activeProjectAtom)).toMatchObject(both)
+    expect(store.get(projectsAtom)[0]).toMatchObject(both)
   })
 })

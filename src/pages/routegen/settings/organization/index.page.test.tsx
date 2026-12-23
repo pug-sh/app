@@ -1,12 +1,14 @@
 import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 
-const { orgsCreate, orgsUpdateDisplayName } = vi.hoisted(() => ({
+const { orgsCreate, orgsLeave, orgsUpdateDisplayName, listDomains } = vi.hoisted(() => ({
   orgsCreate: vi.fn(),
+  orgsLeave: vi.fn(),
   orgsUpdateDisplayName: vi.fn(),
+  listDomains: vi.fn(),
 }))
 
 // The page reaches the RPC clients through workspace.atoms, which build them over the real
@@ -20,8 +22,10 @@ vi.mock('@/api/rpc', async () => {
       list: vi.fn(),
       get: vi.fn(),
       create: orgsCreate,
-      leave: vi.fn(),
+      leave: orgsLeave,
       updateDisplayName: orgsUpdateDisplayName,
+      listDomains,
+      listSSOConnections: vi.fn(async () => ({ connections: [] })),
     }),
   }
 })
@@ -29,37 +33,39 @@ vi.mock('@/api/rpc', async () => {
 const { activeOrgAtom, canCreateOrgAtom } = await import('@/data/workspace.atoms')
 const Organization = (await import('./index.page')).default
 
-// ADMIN, or <Can action='update' resource='org'> renders the read-only name and there is no rename
-// form to submit.
-const orgA = create(OrgSchema, { id: 'org-a', displayName: 'Acme', role: OrgRole.ADMIN })
-
-const mount = () => {
+// Only an admin gets the rename form; everyone else reads the name.
+const mount = (role = OrgRole.ADMIN) => {
   const store = createStore()
-  store.set(activeOrgAtom, orgA)
+  store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'Acme', role }))
   store.set(canCreateOrgAtom, true)
   render(
     <Provider store={store}>
       <Organization />
     </Provider>,
   )
+  return store
 }
 
-// Submitting the form rather than clicking a button: both forms here are single-input and commit on
-// Enter, and the rename one has no submit button at all.
+// Submitting the form rather than clicking a button: both forms here are single-input and commit on Enter.
 const submit = (input: HTMLElement) => fireEvent.submit(input.closest('form') as HTMLFormElement)
+
+beforeEach(() => {
+  listDomains.mockResolvedValue({
+    settings: { autoJoinRole: OrgRole.UNSPECIFIED, membersCanCreateOrgs: true },
+    domains: [],
+  })
+})
 
 describe('organization name validation', () => {
   it('rejects a rename to nothing but spaces, and says so', async () => {
     mount()
 
-    fireEvent.click(screen.getByLabelText('Rename organization'))
-    const input = screen.getByLabelText('Organization name')
+    const input = screen.getByLabelText('Name')
     fireEvent.change(input, { target: { value: '   ' } })
     submit(input)
 
-    // min(1) alone accepts spaces, so this reached the RPC and stored a name that renders as blank
-    // everywhere it is listed — the switcher included. The error has to surface in the field: the
-    // page's own failure path is a toast on RPC rejection, and the server accepts '   ' happily.
+    // min(1) alone accepts spaces, so this once stored a name that reads as blank in every list. The server
+    // takes it, so only the field can say no.
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Organization name is required'))
     expect(orgsUpdateDisplayName).not.toHaveBeenCalled()
   })
@@ -67,27 +73,53 @@ describe('organization name validation', () => {
   it('rejects creating an org named nothing but spaces, and says so', async () => {
     mount()
 
-    fireEvent.click(screen.getByText('New organization'))
-    const input = screen.getByPlaceholderText('New organization name')
+    fireEvent.click(screen.getByRole('button', { name: 'Create organization' }))
+    const input = screen.getByLabelText('New organization name')
     fireEvent.change(input, { target: { value: '   ' } })
     submit(input)
 
-    // This path trimmed at the call site instead of in the schema, so spaces became '' and earned a
-    // protovalidate throw — a toast saying the request was invalid, where a field error belongs.
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Required'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Organization name is required'))
     expect(orgsCreate).not.toHaveBeenCalled()
   })
 
   it('trims the padding off an otherwise valid name', async () => {
     mount()
 
-    fireEvent.click(screen.getByLabelText('Rename organization'))
-    const input = screen.getByLabelText('Organization name')
+    const input = screen.getByLabelText('Name')
     fireEvent.change(input, { target: { value: '  Acme Inc  ' } })
     submit(input)
 
-    // The resolver hands on the trimmed value, so the trim is not merely a gate — nothing downstream
-    // has to remember to do it again.
     await waitFor(() => expect(orgsUpdateDisplayName).toHaveBeenCalledWith({ orgId: 'org-a', displayName: 'Acme Inc' }))
   })
+})
+
+it('offers Save only while the name differs from the stored one', async () => {
+  mount()
+  const input = screen.getByLabelText('Name')
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+
+  fireEvent.change(input, { target: { value: 'Acme Inc' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByText('Saved')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+})
+
+it('leaves domains and SSO to admins', async () => {
+  mount(OrgRole.MEMBER)
+
+  expect(screen.getByText('Acme')).toBeTruthy()
+  expect(screen.queryByText('Domains')).toBeNull()
+  expect(listDomains).not.toHaveBeenCalled()
+})
+
+it('leaves the organization only after a confirming click', async () => {
+  const store = mount(OrgRole.MEMBER)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Leave organization' }))
+  expect(orgsLeave).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Leave now?' }))
+  await waitFor(() => expect(store.get(activeOrgAtom)).toBeNull())
+  expect(orgsLeave).toHaveBeenCalledWith({ orgId: 'org-a' })
 })

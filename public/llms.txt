@@ -15,15 +15,13 @@ Where things are, for pointing someone at a page:
 - `/p/<projectId>/profiles`: one profile per user, each at `/p/<projectId>/profiles/<profileId>` with its events, properties and sessions
 - `/p/<projectId>/events`: raw events across all users
 - `/p/<projectId>/members`: the organization's members and invitations
-- `/p/<projectId>/settings/general`: the project's name, timezone and default theme
-- `/p/<projectId>/settings/api-keys`: the project ID and its API keys
-- `/p/<projectId>/settings/sso`: verified domains and SSO
-- `/p/<projectId>/settings/usage`: event usage across the organization
-- `/p/<projectId>/settings/billing`: the plan and billed usage, on Pug Cloud
-- `/p/<projectId>/settings/organization`, `/p/<projectId>/settings/account` and `/p/<projectId>/settings/appearance`: your organizations, your email and password, and this browser's theme
-- `/p/<projectId>/settings/ai-connections`: apps such as Claude that you let read your projects and edit dashboards as you, and where to disconnect them
+- `/p/<projectId>/settings/project`: the project's name, reporting timezone, ID and API keys
+- `/p/<projectId>/settings/organization`: the organization's name, and for admins its verified domains and SSO
+- `/p/<projectId>/settings/billing`: event usage across the organization, with the plan and the bill on Pug Cloud
+- `/p/<projectId>/settings/account`: your email and password, and the apps such as Claude that read your projects and edit dashboards as you, with where to connect and disconnect them
+- `/p/<projectId>/settings/appearance`: this browser's theme, and the project's default theme
 
-A page that takes no ID also opens without the prefix, in the member's current project, so `/settings/api-keys` is the link to give someone who does not know their project ID.
+A page that takes no ID also opens without the prefix, in the member's current project, so `/settings/project` is the link to give someone who does not know their project ID.
 
 When helping someone with this dashboard:
 

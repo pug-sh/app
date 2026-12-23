@@ -1,7 +1,7 @@
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 
 // The proto rule on every zone field: a zone outside it fails the request.
-const SENDABLE_ZONE = /^[A-Za-z0-9_+/-]{0,64}$/
+export const SENDABLE_ZONE = /^[A-Za-z0-9_+/-]{0,64}$/
 
 // Browser IANA zone, e.g. "Asia/Kolkata", or '' (UTC to the server) when the engine has none or reports
 // an offset instead, as V8 does under TZ=GMT.

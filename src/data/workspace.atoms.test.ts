@@ -532,20 +532,15 @@ describe('saveProjectThemeAtom', () => {
   afterEach(() => vi.unstubAllEnvs())
 
   // Only default_theme goes out: UpdateMeta is a partial update, and resending the name could overwrite
-  // one an admin just changed elsewhere. What comes back is the stored project, renamed or not.
-  it('sends only default_theme and puts the stored project back into the workspace', async () => {
-    const stored = create(ProjectSchema, {
-      id: 'p1',
-      displayName: 'One, renamed',
-      orgId: 'org-a',
-      defaultTheme: 'pug#dark',
-    })
-    projectsUpdateMeta.mockResolvedValue({ project: stored })
+  // one an admin just changed elsewhere. Only it is kept, too: the answer's name can be older than a rename here.
+  it('sends only default_theme, and keeps only that', async () => {
+    const saved = { id: 'p1', displayName: 'One', orgId: 'org-a', defaultTheme: 'pug#dark' }
+    projectsUpdateMeta.mockResolvedValue({ project: create(ProjectSchema, { ...saved, displayName: 'One, before' }) })
     const store = inOne()
     await store.set(saveProjectThemeAtom, 'pug#dark')
     expect(projectsUpdateMeta).toHaveBeenCalledWith({ defaultTheme: 'pug#dark' }, { headers: { 'x-project-id': 'p1' } })
-    expect(store.get(activeProjectAtom)).toBe(stored)
-    expect(store.get(projectsAtom)).toEqual([stored, two])
+    expect(store.get(activeProjectAtom)).toEqual(create(ProjectSchema, saved))
+    expect(store.get(projectsAtom)).toEqual([create(ProjectSchema, saved), two])
     expect(trackEvent).toHaveBeenCalledWith('project_theme_set', { kind: 'builtin', pinned: true })
   })
 
