@@ -60,12 +60,17 @@ describe('the tabs', () => {
     ['a viewer', OrgRole.VIEWER],
   ])('go from the project outward, the same for %s', async (_, role) => {
     await settled(mount('project', role))
-    expect(tabs()).toEqual(['Project', 'Organization', 'Usage & billing', 'Account', 'Appearance'])
+    expect(tabs()).toEqual(['Project', 'Tracking health', 'Organization', 'Usage & billing', 'Account', 'Appearance'])
   })
 
   it('mark the one being viewed', async () => {
     await settled(mount('organization'))
     expect(screen.getByRole('link', { current: 'page' }).textContent).toBe('Organization')
+  })
+
+  it('say what the one being viewed is for', async () => {
+    await settled(mount('tracking-health'))
+    expect(screen.getByText('Problems in the events this project sends')).toBeTruthy()
   })
 
   // They run past a phone's edge, and a tab opened from a link can be the one that does.
@@ -83,13 +88,13 @@ describe('the usage tab', () => {
   it('names billing only where the deployment bills', async () => {
     getBillingStatus.mockResolvedValue(create(GetBillingStatusResponseSchema, { billingEnabled: false }))
     await settled(mount('project'))
-    expect(tabs()[2]).toBe('Usage')
+    expect(tabs()[3]).toBe('Usage')
   })
 
   it('names no billing where there is no billing service', async () => {
     getBillingStatus.mockRejectedValue(new ConnectError('nope', Code.Unimplemented))
     await settled(mount('project'))
-    expect(tabs()[2]).toBe('Usage')
+    expect(tabs()[3]).toBe('Usage')
   })
 
   // The plan is still behind it, with the error and a retry.
@@ -97,6 +102,6 @@ describe('the usage tab', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     getBillingStatus.mockRejectedValue(new ConnectError('down', Code.Unavailable))
     await settled(mount('project'))
-    expect(tabs()[2]).toBe('Usage & billing')
+    expect(tabs()[3]).toBe('Usage & billing')
   })
 })

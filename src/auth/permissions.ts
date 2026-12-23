@@ -33,6 +33,7 @@ export type Resource =
   | 'profile'
   | 'usage'
   | 'billing'
+  | 'tracking_health'
 
 // Mirror of authz.Action (resources.go).
 const ACTIONS = ['create', 'read', 'update', 'delete'] as const
@@ -74,6 +75,9 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
     // On the viewer floor beside usage: whoever notices a billing banner (allowance or failed payment)
     // is rarely the admin.
     billing: ['read'],
+    // Read-only for every role: it reads events and writes nothing. Nothing in the UI reads this grant yet: every role
+    // has the Tracking health tab.
+    tracking_health: ['read'],
   },
   // Inherits VIEWER's reads (org/member/project + analytics) via INHERITS; adds full CRUD on
   // the analytics objects.
