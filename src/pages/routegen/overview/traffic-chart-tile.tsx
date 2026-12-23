@@ -14,7 +14,7 @@ import { toHex } from '@/lib/color/oklch'
 import { cn } from '@/lib/utils'
 import { seriesColor } from '@/theme/data-palette'
 import { type CompareTo, compareOffsetText, lineCompareTo, noDataText } from '../dashboards/compare-query'
-import { DashboardInsightContent } from '../dashboards/insight-tile-content'
+import { DashboardInsightContent, type UsualBand } from '../dashboards/insight-tile-content'
 import { COMPARE_CAPTIONS, type CompareCaption } from '../insights/content'
 import { hadUsualAtom, usualRangeRefusedAtom } from './overview.atoms'
 import { OverviewTileShell } from './overview-tile-shell'
@@ -119,6 +119,10 @@ export const TrafficChartTile = ({
     { enabled: asksUsual, debounceMs: 0 },
   )
   const [bandDrawn, setBandDrawn] = useState(false)
+  // The band that goes with the line on the chart. Held as itself, since a flag would still stand for the last one in
+  // the render that brings the next.
+  const [matched, setMatched] = useState<UsualBand>()
+  const saysUsual = dataKey === usualKey && !!usual?.band && usual.band === matched
 
   // It lands after the chart, which would shrink for the sentence, and on a phone for a second line of the footer.
   const firstUsual = asksUsual && dataKey === undefined && !usualError
@@ -160,6 +164,7 @@ export const TrafficChartTile = ({
           onComparisonCaption={reportCaption}
           usual={usual?.band}
           onBandDrawn={setBandDrawn}
+          onUsualMatch={setMatched}
           compact
           lightMetrics
           hideSummary
@@ -174,8 +179,9 @@ export const TrafficChartTile = ({
             aria-description={USUAL_EXPLAINED}
             className={cn(
               'mt-2 -mb-1 shrink-0 cursor-help self-start text-left text-xs text-muted-foreground tabular-nums',
-              // The last answer's line is held blank while the next one loads, so the chart changes height once.
-              dataKey !== usualKey && 'invisible',
+              // Held blank while the next answer loads, and until the chart draws the line it is about, so the chart
+              // changes height once.
+              !saysUsual && 'invisible',
             )}
           >
             {usual.sentence}

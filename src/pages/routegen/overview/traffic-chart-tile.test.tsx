@@ -3,7 +3,7 @@ import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { type ComponentProps, type ReactNode, useLayoutEffect } from 'react'
+import { type ComponentProps, Profiler, type ReactNode, useLayoutEffect } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -71,7 +71,11 @@ const nothing = { result: { case: 'trends', value: { series: [] } } }
 
 // Held, as the page memoizes both: a new one is a new request, whatever compare says.
 const QUERY = buildTrafficStatQuery('page_view', 'users', InsightType.TRENDS)
-const IN_INDIA = createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, 'IN')
+const visitorsFrom = (country: string) =>
+  buildTrafficStatQuery('page_view', 'users', InsightType.TRENDS, [
+    createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, country),
+  ])
+const FROM_INDIA = visitorsFrom('IN')
 const RANGE = { from: at(0), to: at(3) }
 
 const tile = (compareTo: CompareTo = 'prior', granularity = Granularity.HOUR) => (
@@ -334,6 +338,8 @@ describe('what is usual', () => {
   type TileProps = ComponentProps<typeof TrafficChartTile>
   const view = (change: Partial<TileProps> = {}) => <TrafficChartTile {...tile().props} {...change} />
   const says = () => screen.queryByRole('button', { name: /usually about/ })
+  // The same as a reader sees it, since one held blank is on the page too.
+  const said = () => (says()?.classList.contains('invisible') ? undefined : says()?.textContent)
   const held = () => document.querySelector('[data-slot="skeleton"].h-3')
   const WITH_BAND = 'via page_view · dashed line is the previous period, shaded band is a usual day'
   const storeOf = (had = false) => {
@@ -350,7 +356,7 @@ describe('what is usual', () => {
     serve(() => usual(22, 18))
     render(view())
     await waitFor(() => expect(footer()).toBe(WITH_BAND))
-    expect(says()?.textContent).toBe('22 visitors by 03:00, usually about 18')
+    expect(said()).toBe('22 visitors by 03:00, usually about 18')
     expect(washIsDrawn()).toBe(false)
     expect(asked(InsightType.USUAL_RANGE)).toHaveLength(1)
   })
@@ -380,18 +386,14 @@ describe('what is usual', () => {
     expect(footerHeld()).toBe(WITH_BAND)
 
     await act(async () => land(usual(30, 25)))
-    expect(says()?.textContent).toBe('30 visitors by 03:00, usually about 25')
+    expect(said()).toBe('30 visitors by 03:00, usually about 25')
     expect(held()).toBeNull()
     expect(footer()).toBe(WITH_BAND)
   })
 
   it.each<[string, Partial<TileProps>, boolean]>([
     ['leaves none on the next visit when the project has none any more', {}, false],
-    [
-      'still leaves it when only a filter left too few visitors',
-      { query: buildTrafficStatQuery('page_view', 'users', InsightType.TRENDS, [IN_INDIA]) },
-      true,
-    ],
+    ['still leaves it when only a filter left too few visitors', { query: FROM_INDIA }, true],
   ])('%s', async (_, change, room) => {
     const visit = storeOf(true)
     serve(() => usual(22, undefined, []))
@@ -431,7 +433,7 @@ describe('what is usual', () => {
   it('says it with nobody yet today', async () => {
     serve(() => usual(0, 18), nothing)
     render(view())
-    await waitFor(() => expect(says()?.textContent).toBe('0 visitors by 03:00, usually about 18'))
+    await waitFor(() => expect(said()).toBe('0 visitors by 03:00, usually about 18'))
     expect(footer()).toBe('via page_view')
   })
 
@@ -446,7 +448,7 @@ describe('what is usual', () => {
   it('names no band for one hour, and keeps the fill', async () => {
     serve(() => usual(4, 5, [0]), trends([4, 9]))
     render(view({ range: { from: at(0), to: at(1) } }))
-    await waitFor(() => expect(says()?.textContent).toBe('4 visitors by 01:00, usually about 5'))
+    await waitFor(() => expect(said()).toBe('4 visitors by 01:00, usually about 5'))
     await waitFor(() => expect(washIsDrawn()).toBe(true))
     expect(footer()).toBe('via page_view · dashed line is the previous period')
   })
@@ -497,11 +499,7 @@ describe('what is usual', () => {
   // The hook keeps its last answer while the next one loads.
   it.each<[string, Partial<TileProps>, string]>([
     ['range', { range: { from: at(1), to: at(4) } }, '30 visitors, usually about 25'],
-    [
-      'filters',
-      { query: buildTrafficStatQuery('page_view', 'users', InsightType.TRENDS, [IN_INDIA]) },
-      '30 visitors by 03:00, usually about 25',
-    ],
+    ['filters', { query: FROM_INDIA }, '30 visitors by 03:00, usually about 25'],
   ])('drops the sentence in the render that changes the %s, and keeps both lines', async (_, change, next) => {
     serve(() => usual(22, 18))
     const seen: (string | undefined)[] = []
@@ -518,8 +516,7 @@ describe('what is usual', () => {
       </>
     )
     const { rerender } = render(probed(false))
-    await waitFor(() => expect(says()?.textContent).toBe('22 visitors by 03:00, usually about 18'))
-    expect(says()?.classList.contains('invisible')).toBe(false)
+    await waitFor(() => expect(said()).toBe('22 visitors by 03:00, usually about 18'))
 
     serve(() => usual(30, 25))
     rerender(probed(true))
@@ -527,9 +524,51 @@ describe('what is usual', () => {
     // The comparison's words are gone already, and the old band's stay with the old line.
     expect(footer()).toBe('via page_view · shaded band is a usual day')
     expect(footerHeld()).toBe(WITH_BAND)
-    await waitFor(() => expect(says()?.textContent).toBe(next))
-    expect(says()?.classList.contains('invisible')).toBe(false)
+    await waitFor(() => expect(said()).toBe(next))
     expect(footerHeld()).toBe(WITH_BAND)
+  })
+
+  // The chart's answer can land last, and until it does the line is the last range's or filter's.
+  it.each<[string, Partial<TileProps>, string]>([
+    ['range', { range: { from: at(1), to: at(4) } }, '30 visitors, usually about 25'],
+    ['filter', { query: FROM_INDIA }, '30 visitors by 03:00, usually about 25'],
+  ])('says nothing of a new %s before its line is drawn', async (_, change, next) => {
+    // Read at every commit: a sentence up for one frame is gone by the time a test looks.
+    const seen = new Set<string | null | undefined>()
+    const watched = (props: Partial<TileProps>) => (
+      <Profiler id="tile" onRender={() => seen.add(said())}>
+        {view(props)}
+      </Profiler>
+    )
+    serve(() => usual(22, 18))
+    const { rerender } = render(watched({}))
+    await waitFor(() => expect([...seen]).toContain('22 visitors by 03:00, usually about 18'))
+
+    let draw: (answer: unknown) => void = () => {}
+    const drawn = new Promise(resolve => {
+      draw = resolve
+    })
+    serve(() => usual(30, 25), drawn)
+    rerender(watched(change))
+    await waitFor(() => expect(says()?.textContent).toBe(next))
+    await timers()
+    expect([...seen]).not.toContain(next)
+
+    await act(async () => draw(trends([4, 9, 6, 7])))
+    await waitFor(() => expect(said()).toBe(next))
+  })
+
+  it('says nothing under a chart that failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    query.mockImplementation(async (req: QueryRequest) => {
+      if (req.spec?.insightType === InsightType.USUAL_RANGE) return usual(22, 18)
+      throw new ConnectError('down', Code.Unavailable)
+    })
+    render(view())
+    await screen.findByRole('button', { name: 'Retry' })
+    await waitFor(() => expect(says()).toBeTruthy())
+    await timers()
+    expect(said()).toBeUndefined()
   })
 
   // The last hour of the line now holds more than the band allows for.

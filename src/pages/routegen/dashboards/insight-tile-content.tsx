@@ -98,6 +98,7 @@ export const DashboardInsightContent = ({
   onComparisonCaption,
   usual,
   onBandDrawn,
+  onUsualMatch,
   emptyQualifier,
   refreshes,
   onAnswerAge,
@@ -127,6 +128,9 @@ export const DashboardInsightContent = ({
   usual?: UsualBand
   // True while a band is on the chart. Needs a stable identity, as onComparisonCaption does.
   onBandDrawn?: (drawn: boolean) => void
+  // Gets `usual` while the chart shows the answer it goes with, and undefined under any other or a failure. Needs a
+  // stable identity too.
+  onUsualMatch?: (usual: UsualBand | undefined) => void
   emptyQualifier?: string
   // Set on a board, which takes stored answers. Its Refresh, or the tile's own, bumps it to run the tile again. The
   // Overview stays live.
@@ -320,11 +324,15 @@ export const DashboardInsightContent = ({
   const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
   // Either answer to new filters or a new range can land first, so a band goes only behind the line it was asked for. Its
   // hours can't tell: a range that ends later can have the same ones, with more counted in the last.
-  const usualHours = useMemo(() => {
+  const usualShown = useMemo(() => {
     if (!usual || !data?.spec || !data.picked) return undefined
     const sameLine = equals(InsightQuerySpecSchema, usual.spec, data.spec) && sameEnds(usual.range, data.picked)
-    return sameLine ? usual.hours : undefined
+    return sameLine ? usual : undefined
   }, [usual, data?.spec, data?.picked])
+
+  useEffect(() => {
+    onUsualMatch?.(usualShown)
+  }, [onUsualMatch, usualShown])
 
   // Its notes are read over the window it draws: the drawn result's, so while another range loads they stay on the
   // buckets on screen. An Overview tile with no range picked keeps a window of its own, so no one window would match
@@ -358,7 +366,7 @@ export const DashboardInsightContent = ({
         seriesLabel={seriesLabel}
         seriesColor={seriesColor}
         onComparisonCaption={onComparisonCaption}
-        usualHours={usualHours}
+        usualHours={usualShown?.hours}
         onBandDrawn={onBandDrawn}
         emptyQualifier={emptyQualifier}
       />
