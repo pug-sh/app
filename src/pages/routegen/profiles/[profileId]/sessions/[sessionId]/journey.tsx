@@ -8,7 +8,7 @@ import { InlineEventProps } from '@/components/inline-event-props'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getSeriesColor } from '@/lib/event-colors'
+import { getSeriesColor, seriesInk } from '@/lib/event-colors'
 import { resolveInlineProps } from '@/lib/well-known-events'
 import type { Step } from './fold'
 import type { Chapter, Row, WayIn } from './story'
@@ -178,7 +178,11 @@ const SiteRow = ({ host }: { host: string }) => (
 const KindBadge = ({ kind }: { kind: string }) => {
   const colors = getSeriesColor(kind)
   return (
-    <Badge variant="secondary" className="min-w-0 shrink" style={{ backgroundColor: colors.fill, color: colors.dot }}>
+    <Badge
+      variant="secondary"
+      className="min-w-0 shrink"
+      style={{ backgroundColor: colors.fill, color: seriesInk(colors) }}
+    >
       <span className="truncate">{kind}</span>
     </Badge>
   )

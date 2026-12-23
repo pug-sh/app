@@ -138,7 +138,7 @@ describe('a partial theme', () => {
 
   // Mid-tone greens, where Pug's dark and light heat inks both fall short of the floor.
   it.each([
-    ['light', '#16a34a'],
+    ['light', '#149444'],
     ['dark', '#15803d'],
   ] as const)('gives %s heat text black or white where neither of its inks reads', (polarity, fill) => {
     const parsed = parseThemeObject({

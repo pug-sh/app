@@ -2,10 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { expect, it } from 'vitest'
 import { compiledThemeAtom, themeContrastAtom, themeModeAtom, themeVisionAtom } from '@/data/theme.atoms'
-import { setSeriesPalette } from '@/lib/event-colors'
-import { builtinRoots } from '@/theme/builtin'
-import { compileDataPalette } from '@/theme/data-palette'
-import { PUG_CANVAS } from '@/theme/fit'
+import { pugDataPalette, seriesInk, setSeriesPalette } from '@/lib/event-colors'
 import { AuthWall } from './auth-wall'
 
 // The sign-in pages stay Pug whatever theme someone picked: the CSS tokens reset under .auth-surface,
@@ -22,8 +19,8 @@ it("draws its cards in Pug's colours whatever theme is active", () => {
     </Provider>,
   )
 
-  const pug = compileDataPalette(undefined, 'light', 'standard', PUG_CANVAS.light).events.payment_failed.line
-  expect(store.get(compiledThemeAtom).data.events.payment_failed.line).not.toBe(pug)
+  const pug = seriesInk(pugDataPalette('light').events.payment_failed)
+  expect(seriesInk(store.get(compiledThemeAtom).data.events.payment_failed)).not.toBe(pug)
   const drawn = new Set(screen.getAllByText('payment_failed').map(el => el.style.color))
   expect([...drawn]).toEqual([pug])
 })
@@ -40,9 +37,8 @@ it('draws its cards in Pug High Contrast’s colours in high contrast', () => {
     </Provider>,
   )
 
-  const canvas = builtinRoots('dark', 'high').background
-  const high = compileDataPalette(undefined, 'dark', 'high', canvas).events.payment_failed.line
-  const standard = compileDataPalette(undefined, 'dark', 'standard', PUG_CANVAS.dark).events.payment_failed.line
+  const high = seriesInk(pugDataPalette('dark', 'high').events.payment_failed)
+  const standard = seriesInk(pugDataPalette('dark').events.payment_failed)
   expect(high).not.toBe(standard)
   const drawn = new Set(screen.getAllByText('payment_failed').map(el => el.style.color))
   expect([...drawn]).toEqual([high])

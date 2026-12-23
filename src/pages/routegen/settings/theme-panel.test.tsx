@@ -101,7 +101,7 @@ describe('ThemePanel', () => {
     const { onUse } = mount(themeNamed('Pug'))
     const large = () => within(screen.getByRole('region')).getAllByText('Overview')[0].closest('[aria-hidden]')
     const background = () => (large() as HTMLElement).style.getPropertyValue('--background')
-    expect(background()).toBe('oklch(0.973427 0.001324 286.375)')
+    expect(background()).toBe('oklch(0.991348 0.001318 286.376)')
     fireEvent.click(screen.getByRole('button', { name: 'Show dark, both' }))
     expect(pressed('Show dark, both')).toBe('true')
     expect(pressed('Show light')).toBe('false')

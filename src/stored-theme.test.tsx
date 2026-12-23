@@ -34,14 +34,12 @@ vi.mock('@/analytics/pug', () => ({
 localStorage.setItem('pug:theme', JSON.stringify('dark'))
 const { default: App } = await import('./App')
 const { jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
-const { getSeriesColor, setSeriesPalette } = await import('@/lib/event-colors')
-const { compileDataPalette } = await import('@/theme/data-palette')
-const { PUG_CANVAS } = await import('@/theme/fit')
+const { getSeriesColor, pugDataPalette, setSeriesPalette } = await import('@/lib/event-colors')
 
 it('colors series for the stored theme from the first render, not the OS one', () => {
   expect(window.matchMedia('(prefers-color-scheme: dark)').matches).toBe(false)
-  const dark = compileDataPalette(undefined, 'dark', 'standard', PUG_CANVAS.dark).events.page_view
-  setSeriesPalette(compileDataPalette(undefined, 'light', 'standard', PUG_CANVAS.light))
+  const dark = pugDataPalette('dark').events.page_view
+  setSeriesPalette(pugDataPalette('light'))
   expect(getSeriesColor('page_view')).not.toEqual(dark)
   vi.mocked(setSeriesPalette).mockClear()
 

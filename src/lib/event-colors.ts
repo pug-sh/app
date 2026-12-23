@@ -1,6 +1,7 @@
 import { resolveKind } from '@/lib/event-aliases'
-import { builtinRoots } from '@/theme/builtin'
-import { ANCHORS, type CompiledDataPalette, compileDataPalette, type SeriesColor } from '@/theme/data-palette'
+import { BUILTINS } from '@/theme/builtin'
+import { compileOnce } from '@/theme/compile'
+import { ANCHORS, type CompiledDataPalette, type SeriesColor } from '@/theme/data-palette'
 import type { Contrast, GroupName, Polarity } from '@/theme/tokens'
 
 // The lookup over whichever palette the active theme compiled. The tables themselves live in
@@ -10,17 +11,14 @@ import type { Contrast, GroupName, Polarity } from '@/theme/tokens'
 
 export type { SeriesColor } from '@/theme/data-palette'
 
-const pugPalettes = new Map<string, CompiledDataPalette>()
-
 /** Pug's own data palette, whatever theme is active, for surfaces that stay Pug, like the sign-in pages. */
 export const pugDataPalette = (polarity: Polarity, contrast: Contrast = 'standard') => {
-  const key = `${polarity} ${contrast}`
-  const known = pugPalettes.get(key)
-  if (known) return known
-  const compiled = compileDataPalette(undefined, polarity, contrast, builtinRoots(polarity, contrast).background)
-  pugPalettes.set(key, compiled)
-  return compiled
+  const access = { contrast, vision: 'standard' } as const
+  return compileOnce({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity, access }).data
 }
+
+/** A series colour as text. */
+export const seriesInk = (color: SeriesColor) => color.ink ?? color.dot
 
 let palette = pugDataPalette(
   typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'dark' : 'light',
@@ -70,11 +68,13 @@ export const getIndexedColor = (index: number) => indexedColorIn(palette, index)
 export const getGroupColor = (group: GroupName) => palette.events[ANCHORS[group]].dot
 
 // The trends $others series folds every value past the breakdown limit, so it takes no palette slot and recedes in
-// the faint tier: the muted ink outweighs most breakdown colours, and would draw the remainder as the loudest band.
+// a wash of the faint tier: any solid grey outweighs the breakdown colours in a stack, and reads as a category.
+const OTHERS_WASH = 'color-mix(in oklab, var(--faint) 60%, var(--background))'
 export const OTHERS_SERIES_COLOR: SeriesColor = {
-  line: 'var(--faint)',
+  line: OTHERS_WASH,
   fill: 'color-mix(in srgb, var(--faint) 10%, transparent)',
-  dot: 'var(--faint)',
+  dot: OTHERS_WASH,
+  ink: 'var(--faint)',
 }
 
 const HEX6 = /^#[0-9a-f]{6}$/i

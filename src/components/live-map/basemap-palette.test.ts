@@ -5,7 +5,7 @@ import { BUILTINS } from '@/theme/builtin'
 // The real cssColorToRgb paints a canvas; return values unchanged so the oklch strings compare.
 vi.mock('@/lib/maplibre', () => ({ cssColorToRgb: (value: string) => value }))
 
-const { basemapPalette, DARK_BASEMAP, rebaseDarkEntry } = await import('./basemap-palette')
+const { basemapPalette, DARK_BASEMAP, LIGHT_BASEMAP, rebaseDarkEntry } = await import('./basemap-palette')
 
 const canonical = (value: string) => formatColor(parseColor(value) as NonNullable<ReturnType<typeof parseColor>>)
 const pugDark = BUILTINS.pug.variants.dark?.colors
@@ -36,8 +36,12 @@ describe('the dark basemap', () => {
     expect(rebaseDarkEntry('oklch(0.285 0.008 265)', 0.255, 300)).toBe('oklch(0.325 0.008 300)')
     expect(rebaseDarkEntry('oklch(0.235 0.018 235)', 0.255, 300)).toBe('oklch(0.275 0.018 235)')
   })
+})
 
-  it('leaves light to protomaps', () => {
-    expect(basemapPalette({ dark: false, cardL: 0.958, neutralHue: 265 })).toEqual({})
+describe('the light basemap', () => {
+  it('takes the canvas hue for its greys, and keeps the water its own', () => {
+    const palette = basemapPalette({ dark: false, cardL: 1, neutralHue: 300 }) as Record<string, string>
+    expect(palette.earth).toBe('oklch(0.972 0.003 300)')
+    expect(palette.water).toBe(canonical(LIGHT_BASEMAP.water))
   })
 })

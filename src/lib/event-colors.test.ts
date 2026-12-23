@@ -11,8 +11,8 @@ import {
   setSeriesPalette,
 } from './event-colors'
 
-// Golden: every colour the series palette hands out matches what the pre-refactor code produced,
-// byte for byte, in both modes.
+// Golden: every colour the series palette hands out matches the pinned one, byte for byte, in both modes, badge text
+// included. A deliberate retune moves both together.
 describe.each(['light', 'dark'] as const)('series colours on Pug %s', polarity => {
   const golden = series[polarity]
   setSeriesPalette(
@@ -24,7 +24,8 @@ describe.each(['light', 'dark'] as const)('series colours on Pug %s', polarity =
       compileDataPalette(BUILTINS.pug.variants[polarity]?.data, polarity, 'standard', PUG_CANVAS[polarity]),
     )
     for (const [name, line] of Object.entries(golden.named)) {
-      expect(getSeriesColor(name), name).toEqual({ line, fill: `${line}1a`, dot: line })
+      const ink = (golden.ink as Record<string, string>)[name]
+      expect(getSeriesColor(name), name).toEqual({ line, fill: `${line}1a`, dot: line, ink })
     }
   })
 

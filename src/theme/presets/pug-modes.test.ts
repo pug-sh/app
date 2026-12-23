@@ -6,7 +6,7 @@ import { formatColor } from '../../lib/color/parse'
 import frozen from '../__fixtures__/pug-modes.json'
 import { BUILTINS, builtinRoots } from '../builtin'
 import { compileVariant, hashString } from '../compile'
-import { CHART_DEFAULTS, groupOf } from '../data-palette'
+import { groupOf } from '../data-palette'
 import { fitFor } from '../fit'
 import { parseThemeObject } from '../format'
 import { ACCESS_MODES, type AccessMode, type Polarity, STANDARD_ACCESS } from '../tokens'
@@ -17,8 +17,7 @@ const [, HIGH, BLIND, BOTH] = ACCESS_MODES
 const compileIn = (polarity: Polarity, access: AccessMode) =>
   compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity, access })
 
-// pug-modes.json is what Pug High Contrast and Pug Colourblind-safe compiled to while they were themes of their own.
-// Frozen once, never regenerated: a deliberate retune changes the preset and this expectation in the same commit.
+// pug-modes.json is what Pug compiles to in high contrast, and what colourblind-safe starts from. A deliberate retune changes the preset and this expectation in the same commit.
 describe.each(['light', 'dark'] as const)('Pug’s modes, %s', polarity => {
   const blocks = BUILTINS.pug.variants[polarity]?.modes
 
@@ -52,10 +51,12 @@ describe.each(['light', 'dark'] as const)('Pug’s modes, %s', polarity => {
     expect(compileIn(polarity, access).report).toEqual([])
   })
 
-  it('fits the chart defaults to its high-contrast canvas for breakdowns', () => {
+  it('fits its own breakdown colours to its high-contrast canvas', () => {
     const canvas = builtinRoots(polarity, 'high').background
     expect(compileIn(polarity, HIGH).data.categorical.map(c => c.line)).toEqual(
-      CHART_DEFAULTS[polarity].map(fitFor(polarity, 'high', canvas)),
+      compileIn(polarity, STANDARD_ACCESS)
+        .data.categorical.map(c => c.line)
+        .map(fitFor(polarity, 'high', canvas)),
     )
   })
 })
