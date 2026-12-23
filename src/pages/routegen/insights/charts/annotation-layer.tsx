@@ -55,6 +55,7 @@ const ADD_DROP = 4
 // bklit brings its markers in a tenth of a second apart, which over a long row would take seconds.
 const STAGGER_S = 0.1
 const MAX_STAGGER = 10
+const staggerOf = (i: number) => Math.min(i, MAX_STAGGER) * STAGGER_S
 // Long enough for a marker's spring to settle.
 const SETTLE_S = 0.6
 
@@ -103,12 +104,11 @@ const ADD_CLASS = cn(
 
 // key names it by its earliest note, so an edit to its notes, or a chip coming before it, leaves it the same element,
 // and is never a bar's, which goes by its note's id. bucket is the one that note is in. The others are a lone range's:
-// whether it is shorter than a bucket, whether it is still going, and the day it started when that was before them all.
+// whether it is still going with no bar to say so, and the day it started when that was before them all.
 type Chip = RailChip & {
   key: string
   bucket: Date
   label: string
-  brief?: boolean
   live?: boolean
   started?: string
 }
@@ -146,8 +146,7 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
         key,
         bucket,
         label: `${noteTitle(note)}, ${formatNoteWhen(note, timeZone)}`,
-        brief: range?.brief,
-        live: range?.live,
+        live: range?.brief && range.live,
         started: start && `started ${fmtDay(start, timeZone)}`,
       })
     }
@@ -591,7 +590,7 @@ const NoteMarkers = memo(function NoteMarkers({
               key={chip.key}
               chip={chip}
               active={chip.key === active}
-              delay={settled ? 0 : Math.min(i, MAX_STAGGER) * STAGGER_S}
+              delay={settled ? 0 : staggerOf(i)}
               plotHeight={innerHeight}
               marginLeft={margin.left}
               marginTop={margin.top}
@@ -680,21 +679,30 @@ const RailChips = memo(function RailChips({
   ...props
 }: ChipProps & { chips: Chip[]; cardKey?: string }) {
   const numbersOf = useNoteNumbers()
-  return chips.map(chip => (
-    <ChipButton key={chip.key} chip={chip} open={chip.key === cardKey} number={numbersOf(chip.notes)} {...props} />
+  return chips.map((chip, i) => (
+    <ChipButton
+      key={chip.key}
+      chip={chip}
+      open={chip.key === cardKey}
+      number={numbersOf(chip.notes)}
+      delay={staggerOf(i)}
+      {...props}
+    />
   ))
 })
 
 // Over its marker, which shows it: the button is for the keyboard and a screen reader, and its card opens for either.
 const ChipButton = memo(function ChipButton({
-  chip: { key, label, left, notes, brief, live },
+  chip: { key, label, left, notes, live },
   open,
   number,
+  delay,
   muted,
   onCardChange,
   pending,
   timeZone,
-}: ChipProps & { chip: Chip; open: boolean; number: string }) {
+}: ChipProps & { chip: Chip; open: boolean; number: string; delay: number }) {
+  const color = useCategoryColor(notes[0].category, muted.has(notes[0].id))
   return (
     <NoteHoverCard
       notes={notes}
@@ -712,23 +720,15 @@ const ChipButton = memo(function ChipButton({
         data-note-chip={key}
         data-note-number={number}
       >
-        {brief ? <Bracket note={notes[0]} muted={muted.has(notes[0].id)} live={live} /> : null}
+        {live ? (
+          // In with its marker, or it would hang over the plot alone until then. Its background keeps the marker's rim
+          // from showing through a muted one.
+          <LiveDot
+            className="right-px bottom-px animate-in rounded-full bg-background fade-in fill-mode-backwards"
+            style={{ color, animationDelay: `${delay}s` }}
+          />
+        ) : null}
       </button>
     </NoteHoverCard>
   )
 })
-
-// Under the marker of a range too short for a bar, over the top of the plot.
-function Bracket({ note, muted, live }: { note: Annotation; muted: boolean; live?: boolean }) {
-  const color = useCategoryColor(note.category, muted)
-  return (
-    <span
-      aria-hidden
-      data-note-bracket
-      className="absolute inset-x-1.5 top-full h-1 rounded-b-sm border border-t-0 bg-background"
-      style={{ borderColor: color }}
-    >
-      {live ? <LiveDot color={color} className="top-0 -right-0.75" /> : null}
-    </span>
-  )
-}

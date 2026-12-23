@@ -533,7 +533,7 @@ describe('a range in the rail', () => {
 
   describe('that is still going', () => {
     const SINCE = (start: string) => personNote('Outage', start, { ongoing: true })
-    const liveDots = () => [...document.querySelectorAll('[data-note-live]')]
+    const liveDots = () => [...document.querySelectorAll<HTMLElement>('[data-note-live]')]
 
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'] })
@@ -550,7 +550,7 @@ describe('a range in the rail', () => {
     })
 
     // As an incident of the last few hours is, on a chart of days.
-    it('has it on its bracket while it is shorter than a bucket', async () => {
+    it('has it on its marker while it is shorter than a bucket', async () => {
       await renderChart(OrgRole.VIEWER, [
         SINCE('2026-05-03T09:00:00Z'),
         rangeNote('Deploy', '2026-05-01T09:00:00Z', '2026-05-01T10:00:00Z'),
@@ -559,7 +559,9 @@ describe('a range in the rail', () => {
 
       expect(barsDrawn()).toHaveLength(0)
       expect(liveDots()).toHaveLength(1)
-      expect(chip.querySelector('[data-note-bracket]')?.contains(liveDots()[0])).toBe(true)
+      expect([...chip.children]).toEqual(liveDots())
+      // As long as its marker, the second, waits to come in.
+      expect(liveDots()[0].style.animationDelay).toBe('0.1s')
     })
 
     it('has none in a window that is over', async () => {
@@ -757,30 +759,15 @@ describe('a range in the rail', () => {
     })
   })
 
-  describe('shorter than a bucket', () => {
-    const bracket = (chip: HTMLElement) => chip.querySelector('[data-note-bracket]')
+  it('is its marker alone when it is shorter than a bucket', async () => {
+    await renderChart(OrgRole.VIEWER, [
+      rangeNote('Outage', '2026-05-01T09:00:00Z', '2026-05-01T12:00:00Z'),
+      rangeNote('Sale', '2026-05-02T18:00:00Z', '2026-05-03T18:00:00Z'),
+    ])
 
-    it('is a chip with a bracket under it', async () => {
-      await renderChart(OrgRole.VIEWER, [
-        rangeNote('Outage', '2026-05-01T09:00:00Z', '2026-05-01T12:00:00Z'),
-        personNote('Launch', '2026-05-02T09:00:00Z'),
-        rangeNote('Sale', '2026-05-02T18:00:00Z', '2026-05-03T18:00:00Z'),
-      ])
-
-      expect(bracket(await marker(/^Outage, May 1, (2026, )?09:00 to 12:00 UTC, 3\shours$/))).not.toBeNull()
-      expect(bracket(await marker(/^Launch/))).toBeNull()
-      expect(bracket(await marker(/^Sale/))).toBeNull()
-      expect(barsDrawn()).toHaveLength(1)
-    })
-
-    it('has none in a stack', async () => {
-      await renderChart(OrgRole.VIEWER, [
-        rangeNote('Outage', '2026-05-02T09:00:00Z', '2026-05-02T12:00:00Z'),
-        personNote('Fix', '2026-05-02T09:30:00Z'),
-      ])
-
-      expect(bracket(await marker(/^2 notes/))).toBeNull()
-    })
+    const outage = await marker(/^Outage, May 1, (2026, )?09:00 to 12:00 UTC, 3\shours$/)
+    expect(outage.childElementCount).toBe(0)
+    expect([...barsDrawn()]).toEqual([barOf('Sale')])
   })
 
   // Its chip is in the place of the first bucket's "+".

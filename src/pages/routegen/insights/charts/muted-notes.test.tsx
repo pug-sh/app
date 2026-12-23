@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { type Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -41,6 +41,10 @@ vi.mock('@/components/charts/chart-parent-size', async () => {
 beforeEach(() => {
   vi.resetAllMocks()
   Object.assign(size, { width: 800, height: 400 })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 const PURCHASES = { chartQuery: trendsOf('purchase') }
@@ -136,16 +140,16 @@ describe('a muted range', () => {
     await waitFor(() => expect(barOf('Rollout').style.opacity).toBe('0.35'))
   })
 
-  it('has its bracket muted when it is shorter than a bucket', async () => {
+  it('has its live dot muted when it is shorter than a bucket', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-05-03T12:00:00Z'))
     await draw([
-      rangeNote('Fix', '2026-05-01T06:00:00Z', '2026-05-01T09:00:00Z', { ...PURCHASES, category: Category.INCIDENT }),
-      rangeNote('Test', '2026-05-03T06:00:00Z', '2026-05-03T09:00:00Z', { ...SIGNUPS, category: Category.EXPERIMENT }),
+      personNote('Fix', '2026-05-02T13:00:00Z', { ...PURCHASES, ongoing: true, category: Category.INCIDENT }),
+      personNote('Test', '2026-05-03T09:00:00Z', { ...SIGNUPS, ongoing: true, category: Category.EXPERIMENT }),
     ])
 
-    const brackets = (await findChips()).map(
-      chip => chip.querySelector<HTMLElement>('[data-note-bracket]')?.style.borderColor,
-    )
-    expect(brackets).toEqual([categoryColor(Category.INCIDENT), `${categoryColor(Category.EXPERIMENT)}99`])
+    const dots = (await findChips()).map(chip => chip.querySelector<HTMLElement>('[data-note-live]')?.style.color)
+    expect(dots).toEqual([categoryColor(Category.INCIDENT), `${categoryColor(Category.EXPERIMENT)}99`])
   })
 })
 
