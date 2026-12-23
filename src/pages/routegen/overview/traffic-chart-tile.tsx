@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { seriesColor } from '@/theme/data-palette'
 import { type CompareTo, compareOffsetText, lineCompareTo, noDataText } from '../dashboards/compare-query'
 import { DashboardInsightContent, type UsualBand } from '../dashboards/insight-tile-content'
+import { NO_WASH } from '../insights/charts/area-chart'
 import { COMPARE_CAPTIONS, type CompareCaption } from '../insights/content'
 import { hadUsualAtom, usualRangeRefusedAtom } from './overview.atoms'
 import { OverviewTileShell } from './overview-tile-shell'
@@ -156,7 +157,7 @@ export const TrafficChartTile = ({
       contentClassName="flex flex-col"
       className="h-[420px]"
     >
-      <div className="min-h-0 flex-1">
+      <div className={cn('min-h-0 flex-1', leavesRoom && NO_WASH)}>
         <DashboardInsightContent
           query={query}
           defaultTimeRange={undefined}
