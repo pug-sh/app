@@ -239,7 +239,10 @@ const formatDuration = (seconds: number) => {
   if (minutes < 60) return remSeconds ? `${minutes}m ${remSeconds}s` : `${minutes}m`
   const hours = Math.floor(minutes / 60)
   const remMinutes = minutes % 60
-  return remMinutes ? `${hours}h ${remMinutes}m` : `${hours}h`
+  if (hours < 24) return remMinutes ? `${hours}h ${remMinutes}m` : `${hours}h`
+  const days = Math.floor(hours / 24)
+  const remHours = hours % 24
+  return remHours ? `${days}d ${remHours}h` : `${days}d`
 }
 
 // Format a stat value for display. Bounce rate arrives from 0 to 100 (the backend has multiplied it by 100),
