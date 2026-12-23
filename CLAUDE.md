@@ -639,7 +639,7 @@ Text updates are out of its reach. React writes changed text into the original n
 
 ### Tab title
 
-`DocumentTitle` (`components/layout/document-title.tsx`) names the open project, its org and the section in the tab title, then Pug, separated by middle dots (for example First, Org A, Insights, Pug). The project leads because a crowded tab strip shows only about twenty characters, and two tabs in one org differ only by project; the org follows, since two orgs can hold projects of the same name. A project or org still called `default` (any case), the name signup gives both, is left out: it tells no two tabs apart, so a fresh account's tab names only the section and Pug.
+`DocumentTitle` (`components/layout/document-title.tsx`) names the open project, its org and the section in the tab title, then Pug, separated by middle dots (for example First, Org A, Insights, Pug). The project leads because a crowded tab strip shows only about twenty characters, and two tabs in one org differ only by project; the org follows, since two orgs can hold projects of the same name. A project or org still called `default` (any case), the name signup gives both, is left out: it tells no two tabs apart, so a fresh account's tab names only the section and Pug. So is one named Pug (any case), as our own are in production, since every title already ends in Pug.
 
 - The signed-in shell mounts it, so sign-in, the org picker, the consent page and shared dashboards say `Pug`, and it puts `Pug` back when the shell unmounts.
 - It names a project only when the URL names it: `ProjectSync` keeps the previous project active while the URL's own is not found.

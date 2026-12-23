@@ -14,11 +14,13 @@ const sectionLabel = (path: string) => {
   return page ? SECTION_LABELS[page.section] : undefined
 }
 
-// A name someone gave it, or nothing: a blank one would leave an empty slot, and `default` is what signup
-// names both a new org and its first project, which tells no two tabs apart.
+// `default` is what signup names both a new org and its first project, and every title already ends in Pug.
+const SKIPPED_NAMES = ['default', APP_TITLE.toLowerCase()]
+
+// A name worth showing, or nothing: a blank one would leave an empty slot.
 const chosenName = (name: string | undefined) => {
   const trimmed = name?.trim()
-  return trimmed && trimmed.toLowerCase() !== 'default' ? trimmed : undefined
+  return trimmed && !SKIPPED_NAMES.includes(trimmed.toLowerCase()) ? trimmed : undefined
 }
 
 const titleOf = (project: string, org: string | undefined, section: string | undefined) => {
