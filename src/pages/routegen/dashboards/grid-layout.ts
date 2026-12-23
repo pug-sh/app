@@ -1,6 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { cloneLayout, moveElement, verticalCompactor } from 'react-grid-layout/core'
-import type { LayoutItem } from 'react-grid-layout/legacy'
+import { cloneLayout, type LayoutItem, moveElement, verticalCompactor } from 'react-grid-layout/core'
 import {
   type Dashboard,
   type DashboardTile,
