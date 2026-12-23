@@ -18,6 +18,7 @@ import {
 import { createFilter } from '@/components/event-filters/filter-model'
 import { errorFromBody } from '@/test/rpc-errors'
 import type { CompareTo } from '../dashboards/compare-query'
+import { NO_WASH } from '../insights/charts/area-chart'
 import refusal from './__fixtures__/session-stats-unknown-type.json'
 import { USUAL_EXPLAINED } from './usual-range'
 
@@ -348,6 +349,7 @@ describe('what is usual', () => {
     return { wrapper: ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider> }
   }
   const washIsDrawn = () =>
+    ![...document.querySelectorAll('div')].some(({ classList }) => classList.contains(NO_WASH)) &&
     [...document.querySelectorAll<SVGStopElement>('linearGradient[id^="area-gradient-series0"] stop')].some(
       stop => Number(stop.style.stopOpacity) > 0,
     )
@@ -384,6 +386,7 @@ describe('what is usual', () => {
     await waitFor(() => expect(footer()).toBe('via page_view · dashed line is the previous period'))
     expect(held()).toBeTruthy()
     expect(footerHeld()).toBe(WITH_BAND)
+    expect(washIsDrawn()).toBe(false)
 
     await act(async () => land(usual(30, 25)))
     expect(said()).toBe('30 visitors by 03:00, usually about 25')

@@ -488,8 +488,8 @@ describe('a chart given what is usual', () => {
     await waitFor(() => expect(bands(container)).toHaveLength(1))
   })
 
-  // The chart has to know that bands come, or the axis's tween takes each new one along.
-  it('has a new band stay where it lands', async () => {
+  // The chart has to know that bands come, or its line waits out the axis's tween and reaches the band a second late.
+  it('lands the axis at once under a new line and its band', async () => {
     const onBandDrawn = vi.fn()
     const still = (request: QueryRequest) => (
       <StaticChartPreviewProvider>{chart(request, usualFor(request), { onBandDrawn })}</StaticChartPreviewProvider>
@@ -497,19 +497,16 @@ describe('a chart given what is usual', () => {
     const { container, rerender } = render(still(PLAIN))
     await waitFor(() => expect(bands(container)).toHaveLength(1))
 
-    const moves: MutationRecord[] = []
-    const watch = new MutationObserver(records =>
-      moves.push(...records.filter(({ target }) => (target as Element).closest('g.chart-band'))),
-    )
-    watch.observe(container, { attributeFilter: ['d'], subtree: true })
     query.mockImplementation(async (request: QueryRequest) => hoursOf(request, [300, 500, 400]))
     rerender(still(FILTERED))
     expect(bands(container)).toHaveLength(0)
     await waitFor(() => expect(bands(container)).toHaveLength(1))
+    const rows = () => [...container.querySelectorAll('.chart-grid line')].map(row => row.getAttribute('y1'))
+    const landed = rows()
     for (let frame = 0; frame < 20; frame++) await act(() => new Promise(resolve => setTimeout(resolve, 25)))
-    watch.disconnect()
 
-    expect(moves).toHaveLength(0)
+    expect(landed.length).toBeGreaterThan(1)
+    expect(rows()).toEqual(landed)
   })
 
   it('keeps the band on the line it belongs to while another range loads', async () => {

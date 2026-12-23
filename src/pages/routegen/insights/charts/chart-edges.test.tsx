@@ -1,4 +1,4 @@
-import { act, render, waitFor } from '@testing-library/react'
+import { render, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -206,8 +206,8 @@ describe('chart edges', () => {
     await waitFor(() => expect(fitsYLabels(container)).toBeLessThan(wide), { timeout: 2000 })
   })
 
-  // The line there sets off sooner, and a column that narrowed once it had landed would move it again.
-  it('area: narrows the y label column as the line sets off on a chart that takes a band', () => {
+  // The plot moves with its column, and a band is to stay where it lands.
+  it('area: narrows the y label column at once on a chart that takes a band, and cuts no label', () => {
     const chart = (data: ChartPoint[]) => (
       <StaticChartPreviewProvider>
         <AreaChart
@@ -220,18 +220,11 @@ describe('chart edges', () => {
         />
       </StaticChartPreviewProvider>
     )
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    try {
-      const { container, rerender } = render(chart(THOUSANDS))
-      const { width } = yLabelColumn(container)
+    const { container, rerender } = render(chart(THOUSANDS))
+    const wide = fitsYLabels(container)
 
-      rerender(chart(HOURLY))
-      expect(yLabelColumn(container).width).toBe(width)
-      act(() => vi.advanceTimersByTime(200))
-      expect(yLabelColumn(container).width).toBeLessThan(width)
-    } finally {
-      vi.useRealTimers()
-    }
+    rerender(chart(HOURLY))
+    expect(fitsYLabels(container)).toBeLessThan(wide)
   })
 
   // The overview's traffic chart takes its axis from whichever period peaks higher.
