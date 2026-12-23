@@ -3,8 +3,9 @@ import { type RefObject, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { RootProps } from 'react-day-picker'
 import { flushSync } from 'react-dom'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { FocusableDayButton } from '@/components/focusable-day-button'
 import { Button } from '@/components/ui/button'
-import { Calendar, CalendarDayButton } from '@/components/ui/calendar'
+import { Calendar } from '@/components/ui/calendar'
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -39,7 +40,7 @@ const lengthOf = ({ start, end, ongoing }: Span, timeZone: string) => {
 // The app's Calendar makes its root and its days anew each time it is drawn, which takes the one with the focus away.
 const CALENDAR_PARTS = {
   Root: ({ rootRef, ...props }: RootProps) => <div data-slot="calendar" ref={rootRef} {...props} />,
-  DayButton: CalendarDayButton,
+  DayButton: FocusableDayButton,
 }
 
 // A day of the project's calendar and, when timed, a time on its clock. Without one it gives the day's start.
