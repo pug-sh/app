@@ -5,8 +5,8 @@ type Module = { default: ComponentType }
 
 declare global {
   interface Window {
-    // In index.html, since the app's first script can go missing too. False once reloading hasn't helped.
-    reloadWhenFilesArrive: (key: string) => boolean
+    // In index.html, since the app's first script can go missing too. Settles only when no reload is coming.
+    reloadWhenFilesArrive: () => Promise<void>
   }
 }
 
@@ -17,15 +17,15 @@ const isChunkLoadError = (error: unknown): boolean => {
   )
 }
 
-// sessionStorage needs no try-catch here: main.tsx refuses to start without working storage.
-const loadWithRetry = async (loader: () => Promise<Module>, storageKey: string) => {
+const loadWithRetry = async (loader: () => Promise<Module>) => {
   try {
     return await loader()
   } catch (error) {
     if (!isChunkLoadError(error)) throw error
 
     console.error('[lazyWithRetry] Chunk load failed:', error)
-    if (window.reloadWhenFilesArrive(storageKey)) return new Promise<Module>(() => {})
+    // The dev server says what is wrong with a page it can't compile, and a reload would clear that.
+    if (import.meta.env.PROD) await window.reloadWhenFilesArrive()
 
     reportError(error)
     return {
@@ -46,19 +46,15 @@ const loadWithRetry = async (loader: () => Promise<Module>, storageKey: string) 
   }
 }
 
-export const lazyWithRetry = (loader: () => Promise<Module>, name?: string) => {
-  const storageKey = name ? `chunk-retry:${name}` : 'chunk-retry'
+export const lazyWithRetry = (loader: () => Promise<Module>) => {
   let fetching: Promise<Module> | undefined
   let loading: Promise<Module> | undefined
   let loaded: Module | undefined
   const fetchOnce = () => (fetching ??= loader())
-  const keep = (module: Module) => {
-    sessionStorage.removeItem(storageKey)
-    return (loaded = module)
-  }
+  const keep = (module: Module) => (loaded = module)
   const preload = () => {
     if (loading) return loading
-    loading = loadWithRetry(fetchOnce, storageKey).then(keep)
+    loading = loadWithRetry(fetchOnce).then(keep)
     // Rejections reach the error boundary through React.lazy; a preload nothing renders stays quiet.
     loading.catch(() => {})
     return loading

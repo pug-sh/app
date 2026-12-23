@@ -69,23 +69,41 @@
     </script>
     <script>
       {
+        // How long each reload waits for the files at most, in seconds. The first three are for files that go missing one
+        // after another, the rest for a deploy that takes half a minute.
+        const WAITS = [0, 0, 0, 1, 4, 9, 16, 16]
+        const wait = seconds => new Promise(resolve => setTimeout(resolve, seconds * 1000))
+
+        let over = false
+        const left = async () => {
+          const address = location.href
+          while (!over && location.href === address) await wait(0.1)
+        }
+
         // A deploy reaches the host's servers one by one, so this page can name a file that the next server asked
         // doesn't have yet. A host may answer that with this page and a 200, which the browser then gives for the file
         // on every reload. So ask past the browser, once a second, for each file it has a wrong answer to, and reload
-        // when all have arrived or the time is up: an old page names files that are gone for good. Returns false once
-        // five reloads haven't helped.
-        const recover = key => {
-          let retries
+        // when all have arrived or the time is up: an old page names files that are gone for good. Settles only when
+        // no reload is coming.
+        const recover = async () => {
+          let reloads = 0
           try {
-            retries = Number(sessionStorage.getItem(key))
+            // One count for the tab: with one for each file, files that take turns failing would reload it for ever.
+            const [count, last] = JSON.parse(sessionStorage.getItem('chunk-retry')) ?? [0, 0]
+            // Later than that it is another deploy.
+            if (Date.now() - last < 5 * 60_000) reloads = count
             // So a refresh by hand has every reload again.
-            if (retries === 5) sessionStorage.removeItem(key)
-            else sessionStorage.setItem(key, retries + 1)
+            if (reloads === WAITS.length) sessionStorage.removeItem('chunk-retry')
+            else sessionStorage.setItem('chunk-retry', JSON.stringify([reloads + 1, Date.now()]))
           } catch {
             // Without a count the reloads would never stop.
-            retries = 5
+            return
           }
-          if (retries === 5) return false
+          if (reloads === WAITS.length) return
+
+          // A reload would lose what someone has typed by then.
+          let typed = false
+          addEventListener('input', () => (typed = true), { capture: true, once: true })
 
           const isRight = async (url, cache) => {
             const answer = await fetch(url, { cache })
@@ -102,62 +120,49 @@
             )
             return arrived.every(({ value }) => value)
           }
-          const wait = seconds => new Promise(resolve => setTimeout(resolve, seconds * 1000))
           const ready = async () => {
             const start = Date.now()
-            for (;;) {
+            while (!over) {
               // A request can stall, so a round of them gets ten seconds.
               const arrived = await Promise.race([allArrived(), wait(10)])
-              // At most 0, 1, 4, 9 and 16 seconds: half a minute in all, which a deploy can take. At least half of
-              // that, even when every file has arrived, or all five are gone while the servers still differ: on a
-              // reload Safari asks for each file again.
-              if ((Date.now() - start) / 1000 >= retries ** 2 / (arrived ? 2 : 1)) return
+              // At least half the time, even when every file has arrived, or all eight are gone while the servers still
+              // differ: on a reload Safari asks for each file again.
+              if ((Date.now() - start) / 1000 >= WAITS[reloads] / (arrived ? 2 : 1)) return
               await wait(1)
             }
           }
           // Someone who opens another page meanwhile gets the reload there at once, before they have typed anything.
-          const left = async () => {
-            const address = location.href
-            while (location.href === address) await wait(0.1)
-          }
-          const reload = async () => {
-            await Promise.race([ready(), left()])
-            // A token refresh that a reload cuts short is forgiven once, then ends the session (network/transport.ts).
-            await navigator.locks?.request('pug-refresh', () => {})
-            location.reload()
-            // Still here: someone with unsaved changes called it off, and another file can fail later.
-            await wait(5)
-            reloading = undefined
-          }
-          reload()
-          return true
+          await Promise.race([ready(), left()])
+          over = true
+
+          // A token refresh that a reload cuts short is forgiven once, then ends the session (network/transport.ts).
+          // Plain http has no locks to tell of one, so it gets a second there.
+          await (navigator.locks?.request('pug-refresh', () => {}) ?? wait(1))
+          if (typed) return
+          location.reload()
+          // Still here after that: someone with unsaved changes called it off.
+          await wait(10)
         }
 
-        // One answer for every file that fails on this page. Each has its own count, so one could start over while
-        // another still had reloads left, and the page would never stop. lib/lazy.tsx calls this for the files that
-        // load later.
-        let reloading
-        window.reloadWhenFilesArrive = key => (reloading ??= recover(key))
+        // Files that fail on the same page share one reload. lib/lazy.tsx calls this for those that load later.
+        let recovery
+        window.reloadWhenFilesArrive = () => (recovery ??= recover())
 
         // None of the app runs without its first script, so nothing else could recover from that, or say that it
         // failed.
         const startupFile = 'script[type="module"][src^="/assets/"], link[rel="stylesheet"][href^="/assets/"]'
-        const onStartupFile = ({ type, target }) => {
-          if (!target.matches?.(startupFile)) return
-          // By the file's name, so the next deploy has every reload again.
-          const key = `chunk-retry:${target.src ?? target.href}`
-          if (type === 'load') {
-            try {
-              sessionStorage.removeItem(key)
-            } catch {}
-            return
-          }
-          window.reloadWhenFilesArrive(key)
-          // Most pages are back before anyone could read it.
-          setTimeout(() => document.getElementById('startup-failed').removeAttribute('hidden'), 2000)
-        }
-        document.addEventListener('load', onStartupFile, true)
-        document.addEventListener('error', onStartupFile, true)
+        document.addEventListener(
+          'error',
+          async ({ target }) => {
+            if (!target.matches?.(startupFile)) return
+            // The app runs without its styles, and a link or code signs someone in only once, so let that finish.
+            if (target.rel === 'stylesheet' && /^\/(magic-link|oauth\/callback)/.test(location.pathname)) await left()
+            window.reloadWhenFilesArrive()
+            // Most pages are back before anyone could read it.
+            setTimeout(() => document.getElementById('startup-failed').removeAttribute('hidden'), 2000)
+          },
+          true,
+        )
       }
     </script>
   </head>

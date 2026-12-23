@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react'
 import { atom, createStore, Provider, useAtomValue } from 'jotai'
-import { Suspense, startTransition, useEffect } from 'react'
+import { type ComponentType, Suspense, startTransition, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { rightAnswer, runStartupScript, wrongAnswer } from '@/test/startup-script'
@@ -12,9 +12,13 @@ const linkedByVite = (...names: string[]) =>
   names.map(name => `<link rel="modulepreload" href="${window.location.origin}/assets/${name}.js">`).join('')
 
 describe('lazyWithRetry', () => {
-  beforeEach(() => runStartupScript())
+  beforeEach(() => {
+    vi.stubEnv('PROD', true)
+    runStartupScript()
+  })
   afterEach(() => {
     document.head.innerHTML = ''
+    vi.unstubAllEnvs()
     vi.unstubAllGlobals()
     vi.useRealTimers()
   })
@@ -124,7 +128,7 @@ describe('lazyWithRetry', () => {
     vi.stubGlobal('fetch', () => new Promise(() => {}))
     document.head.innerHTML = linkedByVite('page-a1')
 
-    void lazyWithRetry(gone, 'left').preload()
+    void lazyWithRetry(gone).preload()
     await vi.advanceTimersByTimeAsync(5_000)
     expect(reload).not.toHaveBeenCalled()
     window.history.pushState(null, '', '/elsewhere')
@@ -133,28 +137,68 @@ describe('lazyWithRetry', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
-  it('says so once five reloads did not help', async () => {
+  it('says so once eight reloads did not help', async () => {
     vi.useFakeTimers()
     const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    for (let i = 1; i <= 5; i++) {
-      void lazyWithRetry(gone, 'gone').preload()
+    for (let i = 1; i <= 8; i++) {
+      runStartupScript()
+      void lazyWithRetry(gone).preload()
       await vi.advanceTimersByTimeAsync(16_000)
       expect(reload).toHaveBeenCalledTimes(i)
     }
 
-    const { default: Failed } = await lazyWithRetry(gone, 'gone').preload()
+    runStartupScript()
+    const { default: Failed } = await lazyWithRetry(gone).preload()
     render(<Failed />)
 
     expect(screen.getByText('Failed to load page. Please refresh.')).toBeTruthy()
-    expect(reload).toHaveBeenCalledTimes(5)
+    expect(reload).toHaveBeenCalledTimes(8)
+  })
+
+  // Unsaved changes make the browser ask first. A page that waited for that reload would show its skeleton for good.
+  it('says so on every page that waits when someone calls the reload off', async () => {
+    vi.useFakeTimers()
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const failed: ComponentType[] = []
+    const open = () =>
+      void lazyWithRetry(gone)
+        .preload()
+        .then(page => failed.push(page.default))
+
+    open()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(reload).toHaveBeenCalledOnce()
+    open()
+    // Nothing to say, or to report, while the reload can still come.
+    await vi.advanceTimersByTimeAsync(8_000)
+    expect(failed).toEqual([])
+    await vi.advanceTimersByTimeAsync(1_000)
+    for (const Failed of failed) render(<Failed />)
+
+    expect(screen.getAllByText('Failed to load page. Please refresh.')).toHaveLength(2)
+  })
+
+  // A reload would clear what the dev server says is wrong with it.
+  it('never reloads for a page the dev server could not compile', async () => {
+    vi.stubEnv('PROD', false)
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const { default: Failed } = await lazyWithRetry(gone).preload()
+    render(<Failed />)
+
+    expect(screen.getByText('Failed to load page. Please refresh.')).toBeTruthy()
+    expect(reload).not.toHaveBeenCalled()
   })
 
   it('reloads for a failed prefetch only once its page opens', async () => {
     const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const loader = vi.fn(() => Promise.reject(new Error('Unable to preload CSS for /assets/page.css')))
-    const Page = lazyWithRetry(loader, 'prefetched')
+    const Page = lazyWithRetry(loader)
 
     await Page.prefetch()
     expect(reload).not.toHaveBeenCalled()
@@ -166,12 +210,5 @@ describe('lazyWithRetry', () => {
     )
     await vi.waitFor(() => expect(reload).toHaveBeenCalled())
     expect(loader).toHaveBeenCalledOnce()
-  })
-
-  // Its page then renders without a preload, so nothing else would clear the count.
-  it('gives a later load every retry again once a prefetch works', async () => {
-    sessionStorage.setItem('chunk-retry:retried', '1')
-    await lazyWithRetry(() => Promise.resolve({ default: () => null }), 'retried').prefetch()
-    expect(sessionStorage.getItem('chunk-retry:retried')).toBeNull()
   })
 })

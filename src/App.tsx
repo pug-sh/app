@@ -64,15 +64,15 @@ import { SharedDashboardSkeleton } from '@/pages/shared-dashboard-skeleton'
 import { applyCompiledTheme } from '@/theme/apply'
 import { buildPaintCache, readPaintCache, writePaintCache } from '@/theme/paint-cache'
 
-const AppSidebar = lazyWithRetry(() => import('@/components/layout/sidebar'), 'sidebar')
-const Router = lazyWithRetry(() => import('@/pages/router'), 'router')
-const SignIn = lazyWithRetry(() => import('@/pages/sign-in'), 'sign-in')
-const SelectOrg = lazyWithRetry(() => import('@/pages/select-org'), 'select-org')
-const MagicLink = lazyWithRetry(() => import('@/pages/magic-link'), 'magic-link')
-const OAuthCallback = lazyWithRetry(() => import('@/pages/oauth-callback'), 'oauth-callback')
-const OAuthAuthorize = lazyWithRetry(() => import('@/pages/oauth-authorize'), 'oauth-authorize')
-const SharedDashboard = lazyWithRetry(() => import('@/pages/shared-dashboard'), 'shared-dashboard')
-const Demo = lazyWithRetry(() => import('@/pages/demo'), 'demo')
+const AppSidebar = lazyWithRetry(() => import('@/components/layout/sidebar'))
+const Router = lazyWithRetry(() => import('@/pages/router'))
+const SignIn = lazyWithRetry(() => import('@/pages/sign-in'))
+const SelectOrg = lazyWithRetry(() => import('@/pages/select-org'))
+const MagicLink = lazyWithRetry(() => import('@/pages/magic-link'))
+const OAuthCallback = lazyWithRetry(() => import('@/pages/oauth-callback'))
+const OAuthAuthorize = lazyWithRetry(() => import('@/pages/oauth-authorize'))
+const SharedDashboard = lazyWithRetry(() => import('@/pages/shared-dashboard'))
+const Demo = lazyWithRetry(() => import('@/pages/demo'))
 
 // Puts the active theme on <html>. A layout effect, so the CSS variables land in the same frame as
 // the series palette App pushes during render. System-mode and contrast changes arrive through the
