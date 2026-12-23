@@ -18,6 +18,7 @@ import { getIndexedColor, getSeriesColor, OTHERS_SERIES_COLOR, type SeriesColor 
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
+import type { BandRange, ChartBand } from './charts/common'
 import { INSIGHT_TYPES } from './constants'
 import type { TopKState } from './top-k'
 
@@ -417,4 +418,14 @@ export const alignComparisonValues = (values: readonly number[], bucketCount: nu
   if (values.length === 0 || bucketCount <= 0) return []
   const scale = bucketCount > 1 ? (values.length - 1) / (bucketCount - 1) : 0
   return Array.from({ length: bucketCount }, (_, i) => values[Math.round(i * scale)] ?? 0)
+}
+
+// What is usual for each hour, laid over the chart's buckets by their start. Undefined when no two buckets side by side
+// have a range: a band one bucket wide has no width.
+export const bandOver = (
+  rows: readonly { date: Date }[],
+  hours: ReadonlyMap<number, BandRange>,
+): ChartBand['ranges'] | undefined => {
+  const ranges = rows.map(row => hours.get(row.date.getTime()))
+  return ranges.some((range, i) => i > 0 && range && ranges[i - 1]) ? ranges : undefined
 }

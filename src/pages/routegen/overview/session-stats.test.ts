@@ -8,27 +8,27 @@ import { toProtoTimeRange } from '@/lib/timestamp'
 import { validator } from '@/network/validator'
 import { errorFromBody, refusedOn } from '@/test/rpc-errors'
 import refusal from './__fixtures__/session-stats-unknown-type.json'
-import { comparisonFits, refusesSessionStats } from './session-stats'
+import { comparisonFits, refusesInsightType } from './session-stats'
 import { buildSessionStatsQuery } from './traffic-queries'
 
-describe('refusesSessionStats', () => {
+describe('refusesInsightType', () => {
   // Captured from a server that predates SESSION_STATS: it reads the type's name as unset, so it refuses the type.
   it("reads an older server's refusal of the type", () => {
-    expect(refusesSessionStats(errorFromBody(refusal))).toBe(true)
+    expect(refusesInsightType(errorFromBody(refusal))).toBe(true)
   })
 
   it('leaves a refusal of anything else in the request alone', () => {
-    expect(refusesSessionStats(refusedOn(Code.InvalidArgument, 'comparison_time_range'))).toBe(false)
+    expect(refusesInsightType(refusedOn(Code.InvalidArgument, 'comparison_time_range'))).toBe(false)
   })
 
   it('reads only an InvalidArgument', () => {
-    expect(refusesSessionStats(refusedOn(Code.FailedPrecondition, 'spec.insight_type'))).toBe(false)
+    expect(refusesInsightType(refusedOn(Code.FailedPrecondition, 'spec.insight_type'))).toBe(false)
   })
 
   it('leaves a refusal that names no field, an outage and a stray error alone', () => {
-    expect(refusesSessionStats(new ConnectError('spec.insight_type: value is required', Code.Unknown))).toBe(false)
-    expect(refusesSessionStats(new ConnectError('HTTP 503', Code.Unavailable))).toBe(false)
-    expect(refusesSessionStats(new Error('spec.insight_type'))).toBe(false)
+    expect(refusesInsightType(new ConnectError('spec.insight_type: value is required', Code.Unknown))).toBe(false)
+    expect(refusesInsightType(new ConnectError('HTTP 503', Code.Unavailable))).toBe(false)
+    expect(refusesInsightType(new Error('spec.insight_type'))).toBe(false)
   })
 })
 

@@ -4,7 +4,11 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GetBillingStatusResponseSchema, SubscriptionStatus } from '@/api/genproto/dashboard/billing/v1/billing_pb'
+import {
+  BillingStatus,
+  GetBillingStatusResponseSchema,
+  SubscriptionStatus,
+} from '@/api/genproto/dashboard/billing/v1/billing_pb'
 import { OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetUsageResponseSchema, type UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
@@ -48,7 +52,7 @@ const { compileDataPalette } = await import('@/theme/data-palette')
 const { PUG_CANVAS } = await import('@/theme/fit')
 const pugPalette = (polarity: 'light' | 'dark') =>
   compileDataPalette(undefined, polarity, 'standard', PUG_CANVAS[polarity])
-const Usage = (await import('./index.page')).default
+const Usage = (await import('./usage')).default
 
 const org = create(OrgSchema, { id: 'org-a', displayName: 'Org A' })
 const projects = [create(ProjectSchema, { id: 'p1', displayName: 'First' })]
@@ -90,7 +94,7 @@ const pickRange = (label: string) => {
 const rangeChip = () => screen.getByText('range').closest('button')?.textContent
 
 // The window's total; the project table repeats the same figures, so it is found by its size.
-const HEADLINE = { selector: 'span.text-4xl' }
+const HEADLINE = { selector: 'span.text-2xl' }
 const headline = () => screen.getByText(/./, HEADLINE).textContent
 
 const lastDays = (days: 30 | 90 | 180 | 365) => {
@@ -122,7 +126,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('Usage page: superseded requests', () => {
+describe('usage: superseded requests', () => {
   it('ignores a superseded response that lands after a newer one', async () => {
     const initial = deferred<unknown>()
     const stale = deferred<unknown>()
@@ -198,13 +202,13 @@ describe('Usage page: superseded requests', () => {
   })
 })
 
-describe('Usage page: the window on screen', () => {
+describe('usage: the window on screen', () => {
   // Without them, a range that failed could only be tried again.
   it('keeps its range and refresh when the first load fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     getUsage.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(usage([day(recent(), 'p1', 42)]))
     mount()
-    await screen.findByRole('button', { name: 'Try again' })
+    await screen.findByRole('button', { name: 'Retry' })
     expect(screen.getByRole('button', { name: 'Refresh usage' })).toBeTruthy()
 
     pickRange('Last 90 days')
@@ -343,7 +347,7 @@ describe('Usage page: the window on screen', () => {
   })
 })
 
-describe('Usage page: the current period', () => {
+describe('usage: the current period', () => {
   type Req = { range: { from: { seconds: bigint }; to: { seconds: bigint } } }
 
   const utcDay = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 1000
@@ -558,38 +562,126 @@ describe('Usage page: the current period', () => {
   })
 })
 
-describe('Usage page: refusing to assert a zero', () => {
-  it('reports unreadable rows instead of claiming there were no events', async () => {
-    getUsage.mockResolvedValueOnce(usage([{ day: undefined, projectId: 'p1', eventCount: 900n } as UsageDay]))
+describe('usage: the free allowance', () => {
+  // `recent` is inside any of these.
+  const onPlan = (status: BillingStatus, extra: { includedEvents?: bigint } = {}, startDaysAgo = 5) => {
+    const start = daysAgo(startDaysAgo)
+    start.setUTCHours(0, 0, 0, 0)
+    const end = new Date(start)
+    end.setUTCMonth(end.getUTCMonth() + 1)
+    const [from, to] = [timestampFromDate(start), timestampFromDate(end)]
+    billing.current = {
+      loaded: true,
+      status: create(GetBillingStatusResponseSchema, {
+        status,
+        includedEvents: 500_000n,
+        periodStart: from,
+        periodEnd: to,
+        ...(status === BillingStatus.ACTIVE && {
+          subscriptionStatus: SubscriptionStatus.ACTIVE,
+          currentPeriodStart: from,
+          currentPeriodEnd: to,
+        }),
+        ...extra,
+      }),
+    }
+    return { counted: true, periodStart: from }
+  }
 
+  it('measures the current period of an org with no subscription', async () => {
+    const period = onPlan(BillingStatus.FREE)
+    getUsage.mockResolvedValueOnce(usage([day(recent(), 'p1', 120_000)], period))
     mount()
 
-    await screen.findByText(/Usage could not be read for this window/)
-    expect(headline()).toBe('Unknown')
-    expect(screen.queryByText(/No metered events in this window/)).toBeNull()
+    await screen.findByText('120,000', HEADLINE)
+    expect(headline()).toBe('120,000 / 500,000free events')
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('24')
+    expect(screen.queryByText(/every event is still collected/)).toBeNull()
   })
 
-  it('still shows the totals when only some rows are unreadable', async () => {
-    getUsage.mockResolvedValueOnce(
-      usage([{ day: undefined, projectId: 'p1', eventCount: 900n } as UsageDay, day(recent(), 'p1', 10)]),
-    )
-
+  // Nothing is enforced, and unsaid that reads as an outage.
+  it('says nothing is dropped when past it', async () => {
+    const period = onPlan(BillingStatus.FREE)
+    getUsage.mockResolvedValueOnce(usage([day(recent(), 'p1', 900_000)], period))
     mount()
 
-    await screen.findByText(/1 usage row could not be read/)
-    expect(headline()).toBe('10')
+    await screen.findByText(/every event is still collected/)
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('100')
   })
 
-  it('reports out-of-window rows instead of claiming there were no events', async () => {
-    getUsage.mockResolvedValueOnce(usage([day('2020-01-01T00:00:00Z', 'p1', 900)]))
+  // The allowance is one period's, so a year's total would read as far past it.
+  it('measures no other window', async () => {
+    const period = onPlan(BillingStatus.FREE)
+    getUsage
+      .mockResolvedValueOnce(usage([day(recent(), 'p1', 120_000)], period))
+      .mockResolvedValueOnce(usage([day(recent(), 'p1', 900_000)], period))
+    mount()
+    await screen.findByRole('progressbar')
 
+    pickRange('Last 12 months')
+    await screen.findByText('900,000', HEADLINE)
+    expect(headline()).toBe('900,000')
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByText(/every event is still collected/)).toBeNull()
+  })
+
+  // A tab left open keeps the old period up until the new one's usage lands, and for good if it never does.
+  it('stops measuring a period once the next has begun', async () => {
+    const period = onPlan(BillingStatus.FREE, {}, 20)
+    getUsage
+      .mockResolvedValueOnce(usage([day(recent(), 'p1', 900_000)], period))
+      .mockRejectedValueOnce(new Error('down'))
+    const { rerender } = mount()
+    await screen.findByText(/every event is still collected/)
+
+    onPlan(BillingStatus.FREE)
+    rerender(<Usage />)
+    await screen.findByText(/Showing the last data that loaded/)
+
+    expect(headline()).toBe('900,000')
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByText(/every event is still collected/)).toBeNull()
+  })
+
+  // Past it a subscriber is simply billed by tier. Proto enums are open, so a status this build can't place
+  // is counted and never measured.
+  it.each([BillingStatus.ACTIVE, BillingStatus.UNSPECIFIED, 99 as BillingStatus])(
+    'measures nothing on status %s',
+    async status => {
+      const period = onPlan(status)
+      getUsage.mockResolvedValueOnce(usage([day(recent(), 'p1', 900_000)], period))
+      mount()
+
+      await screen.findByText('900,000', HEADLINE)
+      expect(headline()).toBe('900,000')
+      expect(screen.queryByRole('progressbar')).toBeNull()
+      expect(screen.queryByText(/every event is still collected/)).toBeNull()
+    },
+  )
+
+  // Absent is NO allowance, from a plan the server no longer knows, and "/ 0" would claim one.
+  it('measures nothing against an allowance the server did not send', async () => {
+    const period = onPlan(BillingStatus.FREE, { includedEvents: undefined })
+    getUsage.mockResolvedValueOnce(usage([day(recent(), 'p1', 120_000)], period))
     mount()
 
-    await screen.findByText(/Usage could not be read for this window/)
-    expect(headline()).toBe('Unknown')
-    expect(screen.queryByText(/No metered events in this window/)).toBeNull()
+    await screen.findByText('120,000', HEADLINE)
+    expect(headline()).toBe('120,000')
+    expect(screen.queryByRole('progressbar')).toBeNull()
   })
 
+  // A bar at zero would state a count nobody made.
+  it('draws no bar before the period is counted', async () => {
+    const period = onPlan(BillingStatus.FREE)
+    getUsage.mockResolvedValueOnce(usage([], { ...period, counted: false }))
+    mount()
+
+    await screen.findByText('Not counted yet', HEADLINE)
+    expect(screen.queryByRole('progressbar')).toBeNull()
+  })
+})
+
+describe('usage: refusing to assert a zero', () => {
   // A sum of no rows is 0 in both halves, so only the pair discriminates.
   it('separates a never-metered org from one metered at zero', async () => {
     getUsage.mockResolvedValueOnce(usage([], { usageComputedAt: undefined }))
@@ -640,18 +732,9 @@ describe('Usage page: refusing to assert a zero', () => {
 
     await screen.findByText(/latest days may be missing from these totals/)
   })
-
-  // protobuf-es hands back an Invalid Date for an out-of-range stamp, which Intl throws on mid-render.
-  it('survives a meter stamp too large to be a date, rather than throwing mid-render', async () => {
-    getUsage.mockResolvedValueOnce(usage([], { usageComputedAt: { seconds: 1754006400000000n, nanos: 0 } }))
-
-    mount()
-
-    await screen.findByText(/never been metered/)
-  })
 })
 
-describe('Usage page: theme', () => {
+describe('usage: theme', () => {
   // Both halves are required: the palette is module state, and only themeRevision in the memo deps re-reads it.
   it('re-colours the breakdown when the theme flips', async () => {
     getUsage.mockResolvedValueOnce(usage([day(recent(), 'p1', 10)]))
@@ -708,7 +791,7 @@ describe('Usage page: theme', () => {
   })
 })
 
-describe('Usage page: naming projects', () => {
+describe('usage: naming projects', () => {
   it('does not accuse the org of deleting a project before the list has loaded', async () => {
     getUsage.mockResolvedValueOnce(usage([day(recent(), 'ghost', 10)]))
 

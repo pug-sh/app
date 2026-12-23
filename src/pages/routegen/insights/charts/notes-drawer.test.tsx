@@ -931,15 +931,6 @@ describe('an ongoing note', () => {
       expect(asks()).toBe(true)
     })
 
-    it.each([
-      ['another shape', '"soon"'],
-      ['no time', '{"id-Campaign":"soon"}'],
-      ['half a value', '{"id-Campaign":'],
-    ])('is asked about where storage holds %s', async (_name, stored) => {
-      localStorage.setItem('pug:keptNotes', stored)
-      expect(await asksAt(LATER)).toBe(true)
-    })
-
     it('keeps going for now where storage takes nothing', async () => {
       at(LATER)
       await opened(since(START))

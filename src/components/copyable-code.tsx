@@ -4,9 +4,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 
 // A labeled identifier: the monospace value plus a copy control. Used for the overview setup
-// screen's project ID and public key, and the project ID in settings. There is no reveal control because nothing it
-// renders is a secret. The fixed label width keeps the values aligned when several are stacked. A null value is on its
-// way.
+// screen's project ID and public key, and for a domain's DNS record and an SSO connection's redirect URL. There is no
+// reveal control because nothing it renders is a secret. The fixed label width keeps the values aligned when several
+// are stacked. A null value is on its way.
 const CopyableCode = ({ label, value }: { label: string; value: string | null }) => {
   const { copied, copy } = useCopyToClipboard()
 

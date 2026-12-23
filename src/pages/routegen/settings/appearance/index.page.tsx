@@ -193,7 +193,9 @@ const Appearance = () => {
   }
 
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="space-y-8">
+      <HowYouSeeIt />
+
       <section>
         <InUse split={split} project={theme} onSplit={toggleSplit}>
           {own && project && theme ? (
@@ -205,8 +207,6 @@ const Appearance = () => {
       </section>
 
       {admin && <ProjectDefault saving={saving} onSave={reference => void saveDefault(reference)} />}
-
-      <HowYouSeeIt />
 
       <ThemeGallery
         held={held}

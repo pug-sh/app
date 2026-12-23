@@ -2,9 +2,9 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import type { TimeRange } from '@/components/date-range-picker'
 import { violatedFields } from '@/lib/rpc-error'
 
-// A server that predates SESSION_STATS reads the type's name as unset, so it refuses the type. No server that
-// knows the type refuses that field, since the request always names it.
-export const refusesSessionStats = (err: unknown) =>
+// A server that predates an insight type reads its name as unset, so it refuses the type. No server that knows the
+// type refuses that field, since the request always names it.
+export const refusesInsightType = (err: unknown) =>
   err instanceof ConnectError && err.code === Code.InvalidArgument && violatedFields(err).includes('spec.insight_type')
 
 const HOUR = 3_600_000
