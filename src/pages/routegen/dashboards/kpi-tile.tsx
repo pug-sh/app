@@ -1,6 +1,6 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { TrendingDown, TrendingUp } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useMemo } from 'react'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity, TrendSeries } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ParentSize } from '@/components/charts/chart-parent-size'
@@ -8,6 +8,7 @@ import { AreaSparkline, useSparklineHover } from '@/components/charts/sparkline'
 import type { TimeRange } from '@/components/date-range-picker'
 import PendingFigure from '@/components/pending-figure'
 import { cn } from '@/lib/utils'
+import { yAxisLabelWidth } from '../insights/charts/helpers'
 import { CompareUnavailable } from '../insights/content'
 import type { FormulaFigure } from '../insights/formula-series'
 import { collapseValues, SERIES_COLLAPSE, type SeriesAggregationResolver } from '../insights/helpers'
@@ -59,6 +60,9 @@ const summarize = (series: TrendSeries[], aggregationFor: SeriesAggregationResol
     0,
   )
 }
+
+// A figure's width in em, at most. The glyph table is in 12px, and tabular-nums sets every digit as wide as the widest.
+const figureEms = (text: string) => yAxisLabelWidth(text.replace(/\d/g, '0')) / 12
 
 // Exported so the traffic stat tiles show the identical increasing/decreasing badge: one
 // source of truth for the delta visual across both overview modes.
@@ -181,15 +185,29 @@ export const KpiTile = ({
       <span className="text-xs text-muted-foreground">{contextParts.join(' · ')}</span>
     ) : null
 
+  // A KPI prints its value in full, with the text its tile adds, so no one size fits every figure: one too wide for
+  // its tile shrinks to fit. A hovered bucket keeps the size of the whole range's figure unless it needs more room, or
+  // the number would jump as the pointer moves.
+  const whole = formatValue(current)
+  const figure = hovered ? formatValue(hovered.value) : whole
+  const fit = `${(100 / Math.max(figureEms(whole), figureEms(figure))).toFixed(1)}cqi`
+
   // A bucket's value isn't the window's, so the window's tone and compare row step aside. The row keeps its space so
   // the sparkline doesn't resize under the pointer.
   const summary = (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
         <div
-          className={cn('tracking-tight tabular-nums', lightMetric ? 'text-4xl' : 'text-3xl', !hovered && numberColor)}
+          style={{ '--fit': fit } as CSSProperties}
+          className={cn(
+            'max-w-full shrink-0 truncate tracking-tight tabular-nums',
+            lightMetric
+              ? 'text-[clamp(0.75rem,var(--fit),2.25rem)] leading-10'
+              : 'text-[clamp(0.75rem,var(--fit),1.875rem)] leading-9',
+            !hovered && numberColor,
+          )}
         >
-          {pending ? <PendingFigure /> : formatValue(hovered?.value ?? current)}
+          {pending ? <PendingFigure /> : figure}
         </div>
         {hovered?.time ? (
           <span className="truncate text-xs tabular-nums text-muted-foreground">
@@ -202,11 +220,11 @@ export const KpiTile = ({
   )
 
   if (!showSparkline) {
-    return <div className="flex h-full min-h-0 flex-col justify-center">{summary}</div>
+    return <div className="@container flex h-full min-h-0 flex-col justify-center">{summary}</div>
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="@container flex h-full min-h-0 flex-col">
       {summary}
       <div aria-hidden className={`mt-3 min-h-0 flex-1 ${sparkColor}`}>
         <Sparkline points={sparkPoints} {...(readout ? hover.sparklineProps : undefined)} />
