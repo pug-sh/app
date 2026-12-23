@@ -1,8 +1,10 @@
 import { BinaryWriter, WireType } from '@bufbuild/protobuf/wire'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
+import { REFRESH_KEY } from '@/auth/jwt.atoms'
 import { badRequest, refusedBecause } from '@/test/rpc-errors'
-import { errorReason, rpcErrorMessage, violatedFields } from './rpc-error'
+import { errorReason, rpcErrorMessage, toastRPCError, violatedFields } from './rpc-error'
 
 describe('rpcErrorMessage', () => {
   it("shows the server's reason", () => {
@@ -29,6 +31,19 @@ describe('rpcErrorMessage', () => {
     ['ANNOTATION_RANGE_INVALID', 'The end must be 1 minute to 400 days after the start.'],
   ])('has words of its own for %s', (reason, message) => {
     expect(rpcErrorMessage(refusedBecause(reason), "Couldn't save the note.")).toBe(message)
+  })
+})
+
+describe('toastRPCError', () => {
+  // The server refuses a project the account can't see with the code of an expired session.
+  it('shows a refusal that leaves the session standing', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const error = vi.spyOn(toast, 'error').mockImplementation(() => '')
+    localStorage.setItem(REFRESH_KEY, JSON.stringify('refresh-token'))
+
+    toastRPCError(new ConnectError('no access to this project', Code.Unauthenticated), 'Failed to load profiles')
+
+    expect(error).toHaveBeenCalledWith('no access to this project')
   })
 })
 
