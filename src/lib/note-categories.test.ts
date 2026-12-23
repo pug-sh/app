@@ -29,6 +29,12 @@ describe('noteEmoji', () => {
     expect(noteEmoji({ emoji: newer, category: Category.RELEASE, origin: Origin.PERSON })).toBe(e(0x1f680))
     expect(noteEmoji({ emoji: '', category: 99 as Category, origin: Origin.PERSON })).toBe(e(0x1f4cc))
   })
+
+  // A burst has its own default; every other note pug writes takes its category's.
+  it("gives a gap note whose emoji this build lacks its category's", () => {
+    const newer = e(0x1f436, 0x200d, 0x1f680)
+    expect(noteEmoji({ emoji: newer, category: Category.DATA, origin: Origin.TRAFFIC_GAP })).toBe(e(0x26a0, 0xfe0f))
+  })
 })
 
 describe('hasDefaultEmoji', () => {

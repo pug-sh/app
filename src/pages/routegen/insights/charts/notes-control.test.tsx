@@ -110,12 +110,12 @@ describe('notes turned off', () => {
   it("don't say that there are too many either", async () => {
     rpc.list.mockResolvedValue(create(ListResponseSchema, { nextPageToken: 'more' }))
     await renderPage(OrgRole.VIEWER, undefined, PAGE)
-    expect(await screen.findAllByText(/^Showing the earliest 1,000 notes/)).toHaveLength(2)
+    expect(await screen.findAllByText(/^Showing only the earliest notes/)).toHaveLength(2)
     await open()
 
     turn()
 
-    expect(screen.queryByText(/^Showing the earliest 1,000 notes/)).toBeNull()
+    expect(screen.queryByText(/^Showing only the earliest notes/)).toBeNull()
   })
 
   // Neither does anything then.

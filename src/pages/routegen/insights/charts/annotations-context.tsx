@@ -178,7 +178,7 @@ const readAfter = async (write: Promise<void>, store: Store, settled: Settled) =
   return read
 }
 
-// A note past the earliest 1,000 of a window holding more: its charts say the later ones are left out themselves.
+// A note past the ones read of a window holding more: its charts say the later ones are left out themselves.
 const whyUnseen = (read: Read, id: string, prefs: NotesPrefs): Unseen | undefined => {
   if (read === null) return 'unread'
   if (!read) return undefined

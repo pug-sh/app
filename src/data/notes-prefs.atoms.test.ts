@@ -95,6 +95,21 @@ describe('filterNotes', () => {
     expect(filterNotes(NOTES, { ...ALL, ...prefs }).map(({ id }) => id)).toEqual(left)
   })
 
+  // The "pug" option keeps its stored value, a burst's origin, and stands for every note pug writes.
+  it.each<[string, Origin[], string[]]>([
+    ["pug's", [Origin.BURST], ['burst', 'source', 'gap', 'later']],
+    ["people's", [Origin.PERSON], ['person']],
+  ])("counts every origin but a person's as pug's when it leaves %s", (_name, origins, left) => {
+    const notes = [
+      note('person', Category.RELEASE),
+      note('burst', Category.TRAFFIC, Origin.BURST),
+      note('source', Category.TRAFFIC, Origin.TRAFFIC_SOURCE),
+      note('gap', Category.DATA, Origin.TRAFFIC_GAP),
+      note('later', Category.TRAFFIC, 99 as Origin),
+    ]
+    expect(filterNotes(notes, { ...ALL, origins }).map(({ id }) => id)).toEqual(left)
+  })
+
   // What draws them does so again for another array.
   it('hands back the same array when it leaves nothing out', () => {
     expect(filterNotes(NOTES, ALL)).toBe(NOTES)

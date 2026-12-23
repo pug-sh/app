@@ -186,8 +186,9 @@ export type Finding = Message<"shared.findings.v1.Finding"> & {
   observed?: Observed | undefined;
 
   /**
-   * The project's notes that start up to 24 hours before time_range or overlap it, at most 20,
-   * the nearest to its start first. A note near a change is context, not its cause.
+   * The project's notes that start up to 24 hours before time_range or overlap it, the nearest to
+   * its start first. At most 20: when more are near, notes people wrote are kept before those pug
+   * wrote. A note near a change is context, not its cause.
    *
    * @generated from field: repeated shared.findings.v1.NearbyNote nearby = 11;
    */
@@ -267,8 +268,9 @@ export type NearbyNote = Message<"shared.findings.v1.NearbyNote"> & {
   emoji: string;
 
   /**
-   * The note's first line, cut at 100 characters. A burst note's is "Likely automated traffic",
-   * as its text says what the burst pass saw.
+   * The note's first line, cut at 100 characters. A note pug wrote has a fixed title instead, as
+   * its text says what a pass saw: "Likely automated traffic" for a burst, "Traffic from one
+   * source" for a traffic source, and "Visitors far below usual" for a gap.
    *
    * @generated from field: string title = 3;
    */
@@ -565,7 +567,7 @@ export enum Exclusion {
   UNUSUAL = 2,
 
   /**
-   * An incident note or a burst note covers at least a tenth of it. A window from before the
+   * An incident note or a note pug wrote covers at least a tenth of it. A window from before the
    * event had a whole day of data is EXCLUSION_NO_DATA_YET even where a note covers it.
    *
    * @generated from enum value: EXCLUSION_NOTE = 3;
