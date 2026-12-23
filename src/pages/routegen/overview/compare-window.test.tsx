@@ -57,7 +57,7 @@ const answer = async (req: QueryRequest) => {
 }
 
 // A website with crawler requests, so the crawler section draws its badges too.
-const view = (compareTo: CompareTo) => (
+const view = (compareTo: CompareTo, range = { from: day(8), to: day(11) }, granularity = Granularity.DAY) => (
   <TrafficAnalyticsMode
     schema={create(GetFilterSchemaResponseSchema, {
       events: [
@@ -67,8 +67,8 @@ const view = (compareTo: CompareTo) => (
     })}
     selectedStat="users"
     onSelectStat={() => {}}
-    globalTimeRange={{ from: day(8), to: day(11) }}
-    globalGranularity={Granularity.DAY}
+    globalTimeRange={range}
+    globalGranularity={granularity}
     compareTo={compareTo}
   />
 )
@@ -111,5 +111,15 @@ describe('one compare setting', () => {
     expect(earlier(InsightType.SEGMENTATION)).toEqual([])
     expect(earlier(InsightType.TRENDS)).toEqual([])
     expect(sessionStats()[0].comparisonTimeRange).toBeUndefined()
+  })
+
+  // The crawler chart is drawn by the same tile, and what is usual is about visitors.
+  it('asks what is usual for the chart on top alone', async () => {
+    query.mockImplementation(answer)
+    render(view('off', { from: day(8), to: day(9) }, Granularity.HOUR))
+    await waitFor(() => expect(sent(InsightType.TRENDS).length).toBeGreaterThanOrEqual(DASHED_LINES))
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    const events = sent(InsightType.USUAL_RANGE).map(req => req.spec?.events.map(({ event }) => event?.kind))
+    expect(events).toEqual([['page_view']])
   })
 })

@@ -170,6 +170,7 @@ const TrafficAnalyticsView = ({
             />
 
             <TrafficChartTile
+              statId={selectedStat}
               statLabel={statLabel}
               navName={nav.name}
               query={chartQuery}

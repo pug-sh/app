@@ -224,6 +224,23 @@ describe('chart edges', () => {
     })
   }
 
+  it('area: fits the y labels to a band that is taller than the line', () => {
+    const ranges = HOURLY.map((_, i) => ({ low: 0, high: (i + 1) * 24_000 }))
+    const { container } = render(
+      <AreaChart
+        data={HOURLY}
+        seriesNames={['page_view']}
+        seriesColors={COLORS}
+        granularity={Granularity.HOUR}
+        timeZone="UTC"
+        valueFormat={{ kind: VisualizationOptions_YAxisFormat.NUMBER }}
+        band={{ label: 'Usual', ranges }}
+      />,
+    )
+    fitsYLabels(container)
+    expect(yLabelColumn(container).labels).toContain('120,000')
+  })
+
   it('bar: fits the y labels to the stacks, not the tallest bar', () => {
     const { container } = render(
       <BarChart
