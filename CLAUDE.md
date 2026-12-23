@@ -513,6 +513,10 @@ The backend enforces a max time-range span per granularity (buf.validate CEL con
   - `autoGranularity(range)`: resolve `UNSPECIFIED` ("Auto") to a concrete value at the consumption point (including before passing a granularity down to dashboard tiles). This is the only place the auto ladder lives. Note: `autoGranularity` (coarser-biased default) and `clampGranularity` (finest-that-still-fits) deliberately use **different** ladders; they can return different granularities for the same range.
 - Behavior must be identical across Insights, Overview, and Dashboard (the three current consumers): same disabled options, same clamp-to-finest-valid on range change, same `autoGranularity` resolution of "Auto".
 
+### The usual band
+
+The Overview's chart asks one `USUAL_RANGE` query beside its own (`overview/usual-range.ts`), for Visitors, Sessions and Pageviews on hourly ranges of at most 25 hours. The rule is the server's; the app draws its answer. The window it sends stops at now: a day picked in the calendar ends at 23:59:59.999, and sent as it is, it would compare today so far with whole days. A band is drawn only behind the line its own filters drew, laid by each hour's timestamp, and the fill under the line goes while it is there. Its hover row prints short, as the axis does.
+
 ### The Overview's lower tiles
 
 `DeferredTile` (`overview/deferred-tile.tsx`) builds a tile, and so sends its queries, once the page has scrolled within 300px of it, and keeps it from then on. What waits is the map and everything from there down in Traffic analytics, and the platform breakdown and everything from there down in Product analytics.
