@@ -6,7 +6,7 @@ import {
   VisualizationOptions_LegendPosition,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
-  type Granularity,
+  Granularity,
   type InsightQuerySpec,
   InsightType,
   type QueryResponse,
@@ -16,13 +16,14 @@ import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { fadedSeriesColor, getIndexedColor, getSeriesColor, type SeriesColor } from '@/lib/event-colors'
-import type { ChartComparison } from '../insights/charts'
+import type { BandRange, ChartBand, ChartComparison } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { type CompareCaption, InsightsContent } from '../insights/content'
 import { drawTrends, formulaFigure, useTrendsDraw } from '../insights/formula-series'
 import {
   alignComparisonValues,
+  bandOver,
   breakdownLabel,
   disambiguateLabels,
   emptyReadsAsZero,
@@ -67,6 +68,8 @@ export const InsightTileView = ({
   seriesLabel,
   seriesColor,
   onComparisonCaption,
+  usualHours,
+  onBandDrawn,
   emptyQualifier,
   timeZone: timeZoneProp,
   fillRange,
@@ -105,6 +108,9 @@ export const InsightTileView = ({
   // A single series's colour, overriding the event kind's (the traffic chart matches its stat tiles).
   seriesColor?: SeriesColor
   onComparisonCaption?: (caption: CompareCaption | undefined) => void
+  // What is usual for each hour, by its start in ms, asked with the spec the result answers.
+  usualHours?: ReadonlyMap<number, BandRange>
+  onBandDrawn?: (drawn: boolean) => void
   emptyQualifier?: string
   // The zone the result was bucketed in, when no active project names it (the public shared page).
   timeZone?: string
@@ -213,6 +219,12 @@ export const InsightTileView = ({
     if (values.length === 0 || !color || values.every(Number.isNaN)) return undefined
     return { label: compare.label, values, color: fadedSeriesColor(color) }
   }, [comparePrior, compare, draw, drawing, chartData.length, seriesColors, granularity, timeZone])
+  // A day starts with an hour that has a range, but its count is not that hour's.
+  const band = useMemo<ChartBand | undefined>(() => {
+    if (!usualHours || granularity !== Granularity.HOUR) return undefined
+    const ranges = bandOver(chartData, usualHours)
+    return ranges && { label: 'Usual', ranges }
+  }, [usualHours, granularity, chartData])
   // A KPI shows its first formula over every breakdown value, in both windows, and nothing without an answer.
   const kpiFormula = useMemo(() => {
     const [formula] = draw.formulas
@@ -326,6 +338,8 @@ export const InsightTileView = ({
         comparisonEmpty={comparePrior && !!compare && 'empty' in compare}
         comparisonFailed={comparePrior && compare && 'error' in compare ? compare : undefined}
         onComparisonCaption={onComparisonCaption}
+        band={band}
+        onBandDrawn={onBandDrawn}
         emptyQualifier={emptyQualifier}
         awaitingEvent={specHasNoSubject(spec)}
         pending={pending}

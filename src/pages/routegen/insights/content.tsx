@@ -19,6 +19,7 @@ import {
   AreaChart,
   BarChart,
   buildPieSlices,
+  type ChartBand,
   type ChartComparison,
   type ChartPoint,
   DataTable,
@@ -63,6 +64,15 @@ const ComparisonCaption = ({
   }, [report, caption])
   if (report) return null
   return <p className="shrink-0 text-xs text-faint">{COMPARE_CAPTIONS[caption]}</p>
+}
+
+// Reports from the same slot, for the same reason.
+const BandReport = ({ report }: { report: (drawn: boolean) => void }) => {
+  useEffect(() => {
+    report(true)
+    return () => report(false)
+  }, [report])
+  return null
 }
 
 export const CompareUnavailable = ({ label, retry }: { label: string; retry?: () => void }) => (
@@ -121,6 +131,8 @@ export const InsightsContent = memo(function InsightsContent({
   comparisonEmpty = false,
   comparisonFailed,
   onComparisonCaption,
+  band,
+  onBandDrawn,
   isMap = false,
   mapIncompleteReason = null,
   isTopK = false,
@@ -190,6 +202,10 @@ export const InsightsContent = memo(function InsightsContent({
   // Silence means no caption: a caller seeds its own state empty, since nothing reports on a view
   // that never draws a comparison.
   onComparisonCaption?: (caption: CompareCaption | undefined) => void
+  // What is usual for each bucket, drawn behind the line. Only the area chart takes it.
+  band?: ChartBand
+  // True while a band is drawn. As with the caption, its identity has to be stable and silence means none.
+  onBandDrawn?: (drawn: boolean) => void
   // A map reads the same top-k rows, keyed by country. Dispatched on the insight type, so a map
   // never falls through to the ranked list its result shape would otherwise select.
   isMap?: boolean
@@ -222,6 +238,7 @@ export const InsightsContent = memo(function InsightsContent({
   // Only the line-shaped views draw the comparison, so only they may let it stand in for live data.
   const drawsLines = viewMode === 'line' || viewMode === 'area'
   const drawableComparison = drawsLines ? comparison : undefined
+  const drawableBand = viewMode === 'area' ? band : undefined
   // A zero window still draws when the prior one isn't: a collapse to zero is what compare is for.
   const allZero =
     !recorded && !chartData.some(d => d.values.some(hasValue)) && !drawableComparison?.values.some(hasValue)
@@ -357,6 +374,7 @@ export const InsightsContent = memo(function InsightsContent({
           valueFormat={valueFormat}
           timeZone={timeZone}
           comparison={drawableComparison}
+          band={drawableBand}
           className={chartClassName}
         />
       )
@@ -662,6 +680,7 @@ export const InsightsContent = memo(function InsightsContent({
         {compareCaption && !allZero ? (
           <ComparisonCaption caption={compareCaption} report={onComparisonCaption} />
         ) : null}
+        {drawableBand && !allZero && onBandDrawn ? <BandReport report={onBandDrawn} /> : null}
         {allZero ? null : compareFailedRow}
       </div>
     )
