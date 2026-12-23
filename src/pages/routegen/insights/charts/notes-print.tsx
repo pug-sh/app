@@ -7,7 +7,7 @@ import { knownZone } from '@/lib/timezone'
 import { cn } from '@/lib/utils'
 import { LINK, NoteText } from './annotation-note'
 import { NoteSummary } from './note-summary'
-import { splitNote, usualBurst, withoutScheme } from './note-text'
+import { noteText, splitNote, withoutScheme } from './note-text'
 
 // The notes of a page's charts, for paper alone, where nothing opens to show them. They have the numbers that their
 // chips print. It is in the page all along: a print doesn't wait for an emoji that has yet to load.
@@ -38,8 +38,7 @@ const PrintedNote = memo(function PrintedNote({
   number: number
   timeZone: string
 }) {
-  const { body } = splitNote(note.text)
-  const usual = usualBurst(note)
+  const { body } = splitNote(noteText(note))
   return (
     <li className="flex break-inside-avoid pb-3">
       {/* Chrome puts a list's own number beside the mark, below the title's line. */}
@@ -54,7 +53,6 @@ const PrintedNote = memo(function PrintedNote({
               {withoutScheme(note.uri)}
             </a>
           ) : null}
-          {usual ? <p className="text-muted-foreground">{usual}</p> : null}
         </div>
       </div>
     </li>

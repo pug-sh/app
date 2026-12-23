@@ -55,6 +55,7 @@ const ADD_DROP = 4
 // bklit brings its markers in a tenth of a second apart, which over a long row would take seconds.
 const STAGGER_S = 0.1
 const MAX_STAGGER = 10
+const staggerOf = (i: number, settled: boolean) => (settled ? 0 : Math.min(i, MAX_STAGGER) * STAGGER_S)
 // Long enough for a marker's spring to settle.
 const SETTLE_S = 0.6
 
@@ -103,12 +104,11 @@ const ADD_CLASS = cn(
 
 // key names it by its earliest note, so an edit to its notes, or a chip coming before it, leaves it the same element,
 // and is never a bar's, which goes by its note's id. bucket is the one that note is in. The others are a lone range's:
-// whether it is shorter than a bucket, whether it is still going, and the day it started when that was before them all.
+// whether it is still going with no bar to say so, and the day it started when that was before them all.
 type Chip = RailChip & {
   key: string
   bucket: Date
   label: string
-  brief?: boolean
   live?: boolean
   started?: string
 }
@@ -135,7 +135,7 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
       if (others.length > 0 || noteShape(note) === 'point') {
         const from = labels.tooltip(bucket)
         const to = labels.tooltip(bucketAt(chip.last))
-        const what = others.length > 0 ? `${chip.notes.length} notes` : noteTitle(note.text)
+        const what = others.length > 0 ? `${chip.notes.length} notes` : noteTitle(note)
         chips.push({ ...chip, key, bucket, label: `${what}, ${from === to ? from : `${from} to ${to}`}` })
         continue
       }
@@ -145,9 +145,8 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
         ...chip,
         key,
         bucket,
-        label: `${noteTitle(note.text)}, ${formatNoteWhen(note, timeZone)}`,
-        brief: range?.brief,
-        live: range?.live,
+        label: `${noteTitle(note)}, ${formatNoteWhen(note, timeZone)}`,
+        live: range?.brief && range.live,
         started: start && `started ${fmtDay(start, timeZone)}`,
       })
     }
@@ -163,6 +162,16 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   const chips = useChips(annotations, labels)
   const spans = useRangeSpans()
   const pressed = useRef<Element>(undefined)
+
+  // Markers come in one after another as the chart first draws them, and at once after that: MarkerGroup waits as long
+  // before each change of its own, its fan included. Notes that land meanwhile start the wait over.
+  const ready = isChartInteractionPhase(chartPhase)
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (!ready) return
+    const timer = setTimeout(() => setSettled(true), (MAX_STAGGER * STAGGER_S + SETTLE_S) * 1000)
+    return () => clearTimeout(timer)
+  }, [ready, chips])
 
   const [card, setCard] = useState<OpenCard>()
   const lit = chips.find(({ key }) => key === card?.key)
@@ -289,7 +298,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   )
   const onMarkerLeave = useCallback(() => leavePlot(plotRef.current), [])
 
-  if (!container || !isChartInteractionPhase(chartPhase)) return null
+  if (!container || !ready) return null
 
   // The chip or "+" an event is on.
   const hitAt = (target: EventTarget) => {
@@ -345,6 +354,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
       <MotionConfig reducedMotion="user">
         <NoteMarkers
           chips={chips}
+          settled={settled}
           muted={muted}
           active={active}
           onHover={onMarkerHover}
@@ -486,6 +496,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               />
               <RailChips
                 chips={chips}
+                settled={settled}
                 cardKey={card?.key}
                 muted={muted}
                 onCardChange={onCardChange}
@@ -527,19 +538,13 @@ interface MarkerProps {
 // for the one whose bucket it comes to or leaves.
 const NoteMarkers = memo(function NoteMarkers({
   chips,
+  settled,
   active,
   onHover,
   onLeave,
   ...props
-}: MarkerProps & { chips: Chip[]; active?: string; onLeave: () => void }) {
+}: MarkerProps & { chips: Chip[]; settled: boolean; active?: string; onLeave: () => void }) {
   const { margin, innerHeight, containerRef } = useChartStable()
-  // They come in one after another as the chart first draws them, and at once after that: MarkerGroup waits as long
-  // before each change of its own, its fan included.
-  const [settled, setSettled] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(true), (MAX_STAGGER * STAGGER_S + SETTLE_S) * 1000)
-    return () => clearTimeout(timer)
-  }, [])
 
   // A marker fans its notes out over the top of the chart, which a tile would cut off, so it fans them out in a layer
   // of the page's own, put over the chart while a marker has the pointer.
@@ -591,7 +596,7 @@ const NoteMarkers = memo(function NoteMarkers({
               key={chip.key}
               chip={chip}
               active={chip.key === active}
-              delay={settled ? 0 : Math.min(i, MAX_STAGGER) * STAGGER_S}
+              delay={staggerOf(i, settled)}
               plotHeight={innerHeight}
               marginLeft={margin.left}
               marginTop={margin.top}
@@ -676,25 +681,35 @@ interface ChipProps {
 // A pointer move along the chart draws the toolbar again, and none of these: all that they get stays the same.
 const RailChips = memo(function RailChips({
   chips,
+  settled,
   cardKey,
   ...props
-}: ChipProps & { chips: Chip[]; cardKey?: string }) {
+}: ChipProps & { chips: Chip[]; settled: boolean; cardKey?: string }) {
   const numbersOf = useNoteNumbers()
-  return chips.map(chip => (
-    <ChipButton key={chip.key} chip={chip} open={chip.key === cardKey} number={numbersOf(chip.notes)} {...props} />
+  return chips.map((chip, i) => (
+    <ChipButton
+      key={chip.key}
+      chip={chip}
+      open={chip.key === cardKey}
+      number={numbersOf(chip.notes)}
+      delay={staggerOf(i, settled)}
+      {...props}
+    />
   ))
 })
 
 // Over its marker, which shows it: the button is for the keyboard and a screen reader, and its card opens for either.
 const ChipButton = memo(function ChipButton({
-  chip: { key, label, left, notes, brief, live },
+  chip: { key, label, left, notes, live },
   open,
   number,
+  delay,
   muted,
   onCardChange,
   pending,
   timeZone,
-}: ChipProps & { chip: Chip; open: boolean; number: string }) {
+}: ChipProps & { chip: Chip; open: boolean; number: string; delay: number }) {
+  const color = useCategoryColor(notes[0].category, muted.has(notes[0].id))
   return (
     <NoteHoverCard
       notes={notes}
@@ -712,23 +727,15 @@ const ChipButton = memo(function ChipButton({
         data-note-chip={key}
         data-note-number={number}
       >
-        {brief ? <Bracket note={notes[0]} muted={muted.has(notes[0].id)} live={live} /> : null}
+        {live ? (
+          // In with its marker, or it would hang over the plot alone until then. Its background keeps the marker's rim
+          // from showing through a muted one.
+          <LiveDot
+            className="right-px bottom-px animate-in rounded-full bg-background fade-in fill-mode-backwards"
+            style={{ color, animationDelay: `${delay}s` }}
+          />
+        ) : null}
       </button>
     </NoteHoverCard>
   )
 })
-
-// Under the marker of a range too short for a bar, over the top of the plot.
-function Bracket({ note, muted, live }: { note: Annotation; muted: boolean; live?: boolean }) {
-  const color = useCategoryColor(note.category, muted)
-  return (
-    <span
-      aria-hidden
-      data-note-bracket
-      className="absolute inset-x-1.5 top-full h-1 rounded-b-sm border border-t-0 bg-background"
-      style={{ borderColor: color }}
-    >
-      {live ? <LiveDot color={color} className="top-0 -right-0.75" /> : null}
-    </span>
-  )
-}

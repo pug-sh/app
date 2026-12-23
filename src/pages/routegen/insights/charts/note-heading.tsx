@@ -8,11 +8,11 @@ import { cn } from '@/lib/utils'
 type Heading = ComponentProps<typeof SheetTitle> & { sheet: boolean }
 
 export function NoteTitle({ sheet, className, ...props }: Heading) {
-  if (sheet) return <SheetTitle className={className} {...props} />
-  return <Popover.Title className={cn('font-heading text-base text-foreground', className)} {...props} />
+  if (sheet) return <SheetTitle className={cn('text-sm', className)} {...props} />
+  return <Popover.Title className={cn('font-heading text-sm text-foreground', className)} {...props} />
 }
 
 export function NoteDescription({ sheet, className, ...props }: Heading) {
-  if (sheet) return <SheetDescription className={className} {...props} />
-  return <Popover.Description className={cn('text-sm text-muted-foreground', className)} {...props} />
+  if (sheet) return <SheetDescription className={cn('text-xs', className)} {...props} />
+  return <Popover.Description className={cn('text-xs text-muted-foreground', className)} {...props} />
 }

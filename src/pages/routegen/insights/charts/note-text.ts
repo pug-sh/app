@@ -1,5 +1,5 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
-import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Annotation, BurstDetails } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { isPugOrigin } from '@/lib/note-origin'
 import { fmtDay, fmtInZone } from './helpers'
 import { formatSpan, type NoteTime, rangeMs, startsDay } from './note-ranges'
@@ -111,7 +111,7 @@ const titleLine = (text: string) => {
   return first.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, '')
 }
 
-export const noteTitle = (text: string) => withoutMarks(titleLine(text))
+export const noteTitle = (note: Annotation) => withoutMarks(titleLine(noteText(note)))
 
 // A note's title, still in Markdown, and the text to show under it. A list, a quote or code stays whole there: without
 // its first line it would say something else.
@@ -167,8 +167,26 @@ export const formatNoteWhen = ({ startTime, endTime, ongoing }: Annotation, time
   return formatWhen({ start: timestampDate(startTime), end: endTime && timestampDate(endTime), ongoing }, timeZone, now)
 }
 
-// How many visitors pug's burst usually has from its setup.
-export const usualBurst = ({ details }: Annotation) => {
-  const peak = details.case === 'burst' ? details.value.setupPeakVisitorCount : undefined
-  return peak === undefined ? '' : `usually at most ${peak.toLocaleString('en-US')} from this setup in a half hour`
+const counted = (n: bigint, unit: string) => `${n.toLocaleString('en-US')} ${unit}${n === 1n ? '' : 's'}`
+
+const burstText = (burst: BurstDetails) => {
+  const { newVisitorCount: visitors, referredVisitorCount: referred, setupPeakVisitorCount: peak } = burst
+  const usual = peak > 0n ? `at most ${peak.toLocaleString('en-US')} in half an hour` : 'no one'
+  const browser = [burst.browser, burst.browserVersion.split('.')[0]].filter(Boolean).join(' ')
+  const setup = [burst.os, burst.browser && browser, burst.screenSize].filter(Boolean).join(', ')
+  let referrers = `${referred.toLocaleString('en-US')} of them`
+  if (referred === 0n) referrers = 'None'
+  else if (referred === visitors) referrers = 'All'
+  const pages = Math.max(1, Math.round(Number(burst.pageViewCount) / Number(visitors)))
+  // Not "usually": the peak leaves out the setup's other bursts, which may come daily.
+  const came = `All${burst.hostname && ` to ${burst.hostname},`} from one setup that otherwise brings ${usual}`
+  return `${counted(visitors, 'new visitor')}, likely automated
+${came}${setup && `: ${setup}`}. ${referrers} with a referrer, about ${counted(BigInt(pages), 'page')} each.`
 }
+
+// What a note says. A burst is told from its counts: the text it comes with is one sentence, too long for a title.
+export const noteText = ({ text, details }: Pick<Annotation, 'text' | 'details'>) =>
+  details.case === 'burst' && details.value.newVisitorCount > 0n ? burstText(details.value) : text
+
+// What a burst says under its title. No other note has it.
+export const burstSentence = (note: Annotation) => (note.details.case === 'burst' ? splitNote(noteText(note)).body : '')

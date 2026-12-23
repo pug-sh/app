@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { type CSSProperties, memo } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TwemojiText } from '@/components/twemoji-img'
 import { isPugOrigin } from '@/lib/note-origin'
@@ -26,17 +26,17 @@ import {
 // The narrowest bar, for a range that starts where the plot ends.
 const MIN_BAR_WIDTH = 4
 
-// Where a range that is still going has come to, at the end of its mark in the rail, in its color. It pulses when it
-// comes, and then rests: motion that never ends keeps pulling at the eye.
-export const LiveDot = ({ color, className }: { color?: string; className: string }) => (
+// Says that a range is still going, in its color: at the end of its bar, or on its marker when it is too short for one.
+// It pulses when it comes, and then rests: motion that never ends keeps pulling at the eye.
+export const LiveDot = ({ className, style }: { className: string; style: CSSProperties }) => (
   <span
     aria-hidden
     data-note-live
     className={cn('pointer-events-none absolute size-1.5 text-muted-foreground', className)}
-    style={{ color }}
+    style={style}
   >
-    <span className="absolute size-full animate-ping rounded-full bg-current opacity-60 [animation-iteration-count:3] motion-reduce:hidden" />
-    <span className="absolute size-full rounded-full bg-current ring-1 ring-background" />
+    <span className="absolute inset-0 animate-ping rounded-full bg-current opacity-60 [animation-iteration-count:3] motion-reduce:hidden" />
+    <span className="absolute inset-0 rounded-full bg-current ring-1 ring-background" />
   </span>
 )
 
@@ -85,7 +85,7 @@ export const RailBar = memo(function RailBar({
           opacity: dim ? 0.35 : opacity,
         }}
       >
-        {live ? <LiveDot color={color} className="top-0 -right-0.75" /> : null}
+        {live ? <LiveDot className="top-0 -right-0.75" style={{ color }} /> : null}
       </div>
     </NoteHoverCard>
   )
@@ -181,7 +181,7 @@ export function WindowPill({
         type="button"
         aria-haspopup="dialog"
         // Its parts would be read out as two.
-        aria-label={`${alone ? noteTitle(note.text) : several}: all of this window`}
+        aria-label={`${alone ? noteTitle(note) : several}: all of this window`}
         aria-disabled={stack.every(each => pending.includes(each)) || undefined}
         className={cn(
           'absolute flex cursor-pointer items-center rounded-full border bg-background pr-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-disabled:cursor-default dark:border-foreground/15',
@@ -195,7 +195,7 @@ export function WindowPill({
         onClick={e => onOpen(stack, e.currentTarget)}
       >
         {alone ? <NoteIcon note={note} size={CHIP_ICON} className={cn('mr-1', allMuted && 'opacity-60')} /> : null}
-        <span className="truncate">{alone ? <TwemojiText>{noteTitle(note.text)}</TwemojiText> : several}</span>
+        <span className="truncate">{alone ? <TwemojiText>{noteTitle(note)}</TwemojiText> : several}</span>
         {maxWidth >= MIN_WORDED_PLOT ? <span className="shrink-0">: all of this window</span> : null}
       </button>
     </NoteHoverCard>

@@ -24,7 +24,7 @@ export function NoteSummary({
       <NoteChip note={note} />
       <span className="min-w-0">
         <span className={cn('block break-words', titleClassName)}>
-          <TwemojiText>{noteTitle(note.text)}</TwemojiText>
+          <TwemojiText>{noteTitle(note)}</TwemojiText>
         </span>
         <span className="block text-muted-foreground">
           {formatNoteWhen(note, timeZone)} &middot; {noteAuthor(note)}

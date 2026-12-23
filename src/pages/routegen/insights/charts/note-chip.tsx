@@ -4,7 +4,6 @@ import { type Category } from '@/api/genproto/common/annotations/v1/annotations_
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { FaviconImg, useFavicon } from '@/components/domain-favicon'
 import { TwemojiImg } from '@/components/twemoji-img'
-import { Badge } from '@/components/ui/badge'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { fadedColor } from '@/lib/event-colors'
 import { categoryColor, categoryLabel, noteEmoji } from '@/lib/note-categories'
@@ -80,12 +79,12 @@ export function CategoryDot({ category }: { category: Category }) {
 }
 
 // A note's category, by name and color. Nothing for a note without one.
-export function CategoryBadge({ category }: { category: Category }) {
+export function CategoryName({ category }: { category: Category }) {
   const label = categoryLabel(category)
   return label ? (
-    <Badge variant="outline">
+    <span className="flex items-center gap-1.5">
       <CategoryDot category={category} />
       {label}
-    </Badge>
+    </span>
   ) : null
 }

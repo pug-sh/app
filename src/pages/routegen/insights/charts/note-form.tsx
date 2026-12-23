@@ -209,7 +209,14 @@ export function NoteForm({
       ) : null}
       <FieldError>{error}</FieldError>
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="dark:hover:bg-foreground/5"
+          disabled={busy}
+          onClick={onCancel}
+        >
           Cancel
         </Button>
         <Button

@@ -533,7 +533,8 @@ describe('a range in the rail', () => {
 
   describe('that is still going', () => {
     const SINCE = (start: string) => personNote('Outage', start, { ongoing: true })
-    const liveDots = () => [...document.querySelectorAll('[data-note-live]')]
+    const DEPLOY = rangeNote('Deploy', '2026-05-01T09:00:00Z', '2026-05-01T10:00:00Z')
+    const liveDots = () => [...document.querySelectorAll<HTMLElement>('[data-note-live]')]
 
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'] })
@@ -550,16 +551,31 @@ describe('a range in the rail', () => {
     })
 
     // As an incident of the last few hours is, on a chart of days.
-    it('has it on its bracket while it is shorter than a bucket', async () => {
-      await renderChart(OrgRole.VIEWER, [
-        SINCE('2026-05-03T09:00:00Z'),
-        rangeNote('Deploy', '2026-05-01T09:00:00Z', '2026-05-01T10:00:00Z'),
-      ])
+    it('has it on its marker while it is shorter than a bucket', async () => {
+      await renderChart(OrgRole.VIEWER, [SINCE('2026-05-03T09:00:00Z'), DEPLOY])
       const chip = await marker(/^Outage/)
 
       expect(barsDrawn()).toHaveLength(0)
       expect(liveDots()).toHaveLength(1)
-      expect(chip.querySelector('[data-note-bracket]')?.contains(liveDots()[0])).toBe(true)
+      expect([...chip.children]).toEqual(liveDots())
+      // As long as its marker, the second, waits to come in.
+      expect(liveDots()[0].style.animationDelay).toBe('0.1s')
+    })
+
+    it.each([
+      ['while the first ones come in', 1_500, '0.1s'],
+      ['once the first ones are in', 2_000, '0s'],
+    ])('has it with its marker when that comes %s', async (_, after, delay) => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+      vi.setSystemTime(new Date('2026-05-03T12:00:00Z'))
+      const { store } = await renderChart(OrgRole.VIEWER, [DEPLOY])
+      await act(() => vi.advanceTimersByTimeAsync(after))
+
+      serveNotes([DEPLOY, SINCE('2026-05-03T09:00:00Z')])
+      await act(async () => store.set(annotationsRevisionAtom, n => n + 1))
+      await act(() => vi.advanceTimersByTimeAsync(200))
+
+      expect(liveDots()[0].style.animationDelay).toBe(delay)
     })
 
     it('has none in a window that is over', async () => {
@@ -757,30 +773,15 @@ describe('a range in the rail', () => {
     })
   })
 
-  describe('shorter than a bucket', () => {
-    const bracket = (chip: HTMLElement) => chip.querySelector('[data-note-bracket]')
+  it('is its marker alone when it is shorter than a bucket', async () => {
+    await renderChart(OrgRole.VIEWER, [
+      rangeNote('Outage', '2026-05-01T09:00:00Z', '2026-05-01T12:00:00Z'),
+      rangeNote('Sale', '2026-05-02T18:00:00Z', '2026-05-03T18:00:00Z'),
+    ])
 
-    it('is a chip with a bracket under it', async () => {
-      await renderChart(OrgRole.VIEWER, [
-        rangeNote('Outage', '2026-05-01T09:00:00Z', '2026-05-01T12:00:00Z'),
-        personNote('Launch', '2026-05-02T09:00:00Z'),
-        rangeNote('Sale', '2026-05-02T18:00:00Z', '2026-05-03T18:00:00Z'),
-      ])
-
-      expect(bracket(await marker(/^Outage, May 1, (2026, )?09:00 to 12:00 UTC, 3\shours$/))).not.toBeNull()
-      expect(bracket(await marker(/^Launch/))).toBeNull()
-      expect(bracket(await marker(/^Sale/))).toBeNull()
-      expect(barsDrawn()).toHaveLength(1)
-    })
-
-    it('has none in a stack', async () => {
-      await renderChart(OrgRole.VIEWER, [
-        rangeNote('Outage', '2026-05-02T09:00:00Z', '2026-05-02T12:00:00Z'),
-        personNote('Fix', '2026-05-02T09:30:00Z'),
-      ])
-
-      expect(bracket(await marker(/^2 notes/))).toBeNull()
-    })
+    const outage = await marker(/^Outage, May 1, (2026, )?09:00 to 12:00 UTC, 3\shours$/)
+    expect(outage.childElementCount).toBe(0)
+    expect([...barsDrawn()]).toEqual([barOf('Sale')])
   })
 
   // Its chip is in the place of the first bucket's "+".
@@ -1067,7 +1068,10 @@ describe('pointing at a marker', () => {
 })
 
 describe("a bucket's notes", () => {
-  const TWO = [burstNote('Bots', '2026-05-02T10:00:00Z'), personNote('Launch', '2026-05-02T11:00:00Z')]
+  const TWO = [
+    burstNote('Bots', '2026-05-02T10:00:00Z', { newVisitorCount: 222n, pageViewCount: 230n }),
+    personNote('Launch', '2026-05-02T11:00:00Z'),
+  ]
 
   it("show in the chart's hover box, with who wrote each", async () => {
     const { container } = await renderChart(OrgRole.VIEWER, [
@@ -1078,9 +1082,9 @@ describe("a bucket's notes", () => {
 
     hover(container, 2)
 
-    expect(await screen.findByText('Bots')).toBeTruthy()
-    expect(screen.getByText(/^10:00 . pug$/)).toBeTruthy()
-    expect(screen.getByText('usually at most 3 from this setup in a half hour')).toBeTruthy()
+    // The sentence comes last: the box cuts what doesn't fit.
+    const box = (await screen.findByText(/^10:00 . 30 minutes . pug$/)).closest('.z-50')
+    expect(box?.textContent).toMatch(/222 new visitors, likely automated10:00 .* pugAll from one setup .* at most 3 in/)
     expect(screen.getByText(/^11:00 . Ada$/)).toBeTruthy()
     expect(screen.getByText(/^12:00 . Former member$/)).toBeTruthy()
   })
@@ -1091,7 +1095,7 @@ describe("a bucket's notes", () => {
 
     hover(container, 2)
 
-    const box = (await screen.findByText('Bots')).closest('.z-50') as HTMLElement
+    const box = (await screen.findByText(/^222 new visitors/)).closest('.z-50') as HTMLElement
     const drawn = [...box.querySelectorAll('img')].map(img => img.getAttribute('src'))
     expect(drawn).toEqual(['/twemoji/1f916.svg', '/twemoji/1f4cc.svg'])
   })
