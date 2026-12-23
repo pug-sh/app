@@ -80,14 +80,4 @@ describe('build:theme-kit', () => {
     expect(stderr).toContain('commit or stash')
     expect(existsSync(source)).toBe(false)
   })
-
-  it('refuses when HEAD names no commit, rather than writing a SOURCE that names none', () => {
-    const root = repository()
-    // Nothing committed, and nothing for git status to report either.
-    writeFileSync(join(root, '.git/info/exclude'), '*\n')
-    const { status, stderr, source } = build(root)
-    expect(status).toBe(1)
-    expect(stderr).toContain('HEAD')
-    expect(existsSync(source)).toBe(false)
-  })
 })

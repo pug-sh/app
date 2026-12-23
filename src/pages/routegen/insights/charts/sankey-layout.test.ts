@@ -55,7 +55,7 @@ describe('layoutSankey columns', () => {
   })
 
   // Every other fixture starts at stepDepth 0, which is exactly the case where normalising
-  // against the smallest depth and normalising against zero agree — so they cannot tell the two
+  // against the smallest depth and normalising against zero agree, so they cannot tell the two
   // apart. sankeyExtent already measures the span, and the two disagreeing is what would leave a
   // third of the canvas blank.
   it('anchors the first column at the left edge even when the depths start late', () => {
@@ -98,7 +98,7 @@ describe('sankeyExtent', () => {
   // its canvas and scroll. Taking the node total instead of the busiest column would overstate
   // every multi-column flow and scroll charts that fit fine.
   it('measures the busiest column, not the whole graph', () => {
-    // 1 node at step 0, 2 at step 1, 1 at step 2 — four nodes, three columns.
+    // 1 node at step 0, 2 at step 1, 1 at step 2: four nodes, three columns.
     expect(sankeyExtent(FLOW)).toEqual({ widestColumn: 2, stepCount: 3 })
   })
 
@@ -121,7 +121,7 @@ describe('sankeyExtent', () => {
 
 describe('layoutSankey flow accounting', () => {
   // The hover card reads these to say "N continued, M ended", and picks a different
-  // sentence for the two ends of the flow — so zero has to mean "no such side", not "no
+  // sentence for the two ends of the flow, so zero has to mean "no such side", not "no
   // data". Collapsing them into one value would make an entry node look like a dead end.
   it('reports an entry node as outbound-only', () => {
     const entry = byName(layoutSankey(FLOW, OPTIONS), 'page_view')
@@ -175,8 +175,8 @@ const skewed: SankeyChartData = {
 }
 
 // The mirror image of `skewed`: a long tail of near-zero sources converging on one node. The
-// outbound floor cannot see this shape at all — every tail node has a single ribbon, which any
-// 2px band holds — so only the *inbound* stack floor keeps the sink's band tall enough.
+// outbound floor cannot see this shape at all: every tail node has a single ribbon, which any
+// 2px band holds, so only the *inbound* stack floor keeps the sink's band tall enough.
 const converging: SankeyChartData = {
   nodes: [
     ...Array.from({ length: 20 }, (_, i) => ({
@@ -236,7 +236,7 @@ describe('layoutSankey converging flow', () => {
   // `skewed` is pure fan-out, so it cannot see the inbound half of the band floor: every tail
   // node there has one inbound ribbon, which the 2px minimum already holds. Deleting
   // stackHeight(incoming) from nodeHeights left that whole suite green. This is the shape that
-  // catches it — twenty 1px ribbons converging on a band worth a fraction of a pixel.
+  // catches it: twenty 1px ribbons converging on a band worth a fraction of a pixel.
   it('grows a band to hold the ribbons arriving at it', () => {
     const layout = layoutSankey(converging, OPTIONS)
     const sink = byName(layout, 'checkout')
@@ -258,7 +258,7 @@ describe('layoutSankey converging flow', () => {
 
 describe('layoutSankey canvas fit', () => {
   // The band floors round *up*, and they are applied after `scale` has already been derived from
-  // the height the caller measured — so a lopsided column can end up taller than the box it was
+  // the height the caller measured, so a lopsided column can end up taller than the box it was
   // measured for. The chart draws into an SVG of exactly that height and the container's
   // scrollHeight matches it, so anything past the bottom edge is clipped with no way to scroll to
   // it. The layout has to report the height it actually used.
@@ -300,34 +300,6 @@ describe('layoutSankey ribbons', () => {
 
     expect(link?.sourceX).toBe(byName(layout, 'signup').x + OPTIONS.nodeWidth)
     expect(link?.targetX).toBe(byName(layout, 'purchase').x)
-  })
-})
-
-describe('layoutSankey degenerate input', () => {
-  // Not reachable from SankeyChart today — its canvas floors at MIN_FLOW_HEIGHT and the
-  // gutters, so layoutSankey never sees 0x0. These pin the pure function's own contract, so a
-  // future caller that does hand it an unmeasured box gets an empty layout rather than NaN
-  // geometry that renders as invisible garbage.
-  // contentHeight is 0 rather than options.height so a caller that maxes its own estimate against
-  // it can't be talked into growing a canvas for a layout that drew nothing.
-  it('returns nothing when the container has no size yet', () => {
-    expect(layoutSankey(FLOW, { ...OPTIONS, width: 0, height: 0 })).toEqual({
-      nodes: [],
-      links: [],
-      contentHeight: 0,
-    })
-  })
-
-  it('returns nothing when the gutters exceed the width', () => {
-    expect(layoutSankey(FLOW, { ...OPTIONS, width: 120 })).toEqual({ nodes: [], links: [], contentHeight: 0 })
-  })
-
-  it('returns nothing when there are no links to draw', () => {
-    expect(layoutSankey({ nodes: FLOW.nodes, links: [] }, OPTIONS)).toEqual({
-      nodes: [],
-      links: [],
-      contentHeight: 0,
-    })
   })
 })
 

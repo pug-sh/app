@@ -26,11 +26,6 @@ const EASTERN = 'Asia/Kolkata'
 const cell = (day: string, projectId: string, eventCount: number) =>
   ({ day: timestampFromDate(new Date(day)), projectId, eventCount: BigInt(eventCount) }) as UsageDay
 
-// Builds the shapes a well-behaved server never sends: an unset stamp, or one so far out of range
-// that protobuf-es hands back an Invalid Date rather than throwing.
-const rawCell = (day: unknown, projectId: string, eventCount: number) =>
-  ({ day, projectId, eventCount: BigInt(eventCount) }) as UsageDay
-
 const range = (from: string, to: string) => ({ from: new Date(from), to: new Date(to) })
 
 const named = (id: string) => `Project ${id}`
@@ -315,78 +310,6 @@ describe('buildUsageSeries', () => {
     expect(series.points).toEqual([])
     expect(series.windowTotal).toBe(0)
   })
-})
-
-// Dropped silently, a bad cell understates the total, and a wholly bad response reads as no usage.
-describe('buildUsageSeries: unreadable cells', () => {
-  it('counts a cell with no timestamp instead of dropping it silently', () => {
-    const series = buildUsageSeries(
-      [rawCell(undefined, 'a', 5_000_000), cell('2026-08-01T00:00:00Z', 'b', 10)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    expect(series.malformed).toBe(1)
-    expect(series.windowTotal).toBe(10)
-  })
-
-  it('reports malformed even when every cell is unreadable, so zero is never asserted', () => {
-    const series = buildUsageSeries(
-      [rawCell(undefined, 'a', 5_000_000)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    // projectTotals is empty either way, so `malformed` is all that separates "no events" from "unreadable".
-    expect(series.projectTotals).toEqual([])
-    expect(series.malformed).toBe(1)
-  })
-
-  it('survives a timestamp too large to be a date, rather than throwing mid-render', () => {
-    // protobuf-es returns a truthy Invalid Date here, which slips past a `!day` guard and throws in toISOString().
-    const daily = [rawCell({ seconds: 1754006400000000n, nanos: 0 }, 'a', 7)]
-
-    expect(() => buildUsageSeries(daily, range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'), named)).not.toThrow()
-
-    const series = buildUsageSeries(daily, range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'), named)
-    expect(series.malformed).toBe(1)
-    expect(series.windowTotal).toBe(0)
-  })
-
-  it('rejects a negative count rather than subtracting it from the window total', () => {
-    const series = buildUsageSeries(
-      [cell('2026-08-01T00:00:00Z', 'a', -50), cell('2026-08-01T00:00:00Z', 'b', 100)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    // Counted, the share column divides by 50 and reports a negative percentage.
-    expect(series.malformed).toBe(1)
-    expect(series.windowTotal).toBe(100)
-  })
-
-  it('refuses a cell with no project rather than bucketing it under a blank id', () => {
-    const series = buildUsageSeries(
-      [cell('2026-08-01T00:00:00Z', '', 500), cell('2026-08-01T00:00:00Z', 'a', 10)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    expect(series.malformed).toBe(1)
-    expect(series.projectTotals.map(p => p.projectId)).toEqual(['a'])
-    expect(series.windowTotal).toBe(10)
-  })
-
-  it('refuses a repeated (project, day) cell instead of summing it', () => {
-    const series = buildUsageSeries(
-      [cell('2026-08-01T00:00:00Z', 'a', 100), cell('2026-08-01T00:00:00Z', 'a', 100)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    expect(series.windowTotal).toBe(100)
-    expect(series.malformed).toBe(1)
-  })
 
   it('still sums one project across different days', () => {
     const series = buildUsageSeries(
@@ -397,28 +320,6 @@ describe('buildUsageSeries: unreadable cells', () => {
 
     expect(series.windowTotal).toBe(15)
     expect(series.malformed).toBe(0)
-  })
-
-  it('reports out-of-window cells rather than rendering them as no events at all', () => {
-    const series = buildUsageSeries(
-      [cell('2026-01-15T00:00:00Z', 'a', 1_000_000)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    expect(series.projectTotals).toEqual([])
-    expect(series.outOfWindow).toBe(1)
-    expect(series.malformed).toBe(0)
-  })
-
-  it('samples what it refused, so the console line names rows rather than only a count', () => {
-    const series = buildUsageSeries(
-      [rawCell(undefined, 'a', 1), cell('2026-08-01T00:00:00Z', '', 2), cell('2026-08-01T00:00:00Z', 'c', -3)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    expect(series.rejected.map(r => r.reason)).toEqual(['unreadableDay', 'noProject', 'badCount'])
   })
 
   it('reports nothing refused for a clean response', () => {

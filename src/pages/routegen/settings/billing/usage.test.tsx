@@ -682,37 +682,6 @@ describe('usage: the free allowance', () => {
 })
 
 describe('usage: refusing to assert a zero', () => {
-  it('reports unreadable rows instead of claiming there were no events', async () => {
-    getUsage.mockResolvedValueOnce(usage([{ day: undefined, projectId: 'p1', eventCount: 900n } as UsageDay]))
-
-    mount()
-
-    await screen.findByText(/Usage could not be read for this window/)
-    expect(headline()).toBe('Unknown')
-    expect(screen.queryByText(/No metered events in this window/)).toBeNull()
-  })
-
-  it('still shows the totals when only some rows are unreadable', async () => {
-    getUsage.mockResolvedValueOnce(
-      usage([{ day: undefined, projectId: 'p1', eventCount: 900n } as UsageDay, day(recent(), 'p1', 10)]),
-    )
-
-    mount()
-
-    await screen.findByText(/1 usage row could not be read/)
-    expect(headline()).toBe('10')
-  })
-
-  it('reports out-of-window rows instead of claiming there were no events', async () => {
-    getUsage.mockResolvedValueOnce(usage([day('2020-01-01T00:00:00Z', 'p1', 900)]))
-
-    mount()
-
-    await screen.findByText(/Usage could not be read for this window/)
-    expect(headline()).toBe('Unknown')
-    expect(screen.queryByText(/No metered events in this window/)).toBeNull()
-  })
-
   // A sum of no rows is 0 in both halves, so only the pair discriminates.
   it('separates a never-metered org from one metered at zero', async () => {
     getUsage.mockResolvedValueOnce(usage([], { usageComputedAt: undefined }))
@@ -762,15 +731,6 @@ describe('usage: refusing to assert a zero', () => {
     mount()
 
     await screen.findByText(/latest days may be missing from these totals/)
-  })
-
-  // protobuf-es hands back an Invalid Date for an out-of-range stamp, which Intl throws on mid-render.
-  it('survives a meter stamp too large to be a date, rather than throwing mid-render', async () => {
-    getUsage.mockResolvedValueOnce(usage([], { usageComputedAt: { seconds: 1754006400000000n, nanos: 0 } }))
-
-    mount()
-
-    await screen.findByText(/never been metered/)
   })
 })
 

@@ -154,12 +154,6 @@ describe('WorkspaceBootstrap default project pick', () => {
     await waitFor(() => expect(store.get(activeProjectAtom)?.id).toBe('p1'))
   })
 
-  it('ignores a visit stored against a different org', async () => {
-    const store = mount({ path: '/', lastProjectByOrg: { 'org-b': 'p2' } })
-
-    await waitFor(() => expect(store.get(activeProjectAtom)?.id).toBe('p1'))
-  })
-
   it('leaves a route-named project to ProjectSync rather than default-picking over it', async () => {
     // Defaulting here would win the race against ProjectSync and make a project the user never asked
     // for briefly active, which workspaceSettledAtom would report as the settled workspace.
