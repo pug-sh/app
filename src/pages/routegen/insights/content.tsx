@@ -375,6 +375,7 @@ export const InsightsContent = memo(function InsightsContent({
           timeZone={timeZone}
           comparison={drawableComparison}
           band={drawableBand}
+          takesBand={!!onBandDrawn}
           className={chartClassName}
         />
       )

@@ -3,6 +3,7 @@ import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { themeContrastAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { AreaChart } from './area-chart'
@@ -37,7 +38,7 @@ const COMPARISON = {
   color: { line: '#4c8dff99', fill: '#4c8dff1a', dot: '#4c8dff99' },
 }
 
-const chart = (band?: ChartBand, data = DATA) => (
+const chart = (band?: ChartBand, data = DATA, takesBand = false) => (
   <AreaChart
     data={data}
     seriesNames={['Visitors']}
@@ -45,6 +46,7 @@ const chart = (band?: ChartBand, data = DATA) => (
     granularity={Granularity.HOUR}
     timeZone="UTC"
     band={band}
+    takesBand={takesBand}
   />
 )
 
@@ -174,5 +176,38 @@ describe('a band of usual values', () => {
     const { chartData, tooltipRows } = result.current
 
     expect(chartData.map(point => tooltipRows(point).at(-1)?.value)).toEqual(['829K to 1.2M', '940 to 1.1K', '1.2K'])
+  })
+})
+
+// The vendored line waits out the axis's tween before it moves, and a band doesn't. Static skips the reveal, during
+// which a new axis lands at once whatever the chart is told.
+describe('a chart that takes a band', () => {
+  // Two digits, as the band's top has, so the label column keeps its width.
+  const FIRST = hourly(10, 20, 30)
+  const moving = (band?: ChartBand, data = FIRST) => (
+    <StaticChartPreviewProvider>{chart(band, data, true)}</StaticChartPreviewProvider>
+  )
+  const shapeOf = (path: Element) => path.getAttribute('d')
+
+  it('has a new band land in its final place while the line glides to its own', async () => {
+    const { container, rerender } = render(moving())
+    rerender(moving(BAND, hourly(20, 10, 40)))
+    const landed = shapeOf(bandPaths(container)[0])
+    const from = shapeOf(line(container))
+    await settle()
+
+    expect(shapeOf(bandPaths(container)[0])).toBe(landed)
+    expect(shapeOf(line(container))).not.toBe(from)
+  })
+
+  it('glides to the axis of a band that comes once the line is at rest', async () => {
+    const { container, rerender } = render(moving())
+    await settle()
+    const before = shapeOf(line(container))
+
+    rerender(moving(BAND))
+    expect(shapeOf(line(container))).toBe(before)
+    await settle()
+    expect(shapeOf(line(container))).not.toBe(before)
   })
 })
