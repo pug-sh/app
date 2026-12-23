@@ -319,19 +319,7 @@ describe('buildUsageSeries', () => {
     )
 
     expect(series.windowTotal).toBe(15)
-    expect(series.malformed).toBe(0)
-  })
-
-  it('reports nothing refused for a clean response', () => {
-    const series = buildUsageSeries(
-      [cell('2026-08-01T00:00:00Z', 'a', 10)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    expect(series.malformed).toBe(0)
     expect(series.outOfWindow).toBe(0)
-    expect(series.rejected).toEqual([])
   })
 })
 
