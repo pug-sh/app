@@ -12,6 +12,7 @@ import type { ChartPoint } from './types'
 const size = vi.hoisted(() => ({ width: 800 }))
 afterEach(() => {
   size.width = 800
+  document.documentElement.style.fontSize = ''
 })
 
 // happy-dom reports the container as 0x0, and an unsized chart renders nothing.
@@ -166,6 +167,23 @@ it('keeps labels apart at the left end too', () => {
   ])
   expect(labels[0].left).toBe(0)
   expect(labels[1].left).toBeGreaterThanOrEqual(labels[0].right)
+})
+
+it('keeps labels apart at a larger browser font size, whose text is taller', () => {
+  const goals = [
+    { value: 40, label: '' },
+    { value: 37, label: '' },
+  ]
+  const data = daily([1], [1], [1])
+  const { labels } = draw(LineChart, data, goals)
+  const apart = labels[1].y - labels[0].y
+  expect(apart).toBeGreaterThan(16)
+  expect(apart).toBeLessThan(32)
+  expect(labels[1].left).toBe(0)
+
+  document.documentElement.style.fontSize = '32px'
+  const larger = draw(LineChart, data, goals).labels
+  expect(larger[1].left).toBeGreaterThanOrEqual(larger[0].right)
 })
 
 it('prints a goal in full', () => {

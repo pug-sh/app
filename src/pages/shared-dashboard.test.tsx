@@ -215,30 +215,45 @@ it('fills a count out to the range the viewer picked', async () => {
   await waitFor(() => expect(tileDays().length).toBeGreaterThan(2))
 })
 
-// The chart starts at its first day with data, but the empty days before it count in an average.
-it("averages over the saved range's empty days, on a link opened at it", async () => {
-  onNov14()
+const averagedResponse = () => {
   const averaged = clone(RenderedTileSchema, tile)
   if (averaged.tile) {
     averaged.tile.viewMode = DashboardTileViewMode.TABLE
     averaged.tile.visualization = create(VisualizationOptionsSchema, { rollingWindow: 7 })
   }
-  query.mockResolvedValue(
-    create(SharedDashboardsServiceQueryResponseSchema, {
-      dashboard: {
-        id: 'traffic',
-        displayName: 'Traffic',
-        defaultTimeRange: TimeRangePreset.LAST_7_DAYS,
-        defaultGranularity: Granularity.DAY,
-        tiles: [averaged],
-      },
-      reportingTimezone: 'Asia/Kolkata',
-    }),
-  )
+  return create(SharedDashboardsServiceQueryResponseSchema, {
+    dashboard: {
+      id: 'traffic',
+      displayName: 'Traffic',
+      defaultTimeRange: TimeRangePreset.LAST_7_DAYS,
+      defaultGranularity: Granularity.DAY,
+      tiles: [averaged],
+    },
+    reportingTimezone: 'Asia/Kolkata',
+  })
+}
+const cells = () => screen.getAllByRole('cell').map(cell => cell.textContent)
+
+// The chart starts at its first day with data, but the empty days before it count in an average.
+it("averages over the saved range's empty days, on a link opened at it", async () => {
+  onNov14()
+  query.mockResolvedValue(averagedResponse())
   await act(async () => mount())
-  await waitFor(() =>
-    expect(screen.getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Nov 11', '1.00', 'Nov 12', '2.40']),
-  )
+  await waitFor(() => expect(cells()).toEqual(['Nov 11', '1.00', 'Nov 12', '2.40']))
+})
+
+// Yesterday's answer starts a day before today's would, on 7 November and not the 8th.
+it('averages a stored answer over the saved range as it stood when the answer was made', async () => {
+  onNov14()
+  const stored = averagedResponse()
+  const outcome = stored.dashboard?.tiles[0]?.outcome
+  if (outcome?.case === 'result') {
+    outcome.value.computedAt = timestampFromDate(new Date(Date.now() - 20 * 3_600_000))
+  }
+  query.mockResolvedValueOnce(stored).mockImplementation(() => new Promise(() => {}))
+  await act(async () => mount())
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(cells()).toEqual(['Nov 11', '0.80', 'Nov 12', '2.00']))
 })
 
 // The server takes the saved granularity over any range, so a month of a dashboard saved by the hour had every tile
@@ -447,6 +462,12 @@ it.each([
       answered.reportingTimezone = 'UTC'
     },
   ],
+  [
+    'a dashboard whose saved range changed since',
+    (answered: SharedDashboardsServiceQueryResponse) => {
+      answered.dashboard!.defaultTimeRange = TimeRangePreset.LAST_30_DAYS
+    },
+  ],
 ])("doesn't keep an old answer for %s", async (_, edit) => {
   onNov14()
   serveOldThen(answered => {
@@ -455,6 +476,19 @@ it.each([
   })
   const { container } = await act(async () => mount())
   await waitFor(() => expect(container.textContent).toContain('query failed'))
+})
+
+it('keeps an old answer over a picked range, whatever happened to the saved one', async () => {
+  onNov14()
+  serveOldThen(answered => {
+    answered.dashboard!.defaultTimeRange = TimeRangePreset.LAST_30_DAYS
+    answered.dashboard!.tiles[0].outcome = { case: 'errorMessage', value: 'query failed' }
+  })
+  const { container } = await act(async () => mount())
+  await waitFor(() => expect(container.textContent).toContain('query failed'))
+  await choose('time', 'Last 7 days')
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(4))
+  await waitFor(() => expect(container.textContent).not.toContain('query failed'))
 })
 
 // Bucketed in the project's new zone, a newer answer drawn in the old one slots a zero between its days.

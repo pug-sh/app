@@ -1,12 +1,6 @@
 import { type DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-
-const CHART_VIEW_MODES = new Set([
-  DashboardTileViewMode.LINE,
-  DashboardTileViewMode.AREA,
-  DashboardTileViewMode.BAR_GROUPED,
-  DashboardTileViewMode.BAR_STACKED,
-])
+import { dashboardTileViewModeToViewMode } from '../tile-settings'
 
 // Which display/format options actually affect a tile depends on its insight type
 // and view mode: see the render branches in insight-tile-view.tsx and
@@ -21,13 +15,14 @@ export const tileOptionApplicability = (tile: DashboardTile) => {
   const isUserFlow = tile.content.case === 'insight' && insightType === InsightType.USER_FLOW
   const isMap = tile.content.case === 'insight' && insightType === InsightType.MAP
   const isTopK = tile.content.case === 'insight' && insightType === InsightType.TOP_K
-  const viewMode = tile.viewMode
 
-  const isKpi = isTrends && viewMode === DashboardTileViewMode.KPI
-  const isChart = isTrends && CHART_VIEW_MODES.has(viewMode)
-  const isPie = isTrends && viewMode === DashboardTileViewMode.PIE
-  const isTable = isTrends && viewMode === DashboardTileViewMode.TABLE
-  const isLineOrArea = isTrends && (viewMode === DashboardTileViewMode.LINE || viewMode === DashboardTileViewMode.AREA)
+  const isKpi = isTrends && tile.viewMode === DashboardTileViewMode.KPI
+  // The view as drawn: a trend left on a user flow's or a map's draws as a line.
+  const drawn = isTrends && !isKpi ? dashboardTileViewModeToViewMode(tile.viewMode) : undefined
+  const isPie = drawn === 'pie'
+  const isTable = drawn === 'table'
+  const isChart = drawn !== undefined && !isPie && !isTable
+  const isLineOrArea = drawn === 'line' || drawn === 'area'
 
   return {
     // The view-mode picker changes the chart type for trends; user-flow and map tiles pick between

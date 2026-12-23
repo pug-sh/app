@@ -142,7 +142,7 @@ export const typedGoal = (value: number, format: ValueFormat | undefined) =>
   Number((value * goalScale(format)).toPrecision(12))
 
 // A comma groups thousands, as the axis prints them, or else marks the decimals.
-const GROUPED = /^-?[1-9]\d{0,2}(,\d{3})+(?![\d,])/
+const GROUPED = /^[+-]?[1-9]\d{0,2}(,\d{3})+(?![\d,])/
 
 export const parseGoal = (typed: string, format: ValueFormat | undefined) => {
   const text = typed.replace(/\s/g, '')

@@ -10,9 +10,9 @@ import { computeSeriesBarRevealClipPadding, computeSeriesBarWidth } from '@/comp
 import type { Goal } from '../analysis'
 import { formatValue, type ValueFormat } from '../value-format'
 import { GOAL_HIGH_KEY, GOAL_LOW_KEY } from './common'
-import { labelWidth } from './helpers'
+import { labelWidth, rootScale } from './helpers'
 
-const LABEL_HEIGHT = 16
+const LABEL_HEIGHT = 16 // of text-xs, at the browser's default font size
 const LABEL_GAP = 8
 
 type Box = { left: number; right: number; top: number; bottom: number }
@@ -78,6 +78,7 @@ const placeLabels = (
   series: Box[],
 ) => {
   const placed: (Box & { value: number; text: string })[] = []
+  const height = LABEL_HEIGHT * rootScale()
   for (const { label, value } of goals) {
     const number = formatValue(value, valueFormat, 'full')
     // Half of the plot at most, so two close goals fit side by side.
@@ -85,7 +86,7 @@ const placeLabels = (
     const text = name ? `${name} · ${number}` : number
     const textWidth = labelWidth(text)
     const y = yScale(value)
-    const row = { top: y - LABEL_HEIGHT / 2, bottom: y + LABEL_HEIGHT / 2 }
+    const row = { top: y - height / 2, bottom: y + height / 2 }
     const inRow = (boxes: Box[]) => boxes.filter(box => box.top < row.bottom && box.bottom > row.top)
     const labels = inRow(placed.filter(other => other.text))
     let left = firstGap([...inRow(series), ...labels], textWidth)
@@ -135,14 +136,14 @@ export function GoalLines({
           strokeWidth={1.5}
         />
       ))}
-      {labels.map(({ value, text, left, right }, i) =>
+      {labels.map(({ value, text, left, right, top, bottom }, i) =>
         text ? (
           <g key={i} transform={`translate(${left} ${yScale(value)})`}>
             <rect
               x={-LABEL_GAP / 2}
-              y={-LABEL_HEIGHT / 2}
+              y={(top - bottom) / 2}
               width={right - left + LABEL_GAP}
-              height={LABEL_HEIGHT}
+              height={bottom - top}
               rx={3}
               fill={chartCssVars.background}
               opacity={0.85}
