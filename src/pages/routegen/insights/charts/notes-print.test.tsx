@@ -111,10 +111,10 @@ describe('the list a page prints of its notes', () => {
     expect(within(row).getByRole('link', { name: 'x.dev/releases/2' }).getAttribute('href')).toBe(uri)
   })
 
-  it("has what is usual beside pug's burst", async () => {
-    await draw([burstNote('40 visitors from one setup', '2026-05-01T09:00:00Z')])
+  it("has what pug's burst counted under its title", async () => {
+    await draw([burstNote('Bots', '2026-05-01T09:00:00Z', { newVisitorCount: 40n, pageViewCount: 40n })])
     await findChips()
-    expect(rows()[0].textContent).toMatch(/. pug . Traffic.*usually at most 3 from this setup in a half hour$/)
+    expect(rows()[0].textContent).toMatch(/40 new visitors, likely automated.*. pug . Traffic.*about 1 page each\.$/)
   })
 
   // It is in the page all along, and would ask for each on every visit.

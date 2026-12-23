@@ -90,7 +90,7 @@ export const rangeNote = (
   fields?: MessageInitShape<typeof AnnotationSchema>,
 ) => personNote(text, start, { endTime: timestampFromDate(new Date(end)), ...fields })
 
-export const burstNote = (text: string, start: string) =>
+export const burstNote = (text: string, start: string, counts?: MessageInitShape<typeof BurstDetailsSchema>) =>
   create(AnnotationSchema, {
     id: `id-${text}`,
     text,
@@ -98,7 +98,7 @@ export const burstNote = (text: string, start: string) =>
     category: Category.TRAFFIC,
     startTime: timestampFromDate(new Date(start)),
     endTime: timestampFromDate(new Date(new Date(start).getTime() + 30 * 60_000)),
-    details: { case: 'burst', value: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n }) },
+    details: { case: 'burst', value: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n, ...counts }) },
   })
 
 // A note pug wrote of an origin after bursts, over a day from start unless fields say otherwise. Its end is exclusive,

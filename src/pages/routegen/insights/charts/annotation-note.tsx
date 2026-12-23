@@ -4,7 +4,7 @@ import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotat
 import { TwemojiText } from '@/components/twemoji-img'
 import { cn } from '@/lib/utils'
 import { NoteIcon } from './note-chip'
-import { BLOCKS, MARKUP, noteAuthor, noteTitle, usualBurst, withoutScheme } from './note-text'
+import { BLOCKS, MARKUP, noteAuthor, noteText, noteTitle, withoutScheme } from './note-text'
 
 // Not bg-muted, which is the popover's own tone in dark.
 const CODE = 'rounded bg-accent px-1 font-mono'
@@ -128,15 +128,13 @@ export const NoteText = ({ text, className }: { text: string; className?: string
 // doesn't fit, so the time is first.
 export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (date: Date) => string }) {
   const time = note.startTime && formatTime(timestampDate(note.startTime))
-  const usual = usualBurst(note)
   return (
     <>
-      <NoteText text={note.text} />
+      <NoteText text={noteText(note)} />
       <p className="text-muted-foreground">
         {time ? <>{time} &middot; </> : null}
         {noteAuthor(note)}
       </p>
-      {usual ? <p className="text-muted-foreground">{usual}</p> : null}
     </>
   )
 }
@@ -163,7 +161,7 @@ const During = ({ ranges, muted, lines }: { ranges: Annotation[]; muted: Readonl
           {/* The first has "During:" beside it. A comma is cut with its name, or would stand apart from it. */}
           <span className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3rem)]')}>
             <NoteIcon note={note} size={14} className={cn('mr-1 align-[-2px]', muted.has(note.id) && 'opacity-60')} />
-            <TwemojiText>{noteTitle(note.text)}</TwemojiText>
+            <TwemojiText>{noteTitle(noteText(note))}</TwemojiText>
             {i < named.length - 1 ? ',' : null}
           </span>
         </Fragment>

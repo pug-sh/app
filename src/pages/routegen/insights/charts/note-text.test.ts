@@ -1,13 +1,19 @@
-import { create } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { createValidator } from '@bufbuild/protovalidate'
 import { describe, expect, it } from 'vitest'
-import { AnnotationSchema, CreateRequestSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import {
+  AnnotationSchema,
+  BurstDetailsSchema,
+  CreateRequestSchema,
+  Origin,
+} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
   firstHttpsUrl,
   formatNoteWhen,
   linkProblem,
   noteAuthor,
+  noteText,
   noteTitle,
   publicSite,
   siteOf,
@@ -136,6 +142,46 @@ describe('publicSite', () => {
     ['wiki.intranet', false],
     ['', false],
   ])('takes %j as public: %j', (site, isPublic) => expect(publicSite(site)).toBe(isPublic))
+})
+
+describe('noteText', () => {
+  const SETUP = { os: 'Linux', browser: 'Google Chrome', browserVersion: '158.0.1', screenSize: '2560\u00d71440' }
+  const burst = (counts: MessageInitShape<typeof BurstDetailsSchema>) =>
+    noteText(
+      create(AnnotationSchema, {
+        text: 'As written',
+        details: { case: 'burst', value: create(BurstDetailsSchema, counts) },
+      }),
+    )
+
+  it.each([
+    [
+      'a setup never seen before',
+      { newVisitorCount: 222n, pageViewCount: 230n, hostname: 'demo.example.com', ...SETUP },
+      '222 new visitors, likely automated\nAll to demo.example.com, from one setup that usually brings no one: Linux, Google Chrome 158, 2560\u00d71440. None with a referrer, about 1 page each.',
+    ],
+    [
+      'a setup that has a usual',
+      {
+        newVisitorCount: 1200n,
+        pageViewCount: 2400n,
+        referredVisitorCount: 5n,
+        setupPeakVisitorCount: 3n,
+        os: 'Linux',
+      },
+      '1,200 new visitors, likely automated\nAll from one setup that usually brings at most 3 in half an hour: Linux. 5 of them with a referrer, about 2 pages each.',
+    ],
+    [
+      'a setup that said nothing of itself',
+      { newVisitorCount: 40n, referredVisitorCount: 40n, browserVersion: '158' },
+      '40 new visitors, likely automated\nAll from one setup that usually brings no one. All with a referrer, about 1 page each.',
+    ],
+  ])('tells a burst from %s', (_, counts, text) => expect(burst(counts)).toBe(text))
+
+  it('leaves a burst without counts, and any other note, as written', () => {
+    expect(burst({ setupPeakVisitorCount: 3n })).toBe('As written')
+    expect(noteText(create(AnnotationSchema, { text: 'Launch' }))).toBe('Launch')
+  })
 })
 
 describe('noteAuthor', () => {

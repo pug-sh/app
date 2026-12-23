@@ -1080,7 +1080,6 @@ describe("a bucket's notes", () => {
 
     expect(await screen.findByText('Bots')).toBeTruthy()
     expect(screen.getByText(/^10:00 . pug$/)).toBeTruthy()
-    expect(screen.getByText('usually at most 3 from this setup in a half hour')).toBeTruthy()
     expect(screen.getByText(/^11:00 . Ada$/)).toBeTruthy()
     expect(screen.getByText(/^12:00 . Former member$/)).toBeTruthy()
   })

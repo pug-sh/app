@@ -302,12 +302,30 @@ describe('reading', () => {
     expect(document.querySelector('img[src*="favicons.pug.sh"]')).toBeNull()
   })
 
-  it('says how many visitors a burst usually has from its setup', async () => {
-    await renderChart(OrgRole.VIEWER, [burstNote('Bots', '2026-05-02T09:00:00Z')])
+  it('titles a burst with its count, and has the rest under it', async () => {
+    const counts = { newVisitorCount: 222n, pageViewCount: 230n, os: 'Linux' }
+    await renderChart(OrgRole.VIEWER, [burstNote('Bots', '2026-05-02T09:00:00Z', counts)])
 
-    const note = within(await openNotes(/^Bots/))
+    const note = within(await openNotes(/^222 new visitors, likely automated/))
 
-    expect(note.getByText('usually at most 3 from this setup in a half hour')).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: '222 new visitors, likely automated' })).toBeTruthy()
+    expect(note.getByText(/^All from one setup that usually brings at most 3 in half an hour: Linux\. /)).toBeTruthy()
+  })
+
+  it("titles pug's other notes with their first sentence, and a person's with their first line", async () => {
+    await renderChart(OrgRole.VIEWER, [
+      pugNote('20 visitors from a.example.com. Top page: /b.', '2026-05-02T09:00:00Z', Origin.TRAFFIC_SOURCE),
+      personNote('Shipped. All of it', '2026-05-03T09:00:00Z'),
+    ])
+
+    const note = within(await openNotes(/^20 visitors/))
+    expect(screen.getByRole('dialog', { name: '20 visitors from a.example.com' })).toBeTruthy()
+    expect(note.getByText('Top page: /b.')).toBeTruthy()
+    escape()
+    await closed()
+
+    await openNotes(/^Shipped/)
+    expect(screen.getByRole('dialog', { name: 'Shipped. All of it' })).toBeTruthy()
   })
 
   // Its first item names it, but would be missing from the list if it were taken out as the title.

@@ -22,12 +22,12 @@ import { cn } from '@/lib/utils'
 import { LINK, markUp, NoteText } from './annotation-note'
 import type { ChartAnnotations, Unseen } from './annotations-context'
 import { fmtDay } from './helpers'
-import { CategoryBadge, NoteChip } from './note-chip'
+import { CategoryName, NoteChip } from './note-chip'
 import { NoteForm } from './note-form'
 import { NoteDescription, NoteTitle } from './note-heading'
 import { floorToMinute, MINUTE_MS, rangeError, STILL_RUNNING_AFTER_MS } from './note-ranges'
 import { NoteSite, NoteSummary } from './note-summary'
-import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, splitNote, usualBurst } from './note-text'
+import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, noteText, splitNote } from './note-text'
 import {
   closeNotesAtom,
   formOf,
@@ -75,6 +75,8 @@ const differs = (draft: NoteDraft, from: NoteDraft) =>
   draft.emoji !== from.emoji ||
   draft.category !== from.category ||
   draft.uri !== from.uri
+// Not ghost's own hover, which is the popover's tone in dark.
+const QUIET = 'text-muted-foreground hover:bg-foreground/5 dark:hover:bg-foreground/5'
 // What removing a note is called: pug's own is only dismissed.
 const removal = ({ origin }: Annotation) => (isPugOrigin(origin) ? 'Dismiss' : 'Delete')
 
@@ -222,8 +224,9 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   const drawNotes = () => {
     const add = canWrite ? (
       <Button
-        variant="outline"
+        variant={note ? 'ghost' : 'outline'}
         size="sm"
+        className={note && QUIET}
         onClick={() => {
           // At the time of the first, or it would get a chip of its own beside theirs. A range from before the charts
           // has its chip where they start.
@@ -532,80 +535,85 @@ function NoteView({
   ) : null
 
   const pugWrote = isPugOrigin(note.origin)
-  const { title, body } = splitNote(note.text)
-  const usual = usualBurst(note)
+  // pug's text is one line, whose first sentence says what happened.
+  const { title, body } = splitNote(pugWrote ? noteText(note).replace(/^(.+?)\.(?: |$)/, '$1\n') : noteText(note))
   const author = noteAuthor(note)
   const chartHref = noteChartHref(note, timeZone)
   return (
     <>
-      <div className="flex flex-col gap-2 pr-8">
-        {back ? (
-          <Button variant="ghost" size="xs" className="-ml-2 self-start text-muted-foreground" onClick={back.onClick}>
-            <ArrowLeft aria-hidden />
-            Back to {back.to}
-          </Button>
-        ) : null}
-        <div className="flex gap-2">
-          <NoteChip note={note} />
-          <NoteTitle sheet={sheet} className="min-w-0 font-normal break-words">
-            {markUp(title)}
-          </NoteTitle>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-          <span className="flex min-w-0 items-center gap-2">
-            {pugWrote ? (
-              <img src="/logo.svg" alt="" className="size-5" />
-            ) : (
-              <Suspense fallback={<span className="size-5 shrink-0" />}>
-                <IdentityAvatar id={author} className="size-5 rounded-full" />
-              </Suspense>
-            )}
-            <span className="truncate">{author}</span>
-          </span>
-          <NoteDescription sheet={sheet}>{formatNoteWhen(note, timeZone, now)}</NoteDescription>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
-          <CategoryBadge category={note.category} />
-          <NoteSite uri={note.uri} />
+      {back ? (
+        <Button variant="ghost" size="xs" className="-ml-2 self-start text-muted-foreground" onClick={back.onClick}>
+          <ArrowLeft aria-hidden />
+          Back to {back.to}
+        </Button>
+      ) : null}
+      <div className="flex gap-2">
+        <NoteChip note={note} />
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div>
+            <NoteTitle sheet={sheet} className="pr-8 font-normal break-words">
+              {markUp(title)}
+            </NoteTitle>
+            <NoteDescription sheet={sheet}>{formatNoteWhen(note, timeZone, now)}</NoteDescription>
+          </div>
+          {body ? <NoteText text={body} className="space-y-2 text-pretty" /> : null}
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+            <span className="flex min-w-0 items-center gap-1.5">
+              {pugWrote ? (
+                <img src="/logo.svg" alt="" className="size-4" />
+              ) : (
+                <Suspense fallback={<span className="size-4 shrink-0" />}>
+                  <IdentityAvatar id={author} className="size-4 rounded-full" />
+                </Suspense>
+              )}
+              <span className="truncate">{author}</span>
+            </span>
+            <CategoryName category={note.category} />
+            <NoteSite uri={note.uri} />
+          </div>
+          {note.chartQuery ? (
+            <div className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
+              <p className="min-w-0 break-words">Written on: {chartQueryLabel(note.chartQuery)}</p>
+              {chartHref ? (
+                <ProjectLink href={chartHref} state={chartEntry()} className={cn(LINK, 'flex h-6 items-center')}>
+                  Open chart
+                </ProjectLink>
+              ) : null}
+            </div>
+          ) : null}
+          {asks ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="mr-auto">Still running?</p>
+              {endButton}
+              <Button variant="ghost" size="sm" onClick={onKeep}>
+                Keep going
+              </Button>
+            </div>
+          ) : null}
+          <FieldError>{(explained && problem) || error}</FieldError>
         </div>
       </div>
-      {body ? <NoteText text={body} className="space-y-2" /> : null}
-      {usual ? <p className="text-muted-foreground">{usual}</p> : null}
-      {note.chartQuery ? (
-        <div className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
-          <p className="min-w-0 break-words">Written on: {chartQueryLabel(note.chartQuery)}</p>
-          {chartHref ? (
-            <ProjectLink href={chartHref} state={chartEntry()} className={cn(LINK, 'flex h-6 items-center')}>
-              Open chart
-            </ProjectLink>
-          ) : null}
-        </div>
-      ) : null}
-      {asks ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="mr-auto">Still running?</p>
-          {endButton}
-          <Button variant="ghost" size="sm" onClick={onKeep}>
-            Keep going
-          </Button>
-        </div>
-      ) : null}
-      <FieldError>{(explained && problem) || error}</FieldError>
-      <div className="flex flex-wrap gap-2">
+      <div className="-mx-4 -mb-4 flex flex-wrap items-center gap-1 border-t px-2 py-2">
         {asks ? null : endButton}
         {canWrite && !pugWrote ? (
-          <Button variant="outline" size="sm" {...waits} onClick={onEdit}>
+          <Button variant="ghost" size="sm" {...waits} className={cn(QUIET, waits.className)} onClick={onEdit}>
             Edit
           </Button>
         ) : null}
-        <Button variant="outline" size="sm" onClick={() => copy(noteLinkHref(window.location.href, note.id, chart))}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className={QUIET}
+          onClick={() => copy(noteLinkHref(window.location.href, note.id, chart))}
+        >
           {copied ? 'Copied' : 'Copy link'}
         </Button>
         {canWrite ? (
           <Button
-            variant={armed ? 'destructive' : 'outline'}
+            variant={armed ? 'destructive' : 'ghost'}
             size="sm"
             {...waits}
+            className={cn(!armed && QUIET, waits.className)}
             onClick={() => {
               if (armed) void run(onRemove)
               else setArmed(true)
@@ -616,7 +624,7 @@ function NoteView({
             {armed ? `${removal(note)}?` : removal(note)}
           </Button>
         ) : null}
-        {children}
+        {children ? <div className="ml-auto">{children}</div> : null}
       </div>
     </>
   )
