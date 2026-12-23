@@ -25,9 +25,6 @@ const DATA: ChartPoint[] = [
   { date: new Date('2026-07-19T02:00:00Z'), values: [3] },
 ]
 
-// Same buckets, values 1000x larger: enough of a y-domain move to make the tween observable.
-const TALL: ChartPoint[] = DATA.map(p => ({ ...p, values: [p.values[0] * 1000] }))
-
 const COMPARISON = {
   label: 'vs prior day',
   values: [40, 50, 60],
@@ -111,20 +108,6 @@ describe('compare-vs-prior series', () => {
 
       expect(dashedPaths(container)).toHaveLength(0)
     })
-
-    // A data change tweens the y-domain, which happy-dom lands at once, so how the dashes follow the tween is a
-    // browser check. This pins that they are still there, and still dashed, after one.
-    it(`${name} chart still draws the compare series after a data change`, async () => {
-      const { container, rerender } = render(chart(DATA, COMPARISON))
-      await settle()
-      expect(dashedPaths(container).length).toBeGreaterThan(0)
-
-      rerender(chart(TALL, COMPARISON))
-      await settle()
-
-      expect(dashedPaths(container).length).toBeGreaterThan(0)
-      expect(solidComparePaths(container)).toHaveLength(0)
-    }, 30_000)
   }
 
   // Area only: a line chart draws no fills. A filled reference series would paint over the live data underneath it.

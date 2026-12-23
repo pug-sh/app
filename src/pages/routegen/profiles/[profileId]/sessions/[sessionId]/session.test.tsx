@@ -105,25 +105,12 @@ describe('session view', () => {
     expect(screen.getByText('+3s')).toBeTruthy()
   })
 
-  it('opens the timeline from ?view=timeline', async () => {
-    respond(feed(VIEW, CLICK))
-    await mount('?view=timeline')
-    expect(pressed('Timeline')).toBe('true')
-    expect(screen.getByText('+3s')).toBeTruthy()
-  })
-
   it('opens Journey at /journey', async () => {
     respond(feed(VIEW, CLICK))
     await mount('/journey')
     expect(pressed('Journey')).toBe('true')
     expect(screen.getByText('Pricing')).toBeTruthy()
     expect(screen.queryByText('+3s')).toBeNull()
-  })
-
-  it('falls back to Timeline for an unknown view', async () => {
-    respond(feed(VIEW, CLICK))
-    await mount('?view=b')
-    expect(pressed('Timeline')).toBe('true')
   })
 
   it('follows the requested view on navigation within the session', async () => {

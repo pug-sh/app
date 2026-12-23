@@ -113,14 +113,6 @@ export const unmeteredTailDays = (range: { from: Date; to: Date }, meteredAt: Da
   return Math.ceil((to - from) / DAY_MS)
 }
 
-// Why a cell was refused. `outOfWindow` is the only one that isn't a defect in the cell itself.
-type RejectReason = 'unreadableDay' | 'outOfWindow' | 'noProject' | 'badCount' | 'duplicate'
-
-export type RejectedCell = { reason: RejectReason; projectId: string; day: unknown }
-
-// "3 unreadable cells" is not something anyone can act on. A few examples are.
-const REJECTED_SAMPLE_MAX = 3
-
 // One point per UTC day, gaps included: the vendored chart sizes bars by row count (the shell's columnWidth)
 // but places them by timestamp, so a sparse series overdraws. Re-check after a re-vendor.
 export const buildUsageSeries = (
@@ -135,56 +127,22 @@ export const buildUsageSeries = (
   const fromMs = floorUtcDay(range.from).getTime()
   const toMs = range.to.getTime()
   const lastMeteredMs = floorUtcDay(meteredThrough).getTime()
-  let malformed = 0
   let outOfWindow = 0
-  const rejected: RejectedCell[] = []
-
-  // Counted, never dropped: a bad cell would otherwise understate the total, or zero it.
-  const reject = (reason: RejectReason, cell: UsageDay) => {
-    if (reason === 'outOfWindow') outOfWindow++
-    else malformed++
-    if (rejected.length < REJECTED_SAMPLE_MAX) {
-      rejected.push({ reason, projectId: cell.projectId, day: cell.day })
-    }
-  }
 
   for (const cell of daily) {
-    // An Invalid Date is truthy and compares false against everything, so it would pass a bare
-    // `!day`, slip through the range test below, and only blow up later in utcDayKey's toISOString.
-    const day = validDate(tsToDate(cell.day))
-    if (!day) {
-      reject('unreadableDay', cell)
-      continue
-    }
-    const dayMs = floorUtcDay(day).getTime()
-    if (dayMs < fromMs || dayMs >= toMs) {
-      reject('outOfWindow', cell)
+    const day = tsToDate(cell.day)
+    // Counted, never just dropped: it would otherwise understate the total.
+    if (!day || day.getTime() < fromMs || day.getTime() >= toMs) {
+      outOfWindow++
       continue
     }
 
-    // An omitted string arrives as '', which would bucket every unattributed cell under one blank project.
-    if (!cell.projectId) {
-      reject('noProject', cell)
-      continue
-    }
-
-    // A negative count would subtract from the total and give the share column a negative percentage.
     const count = Number(cell.eventCount)
-    if (!Number.isFinite(count) || count < 0) {
-      reject('badCount', cell)
-      continue
-    }
-
     const key = utcDayKey(day)
     let row = byDay.get(key)
     if (!row) {
       row = new Map()
       byDay.set(key, row)
-    }
-    // A repeated (project, day) is out of contract, and summing it is the one path here that could overstate.
-    if (row.has(cell.projectId)) {
-      reject('duplicate', cell)
-      continue
     }
     row.set(cell.projectId, count)
     totals.set(cell.projectId, (totals.get(cell.projectId) ?? 0) + count)
@@ -217,9 +175,7 @@ export const buildUsageSeries = (
     names,
     points,
     projectTotals,
-    malformed,
     outOfWindow,
-    rejected,
     windowTotal: projectTotals.reduce((sum, p) => sum + p.total, 0),
   }
 }
