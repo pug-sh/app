@@ -130,6 +130,10 @@ export const StatTile = ({
   )
 }
 
+// One line, as large as the tile allows. The widest figure, "23h 59m", is 4.16em in Inter, so a size of 24% of the
+// tile's inner width just fits it. The tile has to be the @container, or cqi is a share of the window.
+export const STAT_FIGURE = 'mt-1 text-[min(2.25rem,24cqi)] leading-10 tracking-tight whitespace-nowrap tabular-nums'
+
 // A stat tile as drawn, from figures fetched elsewhere: StatTile's three queries, or the one SESSION_STATS
 // answer the session tiles share.
 export const StatTileView = ({
@@ -224,14 +228,14 @@ export const StatTileView = ({
       aria-pressed={selected}
       title={description}
       className={cn(
-        'flex h-[9.25rem] min-h-0 flex-col overflow-hidden rounded-lg border px-4 py-3 text-left transition-colors',
+        '@container flex h-[9.25rem] min-h-0 flex-col overflow-hidden rounded-lg border px-4 py-3 text-left transition-colors',
         selected
           ? 'border-chart-1/50 bg-background'
           : 'border-border bg-background dark:border-foreground/15 dark:hover:border-foreground/25',
       )}
     >
       <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
-      <span className="mt-1 text-4xl tracking-tight tabular-nums">{figure}</span>
+      <span className={STAT_FIGURE}>{figure}</span>
       <div className="mt-1 flex h-5 items-center">{caption}</div>
 
       {/* Fixed shallow band pinned to the bottom edge: given the full leftover height the vertical stretch

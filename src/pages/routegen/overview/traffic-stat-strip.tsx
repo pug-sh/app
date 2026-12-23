@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { useAtomValue, useSetAtom } from 'jotai'
-import { useMemo } from 'react'
+import { type ReactNode, useMemo } from 'react'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import { type Granularity, QueryRequestSchema, SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { queryInsights } from '@/api/insights-query'
@@ -24,6 +24,14 @@ import {
   type TrafficStatId,
 } from './traffic-queries'
 import { TrafficStatTile } from './traffic-stat-tile'
+
+// The strip's six tiles, or the skeleton's. Six across goes by the strip's own width, since the sidebar takes its share
+// of the window's: under 51rem even "Visit duration" would be cut.
+export const TrafficStatGrid = ({ children }: { children: ReactNode }) => (
+  <div className="@container">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 @min-[51rem]:grid-cols-6">{children}</div>
+  </div>
+)
 
 // The six stat tiles. The four session stats share one SESSION_STATS request, which carries the comparison's totals
 // too, where a tile of its own asks three questions. Visitors and Pageviews are event stats and ask their own.
@@ -113,7 +121,7 @@ export const TrafficStatStrip = ({
   const priorEmpty = data?.metrics.find(entry => entry.metric === SessionMetric.SESSIONS)?.comparisonTotal === 0
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <TrafficStatGrid>
       {TRAFFIC_STATS.map(stat => {
         if (stat.measure.source === 'event' || !together) {
           return (
@@ -155,6 +163,6 @@ export const TrafficStatStrip = ({
           />
         )
       })}
-    </div>
+    </TrafficStatGrid>
   )
 }

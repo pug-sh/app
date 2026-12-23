@@ -6,8 +6,10 @@ import { cn } from '@/lib/utils'
 import { perBucketAdverb } from './analytics-queries'
 import { ActivityHeader, BreakdownsHeader } from './overview-section-header'
 import { OverviewTileShell } from './overview-tile-shell'
+import { STAT_FIGURE } from './stat-tile'
 import { readTrafficFilters } from './traffic-filters'
 import { getTrafficStat, TRAFFIC_STATS, type TrafficStatId } from './traffic-queries'
+import { TrafficStatGrid } from './traffic-stat-strip'
 import type { OverviewMode } from './url-state'
 
 const TILE = 'flex flex-col rounded-lg border border-border bg-background dark:border-foreground/15'
@@ -33,23 +35,23 @@ const TrafficSkeleton = ({ stat }: { stat: TrafficStatId }) => (
   <div className="flex flex-col gap-9">
     <div className="flex flex-col gap-3.5">
       {readTrafficFilters().filters.length > 0 && <Bar className="h-6.5 w-48" />}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <TrafficStatGrid>
         {TRAFFIC_STATS.map(({ id }) => {
           const label = sharedLabel(id)
           return (
-            <div key={id} className={cn(TILE, 'h-[9.25rem] px-4 py-3')}>
+            <div key={id} className={cn(TILE, '@container h-[9.25rem] px-4 py-3')}>
               {label ? (
                 <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
               ) : (
                 <Bar className="my-1 h-3 w-20" />
               )}
-              <span className="mt-1 text-4xl">
+              <span className={STAT_FIGURE}>
                 <PendingFigure />
               </span>
             </div>
           )
         })}
-      </div>
+      </TrafficStatGrid>
       <Tile title={sharedLabel(stat)} className="h-[420px]">
         <Chart />
       </Tile>

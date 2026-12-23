@@ -260,6 +260,13 @@ describe('formatTrafficStatValue', () => {
     expect(formatTrafficStatValue('avgDuration', 3661)).toBe('1h 1m')
   })
 
+  // A stat tile is sized for "23h 59m", so nothing longer may come out of this: 100h 59m ran past its edge.
+  it('prints a day and longer in days', () => {
+    expect(formatTrafficStatValue('avgDuration', 86_399)).toBe('23h 59m')
+    expect(formatTrafficStatValue('avgDuration', 86_400)).toBe('1d')
+    expect(formatTrafficStatValue('avgDuration', 363_540)).toBe('4d 4h')
+  })
+
   it('formats pages/session with one decimal', () => {
     expect(formatTrafficStatValue('pagesPerSession', 2.345)).toBe('2.3')
   })
