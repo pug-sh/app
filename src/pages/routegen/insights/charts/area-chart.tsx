@@ -13,6 +13,7 @@ import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
 import {
+  BAND_FLAT_KEY,
   BAND_HIGH_KEY,
   BAND_LOW_KEY,
   type ChartBand,
@@ -82,7 +83,14 @@ export const AreaChart = memo(function AreaChart({
   if (data.length === 0) return null
 
   // The band's faint fill is under 3:1 against the page, so high contrast outlines it.
-  const bandEdge = contrast === 'high' ? undefined : false
+  const outlined = contrast === 'high'
+  const bandProps = {
+    className: 'chart-band duration-300 motion-safe:animate-in motion-safe:fade-in',
+    curve: SERIES_CURVE,
+    fill: seriesColors[0]?.line,
+    showInTooltip: false,
+    strokeOpacity: 0.6,
+  }
 
   // aspectRatio="auto" so height comes from className, matching the other charts.
   return (
@@ -101,16 +109,22 @@ export const AreaChart = memo(function AreaChart({
           <AnnotationBands />
           {band ? (
             <Band
-              className="chart-band duration-300 motion-safe:animate-in motion-safe:fade-in"
-              curve={SERIES_CURVE}
-              fill={seriesColors[0]?.line}
+              {...bandProps}
               fillOpacity={BAND_OPACITY[polarity]}
               lowerKey={BAND_LOW_KEY}
-              lowerStroke={bandEdge}
-              showInTooltip={false}
-              strokeOpacity={0.6}
+              lowerStroke={outlined ? undefined : false}
               upperKey={BAND_HIGH_KEY}
-              upperStroke={bandEdge}
+              upperStroke={outlined ? undefined : false}
+            />
+          ) : null}
+          {/* A fill has no height where only one value is usual, so a line stands in for it there. */}
+          {band && !outlined ? (
+            <Band
+              {...bandProps}
+              fillOpacity={0}
+              lowerKey={BAND_FLAT_KEY}
+              lowerStroke={false}
+              upperKey={BAND_FLAT_KEY}
             />
           ) : null}
           {/* A formula with no value in a bucket leaves a gap there. */}

@@ -57,6 +57,9 @@ const settle = async (steps = 40) => {
 }
 
 const bandPaths = (container: HTMLElement) => [...container.querySelectorAll('g.chart-band path')]
+const bandEdges = (container: HTMLElement) => bandPaths(container).filter(path => path.getAttribute('fill') === 'none')
+// Where a path stops, from the plot's left.
+const endOf = (path: Element) => Number(path.getAttribute('d')?.match(/([\d.]+),[\d.]+$/)?.[1])
 const line = (container: HTMLElement) =>
   container.querySelector(`path[stroke="${COLORS[0].line}"][stroke-width="2"]`) as Element
 const wash = (container: HTMLElement) =>
@@ -116,7 +119,31 @@ describe('a band of usual values', () => {
     await settle()
 
     expect(bandPaths(container)).toHaveLength(1 + edges)
-    expect(bandPaths(container).filter(path => path.getAttribute('fill') === 'none')).toHaveLength(edges)
+    expect(bandEdges(container)).toHaveLength(edges)
+  })
+
+  // The fill has no height between a low and a high that are one number.
+  it.each([
+    ['a night with nobody', [0, 0, 2, 3], [0, 0, 9, 8], 1 / 3],
+    ['the whole range', [5, 5, 5, 5], [5, 5, 5, 5], 1],
+  ])('draws a line along %s where only one value is usual', async (_, lows, highs, share) => {
+    const ranges = lows.map((low, i) => ({ low, high: highs[i] }))
+    const { container } = render(chart({ label: 'Usual', ranges }, hourly(1, 2, 3, 4)))
+    await settle()
+
+    expect(bandEdges(container)).toHaveLength(1)
+    expect(endOf(bandEdges(container)[0]) / endOf(line(container))).toBeCloseTo(share)
+  })
+
+  it('adds no line there in high contrast, whose edges already meet', async () => {
+    const store = createStore()
+    store.set(themeContrastAtom, 'high')
+    const range = { low: 5, high: 5 }
+    const { container } = render(
+      <Provider store={store}>{chart({ label: 'Usual', ranges: [range, range, range] })}</Provider>,
+    )
+    await settle()
+    expect(bandEdges(container)).toHaveLength(2)
   })
 
   it('adds the range as the last hover row, below the comparison', () => {

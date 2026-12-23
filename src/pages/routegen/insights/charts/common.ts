@@ -89,6 +89,8 @@ export const useChartMargin = (
 export const COMPARE_KEY = '__compare'
 export const BAND_LOW_KEY = '__bandLow'
 export const BAND_HIGH_KEY = '__bandHigh'
+// Only where the low and the high are one number.
+export const BAND_FLAT_KEY = '__bandFlat'
 const PENDING_KEY = '__pending'
 
 // The compare-vs-prior window. `values` is already laid over this window's buckets by the caller
@@ -152,6 +154,7 @@ export const useVendoredChartPrep = (
       if (range) {
         row[BAND_LOW_KEY] = range.low
         row[BAND_HIGH_KEY] = range.high
+        if (range.low === range.high) row[BAND_FLAT_KEY] = range.low
       }
       if (point.pending) row[PENDING_KEY] = true
       return row
