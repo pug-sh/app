@@ -2,10 +2,23 @@ import { act, render, screen } from '@testing-library/react'
 import { atom, createStore, Provider, useAtomValue } from 'jotai'
 import { Suspense, startTransition, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { rightAnswer, runStartupScript, wrongAnswer } from '@/test/startup-script'
 import { lazyWithRetry } from './lazy'
 
+const gone = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
+// Vite links a page's scripts in the head before it imports them, by their full addresses.
+const linkedByVite = (...names: string[]) =>
+  names.map(name => `<link rel="modulepreload" href="${window.location.origin}/assets/${name}.js">`).join('')
+
 describe('lazyWithRetry', () => {
+  beforeEach(runStartupScript)
+  afterEach(() => {
+    document.head.innerHTML = ''
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
   it.each(['preload', 'prefetch'] as const)('renders without the fallback after a %s', async load => {
     const Page = lazyWithRetry(() => Promise.resolve({ default: () => <p>page</p> }))
     await Page[load]()
@@ -73,8 +86,9 @@ describe('lazyWithRetry', () => {
 
   it.each([
     'Unable to preload CSS for /assets/vendor-maplibre.css',
-    // Safari's, for a script.
+    // Safari's, for a script the host has no answer to, and for one it answers with a page.
     'Importing a module script failed.',
+    "'text/html' is not a valid JavaScript MIME type for module script '/assets/page.js'.",
   ])('reloads when a chunk fails with "%s"', async message => {
     const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -83,6 +97,58 @@ describe('lazyWithRetry', () => {
     void Page.preload()
 
     await vi.waitFor(() => expect(reload).toHaveBeenCalled())
+  })
+
+  // A hard reload doesn't reach a script loaded after the start: the browser gives its stored answer again.
+  it('replaces the wrong answers the browser stored before it reloads', async () => {
+    const order: string[] = []
+    vi.spyOn(window.location, 'reload').mockImplementation(() => void order.push('reload'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      order.push([new URL(url).pathname, init?.cache].filter(Boolean).join(' '))
+      return url.includes('page-a1') && !init?.cache ? wrongAnswer() : rightAnswer()
+    })
+    document.head.innerHTML = linkedByVite('page-a1', 'vendor-b2')
+
+    void lazyWithRetry(gone).preload()
+
+    await vi.waitFor(() => expect(order).toContain('reload'))
+    expect(order).toEqual(['/assets/page-a1.js', '/assets/vendor-b2.js', '/assets/page-a1.js reload', 'reload'])
+  })
+
+  // Later it would throw away what they had typed there.
+  it('reloads at once on the page someone opens while it waits', async () => {
+    vi.useFakeTimers()
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', async () => wrongAnswer())
+    document.head.innerHTML = linkedByVite('page-a1')
+    sessionStorage.setItem('chunk-retry:left', '4')
+
+    void lazyWithRetry(gone, 'left').preload()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(reload).not.toHaveBeenCalled()
+    window.history.pushState(null, '', '/elsewhere')
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('says so once five reloads did not help', async () => {
+    vi.useFakeTimers()
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (let i = 1; i <= 5; i++) {
+      void lazyWithRetry(gone, 'gone').preload()
+      await vi.advanceTimersByTimeAsync(16_000)
+      expect(reload).toHaveBeenCalledTimes(i)
+    }
+
+    const { default: Failed } = await lazyWithRetry(gone, 'gone').preload()
+    render(<Failed />)
+
+    expect(screen.getByText('Failed to load page. Please refresh.')).toBeTruthy()
+    expect(reload).toHaveBeenCalledTimes(5)
   })
 
   it('reloads for a failed prefetch only once its page opens', async () => {

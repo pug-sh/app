@@ -671,6 +671,14 @@ The shell prints the page panel as one flowing page, edge to edge, through `prin
 - The session page's Copy for AI leaves out details that could identify the visitor unless the person unticks its box, which is ticked again every time it opens. An auto property the SDKs add that could identify a visitor belongs in `IDENTIFYING` in `ai-json.ts`. With the box ticked, every address or path loses its query, custom properties' included: an SDK puts some there (a form's action, a Flutter screen's route), and Flutter sends a route, not an address, as `$url`.
 - happy-dom has no print and no layout, so a print change is checked in Chrome's print preview, or with `page.pdf()`, not by tests alone. It does apply `@media` rules for its media type: `print.test.tsx` reads the block from `index.css` and checks what it hides. In Playwright, reset an `emulateMedia` with `media: null`: `page.pdf()` prints with whatever media is emulated, so after `'screen'` it prints the screen layout.
 
+### Files missing during a deploy
+
+A deploy reaches Cloudflare's servers one by one, so for up to half a minute a page can name a script that the next server asked doesn't have yet. Pages used to answer with `index.html` and a 200, and the browser kept that under the script's name: a blank page that an ordinary refresh didn't fix. Sentry never hears of it, since none of the app runs.
+
+- **`public/assets/404.html` makes a missing file a 404 that no browser keeps.** Pages sends the nearest `404.html` above a path it has no file for. Never add one at the top of `public/`: a page's address has no file either, so every one of them would become a 404.
+- **`reloadWhenFilesArrive` (`index.html`) gets the page going again.** It asks past the browser for each file it has a wrong answer to, waits for the ones still missing and reloads, five times at most, then leaves a message with Refresh. It is inline because the app's own first script can be the missing one, and it still handles the 200, which another host may send. `lazyWithRetry` calls it for the files that load later.
+- **happy-dom loads no files**, so `startup-recovery.test.ts` runs the real script but fails the tags by hand. Check a change to it in a browser too, against a server that leaves a file out for a few seconds.
+
 ### Source maps
 
 `@sentry/vite-plugin` (`vite.config.ts`) uploads hidden source maps to Sentry when the build's environment has `SENTRY_AUTH_TOKEN` and `SENTRY_PROJECT`: the Cloudflare Pages build settings for production, never `.env`, which Vite doesn't load into `process.env`. An organization token names the org and its region itself. The maps never reach `dist`, and the release is the commit. Without a token the plugin is off and the build is byte-identical, so **CI never runs any of this**: a bump of the plugin, or of the `sentry` CLI it uploads through, is first exercised by a deploy.

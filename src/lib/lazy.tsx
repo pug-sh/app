@@ -3,11 +3,16 @@ import { reportError } from '@/analytics/sentry'
 
 type Module = { default: ComponentType }
 
-const MAX_RETRIES = 2
+declare global {
+  interface Window {
+    // In index.html, since the app's first script can go missing too. False once reloading hasn't helped.
+    reloadWhenFilesArrive: (key: string) => boolean
+  }
+}
 
 const isChunkLoadError = (error: unknown): boolean => {
   if (!(error instanceof Error)) return false
-  return /dynamically imported module|module script failed|Loading chunk|Failed to fetch|load failed|preload CSS/i.test(
+  return /dynamically imported module|module script|Loading chunk|Failed to fetch|load failed|preload CSS/i.test(
     error.message,
   )
 }
@@ -19,14 +24,8 @@ const loadWithRetry = async (loader: () => Promise<Module>, storageKey: string) 
   } catch (error) {
     if (!isChunkLoadError(error)) throw error
 
-    const retryCount = Number(sessionStorage.getItem(storageKey) || '0')
-    console.error(`[lazyWithRetry] Chunk load failed (attempt ${retryCount + 1}/${MAX_RETRIES}):`, error)
-
-    if (retryCount < MAX_RETRIES) {
-      sessionStorage.setItem(storageKey, String(retryCount + 1))
-      window.location.reload()
-      return new Promise<Module>(() => {})
-    }
+    console.error('[lazyWithRetry] Chunk load failed:', error)
+    if (window.reloadWhenFilesArrive(storageKey)) return new Promise<Module>(() => {})
 
     reportError(error)
     return {
