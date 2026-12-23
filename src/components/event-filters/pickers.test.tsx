@@ -5,15 +5,14 @@ import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_s
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { DisabledAddChip, PropertyPickerList } from './pickers'
 
-// Ingest takes property names of any length, but no query takes one past 1,024 characters.
+// Ingest takes any property name, but no query takes one past 1,024 characters or with a space in it.
 const TOO_LONG = 'p'.repeat(1025)
-// 1,024 characters in 2,048 UTF-16 units: the limit counts characters.
-const LONGEST = String.fromCodePoint(0x1f600).repeat(1024)
+const LONGEST = 'p'.repeat(1024)
 
-it('does not offer a property name too long for any query to use', () => {
+it('does not offer a property name no query can use', () => {
   const schema = create(GetFilterSchemaResponseSchema, {
     autoPropertyKeys: [{ name: `$${TOO_LONG}` }, { name: '$os' }],
-    customPropertyKeys: [{ name: TOO_LONG }, { name: LONGEST }, { name: 'plan' }],
+    customPropertyKeys: [{ name: TOO_LONG }, { name: LONGEST }, { name: 'plan' }, { name: 'Plan Name' }],
     profilePropertyKeys: [{ name: TOO_LONG }],
   })
   render(
@@ -29,6 +28,7 @@ it('does not offer a property name too long for any query to use', () => {
   expect(screen.getByText('$os')).toBeTruthy()
   expect(screen.getByText('plan')).toBeTruthy()
   expect(screen.getByText(LONGEST)).toBeTruthy()
+  expect(screen.queryByText('Plan Name')).toBeNull()
   // Listed as a custom key and as a profile key.
   expect(screen.queryAllByText(TOO_LONG)).toEqual([])
   expect(screen.queryAllByText(`$${TOO_LONG}`)).toEqual([])

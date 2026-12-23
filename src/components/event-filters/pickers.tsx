@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { getSeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
-import { QUERY_LIMITS } from '@/lib/query-limits'
+import { PROPERTY_NAME, QUERY_LIMITS } from '@/lib/query-limits'
 import { cn } from '@/lib/utils'
 
 const getSchemaEmptyMessage = (schema: GetFilterSchemaResponse | null, schemaError: string | null): string => {
@@ -33,13 +33,9 @@ const PickerGroupItems = ({ group }: { group: PickerGroup }) => (
   </CommandGroup>
 )
 
-// Ingest takes a property name of any length, but no query takes one past the limit, so no picker offers it. A
-// name longer in UTF-16 units can still fit: the server counts characters.
-const queryable = (keys: PropertyKeyMeta[] = []) => {
-  const max = QUERY_LIMITS.propertyLength
-  if (max === undefined) return keys
-  return keys.filter(key => key.name.length <= max || Array.from(key.name).length <= max)
-}
+// Ingest takes any property name, but no query takes one too long or with a space in it, so no picker offers it.
+const queryable = (keys: PropertyKeyMeta[] = []) =>
+  keys.filter(({ name }) => PROPERTY_NAME.test(name) && name.length <= (QUERY_LIMITS.propertyLength ?? Infinity))
 
 export const PropertyPickerList = ({
   schema,

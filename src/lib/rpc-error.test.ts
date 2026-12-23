@@ -14,6 +14,10 @@ describe('rpcErrorMessage', () => {
   it.each([
     ['a dropped connection', new ConnectError('Failed to fetch', Code.Unknown)],
     ['a server fault', new ConnectError('internal error', Code.Internal)],
+    [
+      "the server's proto check",
+      new ConnectError('validation error: property_filters[0].property: does not match regex', Code.InvalidArgument),
+    ],
   ])("uses the caller's words for %s", (_, err) => {
     expect(rpcErrorMessage(err, 'Failed to add domain')).toBe('Failed to add domain')
   })

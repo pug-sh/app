@@ -8,6 +8,7 @@ import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import { ActivityMapTile } from './activity-map-tile'
 import { buildTopEventsQuery, buildTrendsQuery } from './analytics-queries'
 import BreakdownTile from './breakdown-tile'
+import { DeferredTile } from './deferred-tile'
 import FunnelTile from './funnel-tile'
 import type { GlobalOverrides } from './global-overrides'
 import KpiTile from './kpi-tile'
@@ -184,37 +185,43 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
       <section className="flex flex-col gap-4">
         <OverviewSectionHeader title="Acquisition" description="Where your users are coming from." />
         <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-          <BreakdownTile
-            title="Platform breakdown"
-            eventKind={bindings.primary}
-            breakdownProperty={OS_PROPERTY}
-            queryKeyPrefix="overview-breakdown-os"
-            globalTimeRange={globalTimeRange}
-            globalGranularity={globalGranularity}
-          />
-          <BreakdownTile
-            title="Traffic source"
-            eventKind={bindings.primary}
-            breakdownProperty={UTM_SOURCE_PROPERTY}
-            queryKeyPrefix="overview-breakdown-utm-source"
-            globalTimeRange={globalTimeRange}
-            globalGranularity={globalGranularity}
-          />
+          <DeferredTile title="Platform breakdown" className="h-[480px]">
+            <BreakdownTile
+              title="Platform breakdown"
+              eventKind={bindings.primary}
+              breakdownProperty={OS_PROPERTY}
+              queryKeyPrefix="overview-breakdown-os"
+              globalTimeRange={globalTimeRange}
+              globalGranularity={globalGranularity}
+            />
+          </DeferredTile>
+          <DeferredTile title="Traffic source" className="h-[480px]">
+            <BreakdownTile
+              title="Traffic source"
+              eventKind={bindings.primary}
+              breakdownProperty={UTM_SOURCE_PROPERTY}
+              queryKeyPrefix="overview-breakdown-utm-source"
+              globalTimeRange={globalTimeRange}
+              globalGranularity={globalGranularity}
+            />
+          </DeferredTile>
         </div>
       </section>
 
       <section className="flex flex-col gap-4">
         <OverviewSectionHeader title="Top events" description="The most frequent events across all kinds." />
-        <OverviewTileShell title="Most frequent events" footer="across all events" className="h-[420px]">
-          <DashboardInsightContent
-            query={buildTopEventsQuery()}
-            defaultTimeRange={TimeRangePreset.LAST_90_DAYS}
-            timeRangeOverride={globalTimeRange}
-            granularityOverride={globalGranularity}
-            queryKeyPrefix="overview-top-events"
-            compact
-          />
-        </OverviewTileShell>
+        <DeferredTile title="Most frequent events" className="h-[420px]">
+          <OverviewTileShell title="Most frequent events" footer="across all events" className="h-[420px]">
+            <DashboardInsightContent
+              query={buildTopEventsQuery()}
+              defaultTimeRange={TimeRangePreset.LAST_90_DAYS}
+              timeRangeOverride={globalTimeRange}
+              granularityOverride={globalGranularity}
+              queryKeyPrefix="overview-top-events"
+              compact
+            />
+          </OverviewTileShell>
+        </DeferredTile>
       </section>
 
       <div className="border-t border-border/60 pt-1.5 text-center">

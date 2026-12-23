@@ -37,6 +37,11 @@ vi.mock('@/api/rpc', async () => {
   }
 })
 
+vi.mock('@/network/load-validator', async importOriginal => {
+  const { loadValidator } = await importOriginal<typeof import('@/network/load-validator')>()
+  return { loadValidator: vi.fn(loadValidator) }
+})
+
 // The test runner's own zone would make the expected value depend on the machine.
 vi.mock('@/lib/timezone', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/timezone')>()),
@@ -75,6 +80,7 @@ const {
   workspaceSettledAtom,
 } = await import('./workspace.atoms')
 const { trackEvent } = await import('@/analytics/pug')
+const { loadValidator } = await import('@/network/load-validator')
 const { jwtAtom } = await import('@/auth/jwt.atoms')
 
 const org = (id: string) => create(OrgSchema, { id, displayName: id })
@@ -543,6 +549,13 @@ describe('saveProjectThemeAtom', () => {
     expect(trackEvent).toHaveBeenCalledWith('project_theme_set', { kind: 'builtin', pinned: true })
   })
 
+  it('saves without the rules when they could not be loaded', async () => {
+    vi.mocked(loadValidator).mockResolvedValueOnce(undefined)
+    projectsUpdateMeta.mockResolvedValue({})
+    await inOne().set(saveProjectThemeAtom, 'pug#dark')
+    expect(projectsUpdateMeta).toHaveBeenCalledTimes(1)
+  })
+
   it('reports a URL or a clear by kind, never the value', async () => {
     projectsUpdateMeta.mockResolvedValue({})
     const store = inOne()
@@ -607,6 +620,7 @@ describe('saveProjectThemeAtom', () => {
     store.set(activeProjectAtom, two)
     answer({ project: create(ProjectSchema, { id: 'p1', displayName: 'One', orgId: 'org-a', defaultTheme: 'pug' }) })
     await saving
+    expect(projectsUpdateMeta).toHaveBeenCalledWith({ defaultTheme: 'pug' }, { headers: { 'x-project-id': 'p1' } })
     expect(store.get(activeProjectAtom)).toBe(two)
     expect(store.get(projectsAtom)[0].defaultTheme).toBe('pug')
   })

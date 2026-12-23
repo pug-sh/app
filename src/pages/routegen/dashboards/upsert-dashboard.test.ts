@@ -1,5 +1,4 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
-import { createValidator } from '@bufbuild/protovalidate'
 import { describe, expect, it } from 'vitest'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -13,7 +12,7 @@ import {
   type InsightQuerySpecSchema,
   InsightType,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { validationRegistry } from '@/network/transport'
+import { validator } from '@/network/validator'
 import {
   buildUpsertRequest,
   tileMissingAggregationProperty,
@@ -26,7 +25,6 @@ import {
 // blocks a save that would have gone through. The properties are the two the editor can write, none or a schema
 // name: a blank one is missing to the check, as it is to the panel's hint, while the rule takes it.
 const RULE = 'event_query.property_required_for_numeric_agg'
-const validator = createValidator({ registry: validationRegistry })
 
 // A complete event leads, so the check has to look past the first one.
 const draftWith = (insightType: InsightType, aggregation: AggregationType, aggregationProperty: string) =>

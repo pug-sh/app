@@ -1,22 +1,37 @@
-import { type DescField, type DescMessage, getOption, isFieldSet, type MessageShape } from '@bufbuild/protobuf'
-import { isReflectList, isReflectMessage, type Path, reflect } from '@bufbuild/protobuf/reflect'
-import { createValidator, type Violation } from '@bufbuild/protovalidate'
-import { field as fieldRules, RepeatedRulesSchema, StringRulesSchema } from '@/api/genproto/buf/validate/validate_pb'
+import {
+  type DescField,
+  type DescMessage,
+  getOption,
+  isFieldSet,
+  isMessage,
+  type MessageShape,
+} from '@bufbuild/protobuf'
+import { isReflectList, isReflectMessage, type ReflectMessage, reflect } from '@bufbuild/protobuf/reflect'
+import {
+  type FieldRules,
+  field as fieldRules,
+  RepeatedRulesSchema,
+  StringRulesSchema,
+} from '@/api/genproto/buf/validate/validate_pb'
 import { EventFilterSchema, PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import {
   GetActivityFeedRequestSchema,
   GetEventExplorerRequestSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
-import { FilterGroupSchema, InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { FilterGroupSchema, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { FilterGroupSchema as ProfileFilterGroupSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
-import { validationRegistry } from '@/network/transport'
 
-// The rules the transport checks every request against, read from the descriptors the backend publishes.
-export const requestValidator = createValidator({ registry: validationRegistry })
+// Kept, because getOption decodes a field's rules again on every call.
+const decoded = new Map<DescField, FieldRules>()
+const rulesOf = (field: DescField) => {
+  const rules = decoded.get(field) ?? getOption(field, fieldRules)
+  decoded.set(field, rules)
+  return rules
+}
 
 // A list field's `repeated.max_items`, or undefined where the proto sets none.
 export const maxItems = (field: DescField) => {
-  const { type } = getOption(field, fieldRules)
+  const { type } = rulesOf(field)
   if (type.case !== 'repeated' || !isFieldSet(type.value, RepeatedRulesSchema.field.maxItems)) return undefined
   return Number(type.value.maxItems)
 }
@@ -24,11 +39,16 @@ export const maxItems = (field: DescField) => {
 // A string field's `string.max_len`, or each item's for a list of strings; undefined where the proto sets none.
 // The server counts characters (code points), not the UTF-16 units `.length` counts.
 export const maxLength = (field: DescField) => {
-  const rules = getOption(field, fieldRules)
+  const rules = rulesOf(field)
   const { type } = rules.type.case === 'repeated' ? (rules.type.value.items ?? rules) : rules
   if (type.case !== 'string' || !isFieldSet(type.value, StringRulesSchema.field.maxLen)) return undefined
   return Number(type.value.maxLen)
 }
+
+// The strictest of the server's rules for a property's name. Ingest takes any name, so one this refuses is never
+// offered.
+const { type: propertyRules } = rulesOf(PropertyFilterSchema.field.property)
+export const PROPERTY_NAME = new RegExp(propertyRules.case === 'string' ? propertyRules.value.pattern : '')
 
 // The limits the app stops at before the server refuses, read off the protos so no number is written twice.
 export const QUERY_LIMITS = {
@@ -98,52 +118,31 @@ const stringNoun = (field: DescField) => {
   return undefined
 }
 
-const lastField = (path: Path) => path.findLast((item): item is DescField => item.kind === 'field')
-
-// A broken limit in plain words, or undefined for a rule that is not a limit. `groups` is how many filter
-// groups sit beside a group with too many filters.
-export const limitSentence = (violation: Violation, groups = 1) => {
-  if (violation.ruleId === 'insight_query_spec.funnel_max_steps') return FUNNEL_STEPS
-  const field = lastField(violation.field)
-  if (!field) return undefined
-  if (violation.ruleId === 'repeated.max_items') {
-    const max = maxItems(field)
+// Fields in order, then the funnel's steps, as the rules engine lists them. `siblings` is how many items the list
+// holding the message has.
+function* brokenLimits(message: ReflectMessage, siblings = 1): Generator<string, undefined> {
+  for (const field of message.fields) {
+    if (!message.isSet(field)) continue
+    const value = message.get(field)
+    const items = isReflectList(value) ? [...value] : [value]
+    const most = maxItems(field) ?? Infinity
     const sentence = LIST_SENTENCES.get(field)
-    if (max === undefined || !sentence) return undefined
-    return sentence(formatLimit(max), groups)
-  }
-  if (violation.ruleId === 'string.max_len') {
-    const max = maxLength(field)
+    if (sentence && items.length > most) yield sentence(formatLimit(most), siblings)
+    const longest = maxLength(field) ?? Infinity
     const noun = stringNoun(field)
-    if (max === undefined || !noun) return undefined
-    return `${noun} can be at most ${formatLimit(max)} characters`
-  }
-  return undefined
-}
-
-// How many groups sit in the list holding the group a violation names, read off the message it was found in.
-const groupsBeside = <Desc extends DescMessage>(schema: Desc, message: MessageShape<Desc>, path: Path) => {
-  let node: unknown = reflect(schema, message)
-  for (const item of path.slice(0, -2)) {
-    if (item.kind === 'field' && isReflectMessage(node)) node = node.get(item)
-    else if (item.kind === 'list_sub' && isReflectList(node)) node = node.get(item.index)
-    else return 1
-  }
-  return isReflectList(node) ? node.size : 1
-}
-
-// The first limit a message breaks, in plain words, or undefined when it keeps to every limit. Other rules are
-// left to the transport, which refuses the request and reports it.
-export const limitViolation = <Desc extends DescMessage>(schema: Desc, message: MessageShape<Desc>) => {
-  const result = requestValidator.validate(schema, message)
-  if (result.kind !== 'invalid') return undefined
-  for (const violation of result.violations) {
-    let groups = 1
-    if (lastField(violation.field) === FilterGroupSchema.field.filters) {
-      groups = groupsBeside(schema, message, violation.field)
+    for (const item of items) {
+      if (isReflectMessage(item)) yield* brokenLimits(item, items.length)
+      if (noun && typeof item === 'string' && [...item].length > longest) {
+        yield `${noun} can be at most ${formatLimit(longest)} characters`
+      }
     }
-    const sentence = limitSentence(violation, groups)
-    if (sentence) return sentence
   }
-  return undefined
+  const spec = message.message
+  if (!isMessage(spec, InsightQuerySpecSchema) || spec.insightType !== InsightType.FUNNEL) return
+  if (spec.events.length > FUNNEL_MAX_STEPS) yield FUNNEL_STEPS
 }
+
+// The first limit a message breaks, in plain words, or undefined when it keeps to every limit. The Overview's charts ask
+// this before they run, so it reads the fields' options itself: the rules engine is slow to start.
+export const limitViolation = <Desc extends DescMessage>(schema: Desc, message: MessageShape<Desc>) =>
+  brokenLimits(reflect(schema, message)).next().value

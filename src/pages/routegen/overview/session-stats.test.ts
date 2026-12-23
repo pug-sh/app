@@ -1,12 +1,11 @@
 import { create } from '@bufbuild/protobuf'
-import { createValidator } from '@bufbuild/protovalidate'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { describe, expect, it } from 'vitest'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import { Granularity, QueryRequestSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { toProtoTimeRange } from '@/lib/timestamp'
-import { validationRegistry } from '@/network/transport'
+import { validator } from '@/network/validator'
 import { errorFromBody, refusedOn } from '@/test/rpc-errors'
 import refusal from './__fixtures__/session-stats-unknown-type.json'
 import { comparisonFits, refusesSessionStats } from './session-stats'
@@ -26,7 +25,7 @@ describe('refusesSessionStats', () => {
     expect(refusesSessionStats(refusedOn(Code.FailedPrecondition, 'spec.insight_type'))).toBe(false)
   })
 
-  it("leaves this build's own refusal, an outage and a stray error alone", () => {
+  it('leaves a refusal that names no field, an outage and a stray error alone', () => {
     expect(refusesSessionStats(new ConnectError('spec.insight_type: value is required', Code.Unknown))).toBe(false)
     expect(refusesSessionStats(new ConnectError('HTTP 503', Code.Unavailable))).toBe(false)
     expect(refusesSessionStats(new Error('spec.insight_type'))).toBe(false)
@@ -41,8 +40,7 @@ describe('comparisonFits', () => {
   const length = window.to.getTime() - start
   const period = (from: number, to: number) => ({ from: new Date(from), to: new Date(to) })
 
-  // The server's own rules, run by the validator the transport runs before a request is sent.
-  const validator = createValidator({ registry: validationRegistry })
+  // The server's own rules.
   const rulesAccept = (prior: TimeRange) =>
     validator.validate(
       QueryRequestSchema,

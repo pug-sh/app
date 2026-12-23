@@ -1,6 +1,4 @@
-import { createRegistry } from '@bufbuild/protobuf'
 import { pathToString } from '@bufbuild/protobuf/reflect'
-import { createValidator } from '@bufbuild/protovalidate'
 import {
   Code,
   ConnectError,
@@ -14,13 +12,7 @@ import { createConnectTransport } from '@connectrpc/connect-web'
 import { atom, getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
 import { reportError } from '@/analytics/sentry'
-import { file_common_v1_filter_schema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { file_common_v1_filters } from '@/api/genproto/common/v1/filters_pb'
 import { AuthService } from '@/api/genproto/public/auth/v1/auth_pb'
-import { file_public_dashboards_v1_dashboards } from '@/api/genproto/public/dashboards/v1/dashboards_pb'
-import { file_shared_activity_v1_activity } from '@/api/genproto/shared/activity/v1/activity_pb'
-import { file_shared_insights_v1_insights } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { file_shared_profiles_v1_profiles } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { isDemoHost } from '@/auth/demo'
 import {
   clearSession,
@@ -33,32 +25,25 @@ import {
   setSessionTokens,
 } from '@/auth/jwt.atoms'
 import { ssoBlockAtom, ssoRequiredOf } from '@/auth/sso-required'
+import { loadValidator } from './load-validator'
 
-// CEL copies this registry when the validator is made, so an enum a rule names resolves only if its file is
-// listed here; one that doesn't is an "unresolved attribute" error, and only on inputs that reach it.
-export const validationRegistry = createRegistry(
-  file_common_v1_filters,
-  file_common_v1_filter_schema,
-  file_shared_insights_v1_insights,
-  file_shared_profiles_v1_profiles,
-  file_shared_activity_v1_activity,
-  file_public_dashboards_v1_dashboards,
-)
-
-const validator = createValidator({ registry: validationRegistry })
+// Reads, which are what a page opens with, and the session's own calls, which carry nothing anyone typed. The rules
+// engine is slow to start, so the server alone checks these.
+export const UNCHECKED = /^(Get|List|BatchGet|Query|Describe|Discover|RefreshSession|SignOut|DemoSignIn)/
 
 const rpcTag = (req: UnaryRequest | StreamRequest) => ({ rpc: `${req.service.typeName}/${req.method.name}` })
 
 const protovalidate: Interceptor = next => async req => {
-  if (!req.stream) {
-    const result = validator.validate(req.method.input, req.message)
-    if (result.kind === 'invalid') {
+  if (!req.stream && !UNCHECKED.test(req.method.name)) {
+    const validator = await loadValidator()
+    const result = validator?.validate(req.method.input, req.message)
+    if (result?.kind === 'invalid') {
       // Reported: forms check their input first, so a refusal here is a form that let bad input through.
       const error = new ConnectError(result.violations.map(v => `${pathToString(v.field)}: ${v.message}`).join('; '))
       reportError(error, rpcTag(req))
       throw error
     }
-    if (result.kind === 'error') {
+    if (result?.kind === 'error') {
       // A rule this build can't evaluate, never bad input, so it fails every request that reaches it.
       const error = new ConnectError(
         `Proto validation error: ${result.error}`,

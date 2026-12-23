@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   Granularity,
@@ -11,6 +11,7 @@ import {
   QueryResponseSchema,
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { showEverything } from '@/test/on-screen'
 
 const { query, trackFeature } = vi.hoisted(() => ({ query: vi.fn(), trackFeature: vi.fn() }))
 
@@ -143,12 +144,17 @@ const crawlerButton = (name: string, pressed = false) => screen.getByRole('butto
 const tile = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}`) })
 
 beforeEach(() => {
+  showEverything()
   trackFeature.mockReset()
   query.mockReset().mockImplementation(async (request: QueryRequest) => respond(request))
 })
 
+afterEach(() => vi.unstubAllGlobals())
+
 describe('overview crawler section', () => {
   it('points a site with no crawler requests at the collector, and queries nothing', async () => {
+    // Nothing is on screen here: unlike the tiles, the hint isn't held back.
+    vi.unstubAllGlobals()
     renderSection({ hasRequests: false })
 
     expect(screen.getByText('No crawler requests yet')).toBeTruthy()
