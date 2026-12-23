@@ -1223,7 +1223,7 @@ describe('a restored session while its workspace boots', () => {
 
     expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Insights' }).getAttribute('href')).toBe('/p/p1/insights')
-    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/p/p1/settings/general')
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/p/p1/settings/project')
   })
 
   it("lays a dashboard out, and downloads a page's code when its link is pressed", async () => {

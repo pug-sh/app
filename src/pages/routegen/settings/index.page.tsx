@@ -1,16 +1,5 @@
-import { useEffect } from 'react'
-import { useLocation } from 'wouter'
-import { useRouteParams } from '@/lib/route-params'
+import MovedTo from './moved'
 
-const SettingsIndex = () => {
-  const { projectId } = useRouteParams<{ projectId: string }>()
-  const [, navigate] = useLocation()
-
-  useEffect(() => {
-    if (projectId) navigate(`/p/${projectId}/settings/general`, { replace: true })
-  }, [projectId, navigate])
-
-  return null
-}
+const SettingsIndex = () => <MovedTo tab="project" />
 
 export default SettingsIndex
