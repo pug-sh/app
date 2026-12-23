@@ -532,7 +532,7 @@ The app starts from what the last visit left open, before the server answers. `d
 
 - **It is only a head start.** The org and its projects are asked for again behind the page (`openRememberedAtom`), and so is the event list. A request for the org or its projects that fails is sent once more, and if that fails too, the copy stays until a reload. An org or project that came back the same keeps its object: most pages key their queries on it, and a new one would send them all again.
 - **The code comes first.** A page opened before its code is in suspends, and React then keeps a loading screen up for 300 ms: most of what this saves. A download that hangs is waited for 2 s, no longer.
-- **What is gone since is closed.** A deleted project gives way to another, or to "Project not found" when the address named it. An org the member was removed from is closed as though they had left it (`closeOrgAtom`).
+- **What is gone since is closed.** A deleted project gives way to another on the same page, or to "Project not found" when the address named it. An org the member was removed from is closed as though they had left it (`closeOrgAtom`).
 - **Some visits take the usual way:** a link to a project the copy doesn't hold, a sign-in that joined an org, an org with no projects, and an address with a page but no project (`/settings/billing`), which would lose its page if the remembered project or the session is gone. A project with no events opens from the copy like any other. Only its empty event list isn't kept, or the setup screen would show for a moment over its first ones.
 - **The copy is one customer's**, stamped like `lastProjectAtom`, and gone at sign-out.
 

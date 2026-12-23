@@ -247,8 +247,10 @@ export const WorkspaceBootstrap = () => {
         if (cancelled) return
         const gone = await openRemembered(remembered)
         if (gone === 'org') sayOrgGone()
-        // An address that named no project moves on to another. One that did says the project isn't found.
-        if (gone && !routeProjectId) navigate('/', { replace: true })
+        // An address that named no project moves on to another, on the page now open. One that did says it isn't found.
+        if (gone && !routeProjectId) {
+          navigate(window.location.pathname.replace(/^\/p\/[^/]+/, '') || '/', { replace: true })
+        }
         return
       }
       const restoreOrgId = joinedOrgId || lastOrgId

@@ -1260,6 +1260,11 @@ describe('a return visit', () => {
     batchGet.mockResolvedValue({ projects })
   })
 
+  // Startup reads the address bar, not the router.
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+  })
+
   it('opens before the server answers', async () => {
     orgsGet.mockReturnValue(new Promise(() => {}))
     batchGet.mockReturnValue(new Promise(() => {}))
@@ -1308,6 +1313,21 @@ describe('a return visit', () => {
     expect(message).not.toHaveBeenCalled()
   })
 
+  it('keeps the page picked from the menu when the project it opened is gone', async () => {
+    let land = (_: unknown) => {}
+    batchGet.mockReturnValue(new Promise(resolve => (land = resolve)))
+    remember([gone, ...projects])
+    const { history } = mountApp('/')
+    await waitFor(() => expect(history.at(-1)).toBe('/p/gone/overview'))
+    fireEvent.click(await screen.findByRole('link', { name: 'Members' }))
+    expect(history.at(-1)).toBe('/p/gone/members')
+    window.history.replaceState(null, '', '/p/gone/members')
+
+    await act(async () => land({ projects }))
+
+    await waitFor(() => expect(history.at(-1)).toBe('/p/p1/members'))
+  })
+
   it('says so when a linked project is gone', async () => {
     let land = (_: unknown) => {}
     batchGet.mockReturnValue(new Promise(resolve => (land = resolve)))
@@ -1326,12 +1346,7 @@ describe('a return visit', () => {
     beforeEach(() => {
       batchGet.mockReturnValue(new Promise(resolve => (land = resolve)))
       remember([gone, ...projects])
-      // Startup reads the address bar, not the router.
       window.history.replaceState(null, '', '/members')
-    })
-
-    afterEach(() => {
-      window.history.replaceState(null, '', '/')
     })
 
     const mountUnanswered = async () => {
@@ -1363,14 +1378,15 @@ describe('a return visit', () => {
     const message = vi.spyOn(toast, 'message').mockImplementation(() => '')
     const refusal = new ConnectError('not a member of this org', Code.PermissionDenied)
     let refuse = () => {}
-    orgsGet.mockReturnValue(new Promise((_, reject) => (refuse = () => reject(refusal))))
+    orgsGet.mockImplementation(() =>
+      when === 'before' ? Promise.reject(refusal) : new Promise((_, reject) => (refuse = () => reject(refusal))),
+    )
     orgsList.mockResolvedValue({ orgs: [orgB] })
     const projectsOfB = [create(ProjectSchema, { id: 'b1', displayName: 'B First' })]
     batchGet.mockImplementation(({ orgId }: { orgId: string }) =>
       orgId === 'org-b' ? Promise.resolve({ projects: projectsOfB }) : Promise.reject(refusal),
     )
     remember()
-    if (when === 'before') refuse()
     const { history } = mountApp('/')
     if (when === 'after') await waitFor(() => expect(history.at(-1)).toBe('/p/p1/overview'))
 
