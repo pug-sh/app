@@ -11,7 +11,7 @@ type Result = { keys: ApiKey[]; error: string | null }
 
 // The active project's API keys. Both the settings page and the overview setup screen list them,
 // so the fetch lives here rather than being duplicated per page. Held in local state rather than
-// the shared workspace atoms — nothing outside those two views needs them, and ListApiKeys returns
+// the shared workspace atoms: nothing outside those two views needs them, and ListApiKeys returns
 // no secret: a public key comes back in full, a private key only as its mask.
 //
 // Nothing here tracks which project a result was for: the router remounts the page on a project
@@ -26,13 +26,10 @@ export const useApiKeys = () => {
   // reload is handed to the callers and fired from create, revoke, and their Retry buttons on top
   // of the mount effect, so two requests are easily in flight at once. Last-writer-wins would let a
   // superseded one land, and the overview interpolates the public key into a copy-paste SDK
-  // snippet — so a stale winner is a snippet built from the wrong key.
+  // snippet, so a stale winner is a snippet built from the wrong key.
   const latestRequestRef = useRef(0)
 
   const reload = useCallback(async () => {
-    // No project resolved yet — a hard refresh on a project-scoped page beats the workspace
-    // bootstrap. Nothing to fetch for; `result` stays null so callers hold their spinner rather
-    // than reporting an empty list. projectHeaderAtom gains the id and this re-runs.
     if (!projectHeaders) return
     const requestId = ++latestRequestRef.current
     setFetching(true)
@@ -54,8 +51,8 @@ export const useApiKeys = () => {
     reload()
   }, [reload])
 
-  // `loading` is "no list yet", not "a request is in flight" — reload() is also fired after create
-  // and revoke, and ORing the two would collapse the caller's whole table into a spinner on every
+  // `loading` is "no list yet", not "a request is in flight": reload() is also fired after create
+  // and revoke, and ORing the two would blank the caller's whole table on every
   // mutation. `refreshing` carries the in-flight half for callers that want it.
   return {
     keys: result?.keys ?? NO_KEYS,

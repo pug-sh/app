@@ -319,6 +319,12 @@
   background: transparent;
 }
 
+/* A shared dashboard scrolls with the window, so its scrollbar's room is kept here: the page is centred, and would
+   shift sideways once its tiles outgrow the window. */
+html:has([data-slot="shared-dashboard"]) {
+  scrollbar-gutter: stable;
+}
+
 /* The PDF a session page saves, and Cmd+P anywhere: the page panel as shown, edge to edge, in the theme's colours.
    Every portal (popovers, tooltips, hover cards, the mobile sidebar) is left off, and so are toasts, which sonner draws
    inside #root, fixed, so a printed one would land on every page. */

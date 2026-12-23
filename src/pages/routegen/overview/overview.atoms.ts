@@ -94,11 +94,10 @@ export const fetchOverviewSchemaAtom = atom(null, async (get, set) => {
     set(overviewSchemaStateAtom, { projectId, schema: owned.schema, error: null })
     return
   }
-  // Asked but unanswered: a null schema is what the page reads as "still loading". Also clears a
-  // same-project retry, which ownership alone wouldn't.
-  set(overviewSchemaStateAtom, { projectId, schema: null, error: null })
+  // A null schema is what the page reads as "still loading", so a return visit keeps the last one while it asks again.
+  set(overviewSchemaStateAtom, { projectId, schema: owned?.schema ?? null, error: null })
   // A response outlives the request that asked for it, and the loser lands last: without this a
-  // late reply for the old project overwrites the new one's and the page never leaves the spinner.
+  // late reply for the old project overwrites the new one's and the page never finishes loading.
   const stale = () => get(activeProjectAtom)?.id !== projectId
   try {
     const resp = await (owned?.prefetch ?? insightsRPC.getFilterSchema({}, { headers }))
@@ -106,15 +105,17 @@ export const fetchOverviewSchemaAtom = atom(null, async (get, set) => {
     set(overviewSchemaStateAtom, { projectId, schema: resp, error: null })
   } catch (err) {
     if (stale()) return
+    if (ownedState(get)?.schema) {
+      console.error('overview schema refresh failed', err)
+      return
+    }
     // State before the toast: if the notifier throws, the page must still have an error to show.
     set(overviewSchemaStateAtom, { projectId, schema: null, error: 'Failed to load project overview' })
     toastRPCError(err, 'Failed to load project overview')
   }
 })
 
-// Background refresh for the setup screen's poll. Unlike fetchOverviewSchemaAtom it doesn't clear
-// the schema first, so the setup screen stays put (no spinner flash between ticks). Returns whether
-// the fetch succeeded: the poll ignores a miss, "Check now" reports it.
+// The setup screen's poll. Returns whether the fetch succeeded: the poll ignores a miss, "Check now" reports it.
 export const pollOverviewSchemaAtom = atom(null, async (get, set) => {
   const insightsRPC = get(insightsRPCAtom)
   const headers = get(projectHeaderAtom)

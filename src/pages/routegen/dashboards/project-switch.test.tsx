@@ -50,7 +50,8 @@ vi.mock('./list-placeholder', () => ({
   DashboardsPlaceholder: ({ title }: { title: string }) => <div data-testid="placeholder">{title}</div>,
 }))
 
-vi.mock('./list-row', () => ({
+vi.mock('./list-row', async importOriginal => ({
+  ...(await importOriginal<typeof import('./list-row')>()),
   DashboardListRow: ({ dashboard }: { dashboard: { displayName: string } }) => {
     renderedNames.list.push(dashboard.displayName)
     return <div data-testid="dashboard-row">{dashboard.displayName}</div>
@@ -60,7 +61,7 @@ vi.mock('./list-row', () => ({
 const Dashboards = (await import('./index.page')).default
 
 // Mirrors ProjectSync: the page is keyed on the route's project, so a switch remounts it. The
-// remount is the point — module-level atoms survive it.
+// remount is the point: module-level atoms survive it.
 const Harness = () => {
   const project = useAtomValue(activeProjectAtom)
   return (

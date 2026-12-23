@@ -373,6 +373,8 @@ const Insights = () => {
     reportingTimeZone,
   })
 
+  const asks = !!project && !!timeRange && !limitReason && queryConfigured()
+
   // Remote query execution.
   const {
     data: queried,
@@ -416,9 +418,7 @@ const Insights = () => {
       })
       return resultFor(request, resp)
     },
-    {
-      enabled: !!project && !!timeRange && !limitReason && queryConfigured(),
-    },
+    { enabled: asks },
   )
 
   // Result normalization.
@@ -442,6 +442,8 @@ const Insights = () => {
 
   // A result stays up while the next query runs, so its series are read against the spec that asked for them.
   const resultSpec = queried?.spec
+  // Unless it is another type's, which draws nothing here: "No data yet" would read as this one's answer.
+  const pending = asks && !error && resultSpec?.insightType !== insightType
   const resultKinds = useMemo(() => (resultSpec?.events ?? []).map(entry => entry.event?.kind ?? ''), [resultSpec])
   const trendSeries = useMemo(() => {
     if (result.case !== 'trends') return EMPTY_ARRAY
@@ -752,13 +754,15 @@ const Insights = () => {
               />
             </>
           )}
-          {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground ml-1" />}
         </div>
       </div>
 
       {/* Same tile shell as the overview and dashboard tiles: the chart is the page's one
           object, so it sits on the card surface rather than flush on the canvas. */}
-      <div className="rounded-lg border border-border bg-background p-4 dark:border-foreground/15">
+      <div className="relative rounded-lg border border-border bg-background p-4 dark:border-foreground/15">
+        {loading && !pending && (
+          <Loader2 className="absolute top-1 right-1 size-3 animate-spin text-muted-foreground" />
+        )}
         <div ref={chartRef}>
           {/* Its notes are read over the window and granularity of the result it draws, so while the next query
               runs they stay on the buckets on screen. */}
@@ -770,6 +774,8 @@ const Insights = () => {
           >
             <InsightsContent
               limitReason={limitReason}
+              pending={pending}
+              stale={resultKey !== queryKey}
               error={error}
               retry={retry}
               unknownResultCase={unknownResultCase}

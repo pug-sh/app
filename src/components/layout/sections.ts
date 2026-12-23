@@ -10,3 +10,25 @@ export const SECTION_LABELS = {
   members: 'Members',
   settings: 'Settings',
 }
+
+type Section = keyof typeof SECTION_LABELS
+
+// The line under a section's heading, where it never changes.
+export const SECTION_DESCRIPTIONS: Partial<Record<Section, string>> = {
+  overview: 'A starter view auto-built from your events',
+  dashboards: 'Track the metrics and notes your team checks repeatedly',
+  profiles: 'Browse profiles collected for this project',
+  events: 'Browse raw events across all users',
+}
+
+// Own keys only: a URL is free text, and `constructor` is on every object's prototype.
+const isSection = (name: string): name is Section => Object.hasOwn(SECTION_LABELS, name)
+
+// The section a page belongs to, and what its address names under it.
+export const sectionOf = (path: string) => {
+  const [section, item] = path
+    .replace(/^\/p\/[^/]+/, '')
+    .split('/')
+    .filter(Boolean)
+  return section && isSection(section) ? { section, item } : null
+}

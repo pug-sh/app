@@ -1,5 +1,5 @@
-import { Loader2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import BusyLabel from '@/components/busy-label'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { IssueList, warningSummary } from '@/pages/routegen/settings/theme-issues'
@@ -167,8 +167,7 @@ const ThemeUrlField = ({
           onChange={event => setInput(event.target.value)}
         />
         <Button type="submit" variant="outline" size="sm" disabled={checking || input.trim() === ''}>
-          {checking && <Loader2 className="animate-spin" />}
-          Check
+          <BusyLabel busy={checking}>Check</BusyLabel>
         </Button>
       </form>
       {result && (

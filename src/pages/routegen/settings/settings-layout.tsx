@@ -5,7 +5,6 @@ import { useLocation } from 'wouter'
 import { useCan } from '@/auth/can'
 import { isDemoSessionAtom } from '@/auth/demo'
 import Page from '@/components/layout/page'
-import LoadingSpinner from '@/components/loading-spinner'
 import ProjectLink from '@/components/project-link'
 import { useBilling } from '@/hooks/use-billing'
 import { useRouteParams } from '@/lib/route-params'
@@ -48,13 +47,13 @@ const SettingsLayout = ({ children }: { children: ReactNode }) => {
   }, [loadGrants])
 
   // Settings is hidden in the read-only demo: it exposes the shared demo account's email/password
-  // and org config. The sidebar entry is dropped (DEMO_HIDDEN_PATHS in sidebar.tsx); this guards a
+  // and org config. The sidebar entry is dropped (DEMO_HIDDEN_PATHS in sidebar-nav.tsx); this guards a
   // demo visitor who reaches a /settings URL directly (bookmark, typed, or back button).
   useEffect(() => {
     if (isDemo && projectId) navigate(`/p/${projectId}/overview`, { replace: true })
   }, [isDemo, projectId, navigate])
 
-  if (isDemo) return <LoadingSpinner />
+  if (isDemo) return null
 
   // Active tab comes from the URL segment after /settings/ (source of truth, not state).
   const currentTab = location.match(/\/settings\/([^/]+)/)?.[1]

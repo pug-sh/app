@@ -46,10 +46,10 @@ export const fetchDashboardsAtom = atom(null, async (get, set) => {
 
   const dashboardsRPC = get(dashboardsRPCAtom)
   // Carries the current list forward so a refetch after create/delete doesn't blank the page; on a
-  // switch the owned read is already null, which is what puts the spinner up.
+  // switch the owned read is already null, which is what puts the grey rows up.
   set(dashboardListStateAtom, { projectId, dashboards: get(dashboardListAtom), error: null })
   // A response outlives the request that asked for it, and the loser lands last: without this a
-  // late reply for the old project overwrites the new one's and the page never leaves the spinner.
+  // late reply for the old project overwrites the new one's and the page never finishes loading.
   const stale = () => get(activeProjectAtom)?.id !== projectId
   try {
     const resp = await dashboardsRPC.list({}, { headers })

@@ -122,6 +122,7 @@ describe('profile feed days', () => {
     getActivityFeed.mockResolvedValueOnce(respond([event('t1', todayAt)]))
     render(<UserActivity />)
     await screen.findByText('page_view')
+    await act(async () => {})
     const drawn = draws(todayAt)
 
     const store = getDefaultStore()

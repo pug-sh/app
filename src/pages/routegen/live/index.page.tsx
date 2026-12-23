@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, Loader2, Radio, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import HoverSwap from '@/components/hover-swap'
+import IncludeBotsToggle from '@/components/include-bots-toggle'
 import {
   countKinds,
   countryBreakdown,
@@ -18,6 +19,7 @@ import {
 import LiveVisitorMap from '@/components/live-map/visitor-map'
 import NoProject from '@/components/no-project'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { formatRelative } from '@/hooks/use-relative-time'
 import { deviceModelOf } from '@/lib/auto-properties'
@@ -26,7 +28,7 @@ import { structGet } from '@/lib/struct'
 import { formatDateTime } from '@/lib/timestamp'
 import LiveFilterBar, { type DeviceFilter, WindowToggle } from './live-filter-bar'
 import { useLiveEvents } from './use-live-events'
-import VisitorRow from './visitor-row'
+import VisitorRow, { VisitorRowSkeletons } from './visitor-row'
 
 const LIVE_MAP_VIEWPORT_PADDING = {
   left: 16,
@@ -187,25 +189,6 @@ const LiveVisitorsPage = () => {
   const sessionHref = (distinctId: string, sessionId: string) =>
     `${profileHref(distinctId)}/sessions/${encodeURIComponent(sessionId)}/journey`
 
-  // The map is already up by now, so the pre-first-response state is an overlay on it.
-  const renderFirstLoad = () => {
-    if (error) {
-      return (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/60 text-center backdrop-blur-sm">
-          <p className="text-sm text-muted-foreground">{error}</p>
-          <Button variant="outline" size="sm" onClick={reload}>
-            Retry
-          </Button>
-        </div>
-      )
-    }
-    return (
-      <div className="absolute inset-0 flex items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
-      </div>
-    )
-  }
-
   // Nothing to list: either the window is genuinely quiet, or the filters ate it.
   const renderEmptyList = () => {
     if (allVisitors.length === 0) {
@@ -250,9 +233,21 @@ const LiveVisitorsPage = () => {
           avoidRef={panelRef}
         />
 
-        {!lastUpdated && renderFirstLoad()}
+        {/* The map is already up by now, so a first load that failed is an overlay on it. */}
+        {!lastUpdated && error && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/60 text-center backdrop-blur-sm">
+            <p className="text-sm text-muted-foreground">{error}</p>
+            <Button variant="outline" size="sm" onClick={reload}>
+              Retry
+            </Button>
+            <div className="flex items-center gap-2">
+              <IncludeBotsToggle includeBots={includeBots} onChange={setIncludeBots} />
+              <WindowToggle windowMs={windowMs} onChange={setWindowMs} />
+            </div>
+          </div>
+        )}
 
-        {lastUpdated && (
+        {(lastUpdated || !error) && (
           <aside
             ref={panelRef}
             className="absolute bottom-4 left-4 z-10 flex max-h-[min(22rem,calc(100dvh-9rem))] w-[26rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl bg-background/80 shadow-lg ring-1 ring-border/40 backdrop-blur-md md:max-h-[min(34rem,calc(100dvh-9rem))]"
@@ -262,7 +257,11 @@ const LiveVisitorsPage = () => {
               <div className="flex min-w-0 items-center gap-2">
                 <LiveDot />
                 <span className="flex items-baseline gap-1.5">
-                  <span className="text-base tabular-nums text-foreground">{filtered.length}</span>
+                  {lastUpdated ? (
+                    <span className="text-base tabular-nums text-foreground">{filtered.length}</span>
+                  ) : (
+                    <Skeleton className="h-3 w-4.5 bg-muted-foreground/15" />
+                  )}
                   {hasActiveFilters && allVisitors.length !== filtered.length && (
                     <span className="text-xs tabular-nums text-faint">of {allVisitors.length}</span>
                   )}
@@ -279,15 +278,17 @@ const LiveVisitorsPage = () => {
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                {loading && <Loader2 className="size-3 animate-spin" />}
+                {loading && lastUpdated && <Loader2 className="size-3 animate-spin" />}
                 {/* First thing to go: collapsed below md the window toggle needs the room, and the
-                    pinging dot plus the spinner still say the feed is ticking. */}
-                <span className={collapsed ? 'hidden md:inline' : undefined}>
-                  <HoverSwap
-                    primary={`Updated ${formatRelative(lastUpdated)}`}
-                    secondary={formatDateTime(lastUpdated)}
-                  />
-                </span>
+                    pinging dot still says the feed is ticking. */}
+                {lastUpdated && (
+                  <span className={collapsed ? 'hidden md:inline' : undefined}>
+                    <HoverSwap
+                      primary={`Updated ${formatRelative(lastUpdated)}`}
+                      secondary={formatDateTime(lastUpdated)}
+                    />
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => setCollapsed(c => !c)}
@@ -365,7 +366,7 @@ const LiveVisitorsPage = () => {
                   </div>
                 )}
 
-                {filtered.length === 0 && renderEmptyList()}
+                {lastUpdated && filtered.length === 0 && renderEmptyList()}
 
                 {filtered.length > 0 && (
                   <>
@@ -399,6 +400,12 @@ const LiveVisitorsPage = () => {
                   </>
                 )}
               </>
+            )}
+
+            {!lastUpdated && (
+              <div className={collapsed ? 'hidden px-2 pb-2 md:block' : 'p-2'}>
+                <VisitorRowSkeletons rows={MINIMIZED_ROWS} />
+              </div>
             )}
 
             {/* Outside the collapse: a minimized panel still has to say the feed stopped. */}

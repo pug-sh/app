@@ -10,6 +10,7 @@ import { DescribeAuthorizationResponseSchema } from '@/api/genproto/dashboard/mc
 import { OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetAuthConfigResponseSchema } from '@/api/genproto/public/auth/v1/auth_pb'
+import { routes } from '@/pages/routes'
 import { jwtFor } from '@/test/jwt'
 
 const {
@@ -44,7 +45,7 @@ vi.mock('@/api/rpc', async () => {
     // The over-quota banner reads both; unresolved, it stays unrendered.
     billingRPCAtom: atom({ getBillingStatus: vi.fn(() => new Promise(() => {})) }),
     usageRPCAtom: atom({ getUsage: vi.fn(() => new Promise(() => {})) }),
-    // The account menu's GetMe; unresolved, its trigger reads 'Account'.
+    // The account menu's GetMe; unresolved, its trigger stays grey.
     customersRPCAtom: atom({ getMe: vi.fn(() => new Promise(() => {})) }),
     // A signed-in App prefetches the overview schema at boot.
     insightsRPCAtom: atom({ getFilterSchema: vi.fn(() => new Promise(() => {})) }),
@@ -55,6 +56,7 @@ vi.mock('@/api/rpc', async () => {
 // A signed-in App preloads its landing page, and the real overview's ~2s import times these out under load.
 vi.mock('@/pages/routegen/overview/index.page', () => ({ default: () => null }))
 vi.mock('@/pages/routegen/live/index.page', () => ({ default: () => <div>live page</div> }))
+vi.mock('@/pages/routegen/members/index.page', () => ({ default: () => null }))
 
 // Identity reports the settled workspace to Pug. It's mounted by App, not by the component under
 // test, but auth.atoms pulls the analytics module in regardless. Stub the ingest so no test ever
@@ -1212,6 +1214,42 @@ const mountApp = (path: string, { signedIn = true } = {}) => {
   )
   return { store, history, navigate }
 }
+
+describe('a restored session while its workspace boots', () => {
+  it("draws the menu and the page's heading", async () => {
+    orgsGet.mockReturnValue(new Promise(() => {}))
+    batchGet.mockReturnValue(new Promise(() => {}))
+    mountApp('/p/p1/overview')
+
+    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Insights' }).getAttribute('href')).toBe('/p/p1/insights')
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/p/p1/settings/general')
+  })
+
+  it("lays a dashboard out, and downloads a page's code when its link is pressed", async () => {
+    orgsGet.mockReturnValue(new Promise(() => {}))
+    batchGet.mockReturnValue(new Promise(() => {}))
+    const prefetch = vi.spyOn(routes['/p/:projectId/members'].component, 'prefetch').mockResolvedValue()
+    mountApp('/p/p1/dashboards/d1')
+
+    expect(await screen.findByRole('status', { name: 'Loading dashboard' })).toBeTruthy()
+    fireEvent.pointerDown(screen.getByRole('link', { name: 'Members' }))
+    await waitFor(() => expect(prefetch).toHaveBeenCalled())
+  })
+
+  it('opens the page picked from the menu before there was a project', async () => {
+    let land = () => {}
+    orgsGet.mockReturnValue(new Promise(resolve => (land = () => resolve({ org: orgA }))))
+    batchGet.mockResolvedValue({ projects })
+    const { history } = mountApp('/')
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Members' }))
+    expect(screen.getByRole('heading', { name: 'Members' })).toBeTruthy()
+    expect(document.querySelector('[data-sidebar="menu-button"][data-active]')?.textContent).toBe('Members')
+    await act(async () => land())
+    await waitFor(() => expect(history.at(-1)).toBe('/p/p1/members'))
+  })
+})
 
 // Through the real App: /magic-link navigates into it in the same tick the token changes hands.
 describe('signing in as someone else in this tab', () => {

@@ -64,6 +64,14 @@ const SettingRow = ({
   </div>
 )
 
+const DomainsHeader = ({ count }: { count?: number }) => (
+  <SectionHeader
+    title="Domains"
+    count={count}
+    description="Prove your organization owns a domain with a DNS record. Where Google sign-in is available, signing in with a Google Workspace account on a verified domain counts as SSO."
+  />
+)
+
 const adminOnly = <p className="text-sm text-muted-foreground">Only admins can manage SSO and domains.</p>
 
 // ListSSOConnections's only FailedPrecondition is connections being off on the server.
@@ -285,7 +293,14 @@ const SsoDomains = () => {
     setRemovingConnections(ids => ids.filter(id => id !== connection.id))
   }
 
-  if (loading) return <LoadingSpinner />
+  if (loading) {
+    return (
+      <div className="max-w-2xl">
+        <DomainsHeader />
+        <LoadingSpinner />
+      </div>
+    )
+  }
   if (denied) return adminOnly
 
   if (error || !settings) {
@@ -318,11 +333,7 @@ const SsoDomains = () => {
   return (
     <div className="max-w-2xl space-y-8">
       <section>
-        <SectionHeader
-          title="Domains"
-          count={domains.length}
-          description="Prove your organization owns a domain with a DNS record. Where Google sign-in is available, signing in with a Google Workspace account on a verified domain counts as SSO."
-        />
+        <DomainsHeader count={domains.length} />
         {domains.map(d => (
           <DomainRow
             key={d.id}

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Loader2 } from 'lucide-react'
+import { ArrowLeftRight } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { AggregationType, type Granularity, type SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { BrandIcon, UnknownBrowserIcon } from '@/components/brand-icon'
@@ -152,13 +152,11 @@ export const TabStrip = <Id extends string>({
 export const PanelBody = ({
   error,
   retry,
-  pending,
   className,
   children,
 }: {
   error: string | null
   retry: () => void
-  pending: boolean
   className?: string
   children: ReactNode
 }) => {
@@ -169,13 +167,6 @@ export const PanelBody = ({
         <Button variant="outline" size="sm" onClick={retry}>
           Retry
         </Button>
-      </div>
-    )
-  }
-  if (pending) {
-    return (
-      <div className={cn('flex h-full items-center justify-center', className)}>
-        <Loader2 className="size-4 animate-spin text-muted-foreground/70" />
       </div>
     )
   }
@@ -225,22 +216,21 @@ export const TrafficBreakdownPanel = ({
   )
   // The prefix names what the column means (tab and metric, not the filters), so filtering keeps the rows
   // on screen while a new tab or metric drops them.
-  const { result, error, retry } = useTrafficQuery(
+  const { result, fresh, error, retry } = useTrafficQuery(
     baseQuery,
     range,
     granularity,
     `${queryKeyPrefix}-${nav.name}-${tab.id}-${propertyMetric ?? ''}`,
   )
 
-  const rows = useMemo<RankedRow[]>(() => {
+  const rows = useMemo<RankedRow[] | null>(() => {
+    // Nothing fetched yet for this column: an empty list would claim "No data" over a live query.
+    if (result.case === undefined) return null
     if (tab.source === 'session') {
       return result.case === 'trends' ? rankSessionBreakdown(result.value.series) : []
     }
     return result.case === 'topK' ? topKToRankedRows(result.value.rows, emptyValueLabel(selfProperty ?? '')) : []
   }, [tab.source, selfProperty, result])
-
-  // Nothing fetched yet for this column: an empty list would claim "No data" over a live query.
-  const pending = result.case === undefined
 
   // Property rows cross-filter the view; event-kind rows drill through (no filter, so no active state).
   let onRowClick: ((row: RankedRow) => void) | undefined
@@ -302,9 +292,9 @@ export const TrafficBreakdownPanel = ({
     >
       {/* absolute so the list scrolls at the tile's height instead of the rows setting it */}
       <div className="absolute inset-0">
-        <PanelBody error={error} retry={retry} pending={pending}>
+        <PanelBody error={error} retry={retry}>
           <TrafficRankedList
-            rows={rows}
+            rows={fresh || rows?.length ? rows : null}
             showShare
             onRowClick={onRowClick}
             isActive={isActive}

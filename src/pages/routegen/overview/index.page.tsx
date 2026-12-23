@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import Page from '@/components/layout/page'
-import LoadingSpinner from '@/components/loading-spinner'
+import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
 import { OptionChip } from '@/components/option-chip'
 import ProjectLink from '@/components/project-link'
@@ -24,6 +24,7 @@ import {
   overviewSchemaAtom,
   overviewSchemaErrorAtom,
 } from './overview.atoms'
+import { OverviewSkeleton } from './overview-skeleton'
 import SetupMode from './setup-mode'
 import TrafficAnalyticsMode from './traffic-analytics-mode'
 import {
@@ -150,7 +151,8 @@ const Overview = () => {
       />
     )
 
-  const pageActions = hasEvents ? (
+  const showsActions = !error && (!schema || hasEvents)
+  const pageActions = showsActions ? (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <OptionChip label="view" options={MODE_OPTIONS} value={mode} onChange={handleModeChange} />
       <DateRangePicker
@@ -184,7 +186,7 @@ const Overview = () => {
   // Null schema is the only "not answered yet" signal. Don't reintroduce an in-flight flag, which
   // reads false on the first commit and flashes the setup screen over a project that has events.
   return (
-    <Page title="Overview" description="A starter view auto-built from your events" actions={pageActions}>
+    <Page title="Overview" description={SECTION_DESCRIPTIONS.overview} actions={pageActions}>
       {error ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <LayoutDashboard className="mb-4 size-10 opacity-15" />
@@ -194,7 +196,7 @@ const Overview = () => {
           </Button>
         </div>
       ) : !schema ? (
-        <LoadingSpinner />
+        <OverviewSkeleton mode={mode} stat={trafficStat} granularity={tileGranularityOverride} />
       ) : hasEvents ? (
         // Each chart reads its notes over the window it draws (DashboardInsightContent), so product
         // tiles with no range read their own windows too.

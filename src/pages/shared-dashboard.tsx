@@ -3,7 +3,7 @@ import { durationFromMs } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useAtomValue } from 'jotai'
 import { Clock } from 'lucide-react'
-import { type ReactNode, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { type TimeRangePreset, TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import { InsightTileContentSchema, type RenderedTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
@@ -13,7 +13,6 @@ import {
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { sharedDashboardsRPCAtom } from '@/api/rpc'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
-import LoadingSpinner from '@/components/loading-spinner'
 import { OptionChip } from '@/components/option-chip'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { resolveDashboardTimeRangePreset, todayRange } from '@/lib/date-presets'
@@ -34,21 +33,7 @@ import {
   replaceIfOld,
 } from './routegen/dashboards/stored-answers'
 import { DashboardEmptyState } from './routegen/dashboards/tiles'
-
-// This route renders standalone, outside the <main> that carries the marker in App.tsx, and it is
-// entirely a customer's data: their dashboard, tile titles, and event names, shown to the public.
-// It needs its own boundary or click capture would read all of it back out.
-const Shell = ({ children }: { children: ReactNode }) => (
-  <div className="min-h-screen overflow-auto" data-pug-no-capture>
-    <div className="mx-auto max-w-6xl px-6 py-8">
-      <div className="mb-8 flex items-center gap-3">
-        <img src="/logo.svg" alt="" className="size-9" />
-        <span className="text-lg font-medium tracking-tight">Pug</span>
-      </div>
-      {children}
-    </div>
-  </div>
-)
+import { SharedDashboardSkeleton, Shell } from './shared-dashboard-skeleton'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -181,12 +166,9 @@ const SharedDashboard = () => {
     }
   }, [dashboard])
 
-  if (loading && !data) {
-    return (
-      <Shell>
-        <LoadingSpinner />
-      </Shell>
-    )
+  // Null is the server's answer for a link that shows nothing, so only undefined is still on its way.
+  if (data === undefined && !error) {
+    return <SharedDashboardSkeleton />
   }
 
   if (error) {

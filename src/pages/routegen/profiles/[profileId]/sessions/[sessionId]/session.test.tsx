@@ -1,11 +1,17 @@
 import { create } from '@bufbuild/protobuf'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { type ReactNode, useLayoutEffect } from 'react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type ActivityEvent, GetActivityFeedResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ev, feed } from './test-events'
 
-const { getActivityFeed, trackFeature } = vi.hoisted(() => ({ getActivityFeed: vi.fn(), trackFeature: vi.fn() }))
+const { getActivityFeed, params, trackFeature } = vi.hoisted(() => ({
+  getActivityFeed: vi.fn(),
+  params: { profileId: 'user-1', sessionId: 's-1' },
+  trackFeature: vi.fn(),
+}))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -20,7 +26,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
     projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
   }
 })
-vi.mock('@/lib/route-params', () => ({ useRouteParams: () => ({ profileId: 'user-1', sessionId: 's-1' }) }))
+vi.mock('@/lib/route-params', () => ({ useRouteParams: () => ({ ...params }) }))
 vi.mock('@/analytics/pug', async importOriginal => ({
   ...(await importOriginal<typeof import('@/analytics/pug')>()),
   trackFeature,
@@ -37,9 +43,10 @@ const open = (address = '') => {
   window.history.replaceState(null, '', `${SESSION}${address}`)
   render(<SessionView />, { wrapper: TooltipProvider })
 }
+const loaded = () => waitFor(() => expect(screen.queryByRole('status', { name: /^Loading/ })).toBeNull())
 const mount = async (address = '') => {
   open(address)
-  await screen.findByRole('group', { name: 'Session view' })
+  await loaded()
 }
 const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed')
 const CUT = "The start of this session isn't shown: only its last 5,000 events are."
@@ -47,9 +54,50 @@ const CUT = "The start of this session isn't shown: only its last 5,000 events a
 beforeEach(() => {
   getActivityFeed.mockReset()
   trackFeature.mockReset()
+  params.sessionId = 's-1'
 })
 
 describe('session view', () => {
+  it("never shows one session's events under another's id", async () => {
+    let drawn = ''
+    // Each commit, before the effect that asks for the next session clears the last one's rows.
+    const Commit = ({ children }: { children: ReactNode }) => {
+      useLayoutEffect(() => void (drawn = document.body.textContent ?? ''))
+      return <TooltipProvider>{children}</TooltipProvider>
+    }
+    respond(feed(VIEW, CLICK))
+    window.history.replaceState(null, '', SESSION)
+    const { rerender } = render(<SessionView />, { wrapper: Commit })
+    await loaded()
+    expect(screen.getByText('+3s')).toBeTruthy()
+
+    getActivityFeed.mockReturnValue(new Promise(() => {}))
+    params.sessionId = 's-2'
+    rerender(<SessionView />)
+    expect(drawn).not.toContain('+3s')
+  })
+
+  // The first commit alone: an effect starts the request, and render() would have run it.
+  it('never says there are none in its first commit', () => {
+    window.history.replaceState(null, '', SESSION)
+    const html = renderToString(<SessionView />)
+    expect(html).not.toContain('No events found')
+    expect(html).toContain('Loading events')
+  })
+
+  it('draws its frame before the events land, and never says there are none', async () => {
+    let land = (_: ReturnType<typeof create<typeof GetActivityFeedResponseSchema>>) => {}
+    getActivityFeed.mockImplementationOnce(() => new Promise(resolve => (land = resolve)))
+    open()
+    expect(screen.getByText('Duration')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Copy for AI' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Save as PDF' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.queryByText('No events found')).toBeNull()
+
+    await act(async () => land(create(GetActivityFeedResponseSchema, {})))
+    expect(screen.getByText('No events found')).toBeTruthy()
+  })
+
   it('opens on Timeline by default', async () => {
     respond(feed(VIEW, CLICK))
     await mount()
@@ -121,7 +169,8 @@ describe('session view', () => {
     await screen.findByText('Failed to load session')
     respond(feed(VIEW, CLICK))
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    await screen.findByRole('group', { name: 'Session view' })
+    await loaded()
+    expect(screen.getByText('+3s')).toBeTruthy()
     expect(getActivityFeed.mock.calls[2][0].pageToken).toBe('')
   })
 

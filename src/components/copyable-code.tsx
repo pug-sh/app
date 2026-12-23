@@ -1,22 +1,31 @@
 import { Check, Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 
 // A labeled identifier: the monospace value plus a copy control. Used for the overview setup
 // screen's project ID and public key, and the project ID in settings. There is no reveal control because nothing it
-// renders is a secret. The fixed label width keeps the values aligned when several are stacked.
-const CopyableCode = ({ label, value }: { label: string; value: string }) => {
+// renders is a secret. The fixed label width keeps the values aligned when several are stacked. A null value is on its
+// way.
+const CopyableCode = ({ label, value }: { label: string; value: string | null }) => {
   const { copied, copy } = useCopyToClipboard()
 
   return (
     <div className="flex items-center gap-4 border-b border-border/50 py-2.5">
       <span className="w-24 shrink-0 text-xs text-muted-foreground">{label}</span>
-      <code className="flex-1 break-all font-mono text-xs">{value}</code>
+      {value === null ? (
+        <span className="flex-1">
+          <Skeleton className="h-3 w-64 bg-muted-foreground/15" />
+        </span>
+      ) : (
+        <code className="flex-1 break-all font-mono text-xs">{value}</code>
+      )}
       <Button
         variant="ghost"
         size="icon-xs"
         className="shrink-0"
-        onClick={() => copy(value, `identifier:${label}`)}
+        disabled={value === null}
+        onClick={() => copy(value ?? '', `identifier:${label}`)}
         aria-label={`Copy ${label}`}
       >
         {copied ? <Check className="h-3 w-3 text-positive" /> : <Copy className="h-3 w-3" />}

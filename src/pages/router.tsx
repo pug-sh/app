@@ -1,6 +1,6 @@
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { AlertCircle, FolderPlus } from 'lucide-react'
-import { Component, Fragment, type ReactNode, Suspense, useEffect } from 'react'
+import { Component, Fragment, type ReactNode, Suspense, useEffect, useLayoutEffect } from 'react'
 import { Route, Switch, useLocation, useSearch } from 'wouter'
 import LoadingSpinner from '@/components/loading-spinner'
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,7 @@ import {
   selectOrgAtom,
 } from '@/data/workspace.atoms'
 import { useRouteParams } from '@/lib/route-params'
+import { PageFallback } from './page-fallback'
 import ProfileShell from './routegen/profiles/[profileId]/_shell'
 import SettingsLayout from './routegen/settings/settings-layout'
 import { routes } from './routes'
@@ -131,7 +132,7 @@ export const ProjectSync = ({ children }: { children: React.ReactNode }) => {
     setMissingProject,
   ])
 
-  if (missing && !verdict) return <LoadingSpinner />
+  if (missing && !verdict) return <PageFallback />
 
   if (missing && verdict?.unchecked) {
     return (
@@ -171,8 +172,8 @@ export const ProjectSync = ({ children }: { children: React.ReactNode }) => {
     )
   }
 
-  // The first effect adopts the route's project a commit later, so a spinner here would only flash.
-  if (projectId && matchedProject && activeProject?.id !== projectId) return null
+  // Its list is still loading, or the first effect adopts it a commit later. A page drawn now would ask for a project.
+  if (projectId && activeProject?.id !== projectId) return <PageFallback />
 
   // Keyed on the route's project so switching projects remounts the page rather than re-rendering
   // it with new data underneath its old state. Every generated route is `/p/:projectId/...` (see
@@ -210,10 +211,9 @@ export const ProjectRedirect = () => {
     }
   }, [location, search, project, navigate])
 
-  if (project) return null
   // A brand-new org, or one whose last project was deleted, has no pick coming: waiting on one
   // spins forever. Only say so once the list has actually landed, or the wait itself reads as empty.
-  if (projectsLoaded && projects.length === 0) {
+  if (!project && projectsLoaded && projects.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
         <FolderPlus className="w-10 h-10 mb-4 opacity-30" />
@@ -222,7 +222,16 @@ export const ProjectRedirect = () => {
       </div>
     )
   }
-  return <LoadingSpinner />
+  return <PageFallback />
+}
+
+// A page opens at its top. The panel it scrolls in outlives it, still where the last page left it.
+const StartAtTop = () => {
+  useLayoutEffect(() => {
+    document.querySelector('[data-slot="sidebar-inset"]')?.scrollTo(0, 0)
+    window.scrollTo(0, 0)
+  }, [])
+  return null
 }
 
 // Group member routes (sorted by routes.ts) by which layout owns them; the rest stay flat.
@@ -245,12 +254,13 @@ const Router = () => {
             <RouteErrorBoundary onClear={forgetFailures}>
               {/* Outer Suspense covers a shell that waits for its own data (a visitor's or a crawler's summary).
                   Inner Suspense covers per-tab body chunks, keeping the shell + tabs mounted. */}
-              <Suspense fallback={<LoadingSpinner />}>
+              <Suspense fallback={<PageFallback />}>
                 <Layout>
                   <Suspense fallback={<LoadingSpinner />}>
                     <Switch>
                       {members.map(([path, { component: Component }]) => (
                         <Route key={path} path={path}>
+                          <StartAtTop />
                           <Component />
                         </Route>
                       ))}
@@ -265,8 +275,9 @@ const Router = () => {
       {flatRoutes.map(([path, { component: Component }]) => (
         <Route key={path} path={path}>
           <ProjectSync>
+            <StartAtTop />
             <RouteErrorBoundary onClear={forgetFailures}>
-              <Suspense fallback={<LoadingSpinner />}>
+              <Suspense fallback={<PageFallback />}>
                 <Component />
               </Suspense>
             </RouteErrorBoundary>
