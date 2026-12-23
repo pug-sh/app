@@ -160,18 +160,27 @@ const MAYBE_ROTATED = [Code.Unknown, Code.Internal, Code.Unavailable, Code.Deadl
 // and return null, letting the caller's request fail normally and retry later.
 // Conflating the two would log active users out on infrastructure noise, the
 // exact failure this whole feature exists to avoid.
+//
+// Sign-in and sign-out don't wait for the answer, so it may be about a session
+// that storage no longer holds. It must not undo either.
 const doRefresh = async (refreshToken: string): Promise<string | null> => {
   if (!refreshToken) return null
   const ask = () => refreshClient.refreshSession({ refreshToken })
+  const replaced = () => readStored(REFRESH_KEY) !== refreshToken
   try {
     const resp = await ask().catch(err => {
       if (err instanceof ConnectError && MAYBE_ROTATED.includes(err.code)) return ask()
       throw err
     })
+    // While the same account is signed in, the pair is stored: without Web Locks another tab may have renewed this
+    // session too, and the server has then replaced the token it gave that tab with this one.
+    if (replaced() && claimsOf(readStored(JWT_KEY))?.sub !== claimsOf(resp.token)?.sub) return null
     setSessionTokens({ accessToken: resp.token, refreshToken: resp.refreshToken })
     return resp.token
   } catch (err) {
     if (err instanceof ConnectError && err.code === Code.Unauthenticated) {
+      // A refusal is about the token sent. A newer one gets its own answer when it's used.
+      if (replaced()) return null
       clearSession()
       // The domain now requires SSO: sign-in shows its providers instead of a generic expiry.
       // The demo's own origin has no sign-in to send anyone to; it signs straight back in.
@@ -202,7 +211,7 @@ const authBearer: Interceptor = next => async req => {
     token = (await renew(token)) ?? ''
     if (!token) {
       // doRefresh already cleared the session (authoritative) or kept it (transient), or the
-      // session is someone else's by now. Whichever it is, there's no token to send this with.
+      // session is over or someone else's by now. Whichever it is, there's no token to send this with.
       throw new ConnectError('not authenticated', Code.Unauthenticated)
     }
   }
