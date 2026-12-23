@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { trackEvent } from '@/analytics/pug'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
+import { VisualizationOptionsSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
   Granularity,
@@ -51,6 +52,8 @@ import { cn } from '@/lib/utils'
 import { buildInsightSpec } from '../dashboards/query'
 import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '../events/filter-schema.atoms'
 import { AddToDashboardButton } from './add-to-dashboard-button'
+import { tileAnalysis } from './analysis'
+import { AnalysisMenu } from './analysis-controls'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
@@ -150,6 +153,7 @@ const Insights = () => {
   const [insightType, setInsightType] = useState(() => getInitialInsightType(initialFilterState.insightType))
   const [granularity, setGranularity] = useState(() => getInitialGranularity(initialFilterState.granularity))
   const [viewMode, setViewMode] = useState<ViewMode>('line')
+  const [visualization, setVisualization] = useState(() => create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
@@ -349,12 +353,13 @@ const Insights = () => {
     includeBots,
   ])
 
+  const askedSpec = useMemo(() => create(InsightQuerySpecSchema, spec), [spec])
   // A chart over a limit the server refuses on is not sent: the chart area says which. A link can hold more filters
   // than the controls add.
   const limitReason = useMemo(() => {
-    const sentence = limitViolation(InsightQuerySpecSchema, create(InsightQuerySpecSchema, spec))
+    const sentence = limitViolation(InsightQuerySpecSchema, askedSpec)
     return sentence ? `${sentence}.` : null
-  }, [spec])
+  }, [askedSpec])
 
   const queryKey = JSON.stringify({
     // Without hidden: hiding an event redraws the answer rather than asking again.
@@ -462,9 +467,21 @@ const Insights = () => {
     [isTrends, formulas.formulas, validEntries],
   )
   const draw = useTrendsDraw(resultSpec, drawnBy, resultKey === queryKey)
+  const analysis = useMemo(() => tileAnalysis(visualization, resultSpec), [visualization, resultSpec])
+  // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
+  const { rolling, runningTotal } = analysis
   const drawing = useMemo(
-    () => drawTrends(trendSeries, draw, resultGranularity, reportingTimeZone, queried?.fillRange),
-    [trendSeries, draw, resultGranularity, reportingTimeZone, queried?.fillRange, themeRevision],
+    () =>
+      drawTrends(
+        trendSeries,
+        draw,
+        resultGranularity,
+        reportingTimeZone,
+        queried?.fillRange,
+        { rolling, runningTotal },
+        queried?.coveredRange,
+      ),
+    [trendSeries, draw, resultGranularity, reportingTimeZone, queried, rolling, runningTotal, themeRevision],
   )
   const noteChart = useMemo(() => drawnSpec(resultSpec, draw), [resultSpec, draw])
 
@@ -612,6 +629,7 @@ const Insights = () => {
               spec={tileSpec()}
               limitReason={limitReason}
               viewMode={viewMode}
+              visualization={isTrends ? visualization : undefined}
               range={timeRange}
             />
           ) : null}
@@ -648,6 +666,15 @@ const Insights = () => {
                   options={VIEW_MODES}
                   value={viewMode}
                   onChange={setViewMode}
+                />
+              )}
+              {isTrends && viewMode !== 'pie' && (
+                <AnalysisMenu
+                  viz={visualization}
+                  view={viewMode}
+                  granularity={granularity}
+                  spec={askedSpec}
+                  onChange={next => setVisualization(last => ({ ...last, ...next }))}
                 />
               )}
               {isTrends && viewDrawsNotes(viewMode) && <NotesControl />}
@@ -786,6 +813,8 @@ const Insights = () => {
               isUserFlow={isUserFlow}
               hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}
               chartData={drawing.chartData}
+              points={drawing.points}
+              analysis={analysis}
               seriesNames={seriesNames}
               seriesColors={seriesColors}
               seriesAggregations={seriesAggregations}

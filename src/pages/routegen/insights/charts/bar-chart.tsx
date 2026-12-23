@@ -1,32 +1,38 @@
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ComposedChart } from '@/components/charts/composed-chart'
 import { SeriesBar } from '@/components/charts/series-bar'
 import type { SeriesColor } from '@/lib/event-colors'
-import { type ValueFormat } from '../value-format'
+import { bucketShares, type Goal, SHARE_FORMAT } from '../analysis'
+import type { ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
 import { ChartNotesProvider, useChartNotes } from './chart-notes'
-import { useChartMargin, useVendoredChartPrep } from './common'
+import { shareDomain, useChartMargin, useVendoredChartPrep } from './common'
 import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
+import { GOAL_KEYS, GoalLines } from './goal-lines'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
 
 // Upstream sizes a bar to its bucket, so a chart of a few buckets drew slabs: a lone one filled most of the plot.
 const MAX_BAR_WIDTH = 56
 
+const SHARE_DOMAINS = { left: shareDomain }
+
 // Wraps the vendored chart (src/components/charts); never edit that directory.
 // Series colors, tooltip rows and date labels are ours to inject; the chart
 // supplies the rest.
 export const BarChart = memo(function BarChart({
-  data,
+  data: points,
   seriesNames,
   seriesColors,
   granularity,
   timeZone,
   stacked = false,
-  valueFormat,
+  percentStack = false,
+  valueFormat: pointFormat,
+  goals = [],
   className = 'h-70 w-full',
 }: {
   data: ChartPoint[]
@@ -35,19 +41,32 @@ export const BarChart = memo(function BarChart({
   granularity: Granularity
   timeZone: string
   stacked?: boolean
+  // Draws each value as its share of its bucket. Only a stack takes it.
+  percentStack?: boolean
   valueFormat?: ValueFormat
+  goals?: readonly Goal[]
   className?: string
 }) {
+  const shares = stacked && percentStack
+  const data = useMemo(() => (shares ? bucketShares(points) : points), [shares, points])
+  const valueFormat = shares ? SHARE_FORMAT : pointFormat
   const { chartData, tooltipRows, formatTick, dateLabelFormatters } = useVendoredChartPrep(
     data,
     seriesNames,
     seriesColors,
     granularity,
     timeZone,
-    valueFormat,
+    // A percent stack's axis goes by its bars alone, whatever its goals.
+    { valueFormat, goals: shares ? [] : goals },
   )
   const notes = useChartNotes(chartData, dateLabelFormatters, true)
-  const margin = useChartMargin(chartData, seriesNames.length, formatTick, { bars: true, stacked, ...notes.room })
+  const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
+    bars: true,
+    goals: goals.length > 0,
+    stacked,
+    shares,
+    ...notes.room,
+  })
 
   if (data.length === 0) return null
 
@@ -63,6 +82,7 @@ export const BarChart = memo(function BarChart({
           margin={margin}
           maxBarSize={MAX_BAR_WIDTH}
           stacked={stacked}
+          yDomains={shares ? SHARE_DOMAINS : undefined}
         >
           <Grid />
           <XAxis />
@@ -72,6 +92,7 @@ export const BarChart = memo(function BarChart({
           {seriesNames.map((_, si) => (
             <SeriesBar key={si} dataKey={`series${si}`} fill={seriesColors[si]?.line} radius={stacked ? 0 : 3} />
           ))}
+          {goals.length > 0 ? <GoalLines goals={goals} valueFormat={valueFormat} {...GOAL_KEYS} /> : null}
           <AnnotationLayer />
           <DragRangeBar />
           <ChartTooltip rows={tooltipRows} showCrosshair={false} />

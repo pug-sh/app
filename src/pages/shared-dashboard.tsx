@@ -40,11 +40,12 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // What the server makes of a saved range: that many of the project's days, today included. The app's own range is a day
 // longer and in the visitor's days, which would rule out granularities that fit: hours over 2 weeks, days over a year.
 // A range of a day or less is the same in both.
-const serverRange = (preset: TimeRangePreset, timeZone: string): TimeRange => {
+const serverRange = (preset: TimeRangePreset, timeZone: string, at?: Date): TimeRange => {
   const { from, to } = resolveDashboardTimeRangePreset(preset)
   const days = Math.round((todayRange(to).from.getTime() - from.getTime()) / DAY_MS)
-  if (days < 2) return { from, to }
-  return { from: floorToZoneBucket(new Date(to.getTime() - (days - 1) * DAY_MS), Granularity.DAY, timeZone), to }
+  const end = at ?? to
+  if (days < 2) return { from: new Date(end.getTime() - (to.getTime() - from.getTime())), to: end }
+  return { from: floorToZoneBucket(new Date(end.getTime() - (days - 1) * DAY_MS), Granularity.DAY, timeZone), to: end }
 }
 
 // A response stays up while the next loads, so it carries the granularity and range it was drawn at.
@@ -70,9 +71,14 @@ const sameQuestion = (a: RenderedTile, b: RenderedTile) => {
 }
 
 // The server fails a tile inside an answer for the whole dashboard, so a tile whose newer run failed keeps its old
-// answer, unless the tile was edited or the project's zone moved in between.
-const keepAnswered = (old: SharedDashboardsServiceQueryResponse, next: SharedDashboardsServiceQueryResponse) => {
+// answer, unless the tile was edited, or the project's zone or the range moved in between.
+const keepAnswered = (
+  old: SharedDashboardsServiceQueryResponse,
+  next: SharedDashboardsServiceQueryResponse,
+  picked: TimeRange | undefined,
+) => {
   if (!next.dashboard || next.reportingTimezone !== old.reportingTimezone) return next
+  if (!picked && next.dashboard.defaultTimeRange !== old.dashboard?.defaultTimeRange) return next
   const answered = new Map(old.dashboard?.tiles.filter(t => t.outcome.case === 'result').map(t => [t.tile?.id, t]))
   const tiles = next.dashboard.tiles.map(t => {
     const kept = t.outcome.case === 'errorMessage' ? answered.get(t.tile?.id) : undefined
@@ -124,7 +130,7 @@ const SharedDashboard = () => {
           sharedAnswer(resp, drawnAt(resp)),
           async () => {
             const next = await ask(fitted, oldAfterMs(fitted))
-            return sharedAnswer(keepAnswered(resp, next), drawnAt(next))
+            return sharedAnswer(keepAnswered(resp, next, timeRange), drawnAt(next))
           },
           { signal, show },
         )
@@ -229,6 +235,8 @@ const SharedDashboard = () => {
                 granularity={data?.granularity ?? defaultGranularity}
                 timeZone={timeZone}
                 timeRange={data?.timeRange}
+                // As it stood when the answer was made: a stored one can be from the day before.
+                savedRange={serverRange(dashboard.defaultTimeRange, timeZone, age?.computedAt)}
                 age={age && { ...age, updating: loading }}
               />
             )

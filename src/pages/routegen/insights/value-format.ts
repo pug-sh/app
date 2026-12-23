@@ -117,7 +117,7 @@ export const tileDecimals = (viz: VisualizationOptions | undefined) =>
 export const tileValueFormat = (viz: VisualizationOptions | undefined): ValueFormat | undefined =>
   viz && { kind: viz.yAxisFormat, decimals: tileDecimals(viz), prefix: viz.prefix, suffix: viz.suffix }
 
-const CURRENCIES: Partial<Record<VisualizationOptions_YAxisFormat, string>> = {
+export const CURRENCIES: Partial<Record<VisualizationOptions_YAxisFormat, string>> = {
   [VisualizationOptions_YAxisFormat.CURRENCY_USD]: 'USD',
   [VisualizationOptions_YAxisFormat.CURRENCY_EUR]: 'EUR',
   [VisualizationOptions_YAxisFormat.CURRENCY_GBP]: 'GBP',
@@ -184,7 +184,8 @@ export const formatValue = (value: number, format: ValueFormat | undefined, room
 export const formatValues = (values: number[], format: ValueFormat | undefined, room: Room) => {
   const isPlain =
     (format?.kind ?? VisualizationOptions_YAxisFormat.UNSPECIFIED) === VisualizationOptions_YAxisFormat.UNSPECIFIED
-  if (!isPlain || values.every(Number.isInteger)) return values.map(value => formatValue(value, format, room))
+  if (!isPlain || values.every(value => Number.isInteger(value) || Number.isNaN(value)))
+    return values.map(value => formatValue(value, format, room))
   const aligned = (value: number) => {
     const abs = Math.abs(value)
     return Number.isFinite(value) && abs >= 0.01 && !(room === 'short' && abs >= 1000)

@@ -172,6 +172,7 @@ export const DashboardCanvas = ({
                       key={`${selectedTile.id}:${rewinds}`}
                       tile={selectedTile}
                       anchor={anchor}
+                      granularity={tileGranularityOverride}
                       onClose={deselectTile}
                       onPatch={patchSelectedTile}
                       onWidth={w => setTileWidth(selectedTile.id, w)}

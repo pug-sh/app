@@ -1,6 +1,7 @@
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
-import { formatValue, type ValueFormat } from '../value-format'
+import { cn } from '@/lib/utils'
+import { formatValues, type ValueFormat } from '../value-format'
 import { formatTooltipDate } from './helpers'
 import type { ChartPoint } from './types'
 
@@ -11,6 +12,7 @@ export const DataTable = ({
   granularity,
   timeZone,
   valueFormat,
+  compact = false,
 }: {
   data: ChartPoint[]
   seriesNames: string[]
@@ -18,10 +20,19 @@ export const DataTable = ({
   granularity: Granularity
   timeZone: string
   valueFormat?: ValueFormat
+  // Scrolls within its tile, whatever height that has.
+  compact?: boolean
 }) => {
   if (data.length === 0) return null
+  const columns = data[0].values.map((_, si) =>
+    formatValues(
+      data.map(point => point.values[si]),
+      valueFormat,
+      'full',
+    ),
+  )
   return (
-    <div className="max-h-64 overflow-y-auto mt-4">
+    <div className={cn('overflow-y-auto', compact ? 'mt-4 max-h-[calc(100%-1rem)]' : 'mt-4 max-h-64')}>
       <table className="w-full">
         <thead>
           <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
@@ -42,9 +53,9 @@ export const DataTable = ({
               <td className="py-2 pr-2 text-xs text-muted-foreground">
                 {formatTooltipDate(d.date, granularity, timeZone)}
               </td>
-              {d.values.map((v, si) => (
+              {columns.map((column, si) => (
                 <td key={si} className="py-2 pr-2 text-right text-sm tabular-nums">
-                  {formatValue(v, valueFormat, 'full')}
+                  {column[i]}
                 </td>
               ))}
             </tr>

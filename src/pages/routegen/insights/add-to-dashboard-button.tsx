@@ -1,7 +1,10 @@
 import { create } from '@bufbuild/protobuf'
 import { PanelsTopLeft } from 'lucide-react'
 import { useState } from 'react'
-import { DashboardTileInputSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  DashboardTileInputSchema,
+  type VisualizationOptions,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Can } from '@/auth/can'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -20,6 +23,7 @@ export const AddToDashboardButton = ({
   spec,
   limitReason,
   viewMode,
+  visualization,
   range,
 }: {
   title: string
@@ -27,6 +31,7 @@ export const AddToDashboardButton = ({
   // The limit the chart is over, which keeps the page from drawing it.
   limitReason: string | null
   viewMode: ViewMode
+  visualization?: VisualizationOptions
   range: TimeRange | undefined
 }) => {
   const [open, setOpen] = useState(false)
@@ -47,6 +52,7 @@ export const AddToDashboardButton = ({
               displayName: dashboardName(title),
               content: { case: 'insight', value: { spec } },
               viewMode: tileViewModeFor(spec.insightType, viewMode),
+              visualization,
             })}
             range={range}
             feature={FEATURE}

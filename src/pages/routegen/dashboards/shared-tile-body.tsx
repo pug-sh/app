@@ -15,6 +15,7 @@ export const SharedTileBody = ({
   granularity,
   timeZone,
   timeRange,
+  savedRange,
   age,
 }: {
   renderedTile: RenderedTile
@@ -22,6 +23,8 @@ export const SharedTileBody = ({
   timeZone: string
   // The range the viewer picked. The server resolves a default one itself and doesn't say which.
   timeRange?: TimeRange
+  // The default as this page works it out, whose empty days an average counts.
+  savedRange?: TimeRange
   age?: AnswerAge
 }) => {
   const tile = renderedTile.tile
@@ -34,6 +37,7 @@ export const SharedTileBody = ({
   const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
   const outcome = renderedTile.outcome
   const computedAt = outcome.case === 'result' ? outcome.value.computedAt : undefined
+  const covered = timeRange ?? savedRange
 
   return (
     <TileShell tile={tile} flag={age ? <TileAnswerAge age={age} /> : null}>
@@ -45,6 +49,7 @@ export const SharedTileBody = ({
         granularity={granularity}
         timeZone={timeZone}
         fillRange={timeRange && emptyReadsAsZero(spec) ? answeredRange(timeRange, computedAt) : undefined}
+        coveredRange={covered && answeredRange(covered, computedAt)}
         compact
       />
     </TileShell>

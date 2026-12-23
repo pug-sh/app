@@ -157,10 +157,14 @@ const ZERO_WHEN_EMPTY = new Set([
 
 export const aggregationReadsAsZero = (aggregation: AggregationType) => ZERO_WHEN_EMPTY.has(aggregation)
 
-export const emptyReadsAsZero = (spec: InsightQuerySpec | undefined) => {
-  const aggregations = spec?.session
+// Each event row's, or a session spec's one, whose metric stands in for it.
+export const specAggregations = (spec: InsightQuerySpec | undefined) =>
+  spec?.session
     ? [SESSION_METRIC_AGGREGATION[spec.session.metric]]
     : (spec?.events ?? []).map(entry => entry.aggregation)
+
+export const emptyReadsAsZero = (spec: InsightQuerySpec | undefined) => {
+  const aggregations = specAggregations(spec)
   return aggregations.length > 0 && aggregations.every(aggregationReadsAsZero)
 }
 
@@ -180,11 +184,13 @@ export const answeredRange = (range: TimeRange, computedAt: Timestamp | undefine
 export const resultFor = (request: QueryRequest, { result, computedAt }: QueryResponse) => {
   const from = tsToDate(request.timeRange?.from)
   const to = tsToDate(request.timeRange?.to)
+  const coveredRange = from && to ? answeredRange({ from, to }, computedAt) : undefined
   return {
     result,
     spec: request.spec,
     granularity: request.granularity,
-    fillRange: from && to && emptyReadsAsZero(request.spec) ? answeredRange({ from, to }, computedAt) : undefined,
+    fillRange: emptyReadsAsZero(request.spec) ? coveredRange : undefined,
+    coveredRange,
     // The window the result covers, which a chart drawing it draws.
     range: from && to ? { from, to } : undefined,
   }
