@@ -141,6 +141,9 @@ describe('publicSite', () => {
 describe('noteAuthor', () => {
   it('names pug for a burst', () => expect(noteAuthor(create(AnnotationSchema, { origin: Origin.BURST }))).toBe('pug'))
 
+  it('names pug for every note pug writes', () =>
+    expect(noteAuthor(create(AnnotationSchema, { origin: Origin.TRAFFIC_SOURCE }))).toBe('pug'))
+
   it.each([
     ['Ada', 'Ada'],
     ['', 'Former member'],

@@ -29,6 +29,7 @@ export const useLiveEvents = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+  const [answered, setAnswered] = useState('')
   const [windowMs, setWindowMs] = useState(LIVE_WINDOW_MS)
   const [arrivals, setArrivals] = useState(0)
 
@@ -39,8 +40,8 @@ export const useLiveEvents = () => {
 
   const load = useCallback(async () => {
     if (!headers) return
-    setError(null)
     const seq = ++requestRef.current
+    const asked = `${windowRef.current}/${includeBots}`
     try {
       const range = liveTimeRange(windowRef.current)
       const resp = await activityRPC.getEventExplorer(
@@ -56,7 +57,9 @@ export const useLiveEvents = () => {
       // Flipping the bot toggle re-issues mid-poll; without this the older answer can land last
       // and paint bot rows under a "Bots hidden" label.
       if (seq !== requestRef.current) return
+      setError(null)
       setEvents(resp.events)
+      setAnswered(asked)
       setLastUpdated(new Date())
 
       const ids = new Set(dedupeVisitors(resp.events).map(v => v.distinctId))
@@ -82,6 +85,7 @@ export const useLiveEvents = () => {
   useEffect(() => {
     if (!project) return
     setLoading(true)
+    setError(null)
     seenRef.current = null
     setArrivals(0)
 
@@ -120,11 +124,15 @@ export const useLiveEvents = () => {
     events,
     loading,
     error,
-    lastUpdated,
+    // Null until answered. Visitors stay up while a changed window loads, but none would read as its answer.
+    lastUpdated: events.length > 0 || answered === `${windowMs}/${includeBots}` ? lastUpdated : null,
     windowMs,
     setWindowMs,
     arrivals,
-    reload: load,
+    reload: () => {
+      setError(null)
+      load()
+    },
     includeBots,
     setIncludeBots,
   }

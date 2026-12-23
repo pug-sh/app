@@ -1,27 +1,14 @@
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import {
-  BookOpen,
-  Check,
-  ChevronsUpDown,
-  ContactRound,
-  LayoutDashboard,
-  Loader2,
-  PanelsTopLeft,
-  Plus,
-  Radio,
-  Settings,
-  TrendingUp,
-  Users,
-} from 'lucide-react'
+import { Check, ChevronsUpDown, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Link, useLocation } from 'wouter'
+import { useLocation } from 'wouter'
 import { Can } from '@/auth/can'
-import { isDemoSessionAtom } from '@/auth/demo'
 import UsageMeter from '@/components/billing/usage-meter'
+import BusyLabel from '@/components/busy-label'
 import { WhatsNew } from '@/components/changelog/whats-new'
 import { AccountMenu } from '@/components/layout/account-menu'
-import { SECTION_LABELS } from '@/components/layout/sections'
+import { SidebarNav } from '@/components/layout/sidebar-nav'
 import { SupportChat } from '@/components/layout/support-chat'
 import { ThemeModeSwitch } from '@/components/layout/theme-mode-switch'
 import { NameChip } from '@/components/name-chip'
@@ -29,10 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Sidebar,
-  SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -41,62 +25,36 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   activeOrgAtom,
   activeProjectAtom,
   createProjectAtom,
   orgsAtom,
   projectsAtom,
+  projectsLoadedAtom,
   refreshOrgsAtom,
   selectOrgAtom,
 } from '@/data/workspace.atoms'
 import { useRouteProjectId } from '@/lib/project-path'
 
-const navGroups = [
-  {
-    label: null,
-    items: [
-      { path: 'overview', label: SECTION_LABELS.overview, icon: LayoutDashboard },
-      { path: 'live', label: SECTION_LABELS.live, icon: Radio },
-      { path: 'dashboards', label: SECTION_LABELS.dashboards, icon: PanelsTopLeft },
-      { path: 'insights', label: SECTION_LABELS.insights, icon: TrendingUp },
-    ],
-  },
-  {
-    label: 'Data',
-    items: [
-      { path: 'profiles', label: SECTION_LABELS.profiles, icon: ContactRound },
-      { path: 'events', label: SECTION_LABELS.events, icon: BookOpen },
-    ],
-  },
-  {
-    label: 'Workspace',
-    items: [
-      { path: 'members', label: SECTION_LABELS.members, icon: Users },
-      { path: 'settings', label: SECTION_LABELS.settings, icon: Settings },
-    ],
-  },
-]
-
-// Nav paths hidden during the read-only demo. Settings exposes the shared demo account's
-// email/password + org config; its /settings route is guarded in SettingsLayout as well.
-const DEMO_HIDDEN_PATHS = ['settings']
-
 const AppSidebar = () => {
   const [location, navigate] = useLocation()
   const projects = useAtomValue(projectsAtom)
+  const projectsLoaded = useAtomValue(projectsLoadedAtom)
   const orgs = useAtomValue(orgsAtom)
   const activeOrg = useAtomValue(activeOrgAtom)
   const [activeProject, setActiveProject] = useAtom(activeProjectAtom)
   const createProject = useSetAtom(createProjectAtom)
   const selectOrg = useSetAtom(selectOrgAtom)
   const refreshOrgs = useSetAtom(refreshOrgsAtom)
-  const isDemo = useAtomValue(isDemoSessionAtom)
   const { setOpenMobile } = useSidebar()
 
   const routeProjectId = useRouteProjectId()
   const currentProjectId = routeProjectId ?? activeProject?.id ?? null
   const prefix = currentProjectId ? `/p/${currentProjectId}` : ''
+  // An org with projects always gets one picked, a render or a request from now.
+  const picking = !activeProject && !(projectsLoaded && projects.length === 0)
   const pagePath = location.match(/^\/p\/[^/]+\/(.*)$/)?.[1] ?? 'overview'
 
   const [switcherOpen, setSwitcherOpen] = useState(false)
@@ -182,12 +140,20 @@ const AppSidebar = () => {
               }}
             >
               <PopoverTrigger render={<SidebarMenuButton size="lg" />}>
-                <NameChip name={activeProject?.displayName} fallback="P" className="size-8 text-sm" />
+                {picking ? (
+                  <Skeleton className="size-8 shrink-0 bg-muted-foreground/15" />
+                ) : (
+                  <NameChip name={activeProject?.displayName} fallback="P" className="size-8 text-sm" />
+                )}
                 <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                   <span className="truncate text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
                     {activeOrg?.displayName ?? 'Workspace'}
                   </span>
-                  <span className="truncate text-foreground">{activeProject?.displayName ?? 'Select project'}</span>
+                  {picking ? (
+                    <Skeleton className="my-[2.75px] h-3 w-28 bg-muted-foreground/15" />
+                  ) : (
+                    <span className="truncate text-foreground">{activeProject?.displayName ?? 'Select project'}</span>
+                  )}
                 </div>
                 <ChevronsUpDown className="ml-auto size-3.5 text-muted-foreground group-data-[collapsible=icon]:hidden" />
               </PopoverTrigger>
@@ -266,7 +232,7 @@ const AppSidebar = () => {
                         disabled={saving || !newProjectName.trim()}
                         className="flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-link transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
                       >
-                        {saving ? <Loader2 className="size-3.5 animate-spin" /> : 'Create'}
+                        <BusyLabel busy={saving}>Create</BusyLabel>
                       </button>
                     </div>
                   ) : (
@@ -287,42 +253,7 @@ const AppSidebar = () => {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
-        {navGroups.map((group, groupIndex) => {
-          const items = isDemo ? group.items.filter(item => !DEMO_HIDDEN_PATHS.includes(item.path)) : group.items
-          if (items.length === 0) return null
-          return (
-            <SidebarGroup key={group.label ?? groupIndex} className="py-1 first:pt-2">
-              {group.label ? (
-                <SidebarGroupLabel className="h-7 text-xs font-medium uppercase tracking-wider text-faint">
-                  {group.label}
-                </SidebarGroupLabel>
-              ) : null}
-              <SidebarMenu className="gap-1">
-                {items.map(item => {
-                  const href = `${prefix}/${item.path}`
-                  const isActive =
-                    pagePath === item.path || (item.path !== 'overview' && pagePath.startsWith(item.path))
-                  return (
-                    <SidebarMenuItem key={item.path}>
-                      <SidebarMenuButton
-                        render={<Link href={href} />}
-                        isActive={isActive}
-                        tooltip={item.label}
-                        onClick={closeMobileSidebar}
-                        className="data-active:shadow-[0_0_0_1px_var(--sidebar-border),0_1px_2px_0_rgb(0_0_0/0.05)]"
-                      >
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  )
-                })}
-              </SidebarMenu>
-            </SidebarGroup>
-          )
-        })}
-      </SidebarContent>
+      <SidebarNav />
 
       <SidebarFooter>
         <UsageMeter href={`${prefix}/settings/billing`} />

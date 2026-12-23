@@ -8,13 +8,13 @@ import { activityRPCAtom } from '@/api/rpc'
 import { BrandIcon } from '@/components/brand-icon'
 import { LocationLabel } from '@/components/country-flag'
 import { DetailTooltip, tooltipPanelContent } from '@/components/detail-tooltip'
-import LoadingSpinner from '@/components/loading-spinner'
 import NoProject from '@/components/no-project'
 import { PlatformTooltip, unknownBrowserGlyph } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
-import TimelineEventItem from '@/components/timeline-event-item'
+import TimelineEventItem, { TimelineSkeleton } from '@/components/timeline-event-item'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { botOf, deviceModelOf, platformOf } from '@/lib/auto-properties'
 import {
@@ -31,14 +31,24 @@ import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { CopyForAI } from './copy-for-ai'
-import { JourneyView } from './journey'
+import { JourneySkeleton, JourneyView } from './journey'
 import { loadSession, SESSION_EVENT_CAP } from './load'
 import { SavedOn, SavePdfButton } from './save-pdf'
 import { type Row, storyOf } from './story'
 import { formatDuration } from './time'
 
 // ── Session Summary ─────────────────────────────────────────────────────────
-// Events are sorted newest-first from the API
+
+const SummaryStat = ({ label, value }: { label: string; value: string | number | null }) => (
+  <div>
+    <p className="text-xs text-muted-foreground mb-0.5">{label}</p>
+    {value === null ? (
+      <Skeleton className="mt-1.5 mb-1 h-3 w-14 bg-muted-foreground/15" />
+    ) : (
+      <p className="text-sm font-medium tabular-nums truncate">{value}</p>
+    )}
+  </div>
+)
 
 const SessionSummary = ({
   sessionId,
@@ -46,16 +56,20 @@ const SessionSummary = ({
   events,
   rows,
   truncated,
+  loading,
 }: {
   sessionId: string
   distinctId: string
   events: ActivityEvent[]
   rows: Row[]
   truncated: boolean
+  loading: boolean
 }) => {
+  // The API sends the newest event first.
   const startTime = events.length > 0 ? tsToDate(events[events.length - 1].occurTime) : null
   const endTime = events.length > 0 ? tsToDate(events[0].occurTime) : null
   const duration = startTime && endTime ? endTime.getTime() - startTime.getTime() : 0
+  const lasted = duration > 0 ? formatDuration(duration) : '–'
   const uniqueKinds = new Set(events.map(e => e.kind)).size
 
   const firstAuto = events.length > 0 ? events[events.length - 1].autoProperties : undefined
@@ -105,29 +119,24 @@ const SessionSummary = ({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2 print:hidden">
-          <SavePdfButton />
-          <CopyForAI sessionId={sessionId} profileId={distinctId} events={events} rows={rows} truncated={truncated} />
+          <SavePdfButton disabled={loading} />
+          <CopyForAI
+            sessionId={sessionId}
+            profileId={distinctId}
+            events={events}
+            rows={rows}
+            truncated={truncated}
+            disabled={loading}
+          />
         </div>
       </div>
 
       {/* Stats grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t">
-        <div>
-          <p className="text-xs text-muted-foreground mb-0.5">Duration</p>
-          <p className="text-sm font-medium tabular-nums">{duration > 0 ? formatDuration(duration) : '–'}</p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground mb-0.5">Events</p>
-          <p className="text-sm font-medium tabular-nums">{events.length}</p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground mb-0.5">Entry</p>
-          <p className="text-sm font-medium truncate">{entryEvent ?? '–'}</p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground mb-0.5">Exit</p>
-          <p className="text-sm font-medium truncate">{exitEvent ?? '–'}</p>
-        </div>
+        <SummaryStat label="Duration" value={loading ? null : lasted} />
+        <SummaryStat label="Events" value={loading ? null : events.length} />
+        <SummaryStat label="Entry" value={entryEvent} />
+        <SummaryStat label="Exit" value={exitEvent} />
       </div>
 
       {/* Time + device row */}
@@ -171,10 +180,14 @@ const SessionSummary = ({
             suffix={ip ? <span className="opacity-50">({ip})</span> : undefined}
           />
         )}
-        <span className="flex items-center gap-1">
-          <Clock className="w-3 h-3" />
-          {uniqueKinds} event types
-        </span>
+        {loading ? (
+          <Skeleton className="my-0.5 h-3 w-80 bg-muted-foreground/15" />
+        ) : (
+          <span className="flex items-center gap-1">
+            <Clock className="w-3 h-3" />
+            {uniqueKinds} event types
+          </span>
+        )}
       </div>
     </div>
   )
@@ -212,18 +225,19 @@ const ViewSwitch = ({ view, onChange }: { view: SessionMode; onChange: (view: Se
   </div>
 )
 
+const NO_EVENTS: ActivityEvent[] = []
+
 // ── Main Component ──────────────────────────────────────────────────────────
 
-const SessionView = () => {
-  const { profileId, sessionId } = useRouteParams<{ profileId: string; sessionId: string }>()
+const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: string }) => {
   const project = useAtomValue(activeProjectAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const activityRPC = useAtomValue(activityRPCAtom)
 
-  const [events, setEvents] = useState<ActivityEvent[]>([])
-  const [truncated, setTruncated] = useState(false)
+  // Null until answered.
+  const [session, setSession] = useState<Awaited<ReturnType<typeof loadSession>> | null>(null)
+  const { events, truncated } = session ?? { events: NO_EVENTS, truncated: false }
   const [timelineShown, setTimelineShown] = useState(EVENTS_PER_BATCH)
-  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const requestRef = useRef(0)
 
@@ -245,7 +259,7 @@ const SessionView = () => {
   // its last thousand events.
   const fetchEvents = useCallback(async () => {
     if (!profileId || !sessionId) return
-    setLoading(true)
+    setSession(null)
     setError(null)
     setTimelineShown(EVENTS_PER_BATCH)
     const seq = ++requestRef.current
@@ -257,14 +271,11 @@ const SessionView = () => {
         ),
       )
       if (seq !== requestRef.current) return
-      setEvents(session.events)
-      setTruncated(session.truncated)
+      setSession(session)
     } catch (err) {
       if (seq !== requestRef.current) return
       console.error('Session feed failed:', err)
       setError('Failed to load session')
-    } finally {
-      if (seq === requestRef.current) setLoading(false)
     }
   }, [profileId, sessionId, headers, activityRPC])
 
@@ -303,14 +314,13 @@ const SessionView = () => {
 
   const rows = useMemo(() => storyOf(events), [events])
   const heldBack = events.length - timelineShown
+  const journey = session ? <JourneyView rows={rows} /> : <JourneySkeleton />
 
   if (!project) return <NoProject title="Session" icon={Timer} />
 
   return (
     <>
-      {loading ? (
-        <LoadingSpinner />
-      ) : error ? (
+      {error ? (
         <div className="flex flex-col items-center justify-center py-16">
           <Timer className="w-10 h-10 mb-4 opacity-15" />
           <p className="text-sm font-medium mb-1">{error}</p>
@@ -318,14 +328,15 @@ const SessionView = () => {
             Retry
           </Button>
         </div>
-      ) : events.length > 0 ? (
+      ) : !session || events.length > 0 ? (
         <>
           <SessionSummary
-            sessionId={sessionId ?? ''}
-            distinctId={profileId ?? ''}
+            sessionId={sessionId}
+            distinctId={profileId}
             events={events}
             rows={rows}
             truncated={truncated}
+            loading={!session}
           />
 
           <div className="mb-5 print:hidden">
@@ -340,11 +351,12 @@ const SessionView = () => {
           )}
 
           {view === 'journey' ? (
-            <JourneyView rows={rows} />
+            journey
           ) : (
             <>
               {/* Kind legend, sticky */}
               <div className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter py-3 border-b border-border/50 flex flex-wrap gap-1.5 print:static">
+                {!session && <Skeleton className="my-0.5 h-3 w-48 bg-muted-foreground/15" />}
                 {uniqueKinds.map(kind => (
                   <span key={kind} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: getSeriesColor(kind).dot }} />
@@ -354,6 +366,7 @@ const SessionView = () => {
               </div>
 
               {/* Session timeline */}
+              {!session && <TimelineSkeleton rows={10} />}
               {events.slice(0, timelineShown).map((event, i) => {
                 const d = tsToDate(event.occurTime)
                 return (
@@ -395,4 +408,10 @@ const SessionView = () => {
   )
 }
 
-export default SessionView
+// Keyed, so one session's events never show under another's id.
+const SessionRoute = () => {
+  const { profileId = '', sessionId = '' } = useRouteParams<{ profileId: string; sessionId: string }>()
+  return <SessionView key={`${profileId}/${sessionId}`} profileId={profileId} sessionId={sessionId} />
+}
+
+export default SessionRoute

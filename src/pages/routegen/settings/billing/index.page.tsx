@@ -13,9 +13,10 @@ import {
 } from '@/api/genproto/dashboard/billing/v1/billing_pb'
 import { billingRPCAtom, usageRPCAtom } from '@/api/rpc'
 import { Can, useCan } from '@/auth/can'
-import LoadingSpinner from '@/components/loading-spinner'
+import PendingFigure from '@/components/pending-figure'
 import SectionHeader from '@/components/section-header'
 import StatusLabel from '@/components/status-label'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   confirmCheckoutAtom,
   expireBillingAtom,
@@ -142,7 +143,7 @@ const shownCount = (
 }
 
 const CountFigure = ({ count }: { count: Count | null }) => {
-  if (!count) return <Loader2 className="inline size-5 animate-spin text-muted-foreground" />
+  if (!count) return <PendingFigure />
   if (count.usedEvents === null) {
     return <span className="text-muted-foreground">{count.meterError ? 'Count unavailable' : 'Not measured yet'}</span>
   }
@@ -351,7 +352,17 @@ const Billing = () => {
     }
   }
 
-  if (!loaded) return <LoadingSpinner />
+  if (!loaded) {
+    return (
+      <div role="status" aria-label="Loading billing" className="max-w-2xl">
+        <SectionHeader title="Plan" />
+        <Skeleton className="mt-3 h-3 w-16 bg-muted-foreground/15" />
+        <Skeleton className="mt-2.5 h-3 w-44 bg-muted-foreground/15" />
+        <Skeleton className="mt-2 h-3 w-40 bg-muted-foreground/15" />
+        <Skeleton className="mt-2 h-3 w-32 bg-muted-foreground/15" />
+      </div>
+    )
+  }
   // Not reported: the effect above is already redirecting, and the retry could only fail the same.
   if (error && !unsupported) {
     return (
@@ -367,7 +378,7 @@ const Billing = () => {
       </div>
     )
   }
-  // Not a spinner, which would read as still loading; the effect above is already redirecting.
+  // Not a placeholder, which would read as still loading; the effect above is already redirecting.
   if (!status?.billingEnabled || !canReadBilling) return null
 
   const usage = allowanceUsage(status, usedEvents)
@@ -390,7 +401,10 @@ const Billing = () => {
     <section>
       <SectionHeader title="Plans" description={plansNote(liveSubscription, canBuy)} />
       {plans === null ? (
-        <LoadingSpinner />
+        <div role="status" aria-label="Loading plans" className="py-3">
+          <Skeleton className="mt-1 h-3 w-20 bg-muted-foreground/15" />
+          <Skeleton className="mt-1.5 mb-0.5 h-3 w-64 bg-muted-foreground/15" />
+        </div>
       ) : plans.error ? (
         <ListError
           message={plans.error}

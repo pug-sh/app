@@ -101,6 +101,24 @@ export const burstNote = (text: string, start: string) =>
     details: { case: 'burst', value: create(BurstDetailsSchema, { setupPeakVisitorCount: 3n }) },
   })
 
+// A note pug wrote of an origin after bursts, over a day from start unless fields say otherwise. Its end is exclusive,
+// as a person's range's is.
+export const pugNote = (
+  text: string,
+  start: string,
+  origin: Origin,
+  fields?: MessageInitShape<typeof AnnotationSchema>,
+) =>
+  create(AnnotationSchema, {
+    id: `id-${text}`,
+    text,
+    origin,
+    category: Category.TRAFFIC,
+    startTime: timestampFromDate(new Date(start)),
+    endTime: timestampFromDate(new Date(new Date(start).getTime() + 24 * 60 * 60_000)),
+    ...fields,
+  })
+
 const at = (time?: Timestamp) => (time ? timestampMs(time) : 0)
 // Whether a note was on at some time in a window. A person's range is over at its end, and a burst still on.
 const isDuring = (note: Annotation, { startTime, endTime }: ListRequest) => {

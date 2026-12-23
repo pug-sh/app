@@ -14,7 +14,7 @@ import UsageBanner from '@/components/billing/usage-banner'
 import { ChangelogUnreadMark } from '@/components/changelog/whats-new'
 import { DemoBanner } from '@/components/demo-banner'
 import { DocumentTitle } from '@/components/layout/document-title'
-import LoadingSpinner from '@/components/loading-spinner'
+import { SidebarSkeleton } from '@/components/layout/sidebar-nav'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
@@ -55,8 +55,12 @@ import {
 import { setSeriesPalette } from '@/lib/event-colors'
 import { lazyWithRetry } from '@/lib/lazy'
 import { projectIdOf, useRouteProjectId } from '@/lib/project-path'
+import { cn } from '@/lib/utils'
+import { LinkPrefetch } from '@/pages/link-prefetch'
+import { PageFallback } from '@/pages/page-fallback'
 import { prefetchOverviewSchemaAtom } from '@/pages/routegen/overview/overview.atoms'
 import { landingRoute, OVERVIEW_ROUTE, routes } from '@/pages/routes'
+import { SharedDashboardSkeleton } from '@/pages/shared-dashboard-skeleton'
 import { applyCompiledTheme } from '@/theme/apply'
 import { buildPaintCache, readPaintCache, writePaintCache } from '@/theme/paint-cache'
 
@@ -367,23 +371,29 @@ export const WorkspaceBootstrap = () => {
   return null
 }
 
-const AuthenticatedApp = () => {
+// Holds the app's frame while the workspace boots, so nothing moves once it's ready.
+const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
   const [fullBleed] = useRoute('/p/:projectId/live')
   return (
     <SidebarProvider className="md:h-svh print:h-auto! print:bg-background!">
       <DocumentTitle />
-      <Suspense fallback={null}>
-        <AppSidebar />
-      </Suspense>
-      <SidebarInset className="min-h-0 md:overflow-y-auto md:border md:peer-data-[variant=inset]:shadow-xs print:m-0! print:overflow-visible! print:rounded-none! print:border-0! print:shadow-none!">
+      <LinkPrefetch />
+      <Suspense fallback={<SidebarSkeleton />}>{ready ? <AppSidebar /> : <SidebarSkeleton />}</Suspense>
+      {/* The scrollbar's room is always kept, or a page that outgrows the panel shifts sideways. */}
+      <SidebarInset
+        className={cn(
+          'min-h-0 md:overflow-y-auto md:border md:peer-data-[variant=inset]:shadow-xs print:m-0! print:overflow-visible! print:rounded-none! print:border-0! print:shadow-none!',
+          !fullBleed && 'md:[scrollbar-gutter:stable]',
+        )}
+      >
         <div className="contents print:hidden">
           <DemoBanner />
-          <UsageBanner />
+          {ready && <UsageBanner />}
         </div>
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-page-gutter md:hidden print:hidden">
           <span className="relative -ml-1">
             <SidebarTrigger />
-            <ChangelogUnreadMark on="page" className="absolute top-1 right-1" />
+            {ready && <ChangelogUnreadMark on="page" className="absolute top-1 right-1" />}
           </span>
         </header>
         {/* The panel scrolls inside itself, so content would be sliced at its edges; the two fades soften
@@ -398,8 +408,8 @@ const AuthenticatedApp = () => {
           data-pug-no-capture blanks the text our own click/dead-click capture would otherwise read
           out of this subtree. Everything a page renders here belongs to a customer (their
           end-users' emails and distinct IDs, their property values, their event names), and that
-          text has no business in our analytics. Clicks still count; only the free text is dropped,
-          and structural fields (tag/id/class/coords) still ride along.
+          text has no business in our analytics. Clicks still count; only the free text and a link's
+          address are dropped, and structural fields (tag/id/class/coords) still ride along.
 
           It sits on <main> rather than on each table or detail pane by design: the SDK resolves the
           marker with closest(), so one boundary covers every page that will ever mount here,
@@ -408,9 +418,7 @@ const AuthenticatedApp = () => {
           button labels in here are blanked too; trackFeature() names those explicitly instead.
         */}
         <main className="relative flex flex-1 flex-col overflow-x-clip" data-pug-no-capture>
-          <Suspense fallback={<LoadingSpinner />}>
-            <Router />
-          </Suspense>
+          <Suspense fallback={<PageFallback />}>{ready ? <Router /> : <PageFallback />}</Suspense>
         </main>
         {!fullBleed && (
           <div
@@ -472,7 +480,7 @@ const App = () => {
       status === 'needs-selection')
 
   // Which of the two bootstraps this is, latched from whether an auth screen came first. A
-  // restored session never shows one, so it boots on the plain spinner and never flashes the wall.
+  // restored session never shows one, so it boots in the app's own frame and never flashes the wall.
   const [afterAuthScreen, setAfterAuthScreen] = useState(onAuthScreen)
   useEffect(() => {
     if (onAuthScreen) setAfterAuthScreen(true)
@@ -501,7 +509,7 @@ const App = () => {
   const content = () => {
     if (isSharedRoute) {
       return (
-        <Suspense fallback={<LoadingSpinner />}>
+        <Suspense fallback={<SharedDashboardSkeleton />}>
           <Route path="/shared/:shareId" component={SharedDashboard} />
         </Suspense>
       )
@@ -517,8 +525,7 @@ const App = () => {
         </AuthSplit>
       )
     }
-    if (status === 'ready') return <AuthenticatedApp />
-    return <LoadingSpinner />
+    return <AuthenticatedApp ready={status === 'ready'} />
   }
 
   return (

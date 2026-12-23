@@ -4,7 +4,7 @@ import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ArrowLeft, Plus, X } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { chartQueryLabel } from '@/lib/chart-query-label'
 import { chartEntry, noteChartHref } from '@/lib/insights-link'
 import { noteLinkHref } from '@/lib/note-link'
+import { isPugOrigin } from '@/lib/note-origin'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
 import { LINK, markUp, NoteText } from './annotation-note'
@@ -75,7 +76,7 @@ const differs = (draft: NoteDraft, from: NoteDraft) =>
   draft.category !== from.category ||
   draft.uri !== from.uri
 // What removing a note is called: pug's own is only dismissed.
-const removal = ({ origin }: Annotation) => (origin === Origin.BURST ? 'Dismiss' : 'Delete')
+const removal = ({ origin }: Annotation) => (isPugOrigin(origin) ? 'Dismiss' : 'Delete')
 
 // What a click on the rail opens, for the charts of one AnnotationsProvider: a note, a stack's notes, or a form to
 // write one. Rendered while closed too, or it would open without its transition.
@@ -530,7 +531,7 @@ function NoteView({
     </Button>
   ) : null
 
-  const burst = note.origin === Origin.BURST
+  const pugWrote = isPugOrigin(note.origin)
   const { title, body } = splitNote(note.text)
   const usual = usualBurst(note)
   const author = noteAuthor(note)
@@ -552,7 +553,7 @@ function NoteView({
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
           <span className="flex min-w-0 items-center gap-2">
-            {burst ? (
+            {pugWrote ? (
               <img src="/logo.svg" alt="" className="size-5" />
             ) : (
               <Suspense fallback={<span className="size-5 shrink-0" />}>
@@ -592,7 +593,7 @@ function NoteView({
       <FieldError>{(explained && problem) || error}</FieldError>
       <div className="flex flex-wrap gap-2">
         {asks ? null : endButton}
-        {canWrite && !burst ? (
+        {canWrite && !pugWrote ? (
           <Button variant="outline" size="sm" {...waits} onClick={onEdit}>
             Edit
           </Button>

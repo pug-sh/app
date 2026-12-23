@@ -1,6 +1,8 @@
 import { cleanup } from '@testing-library/react'
 import { Storage } from 'happy-dom'
+import { getDefaultStore } from 'jotai'
 import { afterEach } from 'vitest'
+import { lastAnswersAtom } from '@/hooks/use-last-answer'
 
 // Node 25 defines its own `localStorage`/`sessionStorage` globals, and they're inert without
 // --localstorage-file: every method is undefined and touching one only warns. That's enough to beat
@@ -58,6 +60,8 @@ if (typeof Animation !== 'undefined') {
 // test's components stay mounted and keep reacting to the next test's store writes.
 afterEach(() => {
   cleanup()
+  // Tests without a Provider share this store, and a page keeps its last rows in it for a return visit.
+  getDefaultStore().set(lastAnswersAtom, {})
   localStorage.clear()
   sessionStorage.clear()
 })

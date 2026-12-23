@@ -6,6 +6,7 @@ import { EventDetails } from '@/components/event-details'
 import HoverSwap from '@/components/hover-swap'
 import { InlineEventProps } from '@/components/inline-event-props'
 import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
 import { getSeriesColor } from '@/lib/event-colors'
 import { structToEntries } from '@/lib/struct'
 import { cn } from '@/lib/utils'
@@ -89,5 +90,26 @@ const TimelineEventItem = ({
     </div>
   )
 }
+
+// Grey rows as tall as the real ones, while those are on the way.
+export const TimelineSkeleton = ({ rows, rail = true }: { rows: number; rail?: boolean }) => (
+  <div role="status" aria-label="Loading events">
+    {Array.from({ length: rows }, (_, row) => (
+      <div
+        key={row}
+        className={cn('relative flex h-10.5 items-center gap-3 border-b border-border/50', rail && 'pl-8')}
+      >
+        {rail && (
+          <>
+            <div className="absolute left-2.75 top-0 bottom-0 w-px bg-border" />
+            <div className="absolute left-1.5 top-3.5 size-3 rounded-full border-2 border-background bg-border" />
+          </>
+        )}
+        <Skeleton className="h-5 w-24 rounded-full bg-muted-foreground/15" />
+        <Skeleton className="h-3 w-24 bg-muted-foreground/15" />
+      </div>
+    ))}
+  </div>
+)
 
 export default TimelineEventItem

@@ -89,8 +89,8 @@ describe('the auth canvas across a change of screen', () => {
 
   // The other half of the latch in App: bootstrap straddles both flows, so it cannot decide the
   // canvas on its own. A session restored from storage boots straight into it having shown no auth
-  // screen at all, and must spend that wait on the plain spinner.
-  it('boots a restored session on the plain spinner, never flashing the wall', async () => {
+  // screen at all, and must spend that wait on the app's own frame.
+  it("boots a restored session on the app's frame, never flashing the wall", async () => {
     // Held open so the checks below land mid-bootstrap, the one window a flash could occupy.
     let landOrg = () => {}
     orgsList.mockReturnValue(
@@ -125,9 +125,9 @@ describe('the auth canvas across a change of screen', () => {
       landOrg()
     })
 
-    // Reached the app proper, so the spinner above was the bootstrap rather than a stalled render.
+    // Reached the app proper, so the frame above was the bootstrap rather than a stalled render.
     // Waited for: landOrg only starts the tail of bootstrap, which still awaits the projects call.
-    await waitFor(() => expect(container.querySelector('[data-pug-no-capture]')).not.toBeNull())
+    await screen.findByRole('button', { name: /Acme/ }, { timeout: 3000 })
     expect(container.querySelector('.auth-wall-track')).toBeNull()
   })
 })

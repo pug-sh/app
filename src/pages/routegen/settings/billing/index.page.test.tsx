@@ -979,7 +979,7 @@ describe('the checkout return', () => {
 })
 
 // With no billing at all, a blank body under a tab bar is worse than leaving for the general tab.
-// Waits on the answer having landed: before it the page is a spinner, so any "renders nothing" passes.
+// Waits on the answer having landed: before it the page is a placeholder, so any "renders nothing" passes.
 it('renders nothing when billing is switched off', async () => {
   getBillingStatus.mockResolvedValue(create(GetBillingStatusResponseSchema, { billingEnabled: false }))
   const { store } = renderPage()

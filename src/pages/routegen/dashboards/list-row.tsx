@@ -8,6 +8,7 @@ import ProjectLink from '@/components/project-link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Skeleton } from '@/components/ui/skeleton'
 import { formatRelative } from '@/hooks/use-relative-time'
 import { tsToDate } from '@/lib/timestamp'
 import { UNTITLED_DASHBOARD_NAME } from './constants'
@@ -66,6 +67,20 @@ const LayoutOutline = ({ dashboard }: { dashboard: Dashboard }) => (
       )
     })}
   </svg>
+)
+
+// As tall as a row, while the list is on the way.
+export const DashboardRowSkeleton = () => (
+  <div className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between">
+    <div className="flex items-start gap-3">
+      <Skeleton className="mt-0.5 h-8 w-12 bg-muted-foreground/15" />
+      <div>
+        <Skeleton className="mt-1 h-3 w-36 bg-muted-foreground/15" />
+        <Skeleton className="mt-2.5 mb-0.5 h-3 w-56 bg-muted-foreground/15" />
+      </div>
+    </div>
+    <Skeleton className="my-1.5 h-3 w-48 bg-muted-foreground/15" />
+  </div>
 )
 
 type DashboardListRowProps = {

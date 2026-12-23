@@ -40,6 +40,12 @@ describe('noteSpan', () => {
     expect(noteSpan(burst('a', 9, 10), NOW)).toEqual({ start: hour(9), end: hour(10), inclusive: true })
   })
 
+  // Only a burst's end is an arrival; every other note pug writes ends as a person's range does.
+  it("ends a traffic source's range before its end", () => {
+    const source = note('a', 9, { endTime: timestampFromDate(hour(33)), origin: Origin.TRAFFIC_SOURCE })
+    expect(noteSpan(source, NOW)).toEqual({ start: hour(9), end: hour(33), inclusive: false })
+  })
+
   it('runs an ongoing note to now, and nowhere before it starts', () => {
     expect(noteSpan(ongoing('a', 9), NOW)).toEqual({ start: hour(9), end: NOW, inclusive: false })
     expect(noteSpan(ongoing('a', 9), hour(8)).end).toEqual(hour(9))

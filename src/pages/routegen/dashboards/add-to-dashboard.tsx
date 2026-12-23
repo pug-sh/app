@@ -1,5 +1,5 @@
 import { useAtomValue, useSetAtom } from 'jotai'
-import { Globe, Loader2, Plus } from 'lucide-react'
+import { Globe, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
@@ -8,9 +8,11 @@ import { canAtom } from '@/auth/permissions'
 import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Skeleton } from '@/components/ui/skeleton'
 import { DASHBOARD_TIME_RANGE_PRESETS, fmtDateRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { useProjectNavigate } from '@/lib/project-path'
 import { errorReason, toastRPCError } from '@/lib/rpc-error'
+import { cn } from '@/lib/utils'
 import { UNTITLED_DASHBOARD_NAME } from './constants'
 import {
   type AddTarget,
@@ -47,6 +49,12 @@ type AddToDashboardProps = {
   excludeId?: string
   onClose: () => void
 }
+
+const DashboardNameSkeleton = ({ className }: { className: string }) => (
+  <div className="flex h-8 items-center px-2">
+    <Skeleton className={cn('h-3 bg-muted-foreground/15', className)} />
+  </div>
+)
 
 // The project's dashboards, to put a tile on one of them or on a new one. Its popup needs its own capture marker, since
 // it's drawn outside <main> and lists what people named their dashboards.
@@ -97,11 +105,19 @@ export const AddToDashboard = ({ tile, range, feature, excludeId, onClose }: Add
       </div>
     )
   }
+
+  const search = <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder="Search dashboards" />
+  // Without New dashboard, which an early Enter would pick.
   if (!dashboards) {
     return (
-      <div className="flex justify-center p-6">
-        <Loader2 className="size-4 animate-spin text-muted-foreground" />
-      </div>
+      <Command shouldFilter={false} label="Dashboards">
+        {search}
+        <div role="status" aria-label="Loading dashboards" className="p-1">
+          <DashboardNameSkeleton className="w-36" />
+          <DashboardNameSkeleton className="w-24" />
+          <DashboardNameSkeleton className="w-44" />
+        </div>
+      </Command>
     )
   }
 
@@ -112,7 +128,7 @@ export const AddToDashboard = ({ tile, range, feature, excludeId, onClose }: Add
 
   return (
     <Command shouldFilter={false} label="Dashboards">
-      <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder="Search dashboards" />
+      {search}
       <CommandList className="max-h-none">
         {matches.length > 0 ? (
           <CommandGroup className="max-h-60 overflow-y-auto">

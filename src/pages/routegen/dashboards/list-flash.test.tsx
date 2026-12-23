@@ -36,7 +36,8 @@ vi.mock('./list-placeholder', () => ({
   },
 }))
 
-vi.mock('./list-row', () => ({
+vi.mock('./list-row', async importOriginal => ({
+  ...(await importOriginal<typeof import('./list-row')>()),
   DashboardListRow: ({ dashboard }: { dashboard: { displayName: string } }) => (
     <div data-testid="dashboard-row">{dashboard.displayName}</div>
   ),
@@ -61,15 +62,17 @@ describe('dashboards list', () => {
   })
 
   it('never renders the empty state while the list is still in flight', async () => {
-    const { container } = renderDashboards()
+    renderDashboards()
 
     expect(emptyRenders.count).toBe(0)
-    expect(container.querySelector('.animate-spin')).toBeTruthy()
+    expect(screen.getByRole('status', { name: 'Loading dashboards' })).toBeTruthy()
+    expect(screen.getByPlaceholderText('Search dashboards')).toBeTruthy()
 
     listCall.resolve({ dashboards: [{ id: 'd1', displayName: 'Growth', description: '' }] })
     await waitFor(() => expect(screen.getByTestId('dashboard-row')).toBeTruthy())
 
     expect(emptyRenders.count).toBe(0)
+    expect(screen.getByPlaceholderText('Search dashboards')).toBeTruthy()
   })
 
   // Non-vacuous: the same wiring must still reach the empty state once the list comes back empty.

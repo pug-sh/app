@@ -14,7 +14,7 @@ import type { CompareTo } from '../dashboards/compare-query'
 import { CrawlerSection } from './crawler-section'
 import { DeferredTile } from './deferred-tile'
 import type { GlobalOverrides } from './global-overrides'
-import OverviewSectionHeader from './overview-section-header'
+import { BreakdownsHeader } from './overview-section-header'
 import { TrafficBreakdownPanel } from './traffic-breakdown-panel'
 import { TrafficChartTile } from './traffic-chart-tile'
 import { TrafficFilterBar } from './traffic-filter-bar'
@@ -182,7 +182,7 @@ const TrafficAnalyticsView = ({
           </section>
 
           <section className="flex flex-col gap-4">
-            <OverviewSectionHeader title="Breakdowns" description="Click any value to filter the whole view." />
+            <BreakdownsHeader />
             <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
               <TrafficBreakdownPanel
                 config={panels.destinations}

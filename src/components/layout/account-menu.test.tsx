@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { describe, expect, it, vi } from 'vitest'
 import { jwtFor } from '@/test/jwt'
@@ -50,12 +50,13 @@ describe('the account menu', () => {
     expect(getMe).toHaveBeenCalledTimes(1)
   })
 
-  it('asks again when the menu opens after a failed fetch', async () => {
+  it('reads Account only once the address could not be had, and asks again when the menu opens', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     getMe.mockRejectedValueOnce(new Error('unavailable')).mockResolvedValue(me)
     mount()
+    expect(screen.queryByText('Account')).toBeNull()
 
-    await waitFor(() => expect(console.error).toHaveBeenCalled())
+    await screen.findByText('Account')
     fireEvent.click(screen.getByRole('button', { name: 'Account' }))
 
     expect(await screen.findByRole('button', { name: 'Account, me@example.com' })).toBeTruthy()

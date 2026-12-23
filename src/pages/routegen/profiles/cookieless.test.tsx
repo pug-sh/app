@@ -242,7 +242,7 @@ describe('an empty profiles page', () => {
   })
 
   // Mutation 1: read settled as `!loading` alone. Mutation 2: draw the generic state while `schema` is null.
-  it('holds the spinner until the schema and the count land, and never shows the generic line', async () => {
+  it('waits for the schema and the count, and never shows the generic line meanwhile', async () => {
     const schema = held<GetFilterSchemaResponse>()
     const count = held<ReturnType<typeof sessions>>()
     getFilterSchema.mockImplementation(() => schema.promise)
@@ -260,8 +260,7 @@ describe('an empty profiles page', () => {
     expect(inserted.some(text => text.includes(GENERIC))).toBe(false)
   })
 
-  // Mutation: keep the empty state mounted through a refresh (the page's first arm becomes
-  // `loading && profiles.length === 0 && !lastUpdated`).
+  // Mutation: the schema effect no longer clears the schema before reading it again.
   it('asks for the count again on refresh', async () => {
     query.mockResolvedValueOnce(sessions(5)).mockResolvedValueOnce(sessions(7))
     await mount(<Profiles />)
@@ -272,8 +271,8 @@ describe('an empty profiles page', () => {
   })
 
   // A project opened before its first page view arrived. The count needs the schema's navigation event,
-  // so Refresh has to read the schema again, and hold the spinner while it does rather than redraw the
-  // generic line from the old one. Mutation 1: handleRefresh calls fetchProfilesPage() alone. Mutation 2:
+  // so Refresh has to read the schema again, and leave the generic line out while it does rather than
+  // redraw it from the old one. Mutation 1: handleRefresh calls fetchProfilesPage() alone. Mutation 2:
   // the schema effect no longer clears the schema before reading it again.
   it('reads the event schema again on refresh, so a project whose first page view came since gets its count', async () => {
     getFilterSchema.mockResolvedValueOnce(schemaWith('signup'))
@@ -287,6 +286,7 @@ describe('an empty profiles page', () => {
     const refresh = screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh profiles' })
     fireEvent.click(refresh)
     expect(refresh.disabled).toBe(true)
+    expect(screen.queryByText(GENERIC)).toBeNull()
     await waitFor(() => expect(refresh.disabled).toBe(false)) // the list has answered; the schema hasn't
     await act(async () => schemaAgain.release(schemaWith('page_view')))
     expect(await screen.findByText(countLine('2,140'))).toBeTruthy()

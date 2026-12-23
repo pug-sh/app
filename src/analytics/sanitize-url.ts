@@ -1,5 +1,5 @@
 // Redaction for what the SDK reads off the page, wired through `beforeSend`: its `$url` / `$referrer` /
-// form-action capture, and the page title.
+// form-action / clicked-link capture, and the page title.
 //
 // This dashboard is not a normal integration: almost everything it renders belongs to someone
 // else. A profileId is a *customer's* end-user distinct ID, frequently their email, so an
@@ -69,16 +69,20 @@ export const sanitizeUrl = (raw: string) => {
 }
 
 // Every URL the SDK sends, and the page title. The first two URLs are auto-properties present on
-// every event; a form's action is a custom property on form_submit, whose values are typed as the
-// caller's own, hence the typeof narrowing. The SDK's own `redactUrlParams` pass has already run,
-// but it only blanks known-sensitive param *values*; the structural masking above is ours alone.
+// every event; a form's action and a clicked link's address are custom properties, whose values are
+// typed as the caller's own, hence the typeof narrowing. The SDK's own `redactUrlParams` pass has
+// already run, but it only blanks known-sensitive param *values*; the structural masking above is
+// ours alone.
 export const maskEvent = (event: BeforeSendEvent) => {
   event.autoProperties.$url = sanitizeUrl(event.autoProperties.$url)
   event.autoProperties.$referrer = sanitizeUrl(event.autoProperties.$referrer)
 
-  const action = event.customProperties.action
+  const { action, href } = event.customProperties
   if (event.kind === 'form_submit' && typeof action === 'string') {
     event.customProperties.action = sanitizeUrl(action)
+  }
+  if (event.kind === 'click' && typeof href === 'string') {
+    event.customProperties.href = sanitizeUrl(href)
   }
 
   // The tab title names the project and its org (DocumentTitle), and the SDK sends it with every page

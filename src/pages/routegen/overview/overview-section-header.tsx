@@ -16,4 +16,13 @@ const OverviewSectionHeader = ({
   </div>
 )
 
+// Drawn before the data too, by the placeholder (overview-skeleton.tsx).
+export const ActivityHeader = () => (
+  <OverviewSectionHeader title="Activity" description="Who's showing up and how engaged they are." />
+)
+
+export const BreakdownsHeader = () => (
+  <OverviewSectionHeader title="Breakdowns" description="Click any value to filter the whole view." />
+)
+
 export default OverviewSectionHeader

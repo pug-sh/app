@@ -1,5 +1,5 @@
 import { useAtomValue, useSetAtom } from 'jotai'
-import { Activity, AlertCircle, Loader2, RefreshCw } from 'lucide-react'
+import { Activity, Loader2, RefreshCw } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
@@ -10,18 +10,21 @@ import { DomainFavicon } from '@/components/domain-favicon'
 import { EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
 import { toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
 import HoverSwap from '@/components/hover-swap'
-import LoadingSpinner from '@/components/loading-spinner'
+import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
 import { PlatformLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
-import TimelineEventItem from '@/components/timeline-event-item'
+import TimelineEventItem, { TimelineSkeleton } from '@/components/timeline-event-item'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
+import { stringifyQueryKey } from '@/hooks/use-debounced-query'
 import { useEventFilters } from '@/hooks/use-event-filters'
 import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
+import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { botOf, deviceModelOf, platformOf, referrerDomain } from '@/lib/auto-properties'
 import { refreshTimeRange } from '@/lib/date-presets'
@@ -270,13 +273,22 @@ const UserActivity = () => {
     baseSchemaError: schemaError,
     selectedEventKinds: eventFilters.entries.map(e => e.kind),
   })
-  const [events, setEvents] = useState<ActivityEvent[]>([])
-  const [nextToken, setNextToken] = useState('')
-  const [loading, setLoading] = useState(false)
+  const request = useMemo(
+    () => ({
+      distinctId: profileId,
+      propertyFilters: toProtoFilters(propFilters),
+      events: toProtoEventFilters(eventFilters.entries),
+      includeBots: true,
+    }),
+    [profileId, propFilters, eventFilters.entries],
+  )
+  // A preset by its name, since its window moves with the clock.
+  const query = stringifyQueryKey({ projectId: project?.id, range: timeRange?.label ?? timeRange, request })
+  const { rows: events, nextToken, lastUpdated, setAnswer } = useLastAnswer<ActivityEvent>('person events', query)
+  const [loading, setLoading] = useState(true)
   // Carries the failed request's own token: retrying off nextToken appended a page instead of
   // re-running the refresh that failed.
   const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
   const now = useNow()
 
@@ -300,32 +312,22 @@ const UserActivity = () => {
       setError(null)
       const seq = ++requestRef.current
       try {
-        const protoEvents = toProtoEventFilters(eventFilters.entries)
         const range = pageToken ? queryRangeRef.current : refreshTimeRange(timeRange, { exactEnd: true })
         queryRangeRef.current = range
         const resp = await activityRPC.getActivityFeed(
-          {
-            distinctId: profileId,
-            timeRange: toProtoTimeRange(range),
-            propertyFilters: toProtoFilters(propFilters),
-            events: protoEvents,
-            pageSize: 200,
-            pageToken,
-            includeBots: true,
-          },
+          { ...request, timeRange: toProtoTimeRange(range), pageSize: 200, pageToken },
           { headers },
         )
         // A filter change re-issues while the previous request is in flight, and there is no next
         // poll here to correct a stale answer that lands last.
         if (seq !== requestRef.current) return
+        const nextToken = resp.nextPageToken
         if (pageToken) {
-          setEvents(prev => [...prev, ...resp.events])
+          setAnswer(prev => prev && { ...prev, rows: [...prev.rows, ...resp.events], nextToken })
         } else {
-          // Only a fresh load restamps this; "Load more" appends rows fetched at the original time.
-          setEvents(resp.events)
-          setLastUpdated(new Date())
+          // Only a fresh load restamps `updated`; "Load more" appends rows fetched at the original time.
+          setAnswer({ query, rows: resp.events, nextToken, updated: new Date() })
         }
-        setNextToken(resp.nextPageToken)
       } catch (err) {
         if (seq !== requestRef.current) return
         console.error('Activity feed failed:', err)
@@ -334,7 +336,7 @@ const UserActivity = () => {
         if (seq === requestRef.current) setLoading(false)
       }
     },
-    [profileId, eventFilters.entries, timeRange, propFilters, headers, activityRPC],
+    [profileId, request, query, timeRange, headers, activityRPC, setAnswer],
   )
 
   useEffect(() => {
@@ -349,7 +351,7 @@ const UserActivity = () => {
   const groupedEvents = useMemo(() => {
     const groups: { label: string; events: ActivityEvent[] }[] = []
     let currentLabel = ''
-    for (const event of events) {
+    for (const event of events ?? []) {
       const d = tsToDate(event.occurTime)
       const label = d ? formatDateHeader(d) : 'Unknown'
       if (label !== currentLabel) {
@@ -378,10 +380,13 @@ const UserActivity = () => {
               aria-label="Refresh activity"
               className="text-muted-foreground"
             >
-              {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+              {loading && events ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             </Button>
             {lastUpdated && (
               <HoverSwap primary={`Updated ${lastUpdatedLabel}`} secondary={formatDateTime(lastUpdated)} />
+            )}
+            {error && !error.pageToken && !!events?.length && (
+              <LoadError message={error.message} retry={() => fetchEvents()} />
             )}
           </div>
         </div>
@@ -406,9 +411,7 @@ const UserActivity = () => {
         </div>
       </div>
 
-      {loading && events.length === 0 ? (
-        <LoadingSpinner />
-      ) : error && events.length === 0 ? (
+      {error && !events?.length ? (
         <div className="flex flex-col items-center justify-center py-16">
           <Activity className="w-10 h-10 mb-4 opacity-15" />
           <p className="text-sm font-medium mb-1">{error.message}</p>
@@ -416,20 +419,26 @@ const UserActivity = () => {
             Retry
           </Button>
         </div>
+      ) : !events ? (
+        <>
+          <div className="mb-2 flex h-4 items-center gap-2">
+            <Skeleton className="h-3 w-16 bg-muted-foreground/15" />
+            <div className="h-px flex-1 bg-border" />
+          </div>
+          <TimelineSkeleton rows={12} />
+        </>
       ) : events.length > 0 ? (
         <>
           {groupedEvents.map(group => (
             <DayGroup key={group.label} label={group.label} events={group.events} profileId={profileId!} now={now} />
           ))}
 
-          {error && (
-            <div className="mt-4 mb-2 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-              <AlertCircle className="w-3.5 h-3.5" />
-              <span>{error.message}</span>
-              <Button variant="outline" size="sm" className="h-6 text-xs" onClick={() => fetchEvents(error.pageToken)}>
-                Retry
-              </Button>
-            </div>
+          {error?.pageToken && (
+            <LoadError
+              className="mt-4 mb-2 justify-center"
+              message={error.message}
+              retry={() => fetchEvents(error.pageToken)}
+            />
           )}
 
           {!error && nextToken && (

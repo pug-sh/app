@@ -7,6 +7,7 @@ import { propertiesCard } from '@/components/event-cards/sections'
 import { InlineEventProps } from '@/components/inline-event-props'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { getSeriesColor } from '@/lib/event-colors'
 import { resolveInlineProps } from '@/lib/well-known-events'
 import type { Step } from './fold'
@@ -284,6 +285,42 @@ const batchesEnd = (rows: Row[], batches: number) => {
   return end
 }
 
+const RAIL =
+  'relative space-y-6 before:absolute before:top-3 before:bottom-0 before:left-2.75 before:w-px before:bg-border dark:before:bg-foreground/15'
+
+// A few chapters in grey, while the session's own are on the way.
+export const JourneySkeleton = () => (
+  <div role="status" aria-label="Loading session" className={RAIL}>
+    {[2, 3, 1].map((steps, chapter) => (
+      <div key={chapter} className="relative flex gap-3">
+        <div className="size-6 shrink-0 rounded-full border border-border bg-background dark:border-foreground/15" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+            <Lead>
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-9 w-14 bg-muted-foreground/15" />
+                <Skeleton className="h-3 w-32 bg-muted-foreground/15" />
+              </div>
+              <Skeleton className="mt-2 h-6 bg-muted-foreground/15" />
+            </Lead>
+            <Skeleton className="my-0.5 h-3 w-9 bg-muted-foreground/15" />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {Array.from({ length: steps }, (_, step) => (
+              <div
+                key={step}
+                className="h-24 w-60 max-w-full rounded-lg border border-border p-3 dark:border-foreground/15"
+              >
+                <Skeleton className="h-5 w-28 rounded-full bg-muted-foreground/15" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+)
+
 // A session read as chapters on a rail, oldest first: each page or screen with what happened there as steps, and the
 // app's comings and goings and changes of site between them.
 export const JourneyView = ({ rows }: { rows: Row[] }) => {
@@ -291,7 +328,7 @@ export const JourneyView = ({ rows }: { rows: Row[] }) => {
   const end = batchesEnd(rows, batches)
   return (
     <>
-      <ol className="relative space-y-6 before:absolute before:top-3 before:bottom-0 before:left-2.75 before:w-px before:bg-border dark:before:bg-foreground/15">
+      <ol className={RAIL}>
         {rows.slice(0, end).map(row => {
           switch (row.type) {
             case 'chapter':

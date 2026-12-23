@@ -7,7 +7,7 @@ import { activityRPCAtom } from '@/api/rpc'
 import LoadingSpinner from '@/components/loading-spinner'
 import NoProject from '@/components/no-project'
 import ProjectLink from '@/components/project-link'
-import TimelineEventItem from '@/components/timeline-event-item'
+import TimelineEventItem, { TimelineSkeleton } from '@/components/timeline-event-item'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { formatRelative } from '@/hooks/use-relative-time'
@@ -125,15 +125,15 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
   const project = useAtomValue(activeProjectAtom)
   const activityRPC = useAtomValue(activityRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
-  const [recent, setRecent] = useState<ActivityEvent[]>([])
-  const [loadingRecent, setLoadingRecent] = useState(true)
+  // Null until answered.
+  const [recent, setRecent] = useState<ActivityEvent[] | null>(null)
   const [recentError, setRecentError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     if (!headers) return
     let cancelled = false
-    setLoadingRecent(true)
+    setRecent(null)
     setRecentError(null)
     activityRPC
       .getActivityFeed({ distinctId: profileId, pageSize: 10, pageToken: '', includeBots: true }, { headers })
@@ -144,9 +144,6 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
         if (cancelled) return
         toastRPCError(err, 'Failed to load recent activity')
         setRecentError(err instanceof Error ? err.message : 'Failed to load recent activity')
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingRecent(false)
       })
     return () => {
       cancelled = true
@@ -199,9 +196,7 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
       ) : (
         <section>
           <SectionHeader title="Recent activity" right="last 10 events" />
-          {loadingRecent ? (
-            <LoadingSpinner />
-          ) : recentError && recent.length === 0 ? (
+          {recentError ? (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>{recentError}</span>
@@ -209,6 +204,8 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
                 Retry
               </Button>
             </div>
+          ) : !recent ? (
+            <TimelineSkeleton rows={10} rail={false} />
           ) : recent.length === 0 ? (
             <div className="space-y-1">
               <p className="text-xs text-muted-foreground">No events yet for this profile.</p>

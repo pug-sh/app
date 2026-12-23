@@ -199,6 +199,30 @@ describe('Usage page: superseded requests', () => {
 })
 
 describe('Usage page: the window on screen', () => {
+  // Without them, a range that failed could only be tried again.
+  it('keeps its range and refresh when the first load fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    getUsage.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(usage([day(recent(), 'p1', 42)]))
+    mount()
+    await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.getByRole('button', { name: 'Refresh usage' })).toBeTruthy()
+
+    pickRange('Last 90 days')
+    await screen.findByText('42', HEADLINE)
+  })
+
+  it('keeps a range menu opened before the first answer open when it lands', async () => {
+    const first = deferred<unknown>()
+    getUsage.mockReturnValueOnce(first.promise)
+    mount()
+    fireEvent.click(screen.getByText('range'))
+    expect(screen.getByText('Last 90 days')).toBeTruthy()
+
+    await act(async () => first.settle(usage([day(recent(), 'p1', 111)])))
+    expect(headline()).toBe('111')
+    expect(screen.getByText('Last 90 days')).toBeTruthy()
+  })
+
   it('describes the window the data came from, not the one now picked', async () => {
     const first = deferred<unknown>()
     const second = deferred<unknown>()

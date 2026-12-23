@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Can } from '@/auth/can'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import Page from '@/components/layout/page'
-import LoadingSpinner from '@/components/loading-spinner'
+import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,7 +22,7 @@ import {
 } from './dashboard.atoms'
 import { readStoredDraft } from './draft-storage'
 import { DashboardsPlaceholder } from './list-placeholder'
-import { DashboardListRow } from './list-row'
+import { DashboardListRow, DashboardRowSkeleton } from './list-row'
 import { AiSetupLink } from './mcp-guide-link'
 import { useDuplicateDashboard } from './use-duplicate-dashboard'
 
@@ -84,7 +84,8 @@ const Dashboards = () => {
 
   if (!project) return <NoProject title="Dashboards" icon={PanelsTopLeft} />
 
-  // Pick which state the body should render: spinner, an error/empty placeholder, or the list.
+  const showSearch = dashboards ? dashboards.length > 0 : !error
+
   const renderBody = () => {
     if (error && !dashboards) {
       return (
@@ -100,7 +101,20 @@ const Dashboards = () => {
       )
     }
 
-    if (!dashboards) return <LoadingSpinner />
+    if (!dashboards) {
+      return (
+        <div
+          role="status"
+          aria-label="Loading dashboards"
+          className="divide-y divide-border/60 border-border/60 border-y"
+        >
+          <DashboardRowSkeleton />
+          <DashboardRowSkeleton />
+          <DashboardRowSkeleton />
+          <DashboardRowSkeleton />
+        </div>
+      )
+    }
 
     if (dashboards.length === 0) {
       return (
@@ -143,7 +157,7 @@ const Dashboards = () => {
   return (
     <Page
       title="Dashboards"
-      description="Track the metrics and notes your team checks repeatedly"
+      description={SECTION_DESCRIPTIONS.dashboards}
       actions={
         <>
           <AiSetupLink />
@@ -154,7 +168,7 @@ const Dashboards = () => {
       }
     >
       <div className="space-y-4">
-        {dashboards?.length ? (
+        {showSearch ? (
           <div className="relative max-w-sm">
             <Search className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-4 text-muted-foreground" />
             <Input

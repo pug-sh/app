@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from 'react'
 import { cn } from '@/lib/utils'
 
 type Props = {
-  title: string
+  title: ReactNode
   footer: ReactNode
   meta?: ReactNode
   children: ReactNode

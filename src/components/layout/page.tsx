@@ -19,7 +19,8 @@ const Page = ({
         <div className="mb-8">{header}</div>
       ) : (
         <div className="mb-8 flex items-start justify-between">
-          <div>
+          {/* Whole on a wide screen, or the actions landing would wrap the description. */}
+          <div className="xl:max-w-full xl:shrink-0">
             <h1 className="text-2xl tracking-tight">{title}</h1>
             {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
           </div>

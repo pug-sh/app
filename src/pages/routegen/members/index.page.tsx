@@ -9,13 +9,13 @@ import { Can, useCan } from '@/auth/can'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { roleLabel } from '@/auth/permissions'
 import Page from '@/components/layout/page'
-import LoadingSpinner from '@/components/loading-spinner'
 import SectionHeader from '@/components/section-header'
 import StatusLabel from '@/components/status-label'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { EMAIL_PATTERN } from '@/lib/email'
 import { toastRPCError } from '@/lib/rpc-error'
@@ -41,15 +41,26 @@ const initials = (name: string) =>
     .map(s => s[0]?.toUpperCase() ?? '')
     .join('')
 
+// As tall as a member's row.
+const SkeletonMember = () => (
+  <div className="flex items-center gap-3 py-2">
+    <Skeleton className="size-7 rounded-full bg-muted-foreground/15" />
+    <div>
+      <Skeleton className="mt-1 h-3 w-32 bg-muted-foreground/15" />
+      <Skeleton className="mt-1.5 mb-0.5 h-3 w-44 bg-muted-foreground/15" />
+    </div>
+  </div>
+)
+
 const Members = () => {
   const org = useAtomValue(activeOrgAtom)
   const orgsRPC = useAtomValue(orgsRPCAtom)
   const myCustomerId = useAtomValue(customerIdAtom)
   const can = useCan()
   const canEditRole = can('update', 'member')
-  const [members, setMembers] = useState<OrgMember[]>([])
-  const [invitations, setInvitations] = useState<OrgInvitation[]>([])
-  const [loading, setLoading] = useState(false)
+  // Null until answered.
+  const [members, setMembers] = useState<OrgMember[] | null>(null)
+  const [invitations, setInvitations] = useState<OrgInvitation[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showInvite, setShowInvite] = useState(false)
   const [email, setEmail] = useState('')
@@ -64,7 +75,7 @@ const Members = () => {
 
   const fetchData = useCallback(async () => {
     if (!org) return
-    setLoading(true)
+    setMembers(null)
     setError(null)
     // Invitations are admin-only (invitation:read). A plain member would get
     // PermissionDenied, so skip the call entirely instead of toasting an error.
@@ -90,7 +101,6 @@ const Members = () => {
     } else if (invitesResult.status === 'rejected') {
       toast.error('Failed to load invitations')
     }
-    setLoading(false)
   }, [org, orgsRPC, can])
 
   useEffect(() => {
@@ -103,7 +113,7 @@ const Members = () => {
     setInviteRole(OrgRole.MEMBER)
   }
 
-  const pendingInvitations = invitations.filter(inv => inv.status !== InvitationStatus.ACCEPTED)
+  const pendingInvitations = invitations?.filter(inv => inv.status !== InvitationStatus.ACCEPTED) ?? []
 
   const handleInvite = async () => {
     if (!org || !email.trim()) return
@@ -118,9 +128,17 @@ const Members = () => {
     }
     setInviting(true)
     try {
-      await orgsRPC.inviteMember({ orgId: org.id, email: parsed.data, role: inviteRole })
+      const { invitation } = await orgsRPC.inviteMember({ orgId: org.id, email: parsed.data, role: inviteRole })
+      // First, where the server lists the newest.
+      if (invitation) setInvitations(list => list && [invitation, ...list])
       closeInvite()
-      fetchData()
+      // They failed to load, and the new one alone would pass for all of them.
+      if (!invitations) {
+        orgsRPC.listInvitations({ orgId: org.id }).then(
+          resp => setInvitations(resp.invitations),
+          err => toastRPCError(err, 'Failed to load invitations'),
+        )
+      }
     } catch (err) {
       toastRPCError(err, 'Failed to send invitation')
     } finally {
@@ -128,10 +146,12 @@ const Members = () => {
     }
   }
 
-  const handleRoleChange = async (customerId: string, role: OrgRole) => {
+  const handleRoleChange = async (member: OrgMember, role: OrgRole) => {
     if (!org) return
-    const prev = members
-    setMembers(ms => ms.map(m => (m.customerId === customerId ? { ...m, role } : m)))
+    const { customerId } = member
+    const show = (role: OrgRole) =>
+      setMembers(ms => ms && ms.map(m => (m.customerId === customerId ? { ...m, role } : m)))
+    show(role)
     setRoleStatus(s => ({ ...s, [customerId]: 'saving' }))
     try {
       await orgsRPC.updateMemberRole({ orgId: org.id, customerId, role })
@@ -140,7 +160,7 @@ const Members = () => {
       // row back into 'saving', so a stale timer can't wipe an in-flight save.
       setTimeout(() => setRoleStatus(s => (s[customerId] === 'saved' ? omitKey(s, customerId) : s)), 1500)
     } catch (err) {
-      setMembers(prev)
+      show(member.role)
       setRoleStatus(s => omitKey(s, customerId))
       toastRPCError(err, 'Failed to update role')
     }
@@ -152,7 +172,7 @@ const Members = () => {
     try {
       const { invitation } = await orgsRPC.resendInvite({ orgId: org.id, invitationId })
       // A resend renews the expiry, so an expired row reads pending again.
-      if (invitation) setInvitations(list => list.map(inv => (inv.id === invitation.id ? invitation : inv)))
+      if (invitation) setInvitations(list => list && list.map(inv => (inv.id === invitation.id ? invitation : inv)))
       toast.success('Invitation resent')
     } catch (err) {
       toastRPCError(err, 'Failed to resend invitation')
@@ -166,10 +186,9 @@ const Members = () => {
     setRevoking(invitationId)
     try {
       await orgsRPC.revokeInvite({ orgId: org.id, invitationId })
+      // A failed revoke leaves the confirm armed to retry.
       setConfirmingRevoke(null)
-      // Invite/remove above refetch; revoke drops the row locally so fetchData()'s
-      // spinner can't blank the list. A failed revoke leaves the confirm armed to retry.
-      setInvitations(list => list.filter(inv => inv.id !== invitationId))
+      setInvitations(list => list && list.filter(inv => inv.id !== invitationId))
       toast.success('Invitation revoked')
     } catch (err) {
       toastRPCError(err, 'Failed to revoke invitation')
@@ -182,7 +201,7 @@ const Members = () => {
     if (!org) return
     try {
       await orgsRPC.removeMember({ orgId: org.id, customerId })
-      fetchData()
+      setMembers(ms => ms && ms.filter(m => m.customerId !== customerId))
     } catch (err) {
       toastRPCError(err, 'Failed to remove member')
     }
@@ -201,9 +220,7 @@ const Members = () => {
 
   return (
     <Page title="Members" description={`Manage members of ${org.displayName}`}>
-      {loading ? (
-        <LoadingSpinner />
-      ) : error ? (
+      {error ? (
         <div className="flex flex-col items-center justify-center py-16">
           <Users className="w-10 h-10 mb-4 opacity-15" />
           <p className="text-sm font-medium mb-1">{error}</p>
@@ -211,6 +228,15 @@ const Members = () => {
             Retry
           </Button>
         </div>
+      ) : !members ? (
+        <section role="status" aria-label="Loading members">
+          <SectionHeader title="Members" />
+          <div className="space-y-0.5">
+            <SkeletonMember />
+            <SkeletonMember />
+            <SkeletonMember />
+          </div>
+        </section>
       ) : (
         <div className="space-y-8">
           {/* Members */}
@@ -240,7 +266,7 @@ const Members = () => {
                         </Badge>
                       )}
                       {canEditRole && m.customerId !== myCustomerId ? (
-                        <Select value={m.role} onValueChange={v => handleRoleChange(m.customerId, v ?? m.role)}>
+                        <Select value={m.role} onValueChange={v => handleRoleChange(m, v ?? m.role)}>
                           <SelectTrigger size="sm" className="shrink-0">
                             <SelectValue>{v => roleLabel(v ?? m.role)}</SelectValue>
                           </SelectTrigger>

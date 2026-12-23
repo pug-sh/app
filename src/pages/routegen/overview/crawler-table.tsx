@@ -6,6 +6,7 @@ import type { Granularity, TrendSeries } from '@/api/genproto/shared/insights/v1
 import type { TimeRange } from '@/components/date-range-picker'
 import { DomainFavicon } from '@/components/domain-favicon'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { SkeletonRows } from '@/components/skeleton-rows'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import {
   CRAWLER_CATEGORY_PROPERTY,
@@ -26,6 +27,8 @@ import { OverviewTileShell } from './overview-tile-shell'
 import { PanelBody } from './traffic-breakdown-panel'
 import { filtersExcept, hasFilter } from './traffic-filters'
 import { useTrafficQuery } from './use-traffic-query'
+
+const SKELETON_BLOCKS = ['h-3 w-20', 'h-3 w-24', 'h-3 w-20', 'ml-auto mr-3 h-3 w-8', 'h-3 w-20', 'h-3 w-14', 'h-3 w-16']
 
 const OTHERS = '$others'
 const FAILED_HINT = "Requests that named a crawler but were reported from an address its operator doesn't publish"
@@ -75,6 +78,33 @@ const ActivityCells = ({ requests, trend, lastActive }: Activity) => (
       </div>
     </td>
     <td className="py-1.5 pr-3 whitespace-nowrap tabular-nums text-muted-foreground">{lastActive}</td>
+  </>
+)
+
+const TableHead = () => (
+  <>
+    <colgroup>
+      <col className="w-[18.5%]" />
+      <col className="w-[21%]" />
+      <col className="w-[11.5%]" />
+      <col className="w-[12.5%]" />
+      <col className="w-[10%]" />
+      <col className="w-[15.5%]" />
+      <col className="w-[11%]" />
+    </colgroup>
+    <thead>
+      <tr className="border-b border-border/50 text-left text-xs font-medium tracking-wider text-muted-foreground uppercase">
+        <th className="py-1.5 pr-3 font-medium">Company</th>
+        <th className="py-1.5 pr-3 font-medium">Crawler</th>
+        <th className="py-1.5 pr-3 font-medium">Purpose</th>
+        <th className="py-1.5 pr-3 text-right font-medium">Requests</th>
+        <th className="w-24 py-1.5 pr-3 font-medium">
+          <span className="sr-only">Trend</span>
+        </th>
+        <th className="py-1.5 pr-3 font-medium">Last active</th>
+        <th className="py-1.5 font-medium">Errors</th>
+      </tr>
+    </thead>
   </>
 )
 
@@ -166,7 +196,8 @@ export const CrawlerTable = ({
   const errorsOverflow =
     errors.result.case === 'trends' &&
     errors.result.value.series.some(series => series.breakdown[CRAWLER_NAME_PROPERTY] === OTHERS)
-  const emptyUnknown = agents.answered !== undefined && groups.length === 0 && checks.answered === undefined
+  const emptyUnknown =
+    agents.answered !== undefined && groups.length === 0 && !failed && !(agents.fresh && checks.fresh)
   const detailsFailed = (reportsStatusCodes && !!errors.error) || !!checks.error
   const retryDetails = () => {
     if (errors.error) errors.retry()
@@ -176,7 +207,16 @@ export const CrawlerTable = ({
   if (!reportsStatusCodes) footer += ' · no status codes reported'
 
   let body
-  if (groups.length === 0 && !failed) {
+  if (agents.answered === undefined || emptyUnknown) {
+    body = (
+      <div className="h-40 overflow-hidden">
+        <table className="w-full text-xs">
+          <TableHead />
+          <SkeletonRows className="h-8" blocks={SKELETON_BLOCKS} rows={5} />
+        </table>
+      </div>
+    )
+  } else if (groups.length === 0 && !failed) {
     body = (
       <p className="flex h-40 items-center justify-center text-xs text-faint">No crawler requests in this period</p>
     )
@@ -184,19 +224,7 @@ export const CrawlerTable = ({
     body = (
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
-          <thead>
-            <tr className="border-b border-border/50 text-left text-xs font-medium tracking-wider text-muted-foreground uppercase">
-              <th className="py-1.5 pr-3 font-medium">Company</th>
-              <th className="py-1.5 pr-3 font-medium">Crawler</th>
-              <th className="py-1.5 pr-3 font-medium">Purpose</th>
-              <th className="py-1.5 pr-3 text-right font-medium">Requests</th>
-              <th className="w-24 py-1.5 pr-3 font-medium">
-                <span className="sr-only">Trend</span>
-              </th>
-              <th className="py-1.5 pr-3 font-medium">Last active</th>
-              <th className="py-1.5 font-medium">Errors</th>
-            </tr>
-          </thead>
+          <TableHead />
           <tbody>
             {groups.map(group =>
               group.map((row, index) => {
@@ -290,7 +318,6 @@ export const CrawlerTable = ({
       <PanelBody
         error={agents.error ?? (emptyUnknown ? checks.error : null)}
         retry={agents.error ? agents.retry : checks.retry}
-        pending={agents.answered === undefined || emptyUnknown}
         className="h-40"
       >
         {body}

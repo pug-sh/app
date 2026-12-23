@@ -16,21 +16,25 @@ import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import { InlineEventProps } from '@/components/inline-event-props'
 import Page from '@/components/layout/page'
-import LoadingSpinner from '@/components/loading-spinner'
+import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
+import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
 import { PlatformLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
+import { SkeletonRows } from '@/components/skeleton-rows'
 import { SortChip, SortHeader } from '@/components/sort-controls'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
+import { stringifyQueryKey } from '@/hooks/use-debounced-query'
 import { useEventFilters } from '@/hooks/use-event-filters'
 import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useIncludeBots } from '@/hooks/use-include-bots'
+import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { botOf, deviceModelOf, platformOf } from '@/lib/auto-properties'
 import { isCookielessId } from '@/lib/cookieless'
@@ -227,6 +231,15 @@ export const EventRow = memo(function EventRow({
   )
 })
 
+const SKELETON_BLOCKS = [
+  'h-3 w-12',
+  'h-5 w-24 rounded-full',
+  'h-3 w-20',
+  'h-3 w-28',
+  'h-3 w-48',
+  'mr-2 ml-auto h-3 w-32',
+]
+
 // Main Component
 
 const EventExplorer = () => {
@@ -269,15 +282,25 @@ const EventExplorer = () => {
     selectedEventKinds: eventFilters.entries.map(e => e.kind),
   })
 
-  const [events, setEvents] = useState<ActivityEvent[]>([])
+  const request = useMemo(
+    () => ({
+      distinctId: userFilter || undefined,
+      propertyFilters: toProtoFilters(propFilters),
+      events: toProtoEventFilters(eventFilters.entries),
+      ...eventSortRequest(sort),
+      includeBots: requestBots,
+    }),
+    [userFilter, propFilters, eventFilters.entries, sort, requestBots],
+  )
+  // A preset by its name, since its window moves with the clock.
+  const query = stringifyQueryKey({ projectId: project?.id, range: timeRange?.label ?? timeRange, request })
+  const { rows: events, nextToken, lastUpdated, setAnswer } = useLastAnswer<ActivityEvent>('events', query)
   // How many of a sorted list's events show; Load more adds a page of them without asking again.
   const [shown, setShown] = useState(EVENT_PAGE_SIZE)
-  const [nextToken, setNextToken] = useState('')
-  const [loading, setLoading] = useState(false)
-  // The failed request's page token rides along: a refresh and a "Load more" both land in the bottom
-  // banner, whose Retry must repeat the one that failed, not whichever nextToken survived it.
+  const [loading, setLoading] = useState(true)
+  // The failed request's page token rides along: Retry must repeat the one that failed, not whichever nextToken
+  // survived it.
   const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
   const now = useNow()
 
@@ -321,35 +344,29 @@ const EventExplorer = () => {
       setError(null)
       const seq = ++requestRef.current
       try {
-        const protoEvents = toProtoEventFilters(eventFilters.entries)
         queryRangeRef.current = range
         const resp = await activityRPC.getEventExplorer(
           {
-            distinctId: userFilter || undefined,
+            ...request,
             timeRange: toProtoTimeRange(range),
-            propertyFilters: toProtoFilters(propFilters),
-            events: protoEvents,
-            ...eventSortRequest(sort),
             pageSize: timeSort ? EVENT_PAGE_SIZE : SORTED_EVENTS_LIMIT,
             pageToken,
-            includeBots: requestBots,
           },
           { headers },
         )
         // A filter or toggle change re-issues while the previous request is in flight, and there is
         // no next poll here to correct a stale answer that lands last.
         if (seq !== requestRef.current) return
-        if (pageToken) {
-          setEvents(prev => [...prev, ...resp.events])
-        } else {
-          // Only a fresh load restamps this. "Load more" appends older rows below rows still fetched
-          // at the original time, so bumping it there would overstate how current the list is.
-          setEvents(resp.events)
-          setShown(EVENT_PAGE_SIZE)
-          setLastUpdated(new Date())
-        }
         // Only time pages on tokens: the server sends none for any other sort, and the rule refuses one back.
-        setNextToken(timeSort ? resp.nextPageToken : '')
+        const nextToken = timeSort ? resp.nextPageToken : ''
+        if (pageToken) {
+          setAnswer(prev => prev && { ...prev, rows: [...prev.rows, ...resp.events], nextToken })
+        } else {
+          setShown(EVENT_PAGE_SIZE)
+          // Only a fresh load restamps `updated`. "Load more" appends older rows below rows still fetched
+          // at the original time, so bumping it there would overstate how current the list is.
+          setAnswer({ query, rows: resp.events, nextToken, updated: new Date() })
+        }
       } catch (err) {
         if (seq !== requestRef.current) return
         console.error('Event explorer failed:', err)
@@ -359,7 +376,7 @@ const EventExplorer = () => {
         if (seq === requestRef.current) setLoading(false)
       }
     },
-    [activityRPC, headers, eventFilters.entries, userFilter, timeRange, propFilters, requestBots, sort, timeSort],
+    [activityRPC, headers, request, query, timeRange, sort, timeSort, setAnswer],
   )
 
   useEffect(() => {
@@ -377,9 +394,10 @@ const EventExplorer = () => {
 
   // Under a sort other than time the whole list is already here, so Load more only shows more of it, and
   // the end line says when the server's limit cut it short.
-  const visible = timeSort ? events : events.slice(0, shown)
-  const canLoadMore = timeSort ? nextToken !== '' : shown < events.length
-  const sortedListCut = !timeSort && shown >= events.length && events.length >= SORTED_EVENTS_LIMIT
+  const listed = events ?? []
+  const visible = timeSort ? listed : listed.slice(0, shown)
+  const canLoadMore = timeSort ? nextToken !== '' : shown < listed.length
+  const sortedListCut = !timeSort && shown >= listed.length && listed.length >= SORTED_EVENTS_LIMIT
   const loadMore = () => {
     if (timeSort) fetchEvents(nextToken)
     else setShown(n => n + EVENT_PAGE_SIZE)
@@ -436,7 +454,7 @@ const EventExplorer = () => {
   if (!project) return <NoProject title="Events" icon={List} />
 
   return (
-    <Page title="Events" description="Browse raw events across all users">
+    <Page title="Events" description={SECTION_DESCRIPTIONS.events}>
       {/* Filter bar */}
       <div
         ref={filterRef}
@@ -448,7 +466,7 @@ const EventExplorer = () => {
               ml-4 keeps the icon off the picker chip: butted straight against it, it reads as one of
               the chip's own controls rather than an action on the table. The timestamp is the only
               confirmation a refresh returning no new rows can give: it resets to "just now" when
-              nothing else on screen changes. Mirrors the freshness/reload pair on /live. */}
+              nothing else on screen changes. */}
           <div className="ml-4 flex items-center gap-2 text-xs text-muted-foreground">
             <Button
               variant="ghost"
@@ -458,10 +476,13 @@ const EventExplorer = () => {
               aria-label="Refresh events"
               className="text-muted-foreground"
             >
-              {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+              {loading && events ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             </Button>
             {lastUpdated && (
               <HoverSwap primary={`Updated ${lastUpdatedLabel}`} secondary={formatDateTime(lastUpdated)} />
+            )}
+            {error && !error.pageToken && listed.length > 0 && (
+              <LoadError message={error.message} retry={() => fetchEvents()} />
             )}
           </div>
         </div>
@@ -534,9 +555,7 @@ const EventExplorer = () => {
       </div>
 
       {/* Results */}
-      {loading && events.length === 0 ? (
-        <LoadingSpinner />
-      ) : error && events.length === 0 ? (
+      {error && listed.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16">
           <AlertCircle className="w-10 h-10 mb-4 opacity-15" />
           <p className="text-sm font-medium mb-1">{error.message}</p>
@@ -544,7 +563,7 @@ const EventExplorer = () => {
             Retry
           </Button>
         </div>
-      ) : events.length > 0 ? (
+      ) : !events || events.length > 0 ? (
         <>
           {/* Only clip keeps overflow-y visible for the sticky header; below xl, reach beats sticking. */}
           <div className="overflow-x-auto xl:overflow-x-clip">
@@ -576,6 +595,12 @@ const EventExplorer = () => {
                   <th className="w-11" />
                 </tr>
               </thead>
+              {!events && (
+                <SkeletonRows
+                  className="h-10.75"
+                  blocks={sortedField ? SKELETON_BLOCKS.toSpliced(4, 0, 'h-3 w-24') : SKELETON_BLOCKS}
+                />
+              )}
               <tbody>
                 {visible.map(event => (
                   <EventRow key={event.eventId} event={event} sortedField={sortedField} now={now} />
@@ -584,14 +609,12 @@ const EventExplorer = () => {
             </table>
           </div>
 
-          {error && (
-            <div className="mt-4 mb-2 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-              <AlertCircle className="w-3.5 h-3.5" />
-              <span>{error.message}</span>
-              <Button variant="outline" size="sm" className="h-6 text-xs" onClick={() => fetchEvents(error.pageToken)}>
-                Retry
-              </Button>
-            </div>
+          {error?.pageToken && (
+            <LoadError
+              className="mt-4 mb-2 justify-center"
+              message={error.message}
+              retry={() => fetchEvents(error.pageToken)}
+            />
           )}
 
           {!error && canLoadMore && (

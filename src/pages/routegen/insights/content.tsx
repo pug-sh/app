@@ -89,6 +89,10 @@ export const CompareUnavailable = ({ label, retry }: { label: string; retry?: ()
   </>
 )
 
+// The choropleth sizes to its container, and the page has no tile height to inherit, so it gets the same width-driven
+// world frame the overview map panel uses.
+const PAGE_MAP_FRAME = 'aspect-[1.2] max-h-[720px] w-full'
+
 // A bucket with no value, as where a formula divides by zero, has as little to draw as a zero.
 const hasValue = (value: number) => value !== 0 && !Number.isNaN(value)
 
@@ -144,6 +148,7 @@ export const InsightsContent = memo(function InsightsContent({
   emptyQualifier,
   awaitingEvent = false,
   pending = false,
+  stale = false,
   timeZone: timeZoneProp,
 }: {
   // Why the query wasn't sent: it breaks a limit the server refuses on. Drawn before anything else, as a result
@@ -219,8 +224,10 @@ export const InsightsContent = memo(function InsightsContent({
   emptyQualifier?: string
   // A tile with no event never sends a request, so it must not claim to be loading.
   awaitingEvent?: boolean
-  // The first answer is on its way, and "No data yet" would read as that answer.
+  // No answer for this chart yet, and "No data yet" would read as one.
   pending?: boolean
+  // The answer is an earlier query's: it stays up, but an empty one would read as this query's.
+  stale?: boolean
   // Overrides the active project's zone; InsightTileView always passes the one it resolved.
   timeZone?: string
 }) {
@@ -298,23 +305,40 @@ export const InsightsContent = memo(function InsightsContent({
       </p>
     ) : null
 
+  const renderPending = () => {
+    let size = 'h-full'
+    // As tall as one event's line under its legend and figures.
+    if (!compact) size = isMap ? PAGE_MAP_FRAME : 'h-88.75'
+    return (
+      <Skeleton className={cn('bg-muted-foreground/8', size)}>
+        <span className="sr-only">Loading</span>
+      </Skeleton>
+    )
+  }
+
   // An empty period is where the previous one matters most, so a failed one is said here too.
-  const renderNoEvents = () => (
-    <div
-      className={
-        compact
-          ? 'flex h-full min-h-32 flex-col items-center justify-center gap-1 text-muted-foreground'
-          : 'flex h-48 flex-col items-center justify-center gap-1 text-muted-foreground'
-      }
-    >
-      <p className="text-center text-sm">
-        {[showUserFlow ? 'No transitions recorded in this period' : 'No events recorded in this period', emptyQualifier]
-          .filter(Boolean)
-          .join(' ')}
-      </p>
-      {compareFailedRow}
-    </div>
-  )
+  const renderNoEvents = () => {
+    if (stale) return renderPending()
+    return (
+      <div
+        className={
+          compact
+            ? 'flex h-full min-h-32 flex-col items-center justify-center gap-1 text-muted-foreground'
+            : 'flex h-48 flex-col items-center justify-center gap-1 text-muted-foreground'
+        }
+      >
+        <p className="text-center text-sm">
+          {[
+            showUserFlow ? 'No transitions recorded in this period' : 'No events recorded in this period',
+            emptyQualifier,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </p>
+        {compareFailedRow}
+      </div>
+    )
+  }
 
   const renderTruncationNotice = (count: number) => {
     if (breakdowns.length === 0 || count < breakdownResponseLimit) return null
@@ -499,14 +523,12 @@ export const InsightsContent = memo(function InsightsContent({
     const map = (
       <ActivityMapView
         countries={countries}
-        loading={resultCase !== 'topK'}
+        loading={stale || resultCase !== 'topK'}
         error={null}
         retry={retry}
         emptyQualifier={emptyQualifier}
         formatCount={count => formatValue(count, valueFormat, 'full')}
-        // The choropleth sizes to its container, and the page has no tile height to inherit, so it
-        // gets the same width-driven world frame the overview map panel uses.
-        className={compact ? 'relative h-full min-h-0 overflow-hidden' : 'relative aspect-[1.2] max-h-[720px] w-full'}
+        className={cn('relative', compact ? 'h-full min-h-0 overflow-hidden' : PAGE_MAP_FRAME)}
       />
     )
     if (!compact) return map
@@ -574,13 +596,7 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
-  if (pending) {
-    return (
-      <Skeleton className="h-full bg-muted-foreground/8">
-        <span className="sr-only">Loading</span>
-      </Skeleton>
-    )
-  }
+  if (pending) return renderPending()
 
   if (error) {
     return (

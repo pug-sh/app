@@ -16,16 +16,20 @@ import type { FilterBuilderSort, SortValueKind } from '@/components/event-filter
 import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import Page from '@/components/layout/page'
-import LoadingSpinner from '@/components/loading-spinner'
+import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
+import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
 import { PlatformStackLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
+import { SkeletonRows } from '@/components/skeleton-rows'
 import { SortChip, SortHeader } from '@/components/sort-controls'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
+import { stringifyQueryKey } from '@/hooks/use-debounced-query'
 import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useIncludeBots } from '@/hooks/use-include-bots'
+import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { compactNumber } from '@/lib/format'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
@@ -186,6 +190,17 @@ const ProfileRow = memo(function ProfileRow({
   )
 })
 
+const SKELETON_BLOCKS = [
+  ['size-7', 'h-3 w-22'],
+  'h-3 w-24',
+  'h-3 w-24',
+  'ml-auto h-3 w-6',
+  'ml-auto h-3 w-8',
+  'ml-auto h-3 w-6',
+  'ml-6 h-3 w-14',
+  'ml-4 h-3 w-14',
+]
+
 const Profiles = () => {
   const project = useAtomValue(activeProjectAtom)
   const headers = useAtomValue(projectHeaderAtom)
@@ -193,9 +208,22 @@ const Profiles = () => {
   const profilesRPC = useAtomValue(profilesRPCAtom)
   const initialFilterState = useMemo(() => readFilterQueryParams(), [])
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
-  const [profiles, setProfiles] = useState<Profile[]>([])
-  const [nextToken, setNextToken] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [includeBots, setIncludeBots] = useIncludeBots()
+  // Most recently active first unless the URL carries a sort.
+  const [sort, setSort] = useState(initialFilterState.profileSort ?? DEFAULT_PROFILE_SORT)
+  const request = useMemo(
+    () => ({
+      filterGroups:
+        propFilters.length > 0 ? [{ filters: toProtoFilters(propFilters), operator: LogicalOperator.AND }] : [],
+      filterGroupsOperator: LogicalOperator.AND,
+      includeBots,
+      ...profileSortRequest(sort),
+    }),
+    [propFilters, includeBots, sort],
+  )
+  const query = stringifyQueryKey({ projectId: project?.id, request })
+  const { rows: profiles, nextToken, lastUpdated, setAnswer } = useLastAnswer<Profile>('profiles', query)
+  const [loading, setLoading] = useState(true)
   // Carries the failed request's own page token: a filter or toggle change re-runs page one while
   // nextToken still holds the previous query's cursor, so retrying off nextToken would append page
   // two of the old query to stale rows.
@@ -205,13 +233,9 @@ const Profiles = () => {
   // Bumped by reloadFromTop, so an empty list's count gets a schema as current as the list: the one read
   // at mount can predate the project's first navigation event, or have failed.
   const [schemaReloadKey, setSchemaReloadKey] = useState(0)
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
   const now = useNow()
   const latestProfilesRequestRef = useRef(0)
-  const [includeBots, setIncludeBots] = useIncludeBots()
-  // Most recently active first unless the URL carries a sort.
-  const [sort, setSort] = useState(initialFilterState.profileSort ?? DEFAULT_PROFILE_SORT)
 
   // Measure the sticky filter bar so the sticky table header can sit just below it.
   const filterRef = useRef<HTMLDivElement>(null)
@@ -284,51 +308,29 @@ const Profiles = () => {
       setError(null)
 
       try {
-        let response: { profiles: Profile[]; nextPageToken: string } | null = null
-        const filterGroups =
-          propFilters.length > 0 ? [{ filters: toProtoFilters(propFilters), operator: LogicalOperator.AND }] : []
-
-        for await (const resp of profilesRPC.list(
-          {
-            pageToken,
-            filterGroups,
-            filterGroupsOperator: LogicalOperator.AND,
-            includeBots,
-            ...profileSortRequest(sort),
-          },
-          { headers },
-        )) {
+        // A stream that ends without a message holds no profiles.
+        let response: { profiles: Profile[]; nextPageToken: string } = { profiles: [], nextPageToken: '' }
+        for await (const resp of profilesRPC.list({ ...request, pageToken }, { headers })) {
           response = resp
           break
         }
 
         if (requestId !== latestProfilesRequestRef.current) return
 
-        if (!response) {
-          if (pageToken) {
-            setNextToken('')
-            return
-          }
-          setProfiles([])
-          setNextToken('')
-          setLastUpdated(new Date())
-          return
-        }
-
+        const nextToken = response.nextPageToken
         if (pageToken) {
           // A person's sort key can move between pages (an identify merging older history moves first
           // seen earlier), so a later page can repeat someone already listed. Keep the first row.
-          setProfiles(prev => {
-            const listed = new Set(prev.map(p => p.id))
-            return [...prev, ...response.profiles.filter(p => !listed.has(p.id))]
+          setAnswer(prev => {
+            const listed = new Set(prev?.rows.map(p => p.id))
+            const more = response.profiles.filter(p => !listed.has(p.id))
+            return prev && { ...prev, rows: [...prev.rows, ...more], nextToken }
           })
         } else {
-          // Only a fresh load restamps this. "Load more" appends rows below ones still fetched at the
+          // Only a fresh load restamps `updated`. "Load more" appends rows below ones still fetched at the
           // original time, so bumping it there would overstate how current the list is.
-          setProfiles(response.profiles)
-          setLastUpdated(new Date())
+          setAnswer({ query, rows: response.profiles, nextToken, updated: new Date() })
         }
-        setNextToken(response.nextPageToken)
       } catch (err) {
         if (requestId !== latestProfilesRequestRef.current) return
         // On a Load more, InvalidArgument can only be the page token: page one just accepted the same
@@ -350,7 +352,7 @@ const Profiles = () => {
         }
       }
     },
-    [headers, profilesRPC, propFilters, includeBots, sort],
+    [headers, profilesRPC, request, query, setAnswer],
   )
 
   useEffect(() => {
@@ -409,7 +411,7 @@ const Profiles = () => {
   if (!project) return <NoProject title="Profiles" icon={ContactRound} />
 
   return (
-    <Page title="Profiles" description="Browse profiles collected for this project">
+    <Page title="Profiles" description={SECTION_DESCRIPTIONS.profiles}>
       <div
         ref={filterRef}
         className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter -mt-4 pt-1 pb-2 mb-4 space-y-2 border-b border-border/50"
@@ -445,7 +447,7 @@ const Profiles = () => {
               ml-4 keeps the icon off the filter controls: butted straight against them, it reads as
               one of their controls rather than an action on the table. The timestamp is the only
               confirmation a refresh returning no new rows can give: it resets to "just now" when
-              nothing else on screen changes. Mirrors the freshness/reload pair on /live. */}
+              nothing else on screen changes. */}
           <div className="ml-4 flex items-center gap-2 text-xs text-muted-foreground">
             <Button
               variant="ghost"
@@ -455,18 +457,19 @@ const Profiles = () => {
               aria-label="Refresh profiles"
               className="text-muted-foreground"
             >
-              {loading ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+              {loading && profiles ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             </Button>
             {lastUpdated && (
               <HoverSwap primary={`Updated ${lastUpdatedLabel}`} secondary={formatDateTime(lastUpdated)} />
+            )}
+            {error && !error.pageToken && !!profiles?.length && (
+              <LoadError message={error.message} retry={() => fetchProfilesPage()} />
             )}
           </div>
         </div>
       </div>
 
-      {loading && profiles.length === 0 ? (
-        <LoadingSpinner />
-      ) : error && profiles.length === 0 ? (
+      {error && !profiles?.length ? (
         <div className="flex flex-col items-center justify-center py-16">
           <ContactRound className="w-10 h-10 mb-4 opacity-15" />
           <p className="text-sm font-medium mb-1">{error.message}</p>
@@ -474,13 +477,13 @@ const Profiles = () => {
             Retry
           </Button>
         </div>
-      ) : profiles.length === 0 ? (
+      ) : profiles?.length === 0 ? (
         <ProfilesEmptyState filtered={propFilters.length > 0} schema={schema} schemaFailed={schemaError !== null} />
       ) : (
         <>
           <div className="mt-4 mb-2 flex items-center justify-between gap-3">
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Profiles</span>
-            <span className="text-xs text-muted-foreground">{profiles.length}</span>
+            <span className="text-xs text-muted-foreground">{profiles?.length}</span>
           </div>
           <CookielessNote />
           {/* Only clip keeps overflow-y visible for the sticky header; below xl, reach beats sticking. */}
@@ -488,14 +491,18 @@ const Profiles = () => {
             <table className="w-full border-collapse">
               <thead className="static z-9 bg-background xl:sticky" style={{ top: filterH }}>
                 <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  <th className="py-2 pr-3 text-left font-medium">User</th>
-                  <SortHeader label="Country" {...propertyHeader('country')} className="pr-3" />
-                  <SortHeader label="Platform" {...propertyHeader('platform')} className="pr-3" />
-                  <SortHeader label="Views" {...activityHeader('views')} align="right" className="pl-4" />
-                  <SortHeader label="Events" {...activityHeader('events')} align="right" className="pl-4" />
-                  <SortHeader label="Sessions" {...activityHeader('sessions')} align="right" className="pl-4" />
-                  <SortHeader label="Last Seen" {...activityHeader('lastSeen')} className="pl-6 pr-3" />
-                  <SortHeader label="First Seen" {...activityHeader('firstSeen')} className="pl-4" />
+                  <th className="min-w-35 py-2 pr-3 text-left font-medium">User</th>
+                  <SortHeader label="Country" {...propertyHeader('country')} className="w-[14%] min-w-35 pr-3" />
+                  <SortHeader label="Platform" {...propertyHeader('platform')} className="w-[14%] min-w-35 pr-3" />
+                  <SortHeader label="Views" {...activityHeader('views')} align="right" className="w-[6%] pl-4" />
+                  <SortHeader label="Events" {...activityHeader('events')} align="right" className="w-[7%] pl-4" />
+                  <SortHeader label="Sessions" {...activityHeader('sessions')} align="right" className="w-[8%] pl-4" />
+                  <SortHeader
+                    label="Last Seen"
+                    {...activityHeader('lastSeen')}
+                    className="w-[13%] min-w-34 pl-6 pr-3"
+                  />
+                  <SortHeader label="First Seen" {...activityHeader('firstSeen')} className="w-[11%] min-w-29 pl-4" />
                   {sortedTrait !== undefined && (
                     <SortHeader
                       label={
@@ -514,8 +521,9 @@ const Profiles = () => {
                   )}
                 </tr>
               </thead>
+              {!profiles && <SkeletonRows className="h-[63.5px]" blocks={SKELETON_BLOCKS} />}
               <tbody>
-                {profiles.map(profile => (
+                {profiles?.map(profile => (
                   <ProfileRow
                     key={profile.id}
                     profile={profile}
@@ -528,19 +536,12 @@ const Profiles = () => {
             </table>
           </div>
 
-          {error && (
-            <div className="mt-4 mb-2 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-              <ContactRound className="w-3.5 h-3.5" />
-              <span>{error.message}</span>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-6 text-xs"
-                onClick={() => fetchProfilesPage(error.pageToken)}
-              >
-                Retry
-              </Button>
-            </div>
+          {error?.pageToken && (
+            <LoadError
+              className="mt-4 mb-2 justify-center"
+              message={error.message}
+              retry={() => fetchProfilesPage(error.pageToken)}
+            />
           )}
 
           {!error && nextToken && (

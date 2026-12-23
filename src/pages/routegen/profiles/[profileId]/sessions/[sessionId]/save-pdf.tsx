@@ -16,13 +16,13 @@ export const savedOnText = (at: Date, timeZone?: string) => {
 }
 
 // The browser's print dialog, where Save as PDF is a destination.
-export const SavePdfButton = () => {
+export const SavePdfButton = ({ disabled }: { disabled: boolean }) => {
   const save = () => {
     trackFeature({ featureId: 'session.pdf', featureName: 'Session PDF' })
     window.print()
   }
   return (
-    <Button variant="outline" size="sm" onClick={save}>
+    <Button variant="outline" size="sm" onClick={save} disabled={disabled}>
       <FileDown className="size-4" />
       Save as PDF
     </Button>

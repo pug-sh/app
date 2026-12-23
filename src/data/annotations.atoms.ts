@@ -24,11 +24,11 @@ export const annotationsRevisionAtom = atom(0)
 
 // The most notes one List call returns.
 const PAGE_SIZE = 500
-// The most pages a window reads, so 1,000 notes. A chart can't show more usefully, and a window holding
-// thousands would otherwise read until it had them all.
+// The most pages a window reads, so at most 1,000 notes: a page can hold fewer than asked for and still not be the
+// last. A chart can't show more usefully, and a window holding thousands would otherwise read until it had them all.
 export const MAX_NOTE_PAGES = 2
 
-// A window's notes, and whether it holds more than a read takes. Its charts then draw the earliest 1,000,
+// A window's notes, and whether it holds more than a read takes. Its charts then draw the earliest ones,
 // the ones read, and say the later ones are left out, so a member can still manage the notes they show.
 export interface WindowNotes {
   notes: Annotation[]
