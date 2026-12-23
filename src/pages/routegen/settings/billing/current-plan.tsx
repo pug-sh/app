@@ -1,0 +1,112 @@
+import type { Timestamp } from '@bufbuild/protobuf/wkt'
+import type { ReactNode } from 'react'
+import { BillingStatus, type GetBillingStatusResponse } from '@/api/genproto/dashboard/billing/v1/billing_pb'
+import StatusLabel from '@/components/status-label'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  allowanceApplies,
+  formatEvents,
+  graceDeadline,
+  hasLiveSubscription,
+  isPastDue,
+  retentionLabel,
+  statusLabel,
+  subStatusLabel,
+} from '@/lib/billing'
+import { formatDateTime, formatLocalDate, formatUTCDate, tsToDate, validDate } from '@/lib/timestamp'
+
+// `currentPeriodEnd` ends the provider's billing period, over which a subscriber's allowance is spent;
+// `periodEnd` ends the usage period, the allowance's turnover only for an org with no subscription.
+// Only the second is a UTC boundary, hence two formatters. Takes the status so the two cannot be passed
+// the wrong way.
+const periodLine = (status: GetBillingStatusResponse, now = new Date()) => {
+  const at = (ts: Timestamp | undefined) => validDate(tsToDate(ts))
+  const billingEnd = at(status.currentPeriodEnd)
+  if (billingEnd) {
+    // Neither is a renewal to promise: past its end the provider has not renewed yet (it renews about
+    // an hour late, and holds a renewal that never got paid), and a failed card may not renew at all.
+    if (billingEnd <= now) return `Billing period ended ${formatLocalDate(billingEnd)}`
+    if (isPastDue(status)) return `Billing period ends ${formatLocalDate(billingEnd)}`
+    return `Renews ${formatLocalDate(billingEnd)}`
+  }
+  const periodEnd = at(status.periodEnd)
+  if (periodEnd && allowanceApplies(status)) return `Free allowance resets ${formatUTCDate(periodEnd)}`
+  return ''
+}
+
+export const CurrentPlanSkeleton = () => (
+  <div role="status" aria-label="Loading your plan">
+    <Skeleton className="mt-3 h-3 w-16 bg-muted-foreground/15" />
+    <Skeleton className="mt-2.5 h-3 w-44 bg-muted-foreground/15" />
+    <Skeleton className="mt-2 h-3 w-64 bg-muted-foreground/15" />
+  </div>
+)
+
+// Checkout and the portal are admin-only, so anyone else is told who can use them.
+const portalNote = (status: GetBillingStatusResponse, canBuy: boolean) => {
+  const subscribed = hasLiveSubscription(status)
+  if (subscribed && !canBuy) return 'An admin can change or cancel the plan in the billing portal.'
+  if (!status.manageable || !canBuy) return ''
+  if (subscribed) return 'Change or cancel your plan, update your card and get invoices in the billing portal.'
+  return 'Get past invoices and update your card in the billing portal.'
+}
+
+const CurrentPlan = ({
+  status,
+  canBuy,
+  portal,
+}: {
+  status: GetBillingStatusResponse
+  canBuy: boolean
+  portal: ReactNode
+}) => {
+  const period = periodLine(status)
+  const note = portalNote(status, canBuy)
+  // The free plan is named after its own state, so the label would repeat the plan name.
+  const planStatus = statusLabel(status.status)
+  const stateLabel = planStatus === status.plan?.displayName ? '' : planStatus
+  const stateTone = status.status === BillingStatus.ACTIVE ? 'positive' : 'neutral'
+  const pastDue = isPastDue(status)
+  const graceEndsAt = graceDeadline(status)
+
+  return (
+    <>
+      <div className="flex flex-col items-start justify-between gap-x-8 gap-y-3 sm:flex-row">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-sm font-medium">{status.plan?.displayName}</span>
+            {/* One state: a green Active beside the failed payment would contradict it. */}
+            {pastDue && <StatusLabel tone="negative">{subStatusLabel(status.subscriptionStatus)}</StatusLabel>}
+            {!pastDue && stateLabel && <StatusLabel tone={stateTone}>{stateLabel}</StatusLabel>}
+          </div>
+          {period && <p className="mt-1 text-xs text-muted-foreground">{period}</p>}
+          <p className="mt-1 text-xs text-muted-foreground">
+            {/* Absent is NO allowance, from a plan the server no longer knows, so it says nothing: "0 free
+                events" is the one reading it must never get. */}
+            {status.includedEvents !== undefined && (
+              <>
+                <span>{formatEvents(status.includedEvents)} free events each month</span>
+                {' · '}
+              </>
+            )}
+            {/* Absent is NO BOUND, not zero. Nothing deletes on this number today, so it promises rather
+                than warns. */}
+            <span>
+              {status.retentionDays === undefined ? 'Unlimited event history' : retentionLabel(status.retentionDays)}
+            </span>
+          </p>
+          {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
+        </div>
+        {portal}
+      </div>
+      {pastDue && (
+        <p className="mt-3 text-xs text-negative">
+          We couldn't charge your card. Nothing has changed about your plan or your free allowance. Update your payment
+          method{graceEndsAt && ` by ${formatDateTime(graceEndsAt)}`} to avoid an interruption.
+        </p>
+      )}
+    </>
+  )
+}
+
+export default CurrentPlan

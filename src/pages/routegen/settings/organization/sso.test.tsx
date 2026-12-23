@@ -61,7 +61,7 @@ vi.mock('@/api/rpc', async () => {
 vi.mock('@/analytics/pug', () => ({ trackEvent: vi.fn() }))
 
 const { activeOrgAtom } = await import('@/data/workspace.atoms')
-const SsoDomainsPage = (await import('./index.page')).default
+const Sso = (await import('./sso')).default
 
 // Variants spread these inits, never a built message: create() hands a spread message back as-is,
 // unset fields undefined, and an undefined `checked` leaves the Require SSO switch flipping itself.
@@ -88,12 +88,12 @@ const listing = (domains: (typeof pending)[], autoJoinRole = OrgRole.UNSPECIFIED
     domains,
   })
 
-const mount = (role = OrgRole.ADMIN) => {
+const mount = () => {
   const store = createStore()
-  store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'Acme', role }))
+  store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'Acme', role: OrgRole.ADMIN }))
   render(
     <Provider store={store}>
-      <SsoDomainsPage />
+      <Sso />
     </Provider>,
   )
 }
@@ -113,7 +113,7 @@ beforeEach(() => {
   listSSOConnections.mockResolvedValue(connectionListing([]))
 })
 
-describe('the SSO & domains tab', () => {
+describe('domains', () => {
   // SetDomainSettings replaces both settings, so each control has to send the other one back as it was.
   it('turns auto-join on as viewer, keeping org creation as it was', async () => {
     listDomains.mockResolvedValue(listing([verified], OrgRole.UNSPECIFIED, false))
@@ -528,11 +528,29 @@ describe('the SSO & domains tab', () => {
     expect(await screen.findByText('Also required by another organization that verified acme.com.')).toBeTruthy()
   })
 
-  it('is admin-only', async () => {
-    mount(OrgRole.MEMBER)
+  // The options are how an admin learns what a domain is for, so none waits for one to be shown.
+  it('draws every option before there is a domain', async () => {
+    listDomains.mockResolvedValue(listing([]))
+    mount()
 
-    expect(screen.getByText('Only admins can manage SSO and domains.')).toBeTruthy()
-    expect(listDomains).not.toHaveBeenCalled()
+    expect(isDisabled(await screen.findByRole('switch', { name: 'Auto-join' }))).toBe(true)
+    expect(isDisabled(screen.getByRole('switch', { name: 'Let people on your domains create organizations' }))).toBe(
+      true,
+    )
+    expect((screen.getByRole('button', { name: 'Add connection' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Add domain' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('draws a setting without its switch until it has been read', async () => {
+    let land = () => {}
+    listDomains.mockReturnValue(new Promise(resolve => (land = () => resolve(listing([verified], OrgRole.VIEWER)))))
+    mount()
+
+    expect(screen.getByText('Auto-join')).toBeTruthy()
+    expect(screen.queryByRole('switch')).toBeNull()
+
+    await act(async () => land())
+    expect(screen.getByRole('switch', { name: 'Auto-join' }).getAttribute('aria-checked')).toBe('true')
   })
 })
 

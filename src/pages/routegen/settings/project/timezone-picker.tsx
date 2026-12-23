@@ -1,4 +1,4 @@
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { Check, ChevronsUpDown, Loader2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
@@ -10,26 +10,36 @@ import { cn } from '@/lib/utils'
 const labelFor = (value: string) => value || 'UTC'
 
 export const TimezonePicker = ({
+  id,
   value,
   detected,
   onChange,
+  saving,
   invalid,
 }: {
+  id: string
   value: string
   detected: string
   onChange: (value: string) => void
-  invalid?: boolean
+  saving: boolean
+  invalid: boolean
 }) => {
   const [open, setOpen] = useState(false)
   const zones = useMemo(() => supportedTimezones(), [])
 
-  // Rare engines without Intl.supportedValuesOf → free-text input (still Zod-validated).
+  // Rare engines without Intl.supportedValuesOf get free text, sent once it is finished rather than at every key.
   if (zones.length === 0) {
     return (
       <Input
-        value={value}
-        onChange={e => onChange(e.target.value)}
+        key={value}
+        id={id}
+        defaultValue={value}
+        onBlur={e => onChange(e.target.value.trim())}
+        onKeyDown={e => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+        }}
         placeholder="UTC"
+        readOnly={saving}
         aria-invalid={invalid}
         className="font-mono"
       />
@@ -44,17 +54,22 @@ export const TimezonePicker = ({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        id={id}
         className={cn(
-          'flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs',
-          'hover:bg-muted/40 transition-colors',
+          'flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-2.5 text-sm transition-colors hover:bg-muted/40 dark:bg-input/30',
           invalid && 'border-destructive',
         )}
+        disabled={saving}
         aria-invalid={invalid}
       >
-        <span className="font-mono">{labelFor(value)}</span>
-        <ChevronsUpDown className="w-4 h-4 shrink-0 opacity-50" />
+        <span className="truncate font-mono">{labelFor(value)}</span>
+        {saving ? (
+          <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+        ) : (
+          <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+        )}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-72 p-0">
+      <PopoverContent align="start" className="w-(--anchor-width) min-w-72 p-0">
         <Command>
           <CommandInput placeholder="Search timezones..." className="text-xs" />
           <CommandList>

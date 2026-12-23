@@ -399,6 +399,27 @@ export const projectHeaderAtom = atom(get => {
   return { 'x-project-id': project.id }
 })
 
+// A project is held twice: the open one, and its row in the switcher.
+const keepProjectAtom = atom(null, (get, set, saved: Project) => {
+  if (get(activeProjectAtom)?.id === saved.id) set(activeProjectAtom, saved)
+  set(
+    projectsAtom,
+    get(projectsAtom).map(p => (p.id === saved.id ? saved : p)),
+  )
+})
+
+// UpdateMeta leaves what isn't sent as it was. A '' timezone is sent, and means UTC.
+export const updateProjectAtom = atom(
+  null,
+  async (get, set, changes: { displayName: string } | { reportingTimezone: string }) => {
+    const project = get(activeProjectAtom)
+    const headers = get(projectHeaderAtom)
+    if (!project || !headers) return
+    const resp = await get(projectsRPCAtom).updateMeta(changes, { headers })
+    set(keepProjectAtom, resp.project ?? { ...project, ...changes })
+  },
+)
+
 // Sets the active project's default theme ('' clears it) and puts the stored project back. Only
 // default_theme is sent: UpdateMeta is a partial update. A refusal is rethrown and changes nothing.
 export const saveProjectThemeAtom = atom(null, async (get, set, reference: string) => {
@@ -421,12 +442,7 @@ export const saveProjectThemeAtom = atom(null, async (get, set, reference: strin
   if (resp.project && resp.project.defaultTheme !== reference) {
     throw new ConnectError('This server can’t store a default theme yet.', Code.FailedPrecondition)
   }
-  const saved = resp.project ?? { ...project, defaultTheme: reference }
-  if (get(activeProjectAtom)?.id === saved.id) set(activeProjectAtom, saved)
-  set(
-    projectsAtom,
-    get(projectsAtom).map(p => (p.id === saved.id ? saved : p)),
-  )
+  set(keepProjectAtom, resp.project ?? { ...project, defaultTheme: reference })
   const pinned = reference.includes('#')
   const official = parsePugThemeFile(parseReference(reference)?.target ?? '')
   if (official) {
@@ -440,7 +456,7 @@ export const saveProjectThemeAtom = atom(null, async (get, set, reference: strin
 })
 
 // The project's reporting zone, for rendering bucketed times as the server cut them. '' reads as UTC: older
-// projects hold it, and General's save leaves the picker's '' in place of the stored Etc/UTC until the next load.
+// projects hold it.
 export const activeProjectTimezoneAtom = atom(get => get(activeProjectAtom)?.reportingTimezone || 'UTC')
 
 export const resetWorkspaceAtom = atom(null, (_, set) => {

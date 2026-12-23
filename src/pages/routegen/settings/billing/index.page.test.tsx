@@ -119,6 +119,10 @@ const renderPage = (role = OrgRole.ADMIN) => {
   return { ...view, store }
 }
 
+// The usage section draws a table of projects too, whose Events column reads like that section's title.
+const billedUsage = async () => within((await screen.findByText('Billed usage')).closest('section') as HTMLElement)
+const usageSection = () => screen.findByRole('button', { name: 'Refresh usage' })
+
 beforeEach(() => {
   vi.clearAllMocks()
   getBillingStatus.mockResolvedValue(status())
@@ -148,6 +152,27 @@ describe('the plan section', () => {
     renderPage()
     expect(await screen.findByText('Free allowance resets Jul 10, 2026')).toBeTruthy()
   })
+
+  // CI runs in UTC, where a local formatter and a UTC one print the same day, so only a zone west of
+  // it can tell which one dated these.
+  it('keeps the allowance reset in UTC', () =>
+    inZoneAsync('America/Los_Angeles', async () => {
+      renderPage()
+      expect(await screen.findByText('Free allowance resets Jul 10, 2026')).toBeTruthy()
+    }))
+
+  it("dates the provider's billing period in the viewer's zone", () =>
+    inZoneAsync('America/Los_Angeles', async () => {
+      getBillingStatus.mockResolvedValue(
+        subscribed({
+          currentPeriodEnd: timestampFromDate(new Date('2099-06-28T00:00:00Z')),
+          tierUsage: [create(TierUsageSchema, { fromEvents: 100_000n, events: 5n })],
+        }),
+      )
+      renderPage()
+      expect(await screen.findByText('Renews Jun 27, 2099')).toBeTruthy()
+      expect(screen.getByText(/in the billing period ending Jun 27, 2099,/)).toBeTruthy()
+    }))
 
   // The provider renews about an hour late, and a renewal whose payment never resolves holds the old
   // period, so an end already past is not a renewal to promise.
@@ -180,14 +205,13 @@ describe('the plan section', () => {
     expect(await screen.findByText('500,000 free events each month')).toBeTruthy()
   })
 
-  // Absent is NO allowance, from a plan the server no longer knows. "0 free events" is the one
-  // thing it must not say, and a bar at zero would say it too.
+  // Absent is NO allowance, from a plan the server no longer knows, and "0 free events" is the one
+  // thing it must not say.
   it('says nothing of an allowance the server did not send', async () => {
     getBillingStatus.mockResolvedValue(status({ includedEvents: undefined }))
     renderPage()
     await screen.findByText('Free')
     expect(screen.queryByText(/free events/)).toBeNull()
-    expect(screen.queryByRole('progressbar')).toBeNull()
   })
 
   it('names the history the plan keeps', async () => {
@@ -228,6 +252,18 @@ describe('the plan section', () => {
     expect(notice.className).not.toContain('text-caution')
   })
 
+  it('offers a retry when the plan could not be loaded, with the usage still drawn', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    getBillingStatus.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+    renderPage()
+    expect(await screen.findByText("Couldn't load your plan")).toBeTruthy()
+    expect(await usageSection()).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('Free')).toBeTruthy()
+    expect(screen.queryByText("Couldn't load your plan")).toBeNull()
+  })
+
   // The provider's "update your card by", beside the notice it dates.
   it('dates the grace window beside a failed payment', async () => {
     getBillingStatus.mockResolvedValue(
@@ -257,200 +293,31 @@ describe('the plan section', () => {
 })
 
 describe('the usage section', () => {
-  // Bought at noon: the meter counts it in whole UTC days, from Dec 8 up to Jan 8.
-  const december = (extra: StatusFields = {}) =>
-    subscribed({
-      currentPeriodStart: timestampFromDate(new Date('2026-12-08T12:00:04Z')),
-      currentPeriodEnd: timestampFromDate(new Date('2027-01-08T12:00:04Z')),
-      ...extra,
-    })
-  const DEC_8 = timestampFromDate(new Date('2026-12-08T00:00:00Z'))
-  const JAN_8 = timestampFromDate(new Date('2027-01-08T00:00:00Z'))
-  const forDecember = (req: { range?: { from?: { seconds: bigint } } }) => req.range?.from?.seconds === DEC_8.seconds
-
-  // A day's count per element from Dec 8 on, beside a usage-period total that must never be the one drawn.
-  const decemberUsage = (...counts: bigint[]) =>
+  const counted = (events: bigint) =>
     create(GetUsageResponseSchema, {
-      usedEvents: 317_062n,
-      counted: true,
-      usageComputedAt: timestampFromDate(new Date('2026-12-09T07:05:00Z')),
-      daily: counts.map((eventCount, i) => ({
-        day: timestampFromDate(new Date(Date.UTC(2026, 11, 8 + i))),
-        projectId: 'p',
-        eventCount,
-      })),
+      usageComputedAt: timestampFromDate(new Date()),
+      daily: [{ day: timestampFromDate(new Date()), projectId: 'p', eventCount: events }],
     })
 
-  // CI runs in UTC, where a local formatter and a UTC one print the same day, so only a zone west of
-  // it can tell which one dated these.
-  it('keeps the usage period and its reset in UTC', () =>
-    inZoneAsync('America/Los_Angeles', async () => {
-      getBillingStatus.mockResolvedValue(status({ periodStart: timestampFromDate(new Date('2026-06-10T00:00:00Z')) }))
-      renderPage()
-      expect(await screen.findByText(/^Jun 10 – Jul 9, 2026 \(UTC\)/)).toBeTruthy()
-      expect(screen.getByText('Free allowance resets Jul 10, 2026')).toBeTruthy()
-    }))
+  it("drops one org's count as soon as another's is asked for", async () => {
+    getUsage.mockImplementation(({ orgId }) =>
+      orgId === 'org-b' ? new Promise(() => {}) : Promise.resolve(counted(111n)),
+    )
+    const { store } = renderPage()
+    expect((await screen.findAllByText('111')).length).toBeGreaterThan(0)
 
-  it("dates the provider's billing period in the viewer's zone", () =>
-    inZoneAsync('America/Los_Angeles', async () => {
-      getBillingStatus.mockResolvedValue(
-        subscribed({
-          currentPeriodEnd: timestampFromDate(new Date('2099-06-28T00:00:00Z')),
-          tierUsage: [create(TierUsageSchema, { fromEvents: 100_000n, events: 5n })],
-        }),
-      )
-      renderPage()
-      expect(await screen.findByText('Renews Jun 27, 2099')).toBeTruthy()
-      expect(screen.getByText(/in the billing period ending Jun 27, 2099,/)).toBeTruthy()
-    }))
-
-  // Proto enums are open: a status this build cannot place is counted, never measured or billed.
-  it.each([BillingStatus.UNSPECIFIED, 99 as BillingStatus])(
-    'measures nothing on a status it cannot place (%s)',
-    async s => {
-      getBillingStatus.mockResolvedValue(status({ status: s }))
-      renderPage()
-      expect(await screen.findByText('120,000')).toBeTruthy()
-      expect(screen.queryByRole('progressbar')).toBeNull()
-      expect(screen.queryByText('Billed usage')).toBeNull()
-    },
-  )
-
-  // An org's usage period turns over on its anniversary, so an undated total names no window at all.
-  it('dates the usage period it counts', async () => {
-    getBillingStatus.mockResolvedValue(status({ periodStart: timestampFromDate(new Date('2026-06-10T00:00:00Z')) }))
-    renderPage()
-    expect(await screen.findByText(/Jun 10 – Jul 9, 2026 \(UTC\)/)).toBeTruthy()
+    act(() => store.set(activeOrgAtom, create(OrgSchema, { id: 'org-b', displayName: 'Org B', role: OrgRole.ADMIN })))
+    await waitFor(() => expect(getUsage).toHaveBeenCalledWith(expect.objectContaining({ orgId: 'org-b' })))
+    expect(screen.queryByText('111')).toBeNull()
   })
 
-  it('renders X of Y once the meter has counted', async () => {
+  it('keeps the plan when the usage could not be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    getUsage.mockRejectedValue(new Error('down'))
     renderPage()
-    expect(await screen.findByText('120,000')).toBeTruthy()
-    expect(screen.getByText('/ 500,000')).toBeTruthy()
-    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('24')
-  })
-
-  // A period nobody has summed must never render as 0, a figure the server never claimed.
-  it('says not measured rather than zero', async () => {
-    getUsage.mockResolvedValue(create(GetUsageResponseSchema, { usedEvents: 0n, counted: false }))
-    renderPage()
-    expect(await screen.findByText('Not measured yet')).toBeTruthy()
-    expect(screen.queryByRole('progressbar')).toBeNull()
-  })
-
-  // "Not measured yet" for a meter we never reached is a lie about a billing figure. The atom keeps
-  // the two apart; this is the copy that has to.
-  it('says the count is unavailable when the meter could not be read', async () => {
-    getUsage.mockRejectedValue(new ConnectError('down', Code.Unavailable))
-    renderPage()
-    expect(await screen.findByText('Count unavailable')).toBeTruthy()
-    expect(screen.queryByText('Not measured yet')).toBeNull()
-  })
-
-  // The bar needs both halves, and dropping the known one leaves the org no number at all.
-  it('still names the free allowance when the meter has no count', async () => {
-    getUsage.mockResolvedValue(create(GetUsageResponseSchema, { usedEvents: 0n, counted: false }))
-    renderPage()
-    expect(await screen.findByText('Not measured yet')).toBeTruthy()
+    expect(await screen.findByText('Failed to load usage')).toBeTruthy()
+    expect(screen.getByText('Free')).toBeTruthy()
     expect(screen.getByText('500,000 free events each month')).toBeTruthy()
-  })
-
-  // Nothing is enforced, and unsaid that reads as an outage.
-  it('says nothing is dropped when past the allowance', async () => {
-    getUsage.mockResolvedValue(create(GetUsageResponseSchema, { usedEvents: 900_000n, counted: true }))
-    renderPage()
-    expect(await screen.findByText(/every event is still collected/)).toBeTruthy()
-    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('100')
-  })
-
-  // A subscriber past the allowance is simply billed by tier, so a bar against it would read as a breach.
-  it("counts a subscriber's events without measuring them against the allowance", async () => {
-    getBillingStatus.mockResolvedValue(december())
-    getUsage.mockResolvedValue(decemberUsage(1_234_567n))
-    renderPage()
-    expect(await screen.findByText('1,234,567')).toBeTruthy()
-    expect(screen.queryByText('/ 100,000')).toBeNull()
-    expect(screen.queryByRole('progressbar')).toBeNull()
-    expect(screen.queryByText(/every event is still collected/)).toBeNull()
-  })
-
-  describe("a subscriber's count", () => {
-    it('counts the billing period, the days the billed usage is summed over', async () => {
-      getBillingStatus.mockResolvedValue(december())
-      getUsage.mockResolvedValue(decemberUsage(1_093_723n, 317_062n))
-      renderPage()
-      expect(await screen.findByText('1,410,785')).toBeTruthy()
-      expect(screen.queryByText('317,062')).toBeNull()
-      expect(screen.getByText(/^Dec 8, 2026 – Jan 7, 2027 \(UTC\)/)).toBeTruthy()
-      expect(getUsage).toHaveBeenCalledWith({ orgId: 'org-a', range: { from: DEC_8, to: JAN_8 } })
-    })
-
-    it('does not depend on the shared usage-period read', async () => {
-      getBillingStatus.mockResolvedValue(december())
-      getUsage.mockImplementation(req =>
-        forDecember(req)
-          ? Promise.resolve(decemberUsage(1_093_723n, 317_062n))
-          : Promise.reject(new ConnectError('down', Code.Unavailable)),
-      )
-      renderPage()
-      expect(await screen.findByText('1,410,785')).toBeTruthy()
-      expect(screen.queryByText('Count unavailable')).toBeNull()
-    })
-
-    it('says the count is unavailable when the billing period could not be read, and keeps the plan', async () => {
-      getBillingStatus.mockResolvedValue(december())
-      getUsage.mockImplementation(req =>
-        forDecember(req)
-          ? Promise.reject(new ConnectError('down', Code.Unavailable))
-          : Promise.resolve(decemberUsage()),
-      )
-      renderPage()
-      expect(await screen.findByText('Count unavailable')).toBeTruthy()
-      expect(screen.getByText('Pay as you go')).toBeTruthy()
-    })
-
-    const orgB = create(OrgSchema, { id: 'org-b', displayName: 'Org B', role: OrgRole.ADMIN })
-
-    it("drops one org's count as soon as another's is asked for", async () => {
-      getBillingStatus.mockResolvedValue(december())
-      getUsage.mockImplementation(req =>
-        forDecember(req) && req.orgId === 'org-b' ? new Promise(() => {}) : Promise.resolve(decemberUsage(111n)),
-      )
-      const { store } = renderPage()
-      expect(await screen.findByText('111')).toBeTruthy()
-      act(() => store.set(activeOrgAtom, orgB))
-      await waitFor(() => expect(getUsage).toHaveBeenCalledWith({ orgId: 'org-b', range: { from: DEC_8, to: JAN_8 } }))
-      expect(screen.queryByText('111')).toBeNull()
-    })
-
-    it("keeps a late answer for the last org from replacing this one's", async () => {
-      let answerOrgA: ((usage: unknown) => void) | undefined
-      getBillingStatus.mockResolvedValue(december())
-      getUsage.mockImplementation(req => {
-        if (!forDecember(req)) return Promise.resolve(decemberUsage())
-        if (req.orgId === 'org-a') return new Promise(resolve => (answerOrgA = resolve))
-        return Promise.resolve(decemberUsage(222n))
-      })
-      const { store } = renderPage()
-      await waitFor(() => expect(answerOrgA).toBeDefined())
-      act(() => store.set(activeOrgAtom, orgB))
-      expect(await screen.findByText('222')).toBeTruthy()
-
-      await act(async () => answerOrgA?.(decemberUsage(111n)))
-      expect(screen.getByText('222')).toBeTruthy()
-      expect(screen.queryByText('111')).toBeNull()
-    })
-
-    // The provider can report a live subscription without its start, which leaves no billing period to count.
-    it('falls back to the dated usage period without a billing period to count', async () => {
-      getBillingStatus.mockResolvedValue(
-        subscribed({ currentPeriodStart: undefined, periodStart: timestampFromDate(new Date('2026-06-10T00:00:00Z')) }),
-      )
-      getUsage.mockResolvedValue(create(GetUsageResponseSchema, { usedEvents: 1_234_567n, counted: true }))
-      renderPage()
-      expect(await screen.findByText('1,234,567')).toBeTruthy()
-      expect(screen.getByText(/^Jun 10 – Jul 9, 2026 \(UTC\)/)).toBeTruthy()
-    })
   })
 })
 
@@ -473,7 +340,7 @@ describe('billed usage', () => {
     )
     renderPage()
 
-    const table = await screen.findByRole('table')
+    const table = (await billedUsage()).getByRole('table')
     const first = within(table).getByText('100K – 2M').closest('tr')
     expect(first && within(first).getByText('1,234,567')).toBeTruthy()
     // The last tier is unbounded: its absent bound is open-ended, never a 0.
@@ -520,7 +387,7 @@ describe('billed usage', () => {
     getBillingStatus.mockResolvedValue(priced())
     renderPage()
 
-    const table = await screen.findByRole('table')
+    const table = (await billedUsage()).getByRole('table')
     const row = (label: string) => within(table).getByText(label).closest('tr') as HTMLElement
     expect(within(row('100K – 2M')).getByText('$1,358.02')).toBeTruthy()
     expect(within(row('2M+')).getByText('$0.00')).toBeTruthy()
@@ -542,7 +409,7 @@ describe('billed usage', () => {
   it('keeps to counts when the server sent no amount', async () => {
     getBillingStatus.mockResolvedValue(subscribed({ tierUsage: statedTiers }))
     renderPage()
-    const table = await screen.findByRole('table')
+    const table = (await billedUsage()).getByRole('table')
     expect(within(table).queryByText('Amount')).toBeNull()
     expect(screen.queryByText('Fixed fee')).toBeNull()
     expect(screen.queryByText(/\$/)).toBeNull()
@@ -553,7 +420,7 @@ describe('billed usage', () => {
     getBillingStatus.mockResolvedValue(subscribed({ tierUsage: [] }))
     renderPage()
     expect(await screen.findByText(/Nothing reported to the payment provider yet/)).toBeTruthy()
-    expect(screen.queryByRole('table')).toBeNull()
+    expect((await billedUsage()).queryByRole('table')).toBeNull()
   })
 
   it('dates the billing period the tiers cover', async () => {
@@ -580,15 +447,26 @@ describe('billed usage', () => {
       subscribed({ subscriptionStatus: SubscriptionStatus.PAST_DUE, tierUsage: statedTiers }),
     )
     renderPage()
-    expect(await screen.findByRole('table')).toBeTruthy()
+    expect((await billedUsage()).getByRole('table')).toBeTruthy()
   })
+
+  // Proto enums are open: a status this build cannot place is never called billed on its own.
+  it.each([BillingStatus.UNSPECIFIED, 99 as BillingStatus])(
+    'bills nothing on a status it cannot place (%s)',
+    async s => {
+      getBillingStatus.mockResolvedValue(status({ status: s }))
+      renderPage()
+      await screen.findByText('Free')
+      expect(screen.queryByText('Billed usage')).toBeNull()
+    },
+  )
 
   // Hiding a billed count is the worse mistake, so tiers the server sent show under a status this build
   // cannot place.
   it('shows tiers sent under a status this build cannot place', async () => {
     getBillingStatus.mockResolvedValue(status({ status: 99 as BillingStatus, tierUsage: statedTiers }))
     renderPage()
-    expect(await screen.findByRole('table')).toBeTruthy()
+    expect((await billedUsage()).getByRole('table')).toBeTruthy()
   })
 
   // Something was reported, so "nothing reported" would be false even with no row left to draw.
@@ -735,8 +613,33 @@ describe('the plan catalog', () => {
     renderPage()
     await screen.findByText('Pay as you go')
     expect(screen.queryByRole('button', { name: /^Subscribe to/ })).toBeNull()
-    expect(screen.getByText('Change or cancel your plan in the billing portal.')).toBeTruthy()
     expect(screen.getByText('Change plan in the billing portal')).toBeTruthy()
+  })
+
+  // Its own plan is named above, so a list of that one plan would only say it again.
+  it('shows a live subscriber no list of the one plan it holds', async () => {
+    let answer: ((resp: { plans: unknown[] }) => void) | undefined
+    getBillingStatus.mockResolvedValue(subscribed({ purchasable: true }))
+    listPlans.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    renderPage()
+    await waitFor(() => expect(answer).toBeDefined())
+    await act(async () => answer?.({ plans: [usagePlan()] }))
+
+    expect(screen.getByText('Pay as you go')).toBeTruthy()
+    expect(screen.queryByText('Plans')).toBeNull()
+  })
+
+  // Someone who can buy is here to pick a plan, and the usage under it is long.
+  it.each([
+    [OrgRole.ADMIN, 'above'],
+    [OrgRole.MEMBER, 'below'],
+  ])('puts the plans for role %s %s the usage', async (role, place) => {
+    getBillingStatus.mockResolvedValue(status({ purchasable: true }))
+    listPlans.mockResolvedValue({ plans: [usagePlan()] })
+    renderPage(role)
+    await screen.findByText('Pay as you go')
+    const usageComesNext = screen.getByText('Plans').compareDocumentPosition(await usageSection()) & 4
+    expect(usageComesNext > 0).toBe(place === 'above')
   })
 
   // manageable reads false on a failed lookup: no portal button then, but no checkout either.
@@ -778,13 +681,19 @@ describe('the portal', () => {
   it('offers the portal to an org with a payments customer', async () => {
     getBillingStatus.mockResolvedValue(status({ manageable: true, subscriptionStatus: SubscriptionStatus.UNSPECIFIED }))
     renderPage()
-    expect(await screen.findByText('Manage payment method and invoices')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Billing portal' })).toBeTruthy()
+  })
+
+  it('says what the portal is for when a payment has failed', async () => {
+    getBillingStatus.mockResolvedValue(subscribed({ subscriptionStatus: SubscriptionStatus.PAST_DUE }))
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Update payment method' })).toBeTruthy()
   })
 
   it('offers nothing to an org that has never checked out', async () => {
     renderPage()
     await screen.findByText('Free')
-    expect(screen.queryByText('Manage payment method and invoices')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Billing portal' })).toBeNull()
   })
 
   // window.open returns null whenever noopener is asked for, so reading null as "blocked" dragged
@@ -797,7 +706,7 @@ describe('the portal', () => {
     getBillingStatus.mockResolvedValue(status({ manageable: true }))
     renderPage()
 
-    fireEvent.click(await screen.findByText('Manage payment method and invoices'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Billing portal' }))
     await waitFor(() => expect(open).toHaveBeenCalled())
 
     expect(open.mock.calls[0][2]).toBeUndefined()
@@ -813,7 +722,7 @@ describe('the portal', () => {
     getBillingStatus.mockResolvedValue(status({ manageable: true }))
     renderPage()
 
-    fireEvent.click(await screen.findByText('Manage payment method and invoices'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Billing portal' }))
     await waitFor(() => expect(open).toHaveBeenCalled())
     const asked = getBillingStatus.mock.calls.length
 
@@ -825,16 +734,27 @@ describe('the portal', () => {
   })
 })
 
-// A retry can only fail the same way, so the page redirects instead. An error with a Try again
-// button would be a button that cannot work.
-describe('a deployment with no billing service', () => {
-  it('shows no failure to retry', async () => {
-    getBillingStatus.mockRejectedValue(new ConnectError('nope', Code.Unimplemented))
-    renderPage()
+// Most self-hosted servers bill nothing, and their usage is still worth reading.
+describe('a deployment that does not bill', () => {
+  const eventsAlone = async (store: ReturnType<typeof createStore>) => {
+    await waitFor(() => expect(store.get(billingAtom).loaded).toBe(true))
+    expect(await usageSection()).toBeTruthy()
+    expect(screen.queryByText('Plan')).toBeNull()
+  }
 
-    await waitFor(() => expect(getBillingStatus).toHaveBeenCalled())
-    await waitFor(() => expect(screen.queryByText('Try again')).toBeNull())
-    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  it('shows the usage alone where billing is switched off', async () => {
+    getBillingStatus.mockResolvedValue(create(GetBillingStatusResponseSchema, { billingEnabled: false }))
+    const { store } = renderPage()
+    await eventsAlone(store)
+  })
+
+  // A retry can only fail the same way.
+  it('shows no failure to retry where there is no billing service', async () => {
+    getBillingStatus.mockRejectedValue(new ConnectError('nope', Code.Unimplemented))
+    const { store } = renderPage()
+    await eventsAlone(store)
+    expect(screen.queryByText("Couldn't load your plan")).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 })
 
@@ -976,14 +896,4 @@ describe('the checkout return', () => {
     expect(toastInfo).not.toHaveBeenCalled()
     expect(sessionStorage.getItem(PENDING_KEY)).toContain('cs_1')
   })
-})
-
-// With no billing at all, a blank body under a tab bar is worse than leaving for the general tab.
-// Waits on the answer having landed: before it the page is a placeholder, so any "renders nothing" passes.
-it('renders nothing when billing is switched off', async () => {
-  getBillingStatus.mockResolvedValue(create(GetBillingStatusResponseSchema, { billingEnabled: false }))
-  const { store } = renderPage()
-  await waitFor(() => expect(store.get(billingAtom).loaded).toBe(true))
-  await waitFor(() => expect(screen.queryByText('Events this period')).toBeNull())
-  expect(screen.queryByRole('progressbar')).toBeNull()
 })

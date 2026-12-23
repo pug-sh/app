@@ -10,7 +10,6 @@ import { errorReason } from '@/lib/rpc-error'
 type GrantsResult = { customerId: string; enabled: boolean | null; grants: Grant[] }
 
 const resultAtom = atom<GrantsResult | null>(null)
-const inFlightAtom = atom<{ customerId: string; promise: Promise<void> } | null>(null)
 // Bumped by every load and revoke, so a list asked for earlier can't land over a later list or revoke.
 const generationAtom = atom(0)
 
@@ -20,35 +19,21 @@ export const grantsAtom = atom(get => {
   return result && result.customerId === get(customerIdAtom) ? result : null
 })
 
-// The settings layout and the page both load on mount, and share one request.
-export const loadGrantsAtom = atom(null, (get, set) => {
+export const loadGrantsAtom = atom(null, async (get, set) => {
   const customerId = get(customerIdAtom)
-  if (!customerId) return Promise.resolve()
-  const inFlight = get(inFlightAtom)
-  if (inFlight?.customerId === customerId) return inFlight.promise
+  if (!customerId) return
 
   const generation = get(generationAtom) + 1
   set(generationAtom, generation)
-  const promise = get(mcpGrantsRPCAtom)
-    .listGrants({})
-    .then(
-      resp => ({ customerId, enabled: resp.oauthEnabled, grants: resp.grants }),
-      err => {
-        if (err instanceof ConnectError && err.code === Code.Unimplemented) {
-          return { customerId, enabled: false, grants: [] }
-        }
-        console.error('ListGrants failed', err)
-        return { customerId, enabled: null, grants: [] }
-      },
-    )
-    .then(result => {
-      if (get(generationAtom) === generation) set(resultAtom, result)
-    })
-    .finally(() => {
-      if (get(inFlightAtom)?.promise === promise) set(inFlightAtom, null)
-    })
-  set(inFlightAtom, { customerId, promise })
-  return promise
+  let result: GrantsResult = { customerId, enabled: null, grants: [] }
+  try {
+    const resp = await get(mcpGrantsRPCAtom).listGrants({})
+    result = { customerId, enabled: resp.oauthEnabled, grants: resp.grants }
+  } catch (err) {
+    if (err instanceof ConnectError && err.code === Code.Unimplemented) result = { ...result, enabled: false }
+    else console.error('ListGrants failed', err)
+  }
+  if (get(generationAtom) === generation) set(resultAtom, result)
 })
 
 // Throws what the server refused with, except a grant that is already gone.
