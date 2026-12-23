@@ -69,7 +69,7 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
     profile: ['read'],
     // Read-only for every role: the meter writes the usage tables, no RPC does, and UsageService
     // exposes GetUsage alone. Mirrors the backend registry, which puts it on the viewer floor.
-    // Nothing in the UI reads this grant yet; the Usage tab renders for every role.
+    // Nothing in the UI reads this grant yet: Settings shows every role the event counts.
     usage: ['read'],
     // On the viewer floor beside usage: whoever notices a billing banner (allowance or failed payment)
     // is rarely the admin.

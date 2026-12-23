@@ -105,6 +105,19 @@ describe('the tab title', () => {
     expect(document.title).toBe('Insights · Pug')
   })
 
+  it('says Pug once when the project or its org is named after it', () => {
+    const { store } = mount('/p/p1/insights')
+
+    act(() => store.set(activeOrgAtom, { ...org, displayName: 'pug' }))
+    expect(document.title).toBe('First · Insights · Pug')
+
+    act(() => store.set(activeProjectAtom, { ...project, displayName: ' Pug ' }))
+    expect(document.title).toBe('Insights · Pug')
+
+    act(() => store.set(activeOrgAtom, org))
+    expect(document.title).toBe('Org A · Insights · Pug')
+  })
+
   it('keeps a name that only starts with default', () => {
     const { store } = mount('/p/p1/insights')
 

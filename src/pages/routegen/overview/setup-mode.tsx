@@ -120,7 +120,7 @@ const SetupMode = ({ project }: { project: Project }) => {
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">
             This project has no public key.{' '}
-            <ProjectLink href="/settings/api-keys" className="text-link underline-offset-4 hover:underline">
+            <ProjectLink href="/settings/project" className="text-link underline-offset-4 hover:underline">
               Create one
             </ProjectLink>{' '}
             to start sending events.
@@ -171,7 +171,7 @@ const SetupMode = ({ project }: { project: Project }) => {
         {platform.needsPrivateKey && (
           <p className="text-xs text-muted-foreground">
             The server SDK authenticates with a private key.{' '}
-            <ProjectLink href="/settings/api-keys" className="text-link underline-offset-4 hover:underline">
+            <ProjectLink href="/settings/project" className="text-link underline-offset-4 hover:underline">
               Create one in settings
             </ProjectLink>
             . It is shown once, when created.

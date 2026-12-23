@@ -16,7 +16,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
   }
 })
 
-const ApiKeys = (await import('./index.page')).default
+const ApiKeys = (await import('./api-keys')).default
 const NONE = 'This project has no API keys.'
 
 it('never says there are no keys before the answer', async () => {

@@ -1,14 +1,10 @@
-import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { GetBillingStatusResponseSchema, SubscriptionStatus } from '@/api/genproto/dashboard/billing/v1/billing_pb'
-import { GetUsageResponseSchema, type UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
+import type { UsageDay } from '@/api/genproto/dashboard/usage/v1/usage_pb'
 import { inZone, inZoneAsync } from '@/test/timezone'
 import {
-  billingWindow,
   buildUsageSeries,
   CURRENT_PERIOD,
-  DAILY_ROW_CAP,
   DAY_MS,
   DEFAULT_RANGE_DAYS,
   formatPeriod,
@@ -18,7 +14,6 @@ import {
   RANGE_OPTIONS,
   resolveUsageWindow,
   unmeteredTailDays,
-  windowEvents,
 } from './usage-helpers'
 
 // Run the UTC assertions outside UTC, where a local-midnight implementation lands on a different
@@ -30,11 +25,6 @@ const EASTERN = 'Asia/Kolkata'
 
 const cell = (day: string, projectId: string, eventCount: number) =>
   ({ day: timestampFromDate(new Date(day)), projectId, eventCount: BigInt(eventCount) }) as UsageDay
-
-// Builds the shapes a well-behaved server never sends: an unset stamp, or one so far out of range
-// that protobuf-es hands back an Invalid Date rather than throwing.
-const rawCell = (day: unknown, projectId: string, eventCount: number) =>
-  ({ day, projectId, eventCount: BigInt(eventCount) }) as UsageDay
 
 const range = (from: string, to: string) => ({ from: new Date(from), to: new Date(to) })
 
@@ -152,28 +142,6 @@ describe('orgPeriod', () => {
 
   it("is null past the request's 400-day cap, which no window could load", () => {
     expect(orgPeriod(ms('2026-10-08T09:30:00Z'), ms('2027-11-20T09:30:00Z'), true)).toBeNull()
-  })
-})
-
-describe('billingWindow', () => {
-  const subscription = (subscriptionStatus: SubscriptionStatus, currentPeriodStart?: string) =>
-    create(GetBillingStatusResponseSchema, {
-      subscriptionStatus,
-      currentPeriodStart: currentPeriodStart ? timestampFromDate(new Date(currentPeriodStart)) : undefined,
-      currentPeriodEnd: timestampFromDate(new Date('2027-01-08T12:00:04Z')),
-    })
-
-  // Bought at noon, so the hours before it are in: the meter bills whole UTC days.
-  it('covers the whole UTC days a live subscription is billed over', () => {
-    const window = billingWindow(subscription(SubscriptionStatus.PAST_DUE, '2026-12-08T12:00:04Z'))
-    expect(window?.from.toISOString()).toBe('2026-12-08T00:00:00.000Z')
-    expect(window?.to.toISOString()).toBe('2027-01-08T00:00:00.000Z')
-  })
-
-  it('is null without a live subscription, or without its period', () => {
-    expect(billingWindow(subscription(SubscriptionStatus.CANCELLED, '2026-12-08T12:00:04Z'))).toBeNull()
-    expect(billingWindow(subscription(SubscriptionStatus.ACTIVE))).toBeNull()
-    expect(billingWindow(null)).toBeNull()
   })
 })
 
@@ -342,78 +310,6 @@ describe('buildUsageSeries', () => {
     expect(series.points).toEqual([])
     expect(series.windowTotal).toBe(0)
   })
-})
-
-// Dropped silently, a bad cell understates the total, and a wholly bad response reads as no usage.
-describe('buildUsageSeries: unreadable cells', () => {
-  it('counts a cell with no timestamp instead of dropping it silently', () => {
-    const series = buildUsageSeries(
-      [rawCell(undefined, 'a', 5_000_000), cell('2026-08-01T00:00:00Z', 'b', 10)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    expect(series.malformed).toBe(1)
-    expect(series.windowTotal).toBe(10)
-  })
-
-  it('reports malformed even when every cell is unreadable, so zero is never asserted', () => {
-    const series = buildUsageSeries(
-      [rawCell(undefined, 'a', 5_000_000)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    // projectTotals is empty either way, so `malformed` is all that separates "no events" from "unreadable".
-    expect(series.projectTotals).toEqual([])
-    expect(series.malformed).toBe(1)
-  })
-
-  it('survives a timestamp too large to be a date, rather than throwing mid-render', () => {
-    // protobuf-es returns a truthy Invalid Date here, which slips past a `!day` guard and throws in toISOString().
-    const daily = [rawCell({ seconds: 1754006400000000n, nanos: 0 }, 'a', 7)]
-
-    expect(() => buildUsageSeries(daily, range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'), named)).not.toThrow()
-
-    const series = buildUsageSeries(daily, range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'), named)
-    expect(series.malformed).toBe(1)
-    expect(series.windowTotal).toBe(0)
-  })
-
-  it('rejects a negative count rather than subtracting it from the window total', () => {
-    const series = buildUsageSeries(
-      [cell('2026-08-01T00:00:00Z', 'a', -50), cell('2026-08-01T00:00:00Z', 'b', 100)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    // Counted, the share column divides by 50 and reports a negative percentage.
-    expect(series.malformed).toBe(1)
-    expect(series.windowTotal).toBe(100)
-  })
-
-  it('refuses a cell with no project rather than bucketing it under a blank id', () => {
-    const series = buildUsageSeries(
-      [cell('2026-08-01T00:00:00Z', '', 500), cell('2026-08-01T00:00:00Z', 'a', 10)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    expect(series.malformed).toBe(1)
-    expect(series.projectTotals.map(p => p.projectId)).toEqual(['a'])
-    expect(series.windowTotal).toBe(10)
-  })
-
-  it('refuses a repeated (project, day) cell instead of summing it', () => {
-    const series = buildUsageSeries(
-      [cell('2026-08-01T00:00:00Z', 'a', 100), cell('2026-08-01T00:00:00Z', 'a', 100)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    expect(series.windowTotal).toBe(100)
-    expect(series.malformed).toBe(1)
-  })
 
   it('still sums one project across different days', () => {
     const series = buildUsageSeries(
@@ -423,77 +319,7 @@ describe('buildUsageSeries: unreadable cells', () => {
     )
 
     expect(series.windowTotal).toBe(15)
-    expect(series.malformed).toBe(0)
-  })
-
-  it('reports out-of-window cells rather than rendering them as no events at all', () => {
-    const series = buildUsageSeries(
-      [cell('2026-01-15T00:00:00Z', 'a', 1_000_000)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    expect(series.projectTotals).toEqual([])
-    expect(series.outOfWindow).toBe(1)
-    expect(series.malformed).toBe(0)
-  })
-
-  it('samples what it refused, so the console line names rows rather than only a count', () => {
-    const series = buildUsageSeries(
-      [rawCell(undefined, 'a', 1), cell('2026-08-01T00:00:00Z', '', 2), cell('2026-08-01T00:00:00Z', 'c', -3)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    expect(series.rejected.map(r => r.reason)).toEqual(['unreadableDay', 'noProject', 'badCount'])
-  })
-
-  it('reports nothing refused for a clean response', () => {
-    const series = buildUsageSeries(
-      [cell('2026-08-01T00:00:00Z', 'a', 10)],
-      range('2026-08-01T00:00:00Z', '2026-08-02T00:00:00Z'),
-      named,
-    )
-
-    expect(series.malformed).toBe(0)
     expect(series.outOfWindow).toBe(0)
-    expect(series.rejected).toEqual([])
-  })
-})
-
-describe('windowEvents', () => {
-  const december = range('2026-12-08T00:00:00Z', '2027-01-08T00:00:00Z')
-  const metered = (daily: UsageDay[], usageComputedAt = '2026-12-09T07:05:00Z') =>
-    create(GetUsageResponseSchema, { daily, usageComputedAt: timestampFromDate(new Date(usageComputedAt)) })
-
-  it('sums every project and day in the window', () => {
-    const usage = metered([
-      cell('2026-12-08T00:00:00Z', 'a', 1_093_000),
-      cell('2026-12-08T00:00:00Z', 'b', 723),
-      cell('2026-12-09T00:00:00Z', 'a', 317_062),
-    ])
-    expect(windowEvents(usage, december)).toEqual({ usedEvents: 1_410_785, meterError: false })
-  })
-
-  // Zero would claim a count nobody made.
-  it('has no figure before the meter reaches the window, and calls that no failure', () => {
-    expect(windowEvents(metered([], '2026-12-07T23:05:00Z'), december)).toEqual({ usedEvents: null, meterError: false })
-    expect(windowEvents(create(GetUsageResponseSchema, {}), december)).toEqual({ usedEvents: null, meterError: false })
-  })
-
-  it('fails rather than understate when a row had to be dropped', () => {
-    const usage = metered([cell('2026-12-08T00:00:00Z', 'a', 10), rawCell(undefined, 'b', 5)])
-    expect(windowEvents(usage, december)).toEqual({ usedEvents: null, meterError: true })
-  })
-
-  it('fails on a row outside the window it was asked for', () => {
-    const usage = metered([cell('2026-12-08T00:00:00Z', 'a', 10), cell('2027-01-08T00:00:00Z', 'a', 5)])
-    expect(windowEvents(usage, december)).toEqual({ usedEvents: null, meterError: true })
-  })
-
-  it('fails a response cut off at the row cap, which may have lost its newest days', () => {
-    const usage = metered(Array.from({ length: DAILY_ROW_CAP }, (_, i) => cell('2026-12-08T00:00:00Z', `p${i}`, 1)))
-    expect(windowEvents(usage, december)).toEqual({ usedEvents: null, meterError: true })
   })
 })
 

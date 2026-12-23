@@ -7,8 +7,8 @@ import {
 import { compactNumber, shortenBy } from '@/lib/format'
 
 // Plain and money print the two differently: 27.4K where room is short (the axis, the legend, the pie's centre, the
-// map's key), 27,412 in full.
-type Room = 'short' | 'full'
+// map's key, a band's hover row), 27,412 in full.
+export type Room = 'short' | 'full'
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 // Two decimals, or two significant digits where those keep more, so 0.004 doesn't read 0 and ticks 0.005 apart

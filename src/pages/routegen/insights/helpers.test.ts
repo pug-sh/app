@@ -19,6 +19,7 @@ import { getIndexedColor, getSeriesColor, OTHERS_SERIES_COLOR } from '@/lib/even
 import { toProtoTimeRange } from '@/lib/timestamp'
 import {
   alignComparisonValues,
+  bandOver,
   breakdownLabel,
   buildChartData,
   canShareInsight,
@@ -400,6 +401,39 @@ describe('alignComparisonValues', () => {
   // bucketCount 1 is the degenerate case the index scale divides by zero on.
   it('survives a single bucket', () => {
     expect(alignComparisonValues([7, 8, 9], 1)).toEqual([7])
+  })
+})
+
+describe('bandOver', () => {
+  const hour = (h: number) => Date.UTC(2026, 6, 20, h)
+  const rows = (...hours: number[]) => hours.map(h => ({ date: new Date(hour(h)) }))
+  const ranges = (...hours: number[]) => new Map(hours.map(h => [hour(h), { low: h, high: h + 5 }]))
+
+  it('lays each range on the bucket that starts with it, and leaves the others empty', () => {
+    expect(bandOver(rows(0, 1, 2, 3), ranges(3, 1, 0, 9))).toEqual([
+      { low: 0, high: 5 },
+      { low: 1, high: 6 },
+      undefined,
+      { low: 3, high: 8 },
+    ])
+  })
+
+  // A site two weeks old, from Sunday to Monday: five earlier weekdays are enough for a band, four weekend days aren't.
+  it('starts partway where only the later hours have a range', () => {
+    expect(bandOver(rows(22, 23, 24, 25), ranges(24, 25))).toEqual([
+      undefined,
+      undefined,
+      { low: 24, high: 29 },
+      { low: 25, high: 30 },
+    ])
+  })
+
+  it.each([
+    ['the hours are from another range', rows(0, 1), ranges(5, 6)],
+    ['no two side by side have one', rows(0, 1, 2), ranges(0, 2)],
+    ['the chart is one hour', rows(0), ranges(0)],
+  ])('has nothing to draw when %s', (_, buckets, hours) => {
+    expect(bandOver(buckets, hours)).toBeUndefined()
   })
 })
 

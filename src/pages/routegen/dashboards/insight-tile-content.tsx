@@ -1,4 +1,4 @@
-import { create } from '@bufbuild/protobuf'
+import { create, equals } from '@bufbuild/protobuf'
 import { durationFromMs } from '@bufbuild/protobuf/wkt'
 import { useAtomValue } from 'jotai'
 import { createContext, type RefObject, use, useEffect, useMemo, useRef } from 'react'
@@ -7,6 +7,8 @@ import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import type { DashboardTile, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   type Granularity,
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
   InsightType,
   type QueryRequest,
   QueryRequestSchema,
@@ -20,6 +22,7 @@ import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import type { SeriesColor } from '@/lib/event-colors'
 import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
+import type { BandRange } from '../insights/charts'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
 import type { CompareCaption } from '../insights/content'
 import { drawnSpec, useTrendsDraw, withoutFormulas } from '../insights/formula-series'
@@ -47,6 +50,12 @@ type TileAnswer = ReturnType<typeof resultFor> & { age?: AnswerAge; picked?: Tim
 
 // The range picked for the answer on screen, which its query's was aligned from, and its buckets.
 export type ShownAnswer = { range: TimeRange; granularity: Granularity }
+
+// What is usual for each hour, by the hour's start in ms, and the chart spec and picked range it was asked for.
+export type UsualBand = { spec: InsightQuerySpec; range: TimeRange; hours: ReadonlyMap<number, BandRange> }
+
+const sameEnds = (a: TimeRange, b: TimeRange) =>
+  a.from.getTime() === b.from.getTime() && a.to.getTime() === b.to.getTime()
 
 // Sets the range of the page a tile is on to one dragged across the tile's chart. A context, since the two are many
 // components apart. A page without a range of its own to change leaves it out.
@@ -87,6 +96,9 @@ export const DashboardInsightContent = ({
   seriesLabel,
   seriesColor,
   onComparisonCaption,
+  usual,
+  onBandDrawn,
+  onUsualMatch,
   emptyQualifier,
   refreshes,
   onAnswerAge,
@@ -112,6 +124,13 @@ export const DashboardInsightContent = ({
   seriesLabel?: string
   seriesColor?: SeriesColor
   onComparisonCaption?: (caption: CompareCaption | undefined) => void
+  // Drawn as a band behind an area chart's line.
+  usual?: UsualBand
+  // True while a band is on the chart. Needs a stable identity, as onComparisonCaption does.
+  onBandDrawn?: (drawn: boolean) => void
+  // Gets `usual` while the chart shows the answer it goes with, and undefined under any other or a failure. Needs a
+  // stable identity too.
+  onUsualMatch?: (usual: UsualBand | undefined) => void
   emptyQualifier?: string
   // Set on a board, which takes stored answers. Its Refresh, or the tile's own, bumps it to run the tile again. The
   // Overview stays live.
@@ -303,6 +322,17 @@ export const DashboardInsightContent = ({
   const answersTileSpec = dataKey === queryKey
   const draw = useTrendsDraw(shownSpec, query?.spec, answersTileSpec)
   const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
+  // Either answer to new filters or a new range can land first, so a band goes only behind the line it was asked for. Its
+  // hours can't tell: a range that ends later can have the same ones, with more counted in the last.
+  const usualShown = useMemo(() => {
+    if (!usual || !data?.spec || !data.picked) return undefined
+    const sameLine = equals(InsightQuerySpecSchema, usual.spec, data.spec) && sameEnds(usual.range, data.picked)
+    return sameLine ? usual : undefined
+  }, [usual, data?.spec, data?.picked])
+
+  useEffect(() => {
+    onUsualMatch?.(usualShown)
+  }, [onUsualMatch, usualShown])
 
   // Its notes are read over the window it draws: the drawn result's, so while another range loads they stay on the
   // buckets on screen. An Overview tile with no range picked keeps a window of its own, so no one window would match
@@ -336,6 +366,8 @@ export const DashboardInsightContent = ({
         seriesLabel={seriesLabel}
         seriesColor={seriesColor}
         onComparisonCaption={onComparisonCaption}
+        usualHours={usualShown?.hours}
+        onBandDrawn={onBandDrawn}
         emptyQualifier={emptyQualifier}
       />
     </AnnotationsProvider>

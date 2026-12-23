@@ -1,21 +1,26 @@
 import SectionHeader from '@/components/section-header'
+import { SkeletonRows } from '@/components/skeleton-rows'
 import { formatEvents } from '@/lib/billing'
 import type { SeriesColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
 import { OTHERS_LABEL, type ProjectTotal } from './usage-helpers'
 
+const SKELETON_BLOCKS = ['h-3 w-28', 'ml-auto h-3 w-14', 'ml-auto h-3 w-10']
+
 const ProjectBreakdown = ({
   projectTotals,
   windowTotal,
   colors,
+  pendingRows = 1,
 }: {
-  projectTotals: ProjectTotal[]
+  projectTotals: ProjectTotal[] | null
   windowTotal: number
   colors: SeriesColor[]
+  pendingRows?: number
 }) => {
-  if (projectTotals.length === 0) return null
+  if (projectTotals?.length === 0) return null
 
-  const folded = projectTotals.filter(p => p.seriesIndex === null).length
+  const folded = projectTotals?.filter(p => p.seriesIndex === null).length ?? 0
   let description = 'Over the selected window.'
   if (folded === 1) {
     description = `Over the selected window. The smallest is charted inside “${OTHERS_LABEL}”.`
@@ -34,8 +39,14 @@ const ProjectBreakdown = ({
 
   return (
     <section>
-      <SectionHeader title="By project" count={projectTotals.length} description={description} />
+      <SectionHeader title="By project" count={projectTotals?.length} description={description} />
       <table className="w-full text-sm">
+        {/* Set, so the columns stay put when the totals land. */}
+        <colgroup>
+          <col className="w-[60%]" />
+          <col className="w-[22%]" />
+          <col className="w-[18%]" />
+        </colgroup>
         <thead>
           <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
             <th className="pb-2 text-left font-medium">Project</th>
@@ -43,8 +54,9 @@ const ProjectBreakdown = ({
             <th className="pb-2 text-right font-medium">Share</th>
           </tr>
         </thead>
+        {!projectTotals && <SkeletonRows className="h-9.25" blocks={SKELETON_BLOCKS} rows={pendingRows} />}
         <tbody>
-          {projectTotals.map(project => {
+          {projectTotals?.map(project => {
             // Read off the row, not its position: the two disagree the moment this table is sorted
             // or filtered, and a mismatch shows only as a wrong colour, which nobody audits.
             // Neutral past the charted set: the one spare hue belongs to the folded band and would

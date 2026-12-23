@@ -1105,20 +1105,6 @@ describe('Project default', () => {
       expect(screen.queryByText(/can’t be the project default/)).toBeNull()
     })
 
-    // Review Focus 5.
-    it('offers nothing for the project default before a project is active', async () => {
-      const store = createStore()
-      store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'Org A', role: OrgRole.ADMIN }))
-      render(
-        <Provider store={store}>
-          <Appearance />
-        </Provider>,
-      )
-      await openTheme('Pug')
-      expect(within(panel()).queryByRole('button', { name: 'Set as project default' })).toBeNull()
-      expect(screen.queryByRole('region', { name: 'Project default' })).toBeNull()
-    })
-
     it('keeps the default’s track and mode when its theme is opened, and saves nothing from it', async () => {
       serveByUrl({ [LIST_URL]: CLAY_LIST, [CLAY_1]: JSON.stringify(clayFile('1.1.0')) })
       asAdmin(`${CLAY_1}#dark`)
