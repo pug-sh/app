@@ -68,7 +68,11 @@ import { SharedDashboardSkeleton } from '@/pages/shared-dashboard-skeleton'
 import { applyCompiledTheme } from '@/theme/apply'
 import { buildPaintCache, readPaintCache, writePaintCache } from '@/theme/paint-cache'
 
-const AppSidebar = lazyWithRetry(() => import('@/components/layout/sidebar'))
+const AppSidebar = lazyWithRetry(
+  () => import('@/components/layout/sidebar'),
+  // Where its message goes when it can't load: a phone has no room for that beside the page.
+  'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:min-h-0 max-md:border-t max-md:bg-background max-md:py-3 print:hidden',
+)
 const Router = lazyWithRetry(() => import('@/pages/router'))
 const SignIn = lazyWithRetry(() => import('@/pages/sign-in'))
 const SelectOrg = lazyWithRetry(() => import('@/pages/select-org'))
@@ -131,7 +135,7 @@ const FetchedThemeSync = () => {
 
 // The code for what a signed-in load shows first. Settles even when some of it fails: what draws it then says so.
 const preloadLanding = (landing: string) =>
-  Promise.allSettled([AppSidebar.preload(), Router.preload(), routes[landing].component.preload()])
+  Promise.allSettled([AppSidebar.prefetch(), Router.prefetch(), routes[landing].component.prefetch()])
 
 // Preloads what a signed-in load shows first while the workspace boots, not after it. Reads the address
 // bar rather than the router's location, which would rerun this on every navigation.

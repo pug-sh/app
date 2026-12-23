@@ -74,95 +74,87 @@
         const WAITS = [0, 0, 0, 1, 4, 9, 16, 16]
         const wait = seconds => new Promise(resolve => setTimeout(resolve, seconds * 1000))
 
-        let over = false
-        const left = async () => {
-          const address = location.href
-          while (!over && location.href === address) await wait(0.1)
+        // One count for the tab: with one for each file, files that take turns failing would reload it for ever.
+        const countReload = () => {
+          try {
+            const [count, last] = JSON.parse(sessionStorage.getItem('chunk-retry')) ?? [0, 0]
+            // Later than that it is another deploy.
+            const reloads = Date.now() - last < 5 * 60_000 ? count : 0
+            // So a refresh by hand has every reload again.
+            if (reloads === WAITS.length) sessionStorage.removeItem('chunk-retry')
+            else sessionStorage.setItem('chunk-retry', JSON.stringify([reloads + 1, Date.now()]))
+            return reloads
+          } catch {
+            // Without a count the reloads would never stop.
+            return WAITS.length
+          }
+        }
+
+        const isRight = async (url, cache) => {
+          const answer = await fetch(url, { cache })
+          // All of it, or the reload would ask for it again.
+          await answer.blob()
+          return answer.ok && !answer.headers.get('content-type')?.includes('text/html')
+        }
+        const allArrived = async () => {
+          // Vite writes the address of a later file in full.
+          const files = document.querySelectorAll('script[src*="/assets/"], link[href*="/assets/"]')
+          const urls = Array.from(files, ({ src, href }) => src ?? href)
+          const arrived = await Promise.allSettled(urls.map(async url => (await isRight(url)) || isRight(url, 'reload')))
+          return arrived.every(({ value }) => value)
         }
 
         // A deploy reaches the host's servers one by one, so this page can name a file that the next server asked
         // doesn't have yet. A host may answer that with this page and a 200, which the browser then gives for the file
         // on every reload. So ask past the browser, once a second, for each file it has a wrong answer to, and reload
         // when all have arrived or the time is up: an old page names files that are gone for good. Settles only when
-        // no reload is coming.
-        const recover = async () => {
-          let reloads = 0
-          try {
-            // One count for the tab: with one for each file, files that take turns failing would reload it for ever.
-            const [count, last] = JSON.parse(sessionStorage.getItem('chunk-retry')) ?? [0, 0]
-            // Later than that it is another deploy.
-            if (Date.now() - last < 5 * 60_000) reloads = count
-            // So a refresh by hand has every reload again.
-            if (reloads === WAITS.length) sessionStorage.removeItem('chunk-retry')
-            else sessionStorage.setItem('chunk-retry', JSON.stringify([reloads + 1, Date.now()]))
-          } catch {
-            // Without a count the reloads would never stop.
-            return
-          }
+        // no reload is coming. lib/lazy.tsx calls this for the files that load later.
+        let reloads
+        let reloading = false
+        window.reloadWhenFilesArrive = async (mayReload = () => true) => {
+          // Files that fail on the same page share one reload.
+          reloads ??= countReload()
           if (reloads === WAITS.length) return
 
-          // A reload would lose what someone has typed by then.
-          let typed = false
-          addEventListener('input', () => (typed = true), { capture: true, once: true })
-
-          const isRight = async (url, cache) => {
-            const answer = await fetch(url, { cache })
-            // All of it, or the reload would ask for it again.
-            await answer.blob()
-            return answer.ok && !answer.headers.get('content-type')?.includes('text/html')
+          const start = Date.now()
+          for (;;) {
+            // A request can stall, so a round of them gets ten seconds.
+            const arrived = await Promise.race([allArrived(), wait(10)])
+            if (!(await mayReload())) return
+            // At least half the time, even when every file has arrived, or all eight are gone while the servers still
+            // differ: on a reload Safari asks for each file again.
+            if ((Date.now() - start) / 1000 >= WAITS[reloads] / (arrived ? 2 : 1)) break
+            await wait(1)
           }
-          const allArrived = async () => {
-            // Vite writes the address of a later file in full.
-            const files = document.querySelectorAll('script[src*="/assets/"], link[href*="/assets/"]')
-            const urls = Array.from(files, ({ src, href }) => src ?? href)
-            const arrived = await Promise.allSettled(
-              urls.map(async url => (await isRight(url)) || isRight(url, 'reload')),
-            )
-            return arrived.every(({ value }) => value)
-          }
-          const ready = async () => {
-            const start = Date.now()
-            while (!over) {
-              // A request can stall, so a round of them gets ten seconds.
-              const arrived = await Promise.race([allArrived(), wait(10)])
-              // At least half the time, even when every file has arrived, or all eight are gone while the servers still
-              // differ: on a reload Safari asks for each file again.
-              if ((Date.now() - start) / 1000 >= WAITS[reloads] / (arrived ? 2 : 1)) return
-              await wait(1)
-            }
-          }
-          // Someone who opens another page meanwhile gets the reload there at once, before they have typed anything.
-          await Promise.race([ready(), left()])
-          over = true
-
-          // A token refresh that a reload cuts short is forgiven once, then ends the session (network/transport.ts).
-          // Plain http has no locks to tell of one, so it gets a second there.
-          await (navigator.locks?.request('pug-refresh', () => {}) ?? wait(1))
-          if (typed) return
-          location.reload()
-          // Still here after that: someone with unsaved changes called it off.
-          await wait(10)
+          if (!reloading) location.reload()
+          reloading = true
+          // The page lives on for a moment.
+          await new Promise(() => {})
         }
 
-        // Files that fail on the same page share one reload. lib/lazy.tsx calls this for those that load later.
-        let recovery
-        window.reloadWhenFilesArrive = () => (recovery ??= recover())
-
         // None of the app runs without its first script, so nothing else could recover from that, or say that it
-        // failed.
-        const startupFile = 'script[type="module"][src^="/assets/"], link[rel="stylesheet"][href^="/assets/"]'
-        document.addEventListener(
-          'error',
-          async ({ target }) => {
-            if (!target.matches?.(startupFile)) return
-            // The app runs without its styles, and a link or code signs someone in only once, so let that finish.
-            if (target.rel === 'stylesheet' && /^\/(magic-link|oauth\/callback)/.test(location.pathname)) await left()
-            window.reloadWhenFilesArrive()
-            // Most pages are back before anyone could read it.
-            setTimeout(() => document.getElementById('startup-failed').removeAttribute('hidden'), 2000)
-          },
-          true,
-        )
+        // failed. It runs without its stylesheet, but waits for this first (main.tsx): the reload would cut short what
+        // it had begun, such as a sign-in link that works once.
+        const SCRIPT = 'script[type="module"][src^="/assets/"]'
+        const STYLESHEET = 'link[rel="stylesheet"][href^="/assets/"]'
+        window.stylesheetReady = new Promise(resolve => {
+          let failed = false
+          document.addEventListener('load', ({ target }) => target.matches?.(STYLESHEET) && resolve(), true)
+          document.addEventListener(
+            'error',
+            async ({ target }) => {
+              if (!target.matches?.(`${SCRIPT}, ${STYLESHEET}`)) return
+              failed = true
+              // Most pages are back before anyone could read it.
+              setTimeout(() => document.getElementById('startup-failed').removeAttribute('hidden'), 2000)
+              await window.reloadWhenFilesArrive()
+              resolve()
+            },
+            true,
+          )
+          // The dev server has none.
+          addEventListener('load', () => failed || resolve())
+        })
       }
     </script>
   </head>

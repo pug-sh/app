@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { rightAnswer, runStartupScript, STARTUP_BODY, wrongAnswer } from './test/startup-script'
 
@@ -16,25 +16,19 @@ const send = (type: 'load' | 'error', selector: string) =>
   document.querySelector(selector)?.dispatchEvent(new Event(type))
 let leave = () => {}
 // Each page is loaded by the reload before it: only the browser's storage carries over.
-const openPage = (...locks: Parameters<typeof runStartupScript>) => {
+const openPage = () => {
   leave()
   // Clearing the last page's timers sets the clock back too.
   const now = Date.now()
   vi.clearAllTimers()
   vi.setSystemTime(now)
   document.body.innerHTML = STARTUP_BODY
-  leave = runStartupScript(...locks)
+  leave = runStartupScript()
 }
 const failToStart = async (ms = 0) => {
   openPage()
   send('error', SCRIPT)
   await vi.advanceTimersByTimeAsync(ms)
-}
-// Tells whether the page has said that no reload is coming.
-const awaitReload = () => {
-  const calledOff = vi.fn()
-  void window.reloadWhenFilesArrive().then(calledOff)
-  return calledOff
 }
 
 describe('the startup recovery script', () => {
@@ -146,44 +140,63 @@ describe('the startup recovery script', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
-  // The app runs without it, only bare, and clears its own element when it starts.
   it('reloads for the stylesheet too, and leaves the message up when that never helps', async () => {
     for (let page = 1; page <= 9; page++) {
       openPage()
       send('error', STYLESHEET)
-      document.getElementById('root')?.replaceChildren()
       await vi.advanceTimersByTimeAsync(60_000)
       expect(reload).toHaveBeenCalledTimes(Math.min(page, 8))
     }
-    expect(message()?.hidden).toBe(false)
+    // As React does when the app starts, bare.
+    document.getElementById('root')?.replaceChildren()
+    expect(message()?.checkVisibility()).toBe(true)
   })
 
-  describe.each(['/magic-link?token=t', '/oauth/callback?code=c', '/oauth/callback/connection?code=c'])(
-    'at %s',
-    address => {
-      beforeEach(() => window.history.replaceState(null, '', address))
+  describe('the app', () => {
+    const awaitStart = () => {
+      const start = vi.fn()
+      void window.stylesheetReady?.then(start)
+      return start
+    }
 
-      // The app runs without the stylesheet, and the link or code works once.
-      it('lets the sign-in finish before it reloads for the stylesheet', async () => {
+    it('starts once its stylesheet is here', async () => {
+      const start = awaitStart()
+      // Its own script has loaded by then, or it wouldn't be waiting.
+      send('load', SCRIPT)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(start).not.toHaveBeenCalled()
+
+      send('load', STYLESHEET)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(start).toHaveBeenCalledOnce()
+    })
+
+    // The reload would cut short whatever it had begun, such as a sign-in link that works once.
+    it('stays back while a reload for its stylesheet is coming', async () => {
+      for (let page = 1; page <= 8; page++) {
+        openPage()
+        const start = awaitStart()
         send('error', STYLESHEET)
+        window.dispatchEvent(new Event('load'))
         await vi.advanceTimersByTimeAsync(60_000)
-        expect(reload).not.toHaveBeenCalled()
-        // Its Refresh would cut the sign-in short too.
-        expect(message()?.hidden).toBe(true)
+        expect(reload).toHaveBeenCalledTimes(page)
+        expect(start).not.toHaveBeenCalled()
+      }
 
-        window.history.pushState(null, '', '/overview')
-        await vi.advanceTimersByTimeAsync(100)
-        expect(reload).toHaveBeenCalledOnce()
-      })
+      openPage()
+      const start = awaitStart()
+      send('error', STYLESHEET)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(start).toHaveBeenCalledOnce()
+    })
 
-      it('reloads at once for a script, since no sign-in has begun', async () => {
-        send('error', STYLESHEET)
-        send('error', SCRIPT)
-        await vi.advanceTimersByTimeAsync(0)
-        expect(reload).toHaveBeenCalledOnce()
-      })
-    },
-  )
+    it('starts where there is no stylesheet to wait for, as on the dev server', async () => {
+      const start = awaitStart()
+      window.dispatchEvent(new Event('load'))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(start).toHaveBeenCalledOnce()
+    })
+  })
 
   // With a count for each file, one that loads starts over and gives the other's reloads back.
   it.each<[string, (page: number) => string[]]>([
@@ -215,69 +228,13 @@ describe('the startup recovery script', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  describe('while a token is refreshed', () => {
-    let finish = () => {}
-    beforeEach(() => {
-      const lock = readFileSync('src/network/transport.ts', 'utf8').match(/locks\.request\('([\w-]+)'/)?.[1]
-      const refresh = new Promise<void>(resolve => {
-        finish = resolve
-      })
-      openPage({ request: (name, run) => (name === lock ? refresh : Promise.resolve()).then(run) })
-    })
-
-    // Cut short twice, a refresh ends the session.
-    it('lets that finish before it reloads', async () => {
-      send('error', SCRIPT)
-      await vi.advanceTimersByTimeAsync(5_000)
-      expect(reload).not.toHaveBeenCalled()
-
-      finish()
-      await vi.advanceTimersByTimeAsync(0)
-      expect(reload).toHaveBeenCalledOnce()
-    })
-
-    it('leaves alone what someone types on the page they opened meanwhile', async () => {
-      const calledOff = awaitReload()
-      window.history.pushState(null, '', '/elsewhere')
-      await vi.advanceTimersByTimeAsync(5_000)
-      document.body.append(document.createElement('input'))
-      // It goes no further than the field, as when a handler there stops it.
-      document.querySelector('input')?.dispatchEvent(new Event('input'))
-
-      finish()
-      await vi.advanceTimersByTimeAsync(0)
-      expect(reload).not.toHaveBeenCalled()
-      expect(calledOff).toHaveBeenCalledOnce()
-    })
-  })
-
-  // Plain http has none, so nothing tells whether a token is being refreshed.
-  it('gives a token refresh a second where there are no Web Locks', async () => {
-    openPage(null)
-    send('error', SCRIPT)
-    await vi.advanceTimersByTimeAsync(999)
-    expect(reload).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(1)
-    expect(reload).toHaveBeenCalledOnce()
-  })
-
-  // The dashboard editor makes the browser ask first when there are unsaved changes.
-  it('tells every file that waits when someone called the reload off', async () => {
-    await failToStart()
-    expect(reload).toHaveBeenCalledOnce()
-    const calledOff = awaitReload()
-    // The old page lives on for a moment after a reload that nobody calls off.
-    await vi.advanceTimersByTimeAsync(9_999)
-    expect(calledOff).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(1)
-    expect(calledOff).toHaveBeenCalledOnce()
-
-    // They said no, so the next one waits for them too.
-    const next = awaitReload()
+  // With a count that each of them read for itself, the one that gave up would hand the others every reload again.
+  it('never reloads again on a page where it gave up', async () => {
+    for (let i = 0; i < 8; i++) await failToStart(60_000)
+    await failToStart(60_000)
+    void window.reloadWhenFilesArrive?.()
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(next).toHaveBeenCalledOnce()
-    expect(reload).toHaveBeenCalledOnce()
-    expect(vi.getTimerCount()).toBe(0)
+    expect(reload).toHaveBeenCalledTimes(8)
   })
 
   it.each([

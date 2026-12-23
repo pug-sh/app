@@ -1279,11 +1279,11 @@ describe('a return visit', () => {
   it("waits for the page's code, but not for a download that hangs", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
-      const preload = vi.spyOn(overview, 'preload').mockReturnValue(new Promise(() => {}))
+      const prefetch = vi.spyOn(overview, 'prefetch').mockReturnValue(new Promise(() => {}))
       remember()
       const { store } = mountApp('/')
 
-      await waitFor(() => expect(preload).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(prefetch).toHaveBeenCalledTimes(2))
       await act(async () => {
         vi.advanceTimersByTime(PREFETCH_DEADLINE_MS / 2)
       })
@@ -1398,16 +1398,14 @@ describe('a return visit', () => {
 
   it('opens nothing over a sign-in that landed while its code was downloading', async () => {
     let arrive = () => {}
-    const preload = vi
-      .spyOn(overview, 'preload')
-      .mockReturnValue(new Promise(resolve => (arrive = () => resolve({ default: () => null }))))
+    const prefetch = vi.spyOn(overview, 'prefetch').mockReturnValue(new Promise(resolve => (arrive = resolve)))
     orgsGet.mockImplementation(({ orgId }: { orgId: string }) =>
       Promise.resolve({ org: orgId === 'org-b' ? orgB : orgA }),
     )
     vi.spyOn(toast, 'success').mockImplementation(() => '')
     remember()
     const { store } = mountApp('/')
-    await waitFor(() => expect(preload).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(prefetch).toHaveBeenCalledTimes(2))
 
     await act(async () => store.set(openJoinedOrgsAtom, ['org-b']))
     await waitFor(() => expect(store.get(bootstrapStatusAtom)).toBe('ready'))
@@ -1417,7 +1415,7 @@ describe('a return visit', () => {
   })
 
   it('opens even when its page throws while loading', async () => {
-    vi.spyOn(overview, 'preload').mockRejectedValue(new Error('module threw'))
+    vi.spyOn(overview, 'prefetch').mockRejectedValue(new Error('module threw'))
     orgsGet.mockReturnValue(new Promise(() => {}))
     batchGet.mockReturnValue(new Promise(() => {}))
     remember()
