@@ -1,5 +1,6 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
-import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { isPugOrigin } from '@/lib/note-origin'
 import { fmtDay, fmtInZone } from './helpers'
 import { formatSpan, type NoteTime, rangeMs, startsDay } from './note-ranges'
 
@@ -122,7 +123,7 @@ export const splitNote = (text: string) => {
 }
 
 export const noteAuthor = (note: Annotation) =>
-  note.origin === Origin.BURST ? 'pug' : note.authorDisplayName || 'Former member'
+  isPugOrigin(note.origin) ? 'pug' : note.authorDisplayName || 'Former member'
 
 // A zone's short name at a time, as the person's own locale has it: en-IN says IST where en-US, which fmtInZone speaks,
 // says GMT+5:30.

@@ -46,7 +46,7 @@ import {
 import { EdgeTabs, LiveDot, RailBar, SharedLane, WindowPill } from './rail-ranges'
 
 // What a chart says in place of its notes when its window holds more than a read takes.
-export const OVERFLOW_TEXT = 'Showing the earliest 1,000 notes: pick a shorter range for later ones'
+export const OVERFLOW_TEXT = 'Showing only the earliest notes: pick a shorter range for later ones'
 
 // Where a marker's button starts in the row over the plot, and how far under it a "+" goes that it would cover.
 const MARKER_TOP = MARKER_ROW + MARKER_Y - MARKER_SIZE / 2

@@ -4,6 +4,7 @@ import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { categoryLabel } from '@/lib/note-categories'
+import { isPugOrigin } from '@/lib/note-origin'
 import { storedPrefsAtom } from './stored-prefs'
 import { activeProjectAtom } from './workspace.atoms'
 
@@ -38,13 +39,15 @@ export const activeNotesPrefsAtom = atom(
   (get, set, changed: Partial<NotesPrefs>) => set(activeAtom(get), changed),
 )
 
-// Those of notes that the charts draw. One whose category has no name in this build goes with those that have none.
+// Those of notes that the charts draw. One whose category has no name in this build goes with those that have none, and
+// one pug wrote with a burst, whose origin is what the "pug" option stores.
 export const filterNotes = (notes: Annotation[], { on, categories, origins }: NotesPrefs) => {
   if (!on) return []
   if (categories.length === 0 && origins.length === 0) return notes
   const picks = <T>(list: T[], value: T) => list.length === 0 || list.includes(value)
   return notes.filter(
     ({ category, origin }) =>
-      picks(categories, categoryLabel(category) ? category : Category.UNSPECIFIED) && picks(origins, origin),
+      picks(categories, categoryLabel(category) ? category : Category.UNSPECIFIED) &&
+      picks(origins, isPugOrigin(origin) ? Origin.BURST : origin),
   )
 }

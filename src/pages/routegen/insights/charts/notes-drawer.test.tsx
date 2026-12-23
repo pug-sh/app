@@ -14,6 +14,7 @@ import {
   CreateRequestSchema,
   type ListResponse,
   ListResponseSchema,
+  Origin,
   UpdateRequestSchema,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -45,6 +46,7 @@ import {
   openComposer,
   openNotes,
   personNote,
+  pugNote,
   RISING,
   rangeNote,
   renderChart,
@@ -471,6 +473,16 @@ describe('acting on a note', () => {
 
     await openNotes(/^Bots/)
     expect(actions()).toEqual(['Copy link', 'Dismiss', 'Add note', 'Close'])
+  })
+
+  it("treats every note pug writes as a burst: Dismiss, no Edit, pug's mark", async () => {
+    await renderChart(OrgRole.MEMBER, [
+      pugNote('Fewer visitors', '2026-05-03T09:00:00Z', Origin.TRAFFIC_GAP, { category: Category.DATA }),
+    ])
+
+    const note = await openNotes(/^Fewer visitors/)
+    expect(actions()).toEqual(['Copy link', 'Dismiss', 'Add note', 'Close'])
+    expect(note.querySelector('img[src="/logo.svg"]')).not.toBeNull()
   })
 
   it.each([
@@ -1527,7 +1539,7 @@ describe('writing a note', () => {
       })
     rpc.list.mockResolvedValueOnce(page(1, 'p2')).mockResolvedValueOnce(page(2, 'p3'))
     const { container } = await renderChart(OrgRole.MEMBER, [])
-    await screen.findByText(/^Showing the earliest 1,000 notes/)
+    await screen.findByText(/^Showing only the earliest notes/)
 
     hold(rpc.list)
     await openComposer(container, 3)
@@ -2718,12 +2730,12 @@ describe('a link to a note', () => {
     rpc.list.mockResolvedValueOnce(create(ListResponseSchema, { nextPageToken: 'more' }))
     rpc.list.mockResolvedValueOnce(create(ListResponseSchema, { nextPageToken: 'more' }))
     const { redraw } = await renderPage(OrgRole.VIEWER, [LINKED], withNotes(lineChart(RISING)))
-    await screen.findByText(/^Showing the earliest 1,000 notes/)
+    await screen.findByText(/^Showing only the earliest notes/)
 
     await redraw(withNotes(lineChart(startingOn(10, 11, 12)), may(10, 13)))
     await settle()
 
-    expect(screen.queryByText(/^Showing the earliest 1,000 notes/)).toBeNull()
+    expect(screen.queryByText(/^Showing only the earliest notes/)).toBeNull()
     expect(screen.queryByText(GONE)).toBeNull()
   })
 
