@@ -48,12 +48,16 @@ const held = () => {
   return { call, land: (response: unknown) => act(async () => resolve(response)) }
 }
 
+type Store = ReturnType<typeof createStore>
+
+const HERE = '/p/p1/settings/notifications'
+
 // In the layout, which is what asks for the choice.
 const mount = async () => {
   const store = createStore()
   store.set(jwtAtom, jwtFor('cust-1'))
   store.set(activeProjectAtom, acme)
-  const { hook } = memoryLocation({ path: '/p/p1/settings/notifications' })
+  const { hook, navigate } = memoryLocation({ path: HERE })
   await act(async () =>
     render(
       <Provider store={store}>
@@ -67,7 +71,7 @@ const mount = async () => {
       </Provider>,
     ),
   )
-  return store
+  return { store, visit: (path: string) => act(async () => navigate(path)) }
 }
 
 const choice = () => screen.queryByRole('switch', { name: "Email me when this project's visitors stop" })
@@ -128,7 +132,7 @@ describe('the alert switch', () => {
   // Asked for before the save, so it holds the choice the save replaced.
   it('keeps a saved choice when an earlier answer lands after it', async () => {
     const earlier = held()
-    const store = await mount()
+    const { store } = await mount()
     getSubscription.mockReturnValueOnce(earlier.call)
     act(() => void store.set(loadAlertSubscriptionAtom))
 
@@ -139,9 +143,60 @@ describe('the alert switch', () => {
   })
 })
 
+// Leaving takes the switch down with its page, and the server hasn't answered yet.
+describe('a save still running when you leave the page', () => {
+  it('is what you come back to, and takes no second choice before its answer', async () => {
+    const save = held()
+    updateSubscription.mockReturnValue(save.call)
+    const { visit } = await mount()
+    await flip()
+    await visit('/p/p1/overview')
+    expect(choice()).toBeNull()
+
+    await visit(HERE)
+    expect(isOn()).toBe('false')
+    expect(isHeld()).toBe(true)
+    await flip()
+    expect(updateSubscription).toHaveBeenCalledOnce()
+
+    await save.land(stored(false))
+    expect(isOn()).toBe('false')
+    expect(isHeld()).toBe(false)
+  })
+
+  it.each([
+    ['project', (store: Store) => store.set(activeProjectAtom, globex)],
+    ['account', (store: Store) => store.set(jwtAtom, jwtFor('cust-2'))],
+  ])("doesn't hold the next %s's switch", async (_, open) => {
+    updateSubscription.mockReturnValue(held().call)
+    const { store, visit } = await mount()
+    await flip()
+    await visit('/p/p1/overview')
+    act(() => open(store))
+
+    await visit(HERE)
+
+    expect(isOn()).toBe('true')
+    expect(isHeld()).toBe(false)
+  })
+
+  it('still holds its own project after a save in another', async () => {
+    updateSubscription.mockReturnValueOnce(held().call)
+    const { store } = await mount()
+    await flip()
+    await act(async () => store.set(activeProjectAtom, globex))
+    await flip()
+
+    await act(async () => store.set(activeProjectAtom, acme))
+
+    expect(isOn()).toBe('false')
+    expect(isHeld()).toBe(true)
+  })
+})
+
 describe('another project', () => {
   it("shows no switch until its own answer, whatever the last project's was", async () => {
-    const store = await mount()
+    const { store } = await mount()
     const next = held()
     getSubscription.mockReturnValueOnce(next.call)
 
@@ -156,7 +211,7 @@ describe('another project', () => {
   it("isn't given the last project's answer when that lands late", async () => {
     const late = held()
     getSubscription.mockReturnValueOnce(late.call).mockResolvedValueOnce(answer(false))
-    const store = await mount()
+    const { store } = await mount()
     await act(async () => store.set(activeProjectAtom, globex))
     expect(isOn()).toBe('false')
 
@@ -169,7 +224,7 @@ describe('another project', () => {
     const save = held()
     const next = held()
     updateSubscription.mockReturnValue(save.call)
-    const store = await mount()
+    const { store } = await mount()
     getSubscription.mockReturnValueOnce(next.call)
     await flip()
     act(() => store.set(activeProjectAtom, globex))
@@ -184,7 +239,7 @@ describe('another project', () => {
 })
 
 it("never shows the last account's choice to the next", async () => {
-  const store = await mount()
+  const { store } = await mount()
   expect(isOn()).toBe('true')
 
   act(() => store.set(jwtAtom, jwtFor('cust-2')))
@@ -221,7 +276,7 @@ describe('a choice that could not be read', () => {
   })
 
   it('leaves the one on screen when asking again fails', async () => {
-    const store = await mount()
+    const { store } = await mount()
     getSubscription.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
 
     await act(async () => store.set(loadAlertSubscriptionAtom))

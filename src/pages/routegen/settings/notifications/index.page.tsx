@@ -10,26 +10,22 @@ import { alertSubscriptionAtom, loadAlertSubscriptionAtom, setAlertSubscriptionA
 
 const LABEL = "Email me when this project's visitors stop"
 
-const AlertSwitch = ({ subscribed }: { subscribed: boolean }) => {
+const AlertSwitch = ({ subscribed, saving }: { subscribed: boolean; saving: boolean }) => {
   const save = useSetAtom(setAlertSubscriptionAtom)
-  const [saving, setSaving] = useState<boolean | null>(null)
 
   const choose = async (on: boolean) => {
-    setSaving(on)
     try {
       await save(on)
     } catch (err) {
       toastRPCError(err, "Couldn't save your choice")
-    } finally {
-      setSaving(null)
     }
   }
 
   return (
     <Switch
       className="align-middle"
-      checked={saving ?? subscribed}
-      disabled={saving !== null}
+      checked={subscribed}
+      disabled={saving}
       aria-label={LABEL}
       onCheckedChange={choose}
     />
@@ -56,7 +52,7 @@ const Notifications = () => {
   const control = () => {
     if (!alerts) return <PendingSwitch />
     if (unread) return null
-    return <AlertSwitch subscribed={alerts.subscribed} />
+    return <AlertSwitch subscribed={alerts.subscribed} saving={alerts.saving} />
   }
 
   return (
