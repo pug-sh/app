@@ -51,8 +51,11 @@ type TileAnswer = ReturnType<typeof resultFor> & { age?: AnswerAge; picked?: Tim
 // The range picked for the answer on screen, which its query's was aligned from, and its buckets.
 export type ShownAnswer = { range: TimeRange; granularity: Granularity }
 
-// What is usual for each hour, by the hour's start in ms, and the chart spec it was asked with.
-export type UsualBand = { spec: InsightQuerySpec; hours: ReadonlyMap<number, BandRange> }
+// What is usual for each hour, by the hour's start in ms, and the chart spec and picked range it was asked for.
+export type UsualBand = { spec: InsightQuerySpec; range: TimeRange; hours: ReadonlyMap<number, BandRange> }
+
+const sameEnds = (a: TimeRange, b: TimeRange) =>
+  a.from.getTime() === b.from.getTime() && a.to.getTime() === b.to.getTime()
 
 // Sets the range of the page a tile is on to one dragged across the tile's chart. A context, since the two are many
 // components apart. A page without a range of its own to change leaves it out.
@@ -315,11 +318,13 @@ export const DashboardInsightContent = ({
   const answersTileSpec = dataKey === queryKey
   const draw = useTrendsDraw(shownSpec, query?.spec, answersTileSpec)
   const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
-  // Either answer to new filters can land first, so a band goes only behind the line it was asked for.
-  const usualHours = useMemo(
-    () => (usual && data?.spec && equals(InsightQuerySpecSchema, usual.spec, data.spec) ? usual.hours : undefined),
-    [usual, data?.spec],
-  )
+  // Either answer to new filters or a new range can land first, so a band goes only behind the line it was asked for. Its
+  // hours can't tell: a range that ends later can have the same ones, with more counted in the last.
+  const usualHours = useMemo(() => {
+    if (!usual || !data?.spec || !data.picked) return undefined
+    const sameLine = equals(InsightQuerySpecSchema, usual.spec, data.spec) && sameEnds(usual.range, data.picked)
+    return sameLine ? usual.hours : undefined
+  }, [usual, data?.spec, data?.picked])
 
   // Its notes are read over the window it draws: the drawn result's, so while another range loads they stay on the
   // buckets on screen. An Overview tile with no range picked keeps a window of its own, so no one window would match

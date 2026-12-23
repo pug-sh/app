@@ -430,14 +430,15 @@ describe('a chart given what is usual', () => {
     })
   const PLAIN = views()
   const FILTERED = views('iOS')
-  // Each side builds its own message, so the two are told apart by what they hold.
-  const usualAt = (request: QueryRequest, ...starts: number[]) => ({
+  // Each side builds its own message and range, so the two are told apart by what they hold.
+  const usualAt = (request: QueryRequest, range: typeof DAY, ...starts: number[]) => ({
     spec: clone(InsightQuerySpecSchema, request.spec!),
+    range: structuredClone(range),
     hours: new Map(starts.map(start => [start, { low: 2, high: 8 }])),
   })
   // For the three hours that hold counts.
   const usualFor = (request: QueryRequest, range = DAY) =>
-    usualAt(request, ...[0, 1, 2].map(hour => range.from.getTime() + hour * HOUR_MS))
+    usualAt(request, range, ...[0, 1, 2].map(hour => range.from.getTime() + hour * HOUR_MS))
 
   type ContentProps = Parameters<typeof DashboardInsightContent>[0]
   const chart = (request: QueryRequest, usual: ContentProps['usual'], props: Partial<ContentProps> = {}) => (
@@ -496,6 +497,37 @@ describe('a chart given what is usual', () => {
     expect(bands(container)).toHaveLength(1)
   })
 
+  // As with Today picked again: the same hours, more of the last one counted.
+  describe('for a range that ends later in the same hour', () => {
+    const EARLIER = { from: DAY.from, to: new Date(DAY.from.getTime() + 2 * HOUR_MS + 600_000) }
+    const LATER = { from: DAY.from, to: new Date(DAY.from.getTime() + 2 * HOUR_MS + 3_000_000) }
+
+    it('takes the old band off the new line', async () => {
+      const { container, rerender } = render(chart(PLAIN, usualFor(PLAIN, EARLIER), { timeRangeOverride: EARLIER }))
+      await waitFor(() => expect(bands(container)).toHaveLength(1))
+
+      rerender(chart(PLAIN, usualFor(PLAIN, EARLIER), { timeRangeOverride: LATER }))
+      await waitFor(() => expect(bands(container)).toHaveLength(0))
+      expect(container.querySelector('path[stroke="#4c8dff"]')).not.toBeNull()
+
+      rerender(chart(PLAIN, usualFor(PLAIN, LATER), { timeRangeOverride: LATER }))
+      expect(bands(container)).toHaveLength(1)
+    })
+
+    it('keeps the new band off the old line', async () => {
+      const { container, rerender } = render(chart(PLAIN, usualFor(PLAIN, EARLIER), { timeRangeOverride: EARLIER }))
+      await waitFor(() => expect(bands(container)).toHaveLength(1))
+
+      const release = holdBack()
+      rerender(chart(PLAIN, usualFor(PLAIN, LATER), { timeRangeOverride: LATER }))
+      expect(bands(container)).toHaveLength(0)
+      await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+
+      await release()
+      await waitFor(() => expect(bands(container)).toHaveLength(1))
+    })
+  })
+
   it.each([
     ['no events', []],
     ['only zeros', [0, 0, 0]],
@@ -511,13 +543,14 @@ describe('a chart given what is usual', () => {
   })
 
   const midnights = [DAY.from.getTime(), DAY.to.getTime()]
+  const TWO_DAYS = { from: DAY.from, to: NEXT_DAY.to }
   it.each<[string, ContentProps['usual'], Partial<ContentProps>?]>([
     ['the hours of another day', usualFor(PLAIN, NEXT_DAY)],
     // A day starts with an hour that has a range, but its count is not that hour's.
     [
       'daily buckets',
-      usualAt(PLAIN, ...midnights),
-      { granularityOverride: Granularity.DAY, timeRangeOverride: { from: DAY.from, to: NEXT_DAY.to } },
+      usualAt(PLAIN, TWO_DAYS, ...midnights),
+      { granularityOverride: Granularity.DAY, timeRangeOverride: TWO_DAYS },
     ],
     ['a line chart', usualFor(PLAIN), { viewMode: DashboardTileViewMode.LINE }],
     ['a chart with no usual at all', undefined],

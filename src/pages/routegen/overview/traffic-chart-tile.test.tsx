@@ -4,7 +4,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { type ComponentProps, type ReactNode, useLayoutEffect } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -305,6 +305,10 @@ describe('TrafficChartTile footer', () => {
 })
 
 describe('what is usual', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   // A range for each hour in `hours`, as the server gives one only where it can.
   const usual = (total: number, usualTotal?: number, hours = [0, 1, 2]) => ({
     result: {
@@ -457,6 +461,32 @@ describe('what is usual', () => {
     expect(seen.at(-1)).toBe('invisible')
     await waitFor(() => expect(says()?.textContent).toBe(next))
     expect(says()?.classList.contains('invisible')).toBe(false)
+  })
+
+  // The last hour of the line now holds more than the band allows for.
+  it('names no band while only the line has moved on to a later end', async () => {
+    serve(() => usual(22, 18))
+    const { rerender } = render(view())
+    await waitFor(() => expect(footer()).toContain('shaded band is a usual day'))
+
+    serve(() => new Promise(() => {}))
+    rerender(view({ range: { from: at(0), to: new Date(at(3).getTime() + 600_000) } }))
+    await waitFor(() => expect(footer()).toBe('via page_view · dashed line is the previous period'))
+  })
+
+  // A day picked in the calendar ends at 23:59:59.999, so the band is asked for as far as now, and the line isn't.
+  it('asks nothing more for the same day picked again, and keeps its band', async () => {
+    const day = () => ({ from: at(0), to: new Date(at(24).getTime() - 1) })
+    vi.useFakeTimers({ toFake: ['Date'], now: at(2).getTime() + 600_000 })
+    serve(() => usual(22, 18))
+    const { rerender } = render(view({ range: day() }))
+    await waitFor(() => expect(footer()).toContain('shaded band is a usual day'))
+
+    vi.setSystemTime(at(2).getTime() + 3_000_000)
+    rerender(view({ range: day() }))
+    await timers()
+    expect(asked(InsightType.USUAL_RANGE)).toHaveLength(1)
+    expect(footer()).toContain('shaded band is a usual day')
   })
 
   it('explains itself on focus, and to a screen reader', async () => {

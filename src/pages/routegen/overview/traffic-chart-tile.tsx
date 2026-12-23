@@ -69,11 +69,16 @@ export const TrafficChartTile = ({
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const refused = useAtomValue(usualRangeRefusedAtom)
   const setRefused = useSetAtom(usualRangeRefusedAtom)
+  // By the range's ends, as the chart asks: today picked again gets no new line, and a band asked for again would count
+  // up to a later minute.
+  const fromMs = range.from.getTime()
+  const toMs = range.to.getTime()
   const question = useMemo(() => {
     if (!statId || getTrafficStat(statId).format !== 'count') return undefined
-    const window = usualWindow(range, granularity, timeZone)
-    return window && { stat: { id: statId, label: statLabel }, window, query: usualRangeQuery(query, window) }
-  }, [statId, statLabel, query, range, granularity, timeZone])
+    const picked = { from: new Date(fromMs), to: new Date(toMs) }
+    const window = usualWindow(picked, granularity, timeZone)
+    return window && { stat: { id: statId, label: statLabel }, picked, window, query: usualRangeQuery(query, window) }
+  }, [statId, statLabel, query, fromMs, toMs, granularity, timeZone])
   const projectId = headers?.['x-project-id'] ?? ''
   const usualKey = useMemo(
     () => stringifyQueryKey({ prefix: `${queryKeyPrefix}::usual`, projectId, query: question?.query }),
@@ -87,8 +92,12 @@ export const TrafficChartTile = ({
         const { result } = await queryInsights(insightsRPC, question.query, headers, signal)
         if (result.case !== 'usualRange') return undefined
         return {
-          // Under the chart's own spec, by which the chart knows it for the line on screen.
-          band: query.spec && { spec: query.spec, hours: usualHours(result.value.points) },
+          // Under the chart's own spec and range, by which the chart knows it for the line on screen.
+          band: query.spec && {
+            spec: query.spec,
+            range: question.picked,
+            hours: usualHours(result.value.points),
+          },
           sentence: usualSentence(result.value, question.stat, question.window, timeZone),
         }
       } catch (err) {
