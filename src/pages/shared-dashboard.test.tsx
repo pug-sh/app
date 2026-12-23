@@ -9,7 +9,11 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { Route, Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
-import { RenderedTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  DashboardTileViewMode,
+  RenderedTileSchema,
+  VisualizationOptionsSchema,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   type SharedDashboardsServiceQueryRequest,
   type SharedDashboardsServiceQueryResponse,
@@ -209,6 +213,32 @@ it('fills a count out to the range the viewer picked', async () => {
   fireEvent.click(await screen.findByText('time'))
   fireEvent.click(screen.getByText('Last 7 days'))
   await waitFor(() => expect(tileDays().length).toBeGreaterThan(2))
+})
+
+// The chart starts at its first day with data, but the empty days before it count in an average.
+it("averages over the saved range's empty days, on a link opened at it", async () => {
+  onNov14()
+  const averaged = clone(RenderedTileSchema, tile)
+  if (averaged.tile) {
+    averaged.tile.viewMode = DashboardTileViewMode.TABLE
+    averaged.tile.visualization = create(VisualizationOptionsSchema, { rollingWindow: 7 })
+  }
+  query.mockResolvedValue(
+    create(SharedDashboardsServiceQueryResponseSchema, {
+      dashboard: {
+        id: 'traffic',
+        displayName: 'Traffic',
+        defaultTimeRange: TimeRangePreset.LAST_7_DAYS,
+        defaultGranularity: Granularity.DAY,
+        tiles: [averaged],
+      },
+      reportingTimezone: 'Asia/Kolkata',
+    }),
+  )
+  await act(async () => mount())
+  await waitFor(() =>
+    expect(screen.getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Nov 11', '1.00', 'Nov 12', '2.40']),
+  )
 })
 
 // The server takes the saved granularity over any range, so a month of a dashboard saved by the hour had every tile

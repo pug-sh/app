@@ -207,6 +207,32 @@ describe('a tile whose data lands in one hour', () => {
     expect(barWidths(container)).toEqual(average)
   })
 
+  it("counts the range's empty hours in an average, though its axis starts at the first with data", async () => {
+    const [total, average] = [AggregationType.TOTAL, AggregationType.AVG].map(aggregation => ({
+      event: { kind: 'purchase' },
+      aggregation,
+      aggregationProperty: 'amount',
+    }))
+    const points = [{ time: timestampFromDate(new Date('2026-01-01T02:00:00Z')), value: 60 }]
+    const series = [0, 1].map(eventIndex => ({ eventKind: 'purchase', eventIndex, points }))
+    query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series } } }))
+    render(
+      <DashboardInsightContent
+        tile={create(DashboardTileSchema, {
+          viewMode: DashboardTileViewMode.TABLE,
+          visualization: { rollingWindow: 4 },
+        })}
+        query={create(QueryRequestSchema, { spec: { insightType: InsightType.TRENDS, events: [total, average] } })}
+        defaultTimeRange={undefined}
+        timeRangeOverride={DAY}
+        granularityOverride={Granularity.HOUR}
+        queryKeyPrefix="test-average"
+      />,
+    )
+    const cells = await screen.findAllByRole('cell')
+    expect(cells.map(cell => cell.textContent)).toEqual([expect.stringContaining('02:00'), '20', '60'])
+  })
+
   // Two click rows draw apart in two colours. Read against the next query's one row, they would share one.
   it('colours a result by the query it answers', async () => {
     const clicks = (...aggregations: AggregationType[]) =>

@@ -1,4 +1,5 @@
 import { create, type MessageInitShape, toJson } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
@@ -10,6 +11,7 @@ import { DashboardSchema, DashboardTileViewMode } from '@/api/genproto/dashboard
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import {
   AggregationType,
+  Granularity,
   InsightQuerySpecSchema,
   InsightType,
   QueryResponseSchema,
@@ -161,6 +163,25 @@ it.each([
   expect(asked(spec)).toEqual(asked(rpc.query.mock.calls.at(-1)?.[0].spec))
 })
 
+it('draws the analysis picked for a trend, and sends it with the tile', async () => {
+  const points = [2, 3].map(days => ({
+    time: timestampFromDate(new Date(Date.now() - days * 86_400_000)),
+    value: 70,
+  }))
+  const trends = { series: [{ eventKind: 'signup', points }] }
+  rpc.query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: trends } }))
+  await open(param('ef', [signup]))
+  fireEvent.click(screen.getByRole('button', { name: /^view/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Table' }))
+  const cells = () => screen.queryAllByRole('cell').map(cell => cell.textContent)
+  await waitFor(() => expect(cells()).toContain('70'))
+  fireEvent.click(screen.getByRole('button', { name: /^analysis/ }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Running total' }))
+  expect(cells()).toContain('140')
+  expect(screen.getByText('Running total', { selector: 'p' })).toBeTruthy()
+  expect((await addToGrowth()).visualization).toMatchObject({ runningTotal: true })
+})
+
 it("cuts a long title to the limit, and names the dashboard's range when the chart shows another", async () => {
   const success = vi.spyOn(toast, 'success').mockReturnValue(1)
   await open(
@@ -193,4 +214,105 @@ it('is not there before an event is picked', async () => {
 it('is not there for a viewer', async () => {
   await open(param('ef', [row('signup')]), OrgRole.VIEWER)
   expect(button()).toBeNull()
+})
+
+const answerDays = (value: number, days: number[]) => {
+  const points = days.map(back => ({ time: timestampFromDate(new Date(Date.now() - back * 86_400_000)), value }))
+  rpc.query.mockResolvedValue(
+    create(QueryResponseSchema, { result: { case: 'trends', value: { series: [{ eventKind: 'signup', points }] } } }),
+  )
+}
+const pickView = async (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: /^view/ }))
+  fireEvent.click(await screen.findByRole('button', { name }))
+}
+const openMenu = async () => {
+  fireEvent.click(screen.getByRole('button', { name: /^analysis/ }))
+  await screen.findByRole('button', { name: 'Running total' })
+}
+const legend = () => document.querySelector('p.tabular-nums')?.textContent
+const tableCells = () => screen.queryAllByRole('cell').map(cell => cell.textContent)
+
+it('the page draws an average, and its legend keeps the total', async () => {
+  answerDays(70, [3, 2])
+  await open(param('ef', [signup]))
+  await pickView('Table')
+  await waitFor(() => expect(tableCells()).toContain('70'))
+  expect(legend()).toBe('140')
+  await openMenu()
+  fireEvent.click(screen.getByRole('button', { name: '7-day average' }))
+  expect(tableCells()).toContain('20.00')
+  expect(tableCells()).not.toContain('70.00')
+  expect(legend()).toBe('140')
+})
+
+it('the page keeps every option picked', async () => {
+  answerDays(70, [3, 2])
+  await open(param('ef', [signup]))
+  await pickView('Bar (stacked)')
+  await openMenu()
+  fireEvent.click(screen.getByRole('button', { name: '7-day average' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Percent stack' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add goal line' }))
+  expect(screen.getByRole('button', { name: /^analysis/ }).textContent).toBe('analysis3 on')
+  expect((await addToGrowth()).visualization).toMatchObject({
+    rollingWindow: 7,
+    percentStack: true,
+    goalLines: [{ value: 0 }],
+  })
+})
+
+it('a pie has no analysis menu, and a line offers no percent stack', async () => {
+  answerDays(70, [3, 2])
+  await open(param('ef', [signup]))
+  await openMenu()
+  expect(screen.queryByRole('checkbox', { name: 'Percent stack' })).toBeNull()
+  await pickView('Bar (stacked)')
+  await openMenu()
+  expect(screen.getByRole('checkbox', { name: 'Percent stack' })).toBeTruthy()
+  await pickView('Pie')
+  expect(screen.queryByRole('button', { name: /^analysis/ })).toBeNull()
+})
+
+it('the page names windows by the granularity on screen', async () => {
+  answerDays(70, [3, 2])
+  await open(`${param('ef', [signup])}&gr=${Granularity.WEEK}`)
+  await openMenu()
+  expect(screen.getByRole('button', { name: '4-week average' })).toBeTruthy()
+})
+
+it("a funnel's tile carries no analysis", async () => {
+  await open(`it=${FUNNEL}&${param('ef', [signup])}`)
+  await waitFor(() => expect(rpc.query).toHaveBeenCalled())
+  expect((await addToGrowth()).visualization).toBeUndefined()
+})
+
+it('no analysis menu on a retention chart', async () => {
+  await open(`it=${RETENTION}&${param('ef', [signup])}`)
+  await waitFor(() => expect(rpc.query).toHaveBeenCalled())
+  expect(screen.queryByRole('button', { name: /^analysis/ })).toBeNull()
+})
+
+it('the chip names the one option on, and leaves out what its view cannot draw', async () => {
+  answerDays(70, [3, 2])
+  await open(param('ef', [signup]))
+  await pickView('Bar (stacked)')
+  await openMenu()
+  const chip = () => screen.getByRole('button', { name: /^analysis/ }).textContent
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Percent stack' }))
+  expect(chip()).toBe('analysisPercent stack')
+  await pickView('Line')
+  expect(chip()).toBe('analysisNone')
+})
+
+it('counts the empty days before the first value, beside an average too', async () => {
+  const points = [3, 2].map(back => ({ time: timestampFromDate(new Date(Date.now() - back * 86_400_000)), value: 70 }))
+  const both = [0, 1].map(eventIndex => ({ eventKind: 'signup', eventIndex, points }))
+  rpc.query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series: both } } }))
+  await open(param('ef', [signup, { ...signup, aggregation: AggregationType.AVG, aggregationProperty: 'amount' }]))
+  await pickView('Table')
+  await waitFor(() => expect(tableCells()).toContain('70'))
+  await openMenu()
+  fireEvent.click(screen.getByRole('button', { name: '7-day average' }))
+  expect(tableCells()).toContain('23.33')
 })

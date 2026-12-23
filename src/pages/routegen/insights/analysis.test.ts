@@ -1,0 +1,170 @@
+import { create } from '@bufbuild/protobuf'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  VisualizationOptions_YAxisFormat as Format,
+  VisualizationOptionsSchema,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  AggregationType,
+  Granularity,
+  InsightQuerySpecSchema,
+  SessionMetric,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  bucketShares,
+  goalUnit,
+  parseGoal,
+  rollingAverage,
+  rollingWindows,
+  rowTransform,
+  runningTotalBlockedReason,
+  tileAnalysis,
+  typedGoal,
+} from './analysis'
+
+const { TOTAL, SUM, UNIQUE_USERS, AVG } = AggregationType
+const counting = (...aggregations: AggregationType[]) =>
+  create(InsightQuerySpecSchema, { events: aggregations.map(aggregation => ({ aggregation })) })
+const day = (n: number) => new Date(Date.UTC(2026, 11, n))
+
+afterEach(() => vi.useRealTimers())
+
+describe('rollingAverage', () => {
+  it('averages each bucket with those before it, and the first with what they have', () => {
+    expect(rollingAverage([2, 4, 6, 8], 2)).toEqual([2, 3, 5, 7])
+  })
+
+  it('leaves out a bucket with no value rather than reading it as 0', () => {
+    expect(rollingAverage([Number.NaN, 4, Number.NaN, 8], 2)).toEqual([Number.NaN, 4, 4, 8])
+  })
+})
+
+describe('rowTransform', () => {
+  const averages = (days: number[], rangeEnd?: Date) =>
+    rowTransform(
+      { rolling: 2, runningTotal: false },
+      days.map(day),
+      Granularity.DAY,
+      'UTC',
+      rangeEnd && {
+        from: day(1),
+        to: rangeEnd,
+      },
+    )?.(days.map(() => 10))
+
+  it('has no average for a day still filling, or one the range stops partway through', () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 3, 9) })
+    expect(averages([1, 2, 3])).toEqual([10, 10, Number.NaN])
+
+    vi.setSystemTime(day(20))
+    expect(averages([1, 2, 3])).toEqual([10, 10, 10])
+    expect(averages([1, 2, 3], new Date(Date.UTC(2026, 11, 3, 9)))).toEqual([10, 10, Number.NaN])
+    // A picked range ends on its last millisecond.
+    expect(averages([1, 2, 3], new Date(day(4).getTime() - 1))).toEqual([10, 10, 10])
+  })
+
+  it('keeps the two points a line needs', () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 2, 9) })
+    expect(averages([1, 2])).toEqual([10, 10])
+  })
+})
+
+it('offers the windows of a granularity, and one picked on another', () => {
+  expect(rollingWindows(Granularity.DAY, undefined)).toEqual([7, 14, 28])
+  expect(rollingWindows(Granularity.WEEK, 7)).toEqual([4, 7])
+  expect(rollingWindows(Granularity.MINUTE, undefined)).toEqual([])
+})
+
+it.each([
+  ['totals and sums', counting(TOTAL, SUM), null],
+  ['unique users', counting(TOTAL, UNIQUE_USERS), 'Would count returning users again'],
+  ['an average', counting(AVG), 'Needs totals or sums'],
+  ['sessions', create(InsightQuerySpecSchema, { session: { metric: SessionMetric.SESSIONS } }), null],
+  [
+    'a bounce rate',
+    create(InsightQuerySpecSchema, { session: { metric: SessionMetric.BOUNCE_RATE } }),
+    'Needs totals or sums',
+  ],
+])('says whether %s can run up a total', (_, spec, reason) => {
+  expect(runningTotalBlockedReason(spec)).toBe(reason)
+  const viz = create(VisualizationOptionsSchema, { runningTotal: true })
+  expect(tileAnalysis(viz, spec)?.runningTotal).toBe(reason === null)
+})
+
+it('shares a bucket out by size, and has no share of an empty one', () => {
+  const shares = bucketShares([
+    { date: day(1), values: [3, -1, Number.NaN] },
+    { date: day(2), values: [0, 0, 0] },
+  ])
+  expect(shares.map(point => point.values)).toEqual([
+    [0.75, -0.25, Number.NaN],
+    [Number.NaN, Number.NaN, Number.NaN],
+  ])
+})
+
+it.each([
+  ['a Percent (0 to 1)', Format.PERCENT, 0.07, '7'],
+  ['a Percent (0 to 100)', Format.PERCENT_OF_HUNDRED, 7, '7'],
+  ['a plain', Format.NUMBER, 1200.5, '1200.5'],
+])('types %s goal as its axis prints it', (_, kind, stored, typed) => {
+  expect(String(typedGoal(stored, { kind }))).toBe(typed)
+  expect(parseGoal(typed, { kind })).toBeCloseTo(stored, 12)
+})
+
+it.each([
+  ['1,500', 1500],
+  ['-1,234,567.5', -1234567.5],
+  ['12,5', 12.5],
+  ['0,125', 0.125],
+  ['1 500,25', 1500.25],
+])('reads a goal typed as %s', (typed, value) => {
+  expect(parseGoal(typed, undefined)).toBe(value)
+})
+
+const ends = (granularity: Granularity, now: string, dates: string[], timeZone = 'UTC', to?: string) => {
+  vi.useFakeTimers({ now: new Date(now) })
+  const range = to ? { from: new Date(dates[0]), to: new Date(to) } : undefined
+  const starts = dates.map(date => new Date(date))
+  return rowTransform(
+    { rolling: 2, runningTotal: false },
+    starts,
+    granularity,
+    timeZone,
+    range,
+  )?.(dates.map(() => 10)).at(-1)
+}
+
+it('ends an hour an hour on, a week a week on, and a day at midnight in its zone', () => {
+  const hours = ['2026-12-03T07:00Z', '2026-12-03T08:00Z', '2026-12-03T09:00Z']
+  expect(ends(Granularity.HOUR, '2026-12-03T09:30Z', hours)).toBeNaN()
+  expect(ends(Granularity.HOUR, '2026-12-03T10:00Z', hours)).toBe(10)
+  expect(ends(Granularity.WEEK, '2026-12-03T09:00Z', ['2026-11-16', '2026-11-23', '2026-11-30'])).toBeNaN()
+  // Midnight in Kolkata is 18:30 the day before in UTC.
+  const days = ['2026-11-30T18:30Z', '2026-12-01T18:30Z', '2026-12-02T18:30Z']
+  expect(ends(Granularity.DAY, '2026-12-03T09:00Z', days, 'Asia/Kolkata')).toBeNaN()
+})
+
+it('a running total keeps the day still filling', () => {
+  vi.useFakeTimers({ now: Date.UTC(2026, 11, 3, 9) })
+  expect(rowTransform({ runningTotal: true }, [1, 2, 3].map(day), Granularity.DAY, 'UTC')?.([1, 2, 3])).toEqual([
+    1, 3, 6,
+  ])
+})
+
+it('a range that runs to the end of today still has a day filling', () => {
+  const days = ['2026-12-01', '2026-12-02', '2026-12-03']
+  expect(ends(Granularity.DAY, '2026-12-03T09:00Z', days, 'UTC', '2026-12-03T23:59:59.999Z')).toBeNaN()
+})
+
+it('a total beside an average has no running total', () => {
+  expect(runningTotalBlockedReason(counting(TOTAL, AVG))).toBe('Needs totals or sums')
+})
+
+it.each([
+  [Format.DURATION_MS, 'ms'],
+  [Format.DURATION_SECONDS, 'sec'],
+  [Format.DURATION_MINUTES, 'min'],
+  [Format.DURATION_HOURS, 'hours'],
+])('names the unit of a goal, %i', (kind, unit) => {
+  expect(goalUnit({ kind })).toBe(unit)
+})

@@ -43,5 +43,7 @@ export const tileOptionApplicability = (tile: DashboardTile) => {
     showLegendOption: isChart || isPie || isTable,
     // Slice labels are drawn only by the pie renderer.
     showPieLabelOption: isPie,
+    // Averages, running totals, shares and goals. A pie and a KPI print one figure for the whole range.
+    showAnalysis: isChart || isTable,
   }
 }

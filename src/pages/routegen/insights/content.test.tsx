@@ -61,6 +61,7 @@ const base = {
   isTrends: true,
   isUserFlow: false,
   hasIncompleteNumericAggregation: false,
+  points: LIVE,
   seriesNames: ['page_view'],
   seriesColors: COLORS,
   seriesAggregations: [AggregationType.TOTAL],
@@ -217,6 +218,55 @@ describe('InsightsContent compare-vs-prior', () => {
   })
 })
 
+describe('InsightsContent analysis', () => {
+  const analysis = { rolling: 24, runningTotal: false, percentStack: false, goals: [] }
+
+  it('names what each point holds, before the dashed line', () => {
+    const alone = render(<InsightsContent {...base} chartData={LIVE} analysis={analysis} />)
+    expect(alone.container.querySelector('p.text-faint')?.textContent).toBe('24-hour average')
+
+    const compared = render(
+      <InsightsContent {...base} chartData={LIVE} analysis={analysis} comparison={comparison([40, 50, 60])} />,
+    )
+    expect(compared.container.querySelector('p.text-faint')?.textContent).toBe(`24-hour average · ${CAPTION}`)
+  })
+
+  it('names it inline even for a caller that hoists the dashed line', () => {
+    const onComparisonCaption = vi.fn()
+    const { container } = render(
+      <InsightsContent
+        {...base}
+        chartData={LIVE}
+        analysis={analysis}
+        comparison={comparison([40, 50, 60])}
+        onComparisonCaption={onComparisonCaption}
+      />,
+    )
+    expect(container.querySelector('p.text-faint')?.textContent).toBe('24-hour average')
+    expect(onComparisonCaption).toHaveBeenLastCalledWith('line')
+  })
+
+  it("adds up the buckets' own values in the legend and the pie, which has no average to name", () => {
+    const averages = LIVE.map(point => ({ ...point, values: [100] }))
+    const line = render(
+      <InsightsContent {...base} hideLegend={false} chartData={averages} points={LIVE} analysis={analysis} />,
+    )
+    expect(line.container.querySelector('p.tabular-nums')?.textContent).toBe('6')
+
+    const pie = render(
+      <InsightsContent
+        {...base}
+        viewMode="pie"
+        hideLegend={false}
+        chartData={averages}
+        points={LIVE}
+        analysis={analysis}
+      />,
+    )
+    expect(pie.container.textContent).toBe('page_view100.0%6total6page_view')
+  })
+})
+
 // A user-flow response can be non-empty and still have nothing drawable, because buildSankeyData
 // drops links whose endpoints don't resolve, whose count isn't positive, or that don't advance
 // exactly one step. What the reader is told about that is the whole point of these.
@@ -338,10 +388,12 @@ describe('InsightsContent pie view', () => {
   })
 
   it('does not show a partial legend when a negative value makes the pie unsupported', () => {
+    const points = [{ date: at(0), values: [5, -1] }]
     render(
       <InsightsContent
         {...base}
-        chartData={[{ date: at(0), values: [5, -1] }]}
+        chartData={points}
+        points={points}
         viewMode="pie"
         hideLegend={false}
         seriesNames={['positive', 'negative']}

@@ -1,3 +1,4 @@
+import { extent } from 'd3-array'
 import { scaleLinear } from 'd3-scale'
 import { curveMonotoneX } from 'd3-shape'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -8,15 +9,18 @@ import {
   niceYDomain,
   resolveComposedBarValueDomain,
   resolveTimeSeriesYDomain,
+  type YDomain,
 } from '@/components/charts/y-domain-utils'
 import { fadedColor, type SeriesColor } from '@/lib/event-colors'
 import { nextZoneBucket } from '@/lib/timezone'
+import type { Goal } from '../analysis'
 import { formatValue, type Room, type ValueFormat } from '../value-format'
 import {
   formatAxisDate,
   formatTooltipDate,
   formatTooltipTitle,
   formatWithinBucket,
+  rootScale,
   spansMultipleDays,
   yAxisLabelWidth,
 } from './helpers'
@@ -44,27 +48,42 @@ const PILL_GAP = 4
 // y-axis.tsx has room for them all.
 export const Y_TICK_COUNT = 6
 
+// A bucket's shares can add up to a hair over 1, which would round the axis up to 120%.
+export const shareDomain = ([low]: YDomain): YDomain => [low < 0 ? -1 : 0, 1]
+
 // A fixed y label column indents a short axis ("8") and clips a long one ("100,000"), so this reruns the shell's
 // target domain and the axis's ticks to fit the widest label.
 export const useChartMargin = (
   rows: Record<string, unknown>[],
   seriesCount: number,
   formatTick: (value: number) => string,
-  { compare = false, band = false, bars = false, stacked = false, row = 0, rail = 0, pill = 0, atOnce = false } = {},
+  {
+    compare = false,
+    band = false,
+    goals = false,
+    bars = false,
+    stacked = false,
+    shares = false,
+    row = 0,
+    rail = 0,
+    pill = 0,
+    atOnce = false,
+  } = {},
 ) => {
   const left = useMemo(() => {
     const keys = Array.from({ length: seriesCount }, (_, si) => `series${si}`)
     if (compare) keys.push(COMPARE_KEY)
     if (band) keys.push(BAND_LOW_KEY, BAND_HIGH_KEY)
-    const domain = niceYDomain(
-      bars ? resolveComposedBarValueDomain(rows, keys, [], stacked) : resolveTimeSeriesYDomain(rows, keys, undefined),
-    )
-    const ticks = scaleLinear().domain(domain).ticks(Y_TICK_COUNT)
+    const goalKeys = goals ? [GOAL_LOW_KEY, GOAL_HIGH_KEY] : []
+    const auto = bars
+      ? resolveComposedBarValueDomain(rows, keys, goalKeys, stacked)
+      : resolveTimeSeriesYDomain(rows, [...keys, ...goalKeys], undefined)
+    const ticks = scaleLinear()
+      .domain(niceYDomain(shares ? shareDomain(auto) : auto))
+      .ticks(Y_TICK_COUNT)
     const widest = Math.max(0, ...ticks.map(tick => yAxisLabelWidth(formatTick(tick))))
-    // The table is for 12px, but text-xs is rem, so the browser's font size setting scales the labels.
-    const rootScale = (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16
-    return Math.ceil(widest * rootScale) + Y_LABEL_GAP
-  }, [rows, seriesCount, formatTick, compare, band, bars, stacked])
+    return Math.ceil(widest * rootScale()) + Y_LABEL_GAP
+  }, [rows, seriesCount, formatTick, compare, band, goals, bars, stacked, shares])
 
   // The axis fades its old labels out as a new domain lands, so a column that narrows at once would clip them.
   const [held, setHeld] = useState(left)
@@ -92,6 +111,9 @@ export const BAND_LOW_KEY = '__bandLow'
 export const BAND_HIGH_KEY = '__bandHigh'
 // Only where the low and the high are one number.
 export const BAND_FLAT_KEY = '__bandFlat'
+// The lowest and the highest goal, on every row, for the y range to take them in.
+export const GOAL_LOW_KEY = '__goalLow'
+export const GOAL_HIGH_KEY = '__goalHigh'
 const PENDING_KEY = '__pending'
 
 // The compare-vs-prior window. `values` is already laid over this window's buckets by the caller
@@ -129,10 +151,14 @@ export const useVendoredChartPrep = (
   seriesColors: SeriesColor[],
   granularity: Granularity,
   timeZone: string,
-  valueFormat?: ValueFormat,
-  comparison?: ChartComparison,
-  band?: ChartBand,
+  {
+    valueFormat,
+    comparison,
+    band,
+    goals = [],
+  }: { valueFormat?: ValueFormat; comparison?: ChartComparison; band?: ChartBand; goals?: readonly Goal[] } = {},
 ) => {
+  const [goalLow, goalHigh] = extent(goals, goal => goal.value)
   const chartData = useMemo(() => {
     let warned = false
     return data.map((point, index) => {
@@ -157,10 +183,14 @@ export const useVendoredChartPrep = (
         row[BAND_HIGH_KEY] = range.high
         if (range.low === range.high) row[BAND_FLAT_KEY] = range.low
       }
+      if (goalLow !== undefined) {
+        row[GOAL_LOW_KEY] = goalLow
+        row[GOAL_HIGH_KEY] = goalHigh
+      }
       if (point.pending) row[PENDING_KEY] = true
       return row
     })
-  }, [data, seriesNames, comparison, band])
+  }, [data, seriesNames, comparison, band, goalLow, goalHigh])
 
   // Without this the tooltip prints the raw dataKey ("series0"): the vendored
   // chart has no equivalent of recharts' chartConfig label map.

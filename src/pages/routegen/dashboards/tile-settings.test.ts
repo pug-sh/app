@@ -83,6 +83,7 @@ describe('dashboard map view mode', () => {
       showCompareOption: false,
       showLegendOption: false,
       showPieLabelOption: false,
+      showAnalysis: false,
     })
   })
 })
@@ -112,6 +113,7 @@ describe('dashboard pie view mode', () => {
       showCompareOption: false,
       showLegendOption: true,
       showPieLabelOption: true,
+      showAnalysis: false,
     })
   })
 })

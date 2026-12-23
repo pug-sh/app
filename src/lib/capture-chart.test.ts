@@ -94,6 +94,21 @@ test('drops the edge fade of a scroller it opens, and keeps any other', async ()
   expect(styleOf('still')).toContain('linear-gradient')
 })
 
+test('opens a scroller to its full height, so what follows it moves down, and leaves the page as it was', async () => {
+  const node = mountNode()
+  const style = 'overflow-y: auto; height: 400px; max-height: 50%;'
+  node.innerHTML = `<div id="scroller" style="${style}">long</div><p>caption</p>`
+  const scroller = node.querySelector('#scroller')
+  Object.defineProperties(scroller, { scrollHeight: { value: 900 }, clientHeight: { value: 400 } })
+
+  await captureElementToImage(node)
+
+  const drawn = decodeURIComponent(srcs[0]).match(/<div[^>]*id="scroller"[^>]*>/)?.[0]
+  expect(drawn).toContain(' height: auto')
+  expect(drawn).toContain('max-height: none')
+  expect(scroller?.getAttribute('style')).toBe(style)
+})
+
 // The snapshot is an image, and an image loads nothing by address: a flag or an emoji would be missing from it.
 test('takes the images in it along', async () => {
   const icon = vi.fn(async (_url: string) => new Response(new Blob(['<svg/>'], { type: 'image/svg+xml' })))

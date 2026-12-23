@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { getSeriesColor, type SeriesColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
+import { type Analysis, analysisLabel } from './analysis'
 import {
   AreaChart,
   BarChart,
@@ -51,19 +52,23 @@ export type CompareCaption = keyof typeof COMPARE_CAPTIONS
 // Reports from the caption's own slot rather than the top of InsightsContent, so the early returns
 // above it unmount this and tell the caller for free; a boolean computed up there has to mirror
 // each by hand, and silently captions error and empty states when it drifts.
-const ComparisonCaption = ({
-  caption,
+const Captions = ({
+  analysis,
+  comparison,
   report,
 }: {
-  caption: CompareCaption
+  // What each point holds, when that isn't its bucket's own value.
+  analysis: string | undefined
+  comparison: CompareCaption | undefined
   report?: (caption: CompareCaption | undefined) => void
 }) => {
   useEffect(() => {
-    report?.(caption)
+    if (!comparison) return
+    report?.(comparison)
     return () => report?.(undefined)
-  }, [report, caption])
-  if (report) return null
-  return <p className="shrink-0 text-xs text-faint">{COMPARE_CAPTIONS[caption]}</p>
+  }, [report, comparison])
+  const text = [analysis, comparison && !report && COMPARE_CAPTIONS[comparison]].filter(Boolean).join(' · ')
+  return text ? <p className="shrink-0 text-xs text-faint">{text}</p> : null
 }
 
 // Reports from the same slot, for the same reason.
@@ -108,6 +113,8 @@ export const InsightsContent = memo(function InsightsContent({
   isUserFlow,
   hasIncompleteNumericAggregation,
   chartData,
+  points,
+  analysis,
   seriesNames,
   seriesColors,
   seriesAggregations,
@@ -164,6 +171,10 @@ export const InsightsContent = memo(function InsightsContent({
   isUserFlow: boolean
   hasIncompleteNumericAggregation: boolean
   chartData: ChartPoint[]
+  // Each bucket's own values, where the chart draws their average or running total. The legend and a pie read these.
+  points: ChartPoint[]
+  // The averages and running totals are in chartData already.
+  analysis?: Analysis
   seriesNames: string[]
   seriesColors: SeriesColor[]
   seriesAggregations: AggregationType[]
@@ -251,7 +262,7 @@ export const InsightsContent = memo(function InsightsContent({
   const chartClassName = compact ? cn('h-full w-full', viewMode !== 'pie' && 'min-h-[120px]') : undefined
   const collapsedPieSlices =
     viewMode === 'pie'
-      ? buildPieSlices(chartData, seriesNames, seriesColors, seriesAggregations, seriesTotals)
+      ? buildPieSlices(points, seriesNames, seriesColors, seriesAggregations, seriesTotals)
       : EMPTY_ARRAY
   const pieHasNegativeValue = collapsedPieSlices.some(slice => slice.value < 0)
   const pieSlices = collapsedPieSlices.filter(slice => slice.value > 0)
@@ -361,6 +372,7 @@ export const InsightsContent = memo(function InsightsContent({
           valueFormat={valueFormat}
           timeZone={timeZone}
           comparison={drawableComparison}
+          goals={analysis?.goals}
           className={chartClassName}
         />
       )
@@ -376,6 +388,7 @@ export const InsightsContent = memo(function InsightsContent({
           comparison={drawableComparison}
           band={drawableBand}
           takesBand={!!onBandDrawn}
+          goals={analysis?.goals}
           className={chartClassName}
         />
       )
@@ -388,12 +401,13 @@ export const InsightsContent = memo(function InsightsContent({
           granularity={granularity}
           timeZone={timeZone}
           valueFormat={valueFormat}
+          compact={compact}
         />
       )
     if (viewMode === 'pie')
       return (
         <PieChart
-          data={chartData}
+          data={points}
           seriesNames={seriesNames}
           seriesColors={seriesColors}
           aggregations={seriesAggregations}
@@ -412,7 +426,9 @@ export const InsightsContent = memo(function InsightsContent({
         granularity={granularity}
         timeZone={timeZone}
         stacked={viewMode === 'bar-stacked'}
+        percentStack={analysis?.percentStack}
         valueFormat={valueFormat}
+        goals={analysis?.goals}
         className={chartClassName}
       />
     )
@@ -642,7 +658,7 @@ export const InsightsContent = memo(function InsightsContent({
     const renderLegend = () => (
       <SummaryStats
         series={viewMode === 'pie' ? pieSlices.map(slice => slice.name) : seriesNames}
-        data={viewMode === 'pie' ? pieLegendData : chartData}
+        data={viewMode === 'pie' ? pieLegendData : points}
         seriesColors={viewMode === 'pie' ? pieLegendColors : seriesColors}
         aggregations={viewMode === 'pie' ? pieLegendAggregations : seriesAggregations}
         totals={viewMode === 'pie' ? undefined : seriesTotals}
@@ -678,9 +694,13 @@ export const InsightsContent = memo(function InsightsContent({
             <div className={cn('min-h-0 min-w-0', compact && 'h-full overflow-y-auto')}>{renderLegend()}</div>
           </div>
         )}
-        {compareCaption && !allZero ? (
-          <ComparisonCaption caption={compareCaption} report={onComparisonCaption} />
-        ) : null}
+        {allZero ? null : (
+          <Captions
+            analysis={analysis && viewMode !== 'pie' ? analysisLabel(analysis, granularity) : undefined}
+            comparison={compareCaption}
+            report={onComparisonCaption}
+          />
+        )}
         {drawableBand && !allZero && onBandDrawn ? <BandReport report={onBandDrawn} /> : null}
         {allZero ? null : compareFailedRow}
       </div>

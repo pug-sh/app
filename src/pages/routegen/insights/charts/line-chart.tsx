@@ -3,6 +3,7 @@ import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Line } from '@/components/charts/line'
 import { LineChart as VendoredLineChart } from '@/components/charts/line-chart'
 import type { SeriesColor } from '@/lib/event-colors'
+import type { Goal } from '../analysis'
 import { type ValueFormat } from '../value-format'
 import { AnnotationBands } from './annotation-bands'
 import { AnnotationLayer } from './annotation-layer'
@@ -10,6 +11,7 @@ import { ChartNotesProvider, useChartNotes } from './chart-notes'
 import { type ChartComparison, compareLineProps, SERIES_CURVE, useChartMargin, useVendoredChartPrep } from './common'
 import { ChartTooltip, DateLabelProvider, XAxis } from './date-labels'
 import { DragRangeBar } from './drag-range-bar'
+import { GOAL_KEYS, GoalLines } from './goal-lines'
 import type { ChartPoint } from './types'
 import { Grid, YAxis } from './y-axis'
 
@@ -24,6 +26,7 @@ export const LineChart = memo(function LineChart({
   valueFormat,
   timeZone,
   comparison,
+  goals = [],
   className = 'h-70 w-full',
 }: {
   data: ChartPoint[]
@@ -33,6 +36,7 @@ export const LineChart = memo(function LineChart({
   valueFormat?: ValueFormat
   timeZone: string
   comparison?: ChartComparison
+  goals?: readonly Goal[]
   className?: string
 }) {
   const { chartData, tooltipRows, formatTick, dateLabelFormatters } = useVendoredChartPrep(
@@ -41,11 +45,14 @@ export const LineChart = memo(function LineChart({
     seriesColors,
     granularity,
     timeZone,
-    valueFormat,
-    comparison,
+    { valueFormat, comparison, goals },
   )
   const notes = useChartNotes(chartData, dateLabelFormatters)
-  const margin = useChartMargin(chartData, seriesNames.length, formatTick, { compare: !!comparison, ...notes.room })
+  const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
+    compare: !!comparison,
+    goals: goals.length > 0,
+    ...notes.room,
+  })
 
   if (data.length === 0) return null
 
@@ -59,6 +66,7 @@ export const LineChart = memo(function LineChart({
           <YAxis formatValue={formatTick} />
           {/* Behind what comes after it. */}
           <AnnotationBands />
+          {goals.length > 0 ? <GoalLines goals={goals} valueFormat={valueFormat} {...GOAL_KEYS} /> : null}
           {/* Line defaults fadeEdges on (Area defaults it off): a faded first/last
               bucket reads as uncertain data when those are real values. A formula
               with no value in a bucket leaves a gap there. */}

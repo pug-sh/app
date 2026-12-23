@@ -159,7 +159,7 @@ describe('a band of usual values', () => {
   it('adds the range as the last hover row, below the comparison', () => {
     const band = { label: 'Usual', ranges: [{ low: 28, high: 41 }, { low: 5, high: 5 }, undefined] }
     const { result } = renderHook(() =>
-      useVendoredChartPrep(DATA, ['Visitors'], COLORS, Granularity.HOUR, 'UTC', undefined, COMPARISON, band),
+      useVendoredChartPrep(DATA, ['Visitors'], COLORS, Granularity.HOUR, 'UTC', { comparison: COMPARISON, band }),
     )
     const { chartData, tooltipRows } = result.current
 
@@ -179,7 +179,7 @@ describe('a band of usual values', () => {
       ],
     }
     const { result } = renderHook(() =>
-      useVendoredChartPrep(DATA, ['Visitors'], COLORS, Granularity.HOUR, 'UTC', undefined, undefined, band),
+      useVendoredChartPrep(DATA, ['Visitors'], COLORS, Granularity.HOUR, 'UTC', { band }),
     )
     const { chartData, tooltipRows } = result.current
 

@@ -229,6 +229,7 @@ const SharedDashboard = () => {
                 granularity={data?.granularity ?? defaultGranularity}
                 timeZone={timeZone}
                 timeRange={data?.timeRange}
+                savedRange={savedRange}
                 age={age && { ...age, updating: loading }}
               />
             )

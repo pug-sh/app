@@ -106,6 +106,19 @@ const Y_LABEL_GLYPH_PX: Record<string, number> = {
 export const yAxisLabelWidth = (label: string) =>
   [...label].reduce((width, glyph) => width + (Y_LABEL_GLYPH_PX[glyph] ?? (glyph > '~' ? 16 : 8)), 0)
 
+// A label's width is worked out at 12px, but text-xs is rem, so the browser's font size setting scales it.
+export const rootScale = () => (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16
+
+let ruler: CanvasRenderingContext2D | null | undefined
+
+// How wide a label in the plot is drawn, in text-xs font-medium.
+export const labelWidth = (label: string) => {
+  if (ruler === undefined) ruler = document.createElement('canvas').getContext('2d')
+  if (!ruler) return yAxisLabelWidth(label) * rootScale()
+  ruler.font = `500 ${12 * rootScale()}px ${getComputedStyle(document.body).fontFamily}`
+  return ruler.measureText(label).width
+}
+
 // The vendored axis scores tick layouts on how even they look, never on whether the labels fit, and
 // may take one more tick than asked, so neighbours could land closer than a label is wide. This picks
 // the smallest constant stride (at most `maxTicks` ticks) whose labels clear each other at the

@@ -11,11 +11,13 @@
 import interWoff2 from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url'
 import { snapshotCanvas } from '@/lib/canvas-snapshot'
 
-// Force both overflow axes open with !important (overriding the stylesheet's overflow
-// class). On live elements, measureFullSize saves and restores these exact properties.
-const openOverflow = (style: CSSStyleDeclaration) => {
+// Let an element show all it holds, with !important to override the stylesheet. At its own height it would only
+// spill over what comes after it, like a table over its caption.
+const openUp = (style: CSSStyleDeclaration) => {
   style.setProperty('overflow-x', 'visible', 'important')
   style.setProperty('overflow-y', 'visible', 'important')
+  style.setProperty('height', 'auto', 'important')
+  style.setProperty('max-height', 'none', 'important')
 }
 
 // Copy resolved styles from each source element onto its clone counterpart. The
@@ -32,7 +34,7 @@ const inlineComputedStyles = (source: Element, target: Element, unclip: Set<Elem
   // the full content lays out in the snapshot instead of the scrolled-into-view
   // slice; otherwise horizontally/vertically scrollable tiles export clipped.
   if (unclip.has(source)) {
-    openOverflow(style)
+    openUp(style)
     // A scroller's edge fade is cut to its own box, so it would hide everything just opened.
     style.setProperty('mask-image', 'none', 'important')
     style.setProperty('-webkit-mask-image', 'none', 'important')
@@ -188,46 +190,34 @@ const expandToRoot = (clippers: Set<Element>, node: HTMLElement) => {
 
 // Measure `node`'s full content size with every clipper on the path re-opened, so
 // off-screen scroll content contributes to the extent. The live nodes' inline
-// overflow is mutated and restored synchronously (no await in between), so the
+// styles are mutated and restored synchronously (no await in between), so the
 // browser never paints the transient un-clipped layout.
 const measureFullSize = (node: HTMLElement, unclip: Set<Element>) => {
   const rect = node.getBoundingClientRect()
   const base = { width: Math.ceil(rect.width), height: Math.ceil(rect.height) }
   if (unclip.size === 0) return base
 
-  // Save each element's inline overflow (value + priority) and its scroll offset.
+  // Save each element's inline style and its scroll offset, all of them before any is opened.
   // Forcing overflow:visible makes a scroll container non-scrollable, which clamps
-  // scrollLeft/scrollTop to 0 during the reflow; restoring overflow does not bring
+  // scrollLeft/scrollTop to 0 during the reflow; restoring the style does not bring
   // the offset back, so we reassign it; otherwise a tile the user had scrolled
   // jumps to the top-left the moment they open Share.
-  const saved: Array<{ el: HTMLElement; x: string; xp: string; y: string; yp: string; left: number; top: number }> = []
-  for (const element of unclip) {
-    const el = element as HTMLElement
-    const style = el.style
-    saved.push({
-      el,
-      x: style.getPropertyValue('overflow-x'),
-      xp: style.getPropertyPriority('overflow-x'),
-      y: style.getPropertyValue('overflow-y'),
-      yp: style.getPropertyPriority('overflow-y'),
-      left: el.scrollLeft,
-      top: el.scrollTop,
-    })
-    openOverflow(style)
-  }
+  const saved = Array.from(unclip as Set<HTMLElement>, el => ({
+    el,
+    css: el.style.cssText,
+    left: el.scrollLeft,
+    top: el.scrollTop,
+  }))
+  for (const { el } of saved) openUp(el.style)
   try {
     return {
       width: Math.max(base.width, node.scrollWidth),
       height: Math.max(base.height, node.scrollHeight),
     }
   } finally {
-    for (const { el, x, xp, y, yp, left, top } of saved) {
-      const style = el.style
-      if (x) style.setProperty('overflow-x', x, xp)
-      else style.removeProperty('overflow-x')
-      if (y) style.setProperty('overflow-y', y, yp)
-      else style.removeProperty('overflow-y')
-      // Reassign after overflow is restored, so the element is scrollable again.
+    for (const { el, css } of saved) el.style.cssText = css
+    // Reassign after every style is restored, so the elements are scrollable again.
+    for (const { el, left, top } of saved) {
       el.scrollLeft = left
       el.scrollTop = top
     }

@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { fadedSeriesColor, getIndexedColor, getSeriesColor, type SeriesColor } from '@/lib/event-colors'
+import { tileAnalysis } from '../insights/analysis'
 import type { BandRange, ChartBand, ChartComparison } from '../insights/charts'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { isIncompleteNumericAggregation } from '../insights/constants'
@@ -73,6 +74,7 @@ export const InsightTileView = ({
   emptyQualifier,
   timeZone: timeZoneProp,
   fillRange,
+  coveredRange = fillRange,
 }: {
   // Pass either a full DashboardTile (for dashboard pages, where threshold + compare
   // + viz options apply) or just a viewMode (for overview/static tiles).
@@ -116,6 +118,8 @@ export const InsightTileView = ({
   timeZone?: string
   // The range a trend's axis is filled out to, from the result itself (see resultFor).
   fillRange?: TimeRange
+  // The range the answer covers. An average counts its empty buckets, which the axis can leave out.
+  coveredRange?: TimeRange
 }) => {
   const resolvedViewMode = tile?.viewMode ?? viewMode
   const effectiveViewMode = useMemo(() => dashboardTileViewModeToViewMode(resolvedViewMode), [resolvedViewMode])
@@ -149,9 +153,12 @@ export const InsightTileView = ({
   const topKRows = useMemo(() => (result.case === 'topK' ? result.value.rows : []), [result])
   const userFlowResult = useMemo(() => (result.case === 'userFlow' ? result.value : undefined), [result])
   const draw = useTrendsDraw(spec, tileSpec, answersTileSpec)
+  const analysis = useMemo(() => tileAnalysis(visualization, spec), [visualization, spec])
+  // Apart from the rest of the analysis, so a goal being typed doesn't work the series out again.
+  const { rolling, runningTotal } = analysis
   const drawing = useMemo(
-    () => drawTrends(trendSeries, draw, granularity, timeZone, fillRange),
-    [trendSeries, draw, granularity, timeZone, fillRange, themeRevision],
+    () => drawTrends(trendSeries, draw, granularity, timeZone, fillRange, { rolling, runningTotal }, coveredRange),
+    [trendSeries, draw, granularity, timeZone, fillRange, coveredRange, rolling, runningTotal, themeRevision],
   )
   const chartData = drawing.chartData
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
@@ -207,7 +214,10 @@ export const InsightTileView = ({
     if (compare.granularity !== granularity || chartData.length === 0) return undefined
     // Gridded over its own window as the current one is, so bucket i is the same hour or day into each, and cut to
     // the buckets the current axis drew: it stops at the bucket in progress. A formula runs on it as it does here.
-    const prior = drawTrends(compare.series, draw, compare.granularity, timeZone, compare.fillRange)
+    const prior = drawTrends(compare.series, draw, compare.granularity, timeZone, compare.fillRange, {
+      rolling,
+      runningTotal,
+    })
     // An all-events tile can split the prior window by kind, where one dashed series would be part of its total.
     if (drawing.names.length !== 1 || prior.names.length !== 1) return undefined
     const values = alignComparisonValues(
@@ -218,7 +228,18 @@ export const InsightTileView = ({
     // A prior formula that divides by zero throughout draws no line to caption.
     if (values.length === 0 || !color || values.every(Number.isNaN)) return undefined
     return { label: compare.label, values, color: fadedSeriesColor(color) }
-  }, [comparePrior, compare, draw, drawing, chartData.length, seriesColors, granularity, timeZone])
+  }, [
+    comparePrior,
+    compare,
+    draw,
+    drawing,
+    chartData.length,
+    seriesColors,
+    granularity,
+    timeZone,
+    rolling,
+    runningTotal,
+  ])
   // A day starts with an hour that has a range, but its count is not that hour's.
   const band = useMemo<ChartBand | undefined>(() => {
     if (!usualHours || granularity !== Granularity.HOUR) return undefined
@@ -304,6 +325,8 @@ export const InsightTileView = ({
         isUserFlow={isUserFlow}
         hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}
         chartData={chartData}
+        points={drawing.points}
+        analysis={analysis}
         seriesNames={seriesNames}
         seriesColors={seriesColors}
         seriesAggregations={drawing.aggregations}

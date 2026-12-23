@@ -22,6 +22,7 @@ const mount = () => {
       <TileConfigPanel
         tile={tile}
         anchor={50}
+        granularity={undefined}
         onClose={onClose}
         onPatch={() => {}}
         onWidth={() => {}}
