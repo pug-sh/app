@@ -68,78 +68,108 @@
       } catch {}
     </script>
     <script>
-      // A deploy reaches the host's servers one by one, so this page can name a file that the next server asked doesn't
-      // have yet. A host may answer that with this page and a 200, which the browser then gives for the file on every
-      // reload. So ask past the browser, once a second, for each file it has a wrong answer to, and reload when all have
-      // arrived or the time is up: an old page names files that are gone for good. Returns false once five reloads
-      // haven't helped. lib/lazy.tsx calls this for the files that load later.
-      window.reloadWhenFilesArrive = key => {
-        const retries = Number(sessionStorage.getItem(key))
-        if (retries === 5) {
-          // So a refresh by hand has every reload again.
-          sessionStorage.removeItem(key)
-          return false
-        }
-        sessionStorage.setItem(key, retries + 1)
-
-        const isRight = async (url, cache) => {
-          const answer = await fetch(url, { cache })
-          // All of it, or the reload would ask for it again.
-          await answer.blob()
-          return answer.ok && !answer.headers.get('content-type')?.includes('text/html')
-        }
-        const allArrived = async () => {
-          // Vite writes the address of a later file in full.
-          const files = document.querySelectorAll('script[src*="/assets/"], link[href*="/assets/"]')
-          const urls = Array.from(files, ({ src, href }) => src ?? href)
-          const arrived = await Promise.allSettled(urls.map(async url => (await isRight(url)) || isRight(url, 'reload')))
-          return arrived.every(({ value }) => value)
-        }
-        const wait = seconds => new Promise(resolve => setTimeout(resolve, seconds * 1000))
-        const reload = async () => {
-          const address = location.href
-          const start = Date.now()
-          for (;;) {
-            // A request can stall, so a round of them gets ten seconds.
-            const arrived = await Promise.race([allArrived(), wait(10)])
-            // At most 0, 1, 4, 9 and 16 seconds: half a minute in all, which a deploy can take. At least half of that, even
-            // when every file has arrived, or all five are gone while the servers still differ: on a reload Safari asks for
-            // each file again.
-            const enough = (Date.now() - start) / 1000 >= retries ** 2 / (arrived ? 2 : 1)
-            // Someone who opens another page meanwhile gets the reload there, before they have typed anything.
-            if (enough || location.href !== address) break
-            await wait(1)
+      {
+        // A deploy reaches the host's servers one by one, so this page can name a file that the next server asked
+        // doesn't have yet. A host may answer that with this page and a 200, which the browser then gives for the file
+        // on every reload. So ask past the browser, once a second, for each file it has a wrong answer to, and reload
+        // when all have arrived or the time is up: an old page names files that are gone for good. Returns false once
+        // five reloads haven't helped.
+        const recover = key => {
+          let retries
+          try {
+            retries = Number(sessionStorage.getItem(key))
+            // So a refresh by hand has every reload again.
+            if (retries === 5) sessionStorage.removeItem(key)
+            else sessionStorage.setItem(key, retries + 1)
+          } catch {
+            // Without a count the reloads would never stop.
+            retries = 5
           }
-          location.reload()
-        }
-        reload()
-        return true
-      }
+          if (retries === 5) return false
 
-      // None of the app runs without its first script, so nothing else could recover from that, or say that it failed.
-      document.addEventListener(
-        'error',
-        ({ target }) => {
-          if (!target.matches?.('script[type="module"][src^="/assets/"], link[rel="stylesheet"][href^="/assets/"]')) return
+          const isRight = async (url, cache) => {
+            const answer = await fetch(url, { cache })
+            // All of it, or the reload would ask for it again.
+            await answer.blob()
+            return answer.ok && !answer.headers.get('content-type')?.includes('text/html')
+          }
+          const allArrived = async () => {
+            // Vite writes the address of a later file in full.
+            const files = document.querySelectorAll('script[src*="/assets/"], link[href*="/assets/"]')
+            const urls = Array.from(files, ({ src, href }) => src ?? href)
+            const arrived = await Promise.allSettled(
+              urls.map(async url => (await isRight(url)) || isRight(url, 'reload')),
+            )
+            return arrived.every(({ value }) => value)
+          }
+          const wait = seconds => new Promise(resolve => setTimeout(resolve, seconds * 1000))
+          const ready = async () => {
+            const start = Date.now()
+            for (;;) {
+              // A request can stall, so a round of them gets ten seconds.
+              const arrived = await Promise.race([allArrived(), wait(10)])
+              // At most 0, 1, 4, 9 and 16 seconds: half a minute in all, which a deploy can take. At least half of
+              // that, even when every file has arrived, or all five are gone while the servers still differ: on a
+              // reload Safari asks for each file again.
+              if ((Date.now() - start) / 1000 >= retries ** 2 / (arrived ? 2 : 1)) return
+              await wait(1)
+            }
+          }
+          // Someone who opens another page meanwhile gets the reload there at once, before they have typed anything.
+          const left = async () => {
+            const address = location.href
+            while (location.href === address) await wait(0.1)
+          }
+          const reload = async () => {
+            await Promise.race([ready(), left()])
+            // A token refresh that a reload cuts short is forgiven once, then ends the session (network/transport.ts).
+            await navigator.locks?.request('pug-refresh', () => {})
+            location.reload()
+            // Still here: someone with unsaved changes called it off, and another file can fail later.
+            await wait(5)
+            reloading = undefined
+          }
+          reload()
+          return true
+        }
+
+        // One answer for every file that fails on this page. Each has its own count, so one could start over while
+        // another still had reloads left, and the page would never stop. lib/lazy.tsx calls this for the files that
+        // load later.
+        let reloading
+        window.reloadWhenFilesArrive = key => (reloading ??= recover(key))
+
+        // None of the app runs without its first script, so nothing else could recover from that, or say that it
+        // failed.
+        const startupFile = 'script[type="module"][src^="/assets/"], link[rel="stylesheet"][href^="/assets/"]'
+        const onStartupFile = ({ type, target }) => {
+          if (!target.matches?.(startupFile)) return
           // By the file's name, so the next deploy has every reload again.
           const key = `chunk-retry:${target.src ?? target.href}`
-          document.getElementById('startup-failed')?.toggleAttribute('hidden', !sessionStorage.getItem(key))
+          if (type === 'load') {
+            try {
+              sessionStorage.removeItem(key)
+            } catch {}
+            return
+          }
           window.reloadWhenFilesArrive(key)
-        },
-        true,
-      )
+          // Most pages are back before anyone could read it.
+          setTimeout(() => document.getElementById('startup-failed').removeAttribute('hidden'), 2000)
+        }
+        document.addEventListener('load', onStartupFile, true)
+        document.addEventListener('error', onStartupFile, true)
+      }
     </script>
   </head>
   <body>
-    <div id="root">
-      <!-- What lib/lazy.tsx shows for a page, for when the app itself can't load. React clears it when it mounts. -->
-      <div id="startup-failed" role="alert" hidden class="min-h-screen flex items-center justify-center">
-        <div class="text-center">
-          <p class="text-sm font-medium mb-1">Failed to load page. Please refresh.</p>
-          <a href="" class="inline-block mt-3 px-3 py-1.5 text-xs font-medium rounded-md border border-border bg-background hover:bg-muted transition-colors">Refresh</a>
-        </div>
+    <!-- What lib/lazy.tsx shows for a page, for when the app itself can't load. Not in #root, which React clears. -->
+    <div id="startup-failed" role="alert" hidden class="min-h-screen flex items-center justify-center">
+      <div class="text-center">
+        <p class="text-sm font-medium mb-1">Failed to load page. Please refresh.</p>
+        <a href="" class="inline-block mt-3 px-3 py-1.5 text-xs font-medium rounded-md border border-border bg-background hover:bg-muted transition-colors">Refresh</a>
       </div>
     </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

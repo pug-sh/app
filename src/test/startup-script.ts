@@ -11,10 +11,13 @@ const script = [...page.scripts].find(({ text }) => text.includes('startup-faile
 
 export const STARTUP_BODY = page.body.innerHTML
 
-// Returns what takes its listener off again.
-export const runStartupScript = () => {
+type Locks = { request: (name: string, run: () => unknown) => Promise<unknown> }
+
+// Returns what takes its listeners off again. No lock is held unless a test holds one: Node's own answer out of step
+// with fake timers.
+export const runStartupScript = (locks: Locks | null = { request: async (_, run) => run() }) => {
   const listen = vi.spyOn(document, 'addEventListener')
-  new Function(script)()
+  new Function('navigator', script)({ locks })
   const added = [...listen.mock.calls]
   listen.mockRestore()
   return () => {

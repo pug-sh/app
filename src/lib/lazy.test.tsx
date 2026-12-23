@@ -12,7 +12,7 @@ const linkedByVite = (...names: string[]) =>
   names.map(name => `<link rel="modulepreload" href="${window.location.origin}/assets/${name}.js">`).join('')
 
 describe('lazyWithRetry', () => {
-  beforeEach(runStartupScript)
+  beforeEach(() => runStartupScript())
   afterEach(() => {
     document.head.innerHTML = ''
     vi.unstubAllGlobals()
@@ -117,19 +117,18 @@ describe('lazyWithRetry', () => {
   })
 
   // Later it would throw away what they had typed there.
-  it('reloads at once on the page someone opens while it waits', async () => {
+  it('reloads at once on the page someone opens while it waits, even for a stalled request', async () => {
     vi.useFakeTimers()
     const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.stubGlobal('fetch', async () => wrongAnswer())
+    vi.stubGlobal('fetch', () => new Promise(() => {}))
     document.head.innerHTML = linkedByVite('page-a1')
-    sessionStorage.setItem('chunk-retry:left', '4')
 
     void lazyWithRetry(gone, 'left').preload()
     await vi.advanceTimersByTimeAsync(5_000)
     expect(reload).not.toHaveBeenCalled()
     window.history.pushState(null, '', '/elsewhere')
-    await vi.advanceTimersByTimeAsync(1_000)
+    await vi.advanceTimersByTimeAsync(100)
 
     expect(reload).toHaveBeenCalledOnce()
   })
