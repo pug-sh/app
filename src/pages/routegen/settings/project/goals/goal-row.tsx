@@ -7,6 +7,7 @@ import { flushSync } from 'react-dom'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { Can } from '@/auth/can'
+import { TwemojiText } from '@/components/twemoji-img'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { filterLabel } from '@/lib/chart-query-label'
@@ -35,7 +36,9 @@ const What = ({ event }: { event: EventFilter }) => {
           style={{ backgroundColor: getSeriesColor(event.kind).dot }}
         />
       )}
-      <span className={cn('line-clamp-2 wrap-anywhere', choice.type === 'page' && 'font-mono text-xs')}>{label}</span>
+      <span className={cn('line-clamp-2 wrap-anywhere', choice.type === 'page' && 'font-mono text-xs')}>
+        <TwemojiText>{label}</TwemojiText>
+      </span>
     </span>
   )
 }
@@ -90,7 +93,7 @@ export const GoalRow = ({ goal, counting }: { goal: Goal; counting: boolean }) =
     >
       <tr>
         <td translate="no" className="wrap-anywhere py-2.5 pr-4 text-sm">
-          {displayName}
+          <TwemojiText>{displayName}</TwemojiText>
         </td>
         <td className="py-2.5 pr-4">
           {event && (

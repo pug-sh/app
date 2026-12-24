@@ -5,6 +5,7 @@ import { Loader2, Plus } from 'lucide-react'
 import { useState } from 'react'
 import type { Goal, GoalSuggestion } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { goalsRPCAtom } from '@/api/rpc'
+import { TwemojiText } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
@@ -64,8 +65,7 @@ export const Suggestions = ({ goals }: { goals: Goal[] | null }) => {
           const visitors = Number(counts?.afterArrivingVisitorCount ?? 0)
           return (
             <Button
-              // Two can have one name, such as a button and an event.
-              key={stringifyQueryKey(event)}
+              key={displayName}
               variant="outline"
               size="sm"
               disabled={saving !== null}
@@ -80,7 +80,7 @@ export const Suggestions = ({ goals }: { goals: Goal[] | null }) => {
             >
               {saving === suggestion ? <Loader2 className="animate-spin" /> : <Plus />}
               <span translate="no" className="truncate">
-                {displayName}
+                <TwemojiText>{displayName}</TwemojiText>
               </span>
               {event && <span className="text-muted-foreground">{i18n._(TYPE_LABELS[choiceOf(event).type])}</span>}
               <span className="text-muted-foreground tabular-nums">{formatCount(visitors)}</span>

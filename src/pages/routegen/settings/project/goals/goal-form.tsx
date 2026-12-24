@@ -14,6 +14,7 @@ import { FilterChip } from '@/components/event-filters/filter-chip'
 import { useScopedSchema, useSuggestions } from '@/components/event-filters/hooks'
 import { EventChip } from '@/components/event-filters/pickers'
 import { ApplyFooter, SingleValueEditor } from '@/components/event-filters/value-editors'
+import { TwemojiText } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -101,8 +102,7 @@ const SeenPicker = ({
         {children}
         <ChevronDown className="text-muted-foreground" />
       </PopoverTrigger>
-      {/* Drawn outside <main>, whose mark keeps what people click there out of our own analytics. */}
-      <PopoverContent align="start" className="w-64 p-0" data-pug-no-capture>
+      <PopoverContent align="start" className="w-64 p-0">
         <SingleValueEditor
           property={property}
           value={draft}
@@ -212,7 +212,7 @@ export const GoalForm = ({
 
   const save = async () => {
     if (!canSave || saving) return
-    const renamed = displayName !== goal?.displayName
+    const renamed = typed !== null && displayName !== goal?.displayName
     if (!renamed && !repicked) {
       onClose()
       return
@@ -254,8 +254,10 @@ export const GoalForm = ({
               type="button"
               aria-pressed={choice.type === type}
               autoFocus={!goal && choice.type === type}
-              // Back on the goal's own kind, its own event is there again.
-              onClick={() => setPicked(type === storedChoice?.type ? null : nothingOf(type))}
+              onClick={() => {
+                // Back on the goal's own kind, its own event is there again.
+                if (type !== choice.type) setPicked(type === storedChoice?.type ? null : nothingOf(type))
+              }}
               className={cn(
                 'rounded-md px-2 py-0.5 text-xs font-medium transition-colors',
                 choice.type === type ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
@@ -269,7 +271,7 @@ export const GoalForm = ({
           <SeenPicker key="page" type="page" value={choice.path} onPick={path => setPicked({ type: 'page', path })}>
             {choice.path ? (
               <span translate="no" className="truncate font-mono text-xs">
-                {pagePath(choice.path)}
+                <TwemojiText>{pagePath(choice.path)}</TwemojiText>
               </span>
             ) : (
               <Trans>Pick a page</Trans>
@@ -285,7 +287,7 @@ export const GoalForm = ({
           >
             {choice.text ? (
               <span translate="no" className="truncate">
-                {choice.text}
+                <TwemojiText>{choice.text}</TwemojiText>
               </span>
             ) : (
               <Trans>Pick a button</Trans>

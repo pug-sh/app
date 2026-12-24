@@ -120,6 +120,17 @@ describe('a new goal', () => {
   })
 
   it.each([
+    ['page', 'Page', '/'],
+    ['button', 'Button', 'Start free '],
+  ])("draws an emoji in a picked %s as the app's own", async (kind, label, start) => {
+    await mount()
+    await openNew()
+    await press(label)
+    await type(`Pick a ${kind}`, `${start}${String.fromCodePoint(0x1f680)}`)
+    expect(form()?.querySelector('img')?.getAttribute('src')).toBe('/twemoji/1f680.svg')
+  })
+
+  it.each([
     ['Page', 'Pick a page', 'https://acme.example/caf%C3%A9/?ref=x', '/café', pageEvent('/café', '/café/')],
     ['Button', 'Pick a button', ' Start   free ', 'Start free', buttonEvent('Start free')],
   ])('reads what was typed for a %s the way pug stores it', async (kind, opener, typed, name, event) => {
@@ -205,6 +216,17 @@ describe('a new goal', () => {
     const event = eventSentBy(goalsRPC.create)
     expect(event.kind).toBe('signup')
     expect(event.filters.map(filter => filter.property)).toEqual(['plan'])
+  })
+
+  it('keeps what was picked when its kind is pressed again', async () => {
+    await mount()
+    await openNew()
+    await type('Pick a page', '/pricing')
+
+    await press('Page')
+
+    expect(button('/pricing')).toBeTruthy()
+    expect(canSave()).toBe(true)
   })
 
   it('keeps the name you typed, whatever you pick after it', async () => {
@@ -403,6 +425,18 @@ describe('changing a goal', () => {
     const [request] = goalsRPC.update.mock.calls[0]
     expect(request).toEqual({ id: 'g1', etag: '1', event: expect.anything() })
     expect(eventSentBy(goalsRPC.update)).toEqual(plainEvent(pageEvent('/plans', '/plans/')))
+  })
+
+  // The server keeps the spaces inside a name, which the form takes out of what is typed.
+  it('leaves a name alone that nobody touched, however it is written', async () => {
+    have(goal({ ...PRICING, displayName: 'Our  prices' }))
+    await mount()
+    await openEdit('Our prices')
+    await type('/pricing', '/plans')
+
+    await press('Save')
+
+    expect(goalsRPC.update.mock.calls[0][0]).toEqual({ id: 'g1', etag: '1', event: expect.anything() })
   })
 
   it('keeps every other filter when one is taken off', async () => {

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { GoalView } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { buttonEvent } from '@/test/goal-events'
 import {
   answer,
   CALL,
@@ -57,6 +58,17 @@ describe('the list', () => {
       '1 visitor',
     ])
     expect(screen.getByText('3 of 3')).toBeTruthy()
+  })
+
+  it("draws an emoji in a name or a button's text as the app's own", async () => {
+    const [call, start] = ['Call us', 'Start free'].map(text => `${String.fromCodePoint(0x1f680)} ${text}`)
+    have(goal({ ...CALL, displayName: call, event: buttonEvent(call) }))
+    suggest({ displayName: start, event: buttonEvent(start) })
+    await mount()
+    await screen.findByRole('button', { name: /^Add .* Start free/ })
+
+    const beside = [...document.querySelectorAll('img[src="/twemoji/1f680.svg"]')].map(img => img.parentElement)
+    expect(beside.map(text => text?.textContent?.trim()).toSorted()).toEqual(['Call us', 'Call us', 'Start free'])
   })
 
   it('never says there are none before the answer', async () => {
