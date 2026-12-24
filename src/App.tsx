@@ -544,7 +544,8 @@ const App = () => {
       <ChatIdentity />
       {content()}
       {mountsWorkspace ? <WorkspaceBootstrap /> : null}
-      {mountsWorkspace ? <LandingPreload /> : null}
+      {/* Not while a link or code that works once signs someone in: a file missing here would reload the tab midway. */}
+      {mountsWorkspace && !isMagicLink && !isOAuthCallback ? <LandingPreload /> : null}
       {/* Outside <main>, and a toast can name a dashboard, project or domain. */}
       <div data-pug-no-capture>
         <Toaster position="bottom-right" />

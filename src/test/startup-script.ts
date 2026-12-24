@@ -11,17 +11,24 @@ const script = [...page.scripts].find(({ text }) => text.includes('startup-faile
 
 export const STARTUP_BODY = page.body.innerHTML
 
-type Locks = { request: (name: string, run: () => unknown) => Promise<unknown> }
+// happy-dom lays nothing out, so it has no offsetParent: null for what isn't on the page, or is in a hidden part of it.
+Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+  configurable: true,
+  get(this: HTMLElement) {
+    return this.isConnected && !this.closest('[style*="display: none"]') ? document.body : null
+  },
+})
 
-// Returns what takes its listeners off again. No lock is held unless a test holds one: Node's own answer out of step
-// with fake timers.
-export const runStartupScript = (locks: Locks | null = { request: async (_, run) => run() }) => {
-  const listen = vi.spyOn(document, 'addEventListener')
-  new Function('navigator', script)({ locks })
-  const added = [...listen.mock.calls]
-  listen.mockRestore()
+// Returns what takes its listeners off again.
+export const runStartupScript = () => {
+  const listening = [document, window].map(target => ({ target, listen: vi.spyOn(target, 'addEventListener') }))
+  new Function(script)()
+  const added = listening.map(({ target, listen }) => ({ target, calls: [...listen.mock.calls] }))
+  for (const { listen } of listening) listen.mockRestore()
   return () => {
-    for (const [type, listener, options] of added) document.removeEventListener(type, listener, options)
+    for (const { target, calls } of added) {
+      for (const [type, listener, options] of calls) target.removeEventListener(type, listener, options)
+    }
   }
 }
 

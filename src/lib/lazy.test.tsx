@@ -3,8 +3,11 @@ import { atom, createStore, Provider, useAtomValue } from 'jotai'
 import { type ComponentType, Suspense, startTransition, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { reportError } from '@/analytics/sentry'
 import { rightAnswer, runStartupScript, wrongAnswer } from '@/test/startup-script'
 import { lazyWithRetry } from './lazy'
+
+vi.mock('@/analytics/sentry', () => ({ reportError: vi.fn() }))
 
 const gone = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
 // Vite links a page's scripts in the head before it imports them, by their full addresses.
@@ -156,8 +159,28 @@ describe('lazyWithRetry', () => {
     expect(reload).toHaveBeenCalledTimes(8)
   })
 
-  // Unsaved changes make the browser ask first. A page that waited for that reload would show its skeleton for good.
-  it('says so on every page that waits when someone calls the reload off', async () => {
+  // A late reload waits up to sixteen, and a skeleton doesn't say that anything is wrong.
+  it('says so after two seconds, and still reloads', async () => {
+    vi.useFakeTimers()
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    sessionStorage.setItem('chunk-retry', JSON.stringify([7, Date.now()]))
+    const said = vi.fn()
+
+    void lazyWithRetry(gone).preload().then(said)
+    await vi.advanceTimersByTimeAsync(1_999)
+    expect(said).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(said).toHaveBeenCalledOnce()
+    expect(reload).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(14_000)
+
+    expect(reload).toHaveBeenCalledOnce()
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  // Unsaved changes make the browser ask first.
+  it('reports every page that failed once someone calls the reload off', async () => {
     vi.useFakeTimers()
     const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -172,10 +195,11 @@ describe('lazyWithRetry', () => {
     await vi.advanceTimersByTimeAsync(1_000)
     expect(reload).toHaveBeenCalledOnce()
     open()
-    // Nothing to say, or to report, while the reload can still come.
+    // Nothing to report while the reload can still come.
     await vi.advanceTimersByTimeAsync(8_000)
-    expect(failed).toEqual([])
+    expect(reportError).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1_000)
+    expect(reportError).toHaveBeenCalledTimes(2)
     for (const Failed of failed) render(<Failed />)
 
     expect(screen.getAllByText('Failed to load page. Please refresh.')).toHaveLength(2)

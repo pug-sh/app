@@ -27,6 +27,13 @@ import {
 import { ssoBlockAtom, ssoRequiredOf } from '@/auth/sso-required'
 import { loadValidator } from './load-validator'
 
+declare global {
+  interface Window {
+    // On the window so that index.html, which reloads a page with files missing, can let one finish.
+    refreshInFlight?: Promise<string | null>
+  }
+}
+
 // Reads, which are what a page opens with, and the session's own calls, which carry nothing anyone typed. The rules
 // engine is slow to start, so the server alone checks these.
 export const UNCHECKED = /^(Get|List|BatchGet|Query|Describe|Discover|RefreshSession|SignOut|DemoSignIn)/
@@ -122,15 +129,11 @@ const refreshClient = createClient(
 
 // Requests in this tab share one refresh (refreshInTurn takes turns across tabs): the server forgives one repeat of a
 // refresh token, within a minute, and ends the session on any other.
-let refreshInFlight: Promise<string | null> | null = null
-
-const refreshAccessToken = (): Promise<string | null> => {
-  if (!refreshInFlight) {
-    refreshInFlight = refreshInTurn(getRefreshToken()).finally(() => {
-      refreshInFlight = null
-    })
-  }
-  return refreshInFlight
+const refreshAccessToken = () => {
+  window.refreshInFlight ??= refreshInTurn(getRefreshToken()).finally(() => {
+    window.refreshInFlight = undefined
+  })
+  return window.refreshInFlight
 }
 
 // Tabs share one refresh token, so they take turns. Inside the lock, read storage, not the store: the pair the tab

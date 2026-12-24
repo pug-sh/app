@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { rightAnswer, runStartupScript, STARTUP_BODY, wrongAnswer } from './test/startup-script'
 
@@ -16,19 +16,26 @@ const send = (type: 'load' | 'error', selector: string) =>
   document.querySelector(selector)?.dispatchEvent(new Event(type))
 let leave = () => {}
 // Each page is loaded by the reload before it: only the browser's storage carries over.
-const openPage = (...locks: Parameters<typeof runStartupScript>) => {
+const openPage = () => {
   leave()
   // Clearing the last page's timers sets the clock back too.
   const now = Date.now()
   vi.clearAllTimers()
   vi.setSystemTime(now)
   document.body.innerHTML = STARTUP_BODY
-  leave = runStartupScript(...locks)
+  leave = runStartupScript()
 }
 const failToStart = async (ms = 0) => {
   openPage()
   send('error', SCRIPT)
   await vi.advanceTimersByTimeAsync(ms)
+}
+const typeSomething = () => {
+  const field = document.createElement('input')
+  document.body.append(field)
+  // It goes no further than the field, as when a handler there stops it.
+  field.dispatchEvent(new Event('input'))
+  return field
 }
 // Tells whether the page has said that no reload is coming.
 const awaitReload = () => {
@@ -176,6 +183,18 @@ describe('the startup recovery script', () => {
         expect(reload).toHaveBeenCalledOnce()
       })
 
+      // A callback that failed offers the invite's link.
+      it('lets another sign-in it leads to finish too', async () => {
+        send('error', STYLESHEET)
+        window.history.pushState(null, '', '/magic-link?token=invite')
+        await vi.advanceTimersByTimeAsync(60_000)
+        expect(reload).not.toHaveBeenCalled()
+
+        window.history.pushState(null, '', '/overview')
+        await vi.advanceTimersByTimeAsync(100)
+        expect(reload).toHaveBeenCalledOnce()
+      })
+
       it('reloads at once for a script, since no sign-in has begun', async () => {
         send('error', STYLESHEET)
         send('error', SCRIPT)
@@ -217,21 +236,27 @@ describe('the startup recovery script', () => {
 
   describe('while a token is refreshed', () => {
     let finish = () => {}
+    let fail = () => {}
     beforeEach(() => {
-      const lock = readFileSync('src/network/transport.ts', 'utf8').match(/locks\.request\('([\w-]+)'/)?.[1]
-      const refresh = new Promise<void>(resolve => {
-        finish = resolve
+      window.refreshInFlight = new Promise((resolve, reject) => {
+        finish = () => resolve('token')
+        fail = () => reject(new Error('refused'))
       })
-      openPage({ request: (name, run) => (name === lock ? refresh : Promise.resolve()).then(run) })
+    })
+    afterEach(() => {
+      window.refreshInFlight = undefined
     })
 
     // Cut short twice, a refresh ends the session.
-    it('lets that finish before it reloads', async () => {
+    it.each([
+      ['succeeds', () => finish()],
+      ['fails', () => fail()],
+    ])('waits to reload until that %s', async (_, settle) => {
       send('error', SCRIPT)
       await vi.advanceTimersByTimeAsync(5_000)
       expect(reload).not.toHaveBeenCalled()
 
-      finish()
+      settle()
       await vi.advanceTimersByTimeAsync(0)
       expect(reload).toHaveBeenCalledOnce()
     })
@@ -240,9 +265,7 @@ describe('the startup recovery script', () => {
       const calledOff = awaitReload()
       window.history.pushState(null, '', '/elsewhere')
       await vi.advanceTimersByTimeAsync(5_000)
-      document.body.append(document.createElement('input'))
-      // It goes no further than the field, as when a handler there stops it.
-      document.querySelector('input')?.dispatchEvent(new Event('input'))
+      typeSomething()
 
       finish()
       await vi.advanceTimersByTimeAsync(0)
@@ -251,14 +274,28 @@ describe('the startup recovery script', () => {
     })
   })
 
-  // Plain http has none, so nothing tells whether a token is being refreshed.
-  it('gives a token refresh a second where there are no Web Locks', async () => {
-    openPage(null)
-    send('error', SCRIPT)
-    await vi.advanceTimersByTimeAsync(999)
-    expect(reload).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(1)
-    expect(reload).toHaveBeenCalledOnce()
+  describe('with something typed before a file failed', () => {
+    // The sidebar's file can fail once the page beside it is in use.
+    it('leaves it alone while it shows', async () => {
+      typeSomething()
+      const calledOff = awaitReload()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(reload).not.toHaveBeenCalled()
+      expect(calledOff).toHaveBeenCalledOnce()
+    })
+
+    // A tab left open over a deploy, whose next page is gone. The page before goes, or stays hidden until that loads.
+    it.each<[string, (field: HTMLElement) => void]>([
+      ['gone', field => field.remove()],
+      ['hidden', field => field.style.setProperty('display', 'none')],
+    ])('reloads once it is %s', async (_, leavePage) => {
+      const field = typeSomething()
+      const calledOff = awaitReload()
+      leavePage(field)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(reload).toHaveBeenCalledOnce()
+      expect(calledOff).not.toHaveBeenCalled()
+    })
   })
 
   // The dashboard editor makes the browser ask first when there are unsaved changes.

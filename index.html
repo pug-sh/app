@@ -74,6 +74,10 @@
         const WAITS = [0, 0, 0, 1, 4, 9, 16, 16]
         const wait = seconds => new Promise(resolve => setTimeout(resolve, seconds * 1000))
 
+        // Where someone typed last. While that still shows, a reload would lose it.
+        let field
+        addEventListener('input', ({ target }) => (field = target), true)
+
         let over = false
         const left = async () => {
           const address = location.href
@@ -100,10 +104,6 @@
             return
           }
           if (reloads === WAITS.length) return
-
-          // A reload would lose what someone has typed by then.
-          let typed = false
-          addEventListener('input', () => (typed = true), { capture: true, once: true })
 
           const isRight = async (url, cache) => {
             const answer = await fetch(url, { cache })
@@ -136,9 +136,8 @@
           over = true
 
           // A token refresh that a reload cuts short is forgiven once, then ends the session (network/transport.ts).
-          // Plain http has no locks to tell of one, so it gets a second there.
-          await (navigator.locks?.request('pug-refresh', () => {}) ?? wait(1))
-          if (typed) return
+          await Promise.allSettled([window.refreshInFlight])
+          if (field?.offsetParent) return
           location.reload()
           // Still here after that: someone with unsaved changes called it off.
           await wait(10)
@@ -155,8 +154,10 @@
           'error',
           async ({ target }) => {
             if (!target.matches?.(startupFile)) return
-            // The app runs without its styles, and a link or code signs someone in only once, so let that finish.
-            if (target.rel === 'stylesheet' && /^\/(magic-link|oauth\/callback)/.test(location.pathname)) await left()
+            // The app runs without its styles, and a link or code signs someone in only once, so let that finish. One can
+            // lead to another: a callback that failed offers the invite's link.
+            while (target.rel === 'stylesheet' && /^\/(magic-link|oauth\/callback)/.test(location.pathname))
+              await wait(0.1)
             window.reloadWhenFilesArrive()
             // Most pages are back before anyone could read it.
             setTimeout(() => document.getElementById('startup-failed').removeAttribute('hidden'), 2000)

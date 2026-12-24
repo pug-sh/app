@@ -10,7 +10,7 @@ import { DescribeAuthorizationResponseSchema } from '@/api/genproto/dashboard/mc
 import { OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetAuthConfigResponseSchema } from '@/api/genproto/public/auth/v1/auth_pb'
-import { routes } from '@/pages/routes'
+import { OVERVIEW_ROUTE, routes } from '@/pages/routes'
 import { jwtFor } from '@/test/jwt'
 
 const {
@@ -1273,6 +1273,21 @@ describe('signing in as someone else in this tab', () => {
 
     await waitFor(() => expect(history.at(-1)).toBe('/p/p-b/overview'), { timeout: 5000 })
   }, 10_000)
+
+  // A file missing among it would reload the tab, and a link or code signs someone in only once.
+  it.each(['/magic-link?token=magic', '/oauth/callback?code=c'])(
+    "leaves the workspace's code alone at %s until the sign-in is over",
+    async address => {
+      completeMagicLink.mockReturnValue(new Promise(() => {}))
+      const preload = vi.spyOn(routes[OVERVIEW_ROUTE].component, 'preload')
+      window.history.replaceState(null, '', address)
+      const { navigate } = await act(async () => mountApp(address))
+      expect(preload).not.toHaveBeenCalled()
+
+      act(() => navigate('/'))
+      expect(preload).toHaveBeenCalled()
+    },
+  )
 })
 
 it('keeps what a toast says out of click capture', async () => {

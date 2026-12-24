@@ -25,9 +25,10 @@ const loadWithRetry = async (loader: () => Promise<Module>) => {
 
     console.error('[lazyWithRetry] Chunk load failed:', error)
     // The dev server says what is wrong with a page it can't compile, and a reload would clear that.
-    if (import.meta.env.PROD) await window.reloadWhenFilesArrive()
-
-    reportError(error)
+    const recovery = import.meta.env.PROD ? window.reloadWhenFilesArrive() : Promise.resolve()
+    void recovery.then(() => reportError(error))
+    // Say so while the reload can still come: a late one waits up to sixteen seconds. Most pages are back before two.
+    await Promise.race([recovery, new Promise(resolve => setTimeout(resolve, 2000))])
     return {
       default: () => (
         <div className="min-h-screen flex items-center justify-center">

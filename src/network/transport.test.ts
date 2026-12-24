@@ -287,6 +287,33 @@ describe('an access token', () => {
   })
 })
 
+describe('a refresh under way', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  // Where the recovery script in index.html looks before it reloads the page.
+  it('is on the window until its tokens are stored', async () => {
+    store.set(jwtAtom, lapsed)
+    store.set(refreshTokenAtom, 'current')
+    let answer = (_: { token: string; refreshToken: string }) => {}
+    refreshSession.mockReset()
+    refreshSession.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    vi.stubGlobal('fetch', vi.fn(answered))
+
+    const sent = request()
+    await vi.waitFor(() => expect(refreshSession).toHaveBeenCalled())
+    const { refreshInFlight } = window
+    expect(refreshInFlight).toBeInstanceOf(Promise)
+    answer({ token: fresh, refreshToken: 'next' })
+    await refreshInFlight
+
+    expect(readStored(REFRESH_KEY)).toBe('next')
+    expect(window.refreshInFlight).toBeUndefined()
+    await sent
+  })
+})
+
 describe('a refresh whose answer is lost', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
