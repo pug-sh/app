@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { inZone } from '@/test/timezone'
-import { defaultRange, refreshTimeRange, resolveDashboardTimeRangePreset, TIME_RANGE_PRESETS } from './date-presets'
+import {
+  defaultRange,
+  fmtChipRange,
+  refreshTimeRange,
+  resolveDashboardTimeRangePreset,
+  TIME_RANGE_PRESETS,
+} from './date-presets'
 import { GRANULARITY_MAX_RANGE_MS } from './granularity'
 
 // lastNMonths is module-private, so these go through the preset list.
@@ -278,4 +284,17 @@ describe('minute floor', () => {
       expect(range.to.getTime() - range.from.getTime()).toBe(24 * HOUR_MS)
     })
   })
+})
+
+describe('fmtChipRange', () => {
+  const march = (day: number, ...time: number[]) => new Date(new Date().getFullYear(), 2, day, ...(time as [number]))
+
+  it.each([
+    ['part of a day', march(4, 9), march(4, 21, 30), 'Mar 4, 09:00 – 21:30'],
+    ['a night', march(4, 21, 30), march(5, 9), 'Mar 4, 21:30 – Mar 5, 09:00'],
+    ['a morning from midnight', march(4), march(4, 9), 'Mar 4, 00:00 – 09:00'],
+    ['a picked day', march(4), march(4, 23, 59, 59, 999), 'Mar 4 – Mar 4'],
+    ['whole days, midnight to midnight', march(4), march(5), 'Mar 4 – Mar 5'],
+    ['two days', march(4, 9), march(6, 9), 'Mar 4 – Mar 6'],
+  ])('names %s', (_, from, to, label) => expect(fmtChipRange({ from, to })).toBe(label))
 })
