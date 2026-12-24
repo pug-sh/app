@@ -661,8 +661,8 @@ describe('noteLinks', () => {
     screenSize: '800x600',
     timeZone: 'UTC',
   }
-  const burst = (setup: object) =>
-    wrote({ case: 'burst', value: { newVisitorCount: 9n, ...setup } }, undefined, undefined, Origin.BURST)
+  const burst = (setup: object, start?: string, end?: string) =>
+    wrote({ case: 'burst', value: { newVisitorCount: 9n, ...setup } }, start, end, Origin.BURST)
 
   const asked = (href = '') => readFilterQueryParams(href.slice(href.indexOf('?')))
   // Each event an address asks for, with its filters.
@@ -718,10 +718,26 @@ describe('noteLinks', () => {
     expect(windowOf(insights)).toEqual(['2026-02-25T09:00:00.000Z', '2026-03-05T21:59:59.999Z'])
   })
 
+  // New York's clocks go back at 06:00 UTC that day: it is half past one there at 05:30, and again at 06:30.
+  it('charts a burst in the hour that comes twice', () => {
+    vi.setSystemTime(new Date('2026-11-01T06:30:00Z'))
+    const now = burst(SETUP, '2026-11-01T06:05:00Z', '2026-11-01T06:20:00Z')
+    const { insights } = noteLinks(now, 'America/New_York')
+    expect(windowOf(insights)).toEqual(['2026-10-25T06:00:00.000Z', '2026-11-01T06:59:59.999Z'])
+  })
+
   it("lists the note's own time, and charts the days from 28 before it to today", () => {
     const { events, insights } = noteLinks(fromSite(), 'UTC')
     expect(windowOf(events?.href)).toEqual(['2026-03-04T09:00:00.000Z', '2026-03-04T21:30:00.000Z'])
     expect(asked(insights).granularity).toBe(Granularity.DAY)
+    expect(windowOf(insights)).toEqual(['2026-02-04T00:00:00.000Z', '2026-03-25T23:59:59.999Z'])
+  })
+
+  it("lists a new page's views from the first, which can be days before the note starts", () => {
+    const firstViewTime = timestampFromDate(new Date('2026-03-01T18:00:00Z'))
+    const launch = wrote({ case: 'pageLaunch', value: { path: '/pricing', visitorCount: 9n, firstViewTime } })
+    const { events, insights } = noteLinks(launch, 'UTC')
+    expect(windowOf(events?.href)).toEqual(['2026-03-01T18:00:00.000Z', '2026-03-04T21:30:00.000Z'])
     expect(windowOf(insights)).toEqual(['2026-02-04T00:00:00.000Z', '2026-03-25T23:59:59.999Z'])
   })
 

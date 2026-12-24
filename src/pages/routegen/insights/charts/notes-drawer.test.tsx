@@ -427,12 +427,21 @@ describe('reading', () => {
   })
 
   it('keeps a page whole in the title, whatever its path holds', async () => {
-    const path = '/docs/1. Getting started'
-    await renderChart(OrgRole.VIEWER, [pageNote('New page.', '2026-05-02T00:00:00Z', path)])
+    const page = 'New page /docs/1. Getting started'
+    const text = `${page} drew 24 visitors on May 3`
+    await renderChart(OrgRole.VIEWER, [
+      pageNote('New page.', '2026-05-02T00:00:00Z', '/docs/1. Getting started'),
+      // Without its numbers, all there is to show is the text.
+      pugNote(`${text}.`, '2026-05-03T00:00:00Z', Origin.PAGE_LAUNCH),
+    ])
 
-    await openNotes(/^New page/)
+    await openNotes(new RegExp(`^${page}(?! drew)`))
+    expect(screen.getByRole('dialog', { name: page })).toBeTruthy()
+    escape()
+    await closed()
 
-    expect(screen.getByRole('dialog', { name: `New page ${path}` })).toBeTruthy()
+    await openNotes(new RegExp(`^${text}`))
+    expect(screen.getByRole('dialog', { name: text })).toBeTruthy()
   })
 
   // Its first item names it, but would be missing from the list if it were taken out as the title.
