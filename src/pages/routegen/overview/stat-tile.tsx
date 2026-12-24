@@ -14,14 +14,14 @@ import PendingFigure from '@/components/pending-figure'
 import { Button } from '@/components/ui/button'
 import { themeStyleAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
-import { alignRangeStart } from '@/lib/granularity'
 import { statTileFill, TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import { statTileAt, TODAYS_LINE } from '@/theme/style'
-import { type CompareTo, compareOffsetText, comparisonRange } from '../dashboards/compare-query'
+import { type CompareTo, compareOffsetText } from '../dashboards/compare-query'
 import { DeltaBadge, formatDelta, Sparkline } from '../dashboards/kpi-tile'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { buildChartData, emptyReadsAsZero } from '../insights/helpers'
+import { useComparison } from './use-comparison'
 import { useTrafficQuery } from './use-traffic-query'
 
 // Trends drop empty buckets: a count's are real zeros, gridded like the charts over `fillRange`, but an average's
@@ -70,25 +70,16 @@ export const StatTile = ({
   compareTo: CompareTo
 }) => {
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
-  // Derived from the window useTrafficQuery actually sends, not the raw one, so the delta compares two
-  // equal-length periods (see DashboardInsightContent).
-  const alignedRange = useMemo(
-    () => ({ from: alignRangeStart(range, granularity, timeZone), to: range.to }),
-    [range, granularity, timeZone],
-  )
-  // Off still hands the hook a window, which it never sends.
-  const priorRange = useMemo(() => {
-    if (compareTo === 'off') return alignedRange
-    return comparisonRange({ queried: alignedRange, selected: range, granularity, timeZone }, compareTo)
-  }, [alignedRange, range, granularity, timeZone, compareTo])
+  const { comparison } = useComparison(range, granularity, compareTo)
 
   const { result, fresh, error, retry } = useTrafficQuery(scalarQuery, range, granularity, queryKeyPrefix)
+  // Off still hands the hook a window, which it never sends.
   const {
     result: priorResult,
     fresh: priorFresh,
     error: priorError,
     retry: retryPrior,
-  } = useTrafficQuery(scalarQuery, priorRange, granularity, `${queryKeyPrefix}-prev`, {
+  } = useTrafficQuery(scalarQuery, comparison ?? range, granularity, `${queryKeyPrefix}-prev`, {
     align: false,
     enabled: compareTo !== 'off',
   })

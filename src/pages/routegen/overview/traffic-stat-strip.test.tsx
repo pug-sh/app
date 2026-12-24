@@ -91,6 +91,13 @@ const period = (range: { from?: Timestamp; to?: Timestamp } | undefined) => ({
   to: range?.to && timestampDate(range.to),
 })
 
+// The windows before `from` that the tiles with questions of their own asked their totals for.
+const earlierTotals = (from: Date) =>
+  sent()
+    .filter(req => req.spec?.insightType === InsightType.SEGMENTATION)
+    .map(req => period(req.timeRange))
+    .filter(asked => asked.from && asked.from < from)
+
 // A new store by default, as a page load has one: the fallback to per-tile questions lasts as long as its store.
 // `probe` renders after the strip, with the comparison the strip was handed.
 const mount = ({
@@ -203,6 +210,50 @@ describe('TrafficStatStrip on a server that knows SESSION_STATS', () => {
 
     await waitFor(() => expect(statsRequests()).toHaveLength(1))
     expect(period(statsRequests()[0].comparisonTimeRange)).toEqual({ from: day(9), to: at(7, 9, 9, 17) })
+  })
+
+  // Compared whole, either would read as a fall until its last hour.
+  it.each([
+    [
+      'a day picked in the calendar',
+      at(7, 10, 9, 17),
+      { from: day(10), to: new Date(day(11).getTime() - 1) },
+      { from: day(9), to: at(7, 9, 9, 17) },
+    ],
+    [
+      'the chart an alert email links, which ends a day after it',
+      at(7, 10, 16),
+      { from: at(7, 9, 15), to: at(7, 11, 15, 30) },
+      { from: at(7, 8, 14), to: at(7, 9, 15) },
+    ],
+  ])('compares %s only up to now', async (_, now, range, compared) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(now)
+    serve({ stats: () => sessionStats() })
+    mount({ range, granularity: Granularity.HOUR })
+
+    await waitFor(() => expect(statsRequests()).toHaveLength(1))
+    expect(period(statsRequests()[0].timeRange)).toEqual(range)
+    expect(period(statsRequests()[0].comparisonTimeRange)).toEqual(compared)
+    // Visitors and Pageviews ask for their earlier window themselves.
+    await waitFor(() => expect(earlierTotals(range.from)).toEqual([compared, compared]))
+  })
+
+  // The tiles' own figures don't change with it, and would stand beside a comparison up to a later minute.
+  it('asks nothing new when the same day is picked again later', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(at(7, 10, 9, 17))
+    serve({ stats: () => sessionStats() })
+    const today = () => ({ from: day(10), to: new Date(day(11).getTime() - 1) })
+    const view = mount({ range: today(), granularity: Granularity.HOUR })
+    await waitFor(() => expect(earlierTotals(day(10))).toHaveLength(2))
+    const asked = sent().length
+
+    vi.setSystemTime(at(7, 10, 11, 40))
+    view.showRange(today())
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+
+    expect(sent()).toHaveLength(asked)
   })
 
   // An average over a day with no session has no value, and a count of none is zero.

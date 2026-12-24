@@ -9,9 +9,8 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
-import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
-import { type CompareTo, comparisonRange } from '../dashboards/compare-query'
+import type { CompareTo } from '../dashboards/compare-query'
 import { sessionMetricReadsAsZero } from '../insights/helpers'
 import { sessionStatsRefusedAtom } from './overview.atoms'
 import { comparisonFits, refusesInsightType } from './session-stats'
@@ -24,6 +23,7 @@ import {
   type TrafficStatId,
 } from './traffic-queries'
 import { TrafficStatTile } from './traffic-stat-tile'
+import { useComparison } from './use-comparison'
 
 // The strip's six tiles, or the skeleton's. Six across goes by the strip's own width, since the sidebar takes its share
 // of the window's: under 51rem even "Visit duration" would be cut.
@@ -58,15 +58,8 @@ export const TrafficStatStrip = ({
   const refused = useAtomValue(sessionStatsRefusedAtom)
   const setRefused = useSetAtom(sessionStatsRefusedAtom)
 
-  // The window and the comparison a tile of its own would ask about (StatTile). Off compares with nothing.
-  const queried = useMemo(
-    () => ({ from: alignRangeStart(range, granularity, timeZone), to: range.to }),
-    [range, granularity, timeZone],
-  )
-  const comparison = useMemo(() => {
-    if (compareTo === 'off') return undefined
-    return comparisonRange({ queried, selected: range, granularity, timeZone }, compareTo)
-  }, [queried, range, granularity, timeZone, compareTo])
+  // The windows a tile of its own would ask about (StatTile).
+  const { queried, comparison } = useComparison(range, granularity, compareTo)
   // The server refuses a comparison that overlaps the window (comparison_before_window), as a week back does on a
   // month, or that starts more than 370 days before it (comparison_within_a_year), as the prior period of a longer
   // window does. Such a comparison asks per tile, as before: the limits are the server's rules, not ours.
