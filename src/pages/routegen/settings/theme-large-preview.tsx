@@ -24,6 +24,13 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
   const { data, style } = compiled
   const [first, second] = data.categorical.map((color, i) => statTileAt(style, i)?.color ?? color)
   const { strokeWidth, fillOpacity } = previewStrength(style)
+  const tileClass = cn(
+    'rounded-md border bg-card',
+    style.tiles === 'card' ? 'border-transparent shadow-sm' : 'border-border',
+  )
+  // The app fills under a single line as the theme says, and under several as it always has.
+  const lines = [{ d: AREA, stroke: first.line }]
+  if (style.area === null) lines.push({ d: AREA2, stroke: second.line })
 
   return (
     <div
@@ -50,12 +57,18 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
         <div className="grid grid-cols-3 gap-2">
           {FIGURES.map(({ label, value, delta, tone }, i) => {
             const tile = statTileAt(style, i)
-            const solid = i === 0 ? tile?.fill?.picked : undefined
+            const picked = i === 0
+            const solid = picked ? tile?.fill?.picked : undefined
+            const outline = picked && tile ? { borderColor: `${tile.color.line}80` } : undefined
             return (
               <div
                 key={label}
-                className={cn('min-w-0', tile?.fill && 'rounded-md bg-background p-1.5 text-foreground')}
-                style={statTileFill(tile, i === 0)}
+                className={cn(
+                  'min-w-0',
+                  tile && !tile.fill && [tileClass, 'p-1.5'],
+                  tile?.fill && 'rounded-md bg-background p-1.5 text-foreground',
+                )}
+                style={statTileFill(tile, picked) ?? outline}
               >
                 <p className="truncate text-muted-foreground">{label}</p>
                 <p className="text-sm tabular-nums">{value}</p>
@@ -75,33 +88,24 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
             )
           })}
         </div>
-        <div
-          className={cn(
-            'flex min-h-0 flex-1 flex-col gap-1 rounded-md border bg-card p-2',
-            style.tiles === 'card' ? 'border-transparent shadow-sm' : 'border-border',
-          )}
-        >
+        <div className={cn(tileClass, 'flex min-h-0 flex-1 flex-col gap-1 p-2')}>
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-medium">Signups by week</span>
             <span className="shrink-0 text-link">View insight</span>
           </div>
           <svg viewBox="0 0 100 80" preserveAspectRatio="none" className="min-h-0 w-full flex-1">
             <path data-chart="fill" d={`${AREA} L100,80 L0,80 Z`} fill={first.line} opacity={fillOpacity} />
-            <path
-              data-chart="line"
-              d={AREA}
-              fill="none"
-              stroke={first.line}
-              strokeWidth={strokeWidth}
-              vectorEffect="non-scaling-stroke"
-            />
-            <path
-              d={AREA2}
-              fill="none"
-              stroke={second.line}
-              strokeWidth={strokeWidth}
-              vectorEffect="non-scaling-stroke"
-            />
+            {lines.map(({ d, stroke }) => (
+              <path
+                key={d}
+                data-chart="line"
+                d={d}
+                fill="none"
+                stroke={stroke}
+                strokeWidth={strokeWidth}
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
           </svg>
         </div>
       </div>

@@ -251,6 +251,29 @@ describe('ThemeLargePreview', () => {
       expect(Number(container.querySelector('path[data-chart=fill]')?.getAttribute('opacity'))).toBe(0.24)
     })
 
+    // As the Overview's tiles are. The other two take the plain outline, from a class.
+    it('outlines the first figure in its colour, since it’s the one picked', () => {
+      render(<ThemeLargePreview compiled={vivid({ stats: 'lines' })} />)
+      expect(box('Active users').style.borderColor).toBe('#1067f880')
+      expect(['Events', 'Churn'].map(label => box(label).className)).toEqual(
+        Array(2).fill(expect.stringContaining('border-border')),
+      )
+      expect(box('Events').getAttribute('style')).toBeNull()
+    })
+
+    // The app keeps its own fill under a chart of several lines, so a theme's is shown under one.
+    it('draws one line over a fill the theme sets, and two over the usual one', () => {
+      const chart = (style: StyleSpec) => {
+        const { container, unmount } = render(<ThemeLargePreview compiled={vivid(style)} />)
+        const lines = container.querySelectorAll('path[data-chart=line]').length
+        const fill = Number(container.querySelector('path[data-chart=fill]')?.getAttribute('opacity'))
+        unmount()
+        return { lines, fill }
+      }
+      expect(chart({ area: 0.4 })).toEqual({ lines: 1, fill: 0.24 })
+      expect(chart({ line: 3 })).toEqual({ lines: 2, fill: 0.16 })
+    })
+
     // Every red is left out of the stat tiles, which leaves chart-1.
     it('draws a theme with one colour to give its tiles', () => {
       const reds = { categorical: ['#cb0025', '#c2002f', '#d10a1b'] }
