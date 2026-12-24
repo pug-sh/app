@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { FocusableDayButton } from '@/components/focusable-day-button'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { fmtDate, TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { fmtChipRange, fmtDate, TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { cn } from '@/lib/utils'
 
 const CALENDAR_PARTS = { DayButton: FocusableDayButton }
@@ -71,7 +71,7 @@ export function DateRangePicker({
     }
   }
 
-  const label = value ? (value.label ?? `${fmtDate(value.from)} – ${fmtDate(value.to)}`) : unsetLabel
+  const label = value ? (value.label ?? fmtChipRange(value)) : unsetLabel
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

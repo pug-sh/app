@@ -1,24 +1,35 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { i18n } from '@/lib/language'
+
 // The dashboard's sections, keyed by their path under /p/:projectId. The sidebar labels its links
 // with these and the tab title names the open page with them, so the two always agree.
 export const SECTION_LABELS = {
-  overview: 'Overview',
-  live: 'Live',
-  dashboards: 'Dashboards',
-  insights: 'Insights',
-  profiles: 'Profiles',
-  events: 'Events',
-  members: 'Members',
-  settings: 'Settings',
+  overview: msg`Overview`,
+  live: msg`Live`,
+  dashboards: msg`Dashboards`,
+  insights: msg`Insights`,
+  notes: msg`Notes`,
+  profiles: msg`Profiles`,
+  events: msg`Events`,
+  members: msg`Members`,
+  settings: msg`Settings`,
 }
 
 type Section = keyof typeof SECTION_LABELS
 
+const SECTION_DESCRIPTIONS: Partial<Record<Section, MessageDescriptor>> = {
+  overview: msg`A starter view auto-built from your events`,
+  dashboards: msg`Track the metrics and notes your team checks repeatedly`,
+  notes: msg`What happened in this project, and what came of it`,
+  profiles: msg`Browse profiles collected for this project`,
+  events: msg`Browse raw events across all users`,
+}
+
 // The line under a section's heading, where it never changes.
-export const SECTION_DESCRIPTIONS: Partial<Record<Section, string>> = {
-  overview: 'A starter view auto-built from your events',
-  dashboards: 'Track the metrics and notes your team checks repeatedly',
-  profiles: 'Browse profiles collected for this project',
-  events: 'Browse raw events across all users',
+export const sectionDescription = (section: Section) => {
+  const description = SECTION_DESCRIPTIONS[section]
+  return description && i18n._(description)
 }
 
 // Own keys only: a URL is free text, and `constructor` is on every object's prototype.

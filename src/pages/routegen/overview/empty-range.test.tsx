@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { act, render } from '@testing-library/react'
+import { act, render, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import {
@@ -109,5 +109,5 @@ it.each([
     for (const { fail } of waiting.splice(0)) fail(new Error('down'))
   })
   expect(container.textContent).not.toContain(empty)
-  expect(container.querySelector('button')?.textContent).toBe('Retry')
+  expect(within(container).getByRole('button', { name: 'Retry' })).toBeTruthy()
 })

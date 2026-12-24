@@ -73,8 +73,14 @@ export const trackEvent: TrackFn = (kind: string, props?: Parameters<TrackFn>[1]
 // featureName freely, but treat featureId as a wire contract: changing one splits its own history.
 // Taken as a named object, not two positional strings, so the stable key and the free label can't be
 // transposed at a call site (they are the same type, so nothing else would catch the swap).
-export const trackFeature = ({ featureId, featureName }: { featureId: string; featureName: string }) => {
-  trackEvent('feature_used', { featureId, featureName })
+//
+// details tell uses of one feature apart, such as by the kind of note opened. Like every property, each is a category,
+// a count or one of our own ids.
+export const trackFeature = (
+  { featureId, featureName }: { featureId: string; featureName: string },
+  details?: Record<string, string | number>,
+) => {
+  trackEvent('feature_used', { ...details, featureId, featureName })
 }
 
 // Identity. externalId stays the JWT's customerId, and the email is a trait rather than the ID it

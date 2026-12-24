@@ -24,6 +24,7 @@ import { buildChartData } from '../insights/helpers'
 import { crawlerOperator } from './crawler-operators'
 import { buildCrawlerAgentsQuery, buildCrawlerChecksQuery, buildCrawlerErrorsQuery } from './crawler-queries'
 import { OverviewTileShell } from './overview-tile-shell'
+import { OverviewTileMenu } from './tile-menu'
 import { PanelBody } from './traffic-breakdown-panel'
 import { filtersExcept, hasFilter } from './traffic-filters'
 import { useTrafficQuery } from './use-traffic-query'
@@ -126,6 +127,7 @@ export const CrawlerTable = ({
   // Every crawler stays listed while one is selected, so it can be picked or toggled off.
   const queryFilters = useMemo(() => filtersExcept(filters, CRAWLER_NAME_PROPERTY), [filters])
   const agentsQuery = useMemo(() => buildCrawlerAgentsQuery(queryFilters), [queryFilters])
+  const pageQuery = useMemo(() => buildCrawlerAgentsQuery(filters), [filters])
   const errorsQuery = useMemo(() => buildCrawlerErrorsQuery(queryFilters), [queryFilters])
   const checksQuery = useMemo(() => buildCrawlerChecksQuery(queryFilters), [queryFilters])
   const agents = useTrafficQuery(agentsQuery, range, granularity, 'overview-crawlers-agents')
@@ -314,7 +316,19 @@ export const CrawlerTable = ({
   }
 
   return (
-    <OverviewTileShell title="Who reads your site" footer={footer}>
+    <OverviewTileShell
+      title="Who reads your site"
+      footer={footer}
+      menu={
+        <OverviewTileMenu
+          title="Who reads your site"
+          query={agentsQuery}
+          pageQuery={pageQuery}
+          range={range}
+          granularity={granularity}
+        />
+      }
+    >
       <PanelBody
         error={agents.error ?? (emptyUnknown ? checks.error : null)}
         retry={agents.error ? agents.retry : checks.retry}

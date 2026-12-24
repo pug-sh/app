@@ -9,6 +9,7 @@ import {
   Granularity,
   RetentionCohortSchema,
   RetentionSeriesSchema,
+  TopKQuery_Dimension,
   type UserFlowResult,
   UserFlowResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -489,6 +490,31 @@ describe('InsightsContent completed but empty', () => {
     const { container } = render(<InsightsContent {...base} {...kind} resultSeriesCount={0} chartData={[]} />)
     expect(shows(container, EMPTY)).toBe(true)
     expect(container.querySelector('button')).toBeNull()
+  })
+
+  // Only visitors who accepted tracking can be named, so the others may be all there were.
+  it.each([
+    ['a ranking of people on the page', { topKDimension: TopKQuery_Dimension.USER }, true],
+    ['one in a tile', { topKDimension: TopKQuery_Dimension.USER, compact: true }, false],
+    ['a ranking of events', { topKDimension: TopKQuery_Dimension.EVENT_KIND }, false],
+  ])('explains an empty list for %s: %s', (_, props, explained) => {
+    const ranking = {
+      ...base,
+      isTrends: false,
+      isTopK: true,
+      resultCase: 'topK',
+      topKRows: [],
+      chartData: [],
+      ...props,
+    }
+    const { container, rerender } = render(<InsightsContent {...ranking} />)
+    expect(shows(container, 'No people recorded in this period')).toBe(explained)
+    expect(shows(container, "Visitors who haven't accepted tracking don't get a profile.")).toBe(explained)
+    expect(shows(container, EMPTY)).toBe(!explained)
+
+    // Another answer is on its way, and may hold some.
+    rerender(<InsightsContent {...ranking} stale />)
+    expect(container.textContent).toBe('Loading')
   })
 
   it('says the map has no data in this period, and under what condition when the caller has one', () => {

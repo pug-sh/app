@@ -5,7 +5,7 @@ paths:
 
 # Overview
 
-It sends no `max_age`, so its answers are live (`dashboards.md` has the stored ones).
+It sends no `max_age`, so its answers are live (`dashboards.md` has the stored ones). The links out of a tile are in `insights.md`.
 
 ## Comparing
 

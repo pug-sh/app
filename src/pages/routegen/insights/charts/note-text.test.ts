@@ -277,4 +277,30 @@ describe('formatNoteWhen', () => {
     const note = create(AnnotationSchema, { startTime: timestampFromDate(new Date(start)), ongoing: true })
     expect(plain(formatNoteWhen(note, 'UTC', DECEMBER))).toBe(text)
   })
+
+  // A list of notes would repeat it on every row.
+  it.each([
+    [undefined, false, 'Dec 3, 09:00'],
+    ['2026-12-03T10:20:00Z', false, 'Dec 3, 09:00 to 10:20, 1 hour 20 minutes'],
+    ['2026-12-05T00:00:00Z', false, 'Dec 3, 09:00 to Dec 5, 00:00, 1 day 15 hours'],
+    [undefined, true, 'Dec 3, 09:00 to now, 13 days 3 hours'],
+  ])("leaves the zone's name out of a note to %s, ongoing %s, where asked to", (end, ongoing, text) => {
+    const note = create(AnnotationSchema, {
+      startTime: timestampFromDate(new Date('2026-12-03T09:00:00Z')),
+      endTime: end ? timestampFromDate(new Date(end)) : undefined,
+      ongoing,
+    })
+    expect(plain(formatNoteWhen(note, 'UTC', DECEMBER, { zone: false }))).toBe(text)
+  })
+
+  // Without them the two ends would read the same.
+  it('names both zones over a clock change, also where asked to leave them out', () => {
+    const note = create(AnnotationSchema, {
+      startTime: timestampFromDate(new Date('2026-11-01T05:30:00Z')),
+      endTime: timestampFromDate(new Date('2026-11-01T06:30:00Z')),
+    })
+    expect(plain(formatNoteWhen(note, 'America/New_York', DECEMBER, { zone: false }))).toMatch(
+      /^Nov 1, 01:30 (EDT|GMT-4) to 01:30 (EST|GMT-5), 1 hour$/,
+    )
+  })
 })

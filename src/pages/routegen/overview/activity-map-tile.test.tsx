@@ -25,7 +25,8 @@ const { ActivityMapTile } = await import('./activity-map-tile')
 
 const NO_DATA = 'No location data in this period'
 
-const map = <ActivityMapTile primary="page_view" globalTimeRange={undefined} globalGranularity={undefined} />
+const LAST_WEEK = { from: new Date('2026-01-08T00:00:00Z'), to: new Date('2026-01-15T00:00:00Z') }
+const map = <ActivityMapTile primary="page_view" range={LAST_WEEK} granularity={undefined} />
 
 // The first commit alone: an effect sends the request, and render() would have run it.
 it('never says there is no location data before its answer', () => {
@@ -41,7 +42,7 @@ it('says there is none for the range on screen alone', async () => {
   const { rerender } = render(map)
   await screen.findByText(NO_DATA)
   const range = { from: new Date('2026-01-01T00:00:00Z'), to: new Date('2026-01-08T00:00:00Z') }
-  rerender(<ActivityMapTile primary="page_view" globalTimeRange={range} globalGranularity={undefined} />)
+  rerender(<ActivityMapTile primary="page_view" range={range} granularity={undefined} />)
   expect(screen.queryByText(NO_DATA)).toBeNull()
 })
 
