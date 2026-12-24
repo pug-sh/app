@@ -1,7 +1,7 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { t } from '@lingui/core/macro'
-import { dateFormat } from './intl'
+import { dateFormat, formatLocal } from './intl'
 
 export const tsToDate = (ts: Timestamp | undefined) => {
   if (!ts) return null
@@ -25,19 +25,19 @@ export const validDate = (d: Date | null) => {
 }
 
 export const formatClock = (d: Date) =>
-  dateFormat({ hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(d)
+  formatLocal(d, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 
 // For usage-period bounds, which the server anchors in UTC; a local zone dates them a day off.
 export const formatUTCDate = (d: Date) =>
   dateFormat({ month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(d)
 
 // For instants that are not calendar boundaries, which UTC would date a day off.
-export const formatLocalDate = (d: Date) => dateFormat({ month: 'short', day: 'numeric', year: 'numeric' }).format(d)
+export const formatLocalDate = (d: Date) => formatLocal(d, { month: 'short', day: 'numeric', year: 'numeric' })
 
 // Joined here, since a browser may put its own mark between the two.
 export const formatDateTime = (d: Date) => {
-  const day = dateFormat({ month: 'short', day: 'numeric' }).format(d)
-  const time = dateFormat({ hour: '2-digit', minute: '2-digit', hour12: false }).format(d)
+  const day = formatLocal(d, { month: 'short', day: 'numeric' })
+  const time = formatLocal(d, { hour: '2-digit', minute: '2-digit', hour12: false })
   return t`${day}, ${time}`
 }
 

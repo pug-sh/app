@@ -1,9 +1,10 @@
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { speakTestLanguage } from '@/test/test-language'
 import { formatClock, formatDateTime, formatLocalDate, formatUTCDate, validDate } from './timestamp'
 
 const originalTZ = process.env.TZ
 
+afterEach(() => void vi.useRealTimers())
 afterAll(() => {
   process.env.TZ = originalTZ
 })
@@ -29,6 +30,16 @@ describe('formatLocalDate', () => {
 
     process.env.TZ = 'America/Los_Angeles'
     expect(formatLocalDate(new Date('2026-10-01T02:00:00Z'))).toBe('Sep 30, 2026')
+  })
+
+  // New York and Lima are both five hours behind UTC in January, and an hour apart in July.
+  it('follows the machine to a zone with the same offset today', () => {
+    vi.setSystemTime(Date.UTC(2026, 0, 15))
+    const at = new Date('2026-07-10T04:30:00Z')
+    process.env.TZ = 'America/New_York'
+    expect(formatLocalDate(at)).toBe('Jul 10, 2026')
+    process.env.TZ = 'America/Lima'
+    expect(formatLocalDate(at)).toBe('Jul 9, 2026')
   })
 })
 
