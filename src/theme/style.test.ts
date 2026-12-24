@@ -132,6 +132,15 @@ it('draws an event to be seen on a card only where the tiles are cards', () => {
 })
 
 describe('filled stat tiles', () => {
+  // White is 3.95:1 on this grey. The ink is 4.52:1, and 4.496:1 as the hex that gets drawn.
+  it('measures the picked ink as it will be drawn', () => {
+    const colors = { ...COLORS, foreground: 'oklch(0.206835 0 0)', 'chart-1': '#808080' }
+    const { fill } = compile({ colors, style: { stats: 'filled' } }).style.stats[0]
+    if (!fill) throw new Error('a tile without its fill')
+    expect(fill.picked.ground).toBe('#808080')
+    expect(contrast(fromHex(fill.picked.ink), fromHex(fill.picked.ground))).toBeGreaterThanOrEqual(4.5)
+  })
+
   // Canvases from the sweep in validate.test.ts, each with the card the registry gives it.
   const canvases = (['light', 'dark'] as const).flatMap(polarity =>
     (polarity === 'light' ? [0.9, 0.95, 1] : [0.12, 0.2, 0.28, 0.36]).flatMap(l =>

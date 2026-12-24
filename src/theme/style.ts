@@ -44,8 +44,6 @@ export const TODAYS_BARS = 0.2
 
 type Compiled = { tokens: Record<TokenName, Oklch>; data: CompiledDataPalette; polarity: Polarity }
 
-const WHITE = { l: 1, c: 0, h: 0, alpha: 1 }
-const BLACK = { l: 0, c: 0, h: 0, alpha: 1 }
 const READS = 4.5
 // A little over, so that rounding to a hex can't drop it back under.
 const LABEL_FLOOR = 4.6
@@ -73,11 +71,10 @@ const filledTile = (color: SeriesColor, { tokens, polarity }: Compiled): StatTil
   const grey = tokens['muted-foreground']
   const label =
     contrast(grey, ground) >= LABEL_FLOOR ? grey : solveFitted(ground, polarity, LABEL_FLOOR, grey.c, grey.h)
-  const solid = fromHex(seriesInk(color))
-  const dark = polarity === 'light' ? tokens.foreground : tokens.background
-  const ink = [WHITE, dark].find(option => contrast(option, solid) >= READS) ?? BLACK
-  const picked = { ground: toHex(solid), ink: toHex(ink) }
-  return { color, fill: { ground: toHex(ground), label: toHex(label), picked } }
+  const solid = seriesInk(color)
+  const dark = toHex(polarity === 'light' ? tokens.foreground : tokens.background)
+  const ink = ['#ffffff', dark].find(hex => contrast(fromHex(hex), fromHex(solid)) >= READS) ?? '#000000'
+  return { color, fill: { ground: toHex(ground), label: toHex(label), picked: { ground: solid, ink } } }
 }
 
 const statTiles = (stats: Choices['stats'], theme: Compiled): StatTile[] => {
