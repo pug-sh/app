@@ -20,3 +20,10 @@ It draws `GetTrackingHealth`, four checks of what a project sends. `findings.ts`
 - **A check that didn't run never reads as fine.** A state this build doesn't know, or details that don't fit, read as couldn't check.
 - The words claim no more than the server checked. A property counts only when all of it is an address.
 - Advice names no setting that can make things worse. A list passed to the SDK's `redactUrlParams` replaces the built-in one, so the tab links to the docs instead.
+
+## Goals
+
+Up to three things a project wants its visitors to do, each an event with its filters (`project/goals/`). Pug's notes say how many did them.
+
+- **A goal many people did can still count 0.** Notes count who did it within a day after arriving, and landing on a page isn't reaching it. The row says why, so never show the larger count in its place.
+- **The form sends only what was changed.** Sending all of it would undo what somebody else changed meanwhile, and could drop what this build can't read.
