@@ -32,12 +32,12 @@ describe('what went wrong', () => {
     [1, 2, 1200, '1 visitor in the first 24 hours and 2 in the next, usually about 1,200 a day'],
     [0, 0, 45, 'No visitors in the first 24 hours and none in the next, usually about 45 a day'],
   ])('says how far visitors fell: %s, then %s, of a usual %s', (first, second, usual, line) => {
-    expect(tellSetback(dropNote(first, second, usual))).toEqual({ title: 'Visitors fell far below usual', line })
+    expect(tellSetback(dropNote(first, second, usual))).toBe(line)
   })
 
   it('says what a person wrote under the incident', () => {
     const note = written('Checkout failed\n\nThe **provider** was down.\nBack at 16:40.', Category.INCIDENT)
-    expect(tellSetback(note)).toEqual({ line: 'The provider was down.' })
+    expect(tellSetback(note)).toBe('The provider was down.')
   })
 })
 
@@ -50,7 +50,7 @@ describe("the line under a note's title", () => {
     expect(nextLine(written(text, Category.RELEASE))).toBe(line)
   })
 
-  it('is empty for what pug wrote, whose title says it all', () => {
+  it('is empty for what pug wrote, which has rows once opened', () => {
     expect(nextLine(dropNote(3, 0, 80))).toBe('')
   })
 })

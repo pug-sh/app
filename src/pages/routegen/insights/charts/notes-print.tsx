@@ -7,7 +7,8 @@ import { knownZone } from '@/lib/timezone'
 import { cn } from '@/lib/utils'
 import { LINK, NoteText } from './annotation-note'
 import { NoteSummary } from './note-summary'
-import { noteText, splitNote, withoutScheme } from './note-text'
+import { splitNote, withoutScheme } from './note-text'
+import { PugNoteRows } from './pug-note-rows'
 import { useCountShownNotes } from './use-note-usage'
 
 // The notes of a page's charts, for paper alone, where nothing opens to show them. They have the numbers that their
@@ -41,7 +42,7 @@ const PrintedNote = memo(function PrintedNote({
   number: number
   timeZone: string
 }) {
-  const { body } = splitNote(noteText(note))
+  const { body } = splitNote(note.text)
   return (
     <li className="flex break-inside-avoid pb-3">
       {/* Chrome puts a list's own number beside the mark, below the title's line. */}
@@ -49,6 +50,7 @@ const PrintedNote = memo(function PrintedNote({
       <div className="min-w-0">
         <NoteSummary note={note} timeZone={timeZone} />
         <div className="pl-8">
+          <PugNoteRows note={note} timeZone={timeZone} />
           {body ? <NoteText text={body} /> : null}
           {/* With its address, and no icon of the site: every visit would ask for that. */}
           {note.uri ? (

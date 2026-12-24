@@ -1,13 +1,12 @@
 import { type ReactElement, useRef } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { NoteText } from './annotation-note'
 import { NoteSummary } from './note-summary'
-import { burstSentence } from './note-text'
+import { PugNoteRows } from './pug-note-rows'
 import { STACK_SHOWN } from './rail-layout'
 
 // What its child, which stands for notes on a chart, says under the pointer or the keyboard's focus: the title, time
-// and author of its note, with a burst's sentence, or of the top three of its stack. It holds nothing to act on, so
+// and author of its note, with what pug counted for it, or of the top three of its stack. It holds nothing to act on, so
 // passing over the rail does nothing. Under the child, and at the pointer along one too long for that. open, when
 // given, decides it: for a child that hands the pointer to what is drawn under it.
 export function NoteHoverCard({
@@ -29,7 +28,6 @@ export function NoteHoverCard({
 }) {
   const actions = useRef<{ close: () => void; unmount: () => void }>(null)
   const more = notes.length - STACK_SHOWN
-  const sentence = notes.length === 1 ? burstSentence(notes[0]) : ''
   return (
     <Tooltip
       actionsRef={actions}
@@ -52,7 +50,7 @@ export function NoteHoverCard({
             titleClassName={notes.length > 1 ? 'truncate' : 'line-clamp-6'}
           />
         ))}
-        {sentence ? <NoteText text={sentence} className="pl-8" /> : null}
+        {notes.length === 1 ? <PugNoteRows note={notes[0]} timeZone={timeZone} className="pl-8" /> : null}
         {more > 0 ? <p className="text-muted-foreground">and {more} more</p> : null}
       </TooltipContent>
     </Tooltip>

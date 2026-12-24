@@ -156,6 +156,19 @@ describe('opening a note', () => {
   })
 })
 
+it.each([
+  ['See events', { featureId: 'notes.see_events', featureName: 'See note events' }],
+  ['Open in Insights', { featureId: 'notes.open_insights', featureName: 'Open note in Insights' }],
+])("counts %s with the note's kind, and nothing it says", async (name, feature) => {
+  await renderChart(OrgRole.VIEWER, [surgeNote('forum.example', 900, undefined, { start: '2026-05-02T00:00:00Z' })])
+  const note = within(await openNotes(/^900 visitors from forum\.example/))
+  trackFeature.mockClear()
+
+  fireEvent.click(note.getByRole('link', { name }))
+
+  expect(trackFeature.mock.calls).toEqual([[feature, { noteKind: 'traffic_source' }]])
+})
+
 describe('the notes a page shows', () => {
   const onPage = (charts: ReactElement) => (
     <>
@@ -255,6 +268,18 @@ describe('the notes a page shows', () => {
     await wait(1_000)
 
     expect(trackEvent.mock.calls).toEqual([shown('person', 100, 'notes')])
+  })
+
+  it('count there without the ones a long section holds back', async () => {
+    const day = (month: number, i: number) => new Date(Date.UTC(2026, month, 1 + i)).toISOString()
+    // Older than the hundred the list starts with, so none of them is in it.
+    const sources = Array.from({ length: 12 }, (_, i) =>
+      surgeNote(`site${i}.example`, 900, undefined, { start: day(2, i) }),
+    )
+    await renderNotesPage([...sources, ...Array.from({ length: 100 }, (_, i) => personNote(`Note ${i}`, day(4, i)))])
+    await wait(1_000)
+
+    expect(trackEvent.mock.calls).toEqual([shown('traffic_source', 10, 'notes'), shown('person', 100, 'notes')])
   })
 
   it('count there as a filter leaves them, with the ones above the list', async () => {
