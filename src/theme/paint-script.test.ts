@@ -16,6 +16,8 @@ beforeEach(() => {
   root.className = ''
   root.removeAttribute('data-theme')
   root.removeAttribute('data-contrast')
+  root.removeAttribute('data-page')
+  root.removeAttribute('data-tiles')
   root.removeAttribute('style')
   localStorage.clear()
   media({})
@@ -316,6 +318,24 @@ describe('the first-paint script, version 3', () => {
     v3({ personal: { light: blind, dark: blind } })
     paint()
     expect(root.getAttribute('data-theme')).toBe('pug-colourblind')
+  })
+
+  it('frames the page and its tiles as the theme asks', () => {
+    const paint3 = { vars: {}, page: 'full', tiles: 'card' }
+    v3({ personal: { light: { standard: paint3, high: { vars: {}, page: 'full' } }, dark: pug } })
+    paint()
+    expect([root.getAttribute('data-page'), root.getAttribute('data-tiles')]).toEqual(['full', 'card'])
+  })
+
+  // Storage is untrusted, and the stylesheet knows these two values alone.
+  it.each([
+    ['a value it doesn’t know', { vars: {}, page: 'wide', tiles: ['card'] }],
+    ['a built-in', { builtin: 'pug', page: 'full', tiles: 'card' }],
+    ['a theme without a style', { vars: {} }],
+  ])('leaves both off for %s', (_, standard) => {
+    v3({ personal: { light: { standard, high: pug.high }, dark: pug } })
+    paint()
+    expect(root.hasAttribute('data-page') || root.hasAttribute('data-tiles')).toBe(false)
   })
 
   it('says when high contrast is on, under an installed theme too', () => {

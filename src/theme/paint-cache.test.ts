@@ -49,6 +49,24 @@ describe('buildPaintCache', () => {
     expect(background(dark.high)).toMatch(/^oklch\(0\.13 /)
   })
 
+  // The page is framed before React loads, so the script has to know. High contrast keeps the frame and not the cards.
+  it('carries the frame and the tiles a theme asks for, at each level', () => {
+    const file = { version: 1, name: 'Vivid', variants: { dark: { style: { page: 'full', tiles: 'card', line: 3 } } } }
+    const vivid: InstalledTheme = { ...grape, id: 'installed-vivid', text: JSON.stringify(file), hash: 'vivid' }
+    const { dark } = build({
+      library: buildLibrary([grape, vivid]),
+      personal: { light: 'pug', dark: vivid.id },
+    }).personal
+    expect(dark.standard).toMatchObject({ page: 'full', tiles: 'card' })
+    expect(dark.high).toMatchObject({ page: 'full' })
+    expect(Object.keys(dark.high)).toEqual(['vars', 'page'])
+  })
+
+  it('writes neither for a theme that sets neither', () => {
+    const { dark } = build({ personal: { light: 'pug', dark: grape.id } }).personal
+    expect(Object.keys(dark.standard)).toEqual(['vars'])
+  })
+
   // The file has no light variant, so Pug stands in, at each level: a compile of it would paint a project's own.
   it('names Pug for a mode the theme doesn’t have', () => {
     const { light } = build({ personal: { light: grape.id, dark: 'pug' } }).personal

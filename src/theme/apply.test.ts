@@ -68,6 +68,24 @@ describe('applyCompiledTheme', () => {
     expect(root.hasAttribute('data-contrast')).toBe(false)
   })
 
+  it('names the frame and the tiles a theme asks for, and nothing at today’s', () => {
+    const style = (style: object) => {
+      const parsed = parseThemeObject({ version: 1, name: 'Vivid', variants: { dark: { style } } })
+      if (!parsed.ok) throw new Error('vivid did not parse')
+      applyCompiledTheme(compileVariant({ id: 'vivid', builtin: false, family: parsed.family, polarity: 'dark' }))
+      return [root.getAttribute('data-page'), root.getAttribute('data-tiles')]
+    }
+    expect(style({ page: 'full', tiles: 'card' })).toEqual(['full', 'card'])
+    expect(style({ page: 'inset', tiles: 'outline' })).toEqual([null, null])
+  })
+
+  it('takes both off again when another theme takes over', () => {
+    root.setAttribute('data-page', 'full')
+    root.setAttribute('data-tiles', 'card')
+    applyCompiledTheme(compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity: 'light' }))
+    expect(root.hasAttribute('data-page') || root.hasAttribute('data-tiles')).toBe(false)
+  })
+
   it('leaves no attribute on Pug at standard, once a mode is switched off', () => {
     root.setAttribute('data-theme', 'pug-colourblind')
     applyCompiledTheme(compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity: 'light' }))
