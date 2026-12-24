@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { contrast } from '@/lib/color/contrast'
 import { hueGap, type Oklch, toHex } from '@/lib/color/oklch'
 import { parseColor } from '@/lib/color/parse'
+import { BUILTINS } from '@/theme/builtin'
 import { compileVariant } from '@/theme/compile'
 import { parseThemeObject } from '@/theme/format'
 import type { Contrast, Polarity } from '@/theme/tokens'
@@ -95,6 +96,34 @@ describe.each(POLARITIES)('the %s map', polarity => {
       expect(contrast(map[name], map.earth), name).toBeGreaterThanOrEqual(4.5)
     expect(contrast(map.ocean_label, map.water)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(map.boundaries, map.earth)).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('protomaps’ own sea', () => {
+  const OWN_SEA = namedTheme('light').water
+  const drawPug = (level: Contrast) => {
+    const access = { contrast: level, vision: 'standard' } as const
+    const { tokens } = compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity: 'light', access })
+    expect(toHex(tokens['map-sea'])).toBe(OWN_SEA)
+    return basemapPalette({ dark: false, high: level === 'high', tokens })
+  }
+
+  it('brings the rest of protomaps’ light map with it, for Pug and any theme that picks it', () => {
+    expect(drawPug('standard')).toEqual({})
+    expect(drawMap('light', { 'map-sea': OWN_SEA }).map).toEqual({})
+  })
+
+  // Protomaps' country names are 1.9:1 on its own land.
+  it('brings only its colour to Pug in high contrast', () => {
+    const map = colorsOf(drawPug('high'))
+    expect(toHex(map.water)).toBe(OWN_SEA)
+    expect(contrast(map.country_label, map.earth)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('brings only its colour to a dark theme', () => {
+    const { map } = drawMap('dark', { 'map-sea': OWN_SEA })
+    expect(toHex(map.water)).toBe(OWN_SEA)
+    expect(map.earth.l).toBeLessThan(0.4)
   })
 })
 

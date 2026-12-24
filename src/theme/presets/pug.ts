@@ -133,7 +133,8 @@ export const pug = {
         'syntax-keyword': 'oklch(0.55 0.16 18)',
         'syntax-string': 'oklch(0.5 0.1 160)',
         'syntax-class': 'oklch(0.52 0.12 255)',
-        'map-sea': 'oklch(0.94 0.03 235)',
+        // Protomaps' own, which brings the rest of its map with it (components/live-map/basemap-palette.ts).
+        'map-sea': '#80deea',
       },
       data: { avatars: DEFAULT_AVATARS },
       modes: {
@@ -156,7 +157,7 @@ export const pug = {
             'chart-scale-04': 'oklch(0.68 0.02 106)',
             'chart-scale-05': 'oklch(0.55 0.025 106)',
             'chart-scale-pattern-color': 'oklch(0.96 0.005 106)',
-            'map-sea': 'oklch(0.89 0.045 235)',
+            'map-sea': '#80deea',
             ...HEAT.light,
             ...HIGH_INKS,
           },

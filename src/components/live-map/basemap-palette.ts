@@ -1,7 +1,7 @@
-import type { Theme } from 'protomaps-themes-base'
+import { namedTheme, type Theme } from 'protomaps-themes-base'
 
 import { contrast } from '@/lib/color/contrast'
-import type { Oklch } from '@/lib/color/oklch'
+import { type Oklch, toHex } from '@/lib/color/oklch'
 import { formatColor, parseColor } from '@/lib/color/parse'
 import { cssColorToRgb } from '@/lib/maplibre'
 import { isBlueSea, mapHue, mapLand } from '@/theme/map'
@@ -9,10 +9,11 @@ import { HIGH_TARGETS } from '@/theme/registry'
 import { fitted, solveLightness } from '@/theme/solve'
 import type { Polarity, TokenName } from '@/theme/tokens'
 
-// Every colour on Live's map, in place of protomaps' own. They're authored once, for Pug's dark card before the
-// 2026-11-04 retune, and drawn on any theme: each keeps its contrast against the land (a name on the water, against the
-// sea), going up from a dark land and down from a light one. The greys, at hue 265 here, take the page's hue.
-// Vegetation keeps its own beside a blue sea, at low chroma so it doesn't compete with the visitor markers.
+// Every colour on Live's map, in place of protomaps' own unless a light theme picked protomaps' sea (PROTOMAPS_SEA).
+// They're authored once, for Pug's dark card before the 2026-11-04 retune, and drawn on any theme: each keeps its
+// contrast against the land (a name on the water, against the sea), going up from a dark land and down from a light one.
+// The greys, at hue 265 here, take the page's hue. Vegetation keeps its own beside a blue sea, at low chroma so it
+// doesn't compete with the visitor markers.
 
 // In oklch, to match the Pug preset (theme/presets/pug.ts); resolved to rgb below since MapLibre parses neither oklch
 // nor var().
@@ -156,11 +157,16 @@ const colorsFor = ({ dark, high, tokens }: BasemapTheme) => {
   }
 }
 
+// Protomaps' sea brings the rest of its light map with it, as Pug has it. Not in high contrast: its lettering is faint.
+const PROTOMAPS_SEA = namedTheme('light').water
+const PROTOMAPS_MAP: Partial<Theme> = {}
+
 // Resolution touches a canvas, so it can't run at module scope: resolve on first use, per theme and mode.
 const resolved = new WeakMap<BasemapTheme['tokens'], Partial<Theme>>()
 
 /** protomaps' colours for the theme that's on. */
 export const basemapPalette = (theme: BasemapTheme) => {
+  if (!theme.dark && !theme.high && toHex(theme.tokens['map-sea']) === PROTOMAPS_SEA) return PROTOMAPS_MAP
   const known = resolved.get(theme.tokens)
   if (known) return known
   const colorOf = colorsFor(theme)

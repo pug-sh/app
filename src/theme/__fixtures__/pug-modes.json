@@ -83,7 +83,7 @@
         "--syntax-keyword": "oklch(0.449408 0.16 18)",
         "--syntax-string": "oklch(0.415762 0.1 160)",
         "--syntax-class": "oklch(0.431015 0.12 255)",
-        "--map-sea": "oklch(0.89 0.045 235)"
+        "--map-sea": "oklch(0.846698 0.090858 206.2)"
       },
       "data": "08cccf1e"
     },
@@ -259,7 +259,7 @@
         "--syntax-keyword": "oklch(0.55 0.16 18)",
         "--syntax-string": "oklch(0.5 0.1 160)",
         "--syntax-class": "oklch(0.52 0.12 255)",
-        "--map-sea": "oklch(0.94 0.03 235)"
+        "--map-sea": "oklch(0.846698 0.090858 206.2)"
       },
       "data": "e48ace27"
     },
