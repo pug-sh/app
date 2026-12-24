@@ -14,7 +14,9 @@ import {
   chipWidth,
   LANE_HEIGHT,
   LANE_TOP,
+  MARKER_ROW,
   MARKER_SIZE,
+  MARKER_Y,
   PILL_HEIGHT,
   type RailChip,
   stackOrder,
@@ -107,27 +109,34 @@ export function SharedLane({ spans }: { spans: RangeSpan[] }) {
 
 const TAB_CLASS = 'pointer-events-none absolute flex items-center text-xs whitespace-nowrap text-muted-foreground'
 const TAB_GAP = 4
+const TAB_HEIGHT = 16
+// Over the line of a range's frame, which runs along the middle of the markers.
+const TAB_TOP = MARKER_ROW + MARKER_Y - TAB_HEIGHT - 2
 const tabWidth = (text: string) => text.length * AXIS_LABEL_PX_PER_CHAR
 
 // What the window cuts off its ranges, in the row of their markers: the day the first one started, beside its marker,
-// and at the other end that one goes on. Left out where a marker has the place: its card gives both ends.
+// and at the other end that one goes on. Left out where a marker has the place: its card gives both ends. plus is where
+// the "+" that rests in the row starts.
 export function EdgeTabs({
   chips,
   continues,
   plotWidth,
-  top,
+  plus,
 }: {
   chips: (RailChip & { started?: string })[]
   continues: boolean
   plotWidth: number
-  top: number
+  plus?: number
 }) {
   const [first, second] = chips
   const started = first?.started
   const ends = chips.map(({ left, notes }) => left + chipWidth(notes.length) + TAB_GAP)
   const startedFits = started && ends[0] + tabWidth(started) <= (second?.left ?? plotWidth)
   const taken = Math.max(0, ...ends, startedFits ? ends[0] + tabWidth(started) : 0)
-  const row = { top, height: MARKER_SIZE }
+  const goesOn = tabWidth('continues')
+  // At the plot's end, or before the "+" where too little room is left after that.
+  const end = plus !== undefined && plus + MARKER_SIZE + goesOn > plotWidth ? plus : plotWidth
+  const row = { top: TAB_TOP, height: TAB_HEIGHT }
   return (
     <>
       {startedFits ? (
@@ -135,8 +144,8 @@ export function EdgeTabs({
           {started}
         </span>
       ) : null}
-      {continues && taken + tabWidth('continues') <= plotWidth ? (
-        <span aria-hidden className={cn(TAB_CLASS, 'right-0')} style={row}>
+      {continues && taken + goesOn <= end ? (
+        <span aria-hidden className={TAB_CLASS} style={{ ...row, right: plotWidth - end }}>
           continues
         </span>
       ) : null}

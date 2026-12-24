@@ -159,9 +159,9 @@ const PILL_SCALING =
   'px-[calc(var(--pill-scale,1)*1rem)] py-[calc((var(--pill-scale,1)_-_0.75)*1rem)] [&_span]:text-[length:max(0.75rem,calc(var(--pill-scale,1)*0.875rem))]'
 
 // Draws the box's content itself because upstream titles it browser-local, a day off the bucket's in some zones. Both
-// it and the crosshair give way to a note's card, whose chip has a line of its own: the crosshair beside that reads as
-// a second one, and the box covers the chip on all but a tall chart. They give way to a range that is dragged across as
-// well, and so does the date pill, since the range's goes in its place.
+// it and the crosshair give way to a note's card, whose chip has a line of its own or a frame: the crosshair beside that
+// reads as a second one, and the box covers the chip on all but a tall chart. They give way to a range that is dragged
+// across as well, and so does the date pill, since the range's goes in its place.
 export function ChartTooltip({
   rows,
   showCrosshair,
