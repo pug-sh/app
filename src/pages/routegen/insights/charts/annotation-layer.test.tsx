@@ -1,13 +1,14 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
-import { ListResponseSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { type Annotation, ListResponseSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { annotationsRevisionAtom } from '@/data/annotations.atoms'
+import { categoryColor } from '@/lib/note-categories'
 import { rpc, size } from '@/test/annotations-rpc'
 import {
   burstNote,
@@ -46,6 +47,7 @@ import { CARD_GRACE_MS } from './annotation-layer'
 import { AnnotationsProvider } from './annotations-context'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
+import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
 import { LineChart } from './line-chart'
 import { MARKER_SIZE, markerEnd } from './rail-layout'
 import type { ChartPoint } from './types'
@@ -506,6 +508,41 @@ describe('a range in the rail', () => {
       expect(tabs()).toEqual([undefined, undefined])
     })
 
+    it('says both over the line of its frame, which runs along the middle of the markers', async () => {
+      await renderChart(OrgRole.VIEWER, [
+        rangeNote('Sale', '2026-04-20T09:00:00Z', '2026-05-02T00:00:00Z'),
+        rangeNote('Trial', '2026-05-02T00:00:00Z', '2026-05-09T00:00:00Z'),
+      ])
+      const middle = centerOf(await marker(/^Sale/)).y
+
+      for (const word of [screen.getByText(/^started/), screen.getByText('continues')]) {
+        expect(cornerOf(word).y + px(word.style.height)).toBeLessThan(middle)
+      }
+    })
+
+    it.each([
+      ['before it on a line chart', lineChart(RISING), may(1, 4), true],
+      ['before it among many bars', barChart(daily(...Array.from({ length: 31 }, () => [1])), false), may(1, 32), true],
+      ['after it on a wide last bar', barChart(RISING, false), may(1, 4), false],
+    ])('says that it continues clear of the "+" that rests there: %s', async (_name, chart, range, before) => {
+      const { container } = await renderChart(
+        OrgRole.MEMBER,
+        [rangeNote('Sale', '2026-05-02T00:00:00Z', '2026-06-09T00:00:00Z')],
+        chart,
+        range,
+      )
+      const plus = cornerOf(await marker(/^Add a note/)).x
+
+      const { left, width } = plotBox(container)
+      const word = screen.getByText('continues')
+      const end = left + width - (px(word.style.right) || 0)
+      if (before) expect(end).toBeCloseTo(plus)
+      else {
+        expect(end).toBeCloseTo(left + width)
+        expect(end - 'continues'.length * AXIS_LABEL_PX_PER_CHAR).toBeGreaterThan(plus + MARKER_SIZE)
+      }
+    })
+
     // The word would run into the next chip, whose card says the same.
     it('says neither where a chip is in the way', async () => {
       await renderChart(OrgRole.VIEWER, [
@@ -800,6 +837,90 @@ describe('a range in the rail', () => {
       expect.stringMatching(/^Add a note, May\s2/),
       expect.stringMatching(/^Add a note, May\s1/),
       expect.stringMatching(/^Sale, Apr 20/),
+    ])
+  })
+})
+
+describe("a marker's rim, and its line down the plot", () => {
+  const CAMPAIGN = categoryColor(Category.CAMPAIGN)
+  const campaign = (text: string, start: string, end?: string) => {
+    const fields = { category: Category.CAMPAIGN }
+    return end ? rangeNote(text, start, end, fields) : personNote(text, start, fields)
+  }
+  const SALE = campaign('Sale', '2026-05-01T12:00:00Z', '2026-05-02T18:00:00Z')
+  const CUT = campaign('Sale', '2026-04-20T00:00:00Z', '2026-05-02T18:00:00Z')
+  const LAUNCH = campaign('Launch', '2026-05-01T12:00:00Z')
+  const outage = (start: string) => rangeNote('Outage', start, '2026-05-03T00:00:00Z', { category: Category.INCIDENT })
+
+  const drawn = async () =>
+    (await findChips()).map(chip => {
+      const drawing = markerOf(chip)
+      const solid = drawing.getAttribute('class')?.includes('stroke-dasharray:none') ? 'solid' : 'dashed'
+      return [
+        drawing.style.getPropertyValue('--chart-marker-border'),
+        drawing.querySelector('line') ? solid : 'no line',
+      ]
+    })
+
+  it.each<[string, Annotation[], string[][], ReactElement?]>([
+    ['a moment', [LAUNCH], [['', 'dashed']]],
+    [
+      'a range shorter than a bucket',
+      [campaign('Sale', '2026-05-01T12:00:00Z', '2026-05-01T18:00:00Z')],
+      [['', 'dashed']],
+    ],
+    ['a range, whose frame has its side there', [SALE], [[CAMPAIGN, 'no line']]],
+    ['a range cut by the window', [CUT], [[CAMPAIGN, 'no line']]],
+    ['a range on a bar chart', [SALE], [[CAMPAIGN, 'no line']], barChart(RISING, false)],
+    // On a line chart the last day starts at the plot's right edge.
+    [
+      'a range with no room for a frame',
+      [campaign('Sale', '2026-05-03T06:00:00Z', '2026-05-09T00:00:00Z')],
+      [[CAMPAIGN, 'solid']],
+    ],
+    [
+      'ranges that overlap, which have no frames',
+      [SALE, outage('2026-05-02T00:00:00Z')],
+      [
+        [CAMPAIGN, 'solid'],
+        [categoryColor(Category.INCIDENT), 'solid'],
+      ],
+    ],
+    [
+      'two ranges of a category',
+      [SALE, campaign('Trial', '2026-05-01T12:10:00Z', '2026-05-03T00:00:00Z')],
+      [[CAMPAIGN, 'solid']],
+    ],
+    ['two ranges of two', [SALE, outage('2026-05-01T12:10:00Z')], [['', 'solid']]],
+    ['a moment where a frame has its side', [LAUNCH, SALE], [['', 'no line']]],
+    ['a moment before a frame', [campaign('Launch', '2026-05-01T11:00:00Z'), SALE], [['', 'dashed']]],
+    ['a moment where the window cuts a frame', [campaign('Launch', '2026-05-01T00:00:00Z'), CUT], [['', 'dashed']]],
+    // Its marker is over the middle of a bar, and the frame's side at the bar's edge.
+    ['a moment and a range on a bar chart', [LAUNCH, SALE], [['', 'dashed']], barChart(RISING, false)],
+  ])('are right for %s', async (_name, notes, expected, chart) => {
+    await renderChart(OrgRole.VIEWER, notes, chart)
+
+    expect(await drawn()).toEqual(expected)
+  })
+
+  // The one frame there starts at the second range, a day after the marker's place.
+  it('keep the line of a first range that has no frame when the next one has', async () => {
+    await renderChart(
+      OrgRole.VIEWER,
+      [
+        campaign('Sale', '2026-05-02T00:00:00Z', '2026-05-06T00:00:00Z'),
+        campaign('Flash sale', '2026-05-05T00:00:00Z', '2026-05-06T00:00:00Z'),
+        campaign('Trial', '2026-05-06T00:00:00Z', '2026-05-20T00:00:00Z'),
+      ],
+      lineChart(daily(...Array.from({ length: 31 }, () => [1]))),
+      may(1, 32),
+    )
+    await marker(/^2 notes/)
+
+    expect(document.querySelectorAll('[data-note-band]')).toHaveLength(1)
+    expect(await drawn()).toEqual([
+      [CAMPAIGN, 'solid'],
+      [CAMPAIGN, 'solid'],
     ])
   })
 })

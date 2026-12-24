@@ -25,7 +25,11 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 })
 
 vi.mock('@/lib/route-params', () => ({ useRouteParams: () => ({ profileId: params.profileId }) }))
-vi.mock('@/lib/rpc-error', () => ({ toastRPCError: vi.fn(), rpcErrorMessage: (_: unknown, m: string) => m }))
+vi.mock('@/lib/rpc-error', () => ({
+  errorReason: () => undefined,
+  toastRPCError: vi.fn(),
+  rpcErrorMessage: (_: unknown, m: string) => m,
+}))
 
 const ProfileSessions = (await import('./index.page')).default
 
