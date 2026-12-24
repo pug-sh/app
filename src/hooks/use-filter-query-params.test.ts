@@ -11,30 +11,11 @@ import type { ProfileSort, ProfileSortColumn } from '@/pages/routegen/profiles/_
 import { createEntry } from './use-event-filters'
 import {
   filterQuerySearch,
-  insightsEventFiltersSearch,
   readFilterQueryParams,
   readIncludeBotsParam,
+  readTimeGranularityQueryParams,
   writeFilterQueryParams,
 } from './use-filter-query-params'
-
-// The Overview events drill-through builds an Insights `?ef=...` with insightsEventFiltersSearch and
-// relies on the Insights page reading it straight back via readFilterQueryParams. Guard that contract.
-describe('insightsEventFiltersSearch round-trips through readFilterQueryParams', () => {
-  it('preloads the given event kinds as bare event rows, in order', () => {
-    const { eventFilters, parseWarning } = readFilterQueryParams(
-      `?${insightsEventFiltersSearch(['signup', 'purchase'])}`,
-    )
-    expect(eventFilters.map(entry => entry.kind)).toEqual(['signup', 'purchase'])
-    expect(eventFilters.every(entry => entry.filters.length === 0)).toBe(true)
-    expect(parseWarning).toBeNull()
-  })
-
-  it('round-trips a single event (the drill-through call shape)', () => {
-    expect(
-      readFilterQueryParams(`?${insightsEventFiltersSearch(['page_view'])}`).eventFilters.map(e => e.kind),
-    ).toEqual(['page_view'])
-  })
-})
 
 // Switching the node kind to Property opens the picker before anything is selected, and that
 // half-configured state is written straight to the URL. Restoring used to run the *runnable*
@@ -149,6 +130,22 @@ describe('filterQuerySearch', () => {
     expect(Object.fromEntries(new URLSearchParams(search))).toEqual({ bots: '1', it: String(InsightType.TRENDS) })
     expect(url.search).toBe('?bots=1&it=2&bd=%5B%22plan%22%5D')
   })
+})
+
+describe('the dates in an address', () => {
+  const rangeOf = (search: string) => readTimeGranularityQueryParams(search).timeRange
+
+  it('are read up to the last one there is', () => {
+    expect(rangeOf('?tf=0&tt=8640000000000000')).toEqual({ from: new Date(0), to: new Date(8_640_000_000_000_000) })
+  })
+
+  // 1e20 is a number like any other, but no date.
+  it.each(['?tf=1e20&tt=1e20', '?tf=0&tt=1e20', '?tf=-1e20&tt=0', '?tf=2&tt=1', '?tf=1', ''])(
+    'are no range: %j',
+    search => {
+      expect(rangeOf(search)).toBeUndefined()
+    },
+  )
 })
 
 // Only `1` opts in. A "generalisation" to `!== '0'` would flip every link that omits the param,

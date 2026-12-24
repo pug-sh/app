@@ -88,22 +88,18 @@ describe('the free allowance banner', () => {
   it('warns near the allowance', async () => {
     getUsage.mockResolvedValue(used(460_000))
     renderBanner()
-    expect(
-      await screen.findByText(
-        "You've used 92% of your 500,000 free events this period, across every project in Org A.",
-      ),
-    ).toBeTruthy()
+    expect((await screen.findByText(/^You've used/)).textContent).toBe(
+      "You've used 92% of your 500,000 free events this period, across every project in Org A.",
+    )
   })
 
   // Nothing is enforced, so "past your free events" alone reads as an outage they are already having.
   it('says nothing is being dropped when over', async () => {
     getUsage.mockResolvedValue(used(600_000))
     renderBanner()
-    expect(
-      await screen.findByText(
-        "You're past your 500,000 free events (600,000 so far this period, across every project in Org A). Nothing is being dropped.",
-      ),
-    ).toBeTruthy()
+    expect((await screen.findByText(/^You're past/)).textContent).toBe(
+      "You're past your 500,000 free events (600,000 so far this period, across every project in Org A). Nothing is being dropped.",
+    )
   })
 
   // Proto enums are open: a status this build cannot place warns nobody rather than everybody.

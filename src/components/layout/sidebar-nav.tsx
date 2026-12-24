@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import {
   BookOpen,
@@ -25,6 +26,7 @@ import {
 } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { i18n } from '@/lib/language'
 import { useRouteProjectId } from '@/lib/project-path'
 
 const navGroups = [
@@ -38,14 +40,14 @@ const navGroups = [
     ],
   },
   {
-    label: 'Data',
+    label: msg`Data`,
     items: [
       { path: 'profiles', label: SECTION_LABELS.profiles, icon: ContactRound },
       { path: 'events', label: SECTION_LABELS.events, icon: BookOpen },
     ],
   },
   {
-    label: 'Workspace',
+    label: msg`Workspace`,
     items: [
       { path: 'members', label: SECTION_LABELS.members, icon: Users },
       { path: 'settings', label: SECTION_LABELS.settings, icon: Settings },
@@ -73,27 +75,28 @@ export const SidebarNav = () => {
         const items = isDemo ? group.items.filter(item => !DEMO_HIDDEN_PATHS.includes(item.path)) : group.items
         if (items.length === 0) return null
         return (
-          <SidebarGroup key={group.label ?? groupIndex} className="py-1 first:pt-2">
+          <SidebarGroup key={groupIndex} className="py-1 first:pt-2">
             {group.label ? (
               <SidebarGroupLabel className="h-7 text-xs font-medium uppercase tracking-wider text-faint">
-                {group.label}
+                {i18n._(group.label)}
               </SidebarGroupLabel>
             ) : null}
             <SidebarMenu className="gap-1">
               {items.map(item => {
                 // Settings opens on its first tab, so pointing at the link downloads that tab's code, not the redirect's.
                 const href = `${prefix}/${item.path === 'settings' ? 'settings/project' : item.path}`
+                const label = i18n._(item.label)
                 return (
                   <SidebarMenuItem key={item.path}>
                     <SidebarMenuButton
                       render={<Link href={href} />}
                       isActive={item.path === section}
-                      tooltip={item.label}
+                      tooltip={label}
                       onClick={() => setOpenMobile(false)}
                       className="data-active:shadow-[0_0_0_1px_var(--sidebar-border),0_1px_2px_0_rgb(0_0_0/0.05)]"
                     >
                       <item.icon />
-                      <span>{item.label}</span>
+                      <span>{label}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 )
