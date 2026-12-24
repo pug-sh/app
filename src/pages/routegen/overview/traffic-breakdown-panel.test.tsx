@@ -78,7 +78,12 @@ const deferredQuery = () => {
   }
 }
 
-const renderPanel = ({ config = CONFIG, onAddFilter = vi.fn(), filters = [] as ActiveFilter[] } = {}) =>
+const renderPanel = ({
+  config = CONFIG,
+  onAddFilter = vi.fn(),
+  filters = [] as ActiveFilter[],
+  eventHref = undefined as ((kind: string) => string | undefined) | undefined,
+} = {}) =>
   render(
     <TrafficBreakdownPanel
       config={config}
@@ -88,6 +93,7 @@ const renderPanel = ({ config = CONFIG, onAddFilter = vi.fn(), filters = [] as A
       queryKeyPrefix="test-panel"
       filters={filters}
       onAddFilter={onAddFilter}
+      eventHref={eventHref}
     />,
   )
 
@@ -243,5 +249,25 @@ describe("a list's links", () => {
 
     expect((await linkOf('Open in Insights')).propFilters).toEqual([])
     for (const name of ['See events', 'See people']) expect((await linkOf(name)).propFilters).toHaveLength(1)
+  })
+})
+
+describe('the Events list', () => {
+  it('links each event to its chart, and leaves the rest of them plain', async () => {
+    const rows = [
+      { dimensionValue: 'signup', value: 5 },
+      { dimensionValue: 'too_long_to_chart', value: 4 },
+      { dimensionValue: '$others', value: 9, isOthers: true },
+    ]
+    query.mockResolvedValue({ result: { case: 'topK', value: { rows } } })
+    renderPanel({
+      config: trafficPanels('page_view').events,
+      eventHref: kind => (kind === 'too_long_to_chart' ? undefined : `/insights?kind=${kind}`),
+    })
+
+    const row = (await screen.findByText('signup')).closest('a')
+    expect(row?.getAttribute('href')).toBe('/insights?kind=signup')
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(screen.getByText('(others)')).toBeTruthy()
   })
 })

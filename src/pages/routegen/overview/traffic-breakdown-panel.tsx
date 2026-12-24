@@ -1,5 +1,6 @@
 import { ArrowLeftRight } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
+import { trackFeature } from '@/analytics/pug'
 import { AggregationType, type Granularity, type SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { BrandIcon, UnknownBrowserIcon } from '@/components/brand-icon'
 import { CountryFlag } from '@/components/country-flag'
@@ -124,6 +125,9 @@ const MetricToggle = ({
   )
 }
 
+const trackEventOpen = () =>
+  trackFeature({ featureId: 'overview.event_open_insights', featureName: 'Open event in Insights' })
+
 // The tabs close up on a narrow tile, or its title wouldn't fit beside them and the menu.
 export const TabStrip = <Id extends string>({
   tabs,
@@ -188,7 +192,7 @@ export const TrafficBreakdownPanel = ({
   queryKeyPrefix,
   filters,
   onAddFilter,
-  onEventClick,
+  eventHref,
 }: {
   config: BreakdownPanelConfig
   nav: NavEvent
@@ -197,8 +201,8 @@ export const TrafficBreakdownPanel = ({
   queryKeyPrefix: string
   filters: readonly ActiveFilter[]
   onAddFilter: (property: string, value: string) => void
-  // Event-kind rows aren't cross-filterable; when provided, clicking one drills through (e.g. to Insights).
-  onEventClick?: (kind: string) => void
+  // The chart an event's row opens, since events aren't cross-filterable.
+  eventHref?: (kind: string) => string | undefined
 }) => {
   const [activeId, setActiveId] = useState(config.tabs[0].id)
   const tab = config.tabs.find(candidate => candidate.id === activeId) ?? config.tabs[0]
@@ -238,10 +242,9 @@ export const TrafficBreakdownPanel = ({
     return result.case === 'topK' ? topKToRankedRows(result.value.rows, emptyValueLabel(selfProperty ?? '')) : []
   }, [tab.source, selfProperty, result])
 
-  // Property rows cross-filter the view; event-kind rows drill through (no filter, so no active state).
-  let onRowClick: ((row: RankedRow) => void) | undefined
-  if (selfProperty) onRowClick = row => onAddFilter(selfProperty, row.label)
-  else if (tab.source === 'eventKind' && onEventClick) onRowClick = row => onEventClick(row.label)
+  // Property rows cross-filter the view; event-kind rows open a chart (no filter, so no active state).
+  const onRowClick = selfProperty ? (row: RankedRow) => onAddFilter(selfProperty, row.label) : undefined
+  const rowHref = tab.source === 'eventKind' && eventHref ? (row: RankedRow) => eventHref(row.label) : undefined
   const isActive = selfProperty ? (row: RankedRow) => hasFilter(filters, selfProperty, row.label) : undefined
 
   // A `valueKind`-tagged tab leads each row with a glyph and, for countries, a friendlier label; the
@@ -312,6 +315,8 @@ export const TrafficBreakdownPanel = ({
             rows={fresh || rows?.length ? rows : null}
             showShare
             onRowClick={onRowClick}
+            rowHref={rowHref}
+            onRowOpen={trackEventOpen}
             isActive={isActive}
             renderLeading={renderLeading}
             formatLabel={formatLabel}

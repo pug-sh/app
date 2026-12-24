@@ -11,30 +11,10 @@ import type { ProfileSort, ProfileSortColumn } from '@/pages/routegen/profiles/_
 import { createEntry } from './use-event-filters'
 import {
   filterQuerySearch,
-  insightsEventFiltersSearch,
   readFilterQueryParams,
   readIncludeBotsParam,
   writeFilterQueryParams,
 } from './use-filter-query-params'
-
-// The Overview events drill-through builds an Insights `?ef=...` with insightsEventFiltersSearch and
-// relies on the Insights page reading it straight back via readFilterQueryParams. Guard that contract.
-describe('insightsEventFiltersSearch round-trips through readFilterQueryParams', () => {
-  it('preloads the given event kinds as bare event rows, in order', () => {
-    const { eventFilters, parseWarning } = readFilterQueryParams(
-      `?${insightsEventFiltersSearch(['signup', 'purchase'])}`,
-    )
-    expect(eventFilters.map(entry => entry.kind)).toEqual(['signup', 'purchase'])
-    expect(eventFilters.every(entry => entry.filters.length === 0)).toBe(true)
-    expect(parseWarning).toBeNull()
-  })
-
-  it('round-trips a single event (the drill-through call shape)', () => {
-    expect(
-      readFilterQueryParams(`?${insightsEventFiltersSearch(['page_view'])}`).eventFilters.map(e => e.kind),
-    ).toEqual(['page_view'])
-  })
-})
 
 // Switching the node kind to Property opens the picker before anything is selected, and that
 // half-configured state is written straight to the URL. Restoring used to run the *runnable*

@@ -461,11 +461,3 @@ export const writeIncludeBotsParam = (includeBots: boolean) => {
   setOrDelete(url, INCLUDE_BOTS_PARAM, includeBots ? '1' : undefined)
   replaceUrlIfChanged(url)
 }
-
-// Build the Insights query string (`?<this>`) that preloads `kinds` as bare event rows: the inverse
-// of readFilterQueryParams' `ef` parse. Used by the Overview events drill-through so it lands on
-// exactly those events; co-located with the parser so the two shapes can't drift.
-export const insightsEventFiltersSearch = (kinds: readonly string[]): string => {
-  const ef = JSON.stringify(kinds.map(kind => serializeEntry(createEntry(kind))))
-  return new URLSearchParams({ ef }).toString()
-}
