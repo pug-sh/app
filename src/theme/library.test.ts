@@ -6,6 +6,7 @@ import {
   checkThemeText,
   chooseActive,
   type InstalledTheme,
+  isInstalledId,
   MAX_INSTALLED,
   remoteEntries,
 } from './library'
@@ -168,6 +169,22 @@ describe('checkInstall', () => {
     const first = checkInstall(file, [])
     if (!first.ok) throw new Error(JSON.stringify(first.issues))
     expect(checkInstall(file, [{ ...first.theme, hash: 'older' }])).toMatchObject({ ok: false, reason: 'duplicate' })
+  })
+
+  // An older build hashes a file without the keys it can't read, so a theme it installed can hold the id that another
+  // file's hash gives now. Storage keeps one theme per id, so the second would be gone after a reload.
+  it('gives a theme an id of its own where another already holds its hash', () => {
+    const file = (style?: object) => JSON.stringify({ version: 1, name: 'Ev', variants: { dark: { style } } })
+    const install = (installed: InstalledTheme[]) => {
+      const check = checkInstall(file(), installed)
+      if (!check.ok) throw new Error(check.reason)
+      return check.theme
+    }
+    const first = { ...install([]), text: file({ page: 'full' }) }
+    const second = { ...install([first]), text: file({ line: 3 }) }
+    const ids = [first, second, install([first, second])].map(theme => theme.id)
+    expect(new Set(ids).size).toBe(3)
+    expect(ids.every(isInstalledId)).toBe(true)
   })
 
   // A button fill at 10% opacity measured 4.7:1 against itself as if it were solid; its text
