@@ -23,6 +23,7 @@ import { noteLinkHref } from '@/lib/note-link'
 import { isPugOrigin, noteKind } from '@/lib/note-origin'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
+import { PickGoals } from '../../settings/project/goals/pick-goals'
 import { LINK, markUp, NoteText } from './annotation-note'
 import type { ChartAnnotations, Unseen } from './annotations-context'
 import { fmtDay } from './helpers'
@@ -44,7 +45,7 @@ import {
   openNotesAtom,
   openNotesOfAtom,
 } from './notes-drawer-state'
-import { pugTitle } from './pug-note'
+import { countsNextSteps, pugTitle } from './pug-note'
 import { PugNoteRows } from './pug-note-rows'
 import { stackOrder } from './rail-layout'
 import { useKeptFocus } from './use-kept-focus'
@@ -529,6 +530,7 @@ function PugNoteLinks({ note, timeZone }: { note: Annotation; timeZone: string }
           <Trans>Open in Insights</Trans>
         </ProjectLink>
       ) : null}
+      {countsNextSteps(note) ? <PickGoals className="flex h-6 items-center" /> : null}
     </div>
   )
 }
