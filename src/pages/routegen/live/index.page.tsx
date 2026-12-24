@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { ChevronDown, ChevronUp, Loader2, Radio, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -182,9 +184,17 @@ const LiveVisitorsPage = () => {
 
   const select = (id: string) => setSelectedDistinctId(prev => (prev === id ? null : id))
 
-  if (!project) return <NoProject title="Live" icon={Radio} />
+  if (!project) return <NoProject title={t`Live`} icon={Radio} />
 
+  const total = allVisitors.length
+  const updatedAgo = lastUpdated ? formatRelative(lastUpdated) : ''
   const focus = selectedVisitor ? describeEvent(selectedVisitor) : selectedSnapshot.current
+  const lastEvent = focus && (
+    <span translate="no">
+      <span className="font-medium text-foreground">{focus.kind}</span>
+      {focus.detail && <span className="text-muted-foreground"> {focus.detail}</span>}
+    </span>
+  )
   const profileHref = (distinctId: string) => `/p/${project.id}/profiles/${encodeURIComponent(distinctId)}`
   const sessionHref = (distinctId: string, sessionId: string) =>
     `${profileHref(distinctId)}/sessions/${encodeURIComponent(sessionId)}/journey`
@@ -192,13 +202,17 @@ const LiveVisitorsPage = () => {
   // Nothing to list: either the window is genuinely quiet, or the filters ate it.
   const renderEmptyList = () => {
     if (allVisitors.length === 0) {
+      const duration = windowLabel(windowMs)
       return (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground">
-          No activity in the last {windowLabel(windowMs)}
-          {!includeBots && ' from real visitors'}.
+          {includeBots ? (
+            <Trans>No activity in the last {duration}.</Trans>
+          ) : (
+            <Trans>No activity in the last {duration} from real visitors.</Trans>
+          )}
           {!includeBots && (
             <button type="button" onClick={() => setIncludeBots(true)} className="text-xs text-link hover:underline">
-              Include bots
+              <Trans>Include bots</Trans>
             </button>
           )}
         </div>
@@ -206,9 +220,9 @@ const LiveVisitorsPage = () => {
     }
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground">
-        No visitors match these filters.
+        <Trans>No visitors match these filters.</Trans>
         <button type="button" onClick={clearAll} className="text-xs text-link hover:underline">
-          Clear filters
+          <Trans>Clear filters</Trans>
         </button>
       </div>
     )
@@ -216,7 +230,9 @@ const LiveVisitorsPage = () => {
 
   return (
     <>
-      <span className="sr-only">Live</span>
+      <span className="sr-only">
+        <Trans>Live</Trans>
+      </span>
       <div className="absolute inset-0 overflow-hidden bg-muted/10">
         {/* Never unmounted: gating it on the first response serialized the whole MapLibre load
             behind an RPC the basemap doesn't need. */}
@@ -238,7 +254,7 @@ const LiveVisitorsPage = () => {
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/60 text-center backdrop-blur-sm">
             <p className="text-sm text-muted-foreground">{error}</p>
             <Button variant="outline" size="sm" onClick={reload}>
-              Retry
+              <Trans>Retry</Trans>
             </Button>
             <div className="flex items-center gap-2">
               <IncludeBotsToggle includeBots={includeBots} onChange={setIncludeBots} />
@@ -262,12 +278,18 @@ const LiveVisitorsPage = () => {
                   ) : (
                     <Skeleton className="h-3 w-4.5 bg-muted-foreground/15" />
                   )}
-                  {hasActiveFilters && allVisitors.length !== filtered.length && (
-                    <span className="text-xs tabular-nums text-faint">of {allVisitors.length}</span>
+                  {hasActiveFilters && total !== filtered.length && (
+                    <span className="text-xs tabular-nums text-faint">
+                      <Trans>of {total}</Trans>
+                    </span>
                   )}
                   {/* Minimized, the chips below take over this label's job, and say it better, since
                         "live now" and a 15m window disagree about what "now" means. */}
-                  {!collapsed && <span className="text-sm text-muted-foreground">live now</span>}
+                  {!collapsed && (
+                    <span className="text-sm text-muted-foreground">
+                      <Trans>live now</Trans>
+                    </span>
+                  )}
                 </span>
                 {arrivals > 0 && <span className="text-xs font-medium text-positive tabular-nums">+{arrivals}</span>}
                 {/* The window rides next to the count it qualifies: 33 is meaningless without it. */}
@@ -283,16 +305,13 @@ const LiveVisitorsPage = () => {
                     pinging dot still says the feed is ticking. */}
                 {lastUpdated && (
                   <span className={collapsed ? 'hidden md:inline' : undefined}>
-                    <HoverSwap
-                      primary={`Updated ${formatRelative(lastUpdated)}`}
-                      secondary={formatDateTime(lastUpdated)}
-                    />
+                    <HoverSwap primary={t`Updated ${updatedAgo}`} secondary={formatDateTime(lastUpdated)} />
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={() => setCollapsed(c => !c)}
-                  aria-label={collapsed ? 'Expand panel' : 'Collapse panel'}
+                  aria-label={collapsed ? t`Expand panel` : t`Collapse panel`}
                   className="text-faint hover:text-foreground"
                 >
                   {collapsed ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
@@ -351,9 +370,11 @@ const LiveVisitorsPage = () => {
                         style={{ backgroundColor: getSeriesColor(focus.kind).dot }}
                       />
                       <span className="truncate">
-                        {selectedLeft ? 'Left · last did ' : 'Focused on '}
-                        <span className="font-medium text-foreground">{focus.kind}</span>
-                        {focus.detail && <span className="text-muted-foreground"> {focus.detail}</span>}
+                        {selectedLeft ? (
+                          <Trans>Left · last did {lastEvent}</Trans>
+                        ) : (
+                          <Trans>Focused on {lastEvent}</Trans>
+                        )}
                       </span>
                     </span>
                     <button
@@ -361,7 +382,7 @@ const LiveVisitorsPage = () => {
                       onClick={() => setSelectedDistinctId(null)}
                       className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                     >
-                      <X className="size-3" /> Reset
+                      <X className="size-3" /> <Trans>Reset</Trans>
                     </button>
                   </div>
                 )}

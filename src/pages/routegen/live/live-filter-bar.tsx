@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Check, Globe, ListFilter, type LucideIcon, Monitor, Search, Smartphone, Tv, X } from 'lucide-react'
 import { Fragment, type ReactNode, useState } from 'react'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
@@ -47,14 +49,15 @@ const KindFilter = ({
   onClear: () => void
 }) => {
   const [open, setOpen] = useState(false)
-  const label = selected.size === 0 ? 'All events' : `${selected.size} event${selected.size === 1 ? '' : 's'}`
+  const count = selected.size
+  const label = count === 0 ? t`All events` : plural(count, { one: '# event', other: '# events' })
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className={cn(chipTriggerClass, selected.size > 0 ? chipActiveClass : chipIdleClass)}>
+      <PopoverTrigger className={cn(chipTriggerClass, count > 0 ? chipActiveClass : chipIdleClass)}>
         <ListFilter className="size-3" />
         {label}
-        {selected.size > 0 && (
+        {count > 0 && (
           <span
             role="button"
             tabIndex={-1}
@@ -70,9 +73,11 @@ const KindFilter = ({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-60 p-0">
         <Command>
-          <CommandInput placeholder="Search events..." className="text-xs" />
+          <CommandInput placeholder={t`Search events...`} className="text-xs" />
           <CommandList>
-            <CommandEmpty className="py-4 text-xs">No events in this window</CommandEmpty>
+            <CommandEmpty className="py-4 text-xs">
+              <Trans>No events in this window</Trans>
+            </CommandEmpty>
             <CommandGroup>
               {kinds.map(k => {
                 const color = getSeriesColor(k.name).dot
@@ -86,7 +91,9 @@ const KindFilter = ({
                   >
                     <Check className={cn('size-3 shrink-0', isSelected ? 'opacity-100' : 'opacity-0')} />
                     <span className="size-1 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-                    <span className="flex-1 truncate">{k.name}</span>
+                    <span translate="no" className="flex-1 truncate">
+                      {k.name}
+                    </span>
                     <span data-slot="command-shortcut" className="shrink-0 text-xs tabular-nums text-faint">
                       {compactNumber(k.count)}
                     </span>
@@ -116,7 +123,7 @@ const CountryFilter = ({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger className={cn(chipTriggerClass, selected ? chipActiveClass : chipIdleClass)}>
         <Globe className="size-3" />
-        {selected ? formatCountryName(selected) : 'All countries'}
+        {selected ? formatCountryName(selected) : t`All countries`}
         {selected && (
           <span
             role="button"
@@ -133,9 +140,11 @@ const CountryFilter = ({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-0">
         <Command>
-          <CommandInput placeholder="Search countries..." className="text-xs" />
+          <CommandInput placeholder={t`Search countries...`} className="text-xs" />
           <CommandList>
-            <CommandEmpty className="py-4 text-xs">No countries</CommandEmpty>
+            <CommandEmpty className="py-4 text-xs">
+              <Trans>No countries</Trans>
+            </CommandEmpty>
             <CommandGroup>
               {countries.map(c => (
                 <CommandItem
@@ -163,7 +172,7 @@ const CountryFilter = ({
 }
 
 // Declaration order is display order. The Record is the third place a new VisitorDeviceType has to
-// be named — with deviceBreakdown and deviceTypeLabel — and the segment then renders on its own.
+// be named, with deviceBreakdown and deviceTypeLabel, and the segment then renders on its own.
 const DEVICE_SEGMENTS = {
   desktop: { icon: Monitor, always: true },
   mobile: { icon: Smartphone, always: true },
@@ -198,7 +207,7 @@ const DeviceToggle = ({
 
   return (
     <span className="inline-flex h-7 items-center overflow-hidden rounded-md border border-border text-xs">
-      {segment('all', 'All')}
+      {segment('all', t`All`)}
       {DEVICE_ORDER.filter(type => DEVICE_SEGMENTS[type].always || devices[type] > 0 || device === type).map(type => {
         const Icon = DEVICE_SEGMENTS[type].icon
         return (
@@ -266,7 +275,7 @@ const LiveFilterBar = ({
         <input
           value={search}
           onChange={e => onSearchChange(e.target.value)}
-          placeholder="Search person, event, page, location..."
+          placeholder={t`Search person, event, page, location...`}
           className="h-7 w-full rounded-md border border-border bg-background/60 pr-2 pl-7 text-xs placeholder:text-faint focus:border-foreground/20 focus:outline-none"
         />
       </div>
@@ -283,7 +292,7 @@ const LiveFilterBar = ({
           onClick={onClearAll}
           className="inline-flex h-7 items-center gap-1 px-1.5 text-xs text-muted-foreground hover:text-foreground"
         >
-          <X className="size-3" /> Clear
+          <X className="size-3" /> <Trans>Clear</Trans>
         </button>
       )}
     </div>
