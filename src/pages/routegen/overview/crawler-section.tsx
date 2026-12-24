@@ -27,6 +27,7 @@ import type { GlobalOverrides } from './global-overrides'
 import OverviewSectionHeader from './overview-section-header'
 import { OverviewTileShell } from './overview-tile-shell'
 import { StatTile } from './stat-tile'
+import { OverviewTileMenu } from './tile-menu'
 import { type RankedRow, rankSessionBreakdown, topKToRankedRows } from './traffic-breakdown'
 import { PanelBody, TabStrip } from './traffic-breakdown-panel'
 import { TrafficChartTile } from './traffic-chart-tile'
@@ -134,6 +135,12 @@ const PAGE_TABS = [
   { id: 'problems', label: 'Problems', footer: 'error responses by page and status' },
 ] as const
 
+// What a tab lists: the error responses, or the pages one kind of crawler came for.
+const buildPageTabQuery = (tab: (typeof PAGE_TABS)[number], filters: readonly ActiveFilter[]) => {
+  if (tab.id === 'problems') return buildCrawlerProblemsQuery(filters)
+  return buildCrawlerPagesQuery('purpose' in tab ? tab.purpose : undefined, filters)
+}
+
 type PageRow = RankedRow & { status?: string }
 
 const statusLeading = (row: PageRow) => (
@@ -159,10 +166,8 @@ const CrawlerPagesPanel = ({
   const problems = tab.id === 'problems'
 
   const queryFilters = useMemo(() => filtersExcept(filters, '$pathname'), [filters])
-  const baseQuery = useMemo(() => {
-    if (problems) return buildCrawlerProblemsQuery(queryFilters)
-    return buildCrawlerPagesQuery('purpose' in tab ? tab.purpose : undefined, queryFilters)
-  }, [problems, tab, queryFilters])
+  const baseQuery = useMemo(() => buildPageTabQuery(tab, queryFilters), [tab, queryFilters])
+  const pageQuery = useMemo(() => buildPageTabQuery(tab, filters), [tab, filters])
   const { result, fresh, error, retry } = useTrafficQuery(
     baseQuery,
     range,
@@ -217,6 +222,15 @@ const CrawlerPagesPanel = ({
       footer={tab.footer}
       className="min-h-[420px]"
       meta={<TabStrip tabs={PAGE_TABS} activeId={tab.id} onSelect={setActiveId} />}
+      menu={
+        <OverviewTileMenu
+          title="Pages"
+          query={baseQuery}
+          pageQuery={pageQuery}
+          range={range}
+          granularity={granularity}
+        />
+      }
     >
       <div className="absolute inset-0">{body}</div>
     </OverviewTileShell>

@@ -11,8 +11,9 @@ import { TileLinkItems } from '../dashboards/tile-links'
 import { overviewLinks } from './overview-links'
 
 // An Overview tile's `…` button, for a tile that is a `group/tile`. It is hidden by opacity alone, so its room is kept
-// and nothing moves when it shows, and it sits a little past the tile's content, so its dots end where that does. A tile
-// that no page can ask for has none.
+// and nothing moves when it shows, and it sits a little past the tile's content, so its dots end where that does. On a
+// narrow title line, which is a `@container`, it is slimmer and further out: the names of the number tiles only just fit.
+// A tile that no page can ask for has none.
 export const OverviewTileMenu = ({
   title,
   query,
@@ -41,7 +42,7 @@ export const OverviewTileMenu = ({
             size="icon-xs"
             aria-label={`Tile menu: ${title}`}
             className={cn(
-              '-mr-2 opacity-0 transition-opacity group-hover/tile:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 pointer-coarse:opacity-100 print:hidden',
+              '-mr-2 opacity-0 transition-opacity group-hover/tile:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 pointer-coarse:opacity-100 @max-[22rem]:-mr-3.5 @max-[22rem]:w-5 print:hidden',
               className,
             )}
           />
