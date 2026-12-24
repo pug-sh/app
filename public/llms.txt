@@ -19,7 +19,7 @@ Where things are, for pointing someone at a page:
 - `/p/<projectId>/settings/tracking-health`: problems in the events the project sends, such as an old SDK or email addresses, and how to fix them
 - `/p/<projectId>/settings/organization`: the organization's name, and for admins its verified domains and SSO
 - `/p/<projectId>/settings/billing`: event usage across the organization, with the plan and the bill on Pug Cloud
-- `/p/<projectId>/settings/account`: your email and password, and the apps such as Claude that work in Pug as you, with where to connect and disconnect them
+- `/p/<projectId>/settings/account`: your email and password, and the AI apps that work in Pug as you, with where to connect and disconnect them
 - `/p/<projectId>/settings/appearance`: this browser's theme, and the project's default theme
 - `/p/<projectId>/settings/notifications`: whether you get an email when the project's visitors fall far below usual, on a server that sends alert emails
 
