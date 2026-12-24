@@ -1,7 +1,8 @@
 ---
 paths:
   - "src/pages/routegen/live/**"
-  - "src/lib/{language,trans,translated-text}*"
+  - "src/components/live-map/**"
+  - "src/lib/{intl,language,trans,translated-text}*"
   - "src/test/test-language.ts"
   - "tools/lint/**"
   - "lingui.config.ts"
@@ -10,13 +11,14 @@ paths:
 
 # Text and translation
 
-The app is only in English so far. Its text is being marked with Lingui, one folder at a time. `overrides` in `.oxlintrc.jsonc` lists the folders nobody has marked yet. Anywhere else, unmarked text fails `bun run lint`.
+The app is only in English so far. Its text is being marked with Lingui, one folder at a time. `overrides` in `.oxlintrc.jsonc` lists the folders with text nobody has marked yet. Anywhere else, unmarked text fails `bun run lint`.
 
 - In JSX: `<Trans>Save note</Trans>`. A string: ``t`Save note` ``. A count: `plural(count, { one: '# event', other: '# events' })`. A constant outside a function: ``msg`Usage` ``, shown with `i18n._(TAB.label)`, where `i18n` comes from `@/lib/language`.
 - **Import the macros straight from `@lingui/react/macro` and `@lingui/core/macro`.** One re-exported by a file of ours blanks the app.
 - No provider is needed, so tests render components bare. `useLingui()` needs one, and crashes.
 - **Never build a sentence from pieces.** Languages order words differently, so mark the whole sentence, once for each way it can read.
 - Put a value in a variable first: ``t`Updated ${updatedAgo}` `` shows a translator `{updatedAgo}`, and a call inside the text shows `{0}`.
+- **Format a date or a country's name with `lib/intl.ts`**, which follows the app's language. `Intl` or `toLocaleString` written in place doesn't, so lint reports it (`pug/format-in-one-place`).
 - Customer data gets `translate="no"`: event names, people, property values.
 - **A folder leaves `overrides` in the pull request that marks its text**, and a new folder never joins it. Add the folder to this file's `paths` then.
 - A string lint wrongly takes for text gets an excuse with a reason: `// oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name`. Name the rule lint reported, which for a word like `npm` is `pug/no-bare-text`.

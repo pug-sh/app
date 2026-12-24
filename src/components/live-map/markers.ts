@@ -14,6 +14,7 @@ import {
 } from '@/components/live-map/live-visitors'
 import { resolveRegionCentroid } from '@/components/region-centroids'
 import { botOf, deviceModelOf, platformOf, referrerDomain } from '@/lib/auto-properties'
+import { i18n } from '@/lib/language'
 import { structGet } from '@/lib/struct'
 import { tsToDate } from '@/lib/timestamp'
 
@@ -213,7 +214,7 @@ const visitorMarker = (placed: Placed, group: VisitorGroup, index: number): Visi
     browserVersion: structGet(auto, '$browserVersion'),
     os: structGet(auto, '$os'),
     osVersion: structGet(auto, '$osVersion'),
-    device: deviceModelOf(auto) || deviceTypeLabel[resolveDeviceType(auto)],
+    device: deviceModelOf(auto) || i18n._(deviceTypeLabel[resolveDeviceType(auto)]),
     platform: platformOf(auto),
     bot: botOf(auto),
     referrer: referrerDomain(auto),

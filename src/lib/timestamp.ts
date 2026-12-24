@@ -1,5 +1,7 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { t } from '@lingui/core/macro'
+import { dateFormat, formatLocal } from './intl'
 
 export const tsToDate = (ts: Timestamp | undefined) => {
   if (!ts) return null
@@ -22,37 +24,21 @@ export const validDate = (d: Date | null) => {
   return d
 }
 
-// Built once per zone: a toLocaleDateString or toLocaleTimeString call with options builds a new formatter each time
-// (about 45µs), and every list row calls these. A formatter keeps the zone it was built in, so a move to another
-// offset rebuilds them.
-const buildFormats = (offset: number) => ({
-  offset,
-  clock: new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
-  day: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }),
-  minute: new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }),
-})
-let cachedFormats = buildFormats(new Date().getTimezoneOffset())
-const formats = () => {
-  const offset = new Date().getTimezoneOffset()
-  if (offset !== cachedFormats.offset) cachedFormats = buildFormats(offset)
-  return cachedFormats
-}
-
-export const formatClock = (d: Date) => formats().clock.format(d)
+export const formatClock = (d: Date) =>
+  formatLocal(d, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 
 // For usage-period bounds, which the server anchors in UTC; a local zone dates them a day off.
-export const formatUTCDate = (d: Date) => {
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-}
+export const formatUTCDate = (d: Date) =>
+  dateFormat({ month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(d)
 
 // For instants that are not calendar boundaries, which UTC would date a day off.
-export const formatLocalDate = (d: Date) => {
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-}
+export const formatLocalDate = (d: Date) => formatLocal(d, { month: 'short', day: 'numeric', year: 'numeric' })
 
+// Joined here, since a browser may put its own mark between the two.
 export const formatDateTime = (d: Date) => {
-  const { day, minute } = formats()
-  return `${day.format(d)}, ${minute.format(d)}`
+  const day = formatLocal(d, { month: 'short', day: 'numeric' })
+  const time = formatLocal(d, { hour: '2-digit', minute: '2-digit', hour12: false })
+  return t`${day}, ${time}`
 }
 
 export const toProtoTimeRange = (range: { from: Date; to: Date } | undefined) =>

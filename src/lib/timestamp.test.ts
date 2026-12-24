@@ -1,8 +1,10 @@
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { speakTestLanguage } from '@/test/test-language'
 import { formatClock, formatDateTime, formatLocalDate, formatUTCDate, validDate } from './timestamp'
 
 const originalTZ = process.env.TZ
 
+afterEach(() => void vi.useRealTimers())
 afterAll(() => {
   process.env.TZ = originalTZ
 })
@@ -29,9 +31,19 @@ describe('formatLocalDate', () => {
     process.env.TZ = 'America/Los_Angeles'
     expect(formatLocalDate(new Date('2026-10-01T02:00:00Z'))).toBe('Sep 30, 2026')
   })
+
+  // New York and Lima are both five hours behind UTC in January, and an hour apart in July.
+  it('follows the machine to a zone with the same offset today', () => {
+    vi.setSystemTime(Date.UTC(2026, 0, 15))
+    const at = new Date('2026-07-10T04:30:00Z')
+    process.env.TZ = 'America/New_York'
+    expect(formatLocalDate(at)).toBe('Jul 10, 2026')
+    process.env.TZ = 'America/Lima'
+    expect(formatLocalDate(at)).toBe('Jul 9, 2026')
+  })
 })
 
-// They keep a formatter between calls, and a formatter keeps the zone it was built in.
+// They keep a formatter between calls, and a formatter keeps the zone and the language it was built in.
 describe('formatClock and formatDateTime', () => {
   it('follow the machine to another zone', () => {
     const at = new Date(Date.UTC(2026, 0, 15, 10, 0, 0))
@@ -40,6 +52,14 @@ describe('formatClock and formatDateTime', () => {
     process.env.TZ = 'America/Los_Angeles'
     expect(formatClock(at)).toBe('02:00:00')
     expect(formatDateTime(at)).toBe('Jan 15, 02:00')
+  })
+
+  it('follow the app to another language', () => {
+    const at = new Date(Date.UTC(2026, 0, 15, 10, 0, 0))
+    process.env.TZ = 'UTC'
+    expect(formatDateTime(at)).toBe('Jan 15, 10:00')
+    speakTestLanguage()
+    expect(formatDateTime(at)).toBe('1月15日, 10:00')
   })
 })
 
