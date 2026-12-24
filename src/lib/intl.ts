@@ -29,3 +29,5 @@ const numberFormat = kept((locale, options: Intl.NumberFormatOptions) => new Int
 export const formatCount = (count: number) => numberFormat({}).format(count)
 
 export const displayNames = kept((locale, options: Intl.DisplayNamesOptions) => new Intl.DisplayNames(locale, options))
+
+export const listFormat = kept((locale, options: Intl.ListFormatOptions) => new Intl.ListFormat(locale, options))

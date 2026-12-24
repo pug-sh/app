@@ -122,12 +122,12 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   INVALID_TIMEZONE: null,
   DASHBOARD_CHANGED: null,
   PROFILE_NOT_FOUND: null,
+  FINDING_TOO_LARGE: null,
 
   // Never reach the dashboard: it sends no such request, or the server no longer gives the reason.
   INVALID_TILE_CONTENT: null,
   INVALID_TILE_POSITION: null,
   DASHBOARD_SHARED: null,
-  FINDING_TOO_LARGE: null,
   DELETION_REQUEST_NOT_FOUND: null,
   IDENTIFY_TOO_LARGE: null,
   COOKIELESS_IDENTITY_UNAVAILABLE: null,
