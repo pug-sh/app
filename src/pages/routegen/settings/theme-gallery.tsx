@@ -49,6 +49,9 @@ const ORDERS: [ThemeFilters['order'], string][] = [
   ['az', 'A to Z'],
 ]
 
+// How much of a long group shows before it's opened.
+const CLOSED_ROWS = 2
+
 // The one theme list on a page. It draws gallery-themes' model and owns only view state, so nothing here persists and
 // looking around writes nothing: the open theme's buttons and a checked link's are the host's. `requires` is the mode
 // a link's file must have.
@@ -149,7 +152,7 @@ const ThemeGallery = ({
       ({ source: name, themes: members, failed }) => {
         const label = sourceLabel(name)
         const open = expanded.includes(name)
-        const long = members.length > columns
+        const long = members.length > columns * CLOSED_ROWS
         return (
           <div key={name} role="group" aria-label={label}>
             <div className="mb-2 flex items-center gap-2">
@@ -176,7 +179,7 @@ const ThemeGallery = ({
               )}
             </div>
             {failed && <p className="mb-2 text-xs text-muted-foreground">Couldn’t reach {label}.</p>}
-            {members.length > 0 && grid(long && !open ? members.slice(0, columns) : members, false)}
+            {members.length > 0 && grid(long && !open ? members.slice(0, columns * CLOSED_ROWS) : members, false)}
           </div>
         )
       },
