@@ -1,0 +1,82 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
+import {
+  AnnotationSchema,
+  Origin,
+  TrafficGapDetailsSchema,
+  TrafficSourceDetailsSchema,
+} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+
+// Notes of the kinds pug writes, as the server sends them. Every site and count a test gives them is made up.
+
+const DAY_MS = 24 * 60 * 60_000
+const at = (time: string, afterMs = 0) => timestampFromDate(new Date(new Date(time).getTime() + afterMs))
+
+// What a surge's visitors did next, as pug counted it: did of them took a next step, and pending still have time to.
+// counted is 0 where the count failed, and usualDid how many of the site's visitors took one before the surge.
+interface Outcome {
+  did: number
+  counted?: number
+  pending?: number
+  usualDid?: number
+}
+
+// A site that sent far more visitors than usual, over a day from start unless fields say otherwise. Without an outcome
+// pug wrote it before it counted what visitors did next.
+export const surgeNote = (
+  referrerDomain: string,
+  visitors: number,
+  outcome?: Outcome,
+  { start = '2026-11-04T00:00:00Z', details, ...fields }: SurgeRest = {},
+) =>
+  create(AnnotationSchema, {
+    id: `id-${referrerDomain}`,
+    text: `${visitors} visitors from ${referrerDomain}.`,
+    origin: Origin.TRAFFIC_SOURCE,
+    category: Category.TRAFFIC,
+    startTime: at(start),
+    endTime: at(start, DAY_MS),
+    details: {
+      case: 'trafficSource',
+      value: create(TrafficSourceDetailsSchema, {
+        referrerDomain,
+        visitorCount: BigInt(visitors),
+        dayCount: 1,
+        outcome: outcome && {
+          visitorCount: BigInt(outcome.counted ?? visitors),
+          nextStepVisitorCount: BigInt(outcome.did),
+          usualVisitorCount: 200n,
+          usualNextStepVisitorCount: BigInt(outcome.usualDid ?? 10),
+          pendingVisitorCount: BigInt(outcome.pending ?? 0),
+        },
+        ...details,
+      }),
+    },
+    ...fields,
+  })
+
+// Omit makes one shape of the two that create takes, and only a message has a $typeName.
+type Fields = Omit<MessageInitShape<typeof AnnotationSchema>, 'details' | '$typeName'>
+type SurgeDetails = Omit<MessageInitShape<typeof TrafficSourceDetailsSchema>, '$typeName'>
+type SurgeRest = Fields & { start?: string; details?: SurgeDetails }
+
+// Visitors who fell far below the usual number a day: first in the first 24 hours, second in the next.
+export const dropNote = (first: number, second: number, usual: number, start = '2026-12-01T00:00:00Z') =>
+  create(AnnotationSchema, {
+    id: 'id-drop',
+    text: `Visitors fell to ${first} and ${second} in two days, usually about ${usual} a day. Tracking may have stopped.`,
+    origin: Origin.TRAFFIC_GAP,
+    category: Category.DATA,
+    startTime: at(start),
+    endTime: at(start, 2 * DAY_MS),
+    details: {
+      case: 'trafficGap',
+      value: create(TrafficGapDetailsSchema, {
+        usualDailyVisitorCount: BigInt(usual),
+        firstWindowVisitorCount: BigInt(first),
+        secondWindowVisitorCount: BigInt(second),
+        visitorCount: BigInt(first + second),
+      }),
+    },
+  })

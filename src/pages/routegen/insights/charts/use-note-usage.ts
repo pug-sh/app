@@ -38,11 +38,12 @@ const SHOWN_AFTER_MS = 1_000
 
 // Counts the notes on a page, once a visit for each kind. Another dashboard is another visit, though React keeps the
 // page as its address changes.
-export const useCountShownNotes = (notes: Annotation[]) => {
+export const useCountShownNotes = (notes: Annotation[] | undefined) => {
   const [path] = useLocation()
   const visit = useRef({ path, counted: new Set<string>() })
 
   useEffect(() => {
+    if (!notes) return
     const timer = setTimeout(() => {
       if (visit.current.path !== path) visit.current = { path, counted: new Set() }
       const { counted } = visit.current

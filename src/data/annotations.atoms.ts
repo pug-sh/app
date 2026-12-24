@@ -10,24 +10,28 @@ import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { noteKind } from '@/lib/note-origin'
 import { errorReason } from '@/lib/rpc-error'
 
-// A project's notes over [fromMs, toMs), the window one chart draws.
+// A project's notes over [fromMs, toMs), the window one chart draws. all reads every one of them, for a page that lists
+// notes, where a chart stops at MAX_NOTE_PAGES.
 export interface AnnotationWindow {
   projectId: string
   fromMs: number
   toMs: number
+  all?: boolean
 }
 
-// Two windows are one when they name the same project and instants.
-const sameAnnotationWindow = (a: AnnotationWindow, b: AnnotationWindow) =>
-  a.projectId === b.projectId && a.fromMs === b.fromMs && a.toMs === b.toMs
+// Names a window: two are one when they read the same notes.
+export const windowKey = ({ projectId, fromMs, toMs, all }: AnnotationWindow) =>
+  `${projectId} ${fromMs} ${toMs}${all ? ' all' : ''}`
+
+const sameAnnotationWindow = (a: AnnotationWindow, b: AnnotationWindow) => windowKey(a) === windowKey(b)
 
 // Bumped by every write, so every window reads its notes again.
 export const annotationsRevisionAtom = atom(0)
 
 // The most notes one List call returns.
 const PAGE_SIZE = 500
-// The most pages a window reads, so at most 1,000 notes: a page can hold fewer than asked for and still not be the
-// last. A chart can't show more usefully, and a window holding thousands would otherwise read until it had them all.
+// The most pages a chart's window reads, so at most 1,000 notes: a page can hold fewer than asked for and still not be
+// the last. A chart can't show more usefully, and a window holding thousands would otherwise read until it had them all.
 export const MAX_NOTE_PAGES = 2
 
 // A window's notes, and whether it holds more than a read takes. Its charts then draw the earliest ones,
@@ -40,9 +44,11 @@ export interface WindowNotes {
 // One atom per window, compared by value, so the charts on a page that share a window fetch its
 // notes once. A window sends its own project's header, not the active project's, so a window
 // cached for one project never holds another project's notes.
-export const annotationsAtom = atomFamily(
-  (w: AnnotationWindow) =>
-    atom(async (get): Promise<WindowNotes> => {
+export const annotationsAtom = atomFamily((w: AnnotationWindow) => {
+  // Whether a page shows the window: undefined until one does, since a read starts before its page is there.
+  let shown: boolean | undefined
+  const read = atom(
+    async (get): Promise<WindowNotes> => {
       // Above the first await: jotai only tracks a dependency read synchronously.
       get(annotationsRevisionAtom)
       const rpc = get(annotationsRPCAtom)
@@ -51,17 +57,27 @@ export const annotationsAtom = atomFamily(
       const endTime = timestampFromMs(w.toMs)
       const notes: Annotation[] = []
       let pageToken = ''
-      for (let page = 0; page < MAX_NOTE_PAGES; page++) {
+      for (let page = 0; w.all || page < MAX_NOTE_PAGES; page++) {
         const resp = await rpc.list({ startTime, endTime, pageSize: PAGE_SIZE, pageToken }, { headers })
         notes.push(...resp.annotations)
         pageToken = resp.nextPageToken
-        if (!pageToken) break
+        // Once the last page to show the window has left it, nobody waits for the rest.
+        if (!pageToken || shown === false) break
       }
       // A token after the last page read: the window holds more.
       return { notes, overflow: pageToken !== '' }
-    }),
-  sameAnnotationWindow,
-)
+    },
+    // Writable only because jotai calls onMount on no other atom.
+    () => {},
+  )
+  read.onMount = () => {
+    shown = true
+    return () => {
+      shown = false
+    }
+  }
+  return read
+}, sameAnnotationWindow)
 
 // How many of the charts on screen are without their notes because those failed to load. Each counts itself.
 export const chartsWithoutNotesAtom = atom(0)

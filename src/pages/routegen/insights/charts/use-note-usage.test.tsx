@@ -18,6 +18,9 @@ import {
   startingOn,
   withNotes,
 } from '@/test/note-charts'
+import { surgeNote } from '@/test/pug-notes'
+import NotesPage from '../../notes/index.page'
+import { writePeriod } from '../../notes/period'
 import { NotesPrint } from './notes-print'
 
 vi.mock('@/api/rpc', async importOriginal => {
@@ -41,6 +44,12 @@ vi.mock('@/analytics/pug', async importOriginal => ({
 }))
 
 const go = (path: string) => window.history.replaceState(null, '', path)
+// The Notes page, over all time.
+const renderNotesPage = (notes: Annotation[]) => {
+  go('/p/p1/notes')
+  writePeriod(undefined)
+  return renderPage(OrgRole.VIEWER, notes, <NotesPage />)
+}
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -124,6 +133,17 @@ describe('opening a note', () => {
     expect(opened()).toEqual(['person'])
   })
 
+  it('counts one opened from either list of the Notes page', async () => {
+    await renderNotesPage([LAUNCH, surgeNote('forum.example', 900)])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Launch' }))
+    await close()
+    fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'forum.example' }))
+    await screen.findByRole('dialog')
+
+    expect(opened()).toEqual(['person', 'traffic_source'])
+  })
+
   it('counts one that a link opens before any chart is drawn', async () => {
     const linked = { ...LAUNCH, id: 'a'.repeat(20) }
     go(`/p/p1/overview?note=${linked.id}`)
@@ -193,6 +213,24 @@ describe('the notes a page shows', () => {
     await wait(1_000)
 
     expect(trackEvent.mock.calls).toEqual([shown('person', 1), shown('burst', 1)])
+  })
+
+  it('count once, also where their chart goes and comes back', async () => {
+    const { redraw } = await renderPage(OrgRole.VIEWER, [LAUNCH], onPage(chart))
+    await wait(1_000)
+    await redraw(onPage(<p>Loading</p>))
+    await wait(1_000)
+    await redraw(onPage(chart))
+    await wait(1_000)
+
+    expect(trackEvent.mock.calls).toEqual([shown('person', 1)])
+  })
+
+  it('count on the Notes page, which lists them', async () => {
+    await renderNotesPage([SALE, LAUNCH, BOTS])
+    await wait(1_000)
+
+    expect(trackEvent.mock.calls).toEqual([shown('person', 2, 'notes'), shown('burst', 1, 'notes')])
   })
 
   // React keeps the page as its address moves from one dashboard to the next.

@@ -2,7 +2,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt'
 import type { Annotation, BurstDetails } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { isPugOrigin } from '@/lib/note-origin'
 import { fmtDay, fmtInZone } from './helpers'
-import { formatSpan, type NoteTime, rangeMs, startsDay } from './note-ranges'
+import { formatSpan, type NoteTime, offsetAt, rangeMs, startsDay } from './note-ranges'
 
 const either = (parts: RegExp[], flags: string) => new RegExp(parts.map(part => part.source).join('|'), flags)
 
@@ -100,18 +100,21 @@ export const firstHttpsUrl = (text: string): string => {
   return ''
 }
 
-// The first line of a note that says anything, without the mark of the list, quote or heading it is in. A fence says
+// The lines of a note that say anything, each without the mark of the list, quote or heading it is in. A fence says
 // nothing, but one that never closes is text, as the drawer shows it.
-const titleLine = (text: string) => {
-  const first =
-    text
-      .replace(FENCES, '$<fence>')
-      .split('\n')
-      .find(line => line.trim()) ?? ''
-  return first.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, '')
-}
+const linesOf = (text: string) =>
+  text
+    .replace(FENCES, '$<fence>')
+    .split('\n')
+    .map(line => line.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, ''))
+    .filter(Boolean)
+
+const titleLine = (text: string) => linesOf(text)[0] ?? ''
 
 export const noteTitle = (note: Annotation) => withoutMarks(titleLine(noteText(note)))
+
+// The line after the title, as plain text too.
+export const noteNextLine = (note: Annotation) => withoutMarks(linesOf(noteText(note))[1] ?? '')
 
 // A note's title, still in Markdown, and the text to show under it. A list, a quote or code stays whole there: without
 // its first line it would say something else.
@@ -135,15 +138,22 @@ const zoneName = (time: Date, timeZone: string) =>
 // How long a range is. A line breaks before it, and never in it.
 const lengthOf = (ms: number) => formatSpan(ms).replaceAll(' ', '\u00a0')
 
-// When a note is, as the app tells it wherever no bucket's name does.
-export const formatWhen = ({ start, end, ongoing }: NoteTime, timeZone: string, now = new Date()) => {
+// When a note is, as the app tells it wherever no bucket's name does. Without zone the zone's name is left out, for a
+// list that would repeat it on every row, unless the clocks change in between: the two ends could read the same.
+export const formatWhen = (
+  { start, end, ongoing }: NoteTime,
+  timeZone: string,
+  now = new Date(),
+  { zone = true } = {},
+) => {
+  const zoned = zone || (end && offsetAt(start, timeZone) !== offsetAt(end, timeZone))
   const tell = (time: Date) => ({
     day: fmtDay(time, timeZone, now),
     clock: fmtInZone(time, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false }),
-    zone: zoneName(time, timeZone),
+    zone: zoned ? ` ${zoneName(time, timeZone)}` : '',
   })
   const from = tell(start)
-  const at = `${from.day}, ${from.clock} ${from.zone}`
+  const at = `${from.day}, ${from.clock}${from.zone}`
   if (ongoing) return start < now ? `${at} to now, ${lengthOf(rangeMs(start, now, timeZone))}` : `from ${at}`
   if (!end) return at
 
@@ -154,17 +164,23 @@ export const formatWhen = ({ start, end, ongoing }: NoteTime, timeZone: string, 
   }
 
   const to = tell(end)
-  const till = `${to.day}, ${to.clock} ${to.zone}`
+  const till = `${to.day}, ${to.clock}${to.zone}`
   if (till === at) return `${at}, ${length}`
   // Each end leaves out what the other one says.
   const since = from.zone === to.zone ? `${from.day}, ${from.clock}` : at
-  const until = from.day === to.day ? `${to.clock} ${to.zone}` : till
+  const until = from.day === to.day ? `${to.clock}${to.zone}` : till
   return `${since} to ${until}, ${length}`
 }
 
-export const formatNoteWhen = ({ startTime, endTime, ongoing }: Annotation, timeZone: string, now?: Date) => {
+export const formatNoteWhen = (
+  { startTime, endTime, ongoing }: Annotation,
+  timeZone: string,
+  now?: Date,
+  options?: { zone: boolean },
+) => {
   if (!startTime) return ''
-  return formatWhen({ start: timestampDate(startTime), end: endTime && timestampDate(endTime), ongoing }, timeZone, now)
+  const time = { start: timestampDate(startTime), end: endTime && timestampDate(endTime), ongoing }
+  return formatWhen(time, timeZone, now, options)
 }
 
 const counted = (n: bigint, unit: string) => `${n.toLocaleString('en-US')} ${unit}${n === 1n ? '' : 's'}`

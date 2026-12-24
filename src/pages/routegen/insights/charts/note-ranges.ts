@@ -69,6 +69,10 @@ export const formatSpan = (ms: number) => {
 
 export const floorToMinute = (time: Date) => new Date(Math.floor(time.getTime() / MINUTE_MS) * MINUTE_MS)
 
+// A zone's offset from UTC at a time, in ms. Taken at the start of its minute: zoneOffsetMs reads it off a clock
+// without milliseconds, so it would be out by the time's own.
+export const offsetAt = (time: Date, timeZone: string) => zoneOffsetMs(timeZone, floorToMinute(time))
+
 export type EndPreset = 'hour' | 'day' | 'week' | 'now' | 'ongoing'
 
 // How a note that starts then ends by a preset. A day and a week end at the same time on the calendar.
