@@ -45,7 +45,6 @@ describe('the startup recovery script', () => {
 
   afterEach(() => {
     leave()
-    delete window.leaving
     document.head.innerHTML = ''
     vi.unstubAllGlobals()
     vi.useRealTimers()
@@ -191,11 +190,28 @@ describe('the startup recovery script', () => {
       expect(start).toHaveBeenCalledOnce()
     })
 
-    it('is left alone once it leaves for the demo', async () => {
+    // The browser's own error page would take its place.
+    it('starts without its stylesheet offline', async () => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      const start = awaitStart()
       send('error', STYLESHEET)
-      window.leaving = true
       await vi.advanceTimersByTimeAsync(60_000)
       expect(reload).not.toHaveBeenCalled()
+      expect(start).toHaveBeenCalledOnce()
+      expect(message()?.checkVisibility()).toBe(true)
+    })
+
+    // Its script leaves for the demo as soon as it runs, and until then each reload would hold it up.
+    it.each([
+      ['its stylesheet', STYLESHEET, 0],
+      ['its script', SCRIPT, 1],
+    ])('on the way to the demo, without %s', async (_, missing, reloads) => {
+      window.history.replaceState(null, '', '/demo')
+      openPage()
+      send('error', missing)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(reload).toHaveBeenCalledTimes(reloads)
+      expect(message()?.hidden).toBe(!reloads)
     })
 
     it('starts where there is no stylesheet to wait for, as on the dev server', async () => {

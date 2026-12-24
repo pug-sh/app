@@ -22,7 +22,6 @@ describe('main', () => {
   })
   afterEach(() => {
     delete window.stylesheetReady
-    delete window.leaving
     document.body.innerHTML = ''
     window.history.replaceState(null, '', '/')
     vi.unstubAllEnvs()
@@ -46,13 +45,10 @@ describe('main', () => {
   // It needs no styles, and leaves nothing behind that a reload could cut short.
   it('leaves for the demo without waiting for the stylesheet', async () => {
     window.history.replaceState(null, '', '/demo?utm_source=mail')
-    let leaving: boolean | undefined
-    const leave = vi.spyOn(window.location, 'replace').mockImplementation(() => void (leaving = window.leaving))
+    const leave = vi.spyOn(window.location, 'replace').mockImplementation(() => {})
     window.stylesheetReady = new Promise(() => {})
     await load()
     expect(leave).toHaveBeenCalledExactlyOnceWith('https://demo.example.com/?utm_source=mail')
-    // Or the reload for the stylesheet would cut it short.
-    expect(leaving).toBe(true)
     expect(initAnalytics).toHaveBeenCalledOnce()
     expect(screen.queryByText('the app')).toBeNull()
   })

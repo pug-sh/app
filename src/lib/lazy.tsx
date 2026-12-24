@@ -12,8 +12,6 @@ declare global {
     // Settles only when no reload is coming.
     reloadWhenFilesArrive?: (mayReload: () => Promise<boolean>) => Promise<void>
     stylesheetReady?: Promise<void>
-    // main.tsx is on its way to the demo.
-    leaving?: boolean
   }
 }
 
@@ -41,9 +39,9 @@ const Missing = ({ className }: { className?: string }) => (
 // How often someone did something, or left the page with Back. A double click on a link counts once, or its second click
 // would call off the reload for the page that the first one opened.
 let uses = 0
-let typedIn: EventTarget | null = null
+const typedIn = new WeakSet<EventTarget>()
 const count = (event: Event) => {
-  if (event.type === 'input') typedIn = event.target
+  if (event.type === 'input' && event.target) typedIn.add(event.target)
   if (!(event instanceof UIEvent && event.detail > 1)) uses++
 }
 for (const type of ['click', 'input', 'popstate']) window.addEventListener(type, count, true)
@@ -51,16 +49,25 @@ for (const type of ['click', 'input', 'popstate']) window.addEventListener(type,
 // The sidebar and the chat stay up from page to page, and a reload would lose what was typed there, which for the chat
 // can't be seen from here. The page someone left is still in the document, but hidden. Safari before 17.4 can't tell, so
 // it reloads.
-const holdsText = () => chatOpen() || (typedIn instanceof Element && typedIn.checkVisibility?.())
+const holdsText = () =>
+  chatOpen() ||
+  Array.from(document.querySelectorAll('*')).some(element => typedIn.has(element) && element.checkVisibility?.())
 
 // Where a Content-Security-Policy refuses index.html's script. A tab older than the last deploy needs no more than this.
 let lastReload: number | undefined
+let reloading = false
 const reloadOnce = async (mayReload: () => Promise<boolean>) => {
-  // Read once, so files that fail on the same page share the reload.
-  lastReload ??= Number(sessionStorage.getItem('chunk-reloaded'))
-  if (Date.now() - lastReload < 5 * 60_000 || !(await mayReload())) return
-  sessionStorage.setItem('chunk-reloaded', String(Date.now()))
-  window.location.reload()
+  try {
+    // Read once, so files that fail on the same page share the reload.
+    lastReload ??= Number(sessionStorage.getItem('chunk-reloaded'))
+    if (Date.now() - lastReload < 5 * 60_000 || !(await mayReload())) return
+    sessionStorage.setItem('chunk-reloaded', String(Date.now()))
+  } catch {
+    // Without the time the reloads would never stop.
+    return
+  }
+  if (!reloading) window.location.reload()
+  reloading = true
   await new Promise(() => {})
 }
 

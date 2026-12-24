@@ -137,18 +137,20 @@
         // it had begun, such as a sign-in link that works once.
         const SCRIPT = 'script[type="module"][src^="/assets/"]'
         const STYLESHEET = 'link[rel="stylesheet"][href^="/assets/"]'
+        // The way to the demo needs no styles, and each reload would hold it up.
+        const NEEDED = location.pathname === '/demo' ? SCRIPT : `${SCRIPT}, ${STYLESHEET}`
         window.stylesheetReady = new Promise(resolve => {
           let failed = false
           document.addEventListener('load', ({ target }) => target.matches?.(STYLESHEET) && resolve(), true)
           document.addEventListener(
             'error',
             async ({ target }) => {
-              if (!target.matches?.(`${SCRIPT}, ${STYLESHEET}`)) return
+              if (!target.matches?.(NEEDED)) return
               failed = true
               // Most pages are back before anyone could read it.
               setTimeout(() => document.getElementById('startup-failed').removeAttribute('hidden'), 2000)
-              // It would cut short the way to the demo, which needs no styles (main.tsx).
-              await window.reloadWhenFilesArrive(() => !window.leaving)
+              // Offline it would leave the browser's own error page.
+              await window.reloadWhenFilesArrive(() => navigator.onLine)
               resolve()
             },
             true,

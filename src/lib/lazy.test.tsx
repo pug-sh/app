@@ -29,8 +29,9 @@ const pass = (ms: number) =>
     await vi.advanceTimersByTimeAsync(ms)
   })
 const keep = (event: Event) => event.stopPropagation()
+const addField = () => document.body.appendChild(document.createElement('input'))
 const typeInField = () => {
-  const field = document.body.appendChild(document.createElement('input'))
+  const field = addField()
   field.dispatchEvent(new InputEvent('input', { bubbles: true }))
   return field
 }
@@ -226,9 +227,21 @@ describe('lazyWithRetry', () => {
       expect(screen.getByText(MESSAGE)).toBeTruthy()
     })
 
-    it('stops nothing once its field is gone', async () => {
+    it('is kept although something was typed elsewhere since', async () => {
       vi.useFakeTimers()
+      typeInField()
       typeInField().remove()
+      open()
+      await pass(60_000)
+      expect(reload).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['once its field is gone', () => typeInField().remove()],
+      ['in a field that is still empty', () => addField()],
+    ])('stops nothing %s', async (_, happen) => {
+      vi.useFakeTimers()
+      happen()
       open()
       await pass(0)
       expect(reload).toHaveBeenCalledOnce()
@@ -394,11 +407,23 @@ describe('lazyWithRetry', () => {
     it('says nothing for a second file of the page it is reloading', async () => {
       open(gone, lazyPart)
       await pass(0)
-      expect(reload).toHaveBeenCalled()
       open(gone, lazyPart)
       await pass(0)
+      expect(reload).toHaveBeenCalledOnce()
       expect(screen.queryByText(MESSAGE)).toBeNull()
       expect(reportError).not.toHaveBeenCalled()
+    })
+
+    // Without the time of the last one it would reload for ever.
+    it('only says so when the storage is full', async () => {
+      const refusal = vi.spyOn(sessionStorage, 'setItem').mockImplementation(() => {
+        throw new DOMException('full', 'QuotaExceededError')
+      })
+      open(gone, lazyPart)
+      await pass(0)
+      refusal.mockRestore()
+      expect(screen.getByText(MESSAGE)).toBeTruthy()
+      expect(reload).not.toHaveBeenCalled()
     })
 
     it('leaves the page alone once there was a click', async () => {

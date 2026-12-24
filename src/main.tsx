@@ -90,7 +90,6 @@ const start = () => {
   // Before React mounts: a session's first requests can refresh its token, and leaving mid-refresh strands the old one,
   // which the backend then reads as reuse and revokes the whole session.
   if (demoHandoff) {
-    window.leaving = true
     window.location.replace(demoHandoff)
     return
   }
