@@ -192,7 +192,7 @@ export const AreaChart = memo(function AreaChart({
             />
           ))}
           {/* Last, to match the row order in the prep. */}
-          {comparison ? <Line {...compareLineProps(comparison.color.line)} /> : null}
+          {comparison ? <Line {...compareLineProps(comparison.color.line, style.line)} /> : null}
           <AnnotationLayer />
           <DragRangeBar />
           <ChartTooltip rows={tooltipRows} />

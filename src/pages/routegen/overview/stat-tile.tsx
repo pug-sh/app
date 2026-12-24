@@ -17,7 +17,7 @@ import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { alignRangeStart } from '@/lib/granularity'
 import { statTileFill, TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
-import { statTileAt } from '@/theme/style'
+import { statTileAt, TODAYS_LINE } from '@/theme/style'
 import { type CompareTo, compareOffsetText, comparisonRange } from '../dashboards/compare-query'
 import { DeltaBadge, formatDelta, Sparkline } from '../dashboards/kpi-tile'
 import { formatTooltipDate } from '../insights/charts/helpers'
@@ -274,7 +274,7 @@ export const StatTileView = ({
             points={sparkValues}
             baseline="zero"
             // Three quarters of the chart below's.
-            strokeWidth={0.75 * (style.line ?? 2)}
+            strokeWidth={0.75 * TODAYS_LINE}
             fillOpacity={colors && sparkFill}
             {...hover.sparklineProps}
           />

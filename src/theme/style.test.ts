@@ -61,6 +61,16 @@ describe('modes', () => {
     expect([...data.categorical, ...Object.values(data.events)].filter(c => c.ink)).toEqual([])
   })
 
+  // A thin line is a matter of looks, and whoever picks high contrast needs to see it.
+  it('draws no line thinner than Pug’s in high contrast', () => {
+    for (const access of [HIGH, BOTH]) {
+      expect(vivid({ line: 1.5 }, { access }).style.line).toBeNull()
+      expect(vivid({ line: 2.5 }, { access }).style.line).toBe(2.5)
+    }
+    expect(vivid({ line: 1.5 }).style.line).toBe(1.5)
+    expect(vivid({ line: 1.5 }, { access: COLOURBLIND }).style.line).toBe(1.5)
+  })
+
   it('keeps everything but the brighter colours in colourblind-safe', () => {
     const { style, data } = vivid({ ...EVERY, stats: 'lines' }, { access: COLOURBLIND })
     expect(style).toMatchObject({ page: 'inset', tiles: 'card', line: 3, area: 0.42, bars: 0.45 })

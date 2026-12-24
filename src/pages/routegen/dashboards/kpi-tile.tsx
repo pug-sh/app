@@ -1,4 +1,5 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { useAtomValue } from 'jotai'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useEffect, useMemo } from 'react'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -7,7 +8,9 @@ import { ParentSize } from '@/components/charts/chart-parent-size'
 import { AreaSparkline, useSparklineHover } from '@/components/charts/sparkline'
 import type { TimeRange } from '@/components/date-range-picker'
 import PendingFigure from '@/components/pending-figure'
+import { themeStyleAtom } from '@/data/theme.atoms'
 import { cn } from '@/lib/utils'
+import { TODAYS_LINE } from '@/theme/style'
 import { yAxisLabelWidth } from '../insights/charts/helpers'
 import { CompareUnavailable } from '../insights/content'
 import type { FormulaFigure } from '../insights/formula-series'
@@ -238,6 +241,7 @@ export const KpiTile = ({
 
 // baseline='min' scales to the data's own range, emphasizing shape. baseline='zero' floors it at 0 so a near-constant
 // metric reads flat instead of amplifying its noise; the traffic cards use it to match their 0-based main chart.
+// strokeWidth and fillOpacity are what it has in Pug. A theme that sets its big charts' line and fill sets these too.
 export const Sparkline = ({
   points,
   baseline = 'min',
@@ -253,6 +257,7 @@ export const Sparkline = ({
   hoverIndex?: number | null
   onHoverChange?: (index: number | null, datum: unknown) => void
 }) => {
+  const { line, area } = useAtomValue(themeStyleAtom)
   // An svg unmounted under the pointer never gets its pointerleave, so the caller's hover would outlive it.
   useEffect(() => () => onHoverChange?.(null, null), [onHoverChange])
   const floor = baseline === 'zero' ? 0 : undefined
@@ -268,8 +273,8 @@ export const Sparkline = ({
           width={width}
           height={height}
           color="currentColor"
-          strokeWidth={strokeWidth}
-          fillOpacity={fillOpacity}
+          strokeWidth={strokeWidth * ((line ?? TODAYS_LINE) / TODAYS_LINE)}
+          fillOpacity={area ?? fillOpacity}
           padding={0}
           yDomain={[floor, ceiling]}
           crosshair="gradient"

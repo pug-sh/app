@@ -15,6 +15,7 @@ import {
 import { themeFontsAtom } from '@/data/theme.atoms'
 import { fadedColor, type SeriesColor } from '@/lib/event-colors'
 import { nextZoneBucket } from '@/lib/timezone'
+import { TODAYS_LINE } from '@/theme/style'
 import type { Goal } from '../analysis'
 import { formatValue, type Room, type ValueFormat } from '../value-format'
 import {
@@ -130,7 +131,8 @@ export type ChartBand = { label: string; ranges: (BandRange | undefined)[] }
 
 // Dashed along its whole stroke, not by a dash tail, whose overlay upstream re-measures on its own deps only, so it kept
 // a stale plot after a y-domain tween or a height change. The area chart takes it as a series like any dataKey child.
-export const compareLineProps = (stroke: string) =>
+// It stays the quieter of the two: thinner than the theme's line, and never thicker than in Pug.
+export const compareLineProps = (stroke: string, line: number | null) =>
   ({
     connectNulls: false,
     curve: SERIES_CURVE,
@@ -139,7 +141,7 @@ export const compareLineProps = (stroke: string) =>
     showHighlight: false,
     stroke,
     strokeDasharray: '6,4',
-    strokeWidth: 1.5,
+    strokeWidth: 0.75 * Math.min(line ?? TODAYS_LINE, TODAYS_LINE),
   }) satisfies LineProps
 
 // A bucket with no value, as where a formula divides by zero. The vendored path drops NaN, but its hover reads NaN as a
