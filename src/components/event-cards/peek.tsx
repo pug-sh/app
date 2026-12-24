@@ -1,3 +1,4 @@
+import { plural, t } from '@lingui/core/macro'
 import { Info } from 'lucide-react'
 import { Fragment } from 'react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
@@ -23,10 +24,11 @@ const SectionTitle = ({ title, first }: { title: string; first: boolean }) => (
 // What a card leaves out. It opens the row where there is one to open; a Live journey line has none, and a button
 // there would do nothing.
 const Remainder = ({ hidden, onExpand }: { hidden: number; onExpand?: () => void }) => {
-  if (!onExpand) return <p className="mt-2.5 text-xs text-muted-foreground">+{hidden} more</p>
+  const more = plural(hidden, { other: '+# more' })
+  if (!onExpand) return <p className="mt-2.5 text-xs text-muted-foreground">{more}</p>
   return (
     <button type="button" onClick={onExpand} className="mt-2.5 text-xs text-link underline-offset-4 hover:underline">
-      +{hidden} more
+      {more}
     </button>
   )
 }
@@ -93,7 +95,7 @@ export const RowPeek = ({
         render={
           <button
             type="button"
-            aria-label="Event details"
+            aria-label={t`Event details`}
             // The row opens on click; the icon only shows its cards.
             onClick={e => e.stopPropagation()}
             className="inline-flex size-5 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100"

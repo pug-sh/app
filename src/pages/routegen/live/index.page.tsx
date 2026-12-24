@@ -14,7 +14,7 @@ import {
   deviceBreakdown,
   EMPTY_JOURNEY,
   eventIdentity,
-  LIVE_WINDOW_OPTIONS,
+  formatDuration,
   resolveDeviceType,
   sessionStats,
 } from '@/components/live-map/live-visitors'
@@ -47,8 +47,6 @@ const LiveDot = () => (
     <span className="relative inline-flex size-2 rounded-full bg-success" />
   </span>
 )
-
-const windowLabel = (ms: number) => LIVE_WINDOW_OPTIONS.find(o => o.ms === ms)?.label ?? '5m'
 
 // Built once per poll rather than per keystroke: this resolves an identity and an event headline,
 // which is dozens of property lookups per visitor, and the search box is not debounced.
@@ -202,7 +200,7 @@ const LiveVisitorsPage = () => {
   // Nothing to list: either the window is genuinely quiet, or the filters ate it.
   const renderEmptyList = () => {
     if (allVisitors.length === 0) {
-      const duration = windowLabel(windowMs)
+      const duration = formatDuration(windowMs)
       return (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground">
           {includeBots ? (

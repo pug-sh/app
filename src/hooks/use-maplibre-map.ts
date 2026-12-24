@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { GPUInitializationError, Map as MapLibreMap, type MapOptions, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -52,7 +53,11 @@ export const useMaplibreMap = (options: Options) => {
     // and the boundary and Sentry should still hear about it. MapLibre empties the container first.
     let map: MapLibreMap
     try {
-      map = new MapLibreMap({ container, ...optionsRef.current })
+      map = new MapLibreMap({
+        container,
+        locale: { 'Map.Title': t`Map`, 'AttributionControl.ToggleAttribution': t`Toggle attribution` },
+        ...optionsRef.current,
+      })
     } catch (error) {
       if (!(error instanceof GPUInitializationError)) throw error
       console.warn('[map] No WebGL2 context, drawing MapUnavailable instead:', error)

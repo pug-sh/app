@@ -1,12 +1,16 @@
+import { t } from '@lingui/core/macro'
 import { useEffect, useMemo, useState } from 'react'
 
 /** Format a date as relative time string. */
 export function formatRelative(d: Date, now = Date.now()) {
   const diff = now - d.getTime()
-  if (diff < 60_000) return 'just now'
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`
-  return `${Math.floor(diff / 86_400_000)}d ago`
+  const minutes = Math.floor(diff / 60_000)
+  if (minutes < 1) return t`just now`
+  if (minutes < 60) return t`${minutes}m ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return t`${hours}h ago`
+  const days = Math.floor(hours / 24)
+  return t`${days}d ago`
 }
 
 /** Returns a live-updating relative time string that refreshes every 30s. */

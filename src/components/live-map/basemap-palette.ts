@@ -114,6 +114,7 @@ export type BasemapTheme = { dark: boolean; cardL: number; neutralHue: number }
 
 export const rebaseDarkEntry = (value: string, cardL: number, neutralHue: number) => {
   const parsed = parseColor(value)
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (!parsed) throw new Error(`basemap palette: ${value} is not a colour`)
   return formatColor({
     ...parsed,

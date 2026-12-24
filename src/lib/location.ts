@@ -1,10 +1,10 @@
-const regionNames = new Intl.DisplayNames(['en'], { type: 'region' })
+import { displayNames } from './intl'
 
 export const formatCountryName = (code: string | undefined) => {
   if (!code) return '–'
   if (code.length !== 2) return code
   try {
-    return regionNames.of(code.toUpperCase()) ?? code
+    return displayNames({ type: 'region' }).of(code.toUpperCase()) ?? code
   } catch {
     return code
   }

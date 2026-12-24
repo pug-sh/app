@@ -528,6 +528,7 @@ const LiveVisitorMap = ({
       el.className = 'live-visitor-marker'
       el.dataset.entryId = id
       el.style.opacity = '0'
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS
       el.style.transition = `opacity ${FADE_MS}ms ease`
       el.addEventListener('mouseenter', onMarkerEnter)
       el.addEventListener('mouseleave', onMarkerLeave)

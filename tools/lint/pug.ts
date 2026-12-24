@@ -73,4 +73,15 @@ const noBareText: Rule = {
   },
 }
 
-export default { meta: { name: 'pug' }, rules: { 'no-bare-text': noBareText } } satisfies Plugin
+/** Reports `Intl` or `toLocaleString` written in place, which doesn't follow the app's language. */
+const formatInOnePlace: Rule = {
+  create: context => ({
+    ':matches([object.name="Intl"], [property.name=/^toLocale(Date|Time)?String$/])': (node: Node) =>
+      context.report({ node, message: 'Format it in src/lib/intl.ts, which follows the app’s language.' }),
+  }),
+}
+
+export default {
+  meta: { name: 'pug' },
+  rules: { 'no-bare-text': noBareText, 'format-in-one-place': formatInOnePlace },
+} satisfies Plugin
