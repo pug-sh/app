@@ -2,10 +2,12 @@ import { create } from '@bufbuild/protobuf'
 import { createValidator } from '@bufbuild/protovalidate'
 import { createStore } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import {
   AnnotationSchema,
   DeleteRequestSchema,
   ListResponseSchema,
+  Origin,
   UpdateRequestSchema,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { refusedBecause } from '@/test/rpc-errors'
@@ -18,11 +20,17 @@ import {
   updateAnnotationAtom,
 } from './annotations.atoms'
 
-const { list, createNote, update, del } = vi.hoisted(() => ({
+const { list, createNote, update, del, trackFeature } = vi.hoisted(() => ({
   list: vi.fn(),
   createNote: vi.fn(),
   update: vi.fn(),
   del: vi.fn(),
+  trackFeature: vi.fn(),
+}))
+
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackFeature,
 }))
 
 vi.mock('@/api/rpc', async () => {
@@ -162,5 +170,55 @@ describe('a write to a note', () => {
     ["doesn't get through", new Error('unavailable')],
   ])('reads nothing again when it %s', async (_name, refusal) => {
     expect(await readsAfter(refusal)).toBe(0)
+  })
+
+  // Each of these is the whole of what is counted: nothing the note says goes with it.
+  const written = { ...emptyNote(start), text: 'Acme deal', emoji: '\u{1f680}', uri: 'https://acme.example/deal' }
+
+  it.each([
+    ['at one time', {}, 'moment'],
+    ['over a range', { end: new Date(week.toMs) }, 'range'],
+    ['still going', { ongoing: true }, 'ongoing'],
+  ])('a new note %s is counted with its category and shape', async (_name, when, noteShape) => {
+    createNote.mockResolvedValue({})
+
+    await createStore().set(createAnnotationAtom, { ...written, ...when, category: Category.RELEASE })
+
+    const details = { noteKind: 'person', noteCategory: 'release', noteShape }
+    expect(trackFeature.mock.calls).toEqual([[{ featureId: 'notes.create', featureName: 'Add note' }, details]])
+  })
+
+  it('an edit and an end are counted, each as one of a person', async () => {
+    const store = createStore()
+
+    await store.set(updateAnnotationAtom, read(), written, ['text'])
+    await store.set(endAnnotationAtom, read(), start)
+
+    expect(trackFeature.mock.calls).toEqual([
+      [{ featureId: 'notes.edit', featureName: 'Edit note' }, { noteKind: 'person' }],
+      [{ featureId: 'notes.end', featureName: 'End note' }, { noteKind: 'person' }],
+    ])
+  })
+
+  it.each([
+    ["a person's note", Origin.PERSON, 'person'],
+    ["one of pug's", Origin.TRAFFIC_SOURCE, 'traffic_source'],
+    ["one of a kind this build doesn't know", 99 as Origin, 'unspecified'],
+  ])('a deletion is counted by the kind of note: %s', async (_name, origin, noteKind) => {
+    await createStore().set(deleteAnnotationAtom, create(AnnotationSchema, { id: 'a', text: 'Acme deal', origin }))
+
+    expect(trackFeature.mock.calls).toEqual([[{ featureId: 'notes.delete', featureName: 'Delete note' }, { noteKind }]])
+  })
+
+  it.each<Write>([
+    ['a new note', createNote, store => store.set(createAnnotationAtom, written)],
+    ...WRITES,
+  ])('%s that is refused is not counted', async (_name, rpc, write) => {
+    rpc.mockRejectedValue(new Error('unavailable'))
+
+    await expect(write(createStore(), read('7'))).rejects.toThrow('unavailable')
+
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(trackFeature).not.toHaveBeenCalled()
   })
 })

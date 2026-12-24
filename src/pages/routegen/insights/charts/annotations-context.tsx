@@ -74,7 +74,7 @@ export interface ChartAnnotations {
   update(note: ReadNote, draft: NoteDraft, fields: NoteField[]): Promise<Unseen | undefined>
   // Ends an ongoing one.
   end(note: ReadNote, at: Date): Promise<void>
-  remove(note: ReadNote): Promise<void>
+  remove(note: Annotation): Promise<void>
 }
 
 // Null outside an AnnotationsProvider, where charts draw no notes: the usage page and shared
