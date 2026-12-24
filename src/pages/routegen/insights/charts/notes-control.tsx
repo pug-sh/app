@@ -1,8 +1,10 @@
+import { Trans } from '@lingui/react/macro'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { StickyNote, StickyNoteOff } from 'lucide-react'
 import { type ReactNode, useId, useRef, useState } from 'react'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
@@ -12,6 +14,7 @@ import { notesLoadFailedAtom, rereadNotesAtom } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { NOTE_CATEGORIES } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
+import { LINK } from './annotation-note'
 import { CategoryDot } from './note-chip'
 import { useKeptFocus } from './use-kept-focus'
 
@@ -120,6 +123,9 @@ export function NotesControl() {
           disabled={!on}
           onChange={next => setPrefs({ origins: next })}
         />
+        <ProjectLink href="/notes" className={cn(LINK, 'flex h-6 w-fit items-center text-xs')}>
+          <Trans>See all notes</Trans>
+        </ProjectLink>
       </PopoverContent>
     </Popover>
   )

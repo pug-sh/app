@@ -20,11 +20,13 @@ import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { AnnotationsProvider, ChartAnnotationsContext } from '../insights/charts/annotations-context'
 import { floorToMinute } from '../insights/charts/note-ranges'
+import { useCountShownNotes } from '../insights/charts/use-note-usage'
 import { isPicked, NONE_PICKED, NoteListFilter } from './list-filter'
 import { byMonth, inListOrder } from './months'
 import { NoteRow } from './note-row'
 import { noteWindow, periodKey, readPeriod, writePeriod } from './period'
 import { nextLine, setbacksOf, tellSetback } from './setbacks'
+import { firstRows, ShowMore, showMore } from './show-more'
 import { surgesOf } from './surges'
 import { WhatWorked } from './what-worked'
 
@@ -61,13 +63,22 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
   const annotations = use(ChartAnnotationsContext)
   const reread = useSetAtom(rereadNotesAtom)
   const [shown, setShown] = useState(BATCH)
+  const [allSurges, setAllSurges] = useState(false)
+  const [allSetbacks, setAllSetbacks] = useState(false)
   const [picked, setPicked] = useState(NONE_PICKED)
-  if (!annotations) return null
 
-  const { notes, loading, failed, canWrite, timeZone } = annotations
+  const notes = annotations?.notes ?? []
   const { surges, steps } = surgesOf(notes)
   const setbacks = setbacksOf(notes)
+  const shownSetbacks = firstRows(setbacks, allSetbacks)
   const listed = filterNotes(notes, { on: true, ...picked })
+  const rows = inListOrder(listed).slice(0, shown)
+  // Each once: a note above the list is mostly in it too.
+  const shownSurges = firstRows(surges, allSurges).map(({ note }) => note)
+  useCountShownNotes([...new Set([...shownSurges, ...shownSetbacks, ...rows])])
+  if (!annotations) return null
+
+  const { loading, failed, canWrite, timeZone } = annotations
   const listedCount = formatCount(listed.length)
   const allCount = formatCount(notes.length)
   // While another period is read, the last one's notes stay up, with a sign by the picker. If it had none, that says
@@ -79,15 +90,17 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
       description={sectionDescription('notes')}
       actions={
         canWrite ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="print:hidden"
-            onClick={event => annotations.compose(emptyNote(floorToMinute(new Date())), event.currentTarget)}
-          >
-            <Plus aria-hidden />
-            <Trans>Add note</Trans>
-          </Button>
+          // Marked as the lists are, so that the focus has somewhere to go from the last note of all.
+          <div data-note-buttons className="print:hidden">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={event => annotations.compose(emptyNote(floorToMinute(new Date())), event.currentTarget)}
+            >
+              <Plus aria-hidden />
+              <Trans>Add note</Trans>
+            </Button>
+          </div>
         ) : null
       }
     >
@@ -109,15 +122,29 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
       ) : null}
       {notes.length > 0 ? (
         <div className="max-w-4xl space-y-10">
-          {surges.length > 0 ? <WhatWorked annotations={annotations} surges={surges} steps={steps} /> : null}
+          {surges.length > 0 ? (
+            <WhatWorked
+              annotations={annotations}
+              surges={surges}
+              steps={steps}
+              whole={allSurges}
+              onShowAll={() => setAllSurges(true)}
+            />
+          ) : null}
           {setbacks.length > 0 ? (
             <section aria-label={t`What went wrong`}>
               <SectionHeader title={t`What went wrong`} />
-              <ul data-chart-notes>
-                {setbacks.map(note => (
-                  <NoteRow key={annotations.keyOf(note)} annotations={annotations} note={note} {...tellSetback(note)} />
+              <ul data-note-buttons>
+                {shownSetbacks.map(note => (
+                  <NoteRow
+                    key={annotations.keyOf(note)}
+                    annotations={annotations}
+                    note={note}
+                    line={tellSetback(note)}
+                  />
                 ))}
               </ul>
+              <ShowMore hidden={setbacks.length - shownSetbacks.length} onShow={() => setAllSetbacks(true)} />
             </section>
           ) : null}
           <section aria-label={t`All notes`}>
@@ -135,9 +162,9 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
                 <Trans>No notes match these filters.</Trans>
               </p>
             ) : null}
-            {/* Marked as a chart's rail is: once a note is deleted, the panel gives the focus to the next one. */}
-            <div data-chart-notes className="space-y-5 pt-1">
-              {byMonth(inListOrder(listed).slice(0, shown), timeZone).map(month => (
+            {/* Marked as every list here is: once a note is deleted, the panel gives the focus to the next one. */}
+            <div data-note-buttons className="space-y-5 pt-1">
+              {byMonth(rows, timeZone).map(month => (
                 <div key={month.label}>
                   <h2 className="mb-1 text-sm text-muted-foreground">{month.label}</h2>
                   <ul>
@@ -159,7 +186,7 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
                   variant="outline"
                   size="sm"
                   className="mt-4 w-full print:hidden"
-                  onClick={() => setShown(count => count + BATCH)}
+                  onClick={event => showMore(event.currentTarget, () => setShown(count => count + BATCH))}
                 >
                   <Trans>Show older notes</Trans>
                 </Button>

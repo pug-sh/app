@@ -20,12 +20,10 @@ const onReadersClock = ({ startTime, endTime }: Annotation, timeZone: string) =>
 export function NoteRow({
   annotations,
   note,
-  title = noteTitle(note),
   line,
 }: {
   annotations: ChartAnnotations
   note: Annotation
-  title?: string
   line: string
 }) {
   const { timeZone, pending, open } = annotations
@@ -49,7 +47,7 @@ export function NoteRow({
           onClick={event => open([note.id], event.currentTarget)}
         >
           <span className="line-clamp-2 break-words">
-            <TwemojiText>{title}</TwemojiText>
+            <TwemojiText>{noteTitle(note)}</TwemojiText>
           </span>
         </button>
         {/* An element each: an edit changes them, and a translated page keeps text beside other text as it was. */}

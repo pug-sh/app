@@ -1,11 +1,14 @@
 import { timestampFromDate, timestampFromMs, timestampMs } from '@bufbuild/protobuf/wkt'
 import { atom, type Setter } from 'jotai'
 import { atomFamily } from 'jotai-family'
+import { trackFeature } from '@/analytics/pug'
+import { reportError } from '@/analytics/sentry'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
-import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { annotationsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
+import { noteKind } from '@/lib/note-origin'
 import { errorReason } from '@/lib/rpc-error'
 
 // A project's notes over [fromMs, toMs), the window one chart draws. all reads every one of them, for a page that lists
@@ -54,8 +57,16 @@ export const annotationsAtom = atomFamily((w: AnnotationWindow) => {
       const startTime = timestampFromMs(w.fromMs)
       const endTime = timestampFromMs(w.toMs)
       const notes: Annotation[] = []
+      const asked = new Set<string>()
       let pageToken = ''
       for (let page = 0; w.all || page < MAX_NOTE_PAGES; page++) {
+        // It would go round forever. The notes it never gets to are the newest, so the ones read can't stand for all.
+        if (asked.has(pageToken)) {
+          const error = new Error('The server gave out a page of notes twice')
+          reportError(error)
+          throw error
+        }
+        asked.add(pageToken)
         const resp = await rpc.list({ startTime, endTime, pageSize: PAGE_SIZE, pageToken }, { headers })
         notes.push(...resp.annotations)
         pageToken = resp.nextPageToken
@@ -154,10 +165,21 @@ const rereadAfter = async <T>(set: Setter, write: Promise<T>) => {
   }
 }
 
+// The only kind the server lets anyone write, edit or end.
+const BY_PERSON = { noteKind: noteKind(Origin.PERSON) }
+
+const shapeOf = ({ end, ongoing }: NoteDraft) => {
+  if (ongoing) return 'ongoing'
+  return end ? 'range' : 'moment'
+}
+
 // Answers with the note as the server has it.
 export const createAnnotationAtom = atom(null, async (get, set, draft: NoteDraft) => {
   const creation = get(annotationsRPCAtom).create(draftFields(draft), { headers: get(projectHeaderAtom) })
-  return (await rereadAfter(set, creation)).annotation
+  const { annotation } = await rereadAfter(set, creation)
+  const details = { ...BY_PERSON, noteCategory: Category[draft.category].toLowerCase(), noteShape: shapeOf(draft) }
+  trackFeature({ featureId: 'notes.create', featureName: 'Add note' }, details)
+  return annotation
 })
 
 // A note as it was read. The server refuses a write to it once someone else has changed it, unless the etag is empty:
@@ -173,6 +195,7 @@ export const updateAnnotationAtom = atom(
   async (get, set, note: ReadNote, draft: NoteDraft, fields: NoteField[]) => {
     const request = { ...asRead(note), ...draftFields(draft), updateMask: { paths: fields } }
     await rereadAfter(set, get(annotationsRPCAtom).update(request, { headers: get(projectHeaderAtom) }))
+    trackFeature({ featureId: 'notes.edit', featureName: 'Edit note' }, BY_PERSON)
   },
 )
 
@@ -181,8 +204,10 @@ export const endAnnotationAtom = atom(null, async (get, set, note: ReadNote, at:
   const end = { endTime: timestampFromDate(at), ongoing: false, updateMask: { paths: ['end_time', 'ongoing'] } }
   const request = { ...asRead(note), ...end }
   await rereadAfter(set, get(annotationsRPCAtom).update(request, { headers: get(projectHeaderAtom) }))
+  trackFeature({ featureId: 'notes.end', featureName: 'End note' }, BY_PERSON)
 })
 
-export const deleteAnnotationAtom = atom(null, async (get, set, note: ReadNote) => {
+export const deleteAnnotationAtom = atom(null, async (get, set, note: ReadNote & Pick<Annotation, 'origin'>) => {
   await rereadAfter(set, get(annotationsRPCAtom).delete(asRead(note), { headers: get(projectHeaderAtom) }))
+  trackFeature({ featureId: 'notes.delete', featureName: 'Delete note' }, { noteKind: noteKind(note.origin) })
 })
