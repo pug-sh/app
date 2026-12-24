@@ -45,7 +45,7 @@ for (const [key, loader] of Object.entries(pages).sort(([a], [b]) => compareRout
       .join('/')
   const path = page + (VIEW_TAILS[page] ?? '')
 
-  routes[path] = { component: lazyWithRetry(loader, path) }
+  routes[path] = { component: lazyWithRetry(loader) }
 }
 
 export const OVERVIEW_ROUTE = '/p/:projectId/overview'

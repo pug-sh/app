@@ -27,9 +27,34 @@ import {
 import { ssoBlockAtom, ssoRequiredOf } from '@/auth/sso-required'
 import { loadValidator } from './load-validator'
 
+const READ = /^(Get|List|BatchGet|Query|Describe|Discover)/
+
 // Reads, which are what a page opens with, and the session's own calls, which carry nothing anyone typed. The rules
 // engine is slow to start, so the server alone checks these.
-export const UNCHECKED = /^(Get|List|BatchGet|Query|Describe|Discover|RefreshSession|SignOut|DemoSignIn)/
+export const UNCHECKED = new RegExp(`${READ.source}|^(RefreshSession|SignOut|DemoSignIn)`)
+
+const unanswered = new Set<Promise<unknown>>()
+
+// Any call but a read, a token refresh included.
+const trackChanges: Interceptor = next => req => {
+  const answer = next(req)
+  if (!req.stream && !READ.test(req.method.name)) {
+    unanswered.add(answer)
+    const settle = () => unanswered.delete(answer)
+    answer.then(settle, settle)
+  }
+  return answer
+}
+
+// For a reload, which would cut them short: a sign-in link works once, and the server ends the session when a token
+// refresh is cut short twice.
+export const changesAnswered = async () => {
+  while (unanswered.size) {
+    await Promise.allSettled(unanswered)
+    // Its caller stores the answer first, or sends what follows it.
+    await new Promise(resolve => setTimeout(resolve))
+  }
+}
 
 const rpcTag = (req: UnaryRequest | StreamRequest) => ({ rpc: `${req.service.typeName}/${req.method.name}` })
 
@@ -115,7 +140,7 @@ const refreshClient = createClient(
   // A stall holds every authenticated request queued behind the refresh, in every tab.
   createConnectTransport({
     baseUrl: apiBaseUrl,
-    interceptors: [protovalidate, reportFaults],
+    interceptors: [trackChanges, protovalidate, reportFaults],
     defaultTimeoutMs: 15_000,
   }),
 )
@@ -242,7 +267,7 @@ const authBearer: Interceptor = next => async req => {
 export const transportAtom = atom(() => {
   return createConnectTransport({
     baseUrl: apiBaseUrl,
-    interceptors: [authBearer, protovalidate, reportFaults],
+    interceptors: [trackChanges, authBearer, protovalidate, reportFaults],
     // Without this a hung request hangs until the tab closes, and a page whose only "loading"
     // signal is absent data spins forever. A deadline turns it into a ConnectError the callers
     // already handle. Generous, so a slow insights query over a wide range still lands.
@@ -257,7 +282,7 @@ export const transportAtom = atom(() => {
 export const publicTransportAtom = atom(() => {
   return createConnectTransport({
     baseUrl: apiBaseUrl,
-    interceptors: [protovalidate, reportFaults],
+    interceptors: [trackChanges, protovalidate, reportFaults],
     defaultTimeoutMs: 60_000,
   })
 })

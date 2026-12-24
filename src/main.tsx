@@ -76,21 +76,23 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
 // Sentry first, so the root's handlers below exist before first render.
 const rootOptions = initSentry()
 
-// Outside React on purpose. init() fires the first page_view, so it wants one run in a fixed order:
-// after the storage guard above (the SDK persists identity in localStorage), and before render so
-// that page_view carries the entry URL. Module scope gives exactly that. init() is idempotent (it
-// no-ops on a second call), so this is about ordering, not guarding a StrictMode double-init: an
-// effect would run after first paint, and only stays single-fire as long as it has no destroy()
-// cleanup for StrictMode's remount to trip.
-initAnalytics()
-initChat()
-
-// Before React mounts: a session's first requests can refresh its token, and leaving mid-refresh strands the old one,
-// which the backend then reads as reuse and revokes the whole session.
 const demoHandoff = window.location.pathname === '/demo' ? demoHandoffUrl() : null
-if (demoHandoff) {
-  window.location.replace(demoHandoff)
-} else {
+
+const start = () => {
+  // Outside React on purpose. init() fires the first page_view, so it wants one run in a fixed order:
+  // after the storage guard above (the SDK persists identity in localStorage), and before render so
+  // that page_view carries the entry URL. init() is idempotent (it no-ops on a second call), so this
+  // is about ordering, not guarding a StrictMode double-init: an effect would run after first paint,
+  // and only stays single-fire as long as it has no destroy() cleanup for StrictMode's remount to trip.
+  initAnalytics()
+  initChat()
+
+  // Before React mounts: a session's first requests can refresh its token, and leaving mid-refresh strands the old one,
+  // which the backend then reads as reuse and revokes the whole session.
+  if (demoHandoff) {
+    window.location.replace(demoHandoff)
+    return
+  }
   tolerateTranslatedText()
   createRoot(document.getElementById('root')!, rootOptions).render(
     <StrictMode>
@@ -102,3 +104,8 @@ if (demoHandoff) {
     </StrictMode>,
   )
 }
+
+// While the stylesheet is missing the page still reloads (index.html), and nothing may be under way then. The way to the
+// demo needs no styles.
+if (demoHandoff) start()
+else void Promise.resolve(window.stylesheetReady).then(start)
