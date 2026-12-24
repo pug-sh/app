@@ -1,0 +1,139 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
+import { useSetAtom } from 'jotai'
+import { Pencil } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
+import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
+import { Can } from '@/auth/can'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { filterLabel } from '@/lib/chart-query-label'
+import { getSeriesColor } from '@/lib/event-colors'
+import { i18n } from '@/lib/language'
+import { toastRPCError } from '@/lib/rpc-error'
+import { cn } from '@/lib/utils'
+import { RemoveControl } from '@/pages/routegen/settings/organization/domain-row'
+import { uncountable, visitorsOf } from './goal-count'
+import { choiceOf, pagePath, TYPE_LABELS } from './goal-event'
+import { GoalForm } from './goal-form'
+import { deleteGoalAtom } from './goals.atoms'
+
+// What visitors do to reach a goal, whole in its title: an assistant can set one with many filters.
+const What = ({ event }: { event: EventFilter }) => {
+  const choice = choiceOf(event)
+  let label = [event.kind, ...event.filters.map(filterLabel)].join(', ')
+  if (choice.type === 'page') label = pagePath(choice.path)
+  if (choice.type === 'button') label = choice.text
+
+  return (
+    <span translate="no" title={label} className="flex gap-1.5">
+      {choice.type === 'event' && (
+        <span
+          className="mt-1.75 size-1.5 shrink-0 rounded-full"
+          style={{ backgroundColor: getSeriesColor(event.kind).dot }}
+        />
+      )}
+      <span className={cn('line-clamp-2 wrap-anywhere', choice.type === 'page' && 'font-mono text-xs')}>{label}</span>
+    </span>
+  )
+}
+
+// A body of its own for each goal, since what is wrong with its count takes a line below.
+export const GoalRow = ({ goal, counting }: { goal: Goal; counting: boolean }) => {
+  const { displayName, event, counts } = goal
+  const removeGoal = useSetAtom(deleteGoalAtom)
+  const [editing, setEditing] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const edit = useRef<HTMLButtonElement>(null)
+  const problem = counts && event && uncountable(counts, event.kind)
+
+  const closeForm = () => {
+    flushSync(() => setEditing(false))
+    edit.current?.focus()
+  }
+
+  const remove = async () => {
+    setRemoving(true)
+    try {
+      await removeGoal(goal)
+    } catch (err) {
+      toastRPCError(err, t`Couldn't remove the goal`)
+    } finally {
+      setConfirming(false)
+      setRemoving(false)
+    }
+  }
+
+  let visitors = <Trans>Couldn't count it just now</Trans>
+  if (counts) visitors = <>{problem ? '–' : visitorsOf(counts)}</>
+  else if (counting) visitors = <Skeleton className="h-3 w-16 bg-muted-foreground/15" />
+
+  if (editing) {
+    return (
+      <tbody className="border-b border-border/50">
+        <tr>
+          <td colSpan={5}>
+            <GoalForm goal={goal} counting={counting} onClose={closeForm} />
+          </td>
+        </tr>
+      </tbody>
+    )
+  }
+
+  return (
+    <tbody
+      className="group border-b border-border/50 transition-colors hover:bg-muted/40"
+      onMouseLeave={() => setConfirming(false)}
+    >
+      <tr>
+        <td translate="no" className="wrap-anywhere py-2.5 pr-4 text-sm">
+          {displayName}
+        </td>
+        <td className="py-2.5 pr-4">
+          {event && (
+            <Badge variant="secondary" className="text-xs">
+              {i18n._(TYPE_LABELS[choiceOf(event).type])}
+            </Badge>
+          )}
+        </td>
+        <td className="py-2.5 pr-4 text-sm">{event && <What event={event} />}</td>
+        <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">{visitors}</td>
+        <td className="py-2.5">
+          <div className="flex items-center justify-end gap-1">
+            <Can action="update" resource="goal">
+              <button
+                ref={edit}
+                type="button"
+                onClick={() => setEditing(true)}
+                disabled={removing}
+                aria-label={t`Edit ${displayName}`}
+                className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+              >
+                <Pencil className="size-3.5" />
+              </button>
+            </Can>
+            <Can action="delete" resource="goal">
+              <RemoveControl
+                name={displayName}
+                confirming={confirming}
+                removing={removing}
+                onConfirm={() => setConfirming(true)}
+                onRemove={remove}
+              />
+            </Can>
+          </div>
+        </td>
+      </tr>
+      {problem && (
+        <tr>
+          <td colSpan={5} className="pb-2.5 text-xs text-muted-foreground">
+            {problem}
+          </td>
+        </tr>
+      )}
+    </tbody>
+  )
+}

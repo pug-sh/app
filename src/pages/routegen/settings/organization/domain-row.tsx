@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Loader2, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { DomainStatus, DomainVerificationMethod, type OrgDomain } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -28,7 +30,7 @@ export const RemoveControl = ({
         onClick={onRemove}
         className="shrink-0 text-xs font-medium text-negative underline-offset-2 hover:underline"
       >
-        Remove?
+        <Trans>Remove?</Trans>
       </button>
     )
   }
@@ -36,7 +38,7 @@ export const RemoveControl = ({
     <button
       type="button"
       onClick={onConfirm}
-      aria-label={`Remove ${name}`}
+      aria-label={t`Remove ${name}`}
       className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-negative focus-visible:opacity-100 group-hover:opacity-100"
     >
       <Trash2 className="size-3.5" />

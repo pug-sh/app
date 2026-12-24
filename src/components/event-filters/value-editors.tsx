@@ -277,6 +277,7 @@ export const SingleValueEditor = ({
   property,
   value,
   onChange,
+  onPick,
   onCommit,
   suggestions,
   loaded,
@@ -287,6 +288,8 @@ export const SingleValueEditor = ({
   property: string
   value: string
   onChange: (v: string) => void
+  // After onChange, for a value taken from the list: one that needs no Apply.
+  onPick?: (v: string) => void
   onCommit: () => void
   suggestions: string[]
   loaded: boolean
@@ -331,6 +334,7 @@ export const SingleValueEditor = ({
         onSelect={option => {
           setTyped('')
           onChange(option.value)
+          onPick?.(option.value)
         }}
       />
       {footer}

@@ -1,0 +1,40 @@
+import { plural, t } from '@lingui/core/macro'
+import type { GoalCounts } from '@/api/genproto/shared/goals/v1/goals_pb'
+
+// Why notes can't count a goal that people did reach, or undefined where they can. They count who did it within a day
+// after arriving, so landing on a page isn't reaching it.
+export const uncountable = ({ visitorCount, afterArrivingVisitorCount }: GoalCounts, kind: string) => {
+  if (visitorCount === 0n || afterArrivingVisitorCount > 0n) return undefined
+  const people = Number(visitorCount)
+  if (kind === 'page_view') {
+    return plural(people, {
+      one: '# person opened this page, but landed on it. Notes only count people who get there from another page.',
+      other:
+        '# people opened this page, but all of them landed on it. Notes only count people who get there from another page.',
+    })
+  }
+  return plural(people, {
+    one: "# person did this, but Pug didn't see them on the site first, so notes can't count it. Pick the page or button before it.",
+    other:
+      "# people did this, but Pug saw none of them on the site first, so notes can't count it. Pick the page or button before it.",
+  })
+}
+
+// The visitors notes can count.
+export const visitorsOf = ({ afterArrivingVisitorCount }: GoalCounts) => {
+  const visitors = Number(afterArrivingVisitorCount)
+  return plural(visitors, { one: '# visitor', other: '# visitors' })
+}
+
+// The same in a sentence, for a goal being picked.
+export const countSentence = (counts: GoalCounts, kind: string) => {
+  const visitors = Number(counts.afterArrivingVisitorCount)
+  if (counts.visitorCount === 0n) return t`Nobody did this in the last 30 days.`
+  return (
+    uncountable(counts, kind) ??
+    plural(visitors, {
+      one: '# visitor did this after arriving, in the last 30 days.',
+      other: '# visitors did this after arriving, in the last 30 days.',
+    })
+  )
+}

@@ -50,7 +50,11 @@
         "src/components/*",
         "src/components/{emoji-picker,event-cards,event-filters,ui}/**",
         "src/pages/*",
-        "src/pages/routegen/{dashboards,events,insights,members,overview,profiles,settings}/**"
+        "src/pages/routegen/{dashboards,events,insights,members,overview,profiles}/**",
+        "src/pages/routegen/settings/*",
+        "src/pages/routegen/settings/{account,ai-connections,api-keys,appearance,billing,general,notifications}/**",
+        "src/pages/routegen/settings/{organization,sso,tracking-health,usage}/**",
+        "src/pages/routegen/settings/project/*"
       ],
       "rules": {
         "lingui/no-unlocalized-strings": "off",
