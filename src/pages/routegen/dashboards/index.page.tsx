@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Can } from '@/auth/can'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import Page from '@/components/layout/page'
-import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
+import { sectionDescription } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -157,7 +157,7 @@ const Dashboards = () => {
   return (
     <Page
       title="Dashboards"
-      description={SECTION_DESCRIPTIONS.dashboards}
+      description={sectionDescription('dashboards')}
       actions={
         <>
           <AiSetupLink />

@@ -16,7 +16,7 @@ import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import { InlineEventProps } from '@/components/inline-event-props'
 import Page from '@/components/layout/page'
-import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
+import { sectionDescription } from '@/components/layout/sections'
 import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
 import { PlatformLabel } from '@/components/platform-label'
@@ -456,7 +456,7 @@ const EventExplorer = () => {
   if (!project) return <NoProject title="Events" icon={List} />
 
   return (
-    <Page title="Events" description={SECTION_DESCRIPTIONS.events}>
+    <Page title="Events" description={sectionDescription('events')}>
       {/* Filter bar */}
       <div
         ref={filterRef}
