@@ -270,6 +270,18 @@ describe('the notes a page shows', () => {
     expect(trackEvent.mock.calls).toEqual([shown('person', 100, 'notes')])
   })
 
+  it('count there without the ones a long section holds back', async () => {
+    const day = (month: number, i: number) => new Date(Date.UTC(2026, month, 1 + i)).toISOString()
+    // Older than the hundred the list starts with, so none of them is in it.
+    const sources = Array.from({ length: 12 }, (_, i) =>
+      surgeNote(`site${i}.example`, 900, undefined, { start: day(2, i) }),
+    )
+    await renderNotesPage([...sources, ...Array.from({ length: 100 }, (_, i) => personNote(`Note ${i}`, day(4, i)))])
+    await wait(1_000)
+
+    expect(trackEvent.mock.calls).toEqual([shown('traffic_source', 10, 'notes'), shown('person', 100, 'notes')])
+  })
+
   it('count there as a filter leaves them, with the ones above the list', async () => {
     const hours = Array.from({ length: 20 }, (_, i) => new Date(Date.UTC(2026, 4, 1, i)).toISOString())
     await renderNotesPage([
