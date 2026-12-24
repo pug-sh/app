@@ -2,7 +2,7 @@
 // hex <-> OKLCH functions: series.json pins their byte-identical hex output, and reordering float
 // maths can flip a rounding.
 
-/** A colour in OKLCH. `h` is in degrees, [0, 360); `alpha` is 0–1. */
+/** A colour in OKLCH. `h` is in degrees, [0, 360); `alpha` is 0 to 1. */
 export type Oklch = { l: number; c: number; h: number; alpha: number }
 
 const RAD = Math.PI / 180
@@ -25,7 +25,7 @@ const hexToLinear = (hex: string) => {
   return [channel(0), channel(2), channel(4)] as const
 }
 
-/** `[L, C, H in radians]` — radians because the series fit was written against atan2 output. */
+/** `[L, C, H]`, with H in radians, because the series fit was written against atan2 output. */
 export const hexToOklch = (hex: string): [number, number, number] => {
   const [okl, oka, okb] = linearToOklab(...hexToLinear(hex))
   return [okl, Math.hypot(oka, okb), Math.atan2(okb, oka)]
@@ -46,7 +46,7 @@ const oklchToLinear = (L: number, C: number, H: number) => {
 }
 
 // Largest chroma that still fits sRGB at this lightness and hue (radians). Without it, an
-// out-of-gamut request is clipped per channel by linearToByte — which silently drops chroma *and*
+// out-of-gamut request is clipped per channel by linearToByte, which silently drops chroma *and*
 // shifts hue, still returning a valid hex.
 export const fitChroma = (L: number, C: number, H: number) => {
   const fits = (c: number) => oklchToLinear(L, c, H).every(v => v >= -1e-4 && v <= 1 + 1e-4)
@@ -61,7 +61,7 @@ export const fitChroma = (L: number, C: number, H: number) => {
   return lo
 }
 
-/** 6-digit hex, clipping per channel (no gamut fit) — what the standard series fit uses (see fit.ts). */
+/** 6-digit hex, clipping per channel (no gamut fit): what the standard series fit uses (see fit.ts). */
 export const oklchToHex = (L: number, C: number, H: number) => {
   const [r, g, b] = oklchToLinear(L, C, H)
   const hh = (v: number) => linearToByte(v).toString(16).padStart(2, '0')
@@ -69,6 +69,12 @@ export const oklchToHex = (L: number, C: number, H: number) => {
 }
 
 export const normHue = (h: number) => ((h % 360) + 360) % 360
+
+/** Degrees between two hues, the short way round. */
+export const hueGap = (a: number, b: number) => {
+  const gap = Math.abs(a - b) % 360
+  return gap > 180 ? 360 - gap : gap
+}
 
 export const linearToOklab = (r: number, g: number, b: number): [number, number, number] => {
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)

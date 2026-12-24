@@ -173,6 +173,15 @@ const installedHash = (theme: InstalledTheme) => {
   return parsed.ok ? familyHash(parsed.family) : theme.hash
 }
 
+// The hash alone, unless another theme has it: an older build hashes a file without the keys it can't read, so one it
+// installed can hold the id a different file gets now.
+const freeId = (hash: string, installed: InstalledTheme[]) => {
+  const taken = new Set(installed.map(theme => theme.id))
+  let id: InstalledId = `installed-${hash}`
+  for (let n = 2; taken.has(id); n++) id = `installed-${hash}-${n}`
+  return id
+}
+
 /** Everything the install flow needs to know about a file, without installing it. */
 export const checkInstall = (text: string, installed: InstalledTheme[], now = Date.now()): InstallCheck => {
   const check = checkThemeText(text)
@@ -180,6 +189,6 @@ export const checkInstall = (text: string, installed: InstalledTheme[], now = Da
   const { hash, issues } = check
   if (installed.some(t => installedHash(t) === hash)) return { ok: false, reason: 'duplicate', issues }
   if (installed.length >= MAX_INSTALLED) return { ok: false, reason: 'full', issues }
-  const theme: InstalledTheme = { id: `installed-${hash}`, text, hash, installedAt: now, source: 'file' }
+  const theme: InstalledTheme = { id: freeId(hash, installed), text, hash, installedAt: now, source: 'file' }
   return { ok: true, theme, name: check.family.name, issues }
 }

@@ -36,6 +36,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { fmtDateRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { chartEntry, chartHref } from '@/lib/insights-link'
 import { renderMarkdownHTML } from '@/lib/markdown'
+import { TILE_SURFACE } from '@/lib/tile-surface'
 import { NotesMenuItem } from '../insights/charts/notes-control'
 import { accentStripClass } from './accent-palette'
 import { AddToDashboard } from './add-to-dashboard'
@@ -113,7 +114,7 @@ export const TileShell = ({
     <div
       className={[
         'group @container relative flex h-full min-h-0 flex-col overflow-hidden rounded-lg p-4',
-        borderless ? '' : 'border border-border bg-background dark:border-foreground/15',
+        borderless ? '' : TILE_SURFACE,
       ].join(' ')}
     >
       {accent ? (

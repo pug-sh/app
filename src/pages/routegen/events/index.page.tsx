@@ -40,7 +40,7 @@ import { botOf, deviceModelOf, platformOf } from '@/lib/auto-properties'
 import { isCookielessId } from '@/lib/cookieless'
 import { CRAWLER_REQUEST_EVENT, crawlerOf, isCrawlerId, readsBotOnlyData } from '@/lib/crawlers'
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
-import { getSeriesColor } from '@/lib/event-colors'
+import { getSeriesColor, seriesInk } from '@/lib/event-colors'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet, structToEntries } from '@/lib/struct'
@@ -144,7 +144,7 @@ export const EventRow = memo(function EventRow({
           <Badge
             variant="secondary"
             className="text-xs font-medium px-2 py-0.5"
-            style={{ backgroundColor: colors.fill, color: colors.dot }}
+            style={{ backgroundColor: colors.fill, color: seriesInk(colors) }}
           >
             {event.kind}
           </Badge>

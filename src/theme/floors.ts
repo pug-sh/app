@@ -5,6 +5,10 @@ import type { Contrast, Polarity } from './tokens'
 
 export const HIGH = { body: 12, secondary: 7, faint: 4.5, fill: 7, data: 3, identity: 4.5, heat: 4.5, nonText: 3 }
 
+/** What a line, bar or dot needs to be seen at all. Text in its colour is held to the data floor instead. */
+const DRAWN_FLOOR = 1.8
+export const drawnFloor = (level: Contrast) => (level === 'high' ? HIGH.data : DRAWN_FLOOR)
+
 export type Floors = {
   v2: Record<string, number>
   data: number

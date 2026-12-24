@@ -3,6 +3,8 @@ import { type ReactNode, useEffect, useRef } from 'react'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Button } from '@/components/ui/button'
+import { TILE_SURFACE } from '@/lib/tile-surface'
+import { cn } from '@/lib/utils'
 import { InlineEditableText } from './editor-shared'
 import { DataTab } from './panels/data-tab'
 import { DisplayTab } from './panels/display-tab'
@@ -71,15 +73,11 @@ export const TileConfigPanel = ({
   }, [onClose])
 
   return (
-    <section
-      ref={ref}
-      aria-label="Tile settings"
-      className="relative rounded-lg border border-border bg-background dark:border-foreground/15"
-    >
+    <section ref={ref} aria-label="Tile settings" className={cn('relative rounded-lg', TILE_SURFACE)}>
       {anchor === null ? null : (
         <span
           aria-hidden
-          className="absolute -top-[7px] size-3 rotate-45 border-border border-t border-l bg-background dark:border-foreground/15"
+          className="absolute -top-[7px] size-3 rotate-45 border-border border-t border-l bg-background dark:border-foreground/15 card-tiles:border-transparent"
           style={{ left: `clamp(1rem, calc(${anchor}% - 6px), calc(100% - 1.75rem))` }}
         />
       )}

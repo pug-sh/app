@@ -1,22 +1,35 @@
+import { contrast as contrastOn, luminance } from '../lib/color/contrast'
 import { clamp01, fromHex, type Oklch, toHex } from '../lib/color/oklch'
 import { fitFor } from './fit'
+import { drawnFloor } from './floors'
 import type { DataSpec } from './format'
+import { solveFitted } from './solve'
 import { type Contrast, GROUPS, type GroupName, type Polarity } from './tokens'
 
 // Event and breakdown colours. The tables below moved verbatim from lib/event-colors.ts, which is now
 // only the lookup over whichever palette the active theme compiled. Source of truth for the kind set:
 // proto/common/events/v1/*.proto. Events in the same semantic group share a hue; outcome crossovers
-// (failed/refunded → red, paid/converted → green) sit in the failure/success groups so one anchor
+// (failed and refunded in red, paid and converted in green) sit in the failure/success groups so one anchor
 // remaps all of them.
 
 export type SeriesColor = {
   line: string
   fill: string
   dot: string
+  /** The colour as text, on a badge or beside a dot. Unset where the line itself reads as text. */
+  ink?: string
 }
 
 /** Build a series color from a 6-char hex: solid line/dot, plus a 10%-alpha fill (`1a` suffix). */
-export const seriesColor = (hex: string): SeriesColor => ({ line: hex, fill: `${hex}1a`, dot: hex })
+export const seriesColor = (hex: string, ink = hex): SeriesColor => ({
+  line: hex,
+  fill: `${hex}1a`,
+  dot: hex,
+  ...(ink !== hex && { ink }),
+})
+
+/** A series colour as text. */
+export const seriesInk = (color: SeriesColor) => color.ink ?? color.dot
 
 export const EVENT_COLORS: Record<string, string> = {
   // navigation + interactions: blue (nav) · cyan (click) · red (degraded)
@@ -200,7 +213,7 @@ export const FALLBACK_COLORS = [
   '#84cc16',
 ]
 
-// Breakdown palette (getIndexedColor): the vendored charts' own --chart-1…5 hues (bklit's indigo, yellow,
+// Breakdown palette (getIndexedColor): the vendored charts' own --chart-1 to --chart-5 hues (bklit's indigo, yellow,
 // fuchsia, mist, then ink), with the three saturated ones held near two-thirds of their chroma: at full
 // strength they glare against the quiet UI. Bars and lines carry their labels, so yellow on white stays
 // pale, as bklit draws it. A theme's data.categorical replaces it too.
@@ -390,6 +403,9 @@ const moveHex = (memberHex: string, anchorHex: string, target: Oklch) => {
   })
 }
 
+// Past the floor by enough that rounding to a hex can't drop it back under.
+const DRAWN_HEADROOM = 0.05
+
 export type CompiledDataPalette = {
   events: Record<string, SeriesColor>
   families: { prefixes: string[]; palette: SeriesColor[] }[]
@@ -404,17 +420,32 @@ export type CompiledDataPalette = {
  * Resolves a variant's data colours into the palette getSeriesColor looks up. `canvas` is the resolved
  * background the fit is placed against. A variant without its own categorical colours breaks down in
  * the chart defaults (fitted in high contrast) and hashes unmapped events into the fitted fallback list.
+ * One with brighter colours draws in those, and events as it wrote them; the fitted shades are left to text.
+ * `tile` is what a chart sits on, where that isn't the canvas: an event has to be seen on both.
  */
 export const compileDataPalette = (
   data: DataSpec | undefined,
   polarity: Polarity,
   contrast: Contrast,
   canvas: Oklch,
+  tile = canvas,
 ): CompiledDataPalette => {
   const adapt = data?.adapt ?? true
   const canvasFit = fitFor(polarity, contrast, canvas)
   const fit = adapt ? canvasFit : (hex: string) => hex
   const groupValue = (group: GroupName) => data?.groups[group]
+
+  const bright = data?.bright?.map(toHex)
+  const floor = drawnFloor(contrast)
+  // The ground nearer to ink is the harder one to be seen on: the darker of the two on light.
+  const [darker, lighter] = [canvas, tile].sort((a, b) => luminance(a) - luminance(b))
+  const hardest = polarity === 'light' ? darker : lighter
+  const seen = (hex: string) => {
+    const color = fromHex(hex)
+    if ([canvas, tile].every(ground => contrastOn(color, ground) >= floor)) return hex
+    return toHex(solveFitted(hardest, polarity, floor + DRAWN_HEADROOM, color.c, color.h))
+  }
+  const drawn = (hex: string) => (bright ? seriesColor(seen(hex), fit(hex)) : seriesColor(fit(hex)))
 
   // A member of a group the theme doesn't move keeps its exact default hex, never a no-op round trip
   // through OKLCH, which could flip a byte and break Pug's pixel identity.
@@ -426,27 +457,28 @@ export const compileDataPalette = (
   const events: Record<string, SeriesColor> = {}
   for (const [event, hex] of Object.entries(EVENT_COLORS)) {
     const override = data?.events[event]
-    events[event] = seriesColor(fit(override ? toHex(override) : base(hex, groupOf(event))))
+    events[event] = drawn(override ? toHex(override) : base(hex, groupOf(event)))
   }
   for (const [event, color] of Object.entries(data?.events ?? {})) {
-    if (!Object.hasOwn(events, event)) events[event] = seriesColor(fit(toHex(color)))
+    if (!Object.hasOwn(events, event)) events[event] = drawn(toHex(color))
   }
 
   const families = FAMILIES.map(f => ({
     prefixes: f.prefixes,
-    palette: f.palette.map(hex => seriesColor(fit(base(hex, f.group)))),
+    palette: f.palette.map(hex => drawn(base(hex, f.group))),
   }))
 
   const own = data?.categorical?.map(toHex)
   const defaults = contrast === 'high' ? CHART_DEFAULTS[polarity].map(canvasFit) : CHART_DEFAULTS[polarity]
   const categorical = own ?? defaults
   const fallback = own ?? FALLBACK_COLORS.map(canvasFit)
+  const pair = (hex: string, i: number) => seriesColor(bright?.[i] ?? hex, hex)
   const avatars = data?.avatars ? data.avatars.map(toHex) : DEFAULT_AVATARS
   return {
     events,
     families,
-    categorical: categorical.map(seriesColor),
-    fallback: fallback.map(seriesColor),
+    categorical: categorical.map(pair),
+    fallback: fallback.map(pair),
     avatars,
   }
 }

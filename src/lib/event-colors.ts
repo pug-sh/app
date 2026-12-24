@@ -8,7 +8,7 @@ import type { Contrast, GroupName, Polarity } from '@/theme/tokens'
 // the active theme's palette in during render (setSeriesPalette); consumers that memoize a derived
 // palette key their memo on themeRevisionAtom, because this module mutation can't invalidate a useMemo.
 
-export type { SeriesColor } from '@/theme/data-palette'
+export { type SeriesColor, seriesInk } from '@/theme/data-palette'
 
 const pugPalettes = new Map<string, CompiledDataPalette>()
 

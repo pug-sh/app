@@ -357,3 +357,132 @@ describe('mode blocks', () => {
     expect(authoringSchema.safeParse(file({ sepia: {} })).success).toBe(false)
   })
 })
+
+describe('style and bright', () => {
+  const CATEGORICAL = ['#ca4800', '#096af7', '#8149f5']
+  const file = (variant: object) => ({ version: 1, name: 'Vivid', variants: { light: variant } })
+  const read = (variant: object) => {
+    const result = parseThemeObject(file(variant))
+    if (!result.ok) throw new Error(JSON.stringify(result.issues))
+    return { variant: result.family.variants.light, issues: result.issues.map(i => `${i.rule} ${i.path}`) }
+  }
+
+  it('reads every setting', () => {
+    const style = { page: 'full', tiles: 'card', stats: 'filled', line: 3, area: 0.42, bars: 0.45 }
+    const { variant, issues } = read({ style })
+    expect(issues).toEqual([])
+    expect(variant?.style).toEqual(style)
+  })
+
+  it('takes the ends of each range', () => {
+    const low = { line: 1.5, area: 0.05, bars: 0.1 }
+    const high = { line: 4, area: 0.6, bars: 0.6 }
+    expect(read({ style: low }).variant?.style).toEqual(low)
+    expect(read({ style: high }).variant?.style).toEqual(high)
+  })
+
+  // One bad value costs the theme neither its colours nor its other settings.
+  it.each([
+    ['page', 'wide'],
+    ['tiles', 1],
+    ['stats', null],
+    ['line', 9],
+    ['line', '3'],
+    ['area', 0],
+    ['bars', 0.61],
+    ['bars', [0.3]],
+  ])('drops a %s of %j alone, with a warning', (key, value) => {
+    const kept = key === 'line' ? { area: 0.3 } : { line: 3 }
+    const { variant, issues } = read({ style: { ...kept, [key]: value } })
+    expect(issues).toEqual([`V12 variants.light.style.${key}`])
+    expect(variant?.style).toEqual(kept)
+  })
+
+  it('says what a setting can be', () => {
+    const result = parseThemeObject(file({ style: { page: 'wide', stats: 'loud', line: 9 } }))
+    expect(result.issues.map(i => i.message)).toEqual([
+      '"page" must be inset or full, so it was ignored',
+      '"stats" must be plain, lines or filled, so it was ignored',
+      '"line" must be a number from 1.5 to 4, so it was ignored',
+    ])
+  })
+
+  it('suggests the setting a misspelt one was meant to be', () => {
+    const result = parseThemeObject(file({ style: { pages: 'full' } }))
+    expect(result.issues.map(i => i.message)).toEqual(['Unknown key "pages" was ignored (did you mean "page"?)'])
+  })
+
+  // Such a file always draws in high contrast, which keeps only these two.
+  it('ignores the settings high contrast drops on a file marked high contrast', () => {
+    const style = { page: 'full', tiles: 'card', stats: 'filled', line: 3, area: 0.42, bars: 0.45 }
+    const result = parseThemeObject({ ...file({ style }), contrast: 'high' })
+    if (!result.ok) throw new Error(JSON.stringify(result.issues))
+    expect(result.family.variants.light?.style).toEqual({ page: 'full', line: 3 })
+    expect(result.issues.map(i => `${i.rule} ${i.path}`)).toEqual(
+      ['tiles', 'stats', 'area', 'bars'].map(key => `V12 variants.light.style.${key}`),
+    )
+  })
+
+  it.each([[[]], ['full'], [null]])('ignores a style of %j', style => {
+    const { variant, issues } = read({ style })
+    expect(issues).toEqual(['V12 variants.light.style'])
+    expect(variant).not.toHaveProperty('style')
+  })
+
+  // familyHash stringifies the family, and an installed theme's id is that hash.
+  it('adds no key to a variant that sets neither, or nothing usable', () => {
+    const plain = read({ data: { categorical: CATEGORICAL } }).variant
+    expect(Object.keys(plain ?? {})).toEqual(['colors', 'data'])
+    expect(Object.keys(plain?.data ?? {})).toEqual(['groups', 'events', 'adapt', 'categorical'])
+    expect(read({ style: {} }).variant).not.toHaveProperty('style')
+    expect(read({ style: { page: 'wide' } }).variant).not.toHaveProperty('style')
+  })
+
+  it('reads a brighter colour for each chart colour', () => {
+    const bright = ['#ff7a1f', '#2b7dff', '#9468ff']
+    const { variant, issues } = read({ data: { categorical: CATEGORICAL, bright } })
+    expect(issues).toEqual([])
+    expect(variant?.data.bright).toEqual(bright.map(parseColor))
+  })
+
+  it.each([
+    [{ categorical: CATEGORICAL, bright: ['#ff7a1f', '#2b7dff'] }, 'bright'],
+    [{ categorical: CATEGORICAL, bright: ['#ff7a1f', 'nope', '#9468ff'] }, 'bright.1'],
+    [{ categorical: CATEGORICAL, bright: ['#ff7a1f', 7, '#9468ff'] }, 'bright.1'],
+    [{ categorical: CATEGORICAL, bright: '#ff7a1f' }, 'bright'],
+    [{ bright: ['#ff7a1f', '#2b7dff', '#9468ff'] }, 'bright'],
+  ])('ignores the whole list in %j, with one warning', (data, at) => {
+    const { variant, issues } = read({ data })
+    expect(issues).toEqual([`V12 variants.light.data.${at}`])
+    expect(variant?.data).not.toHaveProperty('bright')
+  })
+
+  it('says a bright colour’s alpha is ignored, like any chart colour’s', () => {
+    const { variant, issues } = read({
+      data: { categorical: CATEGORICAL, bright: ['#ff7a1f80', '#2b7dff', '#9468ff'] },
+    })
+    expect(issues).toEqual(['V12 variants.light.data.bright.0'])
+    expect(variant?.data.bright).toHaveLength(3)
+  })
+
+  // Both modes state their own rules for these, so a block that sets one is told it did nothing.
+  it('takes neither in a mode block', () => {
+    const block = { style: { page: 'full' }, data: { categorical: CATEGORICAL, bright: CATEGORICAL } }
+    const { variant, issues } = read({ modes: { 'high-contrast': block } })
+    expect(issues).toEqual([
+      'V12 variants.light.modes.high-contrast.style',
+      'V12 variants.light.modes.high-contrast.data.bright',
+    ])
+    expect(variant?.modes?.['high-contrast']?.data).not.toHaveProperty('bright')
+  })
+
+  it('offers both to editors', () => {
+    const accepts = (variant: object) => authoringSchema.safeParse(file(variant)).success
+    expect(accepts({ style: { page: 'full', line: 3 }, data: { categorical: CATEGORICAL, bright: CATEGORICAL } })).toBe(
+      true,
+    )
+    expect(accepts({ style: { page: 'wide' } })).toBe(false)
+    expect(accepts({ style: { line: 9 } })).toBe(false)
+    expect(accepts({ modes: { colourblind: { style: { page: 'full' } } } })).toBe(false)
+  })
+})

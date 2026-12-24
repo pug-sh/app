@@ -12,9 +12,12 @@ import { useSparklineHover } from '@/components/charts/sparkline'
 import type { TimeRange } from '@/components/date-range-picker'
 import PendingFigure from '@/components/pending-figure'
 import { Button } from '@/components/ui/button'
+import { themeStyleAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { alignRangeStart } from '@/lib/granularity'
+import { statTileFill, TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
+import { statTileAt } from '@/theme/style'
 import { type CompareTo, compareOffsetText, comparisonRange } from '../dashboards/compare-query'
 import { DeltaBadge, formatDelta, Sparkline } from '../dashboards/kpi-tile'
 import { formatTooltipDate } from '../insights/charts/helpers'
@@ -36,6 +39,7 @@ export const sparkPoints = (
 }
 
 export const StatTile = ({
+  index,
   label,
   description,
   scalarQuery,
@@ -49,6 +53,8 @@ export const StatTile = ({
   queryKeyPrefix,
   compareTo,
 }: {
+  // Its place in its row, which its color goes by in a theme that gives each tile one.
+  index: number
   label: string
   description?: string
   // SEGMENTATION for the headline and TRENDS for the sparkline, over the same measure and filters.
@@ -99,6 +105,7 @@ export const StatTile = ({
 
   return (
     <StatTileView
+      index={index}
       label={label}
       description={description}
       formatValue={formatValue}
@@ -137,6 +144,7 @@ export const STAT_FIGURE = 'mt-1 text-[min(2.25rem,24cqi)] leading-10 tracking-t
 // A stat tile as drawn, from figures fetched elsewhere: StatTile's three queries, or the one SESSION_STATS
 // answer the session tiles share.
 export const StatTileView = ({
+  index,
   label,
   description,
   formatValue,
@@ -154,6 +162,7 @@ export const StatTileView = ({
   failed,
   onRetry,
 }: {
+  index: number
   label: string
   description?: string
   formatValue: (value: number) => string
@@ -177,11 +186,17 @@ export const StatTileView = ({
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const hover = useSparklineHover()
   const sparkValues = useMemo(() => spark.map(point => ({ value: point.values[0] })), [spark])
+  const style = useAtomValue(themeStyleAtom)
+  const colors = statTileAt(style, index)
 
   // A bare en dash would read as an empty window. A <div>, since Retry can't nest in the tile's <button>.
   if (failed) {
     return (
-      <div className="flex h-[9.25rem] min-h-0 flex-col rounded-lg border border-border bg-background px-4 py-3 text-left dark:border-foreground/15">
+      <div
+        className={cn('flex h-[9.25rem] min-h-0 flex-col rounded-lg px-4 py-3 text-left', TILE_SURFACE)}
+        // Never the solid one: its ink would be lost on Retry's own hover.
+        style={statTileFill(colors, false)}
+      >
         <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
         <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-2">
           <span className="text-xs text-muted-foreground" title={failed}>
@@ -210,7 +225,7 @@ export const StatTileView = ({
       </span>
     )
   } else if (delta) {
-    caption = <DeltaBadge pct={delta.pct} label={delta.label} lowerIsBetter={lowerIsBetter} />
+    caption = <DeltaBadge pct={delta.pct} label={delta.label} lowerIsBetter={lowerIsBetter} onColor={!!colors?.fill} />
   } else if (settled && priorEmpty && compareTo !== 'prior' && compareTo !== 'off') {
     // Only for a window someone picked. On the default, a project's first day would say it on every tile, and the
     // chart below says it once. One line tall, so a tile too narrow for the window's name drops it whole.
@@ -221,6 +236,11 @@ export const StatTileView = ({
     )
   }
 
+  // The picked tile is outlined in its own color, or filled with it.
+  const outline = selected && colors ? { borderColor: `${colors.color.line}80` } : undefined
+  const sparkColor = selected && colors?.fill ? colors.fill.picked.ink : colors?.color.line
+  const sparkFill = colors?.fill ? 0.6 : 0.5
+
   return (
     <button
       type="button"
@@ -228,11 +248,13 @@ export const StatTileView = ({
       aria-pressed={selected}
       title={description}
       className={cn(
-        '@container flex h-[9.25rem] min-h-0 flex-col overflow-hidden rounded-lg border px-4 py-3 text-left transition-colors',
+        '@container flex h-[9.25rem] min-h-0 flex-col overflow-hidden rounded-lg px-4 py-3 text-left text-foreground transition-colors',
+        TILE_SURFACE,
         selected
-          ? 'border-chart-1/50 bg-background'
-          : 'border-border bg-background dark:border-foreground/15 dark:hover:border-foreground/25',
+          ? 'border-chart-1/50 dark:border-chart-1/50 card-tiles:border-chart-1/50'
+          : 'dark:hover:border-foreground/25',
       )}
+      style={statTileFill(colors, selected) ?? outline}
     >
       <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
       <span className={STAT_FIGURE}>{figure}</span>
@@ -242,10 +264,18 @@ export const StatTileView = ({
           exaggerated every wiggle and the trend out-shouted the number. */}
       <div
         aria-hidden
-        className={cn('-mx-4 -mb-3 mt-auto h-10', selected ? 'text-chart-1' : 'text-muted-foreground/35')}
+        className={cn('-mx-4 -mb-3 mt-auto h-10', !colors && (selected ? 'text-chart-1' : 'text-muted-foreground/35'))}
+        style={colors && { color: sparkColor }}
       >
         {sparkValues.length >= 2 ? (
-          <Sparkline points={sparkValues} baseline="zero" strokeWidth={1.5} {...hover.sparklineProps} />
+          <Sparkline
+            points={sparkValues}
+            baseline="zero"
+            // Three quarters of the chart below's.
+            strokeWidth={0.75 * (style.line ?? 2)}
+            fillOpacity={colors && sparkFill}
+            {...hover.sparklineProps}
+          />
         ) : null}
       </div>
     </button>

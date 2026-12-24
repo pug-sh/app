@@ -608,9 +608,70 @@
                 },
                 "adapt": {
                   "type": "boolean"
+                },
+                "bright": {
+                  "minItems": 3,
+                  "maxItems": 24,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "A colour: hex, rgb(), hsl() or oklch()"
+                  },
+                  "description": "A brighter colour for each in categorical, for lines, bars and dots. Text keeps the darker one"
                 }
               },
               "additionalProperties": false
+            },
+            "style": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "enum": [
+                    "inset",
+                    "full"
+                  ],
+                  "description": "The page as a panel on the sidebar, or edge to edge"
+                },
+                "tiles": {
+                  "type": "string",
+                  "enum": [
+                    "outline",
+                    "card"
+                  ],
+                  "description": "Tiles outlined on the page, or raised in the card colour, for a page with a colour of its own"
+                },
+                "stats": {
+                  "type": "string",
+                  "enum": [
+                    "plain",
+                    "lines",
+                    "filled"
+                  ],
+                  "description": "The Overview’s stat tiles: plain, with a coloured line each, or filled with colour"
+                },
+                "line": {
+                  "type": "number",
+                  "minimum": 1.5,
+                  "maximum": 4,
+                  "description": "How thick a chart’s lines are, in pixels"
+                },
+                "area": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 0.6,
+                  "description": "How strong the fill is under a chart of one line, from 0 to 1"
+                },
+                "bars": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 0.6,
+                  "description": "How strong the bars behind a ranked list are, from 0 to 1"
+                }
+              },
+              "additionalProperties": false,
+              "description": "How the theme draws, beside its colours"
             },
             "modes": {
               "type": "object",
@@ -2307,9 +2368,70 @@
                 },
                 "adapt": {
                   "type": "boolean"
+                },
+                "bright": {
+                  "minItems": 3,
+                  "maxItems": 24,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "A colour: hex, rgb(), hsl() or oklch()"
+                  },
+                  "description": "A brighter colour for each in categorical, for lines, bars and dots. Text keeps the darker one"
                 }
               },
               "additionalProperties": false
+            },
+            "style": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "string",
+                  "enum": [
+                    "inset",
+                    "full"
+                  ],
+                  "description": "The page as a panel on the sidebar, or edge to edge"
+                },
+                "tiles": {
+                  "type": "string",
+                  "enum": [
+                    "outline",
+                    "card"
+                  ],
+                  "description": "Tiles outlined on the page, or raised in the card colour, for a page with a colour of its own"
+                },
+                "stats": {
+                  "type": "string",
+                  "enum": [
+                    "plain",
+                    "lines",
+                    "filled"
+                  ],
+                  "description": "The Overview’s stat tiles: plain, with a coloured line each, or filled with colour"
+                },
+                "line": {
+                  "type": "number",
+                  "minimum": 1.5,
+                  "maximum": 4,
+                  "description": "How thick a chart’s lines are, in pixels"
+                },
+                "area": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 0.6,
+                  "description": "How strong the fill is under a chart of one line, from 0 to 1"
+                },
+                "bars": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 0.6,
+                  "description": "How strong the bars behind a ranked list are, from 0 to 1"
+                }
+              },
+              "additionalProperties": false,
+              "description": "How the theme draws, beside its colours"
             },
             "modes": {
               "type": "object",

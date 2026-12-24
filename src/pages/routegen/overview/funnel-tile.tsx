@@ -1,5 +1,7 @@
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { TILE_SURFACE } from '@/lib/tile-surface'
+import { cn } from '@/lib/utils'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import { buildFunnelQuery } from './analytics-queries'
 import type { GlobalOverrides } from './global-overrides'
@@ -16,7 +18,7 @@ const FunnelTile = ({ bindings, globalTimeRange, globalGranularity }: Props) => 
   const query = buildFunnelQuery(steps)
 
   return (
-    <div className="flex h-[480px] min-h-0 flex-col rounded-lg border border-border bg-background p-4 dark:border-foreground/15">
+    <div className={cn('flex h-[480px] min-h-0 flex-col rounded-lg p-4', TILE_SURFACE)}>
       <div className="mb-3 flex shrink-0 items-start justify-between gap-3">
         <h3 className="truncate text-lg tracking-[-0.01em]">Auto funnel</h3>
       </div>

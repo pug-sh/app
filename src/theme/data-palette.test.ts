@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { contrast } from '../lib/color/contrast'
 import { fromHex } from '../lib/color/oklch'
 import { parseColor } from '../lib/color/parse'
-import { ANCHORS, CHART_DEFAULTS, compileDataPalette, EVENT_COLORS, groupOf } from './data-palette'
+import { ANCHORS, CHART_DEFAULTS, compileDataPalette, EVENT_COLORS, groupOf, seriesInk } from './data-palette'
 import { bandShift, PUG_CANVAS } from './fit'
 import { GROUPS } from './tokens'
 
@@ -106,5 +107,82 @@ describe('compileDataPalette', () => {
     const lighter = compileDataPalette(undefined, 'dark', 'standard', color('oklch(0.32 0.01 265)'))
     expect(lighter.categorical.map(c => c.line)).toEqual(CHART_DEFAULTS.dark)
     expect(lighter.fallback[0].line).not.toBe(pug.fallback[0].line)
+  })
+})
+
+describe('brighter chart colours', () => {
+  const CATEGORICAL = ['#ca4800', '#096af7', '#8149f5']
+  const BRIGHT = ['#ff7a1f', '#2b7dff', '#9468ff']
+  const compiled = (polarity: 'light' | 'dark', bright?: string[]) =>
+    compileDataPalette(
+      spec({ categorical: CATEGORICAL.map(color), ...(bright && { bright: bright.map(color) }) }),
+      polarity,
+      'standard',
+      PUG_CANVAS[polarity],
+    )
+
+  it('draws each chart colour in its brighter one, and keeps the darker for its text', () => {
+    const { categorical, fallback } = compiled('light', BRIGHT)
+    expect(categorical).toEqual([
+      { line: '#ff7a1f', fill: '#ff7a1f1a', dot: '#ff7a1f', ink: '#ca4800' },
+      { line: '#2b7dff', fill: '#2b7dff1a', dot: '#2b7dff', ink: '#096af7' },
+      { line: '#9468ff', fill: '#9468ff1a', dot: '#9468ff', ink: '#8149f5' },
+    ])
+    expect(fallback).toEqual(categorical)
+  })
+
+  it('draws an event as written, and keeps the fitted shade for its text', () => {
+    const fitted = compiled('light').events.page_view.line
+    expect(fitted).not.toBe(EVENT_COLORS.page_view)
+    expect(compiled('light', BRIGHT).events.page_view).toMatchObject({ line: EVENT_COLORS.page_view, ink: fitted })
+  })
+
+  it.each(['light', 'dark'] as const)('moves an event only where it would all but vanish on %s', polarity => {
+    const { events } = compiled(polarity, BRIGHT)
+    const canvas = PUG_CANVAS[polarity]
+    const faint = Object.entries(EVENT_COLORS).filter(([, hex]) => contrast(fromHex(hex), canvas) < 1.8)
+    expect(faint.length).toBeGreaterThan(0)
+    for (const [event, hex] of Object.entries(EVENT_COLORS)) {
+      const drawn = contrast(fromHex(events[event].line), canvas)
+      if (faint.some(([name]) => name === event)) expect(drawn, event).toBeGreaterThanOrEqual(1.8)
+      else expect(events[event].line, event).toBe(hex)
+    }
+  })
+
+  // The second is on the wrong side: a card darker than its page, on light.
+  it.each([
+    ['dark', '#101011', '#334155'],
+    ['light', '#ffffff', '#a8a29e'],
+  ] as const)('holds every event to a %s card as well as the page', (polarity, page, card) => {
+    const palette = (tile?: ReturnType<typeof color>) =>
+      compileDataPalette(
+        spec({ categorical: CATEGORICAL.map(color), bright: BRIGHT.map(color) }),
+        polarity,
+        'standard',
+        color(page),
+        tile,
+      )
+    const drawn = ({ events, families }: ReturnType<typeof palette>) => [
+      ...Object.values(events),
+      ...families.flatMap(f => f.palette),
+    ]
+    const on = (ground: string) => (c: { line: string }) => contrast(fromHex(c.line), color(ground)) < 1.8
+    expect(drawn(palette()).some(on(card))).toBe(true)
+    const held = drawn(palette(color(card)))
+    expect([...held.filter(on(card)), ...held.filter(on(page))]).toEqual([])
+    // Only what's drawn moves. The text's shade is fitted as it was.
+    expect(held.map(seriesInk)).toEqual(drawn(palette()).map(seriesInk))
+  })
+
+  it('gives custom events a brighter colour too', () => {
+    const [family] = compiled('light', BRIGHT).families
+    expect(family.palette.some(c => c.ink !== undefined)).toBe(true)
+  })
+
+  // Pug's pinned palettes compare whole colours, and a theme without the list must stay byte for byte what it was.
+  it('adds no text shade to a theme without the list', () => {
+    const { events, families, categorical, fallback } = compiled('light')
+    const all = [...Object.values(events), ...families.flatMap(f => f.palette), ...categorical, ...fallback]
+    expect(all.filter(c => 'ink' in c)).toEqual([])
   })
 })

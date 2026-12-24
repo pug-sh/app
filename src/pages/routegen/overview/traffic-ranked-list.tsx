@@ -1,5 +1,8 @@
+import { useAtomValue } from 'jotai'
 import type { ReactNode } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
+import { themeStyleAtom } from '@/data/theme.atoms'
+import { barInks } from '@/lib/bar-inks'
 import { getIndexedColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -32,6 +35,8 @@ export const TrafficRankedList = <Row extends RankedRow>({
   dimensionLabel?: string
   metricControl?: ReactNode
 }) => {
+  const { bars } = useAtomValue(themeStyleAtom)
+
   if (rows?.length === 0) {
     return <div className="flex h-full items-center justify-center text-xs text-faint">No data</div>
   }
@@ -76,6 +81,7 @@ export const TrafficRankedList = <Row extends RankedRow>({
         const active = isActive?.(row) ?? false
         const label = formatLabel ? formatLabel(row) : row.label
         const canClick = !!onRowClick && !row.muted
+        const inks = row.muted ? undefined : barInks(bars)
         const fill = row.muted ? 'var(--muted-foreground)' : getIndexedColor(index).dot
         const barWidth = maxValue > 0 ? Math.min(Math.max((row.value / maxValue) * 100, 0.5), 100) : 0
 
@@ -86,7 +92,7 @@ export const TrafficRankedList = <Row extends RankedRow>({
             {active && <span className="absolute inset-y-0 left-0 z-10 w-[3px] bg-link" />}
             <span
               className="absolute inset-y-0 left-0 rounded-md"
-              style={{ width: `${barWidth}%`, background: fill, opacity: row.muted ? 0.12 : 0.2 }}
+              style={{ width: `${barWidth}%`, background: fill, opacity: row.muted ? 0.12 : bars }}
             />
             <div className={cn('relative flex min-w-0 flex-1 items-center text-xs', renderLeading && 'gap-1.5')}>
               {renderLeading?.(row)}
@@ -136,13 +142,14 @@ export const TrafficRankedList = <Row extends RankedRow>({
               aria-pressed={active}
               onClick={() => onRowClick?.(row)}
               className={rowClass}
+              style={inks}
             >
               {content}
             </button>
           )
         }
         return (
-          <div key={row.key} className={rowClass}>
+          <div key={row.key} className={rowClass} style={inks}>
             {content}
           </div>
         )

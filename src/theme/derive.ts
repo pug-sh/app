@@ -1,6 +1,6 @@
 import { contrast } from '../lib/color/contrast'
 import { worstDeltaE } from '../lib/color/cvd'
-import { clamp01, fromHex, type Oklch } from '../lib/color/oklch'
+import { clamp01, fromHex, hueGap, type Oklch } from '../lib/color/oklch'
 import { BUILTINS, builtinRoots } from './builtin'
 import { EVENT_COLORS, groupOf } from './data-palette'
 import { FLOORS } from './floors'
@@ -8,6 +8,7 @@ import type { DataSpec, ModeBlock, ThemeFamily, Variant } from './format'
 import { highInkTarget } from './registry'
 import { resolveTokens } from './resolve'
 import { bisectLightness, fitted, solveFitted } from './solve'
+import { keptInHighContrast, type StyleSpec } from './style'
 import { type AccessMode, type Contrast, type Polarity, TOKENS, type TokenName } from './tokens'
 import { V14_APART } from './validate'
 
@@ -17,7 +18,12 @@ import { V14_APART } from './validate'
 
 type Colors = Partial<Record<TokenName, Oklch>>
 type Tokens = Record<TokenName, Oklch>
-export type ModeInputs = { colors: Colors; data: DataSpec | undefined; level: Contrast }
+export type ModeInputs = {
+  colors: Colors
+  data: DataSpec | undefined
+  style: StyleSpec | undefined
+  level: Contrast
+}
 
 const WHITE = { l: 1, c: 0, h: 0, alpha: 1 }
 const BLACK = { l: 0, c: 0, h: 0, alpha: 1 }
@@ -137,11 +143,6 @@ const DATA_HEADROOM = 0.05
 // or bad. On a light paper with soft body ink all three can meet at one lightness, where yellow and red look alike.
 const BAD_REACH = 1.5
 
-const hueGap = (a: number, b: number) => {
-  const gap = Math.abs(a - b) % 360
-  return gap > 180 ? 360 - gap : gap
-}
-
 /** The first candidate clear of the link. With none clear, the last: the link is already the odd one out. */
 export const statusHue = (role: Role, link: Oklch) => {
   const hues = OKABE_ITO[role].map(hex => fromHex(hex).h)
@@ -233,8 +234,14 @@ const colourblindData = (
   const groups = { ...data?.groups, failure: pug.groups.failure, success: pug.groups.success }
   const tuned = block?.data.categorical
   const categorical = tuned && exact ? tuned : (tuned ?? pug.categorical).map(c => reachData(c, paper, polarity))
-  return { ...overBlock({ ...(data ?? NO_DATA), events, groups }, block), categorical } as DataSpec
+  return { ...overBlock({ ...(data ?? NO_DATA), events, groups }, block), categorical, bright: undefined } as DataSpec
 }
+
+// The brighter colours are for shapes, and high contrast wants its shapes to read as well as its text.
+const withoutBright = (data: DataSpec | undefined) => data && { ...data, bright: undefined }
+
+const highContrastStyle = (style: StyleSpec = {}): StyleSpec =>
+  Object.fromEntries(Object.entries(style).filter(([setting]) => keptInHighContrast(setting)))
 
 export const modeInputs = (family: ThemeFamily, polarity: Polarity, access: AccessMode): ModeInputs => {
   const variant = family.variants[polarity]
@@ -242,8 +249,9 @@ export const modeInputs = (family: ThemeFamily, polarity: Polarity, access: Acce
   const raised = access.contrast === 'high' && family.contrast === 'standard'
   const level = raised || family.contrast === 'high' ? 'high' : 'standard'
   const colors = raised ? highContrastColors(variant, polarity) : (variant?.colors ?? {})
-  const data = raised ? overBlock(variant?.data, variant?.modes?.['high-contrast']) : variant?.data
-  if (access.vision === 'standard') return { colors, data, level }
+  const data = raised ? overBlock(withoutBright(variant?.data), variant?.modes?.['high-contrast']) : variant?.data
+  const style = raised ? highContrastStyle(variant?.style) : variant?.style
+  if (access.vision === 'standard') return { colors, data, style, level }
 
   // Both at once is always computed: the colourblind block's hues carry over, its other colours don't.
   const block = variant?.modes?.colourblind
@@ -252,6 +260,7 @@ export const modeInputs = (family: ThemeFamily, polarity: Polarity, access: Acce
   return {
     colors: { ...colors, ...statusColors(tokens, polarity, block, exact), ...(exact ? block?.colors : undefined) },
     data: colourblindData(data, tokens.background, polarity, block, exact),
+    style,
     level,
   }
 }

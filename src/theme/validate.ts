@@ -1,13 +1,14 @@
 import { composite, contrast } from '../lib/color/contrast'
 import { worstDeltaE } from '../lib/color/cvd'
 import { fromHex, type Oklch } from '../lib/color/oklch'
-import { type CompiledDataPalette, EVENT_COLORS, groupOf } from './data-palette'
-import { FLOORS, type Floors, HIGH, heatFloor } from './floors'
+import { type CompiledDataPalette, EVENT_COLORS, groupOf, seriesInk } from './data-palette'
+import { drawnFloor, FLOORS, type Floors, HIGH, heatFloor } from './floors'
 import { error, type Issue, type RuleId, warning } from './format'
 import { IDENTITY_HUES, identityContrast, syntaxGround } from './registry'
+import { type CompiledStyle, TODAYS_BARS } from './style'
 import type { Contrast, Polarity, TokenName, Vision } from './tokens'
 
-// Validation rules V1–V11 and V14. V12 and V13 are raised while parsing, and so is V5 for a surface the file
+// Validation rules V1 to V11, V14 and V15. V12 and V13 are raised while parsing, and so is V5 for a surface the file
 // sets see-through; here V5 catches an input the registry derived from a see-through line. Standard
 // floors are Pug's own measured ratio less 10%, pinned in floors.ts so retuning Pug forces a
 // deliberate floor update: the floors test re-measures them. High-contrast floors are the spec's APCA
@@ -53,20 +54,22 @@ export const V14_APART = 0.05
 export type Subject = {
   tokens: Record<TokenName, Oklch>
   data: CompiledDataPalette
+  style: CompiledStyle
   polarity: Polarity
   contrast: Contrast
   vision?: Vision
 }
+type Measured = Omit<Subject, 'style'>
 
-const groundValue = (s: Subject, ground: Ground) =>
+const groundValue = (s: Measured, ground: Ground) =>
   ground === 'syntax' ? syntaxGround(t => s.tokens[t]) : s.tokens[ground]
 
-// Every colour an event can be drawn in, badge text included. The default breakdown colours are left
-// out: they are drawn exactly as the vendored charts ship them.
+// Every colour an event's name can be written in, which is what it's drawn in too unless the theme has a brighter one
+// for that. The default breakdown colours are left out: they are drawn exactly as the vendored charts ship them.
 const dataColors = (data: CompiledDataPalette) => [
-  ...Object.values(data.events).map(c => c.line),
-  ...data.families.flatMap(f => f.palette.map(c => c.line)),
-  ...data.fallback.map(c => c.line),
+  ...Object.values(data.events).map(seriesInk),
+  ...data.families.flatMap(f => f.palette.map(seriesInk)),
+  ...data.fallback.map(seriesInk),
 ]
 
 const minOf = (values: number[]) => Math.min(...values)
@@ -83,7 +86,7 @@ const avatarRatio = (hex: string) => contrast(BLACK, fromHex(hex))
 const floor90 = (ratio: number) => Math.min(7, Math.floor(ratio * 0.9 * 100) / 100)
 
 /** Measures every standard floor from a subject (Pug), what FLOORS was generated from. */
-export const measureFloors = (s: Subject): Floors => {
+export const measureFloors = (s: Measured): Floors => {
   const v2: Record<string, number> = {}
   for (const pair of V2_PAIRS) {
     for (const ground of pair.grounds) {
@@ -176,6 +179,19 @@ export const validateTheme = (s: Subject): Issue[] => {
     if (measured < dataFloor)
       warn('V7', 'data', `data colour ${hex} is ${ratio(measured)} on the canvas; needs ${ratio(dataFloor)}`)
   }
+  // And a chart can be seen wherever it sits: the brighter colours on the page, and every colour on a card. The engine
+  // holds the events to this itself. A theme with no list of its own is measured by the fitted one, as above.
+  const seenFrom = drawnFloor(s.contrast)
+  const tile = s.style.tiles === 'card' ? 'card' : 'background'
+  for (const { line, ink } of s.data.fallback) {
+    for (const ground of new Set(['background', tile] as const)) {
+      if (!ink && ground === 'background') continue
+      const measured = dataRatio(line, t[ground])
+      const path = ink ? 'data.bright' : 'style.tiles'
+      if (measured < seenFrom)
+        warn('V7', path, `chart colour ${line} is ${ratio(measured)} on ${ground}; needs ${ratio(seenFrom)}`)
+    }
+  }
 
   // V8: avatar discs carry DiceBear's black line art.
   for (const hex of s.data.avatars) {
@@ -208,6 +224,15 @@ export const validateTheme = (s: Subject): Issue[] => {
       const measured = contrast(composite(t[line], t.background), t.background)
       if (measured < HIGH.nonText) warn('V11', line, `${line} is ${ratio(measured)}; needs ${ratio(HIGH.nonText)}`)
     }
+  }
+
+  // V15: the text on a ranked list's bars, all of it body ink once they are stronger than today's.
+  if (s.style.bars > TODAYS_BARS) {
+    const floor = high ? HIGH.secondary : FILL_STANDARD
+    const onBar = (hex: string) => contrast(t.foreground, composite(fromHex(hex), t[tile], s.style.bars))
+    const worst = s.data.categorical.map(c => c.line).reduce((a, b) => (onBar(b) < onBar(a) ? b : a))
+    if (onBar(worst) < floor)
+      warn('V15', 'style.bars', `foreground on a bar of ${worst} is ${ratio(onBar(worst))}; needs ${ratio(floor)}`)
   }
 
   // V14: in colourblind-safe, good, warning and bad text, and failure and success events, have to stay apart.

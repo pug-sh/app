@@ -53,6 +53,9 @@ const AI_VISITS_LABEL = 'Visits from AI'
 
 type TileId = CrawlerPurpose | typeof AI_VISITS
 
+// The purposes in their order, then the visits.
+const tileIndex = (id: TileId) => (id === AI_VISITS ? CRAWLER_PURPOSES.length : CRAWLER_PURPOSES.indexOf(id))
+
 const purposeLabel = (purpose: CrawlerPurpose) => propertyValueLabel(CRAWLER_CATEGORY_PROPERTY, purpose)
 
 type Period = { range: TimeRange; granularity: Granularity }
@@ -79,6 +82,7 @@ const PurposeTile = ({
   const trendQuery = useMemo(() => buildCrawlerPurposeQuery(purpose, InsightType.TRENDS, filters), [purpose, filters])
   return (
     <StatTile
+      index={tileIndex(purpose)}
       label={purposeLabel(purpose)}
       description={PURPOSE_DESCRIPTIONS[purpose]}
       scalarQuery={scalarQuery}
@@ -107,6 +111,7 @@ const AiVisitsTile = ({
   const trendQuery = useMemo(() => buildAiVisitsQuery(navName, InsightType.TRENDS), [navName])
   return (
     <StatTile
+      index={tileIndex(AI_VISITS)}
       label={AI_VISITS_LABEL}
       description="Visits sent by ChatGPT, Perplexity, Claude, Gemini and other AI products"
       scalarQuery={scalarQuery}
@@ -347,6 +352,7 @@ export const CrawlerSection = ({
           </div>
           <DeferredTile title={chartLabel} className="h-[420px]">
             <TrafficChartTile
+              tileIndex={tileIndex(visitsNav ? AI_VISITS : chartPurpose)}
               statLabel={chartLabel}
               navName={visitsNav || CRAWLER_REQUEST_EVENT}
               query={chartQuery}

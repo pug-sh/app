@@ -13,6 +13,7 @@ import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-quer
 import { toHex } from '@/lib/color/oklch'
 import { cn } from '@/lib/utils'
 import { seriesColor } from '@/theme/data-palette'
+import { statTileAt } from '@/theme/style'
 import { type CompareTo, compareOffsetText, lineCompareTo, noDataText } from '../dashboards/compare-query'
 import { DashboardInsightContent, type UsualBand } from '../dashboards/insight-tile-content'
 import { NO_WASH } from '../insights/charts/area-chart'
@@ -24,6 +25,8 @@ import { getTrafficStat, type TrafficStatId } from './traffic-queries'
 import { USUAL_EXPLAINED, usualHours, usualRangeQuery, usualSentence, usualWindow } from './usual-range'
 
 type Props = {
+  // The place in its row of the stat tile the chart draws, whose color it takes.
+  tileIndex: number
   // The stat the chart draws, to say what is usual for it. The crawler charts draw none of them.
   statId?: TrafficStatId
   statLabel: string
@@ -43,6 +46,7 @@ const compareText = (compareTo: Exclude<CompareTo, 'off'>, caption: CompareCapti
 // Its own component so the compare caption's state flip re-renders this tile alone, held one level
 // up it also re-rendered the six stat tiles, both breakdown panels and the MapLibre map beside it.
 export const TrafficChartTile = ({
+  tileIndex,
   statId,
   statLabel,
   navName,
@@ -55,9 +59,11 @@ export const TrafficChartTile = ({
   // The chart reports what its caption says, a line it drew or a window with no data; the caption rides
   // the shell's own footer rather than stacking under the chart as a second faint line.
   const [reported, setReported] = useState<{ request: object; caption: CompareCaption }>()
-  // The selected stat tile's blue: page_view's own colour is fitted duller than it on light.
-  const chartOne = useAtomValue(compiledThemeAtom).tokens['chart-1']
-  const color = useMemo(() => seriesColor(toHex(chartOne)), [chartOne])
+  // The picked stat tile's: page_view's own colour is fitted duller than its blue on light.
+  const { tokens, style } = useAtomValue(compiledThemeAtom)
+  const chartOne = tokens['chart-1']
+  const tileColor = statTileAt(style, tileIndex)?.color
+  const color = useMemo(() => tileColor ?? seriesColor(toHex(chartOne)), [tileColor, chartOne])
   const lineTo = lineCompareTo(compareTo, granularity)
   const request = useMemo(() => ({ query, range, granularity, lineTo }), [query, range, granularity, lineTo])
   const reportCaption = useCallback(

@@ -47,6 +47,7 @@ import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { useOpenedChart } from '@/lib/insights-link'
 import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
+import { TILE_SURFACE } from '@/lib/tile-surface'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { buildInsightSpec } from '../dashboards/query'
@@ -786,7 +787,7 @@ const Insights = () => {
 
       {/* Same tile shell as the overview and dashboard tiles: the chart is the page's one
           object, so it sits on the card surface rather than flush on the canvas. */}
-      <div className="relative rounded-lg border border-border bg-background p-4 dark:border-foreground/15">
+      <div className={cn('relative rounded-lg p-4', TILE_SURFACE)}>
         {loading && !pending && (
           <Loader2 className="absolute top-1 right-1 size-3 animate-spin text-muted-foreground" />
         )}

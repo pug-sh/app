@@ -2,6 +2,8 @@ import { type LucideIcon, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Button } from '@/components/ui/button'
+import { TILE_SURFACE } from '@/lib/tile-surface'
+import { cn } from '@/lib/utils'
 import { type DashboardTemplate, dashboardTemplatesFor } from './dashboard-templates'
 import { TileSectionHeader } from './editor-shared'
 import { TEMPLATE_GROUPS, type TemplateContext, TILE_TEMPLATES, type TileTemplate } from './templates'
@@ -43,7 +45,11 @@ const TemplateOption = ({
   <button
     type="button"
     onClick={onClick}
-    className="flex items-start gap-3 rounded-lg border border-border bg-background p-3 text-left transition-colors hover:border-foreground/20 dark:border-foreground/15 dark:hover:border-foreground/25"
+    className={cn(
+      'flex items-start gap-3 rounded-lg p-3 text-left transition-colors',
+      TILE_SURFACE,
+      'hover:border-foreground/20 dark:hover:border-foreground/25 card-tiles:hover:border-foreground/20',
+    )}
   >
     <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted/60 text-muted-foreground">
       <Icon className="size-4" />

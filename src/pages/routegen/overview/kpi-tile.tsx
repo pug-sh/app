@@ -6,6 +6,8 @@ import {
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { TILE_SURFACE } from '@/lib/tile-surface'
+import { cn } from '@/lib/utils'
 import type { CompareTo } from '../dashboards/compare-query'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import type { GlobalOverrides } from './global-overrides'
@@ -27,7 +29,7 @@ const KPI_TILE = create(DashboardTileSchema, {
 })
 
 const KpiTile = ({ title, via, query, globalTimeRange, globalGranularity, queryKeyPrefix, compareTo }: Props) => (
-  <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-background px-4 py-3 dark:border-foreground/15">
+  <div className={cn('flex min-h-0 flex-col overflow-hidden rounded-lg px-4 py-3', TILE_SURFACE)}>
     <h3 className="truncate text-sm text-muted-foreground">{title}</h3>
     <div className="mt-1 min-h-0">
       <DashboardInsightContent
