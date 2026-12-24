@@ -21,11 +21,11 @@ interface Option<T> {
   mark?: ReactNode
 }
 
-const CATEGORIES: Option<Category>[] = [
+export const CATEGORIES: Option<Category>[] = [
   ...NOTE_CATEGORIES,
   { label: 'No category', category: Category.UNSPECIFIED },
 ].map(({ label, category }) => ({ label, value: category, mark: <CategoryDot category={category} /> }))
-const ORIGINS: Option<Origin>[] = [
+export const ORIGINS: Option<Origin>[] = [
   { label: 'People', value: Origin.PERSON },
   { label: 'pug', value: Origin.BURST },
 ]
@@ -126,7 +126,7 @@ export function NotesControl() {
 }
 
 // The notes to leave in: those of the options picked, or all of them while none is.
-function NotesFilter<T extends Category | Origin>({
+export function NotesFilter<T extends Category | Origin>({
   name,
   options,
   picked,
@@ -136,7 +136,7 @@ function NotesFilter<T extends Category | Origin>({
   name: string
   options: Option<T>[]
   picked: T[]
-  disabled: boolean
+  disabled?: boolean
   onChange: (picked: T[]) => void
 }) {
   const id = useId()

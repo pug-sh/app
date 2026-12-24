@@ -4,17 +4,20 @@ import { act, render, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { StrictMode, use, useEffect } from 'react'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import {
   AnnotationSchema,
   CreateResponseSchema,
   type ListResponse,
   ListResponseSchema,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { emptyNote } from '@/data/annotations.atoms'
-import { activeProjectAtom } from '@/data/workspace.atoms'
+import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
+import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
 import { AnnotationsProvider, type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
 
 const { list, createNote, update } = vi.hoisted(() => ({ list: vi.fn(), createNote: vi.fn(), update: vi.fn() }))
@@ -421,5 +424,116 @@ describe('AnnotationsProvider', () => {
     await act(async () => rerender(tree(undefined)))
 
     expect(mounted).toHaveBeenCalledTimes(1)
+  })
+
+  // An empty list says "no notes" only of a window that has answered.
+  it('says while its window has yet to answer', async () => {
+    let answer: (read: ListResponse) => void = () => {}
+    const asked = new Promise<ListResponse>(resolve => {
+      answer = resolve
+    })
+    list.mockReturnValueOnce(asked).mockReturnValue(new Promise(() => {}))
+    const store = projectStore()
+    const tree = (to: Date) => (
+      <Provider store={store}>
+        <AnnotationsProvider range={{ from: FROM, to }} granularity={Granularity.DAY}>
+          <Writer />
+        </AnnotationsProvider>
+      </Provider>
+    )
+    const { rerender } = render(tree(TO))
+    expect(annotations?.loading).toBe(true)
+
+    await act(async () => answer(notesPage()))
+    expect(annotations?.loading).toBe(false)
+
+    await act(async () => rerender(tree(new Date(TO.getTime() + 60_000))))
+    expect(annotations?.loading).toBe(true)
+  })
+})
+
+// A page that lists notes instead of drawing them on charts.
+describe('AnnotationsProvider for every note', () => {
+  const memberStore = () => {
+    const store = projectStore()
+    store.set(activeOrgAtom, create(OrgSchema, { id: 'o1', role: OrgRole.MEMBER }))
+    onTestFinished(() => localStorage.clear())
+    return store
+  }
+  const listing = (store: ReturnType<typeof createStore>, to = TO) => (
+    <Provider store={store}>
+      <AnnotationsProvider range={{ from: FROM, to }} granularity={undefined} all>
+        <Notes />
+        <Writer />
+      </AnnotationsProvider>
+    </Provider>
+  )
+
+  it('reads them all, beside a chart that takes only some', async () => {
+    const pages: Record<string, [note: string, next: string]> = {
+      '': ['Launch', '2'],
+      2: ['Ship', '3'],
+      3: ['Party', ''],
+    }
+    list.mockImplementation(async ({ pageToken }) => {
+      const [note, nextPageToken] = pages[pageToken]
+      return create(ListResponseSchema, { ...notesPage(note), nextPageToken })
+    })
+    const { findAllByText, getAllByText } = render(
+      <Provider store={projectStore()}>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={undefined}>
+          <Notes />
+        </AnnotationsProvider>
+        <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={undefined} all>
+          <Notes />
+        </AnnotationsProvider>
+      </Provider>,
+    )
+
+    expect(await findAllByText('Party')).toHaveLength(1)
+    expect(getAllByText('Ship')).toHaveLength(2)
+  })
+
+  // It may hold thousands of notes, which nobody waits for any more.
+  it('stops reading a window that another takes the place of', async () => {
+    const answers: ((read: ListResponse) => void)[] = []
+    list.mockImplementation(() => new Promise(resolve => answers.push(resolve)))
+    const firstOfMore = (text: string) => create(ListResponseSchema, { ...notesPage(text), nextPageToken: 'more' })
+    const store = projectStore()
+    // StrictMode takes a page away and puts it back, which ends no read.
+    const { rerender } = render(<StrictMode>{listing(store)}</StrictMode>)
+    await act(async () => answers[0](firstOfMore('Launch')))
+    expect(answers).toHaveLength(2)
+
+    rerender(<StrictMode>{listing(store, new Date(TO.getTime() + 60_000))}</StrictMode>)
+    expect(answers).toHaveLength(3)
+    await act(async () => answers[1](firstOfMore('Ship')))
+    expect(answers).toHaveLength(3)
+
+    await act(async () => answers[2](firstOfMore('Launch')))
+    expect(answers).toHaveLength(4)
+  })
+
+  it('leaves none out, and lets a member add one, with notes turned off on their charts', async () => {
+    list.mockResolvedValue(notesPage('Launch'))
+    const store = memberStore()
+    store.set(activeNotesPrefsAtom, { on: false })
+    const { findByText } = render(listing(store))
+
+    await findByText('Launch')
+    expect(annotations?.canWrite).toBe(true)
+  })
+
+  it('never says a note it shows is hidden by the settings of the charts', async () => {
+    list.mockResolvedValue(notesPage('Ship'))
+    createNote.mockResolvedValue(create(CreateResponseSchema, { annotation: { id: 'Ship', text: 'Ship' } }))
+    const store = memberStore()
+    store.set(activeNotesPrefsAtom, { categories: [Category.INCIDENT] })
+    const { findByText } = render(listing(store))
+    await findByText('Ship')
+
+    const unseen = await act(async () => annotations?.create({ ...emptyNote(FROM), text: 'Ship' }))
+
+    expect(unseen).toBeUndefined()
   })
 })

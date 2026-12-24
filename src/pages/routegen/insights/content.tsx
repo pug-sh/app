@@ -10,6 +10,7 @@ import {
   type UserFlowResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ActivityMapView } from '@/components/activity-map-view'
+import { CookielessNote } from '@/components/cookieless-note'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
@@ -327,6 +328,16 @@ export const InsightsContent = memo(function InsightsContent({
     )
   }
 
+  // Only visitors who accepted tracking can be ranked, so an empty list may be all the others. A tile has no room to
+  // say so.
+  const listsPeople = isTopK && topKDimension === TopKQuery_Dimension.USER && !compact
+
+  const emptyMessage = () => {
+    if (showUserFlow) return 'No transitions recorded in this period'
+    if (listsPeople) return 'No people recorded in this period'
+    return 'No events recorded in this period'
+  }
+
   // An empty period is where the previous one matters most, so a failed one is said here too.
   const renderNoEvents = () => {
     if (stale) return renderPending()
@@ -338,14 +349,8 @@ export const InsightsContent = memo(function InsightsContent({
             : 'flex h-48 flex-col items-center justify-center gap-1 text-muted-foreground'
         }
       >
-        <p className="text-center text-sm">
-          {[
-            showUserFlow ? 'No transitions recorded in this period' : 'No events recorded in this period',
-            emptyQualifier,
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        </p>
+        <p className="text-center text-sm">{[emptyMessage(), emptyQualifier].filter(Boolean).join(' ')}</p>
+        {listsPeople && <CookielessNote className="text-center" />}
         {compareFailedRow}
       </div>
     )

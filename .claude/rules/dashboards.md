@@ -7,7 +7,7 @@ paths:
 
 # Dashboards
 
-Number formats, analysis options and filters are in `insights.md`.
+Number formats, analysis options, filters and the links out of a tile are in `insights.md`.
 
 ## Opening one
 

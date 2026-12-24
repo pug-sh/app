@@ -2,6 +2,8 @@ import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
   AggregationType,
   Granularity,
@@ -10,6 +12,8 @@ import {
   QueryResponseSchema,
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
+import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
 
@@ -74,7 +78,12 @@ const deferredQuery = () => {
   }
 }
 
-const renderPanel = ({ config = CONFIG, onAddFilter = vi.fn() } = {}) =>
+const renderPanel = ({
+  config = CONFIG,
+  onAddFilter = vi.fn(),
+  filters = [] as ActiveFilter[],
+  eventHref = undefined as ((kind: string) => string | undefined) | undefined,
+} = {}) =>
   render(
     <TrafficBreakdownPanel
       config={config}
@@ -82,8 +91,9 @@ const renderPanel = ({ config = CONFIG, onAddFilter = vi.fn() } = {}) =>
       range={RANGE}
       granularity={Granularity.DAY}
       queryKeyPrefix="test-panel"
-      filters={[]}
+      filters={filters}
       onAddFilter={onAddFilter}
+      eventHref={eventHref}
     />,
   )
 
@@ -203,5 +213,61 @@ describe('the web Referrer tab', () => {
 
     const row = await screen.findByRole('button', { name: /google\.com/ })
     expect(row.querySelector('img')?.src).toContain('google.com')
+  })
+})
+
+describe("a list's links", () => {
+  const linkOf = async (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Tile menu: Sources' }))
+    const item = (await screen.findByRole('menuitem', { name })) as HTMLAnchorElement
+    const read = readFilterQueryParams(new URL(item.href).search)
+    fireEvent.keyDown(item, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    return read
+  }
+
+  it('open the tab and the metric on screen, before the list has loaded', async () => {
+    query.mockReturnValue(new Promise(() => {}))
+    renderPanel()
+    expect(await linkOf('Open in Insights')).toMatchObject({
+      topK: { property: '$referrerDomain', metric: AggregationType.TOTAL },
+      timeRange: RANGE,
+      granularity: Granularity.DAY,
+    })
+
+    fireEvent.click(screen.getByText('Source'))
+    fireEvent.click(screen.getByRole('button', { name: 'Pageviews' }))
+    expect((await linkOf('Open in Insights')).topK).toMatchObject({
+      property: '$utmSource',
+      metric: AggregationType.UNIQUE_USERS,
+    })
+  })
+
+  it("leave the page's filter on the list's own property out of its chart, and keep it for events and people", async () => {
+    query.mockResolvedValue({ result: { case: 'topK', value: { rows: [] } } })
+    renderPanel({ filters: [createFilter('$referrerDomain', PropertySource.AUTO, FilterOperator.EQUALS, 'x.dev')] })
+
+    expect((await linkOf('Open in Insights')).propFilters).toEqual([])
+    for (const name of ['See events', 'See people']) expect((await linkOf(name)).propFilters).toHaveLength(1)
+  })
+})
+
+describe('the Events list', () => {
+  it('links each event to its chart, and leaves the rest of them plain', async () => {
+    const rows = [
+      { dimensionValue: 'signup', value: 5 },
+      { dimensionValue: 'too_long_to_chart', value: 4 },
+      { dimensionValue: '$others', value: 9, isOthers: true },
+    ]
+    query.mockResolvedValue({ result: { case: 'topK', value: { rows } } })
+    renderPanel({
+      config: trafficPanels('page_view').events,
+      eventHref: kind => (kind === 'too_long_to_chart' ? undefined : `/insights?kind=${kind}`),
+    })
+
+    const row = (await screen.findByText('signup')).closest('a')
+    expect(row?.getAttribute('href')).toBe('/insights?kind=signup')
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(screen.getByText('(others)')).toBeTruthy()
   })
 })
