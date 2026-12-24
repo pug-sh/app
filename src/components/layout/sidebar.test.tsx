@@ -180,6 +180,13 @@ describe('the sidebar on mobile', () => {
     expect(nav.closest('[data-pug-no-capture]')).toBeNull()
   })
 
+  it('keeps the names of the organization and the project out of click capture', async () => {
+    await mount('/p/p1/overview')
+    for (const name of ['Org A', 'First']) {
+      expect(screen.getByText(name).closest('[data-pug-no-capture]')).not.toBeNull()
+    }
+  })
+
   // The sheet covers the page, so landing back on the page you were already on still has to reveal
   // it. Were the dismissal keyed off the location changing, this one would stay open.
   it('dismisses itself when the nav item picked is the current page', async () => {

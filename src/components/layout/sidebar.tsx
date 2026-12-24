@@ -141,7 +141,8 @@ const AppSidebar = () => {
                 else closeSwitcher()
               }}
             >
-              <PopoverTrigger render={<SidebarMenuButton size="lg" />}>
+              {/* Outside <main>, and it shows the names of the organization and the project. */}
+              <PopoverTrigger render={<SidebarMenuButton size="lg" />} data-pug-no-capture>
                 {picking ? (
                   <Skeleton className="size-8 shrink-0 bg-muted-foreground/15" />
                 ) : (
