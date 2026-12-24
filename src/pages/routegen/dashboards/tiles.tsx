@@ -203,6 +203,7 @@ const DashboardInsightTile = ({
       <DashboardInsightContent
         tile={tile}
         query={query}
+        filters={filters}
         defaultTimeRange={undefined}
         timeRangeOverride={globalTimeRange}
         granularityOverride={globalGranularity}
@@ -318,8 +319,9 @@ export const DashboardTileBody = ({
   const stands = !!refreshed && refreshed.board[0] === globalTimeRange && refreshed.board[1] === globalGranularity
   const timeRange = stands ? refreshed.range : globalTimeRange
   const granularity = stands ? refreshed.granularity : globalGranularity
-  // The chart on screen stays up while the next one loads, so Share names its range and the menu's links open it.
+  // The chart on screen stays up while the next one loads, so Share names it and the menu's links open it.
   const [shown, setShown] = useState<ShownAnswer>()
+  const drawn = shown ?? { range: timeRange, granularity, filters: globalFilters }
   const answers = useMemo(
     () => storedAnswers && { ...storedAnswers, refreshes: storedAnswers.refreshes + refreshes },
     [storedAnswers, refreshes],
@@ -365,7 +367,7 @@ export const DashboardTileBody = ({
         <ShareChartButton
           targetRef={chartRef}
           defaultTitle={tile.displayName}
-          meta={formatTileMeta(tile, shown?.range ?? timeRange, (globalFilters?.length ?? 0) > 0)}
+          meta={formatTileMeta(tile, drawn.range, (drawn.filters?.length ?? 0) > 0)}
           fallbackName={`chart-${tile.id}`}
           trigger={
             <Button
@@ -414,7 +416,7 @@ export const DashboardTileBody = ({
               <div onKeyDown={keepKeys} onClickCapture={dropSecondClick}>
                 <AddToDashboard
                   tile={buildDuplicateTileInput(tile)}
-                  range={tileRange(tile, shown?.range ?? timeRange)}
+                  range={tileRange(tile, drawn.range)}
                   feature={COPY_FEATURE}
                   excludeId={tile.dashboardId}
                   onClose={() => setMenuOpen(false)}
@@ -437,9 +439,9 @@ export const DashboardTileBody = ({
                 <DashboardTileLinks
                   tile={tile}
                   editing={editing}
-                  globalTimeRange={shown?.range ?? timeRange}
-                  globalGranularity={shown?.granularity ?? granularity}
-                  globalFilters={globalFilters}
+                  globalTimeRange={drawn.range}
+                  globalGranularity={drawn.granularity}
+                  globalFilters={drawn.filters}
                 />
                 {canRefresh ? (
                   <DropdownMenuItem

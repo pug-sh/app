@@ -14,6 +14,7 @@ import {
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { createFilter } from '@/components/event-filters/filter-model'
 import { includeBotsAtom } from '@/data/bots.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
@@ -96,6 +97,8 @@ const trend = (viewMode: DashboardTileViewMode) =>
     viewMode,
     content: { case: 'insight', value: { spec: { insightType: InsightType.TRENDS } } },
   })
+
+const from = (country: string) => createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, country)
 
 const openMenu = async (viewMode: DashboardTileViewMode, onMouseDown?: () => void) => {
   const store = createStore()
@@ -297,6 +300,7 @@ describe("a viewed tile's links to its events and people", () => {
     return store
   }
   const link = (name: string) => screen.getByRole('menuitem', { name }) as HTMLAnchorElement
+  const asked = (name: string) => readFilterQueryParams(new URL(link(name).href).search)
 
   it.each([
     [true, false],
@@ -337,26 +341,23 @@ describe("a viewed tile's links to its events and people", () => {
 
   it('open the answer on screen, not the one still loading', async () => {
     const range = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-02T00:00:00Z') }
-    answer.shown = { range, granularity: Granularity.HOUR }
-    await openView(withBots(false))
-    for (const name of ['See events', 'See people']) {
-      expect(readFilterQueryParams(new URL(link(name).href).search).timeRange).toEqual(range)
+    answer.shown = { range, granularity: Granularity.HOUR, filters: [from('IN')] }
+    await openView(withBots(false), { globalFilters: [from('FR')] })
+    for (const name of ['Open in Insights', 'See events', 'See people']) {
+      expect(asked(name)).toMatchObject({ timeRange: range, propFilters: [{ property: '$country', value: 'IN' }] })
     }
   })
 
   it("carry the board's filters, and start where the project's day does", async () => {
     const store = createStore()
     store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone: 'Asia/Kolkata' }))
-    const country = { property: '$country', source: PropertySource.AUTO, operator: FilterOperator.EQUALS }
     const board = {
       globalTimeRange: { from: new Date('2026-05-01T10:00:00Z'), to: new Date('2026-05-04T10:00:00Z') },
       globalGranularity: Granularity.DAY,
-      globalFilters: [{ ...country, kind: 'single' as const, value: 'IN' }],
+      globalFilters: [from('IN')],
     }
     await openView(signups(DashboardTileViewMode.LINE), board, store)
-    const [events, people] = ['See events', 'See people'].map(name =>
-      readFilterQueryParams(new URL(link(name).href).search),
-    )
+    const [events, people] = ['See events', 'See people'].map(asked)
     expect(events.timeRange?.from).toEqual(new Date('2026-04-30T18:30:00Z'))
     expect([events, people].map(({ propFilters }) => propFilters)).toMatchObject([
       [{ property: '$country', value: 'IN' }],
@@ -433,13 +434,14 @@ it("a tile's Refresh takes the buckets the board's would, until the board's chan
 
 it('names, and opens in Insights, the chart on screen while the next one loads', async () => {
   const month = { from: new Date(2026, 10, 21), to: new Date(2026, 11, 21), label: 'Last 30 days' }
-  answer.shown = { range: loaded, granularity: Granularity.HOUR }
+  answer.shown = { range: loaded, granularity: Granularity.HOUR, filters: [] }
   render(
     <Provider store={createStore()}>
       <DashboardTileBody
         tile={signups(DashboardTileViewMode.LINE)}
         globalTimeRange={loaded}
         globalGranularity={Granularity.HOUR}
+        globalFilters={[from('FR')]}
         storedAnswers={{
           refreshes: 0,
           report: vi.fn(),

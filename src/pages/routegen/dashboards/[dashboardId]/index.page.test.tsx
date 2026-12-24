@@ -22,6 +22,7 @@ import {
 import { createFilter } from '@/components/event-filters/filter-model'
 import { drawnNotesAtom } from '@/data/annotations.atoms'
 import { activeOrgAtom } from '@/data/workspace.atoms'
+import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
 import { dashboardListAtom, fetchDashboardAtom, fetchDashboardsAtom } from '../dashboard.atoms'
 
@@ -177,6 +178,9 @@ beforeEach(() => {
 })
 
 describe('dashboard page filters', () => {
+  const takeOff = (value: string) =>
+    fireEvent.click(screen.getByText(value).closest('button')?.nextElementSibling as HTMLElement)
+
   it('applies filters restored from the URL to every tile query', async () => {
     open(`/dashboards/d1?${pf([tenant])}`)
     await waitFor(() => expect(queriesFor('signup').length).toBeGreaterThan(0))
@@ -198,8 +202,6 @@ describe('dashboard page filters', () => {
   describe('with a restored filter over a limit', () => {
     const long = createFilter('plan', PropertySource.CUSTOM, FilterOperator.EQUALS, 'x'.repeat(1025))
     const REASON = "This board's filters take this tile over a query limit. A value can be at most 1,024 characters."
-    const takeOff = (value: string) =>
-      fireEvent.click(screen.getByText(value).closest('button')?.nextElementSibling as HTMLElement)
 
     // Left out, the tiles would draw more than the link asked for.
     it('keeps it, and has every tile say which limit', async () => {
@@ -260,6 +262,25 @@ describe('dashboard page filters', () => {
     expect(screen.getByText('5')).toBeTruthy()
     expect(window.location.search).toContain('amount')
     for (const request of queriesFor('signup')) expect(filteredOn(request)).toEqual(['amount'])
+  })
+
+  // Its chart stays on the last answer until the next one lands, and its menu opens what the chart shows.
+  it("a tile's links have the filters of the answer on screen while the next one loads", async () => {
+    open(`/dashboards/d1?${pf([tenant])}`)
+    await waitFor(() => expect(queriesFor('signup').length).toBeGreaterThan(0))
+    await settle()
+    let land: (response: unknown) => void = () => {}
+    query.mockImplementation(() => new Promise(resolve => (land = resolve)))
+    takeOff('acme')
+    await waitFor(() => expect(filteredOn(queriesFor('signup').at(-1) as QueryRequest)).toEqual([]))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+    const events = (await screen.findByRole('menuitem', { name: 'See events' })) as HTMLAnchorElement
+    const filters = () => readFilterQueryParams(new URL(events.href).search).propFilters.map(filter => filter.property)
+    expect(filters()).toEqual(['tenant'])
+
+    await act(async () => land(create(QueryResponseSchema)))
+    await waitFor(() => expect(filters()).toEqual([]))
   })
 
   it('opens the next dashboard without the previous dashboard filters', async () => {

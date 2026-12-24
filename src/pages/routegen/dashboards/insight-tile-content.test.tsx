@@ -22,7 +22,7 @@ import {
   QueryResponseSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
-import { createFilter } from '@/components/event-filters/filter-model'
+import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
 import { markerOf, personNote, trendsOf } from '@/test/note-charts'
 
 const { query, list } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn() }))
@@ -149,9 +149,10 @@ describe('a tile whose data lands in one hour', () => {
     for (const width of barWidths(container)) expect(width).toBeLessThan(WIDTH / 7)
   })
 
-  const shownTile = (onShown: () => void, range: typeof DAY, granularity: Granularity) => (
+  const shownTile = (onShown: () => void, range: typeof DAY, granularity: Granularity, filters?: ActiveFilter[]) => (
     <DashboardInsightContent
-      query={QUERY}
+      query={create(QueryRequestSchema, { spec: applyDashboardFilters(QUERY.spec, filters ?? []) })}
+      filters={filters}
       defaultTimeRange={undefined}
       timeRangeOverride={range}
       granularityOverride={granularity}
@@ -181,6 +182,30 @@ describe('a tile whose data lands in one hour', () => {
 
     await act(async () => land(requestsAt('2026-01-01T00:00:00Z')))
     await waitFor(() => expect(onShown).toHaveBeenLastCalledWith({ range: week, granularity: Granularity.DAY }))
+  })
+
+  // A board's new filter is in the query at once, and on the chart only when its result lands.
+  it('reports the filters of the result on screen, until the next one lands', async () => {
+    const onShown = vi.fn()
+    const from = (country: string) => [createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, country)]
+    const shown = (filters: ActiveFilter[]) => ({ range: DAY, granularity: Granularity.HOUR, filters })
+    const [india, france] = [from('IN'), from('FR')]
+    const { rerender } = render(shownTile(onShown, DAY, Granularity.HOUR, india))
+    await waitFor(() => expect(onShown).toHaveBeenLastCalledWith(shown(india)))
+
+    let land: (response: unknown) => void = () => {}
+    query.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          land = resolve
+        }),
+    )
+    rerender(shownTile(onShown, DAY, Granularity.HOUR, france))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    expect(onShown).toHaveBeenLastCalledWith(shown(india))
+
+    await act(async () => land(requestsAt('2026-01-01T07:00:00Z')))
+    await waitFor(() => expect(onShown).toHaveBeenLastCalledWith(shown(france)))
   })
 
   // The error stands where the result was, so nothing goes by that result's range any more.
