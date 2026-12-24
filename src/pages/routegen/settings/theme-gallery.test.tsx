@@ -87,12 +87,12 @@ describe('ThemeGallery tiles', () => {
     const { store } = mount()
     const ink = () => tile('Pug').querySelector('rect[x="44"]')?.getAttribute('fill')
     const line = () => tile('Pug').querySelector('path[fill="none"]')?.getAttribute('stroke')
-    expect(ink()).toBe('oklch(0.420237 0 0)')
-    expect(line()).toBe('#666ed8')
+    expect(ink()).toBe('oklch(0.261255 0.013417 272.835)')
+    expect(line()).toBe('#4757e2')
     act(() => {
       store.set(themeContrastAtom, 'high')
     })
-    expect(ink()).toBe('oklch(0.313357 0 0)')
+    expect(ink()).toBe('oklch(0.21874 0.013417 272.835)')
     act(() => {
       store.set(themeVisionAtom, 'colourblind')
     })

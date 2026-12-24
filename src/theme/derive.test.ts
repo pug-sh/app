@@ -64,7 +64,7 @@ describe('high contrast', () => {
     ['dark', 'destructive', 0.78, 0.13, 15],
     ['dark', 'link', 0.725, 0.11, 50],
     ['dark', 'negative', 0.729, 0.1, 5],
-    ['dark', 'caution', 0.739, 0.08, 85],
+    ['dark', 'caution', 0.74, 0.08, 85],
   ] as const)('puts Clay %s on Pug High Contrast’s grounds, in its own hues: %s', (polarity, token, l, c, h) => {
     const color = tokensIn(clayFamily, polarity, HIGH)[token]
     expect(color.l).toBeCloseTo(l, 3)
@@ -155,8 +155,9 @@ describe('high contrast', () => {
   })
 
   it('treats a value equal to Pug’s as unset', () => {
-    const high = tokensIn(theme('light', { primary: '#5a60c9' }), 'light', HIGH)
-    expect(high.primary).toMatchObject({ l: 0.45, c: 0.2, h: 265 })
+    const high = tokensIn(theme('light', { primary: '#4757e2' }), 'light', HIGH)
+    expect(high.primary).toMatchObject({ c: 0.2, h: 272 })
+    expect(high.primary.l).toBeCloseTo(0.45, 6)
   })
 
   it('lets a fill pass Pug High Contrast’s lightness only as far as 7:1 needs', () => {
@@ -253,12 +254,15 @@ describe('colourblind-safe', () => {
     expect(landed).toBeGreaterThan(started)
   })
 
-  it('takes Pug’s bad past body text only where warning needs the room', () => {
-    const past = (polarity: Polarity) => {
-      const { negative, foreground, background } = tokensIn(BUILTINS.pug, polarity, BLIND)
+  // On a light paper with soft body ink the three meet at one lightness; Pug's own ink leaves them room.
+  it('takes bad past body text only where warning needs the room', () => {
+    const soft = theme('light', { background: '#f6f6f7', foreground: '#4d4d4d' })
+    const past = (polarity: Polarity, family: ThemeFamily = BUILTINS.pug) => {
+      const { negative, foreground, background } = tokensIn(family, polarity, BLIND)
       return Math.abs(negative.l - background.l) > Math.abs(foreground.l - background.l)
     }
-    expect(past('light')).toBe(true)
+    expect(past('light', soft)).toBe(true)
+    expect(past('light')).toBe(false)
     expect(past('dark')).toBe(false)
   })
 

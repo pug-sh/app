@@ -1,7 +1,7 @@
 import { useAtomValue } from 'jotai'
 import { type CSSProperties, Fragment, memo, type ReactNode } from 'react'
 import { accessModeAtom, resolvedThemeAtom } from '@/data/theme.atoms'
-import { indexedColorIn, pugDataPalette, seriesColorIn } from '@/lib/event-colors'
+import { indexedColorIn, pugDataPalette, seriesColorIn, seriesInk } from '@/lib/event-colors'
 import type { CompiledDataPalette } from '@/theme/data-palette'
 
 // Decorative stand-ins for real dashboard tiles, hand-drawn SVG, never the vendored charts:
@@ -57,7 +57,7 @@ const TrendCard = ({
       <p className="mt-1 text-sm text-foreground">{label}</p>
       <div className="mt-1 flex items-baseline gap-2">
         <span className="text-lg tabular-nums">{value}</span>
-        <span className="text-xs tabular-nums" style={{ color: c.line }}>
+        <span className="text-xs tabular-nums" style={{ color: seriesInk(c) }}>
           {delta}
         </span>
       </div>
@@ -151,7 +151,7 @@ const EventCard = ({
     <Shell>
       <div className="flex items-center gap-2">
         <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: c.dot }} />
-        <span className="truncate font-mono text-xs" style={{ color: c.line }}>
+        <span className="truncate font-mono text-xs" style={{ color: seriesInk(c) }}>
           {event}
         </span>
         <span className="ml-auto shrink-0 text-xs text-faint tabular-nums">{time}</span>

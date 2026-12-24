@@ -1,7 +1,7 @@
 import { composite, contrast } from '../lib/color/contrast'
 import { worstDeltaE } from '../lib/color/cvd'
 import { fromHex, type Oklch } from '../lib/color/oklch'
-import { type CompiledDataPalette, EVENT_COLORS, groupOf } from './data-palette'
+import { type CompiledDataPalette, compileDataPalette, EVENT_COLORS, groupOf, type SeriesColor } from './data-palette'
 import { FLOORS, type Floors, HIGH, heatFloor } from './floors'
 import { error, type Issue, type RuleId, warning } from './format'
 import { IDENTITY_HUES, identityContrast, syntaxGround } from './registry'
@@ -64,10 +64,13 @@ const groundValue = (s: Subject, ground: Ground) =>
 // Every colour an event can be drawn in, badge text included. The default breakdown colours are left
 // out: they are drawn exactly as the vendored charts ship them.
 const dataColors = (data: CompiledDataPalette) => [
-  ...Object.values(data.events).map(c => c.line),
-  ...data.families.flatMap(f => f.palette.map(c => c.line)),
-  ...data.fallback.map(c => c.line),
+  ...Object.values(data.events),
+  ...data.families.flatMap(f => f.palette),
+  ...data.fallback,
 ]
+const inkOf = (color: SeriesColor) => color.ink ?? color.line
+// What a line, bar or dot needs to be seen at all. Its text is held to the data floor.
+const DRAWN_FLOOR = 1.8
 
 const minOf = (values: number[]) => Math.min(...values)
 
@@ -90,11 +93,13 @@ export const measureFloors = (s: Subject): Floors => {
       v2[`${pair.ink}@${ground}`] = floor90(contrast(s.tokens[pair.ink], groundValue(s, ground)))
     }
   }
+  const defaults = compileDataPalette(undefined, s.polarity, 'standard', s.tokens.background)
   const surface = s.tokens['identity-surface']
   const identityInk = s.tokens['identity-ink']
   return {
     v2,
-    data: floor90(minOf(dataColors(s.data).map(hex => dataRatio(hex, s.tokens.background)))),
+    // From the event colours every theme starts with: Pug sets its own, and a floor off those would fail the rest.
+    data: floor90(minOf(dataColors(defaults).map(c => dataRatio(inkOf(c), s.tokens.background)))),
     avatars: floor90(minOf(s.data.avatars.map(avatarRatio))),
     // Chips are aria-hidden initials: AA is the bar, even where Pug clears more.
     identity: Math.min(4.5, floor90(identityContrast(identityInk, surface))),
@@ -171,10 +176,17 @@ export const validateTheme = (s: Subject): Issue[] => {
 
   // V7: every fitted data colour reads against the canvas.
   const dataFloor = high ? Math.max(HIGH.data, floors.data) : floors.data
-  for (const hex of new Set(dataColors(s.data))) {
+  for (const hex of new Set(dataColors(s.data).map(inkOf))) {
     const measured = dataRatio(hex, t.background)
     if (measured < dataFloor)
       warn('V7', 'data', `data colour ${hex} is ${ratio(measured)} on the canvas; needs ${ratio(dataFloor)}`)
+  }
+
+  const drawnFloor = high ? dataFloor : DRAWN_FLOOR
+  for (const hex of new Set(dataColors(s.data).map(c => c.line))) {
+    const measured = dataRatio(hex, t.background)
+    if (measured < drawnFloor)
+      warn('V7', 'data', `data colour ${hex} is ${ratio(measured)} drawn on the canvas; needs ${ratio(drawnFloor)}`)
   }
 
   // V8: avatar discs carry DiceBear's black line art.

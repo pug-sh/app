@@ -13,10 +13,17 @@ export type SeriesColor = {
   line: string
   fill: string
   dot: string
+  /** The colour as text, on a badge or beside a dot. Unset where the line itself reads as text. */
+  ink?: string
 }
 
 /** Build a series color from a 6-char hex: solid line/dot, plus a 10%-alpha fill (`1a` suffix). */
-export const seriesColor = (hex: string): SeriesColor => ({ line: hex, fill: `${hex}1a`, dot: hex })
+export const seriesColor = (hex: string, ink = hex): SeriesColor => ({
+  line: hex,
+  fill: `${hex}1a`,
+  dot: hex,
+  ...(ink !== hex && { ink }),
+})
 
 export const EVENT_COLORS: Record<string, string> = {
   // navigation + interactions: blue (nav) · cyan (click) · red (degraded)
@@ -372,20 +379,30 @@ export const ANCHORS: Record<GroupName, string> = {
   success: 'payment_succeeded',
 }
 
+const UNFITTED_SPREAD = 0.4
+const UNFITTED_LIFT_ON_LIGHT = 0.1
+
+const hueStep = (from: number, to: number) => ((from - to + 540) % 360) - 180
+
 /**
  * Moves one member of a group by the change from the group's default anchor to the theme's value:
  * hue rotated, lightness shifted, chroma scaled, then fitted into sRGB. The group keeps its shape.
  * Chroma scales by the anchor's own, so the anchor itself lands on the value, near-grey anchors
  * included, which is what workspace and files have.
  */
-const moveHex = (memberHex: string, anchorHex: string, target: Oklch) => {
+const moveHex = (memberHex: string, anchorHex: string, target: Oklch, adapt: boolean, polarity: Polarity) => {
   const member = fromHex(memberHex)
   const anchor = fromHex(anchorHex)
   const k = target.c / Math.max(anchor.c, 1e-6)
+  // With no fit to rein members in, they stay near the theme's value: the palest would vanish on a light page.
+  const spread = adapt ? 1 : UNFITTED_SPREAD
+  const c = member.c * k
+  const lift = member.l - anchor.l
+  const step = !adapt && polarity === 'light' && lift > 0 ? UNFITTED_LIFT_ON_LIGHT : spread
   return toHex({
-    l: clamp01(member.l + (target.l - anchor.l)),
-    c: member.c * k,
-    h: member.h + (target.h - anchor.h),
+    l: clamp01(target.l + lift * step),
+    c: adapt ? c : Math.min(c, target.c),
+    h: target.h + hueStep(member.h, anchor.h) * spread,
     alpha: 1,
   })
 }
@@ -414,27 +431,29 @@ export const compileDataPalette = (
   const adapt = data?.adapt ?? true
   const canvasFit = fitFor(polarity, contrast, canvas)
   const fit = adapt ? canvasFit : (hex: string) => hex
+  // A fitted colour already reads as text. One drawn as written gets a fitted shade for its text alone.
+  const drawn = (hex: string) => (adapt ? seriesColor(fit(hex)) : seriesColor(hex, canvasFit(hex)))
   const groupValue = (group: GroupName) => data?.groups[group]
 
   // A member of a group the theme doesn't move keeps its exact default hex, never a no-op round trip
   // through OKLCH, which could flip a byte and break Pug's pixel identity.
   const base = (hex: string, group: GroupName) => {
     const target = groupValue(group)
-    return target ? moveHex(hex, EVENT_COLORS[ANCHORS[group]], target) : hex
+    return target ? moveHex(hex, EVENT_COLORS[ANCHORS[group]], target, adapt, polarity) : hex
   }
 
   const events: Record<string, SeriesColor> = {}
   for (const [event, hex] of Object.entries(EVENT_COLORS)) {
     const override = data?.events[event]
-    events[event] = seriesColor(fit(override ? toHex(override) : base(hex, groupOf(event))))
+    events[event] = drawn(override ? toHex(override) : base(hex, groupOf(event)))
   }
   for (const [event, color] of Object.entries(data?.events ?? {})) {
-    if (!Object.hasOwn(events, event)) events[event] = seriesColor(fit(toHex(color)))
+    if (!Object.hasOwn(events, event)) events[event] = drawn(toHex(color))
   }
 
   const families = FAMILIES.map(f => ({
     prefixes: f.prefixes,
-    palette: f.palette.map(hex => seriesColor(fit(base(hex, f.group)))),
+    palette: f.palette.map(hex => drawn(base(hex, f.group))),
   }))
 
   const own = data?.categorical?.map(toHex)
@@ -445,8 +464,8 @@ export const compileDataPalette = (
   return {
     events,
     families,
-    categorical: categorical.map(seriesColor),
-    fallback: fallback.map(seriesColor),
+    categorical: categorical.map(hex => seriesColor(hex)),
+    fallback: fallback.map(hex => (own ? seriesColor(hex, canvasFit(hex)) : seriesColor(hex))),
     avatars,
   }
 }

@@ -7,7 +7,7 @@ import HoverSwap from '@/components/hover-swap'
 import { InlineEventProps } from '@/components/inline-event-props'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getSeriesColor } from '@/lib/event-colors'
+import { getSeriesColor, seriesInk } from '@/lib/event-colors'
 import { structToEntries } from '@/lib/struct'
 import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
@@ -56,7 +56,7 @@ const TimelineEventItem = ({
             <Badge
               variant="secondary"
               className="text-xs font-medium px-2 py-0.5 shrink-0 max-w-full"
-              style={{ backgroundColor: colors.fill, color: colors.dot }}
+              style={{ backgroundColor: colors.fill, color: seriesInk(colors) }}
             >
               {event.kind}
             </Badge>

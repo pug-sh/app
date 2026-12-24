@@ -155,10 +155,8 @@ export const KpiTile = ({
   const hover = useSparklineHover()
   const hovered = readout && hover.index !== null ? sparkPoints[hover.index] : undefined
 
-  // Sparkline hue tracks the trend vs the comparison period; neutral when there
-  // is nothing to compare against.
-  const sparkColor =
-    prior === undefined || !Number.isFinite(prior) ? 'text-faint' : current >= prior ? 'text-positive' : 'text-negative'
+  // The pill already says whether the change is good, so the sparkline is only data.
+  const sparkColor = 'text-chart-1'
 
   const contextParts = [compare && !('error' in compare) ? compare.label : null, metadata].filter(Boolean)
 

@@ -141,9 +141,9 @@ const RULES: Record<TokenName, Def> = {
   // Chips take their hue from the name, so the ink has to hold at every hue, not just the stored one.
   'identity-ink': { f: 'ink', ground: 'identity-surface', tier: 'secondary', allHues: true },
   // Setup snippets render on bg-muted/50, so syntax ink is solved against that blend.
-  'syntax-keyword': { f: 'hueText', hue: 18, tier: 'secondary' },
-  'syntax-string': { f: 'hueText', hue: 160, tier: 'secondary' },
-  'syntax-class': { f: 'hueText', hue: 255, tier: 'secondary' },
+  'syntax-keyword': { f: 'hueText', hue: 333, tier: 'secondary' },
+  'syntax-string': { f: 'hueText', hue: 190, tier: 'secondary' },
+  'syntax-class': { f: 'hueText', hue: 272, tier: 'secondary' },
 }
 
 const ruleFor = (token: TokenName, polarity: Polarity, level: Contrast): Rule => {
