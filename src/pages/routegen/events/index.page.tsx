@@ -16,7 +16,7 @@ import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import { InlineEventProps } from '@/components/inline-event-props'
 import Page from '@/components/layout/page'
-import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
+import { sectionDescription } from '@/components/layout/sections'
 import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
 import { PlatformLabel } from '@/components/platform-label'
@@ -259,7 +259,9 @@ const EventExplorer = () => {
   // Applied filter state (drives API calls)
   const eventFilters = useEventFilters(initialFilterState.eventFilters)
   const [userFilter, setUserFilter] = useState('')
-  const [timeRange, setTimeRange] = useState<TimeRange | undefined>(defaultRange)
+  const [timeRange, setTimeRange] = useState<TimeRange | undefined>(
+    () => initialFilterState.timeRange ?? defaultRange(),
+  )
   const [includeBots, setIncludeBots] = useIncludeBots()
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   // The list's one sort (see _sort.ts), restored from the link. Time pages on the server's tokens; any other
@@ -324,9 +326,11 @@ const EventExplorer = () => {
     if (project) fetchSchema()
   }, [project, fetchSchema])
 
+  // A preset stays out of the address: its window moves with the clock, and written as times it would stop.
+  const fixedRange = timeRange?.label ? undefined : timeRange
   useEffect(() => {
-    writeFilterQueryParams(eventFilters.entries, propFilters, { eventSort: sort })
-  }, [eventFilters.entries, propFilters, sort])
+    writeFilterQueryParams(eventFilters.entries, propFilters, { eventSort: sort, timeRange: fixedRange })
+  }, [eventFilters.entries, propFilters, sort, fixedRange])
 
   const fetchEvents = useCallback(
     async (pageToken = '') => {
@@ -456,7 +460,7 @@ const EventExplorer = () => {
   if (!project) return <NoProject title="Events" icon={List} />
 
   return (
-    <Page title="Events" description={SECTION_DESCRIPTIONS.events}>
+    <Page title="Events" description={sectionDescription('events')}>
       {/* Filter bar */}
       <div
         ref={filterRef}

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Moon, Sun } from 'lucide-react'
 import { toast } from 'sonner'
@@ -13,8 +14,8 @@ export const ThemeModeSwitch = ({ className }: { className?: string }) => {
   const next = shown === 'dark' ? 'light' : 'dark'
   const Icon = shown === 'dark' ? Moon : Sun
 
-  let title = `Switch to ${next} mode`
-  if (pin) title = `This project is always ${pin}`
+  let title = next === 'dark' ? t`Switch to dark mode` : t`Switch to light mode`
+  if (pin) title = pin === 'dark' ? t`This project is always dark` : t`This project is always light`
 
   return (
     <button

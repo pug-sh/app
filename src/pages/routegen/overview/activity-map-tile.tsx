@@ -1,21 +1,24 @@
-import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
+import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ActivityMapView } from '@/components/activity-map-view'
+import type { TimeRange } from '@/components/date-range-picker'
 import { activityMapFooter, buildCountryMapQuery } from '../dashboards/activity-map'
 import { useActivityMapData } from '../dashboards/activity-map-content'
-import type { GlobalOverrides } from './global-overrides'
 import { OverviewTileShell } from './overview-tile-shell'
+import { OverviewTileMenu } from './tile-menu'
 
-type Props = GlobalOverrides & {
+type Props = {
   primary: string
+  range: TimeRange
+  granularity: Granularity | undefined
 }
 
-export function ActivityMapTile({ primary, globalTimeRange, globalGranularity }: Props) {
+export function ActivityMapTile({ primary, range, granularity }: Props) {
   const query = buildCountryMapQuery(primary)
   const { countries, ...viewState } = useActivityMapData({
     query,
-    defaultTimeRange: TimeRangePreset.LAST_30_DAYS,
-    timeRangeOverride: globalTimeRange,
-    granularityOverride: globalGranularity,
+    defaultTimeRange: undefined,
+    timeRangeOverride: range,
+    granularityOverride: granularity,
     queryKeyPrefix: 'overview-activity-map',
   })
 
@@ -30,6 +33,7 @@ export function ActivityMapTile({ primary, globalTimeRange, globalGranularity }:
           </span>
         ) : null
       }
+      menu={<OverviewTileMenu title="Activity by country" query={query} range={range} granularity={granularity} />}
       className="h-full"
     >
       <ActivityMapView countries={countries} {...viewState} className="absolute inset-0 min-h-0 overflow-hidden" />

@@ -459,6 +459,8 @@ const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
           including ones not written yet. Per-region markers would have to be remembered forever,
           and forgetting one puts a third party's PII in our project permanently. The cost is that
           button labels in here are blanked too; trackFeature() names those explicitly instead.
+
+          A popup is drawn outside <main>, so each shared one (components/ui) has a marker of its own.
         */}
         <main className="relative flex flex-1 flex-col overflow-x-clip" data-pug-no-capture>
           <Suspense fallback={<PageFallback />}>{ready ? <Router /> : <PageFallback />}</Suspense>

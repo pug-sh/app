@@ -8,6 +8,7 @@ import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_sc
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { Profile } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { insightsRPCAtom, profilesRPCAtom } from '@/api/rpc'
+import { CookielessNote } from '@/components/cookieless-note'
 import { LocationLabel } from '@/components/country-flag'
 import { DetailTooltip, tooltipPanelContent } from '@/components/detail-tooltip'
 import { FilterBuilder, FilterChip } from '@/components/event-filters'
@@ -16,7 +17,7 @@ import type { FilterBuilderSort, SortValueKind } from '@/components/event-filter
 import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import Page from '@/components/layout/page'
-import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
+import { sectionDescription } from '@/components/layout/sections'
 import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
 import { PlatformStackLabel } from '@/components/platform-label'
@@ -37,7 +38,7 @@ import { toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { ProfileAvatar } from './_avatar'
-import { CookielessNote, ProfilesEmptyState } from './_cookieless'
+import { ProfilesEmptyState } from './_cookieless'
 import { resolveIdentity } from './_identity'
 import { PropertiesTooltip } from './_properties-tooltip'
 import {
@@ -411,7 +412,7 @@ const Profiles = () => {
   if (!project) return <NoProject title="Profiles" icon={ContactRound} />
 
   return (
-    <Page title="Profiles" description={SECTION_DESCRIPTIONS.profiles}>
+    <Page title="Profiles" description={sectionDescription('profiles')}>
       <div
         ref={filterRef}
         className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter -mt-4 pt-1 pb-2 mb-4 space-y-2 border-b border-border/50"
@@ -485,7 +486,7 @@ const Profiles = () => {
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Profiles</span>
             <span className="text-xs text-muted-foreground">{profiles?.length}</span>
           </div>
-          <CookielessNote />
+          <CookielessNote className="mb-3" />
           {/* Only clip keeps overflow-y visible for the sticky header; below xl, reach beats sticking. */}
           <div className="overflow-x-auto xl:overflow-x-clip">
             <table className="w-full border-collapse">

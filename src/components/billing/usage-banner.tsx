@@ -1,5 +1,8 @@
+import { t } from '@lingui/core/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { trackFeature } from '@/analytics/pug'
 import { useCan } from '@/auth/can'
 import { isDemoSessionAtom } from '@/auth/demo'
@@ -12,7 +15,6 @@ import {
   BANNER_BOX,
   BANNER_TEXT,
   type BannerTone,
-  formatEvents,
   graceDeadline,
   isPastDue,
   type Usage,
@@ -26,25 +28,40 @@ const bannerAlert = (
   graceEndsAt: Date | null,
   usage: Usage | null,
   orgName: string,
-): { tone: BannerTone; message: string } | null => {
+): { tone: BannerTone; message: ReactNode } | null => {
   if (pastDue) {
-    const by = graceEndsAt ? ` by ${formatDateTime(graceEndsAt)}` : ''
-    return { tone: 'past_due', message: `Your last payment failed. Update your payment method${by} to keep your plan.` }
+    const deadline = graceEndsAt && formatDateTime(graceEndsAt)
+    const message = deadline
+      ? t`Your last payment failed. Update your payment method by ${deadline} to keep your plan.`
+      : t`Your last payment failed. Update your payment method to keep your plan.`
+    return { tone: 'past_due', message }
   }
   if (!usage || usage.tone === 'normal') return null
+  const { used, included, percent } = usage
+  const org = <span translate="no">{orgName}</span>
   // Nothing is enforced, so the over message says nothing is dropped, or "past your free events" reads
   // as an outage. Both name the org, since the banner shows above every project's pages and the count
   // is the whole org's.
-  const scope = `across every project in ${orgName}`
   if (usage.tone === 'over') {
     return {
       tone: 'over',
-      message: `You're past your ${formatEvents(usage.included)} free events (${formatEvents(usage.used)} so far this period, ${scope}). Nothing is being dropped.`,
+      message: (
+        <Trans>
+          You're past your <Plural value={included} one="# free event" other="# free events" /> (
+          <Plural value={used} other="#" /> so far this period, across every project in {org}). Nothing is being
+          dropped.
+        </Trans>
+      ),
     }
   }
   return {
     tone: 'caution',
-    message: `You've used ${usage.percent}% of your ${formatEvents(usage.included)} free events this period, ${scope}.`,
+    message: (
+      <Trans>
+        You've used {percent}% of your <Plural value={included} one="# free event" other="# free events" /> this period,
+        across every project in {org}.
+      </Trans>
+    ),
   }
 }
 
@@ -84,12 +101,12 @@ const UsageBanner = () => {
         onClick={() => trackFeature({ featureId: 'billing.banner', featureName: 'Usage banner' })}
         className="font-medium text-link underline-offset-4 hover:underline"
       >
-        {pastDue ? 'Manage billing' : 'View plans'} →
+        {pastDue ? t`Manage billing →` : t`View plans →`}
       </ProjectLink>
       <button
         type="button"
         onClick={() => dismiss({ orgId: org.id, key })}
-        aria-label="Dismiss"
+        aria-label={t`Dismiss`}
         className="ml-1 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
       >
         <X className="size-3.5" />

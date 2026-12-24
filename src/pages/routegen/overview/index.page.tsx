@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import Page from '@/components/layout/page'
-import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
+import { sectionDescription } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
 import { OptionChip } from '@/components/option-chip'
 import ProjectLink from '@/components/project-link'
@@ -186,7 +186,7 @@ const Overview = () => {
   // A null schema means there is none to draw yet, the last visit's or the server's. Don't reintroduce an in-flight
   // flag, which reads false on the first commit and flashes the setup screen over a project that has events.
   return (
-    <Page title="Overview" description={SECTION_DESCRIPTIONS.overview} actions={pageActions}>
+    <Page title="Overview" description={sectionDescription('overview')} actions={pageActions}>
       {error ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <LayoutDashboard className="mb-4 size-10 opacity-15" />

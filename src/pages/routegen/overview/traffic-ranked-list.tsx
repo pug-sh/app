@@ -1,10 +1,12 @@
 import { useAtomValue } from 'jotai'
 import type { ReactNode } from 'react'
+import ProjectLink from '@/components/project-link'
 import { Skeleton } from '@/components/ui/skeleton'
 import { themeStyleAtom } from '@/data/theme.atoms'
 import { barInks } from '@/lib/bar-inks'
 import { getIndexedColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
+import { chartEntry } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
 import type { RankedRow } from './traffic-breakdown'
 
@@ -15,6 +17,8 @@ export const TrafficRankedList = <Row extends RankedRow>({
   rows,
   showShare = false,
   onRowClick,
+  rowHref,
+  onRowOpen,
   isActive,
   renderLeading,
   formatLabel,
@@ -27,6 +31,9 @@ export const TrafficRankedList = <Row extends RankedRow>({
   // share would mean % of shown.
   showShare?: boolean
   onRowClick?: (row: Row) => void
+  // The chart a row opens, in place of a click handler. A row without one is plain.
+  rowHref?: (row: Row) => string | undefined
+  onRowOpen?: () => void
   isActive?: (row: Row) => boolean
   // Fixed-size slot before the label; return a same-size spacer for glyph-less rows so labels align.
   renderLeading?: (row: Row) => ReactNode
@@ -80,7 +87,8 @@ export const TrafficRankedList = <Row extends RankedRow>({
       {rows.map((row, index) => {
         const active = isActive?.(row) ?? false
         const label = formatLabel ? formatLabel(row) : row.label
-        const canClick = !!onRowClick && !row.muted
+        const href = row.muted ? undefined : rowHref?.(row)
+        const canClick = !!href || (!!onRowClick && !row.muted)
         const inks = row.muted ? undefined : barInks(bars)
         const fill = row.muted ? 'var(--muted-foreground)' : getIndexedColor(index).dot
         const barWidth = maxValue > 0 ? Math.min(Math.max((row.value / maxValue) * 100, 0.5), 100) : 0
@@ -134,6 +142,20 @@ export const TrafficRankedList = <Row extends RankedRow>({
           !canClick && 'cursor-default',
         )
 
+        if (href) {
+          return (
+            <ProjectLink
+              key={row.key}
+              href={href}
+              state={chartEntry()}
+              onClick={onRowOpen}
+              className={rowClass}
+              style={inks}
+            >
+              {content}
+            </ProjectLink>
+          )
+        }
         if (canClick) {
           return (
             <button
