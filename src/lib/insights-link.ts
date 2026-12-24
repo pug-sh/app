@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useLocationProperty } from 'wouter/use-browser-location'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -239,14 +240,16 @@ const is = (property: string, value: string): ActiveFilter => ({
 // How much of a path the server keeps in a note, in characters.
 const PATH_KEPT = 100
 
-// The page views that one of pug's notes counted, by their filters. None for a best day, a drop or a cookieless shift:
-// those count the visitors of every kind of event, which no page does.
+// The page views that one of pug's notes counted, by their filters. A burst's take in some more: it counted only
+// visitors who were new then, which no filter can ask for. None for a best day, a drop or a cookieless shift: those
+// count the visitors of every kind of event, which no page does.
 const notedViews = ({ details }: Annotation): ActiveFilter[] | undefined => {
   if (details.case === 'trafficSource') {
     const { referrerDomain } = details.value
     return referrerDomain ? [is('$referrerDomain', referrerDomain)] : undefined
   }
   if (details.case === 'milestone') {
+    // pug goes by referrer or utm_source, from the lists that make this channel. An address can't ask for either one.
     return details.value.milestone.case === 'firstAiVisit' ? [is('$channel', AI_CHANNEL)] : undefined
   }
   if (details.case === 'pageLaunch') {
@@ -300,6 +303,8 @@ export const noteLinks = (note: Annotation, timeZone: string): Pick<TileLinks, '
   const now = new Date()
   const burst = note.details.case === 'burst'
   const { start, end } = noteSpan(note, now)
+  // A new page's visitors are counted from its first view, days before a note that starts once enough of them came.
+  const firstView = note.details.case === 'pageLaunch' ? note.details.value.firstViewTime : undefined
   // A burst ends at its last arrival, any other note as the time after it begins: a day's note, with the day after.
   const last = !burst && startsDay(end, timeZone) ? new Date(end.getTime() - 1) : end
   const bucket = burst ? Granularity.HOUR : Granularity.DAY
@@ -308,7 +313,10 @@ export const noteLinks = (note: Annotation, timeZone: string): Pick<TileLinks, '
   const around = wholeBuckets(from, until < now ? until : now, bucket, timeZone)
   return {
     insights: chartHref(spec, around, clampGranularity(bucket, around)),
-    events: eventsLink(spec, { from: start, to: burst ? new Date(last.getTime() + BURST_TAIL_MS) : last }),
+    events: eventsLink(spec, {
+      from: firstView ? timestampDate(firstView) : start,
+      to: burst ? new Date(last.getTime() + BURST_TAIL_MS) : last,
+    }),
   }
 }
 

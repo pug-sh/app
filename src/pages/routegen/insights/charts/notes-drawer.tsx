@@ -6,7 +6,7 @@ import { ArrowLeft, Plus, X } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
-import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { EventsLink } from '@/components/events-link'
 import ProjectLink from '@/components/project-link'
@@ -577,8 +577,10 @@ function NoteView({
 
   const pugWrote = isPugOrigin(note.origin)
   const counted = pugTitle(note)
-  // A note of pug's that this build can't word is one line of text, whose first sentence says what happened.
-  const { title, body } = splitNote(pugWrote ? note.text.replace(/^(.+?)\.(?: |$)/, '$1\n') : note.text)
+  // A note of pug's that this build can't word is one line of text, whose first sentence says what happened: all of it
+  // for a new page, whose path may hold ". ".
+  const first = note.origin === Origin.PAGE_LAUNCH ? /^(.+)\.$/ : /^(.+?)\.(?: |$)/
+  const { title, body } = splitNote(pugWrote ? note.text.replace(first, '$1\n') : note.text)
   const author = noteAuthor(note)
   const chartHref = noteChartHref(note, timeZone)
   return (
