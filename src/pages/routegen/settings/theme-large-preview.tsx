@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { statTileFill } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import type { CompiledTheme } from '@/theme/compile'
+import { fontAttributes } from '@/theme/fonts'
 import { statTileAt } from '@/theme/style'
 import { previewStrength } from './preview-strength'
 
@@ -19,8 +20,9 @@ const FIGURES = [
 
 // A miniature dashboard, the close look at a theme. Its root carries every token, so the plain token classes inside
 // read this theme's colours, not the page's: the mapping is `@theme inline`, so a utility reads the variable where
-// it's used. No `dark:` classes in here, since the page's mode says nothing about this theme.
-const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' | 'data' | 'style'> }) => {
+// it's used. Its fonts go the same way, all four named, and `font-sans` starts the text over from them. No `dark:`
+// classes in here, since the page's mode says nothing about this theme.
+const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' | 'data' | 'style' | 'fonts'> }) => {
   const { data, style } = compiled
   const [first, second] = data.categorical.map((color, i) => statTileAt(style, i)?.color ?? color)
   const { strokeWidth, fillOpacity } = previewStrength(style)
@@ -35,8 +37,9 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
   return (
     <div
       aria-hidden
+      {...fontAttributes(compiled.fonts)}
       style={compiled.vars as CSSProperties}
-      className="flex h-60 overflow-hidden rounded-lg border border-border bg-background text-xs text-foreground"
+      className="flex h-60 overflow-hidden rounded-lg border border-border bg-background font-sans text-xs text-foreground"
     >
       <div className="w-24 shrink-0 space-y-1 bg-sidebar p-2 text-sidebar-foreground">
         <p className="px-1.5 py-1 font-medium">Pug</p>
@@ -49,7 +52,7 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-base">Overview</span>
+          <span className="truncate font-title text-base">Overview</span>
           <span className="shrink-0 rounded-md bg-primary px-2 py-1 font-medium text-primary-foreground">
             New dashboard
           </span>
@@ -71,7 +74,7 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
                 style={statTileFill(tile, picked) ?? outline}
               >
                 <p className="truncate text-muted-foreground">{label}</p>
-                <p className="text-sm tabular-nums">{value}</p>
+                <p className="font-title text-sm tabular-nums">{value}</p>
                 <p className={cn('tabular-nums', tone, tile?.fill && 'w-fit rounded-full bg-card px-1.5')}>{delta}</p>
                 {tile && (
                   <svg viewBox="0 0 100 18" preserveAspectRatio="none" className="mt-1 h-3.5 w-full">
@@ -90,7 +93,9 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
         </div>
         <div className={cn(tileClass, 'flex min-h-0 flex-1 flex-col gap-1 p-2')}>
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-medium">Signups by week</span>
+            <span className="truncate font-(family-name:--title-font) font-[max(500,var(--title-weight))]">
+              Signups by week
+            </span>
             <span className="shrink-0 text-link">View insight</span>
           </div>
           <svg viewBox="0 0 100 80" preserveAspectRatio="none" className="min-h-0 w-full flex-1">
