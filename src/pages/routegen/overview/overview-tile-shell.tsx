@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react'
+import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -15,10 +16,7 @@ export function OverviewTileShell({ title, footer, meta, children, contentClassN
   return (
     <div
       ref={ref}
-      className={cn(
-        'flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-background p-4 dark:border-foreground/15',
-        className,
-      )}
+      className={cn('flex h-full min-h-0 flex-col overflow-hidden rounded-lg p-4', TILE_SURFACE, className)}
     >
       <div className="mb-3 flex shrink-0 items-start justify-between gap-3">
         <h3 className="truncate text-base tracking-[-0.01em]">{title}</h3>

@@ -14,6 +14,7 @@ import PendingFigure from '@/components/pending-figure'
 import { Button } from '@/components/ui/button'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { alignRangeStart } from '@/lib/granularity'
+import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import { type CompareTo, compareOffsetText, comparisonRange } from '../dashboards/compare-query'
 import { DeltaBadge, formatDelta, Sparkline } from '../dashboards/kpi-tile'
@@ -181,7 +182,7 @@ export const StatTileView = ({
   // A bare en dash would read as an empty window. A <div>, since Retry can't nest in the tile's <button>.
   if (failed) {
     return (
-      <div className="flex h-[9.25rem] min-h-0 flex-col rounded-lg border border-border bg-background px-4 py-3 text-left dark:border-foreground/15">
+      <div className={cn('flex h-[9.25rem] min-h-0 flex-col rounded-lg px-4 py-3 text-left', TILE_SURFACE)}>
         <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
         <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-2">
           <span className="text-xs text-muted-foreground" title={failed}>

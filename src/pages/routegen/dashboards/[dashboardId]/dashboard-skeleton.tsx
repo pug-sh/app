@@ -1,11 +1,12 @@
 import Page from '@/components/layout/page'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 
 const Bar = ({ className }: { className: string }) => <Skeleton className={cn('bg-muted-foreground/15', className)} />
 
 const Tile = ({ className }: { className: string }) => (
-  <div className={cn('rounded-lg border border-border p-4 dark:border-foreground/15', className)}>
+  <div className={cn('rounded-lg p-4', TILE_SURFACE, className)}>
     <Bar className="h-5 w-28" />
   </div>
 )

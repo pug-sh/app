@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getSeriesColor, seriesInk } from '@/lib/event-colors'
+import { TILE_SURFACE } from '@/lib/tile-surface'
+import { cn } from '@/lib/utils'
 import { resolveInlineProps } from '@/lib/well-known-events'
 import type { Step } from './fold'
 import type { Chapter, Row, WayIn } from './story'
@@ -195,7 +197,7 @@ const StepTile = ({ step, number }: { step: Step; number: number }) => {
   const inline = hero ? undefined : resolveInlineProps(event.kind, event.customProperties, event.autoProperties)
   const valued = inline && (inline.headline || inline.headlinePairs.length > 0 || inline.props.length > 0)
   return (
-    <div className="group relative w-60 max-w-full rounded-lg border border-border bg-background p-3 print:break-inside-avoid dark:border-foreground/15">
+    <div className={cn('group relative w-60 max-w-full rounded-lg p-3 print:break-inside-avoid', TILE_SURFACE)}>
       <div className="flex items-center gap-2">
         <span className="text-xs tabular-nums text-faint">{number}</span>
         <KindBadge kind={event.kind} />
@@ -311,10 +313,7 @@ export const JourneySkeleton = () => (
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {Array.from({ length: steps }, (_, step) => (
-              <div
-                key={step}
-                className="h-24 w-60 max-w-full rounded-lg border border-border p-3 dark:border-foreground/15"
-              >
+              <div key={step} className={cn('h-24 w-60 max-w-full rounded-lg p-3', TILE_SURFACE)}>
                 <Skeleton className="h-5 w-28 rounded-full bg-muted-foreground/15" />
               </div>
             ))}

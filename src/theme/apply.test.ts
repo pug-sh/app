@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { applyCompiledTheme } from './apply'
 import { BUILTINS } from './builtin'
@@ -68,15 +70,22 @@ describe('applyCompiledTheme', () => {
     expect(root.hasAttribute('data-contrast')).toBe(false)
   })
 
-  it('names the frame and the tiles a theme asks for, and nothing at today’s', () => {
-    const style = (style: object) => {
+  // Tailwind says nothing of a variant that matches no page, so each is read from the stylesheet and tried on one.
+  // What :is() holds, as happy-dom matches nothing with a descendant in it.
+  it.each([
+    ['full-page', { page: 'full' }],
+    ['card-tiles', { tiles: 'card' }],
+  ])('turns the %s: variant on under a theme that asks for it, and no other', (variant, style) => {
+    const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8')
+    const selector = css.match(new RegExp(`^@custom-variant ${variant} \\(&:is\\((.+)\\)\\);$`, 'm'))?.[1] ?? 'never'
+    const matches = (style: object) => {
       const parsed = parseThemeObject({ version: 1, name: 'Vivid', variants: { dark: { style } } })
       if (!parsed.ok) throw new Error('vivid did not parse')
       applyCompiledTheme(compileVariant({ id: 'vivid', builtin: false, family: parsed.family, polarity: 'dark' }))
-      return [root.getAttribute('data-page'), root.getAttribute('data-tiles')]
+      return document.body.matches(selector)
     }
-    expect(style({ page: 'full', tiles: 'card' })).toEqual(['full', 'card'])
-    expect(style({ page: 'inset', tiles: 'outline' })).toEqual([null, null])
+    expect(matches(style)).toBe(true)
+    expect(matches({ page: 'inset', tiles: 'outline' })).toBe(false)
   })
 
   it('takes both off again when another theme takes over', () => {

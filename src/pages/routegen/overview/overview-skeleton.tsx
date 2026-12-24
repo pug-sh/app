@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import PendingFigure from '@/components/pending-figure'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import { perBucketAdverb } from './analytics-queries'
 import { ActivityHeader, BreakdownsHeader } from './overview-section-header'
@@ -12,7 +13,7 @@ import { getTrafficStat, TRAFFIC_STATS, type TrafficStatId } from './traffic-que
 import { TrafficStatGrid } from './traffic-stat-strip'
 import type { OverviewMode } from './url-state'
 
-const TILE = 'flex flex-col rounded-lg border border-border bg-background dark:border-foreground/15'
+const TILE = cn('flex flex-col rounded-lg', TILE_SURFACE)
 
 const Bar = ({ className }: { className: string }) => <Skeleton className={cn('bg-muted-foreground/15', className)} />
 

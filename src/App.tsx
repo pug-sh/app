@@ -420,6 +420,8 @@ const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
       <SidebarInset
         className={cn(
           'min-h-0 md:overflow-y-auto md:border md:peer-data-[variant=inset]:shadow-xs print:m-0! print:overflow-visible! print:rounded-none! print:border-0! print:shadow-none!',
+          // Edge to edge, with a hairline kept between the sidebar and the page.
+          'md:full-page:m-0! md:full-page:rounded-none! md:full-page:border-y-0 md:full-page:border-r-0 md:full-page:border-l-sidebar-border md:full-page:shadow-none!',
           !fullBleed && 'md:[scrollbar-gutter:stable]',
         )}
       >

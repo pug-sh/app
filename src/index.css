@@ -7,6 +7,9 @@
 @import "./theme/generated/builtin-themes.css";
 
 @custom-variant dark (&:is(.dark *));
+/* A theme's page without an inset, and its tiles as cards. applyCompiledTheme and index.html set both on <html>. */
+@custom-variant full-page (&:is([data-page="full"] *));
+@custom-variant card-tiles (&:is([data-tiles="card"] *));
 
 @theme inline {
   --color-background: var(--background);
