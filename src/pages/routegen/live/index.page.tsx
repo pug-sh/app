@@ -197,7 +197,7 @@ const LiveVisitorsPage = () => {
           No activity in the last {windowLabel(windowMs)}
           {!includeBots && ' from real visitors'}.
           {!includeBots && (
-            <button type="button" onClick={() => setIncludeBots(true)} className="text-xs text-primary hover:underline">
+            <button type="button" onClick={() => setIncludeBots(true)} className="text-xs text-link hover:underline">
               Include bots
             </button>
           )}
@@ -207,7 +207,7 @@ const LiveVisitorsPage = () => {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground">
         No visitors match these filters.
-        <button type="button" onClick={clearAll} className="text-xs text-primary hover:underline">
+        <button type="button" onClick={clearAll} className="text-xs text-link hover:underline">
           Clear filters
         </button>
       </div>
