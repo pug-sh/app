@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 const LINGUI = 'lingui(no-unlocalized-strings)'
 const PUG = 'pug(no-bare-text)'
+const FORMAT = 'pug(format-in-one-place)'
 
 const jsx = (code: string) => `export const Part = ({ n, name, open }) => ${code}`
 
@@ -39,6 +40,11 @@ const CASES: [code: string, ...reported: string[]][] = [
   [jsx("t({ message: open ? 'Hide the note' : 'Show the note' })"), PUG],
   [jsx("<p className={`truncate ${open ? 'text-foreground' : 'font-mono text-faint'}`}>{n}</p>")],
   [jsx("open ? 'bg-primary/10 ring-1' : 'hover:bg-muted/50 md:px-2'")],
+  [jsx("open ? 'oklch(0.235 0.018 235)' : `0 0 0 2px var(--background), 0 0 0 4px ${name}`")],
+
+  [jsx('n.toLocaleString()'), FORMAT],
+  [jsx("new Intl.DateTimeFormat('en-US').format(n)"), FORMAT],
+  [jsx("dateFormat({ month: 'short' }).format(n)")],
 
   ['export const TITLE = t`Usage`', 'lingui(t-call-in-function)'],
   [jsx('t`Hi ${name.trim()}`'), 'lingui(no-expression-in-message)'],

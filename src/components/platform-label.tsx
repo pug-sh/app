@@ -113,7 +113,9 @@ export const BrowserLabel = ({
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
       <BrandIcon name={icon} size={iconSize} unknownGlyph={unknownBrowserGlyph(bot, iconSize)} />
-      <span className="truncate">{label}</span>
+      <span translate="no" className="truncate">
+        {label}
+      </span>
     </span>
   )
 }
@@ -137,7 +139,9 @@ export const OsLabel = ({ os, osVersion, className, fallback = '–', iconSize =
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
       <BrandIcon name={icon} size={iconSize} />
-      <span className="truncate">{label}</span>
+      <span translate="no" className="truncate">
+        {label}
+      </span>
     </span>
   )
 }

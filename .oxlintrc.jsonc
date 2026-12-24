@@ -9,10 +9,16 @@
     "lingui/no-unlocalized-strings": [
       "error",
       {
-        // What isn't text: ids like `events` and `OK`, and lists of Tailwind classes.
-        "ignore": ["^(?![A-Z])\\S+$", "^[A-Z0-9_-]+$", "^([^A-Z\\s:-]*[-:][^A-Z\\s]*(\\s+|$))+$"],
+        // What isn't text: ids (`events`, `OK`), lists of Tailwind classes, and CSS (`oklch(0.2 0 0)`, `0 2px 6px`).
+        "ignore": [
+          "^(?![A-Z])\\S+$",
+          "^[A-Z0-9_-]+$",
+          "^([^A-Z\\s:-]*[-:][^A-Z\\s]*(\\s+|$))+$",
+          "^[a-z][a-z0-9-]*\\(.*\\)$",
+          "^(\\d+(px)? ){2}"
+        ],
         "ignoreNames": ["className"],
-        "ignoreFunctions": ["cn", "console.*"]
+        "ignoreFunctions": ["cn", "console.*", "window.matchMedia"]
       }
     ],
     "lingui/no-expression-in-message": "error",
@@ -30,19 +36,26 @@
         ]
       }
     ],
-    "pug/no-bare-text": "error"
+    "pug/no-bare-text": "error",
+    "pug/format-in-one-place": "error"
   },
   "overrides": [
     {
-      // Text nobody has marked yet. A folder leaves this list in the pull request that marks its text, and a new folder
-      // never joins it.
+      // Folders with text nobody has marked yet. A folder leaves this list in the pull request that marks its text, and
+      // a new folder never joins it.
       "files": [
         "src/*",
-        "src/{analytics,api,auth,components,data,hooks,lib,network,theme}/**",
+        "src/{analytics,api,auth,data,hooks,lib,network,theme}/**",
+        "src/components/*",
+        "src/components/{billing,changelog,emoji-picker,event-cards,event-filters,layout,ui}/**",
         "src/pages/*",
         "src/pages/routegen/{dashboards,events,insights,members,overview,profiles,settings}/**"
       ],
-      "rules": { "lingui/no-unlocalized-strings": "off", "pug/no-bare-text": "off" }
+      "rules": {
+        "lingui/no-unlocalized-strings": "off",
+        "pug/no-bare-text": "off",
+        "pug/format-in-one-place": "off"
+      }
     }
   ]
 }

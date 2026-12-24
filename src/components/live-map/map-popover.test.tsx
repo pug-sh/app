@@ -1,9 +1,13 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { ActivityEventSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
-import { VisitorPopover } from './map-popover'
-import { buildGroups, groupsToEntries, type VisitorMapMarker } from './markers'
+import { MapUnavailable } from '@/components/map-unavailable'
+import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
+import { ClusterPopover, VisitorPopover } from './map-popover'
+import { ClusterView, MarkerView } from './marker-views'
+import { buildGroups, type ClusterMapMarker, groupsToEntries, type VisitorMapMarker } from './markers'
 
 const marker = (distinctId: string): VisitorMapMarker => ({
   distinctId,
@@ -106,4 +110,51 @@ describe('visitor popover links', () => {
     render(<VisitorPopover marker={live({})} journey={journey(3)} sessionHref={sessionHref} />)
     expect(screen.getByText('3 events').closest('a')).toBeNull()
   })
+})
+
+// Live's own test draws no map, so the texts of its markers and popovers are checked here.
+it('marks the map’s own text', () => {
+  speakTestLanguage()
+  const visit = (kind: string, minutesAgo: number) =>
+    create(ActivityEventSchema, {
+      distinctId: 'user_42',
+      kind,
+      occurTime: timestampFromDate(new Date(Date.now() - minutesAgo * 60_000)),
+      autoProperties: {
+        $country: 'IN',
+        $region: 'Maharashtra',
+        $city: 'Pune',
+        $timezone: 'Asia/Kolkata',
+        $url: 'https://shop.example/search',
+        $referrerDomain: 'example.org',
+        $browser: 'Firefox',
+        $bot: 'true',
+      },
+      customProperties: { query: 'socks' },
+    })
+  const journey = [visit('search', 0), visit('page_view', 3)]
+  const [visitor] = groupsToEntries(buildGroups(journey.slice(0, 1)))
+  if (visitor?.type !== 'visitor') throw new Error('expected a visitor marker')
+  const kinds = ['a', 'b', 'c', 'd', 'e'].map(name => ({ name: `kind_${name}`, count: 1 }))
+  const cluster: ClusterMapMarker = {
+    groupKey: 'IN',
+    iso: 'IN',
+    count: 5,
+    topKind: 'kind_a',
+    kinds,
+    lat: 0,
+    lng: 0,
+  }
+
+  render(
+    <>
+      <VisitorPopover marker={visitor} journey={journey} profileHref={profileHref} left />
+      <VisitorPopover marker={{ ...visitor, browser: 'Nimbus' }} journey={[]} />
+      <ClusterPopover cluster={{ ...cluster, region: 'Maharashtra' }} />
+      <MarkerView marker={{ ...visitor, region: undefined }} selected={false} highlighted={false} />
+      <ClusterView cluster={cluster} />
+      <MapUnavailable />
+    </>,
+  )
+  expect(unmarkedTexts()).toEqual([])
 })

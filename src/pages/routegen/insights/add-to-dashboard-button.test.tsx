@@ -251,9 +251,10 @@ it('the page keeps every option picked', async () => {
   await open(param('ef', [signup]))
   await pickView('Bar (stacked)')
   await openMenu()
+  fireEvent.click(screen.getByRole('button', { name: 'Add target line' }))
+  expect(screen.getByRole('button', { name: /^analysis/ }).textContent).toBe('analysisTarget lines')
   fireEvent.click(screen.getByRole('button', { name: '7-day average' }))
   fireEvent.click(screen.getByRole('checkbox', { name: 'Percent stack' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Add goal line' }))
   expect(screen.getByRole('button', { name: /^analysis/ }).textContent).toBe('analysis3 on')
   expect((await addToGrowth()).visualization).toMatchObject({
     rollingWindow: 7,

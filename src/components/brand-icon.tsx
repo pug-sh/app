@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { Bot, Globe } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { brandIconSrc } from '@/lib/brand-icon-assets'
@@ -8,7 +9,7 @@ type BrandIconProps = {
   name: BrandIconName | null
   className?: string
   size?: number
-  // Named for what it is, not `fallback` — the label components in platform-label.tsx use that for
+  // Named for what it is, not `fallback`: the label components in platform-label.tsx use that for
   // "no data at all", and these nest.
   unknownGlyph?: ReactNode
 }
@@ -52,7 +53,7 @@ export const UnknownBrowserIcon = ({ className, size = 16 }: { className?: strin
 export const BotBrowserIcon = ({ className, size = 16 }: { className?: string; size?: number }) => (
   <Bot
     role="img"
-    aria-label="Automated traffic"
+    aria-label={t`Automated traffic`}
     strokeWidth={1.75}
     className={cn('inline-block shrink-0 text-muted-foreground/80', className)}
     style={{ width: size, height: size }}
