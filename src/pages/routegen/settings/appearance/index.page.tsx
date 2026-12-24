@@ -27,6 +27,7 @@ import type { CheckedFile } from '@/pages/routegen/settings/theme-url-field'
 import type { ThemeFamily } from '@/theme/format'
 import { isRemoteId } from '@/theme/library'
 import { formatReference, parseReference } from '@/theme/reference'
+import { isLater } from '@/theme/release'
 import type { Polarity } from '@/theme/tokens'
 import {
   applyButtons,
@@ -87,12 +88,14 @@ const Appearance = () => {
     return ok
   }
   // The catalog came with each theme's newest file, so a pick of that one paints now rather than once it's fetched.
-  // Kept after the choice is saved, or a file could take the last of the room the choice needs.
+  // Kept after the choice is saved, or a file could take the last of the room the choice needs. The list is only as new
+  // as its last read, so a copy fetched since stays.
   const keepListed = (reference: string) => {
     const listing = listingOf(catalog.themes, parseReference(reference)?.target)
     if (!listing) return
     const { id, family } = targetFor(listing.theme, listing.track)
-    if (family) keepFile(id, listing.theme.text)
+    const copy = library.find(entry => entry.id === id)?.family
+    if (family && (!copy || isLater(family.release, copy.release))) keepFile(id, listing.theme.text)
   }
   const select = (polarity: Polarity | 'both', id: string) => {
     if (!saved(selectTheme({ polarity, id }))) return false
@@ -100,16 +103,14 @@ const Appearance = () => {
     return true
   }
   const applyToProject = (reference: string | null) => {
-    if (!project || !saved(setOverride({ projectId: project.id, reference }))) return
+    if (!project || !saved(setOverride({ projectId: project.id, reference }))) return false
     if (reference) keepListed(reference)
+    return true
   }
   // Your theme is the mode, so a pin has nothing to say there. A project's takes the file's one variant, if that's all.
   const apply = (destination: Destination, target: string, family: ThemeFamily, pin?: Polarity) => {
-    if (destination !== 'project') {
-      select(destination, target)
-      return
-    }
-    applyToProject(formatReference({ target, pin: pinOf(modeFor(family, pin ?? null)) }))
+    if (destination !== 'project') return select(destination, target)
+    return applyToProject(formatReference({ target, pin: pinOf(modeFor(family, pin ?? null)) }))
   }
   // The project's default is everyone's, so it saves to the server, and one save at a time across the page.
   const saveDefault = async (reference: string) => {
@@ -235,8 +236,7 @@ const Appearance = () => {
         sharedUse={admin ? linkAsDefault : undefined}
         actions={actions}
         onUseFile={file => {
-          apply(mainDestination(placement), file.url, file.family, file.pin)
-          keepFile(file.url, file.text)
+          if (apply(mainDestination(placement), file.url, file.family, file.pin)) keepFile(file.url, file.text)
         }}
       />
     </div>

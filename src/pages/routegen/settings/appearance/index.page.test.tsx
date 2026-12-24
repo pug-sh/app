@@ -34,6 +34,7 @@ const {
   compiledThemeAtom,
   fetchedThemesAtom,
   installedThemesAtom,
+  keepThemeFileAtom,
   projectOverridesAtom,
   refreshFetchedThemeAtom,
   STORAGE_REFUSED,
@@ -940,6 +941,21 @@ describe('Project default', () => {
     expect(within(block()).getByText('Pug, always dark')).toBeTruthy()
   })
 
+  // The list is as old as its last read, and the file can have moved on since. Put back, the older release would show
+  // until the file is read again, and stay if that failed.
+  it('keeps a copy newer than the list’s when only the mode changes', async () => {
+    saves()
+    serveByUrl({ [LIST_URL]: CLAY_LIST })
+    const store = asAdmin(CLAY_2)
+    await findTile('Clay')
+    act(() => {
+      store.set(keepThemeFileAtom, CLAY_2, JSON.stringify(clayFile('2.1.0')))
+    })
+    fireEvent.click(within(forEveryone()).getByRole('button', { name: 'Always dark' }))
+    await waitFor(() => expect(store.get(activeProjectAtom)?.defaultTheme).toBe(`${CLAY_2}#dark`))
+    expect(JSON.parse(store.get(fetchedThemesAtom)[CLAY_2])).toEqual(clayFile('2.1.0'))
+  })
+
   // Review Focus 1 of the modes spec: a default saved before the modes names a theme that's now a mode of Pug.
   it('reads a default saved before the modes as Pug, and saves it as Pug', async () => {
     saves()
@@ -1444,6 +1460,35 @@ describe('official themes in your own rows', () => {
     fireEvent.click(await screen.findByRole('menuitemradio', { name: '1.x, now 1.1.0' }))
     expect(store.get(themeSelectionAtom).light).toBe(CLAY_1)
     expect(store.get(fetchedThemesAtom)).not.toHaveProperty([CLAY_1])
+  })
+
+  // A copy left from an earlier visit, or the pick would draw that release first and the new one after it.
+  it('brings a copy older than the list’s up to it when picked', async () => {
+    serveByUrl({ [LIST_URL]: CLAY_LIST })
+    const CLAY_2 = 'https://themes.pug.sh/clay/2/theme.json'
+    const store = mount()
+    act(() => {
+      store.set(keepThemeFileAtom, CLAY_2, JSON.stringify(clayFile('1.9.0')))
+    })
+    await applyTheme('Clay')
+    expect(JSON.parse(store.get(fetchedThemesAtom)[CLAY_2])).toEqual(clayFile('2.0.0'))
+  })
+
+  it('keeps no file from a link for a choice the browser refused', async () => {
+    serveByUrl({ 'https://example.com/clay.json': JSON.stringify(clayFile('1.0.0')) })
+    const store = mount()
+    check('example.com/clay.json')
+    const use = await screen.findByRole('button', { name: 'Use this theme' })
+    const refusal = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    try {
+      fireEvent.click(use)
+    } finally {
+      refusal.mockRestore()
+    }
+    expect(toast.error).toHaveBeenCalledWith(STORAGE_REFUSED)
+    expect(store.get(fetchedThemesAtom)).toEqual({})
   })
 
   // Review Focus 5. A tile's id is its URL, which changes when it's picked, and the theme in use sorts first. Keyed on
