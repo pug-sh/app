@@ -13,6 +13,7 @@ import {
   filterQuerySearch,
   readFilterQueryParams,
   readIncludeBotsParam,
+  readTimeGranularityQueryParams,
   writeFilterQueryParams,
 } from './use-filter-query-params'
 
@@ -129,6 +130,22 @@ describe('filterQuerySearch', () => {
     expect(Object.fromEntries(new URLSearchParams(search))).toEqual({ bots: '1', it: String(InsightType.TRENDS) })
     expect(url.search).toBe('?bots=1&it=2&bd=%5B%22plan%22%5D')
   })
+})
+
+describe('the dates in an address', () => {
+  const rangeOf = (search: string) => readTimeGranularityQueryParams(search).timeRange
+
+  it('are read up to the last one there is', () => {
+    expect(rangeOf('?tf=0&tt=8640000000000000')).toEqual({ from: new Date(0), to: new Date(8_640_000_000_000_000) })
+  })
+
+  // 1e20 is a number like any other, but no date.
+  it.each(['?tf=1e20&tt=1e20', '?tf=0&tt=1e20', '?tf=-1e20&tt=0', '?tf=2&tt=1', '?tf=1', ''])(
+    'are no range: %j',
+    search => {
+      expect(rangeOf(search)).toBeUndefined()
+    },
+  )
 })
 
 // Only `1` opts in. A "generalisation" to `!== '0'` would flip every link that omits the param,

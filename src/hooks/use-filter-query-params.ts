@@ -208,10 +208,10 @@ const readTimeGranularityFromParams = (params: URLSearchParams) => {
   const rawTimeTo = rawTimeToParam === null ? NaN : Number(rawTimeToParam)
 
   const granularity = VALID_GRANULARITIES.includes(rawGranularity) ? (rawGranularity as Granularity) : undefined
-  const timeRange: TimeRange | undefined =
-    Number.isFinite(rawTimeFrom) && Number.isFinite(rawTimeTo) && rawTimeFrom <= rawTimeTo
-      ? { from: new Date(rawTimeFrom), to: new Date(rawTimeTo) }
-      : undefined
+  const from = new Date(rawTimeFrom)
+  const to = new Date(rawTimeTo)
+  // Never true of a date that doesn't exist: one left out, or a number past the last day a date can hold.
+  const timeRange: TimeRange | undefined = from <= to ? { from, to } : undefined
 
   return { granularity, timeRange }
 }
