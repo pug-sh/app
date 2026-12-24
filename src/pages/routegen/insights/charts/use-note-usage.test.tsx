@@ -1,0 +1,209 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { ReactElement, ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { size } from '@/test/annotations-rpc'
+import {
+  burstNote,
+  findChips,
+  lineChart,
+  may,
+  openNotes,
+  personNote,
+  pugNote,
+  RISING,
+  renderChart,
+  renderPage,
+  startingOn,
+  withNotes,
+} from '@/test/note-charts'
+import { NotesPrint } from './notes-print'
+
+vi.mock('@/api/rpc', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/api/rpc')>()
+  const { atom } = await import('jotai')
+  const { rpc } = await import('@/test/annotations-rpc')
+  return { ...actual, annotationsRPCAtom: atom(rpc) }
+})
+
+// happy-dom reports a chart's size as 0x0, at which it draws nothing.
+vi.mock('@/components/charts/chart-parent-size', async () => {
+  const { size } = await import('@/test/annotations-rpc')
+  return { ParentSize: ({ children }: { children: (s: typeof size) => ReactNode }) => children(size) }
+})
+
+const { trackEvent, trackFeature } = vi.hoisted(() => ({ trackEvent: vi.fn(), trackFeature: vi.fn() }))
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackEvent,
+  trackFeature,
+}))
+
+const go = (path: string) => window.history.replaceState(null, '', path)
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  Object.assign(size, { width: 800, height: 400 })
+  go('/p/p1/overview')
+})
+afterEach(() => {
+  vi.useRealTimers()
+  go('/')
+})
+
+const SALE = personNote('Sale', '2026-05-01T09:00:00Z')
+const LAUNCH = personNote('Launch', '2026-05-02T09:00:00Z')
+const BOTS = burstNote('Bots', '2026-05-03T09:00:00Z')
+
+describe('opening a note', () => {
+  const drawer = () => screen.getByRole('dialog')
+  const press = (name: string | RegExp) => fireEvent.click(within(drawer()).getByRole('button', { name }))
+  const close = async () => {
+    fireEvent.keyDown(drawer(), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }
+  // The kinds counted as opened, in order.
+  const opened = () =>
+    trackFeature.mock.calls.filter(([{ featureId }]) => featureId === 'notes.open').map(([, { noteKind }]) => noteKind)
+
+  it.each<[string, Annotation, string]>([
+    ["a person's", LAUNCH, 'person'],
+    ['a burst', BOTS, 'burst'],
+    ["a kind this build doesn't know", pugNote('Launch', '2026-05-02T00:00:00Z', 99 as Origin), 'unspecified'],
+  ])('counts its kind, and nothing it says: %s', async (_name, note, noteKind) => {
+    await renderChart(OrgRole.VIEWER, [note])
+
+    await openNotes(new RegExp(`^${note.text}`))
+
+    expect(trackFeature.mock.calls).toEqual([[{ featureId: 'notes.open', featureName: 'Open note' }, { noteKind }]])
+  })
+
+  it('counts a list of them once, then each one read from it', async () => {
+    // Close enough in time to share a chip.
+    const stack = [
+      burstNote('Bots', '2026-05-02T10:40:00Z'),
+      personNote('Ship', '2026-05-02T10:00:00Z'),
+      personNote('Fix', '2026-05-02T10:20:00Z'),
+    ]
+    await renderChart(OrgRole.VIEWER, stack)
+
+    await openNotes(/^3 notes/)
+    press(/Ship/)
+    press('Back to 3 notes')
+    press(/Bots/)
+
+    expect(opened()).toEqual(['several', 'person', 'burst'])
+  })
+
+  it('counts each time, whether or not the last one was closed', async () => {
+    await renderChart(OrgRole.VIEWER, [LAUNCH, BOTS])
+    const [launch, bots] = await findChips()
+
+    fireEvent.click(launch)
+    await screen.findByRole('dialog', { name: 'Launch' })
+    fireEvent.click(bots)
+    await screen.findByRole('dialog', { name: 'Bots' })
+    await close()
+    await openNotes(/^Bots/)
+
+    expect(opened()).toEqual(['person', 'burst', 'burst'])
+  })
+
+  it('counts once, whatever is written there before it closes', async () => {
+    await renderChart(OrgRole.MEMBER, [LAUNCH])
+    await openNotes(/^Launch/)
+
+    press('Add note')
+    press('Cancel')
+    press('Edit')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), { target: { value: 'Relaunch' } })
+    press('Save')
+    await screen.findByRole('dialog', { name: 'Relaunch' })
+
+    expect(opened()).toEqual(['person'])
+  })
+
+  it('counts one that a link opens before any chart is drawn', async () => {
+    const linked = { ...LAUNCH, id: 'a'.repeat(20) }
+    go(`/p/p1/overview?note=${linked.id}`)
+
+    await renderPage(OrgRole.VIEWER, [linked], withNotes(<p>Loading</p>))
+    await screen.findByRole('dialog', { name: 'Launch' })
+
+    expect(opened()).toEqual(['person'])
+  })
+})
+
+describe('the notes a page shows', () => {
+  const onPage = (charts: ReactElement) => (
+    <>
+      {charts}
+      <NotesPrint />
+    </>
+  )
+  const chart = withNotes(lineChart(RISING))
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const shown = (noteKind: string, noteCount: number, page = 'overview') => [
+    'notes_shown',
+    { noteKind, noteCount, page },
+  ]
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  })
+
+  it('count once for each kind, with how many there are', async () => {
+    const both = (
+      <>
+        {chart}
+        {chart}
+      </>
+    )
+    await renderPage(OrgRole.VIEWER, [SALE, LAUNCH, BOTS], onPage(both))
+    await wait(1_000)
+
+    expect(trackEvent.mock.calls).toEqual([shown('person', 2), shown('burst', 1)])
+  })
+
+  it('count after a second there', async () => {
+    await renderPage(OrgRole.VIEWER, [LAUNCH], onPage(chart))
+    await wait(900)
+    expect(trackEvent).not.toHaveBeenCalled()
+
+    await wait(100)
+    expect(trackEvent).toHaveBeenCalledTimes(1)
+  })
+
+  it('count on no page left sooner', async () => {
+    const { unmount } = await renderPage(OrgRole.VIEWER, [LAUNCH], onPage(chart))
+    await wait(900)
+    unmount()
+    await wait(5_000)
+
+    expect(trackEvent).not.toHaveBeenCalled()
+  })
+
+  it('count each kind once a visit, over every range picked', async () => {
+    const later = [burstNote('More bots', '2026-05-11T09:00:00Z'), personNote('Fix', '2026-05-12T09:00:00Z')]
+    const { redraw } = await renderPage(OrgRole.VIEWER, [LAUNCH, ...later], onPage(chart))
+    await wait(1_000)
+
+    await redraw(onPage(withNotes(lineChart(startingOn(10, 11, 12)), may(10, 13))))
+    await wait(1_000)
+
+    expect(trackEvent.mock.calls).toEqual([shown('person', 1), shown('burst', 1)])
+  })
+
+  // React keeps the page as its address moves from one dashboard to the next.
+  it('count again on another dashboard', async () => {
+    go('/p/p1/dashboards/d1')
+    await renderPage(OrgRole.VIEWER, [LAUNCH], onPage(chart))
+    await wait(1_000)
+
+    act(() => go('/p/p1/dashboards/d2'))
+    await wait(1_000)
+
+    expect(trackEvent.mock.calls).toEqual([shown('person', 1, 'dashboards'), shown('person', 1, 'dashboards')])
+  })
+})

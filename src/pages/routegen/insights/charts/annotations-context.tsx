@@ -26,6 +26,7 @@ import { floorToZoneBucket, knownZone } from '@/lib/timezone'
 import { NotesDrawer } from './notes-drawer'
 import { formOf, openNotesAtom } from './notes-drawer-state'
 import { useNoteLink } from './use-note-link'
+import { useCountOpenedNotes } from './use-note-usage'
 
 // Why the charts don't show a note that was saved: their notes failed to load after it, it is at a time outside theirs,
 // or the person's own settings hide it.
@@ -352,6 +353,7 @@ export function AnnotationsProvider({
   )
 
   useNoteLink(value?.owner, read)
+  useCountOpenedNotes(owner, notes)
 
   return (
     <ChartAnnotationsContext value={drawn}>
