@@ -32,6 +32,7 @@ import {
   type NavEvent,
   resolveNavEvent,
   type TrafficStatId,
+  trafficStatIndex,
 } from './traffic-queries'
 import { TrafficStatStrip } from './traffic-stat-strip'
 import { resolveOverviewDefaultRange } from './url-state'
@@ -170,6 +171,7 @@ const TrafficAnalyticsView = ({
             />
 
             <TrafficChartTile
+              tileIndex={trafficStatIndex(selectedStat)}
               statId={selectedStat}
               statLabel={statLabel}
               navName={nav.name}

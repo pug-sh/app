@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -12,6 +13,7 @@ import {
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { showEverything } from '@/test/on-screen'
+import { wearTheme } from '@/test/wear-theme'
 
 const { query, trackFeature } = vi.hoisted(() => ({ query: vi.fn(), trackFeature: vi.fn() }))
 
@@ -596,5 +598,36 @@ describe('overview crawler section', () => {
     expect(screen.getByText('perplexity.ai')).toBeTruthy()
     const row = chatgpt.closest('div') as HTMLElement
     expect(row.querySelector('img')?.getAttribute('src')).toBe('https://favicons.pug.sh/chatgpt.com')
+  })
+})
+
+describe('its tiles in a theme that colours them', () => {
+  it('gives each one its own colour, and the chart the picked one’s', async () => {
+    const store = createStore()
+    wearTheme(store, { stats: 'lines' })
+    render(
+      <Provider store={store}>
+        <CrawlerSection
+          hasRequests
+          reportsStatusCodes
+          navName="page_view"
+          globalTimeRange={RANGE}
+          globalGranularity={Granularity.HOUR}
+          compareTo="off"
+        />
+      </Provider>,
+    )
+    const labels = ['AI answers', 'Search', 'AI training', 'SEO tools', 'Visits from AI']
+    const small = (label: string) => tile(label).querySelector<HTMLElement>(':scope > div[aria-hidden]')?.style.color
+    await waitFor(() => expect(labels.map(small)).toEqual(['#1067f8', '#ff7a1f', '#9468ff', '#17b1f7', '#f7a814']))
+
+    const strokes = () => [...document.querySelectorAll('path[stroke^="#"]')].map(path => path.getAttribute('stroke'))
+    for (const [label, color] of [
+      ['AI training', '#9468ff'],
+      ['Visits from AI', '#f7a814'],
+    ]) {
+      fireEvent.click(tile(label))
+      await waitFor(() => expect(new Set(strokes())).toEqual(new Set([color])))
+    }
   })
 })

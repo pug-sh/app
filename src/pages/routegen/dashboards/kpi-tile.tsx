@@ -77,10 +77,13 @@ export const DeltaBadge = ({
   pct,
   label,
   lowerIsBetter = false,
+  onColor = false,
 }: {
   pct: number
   label: string
   lowerIsBetter?: boolean
+  // On a tile a theme fills with a color, which green and red don't read on, so it brings a card's ground of its own.
+  onColor?: boolean
 }) => {
   const rising = pct >= 0
   const Icon = rising ? TrendingUp : TrendingDown
@@ -93,9 +96,9 @@ export const DeltaBadge = ({
       className={cn(
         'inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-xs tabular-nums',
         'font-medium',
-        good
-          ? 'bg-success/15 text-positive dark:bg-success/10'
-          : 'bg-destructive/15 text-negative dark:bg-destructive/10',
+        good ? 'text-positive' : 'text-negative',
+        onColor && 'bg-card',
+        !onColor && (good ? 'bg-success/15 dark:bg-success/10' : 'bg-destructive/15 dark:bg-destructive/10'),
       )}
     >
       <Icon className="size-3" strokeWidth={2.5} aria-hidden />
@@ -239,12 +242,14 @@ export const Sparkline = ({
   points,
   baseline = 'min',
   strokeWidth = 1.75,
+  fillOpacity = 0.22,
   hoverIndex,
   onHoverChange,
 }: {
   points: { value: number }[]
   baseline?: 'min' | 'zero'
   strokeWidth?: number
+  fillOpacity?: number
   hoverIndex?: number | null
   onHoverChange?: (index: number | null, datum: unknown) => void
 }) => {
@@ -264,7 +269,7 @@ export const Sparkline = ({
           height={height}
           color="currentColor"
           strokeWidth={strokeWidth}
-          fillOpacity={0.22}
+          fillOpacity={fillOpacity}
           padding={0}
           yDomain={[floor, ceiling]}
           crosshair="gradient"

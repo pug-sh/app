@@ -1,13 +1,16 @@
+import { useAtomValue } from 'jotai'
 import type { ReactNode } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import PendingFigure from '@/components/pending-figure'
 import { Skeleton } from '@/components/ui/skeleton'
+import { themeStyleAtom } from '@/data/theme.atoms'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
+import { statTileAt } from '@/theme/style'
 import { perBucketAdverb } from './analytics-queries'
 import { ActivityHeader, BreakdownsHeader } from './overview-section-header'
 import { OverviewTileShell } from './overview-tile-shell'
-import { STAT_FIGURE } from './stat-tile'
+import { STAT_FIGURE, statTileFill } from './stat-tile'
 import { readTrafficFilters } from './traffic-filters'
 import { getTrafficStat, TRAFFIC_STATS, type TrafficStatId } from './traffic-queries'
 import { TrafficStatGrid } from './traffic-stat-strip'
@@ -32,40 +35,47 @@ const sharedLabel = (id: TrafficStatId) => {
   return page_view === screen_view ? page_view : null
 }
 
-const TrafficSkeleton = ({ stat }: { stat: TrafficStatId }) => (
-  <div className="flex flex-col gap-9">
-    <div className="flex flex-col gap-3.5">
-      {readTrafficFilters().filters.length > 0 && <Bar className="h-6.5 w-48" />}
-      <TrafficStatGrid>
-        {TRAFFIC_STATS.map(({ id }) => {
-          const label = sharedLabel(id)
-          return (
-            <div key={id} className={cn(TILE, '@container h-[9.25rem] px-4 py-3')}>
-              {label ? (
-                <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
-              ) : (
-                <Bar className="my-1 h-3 w-20" />
-              )}
-              <span className={STAT_FIGURE}>
-                <PendingFigure />
-              </span>
-            </div>
-          )
-        })}
-      </TrafficStatGrid>
-      <Tile title={sharedLabel(stat)} className="h-[420px]">
-        <Chart />
-      </Tile>
-    </div>
-    <section className="flex flex-col gap-4">
-      <BreakdownsHeader />
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-        <Tile title={null} className="h-[420px]" />
-        <Tile title="Sources" className="h-[420px]" />
+const TrafficSkeleton = ({ stat }: { stat: TrafficStatId }) => {
+  const style = useAtomValue(themeStyleAtom)
+  return (
+    <div className="flex flex-col gap-9">
+      <div className="flex flex-col gap-3.5">
+        {readTrafficFilters().filters.length > 0 && <Bar className="h-6.5 w-48" />}
+        <TrafficStatGrid>
+          {TRAFFIC_STATS.map(({ id }, index) => {
+            const label = sharedLabel(id)
+            return (
+              <div
+                key={id}
+                className={cn(TILE, '@container h-[9.25rem] px-4 py-3')}
+                style={statTileFill(statTileAt(style, index), id === stat)}
+              >
+                {label ? (
+                  <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
+                ) : (
+                  <Bar className="my-1 h-3 w-20" />
+                )}
+                <span className={STAT_FIGURE}>
+                  <PendingFigure />
+                </span>
+              </div>
+            )
+          })}
+        </TrafficStatGrid>
+        <Tile title={sharedLabel(stat)} className="h-[420px]">
+          <Chart />
+        </Tile>
       </div>
-    </section>
-  </div>
-)
+      <section className="flex flex-col gap-4">
+        <BreakdownsHeader />
+        <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+          <Tile title={null} className="h-[420px]" />
+          <Tile title="Sources" className="h-[420px]" />
+        </div>
+      </section>
+    </div>
+  )
+}
 
 const ProductSkeleton = ({ granularity }: { granularity: Granularity | undefined }) => {
   const adverb = perBucketAdverb(granularity)

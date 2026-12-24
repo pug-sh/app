@@ -122,7 +122,7 @@ export const TrafficStatStrip = ({
 
   return (
     <TrafficStatGrid>
-      {TRAFFIC_STATS.map(stat => {
+      {TRAFFIC_STATS.map((stat, index) => {
         if (stat.measure.source === 'event' || !together) {
           return (
             <TrafficStatTile
@@ -143,6 +143,7 @@ export const TrafficStatStrip = ({
         return (
           <StatTileView
             key={stat.id}
+            index={index}
             label={stat.label[nav.kind]}
             formatValue={value => formatTrafficStatValue(stat.id, value)}
             lowerIsBetter={stat.lowerIsBetter}

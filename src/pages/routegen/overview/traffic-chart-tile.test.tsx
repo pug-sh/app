@@ -81,6 +81,7 @@ const RANGE = { from: at(0), to: at(3) }
 
 const tile = (compareTo: CompareTo = 'prior', granularity = Granularity.HOUR) => (
   <TrafficChartTile
+    tileIndex={0}
     statId="users"
     statLabel="Visitors"
     navName="page_view"

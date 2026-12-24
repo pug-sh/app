@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../lib/color/contrast'
-import { fromHex } from '../lib/color/oklch'
+import { fromHex, toHex } from '../lib/color/oklch'
 import { formatColor } from '../lib/color/parse'
 import { BUILTINS } from './builtin'
 import { compileVariant } from './compile'
@@ -112,7 +112,7 @@ describe('stat tile colours', () => {
   })
 
   it('fills no tile unless the theme asks', () => {
-    expect(vivid({ stats: 'lines' }).style.stats.some(t => t.ground || t.picked)).toBe(false)
+    expect(vivid({ stats: 'lines' }).style.stats.some(t => t.fill)).toBe(false)
   })
 })
 
@@ -131,26 +131,35 @@ describe('filled stat tiles', () => {
         { polarity, access },
       )
       expect(style.stats.length).toBeGreaterThan(3)
-      for (const { ground, picked } of style.stats) {
-        if (!ground || !picked) throw new Error('a filled tile without its colours')
-        const tile = fromHex(ground)
-        expect(contrast(tokens['muted-foreground'], tile)).toBeGreaterThanOrEqual(4.5)
-        expect(contrast(tokens.foreground, tile)).toBeGreaterThanOrEqual(4.5)
-        expect(contrast(fromHex(picked.ink), fromHex(picked.ground))).toBeGreaterThanOrEqual(4.5)
+      for (const { fill } of style.stats) {
+        if (!fill) throw new Error('a tile without its fill')
+        const ground = fromHex(fill.ground)
+        expect(contrast(fromHex(fill.label), ground)).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(tokens.foreground, ground)).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(fromHex(fill.picked.ink), fromHex(fill.picked.ground))).toBeGreaterThanOrEqual(4.5)
+        // Far enough from a plain card to be seen as a colour, whatever the theme's greys.
+        expect(contrast(tokens.card, ground)).toBeCloseTo(4 / 3, 1)
       }
     }
   })
 
-  it('has colour in every tile, more of it than a wash', () => {
-    for (const { ground } of vivid({ stats: 'filled' }).style.stats) {
-      expect(fromHex(ground as string).c).toBeGreaterThan(0.03)
+  it('leaves the label the theme’s own grey where that reads, and darkens it where it doesn’t', () => {
+    const own = vivid({ stats: 'filled' })
+    expect(own.style.stats.map(t => t.fill?.label)).toEqual(
+      own.style.stats.map(() => toHex(own.tokens['muted-foreground'])),
+    )
+    // Pug's grey is 5:1 on white, which no tint worth having leaves readable.
+    const { 'muted-foreground': _, ...greyLeftOut } = COLORS
+    const { style, tokens } = compile({ colors: greyLeftOut, data: { categorical: CATEGORICAL }, style: FULL })
+    for (const { fill } of style.stats) {
+      expect(fromHex(fill?.label as string).l).toBeLessThan(tokens['muted-foreground'].l)
     }
   })
 
   it('fills the picked tile in the shade white text reads on', () => {
     const [first, second] = vivid({ stats: 'filled' }).style.stats
-    expect(first.picked).toEqual({ ground: '#1067f8', ink: '#ffffff' })
-    expect(second.picked).toEqual({ ground: '#ca4800', ink: '#ffffff' })
+    expect(first.fill?.picked).toEqual({ ground: '#1067f8', ink: '#ffffff' })
+    expect(second.fill?.picked).toEqual({ ground: '#ca4800', ink: '#ffffff' })
   })
 
   it('puts dark text on a picked tile too light for white', () => {
@@ -162,8 +171,8 @@ describe('filled stat tiles', () => {
       },
       { polarity: 'dark' },
     )
-    for (const { picked } of style.stats) {
-      expect(contrast(fromHex(picked?.ink as string), tokens.background)).toBeLessThan(1.1)
+    for (const { fill } of style.stats) {
+      expect(contrast(fromHex(fill?.picked.ink as string), tokens.background)).toBeLessThan(1.1)
     }
   })
 })

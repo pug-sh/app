@@ -110,6 +110,9 @@ export const TRAFFIC_STATS: readonly TrafficStat[] = (Object.keys(TRAFFIC_STAT_B
   ...TRAFFIC_STAT_BY_ID[id],
 }))
 
+/** A stat's place in the row of tiles. */
+export const trafficStatIndex = (id: TrafficStatId) => TRAFFIC_STATS.findIndex(stat => stat.id === id)
+
 // Annotated because the inferred type is a union of the six literal entries, and only one declares
 // `lowerIsBetter`, so reading it off the union is a type error at the call site.
 export const getTrafficStat = (id: TrafficStatId): Omit<TrafficStat, 'id'> => TRAFFIC_STAT_BY_ID[id]

@@ -10,6 +10,7 @@ import {
   getTrafficStat,
   type NavEvent,
   type TrafficStatId,
+  trafficStatIndex,
 } from './traffic-queries'
 
 export const TrafficStatTile = ({
@@ -43,6 +44,7 @@ export const TrafficStatTile = ({
 
   return (
     <StatTile
+      index={trafficStatIndex(statId)}
       label={stat.label[nav.kind]}
       scalarQuery={scalarQuery}
       trendQuery={trendQuery}

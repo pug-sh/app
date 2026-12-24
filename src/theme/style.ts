@@ -2,7 +2,7 @@ import { contrast } from '../lib/color/contrast'
 import { deltaE } from '../lib/color/cvd'
 import { fromHex, hueGap, type Oklch, toHex } from '../lib/color/oklch'
 import { type CompiledDataPalette, type SeriesColor, seriesColor, seriesInk } from './data-palette'
-import { bisectLightness, fitted } from './solve'
+import { solveFitted } from './solve'
 import type { Polarity, TokenName } from './tokens'
 
 // How a theme draws, beside its colours: the page's frame, its tiles, and how strong its charts are. Every setting is
@@ -21,12 +21,11 @@ type Amounts = Record<keyof typeof STYLE_RANGES, number>
 /** What a theme file sets. Only what it states: a missing key and today's look are the same thing. */
 export type StyleSpec = Partial<Choices & Amounts>
 
-/** A stat tile's colours. The last two are set only where a theme fills its tiles. */
 export type StatTile = {
   /** Its small chart's, and the big chart's while it's picked. */
   color: SeriesColor
-  ground?: string
-  picked?: { ground: string; ink: string }
+  /** Its ground and its label's ink, and the solid pair it takes once picked. Only where a theme fills its tiles. */
+  fill?: { ground: string; label: string; picked: { ground: string; ink: string } }
 }
 
 export type CompiledStyle = {
@@ -48,9 +47,11 @@ type Compiled = { tokens: Record<TokenName, Oklch>; data: CompiledDataPalette; p
 const WHITE = { l: 1, c: 0, h: 0, alpha: 1 }
 const BLACK = { l: 0, c: 0, h: 0, alpha: 1 }
 const READS = 4.5
-// A tile's label keeps this much of the contrast it has on a plain card, and clears READS once rounded to a hex.
-const LABEL_KEEPS = 0.75
+// A little over, so that rounding to a hex can't drop it back under.
 const LABEL_FLOOR = 4.6
+// How far a filled tile sits from a plain card, as contrast: plainly a colour, and body ink at its floor on the card
+// still clears READS on it.
+const FILL = 4 / 3
 // A stat tile in the colour of bad news reads as bad news. Below this chroma it's a grey, whatever its hue.
 const RED_ARC = 15
 const RED_CHROMA = 0.08
@@ -67,17 +68,16 @@ const statColors = ({ tokens, data }: Compiled) => {
 }
 
 const filledTile = (color: SeriesColor, { tokens, polarity }: Compiled): StatTile => {
-  const label = tokens['muted-foreground']
-  const target = Math.max(LABEL_FLOOR, contrast(label, tokens.card) * LABEL_KEEPS)
   const { c, h } = fromHex(color.line)
-  // From the label's own lightness back toward the card's: the first to hold the label is the strongest that does.
-  const l = bisectLightness(label.l, polarity === 'light' ? 'dark' : 'light', target, at =>
-    contrast(label, fitted(at, c, h)),
-  )
+  const ground = solveFitted(tokens.card, polarity, FILL, c, h)
+  const grey = tokens['muted-foreground']
+  const label =
+    contrast(grey, ground) >= LABEL_FLOOR ? grey : solveFitted(ground, polarity, LABEL_FLOOR, grey.c, grey.h)
   const solid = fromHex(seriesInk(color))
   const dark = polarity === 'light' ? tokens.foreground : tokens.background
   const ink = [WHITE, dark].find(option => contrast(option, solid) >= READS) ?? BLACK
-  return { color, ground: toHex(fitted(l, c, h)), picked: { ground: toHex(solid), ink: toHex(ink) } }
+  const picked = { ground: toHex(solid), ink: toHex(ink) }
+  return { color, fill: { ground: toHex(ground), label: toHex(label), picked } }
 }
 
 const statTiles = (stats: Choices['stats'], theme: Compiled): StatTile[] => {
