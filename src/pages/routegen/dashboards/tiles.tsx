@@ -165,7 +165,7 @@ const DashboardInsightTile = ({
   globalFilters?: readonly ActiveFilter[]
   storedAnswers?: StoredAnswers
   bodyRef?: RefObject<HTMLDivElement | null>
-  onShown?: (shown: ShownAnswer) => void
+  onShown?: (shown: ShownAnswer | undefined) => void
 }) => {
   const filters = globalFilters ?? NO_FILTERS
   const savedSpec = tile.content.case === 'insight' ? tile.content.value.spec : undefined

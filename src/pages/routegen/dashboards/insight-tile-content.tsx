@@ -137,7 +137,8 @@ export const DashboardInsightContent = ({
   refreshes?: number
   // The oldest answer the tile shows, its comparison included.
   onAnswerAge?: (age: AnswerAge | undefined) => void
-  onShown?: (shown: ShownAnswer) => void
+  // Gets undefined while no answer is up, as after a failure.
+  onShown?: (shown: ShownAnswer | undefined) => void
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -273,7 +274,7 @@ export const DashboardInsightContent = ({
   )
 
   useEffect(() => {
-    if (data?.picked) onShown?.({ range: data.picked, granularity: data.granularity })
+    onShown?.(data?.picked && { range: data.picked, granularity: data.granularity })
   }, [onShown, data])
 
   useEffect(() => {
