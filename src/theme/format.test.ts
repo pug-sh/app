@@ -375,7 +375,7 @@ describe('style and bright', () => {
   })
 
   it('takes the ends of each range', () => {
-    const low = { line: 1.5, area: 0.05, bars: 0.1 }
+    const low = { line: 1, area: 0.05, bars: 0.1 }
     const high = { line: 4, area: 0.6, bars: 0.6 }
     expect(read({ style: low }).variant?.style).toEqual(low)
     expect(read({ style: high }).variant?.style).toEqual(high)
@@ -403,7 +403,7 @@ describe('style and bright', () => {
     expect(result.issues.map(i => i.message)).toEqual([
       '"page" must be full or inset, so it was ignored',
       '"stats" must be plain, lines or filled, so it was ignored',
-      '"line" must be a number from 1.5 to 4, so it was ignored',
+      '"line" must be a number from 1 to 4, so it was ignored',
     ])
   })
 
@@ -511,8 +511,11 @@ describe('fonts', () => {
     [{ title: 'geist-mono' }, `V12 fonts.title: "title" must be ${TEXT}, so it was ignored`],
     [{ text: 'constructor' }, `V12 fonts.text: "text" must be ${TEXT}, so it was ignored`],
     [{ code: 'inter' }, 'V12 fonts.code: "code" must be geist-mono or jetbrains-mono, so it was ignored'],
-    [{ titleWeight: 450 }, 'V12 fonts.titleWeight: "titleWeight" must be 400, 500, 600 or 700, so it was ignored'],
-    [{ titleWeight: '600' }, 'V12 fonts.titleWeight: "titleWeight" must be 400, 500, 600 or 700, so it was ignored'],
+    [{ titleWeight: 450 }, 'V12 fonts.titleWeight: "titleWeight" must be 300, 400, 500, 600 or 700, so it was ignored'],
+    [
+      { titleWeight: '600' },
+      'V12 fonts.titleWeight: "titleWeight" must be 300, 400, 500, 600 or 700, so it was ignored',
+    ],
     [{ titel: 'rubik' }, 'V12 fonts.titel: Unknown key "titel" was ignored (did you mean "title"?)'],
     ['figtree', 'V12 fonts: "fonts" must be an object, so it was ignored'],
     [['figtree'], 'V12 fonts: "fonts" must be an object, so it was ignored'],
@@ -538,6 +541,7 @@ describe('fonts', () => {
     const accepts = (fonts: unknown) => authoringSchema.safeParse({ ...minimal, fonts }).success
     expect(accepts({ text: 'figtree', title: 'source-serif-4', titleWeight: 700, code: 'geist-mono' })).toBe(true)
     expect(accepts({ text: 'geist-mono' })).toBe(false)
+    expect(accepts({ titleWeight: 300 })).toBe(true)
     expect(accepts({ titleWeight: 450 })).toBe(false)
     expect(accepts({ body: 'figtree' })).toBe(false)
     expect(JSON.stringify(z.toJSONSchema(authoringSchema))).toContain('"space-grotesk"')

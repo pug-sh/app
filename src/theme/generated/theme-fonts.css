@@ -7,7 +7,7 @@
 @import "@fontsource-variable/rubik";
 @import "@fontsource-variable/space-grotesk";
 @import "@fontsource-variable/bricolage-grotesque";
-@import "@fontsource-variable/source-serif-4";
+@import "@fontsource-variable/source-serif-4/opsz.css";
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/jetbrains-mono";
 
@@ -72,6 +72,10 @@
 :root,
 [data-title-weight="400"] {
   --title-weight: 400;
+}
+
+[data-title-weight="300"] {
+  --title-weight: 300;
 }
 
 [data-title-weight="500"] {

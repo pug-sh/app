@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import clay from './__fixtures__/clay.json'
 import { compileOnce, compileVariant } from './compile'
 import { parseThemeObject } from './format'
-import { ACCESS_MODES, STANDARD_ACCESS } from './tokens'
+import { ACCESS_MODES, type AccessMode, STANDARD_ACCESS } from './tokens'
 
 const [, HIGH, , BOTH] = ACCESS_MODES
 
@@ -57,4 +57,18 @@ it('gives a theme another revision when only its fonts change', () => {
   })
   expect(inFonts({ text: 'figtree' }).revision).not.toBe(inFonts().revision)
   expect(inFonts({ text: 'inter', titleWeight: 400 }).revision).toBe(inFonts().revision)
+})
+
+// As with a thin line: light lettering is a matter of looks, and whoever picks high contrast needs to read it.
+it('sets no title lighter than Pug’s in high contrast', () => {
+  const weightAt = (titleWeight: number, access: AccessMode) => {
+    const file = parseThemeObject({ ...clay, fonts: { titleWeight } })
+    if (!file.ok) throw new Error(JSON.stringify(file.issues))
+    return compileVariant({ ...input, family: file.family, access }).fonts.titleWeight
+  }
+  for (const vision of ['standard', 'colourblind'] as const) {
+    expect(weightAt(300, { contrast: 'high', vision })).toBe(400)
+    expect(weightAt(600, { contrast: 'high', vision })).toBe(600)
+    expect(weightAt(300, { contrast: 'standard', vision })).toBe(300)
+  }
 })

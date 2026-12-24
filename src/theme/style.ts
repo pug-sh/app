@@ -14,7 +14,7 @@ export const STYLE_CHOICES = {
   tiles: ['outline', 'card'],
   stats: ['plain', 'lines', 'filled'],
 } as const
-export const STYLE_RANGES = { line: [1.5, 4], area: [0.05, 0.6], bars: [0.1, 0.6] } as const
+export const STYLE_RANGES = { line: [1, 4], area: [0.05, 0.6], bars: [0.1, 0.6] } as const
 
 // A card's edge is only the step from its page, and high contrast's page and card are both white, so its tiles keep
 // their outline. The rest is strength, which a mode of its own colours sets for itself.
