@@ -458,15 +458,7 @@ it('marks its own text', async () => {
   expect(screen.getByRole('button', { name: wide('Add note') })).toBeTruthy()
 
   // Not its own: what folders nobody has marked yet say here, and pug's sentences, which the server writes.
-  const others = [
-    'time',
-    'Last 3 months',
-    'Campaign',
-    'Data',
-    'Incident',
-    'Release',
-    'Traffic',
-  ]
+  const others = ['time', 'Last 3 months', 'Campaign', 'Data', 'Incident', 'Release', 'Traffic']
   const isAnothers = (text: string) =>
     others.includes(text) || /^((Jan|Oct|Nov|Dec) \d|\d+ visitors from |Visitors fell to )/.test(text)
   expect(unmarkedTexts().filter(text => !isAnothers(text))).toEqual([])
