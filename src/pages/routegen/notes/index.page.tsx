@@ -5,7 +5,7 @@ import { Plus, StickyNote } from 'lucide-react'
 import { use, useMemo, useState } from 'react'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import Page from '@/components/layout/page'
-import { SECTION_DESCRIPTIONS, SECTION_LABELS } from '@/components/layout/sections'
+import { SECTION_LABELS, sectionDescription } from '@/components/layout/sections'
 import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
 import SectionHeader from '@/components/section-header'
@@ -15,6 +15,7 @@ import { emptyNote, rereadNotesAtom } from '@/data/annotations.atoms'
 import { filterNotes } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { formatCount } from '@/lib/intl'
+import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { AnnotationsProvider, ChartAnnotationsContext } from '../insights/charts/annotations-context'
 import { floorToMinute } from '../insights/charts/note-ranges'
@@ -36,7 +37,7 @@ const NotesPage = () => {
   const [period, setPeriod] = useState(() => readPeriod())
   const range = useMemo(() => noteWindow(period), [period])
 
-  if (!project) return <NoProject title={SECTION_LABELS.notes} icon={StickyNote} />
+  if (!project) return <NoProject title={i18n._(SECTION_LABELS.notes)} icon={StickyNote} />
 
   const pick = (next: TimeRange | undefined) => {
     setPeriod(next)
@@ -67,8 +68,8 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
   const unread = notes.length === 0 && loading
   return (
     <Page
-      title={SECTION_LABELS.notes}
-      description={SECTION_DESCRIPTIONS.notes}
+      title={i18n._(SECTION_LABELS.notes)}
+      description={sectionDescription('notes')}
       actions={
         canWrite ? (
           <Button

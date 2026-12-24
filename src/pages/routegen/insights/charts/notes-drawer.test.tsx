@@ -706,7 +706,7 @@ describe('acting on a note', () => {
     press('Save')
 
     const refusal = await within(drawer()).findByRole('alert')
-    expect(refusal.textContent).toBe("pug can't draw that emoji yet. Pick another one.")
+    expect(refusal.textContent).toBe("Pug can't draw that emoji yet. Pick another one.")
   })
 
   it('gives the text back when an edit fails after the drawer closed', async () => {
@@ -1188,7 +1188,7 @@ describe('writing a note', () => {
 
     press('Save')
 
-    expect((await screen.findByRole('alert')).textContent).toBe("pug can't draw that emoji yet. Pick another one.")
+    expect((await screen.findByRole('alert')).textContent).toBe("Pug can't draw that emoji yet. Pick another one.")
     expect(chipsDrawn()).toHaveLength(0)
     expect([box().value, emoji(), link().value]).toEqual(['Launch', PARTY, 'https://x.dev'])
     expect(category('Release').getAttribute('aria-pressed')).toBe('true')

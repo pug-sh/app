@@ -1,6 +1,8 @@
+import { ErrorReason } from '@/api/genproto/common/errors/v1/errors_pb'
 import type { RenderedTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { reasonMessage } from '@/lib/error-reasons'
 import { answeredRange, emptyReadsAsZero } from '../insights/helpers'
 import { TileAnswerAge } from './answer-age'
 import { InsightTileView } from './insight-tile-view'
@@ -37,6 +39,7 @@ export const SharedTileBody = ({
   const spec = tile.content.case === 'insight' ? tile.content.value.spec : undefined
   const outcome = renderedTile.outcome
   const computedAt = outcome.case === 'result' ? outcome.value.computedAt : undefined
+  const failure = outcome.case === 'errorMessage' ? outcome.value : null
   const covered = timeRange ?? savedRange
 
   return (
@@ -45,7 +48,7 @@ export const SharedTileBody = ({
         tile={tile}
         spec={spec}
         result={outcome.case === 'result' ? outcome.value.result : { case: undefined, value: undefined }}
-        error={outcome.case === 'errorMessage' ? outcome.value : null}
+        error={failure && (reasonMessage(ErrorReason[renderedTile.errorReason]) ?? failure)}
         granularity={granularity}
         timeZone={timeZone}
         fillRange={timeRange && emptyReadsAsZero(spec) ? answeredRange(timeRange, computedAt) : undefined}

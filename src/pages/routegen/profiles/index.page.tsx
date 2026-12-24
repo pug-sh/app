@@ -16,7 +16,7 @@ import type { FilterBuilderSort, SortValueKind } from '@/components/event-filter
 import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import Page from '@/components/layout/page'
-import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
+import { sectionDescription } from '@/components/layout/sections'
 import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
 import { PlatformStackLabel } from '@/components/platform-label'
@@ -411,7 +411,7 @@ const Profiles = () => {
   if (!project) return <NoProject title="Profiles" icon={ContactRound} />
 
   return (
-    <Page title="Profiles" description={SECTION_DESCRIPTIONS.profiles}>
+    <Page title="Profiles" description={sectionDescription('profiles')}>
       <div
         ref={filterRef}
         className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter -mt-4 pt-1 pb-2 mb-4 space-y-2 border-b border-border/50"

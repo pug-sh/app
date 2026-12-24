@@ -16,7 +16,7 @@ import HoverSwap from '@/components/hover-swap'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import { InlineEventProps } from '@/components/inline-event-props'
 import Page from '@/components/layout/page'
-import { SECTION_DESCRIPTIONS } from '@/components/layout/sections'
+import { sectionDescription } from '@/components/layout/sections'
 import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
 import { PlatformLabel } from '@/components/platform-label'
@@ -42,7 +42,7 @@ import { CRAWLER_REQUEST_EVENT, crawlerOf, isCrawlerId, readsBotOnlyData } from 
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
 import { getSeriesColor, seriesInk } from '@/lib/event-colors'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
-import { rpcErrorMessage } from '@/lib/rpc-error'
+import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet, structToEntries } from '@/lib/struct'
 import { formatDateTime, toProtoTimeRange, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
@@ -300,7 +300,7 @@ const EventExplorer = () => {
   const [loading, setLoading] = useState(true)
   // The failed request's page token rides along: Retry must repeat the one that failed, not whichever nextToken
   // survived it.
-  const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
+  const [error, setError] = useState<{ message: string; pageToken: string; retryToken: string } | null>(null)
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
   const now = useNow()
 
@@ -371,7 +371,9 @@ const EventExplorer = () => {
         if (seq !== requestRef.current) return
         console.error('Event explorer failed:', err)
         const fallback = pageToken ? 'Failed to load more events' : 'Failed to load events'
-        setError({ message: rpcErrorMessage(err, fallback), pageToken })
+        // A refused page token is refused again, so Retry starts from the top.
+        const retryToken = errorReason(err) === 'INVALID_PAGE_TOKEN' ? '' : pageToken
+        setError({ message: rpcErrorMessage(err, fallback), pageToken, retryToken })
       } finally {
         if (seq === requestRef.current) setLoading(false)
       }
@@ -454,7 +456,7 @@ const EventExplorer = () => {
   if (!project) return <NoProject title="Events" icon={List} />
 
   return (
-    <Page title="Events" description={SECTION_DESCRIPTIONS.events}>
+    <Page title="Events" description={sectionDescription('events')}>
       {/* Filter bar */}
       <div
         ref={filterRef}
@@ -613,7 +615,7 @@ const EventExplorer = () => {
             <LoadError
               className="mt-4 mb-2 justify-center"
               message={error.message}
-              retry={() => fetchEvents(error.pageToken)}
+              retry={() => fetchEvents(error.retryToken)}
             />
           )}
 

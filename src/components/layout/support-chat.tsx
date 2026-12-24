@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { MessageCircle } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import { chatEnabled, chatUnread, subscribeChatUnread, toggleChat } from '@/analytics/chatwoot'
@@ -9,7 +10,7 @@ export const SupportChat = ({ className }: { className?: string }) => {
   const unread = useSyncExternalStore(subscribeChatUnread, chatUnread)
   if (!chatEnabled) return null
 
-  const label = unread ? 'Chat with us, new reply' : 'Chat with us'
+  const label = unread ? t`Chat with us, new reply` : t`Chat with us`
   const open = () => {
     toggleChat()
     trackFeature({ featureId: 'support.chat_open', featureName: 'Support chat' })

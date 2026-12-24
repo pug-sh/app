@@ -9,6 +9,7 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { ActivityEventSchema, GetEventExplorerResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { writePropFiltersParam } from '@/hooks/use-filter-query-params'
+import { refusedBecause } from '@/test/rpc-errors'
 
 const { getEventExplorer } = vi.hoisted(() => ({ getEventExplorer: vi.fn() }))
 
@@ -125,6 +126,16 @@ it('says under its rows that the next page failed', async () => {
   await act(async () => fail(new Error('down')))
   const retry = screen.getByRole('button', { name: 'Retry' })
   expect(retry.compareDocumentPosition(screen.getByText('signup')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+})
+
+it('starts over when the server refuses the next page', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await visit()
+  await act(async () => land({ ...answer('signup'), nextPageToken: 'more' }))
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Load more events' })))
+  await act(async () => fail(refusedBecause('INVALID_PAGE_TOKEN')))
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Retry' })))
+  expect(getEventExplorer.mock.lastCall![0].pageToken).toBe('')
 })
 
 describe('coming back to events', () => {

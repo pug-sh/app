@@ -370,13 +370,34 @@ describe('the sign-in form atoms', () => {
     ['403', Code.PermissionDenied],
     ['503', Code.Unavailable],
   ])("doesn't blame Turnstile for a proxy's bare %s", async (status, code) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const bare = new ConnectError(`HTTP ${status}`, code)
     signInWithEmail.mockRejectedValue(bare)
     requestMagicLink.mockRejectedValue(bare)
     const store = createStore()
 
-    await expect(store.set(signInAtom, password)).resolves.toEqual({ ok: false, error: bare.message })
-    await expect(store.set(requestMagicLinkAtom, link)).resolves.toEqual({ ok: false, error: bare.message })
+    await expect(store.set(signInAtom, password)).resolves.toEqual({ ok: false, error: bare.rawMessage })
+    await expect(store.set(requestMagicLinkAtom, link)).resolves.toEqual({ ok: false, error: bare.rawMessage })
+  })
+
+  it("says a server fault in the app's words, and logs it", async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const fault = new ConnectError('internal error', Code.Internal)
+    signInWithEmail.mockRejectedValue(fault)
+    requestMagicLink.mockRejectedValue(fault)
+    completeMagicLink.mockRejectedValue(fault)
+    const store = createStore()
+
+    await expect(store.set(signInAtom, password)).resolves.toEqual({ ok: false, error: 'Sign in failed' })
+    await expect(store.set(requestMagicLinkAtom, link)).resolves.toEqual({
+      ok: false,
+      error: 'Could not send the sign-in link',
+    })
+    await expect(store.set(completeMagicLinkAtom, { token: 'link-token' })).resolves.toEqual({
+      ok: false,
+      error: 'Could not sign you in.',
+    })
+    expect(logged).toHaveBeenCalledTimes(3)
   })
 })
 

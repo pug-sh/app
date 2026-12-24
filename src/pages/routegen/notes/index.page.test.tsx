@@ -372,8 +372,6 @@ it('marks its own text', async () => {
 
   // Not its own: what folders nobody has marked yet say here, and pug's sentences, which the server writes.
   const others = [
-    'Notes',
-    'What happened in this project, and what came of it',
     'time',
     'Last 3 months',
     'Campaign',
