@@ -12,6 +12,7 @@ import { BRAND_ICON_RESOLVERS, type BrandValueKind } from '@/lib/brand-icons'
 import { COUNTRY_PROPERTY, emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
 import { OverviewTileShell } from './overview-tile-shell'
+import { OverviewTileMenu } from './tile-menu'
 import { type RankedRow, rankSessionBreakdown, topKToRankedRows } from './traffic-breakdown'
 import { filtersExcept, hasFilter } from './traffic-filters'
 import {
@@ -123,6 +124,7 @@ const MetricToggle = ({
   )
 }
 
+// The tabs close up on a narrow tile, or its title wouldn't fit beside them and the menu.
 export const TabStrip = <Id extends string>({
   tabs,
   activeId,
@@ -132,14 +134,14 @@ export const TabStrip = <Id extends string>({
   activeId: Id
   onSelect: (id: Id) => void
 }) => (
-  <div className="flex shrink-0 items-center gap-0.5">
+  <div className="flex shrink-0 items-center gap-0.5 @max-[22rem]:gap-0">
     {tabs.map(tab => (
       <button
         key={tab.id}
         type="button"
         onClick={() => onSelect(tab.id)}
         className={cn(
-          'rounded px-1.5 py-0.5 text-xs transition-colors',
+          'rounded px-1.5 py-0.5 text-xs transition-colors @max-[22rem]:px-1',
           tab.id === activeId ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
         )}
       >
@@ -213,6 +215,10 @@ export const TrafficBreakdownPanel = ({
   const baseQuery = useMemo(
     () => buildTabQuery(nav.name, tab, queryFilters, propertyMetric),
     [nav, tab, queryFilters, propertyMetric],
+  )
+  const pageQuery = useMemo(
+    () => buildTabQuery(nav.name, tab, filters, propertyMetric),
+    [nav, tab, filters, propertyMetric],
   )
   // The prefix names what the column means (tab and metric, not the filters), so filtering keeps the rows
   // on screen while a new tab or metric drops them.
@@ -289,6 +295,15 @@ export const TrafficBreakdownPanel = ({
       // min-h, not fixed h: stretches to the row when the taller map shares it.
       className="min-h-[420px]"
       meta={config.tabs.length > 1 ? <TabStrip tabs={config.tabs} activeId={tab.id} onSelect={setActiveId} /> : null}
+      menu={
+        <OverviewTileMenu
+          title={config.title}
+          query={baseQuery}
+          pageQuery={pageQuery}
+          range={range}
+          granularity={granularity}
+        />
+      }
     >
       {/* absolute so the list scrolls at the tile's height instead of the rows setting it */}
       <div className="absolute inset-0">

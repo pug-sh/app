@@ -1,4 +1,4 @@
-import { create, type MessageInitShape, toJson } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -16,7 +16,7 @@ import {
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
-import { buildInsightSpec } from '@/pages/routegen/dashboards/query'
+import { asks, opened } from '@/test/insights-address'
 import { insightsSearchFromSpec, noteChartHref, tileLinks } from './insights-link'
 import { QUERY_LIMITS } from './query-limits'
 
@@ -116,29 +116,6 @@ const PATHS = spec({
     groupBy: UserFlowQuery_GroupBy.SESSION,
   },
 })
-
-// What a query asks for, whether its defaults are written out or left out.
-const asks = (of: InsightQuerySpec) =>
-  JSON.parse(JSON.stringify(toJson(InsightQuerySpecSchema, of)), (_field, value) => value || undefined)
-
-// The state the insights page starts from, and the query it sends for it.
-const opened = (search: string) => {
-  const { eventFilters, insightType = TRENDS, parseWarning, ...state } = readFilterQueryParams(`?${search}`)
-  expect(parseWarning).toBeNull()
-  const includeBots = readIncludeBotsParam(`?${search}`)
-  return {
-    ...state,
-    spec: buildInsightSpec({
-      ...state,
-      insightType,
-      validEntries: eventFilters,
-      includeBots,
-      breakdownLimit: 0,
-      conversionWindow: undefined,
-      savedGroups: undefined,
-    }),
-  }
-}
 
 describe('insightsSearchFromSpec', () => {
   it.each([
