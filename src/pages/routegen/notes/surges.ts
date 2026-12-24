@@ -1,4 +1,10 @@
-import type { Annotation, TrafficSourceDetails } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { isFieldSet } from '@bufbuild/protobuf'
+import {
+  type Annotation,
+  type TrafficSourceDetails,
+  type TrafficSourceOutcome,
+  TrafficSourceOutcomeSchema,
+} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 
 // A site that sent far more visitors than usual, and what came of it, from the note pug wrote.
 export interface Surge {
@@ -7,8 +13,8 @@ export interface Surge {
   // Its campaign, or else the page most of its visitors landed on, unless that is the home page.
   about: string
   visitors: number
-  // How many took a next step within a day of arriving, of the counted ones. Undefined where pug has no count: an older
-  // note, or one whose count failed.
+  // How many took a next step within a day of arriving, of the counted ones. Undefined where the note gives no count:
+  // an older one, say, or one whose count failed.
   did?: number
   counted: number
   // Whether some still have time to take one.
@@ -25,19 +31,23 @@ const aboutOf = ({ campaign, landingPage }: TrafficSourceDetails) => {
   return path === '/' ? '' : path
 }
 
-const surgeOf = (note: Annotation, source: TrafficSourceDetails): Surge => {
-  // Where the count failed these are 0, though the surge had visitors.
-  const counted = Number(source.outcome?.visitorCount ?? 0)
-  return {
-    note,
-    site: source.referrerDomain,
-    about: aboutOf(source),
-    visitors: Number(source.visitorCount),
-    did: counted > 0 ? Number(source.outcome?.nextStepVisitorCount) : undefined,
-    counted,
-    running: Number(source.outcome?.pendingVisitorCount ?? 0) > 0,
-  }
+const didOf = (outcome?: TrafficSourceOutcome) => {
+  // 0 where the count failed, though the surge had visitors.
+  if (!outcome?.visitorCount) return undefined
+  // An unset count reads 0 off the message, so presence tells it from nobody.
+  if (!isFieldSet(outcome, TrafficSourceOutcomeSchema.field.nextStepVisitorCount)) return undefined
+  return Number(outcome.nextStepVisitorCount)
 }
+
+const surgeOf = (note: Annotation, source: TrafficSourceDetails): Surge => ({
+  note,
+  site: source.referrerDomain,
+  about: aboutOf(source),
+  visitors: Number(source.visitorCount),
+  did: didOf(source.outcome),
+  counted: Number(source.outcome?.visitorCount ?? 0),
+  running: Number(source.outcome?.pendingVisitorCount ?? 0) > 0,
+})
 
 const usuallyDid = ({ details }: Annotation) =>
   details.case === 'trafficSource' ? Number(details.value.outcome?.usualNextStepVisitorCount ?? 0) : 0

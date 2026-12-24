@@ -35,6 +35,13 @@ describe('what worked', () => {
     expect(shareOf(surge)).toBeUndefined()
   })
 
+  it('takes a count the note leaves out for no count, too', () => {
+    const note = surgeNote('one.example', 300, undefined, { details: { outcome: { visitorCount: 300n } } })
+    const { surges, steps } = surgesOf([note])
+    expect(surges[0].did).toBeUndefined()
+    expect(steps).toBeUndefined()
+  })
+
   it('says so while some still have time to take a step', () => {
     expect(only(surgeNote('one.example', 300, { did: 12, pending: 40 })).running).toBe(true)
     expect(only(surgeNote('one.example', 300, { did: 12 })).running).toBe(false)
