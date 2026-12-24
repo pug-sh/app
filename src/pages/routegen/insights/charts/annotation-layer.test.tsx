@@ -47,6 +47,7 @@ import { CARD_GRACE_MS } from './annotation-layer'
 import { AnnotationsProvider } from './annotations-context'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
+import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
 import { LineChart } from './line-chart'
 import { MARKER_SIZE, markerEnd } from './rail-layout'
 import type { ChartPoint } from './types'
@@ -505,6 +506,41 @@ describe('a range in the rail', () => {
 
       expect(barsDrawn()).toHaveLength(2)
       expect(tabs()).toEqual([undefined, undefined])
+    })
+
+    it('says both over the line of its frame, which runs along the middle of the markers', async () => {
+      await renderChart(OrgRole.VIEWER, [
+        rangeNote('Sale', '2026-04-20T09:00:00Z', '2026-05-02T00:00:00Z'),
+        rangeNote('Trial', '2026-05-02T00:00:00Z', '2026-05-09T00:00:00Z'),
+      ])
+      const middle = centerOf(await marker(/^Sale/)).y
+
+      for (const word of [screen.getByText(/^started/), screen.getByText('continues')]) {
+        expect(cornerOf(word).y + px(word.style.height)).toBeLessThan(middle)
+      }
+    })
+
+    it.each([
+      ['before it on a line chart', lineChart(RISING), may(1, 4), true],
+      ['before it among many bars', barChart(daily(...Array.from({ length: 31 }, () => [1])), false), may(1, 32), true],
+      ['after it on a wide last bar', barChart(RISING, false), may(1, 4), false],
+    ])('says that it continues clear of the "+" that rests there: %s', async (_name, chart, range, before) => {
+      const { container } = await renderChart(
+        OrgRole.MEMBER,
+        [rangeNote('Sale', '2026-05-02T00:00:00Z', '2026-06-09T00:00:00Z')],
+        chart,
+        range,
+      )
+      const plus = cornerOf(await marker(/^Add a note/)).x
+
+      const { left, width } = plotBox(container)
+      const word = screen.getByText('continues')
+      const end = left + width - (px(word.style.right) || 0)
+      if (before) expect(end).toBeCloseTo(plus)
+      else {
+        expect(end).toBeCloseTo(left + width)
+        expect(end - 'continues'.length * AXIS_LABEL_PX_PER_CHAR).toBeGreaterThan(plus + MARKER_SIZE)
+      }
     })
 
     // The word would run into the next chip, whose card says the same.

@@ -520,7 +520,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                 chips={chips}
                 continues={spans.some(({ continues }) => continues)}
                 plotWidth={innerWidth}
-                top={MARKER_TOP}
+                plus={annotations.canWrite && end !== undefined && !hasChip(end) ? placeAdd(end).left : undefined}
               />
               <RailChips
                 chips={chips}
