@@ -4,6 +4,7 @@ import { MAX_COLOR_LENGTH, parseColor } from '../lib/color/parse'
 import { resolveKind } from '../lib/event-aliases'
 import { CALENDAR_DAY_PATTERN, isCalendarDay } from './metadata'
 import { MAX_RELEASE_LENGTH, parseRelease, RELEASE_PATTERN } from './release'
+import { STYLE_CHOICES, STYLE_RANGES, type StyleSpec } from './style'
 import {
   type Contrast,
   GROUPS,
@@ -34,6 +35,8 @@ export type Issue = { severity: 'error' | 'warning'; rule: RuleId; path: string;
 
 export type DataSpec = {
   categorical?: Oklch[]
+  /** What lines, bars and dots are drawn in, colour for colour with `categorical`, which is left to their text. */
+  bright?: Oklch[]
   groups: Partial<Record<GroupName, Oklch>>
   events: Record<string, Oklch>
   avatars?: Oklch[]
@@ -46,12 +49,13 @@ export type ModeName = (typeof MODE_NAMES)[number]
 /** Hand-tuning for one mode: a variant's shape, stating only what the computed version gets wrong. */
 export type ModeBlock = {
   colors: Partial<Record<TokenName, Oklch>>
-  data: Omit<DataSpec, 'adapt'> & { adapt?: boolean }
+  data: Omit<DataSpec, 'adapt' | 'bright'> & { adapt?: boolean }
 }
 
 export type Variant = {
   colors: Partial<Record<TokenName, Oklch>>
   data: DataSpec
+  style?: StyleSpec
   modes?: Partial<Record<ModeName, ModeBlock>>
 }
 
@@ -69,7 +73,7 @@ export type ThemeFamily = {
 export type ThemeMetadata = { author?: string; description?: string; created?: string; release?: string }
 
 /** The file shape as authored: what presets are written in and what parseThemeObject reads. */
-type VariantFile = {
+type BlockFile = {
   colors?: Partial<Record<TokenName, string>>
   data?: {
     categorical?: string[]
@@ -78,7 +82,11 @@ type VariantFile = {
     avatars?: string[]
     adapt?: boolean
   }
-  modes?: Partial<Record<ModeName, Omit<VariantFile, 'modes'>>>
+}
+type VariantFile = BlockFile & {
+  data?: { bright?: string[] }
+  style?: StyleSpec
+  modes?: Partial<Record<ModeName, BlockFile>>
 }
 
 export type ThemeFile = {
@@ -130,9 +138,12 @@ const blockShape = z.looseObject({
   colors: z.record(z.string(), colorString).optional(),
   data: dataShape.optional(),
 })
-// An older build warns about `modes` and shows the standard colours, which is why this is still format v1.
+// An older build warns about `modes`, `style` and `bright` and shows the standard look, which is why this is still
+// format v1. The last two pass through unread: a typed field would refuse the whole theme for one bad value.
 const variantShape = z.looseObject({
   ...blockShape.shape,
+  data: dataShape.extend({ bright: z.unknown().optional() }).optional(),
+  style: z.unknown().optional(),
   modes: z.looseObject({ 'high-contrast': blockShape.optional(), colourblind: blockShape.optional() }).optional(),
 })
 // metadata passes through unread here: readMetadata turns each problem in it into a warning, where a
@@ -156,8 +167,35 @@ export const authoringSchema = (() => {
   const groups = z.strictObject(Object.fromEntries(GROUPS.map(g => [g, color.optional()])))
   const data = z.strictObject(dataFields(color, groups))
   const block = z.strictObject({ colors: colors.optional(), data: data.optional() })
+  const amount = ([least, most]: readonly [number, number], description: string) =>
+    z.number().min(least).max(most).describe(description).optional()
+  const style = z.strictObject({
+    page: z.enum(STYLE_CHOICES.page).describe('The page as a panel on the sidebar, or edge to edge').optional(),
+    tiles: z
+      .enum(STYLE_CHOICES.tiles)
+      .describe('Tiles outlined on the page, or raised in the card colour, for a page with a colour of its own')
+      .optional(),
+    stats: z
+      .enum(STYLE_CHOICES.stats)
+      .describe('The Overview’s stat tiles: plain, with a coloured line each, or filled with colour')
+      .optional(),
+    line: amount(STYLE_RANGES.line, 'How thick a chart’s lines are, in pixels'),
+    area: amount(STYLE_RANGES.area, 'How strong the fill is under a chart of one line, from 0 to 1'),
+    bars: amount(STYLE_RANGES.bars, 'How strong the bars behind a ranked list are, from 0 to 1'),
+  })
   const variant = z.strictObject({
     ...block.shape,
+    data: data
+      .extend({
+        bright: z
+          .array(color)
+          .min(3)
+          .max(24)
+          .describe('A brighter colour for each in categorical, for lines, bars and dots. Text keeps the darker one')
+          .optional(),
+      })
+      .optional(),
+    style: style.describe('How the theme draws, beside its colours').optional(),
     modes: z
       .strictObject({ 'high-contrast': block.optional(), colourblind: block.optional() })
       .describe('Hand-tuning for a mode: only what the computed version gets wrong')
@@ -202,6 +240,8 @@ const KNOWN = {
   block: Object.keys(blockShape.shape),
   modes: [...MODE_NAMES],
   data: Object.keys(dataShape.shape),
+  variantData: [...Object.keys(dataShape.shape), 'bright'],
+  style: [...Object.keys(STYLE_CHOICES), ...Object.keys(STYLE_RANGES)],
 }
 
 const distance = (a: string, b: string) => {
@@ -362,8 +402,13 @@ const hasProtoEventKey = (raw: Record<string, unknown>, path: string[]) => {
   return typeof at === 'object' && at !== null && Object.hasOwn(at, '__proto__')
 }
 
-const parseColorsAndData = (source: z.infer<typeof blockShape>, known: string[], path: string, issues: Issue[]) => {
-  unknownKeys(source, known, path, issues)
+const parseColorsAndData = (
+  source: z.infer<typeof blockShape>,
+  known: { keys: string[]; data: string[] },
+  path: string,
+  issues: Issue[],
+) => {
+  unknownKeys(source, known.keys, path, issues)
   const colors = namedColors(source.colors ?? {}, TOKENS, 'token', `${path}.colors`, issues, (value, at, token) => {
     const parsed = colorAt(value, at, issues)
     if (parsed && parsed.alpha < 0.999 && SURFACES.has(token)) {
@@ -373,7 +418,7 @@ const parseColorsAndData = (source: z.infer<typeof blockShape>, known: string[],
   })
 
   const rawData = source.data ?? {}
-  unknownKeys(rawData, KNOWN.data, `${path}.data`, issues)
+  unknownKeys(rawData, known.data, `${path}.data`, issues)
   const data: DataSpec = { groups: {}, events: {}, adapt: rawData.adapt ?? true }
 
   if (rawData.categorical) {
@@ -410,7 +455,7 @@ const parseColorsAndData = (source: z.infer<typeof blockShape>, known: string[],
 }
 
 const parseBlock = (source: z.infer<typeof blockShape>, path: string, issues: Issue[]): ModeBlock => {
-  const { colors, data } = parseColorsAndData(source, KNOWN.block, path, issues)
+  const { colors, data } = parseColorsAndData(source, { keys: KNOWN.block, data: KNOWN.data }, path, issues)
   const { adapt, ...rest } = data
   return { colors, data: source.data?.adapt === undefined ? rest : { ...rest, adapt } }
 }
@@ -436,9 +481,71 @@ const parseModes = (source: z.infer<typeof variantShape>, path: string, markedHi
   return Object.keys(modes).length > 0 ? modes : undefined
 }
 
-// `modes` is set only when there's a block: a family's hash reads its keys, and an installed theme's id is that hash.
+// A colour for a colour or nothing: a list that came up short would pair the rest with the wrong text.
+const readBright = (input: unknown, categorical: Oklch[] | undefined, path: string, issues: Issue[]) => {
+  if (input === undefined) return undefined
+  const ignore = (at: string, why: string) => {
+    issues.push(warning('V12', at, `${why}, so it was ignored`))
+    return undefined
+  }
+  if (!Array.isArray(input)) return ignore(path, '"bright" must be a list of colours')
+  if (!categorical) return ignore(path, '"bright" pairs with "categorical", which this variant doesn’t set')
+  if (input.length !== categorical.length) {
+    return ignore(path, `"bright" has ${input.length} colours for the ${categorical.length} in "categorical"`)
+  }
+  const colors = input.map(parseColor)
+  const bad = colors.indexOf(null)
+  if (bad >= 0) return ignore(`${path}.${bad}`, '"bright" has a value that is not a colour')
+  return dataColorList(input, path, issues)
+}
+
+const listed = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' or $1')
+
+// Like metadata, a bad value here costs only itself. Null when nothing is left, so the family hashes as it always did.
+const readStyle = (input: unknown, path: string, issues: Issue[]) => {
+  if (input === undefined) return null
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    issues.push(warning('V12', path, '"style" must be an object, so it was ignored'))
+    return null
+  }
+  const raw = input as Record<string, unknown>
+  unknownKeys(raw, KNOWN.style, path, issues)
+  const read = <T>(key: string, isGood: (value: unknown) => value is T, must: string) => {
+    if (!Object.hasOwn(raw, key)) return {}
+    const value = raw[key]
+    if (isGood(value)) return { [key]: value }
+    issues.push(warning('V12', `${path}.${key}`, `"${key}" must be ${must}, so it was ignored`))
+    return {}
+  }
+  const choice = (key: keyof typeof STYLE_CHOICES) => {
+    const names: readonly unknown[] = STYLE_CHOICES[key]
+    return read(key, (value): value is string => names.includes(value), listed(STYLE_CHOICES[key]))
+  }
+  const amount = (key: keyof typeof STYLE_RANGES) => {
+    const [least, most] = STYLE_RANGES[key]
+    const inRange = (value: unknown): value is number => typeof value === 'number' && value >= least && value <= most
+    return read(key, inRange, `a number from ${least} to ${most}`)
+  }
+  const style: StyleSpec = {
+    ...choice('page'),
+    ...choice('tiles'),
+    ...choice('stats'),
+    ...amount('line'),
+    ...amount('area'),
+    ...amount('bars'),
+  }
+  return Object.keys(style).length > 0 ? style : null
+}
+
+// Everything past the colours is set only when it's there: a family's hash reads its keys, and an installed theme's id
+// is that hash.
 const parseVariant = (source: z.infer<typeof variantShape>, path: string, markedHigh: boolean, issues: Issue[]) => {
-  const variant: Variant = parseColorsAndData(source, KNOWN.variant, path, issues)
+  const known = { keys: KNOWN.variant, data: KNOWN.variantData }
+  const variant: Variant = parseColorsAndData(source, known, path, issues)
+  const bright = readBright(source.data?.bright, variant.data.categorical, `${path}.data.bright`, issues)
+  if (bright) variant.data.bright = bright
+  const style = readStyle(source.style, `${path}.style`, issues)
+  if (style) variant.style = style
   const modes = parseModes(source, path, markedHigh, issues)
   if (modes) variant.modes = modes
   return variant
