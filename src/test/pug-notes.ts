@@ -58,7 +58,8 @@ export const surgeNote = (
 
 // Omit makes one shape of the two that create takes, and only a message has a $typeName.
 type Fields = Omit<MessageInitShape<typeof AnnotationSchema>, 'details' | '$typeName'>
-type SurgeRest = Fields & { start?: string; details?: MessageInitShape<typeof TrafficSourceDetailsSchema> }
+type SurgeDetails = Omit<MessageInitShape<typeof TrafficSourceDetailsSchema>, '$typeName'>
+type SurgeRest = Fields & { start?: string; details?: SurgeDetails }
 
 // Visitors who fell far below the usual number a day: first in the first 24 hours, second in the next.
 export const dropNote = (first: number, second: number, usual: number, start = '2026-12-01T00:00:00Z') =>

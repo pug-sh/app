@@ -28,7 +28,7 @@ const daysOf = ({ startTime, endTime }: Annotation, timeZone: string) => {
 const shareText = (surge: Surge) => {
   const share = shareOf(surge)
   if (share === 'few') return surge.running ? t`too few so far` : t`too few`
-  return surge.running ? t`${share} so far` : share
+  return share && surge.running ? t`${share} so far` : share
 }
 
 const describe = (steps: boolean | undefined) => {
