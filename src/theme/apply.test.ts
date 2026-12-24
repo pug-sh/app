@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { applyCompiledTheme } from './apply'
 import { BUILTINS } from './builtin'
 import { compileVariant } from './compile'
+import { FONT_ATTRIBUTES } from './fonts'
 import { parseThemeObject } from './format'
 import { ACCESS_MODES, STANDARD_ACCESS, TOKENS } from './tokens'
 
@@ -94,6 +95,17 @@ describe('applyCompiledTheme', () => {
     root.setAttribute('data-tiles', 'card')
     applyCompiledTheme(compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity: 'light' }))
     expect(root.hasAttribute('data-page') || root.hasAttribute('data-tiles')).toBe(false)
+  })
+
+  it('names the fonts a theme sets that aren’t Pug’s, and takes them off for the next theme', () => {
+    const file = { version: 1, name: 'Loud', fonts: { title: 'rubik', titleWeight: 600 }, variants: { light: {} } }
+    const parsed = parseThemeObject(file)
+    if (!parsed.ok) throw new Error('loud did not parse')
+    applyCompiledTheme(compileVariant({ id: 'loud', builtin: false, family: parsed.family, polarity: 'light' }))
+    const named = () => FONT_ATTRIBUTES.map(name => root.getAttribute(name))
+    expect(named()).toEqual([null, 'rubik', '600', null])
+    applyCompiledTheme(compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity: 'light' }))
+    expect(named()).toEqual([null, null, null, null])
   })
 
   it('leaves no attribute on Pug at standard, once a mode is switched off', () => {

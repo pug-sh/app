@@ -150,6 +150,8 @@ describe('TrafficStatTile', () => {
     const figure = await screen.findByText('12m 34s')
     expect(figure.classList).toContain('whitespace-nowrap')
     expect(figure.className).toMatch(/\d+cqi/)
+    // The rule for display sizes can't reach a figure that sizes itself, so it asks for the title font.
+    expect(figure.classList).toContain('font-title')
     expect(figure.parentElement?.classList).toContain('@container')
   })
 

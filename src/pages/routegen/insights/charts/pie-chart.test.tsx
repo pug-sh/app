@@ -136,6 +136,16 @@ describe('PieChart', () => {
     expect(screen.getByText('12 · 28.6%')).toBeTruthy()
   })
 
+  // Medium in Pug, whose titles are lighter than that, so a theme's weight counts only once it's heavier.
+  it('draws the centre in the theme’s title font, never lighter than a label', () => {
+    render(
+      <PieChart data={data} seriesNames={['loaded']} seriesColors={COLORS} aggregations={[AggregationType.TOTAL]} />,
+    )
+    const centre = document.querySelector('[data-pie-active-label]')
+    expect(centre?.classList).toContain('font-(family-name:--title-font)')
+    expect(centre?.classList).toContain('font-[max(500,var(--title-weight))]')
+  })
+
   it('highlights a keyboard-focused slice', () => {
     render(
       <PieChart

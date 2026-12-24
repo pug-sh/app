@@ -26,6 +26,7 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
 
 const { buildTrendsQuery } = await import('./analytics-queries')
 const KpiTile = (await import('./kpi-tile')).default
+const { OverviewSkeleton } = await import('./overview-skeleton')
 
 const day = (d: number, year = 2026) => new Date(Date.UTC(year, 6, d))
 
@@ -67,6 +68,21 @@ const kpi = (compareTo: CompareTo, range = { from: day(8), to: day(11) }) => (
 )
 
 describe('the Overview KPI tile', () => {
+  // A heading to a screen reader and a label to the eye, so a theme's title font is for the figure under it.
+  it('keeps its name in the text font', async () => {
+    query.mockResolvedValue(trends)
+    render(kpi('off'))
+    const name = screen.getByRole('heading', { name: 'Event volume' })
+    expect([...name.classList]).toEqual(expect.arrayContaining(['font-sans', 'font-normal']))
+    await screen.findByText('page_view')
+  })
+
+  it('keeps it there while it loads', () => {
+    render(<OverviewSkeleton mode="product" stat="users" granularity={Granularity.DAY} />)
+    const name = screen.getByRole('heading', { name: 'Event volume' })
+    expect([...name.classList]).toEqual(expect.arrayContaining(['font-sans', 'font-normal']))
+  })
+
   it('compares against the window the page picked', async () => {
     query.mockResolvedValue(trends)
     render(kpi('1y'))

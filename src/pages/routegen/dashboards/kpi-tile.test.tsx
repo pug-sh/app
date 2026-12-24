@@ -126,6 +126,12 @@ describe('KpiTile', () => {
     expect(figure.closest('.\\@container')).toBeTruthy()
   })
 
+  // It sizes itself, so the rule for display sizes never reaches it.
+  it('draws the figure in the theme’s title font', () => {
+    render(kpi([series([10, 20])]))
+    expect(screen.getByText('30').classList).toContain('font-title')
+  })
+
   it('keeps one size over a hovered bucket, unless the bucket needs more room', () => {
     const { container, rerender } = render(kpi([series([10, 20, 5, 40, 50])]))
     const size = fit('125')

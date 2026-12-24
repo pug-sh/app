@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { Oklch } from '../lib/color/oklch'
 import { MAX_COLOR_LENGTH, parseColor } from '../lib/color/parse'
 import { resolveKind } from '../lib/event-aliases'
+import { CODE_FONTS, type CodeFont, type FontSpec, PUG_FONTS, TEXT_FONTS, type TextFont, TITLE_WEIGHTS } from './fonts'
 import { CALENDAR_DAY_PATTERN, isCalendarDay } from './metadata'
 import { MAX_RELEASE_LENGTH, parseRelease, RELEASE_PATTERN } from './release'
 import { keptInHighContrast, STYLE_CHOICES, STYLE_RANGES, type StyleSpec } from './style'
@@ -67,6 +68,7 @@ export type ThemeFamily = {
   release?: string
   contrast: Contrast
   variants: Partial<Record<Polarity, Variant>>
+  fonts?: FontSpec
 }
 
 /** What a file says about itself. Nothing in it draws, so a problem in it never refuses the theme. */
@@ -95,6 +97,7 @@ export type ThemeFile = {
   name: string
   metadata?: ThemeMetadata
   contrast?: Contrast
+  fonts?: FontSpec
   variants: { light?: VariantFile; dark?: VariantFile }
   seeds?: Record<string, unknown>
 }
@@ -111,16 +114,18 @@ const dataFields = <G extends z.ZodType>(color: z.ZodString, groups: G) => ({
   avatars: z.array(color).min(1).max(24).optional(),
   adapt: z.boolean().optional(),
 })
-const fileFields = <V extends z.ZodType, S extends z.ZodType, M extends z.ZodType>(
+const fileFields = <V extends z.ZodType, S extends z.ZodType, M extends z.ZodType, F extends z.ZodType>(
   version: V,
   variants: S,
   metadata: M,
+  fonts: F,
 ) => ({
   $schema: z.string().optional(),
   version,
   name: z.string().min(1).max(64),
   metadata: metadata.optional(),
   contrast: z.enum(['standard', 'high']).optional(),
+  fonts: fonts.optional(),
   variants,
   seeds: z.looseObject({}).optional(),
 })
@@ -138,8 +143,9 @@ const blockShape = z.looseObject({
   colors: z.record(z.string(), colorString).optional(),
   data: dataShape.optional(),
 })
-// An older build warns about `modes`, `style` and `bright` and shows the standard look, which is why this is still
-// format v1. The last two pass through unread: a typed field would refuse the whole theme for one bad value.
+// An older build warns about `modes`, `style`, `bright` and a file's `fonts` and shows the standard look, which is why
+// this is still format v1. The last three pass through unread: a typed field would refuse the whole theme for one bad
+// value.
 const variantShape = z.looseObject({
   ...blockShape.shape,
   data: dataShape.extend({ bright: z.unknown().optional() }).optional(),
@@ -153,12 +159,16 @@ const fileShape = z.looseObject({
     z.number().int(),
     z.looseObject({ light: variantShape.optional(), dark: variantShape.optional() }),
     z.unknown(),
+    z.unknown(),
   ),
   ...legacyFields,
 })
 
 const METADATA_TEXT = { author: 64, description: 280 } as const
 const METADATA_KEYS = ['author', 'description', 'created', 'release']
+
+const TEXT_FONT_IDS = Object.keys(TEXT_FONTS) as TextFont[]
+const CODE_FONT_IDS = Object.keys(CODE_FONTS) as CodeFont[]
 
 /** Strict mirror of the format for editors: every token and group is listed, so names autocomplete. */
 export const authoringSchema = (() => {
@@ -216,11 +226,18 @@ export const authoringSchema = (() => {
       .describe('This file’s release, MAJOR.MINOR.PATCH')
       .optional(),
   })
+  const fonts = z.strictObject({
+    text: z.enum(TEXT_FONT_IDS).describe('Everything that isn’t a title or code').optional(),
+    title: z.enum(TEXT_FONT_IDS).describe('Titles and big figures. Left out, they take the text font').optional(),
+    titleWeight: z.literal(TITLE_WEIGHTS).describe('How bold titles and big figures are').optional(),
+    code: z.enum(CODE_FONT_IDS).describe('IDs, keys and JSON').optional(),
+  })
   return z.strictObject(
     fileFields(
       z.literal(CURRENT_VERSION),
       z.strictObject({ light: variant.optional(), dark: variant.optional() }),
       metadata,
+      fonts.describe('Fonts that ship with Pug, for light and dark alike'),
     ),
   )
 })()
@@ -242,6 +259,7 @@ const KNOWN = {
   data: Object.keys(dataShape.shape),
   variantData: [...Object.keys(dataShape.shape), 'bright'],
   style: [...Object.keys(STYLE_CHOICES), ...Object.keys(STYLE_RANGES)],
+  fonts: Object.keys(PUG_FONTS),
 }
 
 const distance = (a: string, b: string) => {
@@ -338,6 +356,8 @@ export const parseThemeObject = (input: unknown): ParseResult => {
   if (description !== undefined) family.description = description
   if (metadata.created !== undefined) family.created = metadata.created
   if (metadata.release !== undefined) family.release = metadata.release
+  const fonts = readFonts(file.fonts, issues)
+  if (fonts) family.fonts = fonts
   return { ok: true, family, issues }
 }
 
@@ -499,35 +519,66 @@ const readBright = (input: unknown, categorical: Oklch[] | undefined, path: stri
   return dataColorList(input, path, issues)
 }
 
-const listed = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' or $1')
+const listed = (values: readonly unknown[]) => values.join(', ').replace(/, ([^,]*)$/, ' or $1')
 
-// Like metadata, a bad value here costs only itself. Null when nothing is left, so the family hashes as it always did.
-const readStyle = (input: unknown, path: string, markedHigh: boolean, issues: Issue[]) => {
+// An object of settings a theme can do without. Like metadata, a bad value here costs only itself: each is read alone,
+// and an unusable one is left out with a warning that says what it can be. Null for something that isn't an object.
+const readSettings = (
+  input: unknown,
+  name: 'style' | 'fonts',
+  path: string,
+  issues: Issue[],
+  refuse: (key: string) => string | false = () => false,
+) => {
   if (input === undefined) return null
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    issues.push(warning('V12', path, '"style" must be an object, so it was ignored'))
+    issues.push(warning('V12', path, `"${name}" must be an object, so it was ignored`))
     return null
   }
   const raw = input as Record<string, unknown>
-  unknownKeys(raw, KNOWN.style, path, issues)
+  unknownKeys(raw, KNOWN[name], path, issues)
   const read = <T>(key: string, isGood: (value: unknown) => value is T, must: string) => {
     if (!Object.hasOwn(raw, key)) return {}
     const value = raw[key]
-    let why = ''
-    if (!isGood(value)) why = `"${key}" must be ${must}`
-    else if (markedHigh && !keptInHighContrast(key)) why = `A file marked high contrast can’t set "${key}"`
+    const why = isGood(value) ? refuse(key) : `"${key}" must be ${must}`
     if (!why) return { [key]: value }
     issues.push(warning('V12', `${path}.${key}`, `${why}, so it was ignored`))
     return {}
   }
-  const choice = (key: keyof typeof STYLE_CHOICES) => {
-    const names: readonly unknown[] = STYLE_CHOICES[key]
-    return read(key, (value): value is string => names.includes(value), listed(STYLE_CHOICES[key]))
+  const oneOf = <T>(key: string, values: readonly T[]) =>
+    read(key, (value): value is T => values.some(known => known === value), listed(values))
+  return { read, oneOf }
+}
+
+// Null when nothing usable is left, so the family hashes as it always did.
+const orNull = <T extends object>(settings: T) => (Object.keys(settings).length > 0 ? settings : null)
+
+const readFonts = (input: unknown, issues: Issue[]) => {
+  const settings = readSettings(input, 'fonts', 'fonts', issues)
+  if (!settings) return null
+  const fonts: FontSpec = {
+    ...settings.oneOf('text', TEXT_FONT_IDS),
+    ...settings.oneOf('title', TEXT_FONT_IDS),
+    ...settings.oneOf('titleWeight', TITLE_WEIGHTS),
+    ...settings.oneOf('code', CODE_FONT_IDS),
   }
+  return orNull(fonts)
+}
+
+const readStyle = (input: unknown, path: string, markedHigh: boolean, issues: Issue[]) => {
+  const settings = readSettings(
+    input,
+    'style',
+    path,
+    issues,
+    key => markedHigh && !keptInHighContrast(key) && `A file marked high contrast can’t set "${key}"`,
+  )
+  if (!settings) return null
+  const choice = (key: keyof typeof STYLE_CHOICES) => settings.oneOf<string>(key, STYLE_CHOICES[key])
   const amount = (key: keyof typeof STYLE_RANGES) => {
     const [least, most] = STYLE_RANGES[key]
     const inRange = (value: unknown): value is number => typeof value === 'number' && value >= least && value <= most
-    return read(key, inRange, `a number from ${least} to ${most}`)
+    return settings.read(key, inRange, `a number from ${least} to ${most}`)
   }
   const style: StyleSpec = {
     ...choice('page'),
@@ -537,7 +588,7 @@ const readStyle = (input: unknown, path: string, markedHigh: boolean, issues: Is
     ...amount('area'),
     ...amount('bars'),
   }
-  return Object.keys(style).length > 0 ? style : null
+  return orNull(style)
 }
 
 // Everything past the colours is set only when it's there: a family's hash reads its keys, and an installed theme's id

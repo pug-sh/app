@@ -1,4 +1,5 @@
 import { render, waitFor } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -6,6 +7,7 @@ import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ChartContextValue, ChartProvider } from '@/components/charts/chart-context'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import type { SeriesColor } from '@/lib/event-colors'
+import { VIVID, wearTheme } from '@/test/wear-theme'
 import type { ValueFormat } from '../value-format'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
@@ -78,7 +80,7 @@ const yLabelColumn = (container: HTMLElement) => {
 const fitsYLabels = (container: HTMLElement, scale = 1) => {
   const { width, pad, labels } = yLabelColumn(container)
   expect(labels.length).toBeGreaterThan(1)
-  expect(width - pad).toBe(Math.ceil(Math.max(...labels.map(yAxisLabelWidth)) * scale))
+  expect(width - pad).toBe(Math.ceil(Math.max(...labels.map(label => yAxisLabelWidth(label))) * scale))
   return width
 }
 
@@ -112,6 +114,29 @@ describe('chart edges', () => {
   }
 
   for (const [name, Chart] of CHARTS) {
+    // Another font's 1 can be wider than Inter's, and a column counted for Inter's cuts off the start of a label.
+    it(`${name}: counts the y labels in the theme's font`, () => {
+      const store = createStore()
+      wearTheme(store, {}, VIVID, { text: 'source-serif-4' })
+      const data = HOURLY.map(p => ({ ...p, values: p.values.map(v => v * 25) }))
+      const { container } = render(
+        <Provider store={store}>
+          <Chart
+            data={data}
+            seriesNames={['purchase']}
+            seriesColors={COLORS}
+            granularity={Granularity.HOUR}
+            timeZone="UTC"
+            valueFormat={{ kind: VisualizationOptions_YAxisFormat.CURRENCY_USD }}
+          />
+        </Provider>,
+      )
+      const { width, pad, labels } = yLabelColumn(container)
+      expect(labels).toContain('$100')
+      expect(width - pad).toBe(Math.ceil(yAxisLabelWidth('$100', 'source-serif-4')))
+      expect(width - pad).toBeGreaterThan(yAxisLabelWidth('$100'))
+    })
+
     it(`${name}: leaves a gap between the y labels and the plot`, () => {
       const { container } = renderChart(Chart)
       const { width, pad, labels } = yLabelColumn(container)

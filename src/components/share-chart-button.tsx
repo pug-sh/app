@@ -47,7 +47,6 @@ export const ShareChartButton = ({
   const [capturing, setCapturing] = useState(false)
   const [title, setTitle] = useState('')
   const [showBranding, setShowBranding] = useState(true)
-  const [fontFamily, setFontFamily] = useState('sans-serif')
   const [capture, setCapture] = useState<CapturedChart | null>(null)
   const [logo, setLogo] = useState<HTMLImageElement | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -65,7 +64,7 @@ export const ShareChartButton = ({
 
   // Every input the composition is drawn from. `ready` matches it against the composition on hand,
   // so a title edit disables the buttons in the same render: the recompose only starts in an effect.
-  const composeKey = JSON.stringify([title, meta, fontFamily, showBranding, Boolean(logo)])
+  const composeKey = JSON.stringify([title, meta, showBranding, Boolean(logo)])
 
   const setPreview = (url: string | null) => {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current)
@@ -88,7 +87,6 @@ export const ShareChartButton = ({
       card: capture,
       title,
       meta,
-      fontFamily,
       brandPrefix: showBranding ? BRAND_PREFIX : '',
       brandText: showBranding ? BRAND_TEXT : '',
       logo: showBranding ? logo : null,
@@ -109,7 +107,7 @@ export const ShareChartButton = ({
     return () => {
       cancelled = true
     }
-  }, [open, capture, composeKey, title, meta, fontFamily, logo, showBranding])
+  }, [open, capture, composeKey, title, meta, logo, showBranding])
 
   const handleOpenChange = async (next: boolean) => {
     // A capture in flight when the popover closes still settles. Stamp each open so an abandoned one
@@ -133,7 +131,6 @@ export const ShareChartButton = ({
     }
 
     setTitle(defaultTitle.trim() || 'Chart')
-    setFontFamily(window.getComputedStyle(node).fontFamily)
     loadBrandLogo(resolvedTheme).then(loaded => {
       if (sessionRef.current === session) setLogo(loaded)
     })
