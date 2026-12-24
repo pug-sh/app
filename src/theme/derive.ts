@@ -89,6 +89,10 @@ const highContrastColors = (variant: Variant | undefined, polarity: Polarity) =>
   }
   const crosshair = own('chart-crosshair')
   if (crosshair) colors['chart-crosshair'] = { ...roots['chart-crosshair'], h: crosshair.h }
+  // Other surfaces are dropped for Pug High Contrast's, but a pink sea would come back blue.
+  const sea = own('map-sea')
+  const pugSea = roots['map-sea']
+  colors['map-sea'] = sea ? fitted(pugSea.l, Math.min(sea.c, pugSea.c), sea.h) : pugSea
 
   const ownContrast = (token: TokenName) => contrast(standard[token], standard.background) * HIGH_KEEPS
   for (const token of TOKENS) {

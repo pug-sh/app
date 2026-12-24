@@ -84,6 +84,7 @@ export const TOKENS = [
   'syntax-keyword',
   'syntax-string',
   'syntax-class',
+  'map-sea',
 ] as const
 
 export type TokenName = (typeof TOKENS)[number]
@@ -115,6 +116,7 @@ export const SURFACES: ReadonlySet<TokenName> = new Set<TokenName>([
   'heat-6',
   'heat-7',
   'identity-surface',
+  'map-sea',
 ])
 
 export const GROUPS = [

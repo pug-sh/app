@@ -2,7 +2,7 @@ import { act, render, renderHook, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
-import { installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
+import { installedThemesAtom, themeContrastAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
 import { CRASHED, CrashBoundary } from '@/test/no-webgl'
 import { useMaplibreMap, useMapTheme } from './use-maplibre-map'
 
@@ -30,6 +30,18 @@ it('changes between two dark themes, so the maps restyle', () => {
 
   expect(result.current).not.toBe(pugDark)
   expect(result.current.vars['--background']).not.toBe(pugDark.vars['--background'])
+})
+
+// Its names and borders are held to higher levels then, which the colours alone don't say.
+it('says when the member has high contrast on', () => {
+  const store = createStore()
+  store.set(themeModeAtom, 'light')
+  const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>
+  const { result } = renderHook(() => useMapTheme(), { wrapper })
+  expect(result.current).toMatchObject({ dark: false, high: false })
+
+  act(() => store.set(themeContrastAtom, 'high'))
+  expect(result.current).toMatchObject({ dark: false, high: true })
 })
 
 // The smallest thing that mounts the hook into a real container.

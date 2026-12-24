@@ -513,6 +513,11 @@
                   "type": "string",
                   "maxLength": 64,
                   "description": "A colour: hex, rgb(), hsl() or oklch()"
+                },
+                "map-sea": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "A colour: hex, rgb(), hsl() or oklch()"
                 }
               },
               "additionalProperties": false
@@ -1138,6 +1143,11 @@
                           "type": "string",
                           "maxLength": 64,
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
+                        },
+                        "map-sea": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "description": "A colour: hex, rgb(), hsl() or oklch()"
                         }
                       },
                       "additionalProperties": false
@@ -1699,6 +1709,11 @@
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
                         },
                         "syntax-class": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "description": "A colour: hex, rgb(), hsl() or oklch()"
+                        },
+                        "map-sea": {
                           "type": "string",
                           "maxLength": 64,
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
@@ -2273,6 +2288,11 @@
                   "type": "string",
                   "maxLength": 64,
                   "description": "A colour: hex, rgb(), hsl() or oklch()"
+                },
+                "map-sea": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "A colour: hex, rgb(), hsl() or oklch()"
                 }
               },
               "additionalProperties": false
@@ -2898,6 +2918,11 @@
                           "type": "string",
                           "maxLength": 64,
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
+                        },
+                        "map-sea": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "description": "A colour: hex, rgb(), hsl() or oklch()"
                         }
                       },
                       "additionalProperties": false
@@ -3459,6 +3484,11 @@
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
                         },
                         "syntax-class": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "description": "A colour: hex, rgb(), hsl() or oklch()"
+                        },
+                        "map-sea": {
                           "type": "string",
                           "maxLength": 64,
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
