@@ -17,7 +17,7 @@ import { XAxis as VendoredXAxis, type XAxisProps } from '@/components/charts/x-a
 import { cn } from '@/lib/utils'
 import { HoverNotes, hoverNoteLines } from './annotation-note'
 import { ChartAnnotationsContext } from './annotations-context'
-import { useDraggedRange, useEdgeX, useHoveredNote, usePickedRange, usePlacedNotes } from './chart-notes'
+import { useDraggedRange, useHoveredNote, usePickedRange, usePlacedNotes, usePlaceOf } from './chart-notes'
 import { AXIS_LABEL_PX_PER_CHAR, pickAxisTicks } from './helpers'
 import { formatWhen } from './note-text'
 
@@ -76,22 +76,23 @@ interface RangeLabel {
   x: number
 }
 
-// The range a person is dragging across, or has dragged across and can act on.
+// The range a person is dragging across, or has dragged across or clicked and can act on.
 const useRangeLabel = () => {
   const timeZone = use(ChartAnnotationsContext)?.timeZone
+  const formatters = useDateLabels()
   const dragged = useDraggedRange()
   const [picked] = usePickedRange()
-  const edgeX = useEdgeX()
+  const placeOf = usePlaceOf()
   const range = dragged ?? picked
   const start = range?.start
   const end = range?.end
   return useMemo((): RangeLabel | undefined => {
     if (!start || !end || !timeZone) return undefined
-    return {
-      text: formatWhen({ start, end, ongoing: false }, timeZone),
-      x: (edgeX(start) + edgeX(end)) / 2,
-    }
-  }, [start, end, timeZone, edgeX])
+    const { isOne, left, right } = placeOf({ start, end })
+    // One bucket keeps the name the hover had for it.
+    const name = isOne && formatters?.tooltip(start)
+    return { text: name || formatWhen({ start, end, ongoing: false }, timeZone), x: (left + right) / 2 }
+  }, [start, end, timeZone, formatters, placeOf])
 }
 
 // Whether a range's pill covers some of an axis label, or comes as near as 8px. It has up to 16px on either side of

@@ -2,8 +2,16 @@ import { useAtomValue, useSetAtom } from 'jotai'
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useState } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { useChartHover, useChartStable } from '@/components/charts/chart-context'
+import { localPoint } from '@/components/charts/local-point'
 import { chartsWithoutNotesAtom, drawnNotesAtom, noteNumbersAtom } from '@/data/annotations.atoms'
-import { type Bucket, bucketNotes, lastStartAtOrBefore, type PlacedNotes, placeNotes } from './annotation-buckets'
+import {
+  type Bucket,
+  bucketNotes,
+  isSameSpan,
+  lastStartAtOrBefore,
+  type PlacedNotes,
+  placeNotes,
+} from './annotation-buckets'
 import { ChartAnnotationsContext } from './annotations-context'
 import type { DateLabelFormatters } from './date-labels'
 import { rangesInto } from './note-ranges'
@@ -136,22 +144,40 @@ export const useNoteNumbers = () => {
 // The note pointed at in the rail, by id, whose card is open: the first range of a stack that has one.
 export const useHoveredNote = () => use(HoveredNoteContext)
 
-// The buckets a person dragged across, from the first one's start to the last one's end, while the bar about them is
-// open. It closes once the chart no longer draws them.
+// The buckets a person dragged across, or the one clicked, from the first one's start to the last one's end, while the
+// bar about them is open. It closes once the chart no longer draws them.
 export const usePickedRange = () => use(PickedRangeContext)
+
+// The bucket whose point or bar is nearest to the pointer, which is the one the chart's hover would be at.
+export const useBucketAt = () => {
+  const { xScale, margin } = useChartStable()
+  const { buckets } = usePlacedNotes()
+  return useCallback(
+    (e: MouseEvent) => {
+      const point = localPoint(e)
+      if (!point) return undefined
+      const time = xScale.invert(point.x - margin.left).getTime()
+      const distance = ({ start }: Bucket) => Math.abs(start.getTime() - time)
+      return buckets.reduce<Bucket | undefined>(
+        (nearest, each) => (nearest && distance(nearest) <= distance(each) ? nearest : each),
+        undefined,
+      )
+    },
+    [xScale, margin.left, buckets],
+  )
+}
 
 // How far a press has to go to be a drag, in px. A click can slip by less, on to the next of a long window's buckets.
 const MIN_DRAG = 5
 
-// The buckets a person is dragging across the chart this is called in, from the second one on, if it can lead to
-// anything.
+// The buckets a person is dragging across the chart this is called in, from the second one on. A chart outside a
+// provider has nothing to do with them.
 export const useDraggedRange = () => {
   const annotations = use(ChartAnnotationsContext)
   const { data, xAccessor } = useChartStable()
   const { selection } = useChartHover()
   const { buckets, starts } = usePlacedNotes()
-  if (!annotations?.canWrite && !annotations?.zoom) return undefined
-  if (!selection || selection.endX - selection.startX < MIN_DRAG) return undefined
+  if (!annotations || !selection || selection.endX - selection.startX < MIN_DRAG) return undefined
   // By its time, since a drag that another query's rows come in under can be on one they don't have.
   const bucketOf = (index: number) => {
     const row = data.at(index)
@@ -175,7 +201,7 @@ export const useHoveredRange = () => {
 }
 
 // Where in the plot of the chart this is called in what covers some of it starts or ends, in px.
-export const useEdgeX = () => {
+const useEdgeX = () => {
   const { xScale, innerWidth, composedBarDataKeys } = useChartStable()
   const { starts } = usePlacedNotes()
   return useCallback(
@@ -187,6 +213,22 @@ export const useEdgeX = () => {
       return i === 0 ? 0 : (xScale(starts[i - 1]) + xScale(starts[i])) / 2
     },
     [xScale, innerWidth, composedBarDataKeys, starts],
+  )
+}
+
+// Where in the plot of the chart this is called in the buckets picked or dragged across are, in px, and whether they are
+// only one. A line has a point for that one, and a bar chart its bar.
+export const usePlaceOf = () => {
+  const { composedBarDataKeys } = useChartStable()
+  const { buckets } = usePlacedNotes()
+  const x = useEdgeX()
+  return useCallback(
+    (range: Bucket) => {
+      const isOne = buckets.some(each => isSameSpan(each, range))
+      const left = x(range.start)
+      return { isOne, left, right: isOne && !composedBarDataKeys ? left : x(range.end) }
+    },
+    [composedBarDataKeys, buckets, x],
   )
 }
 
