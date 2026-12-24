@@ -58,14 +58,16 @@ describe('NoteHoverCard', () => {
   })
 
   it.each([
-    ['says what a burst says under its title', [], true],
-    ['leaves that out of a stack', [note('Launch', 2)], false],
-  ])('%s', async (_, others, says) => {
-    const details = { case: 'burst', value: { newVisitorCount: 222n, pageViewCount: 230n } }
-    const card = await openCard([note('Bots', 1, { origin: Origin.BURST, details }), ...others])
+    ['says what pug counted under its title', [], ['24']],
+    ['leaves that out of a stack', [note('Launch', 2)], []],
+  ])('%s', async (_, others, counted) => {
+    const details = { case: 'pageLaunch', value: { path: '/pricing', visitorCount: 24n } }
+    const text = 'New page /pricing drew 24 visitors.'
+    const card = await openCard([note(text, 1, { origin: Origin.PAGE_LAUNCH, details }), ...others])
 
-    expect(within(card).getByText('222 new visitors, likely automated')).toBeTruthy()
-    expect(within(card).queryByText(/^All from one setup/) !== null).toBe(says)
+    expect(within(card).getByText('New page /pricing')).toBeTruthy()
+    const labels = within(card).queryAllByText('Visitors')
+    expect(labels.map(label => label.nextElementSibling?.textContent)).toEqual(counted)
   })
 
   it('names its category, when it has one', async () => {

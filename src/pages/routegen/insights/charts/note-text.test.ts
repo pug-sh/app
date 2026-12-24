@@ -1,19 +1,13 @@
-import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { createValidator } from '@bufbuild/protovalidate'
 import { describe, expect, it } from 'vitest'
-import {
-  AnnotationSchema,
-  BurstDetailsSchema,
-  CreateRequestSchema,
-  Origin,
-} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { AnnotationSchema, CreateRequestSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
   firstHttpsUrl,
   formatNoteWhen,
   linkProblem,
   noteAuthor,
-  noteText,
   noteTitle,
   publicSite,
   siteOf,
@@ -47,6 +41,15 @@ describe('noteTitle', () => {
     // A fence that never closes, which the drawer shows as text too.
     '```example',
   ])('leaves %j as typed', text => expect(noteTitle(create(AnnotationSchema, { text }))).toBe(text))
+
+  it.each([
+    ['its counts', { path: '/**a**/b', visitorCount: 24n }, 'New page /**a**/b'],
+    ['its text, without them', {}, 'As written'],
+  ])("titles pug's note from %s", (_, value, title) =>
+    expect(noteTitle(create(AnnotationSchema, { text: 'As written', details: { case: 'pageLaunch', value } }))).toBe(
+      title,
+    ),
+  )
 })
 
 describe('splitNote', () => {
@@ -142,47 +145,6 @@ describe('publicSite', () => {
     ['wiki.intranet', false],
     ['', false],
   ])('takes %j as public: %j', (site, isPublic) => expect(publicSite(site)).toBe(isPublic))
-})
-
-describe('noteText', () => {
-  const SETUP = { os: 'Linux', browser: 'Google Chrome', browserVersion: '158.0.1', screenSize: '2560x1440' }
-  const burst = (counts: MessageInitShape<typeof BurstDetailsSchema>) =>
-    noteText(
-      create(AnnotationSchema, {
-        text: 'As written',
-        details: { case: 'burst', value: create(BurstDetailsSchema, counts) },
-      }),
-    )
-
-  it.each([
-    [
-      'a setup with no usual',
-      { newVisitorCount: 222n, pageViewCount: 230n, hostname: 'demo.example.com', ...SETUP },
-      '222 new visitors, likely automated\nAll to demo.example.com, from one setup that otherwise brings no one: Linux, Google Chrome 158, 2560x1440. None with a referrer, about 1 page each.',
-    ],
-    [
-      'a setup that has a usual',
-      {
-        newVisitorCount: 1200n,
-        pageViewCount: 2300n,
-        referredVisitorCount: 1100n,
-        setupPeakVisitorCount: 3n,
-        os: 'Linux',
-        browser: 'Firefox',
-      },
-      '1,200 new visitors, likely automated\nAll from one setup that otherwise brings at most 3 in half an hour: Linux, Firefox. 1,100 of them with a referrer, about 2 pages each.',
-    ],
-    [
-      'a setup that said nothing of itself',
-      { newVisitorCount: 60n, pageViewCount: 60n, referredVisitorCount: 60n, browserVersion: '158' },
-      '60 new visitors, likely automated\nAll from one setup that otherwise brings no one. All with a referrer, about 1 page each.',
-    ],
-  ])('tells a burst from %s', (_, counts, text) => expect(burst(counts)).toBe(text))
-
-  it('leaves a burst without counts, and any other note, as written', () => {
-    expect(burst({ setupPeakVisitorCount: 3n })).toBe('As written')
-    expect(noteText(create(AnnotationSchema, { text: 'Launch' }))).toBe('Launch')
-  })
 })
 
 describe('noteAuthor', () => {

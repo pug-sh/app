@@ -27,6 +27,7 @@ import {
   may,
   NAMES,
   openNotes,
+  pageNote,
   personNote,
   plotBox,
   plotOf,
@@ -1203,11 +1204,26 @@ describe("a bucket's notes", () => {
 
     hover(container, 2)
 
-    // The sentence comes last: the box cuts what doesn't fit.
+    // The rows come last: the box cuts what doesn't fit.
     const box = (await screen.findByText(/^10:00 . 30 minutes . pug$/)).closest('.z-50')
-    expect(box?.textContent).toMatch(/222 new visitors, likely automated10:00 .* pugAll from one setup .* at most 3 in/)
+    expect(box?.textContent).toMatch(/222 new visitors, likely automated10:00 .* pugUsual: at most 3 in half an hour/)
     expect(screen.getByText(/^11:00 . Ada$/)).toBeTruthy()
     expect(screen.getByText(/^12:00 . Former member$/)).toBeTruthy()
+  })
+
+  // The box cuts by counting lines, and the browser counts none in a grid.
+  it("have pug's rows there as lines of text, and nothing in them as Markdown", async () => {
+    const page = pageNote('New page drew 24 visitors.', '2026-05-02T00:00:00Z', '/**a**/[b](https://x.dev)')
+    const { container } = await renderChart(OrgRole.VIEWER, [page])
+    await marker(/^New page/)
+
+    hover(container, 2)
+
+    const row = (await screen.findByText(/^Visitors:/)).closest('p')
+    expect(row?.textContent).toBe('Visitors: 24')
+    const box = row?.closest('[style*="--lines"]')
+    expect(box?.textContent).toMatch(/^New page \/\*\*a\*\*\/\[b\]\(https:\/\/x\.dev\)/)
+    expect(box?.querySelector('dl, strong, a')).toBeNull()
   })
 
   it('have their emoji there too', async () => {

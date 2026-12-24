@@ -45,6 +45,7 @@ import {
   may,
   openComposer,
   openNotes,
+  pageNote,
   personNote,
   pugNote,
   RISING,
@@ -309,7 +310,34 @@ describe('reading', () => {
     const note = within(await openNotes(/^222 new visitors, likely automated/))
 
     expect(screen.getByRole('dialog', { name: '222 new visitors, likely automated' })).toBeTruthy()
-    expect(note.getByText(/^All from one setup that otherwise brings at most 3 in half an hour: Linux\. /)).toBeTruthy()
+    expect(note.getByText('Usual').nextElementSibling?.textContent).toBe('at most 3 in half an hour')
+    const setup = note.getByText('Setup').nextElementSibling
+    expect(setup?.textContent).toBe('Linux')
+    // A visitor's browser sent it, so a page translator leaves it alone.
+    expect(setup?.getAttribute('translate')).toBe('no')
+  })
+
+  it("draws pug's note as a title and rows, and nothing in them as Markdown", async () => {
+    const path = `/**a**/[b](https://x.dev)/${PARTY}`
+    await renderChart(OrgRole.VIEWER, [pageNote('New page drew 24 visitors.', '2026-05-02T00:00:00Z', path)])
+
+    const note = await openNotes(/^New page/)
+
+    expect(within(note).getByText('Visitors').nextElementSibling?.textContent).toBe('24')
+    expect(within(note).queryByText('New page drew 24 visitors.')).toBeNull()
+    expect(note.textContent).toContain('New page /**a**/[b](https://x.dev)/')
+    expect(note.querySelector('strong, b, a[href*="x.dev"]')).toBeNull()
+    expect(note.querySelector('img[src="/twemoji/1f389.svg"]')).not.toBeNull()
+  })
+
+  it("ends pug's note with what no row can say", async () => {
+    const details = { case: 'trafficGap' as const, value: { usualDailyVisitorCount: 120n } }
+    await renderChart(OrgRole.VIEWER, [pugNote('Gap', '2026-05-02T00:00:00Z', Origin.TRAFFIC_GAP, { details })])
+
+    const note = within(await openNotes(/^Visitors fell far below usual/))
+
+    expect(note.getByText('Usual').nextElementSibling?.textContent).toBe('about 120 a day')
+    expect(note.getByText('Tracking may have stopped.')).toBeTruthy()
   })
 
   it("titles pug's other notes with their first sentence, and a person's with their first line", async () => {
@@ -339,12 +367,12 @@ describe('reading', () => {
   })
 
   it('keeps a page whole in the title, whatever its path holds', async () => {
-    const text = 'New page /docs/1. Getting started drew 24 visitors on May 2'
-    await renderChart(OrgRole.VIEWER, [pugNote(`${text}.`, '2026-05-02T00:00:00Z', Origin.PAGE_LAUNCH)])
+    const path = '/docs/1. Getting started'
+    await renderChart(OrgRole.VIEWER, [pageNote('New page.', '2026-05-02T00:00:00Z', path)])
 
     await openNotes(/^New page/)
 
-    expect(screen.getByRole('dialog', { name: text })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: `New page ${path}` })).toBeTruthy()
   })
 
   // Its first item names it, but would be missing from the list if it were taken out as the title.

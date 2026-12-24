@@ -171,6 +171,7 @@ export function ChartTooltip({
   const range = useRangeLabel()
   const givesWay = hoveredNote !== undefined || range !== undefined
   const formatters = useDateLabels()
+  const timeZone = use(ChartAnnotationsContext)?.timeZone
   const value = useDateLabelledContext('tooltip')
   const hover = useChartHover()
   const { containerRef, width, height } = value
@@ -195,12 +196,13 @@ export function ChartTooltip({
           const lines = hoverNoteLines(height, values.length)
           return (
             <TooltipContent rows={values} title={formatters?.title(start)}>
-              {formatters && lines > 0 && notes.length + ranges.length > 0 ? (
+              {formatters && timeZone && lines > 0 && notes.length + ranges.length > 0 ? (
                 <HoverNotes
                   during={ranges}
                   notes={notes}
                   muted={muted}
                   formatTime={date => formatters.within(date, start)}
+                  timeZone={timeZone}
                   lines={lines}
                   chartWidth={width}
                 />
