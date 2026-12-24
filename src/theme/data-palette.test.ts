@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { contrast } from '../lib/color/contrast'
 import { fromHex } from '../lib/color/oklch'
 import { parseColor } from '../lib/color/parse'
-import { ANCHORS, CHART_DEFAULTS, compileDataPalette, EVENT_COLORS, groupOf } from './data-palette'
+import { ANCHORS, CHART_DEFAULTS, compileDataPalette, EVENT_COLORS, groupOf, seriesInk } from './data-palette'
 import { bandShift, PUG_CANVAS } from './fit'
 import { GROUPS } from './tokens'
 
@@ -147,6 +147,31 @@ describe('brighter chart colours', () => {
       if (faint.some(([name]) => name === event)) expect(drawn, event).toBeGreaterThanOrEqual(1.8)
       else expect(events[event].line, event).toBe(hex)
     }
+  })
+
+  // The second is on the wrong side: a card darker than its page, on light.
+  it.each([
+    ['dark', '#101011', '#334155'],
+    ['light', '#ffffff', '#a8a29e'],
+  ] as const)('holds every event to a %s card as well as the page', (polarity, page, card) => {
+    const palette = (tile?: ReturnType<typeof color>) =>
+      compileDataPalette(
+        spec({ categorical: CATEGORICAL.map(color), bright: BRIGHT.map(color) }),
+        polarity,
+        'standard',
+        color(page),
+        tile,
+      )
+    const drawn = ({ events, families }: ReturnType<typeof palette>) => [
+      ...Object.values(events),
+      ...families.flatMap(f => f.palette),
+    ]
+    const on = (ground: string) => (c: { line: string }) => contrast(fromHex(c.line), color(ground)) < 1.8
+    expect(drawn(palette()).some(on(card))).toBe(true)
+    const held = drawn(palette(color(card)))
+    expect([...held.filter(on(card)), ...held.filter(on(page))]).toEqual([])
+    // Only what's drawn moves. The text's shade is fitted as it was.
+    expect(held.map(seriesInk)).toEqual(drawn(palette()).map(seriesInk))
   })
 
   it('gives custom events a brighter colour too', () => {

@@ -116,6 +116,21 @@ describe('stat tile colours', () => {
   })
 })
 
+// signup is this card's own colour, and clears the page.
+it('draws an event to be seen on a card only where the tiles are cards', () => {
+  const signup = (style: StyleSpec) =>
+    compile(
+      {
+        colors: { background: '#101011', card: '#334155' },
+        data: { categorical: CATEGORICAL, bright: BRIGHT },
+        style,
+      },
+      { polarity: 'dark' },
+    ).data.events.signup.line
+  expect(signup({})).toBe('#334155')
+  expect(contrast(fromHex(signup({ tiles: 'card' })), fromHex('#334155'))).toBeGreaterThanOrEqual(1.8)
+})
+
 describe('filled stat tiles', () => {
   // Canvases from the sweep in validate.test.ts, each with the card the registry gives it.
   const canvases = (['light', 'dark'] as const).flatMap(polarity =>

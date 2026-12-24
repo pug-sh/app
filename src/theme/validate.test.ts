@@ -243,6 +243,24 @@ describe('brighter chart colours and stronger bars', () => {
     expect(at(file(data, { tiles: 'card' }, colors), 'data.bright')).toEqual(['V7'])
   })
 
+  // #555555 is 1.76:1 on this card. A list that repeats the text's colours is no different from none.
+  it.each([
+    ['no brighter list', {}, {}, []],
+    ['a list too pale for the page', { categorical: ['#c4c4c4', '#444444', '#555555'] }, {}, []],
+    ['no brighter list', {}, { tiles: 'card' }, ['V7']],
+    ['the same list twice', { bright: ['#333333', '#444444', '#555555'] }, { tiles: 'card' }, ['V7']],
+  ])('V7: with %s, a card that hides a chart colour warns only where tiles are cards', (_, data, style, warned) => {
+    expect(at(file(data, style, { card: '#7b7b7b' }), 'style.tiles')).toEqual(warned)
+  })
+
+  // Pug's yellow is 1.74:1 on Pug's own page, so it's no fault of a theme that sets no list.
+  it.each(['light', 'dark'] as const)('V7: blames no card for Pug’s own chart colours on %s', polarity => {
+    for (const l of polarity === 'light' ? [0.88, 0.94, 1] : [0.12, 0.24, 0.36]) {
+      const variant = { colors: { background: `oklch(${l} 0.01 265)` }, style: { tiles: 'card' as const } }
+      expect(compileFile({ version: 1, name: 'test', variants: { [polarity]: variant } }, polarity).report).toEqual([])
+    }
+  })
+
   // Body ink of #333333 over bars of the same is about 4.6:1 at 0.48 and 4.4:1 at 0.5.
   it.each([
     [0.48, []],

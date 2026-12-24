@@ -179,15 +179,17 @@ export const validateTheme = (s: Subject): Issue[] => {
     if (measured < dataFloor)
       warn('V7', 'data', `data colour ${hex} is ${ratio(measured)} on the canvas; needs ${ratio(dataFloor)}`)
   }
-  // And its brighter colours can be seen wherever a chart sits. The engine holds the events to this itself.
+  // And a chart can be seen wherever it sits: the brighter colours on the page, and every colour on a card. The engine
+  // holds the events to this itself. A theme with no list of its own is measured by the fitted one, as above.
   const seenFrom = drawnFloor(s.contrast)
   const tile = s.style.tiles === 'card' ? 'card' : 'background'
-  for (const { line, ink } of s.data.categorical) {
-    if (!ink) continue
+  for (const { line, ink } of s.data.fallback) {
     for (const ground of new Set(['background', tile] as const)) {
+      if (!ink && ground === 'background') continue
       const measured = dataRatio(line, t[ground])
+      const path = ink ? 'data.bright' : 'style.tiles'
       if (measured < seenFrom)
-        warn('V7', 'data.bright', `bright colour ${line} is ${ratio(measured)} on ${ground}; needs ${ratio(seenFrom)}`)
+        warn('V7', path, `chart colour ${line} is ${ratio(measured)} on ${ground}; needs ${ratio(seenFrom)}`)
     }
   }
 

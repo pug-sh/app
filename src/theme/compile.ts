@@ -51,7 +51,8 @@ export const compileVariant = (input: CompileInput) => {
   const { family, polarity, access = STANDARD_ACCESS } = input
   const { colors, data: spec, style: styleSpec, level } = modeInputs(family, polarity, access)
   const { tokens, provenance } = resolveTokens({ colors }, polarity, level, builtinRoots(polarity, level))
-  const data = compileDataPalette(spec, polarity, level, tokens.background)
+  const tile = styleSpec?.tiles === 'card' ? tokens.card : tokens.background
+  const data = compileDataPalette(spec, polarity, level, tokens.background, tile)
   const style = compileStyle(styleSpec, { tokens, data, polarity })
   const report = validateTheme({ tokens, data, style, polarity, contrast: level, vision: access.vision })
   const vars = Object.fromEntries(TOKENS.map(t => [`--${t}`, formatColor(tokens[t])])) as CompiledTheme['vars']

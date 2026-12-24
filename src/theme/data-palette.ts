@@ -1,4 +1,4 @@
-import { contrast as contrastOn } from '../lib/color/contrast'
+import { contrast as contrastOn, luminance } from '../lib/color/contrast'
 import { clamp01, fromHex, type Oklch, toHex } from '../lib/color/oklch'
 import { fitFor } from './fit'
 import { drawnFloor } from './floors'
@@ -421,12 +421,14 @@ export type CompiledDataPalette = {
  * background the fit is placed against. A variant without its own categorical colours breaks down in
  * the chart defaults (fitted in high contrast) and hashes unmapped events into the fitted fallback list.
  * One with brighter colours draws in those, and events as it wrote them; the fitted shades are left to text.
+ * `tile` is what a chart sits on, where that isn't the canvas: an event has to be seen on both.
  */
 export const compileDataPalette = (
   data: DataSpec | undefined,
   polarity: Polarity,
   contrast: Contrast,
   canvas: Oklch,
+  tile = canvas,
 ): CompiledDataPalette => {
   const adapt = data?.adapt ?? true
   const canvasFit = fitFor(polarity, contrast, canvas)
@@ -435,10 +437,13 @@ export const compileDataPalette = (
 
   const bright = data?.bright?.map(toHex)
   const floor = drawnFloor(contrast)
+  // The ground nearer to ink is the harder one to be seen on: the darker of the two on light.
+  const [darker, lighter] = [canvas, tile].sort((a, b) => luminance(a) - luminance(b))
+  const hardest = polarity === 'light' ? darker : lighter
   const seen = (hex: string) => {
     const color = fromHex(hex)
-    if (contrastOn(color, canvas) >= floor) return hex
-    return toHex(solveFitted(canvas, polarity, floor + DRAWN_HEADROOM, color.c, color.h))
+    if ([canvas, tile].every(ground => contrastOn(color, ground) >= floor)) return hex
+    return toHex(solveFitted(hardest, polarity, floor + DRAWN_HEADROOM, color.c, color.h))
   }
   const drawn = (hex: string) => (bright ? seriesColor(seen(hex), fit(hex)) : seriesColor(fit(hex)))
 
