@@ -72,8 +72,8 @@ export const formatAxisDate = (d: Date, granularity: Granularity, timeZone?: str
 // the labels that are hardest to read, so this tracks the widest; the 16px gap absorbs the date's extra
 // tenth, and the little more a date takes in another font a theme can name (label-fonts.test.ts). Re-measure on a
 // face change.
-// Exported because the Sankey sizes its label gutters off the same figure: CLAUDE.md requires a
-// re-measure per face, and two private copies is one of them silently keeping the old value.
+// Exported because the Sankey sizes its label gutters off the same figure: every face needs it measured again
+// (.claude/rules/typography.md), and two private copies is one of them silently keeping the old value.
 export const AXIS_LABEL_PX_PER_CHAR = 7.0
 const AXIS_LABEL_MIN_GAP_PX = 16
 
