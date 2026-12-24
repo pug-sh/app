@@ -67,6 +67,21 @@ describe('buildPaintCache', () => {
     expect(Object.keys(dark.standard)).toEqual(['vars'])
   })
 
+  // Text drawn in Inter first would change its letters, and so its lines, a moment after the page opened.
+  it('carries the fonts a theme names that aren’t Pug’s, at each level', () => {
+    const file = {
+      version: 1,
+      name: 'Set',
+      fonts: { text: 'figtree', titleWeight: 600 },
+      variants: { dark: { colors: { background: '#1e1b2e' } } },
+    }
+    const set: InstalledTheme = { ...grape, id: 'installed-set', text: JSON.stringify(file), hash: 'set' }
+    const { dark } = build({ library: buildLibrary([set]), personal: { light: 'pug', dark: set.id } }).personal
+    const fonts = { 'data-text-font': 'figtree', 'data-title-font': 'figtree', 'data-title-weight': '600' }
+    expect(dark.standard).toMatchObject({ fonts })
+    expect(dark.high).toMatchObject({ fonts })
+  })
+
   // The file has no light variant, so Pug stands in, at each level: a compile of it would paint a project's own.
   it('names Pug for a mode the theme doesn’t have', () => {
     const { light } = build({ personal: { light: grape.id, dark: 'pug' } }).personal

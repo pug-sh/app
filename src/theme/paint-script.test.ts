@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CANONICAL_COLOR_RE } from '../lib/color/parse'
 import { runPaintScript as paint, PAINT_SCRIPT as script } from '../test/paint-script'
 import { compileVariant } from './compile'
+import { FONT_ATTRIBUTES, fontAttributes } from './fonts'
 import { buildLibrary, checkInstall } from './library'
 import { buildPaintCache, PAINT_CACHE_KEY } from './paint-cache'
 import { POLARITIES, TOKENS } from './tokens'
@@ -18,6 +19,7 @@ beforeEach(() => {
   root.removeAttribute('data-contrast')
   root.removeAttribute('data-page')
   root.removeAttribute('data-tiles')
+  for (const name of FONT_ATTRIBUTES) root.removeAttribute(name)
   root.removeAttribute('style')
   localStorage.clear()
   media({})
@@ -151,11 +153,13 @@ describe('the first-paint script', () => {
   })
 
   // The two halves meet here: what buildPaintCache writes for a real installed theme has to be what
-  // the script puts on <html>, token for token, in the mode, at the level and in the colour vision it paints.
+  // the script puts on <html>, token for token and font for font, in the mode, at the level and in the colour vision it
+  // paints.
   it.each(POLARITIES)('paints exactly what the app compiles for an installed theme, %s', polarity => {
     const text = JSON.stringify({
       version: 1,
       name: 'Duo',
+      fonts: { text: 'manrope', title: 'source-serif-4', titleWeight: 500, code: 'jetbrains-mono' },
       variants: { light: { colors: { background: '#fdf6e3' } }, dark: { colors: { background: '#002b36' } } },
     })
     const check = checkInstall(text, [])
@@ -183,8 +187,9 @@ describe('the first-paint script', () => {
       media({ '(prefers-contrast: more)': contrast === 'high' })
       paint()
       const access = { contrast, vision: 'colourblind' as const }
-      const { vars } = compileVariant({ id: check.theme.id, builtin: false, family, polarity, access })
+      const { vars, fonts } = compileVariant({ id: check.theme.id, builtin: false, family, polarity, access })
       for (const [name, value] of Object.entries(vars)) expect(root.style.getPropertyValue(name)).toBe(value)
+      for (const [name, value] of Object.entries(fontAttributes(fonts))) expect(root.getAttribute(name)).toBe(value)
     }
   })
 })
@@ -337,6 +342,42 @@ describe('the first-paint script, version 3', () => {
     v3({ personal: { light: { standard, high: pug.high }, dark: pug } })
     paint()
     expect(root.hasAttribute('data-page') || root.hasAttribute('data-tiles')).toBe(false)
+  })
+
+  const fontsOn = () => FONT_ATTRIBUTES.filter(name => root.hasAttribute(name))
+
+  it('names the theme’s fonts before anything is drawn in them', () => {
+    const fonts = {
+      'data-text-font': 'figtree',
+      'data-title-font': 'source-serif-4',
+      'data-title-weight': '600',
+      'data-code-font': 'jetbrains-mono',
+    }
+    v3({ personal: { light: { standard: { vars: {}, fonts }, high: { vars: {} } }, dark: pug } })
+    paint()
+    expect(Object.fromEntries(FONT_ATTRIBUTES.map(name => [name, root.getAttribute(name)]))).toEqual(fonts)
+  })
+
+  // Storage is untrusted: only these four attributes, and only a plain name in one.
+  it.each([
+    ['an attribute it doesn’t know', { vars: {}, fonts: { onclick: 'figtree', 'data-page': 'inset' } }],
+    ['a value that is no name', { vars: {}, fonts: { 'data-text-font': 'a"] *', 'data-title-weight': 600 } }],
+    ['fonts that are no object', { vars: {}, fonts: 'figtree' }],
+    ['a built-in', { builtin: 'pug', fonts: { 'data-text-font': 'figtree' } }],
+    ['a theme without fonts', { vars: {} }],
+  ])('leaves the fonts alone for %s', (_, standard) => {
+    v3({ personal: { light: { standard, high: pug.high }, dark: pug } })
+    paint()
+    expect(fontsOn()).toEqual([])
+    expect(root.hasAttribute('onclick') || root.hasAttribute('data-page')).toBe(false)
+  })
+
+  // One bad entry stops at itself: the colours were applied first, and the good font still lands.
+  it('keeps the fonts it can read beside one it can’t', () => {
+    const fonts = { 'data-text-font': null, 'data-title-font': 'rubik' }
+    v3({ personal: { light: { standard: { vars: {}, fonts }, high: pug.high }, dark: pug } })
+    paint()
+    expect(fontsOn()).toEqual(['data-title-font'])
   })
 
   it('says when high contrast is on, under an installed theme too', () => {
