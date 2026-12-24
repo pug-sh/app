@@ -1,0 +1,35 @@
+---
+paths:
+  - "src/App.tsx"
+  - "src/pages/routegen/**/index.page.tsx"
+  - "src/pages/{router,routes,page-fallback,link-prefetch}*"
+  - "src/data/{remembered,workspace.atoms}*"
+  - "src/hooks/{use-last-answer,use-debounced-query}*"
+  - "src/components/{skeleton-rows,pending-figure,busy-label,loading-spinner,load-error}*"
+  - "src/components/ui/skeleton.tsx"
+  - "src/components/layout/sidebar-nav.tsx"
+---
+
+# Loading
+
+A page draws what it knows at once, and nothing on screen moves when the rest arrives.
+
+- **Text that never changes is drawn from the start, and grey blocks hold the room of the rest.** `Skeleton` is `bg-muted-foreground/15`, or `/8` over a chart's or a map's area. A table keeps its real head over `SkeletonRows`, with a `<colgroup>` where the answer would move its columns. `PendingFigure` holds a big number and `TimelineSkeleton` a timeline. Sibling margins collapse, so compare a block's place in the browser, loading beside loaded.
+- **`null` means not answered yet, and only an answer can be empty.** An empty array, or a loading flag that starts false, reads as "nothing here" until the first effect runs. `useDebouncedQuery`'s `loading` is such a flag: check its `data` for undefined, or its `dataKey` against the query. An empty state also has to belong to the query on screen, or a changed filter shows the last one's.
+- **Rows stay up while they are asked again.** `useLastAnswer` holds a list's first page past its unmount, with the query it answers, so a page never starts from another project's rows. A reload that fails says so above the rows (`LoadError`). Lists someone edits (Members, API keys) and a single session start fresh.
+- **The app's frame is there before the workspace.** Until bootstrap is done, App draws `SidebarSkeleton` and `PageFallback`, which draws what the address says. `ProjectSync` holds a page there until its project is active: a page drawn without one says "Select a project first".
+- **`LinkPrefetch` downloads a page's code when a link to it is pointed at, focused or pressed**, and not at startup, since some pages bring the rules engine. React keeps a suspended page's fallback up for at least 300 ms, so late code costs at least that.
+- A scrollbar's room is always kept, or a page that outgrows the window shifts sideways. The panel outlives the page in it, so the router's `StartAtTop` opens each one at its top.
+- `LoadingSpinner` shows only once a wait has lasted half a second. It is for code on a slow connection, and for a shape nothing can tell ahead.
+- A pressed button keeps its width: `BusyLabel` draws the spinner over the label.
+
+## Opening on the last visit
+
+`data/remembered.ts` keeps the open org, its projects and the Overview's event list in this browser, so a page asks its questions a trip sooner.
+
+- **It is only a head start.** Everything is asked for again behind the page. An org or project that came back the same keeps its object, since most pages key their queries on it and a new one would send them all again.
+- The page's code comes first: `WorkspaceBootstrap` opens the copy once the code is in, or React's 300 ms fallback takes back most of the gain.
+- What is gone since is closed. A deleted project gives way to another on the same page, or to "Project not found" when the address named it. An org the member was removed from closes as though they had left it.
+- Some visits take the usual way: a link to a project the copy doesn't hold, a sign-in that joined an org, an org with no projects, and an address with a page but no project (`/settings/billing`), which would lose its page.
+- An empty event list is never kept, or the setup screen would show for a moment over a project's first events.
+- The copy is one customer's, stamped like `lastProjectAtom`, and gone at sign-out.

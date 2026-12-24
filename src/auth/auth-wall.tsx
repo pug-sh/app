@@ -116,7 +116,7 @@ const TopKCard = ({
     <div className="space-y-1.5">
       {rows.map((r, i) => {
         // Indexed, not name-based: breakdown values carry no semantic identity, and these three
-        // hash to one bucket in the fallback palette (CLAUDE.md names this exact trio).
+        // hash to one bucket in the fallback palette.
         const c = indexedColorIn(palette, i)
         return (
           <div key={r.name} className="relative flex items-center justify-between rounded-sm px-1.5 py-0.5">

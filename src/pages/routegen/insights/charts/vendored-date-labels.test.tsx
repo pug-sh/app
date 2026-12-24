@@ -36,7 +36,7 @@ const axisLabels = (container: HTMLElement) =>
     .map(el => el.textContent?.trim() ?? '')
     .filter(text => /^\d{2}:\d{2}$/.test(text) || /^[A-Z][a-z]{2} \d/.test(text))
 
-// Guards the date-label context override documented in CLAUDE.md. Upstream computes its
+// Guards the date-label context override documented in .claude/rules/charts.md. Upstream computes its
 // x labels internally with a browser-local, granularity-blind formatter, so an
 // add that stops the axis reading the context still type-checks and renders; it just
 // silently mislabels every bucket. Each chart entry point carries its own copy of
