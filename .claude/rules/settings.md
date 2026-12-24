@@ -7,7 +7,7 @@ paths:
 
 Seven tabs, from the project outward: Project, Tracking health, Organization, Usage & billing, Account, Appearance, Notifications. Every role gets the same ones. Billing and Appearance have rules of their own (`billing.md`, `appearance.md`).
 
-- **A tab is one thing being set.** What would be a nearly empty tab is a section of the one it belongs to, and only a section can depend on the role or the server. Notifications is the exception to both: one switch, shown only where the server sends alert emails.
+- **A tab is one thing being set.** What would be a nearly empty tab is a section of the one it belongs to, and only a section can depend on the role or the server. Notifications is the exception to both: a switch for each kind of alert email, shown only where the server sends that kind.
 - **An option that needs a step first stays on screen, disabled, with the step beside it.** Hiding SSO and auto-join until a domain was verified was tried and undone: seeing them is how an admin learns what a domain is for.
 - **A setting is a `SettingRow` and saves on its own**, so a tab has no Save button. A pick or a switch saves at once, a name with the button that appears once it differs.
 - **A tab's old address sends the visitor on** (`MovedTo`), since docs, emails and bookmarks name them. An address with no project in it survives only where a page claims it (`PROJECT_LESS_PATHS`). `/settings/billing` can't move at all: the backend returns a checkout there.

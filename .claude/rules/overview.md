@@ -7,6 +7,10 @@ paths:
 
 It sends no `max_age`, so its answers are live (`dashboards.md` has the stored ones).
 
+## Comparing
+
+A stat tile compares only the part of its window that has happened (`untilNow`). Compared whole, a day picked in the calendar would read as a fall all day. The window itself keeps its end, since the server's fast path wants one no earlier than its own now.
+
 ## The usual band
 
 The chart asks one `USUAL_RANGE` query beside its own (`usual-range.ts`), for Visitors, Sessions and Pageviews on hourly ranges of at most 25 hours. The rule is the server's, and the app draws its answer.
