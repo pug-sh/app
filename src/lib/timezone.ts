@@ -110,8 +110,8 @@ export const civilToInstant = (c: ZonedCivil, timeZone: string) => {
   return new Date(guess - Math.min(refined, landed))
 }
 
-const wallToInstant = (timeZone: string, y: number, mo: number, d: number, h: number) =>
-  civilToInstant({ year: y, month: mo, day: d, hour: h, minute: 0, second: 0, ms: 0 }, timeZone)
+const midnightOf = (timeZone: string, year: number, month: number, day: number) =>
+  civilToInstant({ year, month, day, hour: 0, minute: 0, second: 0, ms: 0 }, timeZone)
 
 // Floor `instant` to the start of its bucket at `granularity`, computed in `timeZone`,
 // matching the server's ClickHouse bucket functions (week = Sunday start, per
@@ -121,15 +121,18 @@ const wallToInstant = (timeZone: string, y: number, mo: number, d: number, h: nu
 export const floorToZoneBucket = (instant: Date, granularity: Granularity, timeZone: string): Date => {
   try {
     const p = zonedParts(timeZone, instant)
-    if (granularity === Granularity.HOUR) return wallToInstant(timeZone, p.year, p.month, p.day, p.hour)
-    if (granularity === Granularity.MONTH) return wallToInstant(timeZone, p.year, p.month, 1, 0)
+    // By how much of it has passed, not by its name: two hours share one when the clocks go back.
+    if (granularity === Granularity.HOUR) {
+      return new Date(instant.getTime() - (p.minute * 60 + p.second) * 1000 - instant.getMilliseconds())
+    }
+    if (granularity === Granularity.MONTH) return midnightOf(timeZone, p.year, p.month, 1)
     if (granularity === Granularity.WEEK) {
       // Day-of-week is calendar-based; derive it from the civil date, then step back to Sunday.
       const dow = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()
       const sun = new Date(Date.UTC(p.year, p.month - 1, p.day - dow))
-      return wallToInstant(timeZone, sun.getUTCFullYear(), sun.getUTCMonth() + 1, sun.getUTCDate(), 0)
+      return midnightOf(timeZone, sun.getUTCFullYear(), sun.getUTCMonth() + 1, sun.getUTCDate())
     }
-    if (granularity === Granularity.DAY) return wallToInstant(timeZone, p.year, p.month, p.day, 0)
+    if (granularity === Granularity.DAY) return midnightOf(timeZone, p.year, p.month, p.day)
     // MINUTE / UNSPECIFIED / anything else: don't second-guess the boundary.
     return instant
   } catch {
