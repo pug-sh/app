@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Nothing here reads an RPC atom, but the modules below import them, and the real ones pull in
-// network/transport — which throws at module scope when VITE_API_BASE_URL is unset. CI has no .env,
+// network/transport, which throws at module scope when VITE_API_BASE_URL is unset. CI has no .env,
 // so a local run passes while the pipeline fails on the import alone.
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -50,7 +50,15 @@ const switchTo = (label: string) => {
 }
 
 describe('overview mode switch', () => {
-  beforeEach(() => setSearch(''))
+  beforeEach(() => {
+    // These windows count back from now, so on the real clock a test failed if the minute or the day turned during it.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-07-15T12:34:00Z'))
+    setSearch('')
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   // Both modes default to the last 24 hours now, so the toggle carries that window straight into
   // product rather than dropping it to the tiles' own longer ranges.
@@ -59,9 +67,7 @@ describe('overview mode switch', () => {
     expect(screen.getByTestId('traffic-body')).toBeTruthy()
 
     switchTo('Product analytics')
-    const shown = Number(screen.getByTestId('product-body').textContent)
-    const dayAgo = Date.now() - 24 * 60 * 60 * 1000
-    expect(Math.abs(shown - dayAgo)).toBeLessThan(60_000)
+    expect(screen.getByTestId('product-body').textContent).toBe(String(Date.now() - 24 * 60 * 60 * 1000))
   })
 
   it('keeps an explicitly picked window across the switch', () => {
@@ -89,9 +95,9 @@ describe('overview mode switch', () => {
     expect(screen.getByTestId('product-body').textContent).toBe(String(expected))
   })
 
-  // The 24h default rides through both toggles, so traffic still reads "Last 24 hours" — never
-  // "Default range" over live data — after a round trip.
-  it('keeps the 24h default across a traffic → product → traffic round trip', () => {
+  // The 24h default rides through both toggles, so traffic still reads "Last 24 hours" after them,
+  // never "Default range" over live data.
+  it('keeps the 24h default when switching to product and back', () => {
     render(<Overview />)
     switchTo('Product analytics')
     switchTo('Traffic analytics')
