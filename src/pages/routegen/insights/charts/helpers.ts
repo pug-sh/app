@@ -1,5 +1,6 @@
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { zonedCivil } from '@/lib/timezone'
+import type { TextFont } from '@/theme/fonts'
 
 // Bucket boundaries are computed server-side in the project's reporting timezone, so
 // axis/tooltip labels must render in that same zone or a day bucket (e.g. IST midnight
@@ -69,7 +70,8 @@ export const formatAxisDate = (d: Date, granularity: Granularity, timeZone?: str
 // Measured off Inter at text-xs: an all-digit clock ("00:00") runs 7.0px/char hinted and a short date
 // ("May 22") 7.1, well above the 5 to 6 of a label with spaces. Fitting to the average overprints exactly
 // the labels that are hardest to read, so this tracks the widest; the 16px gap absorbs the date's extra
-// tenth. Re-measure on a face change.
+// tenth, and the little more a date takes in another font a theme can name (label-fonts.test.ts). Re-measure on a
+// face change.
 // Exported because the Sankey sizes its label gutters off the same figure: CLAUDE.md requires a
 // re-measure per face, and two private copies is one of them silently keeping the old value.
 export const AXIS_LABEL_PX_PER_CHAR = 7.0
@@ -102,9 +104,13 @@ const Y_LABEL_GLYPH_PX: Record<string, number> = {
   m: 11,
   w: 10,
 }
-// A glyph outside ASCII (an emoji, a CJK unit) can run to a full em.
-export const yAxisLabelWidth = (label: string) =>
-  [...label].reduce((width, glyph) => width + (Y_LABEL_GLYPH_PX[glyph] ?? (glyph > '~' ? 16 : 8)), 0)
+// A glyph outside ASCII (an emoji, a CJK unit) can run to a full em. Some fonts a theme can name draw a wider 1 than
+// Inter does, so in any of them every digit counts as the widest one: label-fonts.test.ts holds each to that.
+export const yAxisLabelWidth = (label: string, font: TextFont = 'inter') =>
+  [...(font === 'inter' ? label : label.replace(/\d/g, '0'))].reduce(
+    (width, glyph) => width + (Y_LABEL_GLYPH_PX[glyph] ?? (glyph > '~' ? 16 : 8)),
+    0,
+  )
 
 // A label's width is worked out at 12px, but text-xs is rem, so the browser's font size setting scales it.
 export const rootScale = () => (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16

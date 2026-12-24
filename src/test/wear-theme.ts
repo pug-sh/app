@@ -1,5 +1,6 @@
 import type { createStore } from 'jotai'
 import { compiledThemeAtom, installThemeAtom, selectThemeAtom } from '@/data/theme.atoms'
+import type { FontSpec } from '@/theme/fonts'
 import type { StyleSpec } from '@/theme/style'
 
 /**
@@ -15,8 +16,13 @@ export const VIVID = {
 }
 
 /** Installs a theme in this store and puts it on, so a component reads what the app compiles for it. */
-export const wearTheme = (store: ReturnType<typeof createStore>, style: StyleSpec, variant: object = VIVID) => {
-  const file = { version: 1, name: 'Vivid', variants: { light: { ...variant, style } } }
+export const wearTheme = (
+  store: ReturnType<typeof createStore>,
+  style: StyleSpec,
+  variant: object = VIVID,
+  fonts: FontSpec = {},
+) => {
+  const file = { version: 1, name: 'Vivid', fonts, variants: { light: { ...variant, style } } }
   const check = store.set(installThemeAtom, JSON.stringify(file))
   if (!check.ok) throw new Error(JSON.stringify(check.issues))
   store.set(selectThemeAtom, { polarity: 'light', id: check.theme.id })

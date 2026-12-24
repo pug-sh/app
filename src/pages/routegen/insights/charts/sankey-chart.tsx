@@ -13,7 +13,7 @@ import {
 } from 'react'
 import { TooltipBox } from '@/components/charts/tooltip/tooltip-box'
 import { TooltipContent, TooltipHeader } from '@/components/charts/tooltip/tooltip-content'
-import { themeRevisionAtom } from '@/data/theme.atoms'
+import { themeFontsAtom, themeRevisionAtom } from '@/data/theme.atoms'
 import { getSeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import type { SankeyChartData } from '../user-flow'
@@ -49,6 +49,8 @@ const LABEL_OFFSET = 6
 // **Re-measure on a font change**, against the widest realistic label rather than a typical one:
 // the 7.0 is Inter's all-digit clock, and uppercase-heavy property values run wider still.
 const LABEL_PX_PER_CHAR = AXIS_LABEL_PX_PER_CHAR
+// The same bound for every other font a theme can name: some draw a long event name wider than Inter does.
+const OTHER_FONT_PX_PER_CHAR = 7.5
 const MIN_GUTTER = 72
 // Past this the labels start costing the flow more room than they are worth.
 const MAX_GUTTER_RATIO = 0.24
@@ -66,13 +68,13 @@ const FADE_PX = 28
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
-const truncateLabel = (text: string, maxPx: number) => {
+const truncateLabel = (text: string, maxPx: number, pxPerChar: number) => {
   // The epsilon is insurance, not a fix for an observed failure: a gutter sized as
   // chars * PX_PER_CHAR divides back by the same constant, and at 7.0 that round-trips exactly for
   // every realistic length. It exists because the constant is re-measured per font (6.5 / 7.2 /
   // 6.7 / 7.0 so far), and a non-dyadic one can land a hair under the integer, ellipsizing a name
   // the gutter was sized exactly for. Don't delete it after failing to reproduce the bug.
-  const maxChars = Math.floor(maxPx / LABEL_PX_PER_CHAR + 1e-6)
+  const maxChars = Math.floor(maxPx / pxPerChar + 1e-6)
   if (text.length <= maxChars) return text
   if (maxChars <= 1) return '…'
   return `${text.slice(0, maxChars - 1)}…`
@@ -140,6 +142,7 @@ export const SankeyChart = ({
   const [pointer, setPointer] = useState({ x: 0, y: 0 })
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
   const themeRevision = useAtomValue(themeRevisionAtom)
+  const pxPerChar = useAtomValue(themeFontsAtom).text === 'inter' ? LABEL_PX_PER_CHAR : OTHER_FONT_PX_PER_CHAR
 
   useEffect(() => {
     const el = scrollRef.current
@@ -177,14 +180,14 @@ export const SankeyChart = ({
       for (const node of nodes) {
         if (node.stepDepth === depth) chars = Math.max(chars, node.name.length)
       }
-      return chars * LABEL_PX_PER_CHAR + LABEL_OFFSET * 2
+      return chars * pxPerChar + LABEL_OFFSET * 2
     }
 
     return {
       left: Math.min(Math.max(widestAt(Math.min(...depths)), MIN_GUTTER), cap),
       right: Math.min(Math.max(widestAt(Math.max(...depths)), MIN_GUTTER), cap),
     }
-  }, [sankeyData, size.width])
+  }, [sankeyData, size.width, pxPerChar])
 
   // The canvas is the viewport until the graph outgrows it, then it is whatever the graph
   // needs and the container scrolls. Drawing into the viewport regardless is what turns a
@@ -244,7 +247,7 @@ export const SankeyChart = ({
   const steps = useMemo(() => stepRange(layout.nodes), [layout.nodes])
   // Every user flow on a board draws gradients of its own, so their ids can't repeat.
   const gradientId = useId()
-  const drawing = { layout, steps, gutters, width: canvas.width, nodeColors, gradientId }
+  const drawing = { layout, steps, gutters, width: canvas.width, pxPerChar, nodeColors, gradientId }
 
   const hovered = hover?.graph === sankeyData ? hover.shape : null
   const lit = useMemo(() => (hovered ? litAround(hovered, layout.links) : null), [hovered, layout.links])
@@ -363,6 +366,7 @@ const Flow = memo(
     steps,
     gutters,
     width,
+    pxPerChar,
     nodeColors,
     gradientId,
     lit,
@@ -371,6 +375,7 @@ const Flow = memo(
     steps: ReturnType<typeof stepRange>
     gutters: { left: number; right: number }
     width: number
+    pxPerChar: number
     nodeColors: string[]
     gradientId: string
     lit?: Lit
@@ -455,7 +460,7 @@ const Flow = memo(
                   strokeOpacity={0.65}
                   className="cursor-default fill-foreground stroke-chart-background text-xs"
                 >
-                  {truncateLabel(node.name, labelWidth(node.stepDepth))}
+                  {truncateLabel(node.name, labelWidth(node.stepDepth), pxPerChar)}
                 </text>
               </g>
             )

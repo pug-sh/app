@@ -1,8 +1,11 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
 import { setSeriesPalette } from '@/lib/event-colors'
+import { fontAt } from '@/test/font-file'
+import { VIVID, wearTheme } from '@/test/wear-theme'
+import { TEXT_FONTS, type TextFont } from '@/theme/fonts'
 import type { SankeyGraph } from '../user-flow'
 import { SankeyChart } from './sankey-chart'
 
@@ -323,5 +326,64 @@ describe('SankeyChart colours', () => {
     })
 
     expect(fill()).not.toBe(pugDark)
+  })
+})
+
+// A name's room is counted in letters, so a font with wider ones has to count more for each.
+describe('SankeyChart names', () => {
+  const WIDTH = 1200
+  const LONG = 'payment_method_added'
+  const FONTS = Object.keys(TEXT_FONTS) as TextFont[]
+  const widthIn = (id: TextFont, text: string) => {
+    const font = fontAt(id)
+    return (font.layout(text).advanceWidth / font.unitsPerEm) * 12
+  }
+  const renderIn = (id: TextFont, data: SankeyGraph) => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly tell: (entries: unknown[]) => void) {}
+        observe = () => this.tell([{ contentRect: { width: WIDTH, height: 500 } }])
+        disconnect = () => {}
+      },
+    )
+    const store = createStore()
+    wearTheme(store, {}, VIVID, { text: id })
+    const { container } = render(
+      <Provider store={store}>
+        <SankeyChart data={data} />
+      </Provider>,
+    )
+    const at = (element: Element) => Number(element.getAttribute('x'))
+    const names = [...container.querySelectorAll('text')].map(name => ({ text: name.textContent, x: at(name) }))
+    return { names, bars: [...container.querySelectorAll('g > rect')].map(at) }
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  // The first and last steps are named in the margin. Past the drawing's edge a name is cut off, with no ellipsis to
+  // say so.
+  it.each(FONTS)('are whole in the margins in %s', id => {
+    const { names } = renderIn(
+      id,
+      graph({ nodes: [node('a0', LONG, 0), node('b1', 'pricing', 1), node('c2', LONG, 2)], links: WHOLE.links }),
+    )
+    const [first, , last] = names
+    expect([first.text, last.text]).toEqual([LONG, LONG])
+    expect(first.x - widthIn(id, LONG)).toBeGreaterThanOrEqual(0)
+    expect(last.x + widthIn(id, LONG)).toBeLessThanOrEqual(WIDTH)
+  })
+
+  it.each(FONTS)('stop short of the next step in %s', id => {
+    const nodes = [node('a0', 'home', 0), node('b1', `${LONG}_${LONG}_${LONG}`, 1), node('c2', 'pricing', 2)]
+    const { names, bars } = renderIn(
+      id,
+      graph({
+        nodes: [...nodes, node('d3', 'checkout', 3)],
+        links: [...WHOLE.links, { source: 2, target: 3, value: 40, sourceName: 'pricing', targetName: 'checkout' }],
+      }),
+    )
+    const { text, x } = names[1]
+    expect(text).toMatch(/^payment_method_added_.*…$/)
+    expect(x + widthIn(id, text)).toBeLessThan(bars[2])
   })
 })

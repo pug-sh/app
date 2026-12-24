@@ -1,6 +1,7 @@
 import { extent } from 'd3-array'
 import { scaleLinear } from 'd3-scale'
 import { curveMonotoneX } from 'd3-shape'
+import { useAtomValue } from 'jotai'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from '@/components/charts/chart-phase'
@@ -11,6 +12,7 @@ import {
   resolveTimeSeriesYDomain,
   type YDomain,
 } from '@/components/charts/y-domain-utils'
+import { themeFontsAtom } from '@/data/theme.atoms'
 import { fadedColor, type SeriesColor } from '@/lib/event-colors'
 import { nextZoneBucket } from '@/lib/timezone'
 import type { Goal } from '../analysis'
@@ -70,6 +72,7 @@ export const useChartMargin = (
     atOnce = false,
   } = {},
 ) => {
+  const { text: font } = useAtomValue(themeFontsAtom)
   const left = useMemo(() => {
     const keys = Array.from({ length: seriesCount }, (_, si) => `series${si}`)
     if (compare) keys.push(COMPARE_KEY)
@@ -81,9 +84,9 @@ export const useChartMargin = (
     const ticks = scaleLinear()
       .domain(niceYDomain(shares ? shareDomain(auto) : auto))
       .ticks(Y_TICK_COUNT)
-    const widest = Math.max(0, ...ticks.map(tick => yAxisLabelWidth(formatTick(tick))))
+    const widest = Math.max(0, ...ticks.map(tick => yAxisLabelWidth(formatTick(tick), font)))
     return Math.ceil(widest * rootScale()) + Y_LABEL_GAP
-  }, [rows, seriesCount, formatTick, compare, band, goals, bars, stacked, shares])
+  }, [rows, seriesCount, formatTick, compare, band, goals, bars, stacked, shares, font])
 
   // The axis fades its old labels out as a new domain lands, so a column that narrows at once would clip them.
   const [held, setHeld] = useState(left)
