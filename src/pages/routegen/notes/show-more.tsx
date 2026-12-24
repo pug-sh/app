@@ -28,7 +28,7 @@ export function ShowMore({ hidden, onShow }: { hidden: number; onShow: () => voi
         {plural(hidden, { other: 'Show # more' })}
       </button>
       <p className="mt-2 hidden text-xs text-muted-foreground print:block">
-        {plural(hidden, { one: '# more isn’t shown', other: '# more aren’t shown' })}
+        {plural(hidden, { one: "# more isn't shown", other: "# more aren't shown" })}
       </p>
     </>
   )

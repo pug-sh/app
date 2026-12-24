@@ -111,7 +111,7 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
       {failed ? (
         <LoadError
           className="mb-6"
-          message={t`Couldn’t load the notes.`}
+          message={t`Couldn't load the notes.`}
           retry={() => void reread()}
           disabled={loading}
         />
@@ -191,7 +191,7 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
                   <Trans>Show older notes</Trans>
                 </Button>
                 <p className="mt-4 hidden text-xs text-muted-foreground print:block">
-                  <Trans>Older notes aren’t shown</Trans>
+                  <Trans>Older notes aren't shown</Trans>
                 </p>
               </>
             ) : null}

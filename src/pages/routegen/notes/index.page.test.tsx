@@ -146,7 +146,7 @@ describe('the list', () => {
   })
 
   // The server learns of a new kind of note before an open tab does.
-  it('lists a note newer than this build as one of pug’s', async () => {
+  it("lists a note newer than this build as one of pug's", async () => {
     const odd = { category: 99 as Category }
     await open([pugNote('Something new happened.', '2026-12-01T00:00:00Z', 99 as Origin, odd)])
     const row = part('All notes')
@@ -229,16 +229,16 @@ describe('what worked', () => {
     ])
   })
 
-  it('says it can’t tell where pug never saw a next step', async () => {
+  it("says it can't tell where pug never saw a next step", async () => {
     await open([surgeNote('forum.example', 900, { did: 0, usualDid: 0 })])
     expect(part('What worked').queryByRole('columnheader', { name: 'Took a next step' })).toBeNull()
-    expect(part('What worked').getByText(/can’t tell which of them worked/)).toBeTruthy()
+    expect(part('What worked').getByText(/can't tell which of them worked/)).toBeTruthy()
   })
 
   it('claims nothing where pug never counted', async () => {
     await open([surgeNote('forum.example', 900)])
     expect(part('What worked').queryByRole('columnheader', { name: 'Took a next step' })).toBeNull()
-    expect(part('What worked').queryByText(/can’t tell/)).toBeNull()
+    expect(part('What worked').queryByText(/can't tell/)).toBeNull()
   })
 
   // The icon service is outside the network that such a name is from.
@@ -254,7 +254,7 @@ describe('what worked', () => {
     const blocks = () => part('What worked').getAllByRole('listitem')
     expect([rows(), blocks()].map(({ length }) => length)).toEqual([10, 10])
     expect(rows().at(-1)?.[0]).toBe('site9.example')
-    expect(part('What worked').getByText('3 more aren’t shown')).toBeTruthy()
+    expect(part('What worked').getByText("3 more aren't shown")).toBeTruthy()
 
     press('Show 3 more')
     expect([rows(), blocks()].map(({ length }) => length)).toEqual([13, 13])
@@ -262,7 +262,7 @@ describe('what worked', () => {
     expect(part('What worked').queryByText(/^(Show )?\d+ more/)).toBeNull()
   })
 
-  it('has a site’s icon as a note that links to the site has it', async () => {
+  it("has a site's icon as a note that links to the site has it", async () => {
     vi.stubGlobal('fetch', async () => new Response('', { headers: { 'content-type': 'image/png' } }))
     await open([
       surgeNote('board.example', 900),
@@ -274,7 +274,7 @@ describe('what worked', () => {
     expect(new Set(icons().map(({ outerHTML }) => outerHTML)).size).toBe(1)
   })
 
-  it('isn’t there without a source to show', async () => {
+  it("isn't there without a source to show", async () => {
     await open([personNote('New prices', '2026-12-10T15:00:00Z')])
     expect(screen.queryByRole('region', { name: 'What worked' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'What went wrong' })).toBeNull()
@@ -376,7 +376,7 @@ describe('a note', () => {
     expect(within(await screen.findByRole('dialog')).getByText(/^900 visitors from forum\.example/)).toBeTruthy()
   })
 
-  it('stays closed as some of its source’s row is selected, and opens by the name all the same', async () => {
+  it("stays closed as some of its source's row is selected, and opens by the name all the same", async () => {
     await open(NOTES)
     const visitors = table().getByRole('cell', { name: '900' })
     window.getSelection()?.selectAllChildren(visitors)
@@ -402,7 +402,7 @@ describe('a note', () => {
     expect(document.activeElement?.textContent).toMatch(/^Visitors fell/)
   })
 
-  it('leaves the focus past one that is still being saved, which can’t take it', async () => {
+  it("leaves the focus past one that is still being saved, which can't take it", async () => {
     await open(NOTES)
     rpc.create.mockReturnValue(new Promise(() => {}))
     await add('Price test')
@@ -454,7 +454,7 @@ describe('a note', () => {
     expect(timestampDate(startTime)).toEqual(new Date('2026-12-24T12:00:00Z'))
   })
 
-  it('can’t be added by a viewer', async () => {
+  it("can't be added by a viewer", async () => {
     await open(NOTES, OrgRole.VIEWER)
     expect(part('All notes').getAllByRole('listitem')).toHaveLength(NOTES.length)
     expect(screen.queryByRole('button', { name: 'Add note' })).toBeNull()
@@ -483,7 +483,7 @@ describe('until the notes are read', () => {
     expect(part('All notes').getByRole('button', { name: 'Old' })).toBeTruthy()
   })
 
-  it('leaves the last period’s notes up while another is read, and says that it is', async () => {
+  it("leaves the last period's notes up while another is read, and says that it is", async () => {
     await open(NOTES)
     expect(loading()).toBeNull()
 
@@ -513,14 +513,14 @@ describe('until the notes are read', () => {
   it('says when they failed to load, and reads them again when asked', async () => {
     rpc.list.mockRejectedValueOnce(new Error('unavailable'))
     await open()
-    expect(screen.getByText('Couldn’t load the notes.')).toBeTruthy()
+    expect(screen.getByText("Couldn't load the notes.")).toBeTruthy()
     expect(saysNone()).toBeNull()
     expect(loading()).toBeNull()
 
     serveNotes(NOTES)
     await act(async () => press('Retry'))
     expect(part('All notes').getAllByRole('listitem')).toHaveLength(NOTES.length)
-    expect(screen.queryByText('Couldn’t load the notes.')).toBeNull()
+    expect(screen.queryByText("Couldn't load the notes.")).toBeNull()
   })
 })
 

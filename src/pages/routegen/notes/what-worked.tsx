@@ -42,7 +42,7 @@ const describe = (steps: boolean | undefined) => {
     return t`Sources that sent far more visitors than usual, and how many of those visitors took a next step within a day, such as signing up or sending a form.`
   }
   if (steps === false) {
-    return t`Sources that sent far more visitors than usual. Pug saw nobody take a next step on this site, such as signing up or sending a form, so it can’t tell which of them worked.`
+    return t`Sources that sent far more visitors than usual. Pug saw nobody take a next step on this site, such as signing up or sending a form, so it can't tell which of them worked.`
   }
   return t`Sources that sent far more visitors than usual.`
 }
