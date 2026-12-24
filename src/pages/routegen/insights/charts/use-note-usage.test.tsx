@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import type { Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { size } from '@/test/annotations-rpc'
@@ -163,6 +164,15 @@ describe('the notes a page shows', () => {
     </>
   )
   const chart = withNotes(lineChart(RISING))
+  const beside = (second?: ReactElement) => (
+    <>
+      {chart}
+      {second}
+    </>
+  )
+  // Ten days on.
+  const LATER = [burstNote('More bots', '2026-05-11T09:00:00Z'), personNote('Fix', '2026-05-12T09:00:00Z')]
+  const laterChart = withNotes(lineChart(startingOn(10, 11, 12)), may(10, 13))
   const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
   const shown = (noteKind: string, noteCount: number, page = 'overview') => [
     'notes_shown',
@@ -174,13 +184,7 @@ describe('the notes a page shows', () => {
   })
 
   it('count once for each kind, with how many there are', async () => {
-    const both = (
-      <>
-        {chart}
-        {chart}
-      </>
-    )
-    await renderPage(OrgRole.VIEWER, [SALE, LAUNCH, BOTS], onPage(both))
+    await renderPage(OrgRole.VIEWER, [SALE, LAUNCH, BOTS], onPage(beside(chart)))
     await wait(1_000)
 
     expect(trackEvent.mock.calls).toEqual([shown('person', 2), shown('burst', 1)])
@@ -205,11 +209,20 @@ describe('the notes a page shows', () => {
   })
 
   it('count each kind once a visit, over every range picked', async () => {
-    const later = [burstNote('More bots', '2026-05-11T09:00:00Z'), personNote('Fix', '2026-05-12T09:00:00Z')]
-    const { redraw } = await renderPage(OrgRole.VIEWER, [LAUNCH, ...later], onPage(chart))
+    const { redraw } = await renderPage(OrgRole.VIEWER, [LAUNCH, ...LATER], onPage(chart))
     await wait(1_000)
 
-    await redraw(onPage(withNotes(lineChart(startingOn(10, 11, 12)), may(10, 13))))
+    await redraw(onPage(laterChart))
+    await wait(1_000)
+
+    expect(trackEvent.mock.calls).toEqual([shown('person', 1), shown('burst', 1)])
+  })
+
+  it('count as many as there were at first, also where a later chart brings more', async () => {
+    const { redraw } = await renderPage(OrgRole.VIEWER, [LAUNCH, ...LATER], onPage(beside()))
+    await wait(1_000)
+
+    await redraw(onPage(beside(laterChart)))
     await wait(1_000)
 
     expect(trackEvent.mock.calls).toEqual([shown('person', 1), shown('burst', 1)])
@@ -230,7 +243,44 @@ describe('the notes a page shows', () => {
     await renderNotesPage([SALE, LAUNCH, BOTS])
     await wait(1_000)
 
-    expect(trackEvent.mock.calls).toEqual([shown('person', 2, 'notes'), shown('burst', 1, 'notes')])
+    expect(trackEvent.mock.calls).toEqual([shown('burst', 1, 'notes'), shown('person', 2, 'notes')])
+  })
+
+  it('count there as the rows it draws, each once', async () => {
+    const days = Array.from({ length: 101 }, (_, i) => new Date(Date.UTC(2026, 4, 1 + i)).toISOString())
+    const notes = days.map((day, i) => personNote(`Note ${i}`, day))
+    // The newest is in the list and under What went wrong. The oldest is past the list's first hundred.
+    notes[100].category = Category.INCIDENT
+    await renderNotesPage(notes)
+    await wait(1_000)
+
+    expect(trackEvent.mock.calls).toEqual([shown('person', 100, 'notes')])
+  })
+
+  it('count there as a filter leaves them, with the ones above the list', async () => {
+    const hours = Array.from({ length: 20 }, (_, i) => new Date(Date.UTC(2026, 4, 1, i)).toISOString())
+    await renderNotesPage([
+      ...hours.map((hour, i) => personNote(`Note ${i}`, hour)),
+      personNote('Newsletter', '2026-05-03T09:00:00Z', { category: Category.CAMPAIGN }),
+      personNote('Checkout failed', '2026-05-04T09:00:00Z', { category: Category.INCIDENT }),
+      surgeNote('forum.example', 900),
+    ])
+    fireEvent.click(screen.getByRole('button', { name: /^notes/ }))
+    await wait(0)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'Campaign' }))
+    await wait(1_000)
+
+    expect(trackEvent.mock.calls).toEqual([shown('traffic_source', 1, 'notes'), shown('person', 2, 'notes')])
+  })
+
+  // Each time, the page puts together a new list of the notes it draws.
+  it('count there a second after they came, also where the page is drawn again meanwhile', async () => {
+    const { redraw } = await renderNotesPage([LAUNCH])
+    await wait(600)
+    await redraw(<NotesPage />)
+    await wait(400)
+
+    expect(trackEvent.mock.calls).toEqual([shown('person', 1, 'notes')])
   })
 
   // React keeps the page as its address moves from one dashboard to the next.

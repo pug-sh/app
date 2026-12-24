@@ -63,13 +63,17 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
   const reread = useSetAtom(rereadNotesAtom)
   const [shown, setShown] = useState(BATCH)
   const [picked, setPicked] = useState(NONE_PICKED)
-  useCountShownNotes(annotations?.notes)
-  if (!annotations) return null
 
-  const { notes, loading, failed, canWrite, timeZone } = annotations
+  const notes = annotations?.notes ?? []
   const { surges, steps } = surgesOf(notes)
   const setbacks = setbacksOf(notes)
   const listed = filterNotes(notes, { on: true, ...picked })
+  const rows = inListOrder(listed).slice(0, shown)
+  // Each once: a note above the list is mostly in it too.
+  useCountShownNotes([...new Set([...surges.map(({ note }) => note), ...setbacks, ...rows])])
+  if (!annotations) return null
+
+  const { loading, failed, canWrite, timeZone } = annotations
   const listedCount = formatCount(listed.length)
   const allCount = formatCount(notes.length)
   // While another period is read, the last one's notes stay up, with a sign by the picker. If it had none, that says
@@ -139,7 +143,7 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
             ) : null}
             {/* Marked as a chart's rail is: once a note is deleted, the panel gives the focus to the next one. */}
             <div data-chart-notes className="space-y-5 pt-1">
-              {byMonth(inListOrder(listed).slice(0, shown), timeZone).map(month => (
+              {byMonth(rows, timeZone).map(month => (
                 <div key={month.label}>
                   <h2 className="mb-1 text-sm text-muted-foreground">{month.label}</h2>
                   <ul>
