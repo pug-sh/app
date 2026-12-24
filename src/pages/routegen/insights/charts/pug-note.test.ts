@@ -247,6 +247,7 @@ describe('a traffic source', () => {
       1,
       'Next step: 1 of 1,400 (under 1%), usually 5 in that time',
     ],
+    ['of a share that rounds up', { nextStepVisitorCount: 7n }, 1, 'Next step: 7 of 60 (12%), usually 5 in that time'],
     ['where nobody ever does', { nextStepVisitorCount: 0n, usualNextStepVisitorCount: 0n }, 1, undefined],
     ['where nobody was counted', { visitorCount: 0n, nextStepVisitorCount: 0n }, 1, undefined],
   ])('counts the next step %s', (_, outcome, days, row) => expect(nextStep(outcome, days)).toBe(row))
@@ -267,6 +268,7 @@ describe('a burst', () => {
     ['with some referrers', { referredVisitorCount: 12n }, 'Referrer: 12 of 1,240'],
     ['with a referrer each', { referredVisitorCount: 1240n }, 'Referrer: all'],
     ['reading several pages', { pageViewCount: 3100n }, 'Pages: about 3 each'],
+    ['with fewer page views than visitors', { pageViewCount: 500n }, 'Pages: about 1 each'],
     ['that says little of itself', { os: '', browserVersion: '', screenSize: '' }, 'Setup: Chrome'],
   ])('%s', (_, fields, row) => expect(read(burst(fields)).rows).toContain(row))
 
@@ -289,7 +291,12 @@ describe('a best day', () => {
       'Best days yet',
       'No earlier day reached 1,000.',
     ],
-    ['of several, in over a year', { dayCount: 3, historyCut: true }, 'Best days in over a year', undefined],
+    [
+      'of several, in over a year',
+      { dayCount: 3, historyCut: true, markVisitorCount: 1000n },
+      'Best days in over a year',
+      undefined,
+    ],
     ['without the bots', { burstsLeftOut: true }, 'Best day yet', "Likely automated visitors aren't counted."],
     [
       'of several, with all of it',
@@ -346,7 +353,11 @@ describe('what pug never sent', () => {
       { case: 'trafficSource', value: { referrerDomain: 'x.dev', visitorCount: 20n, dayCount: 3 } },
       [],
     ],
-    ['a new page', { case: 'pageLaunch', value: { path: '/a', visitorCount: 20n } }, ['Visitors: 20']],
+    [
+      'a new page',
+      { case: 'pageLaunch', value: { path: '/a', visitorCount: 20n, peakDayStartTime: at(3, 4) } },
+      ['Visitors: 20'],
+    ],
     ['a burst', { case: 'burst', value: { newVisitorCount: 20n } }, []],
     ['a traffic gap', { case: 'trafficGap', value: { usualDailyVisitorCount: 20n } }, ['Usual: about 20 a day']],
     [
@@ -361,6 +372,7 @@ describe('what pug never sent', () => {
     ['a kind of milestone it does not know', { case: 'milestone', value: { milestone: { case: undefined } } }],
     ['a traffic source without its count', { case: 'trafficSource', value: { referrerDomain: 'x.dev' } }],
     ['a page without its path', { case: 'pageLaunch', value: { visitorCount: 20n } }],
+    ['a page without its visitors', { case: 'pageLaunch', value: { path: '/a' } }],
     ['a shift without its days', shift({ previousDayCount: 0 })],
     ['a shift without its visitors', shift({ previousVisitorCount: 0n })],
   ])('leaves the text to a note from %s', (_, details) => expect(read(details)).toEqual(STORED_TEXT))
