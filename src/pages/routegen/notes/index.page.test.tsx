@@ -11,6 +11,7 @@ import {
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { rereadNotesAtom } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { rpc } from '@/test/annotations-rpc'
@@ -198,6 +199,58 @@ it('says what went wrong, and how bad it was', async () => {
   expect(drop.textContent).toMatch(/^Visitors fell far below usualDec 5.* · pug · Data3 visitors in the first 24 hours/)
   expect(drop.textContent?.match(/80 a day/g)).toHaveLength(1)
   expect(incident.textContent).toMatch(/^Checkout failed.*The provider was down\.$/)
+})
+
+describe('the filter of a long list', () => {
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      personNote(`Note ${i}`, `2026-12-01T${String(i).padStart(2, '0')}:00:00Z`, {
+        category: i % 3 === 0 ? Category.INCIDENT : Category.RELEASE,
+      }),
+    )
+  const filter = () => screen.queryByRole('button', { name: /^notes/ })
+  const pick = async (name: string) => {
+    if (!screen.queryByRole('dialog')) fireEvent.click(filter() as HTMLElement)
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('checkbox', { name }))
+  }
+  const listed = () => part('All notes').queryAllByRole('listitem')
+
+  it('is there past 20 notes', async () => {
+    const { store } = await open(many(20))
+    expect(filter()).toBeNull()
+
+    serveNotes(many(21))
+    await act(async () => store.set(rereadNotesAtom))
+    expect(filter()?.textContent).toBe('notesAll')
+  })
+
+  it('leaves in what is picked, of the list alone', async () => {
+    const { store } = await open(many(21))
+    const wrong = part('What went wrong').getAllByRole('listitem').length
+    const charts = store.get(activeNotesPrefsAtom)
+
+    await pick('Release')
+    expect(listed()).toHaveLength(14)
+    expect(filter()?.textContent).toBe('notesRelease')
+    expect(part('All notes').getByText('14 of 21')).toBeTruthy()
+    expect(part('What went wrong').getAllByRole('listitem')).toHaveLength(wrong)
+    expect(store.get(activeNotesPrefsAtom)).toEqual(charts)
+
+    await pick('pug')
+    expect(listed()).toHaveLength(0)
+    expect(filter()?.textContent).toBe('notes2 filters')
+    expect(part('All notes').getByText('No notes match these filters.')).toBeTruthy()
+  })
+
+  // Or there would be no way back to the rest.
+  it('stays while something is picked, however few notes are left', async () => {
+    const { store } = await open(many(21))
+    await pick('Release')
+    serveNotes(many(6))
+    await act(async () => store.set(rereadNotesAtom))
+    expect(listed()).toHaveLength(4)
+    expect(filter()).toBeTruthy()
+  })
 })
 
 describe('a note', () => {

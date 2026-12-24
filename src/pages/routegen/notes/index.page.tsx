@@ -12,11 +12,13 @@ import SectionHeader from '@/components/section-header'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { emptyNote, rereadNotesAtom } from '@/data/annotations.atoms'
+import { filterNotes } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { formatCount } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { AnnotationsProvider, ChartAnnotationsContext } from '../insights/charts/annotations-context'
 import { floorToMinute } from '../insights/charts/note-ranges'
+import { isPicked, NONE_PICKED, NoteListFilter } from './list-filter'
 import { byMonth, inListOrder } from './months'
 import { NoteRow } from './note-row'
 import { noteWindow, readPeriod, writePeriod } from './period'
@@ -26,6 +28,8 @@ import { WhatWorked } from './what-worked'
 
 // How many notes the list starts with, and adds at a time.
 const BATCH = 100
+// Past this many, the list can be filtered.
+const FILTER_OVER = 20
 
 const NotesPage = () => {
   const project = useAtomValue(activeProjectAtom)
@@ -56,11 +60,15 @@ function Notes({
   const annotations = use(ChartAnnotationsContext)
   const reread = useSetAtom(rereadNotesAtom)
   const [shown, setShown] = useState(BATCH)
+  const [picked, setPicked] = useState(NONE_PICKED)
   if (!annotations) return null
 
   const { notes, loading, failed, canWrite, timeZone } = annotations
   const { surges, steps } = surgesOf(notes)
   const setbacks = setbacksOf(notes)
+  const listed = filterNotes(notes, { on: true, ...picked })
+  const listedCount = formatCount(listed.length)
+  const allCount = formatCount(notes.length)
   // While another period is read, the last one's notes stay up. None of it says anything about this one.
   const unread = notes.length === 0 && loading
   return (
@@ -110,10 +118,23 @@ function Notes({
             </section>
           ) : null}
           <section aria-label={t`All notes`}>
-            <SectionHeader title={t`All notes`} count={formatCount(notes.length)} />
+            <SectionHeader
+              title={t`All notes`}
+              count={listed.length < notes.length ? t`${listedCount} of ${allCount}` : allCount}
+            />
+            {notes.length > FILTER_OVER || isPicked(picked) ? (
+              <div className="mt-3 mb-4 flex">
+                <NoteListFilter picked={picked} onChange={setPicked} />
+              </div>
+            ) : null}
+            {listed.length === 0 ? (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                <Trans>No notes match these filters.</Trans>
+              </p>
+            ) : null}
             {/* Marked as a chart's rail is: once a note is deleted, the panel gives the focus to the next one. */}
             <div data-chart-notes className="space-y-5 pt-1">
-              {byMonth(inListOrder(notes).slice(0, shown), timeZone).map(month => (
+              {byMonth(inListOrder(listed).slice(0, shown), timeZone).map(month => (
                 <div key={month.label}>
                   <h2 className="mb-1 text-sm text-muted-foreground">{month.label}</h2>
                   <ul>
@@ -129,7 +150,7 @@ function Notes({
                 </div>
               ))}
             </div>
-            {shown < notes.length ? (
+            {shown < listed.length ? (
               <>
                 <Button
                   variant="outline"
