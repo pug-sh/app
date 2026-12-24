@@ -6,6 +6,7 @@ import {
   type EmailAddressPlaceKind,
   type GetTrackingHealthResponse,
   type OldBrowserSdkDetails,
+  type StoppedEventDetails,
   type TrackingCheck,
   TrackingCheckKind,
   TrackingCheckState,
@@ -14,16 +15,19 @@ import { formatEvents } from '@/lib/billing'
 import { tsToDate, validDate } from '@/lib/timestamp'
 import { fmtDay, fmtInZone } from '../../insights/charts/helpers'
 
-const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT } = TrackingCheckKind
+const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, STOPPED_EVENTS, BEFORE_PROJECT } = TrackingCheckKind
 
-// In the order they are drawn. The first three count the window's events, the last all of the project's.
-const CHECK_KINDS = [OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT]
+// In the order they are drawn. The first three count the window's events, and the last two look back further.
+const CHECK_KINDS = [OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, STOPPED_EVENTS, BEFORE_PROJECT]
 
-// `look` is a note that may be a problem, which Pug can't tell.
-export type Mark = 'warn' | 'look' | 'note' | 'fine' | 'unknown'
+// `look` is a note that may be a problem, which Pug can't tell. `unsure` is a check that had too little to go on.
+export type Mark = 'warn' | 'look' | 'note' | 'fine' | 'unsure' | 'unknown'
 
 // `external` addresses are probably people's, `own` are at the site's own domain.
 export type Place = { kind: EmailAddressPlaceKind; name: string; external: number; own: number; lastSeen?: Date }
+
+// `people` sent it in the four weeks up to the day it was last seen. `bySdk` is one the browser SDK sends by itself.
+export type StoppedEvent = { name: string; people: number; bySdk: boolean; lastSeen?: Date }
 
 type Says = {
   mark: Mark
@@ -33,6 +37,8 @@ type Says = {
   fixedIn?: string
   // Email addresses' only, unless there are none.
   places?: Place[]
+  // Stopped events' only, unless there are none. `more` stopped than the server lists.
+  stopped?: { events: StoppedEvent[]; more: boolean }
 }
 export type Finding = Says & { kind: TrackingCheckKind }
 export type Health = { title: string; note: string; findings: Finding[] }
@@ -147,6 +153,34 @@ const clocksAhead = (check: TrackingCheck, details: ClocksAheadDetails, mark: Ma
   }
 }
 
+const stoppedEvents = (details: StoppedEventDetails, mark: Mark): Says | null => {
+  if (mark === 'fine') {
+    return details.judgedEventKindCount > 0n
+      ? { mark, text: 'No event that enough people send stopped while people kept visiting.' }
+      : { mark: 'unsure', text: "Pug can't tell yet. It needs four weeks of an event that enough people send." }
+  }
+
+  const count = details.stoppedEventKindCount
+  if (count === 0n) return null
+  const why =
+    count === 1n
+      ? 'Its tracking may have broken, or someone removed it.'
+      : 'Their tracking may have broken, or someone removed it.'
+  return {
+    mark: mark === 'note' ? 'look' : mark,
+    text: `${events(count)} stopped while people kept visiting. ${why}`,
+    stopped: {
+      events: details.events.map(event => ({
+        name: event.eventKind,
+        people: Number(event.visitorCount),
+        bySdk: event.autoCaptured,
+        lastSeen: dateOf(event.lastEventTime),
+      })),
+      more: count > details.events.length,
+    },
+  }
+}
+
 const beforeProject = (check: TrackingCheck, details: BeforeProjectDetails, mark: Mark, zone: string) => {
   const created = dateOf(details.projectCreateTime)
   if (!created) return null
@@ -169,6 +203,7 @@ const read = (check: TrackingCheck, zone: string, now: Date) => {
   if (kind === OLD_BROWSER_SDK && details.case === 'oldBrowserSdk') return oldBrowserSdk(check, details.value, mark)
   if (kind === EMAIL_ADDRESSES && details.case === 'emailAddresses') return emailAddresses(details.value, mark)
   if (kind === CLOCKS_AHEAD && details.case === 'clocksAhead') return clocksAhead(check, details.value, mark, zone, now)
+  if (kind === STOPPED_EVENTS && details.case === 'stoppedEvents') return stoppedEvents(details.value, mark)
   if (kind === BEFORE_PROJECT && details.case === 'beforeProject')
     return beforeProject(check, details.value, mark, zone)
   return null
@@ -196,8 +231,8 @@ export const readHealth = (answer: GetTrackingHealthResponse, timeZone: string, 
   // One that failed, or found events dated in the future, says there may be some.
   const fine = [OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD].every(kind => marked('fine').some(f => f.kind === kind))
   if (counted === 0n && fine) {
-    // The last check counts all of the project's events, so its row can still be here.
-    const left = findings.filter(({ mark }) => mark !== 'fine')
+    // The last two checks look back further, so their rows can still be here.
+    const left = findings.filter(({ mark }) => mark !== 'fine' && mark !== 'unsure')
     const nothing = left.length > 0 ? 'nothing else' : 'nothing'
     return {
       title: `No events in ${window}`,
