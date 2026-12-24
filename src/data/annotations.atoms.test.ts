@@ -74,6 +74,21 @@ describe('annotationsAtom', () => {
     expect(read.overflow).toBe(false)
   })
 
+  // A page that lists a project's notes can show any number, and never takes the part a chart read of the same window.
+  it('reads a window whole for a page that lists its notes', async () => {
+    const pages: Record<string, ReturnType<typeof page>> = {
+      '': page(ids('a', 500), 'p2'),
+      p2: page(ids('b', 500), 'p3'),
+      p3: page(ids('c', 2)),
+    }
+    list.mockImplementation(async ({ pageToken }) => pages[pageToken])
+    const store = createStore()
+    expect((await store.get(annotationsAtom(week))).notes).toHaveLength(1000)
+    const read = await store.get(annotationsAtom({ ...week, all: true }))
+    expect(read.notes).toHaveLength(1002)
+    expect(read.overflow).toBe(false)
+  })
+
   // The window names its project, so a cached window never holds another project's notes,
   // even while the active project is switching.
   it("reads the window's project", async () => {
