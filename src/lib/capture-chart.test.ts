@@ -125,6 +125,32 @@ test('takes along the fonts its text is drawn in', async () => {
   expect(faces).toMatch(/^@font-face \{ font-family: "Rubik Variable";.*url\("data:font\/woff2;base64,[^"]+"\)[^@]*$/)
 })
 
+// The page can follow the system into its other theme while a font's file is on its way.
+test('draws the chart as it was when asked, in the fonts it takes along', async () => {
+  const style = document.createElement('style')
+  style.textContent = ['rubik', 'figtree'].map(id => fromFontPackage(id, 'index.css')).join('\n')
+  document.head.append(style)
+  const node = mountNode()
+  node.innerHTML = `<p style="font-family: 'Rubik Variable'">12 visitors</p>`
+  const text = node.querySelector('p') as HTMLElement
+  let arrive = () => {}
+  const file = new Promise<Response>(done => {
+    arrive = () => done(new Response(new Blob(['font'], { type: 'font/woff2' })))
+  })
+  vi.stubGlobal('fetch', () => file)
+
+  const picture = captureElementToImage(node)
+  text.style.fontFamily = "'Figtree Variable'"
+  text.textContent = '15 visitors'
+  arrive()
+  await picture
+  style.remove()
+
+  const markup = decodeURIComponent(srcs[0])
+  expect(markup.match(/font-family: "\w+ Variable"/g)).toEqual(['font-family: "Rubik Variable"'])
+  expect(markup).toMatch(/<p style="[^>]*Rubik Variable[^>]*>12 visitors/)
+})
+
 test('reads the card’s fonts off the theme, its title never lighter than a label', async () => {
   const node = mountNode()
   node.setAttribute('style', '--title-font: Lora; --title-weight: 700; font-family: Rubik')

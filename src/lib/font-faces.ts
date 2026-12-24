@@ -74,11 +74,20 @@ export const fontFacesFor = async (node: Element) => {
   return faces.join('')
 }
 
+const LOAD_TIMEOUT_MS = 10_000
+
 /** Waits for the font a canvas is about to write `text` in: it starts the download itself, but draws in the next one. */
 export const loadCanvasFont = async (font: string, text: string) => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const tooLong = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Timed out: ${font}`)), LOAD_TIMEOUT_MS)
+  })
   try {
-    await document.fonts?.load(font, text)
+    await Promise.race([document.fonts?.load(font, text), tooLong])
   } catch (error) {
+    // Cosmetic: the canvas draws in the next font listed.
     console.error('Failed to load a font for share card', error)
+  } finally {
+    clearTimeout(timer)
   }
 }

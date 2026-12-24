@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { fromFontPackage } from '@/test/font-file'
 
 let fontFacesFor: typeof import('./font-faces').fontFacesFor
+let loadCanvasFont: typeof import('./font-faces').loadCanvasFont
 const asked: string[] = []
 let answer: (url: string) => Response
 
@@ -21,7 +22,7 @@ beforeEach(async () => {
   document.head.append(style)
   // A file is kept for the next picture, so each test starts without any.
   vi.resetModules()
-  ;({ fontFacesFor } = await import('./font-faces'))
+  ;({ fontFacesFor, loadCanvasFont } = await import('./font-faces'))
 })
 
 afterEach(() => {
@@ -108,4 +109,22 @@ it('asks for a file once, but again after it failed', async () => {
   expect((await fontFacesFor(node)).match(/@font-face/g)).toHaveLength(2)
   await fontFacesFor(node)
   expect(asked.toSorted()).toEqual(['figtree-latin', 'figtree-latin', 'inter-latin'])
+})
+
+it('gives up on a font whose file never comes, so the card is still drawn', async () => {
+  vi.useFakeTimers()
+  const failed = vi.spyOn(console, 'error').mockImplementation(() => {})
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { load: () => new Promise(() => {}) } })
+  const drawnAfter = vi.fn()
+  const waiting = loadCanvasFont('500 13px Rubik', 'Last 7 days').then(drawnAfter)
+
+  await vi.advanceTimersByTimeAsync(9_000)
+  expect(drawnAfter).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(2_000)
+  expect(drawnAfter).toHaveBeenCalled()
+  expect(failed).toHaveBeenCalledOnce()
+
+  await waiting
+  Reflect.deleteProperty(document, 'fonts')
+  vi.useRealTimers()
 })

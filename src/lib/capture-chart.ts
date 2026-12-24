@@ -235,8 +235,8 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
   if (width === 0 || height === 0) throw new Error('Nothing to capture')
 
   const style = resolveCardStyle(node)
-  const fontFaces = await fontFacesFor(node)
-
+  // The page can change its theme or its numbers while the files load, so all that is read off it is read before that.
+  const fontsLoading = fontFacesFor(node)
   const clone = node.cloneNode(true) as HTMLElement
   inlineComputedStyles(node, clone, unclip)
   // A cloned canvas keeps its element but not its pixels.
@@ -261,6 +261,7 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
   // A control, which print leaves out too.
   for (const control of clone.querySelectorAll('.print\\:hidden')) control.remove()
   await embedImages(clone)
+  const fontFaces = await fontsLoading
   clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml')
   clone.style.margin = '0'
   clone.style.width = `${width}px`
