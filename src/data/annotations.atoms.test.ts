@@ -210,15 +210,15 @@ describe('a write to a note', () => {
     expect(trackFeature.mock.calls).toEqual([[{ featureId: 'notes.delete', featureName: 'Delete note' }, { noteKind }]])
   })
 
-  it.each<Write>([
-    ['a new note', createNote, store => store.set(createAnnotationAtom, written)],
-    ...WRITES,
-  ])('%s that is refused is not counted', async (_name, rpc, write) => {
-    rpc.mockRejectedValue(new Error('unavailable'))
+  it.each<Write>([['a new note', createNote, store => store.set(createAnnotationAtom, written)], ...WRITES])(
+    '%s that is refused is not counted',
+    async (_name, rpc, write) => {
+      rpc.mockRejectedValue(new Error('unavailable'))
 
-    await expect(write(createStore(), read('7'))).rejects.toThrow('unavailable')
+      await expect(write(createStore(), read('7'))).rejects.toThrow('unavailable')
 
-    expect(rpc).toHaveBeenCalledTimes(1)
-    expect(trackFeature).not.toHaveBeenCalled()
-  })
+      expect(rpc).toHaveBeenCalledTimes(1)
+      expect(trackFeature).not.toHaveBeenCalled()
+    },
+  )
 })
