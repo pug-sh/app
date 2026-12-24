@@ -64,3 +64,4 @@ A tile's `…` menu opens its chart in Insights, its events on Events, and its p
 - **An Events link carries the window the tile sent**, whose start is aligned to its bucket. Insights aligns the start itself.
 - **Events reads its dates from the address once, as it mounts**, and writes back only dates without a preset's name.
 - **See events sets `includeBotsAtom` as it is clicked.** The atom reads the address once per store, so `bots=1` alone works only in a new tab.
+- **pug's notes are drawn from `details`**, as a title and rows. A kind this build doesn't know shows its `text`.
