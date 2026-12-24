@@ -129,10 +129,10 @@ const mount = (search = query) => {
 
 const leaving = () => vi.spyOn(window.location, 'replace').mockImplementation(() => {})
 
-// Allow is off for the form's first second.
+// Allow is off for the form's first second, which starts only once React has run the form's effects.
 const pressAllow = async () => {
   const allow = await screen.findByRole('button', { name: 'Allow' })
-  act(() => vi.advanceTimersByTime(1000))
+  for (let i = 0; i < 20 && allow.hasAttribute('disabled'); i++) await act(() => vi.advanceTimersByTimeAsync(100))
   fireEvent.click(allow)
 }
 
