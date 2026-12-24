@@ -1,18 +1,23 @@
-import type { Theme } from 'protomaps-themes-base'
+import { namedTheme, type Theme } from 'protomaps-themes-base'
 
+import { contrast } from '@/lib/color/contrast'
+import { type Oklch, toHex } from '@/lib/color/oklch'
 import { formatColor, parseColor } from '@/lib/color/parse'
 import { cssColorToRgb } from '@/lib/maplibre'
+import { isBlueSea, mapHue, mapLand } from '@/theme/map'
+import { HIGH_TARGETS } from '@/theme/registry'
+import { fitted, solveLightness } from '@/theme/solve'
+import type { Polarity, TokenName } from '@/theme/tokens'
 
-// Light mode uses protomaps' stock theme untouched. Only dark is overridden: its ocean sat at the
-// same lightness as the app's header bar, so the map had no top edge and read as a hole in the
-// chrome rather than a surface. Since shadows don't register on dark, elevation there is carried by
-// fill (the same reason card and popover sit above the canvas), so the map is lifted to match.
-// Everything is re-based on the app's ladder (hue 265 for neutrals, ink on the muted/faint tiers)
-// with the vegetation hues kept, at low chroma so they don't compete with the visitor markers.
+// Every colour on Live's map, in place of protomaps' own unless a light theme picked protomaps' sea (PROTOMAPS_SEA).
+// They're authored once, for Pug's dark card before the 2026-11-04 retune, and drawn on any theme: each keeps its
+// contrast against the land (a name on the water, against the sea), going up from a dark land and down from a light one.
+// The greys, at hue 265 here, take the page's hue. Vegetation keeps its own beside a blue sea, at low chroma so it
+// doesn't compete with the visitor markers.
 
-// Authored in oklch to match the Pug preset (theme/presets/pug.ts); resolved to rgb below since MapLibre parses neither
-// oklch nor var().
-export const DARK_BASEMAP = {
+// In oklch, to match the Pug preset (theme/presets/pug.ts); resolved to rgb below since MapLibre parses neither oklch
+// nor var().
+export const BASEMAP = {
   background: 'oklch(0.235 0.018 235)',
   earth: 'oklch(0.285 0.008 265)',
   water: 'oklch(0.235 0.018 235)',
@@ -104,40 +109,74 @@ export const DARK_BASEMAP = {
   address_label_halo: 'oklch(0.285 0.008 265)',
 } satisfies Partial<Theme>
 
-// DARK_BASEMAP was authored against a card at L 0.215 with neutrals at hue 265 (Pug dark's before the
-// 2026-11-04 retune). Every dark theme, Pug's included, gets the map seated on its own canvas: lightness
-// moves by the card's offset, neutrals take the canvas hue, water and vegetation keep theirs.
-const AUTHORED_CARD_L = 0.215
 const NEUTRAL_HUE = 265
 
-export type BasemapTheme = { dark: boolean; cardL: number; neutralHue: number }
+const parse = (value: string) => {
+  const color = parseColor(value)
+  if (!color) throw new Error(`basemap palette: ${value} is not a colour`)
+  return color
+}
+const LAND = parse(BASEMAP.earth)
+const SEA = parse(BASEMAP.water)
 
-export const rebaseDarkEntry = (value: string, cardL: number, neutralHue: number) => {
-  const parsed = parseColor(value)
-  if (!parsed) throw new Error(`basemap palette: ${value} is not a colour`)
-  return formatColor({
-    ...parsed,
-    l: parsed.l + (cardL - AUTHORED_CARD_L),
-    h: parsed.h === NEUTRAL_HUE ? neutralHue : parsed.h,
-  })
+const OPPOSITE = { light: 'dark', dark: 'light' } as const
+
+// High contrast holds the map's names and borders to what it asks of text and lines on the page.
+const highTarget = (name: string) => {
+  if (name === 'city_label') return HIGH_TARGETS.secondary
+  if (name.includes('_label')) return HIGH_TARGETS.faint
+  return name === 'boundaries' ? HIGH_TARGETS.nonText : 0
 }
 
-// Resolution touches a canvas, so it can't run at module scope: resolve on first use, per canvas.
-const resolved = new Map<string, Partial<Theme>>()
+export type BasemapTheme = { dark: boolean; high: boolean; tokens: Record<TokenName, Oklch> }
 
-/** Dark-mode overrides for the protomaps theme, seated on the active theme's canvas; light passes through. */
+const colorsFor = ({ dark, high, tokens }: BasemapTheme) => {
+  const sea = tokens['map-sea']
+  const land = mapLand(tokens, dark ? 'dark' : 'light')
+  const hue = mapHue(tokens)
+  const green = isBlueSea(sea)
+
+  return (name: string, value: string) => {
+    if (name === 'background' || name === 'water') return sea
+    if (name === 'earth' || name.endsWith('_halo')) return land
+
+    const color = parse(value)
+    const neutral = color.h === NEUTRAL_HUE || !green
+    const c = neutral ? Math.max(color.c, land.c) : color.c
+    const h = neutral ? hue : color.h
+
+    const inSea = name === 'ocean_label' || name === 'waterway_label'
+    const ground = inSea ? sea : land
+    const authored = inSea ? SEA : LAND
+    const away = ground.l > 0.5 ? 'light' : 'dark'
+    let toward: Polarity = color.l < authored.l ? OPPOSITE[away] : away
+    // Ice stays lighter than land in light too, where every other cover is darker.
+    if (name === 'glacier') toward = 'dark'
+    const target = Math.max(contrast(color, authored), high ? highTarget(name) : 0)
+    return fitted(solveLightness(ground, toward, target, c, h), c, h)
+  }
+}
+
+// Protomaps' sea brings the rest of its light map with it, as Pug has it. Not in high contrast: its lettering is faint.
+const PROTOMAPS_SEA = namedTheme('light').water
+const PROTOMAPS_MAP: Partial<Theme> = {}
+
+// Resolution touches a canvas, so it can't run at module scope: resolve on first use, per theme and mode.
+const resolved = new WeakMap<BasemapTheme['tokens'], Partial<Theme>>()
+
+/** protomaps' colours for the theme that's on. */
 export const basemapPalette = (theme: BasemapTheme) => {
-  if (!theme.dark) return {}
-  const key = `${theme.cardL}|${theme.neutralHue}`
-  const hit = resolved.get(key)
-  if (hit) return hit
-  const convert = (value: string) => cssColorToRgb(rebaseDarkEntry(value, theme.cardL, theme.neutralHue))
+  if (!theme.dark && !theme.high && toHex(theme.tokens['map-sea']) === PROTOMAPS_SEA) return PROTOMAPS_MAP
+  const known = resolved.get(theme.tokens)
+  if (known) return known
+  const colorOf = colorsFor(theme)
+  const convert = (name: string, value: string) => cssColorToRgb(formatColor(colorOf(name, value)))
   const out: Record<string, unknown> = {}
-  for (const [name, value] of Object.entries(DARK_BASEMAP)) {
-    if (typeof value === 'string') out[name] = convert(value)
-    else out[name] = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, convert(v)]))
+  for (const [name, value] of Object.entries(BASEMAP)) {
+    if (typeof value === 'string') out[name] = convert(name, value)
+    else out[name] = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, convert(k, v)]))
   }
   const palette = out as Partial<Theme>
-  resolved.set(key, palette)
+  resolved.set(theme.tokens, palette)
   return palette
 }

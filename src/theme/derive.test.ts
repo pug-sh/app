@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrast } from '../lib/color/contrast'
 import { worstDeltaE } from '../lib/color/cvd'
-import type { Oklch } from '../lib/color/oklch'
+import { fromHex, type Oklch, toHex } from '../lib/color/oklch'
 import { formatColor, parseColor } from '../lib/color/parse'
 import clay from './__fixtures__/clay.json'
 import frozen from './__fixtures__/pug-modes.json'
@@ -92,6 +92,21 @@ describe('high contrast', () => {
   })
 
   // A status fill carries no V3 pair: only the two filled controls move for their ink.
+  it.each([
+    ['light', 0.89, 0.045],
+    ['dark', 0.14, 0.02],
+  ] as const)('deepens a %s theme’s sea, in its own hue where it has one', (polarity, l, c) => {
+    const seaOf = (family: ThemeFamily) => tokensIn(family, polarity, HIGH)['map-sea']
+    expect(seaOf(clayFamily)).toMatchObject({ l, c, h: 235 })
+    expect(seaOf(theme(polarity, { 'map-sea': 'oklch(0.9 0.06 10)' }))).toMatchObject({ l, c, h: 10 })
+  })
+
+  it('keeps Pug’s turquoise sea, and the hue of a theme that picked the same one', () => {
+    expect(toHex(tokensIn(BUILTINS.pug, 'light', HIGH)['map-sea'])).toBe('#80deea')
+    const { h } = tokensIn(theme('light', { 'map-sea': '#80deea' }), 'light', HIGH)['map-sea']
+    expect(h).toBeCloseTo(fromHex('#80deea').h, 6)
+  })
+
   it('leaves status fills at Pug High Contrast’s lightness', () => {
     const of = theme('light', { success: 'oklch(0.6 0.1 143)', warning: 'oklch(0.7 0.1 143)' })
     const { success, warning } = tokensIn(of, 'light', HIGH)

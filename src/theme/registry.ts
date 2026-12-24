@@ -2,6 +2,7 @@ import { composite, contrast } from '../lib/color/contrast'
 import { normHue, type Oklch } from '../lib/color/oklch'
 import { builtinRoots } from './builtin'
 import { heatFloor } from './floors'
+import { SOFT_SEA } from './map'
 import { bisectLightness, solveFitted, solveLightness } from './solve'
 import { type Contrast, POLARITIES, type Polarity, TOKENS, type TokenName } from './tokens'
 
@@ -14,10 +15,11 @@ import { type Contrast, POLARITIES, type Polarity, TOKENS, type TokenName } from
 
 export type Tier = 'body' | 'secondary' | 'faint' | 'nonText'
 
+// `like`: the colour a step is measured from, where Pug's own is no model for another theme's.
 export type Rule =
   | { f: 'root' }
   | { f: 'ref'; of: TokenName }
-  | { f: 'shift'; base: TokenName; absoluteChroma?: true; pugsDepth?: true }
+  | { f: 'shift'; base: TokenName; absoluteChroma?: true; pugsDepth?: true; like?: Oklch }
   | { f: 'ink'; ground: TokenName; also?: TokenName[]; tier: Tier; capToBody?: true; allHues?: true }
   | { f: 'textFrom'; source: TokenName; ground: TokenName; tier: Tier }
   | { f: 'hueText'; hue: number; tier: Tier }
@@ -144,6 +146,11 @@ const RULES: Record<TokenName, Def> = {
   'syntax-keyword': { f: 'hueText', hue: 18, tier: 'secondary' },
   'syntax-string': { f: 'hueText', hue: 160, tier: 'secondary' },
   'syntax-class': { f: 'hueText', hue: 255, tier: 'secondary' },
+  // Water is a soft blue in every theme that doesn't say otherwise, as Pug does in light.
+  'map-sea': {
+    light: { f: 'shift', base: 'card', absoluteChroma: true, like: SOFT_SEA.standard },
+    dark: { f: 'shift', base: 'card', absoluteChroma: true },
+  },
 }
 
 const ruleFor = (token: TokenName, polarity: Polarity, level: Contrast): Rule => {
@@ -158,7 +165,7 @@ export const isRoot = (token: TokenName) => {
   return 'f' in def && def.f === 'root'
 }
 
-const HIGH_TARGETS: Record<Tier, number> = { body: 13, secondary: 8, faint: 4.8, nonText: 3.3 }
+export const HIGH_TARGETS: Record<Tier, number> = { body: 13, secondary: 8, faint: 4.8, nonText: 3.3 }
 
 // Inks on a filled control: the light candidate is Pug's own (per mode), the dark one pure black. Pug's
 // is pure white, as high contrast's always is, and against white or black every fill clears 4.5:1.
@@ -210,7 +217,7 @@ const inkGrounds = (rule: Extract<Rule, { f: 'ink' }>, get: Get) => [rule.ground
 const measure = (token: TokenName, rule: Rule, polarity: Polarity) => {
   const pug = builtinRoots(polarity, 'standard')
   const pugGet: Get = t => pug[t]
-  const self = pug[token]
+  const self = (rule.f === 'shift' && rule.like) || pug[token]
   const params: Params = { l: self.l, dl: 0, c: self.c, h: self.h, alpha: self.alpha, target: 0, dh: 0 }
   const source = hueSource(rule)
   if (source && pug[source].c >= GREY) params.dh = self.h - pug[source].h

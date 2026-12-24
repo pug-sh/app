@@ -82,7 +82,8 @@
         "--identity-ink": "oklch(0.397455 0.08 0)",
         "--syntax-keyword": "oklch(0.449408 0.16 18)",
         "--syntax-string": "oklch(0.415762 0.1 160)",
-        "--syntax-class": "oklch(0.431015 0.12 255)"
+        "--syntax-class": "oklch(0.431015 0.12 255)",
+        "--map-sea": "oklch(0.846698 0.090858 206.2)"
       },
       "data": "08cccf1e"
     },
@@ -168,7 +169,8 @@
         "--identity-ink": "oklch(0.893381 0.05 0)",
         "--syntax-keyword": "oklch(0.799327 0.13 18)",
         "--syntax-string": "oklch(0.822859 0.11 160)",
-        "--syntax-class": "oklch(0.824783 0.1 255)"
+        "--syntax-class": "oklch(0.824783 0.1 255)",
+        "--map-sea": "oklch(0.14 0.02 235)"
       },
       "data": "1d39841d"
     }
@@ -256,7 +258,8 @@
         "--identity-ink": "oklch(0.45 0.08 0)",
         "--syntax-keyword": "oklch(0.55 0.16 18)",
         "--syntax-string": "oklch(0.5 0.1 160)",
-        "--syntax-class": "oklch(0.52 0.12 255)"
+        "--syntax-class": "oklch(0.52 0.12 255)",
+        "--map-sea": "oklch(0.846698 0.090858 206.2)"
       },
       "data": "e48ace27"
     },
@@ -342,7 +345,8 @@
         "--identity-ink": "oklch(0.86 0.05 0)",
         "--syntax-keyword": "oklch(0.77 0.13 18)",
         "--syntax-string": "oklch(0.8 0.11 160)",
-        "--syntax-class": "oklch(0.8 0.1 255)"
+        "--syntax-class": "oklch(0.8 0.1 255)",
+        "--map-sea": "oklch(0.251 0.018 235)"
       },
       "data": "929cc916"
     }

@@ -83,6 +83,7 @@
   --syntax-keyword: oklch(0.55 0.16 18);
   --syntax-string: oklch(0.5 0.1 160);
   --syntax-class: oklch(0.52 0.12 255);
+  --map-sea: oklch(0.846698 0.090858 206.2);
 }
 
 :root.dark {
@@ -167,6 +168,7 @@
   --syntax-keyword: oklch(0.77 0.13 18);
   --syntax-string: oklch(0.8 0.11 160);
   --syntax-class: oklch(0.8 0.1 255);
+  --map-sea: oklch(0.251 0.018 235);
 }
 
 :root[data-theme="pug-high-contrast"] {
@@ -251,6 +253,7 @@
   --syntax-keyword: oklch(0.449408 0.16 18);
   --syntax-string: oklch(0.415762 0.1 160);
   --syntax-class: oklch(0.431015 0.12 255);
+  --map-sea: oklch(0.846698 0.090858 206.2);
 }
 
 :root.dark[data-theme="pug-high-contrast"] {
@@ -335,6 +338,7 @@
   --syntax-keyword: oklch(0.799327 0.13 18);
   --syntax-string: oklch(0.822859 0.11 160);
   --syntax-class: oklch(0.824783 0.1 255);
+  --map-sea: oklch(0.14 0.02 235);
 }
 
 :root[data-theme="pug-colourblind"] {
@@ -419,6 +423,7 @@
   --syntax-keyword: oklch(0.55 0.16 18);
   --syntax-string: oklch(0.5 0.1 160);
   --syntax-class: oklch(0.52 0.12 255);
+  --map-sea: oklch(0.846698 0.090858 206.2);
 }
 
 :root.dark[data-theme="pug-colourblind"] {
@@ -503,6 +508,7 @@
   --syntax-keyword: oklch(0.77 0.13 18);
   --syntax-string: oklch(0.8 0.11 160);
   --syntax-class: oklch(0.8 0.1 255);
+  --map-sea: oklch(0.251 0.018 235);
 }
 
 :root[data-theme="pug-high-contrast-colourblind"] {
@@ -587,6 +593,7 @@
   --syntax-keyword: oklch(0.449408 0.16 18);
   --syntax-string: oklch(0.415762 0.1 160);
   --syntax-class: oklch(0.431015 0.12 255);
+  --map-sea: oklch(0.846698 0.090858 206.2);
 }
 
 :root.dark[data-theme="pug-high-contrast-colourblind"] {
@@ -671,6 +678,7 @@
   --syntax-keyword: oklch(0.799327 0.13 18);
   --syntax-string: oklch(0.822859 0.11 160);
   --syntax-class: oklch(0.824783 0.1 255);
+  --map-sea: oklch(0.14 0.02 235);
 }
 
 .auth-surface {
@@ -755,6 +763,7 @@
   --syntax-keyword: oklch(0.55 0.16 18);
   --syntax-string: oklch(0.5 0.1 160);
   --syntax-class: oklch(0.52 0.12 255);
+  --map-sea: oklch(0.846698 0.090858 206.2);
   color: var(--foreground);
 }
 
@@ -840,6 +849,7 @@
   --syntax-keyword: oklch(0.77 0.13 18);
   --syntax-string: oklch(0.8 0.11 160);
   --syntax-class: oklch(0.8 0.1 255);
+  --map-sea: oklch(0.251 0.018 235);
   color: var(--foreground);
 }
 
@@ -925,6 +935,7 @@
   --syntax-keyword: oklch(0.449408 0.16 18);
   --syntax-string: oklch(0.415762 0.1 160);
   --syntax-class: oklch(0.431015 0.12 255);
+  --map-sea: oklch(0.846698 0.090858 206.2);
   color: var(--foreground);
 }
 
@@ -1010,5 +1021,6 @@
   --syntax-keyword: oklch(0.799327 0.13 18);
   --syntax-string: oklch(0.822859 0.11 160);
   --syntax-class: oklch(0.824783 0.1 255);
+  --map-sea: oklch(0.14 0.02 235);
   color: var(--foreground);
 }

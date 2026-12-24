@@ -34,7 +34,7 @@ const HEAT = {
   },
 } as const
 
-// Pug in colourblind-safe: data colours remapped to Okabe–Ito. Failure and success move to vermillion and blue, the
+// Pug in colourblind-safe: data colours remapped to Okabe-Ito. Failure and success move to vermillion and blue, the
 // pair that stays apart under protan, deutan and tritan vision. The breakdown palette is hand-fitted per mode, because
 // the standard light fit caps lightness at 0.52 and flattens the very channel colourblind readers lean on (orange and
 // vermillion collapse to ΔE 0.001 under deutan). Light carries six colours: yellow can't be both legible on white and
@@ -133,6 +133,8 @@ export const pug = {
         'syntax-keyword': 'oklch(0.55 0.16 18)',
         'syntax-string': 'oklch(0.5 0.1 160)',
         'syntax-class': 'oklch(0.52 0.12 255)',
+        // Protomaps' own, which brings the rest of its map with it (components/live-map/basemap-palette.ts).
+        'map-sea': '#80deea',
       },
       data: { avatars: DEFAULT_AVATARS },
       modes: {
@@ -155,6 +157,7 @@ export const pug = {
             'chart-scale-04': 'oklch(0.68 0.02 106)',
             'chart-scale-05': 'oklch(0.55 0.025 106)',
             'chart-scale-pattern-color': 'oklch(0.96 0.005 106)',
+            'map-sea': '#80deea',
             ...HEAT.light,
             ...HIGH_INKS,
           },
@@ -255,6 +258,7 @@ export const pug = {
         'syntax-keyword': 'oklch(0.77 0.13 18)',
         'syntax-string': 'oklch(0.8 0.11 160)',
         'syntax-class': 'oklch(0.8 0.1 255)',
+        'map-sea': 'oklch(0.251 0.018 235)',
       },
       data: { avatars: DEFAULT_AVATARS },
       modes: {
@@ -277,6 +281,7 @@ export const pug = {
             'chart-scale-04': 'oklch(0.56 0.105 265)',
             'chart-scale-05': 'oklch(0.7 0.13 265)',
             'chart-scale-pattern-color': 'oklch(0.2 0.012 265)',
+            'map-sea': 'oklch(0.14 0.02 235)',
             ...HEAT.dark,
             ...HIGH_INKS,
           },
