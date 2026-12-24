@@ -217,7 +217,7 @@ describe('a tile whose data lands in one hour', () => {
     query.mockRejectedValue(new ConnectError('The query took too long.', Code.ResourceExhausted))
     rerender(shownTile(onShown, week, Granularity.DAY))
     expect(await screen.findByText(/took too long/)).toBeDefined()
-    expect(onShown).toHaveBeenLastCalledWith(undefined)
+    await waitFor(() => expect(onShown).toHaveBeenLastCalledWith(undefined))
   })
 
   // An average's empty hours have no value. Drawn under the next query's count, it would gain 23 zero hours.
