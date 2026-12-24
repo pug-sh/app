@@ -132,6 +132,23 @@ describe('a muted range', () => {
     expect(opacities()).toEqual(['', '0.6'])
   })
 
+  it('has a faint rim, and a fainter line', async () => {
+    const drawn = async (name: RegExp) => {
+      const { style, classList } = markerOf(await marker(name))
+      return [style.getPropertyValue('--chart-marker-border'), classList.contains('[&_line]:opacity-40')]
+    }
+    const range = (text: string, day: number, fields: typeof SIGNUPS) =>
+      rangeNote(text, `2026-05-0${day}T00:00:00Z`, `2026-05-0${day + 1}T00:00:00Z`, {
+        category: Category.EXPERIMENT,
+        ...fields,
+      })
+    await draw([range('Sale', 1, PURCHASES), range('Rollout', 2, SIGNUPS)])
+
+    const color = categoryColor(Category.EXPERIMENT)
+    expect(await drawn(/^Sale/)).toEqual([color, false])
+    expect(await drawn(/^Rollout/)).toEqual([`${color}99`, true])
+  })
+
   it('recedes as far as the rest while another is pointed at', async () => {
     await draw([SALE, ROLLOUT])
 

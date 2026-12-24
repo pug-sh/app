@@ -23,7 +23,14 @@ import { type ChartMarker, MarkerGroup } from '@/components/charts/markers/marke
 import { emptyNote } from '@/data/annotations.atoms'
 import { cn } from '@/lib/utils'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
-import { useHoveredNote, useHoveredRange, useNoteNumbers, usePlacedNotes, useRangeSpans } from './chart-notes'
+import {
+  type RangeSpan,
+  useHoveredNote,
+  useHoveredRange,
+  useNoteNumbers,
+  usePlacedNotes,
+  useRangeSpans,
+} from './chart-notes'
 import { ISOLATED, keepFromDocument, leavePlot } from './chart-pointer'
 import { type DateLabelFormatters, useDateLabels } from './date-labels'
 import { fmtDay } from './helpers'
@@ -103,23 +110,40 @@ const ADD_CLASS = cn(
 )
 
 // key names it by its earliest note, so an edit to its notes, or a chip coming before it, leaves it the same element,
-// and is never a bar's, which goes by its note's id. bucket is the one that note is in. The others are a lone range's:
+// and is never a bar's, which goes by its note's id. bucket is the one that note is in. The last two are a lone range's:
 // whether it is still going with no bar to say so, and the day it started when that was before them all.
 type Chip = RailChip & {
   key: string
   bucket: Date
   label: string
+  look: MarkerLook
   live?: boolean
   started?: string
 }
 // The note a chip starts at, by where each of its notes is at: a range that started before the window is at its start.
 const earliest = ({ notes, first }: RailChip, at: ReadonlyMap<Annotation, Date>) =>
   notes.find(note => at.get(note)?.getTime() === first.getTime()) ?? notes[0]
+// How a marker shows what it holds. With ranges alone its line down the plot is solid, and with ranges of one category
+// its rim has their color. line is whether it draws that line at all.
+type MarkerLook = { ranges: boolean; rim: boolean; line: boolean }
+
+// A range's frame takes the place of its marker's line. With a moment in the marker too, only a side of the frame right
+// under the marker does: on a bar chart that side is at the bar's edge, and where the window cuts the range it has none.
+const lookOf = ({ x, notes }: RailChip, held: RangeSpan[], startOf: (range: RangeSpan) => number): MarkerLook => {
+  const isHere = (at: number) => Math.abs(at - x) < 1
+  const framed = held.filter(range => range.hasBand && range.left < range.right && isHere(startOf(range)))
+  if (held.length < notes.length) {
+    const hasSide = framed.some(({ startedBefore, left }) => !startedBefore && isHere(left))
+    return { ranges: false, rim: false, line: !hasSide }
+  }
+  return { ranges: true, rim: notes.every(({ category }) => category === notes[0].category), line: framed.length === 0 }
+}
+
 // The card of the chip or bar under the pointer, or of the chip with the keyboard's focus. key is the chip's, or the id
 // of the bar's note.
 type OpenCard = { key: string; close: () => void }
 
-const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormatters) => {
+const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormatters, spans: RangeSpan[]) => {
   const { xScale, innerWidth, composedBarDataKeys } = useChartStable()
   const { chips: placed, bucketAt, muted } = usePlacedNotes()
   return useMemo(() => {
@@ -127,16 +151,19 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
     // day's bar.
     const x = (time: Date) => xScale(composedBarDataKeys ? bucketAt(time) : time)
     const at = new Map(placed.map(each => [each.note, each.at]))
+    const spanOf = new Map(spans.map(span => [span.note, span]))
     const chips: Chip[] = []
     for (const chip of layoutRail(placed, x, innerWidth, muted)) {
       const bucket = bucketAt(chip.first)
       const key = `chip ${keyOf(earliest(chip, at))}`
+      const held = chip.notes.flatMap(note => spanOf.get(note) ?? [])
+      const look = lookOf(chip, held, ({ start }) => x(start))
       const [note, ...others] = chip.notes
       if (others.length > 0 || noteShape(note) === 'point') {
         const from = labels.tooltip(bucket)
         const to = labels.tooltip(bucketAt(chip.last))
         const what = others.length > 0 ? `${chip.notes.length} notes` : noteTitle(note)
-        chips.push({ ...chip, key, bucket, label: `${what}, ${from === to ? from : `${from} to ${to}`}` })
+        chips.push({ ...chip, key, bucket, look, label: `${what}, ${from === to ? from : `${from} to ${to}`}` })
         continue
       }
       const range = placed.find(each => each.note === note)
@@ -145,13 +172,14 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
         ...chip,
         key,
         bucket,
+        look,
         label: `${noteTitle(note)}, ${formatNoteWhen(note, timeZone)}`,
         live: range?.brief && range.live,
         started: start && `started ${fmtDay(start, timeZone)}`,
       })
     }
     return chips
-  }, [keyOf, labels, timeZone, xScale, innerWidth, composedBarDataKeys, placed, bucketAt, muted])
+  }, [keyOf, labels, timeZone, xScale, innerWidth, composedBarDataKeys, placed, bucketAt, muted, spans])
 }
 
 function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: DateLabelFormatters }) {
@@ -159,8 +187,8 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
   const container = useChartPortalContainer(containerRef)
   const { tooltipData } = useChartHover()
   const { starts, byBucket, whole, room, muted } = usePlacedNotes()
-  const chips = useChips(annotations, labels)
   const spans = useRangeSpans()
+  const chips = useChips(annotations, labels, spans)
   const pressed = useRef<Element>(undefined)
 
   // Markers come in one after another as the chart first draws them, and at once after that: MarkerGroup waits as long
@@ -644,10 +672,20 @@ const NoteMarker = memo(function NoteMarker({
       })),
     [chip, muted, onOpen],
   )
+  const { ranges, rim, line } = chip.look
+  const allMuted = chip.notes.every(note => muted.has(note.id))
+  const color = useCategoryColor(chip.notes[0].category, allMuted)
   return (
     <g
       data-note-marker={chip.key}
-      style={chip.notes.every(note => muted.has(note.id)) ? MUTED_COUNT_STYLE : undefined}
+      className={cn(ranges && '[&_line]:[stroke-dasharray:none]', ranges && allMuted && '[&_line]:opacity-40')}
+      style={
+        {
+          ...(allMuted && MUTED_COUNT_STYLE),
+          // MarkerGroup draws its rim and its line in this.
+          ...(rim && { '--chart-marker-border': color }),
+        } as CSSProperties
+      }
       onClick={() => onOpen(chip.notes, chip.key)}
       onMouseOut={onOut}
       {...ISOLATED}
@@ -659,6 +697,7 @@ const NoteMarker = memo(function NoteMarker({
         size={MARKER_SIZE}
         iconFill
         isActive={active}
+        showLine={line}
         lineHeight={plotHeight}
         maxFanned={STACK_SHOWN}
         animationDelay={delay}
