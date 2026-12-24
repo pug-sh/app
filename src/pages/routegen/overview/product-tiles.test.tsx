@@ -10,6 +10,7 @@ import { type QueryRequest, QueryResponseSchema } from '@/api/genproto/shared/in
 import type { TimeRange } from '@/components/date-range-picker'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
+import { eventKinds } from '@/lib/chart-query-label'
 import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { asks, opened } from '@/test/insights-address'
 import { showEverything } from '@/test/on-screen'
@@ -35,20 +36,20 @@ afterEach(() => vi.unstubAllGlobals())
 const { LAST_30_DAYS, LAST_90_DAYS } = TimeRangePreset
 const ALL = ['Open in Insights', 'See events', 'See people']
 
-// Each tile, with the dates it covers while the page has none picked.
-const TILES: [title: string, own: TimeRangePreset, items?: string[]][] = [
-  ['Avg daily active users', LAST_30_DAYS],
-  ['Event volume', LAST_30_DAYS],
-  ['Avg daily events per user', LAST_30_DAYS],
-  ['New signups', LAST_30_DAYS],
-  ['Conversions', LAST_30_DAYS],
-  ['Activity by country', LAST_30_DAYS],
-  ['Active users trend', LAST_90_DAYS],
-  ['Auto funnel', LAST_30_DAYS, ['Open in Insights', 'See events']],
-  ['Conversion trend', LAST_90_DAYS],
-  ['Platform breakdown', LAST_30_DAYS],
-  ['Traffic source', LAST_30_DAYS],
-  ['Most frequent events', LAST_90_DAYS],
+// Each tile, with the events it counts and the dates it covers while the page has none picked.
+const TILES: [title: string, counts: string[], own: TimeRangePreset, items?: string[]][] = [
+  ['Avg daily active users', ['page_view'], LAST_30_DAYS],
+  ['Event volume', ['page_view'], LAST_30_DAYS],
+  ['Avg daily events per user', ['page_view'], LAST_30_DAYS],
+  ['New signups', ['signup'], LAST_30_DAYS],
+  ['Conversions', ['purchase'], LAST_30_DAYS],
+  ['Activity by country', ['page_view'], LAST_30_DAYS],
+  ['Active users trend', ['page_view'], LAST_90_DAYS],
+  ['Auto funnel', ['page_view', 'signup', 'purchase'], LAST_30_DAYS, ['Open in Insights', 'See events']],
+  ['Conversion trend', ['purchase'], LAST_90_DAYS],
+  ['Platform breakdown', ['page_view'], LAST_30_DAYS],
+  ['Traffic source', ['page_view'], LAST_30_DAYS],
+  ['Most frequent events', [], LAST_90_DAYS],
 ]
 
 const renderProduct = async (range?: TimeRange) => {
@@ -77,22 +78,23 @@ it.each([
   ["the page's dates", PICKED],
 ])('links every product tile to what it counts, over %s', async (_, range) => {
   await renderProduct(range)
-  for (const [title, own, items = ALL] of TILES) {
+  for (const [title, counts, own, items = ALL] of TILES) {
     fireEvent.click(screen.getByRole('button', { name: `Tile menu: ${title}` }))
     const links = (await screen.findAllByRole('menuitem')) as HTMLAnchorElement[]
     expect(links.map(({ textContent }) => textContent)).toEqual(items)
 
     const [insights, events] = links.map(({ href }) => new URL(href).search.slice(1))
     const { spec, timeRange, granularity } = opened(insights)
+    expect(eventKinds(spec)).toEqual(counts)
     expect(timeRange?.from).toEqual((range ?? resolveDashboardTimeRangePreset(own)).from)
     expect(readFilterQueryParams(`?${events}`).timeRange).toEqual(timeRange)
 
     // The tile asked for the same, though a breakdown asks for more of its values than Insights draws. An address
     // always says how its filters join, even with none.
-    const { breakdownLimit: _limit, filterGroupsOperator: _joined, ...counts } = asks(spec)
+    const { breakdownLimit: _limit, filterGroupsOperator: _joined, ...asksFor } = asks(spec)
     await waitFor(() => {
       const sent = query.mock.calls.map(([request]) => asked(request))
-      expect(sent).toContainEqual({ spec: expect.objectContaining(counts), timeRange, granularity })
+      expect(sent).toContainEqual({ spec: expect.objectContaining(asksFor), timeRange, granularity })
     })
 
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
