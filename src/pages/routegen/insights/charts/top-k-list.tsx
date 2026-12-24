@@ -1,9 +1,12 @@
+import { useAtomValue } from 'jotai'
 import { MotionConfig, motion } from 'motion/react'
 import { type ReactNode, useState } from 'react'
 import { Link } from 'wouter'
 import { AggregationType, TopKQuery_Dimension, type TopKRow } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DEFAULT_CHART_ENTER_TRANSITION } from '@/components/charts/animation'
 import { transitionWithDelay } from '@/components/charts/motion-utils'
+import { themeStyleAtom } from '@/data/theme.atoms'
+import { barInks } from '@/lib/bar-inks'
 import { getIndexedColor } from '@/lib/event-colors'
 import { useProjectPrefix } from '@/lib/project-path'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
@@ -130,6 +133,7 @@ export const TopKList = ({
   valueFormat?: ValueFormat
 }) => {
   const [hovered, setHovered] = useState<number | null>(null)
+  const { bars } = useAtomValue(themeStyleAtom)
   // The bars compare the ranked values; the catch-all is often larger than all of them and runs full width.
   const ranked = rows.filter(row => !row.isOthers)
   const maxValue = Math.max(...(ranked.length > 0 ? ranked : rows).map(row => row.value), 0)
@@ -155,8 +159,10 @@ export const TopKList = ({
           {rows.map((row, i) => {
             const fill = row.isOthers ? 'var(--muted-foreground)' : getIndexedColor(i).dot
             const barWidth = maxValue > 0 ? Math.min(Math.max((row.value / maxValue) * 100, 0.5), 100) : 0
-            let barOpacity = row.isOthers ? 0.12 : 0.2
-            if (hovered === i) barOpacity += 0.12
+            const inks = row.isOthers ? undefined : barInks(bars)
+            let barOpacity = row.isOthers ? 0.12 : bars
+            // Any stronger, and the text on a strong one stops reading. The other rows fade either way.
+            if (hovered === i && !inks) barOpacity += 0.12
             return (
               <div
                 key={row.isOthers ? '$__others' : `${i}-${row.dimensionValue}`}
@@ -165,6 +171,7 @@ export const TopKList = ({
                   compact ? 'py-1.5' : 'py-2',
                   hovered !== null && hovered !== i && 'opacity-45',
                 )}
+                style={inks}
                 onMouseEnter={() => setHovered(i)}
               >
                 <motion.span

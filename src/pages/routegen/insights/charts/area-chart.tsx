@@ -7,7 +7,7 @@ import { Band } from '@/components/charts/band'
 import { ChartStableContextProvider, useChartStable, useSettledYScale } from '@/components/charts/chart-context'
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from '@/components/charts/chart-phase'
 import { Line } from '@/components/charts/line'
-import { accessModeAtom, resolvedThemeAtom } from '@/data/theme.atoms'
+import { accessModeAtom, resolvedThemeAtom, themeStyleAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
 import type { Goal } from '../analysis'
@@ -105,6 +105,7 @@ export const AreaChart = memo(function AreaChart({
   )
   const polarity = useAtomValue(resolvedThemeAtom)
   const { contrast } = useAtomValue(accessModeAtom)
+  const style = useAtomValue(themeStyleAtom)
   const notes = useChartNotes(chartData, dateLabelFormatters)
   const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
     compare: !!comparison,
@@ -122,6 +123,9 @@ export const AreaChart = memo(function AreaChart({
   }, [takesBand, data])
 
   if (data.length === 0) return null
+
+  // A theme's own strength is for a line alone: several strong fills over each other mix into grey.
+  const wash = (seriesNames.length === 1 && style.area) || FILL_OPACITY[polarity]
 
   // The band's faint fill is under 3:1 against the page, so high contrast outlines it.
   const outlined = contrast === 'high'
@@ -182,8 +186,9 @@ export const AreaChart = memo(function AreaChart({
               curve={SERIES_CURVE}
               dataKey={`series${si}`}
               fill={seriesColors[si]?.line}
-              fillOpacity={band ? 0 : FILL_OPACITY[polarity]}
+              fillOpacity={band ? 0 : wash}
               stroke={seriesColors[si]?.line}
+              strokeWidth={style.line ?? undefined}
             />
           ))}
           {/* Last, to match the row order in the prep. */}

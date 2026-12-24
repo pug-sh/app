@@ -1,7 +1,9 @@
+import { useAtomValue } from 'jotai'
 import { memo } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Line } from '@/components/charts/line'
 import { LineChart as VendoredLineChart } from '@/components/charts/line-chart'
+import { themeStyleAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import type { Goal } from '../analysis'
 import { type ValueFormat } from '../value-format'
@@ -47,6 +49,7 @@ export const LineChart = memo(function LineChart({
     timeZone,
     { valueFormat, comparison, goals },
   )
+  const style = useAtomValue(themeStyleAtom)
   const notes = useChartNotes(chartData, dateLabelFormatters)
   const margin = useChartMargin(chartData, seriesNames.length, formatTick, {
     compare: !!comparison,
@@ -78,6 +81,7 @@ export const LineChart = memo(function LineChart({
               dataKey={`series${si}`}
               fadeEdges={false}
               stroke={seriesColors[si]?.line}
+              strokeWidth={style.line ?? undefined}
             />
           ))}
           {/* Last, to match the row order in the prep. */}
