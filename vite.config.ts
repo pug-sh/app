@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { lingui } from '@lingui/vite-plugin'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -153,6 +154,8 @@ export default defineConfig({
     },
   },
   plugins: [
+    // English has no language file: without this, a production build shows an id for every text.
+    lingui({ macroTransform: { macro: { descriptorFields: 'message' } } }),
     react(),
     tailwindcss(),
     faviconFromLogo(),

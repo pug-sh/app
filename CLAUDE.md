@@ -14,8 +14,8 @@ bun run build      # Type-check + production build (tsc -b && vite build)
 bun run generate   # Regenerate TypeScript proto types from backend protos
 bun run generate:themes # Regenerate built-in theme CSS (from src/theme/presets) + the theme JSON Schema (from src/theme/format.ts)
 bun run format     # Biome formatter (format only)
-bun run lint       # Biome check: format + lint + import organization (safe fixes)
-bun run lint:ci    # Biome check, reporting only; never writes (what CI runs)
+bun run lint       # Biome check: format + import organization (safe fixes), then oxlint for unmarked text
+bun run lint:ci    # The same, reporting only; never writes (what CI runs)
 bun run test       # Vitest, single run
 bun run test:watch # Vitest, watch mode
 bun run knip       # Knip: unused files, exports and dependencies (CI gate)
@@ -672,6 +672,19 @@ Answering "what are users clicking" is `trackFeature(featureId, featureName)`, w
 Current manual events beyond `feature_used`: `signin` (`method`), `signout`, `api_key_created`/`api_key_revoked`, `insight_queried` (shape only: type + counts, no filter values; fired inside the debounced query fn, one per settled query), `dashboard_viewed` (`dashboardId`, deduped by ref), `copied` (`context` label), `theme_selected` (`theme`: a built-in id, an official theme's slug, or `custom`; `track` for an official theme: `latest`, `major` or `exact`; `mode`: `both` for one choice, the mode it went to once split, or a project override's pin or `both`; `scope`: `personal` or `project`), `project_theme_set` (`kind`: `builtin`/`official`/`url`/`cleared`, `pinned`; an official one adds `theme` and `track`; never the URL), `theme_mode_set` (`contrast`, `vision`, labels only), `theme_installed` (`source`), `changelog_entry_opened` (`slug`, the changelog's own id).
 
 **Identity is the customerId, and the signed-in email is a trait on it; don't swap them.** A profile is keyed by `(project, externalId)` with no rename path (the only merge is anonymous to identified, on the first `identify()`), so an address as the external ID strands the profile whenever someone changes theirs; post-identify it is also the distinct ID on every event and sits in plaintext in app.pug.sh's `localStorage`. As a trait it still identifies the person and stays filterable, but note it does **not** become the profile's label: `resolveIdentity` (`profiles/_identity.ts`) resolves that from a *name* trait only, falling back to the external ID, and renders `email` on the secondary line, so with no name trait in `GetMe`, our own dogfood profiles head with the customerId. The email isn't in the JWT, so `analytics/identity.tsx` owns a `GetMe` and holds the first `identify()` until it lands, gated on `analyticsEnabled`, since a request is the one thing there that isn't already a no-op on an unconfigured build, and matched against the current `customerId`, since a cross-tab sign-in moves the JWT without clearing `meAtom`. The sidebar's account menu (`components/layout/account-menu.tsx`) fetches it too, for every signed-in session, to show the address; it starts from idle like the sync, and opening the menu retries a failed fetch. Its trigger carries its own `data-pug-no-capture`, since it sits outside `<main>`.
+
+### Marking text for translation
+
+The app is only in English so far. Its text is being marked with Lingui, one folder at a time, so that it can be translated. `overrides` in `.oxlintrc.jsonc` lists the folders nobody has marked yet; anywhere else, unmarked text fails `bun run lint`.
+
+- **How to mark it:** `<Trans>Save note</Trans>` in JSX, ``t`Save note` `` for a string, and `plural(count, { one: '# event', other: '# events' })` for a count. A constant outside a function takes ``msg`Usage` `` and is shown with `i18n._(TAB.label)`; `i18n` comes from `@/lib/language`. Import the rest straight from `@lingui/react/macro` and `@lingui/core/macro`, which the build rewrites (`vite.config.ts`, `lingui.config.ts`): one re-exported by a file of ours blanks the app. Components need no provider around them, so tests render them bare, and `useLingui()`, which needs one, crashes.
+- **Never build a sentence from pieces.** Languages order words differently, so mark the whole sentence, once for each way it can read.
+- **Put a value in a variable first.** ``t`Updated ${updatedAgo}` `` shows a translator `{updatedAgo}`; a call inside the text shows `{0}`.
+- **Customer data gets `translate="no"`:** event names, people's names, property values.
+- **A folder leaves `overrides` in the pull request that marks its text.** A new folder never joins it.
+- **A string lint takes for text gets an excuse with a reason:** `// oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name`. It names the rule that lint reported, which for a word like `npm` is `pug/no-bare-text`. One that is no longer needed fails too.
+- **`src/theme` needs a step first:** `generate:themes` and `build:theme-kit` run it through Bun, which can't read the macros.
+- **Give each page one test in the test language** (`src/test/test-language.ts`). It writes marked text in wide letters, `Ｓａｖｅ`, so `unmarkedTexts()` finds what lint can't: a small word in a constant, or a library's own text. Live's is in `live/index.page.test.tsx`.
 
 ### Page translators
 

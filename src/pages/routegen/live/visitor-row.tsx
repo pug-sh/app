@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Laptop, Monitor, Smartphone, Tv } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
@@ -26,7 +28,7 @@ import { formatClock, tsToDate } from '@/lib/timestamp'
 const EventLine = ({ kind, detail }: { kind: string; detail: string }) => {
   const color = getSeriesColor(kind).dot
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span translate="no" className="flex min-w-0 items-center gap-1.5">
       <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
       <span className="shrink-0 font-medium">{kind}</span>
       {detail && <span className="truncate text-muted-foreground">{detail}</span>}
@@ -120,7 +122,10 @@ const VisitorRow = ({ visitor, journey, stat, selected, highlighted, onClick, on
         <div className="min-w-0 flex-1">
           {/* The person leads: event kinds repeat down the list, so they don't tell rows apart. */}
           <div className="flex items-baseline justify-between gap-2 text-sm">
-            <span className={`truncate ${identity.isFallback ? 'font-mono text-muted-foreground' : 'text-foreground'}`}>
+            <span
+              translate="no"
+              className={`truncate ${identity.isFallback ? 'font-mono text-muted-foreground' : 'text-foreground'}`}
+            >
               {identity.label}
             </span>
             {span && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{span}</span>}
@@ -150,7 +155,9 @@ const VisitorRow = ({ visitor, journey, stat, selected, highlighted, onClick, on
           (the button's padding, the avatar and the gap), and 8px under it, as when it sat inside. */}
       {selected && journey.length > 0 && (
         <div className="pt-0.5 pr-2 pb-1.5 pl-12.5">
-          <div className="text-xs font-medium text-faint uppercase tracking-wider">Recent activity</div>
+          <div className="text-xs font-medium text-faint uppercase tracking-wider">
+            <Trans>Recent activity</Trans>
+          </div>
           <Journey events={journey} />
         </div>
       )}
@@ -160,7 +167,7 @@ const VisitorRow = ({ visitor, journey, stat, selected, highlighted, onClick, on
 
 // As tall as a real row, line for line.
 export const VisitorRowSkeletons = ({ rows }: { rows: number }) => (
-  <div role="status" aria-label="Loading visitors" className="space-y-0.5">
+  <div role="status" aria-label={t`Loading visitors`} className="space-y-0.5">
     {Array.from({ length: rows }, (_, i) => (
       <div key={i} className="flex h-17 gap-2.5 px-2 py-1.5">
         <Skeleton className="size-8 shrink-0 rounded-full bg-muted-foreground/15" />

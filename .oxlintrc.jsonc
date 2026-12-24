@@ -1,0 +1,48 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [],
+  "categories": { "correctness": "off" },
+  "jsPlugins": ["eslint-plugin-lingui", "./tools/lint/pug.js"],
+  "options": { "reportUnusedDisableDirectives": "error" },
+  "ignorePatterns": ["**/*.test.*", "src/test/**", "src/api/genproto/**", "src/components/charts/**"],
+  "rules": {
+    "lingui/no-unlocalized-strings": [
+      "error",
+      {
+        // What isn't text: ids like `events` and `OK`, and lists of Tailwind classes.
+        "ignore": ["^(?![A-Z])\\S+$", "^[A-Z0-9_-]+$", "^([^A-Z\\s:-]*[-:][^A-Z\\s]*(\\s+|$))+$"],
+        "ignoreNames": ["className"],
+        "ignoreFunctions": ["cn", "console.*"]
+      }
+    ],
+    "lingui/no-expression-in-message": "error",
+    "lingui/no-single-variables-to-translate": "error",
+    "lingui/no-trans-inside-trans": "error",
+    "lingui/t-call-in-function": "error",
+    "lingui/text-restrictions": [
+      "error",
+      {
+        "rules": [
+          {
+            "patterns": ["''", "'$", "[{}]"],
+            "message": "Use a curly quote: Lingui reads ' beside a value, and any brace, as code."
+          }
+        ]
+      }
+    ],
+    "pug/no-bare-text": "error"
+  },
+  "overrides": [
+    {
+      // Text nobody has marked yet. A folder leaves this list in the pull request that marks its text, and a new folder
+      // never joins it.
+      "files": [
+        "src/*",
+        "src/{analytics,api,auth,components,data,hooks,lib,network,theme}/**",
+        "src/pages/*",
+        "src/pages/routegen/{dashboards,events,insights,members,overview,profiles,settings}/**"
+      ],
+      "rules": { "lingui/no-unlocalized-strings": "off", "pug/no-bare-text": "off" }
+    }
+  ]
+}
