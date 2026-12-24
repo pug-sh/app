@@ -8,24 +8,28 @@ import { annotationsRPCAtom } from '@/api/rpc'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { errorReason } from '@/lib/rpc-error'
 
-// A project's notes over [fromMs, toMs), the window one chart draws.
+// A project's notes over [fromMs, toMs), the window one chart draws. all reads every one of them, for a page that lists
+// notes, where a chart stops at MAX_NOTE_PAGES.
 export interface AnnotationWindow {
   projectId: string
   fromMs: number
   toMs: number
+  all?: boolean
 }
 
-// Two windows are one when they name the same project and instants.
-const sameAnnotationWindow = (a: AnnotationWindow, b: AnnotationWindow) =>
-  a.projectId === b.projectId && a.fromMs === b.fromMs && a.toMs === b.toMs
+// Names a window: two are one when they read the same notes.
+export const windowKey = ({ projectId, fromMs, toMs, all }: AnnotationWindow) =>
+  `${projectId} ${fromMs} ${toMs}${all ? ' all' : ''}`
+
+const sameAnnotationWindow = (a: AnnotationWindow, b: AnnotationWindow) => windowKey(a) === windowKey(b)
 
 // Bumped by every write, so every window reads its notes again.
 export const annotationsRevisionAtom = atom(0)
 
 // The most notes one List call returns.
 const PAGE_SIZE = 500
-// The most pages a window reads, so at most 1,000 notes: a page can hold fewer than asked for and still not be the
-// last. A chart can't show more usefully, and a window holding thousands would otherwise read until it had them all.
+// The most pages a chart's window reads, so at most 1,000 notes: a page can hold fewer than asked for and still not be
+// the last. A chart can't show more usefully, and a window holding thousands would otherwise read until it had them all.
 export const MAX_NOTE_PAGES = 2
 
 // A window's notes, and whether it holds more than a read takes. Its charts then draw the earliest ones,
@@ -49,7 +53,7 @@ export const annotationsAtom = atomFamily(
       const endTime = timestampFromMs(w.toMs)
       const notes: Annotation[] = []
       let pageToken = ''
-      for (let page = 0; page < MAX_NOTE_PAGES; page++) {
+      for (let page = 0; w.all || page < MAX_NOTE_PAGES; page++) {
         const resp = await rpc.list({ startTime, endTime, pageSize: PAGE_SIZE, pageToken }, { headers })
         notes.push(...resp.annotations)
         pageToken = resp.nextPageToken
