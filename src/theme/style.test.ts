@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest'
+import { contrast } from '../lib/color/contrast'
+import { fromHex } from '../lib/color/oklch'
+import { formatColor } from '../lib/color/parse'
+import { BUILTINS } from './builtin'
+import { compileVariant } from './compile'
+import { parseThemeObject } from './format'
+import { type StyleSpec, statTileAt } from './style'
+import { ACCESS_MODES, type AccessMode, type Polarity, STANDARD_ACCESS } from './tokens'
+
+const [, HIGH, COLOURBLIND, BOTH] = ACCESS_MODES
+
+// Sundown's own colours: orange first, a blue that all but repeats chart-1 second, and a red.
+const COLORS = {
+  background: 'oklch(0.99 0.005 75)',
+  card: 'oklch(1 0 0)',
+  foreground: 'oklch(0.27 0.09 265)',
+  'muted-foreground': 'oklch(0.44 0.07 263)',
+  'chart-1': 'oklch(0.56 0.23 261)',
+  negative: 'oklch(0.435 0.175 24)',
+}
+const CATEGORICAL = ['#ca4800', '#096af7', '#8149f5', '#007ab6', '#a96300', '#cb0025', '#143888', '#7b3c17']
+const BRIGHT = ['#ff7a1f', '#2b7dff', '#9468ff', '#17b1f7', '#f7a814', '#ff5166', '#4a68d8', '#d98247']
+const FULL: StyleSpec = { page: 'full', tiles: 'card', stats: 'filled', line: 3, area: 0.42, bars: 0.45 }
+
+const compile = (
+  variant: { colors?: Record<string, string>; data?: object; style?: StyleSpec },
+  { polarity = 'light', access = STANDARD_ACCESS, contrast: level = 'standard' as 'standard' | 'high' } = {} as {
+    polarity?: Polarity
+    access?: AccessMode
+    contrast?: 'standard' | 'high'
+  },
+) => {
+  const parsed = parseThemeObject({ version: 1, name: 'Vivid', contrast: level, variants: { [polarity]: variant } })
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues))
+  return compileVariant({ id: 'vivid', builtin: false, family: parsed.family, polarity, access })
+}
+const vivid = (style: StyleSpec, options?: Parameters<typeof compile>[1]) =>
+  compile({ colors: COLORS, data: { categorical: CATEGORICAL, bright: BRIGHT }, style }, options)
+
+const TODAY = { page: 'inset', tiles: 'outline', stats: [], line: null, area: null, bars: 0.2 }
+
+it.each(['light', 'dark'] as const)('draws Pug %s as it was, in every mode', polarity => {
+  for (const access of ACCESS_MODES) {
+    expect(compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity, access }).style).toEqual(TODAY)
+  }
+})
+
+it('draws a theme that sets nothing as Pug does', () => {
+  expect(compile({ colors: COLORS }).style).toEqual(TODAY)
+})
+
+describe('modes', () => {
+  // Page and card are both white there, so a card without an outline would have no edge at all.
+  it.each([
+    ['high contrast', HIGH],
+    ['both at once', BOTH],
+  ])('keeps the frame and the line in %s, and nothing else', (_, access) => {
+    const { style, data } = vivid(FULL, { access })
+    expect(style).toEqual({ ...TODAY, page: 'full', line: 3 })
+    expect([...data.categorical, ...Object.values(data.events)].filter(c => c.ink)).toEqual([])
+  })
+
+  it('keeps everything but the brighter colours in colourblind-safe', () => {
+    const { style, data } = vivid({ ...FULL, stats: 'lines' }, { access: COLOURBLIND })
+    expect(style).toMatchObject({ page: 'full', tiles: 'card', line: 3, area: 0.42, bars: 0.45 })
+    expect(style.stats.length).toBeGreaterThan(3)
+    expect([...data.categorical, ...Object.values(data.events)].filter(c => c.ink)).toEqual([])
+  })
+
+  // It already says its colours are its high-contrast ones, so raising it changes nothing it means.
+  it('leaves a file marked high contrast as it is', () => {
+    for (const access of [STANDARD_ACCESS, HIGH]) {
+      const { style, data } = vivid(FULL, { access, contrast: 'high' })
+      expect(style).toMatchObject({ tiles: 'card', bars: 0.45 })
+      expect(data.categorical[0]).toMatchObject({ line: '#ff7a1f', ink: '#ca4800' })
+    }
+  })
+})
+
+describe('stat tile colours', () => {
+  const lines = (compiled: ReturnType<typeof compile>, count = 6) =>
+    Array.from({ length: count }, (_, i) => statTileAt(compiled.style, i)?.color.line)
+
+  it('leads with chart-1, then the chart colours in order, without its twin or a red', () => {
+    expect(lines(vivid({ stats: 'lines' }))).toEqual(['#1067f8', '#ff7a1f', '#9468ff', '#17b1f7', '#f7a814', '#4a68d8'])
+  })
+
+  it('has none where stat tiles are plain', () => {
+    expect(statTileAt(vivid({}).style, 0)).toBeUndefined()
+  })
+
+  // A short list goes round again. Reds and repeats can leave only chart-1.
+  it.each([
+    ['three colours', ['#ca4800', '#096af7', '#8149f5'], ['#1067f8', '#ca4800', '#8149f5', '#1067f8']],
+    ['nothing but reds', ['#cb0025', '#d0102a', '#b8001f'], ['#1067f8', '#1067f8']],
+    ['one colour throughout', ['#096af7', '#096af7', '#096af7'], ['#1067f8', '#096af7']],
+  ])('still gives every tile a colour with %s', (_, categorical, expected) => {
+    const compiled = compile({ colors: COLORS, data: { categorical }, style: { stats: 'filled' } })
+    expect(lines(compiled).slice(0, expected.length)).toEqual(expected)
+    expect(lines(compiled)).not.toContain(undefined)
+  })
+
+  it('keeps a grey, which is no hue at all, however close its hue is to red', () => {
+    const compiled = compile({
+      colors: COLORS,
+      data: { categorical: ['oklch(0.45 0.02 24)', '#096af7', '#8149f5'] },
+      style: { stats: 'lines' },
+    })
+    expect(lines(compiled, 3)[1]).toMatch(/^#/)
+    expect(new Set(lines(compiled, 3)).size).toBe(3)
+  })
+
+  it('fills no tile unless the theme asks', () => {
+    expect(vivid({ stats: 'lines' }).style.stats.some(t => t.ground || t.picked)).toBe(false)
+  })
+})
+
+describe('filled stat tiles', () => {
+  // Canvases from the sweep in validate.test.ts, each with the card the registry gives it.
+  const canvases = (['light', 'dark'] as const).flatMap(polarity =>
+    (polarity === 'light' ? [0.9, 0.95, 1] : [0.12, 0.2, 0.28, 0.36]).flatMap(l =>
+      [0, 120, 240].map(h => ({ polarity, background: formatColor({ l, c: 0.03, h, alpha: 1 }) })),
+    ),
+  )
+
+  it.each(canvases)('keeps every label readable on $polarity $background', ({ polarity, background }) => {
+    for (const access of [STANDARD_ACCESS, COLOURBLIND]) {
+      const { style, tokens } = compile(
+        { colors: { background }, data: { categorical: CATEGORICAL }, style: { stats: 'filled' } },
+        { polarity, access },
+      )
+      expect(style.stats.length).toBeGreaterThan(3)
+      for (const { ground, picked } of style.stats) {
+        if (!ground || !picked) throw new Error('a filled tile without its colours')
+        const tile = fromHex(ground)
+        expect(contrast(tokens['muted-foreground'], tile)).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(tokens.foreground, tile)).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(fromHex(picked.ink), fromHex(picked.ground))).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('has colour in every tile, more of it than a wash', () => {
+    for (const { ground } of vivid({ stats: 'filled' }).style.stats) {
+      expect(fromHex(ground as string).c).toBeGreaterThan(0.03)
+    }
+  })
+
+  it('fills the picked tile in the shade white text reads on', () => {
+    const [first, second] = vivid({ stats: 'filled' }).style.stats
+    expect(first.picked).toEqual({ ground: '#1067f8', ink: '#ffffff' })
+    expect(second.picked).toEqual({ ground: '#ca4800', ink: '#ffffff' })
+  })
+
+  it('puts dark text on a picked tile too light for white', () => {
+    const { style, tokens } = compile(
+      {
+        colors: { background: 'oklch(0.185 0.012 264)', 'chart-1': 'oklch(0.71 0.153 256)' },
+        data: { categorical: ['#ff8a3b', '#ffc758', '#6ddbff'] },
+        style: { stats: 'filled' },
+      },
+      { polarity: 'dark' },
+    )
+    for (const { picked } of style.stats) {
+      expect(contrast(fromHex(picked?.ink as string), tokens.background)).toBeLessThan(1.1)
+    }
+  })
+})

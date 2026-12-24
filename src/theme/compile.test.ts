@@ -29,3 +29,14 @@ it('gives each mode a revision of its own', () => {
   const revisions = ACCESS_MODES.map(access => compileVariant({ ...input, access }).revision)
   expect(new Set(revisions).size).toBe(4)
 })
+
+// The frame and the charts repaint with the style alone, so a memo keyed on the revision has to see it move.
+it('gives a theme another revision when only its style changes', () => {
+  const styled = (style?: object) => {
+    const { light } = clay.variants
+    const file = parseThemeObject({ ...clay, variants: { light: { ...light, ...(style && { style }) } } })
+    if (!file.ok) throw new Error(JSON.stringify(file.issues))
+    return compileVariant({ ...input, family: file.family }).revision
+  }
+  expect(new Set([styled(), styled({ page: 'full' }), styled({ line: 3 }), styled({ bars: 0.4 })]).size).toBe(4)
+})

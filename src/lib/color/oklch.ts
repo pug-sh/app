@@ -70,6 +70,12 @@ export const oklchToHex = (L: number, C: number, H: number) => {
 
 export const normHue = (h: number) => ((h % 360) + 360) % 360
 
+/** Degrees between two hues, the short way round. */
+export const hueGap = (a: number, b: number) => {
+  const gap = Math.abs(a - b) % 360
+  return gap > 180 ? 360 - gap : gap
+}
+
 export const linearToOklab = (r: number, g: number, b: number): [number, number, number] => {
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
   const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)

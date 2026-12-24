@@ -209,3 +209,55 @@ describe('rule boundaries', () => {
     expect(report.filter(i => i.rule === 'V10').map(i => i.path)).toEqual(paths)
   })
 })
+
+// Three greys pair with the brighter list, dark enough that only the list under test can warn.
+describe('brighter chart colours and stronger bars', () => {
+  const file = (data: object, style: object = {}, colors: Record<string, string> = {}): ThemeFile => ({
+    version: 1,
+    name: 'test',
+    variants: {
+      light: {
+        colors: { background: '#ffffff', card: '#ffffff', ...colors },
+        data: { categorical: ['#333333', '#444444', '#555555'], ...data },
+        style,
+      },
+    },
+  })
+  const at = (theme: ThemeFile, path: string) =>
+    compileFile(theme, 'light')
+      .report.filter(i => i.path === path)
+      .map(i => i.rule)
+
+  // #bebebe is about 1.86:1 on white, #c4c4c4 about 1.74:1.
+  it.each([
+    ['#bebebe', []],
+    ['#c4c4c4', ['V7']],
+  ])('V7: a chart drawn in %s on white warns: %j', (bright, warned) => {
+    expect(at(file({ bright: [bright, '#777777', '#777777'] }), 'data.bright')).toEqual(warned)
+  })
+
+  it('V7: measures it on a card tile as well as the page', () => {
+    const data = { bright: ['#bebebe', '#777777', '#777777'] }
+    const colors = { background: '#ffffff', card: '#f2f2f2' }
+    expect(at(file(data, {}, colors), 'data.bright')).toEqual([])
+    expect(at(file(data, { tiles: 'card' }, colors), 'data.bright')).toEqual(['V7'])
+  })
+
+  // Body ink of #333333 over bars of the same is about 4.6:1 at 0.48 and 4.4:1 at 0.5.
+  it.each([
+    [0.48, []],
+    [0.5, ['V15']],
+  ])('V15: text on bars at %s warns: %j', (bars, warned) => {
+    const data = { categorical: ['#333333', '#333333', '#333333'] }
+    expect(at(file(data, { bars }, { foreground: '#333333' }), 'style.bars')).toEqual(warned)
+  })
+
+  // Body ink this pale fails on any bar. A theme that leaves the bars alone hears of it from V2, not twice.
+  it.each([
+    [{}, []],
+    [{ bars: 0.2 }, []],
+    [{ bars: 0.21 }, ['V15']],
+  ])('V15: with body ink too pale and a style of %j warns: %j', (style, warned) => {
+    expect(at(file({}, style, { foreground: '#888888' }), 'style.bars')).toEqual(warned)
+  })
+})
