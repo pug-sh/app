@@ -5,7 +5,7 @@ import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
-import { GetSubscriptionResponseSchema } from '@/api/genproto/dashboard/alerts/v1/alerts_pb'
+import { AlertKind, GetSubscriptionResponseSchema } from '@/api/genproto/dashboard/alerts/v1/alerts_pb'
 import { GetBillingStatusResponseSchema } from '@/api/genproto/dashboard/billing/v1/billing_pb'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
@@ -133,6 +133,19 @@ describe('the notifications tab', () => {
     await settled(store)
     await answered(store)
     expect(tabs().slice(-2)).toEqual(['Appearance', 'Notifications'])
+  })
+
+  it('comes last where the server sends only the surge email', async () => {
+    getSubscription.mockResolvedValue(
+      create(GetSubscriptionResponseSchema, {
+        subscriptions: [
+          { kind: AlertKind.TRAFFIC_GAP, subscribed: true, deliveryEnabled: false },
+          { kind: AlertKind.TRAFFIC_SOURCE, subscribed: true, deliveryEnabled: true },
+        ],
+      }),
+    )
+    await answered(mount('project'))
+    expect(tabs().at(-1)).toBe('Notifications')
   })
 
   it("isn't there where the server sends none", async () => {

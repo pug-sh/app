@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import {
+  AlertKind,
   GetSubscriptionResponseSchema,
   UpdateSubscriptionResponseSchema,
 } from '@/api/genproto/dashboard/alerts/v1/alerts_pb'
@@ -37,8 +38,12 @@ const Notifications = (await import('./index.page')).default
 const acme = create(ProjectSchema, { id: 'p1', displayName: 'Acme' })
 const globex = create(ProjectSchema, { id: 'p2', displayName: 'Globex' })
 
+const email = (kind: AlertKind, subscribed: boolean, deliveryEnabled = true) => ({ kind, subscribed, deliveryEnabled })
+const listing = (...subscriptions: ReturnType<typeof email>[]) =>
+  create(GetSubscriptionResponseSchema, { subscriptions })
+// From a server that sends the drop email alone, or none.
 const answer = (subscribed: boolean, deliveryEnabled = true) =>
-  create(GetSubscriptionResponseSchema, { subscribed, deliveryEnabled })
+  listing(email(AlertKind.TRAFFIC_GAP, subscribed, deliveryEnabled), email(AlertKind.TRAFFIC_SOURCE, true, false))
 const stored = (subscribed: boolean) => create(UpdateSubscriptionResponseSchema, { subscribed })
 
 // A call that stays open until the test lands its answer.
@@ -74,7 +79,10 @@ const mount = async () => {
   return { store, visit: (path: string) => act(async () => navigate(path)) }
 }
 
-const choice = () => screen.queryByRole('switch', { name: "Email me when this project's visitors stop" })
+const DROP = "Email me when this project's visitors stop"
+const SURGE = 'Email me when a source sends far more visitors than usual'
+
+const choice = () => screen.queryByRole('switch', { name: DROP })
 const isOn = () => choice()?.getAttribute('aria-checked')
 const isHeld = () => choice()?.hasAttribute('data-disabled')
 const flip = () => act(async () => fireEvent.click(screen.getByRole('switch')))
@@ -180,6 +188,24 @@ describe('a save still running when you leave the page', () => {
     expect(isHeld()).toBe(false)
   })
 
+  // Another project's answer is the one held, so the save has nothing of its own project's to change.
+  it('asks again when it ends as you come back from another project', async () => {
+    const save = held()
+    updateSubscription.mockReturnValue(save.call)
+    const { store } = await mount()
+    await flip()
+    await act(async () => store.set(activeProjectAtom, globex))
+    const early = held()
+    getSubscription.mockReturnValueOnce(early.call).mockResolvedValueOnce(answer(false))
+    await act(async () => store.set(activeProjectAtom, acme))
+
+    await save.land(stored(false))
+    await early.land(answer(true))
+
+    expect(isOn()).toBe('false')
+    expect(isHeld()).toBe(false)
+  })
+
   it('still holds its own project after a save in another', async () => {
     updateSubscription.mockReturnValueOnce(held().call)
     const { store } = await mount()
@@ -191,6 +217,111 @@ describe('a save still running when you leave the page', () => {
 
     expect(isOn()).toBe('false')
     expect(isHeld()).toBe(true)
+  })
+})
+
+describe('the kinds of email', () => {
+  // Each switch on the page, top to bottom, as its label and whether it is on. A held one says so.
+  const switches = () =>
+    screen
+      .queryAllByRole('switch')
+      .map(s => [
+        s.getAttribute('aria-label'),
+        s.getAttribute('aria-checked') === 'true' ? 'on' : 'off',
+        ...(s.hasAttribute('data-disabled') ? ['held'] : []),
+      ])
+  const flipOne = (name: string) => act(async () => fireEvent.click(screen.getByRole('switch', { name })))
+  const both = (drop: boolean, surge: boolean) =>
+    listing(email(AlertKind.TRAFFIC_GAP, drop), email(AlertKind.TRAFFIC_SOURCE, surge))
+
+  it('have a switch each', async () => {
+    getSubscription.mockResolvedValue(both(true, false))
+    await mount()
+
+    expect(switches()).toEqual([
+      [DROP, 'on'],
+      [SURGE, 'off'],
+    ])
+  })
+
+  it.each([
+    [
+      'the surge email',
+      listing(email(AlertKind.TRAFFIC_GAP, true), email(AlertKind.TRAFFIC_SOURCE, true, false)),
+      DROP,
+    ],
+    [
+      'the drop email',
+      listing(email(AlertKind.TRAFFIC_GAP, true, false), email(AlertKind.TRAFFIC_SOURCE, true)),
+      SURGE,
+    ],
+    ['one this app has no words for', listing(email(AlertKind.TRAFFIC_GAP, true), email(99 as AlertKind, true)), DROP],
+  ])('leave out %s where the server sends only the other', async (_, sent, shown) => {
+    getSubscription.mockResolvedValue(sent)
+    await mount()
+
+    expect(switches()).toEqual([[shown, 'on']])
+  })
+
+  it('are chosen one at a time', async () => {
+    getSubscription.mockResolvedValue(both(true, true))
+    const save = held()
+    updateSubscription.mockReturnValue(save.call)
+    await mount()
+
+    await flipOne(SURGE)
+    expect(updateSubscription).toHaveBeenCalledExactlyOnceWith(
+      { choice: { kind: AlertKind.TRAFFIC_SOURCE, subscribed: false } },
+      { headers: { 'x-project-id': 'p1' } },
+    )
+    expect(switches()).toEqual([
+      [DROP, 'on'],
+      [SURGE, 'off', 'held'],
+    ])
+
+    await save.land(stored(false))
+    expect(switches()).toEqual([
+      [DROP, 'on'],
+      [SURGE, 'off'],
+    ])
+    expect(trackFeature).toHaveBeenCalledExactlyOnceWith({
+      featureId: 'surge_emails.off',
+      featureName: 'Turn off surge emails',
+    })
+  })
+
+  it('both keep their choice when the answers cross', async () => {
+    getSubscription.mockResolvedValue(both(true, true))
+    const drop = held()
+    const surge = held()
+    updateSubscription.mockReturnValueOnce(drop.call).mockReturnValueOnce(surge.call)
+    await mount()
+    await flipOne(DROP)
+    await flipOne(SURGE)
+
+    await surge.land(stored(false))
+    expect(switches()).toEqual([
+      [DROP, 'off', 'held'],
+      [SURGE, 'off'],
+    ])
+    await drop.land(stored(false))
+    expect(switches()).toEqual([
+      [DROP, 'off'],
+      [SURGE, 'off'],
+    ])
+  })
+
+  // It lists no kinds, and refuses a choice about one.
+  it('are the drop email alone on a server from before there were kinds', async () => {
+    getSubscription.mockResolvedValue(
+      create(GetSubscriptionResponseSchema, { subscribed: true, deliveryEnabled: true }),
+    )
+    await mount()
+    expect(switches()).toEqual([[DROP, 'on']])
+
+    await flipOne(DROP)
+    expect(updateSubscription).toHaveBeenCalledExactlyOnceWith({ subscribed: false }, expect.anything())
+    expect(switches()).toEqual([[DROP, 'off']])
   })
 })
 
