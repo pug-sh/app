@@ -649,6 +649,18 @@ describe('project themes', () => {
     expect(kept).not.toContain(urls[0])
   })
 
+  // Dropped, the theme on screen would fall back to Pug, and nothing would ask for its file again: what's asked for
+  // follows the references, and those haven't changed.
+  it('keeps the files in use, however long ago they were fetched', () => {
+    const OWN = 'https://themes.pug.sh/own/theme.json'
+    const store = inProject(LINEN)
+    store.set(themeSelectionAtom, { light: 'pug', dark: OWN })
+    const urls = Array.from({ length: 10 }, (_, i) => `https://themes.pug.sh/t${i}/theme.json` as const)
+    for (const url of [LINEN, OWN, ...urls] as const) store.set(keepThemeFileAtom, url, linenText)
+    expect(store.get(compiledThemeAtom)).toMatchObject({ id: LINEN })
+    expect(Object.keys(store.get(fetchedThemesAtom))).toEqual([LINEN, OWN, ...urls.slice(2)])
+  })
+
   // A cache, not a setting: the copy serves this session even when storage says no.
   it('still shows a fetched theme this session when storage refuses to keep it', async () => {
     serve(fakeResponse(linenText))

@@ -197,9 +197,13 @@ export type FetchStatus =
 /** How the last fetch of each URL went this session: what the settings pages report. */
 export const fetchStatusAtom = atom<Record<string, FetchStatus>>({})
 
-// The cache with this URL's text moved last, trimmed to the MAX_FETCHED most recent.
-const withFetched = (cache: Record<RemoteId, string>, url: RemoteId, text: string) =>
-  Object.fromEntries([...Object.entries(cache).filter(([key]) => key !== url), [url, text]].slice(-MAX_FETCHED))
+// The cache with this URL's text moved last, trimmed to MAX_FETCHED: the least recent go first, never one in use.
+const withFetched = (cache: Record<RemoteId, string>, url: RemoteId, text: string, inUse: string[]) => {
+  const files = [...Object.entries(cache).filter(([key]) => key !== url), [url, text]]
+  const unused = files.map(([key]) => key).filter(key => key !== url && !inUse.includes(key))
+  const dropped = unused.slice(0, Math.max(0, files.length - MAX_FETCHED))
+  return Object.fromEntries(files.filter(([key]) => !dropped.includes(key)))
+}
 
 /**
  * Keeps a theme file's text if the library can use it, and gives back its entry. The catalog and a checked link bring
@@ -212,7 +216,7 @@ export const keepThemeFileAtom = atom(null, (get, set, url: RemoteId, text: stri
   const [entry] = remoteEntries([{ url, text: copy }])
   if (!entry.family) return entry
   try {
-    set(fetchedStore.stored, withFetched(cache, url, copy))
+    set(fetchedStore.stored, withFetched(cache, url, copy, get(activeThemeUrlsAtom)))
   } catch {
     // A cache, not a setting: a refused write has already moved memory, so the copy serves this session.
   }
