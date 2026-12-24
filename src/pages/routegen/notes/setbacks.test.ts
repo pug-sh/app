@@ -45,6 +45,7 @@ describe("the line under a note's title", () => {
   it.each([
     ['a note of one line', 'Launch', ''],
     ['a list, whose first item is the title', '- Prices\n- Plans', 'Plans'],
+    ['a block of code, whose first line is the title', '```\nfoo\nbar\n```', 'bar'],
   ])('of %s', (_name, text, line) => {
     expect(nextLine(written(text, Category.RELEASE))).toBe(line)
   })

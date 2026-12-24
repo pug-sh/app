@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TimeRange } from '@/components/date-range-picker'
 import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { noteLinkHref } from '@/lib/note-link'
-import { noteWindow, readPeriod, writePeriod } from './period'
+import { noteWindow, periodKey, readPeriod, writePeriod } from './period'
 
 const NO_END = new Date('2100-01-01T00:00:00Z')
 
@@ -73,6 +73,14 @@ describe('the period in the address', () => {
     const reopened = readPeriod()
     expect(reopened).toMatchObject({ from: new Date(2026, 5, 25), label: 'Since Jun 25' })
     expect(noteWindow(reopened)).toEqual({ from: new Date(2026, 5, 25), to: NO_END })
+  })
+
+  it('stays the same one when a linked note goes from the address', () => {
+    writePeriod(preset('Last 7 days'))
+    const { search } = window.location
+    expect(periodKey(`${search}&note=${'a'.repeat(20)}`)).toBe(periodKey(search))
+    writePeriod(preset('Yesterday'))
+    expect(periodKey(window.location.search)).not.toBe(periodKey(search))
   })
 
   // "Copy link" writes the window it was given into an address that has none.

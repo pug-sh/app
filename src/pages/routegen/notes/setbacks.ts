@@ -2,7 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { isPugOrigin } from '@/lib/note-origin'
-import { noteTitle } from '../insights/charts/note-text'
+import { noteNextLine } from '../insights/charts/note-text'
 import { newestFirst } from './months'
 
 // What went wrong: visitors who stopped coming, as pug saw, and the incidents people wrote down. The newest is first.
@@ -15,11 +15,7 @@ export const setbacksOf = (notes: Annotation[]) =>
     .sort(newestFirst)
 
 // The line under a note's title, as plain text. pug's notes have none: their title says it all.
-export const nextLine = (note: Annotation) => {
-  if (isPugOrigin(note.origin)) return ''
-  const [, ...rest] = note.text.trim().split('\n')
-  return noteTitle({ ...note, text: rest.join('\n') })
-}
+export const nextLine = (note: Annotation) => (isPugOrigin(note.origin) ? '' : noteNextLine(note))
 
 // What the row of one says: how far visitors fell, or what someone wrote under the incident. A drop has a short title of
 // its own, since the server's sentence would give the same numbers above that line.

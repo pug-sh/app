@@ -366,7 +366,7 @@ export function AnnotationsProvider({
     [value, prefs],
   )
 
-  useNoteLink(value?.owner, read)
+  useNoteLink(value?.owner, read, settled)
 
   return (
     <ChartAnnotationsContext value={drawn}>

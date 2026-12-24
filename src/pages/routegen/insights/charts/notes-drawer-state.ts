@@ -36,12 +36,16 @@ export const noteButtons = (notes: Element | null) =>
   [...(notes?.querySelectorAll('button') ?? [])].filter(button => button.isConnected)
 
 // The button among a chart's notes that is nearest a place along its rail, in px. The rows of a list are all as far
-// along, so there it is the one now at index, or else the last before it.
+// along, so there it is the one now at index, or else the last before it. A row that is still being saved is disabled,
+// and can't take the focus.
 export const nearestNoteButton = (notes: Element | null, left: number, index = 0) => {
   const distance = (button: HTMLElement) => Math.abs(button.offsetLeft - left)
   const buttons = noteButtons(notes)
   const inTurn = [...buttons.slice(index), ...buttons.slice(0, index).reverse()]
-  return inTurn.sort((a, b) => distance(a) - distance(b)).at(0)
+  return inTurn
+    .filter(button => !button.disabled)
+    .sort((a, b) => distance(a) - distance(b))
+    .at(0)
 }
 
 // For when the reader is done with it: the note the page's URL links to goes from there too, or a reload would open it

@@ -42,9 +42,11 @@ export interface WindowNotes {
 // One atom per window, compared by value, so the charts on a page that share a window fetch its
 // notes once. A window sends its own project's header, not the active project's, so a window
 // cached for one project never holds another project's notes.
-export const annotationsAtom = atomFamily(
-  (w: AnnotationWindow) =>
-    atom(async (get): Promise<WindowNotes> => {
+export const annotationsAtom = atomFamily((w: AnnotationWindow) => {
+  // Whether a page shows the window: undefined until one does, since a read starts before its page is there.
+  let shown: boolean | undefined
+  const read = atom(
+    async (get): Promise<WindowNotes> => {
       // Above the first await: jotai only tracks a dependency read synchronously.
       get(annotationsRevisionAtom)
       const rpc = get(annotationsRPCAtom)
@@ -57,13 +59,23 @@ export const annotationsAtom = atomFamily(
         const resp = await rpc.list({ startTime, endTime, pageSize: PAGE_SIZE, pageToken }, { headers })
         notes.push(...resp.annotations)
         pageToken = resp.nextPageToken
-        if (!pageToken) break
+        // Once the last page to show the window has left it, nobody waits for the rest.
+        if (!pageToken || shown === false) break
       }
       // A token after the last page read: the window holds more.
       return { notes, overflow: pageToken !== '' }
-    }),
-  sameAnnotationWindow,
-)
+    },
+    // Writable only because jotai calls onMount on no other atom.
+    () => {},
+  )
+  read.onMount = () => {
+    shown = true
+    return () => {
+      shown = false
+    }
+  }
+  return read
+}, sameAnnotationWindow)
 
 // How many of the charts on screen are without their notes because those failed to load. Each counts itself.
 export const chartsWithoutNotesAtom = atom(0)

@@ -460,9 +460,9 @@ describe('AnnotationsProvider for every note', () => {
     onTestFinished(() => localStorage.clear())
     return store
   }
-  const listing = (store: ReturnType<typeof createStore>) => (
+  const listing = (store: ReturnType<typeof createStore>, to = TO) => (
     <Provider store={store}>
-      <AnnotationsProvider range={{ from: FROM, to: TO }} granularity={undefined} all>
+      <AnnotationsProvider range={{ from: FROM, to }} granularity={undefined} all>
         <Notes />
         <Writer />
       </AnnotationsProvider>
@@ -492,6 +492,26 @@ describe('AnnotationsProvider for every note', () => {
 
     expect(await findAllByText('Party')).toHaveLength(1)
     expect(getAllByText('Ship')).toHaveLength(2)
+  })
+
+  // It may hold thousands of notes, which nobody waits for any more.
+  it('stops reading a window that another takes the place of', async () => {
+    const answers: ((read: ListResponse) => void)[] = []
+    list.mockImplementation(() => new Promise(resolve => answers.push(resolve)))
+    const firstOfMore = (text: string) => create(ListResponseSchema, { ...notesPage(text), nextPageToken: 'more' })
+    const store = projectStore()
+    // StrictMode takes a page away and puts it back, which ends no read.
+    const { rerender } = render(<StrictMode>{listing(store)}</StrictMode>)
+    await act(async () => answers[0](firstOfMore('Launch')))
+    expect(answers).toHaveLength(2)
+
+    rerender(<StrictMode>{listing(store, new Date(TO.getTime() + 60_000))}</StrictMode>)
+    expect(answers).toHaveLength(3)
+    await act(async () => answers[1](firstOfMore('Ship')))
+    expect(answers).toHaveLength(3)
+
+    await act(async () => answers[2](firstOfMore('Launch')))
+    expect(answers).toHaveLength(4)
   })
 
   it('leaves none out, and lets a member add one, with notes turned off on their charts', async () => {

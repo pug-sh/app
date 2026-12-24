@@ -30,6 +30,13 @@ export const readPeriod = (search = window.location.search): TimeRange | undefin
   return { from, to: new Date(), label: t`Since ${day}` }
 }
 
+// What tells one period in an address from another. The rest of the address can change by itself: a linked note goes
+// from it once it is closed.
+export const periodKey = (search: string) => {
+  const { timeRange } = readTimeGranularityQueryParams(search)
+  return timeRange ? `${timeRange.from.getTime()} ${timeRange.to.getTime()}` : ''
+}
+
 // The one the page opens on stays out of the address, or a shared link would hold on to today's three months.
 export const writePeriod = (picked: TimeRange | undefined) => {
   const opensOnIt = picked?.label === last3MonthsRange().label

@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Link } from 'wouter'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import {
   type Annotation,
@@ -15,7 +16,7 @@ import { rereadNotesAtom } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { rpc } from '@/test/annotations-rpc'
-import { personNote, pugNote, renderPage, serveNotes } from '@/test/note-charts'
+import { personNote, pugNote, rangeNote, renderPage, serveNotes } from '@/test/note-charts'
 import { dropNote, surgeNote } from '@/test/pug-notes'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
@@ -49,6 +50,26 @@ const press = (name: string | RegExp, inside: Pick<typeof screen, 'getByRole'> =
   fireEvent.click(inside.getByRole('button', { name }))
 const loading = () => screen.queryByRole('status', { name: 'Loading notes' })
 const saysNone = () => screen.queryByText(/^No notes/)
+const pickPeriod = async (name: string) => {
+  press(/^time/)
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }))
+}
+// The panel hides the page from a screen reader while it is open, and so from the queries here.
+const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+const add = async (text: string) => {
+  press('Add note')
+  const form = within(await screen.findByRole('dialog', { name: 'Add note' }))
+  fireEvent.change(form.getByRole('textbox', { name: 'Note' }), { target: { value: text } })
+  press('Save', form)
+  await closed()
+}
+const remove = async (name: string) => {
+  press(name, part('All notes'))
+  const panel = within(await screen.findByRole('dialog'))
+  press('Delete', panel)
+  press('Delete?', panel)
+  await closed()
+}
 
 beforeEach(() => {
   for (const call of Object.values(rpc)) call.mockReset()
@@ -98,6 +119,14 @@ describe('the list', () => {
       act(() => store.set(activeProjectAtom, project))
       expect(screen.getByRole('heading', { name: 'December 2026' })).toBeTruthy()
       expect(screen.getByText(/^Dec 1, 01:30 (GMT\+5:30|IST)$/)).toBeTruthy()
+    })
+  })
+
+  it("names the zone where the reader's clock says another only by a note's end", async () => {
+    await inZoneAsync('Europe/London', async () => {
+      // London's clocks go forward on Mar 28.
+      await open([rangeNote('Spring sale', '2027-03-26T09:00:00Z', '2027-03-29T09:00:00Z')])
+      expect(screen.getByText(/^Mar 26, 2027, 09:00 to Mar 29, 2027, 09:00 UTC, 3 days$/)).toBeTruthy()
     })
   })
 
@@ -186,6 +215,13 @@ describe('what worked', () => {
     expect(part('What worked').queryByText(/can’t tell/)).toBeNull()
   })
 
+  // The icon service is outside the network that such a name is from.
+  it('asks for no icon of a site that only a private network knows', async () => {
+    await open([surgeNote('forum.example', 900), surgeNote('wiki.internal', 300)])
+    const asked = [...document.querySelectorAll('img')].map(({ src }) => src).filter(src => src.includes('favicons'))
+    expect([...new Set(asked)]).toEqual(['https://favicons.pug.sh/forum.example'])
+  })
+
   it('isn’t there without a source to show', async () => {
     await open([personNote('New prices', '2026-12-10T15:00:00Z')])
     expect(screen.queryByRole('region', { name: 'What worked' })).toBeNull()
@@ -271,30 +307,43 @@ describe('a note', () => {
 
   it('leaves the focus on the next one once it is deleted', async () => {
     await open(NOTES)
-    press('New prices', part('All notes'))
-    const panel = within(await screen.findByRole('dialog'))
-    press('Delete', panel)
-    press('Delete?', panel)
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await remove('New prices')
     expect(screen.queryByRole('button', { name: 'New prices' })).toBeNull()
     expect(document.activeElement?.textContent).toMatch(/^Visitors fell/)
   })
 
-  it('opens from a link to it', async () => {
-    const id = 'a'.repeat(20)
-    window.history.replaceState(null, '', `/p/p1/notes?note=${id}`)
-    await open([personNote('New prices', '2026-12-10T15:00:00Z', { id })])
-    expect(await screen.findByRole('dialog', { name: 'New prices' })).toBeTruthy()
+  it('leaves the focus past one that is still being saved, which can’t take it', async () => {
+    await open(NOTES)
+    rpc.create.mockReturnValue(new Promise(() => {}))
+    await add('Price test')
+    expect(part('All notes').getByRole<HTMLButtonElement>('button', { name: 'Price test' }).disabled).toBe(true)
+    await remove('Winter sale starts')
+    expect(document.activeElement?.textContent).toBe('New prices')
+  })
+
+  describe('that a link names', () => {
+    const LINKED = personNote('New prices', '2026-12-10T15:00:00Z', { id: 'a'.repeat(20) })
+    beforeEach(() => window.history.replaceState(null, '', `/p/p1/notes?note=${LINKED.id}`))
+
+    it('opens', async () => {
+      await open([LINKED])
+      expect(await screen.findByRole('dialog', { name: 'New prices' })).toBeTruthy()
+    })
+
+    it('opens once the notes load, where they first failed to', async () => {
+      rpc.list.mockRejectedValueOnce(new Error('unavailable'))
+      await open([LINKED])
+      expect(screen.queryByRole('dialog')).toBeNull()
+      await act(async () => press('Retry'))
+      expect(await screen.findByRole('dialog', { name: 'New prices' })).toBeTruthy()
+    })
   })
 
   it('is on the page as soon as it is saved, at the minute it was started on', async () => {
     vi.setSystemTime(new Date('2026-12-24T12:00:40Z'))
     await open([])
     expect(saysNone()).toBeTruthy()
-    press('Add note')
-    const form = within(await screen.findByRole('dialog', { name: 'Add note' }))
-    fireEvent.change(form.getByRole('textbox', { name: 'Note' }), { target: { value: 'Price test' } })
-    press('Save', form)
+    await add('Price test')
 
     expect(await part('All notes').findByRole('button', { name: 'Price test' })).toBeTruthy()
     const { startTime } = rpc.create.mock.calls[0][0]
@@ -330,6 +379,26 @@ describe('until the notes are read', () => {
     expect(part('All notes').getByRole('button', { name: 'Old' })).toBeTruthy()
   })
 
+  it('leaves the last period’s notes up while another is read, and says that it is', async () => {
+    await open(NOTES)
+    expect(loading()).toBeNull()
+
+    let answer: (notes: Annotation[]) => void = () => {}
+    rpc.list.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          answer = notes => resolve(create(ListResponseSchema, { annotations: notes }))
+        }),
+    )
+    await pickPeriod('All time')
+    expect(part('All notes').getByRole('button', { name: 'New prices' })).toBeTruthy()
+    expect(loading()).toBeTruthy()
+
+    await act(async () => answer([personNote('Old', '2025-03-01T00:00:00Z')]))
+    expect(texts(part('All notes').getAllByRole('button'))).toEqual(['Old'])
+    expect(loading()).toBeNull()
+  })
+
   it('offers no longer period than all time', async () => {
     await open([])
     press('Show all time')
@@ -359,10 +428,28 @@ it('reads the period picked, what is planned included, and keeps it in the addre
   await open(NOTES)
   expect(read()).toEqual([2026, 2100])
 
-  fireEvent.click(screen.getByText('Last 3 months'))
-  fireEvent.click(await screen.findByRole('button', { name: 'All time' }))
+  await pickPeriod('All time')
   await waitFor(() => expect(read()).toEqual([2000, 2100]))
   expect(readPeriod()).toBeUndefined()
+})
+
+it('follows the address, which a press on Notes in the sidebar takes the period out of', async () => {
+  const page = (
+    <>
+      <Link href="/p/p1/notes">Notes</Link>
+      <NotesPage />
+    </>
+  )
+  await renderPage(OrgRole.MEMBER, NOTES, page)
+  const listed = () => texts(part('All notes').getAllByRole('button'))
+  await pickPeriod('Last 7 days')
+  await waitFor(() => expect(listed()).toEqual(['Winter sale starts']))
+  // The address says since when, and not what that was called.
+  expect(screen.getByText('Last 7 days')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('link', { name: 'Notes' }))
+  await waitFor(() => expect(listed()).toHaveLength(NOTES.length))
+  expect(screen.getByText('Last 3 months')).toBeTruthy()
 })
 
 it('marks its own text', async () => {

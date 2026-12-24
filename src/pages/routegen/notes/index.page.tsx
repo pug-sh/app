@@ -1,8 +1,9 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
-import { Plus, StickyNote } from 'lucide-react'
+import { Loader2, Plus, StickyNote } from 'lucide-react'
 import { use, useMemo, useState } from 'react'
+import { useSearch } from 'wouter'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import Page from '@/components/layout/page'
 import { SECTION_LABELS, sectionDescription } from '@/components/layout/sections'
@@ -22,7 +23,7 @@ import { floorToMinute } from '../insights/charts/note-ranges'
 import { isPicked, NONE_PICKED, NoteListFilter } from './list-filter'
 import { byMonth, inListOrder } from './months'
 import { NoteRow } from './note-row'
-import { noteWindow, readPeriod, writePeriod } from './period'
+import { noteWindow, periodKey, readPeriod, writePeriod } from './period'
 import { nextLine, setbacksOf, tellSetback } from './setbacks'
 import { surgesOf } from './surges'
 import { WhatWorked } from './what-worked'
@@ -34,14 +35,19 @@ const FILTER_OVER = 20
 
 const NotesPage = () => {
   const project = useAtomValue(activeProjectAtom)
-  const [period, setPeriod] = useState(() => readPeriod())
+  // Read again once the address has another, as after Back, or a press on Notes in the sidebar, whose link has none.
+  const search = useSearch()
+  const key = periodKey(search)
+  const [{ period, readAt }, setPeriod] = useState(() => ({ period: readPeriod(search), readAt: key }))
+  if (readAt !== key) setPeriod({ period: readPeriod(search), readAt: key })
   const range = useMemo(() => noteWindow(period), [period])
 
   if (!project) return <NoProject title={i18n._(SECTION_LABELS.notes)} icon={StickyNote} />
 
+  // It keeps the name it was picked by, which the address doesn't have.
   const pick = (next: TimeRange | undefined) => {
-    setPeriod(next)
     writePeriod(next)
+    setPeriod({ period: next, readAt: periodKey(window.location.search) })
   }
   // The charts' own provider: it reads the notes, saves them and opens them in the same panel.
   return (
@@ -64,7 +70,8 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
   const listed = filterNotes(notes, { on: true, ...picked })
   const listedCount = formatCount(listed.length)
   const allCount = formatCount(notes.length)
-  // While another period is read, the last one's notes stay up. None of it says anything about this one.
+  // While another period is read, the last one's notes stay up, with a sign by the picker. If it had none, that says
+  // nothing about this one.
   const unread = notes.length === 0 && loading
   return (
     <Page
@@ -84,8 +91,9 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
         ) : null
       }
     >
-      <div className="-mt-4 mb-6 flex">
+      <div className="-mt-4 mb-6 flex items-center gap-2">
         <DateRangePicker value={period} onChange={onPick} allowUnset />
+        {loading && !unread ? <Rereading /> : null}
       </div>
       {failed ? (
         <LoadError
@@ -166,6 +174,17 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
     </Page>
   )
 }
+
+// Shown once it has taken half a second, so that saving a note, which reads them all again, doesn't flash it.
+const Rereading = () => (
+  <span
+    role="status"
+    aria-label={t`Loading notes`}
+    className="animate-in delay-500 fade-in fill-mode-backwards print:hidden"
+  >
+    <Loader2 aria-hidden className="size-3 animate-spin text-muted-foreground" />
+  </span>
+)
 
 // The list's room until the first answer.
 const LoadingRows = () => (

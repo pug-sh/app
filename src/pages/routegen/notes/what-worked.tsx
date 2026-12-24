@@ -3,12 +3,13 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import type { MouseEvent } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { DomainFavicon } from '@/components/domain-favicon'
+import { DomainFavicon, NoFavicon } from '@/components/domain-favicon'
 import SectionHeader from '@/components/section-header'
 import { formatCount } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import type { ChartAnnotations } from '../insights/charts/annotations-context'
 import { fmtDay } from '../insights/charts/helpers'
+import { publicSite } from '../insights/charts/note-text'
 import { type Surge, shareOf } from './surges'
 
 const HEAD = cn('py-2 text-xs font-medium text-muted-foreground uppercase tracking-wider')
@@ -151,7 +152,7 @@ export function WhatWorked({
 const Source = ({ surge: { site, about }, days }: { surge: Surge; days?: string }) => (
   <div className="flex gap-2">
     <span className="mt-0.5 flex shrink-0 self-start">
-      <DomainFavicon domain={site} size={16} />
+      {publicSite(site) ? <DomainFavicon domain={site} size={16} /> : <NoFavicon size={16} />}
     </span>
     <div className="min-w-0">
       <button

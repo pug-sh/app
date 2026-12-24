@@ -3,20 +3,18 @@ import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotat
 import { TwemojiText } from '@/components/twemoji-img'
 import { categoryLabel } from '@/lib/note-categories'
 import { isPugOrigin } from '@/lib/note-origin'
-import { zoneOffsetMs } from '@/lib/timezone'
 import type { ChartAnnotations } from '../insights/charts/annotations-context'
 import { NoteChip } from '../insights/charts/note-chip'
-import { floorToMinute, MINUTE_MS } from '../insights/charts/note-ranges'
+import { MINUTE_MS, offsetAt } from '../insights/charts/note-ranges'
 import { formatNoteWhen, noteAuthor, noteTitle } from '../insights/charts/note-text'
 
-// Whether the reader's clock shows the project's time, so that a row needn't name the zone. By offset, since a browser
-// can call the project's zone by another name.
-const onReadersClock = ({ startTime }: Annotation, timeZone: string) => {
-  if (!startTime) return true
-  // To the minute, as an offset is: read off a clock without milliseconds, it would be out by the time's own.
-  const start = floorToMinute(timestampDate(startTime))
-  return zoneOffsetMs(timeZone, start) === -start.getTimezoneOffset() * MINUTE_MS
-}
+// Whether the reader's clock shows the project's time at both of a note's ends, so that a row needn't name the zone. By
+// offset, since a browser can call the project's zone by another name.
+const onReadersClock = ({ startTime, endTime }: Annotation, timeZone: string) =>
+  [startTime, endTime].every(time => {
+    const at = time && timestampDate(time)
+    return !at || offsetAt(at, timeZone) === -at.getTimezoneOffset() * MINUTE_MS
+  })
 
 // A note in the page's lists, with a line of what it says. The whole row opens it.
 export function NoteRow({

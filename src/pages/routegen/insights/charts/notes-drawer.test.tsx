@@ -26,7 +26,7 @@ import {
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import IdentityAvatar from '@/components/identity-avatar'
-import { annotationsRevisionAtom } from '@/data/annotations.atoms'
+import { annotationsRevisionAtom, rereadNotesAtom } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
@@ -2437,6 +2437,32 @@ describe('a note someone else has changed', () => {
     expect(await named('Launch, as planned')).toBeTruthy()
   })
 
+  // Nobody here has seen what that would replace.
+  it("isn't replaced while the notes fail to load, and is shown once they do", async () => {
+    await edit()
+    change('Launch day')
+    rpc.list.mockRejectedValueOnce(new Error('unavailable'))
+    press('Save')
+    await waitFor(() => expect(alerts()).toHaveLength(1))
+
+    press('Save')
+
+    expect(await within(drawer()).findByText('Launch day')).toBeTruthy()
+    expect(alerts()).toEqual([REFUSED])
+    expect(box().value).toBe('Launch, as planned')
+  })
+
+  it('is said to be out of reach while the notes fail to load, and not that a save replaces it', async () => {
+    await edit()
+    change('Launch day')
+    rpc.list.mockRejectedValueOnce(new Error('unavailable'))
+
+    press('Save')
+
+    const unread = "This note changed since you opened it, but the change couldn't be loaded."
+    await waitFor(() => expect(alerts()).toEqual([`${unread} Your edit is below: save again to retry.`]))
+  })
+
   it('comes into view, above the button that was pressed', async () => {
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
     await edit()
@@ -2738,6 +2764,30 @@ describe('a link to a note', () => {
     expect(screen.queryByText(GONE)).toBeNull()
     // Reloading the page tries again.
     expect(window.location.search).toBe(`?gr=2&note=${LINKED.id}`)
+  })
+
+  it('says that its note is gone once a chart that failed to load has loaded without it', async () => {
+    rpc.list.mockRejectedValueOnce(new Error('unavailable'))
+    const { store } = await renderPage(OrgRole.VIEWER, [LAUNCH], withNotes(lineChart(RISING)))
+    await settle()
+    expect(screen.queryByText(GONE)).toBeNull()
+
+    await act(async () => store.set(rereadNotesAtom))
+
+    await toasted(GONE)
+  })
+
+  // It may well be in the range that failed to load.
+  it("doesn't say its note is gone when the reader leaves a range that failed to load for one without it", async () => {
+    rpc.list.mockRejectedValueOnce(new Error('unavailable'))
+    const { redraw } = await renderPage(OrgRole.VIEWER, [LINKED], withNotes(lineChart(RISING)))
+    await settle()
+
+    await redraw(withNotes(lineChart(startingOn(10, 11, 12)), may(10, 13)))
+    await settle()
+
+    expect(rpc.list).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText(GONE)).toBeNull()
   })
 
   it('opens its note when it is among the earliest of a window holding more notes than a read takes', async () => {

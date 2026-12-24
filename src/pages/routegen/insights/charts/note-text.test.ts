@@ -292,4 +292,15 @@ describe('formatNoteWhen', () => {
     })
     expect(plain(formatNoteWhen(note, 'UTC', DECEMBER, { zone: false }))).toBe(text)
   })
+
+  // Without them the two ends would read the same.
+  it('names both zones over a clock change, also where asked to leave them out', () => {
+    const note = create(AnnotationSchema, {
+      startTime: timestampFromDate(new Date('2026-11-01T05:30:00Z')),
+      endTime: timestampFromDate(new Date('2026-11-01T06:30:00Z')),
+    })
+    expect(plain(formatNoteWhen(note, 'America/New_York', DECEMBER, { zone: false }))).toMatch(
+      /^Nov 1, 01:30 (EDT|GMT-4) to 01:30 (EST|GMT-5), 1 hour$/,
+    )
+  })
 })
