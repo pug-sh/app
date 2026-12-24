@@ -94,6 +94,10 @@ const thisYear = (now = presetNow()): TimeRange => {
 }
 
 const LAST_30_DAYS_PRESET: DatePreset = { label: 'Last 30 days', resolve: now => lastNDays(30, now) }
+const LAST_3_MONTHS_PRESET: DatePreset = { label: 'Last 3 months', resolve: now => lastNMonths(3, now) }
+
+// What the Notes page opens on.
+export const last3MonthsRange = () => fromPreset(LAST_3_MONTHS_PRESET)
 
 // One list behind every page-level picker.
 export const TIME_RANGE_PRESETS: DatePreset[] = [
@@ -103,7 +107,7 @@ export const TIME_RANGE_PRESETS: DatePreset[] = [
   { label: 'Last 7 days', resolve: now => lastNDays(7, now) },
   { label: 'Last 14 days', resolve: now => lastNDays(14, now) },
   LAST_30_DAYS_PRESET,
-  { label: 'Last 3 months', resolve: now => lastNMonths(3, now) },
+  LAST_3_MONTHS_PRESET,
   { label: 'Last 6 months', resolve: now => lastNMonths(6, now) },
   { label: 'Last 12 months', resolve: now => lastNMonths(12, now) },
   { label: 'This week', resolve: thisWeek },

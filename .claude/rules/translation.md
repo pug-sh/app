@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/pages/routegen/live/**"
+  - "src/pages/routegen/notes/**"
   - "src/components/{billing,changelog,layout,live-map}/**"
   - "src/lib/{error-reasons,intl,language,trans,translated-text}*"
   - "src/test/test-language.ts"

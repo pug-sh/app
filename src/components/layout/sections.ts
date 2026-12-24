@@ -9,6 +9,7 @@ export const SECTION_LABELS = {
   live: msg`Live`,
   dashboards: msg`Dashboards`,
   insights: msg`Insights`,
+  notes: msg`Notes`,
   profiles: msg`Profiles`,
   events: msg`Events`,
   members: msg`Members`,
@@ -20,6 +21,7 @@ type Section = keyof typeof SECTION_LABELS
 const SECTION_DESCRIPTIONS: Partial<Record<Section, MessageDescriptor>> = {
   overview: msg`A starter view auto-built from your events`,
   dashboards: msg`Track the metrics and notes your team checks repeatedly`,
+  notes: msg`What happened in this project, and what came of it`,
   profiles: msg`Browse profiles collected for this project`,
   events: msg`Browse raw events across all users`,
 }
