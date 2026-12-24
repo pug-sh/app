@@ -321,16 +321,17 @@ describe('the first-paint script, version 3', () => {
   })
 
   it('frames the page and its tiles as the theme asks', () => {
-    const paint3 = { vars: {}, page: 'full', tiles: 'card' }
-    v3({ personal: { light: { standard: paint3, high: { vars: {}, page: 'full' } }, dark: pug } })
+    const paint3 = { vars: {}, page: 'inset', tiles: 'card' }
+    v3({ personal: { light: { standard: paint3, high: { vars: {}, page: 'inset' } }, dark: pug } })
     paint()
-    expect([root.getAttribute('data-page'), root.getAttribute('data-tiles')]).toEqual(['full', 'card'])
+    expect([root.getAttribute('data-page'), root.getAttribute('data-tiles')]).toEqual(['inset', 'card'])
   })
 
   // Storage is untrusted, and the stylesheet knows these two values alone.
   it.each([
     ['a value it doesn’t know', { vars: {}, page: 'wide', tiles: ['card'] }],
-    ['a built-in', { builtin: 'pug', page: 'full', tiles: 'card' }],
+    ['a built-in', { builtin: 'pug', page: 'inset', tiles: 'card' }],
+    ['a page stored edge to edge, which is every page’s default', { vars: {}, page: 'full' }],
     ['a theme without a style', { vars: {} }],
   ])('leaves both off for %s', (_, standard) => {
     v3({ personal: { light: { standard, high: pug.high }, dark: pug } })

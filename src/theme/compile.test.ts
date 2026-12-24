@@ -38,5 +38,5 @@ it('gives a theme another revision when only its style changes', () => {
     if (!file.ok) throw new Error(JSON.stringify(file.issues))
     return compileVariant({ ...input, family: file.family }).revision
   }
-  expect(new Set([styled(), styled({ page: 'full' }), styled({ line: 3 }), styled({ bars: 0.4 })]).size).toBe(4)
+  expect(new Set([styled(), styled({ page: 'inset' }), styled({ line: 3 }), styled({ bars: 0.4 })]).size).toBe(4)
 })

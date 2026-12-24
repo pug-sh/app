@@ -76,10 +76,10 @@ export const compileVariant = (input: CompileInput) => {
 
 // One compile per family, polarity and mode. Families are stable objects (built-ins parse once, installed
 // themes once per text), so a compiled theme keeps its identity until something it depends on
-// changes, and effects keyed on it don't re-run when an unrelated theme is installed. A family object
-// arrives with its own id, so the family is the whole key. Catalog families are the exception: parsed
-// on every read of the list, and compiled for tiles under any of their theme's URLs, which is safe
-// because a tile reads only `vars`, `data`, `tokens` and `style`, none of which depend on the id.
+// changes, and effects keyed on it don't re-run when an unrelated theme is installed. A library entry's
+// family arrives with its own id, so the family is the whole key. A file being checked is the exception,
+// a catalog's included: its families are first compiled as `candidate`, then drawn under any URL, which is
+// safe because a tile reads only `vars`, `data`, `tokens` and `style`, none of which depend on the id.
 const compiledByFamily = new WeakMap<ThemeFamily, Map<string, CompiledTheme>>()
 export const compileOnce = (input: CompileInput) => {
   const { contrast, vision } = input.access ?? STANDARD_ACCESS

@@ -401,7 +401,7 @@ describe('style and bright', () => {
   it('says what a setting can be', () => {
     const result = parseThemeObject(file({ style: { page: 'wide', stats: 'loud', line: 9 } }))
     expect(result.issues.map(i => i.message)).toEqual([
-      '"page" must be inset or full, so it was ignored',
+      '"page" must be full or inset, so it was ignored',
       '"stats" must be plain, lines or filled, so it was ignored',
       '"line" must be a number from 1.5 to 4, so it was ignored',
     ])

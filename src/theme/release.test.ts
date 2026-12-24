@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareReleases, formatRelease, parseRelease } from './release'
+import { compareReleases, formatRelease, isLater, parseRelease } from './release'
 
 const release = (text: string) => {
   const parsed = parseRelease(text)
@@ -28,5 +28,15 @@ describe('compareReleases', () => {
   it('orders by number, not by text', () => {
     const sorted = ['1.10.0', '1.2.0', '2.0.0', '1.2.10', '1.2.9'].map(release).sort(compareReleases).map(formatRelease)
     expect(sorted).toEqual(['1.2.0', '1.2.9', '1.2.10', '1.10.0', '2.0.0'])
+  })
+})
+
+describe('isLater', () => {
+  it('is true only of a higher release, and never of a file that names none', () => {
+    expect(isLater('1.10.0', '1.9.0')).toBe(true)
+    expect(isLater('1.9.0', '1.10.0')).toBe(false)
+    expect(isLater('1.9.0', '1.9.0')).toBe(false)
+    expect(isLater('1.9.0', undefined)).toBe(false)
+    expect(isLater(undefined, '1.9.0')).toBe(false)
   })
 })

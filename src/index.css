@@ -7,8 +7,9 @@
 @import "./theme/generated/builtin-themes.css";
 
 @custom-variant dark (&:is(.dark *));
-/* A theme's page without an inset, and its tiles as cards. applyCompiledTheme and index.html set both on <html>. */
-@custom-variant full-page (&:is([data-page="full"] *));
+/* The page edge to edge, unless a theme asks for the inset, and a theme's tiles as cards. applyCompiledTheme and
+   index.html set both attributes on <html>. */
+@custom-variant full-page (&:not([data-page="inset"] *));
 @custom-variant card-tiles (&:is([data-tiles="card"] *));
 
 @theme inline {

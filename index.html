@@ -64,7 +64,7 @@
           for (const key of Object.keys(paint.vars)) {
             if (name.test(key) && value.test(paint.vars[key])) root.style.setProperty(key, paint.vars[key])
           }
-          if (paint.page === 'full') root.setAttribute('data-page', 'full')
+          if (paint.page === 'inset') root.setAttribute('data-page', 'inset')
           if (paint.tiles === 'card') root.setAttribute('data-tiles', 'card')
         }
       } catch {}

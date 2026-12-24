@@ -18,6 +18,7 @@ import {
   fetchStatusAtom,
   installedThemesAtom,
   installThemeAtom,
+  keepThemeFileAtom,
   projectOverridesAtom,
   readThemeFileAtom,
   refreshFetchedThemeAtom,
@@ -517,6 +518,101 @@ describe('project themes', () => {
     expect(store.get(compiledThemeAtom)).toMatchObject({ id: LINEN })
   })
 
+  it('paints a file kept from the list or a link at once, with no read', () => {
+    const fetcher = serve(fakeResponse(linenText))
+    const store = inProject(LINEN)
+    store.set(keepThemeFileAtom, LINEN, linenText)
+    expect(store.get(compiledThemeAtom)).toMatchObject({ id: LINEN })
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  // The list prints a file its own way. Taking the file's own printing for a change would draw the page twice.
+  it('stays exactly as it is when the file turns out to say the same', async () => {
+    serve(fakeResponse(JSON.stringify(JSON.parse(linenText), null, 2)))
+    const store = inProject(LINEN)
+    store.set(keepThemeFileAtom, LINEN, linenText)
+    const painted = store.get(compiledThemeAtom)
+    await store.set(refreshFetchedThemeAtom, LINEN)
+    expect(store.get(fetchStatusAtom)[LINEN]).toEqual({ state: 'ok', warnings: 0 })
+    expect(store.get(compiledThemeAtom)).toBe(painted)
+  })
+
+  // A host that answers when told to. A test using one takes a URL of its own: a fetch left waiting by a failure would
+  // be shared with the next test's.
+  const hold = () => {
+    let answer = (_: Response) => {}
+    const fetcher = vi.fn(
+      () =>
+        new Promise<Response>(resolve => {
+          answer = resolve
+        }),
+    )
+    vi.stubGlobal('fetch', fetcher)
+    return { fetcher, answer: (response: Response) => answer(response) }
+  }
+
+  // The line about a check came and went above everything on Appearance, so the page jumped after every pick.
+  it('says nothing about a routine check while a copy paints, until it fails', async () => {
+    const QUIET = 'https://themes.pug.sh/quiet/theme.json'
+    const { answer } = hold()
+    const store = inProject(QUIET)
+    const status = () => store.get(fetchStatusAtom)[QUIET]
+    const routine = () => store.set(refreshFetchedThemeAtom, QUIET, { quiet: true })
+
+    const first = routine()
+    expect(status()).toEqual({ state: 'loading' })
+    answer(fakeResponse(linenText))
+    await first
+    expect(status()).toEqual({ state: 'ok', warnings: 0 })
+
+    const second = routine()
+    expect(status()).toEqual({ state: 'ok', warnings: 0 })
+    answer(fakeResponse('', { status: 404 }))
+    await second
+    expect(status()).toMatchObject({ state: 'failed' })
+
+    const third = routine()
+    expect(status()).toEqual({ state: 'loading' })
+    answer(fakeResponse(linenText))
+    await third
+  })
+
+  it('says a file is being checked when someone asks for it, copy or not', async () => {
+    serve(fakeResponse(linenText))
+    const store = inProject(LINEN)
+    store.set(keepThemeFileAtom, LINEN, linenText)
+    const asked = store.set(refreshFetchedThemeAtom, LINEN)
+    expect(store.get(fetchStatusAtom)[LINEN]).toEqual({ state: 'loading' })
+    await asked
+  })
+
+  // An admin picks an older release for the project just as the page is checking that file for a theme of their own.
+  it('says so too when the one asking joins a routine check, and still asks the host once', async () => {
+    const JOINED = 'https://themes.pug.sh/joined/theme.json'
+    const { fetcher, answer } = hold()
+    const store = inProject(JOINED)
+    const status = () => store.get(fetchStatusAtom)[JOINED]
+    store.set(keepThemeFileAtom, JOINED, linenText)
+    const routine = store.set(refreshFetchedThemeAtom, JOINED, { quiet: true })
+    expect(status()).toBeUndefined()
+    const asked = store.set(readThemeFileAtom, JOINED)
+    expect(status()).toEqual({ state: 'loading' })
+    answer(fakeResponse(linenText))
+    await Promise.all([routine, asked])
+    expect(status()).toEqual({ state: 'ok', warnings: 0 })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  // The list is read on standard variants alone, so a file it holds can still fail in another mode.
+  it('keeps no file it couldn’t use, and leaves a good copy where it is', () => {
+    const variants = { light: { modes: { 'high-contrast': { colors: { background: '#000000' } } } } }
+    const store = inProject(LINEN)
+    store.set(keepThemeFileAtom, LINEN, linenText)
+    store.set(keepThemeFileAtom, LINEN, JSON.stringify({ version: 1, name: 'Linen', variants }))
+    store.set(keepThemeFileAtom, LINEN, 'not json')
+    expect(store.get(fetchedThemesAtom)).toEqual({ [LINEN]: linenText })
+  })
+
   // What following a theme is for: a new release replaces the copy a member already has.
   it('replaces its copy when the file changes', async () => {
     const newer = JSON.stringify({
@@ -570,6 +666,18 @@ describe('project themes', () => {
     const kept = Object.keys(store.get(fetchedThemesAtom))
     expect(kept).toHaveLength(10)
     expect(kept).not.toContain(urls[0])
+  })
+
+  // Dropped, the theme on screen would fall back to Pug, and nothing would ask for its file again: what's asked for
+  // follows the references, and those haven't changed.
+  it('keeps the files in use, however long ago they were fetched', () => {
+    const OWN = 'https://themes.pug.sh/own/theme.json'
+    const store = inProject(LINEN)
+    store.set(themeSelectionAtom, { light: 'pug', dark: OWN })
+    const urls = Array.from({ length: 10 }, (_, i) => `https://themes.pug.sh/t${i}/theme.json` as const)
+    for (const url of [LINEN, OWN, ...urls] as const) store.set(keepThemeFileAtom, url, linenText)
+    expect(store.get(compiledThemeAtom)).toMatchObject({ id: LINEN })
+    expect(Object.keys(store.get(fetchedThemesAtom))).toEqual([LINEN, OWN, ...urls.slice(2)])
   })
 
   // A cache, not a setting: the copy serves this session even when storage says no.

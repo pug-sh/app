@@ -51,14 +51,14 @@ describe('buildPaintCache', () => {
 
   // The page is framed before React loads, so the script has to know. High contrast keeps the frame and not the cards.
   it('carries the frame and the tiles a theme asks for, at each level', () => {
-    const file = { version: 1, name: 'Vivid', variants: { dark: { style: { page: 'full', tiles: 'card', line: 3 } } } }
+    const file = { version: 1, name: 'Vivid', variants: { dark: { style: { page: 'inset', tiles: 'card', line: 3 } } } }
     const vivid: InstalledTheme = { ...grape, id: 'installed-vivid', text: JSON.stringify(file), hash: 'vivid' }
     const { dark } = build({
       library: buildLibrary([grape, vivid]),
       personal: { light: 'pug', dark: vivid.id },
     }).personal
-    expect(dark.standard).toMatchObject({ page: 'full', tiles: 'card' })
-    expect(dark.high).toMatchObject({ page: 'full' })
+    expect(dark.standard).toMatchObject({ page: 'inset', tiles: 'card' })
+    expect(dark.high).toMatchObject({ page: 'inset' })
     expect(Object.keys(dark.high)).toEqual(['vars', 'page'])
   })
 

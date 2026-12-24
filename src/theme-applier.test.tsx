@@ -62,6 +62,7 @@ const {
   fetchedThemesAtom,
   fetchStatusAtom,
   installThemeAtom,
+  keepThemeFileAtom,
   removeThemeAtom,
   selectThemeAtom,
   setProjectOverrideAtom,
@@ -250,6 +251,23 @@ describe('a member’s own theme by URL', () => {
     })
 
   afterEach(() => vi.unstubAllGlobals())
+
+  // A pick from the list or a checked link comes with its file. Its own URL: this fetch never answers, and
+  // refreshes of one URL share a fetch.
+  it('paints a file it was handed at once, and checks it without saying so', async () => {
+    const SLOW = 'https://themes.pug.sh/slow/1/theme.json'
+    const fetcher = vi.fn(() => new Promise(() => {}))
+    vi.stubGlobal('fetch', fetcher)
+    const store = mount()
+    act(() => {
+      store.set(themeModeAtom, 'light')
+      store.set(selectThemeAtom, { polarity: 'light', id: SLOW })
+      store.set(keepThemeFileAtom, SLOW, clay)
+    })
+    expect(inline()).toHaveLength(TOKENS.length)
+    expect(fetcher).toHaveBeenCalledWith(SLOW, expect.anything())
+    expect(store.get(fetchStatusAtom)[SLOW]).toBeUndefined()
+  })
 
   it('still paints after an offline reload', async () => {
     vi.stubGlobal(

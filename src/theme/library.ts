@@ -1,6 +1,6 @@
 import { BUILTIN_IDS, BUILTINS, type BuiltinId } from './builtin'
-import { compileVariant, hashString } from './compile'
-import { error, type Issue, type ParseResult, parseThemeText, readableName, type ThemeFamily } from './format'
+import { compileOnce, hashString } from './compile'
+import { error, type Issue, parseThemeText, readableName, type ThemeFamily } from './format'
 import { memoize } from './memoize'
 import { isUrlTarget } from './reference'
 import { ACCESS_MODES, type AccessMode, POLARITIES, type Polarity } from './tokens'
@@ -30,10 +30,7 @@ export type LibraryEntry =
 
 export type UsableEntry = LibraryEntry & { family: ThemeFamily }
 
-// One family object per id, since compileOnce keys on the family alone: installs refuse a duplicate text,
-// and a fetched file is keyed by its URL and text, which a newline separates.
 const parseInstalledOnce = memoize(parseThemeText)
-const parseFetchedOnce = memoize((key: string) => parseThemeText(key.slice(key.indexOf('\n') + 1)))
 
 const modePath = ({ contrast, vision }: AccessMode) => {
   const names = [contrast === 'high' && 'high-contrast', vision === 'colourblind' && 'colourblind'].filter(Boolean)
@@ -49,7 +46,7 @@ const validateFamily = (id: string, family: ThemeFamily, modes: AccessMode[]): I
   return POLARITIES.flatMap(polarity => {
     if (!family.variants[polarity]) return []
     return modes.flatMap(access =>
-      compileVariant({ id, builtin: false, family, polarity, access }).report.flatMap(issue => {
+      compileOnce({ id, builtin: false, family, polarity, access }).report.flatMap(issue => {
         const key = `${polarity} ${issue.rule} ${issue.path} ${issue.message}`
         if (seen.has(key)) return []
         seen.add(key)
@@ -97,12 +94,12 @@ const unusable = (id: InstalledId | RemoteId, text: string, issues: Issue[]): Li
   issues,
 })
 
-const textEntry = (id: InstalledId | RemoteId, text: string, parse: () => ParseResult): LibraryEntry => {
+const readEntry = (id: InstalledId | RemoteId, text: string): LibraryEntry => {
   try {
-    const parsed = parse()
+    const parsed = parseThemeText(text)
     if (!parsed.ok) {
-      // It parsed when it was kept, so this build reads it differently: a stricter rule, or a
-      // rollback past its version. Its modes fall back to Pug; keep a trace of why.
+      // A file with errors, or one kept by a build that read it differently: before a stricter rule, or
+      // before a rollback past its version. Its modes fall back to Pug; keep a trace of why.
       console.warn('theme library: could not read', id, parsed.issues)
       return unusable(id, text, parsed.issues)
     }
@@ -127,14 +124,37 @@ const textEntry = (id: InstalledId | RemoteId, text: string, parse: () => ParseR
   }
 }
 
+// The library is rebuilt whenever one file in it changes, and checking a file in every mode takes about 15 ms, so each
+// id holds the entry of its last usable text. Anything else a host answers is let go: it can differ every time. Each id
+// has a family object of its own, since compileOnce keys on that alone.
+const entries = new Map<string, { text: string; entry: LibraryEntry }>()
+const textEntry = (id: InstalledId | RemoteId, text: string) => {
+  const held = entries.get(id)
+  if (held?.text === text) return held.entry
+  const entry = readEntry(id, text)
+  if (entry.family) entries.set(id, { text, entry })
+  return entry
+}
+
 export const buildLibrary = (installed: InstalledTheme[]): LibraryEntry[] => [
   ...BUILTIN_IDS.map(id => ({ id, builtin: true as const, name: BUILTINS[id].name, family: BUILTINS[id], issues: [] })),
-  ...installed.map(theme => textEntry(theme.id, theme.text, () => parseInstalledOnce(theme.text))),
+  ...installed.map(theme => textEntry(theme.id, theme.text)),
 ]
 
 /** Theme files fetched by URL, each as its last validated text, as library entries keyed by URL. */
 export const remoteEntries = (fetched: { url: RemoteId; text: string }[]) =>
-  fetched.map(({ url, text }) => textEntry(url, text, () => parseFetchedOnce(`${url}\n${text}`)))
+  fetched.map(({ url, text }) => textEntry(url, text))
+
+const contentOf = (text: string) => {
+  try {
+    return JSON.stringify(JSON.parse(text))
+  } catch {
+    return text
+  }
+}
+
+/** Whether two texts are one file, however each is printed: a catalog prints the files it holds its own way. */
+export const sameFile = (a: string, b: string) => a === b || contentOf(a) === contentOf(b)
 
 export type ActiveTheme = { id: string; builtin: boolean; family: ThemeFamily; polarity: Polarity; access: AccessMode }
 
