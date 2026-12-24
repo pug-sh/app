@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { LINK, NoteText } from './annotation-note'
 import { NoteSummary } from './note-summary'
 import { noteText, splitNote, withoutScheme } from './note-text'
+import { useCountShownNotes } from './use-note-usage'
 
 // The notes of a page's charts, for paper alone, where nothing opens to show them. They have the numbers that their
 // chips print. It is in the page all along: a print doesn't wait for an emoji that has yet to load.
@@ -16,6 +17,8 @@ export function NotesPrint() {
   const notes = useDeferredValue(useAtomValue(printedNotesAtom))
   const projectZone = useAtomValue(activeProjectTimezoneAtom)
   const timeZone = useMemo(() => knownZone(projectZone), [projectZone])
+  // Here, since every page with notes on its charts has this list once.
+  useCountShownNotes(notes)
   if (notes.length === 0) return null
   return (
     <section className="mt-8 hidden print:block">

@@ -615,7 +615,12 @@ const NoteMarkers = memo(function NoteMarkers({
   return (
     <>
       {createPortal(
-        <div ref={setFanLayer} className={cn('pointer-events-none fixed z-40', FLAT_CLASS)} data-note-fan />,
+        <div
+          ref={setFanLayer}
+          className={cn('pointer-events-none fixed z-40', FLAT_CLASS)}
+          data-note-fan
+          data-pug-no-capture
+        />,
         document.body,
       )}
       {fanLayer

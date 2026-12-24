@@ -276,6 +276,9 @@ describe('the rail', () => {
     pointAt(stack)
 
     expect(fanned()).toHaveLength(3)
+    // They are drawn outside the page, out of reach of its marker.
+    expect(fanned()[0].closest('main')).toBeNull()
+    expect(fanned()[0].closest('[data-pug-no-capture]')).not.toBeNull()
   })
 
   describe('on a chart too dense for them', () => {
