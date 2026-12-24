@@ -3,7 +3,7 @@ import { BinaryWriter, WireType } from '@bufbuild/protobuf/wire'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import {
@@ -129,14 +129,38 @@ const mount = (search = query) => {
 
 const leaving = () => vi.spyOn(window.location, 'replace').mockImplementation(() => {})
 
+// Allow is off for the form's first second.
+const pressAllow = async () => {
+  const allow = await screen.findByRole('button', { name: 'Allow' })
+  act(() => vi.advanceTimersByTime(1000))
+  fireEvent.click(allow)
+}
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
   rpc.describeAuthorization.mockResolvedValue(consent())
   rpc.approveAuthorization.mockResolvedValue({ redirectUri: codeUri })
   rpc.getMe.mockResolvedValue({ customerId: 'cust-1', email: 'dev@acme.com', emailVerified: true })
   rpc.signOut.mockResolvedValue({})
 })
 
+afterEach(() => vi.useRealTimers())
+
 describe('the consent page', () => {
+  // A site can get someone to double-click and bring this page up between the two clicks, so that the second one
+  // lands on Allow.
+  it('ignores a click on Allow that comes as the page appears', async () => {
+    const replace = leaving()
+    mount()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    expect(rpc.approveAuthorization).not.toHaveBeenCalled()
+
+    await pressAllow()
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(codeUri))
+    expect(rpc.approveAuthorization).toHaveBeenCalledTimes(1)
+  })
+
   it('asks the server about the request exactly as the client sent it', async () => {
     mount()
 
@@ -169,7 +193,7 @@ describe('the consent page', () => {
     expect(
       screen.getByText(/edit existing ones, including removing tiles\. It can't delete or share a dashboard/),
     ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith(codeUri))
     expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request })
@@ -183,7 +207,7 @@ describe('the consent page', () => {
     const moved = new URLSearchParams(query)
     moved.set('client_id', 'https://other.example/oauth/metadata')
     act(() => location.navigate(`/oauth/authorize?${moved}`))
-    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith(codeUri))
     expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request })
@@ -195,9 +219,8 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockReturnValue(new Promise(() => {}))
     mount()
 
-    const allow = await screen.findByRole('button', { name: 'Allow' })
-    fireEvent.click(allow)
-    fireEvent.click(allow)
+    await pressAllow()
+    await pressAllow()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(rpc.approveAuthorization).toHaveBeenCalledTimes(1)
@@ -256,7 +279,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockResolvedValue({ redirectUri: url })
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     if (followed) {
       await waitFor(() => expect(replace).toHaveBeenCalledWith(new URL(url).href))
@@ -284,7 +307,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(invalidRequest())
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
     fireEvent.click(await screen.findByRole('button', { name: 'Back to claude.ai' }))
 
     expect(replace).toHaveBeenCalledWith(backUri)
@@ -330,7 +353,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(refusal(Code.FailedPrecondition, 'MCP_NO_ORG'))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     expect(await screen.findByText("You aren't in any org anymore.")).toBeTruthy()
     expect(screen.getByText('You have no projects in Pug, so there is nothing to connect.')).toBeTruthy()
@@ -345,7 +368,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(refusal(Code.Unauthenticated, reason))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     expect(await screen.findByText("Couldn't connect the app. Try again.")).toBeTruthy()
   })
@@ -356,7 +379,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(refusal(Code.FailedPrecondition, 'MCP_CLIENT_UNAVAILABLE'))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     await screen.findByText("Pug couldn't load the app's details to confirm who it is. Try again.")
     expect(screen.getByText('Side project')).toBeTruthy()
@@ -369,7 +392,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(refusal(Code.PermissionDenied, 'ORG_ROLE_FORBIDDEN'))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     expect(await screen.findByText("This account is read-only, so it can't connect apps.")).toBeTruthy()
   })

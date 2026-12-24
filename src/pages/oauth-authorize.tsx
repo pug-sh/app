@@ -14,6 +14,7 @@ import { mcpGrantsRPCAtom } from '@/api/rpc'
 import { fetchMeAtom, meAtom, meStatusAtom, signOutAtom } from '@/auth/auth.atoms'
 import { AuthPending, AuthStatus } from '@/auth/auth-status'
 import { Button } from '@/components/ui/button'
+import { usePageHeld } from '@/hooks/use-page-held'
 import { errorReason } from '@/lib/rpc-error'
 
 type AuthorizationQuery = MessageInitShape<typeof AuthorizationRequestSchema>
@@ -170,6 +171,8 @@ const ConsentForm = ({
   const [pending, setPending] = useState<'allow' | 'switch' | null>(null)
   const [problem, setProblem] = useState('')
   const [noOrg, setNoOrg] = useState(false)
+  // A site can bring this page up between the two clicks of a double-click, so that the second one lands on Allow.
+  const held = usePageHeld(1000)
 
   const cancelUrl = followable(consent.cancelUri)
   const nothingToRead = noOrg || consent.projects.length === 0
@@ -264,7 +267,7 @@ const ConsentForm = ({
         >
           Cancel
         </Button>
-        <Button className="h-10" disabled={nothingToRead || pending !== null} onClick={allow}>
+        <Button className="h-10" disabled={!held || nothingToRead || pending !== null} onClick={allow}>
           {pending === 'allow' && <Loader2 className="animate-spin" />}
           Allow
         </Button>
