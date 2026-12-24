@@ -79,10 +79,16 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   ANNOTATION_RANGE_INVALID: msg`The end must be 1 minute to 400 days after the start.`,
   ANNOTATION_CHART_QUERY_INVALID: msg`This note can't be saved with its chart. Remove the chart, or use fewer events, filters or values in it.`,
 
-  // Their text names something the app doesn't have: which domain, or what is wrong with the query.
+  GOAL_NOT_FOUND: msg`This goal was removed.`,
+  GOAL_CHANGED: msg`This goal changed since you opened it.`,
+  GOAL_LIMIT_REACHED: msg`A project can have at most 3 goals.`,
+  GOAL_NAME_TAKEN: msg`A goal with this name already exists.`,
+
+  // Their text names something the app doesn't have: which domain, or what is wrong with the query or the goal's event.
   DOMAIN_VERIFICATION_FAILED: null,
   SSO_CONNECTION_IN_USE: null,
   INVALID_INSIGHT_QUERY: null,
+  GOAL_EVENT_INVALID: null,
 
   // No more than the status code says.
   UNSPECIFIED: null,
@@ -146,6 +152,8 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   INVALID_EMAIL_PROVIDER_CONFIG: null,
   EMAIL_TEST_SEND_UNAVAILABLE: null,
   EMAIL_TEST_RECIPIENT_MISMATCH: null,
+  PERSON_REQUIRED: null,
+  MCP_APPROVAL_OUTDATED: null,
 } satisfies Record<keyof typeof ErrorReason, MessageDescriptor | null>
 
 export const reasonMessage = (reason = '') => {

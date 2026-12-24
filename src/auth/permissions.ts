@@ -27,6 +27,7 @@ export type Resource =
   | 'domain'
   | 'api_key'
   | 'annotation'
+  | 'goal'
   | 'dashboard'
   | 'insight'
   | 'activity'
@@ -64,6 +65,7 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
     // is only ever returned masked.
     api_key: ['read'],
     annotation: ['read'],
+    goal: ['read'],
     dashboard: ['read'],
     insight: ['read'],
     activity: ['read'],
@@ -83,6 +85,7 @@ const ROLE_GRANTS: Record<OrgRole, Grants> = {
   // the analytics objects.
   [OrgRole.MEMBER]: {
     annotation: 'all',
+    goal: 'all',
     dashboard: 'all',
     insight: 'all',
     activity: 'all',

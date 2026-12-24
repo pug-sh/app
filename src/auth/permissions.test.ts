@@ -53,6 +53,20 @@ describe('annotation grants', () => {
   })
 })
 
+describe('goal grants', () => {
+  // Notes name the goals for everyone, and picking them is the team's.
+  it('lets a viewer read goals but not write them', () => {
+    expect(can(OrgRole.VIEWER)('read', 'goal')).toBe(true)
+    for (const action of ['create', 'update', 'delete'] as const) {
+      expect(can(OrgRole.VIEWER)(action, 'goal')).toBe(false)
+    }
+  })
+
+  it.each(['create', 'update', 'delete'] as const)('lets a member %s a goal', action => {
+    expect(can(OrgRole.MEMBER)(action, 'goal')).toBe(true)
+  })
+})
+
 describe('tracking health grants', () => {
   it.each([OrgRole.VIEWER, OrgRole.MEMBER, OrgRole.ADMIN])('lets role %s read it, and no more', role => {
     expect(can(role)('read', 'tracking_health')).toBe(true)
