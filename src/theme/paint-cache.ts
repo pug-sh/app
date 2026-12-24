@@ -13,7 +13,11 @@ export const PAINT_CACHE_KEY = 'pug:theme-paint'
 /** How many projects the cache remembers. The least recently painted go first. */
 export const MAX_PAINTED_PROJECTS = 10
 
-/** `page` and `tiles` are what a theme's frame and tiles need from the first frame on. Absent where they're as Pug's. */
+/**
+ * `page` and `tiles` are what a theme's frame and tiles need from the first frame on. Absent where they're as Pug's.
+ * Builds that framed every page as an inset left `page` out for it, so their paint of a theme that asks for one opens
+ * edge to edge, once.
+ */
 export type Paint = { builtin: string } | { vars: Record<string, string>; page?: 'inset'; tiles?: 'card' }
 export type ModePaints = Record<Polarity, Record<Contrast, Paint>>
 export type ProjectPaint = ModePaints & { pin?: Polarity }
