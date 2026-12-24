@@ -3,7 +3,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
-import { type Annotation, AnnotationSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
   AggregationType,
   Granularity,
@@ -17,7 +17,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { asks, opened } from '@/test/insights-address'
-import { insightsSearchFromSpec, noteChartHref, tileLinks } from './insights-link'
+import { insightsSearchFromSpec, noteChartHref, noteLinks, tileLinks } from './insights-link'
 import { QUERY_LIMITS } from './query-limits'
 
 const { AND, OR } = LogicalOperator
@@ -627,4 +627,124 @@ describe('tileLinks', () => {
     const filtersOf = (href: string | undefined) => propertiesOf(readFilterQueryParams(searchOf(href)).propFilters)
     expect([insights, events?.href, people].map(filtersOf)).toEqual([[], ['$country'], ['$country']])
   })
+})
+
+describe('noteLinks', () => {
+  const { EQUALS, IN, IS_NOT_SET } = FilterOperator
+  type Details = MessageInitShape<typeof AnnotationSchema>['details']
+  const wrote = (
+    details: Details,
+    start = '2026-03-04T09:00:00Z',
+    end = '2026-03-04T21:30:00Z',
+    origin = Origin.MILESTONE,
+  ) =>
+    create(AnnotationSchema, {
+      origin,
+      details,
+      startTime: timestampFromDate(new Date(start)),
+      endTime: timestampFromDate(new Date(end)),
+    })
+  const fromSite = (start?: string, end?: string, referrerDomain = 'x.dev') =>
+    wrote({ case: 'trafficSource', value: { referrerDomain, visitorCount: 9n } }, start, end)
+  const pageOf = (path: string) => wrote({ case: 'pageLaunch', value: { path, visitorCount: 9n } })
+  const milestone = (of: 'bestDay' | 'firstAiVisit') => {
+    const best = { case: 'bestDay' as const, value: { peakDayVisitorCount: 9n } }
+    const first = { case: 'firstAiVisit' as const, value: { visitorCount: 9n } }
+    return wrote({ case: 'milestone', value: { milestone: of === 'bestDay' ? best : first } })
+  }
+  // The server leaves out what a burst's visitors didn't report: here, their system's version.
+  const SETUP = {
+    hostname: 'a.dev',
+    browser: 'Chrome',
+    browserVersion: '126.0',
+    os: 'Linux',
+    screenSize: '800x600',
+    timeZone: 'UTC',
+  }
+  const burst = (setup: object) =>
+    wrote({ case: 'burst', value: { newVisitorCount: 9n, ...setup } }, undefined, undefined, Origin.BURST)
+
+  const asked = (href = '') => readFilterQueryParams(href.slice(href.indexOf('?')))
+  // Each event an address asks for, with its filters.
+  const conditions = (href?: string) =>
+    asked(href).eventFilters.flatMap(({ kind, filters }) =>
+      filters.map(filter => {
+        const { property, operator } = filter
+        if (filter.kind === 'presence') return [kind, property, operator]
+        return [kind, property, operator, filter.kind === 'single' ? filter.value : 'values' in filter && filter.values]
+      }),
+    )
+  const windowOf = (href?: string) => {
+    const { from, to } = asked(href).timeRange ?? {}
+    return [from?.toISOString(), to?.toISOString()]
+  }
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date('2026-03-25T15:00:00Z'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([
+    ['a site', fromSite(), [['page_view', '$referrerDomain', EQUALS, 'x.dev']]],
+    ['a page', pageOf('/pricing'), [['page_view', '$pathname', IN, ['/pricing', '/pricing/']]]],
+    ['a page with a slash after it', pageOf('/pricing/'), [['page_view', '$pathname', IN, ['/pricing', '/pricing/']]]],
+    ['the home page', pageOf('/'), [['page_view', '$pathname', IN, ['/']]]],
+    ['AI assistants', milestone('firstAiVisit'), [['page_view', '$channel', EQUALS, 'AI Assistants']]],
+  ])('both ask for the page views of %s', (_, note, filters) => {
+    const { events, insights } = noteLinks(note, 'UTC')
+    expect(conditions(events?.href)).toEqual(filters)
+    expect(conditions(insights)).toEqual(filters)
+    // As pug counts them: cookieless visitors too, and no bots.
+    expect(asked(insights).includeCookieless).toBe(true)
+    expect(asked(insights).eventFilters[0].aggregation).toBe(AggregationType.UNIQUE_USERS)
+    expect(events?.includeBots).toBe(false)
+  })
+
+  it("asks for all of a burst's setup, what its visitors left out included, until half an hour past the last arrival", () => {
+    const { events, insights } = noteLinks(burst(SETUP), 'UTC')
+    expect(conditions(events?.href)).toEqual([
+      ['page_view', '$hostname', EQUALS, 'a.dev'],
+      ['page_view', '$browser', EQUALS, 'Chrome'],
+      ['page_view', '$browserVersion', EQUALS, '126.0'],
+      ['page_view', '$os', EQUALS, 'Linux'],
+      ['page_view', '$osVersion', IS_NOT_SET],
+      ['page_view', '$screenSize', EQUALS, '800x600'],
+      ['page_view', '$timezone', EQUALS, 'UTC'],
+    ])
+    expect(windowOf(events?.href)).toEqual(['2026-03-04T09:00:00.000Z', '2026-03-04T22:00:00.000Z'])
+    expect(asked(insights).granularity).toBe(Granularity.HOUR)
+    expect(windowOf(insights)).toEqual(['2026-02-25T09:00:00.000Z', '2026-03-05T21:59:59.999Z'])
+  })
+
+  it("lists the note's own time, and charts the days from 28 before it to today", () => {
+    const { events, insights } = noteLinks(fromSite(), 'UTC')
+    expect(windowOf(events?.href)).toEqual(['2026-03-04T09:00:00.000Z', '2026-03-04T21:30:00.000Z'])
+    expect(asked(insights).granularity).toBe(Granularity.DAY)
+    expect(windowOf(insights)).toEqual(['2026-02-04T00:00:00.000Z', '2026-03-25T23:59:59.999Z'])
+  })
+
+  it('charts no further than 28 days after it', () => {
+    const { insights } = noteLinks(fromSite('2026-01-05T09:00:00Z', '2026-01-06T09:00:00Z'), 'UTC')
+    expect(windowOf(insights)).toEqual(['2025-12-08T00:00:00.000Z', '2026-02-03T23:59:59.999Z'])
+  })
+
+  // New York's midnight is at 05:00 UTC until the clocks go forward on March 8, and at 04:00 from then on.
+  it("counts whole days on the project's calendar", () => {
+    const { events, insights } = noteLinks(fromSite('2026-03-20T04:00:00Z', '2026-03-21T04:00:00Z'), 'America/New_York')
+    expect(windowOf(insights)).toEqual(['2026-02-20T05:00:00.000Z', '2026-03-26T03:59:59.999Z'])
+    // It ends with its day, or the Events page's dates would name the next one too.
+    expect(windowOf(events?.href)).toEqual(['2026-03-20T04:00:00.000Z', '2026-03-21T03:59:59.999Z'])
+  })
+
+  it.each([
+    ['a path the server may have cut', pageOf(`/${'a'.repeat(99)}`)],
+    ['a site it has no name for', fromSite(undefined, undefined, '')],
+    ['a burst on a site whose name the server refused', burst({ ...SETUP, hostname: undefined })],
+    ['a best day', milestone('bestDay')],
+    ['a drop', wrote({ case: 'trafficGap', value: { usualDailyVisitorCount: 9n } })],
+    ['a cookieless shift', wrote({ case: 'cookielessShift', value: { visitorCount: 9n } })],
+    ["a person's note", wrote({ case: undefined }, undefined, undefined, Origin.PERSON)],
+  ])('are missing for %s', (_, note) => expect(noteLinks(note, 'UTC')).toEqual({}))
 })

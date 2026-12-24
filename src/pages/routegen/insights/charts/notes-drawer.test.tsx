@@ -27,6 +27,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import IdentityAvatar from '@/components/identity-avatar'
 import { annotationsRevisionAtom, rereadNotesAtom } from '@/data/annotations.atoms'
+import { includeBotsAtom } from '@/data/bots.atoms'
 import { activeNotesPrefsAtom, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
@@ -45,6 +46,7 @@ import {
   may,
   openComposer,
   openNotes,
+  pageNote,
   personNote,
   pugNote,
   RISING,
@@ -322,7 +324,80 @@ describe('reading', () => {
     const note = within(await openNotes(/^222 new visitors, likely automated/))
 
     expect(screen.getByRole('dialog', { name: '222 new visitors, likely automated' })).toBeTruthy()
-    expect(note.getByText(/^All from one setup that otherwise brings at most 3 in half an hour: Linux\. /)).toBeTruthy()
+    expect(note.getByText('Usual').nextElementSibling?.textContent).toBe('at most 3 in half an hour')
+    const setup = note.getByText('Setup').nextElementSibling
+    expect(setup?.textContent).toBe('Linux')
+    // A visitor's browser sent it, so a page translator leaves it alone.
+    expect(setup?.getAttribute('translate')).toBe('no')
+  })
+
+  it("draws pug's note as a title and rows, and nothing in them as Markdown", async () => {
+    const path = `/**a**/[b](https://x.dev)/${PARTY}`
+    await renderChart(OrgRole.VIEWER, [pageNote('New page drew 24 visitors.', '2026-05-02T00:00:00Z', path)])
+
+    const note = await openNotes(/^New page/)
+
+    expect(within(note).getByText('Visitors').nextElementSibling?.textContent).toBe('24')
+    expect(within(note).queryByText('New page drew 24 visitors.')).toBeNull()
+    expect(note.textContent).toContain('New page /**a**/[b](https://x.dev)/')
+    expect(note.querySelector('strong, b, a[href^="https:"]')).toBeNull()
+    expect(note.querySelector('img[src="/twemoji/1f389.svg"]')).not.toBeNull()
+  })
+
+  it("leads from pug's note to its events and its chart, where pages can show them", async () => {
+    const source = { case: 'trafficSource' as const, value: { referrerDomain: 'x.dev', visitorCount: 20n } }
+    const best = {
+      case: 'milestone' as const,
+      value: { milestone: { case: 'bestDay' as const, value: { peakDayVisitorCount: 90n } } },
+    }
+    const { store } = await renderChart(OrgRole.VIEWER, [
+      pugNote('Source', '2026-05-01T00:00:00Z', Origin.TRAFFIC_SOURCE, { details: source }),
+      pugNote('Best', '2026-05-03T00:00:00Z', Origin.MILESTONE, { details: best }),
+    ])
+    store.set(includeBotsAtom, true)
+    const links = (note: HTMLElement) =>
+      within(note)
+        .queryAllByRole('link')
+        .map(link => link.textContent)
+
+    const note = await openNotes(/^20 visitors from x\.dev/)
+    expect(links(note)).toEqual(['See events', 'Open in Insights'])
+    const [events, insights] = within(note)
+      .getAllByRole('link')
+      .map(link => link.getAttribute('href') ?? '')
+    expect(events).toMatch(/\/events\?.*x\.dev/)
+    expect(insights).toMatch(/\/insights\?.*x\.dev/)
+    // The list leaves bots out, as the note's count does.
+    fireEvent.click(within(note).getByRole('link', { name: 'See events' }))
+    expect(store.get(includeBotsAtom)).toBe(false)
+    escape()
+    await closed()
+
+    expect(links(await openNotes(/^Best day yet/))).toEqual([])
+  })
+
+  it("puts a note's links under pug's own text, where that stands in for rows", async () => {
+    // It counts a project's goals, which only the server has words for.
+    const value = { referrerDomain: 'x.dev', visitorCount: 20n, outcome: { visitorCount: 20n } }
+    const details = { case: 'trafficSource' as const, value }
+    const text = '20 visitors from x.dev on May 2. 3 of them signed up.'
+    await renderChart(OrgRole.VIEWER, [pugNote(text, '2026-05-02T00:00:00Z', Origin.TRAFFIC_SOURCE, { details })])
+
+    const note = within(await openNotes(/^20 visitors/))
+
+    const link = note.getByRole('link', { name: 'See events' })
+    const rest = note.getByText('3 of them signed up.')
+    expect(rest.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("ends pug's note with what no row can say", async () => {
+    const details = { case: 'trafficGap' as const, value: { usualDailyVisitorCount: 120n } }
+    await renderChart(OrgRole.VIEWER, [pugNote('Gap', '2026-05-02T00:00:00Z', Origin.TRAFFIC_GAP, { details })])
+
+    const note = within(await openNotes(/^Visitors fell far below usual/))
+
+    expect(note.getByText('Usual').nextElementSibling?.textContent).toBe('about 120 a day')
+    expect(note.getByText('Tracking may have stopped.')).toBeTruthy()
   })
 
   it("titles pug's other notes with their first sentence, and a person's with their first line", async () => {
@@ -352,12 +427,12 @@ describe('reading', () => {
   })
 
   it('keeps a page whole in the title, whatever its path holds', async () => {
-    const text = 'New page /docs/1. Getting started drew 24 visitors on May 2'
-    await renderChart(OrgRole.VIEWER, [pugNote(`${text}.`, '2026-05-02T00:00:00Z', Origin.PAGE_LAUNCH)])
+    const path = '/docs/1. Getting started'
+    await renderChart(OrgRole.VIEWER, [pageNote('New page.', '2026-05-02T00:00:00Z', path)])
 
     await openNotes(/^New page/)
 
-    expect(screen.getByRole('dialog', { name: text })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: `New page ${path}` })).toBeTruthy()
   })
 
   // Its first item names it, but would be missing from the list if it were taken out as the title.

@@ -1,0 +1,301 @@
+import { type DescMessage, isFieldSet, type MessageShape } from '@bufbuild/protobuf'
+import { type Timestamp, timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
+import { plural, t } from '@lingui/core/macro'
+import {
+  type Annotation,
+  type BestDay,
+  type BurstDetails,
+  BurstDetailsSchema,
+  type CookielessShiftDetails,
+  type PageLaunchDetails,
+  type TrafficGapDetails,
+  TrafficGapDetailsSchema,
+  type TrafficSourceDetails,
+  TrafficSourceDetailsSchema,
+  type TrafficSourceOutcome,
+  TrafficSourceOutcomeSchema,
+} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { i18n } from '@/lib/language'
+import { fmtDay, fmtInZone } from './helpers'
+import { DAY_MS } from './note-ranges'
+
+export interface PugRow {
+  label: string
+  value: string
+  // On what a visitor's browser sent, which no page translator should change.
+  translate?: 'no'
+}
+
+interface PugNote {
+  title: string
+  rows: (timeZone: string) => (Omit<PugRow, 'value'> & { value?: string })[]
+  closing?: string
+}
+
+// A count as the server sent it, zero included. One it never sent would read as zero too, and gets no row.
+const sent = <Desc extends DescMessage>(
+  desc: Desc,
+  message: MessageShape<Desc>,
+  name: keyof MessageShape<Desc> & string,
+) => (isFieldSet(message, desc.field[name]) ? Number(message[name]) : undefined)
+
+const number = (n: bigint | number) => i18n.number(Number(n))
+
+// Rounded as the server rounds it, half up, so that the app and an email say the same.
+const percent = (part: number, whole: number) =>
+  i18n.number(Math.round((100 * part) / whole) / 100, { style: 'percent' })
+
+const visitors = (count: number | undefined) => {
+  if (count === undefined) return undefined
+  return count === 0 ? t`none` : plural(count, { one: '# visitor', other: '# visitors' })
+}
+
+const aDay = (average: number | undefined) => {
+  if (average === undefined) return undefined
+  if (average <= 0) return t`none`
+  const count = number(Math.round(average))
+  return Math.round(average) < 1 ? t`under 1 a day` : t`about ${count} a day`
+}
+
+const onDay = (count: bigint, day: Timestamp | undefined, timeZone: string) => {
+  if (count === 0n) return undefined
+  const visitorCount = number(count)
+  if (!day) return visitorCount
+  const date = fmtDay(timestampDate(day), timeZone)
+  return t`${visitorCount} on ${date}`
+}
+
+// The start of a half hour, which is as close as the server has it.
+const moment = (time: Timestamp | undefined, timeZone: string) => {
+  if (!time) return undefined
+  const date = timestampDate(time)
+  const day = fmtDay(date, timeZone)
+  const clock = fmtInZone(date, timeZone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  return t`${day}, around ${clock}`
+}
+
+// By the rules of outcomeSentence, in the server's notes/text.go. The usual number has no share beside it: it counts the
+// site's visitors from anywhere, not this source's.
+const nextStep = (outcome: TrafficSourceOutcome | undefined, days: number) => {
+  // Where nobody ever takes a next step, there is nothing to say.
+  if (!outcome?.visitorCount || !(outcome.nextStepVisitorCount || outcome.usualNextStepVisitorCount)) return undefined
+
+  const [some, all] = [Number(outcome.nextStepVisitorCount), Number(outcome.visitorCount)]
+  const [count, total] = [number(some), number(all)]
+  const mayGrow = outcome.pendingVisitorCount > 0n
+  if (some === 0) return mayGrow ? t`none of ${total} so far` : t`none of ${total}`
+
+  const share = some / all < 0.005 ? t`under 1%` : percent(some, all)
+  const took = mayGrow ? t`${count} of ${total} (${share}) so far` : t`${count} of ${total} (${share})`
+  const average = sent(TrafficSourceOutcomeSchema, outcome, 'usualNextStepVisitorsInSpan')
+  if (average === undefined) return took
+  if (Math.round(average) === 0) return t`${took}, usually none in that time`
+  const usual = number(Math.round(average))
+  return days > 1 ? t`${took}, usually ${usual} over those days` : t`${took}, usually ${usual} in that time`
+}
+
+const trafficSource = (source: TrafficSourceDetails): PugNote | undefined => {
+  const { referrerDomain: domain, dayCount, landingPage, campaign, outcome } = source
+  const count = Number(source.visitorCount)
+  // With visitors but no count of next steps, it counted a project's goals, which only the server has words for.
+  const goals = !!outcome?.visitorCount && !isFieldSet(outcome, TrafficSourceOutcomeSchema.field.nextStepVisitorCount)
+  if (count === 0 || goals) return undefined
+
+  const from = [campaign?.utmSource, campaign?.utmMedium].filter(Boolean).join(', ')
+  return {
+    title: plural(count, { one: `# visitor from ${domain}`, other: `# visitors from ${domain}` }),
+    rows: () => [
+      { label: t`Usual`, value: aDay(sent(TrafficSourceDetailsSchema, source, 'usualDailyVisitors')) },
+      {
+        label: t`Busiest day`,
+        value: dayCount > 1 ? visitors(sent(TrafficSourceDetailsSchema, source, 'peakDayVisitorCount')) : undefined,
+      },
+      { label: t`Next step`, value: nextStep(outcome, dayCount) },
+      { label: t`Landing page`, value: landingPage?.path, translate: 'no' },
+      {
+        label: t`Campaign`,
+        value: campaign?.utmCampaign && `${campaign.utmCampaign}${from && ` (${from})`}`,
+        translate: 'no',
+      },
+    ],
+  }
+}
+
+const burst = (details: BurstDetails): PugNote | undefined => {
+  const all = Number(details.newVisitorCount)
+  if (all === 0) return undefined
+
+  const usual = () => {
+    const peak = sent(BurstDetailsSchema, details, 'setupPeakVisitorCount')
+    if (peak === undefined) return undefined
+    const most = number(peak)
+    // Not "usually": the peak leaves out the setup's other bursts, which may come daily.
+    return peak > 0 ? t`at most ${most} in half an hour` : t`no one`
+  }
+  const referrer = () => {
+    const referred = sent(BurstDetailsSchema, details, 'referredVisitorCount')
+    if (referred === undefined) return undefined
+    if (referred === 0) return t`none`
+    const [count, total] = [number(referred), number(all)]
+    return referred >= all ? t`all` : t`${count} of ${total}`
+  }
+  const pages = () => {
+    const views = sent(BurstDetailsSchema, details, 'pageViewCount')
+    if (views === undefined) return undefined
+    const count = number(Math.max(1, Math.round(views / all)))
+    return t`about ${count} each`
+  }
+  const browser = details.browser && [details.browser, details.browserVersion.split('.')[0]].filter(Boolean).join(' ')
+  return {
+    title: plural(all, { one: '# new visitor, likely automated', other: '# new visitors, likely automated' }),
+    rows: () => [
+      { label: t`Usual`, value: usual() },
+      { label: t`Setup`, value: [details.os, browser, details.screenSize].filter(Boolean).join(', '), translate: 'no' },
+      { label: t`Site`, value: details.hostname, translate: 'no' },
+      { label: t`Referrer`, value: referrer() },
+      { label: t`Pages`, value: pages() },
+    ],
+  }
+}
+
+const pageLaunch = (launch: PageLaunchDetails): PugNote | undefined => {
+  const { path, visitorCount, peakDayStartTime, firstViewTime } = launch
+  if (!path || visitorCount === 0n) return undefined
+
+  const busiest = (timeZone: string) => {
+    const count = Number(launch.peakDayVisitorCount)
+    if (!peakDayStartTime || count === 0) return undefined
+    const date = fmtDay(timestampDate(peakDayStartTime), timeZone)
+    return plural(count, { one: `${date}, # visitor`, other: `${date}, # visitors` })
+  }
+  return {
+    title: t`New page ${path}`,
+    rows: timeZone => [
+      { label: t`Visitors`, value: number(visitorCount) },
+      { label: t`Busiest day`, value: busiest(timeZone) },
+      { label: t`First view`, value: moment(firstViewTime, timeZone) },
+    ],
+  }
+}
+
+const bestDay = (best: BestDay): PugNote | undefined => {
+  if (best.peakDayVisitorCount === 0n) return undefined
+
+  const several = best.dayCount > 1
+  const mark = best.markVisitorCount > 0n && !best.historyCut ? number(best.markVisitorCount) : undefined
+  const title = () => {
+    if (best.historyCut) return several ? t`Best days in over a year` : t`Best day in over a year`
+    if (several) return t`Best days yet`
+    return mark ? t`First ${mark}-visitor day` : t`Best day yet`
+  }
+  const closing = [
+    several && mark && t`No earlier day reached ${mark}.`,
+    best.burstsLeftOut && t`Likely automated visitors aren't counted.`,
+  ]
+  return {
+    title: title(),
+    rows: timeZone => [
+      { label: t`Visitors`, value: onDay(best.peakDayVisitorCount, best.peakDayStartTime, timeZone) },
+      {
+        label: t`Previous best`,
+        value: onDay(best.previousBestDayVisitorCount, best.previousBestDayStartTime, timeZone),
+      },
+    ],
+    closing: closing.filter(Boolean).join(' ') || undefined,
+  }
+}
+
+const firstAiVisit = (visitorCount: bigint): PugNote | undefined => {
+  if (visitorCount === 0n) return undefined
+  return {
+    title: visitorCount === 1n ? t`First visitor from an AI assistant` : t`First visitors from AI assistants`,
+    rows: () => [{ label: t`Visitors`, value: number(visitorCount) }],
+  }
+}
+
+const trafficGap = (gap: TrafficGapDetails, longer: boolean): PugNote | undefined => {
+  if (gap.usualDailyVisitorCount === 0n) return undefined
+
+  // The first two days are counted once, so a longer note has a row for all of its days.
+  const overall = () => {
+    const [all, average] = [
+      sent(TrafficGapDetailsSchema, gap, 'visitorCount'),
+      sent(TrafficGapDetailsSchema, gap, 'averageDailyVisitors'),
+    ]
+    if (all === undefined) return []
+    // An older note has no average.
+    if (average === undefined) return [{ label: t`Visitors in all`, value: all === 0 ? t`none` : number(all) }]
+    const count = number(Math.round(average))
+    const each = average < 1 ? t`under 1 a day` : t`${count} a day`
+    return [{ label: t`On average`, value: all === 0 ? t`none` : each }]
+  }
+  return {
+    title: t`Visitors fell far below usual`,
+    rows: timeZone => [
+      { label: t`Usual`, value: aDay(Number(gap.usualDailyVisitorCount)) },
+      { label: t`First 24 hours`, value: visitors(sent(TrafficGapDetailsSchema, gap, 'firstWindowVisitorCount')) },
+      { label: t`Next 24 hours`, value: visitors(sent(TrafficGapDetailsSchema, gap, 'secondWindowVisitorCount')) },
+      ...(longer ? overall() : []),
+      { label: t`Last visitor`, value: moment(gap.lastVisitorTime, timeZone) },
+    ],
+    closing: t`Tracking may have stopped.`,
+  }
+}
+
+const cookielessShift = (shift: CookielessShiftDetails): PugNote | undefined => {
+  const [all, cookieless] = [Number(shift.visitorCount), Number(shift.cookielessVisitorCount)]
+  const [allBefore, cookielessBefore] = [
+    Number(shift.previousVisitorCount),
+    Number(shift.previousCookielessVisitorCount),
+  ]
+  if (!all || !allBefore || !shift.previousDayCount) return undefined
+
+  const [share, shareBefore] = [percent(cookieless, all), percent(cookielessBefore, allBefore)]
+  const without = () => {
+    // The days since are two, as the server judges them.
+    const before = Math.round((allBefore - cookielessBefore) / shift.previousDayCount)
+    const [from, to] = [number(before), number(Math.round((all - cookieless) / 2))]
+    return before === 0 ? t`0 to about ${to} a day` : t`about ${from} to ${to} a day`
+  }
+  const withThem = () => {
+    const [from, to] = [number(Math.round(allBefore / shift.previousDayCount)), number(Math.round(all / 2))]
+    return t`${from} to ${to} a day`
+  }
+  return {
+    title:
+      cookieless / all < cookielessBefore / allBefore
+        ? t`${share} of visitors are cookieless, down from ${shareBefore}`
+        : t`${share} of visitors are cookieless, up from ${shareBefore}`,
+    rows: () => [
+      { label: t`Without them`, value: without() },
+      { label: t`With them`, value: withThem() },
+    ],
+    closing: t`The consent banner or SDK setup may have changed.`,
+  }
+}
+
+const readNote = ({ details, startTime, endTime }: Annotation): PugNote | undefined => {
+  if (details.case === 'trafficSource') return trafficSource(details.value)
+  if (details.case === 'burst') return burst(details.value)
+  if (details.case === 'pageLaunch') return pageLaunch(details.value)
+  if (details.case === 'cookielessShift') return cookielessShift(details.value)
+  if (details.case === 'trafficGap') {
+    const ms = startTime && endTime ? timestampMs(endTime) - timestampMs(startTime) : 0
+    return trafficGap(details.value, ms > 2 * DAY_MS)
+  }
+  if (details.case !== 'milestone') return undefined
+  const { milestone } = details.value
+  if (milestone.case === 'bestDay') return bestDay(milestone.value)
+  return milestone.case === 'firstAiVisit' ? firstAiVisit(milestone.value.visitorCount) : undefined
+}
+
+// Both read pug's note from the numbers in its details, since its text is one long sentence, written for an email.
+// They have nothing for a person's note, or for one this build can't word, whose text stands.
+export const pugTitle = (note: Annotation) => readNote(note)?.title
+
+export const pugBody = (note: Annotation, timeZone: string) => {
+  const read = readNote(note)
+  if (!read) return undefined
+  const rows = read.rows(timeZone).flatMap(({ value, ...row }): PugRow[] => (value ? [{ ...row, value }] : []))
+  return { rows, closing: read.closing }
+}

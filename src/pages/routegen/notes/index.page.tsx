@@ -121,7 +121,12 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
               <SectionHeader title={t`What went wrong`} />
               <ul data-chart-notes>
                 {setbacks.map(note => (
-                  <NoteRow key={annotations.keyOf(note)} annotations={annotations} note={note} {...tellSetback(note)} />
+                  <NoteRow
+                    key={annotations.keyOf(note)}
+                    annotations={annotations}
+                    note={note}
+                    line={tellSetback(note)}
+                  />
                 ))}
               </ul>
             </section>

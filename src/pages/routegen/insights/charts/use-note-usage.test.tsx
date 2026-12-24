@@ -156,6 +156,19 @@ describe('opening a note', () => {
   })
 })
 
+it.each([
+  ['See events', { featureId: 'notes.see_events', featureName: 'See note events' }],
+  ['Open in Insights', { featureId: 'notes.open_insights', featureName: 'Open note in Insights' }],
+])("counts %s with the note's kind, and nothing it says", async (name, feature) => {
+  await renderChart(OrgRole.VIEWER, [surgeNote('forum.example', 900, undefined, { start: '2026-05-02T00:00:00Z' })])
+  const note = within(await openNotes(/^900 visitors from forum\.example/))
+  trackFeature.mockClear()
+
+  fireEvent.click(note.getByRole('link', { name }))
+
+  expect(trackFeature.mock.calls).toEqual([[feature, { noteKind: 'traffic_source' }]])
+})
+
 describe('the notes a page shows', () => {
   const onPage = (charts: ReactElement) => (
     <>

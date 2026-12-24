@@ -91,7 +91,7 @@ describe('the list', () => {
       'New prices',
       expect.stringMatching(/^Visitors fell/),
       expect.stringMatching(/^30 visitors from blog\.example/),
-      expect.stringMatching(/^1500 visitors from ads\.example/),
+      expect.stringMatching(/^1,500 visitors from ads\.example/),
       'Checkout failed',
       expect.stringMatching(/^900 visitors from forum\.example/),
     ])
@@ -463,9 +463,8 @@ it('marks its own text', async () => {
   await open([...NOTES, surgeNote('old.example', 300)])
   expect(screen.getByRole('button', { name: wide('Add note') })).toBeTruthy()
 
-  // Not its own: what folders nobody has marked yet say here, and pug's sentences, which the server writes.
+  // Not its own: what folders nobody has marked yet say here, and the site in a title of pug's.
   const others = ['time', 'Last 3 months', 'Campaign', 'Data', 'Incident', 'Release', 'Traffic']
-  const isAnothers = (text: string) =>
-    others.includes(text) || /^((Jan|Oct|Nov|Dec) \d|\d+ visitors from |Visitors fell to )/.test(text)
+  const isAnothers = (text: string) => others.includes(text) || /^((Jan|Oct|Nov|Dec) \d|\w+\.example$)/.test(text)
   expect(unmarkedTexts().filter(text => !isAnothers(text))).toEqual([])
 })

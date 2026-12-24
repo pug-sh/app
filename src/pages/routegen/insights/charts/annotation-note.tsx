@@ -5,7 +5,9 @@ import { TwemojiText } from '@/components/twemoji-img'
 import { cn } from '@/lib/utils'
 import { NoteIcon } from './note-chip'
 import { formatSpan } from './note-ranges'
-import { BLOCKS, burstSentence, MARKUP, noteByline, noteText, noteTitle, withoutScheme } from './note-text'
+import { BLOCKS, MARKUP, noteByline, noteTitle, withoutScheme } from './note-text'
+import { pugTitle } from './pug-note'
+import { PugNoteRows } from './pug-note-rows'
 
 // Not bg-muted, which is the popover's own tone in dark.
 const CODE = 'rounded bg-accent px-1 font-mono'
@@ -126,21 +128,37 @@ export const NoteText = ({ text, className }: { text: string; className?: string
 )
 
 // A note's text, its time where formatTime gives one, and who wrote it. The hover box cuts what doesn't fit, so the
-// time is before the name, which can be long, and a burst's sentence is last.
-export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (date: Date) => string }) {
-  const { startTime, endTime } = note
+// time is before the name, which can be long, and what pug counted is last.
+export function NoteBody({
+  note,
+  formatTime,
+  timeZone,
+}: {
+  note: Annotation
+  formatTime: (date: Date) => string
+  timeZone: string
+}) {
+  const { startTime, endTime, details } = note
   const time = startTime && formatTime(timestampDate(startTime))
-  const sentence = burstSentence(note)
-  const length = sentence && startTime && endTime && formatSpan(timestampMs(endTime) - timestampMs(startTime))
+  const title = pugTitle(note)
+  // No row says how long a burst took.
+  const lasted = title && details.case === 'burst' && startTime && endTime
+  const length = lasted && formatSpan(timestampMs(endTime) - timestampMs(startTime))
   return (
     <>
-      <NoteText text={sentence ? noteTitle(note) : noteText(note)} />
+      {title ? (
+        <p className="break-words">
+          <TwemojiText>{title}</TwemojiText>
+        </p>
+      ) : (
+        <NoteText text={note.text} />
+      )}
       <p className="break-words text-muted-foreground">
         {time ? <>{time} &middot; </> : null}
         {length ? <>{length} &middot; </> : null}
         {noteByline(note)}
       </p>
-      {sentence ? <NoteText text={sentence} /> : null}
+      <PugNoteRows note={note} timeZone={timeZone} lines />
     </>
   )
 }
@@ -185,6 +203,7 @@ export const HoverNotes = ({
   notes,
   muted,
   formatTime,
+  timeZone,
   lines,
   chartWidth,
 }: {
@@ -192,6 +211,7 @@ export const HoverNotes = ({
   notes: Annotation[]
   muted: ReadonlySet<string>
   formatTime: (date: Date) => string
+  timeZone: string
   lines: number
   chartWidth: number
 }) => {
@@ -210,7 +230,7 @@ export const HoverNotes = ({
             size={14}
             className={cn('absolute top-px left-0', muted.has(note.id) && 'opacity-60')}
           />
-          <NoteBody note={note} formatTime={formatTime} />
+          <NoteBody note={note} formatTime={formatTime} timeZone={timeZone} />
         </div>
       ))}
       {during.length > 0 && left > 0 ? <During ranges={ownFirst(during)} muted={muted} lines={left} /> : null}
