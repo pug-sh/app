@@ -3,6 +3,7 @@ paths:
   - "src/network/**"
   - "src/api/rpc.ts"
   - "src/lib/rpc-error*"
+  - "src/lib/error-reasons.ts"
   - "src/analytics/sentry*"
   - "buf.gen.yaml"
 ---
@@ -29,6 +30,14 @@ paths:
 - When the engine can't be had, the save goes out unchecked and the server's own check stands.
 - **A rule can only name an enum from a file in `validationRegistry`** (`network/validator.ts`). A missing file fails as `unresolved attribute`, and only on the inputs that reach it. `transport.test.ts` walks every generated rule: when it fails after `bun run generate`, add the file it names.
 - `bun run generate` needs its `--include-imports` flag, or the types the protos depend on (`buf/validate`, `common/v1`) are missing.
+
+## Wording an error
+
+- **The app words the server's reasons itself** (`lib/error-reasons.ts`). The server writes in English, for whoever calls the API. A reason without words shows the server's text, except that `rpcErrorMessage` gives Internal, Unknown and `validation error` the caller's wording.
+- A timeout has no reason: Connect gives up in the browser and words it itself. The server stops a query sooner and answers `QUERY_OUT_OF_TIME`.
+- `DOMAIN_VERIFICATION_FAILED`, `SSO_CONNECTION_IN_USE` and `INVALID_INSIGHT_QUERY` have no words on purpose: the server's text names the domain, or what is wrong with the query. To word one, the app needs that value as a field. `DOMAIN_VERIFICATION_FAILED` has it, in a `PreconditionFailure` detail, and must name the domain: a switch under "People on your domains" checks every verified one.
+- One reason can cover two situations: `CANNOT_REMOVE_LAST_ADMIN` answers a removal and someone leaving. Read each place the backend raises it before changing its words.
+- A failed request for the event or property list (a filter picker's, the Overview's) says only that it failed. The words for `QUERY_TOO_MUCH_MEMORY` advise a shorter time range, which that request doesn't have.
 
 ## Error reporting
 

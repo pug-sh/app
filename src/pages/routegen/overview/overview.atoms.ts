@@ -2,13 +2,13 @@ import { atom, type Getter, type Setter } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
 import { trackFeature } from '@/analytics/pug'
+import { reportError } from '@/analytics/sentry'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { insightsRPCAtom } from '@/api/rpc'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { recallSchema, rememberSchema } from '@/data/remembered'
 import { storedPrefsAtom } from '@/data/stored-prefs'
 import { activeProjectAtom, lastOrgIdAtom, lastProjectByOrgAtom, projectHeaderAtom } from '@/data/workspace.atoms'
-import { toastRPCError } from '@/lib/rpc-error'
 import { type Bindings, pickBindings } from './tile-bindings'
 import type { OverviewMode } from './url-state'
 
@@ -133,9 +133,10 @@ export const fetchOverviewSchemaAtom = atom(null, async (get, set) => {
       console.error('overview schema refresh failed', err)
       return
     }
-    // State before the toast: if the notifier throws, the page must still have an error to show.
+    // No toast: a reason's words can advise a shorter time range, which this request doesn't have.
     set(overviewSchemaStateAtom, { projectId, schema: null, error: 'Failed to load project overview' })
-    toastRPCError(err, 'Failed to load project overview')
+    console.error('overview schema load failed', err)
+    reportError(err)
   }
 })
 
