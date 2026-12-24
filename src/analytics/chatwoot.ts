@@ -5,6 +5,7 @@ declare global {
     chatwootSettings?: Record<string, unknown>
     chatwootSDK?: { run: (options: { websiteToken: string; baseUrl: string }) => void }
     $chatwoot?: {
+      isOpen: boolean
       toggle: (state?: 'open' | 'close') => void
       setUser: (identifier: string, user: ChatwootUser) => void
       setCustomAttributes: (attributes: Record<string, string>) => void
@@ -41,6 +42,8 @@ export const initChat = () => {
   script.onload = () => window.chatwootSDK?.run({ websiteToken, baseUrl: BASE_URL })
   document.head.appendChild(script)
 }
+
+export const chatOpen = () => window.$chatwoot?.isOpen ?? false
 
 export const toggleChat = () => {
   setUnread(false)

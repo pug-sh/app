@@ -45,6 +45,7 @@ describe('the startup recovery script', () => {
 
   afterEach(() => {
     leave()
+    delete window.leaving
     document.head.innerHTML = ''
     vi.unstubAllGlobals()
     vi.useRealTimers()
@@ -190,6 +191,13 @@ describe('the startup recovery script', () => {
       expect(start).toHaveBeenCalledOnce()
     })
 
+    it('is left alone once it leaves for the demo', async () => {
+      send('error', STYLESHEET)
+      window.leaving = true
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(reload).not.toHaveBeenCalled()
+    })
+
     it('starts where there is no stylesheet to wait for, as on the dev server', async () => {
       const start = awaitStart()
       window.dispatchEvent(new Event('load'))
@@ -232,7 +240,7 @@ describe('the startup recovery script', () => {
   it('never reloads again on a page where it gave up', async () => {
     for (let i = 0; i < 8; i++) await failToStart(60_000)
     await failToStart(60_000)
-    void window.reloadWhenFilesArrive?.()
+    void window.reloadWhenFilesArrive?.(async () => true)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(reload).toHaveBeenCalledTimes(8)
   })

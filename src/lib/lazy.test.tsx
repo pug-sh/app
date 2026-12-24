@@ -1,5 +1,5 @@
 import { createClient } from '@connectrpc/connect'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { atom, createStore, getDefaultStore, Provider, useAtomValue } from 'jotai'
 import { Component, type ComponentType, type ReactNode, Suspense, startTransition, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -16,8 +16,8 @@ const MESSAGE = 'Failed to load page. Please refresh.'
 const reload = vi.fn()
 
 const gone = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
-const open = (load: () => Promise<{ default: ComponentType }> = gone) => {
-  const Part = lazyWithRetry(load)
+const open = (load: () => Promise<{ default: ComponentType }> = gone, lazyPart = lazyWithRetry) => {
+  const Part = lazyPart(load)
   return render(
     <Suspense fallback={<p>loading</p>}>
       <Part />
@@ -29,6 +29,11 @@ const pass = (ms: number) =>
     await vi.advanceTimersByTimeAsync(ms)
   })
 const keep = (event: Event) => event.stopPropagation()
+const typeInField = () => {
+  const field = document.body.appendChild(document.createElement('input'))
+  field.dispatchEvent(new InputEvent('input', { bubbles: true }))
+  return field
+}
 // How often the tab has reloaded for missing files. After five it waits up to nine seconds for them.
 const afterReloads = (count: number) => sessionStorage.setItem('chunk-retry', JSON.stringify([count, Date.now()]))
 
@@ -164,7 +169,7 @@ describe('lazyWithRetry', () => {
   // Whatever they did would be lost, or they are on another page by now.
   describe.each([
     ['click', () => document.body.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))],
-    ['input', () => document.body.dispatchEvent(new InputEvent('input', { bubbles: true }))],
+    ['input', () => typeInField().remove()],
     ['popstate', () => window.dispatchEvent(new PopStateEvent('popstate'))],
   ])('once there was a %s', (type, happen) => {
     // Many a component keeps its events to itself.
@@ -205,6 +210,60 @@ describe('lazyWithRetry', () => {
       open()
       await pass(60_000)
       expect(reload).toHaveBeenCalledOnce()
+    })
+  })
+
+  // The sidebar and the chat stay up from page to page, and what was typed there would go with the tab.
+  describe('text typed before the page was opened', () => {
+    afterEach(() => document.querySelector('body > input')?.remove())
+
+    it('is kept while its field is still there', async () => {
+      vi.useFakeTimers()
+      typeInField()
+      open()
+      await pass(60_000)
+      expect(reload).not.toHaveBeenCalled()
+      expect(screen.getByText(MESSAGE)).toBeTruthy()
+    })
+
+    it('stops nothing once its field is gone', async () => {
+      vi.useFakeTimers()
+      typeInField().remove()
+      open()
+      await pass(0)
+      expect(reload).toHaveBeenCalledOnce()
+    })
+
+    // React keeps the page that was left in the document, hidden, until the next one is there.
+    it('stops nothing once its page was left', async () => {
+      vi.useFakeTimers()
+      const Next = lazyWithRetry(gone)
+      const page = (left: boolean) => <Suspense fallback={<p>loading</p>}>{left ? <Next /> : <input />}</Suspense>
+      const { rerender } = render(page(false))
+      fireEvent.input(screen.getByRole('textbox'), { target: { value: 'zebra' } })
+      rerender(page(true))
+      expect(document.querySelector('input')?.value).toBe('zebra')
+      await pass(0)
+      expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it('stops nothing in Safari before 17.4, which has no checkVisibility', async () => {
+      vi.useFakeTimers()
+      Object.defineProperty(typeInField(), 'checkVisibility', { value: undefined })
+      open()
+      await pass(0)
+      expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it.each([
+      ['is kept while the chat is open', true, 0],
+      ['stops nothing once the chat is closed', false, 1],
+    ])('%s', async (_, isOpen, reloads) => {
+      vi.useFakeTimers()
+      vi.stubGlobal('$chatwoot', { isOpen })
+      open()
+      await pass(60_000)
+      expect(reload).toHaveBeenCalledTimes(reloads)
     })
   })
 
@@ -291,16 +350,70 @@ describe('lazyWithRetry', () => {
     expect(reload).toHaveBeenCalledTimes(8)
   })
 
-  it.each([
-    // A reload would clear what the dev server says is wrong with it.
-    ['on the dev server', () => vi.stubEnv('PROD', false)],
-    ["where a Content-Security-Policy refuses index.html's script", () => delete window.reloadWhenFilesArrive],
-  ])('only says so %s', async (_, prepare) => {
-    prepare()
+  // A reload would clear what the dev server says is wrong with it.
+  it('only says so on the dev server', async () => {
+    vi.stubEnv('PROD', false)
     open()
 
     expect(await screen.findByText(MESSAGE)).toBeTruthy()
     expect(reload).not.toHaveBeenCalled()
+  })
+
+  describe("where a Content-Security-Policy refuses index.html's script", () => {
+    let lazyPart = lazyWithRetry
+    const loadApp = async () => {
+      vi.resetModules()
+      lazyPart = (await import('./lazy')).lazyWithRetry
+    }
+    beforeEach(async () => {
+      delete window.reloadWhenFilesArrive
+      await loadApp()
+      vi.useFakeTimers()
+    })
+
+    it('reloads once, then only says so until another deploy', async () => {
+      open(gone, lazyPart).unmount()
+      await pass(0)
+      expect(reload).toHaveBeenCalledOnce()
+
+      await loadApp()
+      open(gone, lazyPart).unmount()
+      await pass(299_000)
+      expect(reportError).toHaveBeenCalledOnce()
+      open(gone, lazyPart)
+      await pass(0)
+      expect(screen.getByText(MESSAGE)).toBeTruthy()
+      expect(reload).toHaveBeenCalledOnce()
+
+      await pass(1_000)
+      open(gone, lazyPart)
+      await pass(0)
+      expect(reload).toHaveBeenCalledTimes(2)
+    })
+
+    it('says nothing for a second file of the page it is reloading', async () => {
+      open(gone, lazyPart)
+      await pass(0)
+      expect(reload).toHaveBeenCalled()
+      open(gone, lazyPart)
+      await pass(0)
+      expect(screen.queryByText(MESSAGE)).toBeNull()
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('leaves the page alone once there was a click', async () => {
+      let fail = () => {}
+      open(
+        () => new Promise((_, reject) => (fail = () => reject(new Error('Importing a module script failed.')))),
+        lazyPart,
+      )
+      await pass(0)
+      document.body.click()
+      fail()
+      await pass(60_000)
+      expect(reload).not.toHaveBeenCalled()
+      expect(screen.getByText(MESSAGE)).toBeTruthy()
+    })
   })
 
   it('leaves any other error to the error boundary', async () => {

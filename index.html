@@ -111,7 +111,7 @@
         // no reload is coming. lib/lazy.tsx calls this for the files that load later.
         let reloads
         let reloading = false
-        window.reloadWhenFilesArrive = async (mayReload = () => true) => {
+        window.reloadWhenFilesArrive = async mayReload => {
           // Files that fail on the same page share one reload.
           reloads ??= countReload()
           if (reloads === WAITS.length) return
@@ -147,7 +147,8 @@
               failed = true
               // Most pages are back before anyone could read it.
               setTimeout(() => document.getElementById('startup-failed').removeAttribute('hidden'), 2000)
-              await window.reloadWhenFilesArrive()
+              // It would cut short the way to the demo, which needs no styles (main.tsx).
+              await window.reloadWhenFilesArrive(() => !window.leaving)
               resolve()
             },
             true,

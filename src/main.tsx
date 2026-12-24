@@ -76,6 +76,8 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
 // Sentry first, so the root's handlers below exist before first render.
 const rootOptions = initSentry()
 
+const demoHandoff = window.location.pathname === '/demo' ? demoHandoffUrl() : null
+
 const start = () => {
   // Outside React on purpose. init() fires the first page_view, so it wants one run in a fixed order:
   // after the storage guard above (the SDK persists identity in localStorage), and before render so
@@ -87,8 +89,8 @@ const start = () => {
 
   // Before React mounts: a session's first requests can refresh its token, and leaving mid-refresh strands the old one,
   // which the backend then reads as reuse and revokes the whole session.
-  const demoHandoff = window.location.pathname === '/demo' ? demoHandoffUrl() : null
   if (demoHandoff) {
+    window.leaving = true
     window.location.replace(demoHandoff)
     return
   }
@@ -104,5 +106,7 @@ const start = () => {
   )
 }
 
-// While the stylesheet is missing the page still reloads (index.html), and nothing may be under way then.
-void Promise.resolve(window.stylesheetReady).then(start)
+// While the stylesheet is missing the page still reloads (index.html), and nothing may be under way then. The way to the
+// demo needs no styles.
+if (demoHandoff) start()
+else void Promise.resolve(window.stylesheetReady).then(start)
