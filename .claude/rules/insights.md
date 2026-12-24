@@ -49,13 +49,14 @@ Every value a trends tile prints goes through `formatValue(value, format, room)`
 
 ## Analysis options
 
-Rolling average, running total, percent stack and goal lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer.
+Rolling average, running total, percent stack and target lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer.
 
 - **The order is transform the rows, run the formulas, stack, then print**, so a 7-day conversion rate is seven days of signups over seven days of visits.
 - `drawTrends` returns `chartData`, which the chart, tooltip and table show, and `points`, the buckets' own values. The legend and the pie add up `points`, or a total would add averages together.
 - A rolling average of a count or sum takes in every empty bucket the answer covers (`coveredRange`). A bucket still filling has no average, unless the chart draws only two.
 - **A stored option that can't apply stays stored and draws as if it were off.** `VIEW_ANALYSIS` keeps it off the controls.
-- A goal is typed as it reads: 25 for 0.25 in a percent. A percent stack reads a goal as a share.
+- A target is typed as it reads: 25 for 0.25 in a percent. A percent stack reads a target as a share.
+- **A target line is a `GoalLine` in the code and the proto, and never a goal on screen.** A goal is something visitors do, such as signing up.
 
 ## Links out of a tile
 

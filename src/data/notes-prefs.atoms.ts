@@ -1,5 +1,6 @@
 import { atom, type Getter } from 'jotai'
 import { atomFamily } from 'jotai-family'
+import { trackFeature } from '@/analytics/pug'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { customerIdAtom } from '@/auth/jwt.atoms'
@@ -36,7 +37,11 @@ const activeAtom = (get: Getter) => notesPrefsAtom(get(customerIdAtom) ?? '', ge
 // Those of the person signed in, in the project on screen.
 export const activeNotesPrefsAtom = atom(
   get => get(activeAtom(get)),
-  (get, set, changed: Partial<NotesPrefs>) => set(activeAtom(get), changed),
+  (get, set, changed: Partial<NotesPrefs>) => {
+    const active = activeAtom(get)
+    if (get(active).on && changed.on === false) trackFeature({ featureId: 'notes.hide', featureName: 'Hide notes' })
+    set(active, changed)
+  },
 )
 
 // Those of notes that the charts draw. One whose category has no name in this build goes with those that have none, and

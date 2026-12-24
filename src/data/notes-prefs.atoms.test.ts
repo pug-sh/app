@@ -9,6 +9,12 @@ import { jwtFor } from '@/test/jwt'
 import { activeNotesPrefsAtom, filterNotes, type NotesPrefs, notesPrefsAtom } from './notes-prefs.atoms'
 import { activeProjectAtom } from './workspace.atoms'
 
+const trackFeature = vi.hoisted(() => vi.fn())
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackFeature,
+}))
+
 const ALL: NotesPrefs = { on: true, categories: [], origins: [] }
 
 // One atom a person for the page's life, so each test is another person.
@@ -17,6 +23,7 @@ const nextPerson = () => `cust-${person++}`
 
 afterEach(() => {
   vi.restoreAllMocks()
+  trackFeature.mockClear()
 })
 
 it('the choice is kept per person and project', () => {
@@ -49,6 +56,22 @@ it('is that of the person signed in, in the project on screen', () => {
   expect(go(ada, 'p2').on).toBe(true)
   expect(go(grace, 'p1').on).toBe(true)
   expect(go(ada, 'p1').on).toBe(false)
+})
+
+it('counts notes being hidden, and no other choice', () => {
+  const store = createStore()
+  store.set(jwtAtom, jwtFor(nextPerson()))
+  store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1' }))
+  const choose = (changed: Partial<NotesPrefs>) => store.set(activeNotesPrefsAtom, changed)
+
+  choose({ categories: [Category.RELEASE] })
+  choose({ on: true })
+  expect(trackFeature).not.toHaveBeenCalled()
+
+  choose({ on: false })
+  choose({ on: false })
+  choose({ on: true })
+  expect(trackFeature.mock.calls).toEqual([[{ featureId: 'notes.hide', featureName: 'Hide notes' }]])
 })
 
 it.each([
