@@ -51,6 +51,12 @@ export const TODAYS_BARS = 0.2
 /** How thick an area chart's line is unless a theme says, which every thinner line is a share of. */
 export const TODAYS_LINE = 2
 
+/**
+ * How wide the strip of a dashboard tile's own colour is, in px. It thins with a line under 1.5px, or it would be the
+ * heaviest thing on a page of hairlines.
+ */
+export const stripWidth = (line: number | null) => Math.min(3, Math.max(1, 4 * (line ?? TODAYS_LINE) - 3))
+
 type Compiled = { tokens: Record<TokenName, Oklch>; data: CompiledDataPalette; polarity: Polarity }
 
 const READS = 4.5
