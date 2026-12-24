@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import { toastRPCError } from '@/lib/rpc-error'
 
 // Counts renders, not presence: the fetch effect runs before `render()` returns, so the setup
 // screen is already replaced by then and a DOM query would pass against the bug.
@@ -105,6 +106,7 @@ describe('overview setup screen', () => {
     await waitFor(() => expect(screen.getByText('Failed to load project overview')).toBeTruthy())
 
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
+    expect(toastRPCError).not.toHaveBeenCalled()
     expect(setupRenders.count).toBe(0)
   })
 })

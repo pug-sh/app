@@ -1,16 +1,20 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { reasonMessage } from '@/lib/error-reasons'
+import { errorReason } from '@/lib/rpc-error'
 
 // Build a stable string key from an arbitrary query-input object. Proto fields are
 // often bigint, which JSON.stringify rejects, so coerce those to strings.
 export const stringifyQueryKey = (value: unknown) =>
   JSON.stringify(value, (_key, nextValue) => (typeof nextValue === 'bigint' ? nextValue.toString() : nextValue))
 
-// A refusal is the server's answer to this query and says what to change, so it shows as the server wrote it. Any
-// other failure keeps its code, which tells an outage from a bug, and so does a refusal that says nothing: every
-// consumer reads an empty error as none.
+// Our own words come first. A refusal without them says what to change, so it shows as the server wrote it. Any other
+// failure keeps its code, which tells an outage from a bug, and so does a refusal that says nothing: every consumer
+// reads an empty error as none.
 const failureMessage = (err: unknown) => {
   if (err instanceof ConnectError) {
+    const message = reasonMessage(errorReason(err))
+    if (message) return message
     if (err.code === Code.InvalidArgument && err.rawMessage) return err.rawMessage
     return err.message
   }

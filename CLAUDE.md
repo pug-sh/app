@@ -21,7 +21,7 @@ bun run check:air-gap   # Fails a dist that reaches a host Pug runs (a build wit
 
 CI runs `lint:ci`, `build`, `check:air-gap`, `knip` and `test`. `.env.example` explains the build settings.
 
-`bun run generate` reads `proto/`, a gitignored symlink to the backend checkout: `ln -sfn "$(go env GOPATH)/src/github.com/pug-sh/pug/proto" proto`. Commit what it writes. A new event kind then fails `every-kind-draws.test.ts` until `event-cards/heroes.ts` draws it, and a new file of events until `event-cards/families.ts` lists it.
+`bun run generate` reads `proto/`, a gitignored symlink to the backend checkout: `ln -sfn "$(go env GOPATH)/src/github.com/pug-sh/pug/proto" proto`. Commit what it writes. A new event kind then fails `every-kind-draws.test.ts` until `event-cards/heroes.ts` draws it, and a new file of events until `event-cards/families.ts` lists it. A new error reason fails the typecheck until `lib/error-reasons.ts` has it (`network.md`).
 
 ## Area rules
 
@@ -40,7 +40,7 @@ What holds in one area only is in `.claude/rules/`. Claude Code loads a file the
 | `icons.md` | Browser, OS and device marks, Twemoji |
 | `insights.md` | Aggregations, filters, limits, granularity, number formats, analysis options, links out of a tile |
 | `loading.md` | Placeholders, lists asked again, opening on the last visit |
-| `network.md` | Transports, token refresh, validation, error reporting |
+| `network.md` | Transports, token refresh, validation, wording and reporting errors |
 | `overview.md` | The usual band, tiles built on scroll, setup snippets |
 | `settings.md` | Tabs, rows that save on their own, Tracking health |
 | `shell.md` | Tab title, printing, What's new |

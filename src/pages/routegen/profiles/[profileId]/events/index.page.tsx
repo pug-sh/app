@@ -30,7 +30,7 @@ import { botOf, deviceModelOf, platformOf, referrerDomain } from '@/lib/auto-pro
 import { refreshTimeRange } from '@/lib/date-presets'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { useRouteParams } from '@/lib/route-params'
-import { rpcErrorMessage } from '@/lib/rpc-error'
+import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, toProtoTimeRange, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
@@ -288,7 +288,7 @@ const UserActivity = () => {
   const [loading, setLoading] = useState(true)
   // Carries the failed request's own token: retrying off nextToken appended a page instead of
   // re-running the refresh that failed.
-  const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
+  const [error, setError] = useState<{ message: string; pageToken: string; retryToken: string } | null>(null)
   const lastUpdatedLabel = useRelativeTime(lastUpdated)
   const now = useNow()
 
@@ -331,7 +331,9 @@ const UserActivity = () => {
       } catch (err) {
         if (seq !== requestRef.current) return
         console.error('Activity feed failed:', err)
-        setError({ message: rpcErrorMessage(err, 'Failed to load activity feed'), pageToken })
+        // A refused page token is refused again, so Retry starts from the top.
+        const retryToken = errorReason(err) === 'INVALID_PAGE_TOKEN' ? '' : pageToken
+        setError({ message: rpcErrorMessage(err, 'Failed to load activity feed'), pageToken, retryToken })
       } finally {
         if (seq === requestRef.current) setLoading(false)
       }
@@ -437,7 +439,7 @@ const UserActivity = () => {
             <LoadError
               className="mt-4 mb-2 justify-center"
               message={error.message}
-              retry={() => fetchEvents(error.pageToken)}
+              retry={() => fetchEvents(error.retryToken)}
             />
           )}
 

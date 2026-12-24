@@ -8,6 +8,7 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Route, Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
+import { ErrorReason } from '@/api/genproto/common/errors/v1/errors_pb'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import {
   DashboardTileViewMode,
@@ -409,16 +410,33 @@ it("keeps a tile's old answer up, with its age in view, when running it again fa
       rendered.outcome.value.computedAt = timestampFromDate(new Date(Date.now() - 3 * 3_600_000))
     } else {
       rendered.outcome = { case: 'errorMessage', value: 'query failed' }
+      rendered.errorReason = ErrorReason.QUERY_TOO_SLOW
     }
     return answered
   })
   const { container } = await act(async () => mount())
   await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
   await act(() => new Promise(resolve => setTimeout(resolve, 50)))
-  expect(container.textContent).not.toContain('query failed')
+  expect(container.textContent).not.toMatch(/query failed|took too long/)
   const shell = screen.getByText('Meta-attributed Traffic').closest('.group') as HTMLElement
   expect(within(shell).getByText('Updated 3h ago').closest('.hidden')).toBeNull()
   expect(within(shell).queryByText('Updating…')).toBeNull()
+})
+
+it.each([
+  ["in the app's words", ErrorReason.QUERY_TOO_SLOW, /^This query took too long\./],
+  ["in the server's, when an older one gives no reason", ErrorReason.UNSPECIFIED, 'This query ran past 45 seconds.'],
+])('says why a tile failed %s', async (_, errorReason, message) => {
+  const failed = clone(SharedDashboardsServiceQueryResponseSchema, response)
+  Object.assign(failed.dashboard!.tiles[0], {
+    outcome: { case: 'errorMessage', value: 'This query ran past 45 seconds.' },
+    errorReason,
+  })
+  query.mockResolvedValue(failed)
+
+  await act(async () => mount())
+
+  expect(await screen.findByText(message)).toBeTruthy()
 })
 
 // Asked again while old, each answer is made at its own age: the first 3 hours ago, the next one now.
