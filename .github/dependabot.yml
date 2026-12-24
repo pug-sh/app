@@ -27,11 +27,14 @@ updates:
       d3:
         patterns: ['d3-*', '@types/d3-*']
         update-types: ['major']
+      # Released together, and each part expects the others at its own version.
+      lingui:
+        patterns: ['@lingui/*']
       # A font bump is a design change: the weight axis and cap height are load-bearing.
       fontsource:
         patterns: ['@fontsource-variable/*']
       dev-tooling:
-        patterns: ['vitest', '@vitest/*', 'happy-dom', '@testing-library/*', 'knip', '@biomejs/biome']
+        patterns: ['vitest', '@vitest/*', 'happy-dom', '@testing-library/*', 'knip', '@biomejs/biome', 'oxlint', '@oxlint/*']
         update-types: ['major']
       bun-minor-patch:
         patterns: ['*']

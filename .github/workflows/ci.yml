@@ -29,8 +29,8 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Lint
-        # `biome ci` rather than `bun run lint`, which is `biome check --write`: a formatter that
-        # fixes what it finds reports success on a branch that was never formatted.
+        # `lint:ci` rather than `lint`: a formatter that fixes what it finds reports success on a
+        # branch that was never formatted.
         run: bun run lint:ci
 
       - name: Typecheck and build
@@ -46,6 +46,12 @@ jobs:
           VITE_AIR_GAP: 'true'
           # On, so the air gap and not the feature switch is what keeps the changelog feed out.
           VITE_CHANGELOG_ENABLED: 'true'
+
+      - name: Check the marked text
+        # A build can lose the English (pages show ids) or miss a macro (pages go blank) with all else green.
+        run: |
+          grep -rqF 'No visitors match these filters.' dist/assets
+          ! grep -rqE '@lingui/(core|react)/macro' dist/assets
 
       - name: Check the air gap
         run: bun run check:air-gap

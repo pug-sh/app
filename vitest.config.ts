@@ -9,7 +9,7 @@ export default mergeConfig(
     test: {
       environment: 'happy-dom',
       setupFiles: ['./src/test/setup.ts'],
-      include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
+      include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'tools/lint/**/*.test.ts'],
       restoreMocks: true,
       env: {
         // transport throws at module scope without it, so CI (no .env) fails on the import alone.

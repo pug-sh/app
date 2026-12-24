@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
@@ -15,7 +16,7 @@ import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { useIncludeBots } from '@/hooks/use-include-bots'
 import { toProtoTimeRange } from '@/lib/timestamp'
 
-// Polls every event kind in the active window. No `events` filter is sent — the backend
+// Polls every event kind in the active window. No `events` filter is sent: the backend
 // has no live stream (all RPCs are unary), so we pull the whole window and filter client-side.
 // `arrivals` is the count of visitors that appeared since the previous successful poll, used
 // for the "+N" liveness cue.
@@ -73,13 +74,13 @@ export const useLiveEvents = () => {
     } catch (err) {
       if (seq !== requestRef.current) return
       console.error('activity.getEventExplorer failed:', err)
-      setError('Failed to load live activity')
+      setError(t`Failed to load live activity`)
     } finally {
       if (seq === requestRef.current) setLoading(false)
     }
   }, [activityRPC, headers, includeBots])
 
-  // Re-poll on mount and whenever the window or the bot toggle changes — both are different
+  // Re-poll on mount and whenever the window or the bot toggle changes. Both are different
   // questions, not a slow refresh. The reset matters for the flag too: without it every newly
   // visible bot would register as a "+N" arrival on the next poll.
   useEffect(() => {
