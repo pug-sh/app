@@ -8,7 +8,7 @@ import type { DataSpec, ModeBlock, ThemeFamily, Variant } from './format'
 import { highInkTarget } from './registry'
 import { resolveTokens } from './resolve'
 import { bisectLightness, fitted, solveFitted } from './solve'
-import type { StyleSpec } from './style'
+import { keptInHighContrast, type StyleSpec } from './style'
 import { type AccessMode, type Contrast, type Polarity, TOKENS, type TokenName } from './tokens'
 import { V14_APART } from './validate'
 
@@ -240,9 +240,8 @@ const colourblindData = (
 // The brighter colours are for shapes, and high contrast wants its shapes to read as well as its text.
 const withoutBright = (data: DataSpec | undefined) => data && { ...data, bright: undefined }
 
-// A card's edge is only the step from its page, and high contrast's page and card are both white, so its tiles keep
-// their outline. The rest is strength, which a mode of its own colours sets for itself.
-const highContrastStyle = (style: StyleSpec | undefined): StyleSpec => ({ page: style?.page, line: style?.line })
+const highContrastStyle = (style: StyleSpec = {}): StyleSpec =>
+  Object.fromEntries(Object.entries(style).filter(([setting]) => keptInHighContrast(setting)))
 
 export const modeInputs = (family: ThemeFamily, polarity: Polarity, access: AccessMode): ModeInputs => {
   const variant = family.variants[polarity]

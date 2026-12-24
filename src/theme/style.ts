@@ -15,6 +15,11 @@ export const STYLE_CHOICES = {
 } as const
 export const STYLE_RANGES = { line: [1.5, 4], area: [0.05, 0.6], bars: [0.1, 0.6] } as const
 
+// A card's edge is only the step from its page, and high contrast's page and card are both white, so its tiles keep
+// their outline. The rest is strength, which a mode of its own colours sets for itself.
+const HIGH_CONTRAST_KEEPS: readonly string[] = ['page', 'line']
+export const keptInHighContrast = (setting: string) => HIGH_CONTRAST_KEEPS.includes(setting)
+
 type Choices = { [K in keyof typeof STYLE_CHOICES]: (typeof STYLE_CHOICES)[K][number] }
 type Amounts = Record<keyof typeof STYLE_RANGES, number>
 

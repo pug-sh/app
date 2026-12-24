@@ -4,7 +4,7 @@ import { MAX_COLOR_LENGTH, parseColor } from '../lib/color/parse'
 import { resolveKind } from '../lib/event-aliases'
 import { CALENDAR_DAY_PATTERN, isCalendarDay } from './metadata'
 import { MAX_RELEASE_LENGTH, parseRelease, RELEASE_PATTERN } from './release'
-import { STYLE_CHOICES, STYLE_RANGES, type StyleSpec } from './style'
+import { keptInHighContrast, STYLE_CHOICES, STYLE_RANGES, type StyleSpec } from './style'
 import {
   type Contrast,
   GROUPS,
@@ -502,7 +502,7 @@ const readBright = (input: unknown, categorical: Oklch[] | undefined, path: stri
 const listed = (names: readonly string[]) => names.join(', ').replace(/, ([^,]*)$/, ' or $1')
 
 // Like metadata, a bad value here costs only itself. Null when nothing is left, so the family hashes as it always did.
-const readStyle = (input: unknown, path: string, issues: Issue[]) => {
+const readStyle = (input: unknown, path: string, markedHigh: boolean, issues: Issue[]) => {
   if (input === undefined) return null
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     issues.push(warning('V12', path, '"style" must be an object, so it was ignored'))
@@ -513,8 +513,11 @@ const readStyle = (input: unknown, path: string, issues: Issue[]) => {
   const read = <T>(key: string, isGood: (value: unknown) => value is T, must: string) => {
     if (!Object.hasOwn(raw, key)) return {}
     const value = raw[key]
-    if (isGood(value)) return { [key]: value }
-    issues.push(warning('V12', `${path}.${key}`, `"${key}" must be ${must}, so it was ignored`))
+    let why = ''
+    if (!isGood(value)) why = `"${key}" must be ${must}`
+    else if (markedHigh && !keptInHighContrast(key)) why = `A file marked high contrast can’t set "${key}"`
+    if (!why) return { [key]: value }
+    issues.push(warning('V12', `${path}.${key}`, `${why}, so it was ignored`))
     return {}
   }
   const choice = (key: keyof typeof STYLE_CHOICES) => {
@@ -544,7 +547,7 @@ const parseVariant = (source: z.infer<typeof variantShape>, path: string, marked
   const variant: Variant = parseColorsAndData(source, known, path, issues)
   const bright = readBright(source.data?.bright, variant.data.categorical, `${path}.data.bright`, issues)
   if (bright) variant.data.bright = bright
-  const style = readStyle(source.style, `${path}.style`, issues)
+  const style = readStyle(source.style, `${path}.style`, markedHigh, issues)
   if (style) variant.style = style
   const modes = parseModes(source, path, markedHigh, issues)
   if (modes) variant.modes = modes

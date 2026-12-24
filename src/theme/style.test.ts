@@ -68,11 +68,11 @@ describe('modes', () => {
     expect([...data.categorical, ...Object.values(data.events)].filter(c => c.ink)).toEqual([])
   })
 
-  // It already says its colours are its high-contrast ones, so raising it changes nothing it means.
-  it('leaves a file marked high contrast as it is', () => {
+  // It draws in high contrast at either setting, and says its colours are already right for it.
+  it('keeps the same of a file marked high contrast at every setting, and its colours as written', () => {
     for (const access of [STANDARD_ACCESS, HIGH]) {
       const { style, data } = vivid(FULL, { access, contrast: 'high' })
-      expect(style).toMatchObject({ tiles: 'card', bars: 0.45 })
+      expect(style).toEqual({ ...TODAY, page: 'full', line: 3 })
       expect(data.categorical[0]).toMatchObject({ line: '#ff7a1f', ink: '#ca4800' })
     }
   })

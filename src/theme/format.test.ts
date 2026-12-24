@@ -412,6 +412,17 @@ describe('style and bright', () => {
     expect(result.issues.map(i => i.message)).toEqual(['Unknown key "pages" was ignored (did you mean "page"?)'])
   })
 
+  // Such a file always draws in high contrast, which keeps only these two.
+  it('ignores the settings high contrast drops on a file marked high contrast', () => {
+    const style = { page: 'full', tiles: 'card', stats: 'filled', line: 3, area: 0.42, bars: 0.45 }
+    const result = parseThemeObject({ ...file({ style }), contrast: 'high' })
+    if (!result.ok) throw new Error(JSON.stringify(result.issues))
+    expect(result.family.variants.light?.style).toEqual({ page: 'full', line: 3 })
+    expect(result.issues.map(i => `${i.rule} ${i.path}`)).toEqual(
+      ['tiles', 'stats', 'area', 'bars'].map(key => `V12 variants.light.style.${key}`),
+    )
+  })
+
   it.each([[[]], ['full'], [null]])('ignores a style of %j', style => {
     const { variant, issues } = read({ style })
     expect(issues).toEqual(['V12 variants.light.style'])
