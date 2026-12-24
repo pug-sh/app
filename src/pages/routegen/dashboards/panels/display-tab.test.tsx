@@ -98,7 +98,7 @@ describe('DisplayTab analysis', () => {
     return <DisplayTab tile={tile} onPatch={patch => setTile({ ...tile, ...patch })} granularity={granularity} />
   }
   let saved: DashboardTile['visualization']
-  const PAST = "Goals past 100% aren't drawn."
+  const PAST = "Targets past 100% aren't drawn."
   const tileOf = (
     viewMode: DashboardTileViewMode,
     visualization: MessageInitShape<typeof VisualizationOptionsSchema> = {},
@@ -170,7 +170,7 @@ describe('DisplayTab analysis', () => {
     expect(pressed()).toEqual(['None'])
     expect([
       screen.queryByRole('checkbox', { name: 'Percent stack' }) !== null,
-      screen.queryByRole('button', { name: 'Add goal line' }) !== null,
+      screen.queryByRole('button', { name: 'Add target line' }) !== null,
     ]).toEqual(offered)
   })
 
@@ -182,11 +182,11 @@ describe('DisplayTab analysis', () => {
   it('takes a goal as the axis prints it, and at most five', () => {
     const start = tileOf(DashboardTileViewMode.LINE, { yAxisFormat: VisualizationOptions_YAxisFormat.PERCENT })
     render(<Editor start={start} />)
-    press('Add goal line')
-    const goal = screen.getByRole<HTMLInputElement>('textbox', { name: 'Goal in %' })
+    press('Add target line')
+    const goal = screen.getByRole<HTMLInputElement>('textbox', { name: 'Target in %' })
     fireEvent.change(goal, { target: { value: '25' } })
     expect(goal.value).toBe('25')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Goal label' }), { target: { value: 'Target' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Target label' }), { target: { value: 'Target' } })
     // Emptied on the way to another number, or left so.
     fireEvent.change(goal, { target: { value: '' } })
     expect(goal.value).toBe('')
@@ -194,36 +194,36 @@ describe('DisplayTab analysis', () => {
     fireEvent.blur(goal)
     expect(goal.value).toBe('25')
 
-    for (let i = 0; i < 4; i++) press('Add goal line')
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add goal line' }).disabled).toBe(true)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remove goal line' })[0])
+    for (let i = 0; i < 4; i++) press('Add target line')
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add target line' }).disabled).toBe(true)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove target line' })[0])
     expect(saved?.goalLines.map(line => line.value)).toEqual([0, 0, 0, 0])
   })
 
   it('types a goal in percent while bars show shares', () => {
     const start = tileOf(DashboardTileViewMode.BAR_STACKED, { goalLines: [{ value: 0.5 }] })
     render(<Editor start={start} />)
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Goal' }).value).toBe('0.5')
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Target' }).value).toBe('0.5')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Percent stack' }))
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Goal in %' }).value).toBe('50')
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Target in %' }).value).toBe('50')
     expect(screen.queryByText(PAST)).toBeNull()
   })
 
   it('says which goals a percent stack leaves out, and a line types them in the unit of its values', () => {
     const visualization = { percentStack: true, goalLines: [{ value: 120 }] }
     const stack = render(<Editor start={tileOf(DashboardTileViewMode.BAR_STACKED, visualization)} />)
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Goal in %' }).value).toBe('12000')
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Target in %' }).value).toBe('12000')
     expect(screen.getByText(PAST)).toBeTruthy()
     stack.unmount()
 
     render(<Editor start={tileOf(DashboardTileViewMode.LINE, visualization)} />)
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Goal' }).value).toBe('120')
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Target' }).value).toBe('120')
     expect(screen.queryByText(PAST)).toBeNull()
   })
 
   it('takes a goal typed with a comma, which keeps its label, but no endless one', () => {
     render(<Editor start={tileOf(DashboardTileViewMode.LINE, { goalLines: [{ value: 5, label: 'Target' }] })} />)
-    const goal = screen.getByRole<HTMLInputElement>('textbox', { name: 'Goal' })
+    const goal = screen.getByRole<HTMLInputElement>('textbox', { name: 'Target' })
     fireEvent.change(goal, { target: { value: '1,500' } })
     fireEvent.change(goal, { target: { value: '1e999' } })
     expect(saved?.goalLines).toMatchObject([{ value: 1500, label: 'Target' }])
@@ -233,13 +233,13 @@ describe('DisplayTab analysis', () => {
 
   it('starts a goal at a value the server takes, and leaves the focus on Add when one goes', async () => {
     render(<Editor start={tileOf(DashboardTileViewMode.LINE)} />)
-    for (let i = 0; i < 5; i++) press('Add goal line')
+    for (let i = 0; i < 5; i++) press('Add target line')
     expect(saved?.goalLines.every(line => isFieldSet(line, GoalLineSchema.field.value))).toBe(true)
 
-    const last = screen.getAllByRole('button', { name: 'Remove goal line' })[4]
+    const last = screen.getAllByRole('button', { name: 'Remove target line' })[4]
     last.focus()
     fireEvent.click(last)
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add goal line' })))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add target line' })))
   })
 })
 
