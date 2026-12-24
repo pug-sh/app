@@ -1,8 +1,12 @@
 import type { CSSProperties } from 'react'
+import { statTileFill } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import type { CompiledTheme } from '@/theme/compile'
+import { statTileAt } from '@/theme/style'
+import { previewStrength } from './preview-strength'
 
 const AREA = 'M0,62 L9,58 L18,60 L27,48 L36,50 L45,36 L54,40 L63,26 L72,30 L81,18 L90,22 L100,12'
+const SMALL_CHART = 'M0,16 L20,11 L40,13 L60,6 L80,8 L100,3'
 const AREA2 = 'M0,72 L9,70 L18,66 L27,68 L36,60 L45,62 L54,54 L63,56 L72,50 L81,52 L90,44 L100,46'
 
 const NAV = ['Insights', 'Dashboards', 'Profiles']
@@ -16,8 +20,10 @@ const FIGURES = [
 // A miniature dashboard, the close look at a theme. Its root carries every token, so the plain token classes inside
 // read this theme's colours, not the page's: the mapping is `@theme inline`, so a utility reads the variable where
 // it's used. No `dark:` classes in here, since the page's mode says nothing about this theme.
-const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' | 'data'> }) => {
-  const [first, second] = compiled.data.categorical
+const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' | 'data' | 'style'> }) => {
+  const { data, style } = compiled
+  const [first, second] = data.categorical.map((color, i) => statTileAt(style, i)?.color ?? color)
+  const { strokeWidth, fillOpacity } = previewStrength(style)
 
   return (
     <div
@@ -42,23 +48,60 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
           </span>
         </div>
         <div className="grid grid-cols-3 gap-2">
-          {FIGURES.map(({ label, value, delta, tone }) => (
-            <div key={label} className="min-w-0">
-              <p className="truncate text-muted-foreground">{label}</p>
-              <p className="text-sm tabular-nums">{value}</p>
-              <p className={cn('tabular-nums', tone)}>{delta}</p>
-            </div>
-          ))}
+          {FIGURES.map(({ label, value, delta, tone }, i) => {
+            const tile = statTileAt(style, i)
+            const solid = i === 0 ? tile?.fill?.picked : undefined
+            return (
+              <div
+                key={label}
+                className={cn('min-w-0', tile?.fill && 'rounded-md bg-background p-1.5 text-foreground')}
+                style={statTileFill(tile, i === 0)}
+              >
+                <p className="truncate text-muted-foreground">{label}</p>
+                <p className="text-sm tabular-nums">{value}</p>
+                <p className={cn('tabular-nums', tone, tile?.fill && 'w-fit rounded-full bg-card px-1.5')}>{delta}</p>
+                {tile && (
+                  <svg viewBox="0 0 100 18" preserveAspectRatio="none" className="mt-1 h-3.5 w-full">
+                    <path
+                      d={SMALL_CHART}
+                      fill="none"
+                      stroke={solid?.ink ?? tile.color.line}
+                      strokeWidth={0.75 * strokeWidth}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                )}
+              </div>
+            )
+          })}
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-1 rounded-md border border-border bg-card p-2">
+        <div
+          className={cn(
+            'flex min-h-0 flex-1 flex-col gap-1 rounded-md border bg-card p-2',
+            style.tiles === 'card' ? 'border-transparent shadow-sm' : 'border-border',
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-medium">Signups by week</span>
             <span className="shrink-0 text-link">View insight</span>
           </div>
           <svg viewBox="0 0 100 80" preserveAspectRatio="none" className="min-h-0 w-full flex-1">
-            <path d={`${AREA} L100,80 L0,80 Z`} fill={first.line} opacity=".16" />
-            <path d={AREA} fill="none" stroke={first.line} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-            <path d={AREA2} fill="none" stroke={second.line} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+            <path data-chart="fill" d={`${AREA} L100,80 L0,80 Z`} fill={first.line} opacity={fillOpacity} />
+            <path
+              data-chart="line"
+              d={AREA}
+              fill="none"
+              stroke={first.line}
+              strokeWidth={strokeWidth}
+              vectorEffect="non-scaling-stroke"
+            />
+            <path
+              d={AREA2}
+              fill="none"
+              stroke={second.line}
+              strokeWidth={strokeWidth}
+              vectorEffect="non-scaling-stroke"
+            />
           </svg>
         </div>
       </div>

@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clayFile } from '@/test/theme-repository'
+import { VIVID } from '@/test/wear-theme'
 import clay from '@/theme/__fixtures__/clay.json'
 import { parseThemeObject } from '@/theme/format'
 import { buildLibrary, type InstalledTheme } from '@/theme/library'
+import type { StyleSpec } from '@/theme/style'
 import { ACCESS_MODES, type AccessMode, STANDARD_ACCESS } from '@/theme/tokens'
 import { compiledTheme, type GalleryTheme, galleryThemes, type Held } from './gallery-themes'
 import ThemeLargePreview from './theme-large-preview'
@@ -221,6 +223,59 @@ describe('ThemeLargePreview', () => {
     const root = container.firstElementChild as HTMLElement
     expect(root.style.getPropertyValue('--primary')).toBe(compiled.vars['--primary'])
     expect(root.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  describe('of a theme with a style', () => {
+    const vivid = (style: StyleSpec, data: object = VIVID.data) => {
+      const light = { ...VIVID, data, style }
+      const file = parseThemeObject({ version: 1, name: 'Vivid', variants: { light } })
+      if (!file.ok) throw new Error('refused')
+      return compiledTheme({ ...themeNamed('Pug'), id: 'vivid', family: file.family }, 'light', STANDARD_ACCESS)
+    }
+    const box = (label: string) => screen.getByText(label).parentElement as HTMLElement
+    const small = (label: string) => box(label).querySelector('path')?.getAttribute('stroke')
+
+    it('draws the figures plain where the theme does', () => {
+      render(<ThemeLargePreview compiled={vivid({ page: 'full' })} />)
+      expect(small('Active users')).toBeUndefined()
+      expect(box('Active users').getAttribute('style')).toBeNull()
+    })
+
+    it('draws a small chart under each figure in its colour, and the chart in the first one’s', () => {
+      const { container } = render(<ThemeLargePreview compiled={vivid({ stats: 'lines', line: 3, area: 0.4 })} />)
+      expect(['Active users', 'Events', 'Churn'].map(small)).toEqual(['#1067f8', '#ff7a1f', '#9468ff'])
+      expect(box('Events').getAttribute('style')).toBeNull()
+      const line = container.querySelector('path[data-chart=line]')
+      expect(line?.getAttribute('stroke')).toBe('#1067f8')
+      expect(line?.getAttribute('stroke-width')).toBe('2.25')
+      expect(Number(container.querySelector('path[data-chart=fill]')?.getAttribute('opacity'))).toBe(0.24)
+    })
+
+    // Every red is left out of the stat tiles, which leaves chart-1.
+    it('draws a theme with one colour to give its tiles', () => {
+      const reds = { categorical: ['#cb0025', '#c2002f', '#d10a1b'] }
+      render(<ThemeLargePreview compiled={vivid({ stats: 'lines' }, reds)} />)
+      expect(['Active users', 'Events', 'Churn'].map(small)).toEqual(['#1067f8', '#1067f8', '#1067f8'])
+    })
+
+    it('fills the figures, and the first one solid', () => {
+      const theme = vivid({ stats: 'filled' })
+      render(<ThemeLargePreview compiled={theme} />)
+      const [first, second] = theme.style.stats.map(tile => tile.fill)
+      expect(box('Active users').style.getPropertyValue('--background')).toBe(first?.picked.ground)
+      expect(box('Events').style.getPropertyValue('--background')).toBe(second?.ground)
+      expect(small('Active users')).toBe(first?.picked.ink)
+      expect(screen.getByText('+3.1%').className).toContain('bg-card')
+    })
+
+    it('outlines the chart’s tile only where the theme does', () => {
+      const tile = () => screen.getByText('Signups by week').parentElement?.parentElement?.className
+      const { unmount } = render(<ThemeLargePreview compiled={vivid({ page: 'full' })} />)
+      expect(tile()).toContain('border-border')
+      unmount()
+      render(<ThemeLargePreview compiled={vivid({ tiles: 'card' })} />)
+      expect(tile()).not.toContain('border-border')
+    })
   })
 
   it('shows the status colours a tile can’t', () => {

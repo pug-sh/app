@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useAtomValue } from 'jotai'
-import { type CSSProperties, type ReactNode, useMemo } from 'react'
+import { type ReactNode, useMemo } from 'react'
 import {
   type DataPoint,
   type Granularity,
@@ -15,9 +15,9 @@ import { Button } from '@/components/ui/button'
 import { themeStyleAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { alignRangeStart } from '@/lib/granularity'
-import { TILE_SURFACE } from '@/lib/tile-surface'
+import { statTileFill, TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
-import { type StatTile as StatTileColors, statTileAt } from '@/theme/style'
+import { statTileAt } from '@/theme/style'
 import { type CompareTo, compareOffsetText, comparisonRange } from '../dashboards/compare-query'
 import { DeltaBadge, formatDelta, Sparkline } from '../dashboards/kpi-tile'
 import { formatTooltipDate } from '../insights/charts/helpers'
@@ -36,19 +36,6 @@ export const sparkPoints = (
     return buildChartData([create(TrendSeriesSchema, { points: [...points] })], granularity, timeZone, fillRange)
   }
   return points.flatMap(point => (point.time ? [{ date: timestampDate(point.time), values: [point.value] }] : []))
-}
-
-/**
- * A filled tile's colours, handed down as the page's own, so all that is drawn in it follows. Undefined where the
- * theme fills none.
- */
-export const statTileFill = (colors: StatTileColors | undefined, picked: boolean): CSSProperties | undefined => {
-  if (!colors?.fill) return undefined
-  const { ground, label, picked: solid } = colors.fill
-  const vars = picked
-    ? { '--background': solid.ground, '--foreground': solid.ink, '--muted-foreground': solid.ink }
-    : { '--background': ground, '--muted-foreground': label }
-  return { ...vars, borderColor: 'transparent' } as CSSProperties
 }
 
 export const StatTile = ({
