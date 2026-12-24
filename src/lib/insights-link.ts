@@ -1,22 +1,44 @@
+import { create } from '@bufbuild/protobuf'
 import { useLocationProperty } from 'wouter/use-browser-location'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { GetEventExplorerRequestSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import {
+  AggregationType,
   Granularity,
   type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
+  TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { fromProtoFilter, toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
+import { createEntry } from '@/hooks/use-event-filters'
 import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
 import { eventKinds } from '@/lib/chart-query-label'
-import { autoGranularity, clampRange } from '@/lib/granularity'
+import { readsBotOnlyData, specReadsBotOnlyData } from '@/lib/crawlers'
+import { alignRangeStart, autoGranularity, clampRange } from '@/lib/granularity'
 import { limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
-import { parseSpec } from '@/pages/routegen/dashboards/query'
+import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan } from '@/pages/routegen/insights/charts/note-ranges'
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
+import { topKIncompleteReason } from '@/pages/routegen/insights/top-k'
+import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
 
 const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP } = InsightType
+
+// What the insights page shows for a chart. A ranking, a map or a user flow can count any event by some filters, and
+// the page has no row for an event without a name. So those filters join the chart's own, which asks for the same.
+const pageState = (spec: InsightQuerySpec) => {
+  const state = parseSpec(spec)
+  const scope = (spec.topK ?? spec.map ?? spec.userFlow)?.scope
+  if (!scope || scope.kind) return state
+  return {
+    ...state,
+    propFilters: [...state.propFilters, ...scope.filters.map(fromProtoFilter)],
+    userFlowConfig: { ...state.userFlowConfig, scope: DEFAULT_USER_FLOW_SCOPE },
+  }
+}
 
 // The insights page's URL query (`?<this>`) that draws a chart's query over a range.
 export const insightsSearchFromSpec = (
@@ -24,7 +46,7 @@ export const insightsSearchFromSpec = (
   range: { from: Date; to: Date },
   granularity: Granularity,
 ) => {
-  const { eventEntries, topK, map, includeBots, ...state } = parseSpec(spec)
+  const { eventEntries, topK, map, includeBots, ...state } = pageState(spec)
   const search = filterQuerySearch(new URL(window.location.origin), {
     ...state,
     eventFilters: eventEntries,
@@ -40,20 +62,24 @@ export const insightsSearchFromSpec = (
 
 const isEither = (operator: LogicalOperator, joined: unknown[]) => operator === LogicalOperator.OR && joined.length > 1
 
+// Whether a chart takes what matches either of two filters. No page's address can ask for that.
+const takesEither = ({ filterGroups, filterGroupsOperator }: InsightQuerySpec) => {
+  const groups = filterGroups.filter(({ filters }) => filters.length > 0)
+  return isEither(filterGroupsOperator, groups) || groups.some(({ operator, filters }) => isEither(operator, filters))
+}
+
+const isOver = (items: readonly unknown[], most: number | undefined) => most !== undefined && items.length > most
+
 // Whether the insights page has controls for all of a chart's query. Where it hasn't, it would draw other numbers.
 const drawnByInsights = (spec: InsightQuerySpec) => {
-  const groups = spec.filterGroups.filter(({ filters }) => filters.length > 0)
-  const anyOf = groups.some(({ operator, filters }) => isEither(operator, filters))
-  if (spec.session || spec.conversionWindow || anyOf || isEither(spec.filterGroupsOperator, groups)) return false
+  if (spec.session || spec.conversionWindow || takesEither(spec)) return false
   // It keeps as many split values as it always does.
   if (spec.breakdowns.length > 0 && spec.breakdownLimit !== BREAKDOWN_RESPONSE_LIMIT) return false
-  const { eventEntries, propFilters } = parseSpec(spec)
+  const { eventEntries, propFilters } = pageState(spec)
   // It keeps only the first events its kind of chart takes.
-  const eventCap = eventEntryCap(spec.insightType)
-  if (eventCap !== undefined && eventEntries.length > eventCap) return false
+  if (isOver(eventEntries, eventEntryCap(spec.insightType))) return false
   // It writes every group's filters as one, which takes only so many.
-  const filterCap = QUERY_LIMITS.groupFilters
-  if (filterCap !== undefined && propFilters.length > filterCap) return false
+  if (isOver(propFilters, QUERY_LIMITS.groupFilters)) return false
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
   // These have a row for each event, and none for every event at once.
   return [TRENDS, FUNNEL, RETENTION].includes(spec.insightType) && eventKinds(spec).length > 0
@@ -104,6 +130,93 @@ export const chartHref = (spec: InsightQuerySpec, range: { from: Date; to: Date 
   if (!drawnByInsights(spec) || limitViolation(InsightQuerySpecSchema, spec)) return undefined
   return `/insights?${insightsSearchFromSpec(spec, range, granularity)}`
 }
+
+// The pages that a tile's menu opens. One is missing where that page can't ask for what the tile counts.
+export interface TileLinks {
+  insights?: string
+  // The bots switch as the tile has it, or undefined where the Events page includes bots by itself.
+  events?: { href: string; includeBots: boolean | undefined }
+  people?: string
+}
+
+// What a tile counts, each once: the events of its sessions, its ranking, map or user flow, or of each row. One
+// without a kind is any event, by its filters.
+const subjectsOf = ({ session, topK, map, userFlow, events }: InsightQuerySpec) => {
+  const scoped = session ?? topK ?? map ?? userFlow
+  const scopes = scoped ? [scoped.scope] : events.map(({ event }) => event)
+  const subjects = scopes.map(scope => ({
+    kind: scope?.kind ?? '',
+    filters: (scope?.filters ?? []).map(fromProtoFilter),
+  }))
+  return [...new Map(subjects.map(subject => [JSON.stringify(subject), subject])).values()]
+}
+
+// The Events page with what a tile counts, over a range that starts where the tile's first bucket does.
+const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): TileLinks['events'] => {
+  const subjects = subjectsOf(spec)
+  const any = subjects.find(({ kind }) => !kind)
+  // It lists the events it names, or any event, never both.
+  if (subjects.length === 0 || (any && subjects.length > 1) || takesEither(spec)) return undefined
+
+  const eventFilters = any ? [] : subjects.map(({ kind, filters }) => createEntry(kind, { filters }))
+  const propFilters = [...parseSpecPropFilters(spec), ...(any?.filters ?? [])]
+  // limitViolation knows the limits inside the two lists, not how long each can be.
+  if (isOver(eventFilters, QUERY_LIMITS.explorerEvents) || isOver(propFilters, QUERY_LIMITS.explorerFilters)) {
+    return undefined
+  }
+  const events = toProtoEventFilters(eventFilters)
+  const asked = create(GetEventExplorerRequestSchema, { events, propertyFilters: toProtoFilters(propFilters) })
+  if (limitViolation(GetEventExplorerRequestSchema, asked)) return undefined
+
+  const kinds = eventFilters.map(({ kind }) => kind)
+  const forced = readsBotOnlyData(kinds, [...propFilters, ...eventFilters.flatMap(({ filters }) => filters)])
+  const includeBots = forced ? undefined : spec.includeBots || specReadsBotOnlyData(spec)
+  const search = filterQuerySearch(new URL(window.location.origin), { eventFilters, propFilters, timeRange: range })
+  const params = new URLSearchParams(search)
+  if (includeBots) params.set(INCLUDE_BOTS_PARAM, '1')
+  return { href: `/events?${params}`, includeBots }
+}
+
+// The most people a ranking takes.
+const PEOPLE = 100
+
+// The insights page ranking the people behind a tile, by its own measure where people can be ranked by it, or else by
+// how often they did its event. None for a chart that follows people from event to event, or counts several.
+const peopleHref = (spec: InsightQuerySpec, range: { from: Date; to: Date }, granularity: Granularity) => {
+  const { insightType, topK, map, events, filterGroups, filterGroupsOperator, includeBots } = spec
+  const [subject, ...others] = subjectsOf(spec)
+  if (!subject || others.length > 0 || [FUNNEL, RETENTION, USER_FLOW].includes(insightType)) return undefined
+  if (topK?.dimension === TopKQuery_Dimension.USER) return undefined
+  // Only bots have these.
+  if (readsBotOnlyData([subject.kind], [...subject.filters, ...parseSpecPropFilters(spec)])) return undefined
+
+  const { metric, metricProperty } = topK ??
+    map ?? { metric: events[0]?.aggregation, metricProperty: events[0]?.aggregationProperty }
+  const people = { dimension: TopKQuery_Dimension.USER, property: '', limit: PEOPLE }
+  const own = { ...people, metric: metric ?? AggregationType.TOTAL, metricProperty: metricProperty ?? '' }
+  const ranking = topKIncompleteReason(own) ? { ...people, metric: AggregationType.TOTAL } : own
+  const scope = { kind: subject.kind, filters: toProtoFilters(subject.filters) }
+  const asked = create(InsightQuerySpecSchema, {
+    insightType: TOP_K,
+    topK: { ...ranking, scope },
+    filterGroups,
+    filterGroupsOperator,
+    includeBots,
+  })
+  return chartHref(asked, range, granularity)
+}
+
+// Where a tile's menu leads, over the window it covers. A list on the Overview leaves out the page's filter on its own
+// property, so it passes what the whole page asks as `pageSpec`, for the events and the people.
+export const tileLinks = (
+  spec: InsightQuerySpec,
+  { range, granularity, timeZone }: { range: { from: Date; to: Date }; granularity: Granularity; timeZone: string },
+  pageSpec = spec,
+): TileLinks => ({
+  insights: chartHref(spec, range, granularity),
+  events: eventsLink(pageSpec, { from: alignRangeStart(range, granularity, timeZone), to: range.to }),
+  people: peopleHref(pageSpec, range, granularity),
+})
 
 // The insights page reads its URL only as it mounts. So a link to a chart gives its entry in the history a key, and the
 // page mounts anew when that changes: for a chart opened from the page itself, and for the way back.
