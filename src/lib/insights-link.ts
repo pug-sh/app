@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { useLocationProperty } from 'wouter/use-browser-location'
-import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { GetEventExplorerRequestSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import {
@@ -11,19 +12,21 @@ import {
   InsightType,
   TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
 import { createEntry } from '@/hooks/use-event-filters'
 import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
 import { eventKinds } from '@/lib/chart-query-label'
 import { readsBotOnlyData, specReadsBotOnlyData } from '@/lib/crawlers'
-import { alignRangeStart, autoGranularity, clampRange } from '@/lib/granularity'
+import { alignRangeStart, autoGranularity, clampGranularity, clampRange } from '@/lib/granularity'
 import { limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
-import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
+import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@/lib/timezone'
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
-import { DAY_MS, HOUR_MS, noteSpan } from '@/pages/routegen/insights/charts/note-ranges'
+import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/charts/note-ranges'
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
 import { topKIncompleteReason } from '@/pages/routegen/insights/top-k'
 import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
+import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
 
 const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP } = InsightType
 
@@ -97,6 +100,13 @@ const BUCKET_MS: Partial<Record<Granularity, number>> = {
   [Granularity.MONTH]: 31 * DAY_MS,
 }
 
+// Whole buckets of the project's zone, from the one that from is in to the one that until is in.
+const wholeBuckets = (from: Date, until: Date, granularity: Granularity, timeZone: string) => {
+  const last = floorToZoneBucket(until, granularity, timeZone)
+  const after = nextZoneBucket(last, granularity, timeZone) ?? last
+  return { from: floorToZoneBucket(from, granularity, timeZone), to: new Date(after.getTime() - 1) }
+}
+
 // The window that a note's chart opens with: whole buckets of the project's zone, with a tenth of a range's length on
 // either side of it, or three buckets where those are longer. It ends with the bucket that has begun, unless the note
 // is later still.
@@ -112,9 +122,7 @@ const windowAround = (note: Annotation, timeZone: string) => {
   const { from, to } = widened(Math.max(length / 10, BUCKETS_AROUND * (BUCKET_MS[granularity] ?? 0)))
 
   const until = Math.min(to.getTime(), Math.max(last, now.getTime()))
-  const lastBucket = floorToZoneBucket(new Date(until), granularity, timeZone)
-  const after = nextZoneBucket(lastBucket, granularity, timeZone) ?? lastBucket
-  const whole = { from: floorToZoneBucket(from, granularity, timeZone), to: new Date(after.getTime() - 1) }
+  const whole = wholeBuckets(from, new Date(until), granularity, timeZone)
   return { range: clampRange(whole) ?? whole, granularity }
 }
 
@@ -220,6 +228,89 @@ export const tileLinks = (
   events: eventsLink(pageSpec, { from: alignRangeStart(range, granularity, timeZone), to: range.to }),
   people: peopleHref(pageSpec, range, granularity),
 })
+
+const auto = (property: string, operator: FilterOperator) => ({ property, source: PropertySource.AUTO, operator })
+const is = (property: string, value: string): ActiveFilter => ({
+  ...auto(property, FilterOperator.EQUALS),
+  kind: 'single',
+  value,
+})
+
+// How much of a path the server keeps in a note, in characters.
+const PATH_KEPT = 100
+
+// The page views that one of pug's notes counted, by their filters. None for a best day, a drop or a cookieless shift:
+// those count the visitors of every kind of event, which no page does.
+const notedViews = ({ details }: Annotation): ActiveFilter[] | undefined => {
+  if (details.case === 'trafficSource') {
+    const { referrerDomain } = details.value
+    return referrerDomain ? [is('$referrerDomain', referrerDomain)] : undefined
+  }
+  if (details.case === 'milestone') {
+    return details.value.milestone.case === 'firstAiVisit' ? [is('$channel', AI_CHANNEL)] : undefined
+  }
+  if (details.case === 'pageLaunch') {
+    const { path } = details.value
+    if (!path || [...path].length >= PATH_KEPT) return undefined
+    // pug counts a page's views with a slash after its path and without.
+    const bare = path.replace(/\/$/, '')
+    return [{ ...auto('$pathname', FilterOperator.IN), kind: 'multi', values: bare ? [bare, `${bare}/`] : [path] }]
+  }
+  // Every web page view has a site. The server leaves out a name it finds odd, and nothing says which one that was.
+  if (details.case !== 'burst' || !details.value.hostname) return undefined
+  const { hostname, browser, browserVersion, os, osVersion, screenSize, timeZone } = details.value
+  const setup = {
+    $hostname: hostname,
+    $browser: browser,
+    $browserVersion: browserVersion,
+    $os: os,
+    $osVersion: osVersion,
+    $screenSize: screenSize,
+    $timezone: timeZone,
+  }
+  // What the burst's visitors didn't report is part of their setup too.
+  return Object.entries(setup).map(([property, value]) =>
+    value ? is(property, value) : { ...auto(property, FilterOperator.IS_NOT_SET), kind: 'presence' },
+  )
+}
+
+// The start of a day of the project's, that many days from the one time is in. Not 24 hours each: some days have 23.
+const dayFrom = (time: Date, days: number, timeZone: string) => {
+  const civil = zonedCivil(time, timeZone)
+  return civilToInstant({ ...civil, day: civil.day + days, hour: 0, minute: 0, second: 0, ms: 0 }, timeZone)
+}
+
+// How far a chart by day goes on either side of a note: pug takes a source's usual day from as many days before it.
+const DAYS_AROUND = 28
+// How long after a burst's last arrival its visitors' page views still count.
+const BURST_TAIL_MS = HOUR_MS / 2
+
+// Where one of pug's notes leads once opened: to the page views it counted, over its own time, and to their visitors
+// charted around it. Nowhere for any other note.
+export const noteLinks = (note: Annotation, timeZone: string): Pick<TileLinks, 'insights' | 'events'> => {
+  const filters = notedViews(note)
+  if (!filters) return {}
+  const counted = { kind: 'page_view', filters: toProtoFilters(filters) }
+  const spec = create(InsightQuerySpecSchema, {
+    insightType: TRENDS,
+    events: [{ event: counted, aggregation: AggregationType.UNIQUE_USERS }],
+    includeCookieless: true,
+  })
+
+  const now = new Date()
+  const burst = note.details.case === 'burst'
+  const { start, end } = noteSpan(note, now)
+  // A burst ends at its last arrival, any other note as the time after it begins: a day's note, with the day after.
+  const last = !burst && startsDay(end, timeZone) ? new Date(end.getTime() - 1) : end
+  const bucket = burst ? Granularity.HOUR : Granularity.DAY
+  const from = burst ? new Date(start.getTime() - 7 * DAY_MS) : dayFrom(start, -DAYS_AROUND, timeZone)
+  const until = burst ? new Date(last.getTime() + DAY_MS) : dayFrom(last, DAYS_AROUND, timeZone)
+  const around = wholeBuckets(from, until < now ? until : now, bucket, timeZone)
+  return {
+    insights: chartHref(spec, around, clampGranularity(bucket, around)),
+    events: eventsLink(spec, { from: start, to: burst ? new Date(last.getTime() + BURST_TAIL_MS) : last }),
+  }
+}
 
 // The insights page reads its URL only as it mounts. So a link to a chart gives its entry in the history a key, and the
 // page mounts anew when that changes: for a chart opened from the page itself, and for the way back.

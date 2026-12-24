@@ -27,6 +27,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import IdentityAvatar from '@/components/identity-avatar'
 import { annotationsRevisionAtom } from '@/data/annotations.atoms'
+import { includeBotsAtom } from '@/data/bots.atoms'
 import { activeNotesPrefsAtom, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
@@ -326,8 +327,54 @@ describe('reading', () => {
     expect(within(note).getByText('Visitors').nextElementSibling?.textContent).toBe('24')
     expect(within(note).queryByText('New page drew 24 visitors.')).toBeNull()
     expect(note.textContent).toContain('New page /**a**/[b](https://x.dev)/')
-    expect(note.querySelector('strong, b, a[href*="x.dev"]')).toBeNull()
+    expect(note.querySelector('strong, b, a[href^="https:"]')).toBeNull()
     expect(note.querySelector('img[src="/twemoji/1f389.svg"]')).not.toBeNull()
+  })
+
+  it("leads from pug's note to its events and its chart, where pages can show them", async () => {
+    const source = { case: 'trafficSource' as const, value: { referrerDomain: 'x.dev', visitorCount: 20n } }
+    const best = {
+      case: 'milestone' as const,
+      value: { milestone: { case: 'bestDay' as const, value: { peakDayVisitorCount: 90n } } },
+    }
+    const { store } = await renderChart(OrgRole.VIEWER, [
+      pugNote('Source', '2026-05-01T00:00:00Z', Origin.TRAFFIC_SOURCE, { details: source }),
+      pugNote('Best', '2026-05-03T00:00:00Z', Origin.MILESTONE, { details: best }),
+    ])
+    store.set(includeBotsAtom, true)
+    const links = (note: HTMLElement) =>
+      within(note)
+        .queryAllByRole('link')
+        .map(link => link.textContent)
+
+    const note = await openNotes(/^20 visitors from x\.dev/)
+    expect(links(note)).toEqual(['See events', 'Open in Insights'])
+    const [events, insights] = within(note)
+      .getAllByRole('link')
+      .map(link => link.getAttribute('href') ?? '')
+    expect(events).toMatch(/\/events\?.*x\.dev/)
+    expect(insights).toMatch(/\/insights\?.*x\.dev/)
+    // The list leaves bots out, as the note's count does.
+    fireEvent.click(within(note).getByRole('link', { name: 'See events' }))
+    expect(store.get(includeBotsAtom)).toBe(false)
+    escape()
+    await closed()
+
+    expect(links(await openNotes(/^Best day yet/))).toEqual([])
+  })
+
+  it("puts a note's links under pug's own text, where that stands in for rows", async () => {
+    // It counts a project's goals, which only the server has words for.
+    const value = { referrerDomain: 'x.dev', visitorCount: 20n, outcome: { visitorCount: 20n } }
+    const details = { case: 'trafficSource' as const, value }
+    const text = '20 visitors from x.dev on May 2. 3 of them signed up.'
+    await renderChart(OrgRole.VIEWER, [pugNote(text, '2026-05-02T00:00:00Z', Origin.TRAFFIC_SOURCE, { details })])
+
+    const note = within(await openNotes(/^20 visitors/))
+
+    const link = note.getByRole('link', { name: 'See events' })
+    const rest = note.getByText('3 of them signed up.')
+    expect(rest.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("ends pug's note with what no row can say", async () => {

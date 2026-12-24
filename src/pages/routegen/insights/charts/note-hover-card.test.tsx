@@ -70,6 +70,14 @@ describe('NoteHoverCard', () => {
     expect(labels.map(label => label.nextElementSibling?.textContent)).toEqual(counted)
   })
 
+  it('has no link for a note that has some once opened', async () => {
+    const details = { case: 'trafficSource', value: { referrerDomain: 'x.dev', visitorCount: 20n } }
+    const card = await openCard([note('Source', 1, { origin: Origin.TRAFFIC_SOURCE, details })])
+
+    expect(within(card).getByText('20 visitors from x.dev')).toBeTruthy()
+    expect(card.querySelector('a, button')).toBeNull()
+  })
+
   it('names its category, when it has one', async () => {
     const card = await openCard([
       note('Launch', 1, { category: Category.RELEASE }),

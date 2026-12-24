@@ -1,11 +1,14 @@
 import { Popover } from '@base-ui/react/popover'
 import { timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ArrowLeft, Plus, X } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { trackFeature } from '@/analytics/pug'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { EventsLink } from '@/components/events-link'
 import ProjectLink from '@/components/project-link'
 import { TwemojiText } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
@@ -15,7 +18,7 @@ import { emptyNote, type NoteDraft, type NoteField, type ReadNote } from '@/data
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { chartQueryLabel } from '@/lib/chart-query-label'
-import { chartEntry, noteChartHref } from '@/lib/insights-link'
+import { chartEntry, noteChartHref, noteLinks } from '@/lib/insights-link'
 import { noteLinkHref } from '@/lib/note-link'
 import { isPugOrigin } from '@/lib/note-origin'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
@@ -475,6 +478,37 @@ const useNow = (on: boolean) => {
   return now
 }
 
+const PUG_LINK = cn(LINK, 'flex h-6 items-center')
+
+// What pug counted for a note it wrote, on the pages that can show it.
+function PugNoteLinks({ note, timeZone }: { note: Annotation; timeZone: string }) {
+  const { events, insights } = noteLinks(note, timeZone)
+  if (!events && !insights) return null
+  return (
+    <div className="flex flex-wrap gap-x-4 text-xs">
+      {events ? (
+        <EventsLink
+          to={events}
+          className={PUG_LINK}
+          onClick={() => trackFeature({ featureId: 'notes.see_events', featureName: 'See note events' })}
+        >
+          <Trans>See events</Trans>
+        </EventsLink>
+      ) : null}
+      {insights ? (
+        <ProjectLink
+          href={insights}
+          state={chartEntry()}
+          className={PUG_LINK}
+          onClick={() => trackFeature({ featureId: 'notes.open_insights', featureName: 'Open note in Insights' })}
+        >
+          <Trans>Open in Insights</Trans>
+        </ProjectLink>
+      ) : null}
+    </div>
+  )
+}
+
 function NoteView({
   sheet,
   note,
@@ -554,6 +588,7 @@ function NoteView({
           </div>
           <PugNoteRows note={note} timeZone={timeZone} />
           {body && !counted ? <NoteText text={body} className="space-y-2 text-pretty" /> : null}
+          <PugNoteLinks note={note} timeZone={timeZone} />
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="flex min-w-0 items-center gap-1.5">
               {pugWrote ? (
