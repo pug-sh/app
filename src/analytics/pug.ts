@@ -46,8 +46,9 @@ export const initAnalytics = () => {
   })
 
   // Clicks stay on deliberately. What keeps that safe is the `data-pug-no-capture` marker on <main>
-  // in App.tsx: click and dead-click capture send the clicked element's innerText, and a click on a
-  // link also sends its address. In this app both are customer data.
+  // in App.tsx, and on the shared popups (components/ui), which are drawn outside it: click and
+  // dead-click capture send the clicked element's innerText, and a click on a link also sends its
+  // address. In this app both are customer data.
   // The marker keeps both out under the content region while still counting the interaction, so app
   // chrome (sidebar, header) keeps meaningful labels and the data surfaces send structure only.
   // Buttons inside <main> are covered by explicit trackFeature() calls instead (see below).
