@@ -20,7 +20,7 @@
   ],
   // Flip to false for a second tier of `export` keywords on symbols only used in their own file.
   // Some are deliberate module API (lib/granularity.ts, analytics/sanitize-url.ts), so this is not
-  // a gate we can be red on. The Knip section in CLAUDE.md carries the current count.
+  // a gate we can be red on.
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": [
     // buf.gen.yaml runs it as a `local:` plugin binary, so there is no import site to find.

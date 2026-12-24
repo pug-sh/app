@@ -1,0 +1,46 @@
+---
+paths:
+  - "src/pages/routegen/dashboards/**"
+  - "src/pages/shared-dashboard*"
+  - "src/pages/routegen/insights/add-to-dashboard-button*"
+---
+
+# Dashboards
+
+Number formats, analysis options and filters are in `insights.md`.
+
+## Opening one
+
+- **One opened from the list is drawn from the list's copy, then read again.** Only an answer with a newer `update_time` replaces what is drawn (`dashboardVersion`): tiles saved together share a create time, so comparing whole dashboards finds changes that aren't there.
+- **An edit can begin before the read lands.** A newer version then starts it over when nothing is edited yet. Otherwise it ends under the conflict banner at once, since the server would refuse its save. A dashboard found deleted stays up until the edit ends, because nothing else shows its draft.
+- **A read, a save or a share gives the list its newer copy** (`keepListedAtom`), or a dashboard saved and opened again shows as it was. It never adds one the list doesn't have, since a late answer would bring back a deleted dashboard.
+- A save's answer has no `share_id`, so `upsertDashboardAtom` keeps the one the edit began with.
+- Sharing reads the dashboard again first: `Update` overwrites the name and defaults, and checks no version.
+- A tile shows its own placeholder until its first answer (`pending`): a bar for a figure, a block for anything else.
+
+## Stored answers
+
+Boards and public links ask the server for stored answers with `max_age`. The Overview and the Insights page send none and stay live. The Overview draws with `DashboardInsightContent` too, so the component asks for stored answers only when a board passes it `refreshes`.
+
+- A tile asks with 24 hours first. An old answer shows at once while the tile asks again with the age its granularity allows. If that fails, the old answer stays up with its age in view, unless it fails with not found, which a public link reads as no longer shared.
+- "Updating…" is muted text, never amber: a routine refresh is no warning.
+- **`OLD_AFTER_MS` in `stored-answers.ts` copies the backend's `tilecache.OldAfter`: keep the two in step.** Our midnight rule is wider than the server's: any window running to now is old from the project's midnight.
+- A stored answer holds nothing after it was made, so its chart is filled only that far (`answeredRange`). Filled to the request's end, the hours since read as zeros.
+- A board's own range stays out of the URL. Written as times, a reload the next day would ask for yesterday's window, which no stored answer matches.
+
+## Comparing periods
+
+`compareBlockedReason` (`compare-query.ts`) holds the rule: a KPI, or a line or area tile with one series of a count or sum. One dashed line can't pair with a split, and an average's grid starts at its first bucket with data, so its two windows don't line up.
+
+- A tile whose stored setting no longer passes draws as if compare were off, and asks for nothing.
+- A chart's earlier window starts on a whole bucket, because the dashed line pairs the two by position. A KPI's keeps the current window's length, or a longer earlier total reads as a drop.
+- A public link has one result per tile, so it never shows a comparison.
+
+## Adding and copying tiles
+
+- **`AddTiles` appends on the server**, which picks the place, numbers a name that's taken and refuses the 101st tile. It takes no version but moves the dashboard's update time, so an editor open on it gets the conflict banner. Sending it again adds the tiles again, so a failure with no reason from the server says to check the dashboard first.
+- **Add to dashboard sends what the tile editor would save**, through `buildInsightSpec`. The page's own query leaves out the formulas and the events they hide.
+- The list of dashboards (`add-to-dashboard.tsx`) opens outside `<main>`, so each host puts `data-pug-no-capture` on it.
+- Copy to dashboard shows that list in the tile menu's own popup. The menu's typeahead and arrows would take the search's keys, so the list keeps every key but Escape (`keepKeys`). It copies the tile as edited, after the checks Save runs (`unsavableTile`).
+- Duplicate is Create and Upsert from a fresh read, so it copies what is saved, and the dashboard's own menu has it only in view mode. A new dashboard that can't be filled is deleted again (`createFilled`).
+- Dashboard templates (`dashboard-templates.ts`) are lists of tile templates, so one shows only with the tiles this project's events can fill. Starting from one is a single undo step.

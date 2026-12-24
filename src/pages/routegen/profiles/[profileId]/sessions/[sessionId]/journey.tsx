@@ -160,7 +160,7 @@ const AwayRow = ({ row }: { row: Away }) => {
   )
 }
 
-// A change of site, in a session that crosses several (CLAUDE.md's section divider).
+// A change of site, in a session that crosses several (drawn as SectionHeader is).
 const SiteRow = ({ host }: { host: string }) => (
   <li className="relative flex items-center gap-3 print:break-after-avoid">
     <div className="flex w-6 shrink-0 justify-center">

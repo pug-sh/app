@@ -1,0 +1,60 @@
+---
+paths:
+  - "src/components/charts/**"
+  - "src/components/shimmering-text.tsx"
+  - "src/pages/routegen/insights/charts/**"
+  - "vite.config.ts"
+  - "components.json"
+---
+
+# Charts
+
+`src/components/charts/` is vendored from the `@bklit` shadcn registry (`components.json`), and `src/components/shimmering-text.tsx` comes with it, though it sits among our own files.
+
+**Never edit a file there.** Both match upstream byte for byte, so an upgrade is one command, and the next add silently overwrites a local fix. Biome skips both, since their style is upstream's.
+
+```sh
+bunx shadcn@latest add @bklit/<component> --overwrite
+```
+
+Area, line, bar and funnel charts render through it, each in a wrapper of ours in `insights/charts/`. We draw the pie, the user flow, the ranked list and the retention table ourselves, some with parts of it.
+
+## Changing how a chart looks or works
+
+Wrap it, and pass props, `className` and colours in. `useVendoredChartPrep` and `useChartMargin` (`common.ts`) hold what the wrappers share. Where a vendored file seems to need an edit, one of these has always worked:
+
+1. **A broken import path**: put a re-export where it points.
+2. **Missing behaviour**: re-provide the chart context. `ChartStableContext` is exported, and `date-labels.tsx` overrides its labels with ones in the project's reporting zone.
+3. **An upstream bug with no way in**: rewrite it in the build (`vite.config.ts`), throw if the text it looks for has moved, and report it upstream. `alignYDomainToAxisTicks` is the live one.
+
+Prefer an upstream component over one of ours, and look again at every add: several workarounds went that way.
+
+## After an add
+
+`git diff` the whole tree, since an add reaches past its own folder.
+
+- `src/index.css`: revert the file. The add re-pins the chart tokens, which belong to the theme, to bklit's own greys.
+- `src/lib/utils.ts`: put `cn` back as an arrow function. `bun run lint` repairs the rest.
+- `package.json`: remove what no vendored file imports (knip fails on it), and what the zone has stopped importing. A d3 package new to the zone needs its `@types` too.
+- `src/components/charts/`: read the diff. It is a real upstream change.
+- `tsconfig.app.json` excludes `ChartMarkers` and its folder's `index.ts`, which fail `tsc`. Drop the exclusion once they compile, but keep importing `markers/marker-group` directly: `ChartMarkers` groups notes by the browser's day, not the project's.
+
+Then run the tests that see what a type check can't: `vendored-date-labels`, `vendored-tooltip-date`, `vendored-clip-id`, `reveal-first-frame`, `chart-edges`, `axis-tick-fit`, `bar-edge-overhang` and `y-domain-top`.
+
+## Traps
+
+- **An axis label is its tick's identity, so it has to be unique.** Upstream skips a tick whose text it has already drawn. That is why hour labels carry the day once the window crosses one: don't shorten them to `HH:MM`.
+- **A tooltip label gets at most two space-separated parts.** Up to 60 buckets the pill drops the rest, so `Jul 22, 02:00` showed as `Jul 22,`. `asTickerLabel` (a month, then the rest) and `asWholeTickerLabel` (a range) join a label so that it fits.
+- **The shell files its children by `displayName`**, and minification mangles function names, so set it on every wrapper. `XAxis`, `YAxis` and `Grid` stand in for upstream's. `Weekends` (`StillBands`) is drawn under the series and outside the reveal. `Band` (`GoalLines`) is what the y axis has to reach.
+- **The y-domain's tick count is in two places**, the build patch and `Y_TICK_COUNT` (`common.ts`). Change both, or a plot no longer ends on a labelled line.
+- **Label columns are sized from the font's measured widths** (`helpers.ts`). A change of face needs them measured again (`typography.md`).
+- No `scale` or `zoom` above a chart: the notes layer places its hover with `getBoundingClientRect`, and a scale takes the type under 12px.
+- The usual band lands at once, and only the line moves. `takesBand` has to hold for the chart's life, since a change of duration while the line waits or glides stops it there.
+- Pass `formatValue` to the axis, never upstream's `formatLargeNumbers`, which only divides by 1,000: 1.2M reads `1200k`.
+- The vendored funnel draws one funnel, so a breakdown is one small chart per split, laid out by the wrapper.
+- The user flow (`sankey-chart.tsx`) is ours because upstream places columns from the links: a step whose inbound link fell past the server's 250-link cap would be drawn at the start.
+
+## Don't bring back
+
+- recharts, visx and `components/ui/chart.tsx`.
+- Log scale and zero baseline. The vendored shell has only a linear scale. `VisualizationOptions.logScale` and `zeroBaseline` are still on the proto and may be true on old tiles, and are ignored.

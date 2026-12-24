@@ -1,0 +1,57 @@
+---
+paths:
+  - "src/pages/routegen/insights/**"
+  - "src/pages/routegen/dashboards/insight-tile-*"
+  - "src/pages/routegen/dashboards/panels/**"
+  - "src/components/event-filters/**"
+  - "src/lib/{granularity,query-limits,crawlers,property-values,format}*"
+  - "src/hooks/use-{event-filters,filter-state,filter-query-params,global-filter-schema,include-bots}*"
+---
+
+# Insights and filters
+
+## Aggregation
+
+- It is per event row, never global. `Sum`, `Average`, `Min` and `Max` need an `aggregationProperty`, whose picker offers only numeric properties (`INTEGER` and `FLOAT` in the schema's `valueType`). Any other aggregation clears it.
+- Funnel and retention ignore it and count totals. Summary stats follow it rather than always showing totals.
+
+## Filters
+
+- Send `filter_groups` and `filter_groups_operator` in `QueryRequest` and `SegmentUsersRequest`, never the legacy top-level `filters`.
+- Global filters offer the properties that every selected kind has, plus the profile's, or the base schema's with no kind selected. An event row's filters (`kindFilter`) offer that kind's only.
+- A value can always be typed. Suggestions are optional.
+- `in` and `not in` take many values. `contains` and `not contains` take one: the backend requires `value` there and forbids `values`. `is set` and `is not set` take none and commit at once.
+- **Coded values are stored as codes and shown as names** (`lib/property-values.ts`): `$country`, `$continent`, `$platform`, `$locale` and the two `$crawler_*` ones. The backend matches exactly, so typed text is resolved to its code. A value with no name is drawn in mono, so it never reads like a code that matched. The country list copies the backend's `geo.countryCodes`: change both together.
+- **A query that reads bot-only data is sent with `include_bots`** (`readsBotOnlyData`, `specReadsBotOnlyData`), since only bot-tagged rows carry `crawler_request`, `$bot`, `$bot_reason` and `$crawler_*`. Negations don't force it: they also match every row without the property, which is mostly people. Only the user's own choice is saved, never the forced one.
+
+## Limits and granularity
+
+- **Limits are read from the protos** (`lib/query-limits.ts`), so no code writes one's number. The funnel's 20 steps (`FUNNEL_MAX_STEPS`) are the one constant, since a CEL rule holds them.
+- **The server caps the time range for each granularity**, and `lib/granularity.ts` mirrors its caps: keep the two in sync. Every page with both pickers uses these helpers, never a ladder of its own:
+  - `granularityDisabledReason` as the chip's `isOptionDisabled`.
+  - `clampRange`, then `clampGranularity`, when the range changes.
+  - `autoGranularity` to resolve `UNSPECIFIED` ("Auto") where the value is used, before it goes down to a tile.
+- `autoGranularity` leans coarse, and `clampGranularity` takes the finest that still fits. They can differ for the same range on purpose.
+
+## Number formats
+
+Every value a trends tile prints goes through `formatValue(value, format, room)` (`value-format.ts`). `room` is `short` on the axis, the legend, the pie's centre and the map's key, and `full` everywhere else.
+
+- The format is `VisualizationOptions.y_axis_format`. It covers the whole tile, whatever its name says.
+- **Nothing in the data says what a number counts, so the format names it**: a duration's unit, a percent's scale, money's currency. The server sends a session's bounce rate out of 100.
+- A small value never reads 0, and ticks close together never print alike.
+- Decimals, prefix and suffix are read together (`tileValueFormat`). Unset decimals mean Auto, which isn't 0, so read them by presence (`tileDecimals`).
+- Values side by side (a legend row, a table's column, a list) go through `formatValues`, which gives them one precision.
+- Formats print in `en-US`, whatever the browser's locale.
+- The KPI's delta stays a percent change. Funnel, retention and user flow keep formats of their own.
+- A duration axis steps in round numbers of its values' unit, so milliseconds read `2h 47m`, `5h 33m`. The vendored scale takes no tick values, so rounder steps need a transform in the wrapper.
+
+## Analysis options
+
+Rolling average, running total, percent stack and goal lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer.
+
+- **The order is transform the rows, run the formulas, stack, then print**, so a 7-day conversion rate is seven days of signups over seven days of visits.
+- `drawTrends` returns `chartData`, which the chart, tooltip and table show, and `points`, the buckets' own values. The legend and the pie add up `points`, or a total would add averages together.
+- A rolling average of a count or sum takes in every empty bucket the answer covers (`coveredRange`). A bucket still filling has no average, unless the chart draws only two.
+- **A stored option that can't apply stays stored and draws as if it were off.** `VIEW_ANALYSIS` keeps it off the controls.
+- A goal is typed as it reads: 25 for 0.25 in a percent. A percent stack reads a goal as a share.
