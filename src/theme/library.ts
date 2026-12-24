@@ -124,15 +124,15 @@ const readEntry = (id: InstalledId | RemoteId, text: string): LibraryEntry => {
   }
 }
 
-// The library is rebuilt whenever one file in it changes, and checking a file in every mode takes about 15 ms, so
-// each id and text is read once. Each id keeps a family object of its own, since compileOnce keys on that alone.
-const entries = new Map<string, LibraryEntry>()
+// The library is rebuilt whenever one file in it changes, and checking a file in every mode takes about 15 ms, so each
+// id holds the entry of its last usable text. Anything else a host answers is let go: it can differ every time. Each id
+// has a family object of its own, since compileOnce keys on that alone.
+const entries = new Map<string, { text: string; entry: LibraryEntry }>()
 const textEntry = (id: InstalledId | RemoteId, text: string) => {
-  const key = `${id}\n${text}`
-  const known = entries.get(key)
-  if (known) return known
+  const held = entries.get(id)
+  if (held?.text === text) return held.entry
   const entry = readEntry(id, text)
-  entries.set(key, entry)
+  if (entry.family) entries.set(id, { text, entry })
   return entry
 }
 

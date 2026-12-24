@@ -312,4 +312,16 @@ describe('remoteEntries', () => {
     const installed = () => buildLibrary([grape]).find(entry => entry.id === grape.id)
     expect(installed()).toBe(installed())
   })
+
+  // A host can answer with something else every time, and each would be held until the tab closes.
+  it('holds one text a file, and none it couldn’t use', () => {
+    const read = (text: string) => remoteEntries([{ url, text }])[0]
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const good = read(grape.text)
+    const broken = read('<html>404</html>')
+    expect(read('<html>404</html>')).not.toBe(broken)
+    expect(read(grape.text)).toBe(good)
+    read(`${grape.text} `)
+    expect(read(grape.text)).not.toBe(good)
+  })
 })
