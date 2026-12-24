@@ -68,6 +68,7 @@
         "@bufbuild/buf": "^1.76.0",
         "@bufbuild/protoc-gen-es": "^2.17.0",
         "@lingui/vite-plugin": "^6.13.0",
+        "@oxlint/plugins": "1.99.0",
         "@sentry/vite-plugin": "^11.28.0",
         "@testing-library/dom": "^10.4.2",
         "@testing-library/react": "^16.3.3",
@@ -515,6 +516,8 @@
     "@oxlint/binding-win32-ia32-msvc": ["@oxlint/binding-win32-ia32-msvc@1.99.0", "", { "os": "win32", "cpu": "ia32" }, "sha512-LyN3w9BtJrkggacsffwNXLJKvx+ydveygD0hF4A/XbTnyvHBTY6NU8499rjhI3hCJjgbgDpcCVNx0vFY8i6paw=="],
 
     "@oxlint/binding-win32-x64-msvc": ["@oxlint/binding-win32-x64-msvc@1.99.0", "", { "os": "win32", "cpu": "x64" }, "sha512-HS6hOYbN2zJIM2mPND4V4Tnj+vx1FBLhdo/zZQh9+RHRvZ4WfMgVVfP4V4xF5Yj51aAs9HI3eFIjbf4ssaMfJQ=="],
+
+    "@oxlint/plugins": ["@oxlint/plugins@1.99.0", "", {}, "sha512-CjStYF1dca8eRftFH/oCDUCYSBOngmO191mve1OuDX4uPQKiHOHaG9zIeip1DTedkzXDyPfrQT5YuqLU0aalZw=="],
 
     "@pug-sh/browser": ["@pug-sh/browser@0.1.13", "", { "dependencies": { "@bufbuild/protobuf": "^2.12.0", "uuidv7": "^1.1.0" } }, "sha512-2DlF5S29Lgb0wG5WP6utA4UaQzeXBhWKzQuBYaQWW8AS6Qc0CFVa4H2FxQ07ExgKIu2MNeVoQYFZjRU6qerV2g=="],
 

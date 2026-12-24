@@ -34,7 +34,7 @@ updates:
       fontsource:
         patterns: ['@fontsource-variable/*']
       dev-tooling:
-        patterns: ['vitest', '@vitest/*', 'happy-dom', '@testing-library/*', 'knip', '@biomejs/biome', 'oxlint']
+        patterns: ['vitest', '@vitest/*', 'happy-dom', '@testing-library/*', 'knip', '@biomejs/biome', 'oxlint', '@oxlint/*']
         update-types: ['major']
       bun-minor-patch:
         patterns: ['*']

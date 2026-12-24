@@ -2,7 +2,7 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": [],
   "categories": { "correctness": "off" },
-  "jsPlugins": ["eslint-plugin-lingui", "./tools/lint/pug.js"],
+  "jsPlugins": ["eslint-plugin-lingui", "./tools/lint/pug.ts"],
   "options": { "reportUnusedDisableDirectives": "error" },
   "ignorePatterns": ["**/*.test.*", "src/test/**", "src/api/genproto/**", "src/components/charts/**"],
   "rules": {
