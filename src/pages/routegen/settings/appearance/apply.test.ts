@@ -130,6 +130,7 @@ describe('defaultButton', () => {
       slug: 'clay',
       releases: ['2.0.0', '1.1.0'],
       family: familyOf(clayFile('2.0.0')),
+      text: JSON.stringify(clayFile('2.0.0')),
       repository,
     }
     const theme = galleryThemes({ held: null, library: [], catalog: [listed] }).find(t => t.name === 'Clay')

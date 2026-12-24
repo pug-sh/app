@@ -83,7 +83,7 @@ export const fetchCapped = async (url: string, maxBytes: number, fetcher = brows
 export const fetchThemeText = (url: string, fetcher = browserFetch) => fetchCapped(url, MAX_THEME_BYTES, fetcher)
 
 export type PastedTheme =
-  | { ok: true; url: RemoteId; pin?: Polarity; check: TextCheck }
+  | { ok: true; url: RemoteId; pin?: Polarity; text: string; check: TextCheck }
   | { ok: false; reason: 'not-a-url' | FetchFailure | 'not-json'; status?: number }
 
 type PastedFailure = Extract<PastedTheme, { ok: false }>
@@ -122,7 +122,10 @@ export const resolvePastedTheme = async (input: string, fetcher = browserFetch):
     let next: PastedFailure
     if (!fetched.ok) next = { ok: false, reason: fetched.reason, status: fetched.status }
     else if (!isJson(fetched.text)) next = { ok: false, reason: 'not-json' }
-    else return { ok: true, url: url as RemoteId, pin: pasted.pin, check: checkThemeText(fetched.text) }
+    else {
+      const { text } = fetched
+      return { ok: true, url: url as RemoteId, pin: pasted.pin, text, check: checkThemeText(text) }
+    }
     if (TELLING[next.reason] >= TELLING[failure.reason]) failure = next
   }
   return failure

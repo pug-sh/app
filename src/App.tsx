@@ -123,12 +123,12 @@ const ThemeApplier = ({ awaitWorkspace }: { awaitWorkspace: boolean }) => {
 }
 
 // Fetches the theme files activeThemeUrlsAtom names, the active project's and the member's own, whenever
-// that list changes, saving the same one again included; a cached copy paints meanwhile.
+// that list changes, saving the same one again included; a cached copy paints meanwhile, so it asks quietly.
 const FetchedThemeSync = () => {
   const urls = useAtomValue(activeThemeUrlsAtom)
   const refresh = useSetAtom(refreshFetchedThemeAtom)
   useEffect(() => {
-    for (const url of urls) void refresh(url)
+    for (const url of urls) void refresh(url, { quiet: true })
   }, [urls, refresh])
   return null
 }

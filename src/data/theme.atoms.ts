@@ -8,7 +8,6 @@ import type { Issue } from '@/theme/format'
 import {
   buildLibrary,
   checkInstall,
-  checkThemeText,
   chooseActive,
   type InstallCheck,
   type InstalledTheme,
@@ -17,6 +16,7 @@ import {
   type LibraryEntry,
   type RemoteId,
   remoteEntries,
+  sameFile,
 } from '@/theme/library'
 import { migrateThemeStorage } from '@/theme/migrate'
 import { parseReference } from '@/theme/reference'
@@ -201,34 +201,45 @@ export const fetchStatusAtom = atom<Record<string, FetchStatus>>({})
 const withFetched = (cache: Record<RemoteId, string>, url: RemoteId, text: string) =>
   Object.fromEntries([...Object.entries(cache).filter(([key]) => key !== url), [url, text]].slice(-MAX_FETCHED))
 
+/**
+ * Keeps a theme file's text if the library can use it, and gives back its entry. The catalog and a checked link bring
+ * a file with them, so what's picked from one paints at once, and its own fetch follows.
+ */
+export const keepThemeFileAtom = atom(null, (get, set, url: RemoteId, text: string) => {
+  const cache = get(fetchedThemesAtom)
+  // A file that says what the copy says is that copy, however it's printed: nothing is checked or drawn again.
+  const copy = cache[url] !== undefined && sameFile(cache[url], text) ? cache[url] : text
+  const [entry] = remoteEntries([{ url, text: copy }])
+  if (!entry.family) return entry
+  try {
+    set(fetchedStore.stored, withFetched(cache, url, copy))
+  } catch {
+    // A cache, not a setting: a refused write has already moved memory, so the copy serves this session.
+  }
+  return entry
+})
+
 const inFlight = new Map<string, Promise<void>>()
 
 /**
- * Fetches a theme file and keeps it when it validates; a failed fetch never replaces a cached copy.
- * Concurrent calls for one URL share one fetch.
+ * Fetches a theme file and keeps it when it validates; a failed fetch never replaces a cached copy. Concurrent calls
+ * for one URL share one fetch. A `quiet` one says nothing while a cached copy paints, unless the last check failed:
+ * nobody waits for it, and a line that came and went would move the page.
  */
-export const refreshFetchedThemeAtom = atom(null, (get, set, url: RemoteId) => {
+export const refreshFetchedThemeAtom = atom(null, (get, set, url: RemoteId, { quiet = false } = {}) => {
   const running = inFlight.get(url)
   if (running) return running
   const report = (status: FetchStatus) => set(fetchStatusAtom, statuses => ({ ...statuses, [url]: status }))
   const run = (async () => {
-    report({ state: 'loading' })
+    const settled = get(fetchedThemesAtom)[url] !== undefined && get(fetchStatusAtom)[url]?.state !== 'failed'
+    if (!quiet || !settled) report({ state: 'loading' })
     const fetched = await fetchThemeText(url)
     if (!fetched.ok) {
       report({ state: 'failed', reason: fetched.reason, status: fetched.status })
       return
     }
-    const check = checkThemeText(fetched.text)
-    if (!check.ok) {
-      report({ state: 'failed', reason: 'invalid', issues: check.issues })
-      return
-    }
-    report({ state: 'ok', warnings: check.issues.length })
-    try {
-      set(fetchedStore.stored, withFetched(get(fetchedThemesAtom), url, fetched.text))
-    } catch {
-      // A cache, not a setting: a refused write has already moved memory, so the copy serves this session.
-    }
+    const { family, issues } = set(keepThemeFileAtom, url, fetched.text)
+    report(family ? { state: 'ok', warnings: issues.length } : { state: 'failed', reason: 'invalid', issues })
   })().finally(() => inFlight.delete(url))
   inFlight.set(url, run)
   return run

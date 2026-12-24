@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import clay from './__fixtures__/clay.json'
+import { compileOnce } from './compile'
 import {
   buildLibrary,
   checkInstall,
@@ -293,5 +294,22 @@ describe('remoteEntries', () => {
       { url: 'https://cdn.example.com/grape.json', text: grape.text },
     ])
     expect(a.family).not.toBe(b.family)
+  })
+
+  // A check compiles every version, and what paints or previews one afterwards used to compile it over again.
+  // compileOnce keeps the first id it's given, so the entry's own says the check's compile is the one drawn.
+  it.each(ACCESS_MODES)('draws the version its check compiled: %o', access => {
+    const [{ family }] = remoteEntries([{ url, text: grape.text }])
+    if (!family) throw new Error('refused')
+    expect(compileOnce({ id: 'later', builtin: false, family, polarity: 'dark', access }).id).toBe(url)
+  })
+
+  // The list is made again whenever one file in it changes, and checking them all again held up the click.
+  it('makes a file’s entry once, and again when its text changes', () => {
+    const [first] = remoteEntries([{ url, text: grape.text }])
+    expect(remoteEntries([{ url, text: grape.text }])[0]).toBe(first)
+    expect(remoteEntries([{ url, text: `${grape.text} ` }])[0]).not.toBe(first)
+    const installed = () => buildLibrary([grape]).find(entry => entry.id === grape.id)
+    expect(installed()).toBe(installed())
   })
 })

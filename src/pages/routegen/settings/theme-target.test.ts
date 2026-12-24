@@ -13,7 +13,13 @@ const familyOf = (file: unknown) => {
 
 const both = familyOf(clayFile('2.0.0'))
 const lightOnly = familyOf({ version: 1, name: 'Paper', variants: { light: { colors: { background: '#ffffff' } } } })
-const clay: CatalogTheme = { slug: 'clay', releases: ['2.0.0', '1.1.0'], family: both, repository: OFFICIAL_REPOSITORY }
+const clay: CatalogTheme = {
+  slug: 'clay',
+  releases: ['2.0.0', '1.1.0'],
+  family: both,
+  text: JSON.stringify(clayFile('2.0.0')),
+  repository: OFFICIAL_REPOSITORY,
+}
 
 describe('modeFor', () => {
   it('keeps a chosen mode the file has', () => {
