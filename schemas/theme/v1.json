@@ -80,6 +80,7 @@
         "titleWeight": {
           "type": "number",
           "enum": [
+            300,
             400,
             500,
             600,
@@ -704,7 +705,7 @@
                 },
                 "line": {
                   "type": "number",
-                  "minimum": 1.5,
+                  "minimum": 1,
                   "maximum": 4,
                   "description": "How thick a chart’s lines are, in pixels"
                 },
@@ -2464,7 +2465,7 @@
                 },
                 "line": {
                   "type": "number",
-                  "minimum": 1.5,
+                  "minimum": 1,
                   "maximum": 4,
                   "description": "How thick a chart’s lines are, in pixels"
                 },

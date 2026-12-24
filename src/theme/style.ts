@@ -14,7 +14,7 @@ export const STYLE_CHOICES = {
   tiles: ['outline', 'card'],
   stats: ['plain', 'lines', 'filled'],
 } as const
-export const STYLE_RANGES = { line: [1.5, 4], area: [0.05, 0.6], bars: [0.1, 0.6] } as const
+export const STYLE_RANGES = { line: [1, 4], area: [0.05, 0.6], bars: [0.1, 0.6] } as const
 
 // A card's edge is only the step from its page, and high contrast's page and card are both white, so its tiles keep
 // their outline. The rest is strength, which a mode of its own colours sets for itself.
@@ -50,6 +50,12 @@ export const TODAYS_BARS = 0.2
 
 /** How thick an area chart's line is unless a theme says, which every thinner line is a share of. */
 export const TODAYS_LINE = 2
+
+/**
+ * How wide the strip of a dashboard tile's own colour is, in px. It thins with a line under 1.5px, or it would be the
+ * heaviest thing on a page of hairlines.
+ */
+export const stripWidth = (line: number | null) => Math.min(3, Math.max(1, 4 * (line ?? TODAYS_LINE) - 3))
 
 type Compiled = { tokens: Record<TokenName, Oklch>; data: CompiledDataPalette; polarity: Polarity }
 
