@@ -38,7 +38,7 @@ What holds in one area only is in `.claude/rules/`. Claude Code loads a file the
 | `dashboards.md` | Opening, stored answers, comparing, adding and copying tiles |
 | `deploy.md` | Files missing during a deploy, source maps, the air gap, knip, Renovate |
 | `icons.md` | Browser, OS and device marks, Twemoji |
-| `insights.md` | Aggregations, filters, limits, granularity, number formats, analysis options |
+| `insights.md` | Aggregations, filters, limits, granularity, number formats, analysis options, links out of a tile |
 | `loading.md` | Placeholders, lists asked again, opening on the last visit |
 | `network.md` | Transports, token refresh, validation, error reporting |
 | `overview.md` | The usual band, tiles built on scroll, setup snippets |

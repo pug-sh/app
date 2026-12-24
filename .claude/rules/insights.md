@@ -4,7 +4,8 @@ paths:
   - "src/pages/routegen/dashboards/insight-tile-*"
   - "src/pages/routegen/dashboards/panels/**"
   - "src/components/event-filters/**"
-  - "src/lib/{granularity,query-limits,crawlers,property-values,format}*"
+  - "src/lib/{granularity,query-limits,crawlers,property-values,format,insights-link}*"
+  - "src/{components/events-link,data/bots}*"
   - "src/hooks/use-{event-filters,filter-state,filter-query-params,global-filter-schema,include-bots}*"
 ---
 
@@ -55,3 +56,11 @@ Rolling average, running total, percent stack and goal lines (`analysis.ts`) run
 - A rolling average of a count or sum takes in every empty bucket the answer covers (`coveredRange`). A bucket still filling has no average, unless the chart draws only two.
 - **A stored option that can't apply stays stored and draws as if it were off.** `VIEW_ANALYSIS` keeps it off the controls.
 - A goal is typed as it reads: 25 for 0.25 in a percent. A percent stack reads a goal as a share.
+
+## Links out of a tile
+
+A tile's `…` menu opens its chart in Insights, its events on Events, and its people as an Insights ranking of 100. The builders are in `lib/insights-link.ts`. Each returns nothing where the page it opens would count something else, and the item isn't drawn. Events and people leave the split out, and an Overview breakdown opens with Insights' 25 values.
+
+- **An Events link carries the window the tile sent**, whose start is aligned to its bucket. Insights aligns the start itself.
+- **Events reads its dates from the address once, as it mounts**, and writes back only dates without a preset's name.
+- **See events sets `includeBotsAtom` as it is clicked.** The atom reads the address once per store, so `bots=1` alone works only in a new tab.
