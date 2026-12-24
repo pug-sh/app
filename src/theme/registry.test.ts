@@ -67,8 +67,9 @@ describe.each(['light', 'dark'] as const)('resolving %s', polarity => {
       data: full.data,
     }
     const resolved = resolveTokens(rootsOnly, polarity, 'standard', builtinRoots(polarity, 'standard'))
-    for (const token of TOKENS) {
-      if (isRoot(token)) continue
+    // Pug's light sea is protomaps' own, and no model for another theme's.
+    const modelled = TOKENS.filter(token => !isRoot(token) && !(token === 'map-sea' && polarity === 'light'))
+    for (const token of modelled) {
       const a = resolved.tokens[token]
       const b = full.colors[token] as NonNullable<typeof a>
       expect(resolved.provenance[token]).toBe('computed')
@@ -111,25 +112,27 @@ describe('a partial theme', () => {
   })
 
   it.each([
-    ['light', 'oklch(0.93 0.03 80)', 'oklch(0.96 0.02 80)'],
-    ['dark', 'oklch(0.27 0.04 300)', 'oklch(0.32 0.04 300)'],
-  ] as const)('gives a %s theme the same blue sea as Pug, seated on its own card', (polarity, background, card) => {
-    const parsed = parseThemeObject({
-      version: 1,
-      name: 'partial',
-      variants: { [polarity]: { colors: { background, card } } },
-    })
-    if (!parsed.ok) throw new Error('did not parse')
-    const { tokens } = resolveTokens(
-      parsed.family.variants[polarity],
-      polarity,
-      'standard',
-      builtinRoots(polarity, 'standard'),
-    )
-    const own = pug.variants[polarity]?.colors as Record<TokenName, Oklch>
-    expect([tokens['map-sea'].c, tokens['map-sea'].h]).toEqual([own['map-sea'].c, own['map-sea'].h])
-    expect(contrast(tokens['map-sea'], tokens.card)).toBeCloseTo(contrast(own['map-sea'], own.card), 3)
-  })
+    ['light', 'oklch(0.93 0.03 80)', 'oklch(0.96 0.02 80)', 0.03, 1.19],
+    ['dark', 'oklch(0.27 0.04 300)', 'oklch(0.32 0.04 300)', 0.018, 1.06],
+  ] as const)(
+    'gives a %s theme a soft blue sea, seated on its own card',
+    (polarity, background, card, chroma, step) => {
+      const parsed = parseThemeObject({
+        version: 1,
+        name: 'partial',
+        variants: { [polarity]: { colors: { background, card } } },
+      })
+      if (!parsed.ok) throw new Error('did not parse')
+      const { tokens } = resolveTokens(
+        parsed.family.variants[polarity],
+        polarity,
+        'standard',
+        builtinRoots(polarity, 'standard'),
+      )
+      expect([tokens['map-sea'].c, tokens['map-sea'].h]).toEqual([chroma, 235])
+      expect(contrast(tokens['map-sea'], tokens.card)).toBeCloseTo(step, 2)
+    },
+  )
 
   it('draws the heatmap in a new primary’s hue, at Pug’s contrast against the page', () => {
     const { tokens } = resolve({ primary: 'oklch(0.6 0.2 40)' })

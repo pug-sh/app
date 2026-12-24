@@ -5,6 +5,7 @@ import { BUILTINS, builtinRoots } from './builtin'
 import { EVENT_COLORS, groupOf } from './data-palette'
 import { FLOORS } from './floors'
 import type { DataSpec, ModeBlock, ThemeFamily, Variant } from './format'
+import { SOFT_SEA } from './map'
 import { highInkTarget } from './registry'
 import { resolveTokens } from './resolve'
 import { bisectLightness, fitted, solveFitted } from './solve'
@@ -90,9 +91,9 @@ const highContrastColors = (variant: Variant | undefined, polarity: Polarity) =>
   const crosshair = own('chart-crosshair')
   if (crosshair) colors['chart-crosshair'] = { ...roots['chart-crosshair'], h: crosshair.h }
   // Other surfaces are dropped for Pug High Contrast's, but a pink sea would come back blue.
-  const sea = own('map-sea')
-  const pugSea = roots['map-sea']
-  colors['map-sea'] = sea ? fitted(pugSea.l, Math.min(sea.c, pugSea.c), sea.h) : pugSea
+  const sea = set['map-sea']
+  const step = polarity === 'light' ? SOFT_SEA.high : roots['map-sea']
+  colors['map-sea'] = sea ? fitted(step.l, Math.min(sea.c, step.c), sea.h) : step
 
   const ownContrast = (token: TokenName) => contrast(standard[token], standard.background) * HIGH_KEEPS
   for (const token of TOKENS) {
