@@ -6,7 +6,7 @@ import { isPugOrigin } from '@/lib/note-origin'
 import type { ChartAnnotations } from '../insights/charts/annotations-context'
 import { NoteChip } from '../insights/charts/note-chip'
 import { MINUTE_MS, offsetAt } from '../insights/charts/note-ranges'
-import { formatNoteWhen, noteAuthor, noteTitle } from '../insights/charts/note-text'
+import { formatNoteWhen, noteByline, noteTitle } from '../insights/charts/note-text'
 
 // Whether the reader's clock shows the project's time at both of a note's ends, so that a row needn't name the zone. By
 // offset, since a browser can call the project's zone by another name.
@@ -54,7 +54,7 @@ export function NoteRow({
         </button>
         {/* An element each: an edit changes them, and a translated page keeps text beside other text as it was. */}
         <p className="text-xs text-muted-foreground">
-          <span>{when}</span> · <span translate="no">{noteAuthor(note)}</span>
+          <span>{when}</span> · <span translate="no">{noteByline(note)}</span>
           {category ? (
             <>
               {' '}
