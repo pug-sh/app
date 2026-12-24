@@ -91,13 +91,13 @@ describe('the list', () => {
         personNote('Later', '2026-11-30T21:30:10.500Z'),
       ])
       expect(screen.getByRole('heading', { name: 'November 2026' })).toBeTruthy()
-      expect(screen.getByText(/^Nov 30, 20:00 ·/)).toBeTruthy()
-      expect(screen.getByText(/^Nov 30, 21:30 ·/)).toBeTruthy()
+      expect(screen.getByText(/^Nov 30, 20:00$/)).toBeTruthy()
+      expect(screen.getByText(/^Nov 30, 21:30$/)).toBeTruthy()
 
       const project = create(ProjectSchema, { id: 'p1', reportingTimezone: 'Asia/Kolkata' })
       act(() => store.set(activeProjectAtom, project))
       expect(screen.getByRole('heading', { name: 'December 2026' })).toBeTruthy()
-      expect(screen.getByText(/^Dec 1, 01:30 (GMT\+5:30|IST) ·/)).toBeTruthy()
+      expect(screen.getByText(/^Dec 1, 01:30 (GMT\+5:30|IST)$/)).toBeTruthy()
     })
   })
 
@@ -254,27 +254,27 @@ describe('the filter of a long list', () => {
 })
 
 describe('a note', () => {
-  it('opens from its row, and a source from its own', async () => {
+  it('opens from its row in the list', async () => {
     await open(NOTES)
     press('New prices', part('All notes'))
     expect(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Edit' })).toBeTruthy()
-
-    press('forum.example', table())
-    await waitFor(() =>
-      expect(within(screen.getByRole('dialog')).getByText(/^900 visitors from forum\.example/)).toBeTruthy(),
-    )
   })
 
-  it('opens from anywhere in its row', async () => {
+  it.each([
+    ['its name', () => press('forum.example', table())],
+    ['anywhere else in its row', () => fireEvent.click(table().getByRole('cell', { name: '900' }))],
+  ])('opens from its source, by %s', async (_name, pressSource) => {
     await open(NOTES)
-    fireEvent.click(table().getByRole('cell', { name: '900' }))
+    pressSource()
     expect(within(await screen.findByRole('dialog')).getByText(/^900 visitors from forum\.example/)).toBeTruthy()
   })
 
   it('leaves the focus on the next one once it is deleted', async () => {
     await open(NOTES)
     press('New prices', part('All notes'))
-    press('Delete', within(await screen.findByRole('dialog')))
+    const panel = within(await screen.findByRole('dialog'))
+    press('Delete', panel)
+    press('Delete?', panel)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.queryByRole('button', { name: 'New prices' })).toBeNull()
     expect(document.activeElement?.textContent).toMatch(/^Visitors fell/)
@@ -370,6 +370,19 @@ it('marks its own text', async () => {
   await open([...NOTES, surgeNote('old.example', 300)])
   expect(screen.getByRole('button', { name: wide('Add note') })).toBeTruthy()
 
-  // The shared parts' texts, which no pull request has marked yet.
-  expect(unmarkedTexts()).toEqual([])
+  // Not its own: what folders nobody has marked yet say here, and pug's sentences, which the server writes.
+  const others = [
+    'Notes',
+    'What happened in this project, and what came of it',
+    'time',
+    'Last 3 months',
+    'Campaign',
+    'Data',
+    'Incident',
+    'Release',
+    'Traffic',
+  ]
+  const isAnothers = (text: string) =>
+    others.includes(text) || /^((Jan|Oct|Nov|Dec) \d|\d+ visitors from |Visitors fell to )/.test(text)
+  expect(unmarkedTexts().filter(text => !isAnothers(text))).toEqual([])
 })

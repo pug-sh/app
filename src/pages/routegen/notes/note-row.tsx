@@ -56,11 +56,11 @@ export function NoteRow({
         </button>
         {/* An element each: an edit changes them, and a translated page keeps text beside other text as it was. */}
         <p className="text-xs text-muted-foreground">
-          <span>{when}</span> &middot; <span translate="no">{noteAuthor(note)}</span>
+          <span>{when}</span> · <span translate="no">{noteAuthor(note)}</span>
           {category ? (
             <>
               {' '}
-              &middot; <span>{category}</span>
+              · <span>{category}</span>
             </>
           ) : null}
         </p>

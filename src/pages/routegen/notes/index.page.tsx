@@ -50,13 +50,7 @@ const NotesPage = () => {
   )
 }
 
-function Notes({
-  period,
-  onPick,
-}: {
-  period: TimeRange | undefined
-  onPick: (period: TimeRange | undefined) => void
-}) {
+function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (period: TimeRange | undefined) => void }) {
   const annotations = use(ChartAnnotationsContext)
   const reread = useSetAtom(rereadNotesAtom)
   const [shown, setShown] = useState(BATCH)
