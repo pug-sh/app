@@ -1,4 +1,4 @@
-import { create, type MessageInitShape, toJson } from '@bufbuild/protobuf'
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -16,8 +16,9 @@ import {
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
-import { buildInsightSpec } from '@/pages/routegen/dashboards/query'
-import { insightsSearchFromSpec, noteChartHref } from './insights-link'
+import { asks, opened } from '@/test/insights-address'
+import { insightsSearchFromSpec, noteChartHref, tileLinks } from './insights-link'
+import { QUERY_LIMITS } from './query-limits'
 
 const { AND, OR } = LogicalOperator
 const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP, SEGMENTATION } = InsightType
@@ -116,29 +117,7 @@ const PATHS = spec({
   },
 })
 
-// What a query asks for, whether its defaults are written out or left out.
-const asks = (of: InsightQuerySpec) =>
-  JSON.parse(JSON.stringify(toJson(InsightQuerySpecSchema, of)), (_field, value) => value || undefined)
-
 describe('insightsSearchFromSpec', () => {
-  const opened = (search: string) => {
-    const { eventFilters, insightType = TRENDS, parseWarning, ...state } = readFilterQueryParams(`?${search}`)
-    expect(parseWarning).toBeNull()
-    const includeBots = readIncludeBotsParam(`?${search}`)
-    return {
-      ...state,
-      spec: buildInsightSpec({
-        ...state,
-        insightType,
-        validEntries: eventFilters,
-        includeBots,
-        breakdownLimit: 0,
-        conversionWindow: undefined,
-        savedGroups: undefined,
-      }),
-    }
-  }
-
   it.each([
     ['trends', TRENDS_OF_TWO],
     ['retention', RETURNING],
@@ -332,6 +311,9 @@ describe('noteChartHref', () => {
       "the server's own count of split values",
       { insightType: TRENDS, events: [{ event: { kind: 'signup' } }], breakdowns: [{ property: '$os' }] },
     ],
+    ['a flow of fewer steps than it draws', { insightType: USER_FLOW, userFlow: { maxHops: 4 } }],
+    ['a flow of fewer events at each step', { insightType: USER_FLOW, userFlow: { maxNodes: 10 } }],
+    ['a flow of fewer links', { insightType: USER_FLOW, userFlow: { maxLinks: 50 } }],
     // It keeps the first ones and drops the rest.
     ['more events than a chart takes', { insightType: TRENDS, events: rowsOf(51) }],
     ['more steps than a funnel takes', { insightType: FUNNEL, events: rowsOf(21) }],
@@ -368,5 +350,281 @@ describe('noteChartHref', () => {
     const of = { insightType: TRENDS, events: [{ event: { kind: 'signup' } }], filterGroups: [one, { operator: OR }] }
 
     expect(noteChartHref(noteOn({ ...of, filterGroupsOperator: OR }, '2026-05-02T09:00:00Z'), 'UTC')).toBeTruthy()
+  })
+})
+
+describe('tileLinks', () => {
+  const WINDOW = { range: WEEK, granularity: Granularity.DAY, timeZone: 'UTC' }
+  const trendsOf = (...events: NonNullable<SpecInit['events']>) => spec({ insightType: TRENDS, events })
+  // Counts events by a filter, and names none. Built anew for each test: create() returns a spread message as it is.
+  const anyEvent = (chart = filteredBy(is('$browser', 'Firefox'))) =>
+    spec({
+      insightType: TOP_K,
+      topK: {
+        dimension: TopKQuery_Dimension.EVENT_KIND,
+        scope: { filters: [is('$country', 'IN')] },
+        metric: AggregationType.TOTAL,
+        limit: 10,
+      },
+      ...chart,
+    })
+  const searchOf = (href: string | undefined) => {
+    expect(href).toBeDefined()
+    return href?.slice(href.indexOf('?')) ?? ''
+  }
+  const propertiesOf = (filters: readonly { property: string }[]) => filters.map(({ property }) => property)
+
+  describe('See events', () => {
+    const listed = (of: InsightQuerySpec, window = WINDOW) => {
+      const { events } = tileLinks(of, window)
+      expect(events?.href).toMatch(/^\/events\?/)
+      const { eventFilters, propFilters, timeRange, parseWarning } = readFilterQueryParams(searchOf(events?.href))
+      expect(parseWarning).toBeNull()
+      return {
+        events: eventFilters.map(({ kind, filters }) => [kind, ...propertiesOf(filters)]),
+        filters: propertiesOf(propFilters),
+        range: timeRange,
+      }
+    }
+
+    it.each<[string, InsightQuerySpec, string[][], string[]]>([
+      [
+        "a chart's events, one that only a formula uses too",
+        TRENDS_OF_TWO,
+        [['signup', '$country'], ['purchase']],
+        ['$browser', 'amount'],
+      ],
+      ["a funnel's steps", STEPS, [['signup'], ['purchase']], []],
+      ['the one event a map counts', BY_COUNTRY, [['purchase', 'amount']], []],
+      ['every event, by its filters, where none is named', anyEvent(), [], ['$browser', '$country']],
+      [
+        'the page views of its sessions',
+        spec({
+          insightType: TRENDS,
+          session: { metric: SessionMetric.BOUNCE_RATE, scope: { kind: 'page_view', filters: [is('$country', 'IN')] } },
+        }),
+        [['page_view', '$country']],
+        [],
+      ],
+    ])('lists %s', (_, of, events, filters) => {
+      expect(listed(of)).toEqual({ events, filters, range: WEEK })
+    })
+
+    it('lists an event measured twice once', () => {
+      const event = { kind: 'signup' }
+      const twice = trendsOf(
+        { event, aggregation: AggregationType.TOTAL },
+        { event, aggregation: AggregationType.UNIQUE_USERS },
+      )
+      expect(listed(twice).events).toEqual([['signup']])
+    })
+
+    it("starts where the tile's first bucket does, in the project's zone", () => {
+      const range = { ...WEEK, from: new Date('2026-05-01T10:00:00Z') }
+      expect(listed(STEPS, { ...WINDOW, range, timeZone: 'Asia/Kolkata' }).range).toEqual({
+        from: new Date('2026-04-30T18:30:00Z'),
+        to: WEEK.to,
+      })
+    })
+
+    it('keeps a name and a value that an address has to escape', () => {
+      const value = '/R&D #1 "é"?a=b+c'
+      const { events } = tileLinks(
+        trendsOf({ event: { kind: 'sign_up.v2', filters: [is('$pathname', value)] } }),
+        WINDOW,
+      )
+      expect(readFilterQueryParams(searchOf(events?.href)).eventFilters[0]).toMatchObject({
+        kind: 'sign_up.v2',
+        filters: [{ value }],
+      })
+    })
+
+    it.each<[string, InsightQuerySpec]>([
+      [
+        'filters joined by "or"',
+        spec({
+          insightType: TRENDS,
+          events: steps,
+          filterGroups: [{ operator: OR, filters: [is('a', '1'), is('b', '2')] }],
+        }),
+      ],
+      ['any event beside a named one', trendsOf(steps[0], { event: { filters: [is('$country', 'IN')] } })],
+      [
+        'more events than Events takes',
+        spec({ insightType: TRENDS, events: rowsOf((QUERY_LIMITS.explorerEvents ?? 0) + 1) }),
+      ],
+      [
+        'more filters than Events takes',
+        spec({ insightType: TRENDS, events: steps, ...groupsOf((QUERY_LIMITS.explorerFilters ?? 0) + 1) }),
+      ],
+      ['more filters than an event takes', spec(signupsWith(51))],
+      ['a tile that asks for nothing', spec({ insightType: TRENDS })],
+    ])('is missing for %s', (_, of) => {
+      expect(tileLinks(of, WINDOW).events).toBeUndefined()
+    })
+
+    it.each<[string, InsightQuerySpec]>([
+      ['events', spec({ insightType: TRENDS, events: rowsOf(QUERY_LIMITS.explorerEvents ?? 0) })],
+      ['filters', spec({ insightType: TRENDS, events: steps, ...groupsOf(QUERY_LIMITS.explorerFilters ?? 0) })],
+    ])('takes as many %s as Events does', (_, of) => {
+      expect(tileLinks(of, WINDOW).events).toBeDefined()
+    })
+
+    it.each<[string, InsightQuerySpec, boolean | undefined]>([
+      ['a tile without bots', trendsOf(steps[0]), false],
+      ['a tile with bots', spec({ insightType: TRENDS, events: steps, includeBots: true }), true],
+      [
+        'page views split by crawler',
+        spec({ insightType: TRENDS, events: steps, breakdowns: [{ property: '$bot_reason' }] }),
+        true,
+      ],
+      [
+        'crawler requests, where Events includes them itself',
+        trendsOf({ event: { kind: 'crawler_request' } }),
+        undefined,
+      ],
+      [
+        "one crawler's page views, where Events includes them itself",
+        spec({ insightType: TRENDS, events: steps, ...filteredBy(is('$bot_reason', 'GPTBot')) }),
+        undefined,
+      ],
+    ])('says what the bots switch should be for %s', (_, of, includeBots) => {
+      const { events } = tileLinks(of, WINDOW)
+      expect(events?.includeBots).toBe(includeBots)
+      expect(readIncludeBotsParam(searchOf(events?.href))).toBe(includeBots === true)
+    })
+  })
+
+  describe('See people', () => {
+    const { SUM, AVG, TOTAL, UNIQUE_USERS, PER_USER_AVG } = AggregationType
+    const purchases = { kind: 'purchase', filters: [is('$country', 'IN')] }
+    const ranked = (of: InsightQuerySpec) => opened(searchOf(tileLinks(of, WINDOW).people).slice(1))
+
+    it.each<[string, AggregationType, string, AggregationType]>([
+      ['a sum', SUM, 'amount', SUM],
+      ['an average', AVG, 'amount', AVG],
+      ['a total', TOTAL, '', TOTAL],
+      ['unique users', UNIQUE_USERS, '', TOTAL],
+      ['an average per user', PER_USER_AVG, '', TOTAL],
+      ['a sum still missing its property', SUM, '', TOTAL],
+    ])('ranks the 100 people behind %s', (_, aggregation, aggregationProperty, metric) => {
+      const { spec: asked, timeRange } = ranked(
+        spec({
+          insightType: TRENDS,
+          events: [{ event: purchases, aggregation, aggregationProperty }],
+          ...filteredBy(is('$browser', 'Firefox')),
+          includeCookieless: true,
+        }),
+      )
+      expect(asked).toMatchObject({
+        insightType: TOP_K,
+        topK: {
+          dimension: TopKQuery_Dimension.USER,
+          limit: 100,
+          metric,
+          metricProperty: metric === TOTAL ? '' : 'amount',
+          scope: { kind: 'purchase', filters: [{ property: '$country', value: 'IN' }] },
+        },
+        filterGroups: [{ filters: [{ property: '$browser', value: 'Firefox' }] }],
+        includeCookieless: false,
+        includeBots: false,
+      })
+      expect(timeRange).toEqual(WEEK)
+    })
+
+    it("ranks by a map's own measure, or a ranking's", () => {
+      expect(ranked(BY_COUNTRY).spec.topK).toMatchObject({ metric: SUM, metricProperty: 'amount' })
+      expect(ranked(TOP_PAGES).spec.topK).toMatchObject({ metric: TOTAL, scope: { kind: 'page_view' } })
+    })
+
+    it('ranks by how often, where the tile counts sessions', () => {
+      const session = { metric: SessionMetric.BOUNCE_RATE, scope: { kind: 'page_view' } }
+      expect(ranked(spec({ insightType: TRENDS, session })).spec.topK).toMatchObject({
+        metric: TOTAL,
+        scope: { kind: 'page_view' },
+      })
+    })
+
+    it('ranks by any event, where the tile names none', () => {
+      const { spec: asked } = ranked(anyEvent())
+      expect(asked.topK?.scope).toBeUndefined()
+      expect(propertiesOf(asked.filterGroups.flatMap(({ filters }) => filters))).toEqual(['$browser', '$country'])
+    })
+
+    it('includes bots as the tile does', () => {
+      expect(ranked(spec({ insightType: TRENDS, events: [steps[0]], includeBots: true })).spec.includeBots).toBe(true)
+    })
+
+    it.each<[string, InsightQuerySpec]>([
+      ['a funnel', STEPS],
+      ['retention', RETURNING],
+      ['a user flow', PATHS],
+      ['several events', TRENDS_OF_TWO],
+      [
+        'a ranking of people',
+        spec({ insightType: TOP_K, topK: { dimension: TopKQuery_Dimension.USER, metric: TOTAL, limit: 20 } }),
+      ],
+      ['crawler requests', trendsOf({ event: { kind: 'crawler_request' } })],
+      [
+        "one crawler's page views",
+        spec({ insightType: TRENDS, events: [steps[0]], ...filteredBy(is('$bot_reason', 'GPTBot')) }),
+      ],
+      ['a tile that asks for nothing', spec({ insightType: TRENDS })],
+    ])('is missing for %s', (_, of) => {
+      expect(tileLinks(of, WINDOW).people).toBeUndefined()
+    })
+  })
+
+  describe('Open in Insights', () => {
+    it("draws the tile's chart", () => {
+      expect(asks(opened(searchOf(tileLinks(TRENDS_OF_TWO, WINDOW).insights).slice(1)).spec)).toEqual(
+        asks(TRENDS_OF_TWO),
+      )
+    })
+
+    it("keeps a ranking's own limit", () => {
+      const best = spec({
+        insightType: TOP_K,
+        topK: {
+          dimension: TopKQuery_Dimension.PROPERTY,
+          property: 'product',
+          scope: { kind: 'purchase' },
+          metric: AggregationType.TOTAL,
+          limit: 8,
+        },
+      })
+      expect(asks(opened(searchOf(tileLinks(best, WINDOW).insights).slice(1)).spec)).toEqual(asks(best))
+    })
+
+    it('keeps the filters of a chart that names no event', () => {
+      const { propFilters } = readFilterQueryParams(searchOf(tileLinks(anyEvent(), WINDOW).insights))
+      expect(propertiesOf(propFilters)).toEqual(['$browser', '$country'])
+    })
+
+    it("moves them out of a user flow's own scope", () => {
+      const flow = spec({
+        insightType: USER_FLOW,
+        userFlow: {
+          scope: { filters: [is('$country', 'IN')] },
+          nodeKind: UserFlowQuery_NodeKind.EVENT_KIND,
+          groupBy: UserFlowQuery_GroupBy.SESSION,
+        },
+      })
+      const { propFilters, userFlowConfig } = readFilterQueryParams(searchOf(tileLinks(flow, WINDOW).insights))
+      expect(propertiesOf(propFilters)).toEqual(['$country'])
+      expect(userFlowConfig.scope).toEqual({ kind: '', filters: [] })
+    })
+
+    it("counts them toward a chart's most", () => {
+      expect(tileLinks(anyEvent(groupsOf((QUERY_LIMITS.groupFilters ?? 0) - 1)), WINDOW).insights).toBeDefined()
+      expect(tileLinks(anyEvent(groupsOf(QUERY_LIMITS.groupFilters ?? 0)), WINDOW).insights).toBeUndefined()
+    })
+  })
+
+  it('reads events and people from what the page asks, where a list leaves a filter of its own out', () => {
+    const page = spec({ insightType: TRENDS, events: [steps[0]], ...filteredBy(is('$country', 'IN')) })
+    const { insights, events, people } = tileLinks(trendsOf(steps[0]), WINDOW, page)
+    const filtersOf = (href: string | undefined) => propertiesOf(readFilterQueryParams(searchOf(href)).propFilters)
+    expect([insights, events?.href, people].map(filtersOf)).toEqual([[], ['$country'], ['$country']])
   })
 })

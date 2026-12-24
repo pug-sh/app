@@ -12,6 +12,7 @@ import {
   QueryResponseSchema,
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { showEverything } from '@/test/on-screen'
 import { wearTheme } from '@/test/wear-theme'
 
@@ -144,6 +145,19 @@ const crawlerTable = async () => {
 
 const crawlerButton = (name: string, pressed = false) => screen.getByRole('button', { name, pressed })
 const tile = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}`) })
+
+// What a tile's menu holds: each item, with the section's filters in the address it opens.
+const menuOf = async (title: string) => {
+  fireEvent.click(screen.getByRole('button', { name: `Tile menu: ${title}` }))
+  const items = (await screen.findAllByRole('menuitem')) as HTMLAnchorElement[]
+  const opens = items.map(({ textContent, href }) => {
+    const { propFilters } = readFilterQueryParams(new URL(href).search)
+    return [textContent, ...propFilters.map(filter => 'value' in filter && filter.value)]
+  })
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+  return opens
+}
 
 beforeEach(() => {
   showEverything()
@@ -487,6 +501,32 @@ describe('overview crawler section', () => {
     expect(after.some(request => breakdownsOf(request).includes('$crawler_company'))).toBe(false)
     expect(after.some(request => request.spec?.session)).toBe(false)
     expect(trackFeature).toHaveBeenCalledWith(expect.objectContaining({ featureId: 'overview.crawlers.filter' }))
+  })
+
+  it('gives the crawler tiles a menu without people, and visits from AI none', async () => {
+    renderSection()
+    await crawlerTable()
+    for (const title of ['AI answers', 'Who reads your site', 'Pages']) {
+      expect(await menuOf(title)).toEqual([['Open in Insights'], ['See events']])
+    }
+
+    // The chart on them, and the list of where they came from.
+    fireEvent.click(tile('Visits from AI'))
+    expect(screen.getAllByRole('heading', { name: 'Visits from AI' })).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Tile menu: Visits from AI' })).toBeNull()
+  })
+
+  // Each list leaves out a pick of its own, so the others stay in view. Its events are of the pick alone.
+  it('opens the events of the crawler and the page picked', async () => {
+    renderSection()
+    await crawlerTable()
+    fireEvent.click(crawlerButton('GPTBot'))
+    fireEvent.click(await screen.findByRole('button', { name: /^\/pricing/ }))
+    await waitFor(() => expect(screen.getAllByTitle('Remove filter')).toHaveLength(2))
+
+    const events = ['See events', 'GPTBot', '/pricing']
+    expect(await menuOf('Who reads your site')).toEqual([['Open in Insights', '/pricing'], events])
+    expect(await menuOf('Pages')).toEqual([['Open in Insights', 'GPTBot'], events])
   })
 
   it('clears a crawler by clicking it again or from its chip', async () => {

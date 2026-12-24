@@ -18,7 +18,8 @@
           "^(\\d+(px)? ){2}"
         ],
         "ignoreNames": ["className"],
-        "ignoreFunctions": ["cn", "console.*", "window.matchMedia"]
+        // trackFeature: names in our own analytics stay English, or our reports would split by language.
+        "ignoreFunctions": ["cn", "console.*", "window.matchMedia", "trackFeature"]
       }
     ],
     "lingui/no-expression-in-message": "error",
@@ -47,7 +48,7 @@
         "src/*",
         "src/{analytics,api,auth,data,hooks,lib,network,theme}/**",
         "src/components/*",
-        "src/components/{billing,changelog,emoji-picker,event-cards,event-filters,layout,ui}/**",
+        "src/components/{emoji-picker,event-cards,event-filters,ui}/**",
         "src/pages/*",
         "src/pages/routegen/{dashboards,events,insights,members,overview,profiles,settings}/**"
       ],
