@@ -85,7 +85,7 @@ export const LineChart = memo(function LineChart({
             />
           ))}
           {/* Last, to match the row order in the prep. */}
-          {comparison ? <Line {...compareLineProps(comparison.color.line)} /> : null}
+          {comparison ? <Line {...compareLineProps(comparison.color.line, style.line)} /> : null}
           <AnnotationLayer />
           <DragRangeBar />
           <ChartTooltip rows={tooltipRows} />

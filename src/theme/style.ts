@@ -48,6 +48,9 @@ export type CompiledStyle = {
 /** How strong a ranked list's bars are unless a theme says. Grey text and links still read on these. */
 export const TODAYS_BARS = 0.2
 
+/** How thick an area chart's line is unless a theme says, which every thinner line is a share of. */
+export const TODAYS_LINE = 2
+
 type Compiled = { tokens: Record<TokenName, Oklch>; data: CompiledDataPalette; polarity: Polarity }
 
 const READS = 4.5
