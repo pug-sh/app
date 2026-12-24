@@ -56,6 +56,32 @@ export const surgeNote = (
     ...fields,
   })
 
+// What a surge's visitors did about one of the project's goals. Without did, pug couldn't tell.
+interface GoalCount {
+  name: string
+  id?: string
+  did?: number
+  pending?: number
+}
+
+// A surge from after the project set goals, which take the place of a next step.
+export const goalSurgeNote = (referrerDomain: string, visitors: number, goals: GoalCount[], rest: SurgeRest = {}) =>
+  surgeNote(referrerDomain, visitors, undefined, {
+    ...rest,
+    details: {
+      outcome: {
+        visitorCount: BigInt(visitors),
+        goals: goals.map(({ name, id = name, did, pending = 0 }) => ({
+          goalId: id,
+          goalEtag: '1',
+          displayName: name,
+          ...(did === undefined ? {} : { visitorCount: BigInt(did), pendingVisitorCount: BigInt(pending) }),
+        })),
+      },
+      ...rest.details,
+    },
+  })
+
 // Omit makes one shape of the two that create takes, and only a message has a $typeName.
 type Fields = Omit<MessageInitShape<typeof AnnotationSchema>, 'details' | '$typeName'>
 type SurgeDetails = Omit<MessageInitShape<typeof TrafficSourceDetailsSchema>, '$typeName'>

@@ -27,7 +27,7 @@ vi.mock('@/api/rpc', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/rpc')>()
   const { atom } = await import('jotai')
   const { rpc } = await import('@/test/annotations-rpc')
-  return { ...actual, annotationsRPCAtom: atom(rpc) }
+  return { ...actual, annotationsRPCAtom: atom(rpc), goalsRPCAtom: atom({ list: async () => ({ goals: [] }) }) }
 })
 
 // Everything here is made up.

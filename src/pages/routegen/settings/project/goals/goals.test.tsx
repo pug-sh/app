@@ -14,6 +14,7 @@ import {
   HEADERS,
   have,
   held,
+  inAcme,
   mount,
   PAID,
   PRICING,
@@ -22,7 +23,7 @@ import {
 } from '@/test/goals'
 import { goalsRPC } from '@/test/goals-rpc'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
-import { loadGoalsAtom } from './goals.atoms'
+import { loadGoalNamesAtom, loadGoalsAtom } from './goals.atoms'
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
@@ -203,6 +204,33 @@ describe('goals that could not be read', () => {
   })
 })
 
+// The Notes page reads them so, and shows neither a count nor a failure.
+describe('goals that another page read by name only', () => {
+  const openAfter = async () => {
+    const store = inAcme()
+    await store.set(loadGoalNamesAtom)
+    goalsRPC.list.mockReturnValue(held().call)
+    await mount(store)
+  }
+
+  it('are still to be counted', async () => {
+    have(PRICING)
+    await openAfter()
+
+    expect(cells('Pricing')).toEqual(['Pricing', 'Page', '/pricing', ''])
+    expect(row('Pricing').querySelector('[data-slot="skeleton"]')).toBeTruthy()
+  })
+
+  it('are still to be read when that failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    goalsRPC.list.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+    await openAfter()
+
+    expect(screen.getByText('Loading')).toBeTruthy()
+    expect(screen.queryByText("Couldn't load the goals")).toBeNull()
+  })
+})
+
 // Asked again after every write, and a new name changes no count.
 it('keeps a count on screen while it is counted again', async () => {
   have(PRICING)
@@ -270,7 +298,7 @@ describe('another project', () => {
 
 it('is read, not changed, by a viewer', async () => {
   have(PRICING)
-  await mount(OrgRole.VIEWER)
+  await mount(inAcme(OrgRole.VIEWER))
 
   expect(await screen.findByText('33 visitors')).toBeTruthy()
   expect(screen.queryAllByRole('button')).toEqual([])

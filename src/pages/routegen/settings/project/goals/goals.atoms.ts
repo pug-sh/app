@@ -17,7 +17,8 @@ type ProjectGoals = {
   goals: Goal[] | null
   // Whether the server knows goals. One of another origin that doesn't fails the CORS preflight, and reads as failed.
   available: boolean
-  // Whether the visitors are still being counted, so a goal without a count isn't one that couldn't be.
+  // Whether a goal without a count may still get one. If not, it couldn't be counted. After a read of the names alone it
+  // may, since Settings asks for the counts itself.
   counting: boolean
   // Whether the last request for them failed. The ones from before it stay.
   failed: boolean
@@ -33,8 +34,7 @@ export const goalsAtom = atom(get => {
   return result?.projectId === get(activeProjectAtom)?.id ? result : null
 })
 
-// Done once the names are in. Counting reads a month of events, so it goes on behind them.
-export const loadGoalsAtom = atom(null, async (get, set) => {
+const readGoalsAtom = atom(null, async (get, set, counted: boolean) => {
   const projectId = get(activeProjectAtom)?.id
   if (!projectId) return
 
@@ -65,15 +65,21 @@ export const loadGoalsAtom = atom(null, async (get, set) => {
     }))
     const counting = goals.length > 0
     set(resultAtom, { projectId, goals: named, available: true, counting, failed: false })
-    if (counting) void count()
+    if (counted && counting) void count()
   } catch (err) {
     const available = !(err instanceof ConnectError && err.code === Code.Unimplemented)
     if (available) console.error('Loading the goals failed', err)
-    if (!isLatest()) return
+    // A page that only asks for the names doesn't show a failure, so it leaves none for Settings to open with.
+    if (!isLatest() || !counted) return
     const goals = get(goalsAtom)?.goals ?? null
     set(resultAtom, { projectId, goals, available, counting: false, failed: available })
   }
 })
+
+// Done once the names are in. Counting reads a month of events, so it goes on behind them.
+export const loadGoalsAtom = atom(null, (_get, set) => set(readGoalsAtom, true))
+// For a page that only asks which goals there are.
+export const loadGoalNamesAtom = atom(null, (_get, set) => set(readGoalsAtom, false))
 
 // Throws what the server refused with. Refused or not, the goals are asked for again before it is done: a refusal can
 // mean that somebody else changed them.

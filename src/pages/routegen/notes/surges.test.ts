@@ -1,10 +1,10 @@
 import { create } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { surgeNote } from '@/test/pug-notes'
+import { goalSurgeNote, surgeNote } from '@/test/pug-notes'
 import { shareOf, surgesOf } from './surges'
 
-const sites = (notes: Parameters<typeof surgesOf>[0]) => surgesOf(notes).surges.map(({ site }) => site)
+const sites = (...args: Parameters<typeof surgesOf>) => surgesOf(...args).surges.map(({ site }) => site)
 const only = (note: Parameters<typeof surgesOf>[0][number]) => surgesOf([note]).surges[0]
 
 describe('what worked', () => {
@@ -79,5 +79,81 @@ describe('the share who took a next step', () => {
     [900, 2, '<1%'],
   ])('of %s visitors, %s of whom did, reads %s', (visitors, did, share) => {
     expect(shareOf(only(surgeNote('one.example', visitors, { did })))).toBe(share)
+  })
+})
+
+describe('the goals', () => {
+  const autumn = { start: '2026-10-20T00:00:00Z' }
+  const winter = { start: '2026-12-02T00:00:00Z' }
+
+  it('are those the surges were counted by, each by its newest name', () => {
+    const older = goalSurgeNote('one.example', 300, [{ id: 'g1', name: 'Contact', did: 4 }], autumn)
+    const newer = goalSurgeNote('two.example', 300, [
+      { id: 'g1', name: 'Contact us', did: 9 },
+      { id: 'g2', name: 'Pricing', did: 30 },
+    ])
+    expect(surgesOf([older, newer]).goals).toEqual([
+      { id: 'g1', name: 'Contact us' },
+      { id: 'g2', name: 'Pricing' },
+    ])
+  })
+
+  it("are three at most, the newest surge's first", () => {
+    const names = (...all: string[]) => all.map(name => ({ name, did: 1 }))
+    const older = goalSurgeNote('one.example', 300, names('Contact', 'Demo', 'Docs'), autumn)
+    const newer = goalSurgeNote('two.example', 300, names('Signup', 'Pricing'), winter)
+    expect(surgesOf([older, newer]).goals.map(({ name }) => name)).toEqual(['Signup', 'Pricing', 'Contact'])
+  })
+
+  // Pug leaves the count out where it can't tell, and a 0 there would say that nobody did.
+  it("have no count where pug can't tell", () => {
+    const { goals } = only(goalSurgeNote('one.example', 300, [{ name: 'Contact', did: 0 }, { name: 'Signup' }]))
+    expect(goals.map(({ did }) => did)).toEqual([0, undefined])
+  })
+
+  it('have none where counting the surge failed', () => {
+    const outcome = { visitorCount: 0n, goals: [{ goalId: 'g1', displayName: 'Contact', visitorCount: 0n }] }
+    expect(only(goalSurgeNote('one.example', 300, [], { details: { outcome } })).goals).toEqual([])
+  })
+
+  it('take the place of a next step', () => {
+    const { surges, steps } = surgesOf([goalSurgeNote('one.example', 300, [{ name: 'Contact', did: 12 }])])
+    expect(surges[0].did).toBeUndefined()
+    expect(steps).toBeUndefined()
+  })
+})
+
+describe('the order', () => {
+  const notes = [
+    goalSurgeNote('contacts.example', 200, [
+      { name: 'Contact', did: 14 },
+      { name: 'Pricing', did: 2 },
+    ]),
+    goalSurgeNote('prices.example', 300, [{ name: 'Contact' }, { name: 'Pricing', did: 24 }]),
+    surgeNote('steps.example', 250, { did: 34 }),
+  ]
+
+  // A next step can be any of many things, so 34 of them are no more than 2 who reached the goal.
+  it('goes by one goal, with the surges counted by next steps after it, and last those without a count', () => {
+    expect(sites(notes, 'Contact')).toEqual(['contacts.example', 'steps.example', 'prices.example'])
+    expect(sites(notes, 'Pricing')).toEqual(['prices.example', 'contacts.example', 'steps.example'])
+  })
+
+  it('goes by the first goal until one is picked, and again once that one is gone', () => {
+    expect([undefined, 'Pricing', 'Gone'].map(goal => surgesOf(notes, goal).by)).toEqual([
+      'Contact',
+      'Pricing',
+      'Contact',
+    ])
+    expect(sites(notes)).toEqual(sites(notes, 'Contact'))
+  })
+
+  // Nobody ever took one there, so 0 of them says nothing, as an old surge without a count does.
+  it('takes no notice of next steps on a site where pug never saw one', () => {
+    const unseen = surgeNote('unseen.example', 100, { did: 0, usualDid: 0 })
+    expect(sites([unseen, goalSurgeNote('one.example', 300, [{ name: 'Contact' }])])).toEqual([
+      'one.example',
+      'unseen.example',
+    ])
   })
 })

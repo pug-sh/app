@@ -64,11 +64,12 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
   const reread = useSetAtom(rereadNotesAtom)
   const [shown, setShown] = useState(BATCH)
   const [allSurges, setAllSurges] = useState(false)
+  const [sortGoal, setSortGoal] = useState<string>()
   const [allSetbacks, setAllSetbacks] = useState(false)
   const [picked, setPicked] = useState(NONE_PICKED)
 
   const notes = annotations?.notes ?? []
-  const { surges, steps } = surgesOf(notes)
+  const { surges, goals, by, steps } = surgesOf(notes, sortGoal)
   const setbacks = setbacksOf(notes)
   const shownSetbacks = firstRows(setbacks, allSetbacks)
   const listed = filterNotes(notes, { on: true, ...picked })
@@ -126,6 +127,9 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
             <WhatWorked
               annotations={annotations}
               surges={surges}
+              goals={goals}
+              by={by}
+              onSort={setSortGoal}
               steps={steps}
               whole={allSurges}
               onShowAll={() => setAllSurges(true)}

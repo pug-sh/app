@@ -88,10 +88,14 @@ export const HEADERS = { headers: { 'x-project-id': 'p1' } }
 export const acme = create(ProjectSchema, { id: 'p1', displayName: 'Acme' })
 export const globex = create(ProjectSchema, { id: 'p2', displayName: 'Globex' })
 
-export const mount = async (role = OrgRole.MEMBER) => {
+export const inAcme = (role = OrgRole.MEMBER) => {
   const store = createStore()
   store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'Org A', role }))
   store.set(activeProjectAtom, acme)
+  return store
+}
+
+export const mount = async (store = inAcme()) => {
   await act(async () =>
     render(
       <Provider store={store}>
