@@ -9,7 +9,7 @@ import { authRPCAtom, customersRPCAtom } from '@/api/rpc'
 import { resetBillingAtom } from '@/data/billing.atoms'
 import { openJoinedOrgsAtom, resetWorkspaceAtom } from '@/data/workspace.atoms'
 import { affiliateReferral } from '@/lib/affiliate'
-import { errorReason } from '@/lib/rpc-error'
+import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 import { browserTimezone } from '@/lib/timezone'
 import { isDemoEnabled, isDemoSessionAtom } from './demo'
 import { customerIdAtom, jwtAtom, refreshTokenAtom } from './jwt.atoms'
@@ -91,12 +91,9 @@ export const signInAtom = atom(
           error: "That email and password don't match. New to Pug, or never set a password? Use an email link instead.",
         }
       }
-      if (!(error instanceof ConnectError)) {
-        console.error('signIn unexpected error', error)
-        reportError(error)
-      }
-      const msg = error instanceof ConnectError ? error.message : 'Sign in failed'
-      return { ok: false, error: msg }
+      console.error('signIn failed', connectDetail(error))
+      reportError(error)
+      return { ok: false, error: rpcErrorMessage(error, 'Sign in failed') }
     }
   },
 )
@@ -234,12 +231,9 @@ export const requestMagicLinkAtom = atom(
     } catch (error) {
       const refused = ssoRefusal(error) ?? turnstileRefusal(error)
       if (refused) return refused
-      if (!(error instanceof ConnectError)) {
-        console.error('requestMagicLink unexpected error', error)
-        reportError(error)
-      }
-      const msg = error instanceof ConnectError ? error.message : 'Could not send the sign-in link'
-      return { ok: false, error: msg }
+      console.error('requestMagicLink failed', connectDetail(error))
+      reportError(error)
+      return { ok: false, error: rpcErrorMessage(error, 'Could not send the sign-in link') }
     }
   },
 )
@@ -275,11 +269,9 @@ export const completeMagicLinkAtom = atom(null, async (get, set, { token }: { to
     if (error instanceof ConnectError && error.code === Code.InvalidArgument) {
       return { ok: false, error: 'This link is invalid or has expired. Request a new one.' }
     }
-    if (!(error instanceof ConnectError)) {
-      console.error('completeMagicLink unexpected error', error)
-      reportError(error)
-    }
-    return { ok: false, error: error instanceof ConnectError ? error.message : 'Could not sign you in.' }
+    console.error('completeMagicLink failed', connectDetail(error))
+    reportError(error)
+    return { ok: false, error: rpcErrorMessage(error, 'Could not sign you in.') }
   }
 })
 

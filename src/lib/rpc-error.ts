@@ -3,6 +3,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { type ExternalToast, toast } from 'sonner'
 import { reportError } from '@/analytics/sentry'
 import { REFRESH_KEY, readStored } from '@/auth/jwt.atoms'
+import { reasonMessage } from './error-reasons'
 
 // The reason code in the server's google.rpc.ErrorInfo detail. That proto isn't generated here, so this
 // reads field 1, the reason, off the wire.
@@ -69,23 +70,13 @@ const extractRPCErrorMessage = (err: ConnectError) => {
   return raw.replace(/^\[[^\]]+\]\s*/, '').trim() || err.message
 }
 
-// What to say for a reason whose own message is written for whoever calls the API.
-const REASON_MESSAGES: Partial<Record<string, string>> = {
-  ANNOTATION_CHANGED: 'This note changed since you opened it.',
-  ANNOTATION_EMOJI_UNSUPPORTED: "pug can't draw that emoji yet. Pick another one.",
-  ANNOTATION_NOT_FOUND: 'This note was deleted.',
-  ANNOTATION_RANGE_INVALID: 'The end must be 1 minute to 400 days after the start.',
-  DASHBOARD_NOT_FOUND: 'This dashboard was deleted.',
-  DASHBOARD_TILE_LIMIT: 'A dashboard holds at most 100 tiles.',
-}
-
 // Unknown is how a dropped connection or a client-side proto check arrives, and Internal is the
 // server's "internal error": neither says anything the caller's wording doesn't say better.
 export const rpcErrorMessage = (err: unknown, fallback: string) => {
   if (!(err instanceof ConnectError) || err.code === Code.Unknown || err.code === Code.Internal) return fallback
   // The server's proto check, which names proto fields and patterns.
   if (err.rawMessage.startsWith('validation error')) return fallback
-  return REASON_MESSAGES[errorReason(err) ?? ''] ?? extractRPCErrorMessage(err)
+  return reasonMessage(errorReason(err)) ?? extractRPCErrorMessage(err)
 }
 
 export const toastRPCError = (err: unknown, fallback: string, ...options: [ExternalToast?]) => {

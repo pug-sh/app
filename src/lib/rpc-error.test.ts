@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import { REFRESH_KEY } from '@/auth/jwt.atoms'
 import { badRequest, refusedBecause } from '@/test/rpc-errors'
+import { speakTestLanguage, wide } from '@/test/test-language'
 import { errorReason, rpcErrorMessage, toastRPCError, violatedFields } from './rpc-error'
 
 describe('rpcErrorMessage', () => {
@@ -26,11 +27,28 @@ describe('rpcErrorMessage', () => {
 
   it.each([
     ['ANNOTATION_CHANGED', 'This note changed since you opened it.'],
-    ['ANNOTATION_EMOJI_UNSUPPORTED', "pug can't draw that emoji yet. Pick another one."],
+    ['ANNOTATION_EMOJI_UNSUPPORTED', "Pug can't draw that emoji yet. Pick another one."],
     ['ANNOTATION_NOT_FOUND', 'This note was deleted.'],
     ['ANNOTATION_RANGE_INVALID', 'The end must be 1 minute to 400 days after the start.'],
+    ['CANNOT_DEMOTE_LAST_ADMIN', "You can't demote the last admin."],
   ])('has words of its own for %s', (reason, message) => {
     expect(rpcErrorMessage(refusedBecause(reason), "Couldn't save the note.")).toBe(message)
+  })
+
+  it("says a reason in the app's language", () => {
+    speakTestLanguage()
+
+    expect(rpcErrorMessage(refusedBecause('ANNOTATION_NOT_FOUND'), "Couldn't save the note.")).toBe(
+      wide('This note was deleted.'),
+    )
+  })
+
+  it.each([
+    ['names something only the server knows', 'SSO_CONNECTION_IN_USE'],
+    ['names the domain that failed', 'DOMAIN_VERIFICATION_FAILED'],
+    ["this build doesn't know", 'ADDED_TOMORROW'],
+  ])("shows the server's words for a reason that %s", (_, reason) => {
+    expect(rpcErrorMessage(refusedBecause(reason), 'Failed to remove domain')).toBe('refused')
   })
 })
 

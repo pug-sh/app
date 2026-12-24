@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workers/email/v1/email.proto.
  */
 export const file_workers_email_v1_email: GenFile = /*@__PURE__*/
-  fileDesc("Chx3b3JrZXJzL2VtYWlsL3YxL2VtYWlsLnByb3RvEhB3b3JrZXJzLmVtYWlsLnYxIo4CCghFbWFpbEpvYhJFChFvcmdfbWVtYmVyX2ludml0ZRgDIAEoCzIoLndvcmtlcnMuZW1haWwudjEuT3JnTWVtYmVySW52aXRlUGF5bG9hZEgAEjgKCm1hZ2ljX2xpbmsYBSABKAsyIi53b3JrZXJzLmVtYWlsLnYxLk1hZ2ljTGlua1BheWxvYWRIABIfCgtkaXNwYXRjaF9pZBgGIAEoCUIKukgHyAEBcgIQAUIQCgdwYXlsb2FkEgW6SAIIAUoECAEQAkoECAIQA0oECAQQBVIVc2lnbnVwX3ZlcmlmeV93ZWxjb21lUg5wYXNzd29yZF9yZXNldFITdmVyaWZpY2F0aW9uX3Jlc2VuZFgCImsKFk9yZ01lbWJlckludml0ZVBheWxvYWQSGQoFZW1haWwYASABKAlCCrpIB8gBAXICYAESHQoNaW52aXRhdGlvbl9pZBgCIAEoCUIGukgDyAEBEhUKBXRva2VuGAMgASgJQga6SAPIAQFYAiJGChBNYWdpY0xpbmtQYXlsb2FkEhkKBWVtYWlsGAEgASgJQgq6SAfIAQFyAmABEhUKBXRva2VuGAIgASgJQga6SAPIAQFYAkJXWkdnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3dvcmtlcnMvZW1haWwvdjE7ZW1haWx3b3JrZXJ2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate]);
+  fileDesc("Chx3b3JrZXJzL2VtYWlsL3YxL2VtYWlsLnByb3RvEhB3b3JrZXJzLmVtYWlsLnYxIo4CCghFbWFpbEpvYhJFChFvcmdfbWVtYmVyX2ludml0ZRgDIAEoCzIoLndvcmtlcnMuZW1haWwudjEuT3JnTWVtYmVySW52aXRlUGF5bG9hZEgAEjgKCm1hZ2ljX2xpbmsYBSABKAsyIi53b3JrZXJzLmVtYWlsLnYxLk1hZ2ljTGlua1BheWxvYWRIABIfCgtkaXNwYXRjaF9pZBgGIAEoCUIKukgHyAEBcgIQAUIQCgdwYXlsb2FkEgW6SAIIAUoECAEQAkoECAIQA0oECAQQBVIVc2lnbnVwX3ZlcmlmeV93ZWxjb21lUg5wYXNzd29yZF9yZXNldFITdmVyaWZpY2F0aW9uX3Jlc2VuZFgCIn0KFk9yZ01lbWJlckludml0ZVBheWxvYWQSGQoFZW1haWwYASABKAlCCrpIB8gBAXICYAESHQoNaW52aXRhdGlvbl9pZBgCIAEoCUIGukgDyAEBEhUKBXRva2VuGAMgASgJQga6SAPIAQESEAoIbGFuZ3VhZ2UYBCABKAlYAiJYChBNYWdpY0xpbmtQYXlsb2FkEhkKBWVtYWlsGAEgASgJQgq6SAfIAQFyAmABEhUKBXRva2VuGAIgASgJQga6SAPIAQESEAoIbGFuZ3VhZ2UYAyABKAlYAkJXWkdnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3dvcmtlcnMvZW1haWwvdjE7ZW1haWx3b3JrZXJ2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate]);
 
 /**
  * @generated from message workers.email.v1.EmailJob
@@ -70,6 +70,14 @@ export type OrgMemberInvitePayload = Message<"workers.email.v1.OrgMemberInvitePa
    * @generated from field: string token = 3;
    */
   token: string;
+
+  /**
+   * The language of the page that asked for the email. It has no rule, since a job
+   * that fails one is never sent; an unknown language means English.
+   *
+   * @generated from field: string language = 4;
+   */
+  language: string;
 };
 
 /**
@@ -92,6 +100,13 @@ export type MagicLinkPayload = Message<"workers.email.v1.MagicLinkPayload"> & {
    * @generated from field: string token = 2;
    */
   token: string;
+
+  /**
+   * As on OrgMemberInvitePayload.
+   *
+   * @generated from field: string language = 3;
+   */
+  language: string;
 };
 
 /**
