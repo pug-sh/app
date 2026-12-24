@@ -16,13 +16,13 @@ import { canCreateOrgAtom, createOrgAtom, orgsAtom, selectOrgAtom } from '@/data
 import { toastRPCError } from '@/lib/rpc-error'
 
 // trim() before min(1), so the checks run on the trimmed value and a name of nothing but spaces is
-// rejected here instead of reaching createOrg — same ordering as the settings page's schemas.
+// rejected here instead of reaching createOrg. The settings page's schemas have the same order.
 const createSchema = z.object({
   displayName: z.string().trim().min(1, 'Required').max(150, 'Max 150 characters'),
 })
 type CreateFormData = z.infer<typeof createSchema>
 
-// Matches sign-in's control rhythm rather than the app's h-8 default — this form opens in the same
+// Matches sign-in's control rhythm rather than the app's h-8 default: this form opens in the same
 // column, at the same width, one screen later.
 const controlHeight = 'h-10'
 
@@ -73,7 +73,14 @@ const SelectOrg = () => {
         {orgs.map(org => {
           const label = roleLabel(org.role)
           return (
-            <button key={org.id} type="button" onClick={() => selectOrg(org)} className={rowClass}>
+            <button
+              key={org.id}
+              type="button"
+              onClick={() => selectOrg(org)}
+              className={rowClass}
+              // It shows the organization's name, and this page stands outside <main>.
+              data-pug-no-capture
+            >
               <NameChip name={org.displayName} className="size-8 text-sm" />
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{org.displayName}</span>
               {label && (
