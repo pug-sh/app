@@ -40,3 +40,21 @@ it('gives a theme another revision when only its style changes', () => {
   }
   expect(new Set([styled(), styled({ page: 'inset' }), styled({ line: 3 }), styled({ bars: 0.4 })]).size).toBe(4)
 })
+
+// The y labels' column is sized to the font, so what's sized from it has to move too. A file that spells out Pug's own
+// fonts is drawn as one that names none.
+it('gives a theme another revision when only its fonts change', () => {
+  const inFonts = (fonts?: object) => {
+    const file = parseThemeObject({ ...clay, fonts })
+    if (!file.ok) throw new Error(JSON.stringify(file.issues))
+    return compileVariant({ ...input, family: file.family })
+  }
+  expect(inFonts({ text: 'figtree' }).fonts).toEqual({
+    text: 'figtree',
+    title: 'figtree',
+    titleWeight: 400,
+    code: 'geist-mono',
+  })
+  expect(inFonts({ text: 'figtree' }).revision).not.toBe(inFonts().revision)
+  expect(inFonts({ text: 'inter', titleWeight: 400 }).revision).toBe(inFonts().revision)
+})

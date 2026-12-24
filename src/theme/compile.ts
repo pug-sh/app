@@ -3,6 +3,7 @@ import { type CssColor, formatColor } from '../lib/color/parse'
 import { builtinRoots } from './builtin'
 import { type CompiledDataPalette, compileDataPalette } from './data-palette'
 import { modeInputs } from './derive'
+import { compileFonts, type ThemeFonts } from './fonts'
 import type { Issue, ThemeFamily } from './format'
 import { type Provenance, resolveTokens } from './resolve'
 import { type CompiledStyle, compileStyle } from './style'
@@ -24,7 +25,7 @@ export type CompiledTheme = {
   /** The level it compiled at: a file marked high contrast is high at every setting. */
   contrast: Contrast
   vision: Vision
-  /** Content hash of the id, the mode, the vars, the data and the style: any change to what draws changes it. */
+  /** Content hash of the id, the mode, the vars, the data, the style and the fonts: any change to what draws moves it. */
   revision: string
   /** `--token` to canonical oklch, for every registry token. */
   vars: Record<`--${TokenName}`, CssColor>
@@ -32,6 +33,8 @@ export type CompiledTheme = {
   provenance: Record<TokenName, Provenance>
   data: CompiledDataPalette
   style: CompiledStyle
+  /** The same in every mode: a theme names its fonts once. */
+  fonts: ThemeFonts
   report: Issue[]
 }
 
@@ -56,7 +59,8 @@ export const compileVariant = (input: CompileInput) => {
   const style = compileStyle(styleSpec, { tokens, data, polarity })
   const report = validateTheme({ tokens, data, style, polarity, contrast: level, vision: access.vision })
   const vars = Object.fromEntries(TOKENS.map(t => [`--${t}`, formatColor(tokens[t])])) as CompiledTheme['vars']
-  const revision = hashString(JSON.stringify([input.id, polarity, vars, data, style]))
+  const fonts = compileFonts(family.fonts)
+  const revision = hashString(JSON.stringify([input.id, polarity, vars, data, style, fonts]))
   const compiled: CompiledTheme = {
     id: input.id,
     builtin: input.builtin,
@@ -69,6 +73,7 @@ export const compileVariant = (input: CompileInput) => {
     provenance,
     data,
     style,
+    fonts,
     report,
   }
   return compiled

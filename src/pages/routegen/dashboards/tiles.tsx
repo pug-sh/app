@@ -94,7 +94,9 @@ export const TileShell = ({
           <div className="flex items-start gap-2">
             <h3
               className={
-                isKpi ? 'min-w-16 truncate text-sm font-normal text-muted-foreground' : 'min-w-16 truncate text-base'
+                isKpi
+                  ? 'min-w-16 truncate font-sans text-sm font-normal text-muted-foreground'
+                  : 'min-w-16 truncate text-base'
               }
             >
               {tile.displayName}

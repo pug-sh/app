@@ -129,6 +129,22 @@ it('the menu of a tile that draws no notes has nothing for them', async () => {
   expect(items()).toEqual(['Duplicate'])
 })
 
+// As on the Overview: a heading to a screen reader and a label to the eye, so a theme's title font is for its figure.
+it("a KPI's name stays in the text font, where a chart's is a title", () => {
+  const nameOf = (viewMode: DashboardTileViewMode) => {
+    const { unmount } = render(
+      <Provider store={createStore()}>
+        <DashboardTileBody tile={trend(viewMode)} />
+      </Provider>,
+    )
+    const classes = [...screen.getByRole('heading', { name: 'Visitors' }).classList]
+    unmount()
+    return classes
+  }
+  expect(nameOf(DashboardTileViewMode.KPI)).toEqual(expect.arrayContaining(['font-sans', 'font-normal']))
+  expect(nameOf(DashboardTileViewMode.LINE).filter(name => name.startsWith('font-'))).toEqual([])
+})
+
 it("shows an answer's age once it turns old while the board is being edited", () => {
   vi.useFakeTimers()
   answer.age = { computedAt: new Date(Date.now() - 60_000), oldAt: new Date(Date.now() + 60_000) }

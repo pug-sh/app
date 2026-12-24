@@ -203,7 +203,7 @@ export const KpiTile = ({
         <div
           style={{ '--fit': fit } as CSSProperties}
           className={cn(
-            'max-w-full shrink-0 truncate tracking-tight tabular-nums',
+            'max-w-full shrink-0 truncate font-title tracking-tight tabular-nums',
             lightMetric
               ? 'text-[clamp(0.75rem,var(--fit),2.25rem)] leading-10'
               : 'text-[clamp(0.75rem,var(--fit),1.875rem)] leading-9',

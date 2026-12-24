@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { formatColor, parseColor } from '../lib/color/parse'
 import frozen from './__fixtures__/pug-modes.json'
 import tokens from './__fixtures__/tokens.json'
-import { builtinThemesCss } from './css'
+import { builtinThemesCss, themeFontsCss } from './css'
 import { themeJsonSchema } from './schema'
 import { type Polarity, TOKENS } from './tokens'
 
@@ -23,6 +23,10 @@ const frozenHighContrast = (polarity: Polarity) =>
 describe('generated files', () => {
   it('builtin-themes.css is up to date: run `bun run generate:themes`', () => {
     expect(read('src/theme/generated/builtin-themes.css')).toBe(builtinThemesCss())
+  })
+
+  it('theme-fonts.css is up to date: run `bun run generate:themes`', () => {
+    expect(read('src/theme/generated/theme-fonts.css')).toBe(themeFontsCss())
   })
 
   it('schemas/theme/v1.json is up to date: run `bun run generate:themes`', () => {

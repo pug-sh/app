@@ -358,6 +358,9 @@ export const themeRevisionAtom = atom(get => get(compiledThemeAtom).revision)
 /** How the active theme draws its page, tiles and charts, past their colours. */
 export const themeStyleAtom = atom(get => get(compiledThemeAtom).style)
 
+/** The fonts of the theme on screen, for what's sized to them in JavaScript: a chart's y labels. */
+export const themeFontsAtom = atom(get => get(compiledThemeAtom).fonts)
+
 /** DiceBear disc colours for the active theme, as bare hex: a leading '#' emits fill="##ffffff". */
 export const avatarPaletteAtom = atom(get => get(compiledThemeAtom).data.avatars.map(hex => hex.slice(1)))
 
