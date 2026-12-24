@@ -6,6 +6,7 @@ import {
   PanelsTopLeft,
   Radio,
   Settings,
+  StickyNote,
   TrendingUp,
   Users,
 } from 'lucide-react'
@@ -35,6 +36,7 @@ const navGroups = [
       { path: 'live', label: SECTION_LABELS.live, icon: Radio },
       { path: 'dashboards', label: SECTION_LABELS.dashboards, icon: PanelsTopLeft },
       { path: 'insights', label: SECTION_LABELS.insights, icon: TrendingUp },
+      { path: 'notes', label: SECTION_LABELS.notes, icon: StickyNote },
     ],
   },
   {

@@ -135,15 +135,21 @@ const zoneName = (time: Date, timeZone: string) =>
 // How long a range is. A line breaks before it, and never in it.
 const lengthOf = (ms: number) => formatSpan(ms).replaceAll(' ', '\u00a0')
 
-// When a note is, as the app tells it wherever no bucket's name does.
-export const formatWhen = ({ start, end, ongoing }: NoteTime, timeZone: string, now = new Date()) => {
+// When a note is, as the app tells it wherever no bucket's name does. Without zone the zone's name is left out, for a
+// list that would repeat it on every row.
+export const formatWhen = (
+  { start, end, ongoing }: NoteTime,
+  timeZone: string,
+  now = new Date(),
+  { zone = true } = {},
+) => {
   const tell = (time: Date) => ({
     day: fmtDay(time, timeZone, now),
     clock: fmtInZone(time, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false }),
-    zone: zoneName(time, timeZone),
+    zone: zone ? ` ${zoneName(time, timeZone)}` : '',
   })
   const from = tell(start)
-  const at = `${from.day}, ${from.clock} ${from.zone}`
+  const at = `${from.day}, ${from.clock}${from.zone}`
   if (ongoing) return start < now ? `${at} to now, ${lengthOf(rangeMs(start, now, timeZone))}` : `from ${at}`
   if (!end) return at
 
@@ -154,17 +160,23 @@ export const formatWhen = ({ start, end, ongoing }: NoteTime, timeZone: string, 
   }
 
   const to = tell(end)
-  const till = `${to.day}, ${to.clock} ${to.zone}`
+  const till = `${to.day}, ${to.clock}${to.zone}`
   if (till === at) return `${at}, ${length}`
   // Each end leaves out what the other one says.
   const since = from.zone === to.zone ? `${from.day}, ${from.clock}` : at
-  const until = from.day === to.day ? `${to.clock} ${to.zone}` : till
+  const until = from.day === to.day ? `${to.clock}${to.zone}` : till
   return `${since} to ${until}, ${length}`
 }
 
-export const formatNoteWhen = ({ startTime, endTime, ongoing }: Annotation, timeZone: string, now?: Date) => {
+export const formatNoteWhen = (
+  { startTime, endTime, ongoing }: Annotation,
+  timeZone: string,
+  now?: Date,
+  options?: { zone: boolean },
+) => {
   if (!startTime) return ''
-  return formatWhen({ start: timestampDate(startTime), end: endTime && timestampDate(endTime), ongoing }, timeZone, now)
+  const time = { start: timestampDate(startTime), end: endTime && timestampDate(endTime), ongoing }
+  return formatWhen(time, timeZone, now, options)
 }
 
 const counted = (n: bigint, unit: string) => `${n.toLocaleString('en-US')} ${unit}${n === 1n ? '' : 's'}`

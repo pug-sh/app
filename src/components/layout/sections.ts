@@ -5,6 +5,7 @@ export const SECTION_LABELS = {
   live: 'Live',
   dashboards: 'Dashboards',
   insights: 'Insights',
+  notes: 'Notes',
   profiles: 'Profiles',
   events: 'Events',
   members: 'Members',
@@ -17,6 +18,7 @@ type Section = keyof typeof SECTION_LABELS
 export const SECTION_DESCRIPTIONS: Partial<Record<Section, string>> = {
   overview: 'A starter view auto-built from your events',
   dashboards: 'Track the metrics and notes your team checks repeatedly',
+  notes: 'What happened in this project, and what came of it',
   profiles: 'Browse profiles collected for this project',
   events: 'Browse raw events across all users',
 }

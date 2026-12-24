@@ -83,10 +83,10 @@ const STACK = [
   personNote('Fix', '2026-05-02T10:20:00Z'),
 ]
 
-// What a save whose note the charts don't show says of it.
-const ELSEWHERE = "Note saved, at a time this chart doesn't show."
+// What a save says of a note that the page, of charts or a list, doesn't show.
+const ELSEWHERE = "Note saved, at a time that isn't shown here."
 const HIDDEN = 'Note saved, but your notes settings hide it.'
-const UNREAD = "Note saved, but the chart's notes couldn't be loaded."
+const UNREAD = "Note saved, but the notes couldn't be loaded."
 
 const drawer = () => screen.getByRole('dialog')
 const sheet = () => document.querySelector('[data-slot="sheet-content"]')

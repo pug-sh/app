@@ -34,6 +34,7 @@ import {
   keepNoteAtom,
   keptNotesAtom,
   nearestNoteButton,
+  noteButtons,
   type OpenNotes,
   openNotesAtom,
   openNotesOfAtom,
@@ -43,8 +44,8 @@ import { useKeptFocus } from './use-kept-focus'
 
 const SAVE_FAILED = "Couldn't save the note."
 const SAVED_UNSEEN: Record<Unseen, string> = {
-  unread: "Note saved, but the chart's notes couldn't be loaded.",
-  elsewhere: "Note saved, at a time this chart doesn't show.",
+  unread: "Note saved, but the notes couldn't be loaded.",
+  elsewhere: "Note saved, at a time that isn't shown here.",
   hidden: 'Note saved, but your notes settings hide it.',
 }
 
@@ -353,16 +354,17 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
 // Finds what was pressed to open the drawer, or its chart's note button nearest its place once it is gone, as a deleted
 // note's chip is.
 const useReturnFocus = (from: HTMLElement | undefined) => {
-  const pressed = useRef<{ button: HTMLElement; notes: Element | null; left: number }>(undefined)
+  const pressed = useRef<{ button: HTMLElement; notes: Element | null; left: number; index: number }>(undefined)
   useEffect(() => {
-    if (from?.isConnected) {
-      pressed.current = { button: from, notes: from.closest('[data-chart-notes]'), left: from.offsetLeft }
-    }
+    if (!from?.isConnected) return
+    const notes = from.closest('[data-chart-notes]')
+    const index = noteButtons(notes).findIndex(button => button === from)
+    pressed.current = { button: from, notes, left: from.offsetLeft, index: Math.max(index, 0) }
   }, [from])
   return () => {
     if (!pressed.current) return false
-    const { button, notes, left } = pressed.current
-    return button.isConnected ? button : (nearestNoteButton(notes, left) ?? false)
+    const { button, notes, left, index } = pressed.current
+    return button.isConnected ? button : (nearestNoteButton(notes, left, index) ?? false)
   }
 }
 

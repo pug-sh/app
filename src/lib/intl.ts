@@ -23,4 +23,9 @@ export const dateFormat = kept(
 export const formatLocal = (d: Date, options: Intl.DateTimeFormatOptions) =>
   dateFormat({ ...options, timeZone: 'UTC' }).format(d.getTime() - d.getTimezoneOffset() * 60_000)
 
+const numberFormat = kept((locale, options: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, options))
+
+/** Writes a count in full, its digits grouped as the language groups them: `1,150`. */
+export const formatCount = (count: number) => numberFormat({}).format(count)
+
 export const displayNames = kept((locale, options: Intl.DisplayNamesOptions) => new Intl.DisplayNames(locale, options))
