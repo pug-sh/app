@@ -23,3 +23,9 @@ export const parseRelease = (text: string): Release | null => {
 export const compareReleases = (a: Release, b: Release) => a.major - b.major || a.minor - b.minor || a.patch - b.patch
 
 export const formatRelease = ({ major, minor, patch }: Release) => `${major}.${minor}.${patch}`
+
+/** Whether a file's release is higher than another's. False when either names none. */
+export const isLater = (release = '', than = '') => {
+  const [a, b] = [parseRelease(release), parseRelease(than)]
+  return a !== null && b !== null && compareReleases(a, b) > 0
+}

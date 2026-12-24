@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { fromFontPackage } from '@/test/font-file'
 import { type CapturedChart, captureElementToImage, composeShareCard, ExportRefused } from './capture-chart'
 
 // Chrome drops the canvas origin-clean flag for an <img>-loaded SVG holding a <foreignObject>
@@ -24,10 +25,10 @@ beforeEach(() => {
   }
   vi.stubGlobal('Image', StubImage)
 
-  // loadFontFaceCss() embeds the woff2 as base64; an unstubbed fetch would reject and log.
+  // A font's file goes in whole, so an unstubbed fetch would reject and log.
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) })),
+    vi.fn(async () => new Response(new Blob(['font'], { type: 'font/woff2' }))),
   )
 })
 
@@ -109,6 +110,55 @@ test('opens a scroller to its full height, so what follows it moves down, and le
   expect(scroller?.getAttribute('style')).toBe(style)
 })
 
+// It can't see the page's fonts either, and would fall back to the machine's without an error.
+test('takes along the fonts its text is drawn in', async () => {
+  const style = document.createElement('style')
+  style.textContent = fromFontPackage('rubik', 'index.css').toString()
+  document.head.append(style)
+  const node = mountNode()
+  node.innerHTML = `<p style="font-family: 'Rubik Variable', sans-serif">tile contents</p>`
+
+  await captureElementToImage(node)
+  style.remove()
+
+  const [, faces] = decodeURIComponent(srcs[0]).match(/<style>(.*)<\/style><foreignObject/) ?? []
+  expect(faces).toMatch(/^@font-face \{ font-family: "Rubik Variable";.*url\("data:font\/woff2;base64,[^"]+"\)[^@]*$/)
+})
+
+// The page can follow the system into its other theme while a font's file is on its way.
+test('draws the chart as it was when asked, in the fonts it takes along', async () => {
+  const style = document.createElement('style')
+  style.textContent = ['rubik', 'figtree'].map(id => fromFontPackage(id, 'index.css')).join('\n')
+  document.head.append(style)
+  const node = mountNode()
+  node.innerHTML = `<p style="font-family: 'Rubik Variable'">12 visitors</p>`
+  const text = node.querySelector('p') as HTMLElement
+  let arrive = () => {}
+  const file = new Promise<Response>(done => {
+    arrive = () => done(new Response(new Blob(['font'], { type: 'font/woff2' })))
+  })
+  vi.stubGlobal('fetch', () => file)
+
+  const picture = captureElementToImage(node)
+  text.style.fontFamily = "'Figtree Variable'"
+  text.textContent = '15 visitors'
+  arrive()
+  await picture
+  style.remove()
+
+  const markup = decodeURIComponent(srcs[0])
+  expect(markup.match(/font-family: "\w+ Variable"/g)).toEqual(['font-family: "Rubik Variable"'])
+  expect(markup).toMatch(/<p style="[^>]*Rubik Variable[^>]*>12 visitors/)
+})
+
+test('reads the card’s fonts off the theme, its title never lighter than a label', async () => {
+  const node = mountNode()
+  node.setAttribute('style', '--title-font: Lora; --title-weight: 700; font-family: Rubik')
+  expect(await captureElementToImage(node)).toMatchObject({ textFont: 'Rubik', titleFont: 'Lora', titleWeight: 700 })
+  node.style.setProperty('--title-weight', '400')
+  expect(await captureElementToImage(node)).toMatchObject({ titleWeight: 500 })
+})
+
 // The snapshot is an image, and an image loads nothing by address: a flag or an emoji would be missing from it.
 test('takes the images in it along', async () => {
   const icon = vi.fn(async (_url: string) => new Response(new Blob(['<svg/>'], { type: 'image/svg+xml' })))
@@ -157,7 +207,56 @@ test('refuses a view too detailed to capture as a limit the user can act on', as
 
 test('refuses a card too large to draw as a limit the user can act on', async () => {
   const card = { width: 20_000, height: 100 } as CapturedChart
-  const options = { title: '', meta: '', fontFamily: 'sans-serif', brandPrefix: '', brandText: '', logo: null }
+  const options = { title: '', meta: '', brandPrefix: '', brandText: '', logo: null }
 
   await expect(composeShareCard({ card, ...options })).rejects.toBeInstanceOf(ExportRefused)
+})
+
+// A canvas draws in the next font listed while the first one loads, and the page may have drawn nothing in it yet.
+test('writes the card’s title in the title font and the rest in the text font, once both are loaded', async () => {
+  const written: Record<string, string> = {}
+  const loaded: string[] = []
+  const ctx = {
+    font: '',
+    scale() {},
+    fillRect() {},
+    strokeRect() {},
+    drawImage() {},
+    measureText: () => ({ width: 10 }),
+    fillText(text: string) {
+      written[text] = `${ctx.font} ${loaded.includes(ctx.font) ? 'loaded' : 'not loaded'}`
+    },
+  }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never)
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(new Blob(['png'])))
+  const load = vi.fn(async (font: string) => {
+    await Promise.resolve()
+    loaded.push(font)
+    return []
+  })
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { load } })
+
+  const card = { width: 320, height: 180, textFont: 'Rubik', titleFont: 'Lora', titleWeight: 600 } as CapturedChart
+  await composeShareCard({
+    card,
+    title: 'Signups',
+    meta: 'Last 7 days',
+    brandPrefix: 'Powered by',
+    brandText: 'pug.sh',
+    logo: null,
+  })
+
+  expect(written).toEqual({
+    Signups: '600 16px Lora loaded',
+    'Last 7 days': '500 13px Rubik loaded',
+    'Powered by': '500 13px Rubik loaded',
+    'pug.sh': '500 13px Rubik loaded',
+  })
+
+  // Without one of them the card is still drawn.
+  load.mockRejectedValue(new Error('Failed to load font'))
+  await expect(
+    composeShareCard({ card, title: 'Signups', meta: '', brandPrefix: '', brandText: '', logo: null }),
+  ).resolves.toBeTruthy()
+  Reflect.deleteProperty(document, 'fonts')
 })

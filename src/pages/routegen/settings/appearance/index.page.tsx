@@ -5,6 +5,7 @@ import { useCan } from '@/auth/can'
 import {
   activeOverrideAtom,
   fetchStatusAtom,
+  keepThemeFileAtom,
   refreshFetchedThemeAtom,
   resolvableLibraryAtom,
   resolvedThemeAtom,
@@ -14,17 +15,19 @@ import {
   themeChoiceAtom,
   themeSelectionAtom,
 } from '@/data/theme.atoms'
+import { themeCatalogAtom } from '@/data/theme-catalog.atoms'
 import { activeProjectAtom, saveProjectThemeAtom } from '@/data/workspace.atoms'
 import { toastRPCError } from '@/lib/rpc-error'
-import { type GalleryTheme, isTheme, startingFile } from '@/pages/routegen/settings/gallery-themes'
+import { type GalleryTheme, isTheme, listingOf, startingFile } from '@/pages/routegen/settings/gallery-themes'
 import ThemeGallery from '@/pages/routegen/settings/theme-gallery'
 import type { ThemeActions } from '@/pages/routegen/settings/theme-panel'
 import { describeReference, FetchStatusLine, statusOf } from '@/pages/routegen/settings/theme-status'
-import { modeFor, pinOf } from '@/pages/routegen/settings/theme-target'
+import { modeFor, pinOf, targetFor } from '@/pages/routegen/settings/theme-target'
 import type { CheckedFile } from '@/pages/routegen/settings/theme-url-field'
 import type { ThemeFamily } from '@/theme/format'
 import { isRemoteId } from '@/theme/library'
 import { formatReference, parseReference } from '@/theme/reference'
+import { isLater } from '@/theme/release'
 import type { Polarity } from '@/theme/tokens'
 import {
   applyButtons,
@@ -50,9 +53,11 @@ const Appearance = () => {
   const project = useAtomValue(activeProjectAtom)
   const override = useAtomValue(activeOverrideAtom)
   const statuses = useAtomValue(fetchStatusAtom)
+  const catalog = useAtomValue(themeCatalogAtom)
   const selectTheme = useSetAtom(selectThemeAtom)
   const setOverride = useSetAtom(setProjectOverrideAtom)
   const refresh = useSetAtom(refreshFetchedThemeAtom)
+  const keepFile = useSetAtom(keepThemeFileAtom)
   const saveProjectTheme = useSetAtom(saveProjectThemeAtom)
   const can = useCan()
   const admin = Boolean(project) && can('update', 'project')
@@ -82,20 +87,34 @@ const Appearance = () => {
     if (!ok) toast.error(STORAGE_REFUSED)
     return ok
   }
-  const select = (polarity: Polarity | 'both', id: string) => saved(selectTheme({ polarity, id }))
+  // The catalog came with each theme's newest file, so a pick of that one paints now rather than once it's fetched.
+  // Kept after the choice is saved, or a file could take the last of the room the choice needs. The list is only as new
+  // as its last read, so a copy fetched since stays.
+  const keepListed = (reference: string) => {
+    const listing = listingOf(catalog.themes, parseReference(reference)?.target)
+    if (!listing) return
+    const { id, family } = targetFor(listing.theme, listing.track)
+    const copy = library.find(entry => entry.id === id)?.family
+    if (family && (!copy || isLater(family.release, copy.release))) keepFile(id, listing.theme.text)
+  }
+  const select = (polarity: Polarity | 'both', id: string) => {
+    if (!saved(selectTheme({ polarity, id }))) return false
+    keepListed(id)
+    return true
+  }
   const applyToProject = (reference: string | null) => {
-    if (project) saved(setOverride({ projectId: project.id, reference }))
+    if (!project || !saved(setOverride({ projectId: project.id, reference }))) return false
+    if (reference) keepListed(reference)
+    return true
   }
   // Your theme is the mode, so a pin has nothing to say there. A project's takes the file's one variant, if that's all.
   const apply = (destination: Destination, target: string, family: ThemeFamily, pin?: Polarity) => {
-    if (destination !== 'project') {
-      select(destination, target)
-      return
-    }
-    applyToProject(formatReference({ target, pin: pinOf(modeFor(family, pin ?? null)) }))
+    if (destination !== 'project') return select(destination, target)
+    return applyToProject(formatReference({ target, pin: pinOf(modeFor(family, pin ?? null)) }))
   }
   // The project's default is everyone's, so it saves to the server, and one save at a time across the page.
   const saveDefault = async (reference: string) => {
+    keepListed(reference)
     setSaving(true)
     try {
       await saveProjectTheme(reference)
@@ -127,8 +146,10 @@ const Appearance = () => {
     holds: defaultTarget,
     disabled: saving,
     note: hiddenDefault,
-    onUse: (file: CheckedFile) =>
-      void saveDefault(formatReference({ target: file.url, pin: pinOf(modeFor(file.family, file.pin ?? null)) })),
+    onUse: (file: CheckedFile) => {
+      void saveDefault(formatReference({ target: file.url, pin: pinOf(modeFor(file.family, file.pin ?? null)) }))
+      keepFile(file.url, file.text)
+    },
   }
   const toggleSplit = () => {
     if (!split) {
@@ -214,7 +235,9 @@ const Appearance = () => {
         fileLabel={mainLabel(placement)}
         sharedUse={admin ? linkAsDefault : undefined}
         actions={actions}
-        onUseFile={file => apply(mainDestination(placement), file.url, file.family, file.pin)}
+        onUseFile={file => {
+          if (apply(mainDestination(placement), file.url, file.family, file.pin)) keepFile(file.url, file.text)
+        }}
       />
     </div>
   )

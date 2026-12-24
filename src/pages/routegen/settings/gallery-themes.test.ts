@@ -27,20 +27,22 @@ const familyOf = (file: unknown) => {
   return parsed.family
 }
 
+const inList = (slug: string, releases: string[], latest: unknown): CatalogTheme => ({
+  slug,
+  releases,
+  family: familyOf(latest),
+  text: JSON.stringify(latest),
+  repository: OFFICIAL_REPOSITORY,
+})
+
 const CLAY_1 = 'https://themes.pug.sh/clay/1/theme.json' as RemoteId
-const catalog: CatalogTheme[] = [
-  {
-    slug: 'clay',
-    releases: ['2.0.0', '1.1.0'],
-    family: familyOf(clayFile('2.0.0', '#d8cfc0')),
-    repository: OFFICIAL_REPOSITORY,
-  },
-  {
-    slug: 'paper',
-    releases: ['1.0.0'],
-    repository: OFFICIAL_REPOSITORY,
-    family: familyOf({ version: 1, name: 'Paper', variants: { light: { colors: { background: '#ffffff' } } } }),
-  },
+const catalog = [
+  inList('clay', ['2.0.0', '1.1.0'], clayFile('2.0.0', '#d8cfc0')),
+  inList('paper', ['1.0.0'], {
+    version: 1,
+    name: 'Paper',
+    variants: { light: { colors: { background: '#ffffff' } } },
+  }),
 ]
 
 const grape: InstalledTheme = {
@@ -51,12 +53,13 @@ const grape: InstalledTheme = {
   source: 'file',
 }
 
-const paper = (name: string, primary = '#2563eb', metadata = {}): CatalogTheme => ({
-  slug: name.toLowerCase(),
-  releases: ['1.0.0'],
-  repository: OFFICIAL_REPOSITORY,
-  family: familyOf({ version: 1, name, metadata, variants: { light: { colors: { background: '#ffffff', primary } } } }),
-})
+const paper = (name: string, primary = '#2563eb', metadata = {}) =>
+  inList(name.toLowerCase(), ['1.0.0'], {
+    version: 1,
+    name,
+    metadata,
+    variants: { light: { colors: { background: '#ffffff', primary } } },
+  })
 
 // What a list holds, with the family the library has for it.
 const holding = (target: string, library: LibraryEntry[], themes = catalog) =>
@@ -146,10 +149,7 @@ describe('galleryThemes', () => {
 
   it('draws a followed copy with both modes when the catalog’s latest lost one', () => {
     const { light } = clayFile('2.0.0').variants
-    const family = familyOf({ ...clayFile('2.0.0'), variants: { light } })
-    const lightOnly: CatalogTheme[] = [
-      { slug: 'clay', releases: ['2.0.0', '1.1.0'], family, repository: OFFICIAL_REPOSITORY },
-    ]
+    const lightOnly = [inList('clay', ['2.0.0', '1.1.0'], { ...clayFile('2.0.0'), variants: { light } })]
     const library = [...buildLibrary([]), ...remoteEntries([{ url: CLAY_1, text: JSON.stringify(clayFile('1.1.0')) }])]
     const clay = holding(CLAY_1, library, lightOnly).find(t => t.listed?.slug === 'clay')
     expect(clay?.held).toBe(true)

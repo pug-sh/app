@@ -11,7 +11,8 @@ import { STANDARD_ACCESS } from './tokens'
 const MAX_LIST_BYTES = 512 * 1024
 const LIST_VERSION = 1
 
-type ListedTheme = { slug: string; releases: string[]; family: ThemeFamily }
+/** `text` is its latest file, as the list prints it. */
+type ListedTheme = { slug: string; releases: string[]; family: ThemeFamily; text: string }
 /** A theme in a catalog, and the repository that listed it: its files are built from that address. */
 export type CatalogTheme = ListedTheme & { repository: RemoteId }
 type ListRead = { ok: true; themes: ListedTheme[] } | { ok: false }
@@ -51,8 +52,9 @@ export const parseList = (text: string): ListRead => {
     const latest = asObject(entry.latest)
     if (releases.length === 0 || !latest) continue
     // A list read only needs to know a file is usable, and every mode costs 1.3 ms a variant.
-    const check = checkThemeText(JSON.stringify(latest), [STANDARD_ACCESS])
-    if (check.ok) themes.push({ slug, releases, family: check.family })
+    const file = JSON.stringify(latest)
+    const check = checkThemeText(file, [STANDARD_ACCESS])
+    if (check.ok) themes.push({ slug, releases, family: check.family, text: file })
   }
   return { ok: true, themes }
 }

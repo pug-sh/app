@@ -17,7 +17,7 @@ import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { alignRangeStart } from '@/lib/granularity'
 import { statTileFill, TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
-import { statTileAt } from '@/theme/style'
+import { statTileAt, TODAYS_LINE } from '@/theme/style'
 import { type CompareTo, compareOffsetText, comparisonRange } from '../dashboards/compare-query'
 import { DeltaBadge, formatDelta, Sparkline } from '../dashboards/kpi-tile'
 import { formatTooltipDate } from '../insights/charts/helpers'
@@ -138,8 +138,10 @@ export const StatTile = ({
 }
 
 // One line, as large as the tile allows. The widest figure, "23h 59m", is 4.16em in Inter, so a size of 24% of the
-// tile's inner width just fits it. The tile has to be the @container, or cqi is a share of the window.
-export const STAT_FIGURE = 'mt-1 text-[min(2.25rem,24cqi)] leading-10 tracking-tight whitespace-nowrap tabular-nums'
+// tile's inner width just fits it. The other fonts a theme can name reach 4.26em, which its padding takes. The tile has
+// to be the @container, or cqi is a share of the window.
+export const STAT_FIGURE =
+  'mt-1 font-title text-[min(2.25rem,24cqi)] leading-10 tracking-tight whitespace-nowrap tabular-nums'
 
 // A stat tile as drawn, from figures fetched elsewhere: StatTile's three queries, or the one SESSION_STATS
 // answer the session tiles share.
@@ -272,7 +274,7 @@ export const StatTileView = ({
             points={sparkValues}
             baseline="zero"
             // Three quarters of the chart below's.
-            strokeWidth={0.75 * (style.line ?? 2)}
+            strokeWidth={0.75 * TODAYS_LINE}
             fillOpacity={colors && sparkFill}
             {...hover.sparklineProps}
           />

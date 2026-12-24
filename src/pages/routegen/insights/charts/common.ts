@@ -1,6 +1,7 @@
 import { extent } from 'd3-array'
 import { scaleLinear } from 'd3-scale'
 import { curveMonotoneX } from 'd3-shape'
+import { useAtomValue } from 'jotai'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from '@/components/charts/chart-phase'
@@ -11,8 +12,10 @@ import {
   resolveTimeSeriesYDomain,
   type YDomain,
 } from '@/components/charts/y-domain-utils'
+import { themeFontsAtom } from '@/data/theme.atoms'
 import { fadedColor, type SeriesColor } from '@/lib/event-colors'
 import { nextZoneBucket } from '@/lib/timezone'
+import { TODAYS_LINE } from '@/theme/style'
 import type { Goal } from '../analysis'
 import { formatValue, type Room, type ValueFormat } from '../value-format'
 import {
@@ -70,6 +73,7 @@ export const useChartMargin = (
     atOnce = false,
   } = {},
 ) => {
+  const { text: font } = useAtomValue(themeFontsAtom)
   const left = useMemo(() => {
     const keys = Array.from({ length: seriesCount }, (_, si) => `series${si}`)
     if (compare) keys.push(COMPARE_KEY)
@@ -81,9 +85,9 @@ export const useChartMargin = (
     const ticks = scaleLinear()
       .domain(niceYDomain(shares ? shareDomain(auto) : auto))
       .ticks(Y_TICK_COUNT)
-    const widest = Math.max(0, ...ticks.map(tick => yAxisLabelWidth(formatTick(tick))))
+    const widest = Math.max(0, ...ticks.map(tick => yAxisLabelWidth(formatTick(tick), font)))
     return Math.ceil(widest * rootScale()) + Y_LABEL_GAP
-  }, [rows, seriesCount, formatTick, compare, band, goals, bars, stacked, shares])
+  }, [rows, seriesCount, formatTick, compare, band, goals, bars, stacked, shares, font])
 
   // The axis fades its old labels out as a new domain lands, so a column that narrows at once would clip them.
   const [held, setHeld] = useState(left)
@@ -127,7 +131,8 @@ export type ChartBand = { label: string; ranges: (BandRange | undefined)[] }
 
 // Dashed along its whole stroke, not by a dash tail, whose overlay upstream re-measures on its own deps only, so it kept
 // a stale plot after a y-domain tween or a height change. The area chart takes it as a series like any dataKey child.
-export const compareLineProps = (stroke: string) =>
+// It stays the quieter of the two: thinner than the theme's line, and never thicker than in Pug.
+export const compareLineProps = (stroke: string, line: number | null) =>
   ({
     connectNulls: false,
     curve: SERIES_CURVE,
@@ -136,7 +141,7 @@ export const compareLineProps = (stroke: string) =>
     showHighlight: false,
     stroke,
     strokeDasharray: '6,4',
-    strokeWidth: 1.5,
+    strokeWidth: 0.75 * Math.min(line ?? TODAYS_LINE, TODAYS_LINE),
   }) satisfies LineProps
 
 // A bucket with no value, as where a formula divides by zero. The vendored path drops NaN, but its hover reads NaN as a

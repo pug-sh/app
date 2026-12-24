@@ -1,6 +1,7 @@
 import { paintKey } from './builtin'
 import type { ThemeChoice } from './choice'
 import { compileOnce } from './compile'
+import { type FontAttribute, fontMarks } from './fonts'
 import { chooseActive, type LibraryEntry } from './library'
 import type { Contrast, ContrastSetting, Polarity, Vision } from './tokens'
 
@@ -13,8 +14,19 @@ export const PAINT_CACHE_KEY = 'pug:theme-paint'
 /** How many projects the cache remembers. The least recently painted go first. */
 export const MAX_PAINTED_PROJECTS = 10
 
-/** `page` and `tiles` are what a theme's frame and tiles need from the first frame on. Absent for Pug's. */
-export type Paint = { builtin: string } | { vars: Record<string, string>; page?: 'full'; tiles?: 'card' }
+/**
+ * `page`, `tiles` and `fonts` are what a theme's frame, tiles and text need from the first frame on. Absent where
+ * they're as Pug's. Builds that framed every page as an inset left `page` out for it, so their paint of a theme that
+ * asks for one opens edge to edge, once.
+ */
+export type Paint =
+  | { builtin: string }
+  | {
+      vars: Record<string, string>
+      page?: 'inset'
+      tiles?: 'card'
+      fonts?: Partial<Record<FontAttribute, string>>
+    }
 export type ModePaints = Record<Polarity, Record<Contrast, Paint>>
 export type ProjectPaint = ModePaints & { pin?: Polarity }
 
@@ -33,10 +45,12 @@ const paintsFor = (selection: Record<Polarity, string>, library: LibraryEntry[],
   const paintFor = (polarity: Polarity, contrast: Contrast): Paint => {
     const active = chooseActive({ selection, library, polarity, access: { contrast, vision } })
     if (active.builtin) return { builtin: paintKey(active.access) }
-    const { vars, style } = compileOnce(active)
+    const { vars, style, fonts } = compileOnce(active)
     const paint: Paint = { vars }
-    if (style.page === 'full') paint.page = style.page
+    if (style.page === 'inset') paint.page = style.page
     if (style.tiles === 'card') paint.tiles = style.tiles
+    const marks = fontMarks(fonts)
+    if (Object.keys(marks).length > 0) paint.fonts = marks
     return paint
   }
   const levels = (polarity: Polarity) => ({

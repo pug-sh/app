@@ -1,5 +1,6 @@
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { zonedCivil } from '@/lib/timezone'
+import type { TextFont } from '@/theme/fonts'
 
 // Bucket boundaries are computed server-side in the project's reporting timezone, so
 // axis/tooltip labels must render in that same zone or a day bucket (e.g. IST midnight
@@ -69,7 +70,8 @@ export const formatAxisDate = (d: Date, granularity: Granularity, timeZone?: str
 // Measured off Inter at text-xs: an all-digit clock ("00:00") runs 7.0px/char hinted and a short date
 // ("May 22") 7.1, well above the 5 to 6 of a label with spaces. Fitting to the average overprints exactly
 // the labels that are hardest to read, so this tracks the widest; the 16px gap absorbs the date's extra
-// tenth. Re-measure on a face change.
+// tenth, and the little more a date takes in another font a theme can name (label-fonts.test.ts). Re-measure on a
+// face change.
 // Exported because the Sankey sizes its label gutters off the same figure: CLAUDE.md requires a
 // re-measure per face, and two private copies is one of them silently keeping the old value.
 export const AXIS_LABEL_PX_PER_CHAR = 7.0
@@ -102,9 +104,37 @@ const Y_LABEL_GLYPH_PX: Record<string, number> = {
   m: 11,
   w: 10,
 }
+
+// The same bound for every other font a theme can name: the widest any of them draws each, and one width for every
+// digit. label-fonts.test.ts holds them all to it.
+const OTHER_FONTS_GLYPH_PX: Record<string, number> = Object.fromEntries(
+  (
+    [
+      [3.5, " '|"],
+      [4, '!,.:;ijl'],
+      [5, 'I[]'],
+      [5.5, '"()fr{}'],
+      [6, '-/\\`t'],
+      [6.5, '*sz'],
+      [7, '?av'],
+      [7.5, '$+<>FLcekoxy'],
+      [8, '0123456789EJPSTZbdghnpqu~'],
+      [8.5, 'BRXY^'],
+      [9, '=ACDKV_'],
+      [9.5, '&GNOQU'],
+      [10, 'H'],
+      [10.5, 'w'],
+      [11.5, '#%Mm'],
+      [12.5, '@W…'],
+    ] as const
+  ).flatMap(([px, glyphs]) => [...glyphs].map(glyph => [glyph, px])),
+)
+
 // A glyph outside ASCII (an emoji, a CJK unit) can run to a full em.
-export const yAxisLabelWidth = (label: string) =>
-  [...label].reduce((width, glyph) => width + (Y_LABEL_GLYPH_PX[glyph] ?? (glyph > '~' ? 16 : 8)), 0)
+export const yAxisLabelWidth = (label: string, font: TextFont = 'inter') => {
+  const widths = font === 'inter' ? Y_LABEL_GLYPH_PX : OTHER_FONTS_GLYPH_PX
+  return [...label].reduce((width, glyph) => width + (widths[glyph] ?? (glyph > '~' ? 16 : 8)), 0)
+}
 
 // A label's width is worked out at 12px, but text-xs is rem, so the browser's font size setting scales it.
 export const rootScale = () => (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16

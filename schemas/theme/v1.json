@@ -48,6 +48,57 @@
         "high"
       ]
     },
+    "fonts": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "enum": [
+            "inter",
+            "figtree",
+            "manrope",
+            "rubik",
+            "space-grotesk",
+            "bricolage-grotesque",
+            "source-serif-4"
+          ],
+          "description": "Everything that isn’t a title or code"
+        },
+        "title": {
+          "type": "string",
+          "enum": [
+            "inter",
+            "figtree",
+            "manrope",
+            "rubik",
+            "space-grotesk",
+            "bricolage-grotesque",
+            "source-serif-4"
+          ],
+          "description": "Titles and big figures. Left out, they take the text font"
+        },
+        "titleWeight": {
+          "type": "number",
+          "enum": [
+            400,
+            500,
+            600,
+            700
+          ],
+          "description": "How bold titles and big figures are"
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "geist-mono",
+            "jetbrains-mono"
+          ],
+          "description": "IDs, keys and JSON"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Fonts that ship with Pug, for light and dark alike"
+    },
     "variants": {
       "type": "object",
       "properties": {
@@ -629,10 +680,10 @@
                 "page": {
                   "type": "string",
                   "enum": [
-                    "inset",
-                    "full"
+                    "full",
+                    "inset"
                   ],
-                  "description": "The page as a panel on the sidebar, or edge to edge"
+                  "description": "The page edge to edge, or as a panel inset on the sidebar"
                 },
                 "tiles": {
                   "type": "string",
@@ -2389,10 +2440,10 @@
                 "page": {
                   "type": "string",
                   "enum": [
-                    "inset",
-                    "full"
+                    "full",
+                    "inset"
                   ],
-                  "description": "The page as a panel on the sidebar, or edge to edge"
+                  "description": "The page edge to edge, or as a panel inset on the sidebar"
                 },
                 "tiles": {
                   "type": "string",

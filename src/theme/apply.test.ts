@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { applyCompiledTheme } from './apply'
 import { BUILTINS } from './builtin'
 import { compileVariant } from './compile'
+import { FONT_ATTRIBUTES } from './fonts'
 import { parseThemeObject } from './format'
 import { ACCESS_MODES, STANDARD_ACCESS, TOKENS } from './tokens'
 
@@ -71,28 +72,40 @@ describe('applyCompiledTheme', () => {
   })
 
   // Tailwind says nothing of a variant that matches no page, so each is read from the stylesheet and tried on one.
-  // What :is() holds, as happy-dom matches nothing with a descendant in it.
+  // What :is() or :not() holds, as happy-dom matches nothing with a descendant in it.
   it.each([
-    ['full-page', { page: 'full' }],
-    ['card-tiles', { tiles: 'card' }],
-  ])('turns the %s: variant on under a theme that asks for it, and no other', (variant, style) => {
+    ['full-page', { page: 'full' }, { page: 'inset' }],
+    ['full-page', {}, { page: 'inset' }],
+    ['card-tiles', { tiles: 'card' }, { tiles: 'outline' }],
+    ['card-tiles', { tiles: 'card' }, {}],
+  ])('turns the %s: variant on under %j and off under %j', (variant, on, off) => {
     const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8')
-    const selector = css.match(new RegExp(`^@custom-variant ${variant} \\(&:is\\((.+)\\)\\);$`, 'm'))?.[1] ?? 'never'
-    const matches = (style: object) => {
+    const rule = css.match(new RegExp(`^@custom-variant ${variant} \\(&:(is|not)\\((.+)\\)\\);$`, 'm'))
+    const isOn = (style: object) => {
       const parsed = parseThemeObject({ version: 1, name: 'Vivid', variants: { dark: { style } } })
       if (!parsed.ok) throw new Error('vivid did not parse')
       applyCompiledTheme(compileVariant({ id: 'vivid', builtin: false, family: parsed.family, polarity: 'dark' }))
-      return document.body.matches(selector)
+      return document.body.matches(rule?.[2] ?? 'never') === (rule?.[1] === 'is')
     }
-    expect(matches(style)).toBe(true)
-    expect(matches({ page: 'inset', tiles: 'outline' })).toBe(false)
+    expect([isOn(on), isOn(off)]).toEqual([true, false])
   })
 
   it('takes both off again when another theme takes over', () => {
-    root.setAttribute('data-page', 'full')
+    root.setAttribute('data-page', 'inset')
     root.setAttribute('data-tiles', 'card')
     applyCompiledTheme(compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity: 'light' }))
     expect(root.hasAttribute('data-page') || root.hasAttribute('data-tiles')).toBe(false)
+  })
+
+  it('names the fonts a theme sets that aren’t Pug’s, and takes them off for the next theme', () => {
+    const file = { version: 1, name: 'Loud', fonts: { title: 'rubik', titleWeight: 600 }, variants: { light: {} } }
+    const parsed = parseThemeObject(file)
+    if (!parsed.ok) throw new Error('loud did not parse')
+    applyCompiledTheme(compileVariant({ id: 'loud', builtin: false, family: parsed.family, polarity: 'light' }))
+    const named = () => FONT_ATTRIBUTES.map(name => root.getAttribute(name))
+    expect(named()).toEqual([null, 'rubik', '600', null])
+    applyCompiledTheme(compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity: 'light' }))
+    expect(named()).toEqual([null, null, null, null])
   })
 
   it('leaves no attribute on Pug at standard, once a mode is switched off', () => {

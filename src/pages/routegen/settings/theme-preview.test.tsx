@@ -1,5 +1,6 @@
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import ThemeLargePreview from '@/pages/routegen/settings/theme-large-preview'
 import ThemePreview from '@/pages/routegen/settings/theme-preview'
 import { VIVID } from '@/test/wear-theme'
 import { BUILTINS } from '@/theme/builtin'
@@ -90,5 +91,36 @@ describe('ThemePreview of a theme with a style', () => {
     unmount()
     const cards = render(<ThemePreview compiled={vivid({ stats: 'lines', tiles: 'card' })} />)
     expect(attributes(cards.container, 'stroke')).not.toContain(outlined.vars['--border'])
+  })
+})
+
+// theme-fonts.test.ts shows what the attributes draw, inside a page in other fonts too.
+describe('ThemeLargePreview', () => {
+  it('names the theme’s fonts, and draws its titles and figures in the title font', () => {
+    const file = {
+      version: 1,
+      name: 'Set',
+      fonts: { text: 'figtree', title: 'rubik', titleWeight: 600 },
+      variants: { light: {} },
+    }
+    const parsed = parseThemeObject(file)
+    if (!parsed.ok) throw new Error('refused')
+    const theme = compileOnce({ id: 'set', builtin: false, family: parsed.family, polarity: 'light' })
+    const { container } = render(<ThemeLargePreview compiled={theme} />)
+    expect(container.firstElementChild?.outerHTML).toMatch(
+      /^<div [^>]*data-text-font="figtree" data-title-font="rubik" data-title-weight="600" data-code-font="geist-mono"/,
+    )
+    expect(container.firstElementChild?.classList).toContain('font-sans')
+    const [page] = screen.getAllByText('Overview').slice(-1)
+    expect(page.classList).toContain('font-title')
+    expect(screen.getByText('12,480').classList).toContain('font-title')
+    // Medium in Pug, so a theme's weight counts once it's heavier.
+    expect(screen.getByText('Signups by week').classList).toContain('font-[max(500,var(--title-weight))]')
+  })
+
+  it('names Pug’s too, or it would take the page’s', () => {
+    const { container } = render(<ThemeLargePreview compiled={compiled} />)
+    expect(container.firstElementChild?.getAttribute('data-text-font')).toBe('inter')
+    expect(container.firstElementChild?.getAttribute('data-title-weight')).toBe('400')
   })
 })

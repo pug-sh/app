@@ -30,7 +30,7 @@ const KPI_TILE = create(DashboardTileSchema, {
 
 const KpiTile = ({ title, via, query, globalTimeRange, globalGranularity, queryKeyPrefix, compareTo }: Props) => (
   <div className={cn('flex min-h-0 flex-col overflow-hidden rounded-lg px-4 py-3', TILE_SURFACE)}>
-    <h3 className="truncate text-sm text-muted-foreground">{title}</h3>
+    <h3 className="truncate font-sans text-sm font-normal text-muted-foreground">{title}</h3>
     <div className="mt-1 min-h-0">
       <DashboardInsightContent
         tile={KPI_TILE}

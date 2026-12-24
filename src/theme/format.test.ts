@@ -401,7 +401,7 @@ describe('style and bright', () => {
   it('says what a setting can be', () => {
     const result = parseThemeObject(file({ style: { page: 'wide', stats: 'loud', line: 9 } }))
     expect(result.issues.map(i => i.message)).toEqual([
-      '"page" must be inset or full, so it was ignored',
+      '"page" must be full or inset, so it was ignored',
       '"stats" must be plain, lines or filled, so it was ignored',
       '"line" must be a number from 1.5 to 4, so it was ignored',
     ])
@@ -484,5 +484,62 @@ describe('style and bright', () => {
     expect(accepts({ style: { page: 'wide' } })).toBe(false)
     expect(accepts({ style: { line: 9 } })).toBe(false)
     expect(accepts({ modes: { colourblind: { style: { page: 'full' } } } })).toBe(false)
+  })
+})
+
+describe('fonts', () => {
+  const read = (file: object) => {
+    const result = parseThemeObject({ ...minimal, ...file })
+    if (!result.ok) throw new Error(JSON.stringify(result.issues))
+    return { family: result.family, issues: result.issues.map(i => `${i.rule} ${i.path}: ${i.message}`) }
+  }
+
+  it('reads the four, for light and dark alike', () => {
+    const fonts = { text: 'figtree', title: 'bricolage-grotesque', titleWeight: 600, code: 'jetbrains-mono' }
+    const { family, issues } = read({ fonts })
+    expect(issues).toEqual([])
+    expect(family.fonts).toEqual(fonts)
+  })
+
+  it('keeps only what a file names', () => {
+    expect(read({ fonts: { title: 'rubik' } }).family.fonts).toEqual({ title: 'rubik' })
+  })
+
+  const TEXT = 'inter, figtree, manrope, rubik, space-grotesk, bricolage-grotesque or source-serif-4'
+  it.each([
+    [{ text: 'comic-sans' }, `V12 fonts.text: "text" must be ${TEXT}, so it was ignored`],
+    [{ title: 'geist-mono' }, `V12 fonts.title: "title" must be ${TEXT}, so it was ignored`],
+    [{ text: 'constructor' }, `V12 fonts.text: "text" must be ${TEXT}, so it was ignored`],
+    [{ code: 'inter' }, 'V12 fonts.code: "code" must be geist-mono or jetbrains-mono, so it was ignored'],
+    [{ titleWeight: 450 }, 'V12 fonts.titleWeight: "titleWeight" must be 400, 500, 600 or 700, so it was ignored'],
+    [{ titleWeight: '600' }, 'V12 fonts.titleWeight: "titleWeight" must be 400, 500, 600 or 700, so it was ignored'],
+    [{ titel: 'rubik' }, 'V12 fonts.titel: Unknown key "titel" was ignored (did you mean "title"?)'],
+    ['figtree', 'V12 fonts: "fonts" must be an object, so it was ignored'],
+    [['figtree'], 'V12 fonts: "fonts" must be an object, so it was ignored'],
+    [null, 'V12 fonts: "fonts" must be an object, so it was ignored'],
+  ])('warns about %j, drops it, and loads the theme', (fonts, message) => {
+    const { family, issues } = read({ fonts })
+    expect(issues).toEqual([message])
+    // familyHash stringifies the family, and an installed theme's id is that hash.
+    expect(family).not.toHaveProperty('fonts')
+  })
+
+  it('drops a bad one and keeps the rest', () => {
+    expect(read({ fonts: { text: 'figtree', titleWeight: 900 } }).family.fonts).toEqual({ text: 'figtree' })
+  })
+
+  it('is the theme’s, not a variant’s', () => {
+    const { family, issues } = read({ variants: { dark: { ...minimal.variants.dark, fonts: { text: 'figtree' } } } })
+    expect(issues).toEqual(['V12 variants.dark.fonts: Unknown key "fonts" was ignored'])
+    expect(family).not.toHaveProperty('fonts')
+  })
+
+  it('is offered to editors, one by one', () => {
+    const accepts = (fonts: unknown) => authoringSchema.safeParse({ ...minimal, fonts }).success
+    expect(accepts({ text: 'figtree', title: 'source-serif-4', titleWeight: 700, code: 'geist-mono' })).toBe(true)
+    expect(accepts({ text: 'geist-mono' })).toBe(false)
+    expect(accepts({ titleWeight: 450 })).toBe(false)
+    expect(accepts({ body: 'figtree' })).toBe(false)
+    expect(JSON.stringify(z.toJSONSchema(authoringSchema))).toContain('"space-grotesk"')
   })
 })

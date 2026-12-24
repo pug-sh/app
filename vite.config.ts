@@ -116,6 +116,9 @@ export default defineConfig({
     },
   },
   build: {
+    // A font waits for something drawn in it. The smallest of its files would be inlined into the stylesheet, and every
+    // visitor would download them, in fonts no theme of theirs uses.
+    assetsInlineLimit: file => (file.endsWith('.woff2') ? false : undefined),
     rollupOptions: {
       output: {
         manualChunks(id) {

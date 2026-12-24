@@ -5,11 +5,11 @@
 // <foreignObject>, and load that SVG through an <img>. The <img> stays
 // vector: drawing it onto a scaled canvas rasterizes crisply at device
 // resolution. The SVG loads in an isolated document that cannot see the page's
-// @font-face faces, so the UI font is re-supplied by embedding it in the SVG (see
-// loadFontFaceCss); without it the chart text falls back to the system stack.
+// @font-face faces, so the ones its text is drawn in go in with it (font-faces.ts).
 
-import interWoff2 from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url'
 import { snapshotCanvas } from '@/lib/canvas-snapshot'
+import { fetchDataUrl } from '@/lib/data-url'
+import { fontFacesFor, loadCanvasFont } from '@/lib/font-faces'
 
 // Let an element show all it holds, with !important to override the stylesheet. At its own height it would only
 // spill over what comes after it, like a table over its caption.
@@ -74,59 +74,26 @@ const loadImage = (src: string, width: number, height: number) =>
     img.src = src
   })
 
-// The SVG-image renderer loads in an isolated document that cannot see the page's
-// @font-face faces, so chart text otherwise falls back to the system sans stack,
-// visibly different from the rest of the UI. We re-supply the font by embedding it
-// directly in the SVG as a base64 data: URL @font-face (an external url() would not
-// load inside an <img>-loaded SVG). One variable file covers every weight; the latin
-// subset is enough for tile text. Fetched and base64-encoded once, then cached.
-// Keep FONT_FAMILY, the import path and the font-weight range below in step with --font-sans
-// in index.css: each variable face declares its own axis range, and a wrong one renders the
-// export off-weight rather than failing.
-const FONT_FAMILY = 'Inter Variable'
-const FONT_URL = interWoff2
-let fontFaceCssPromise: Promise<string> | undefined
-
-const loadFontFaceCss = () => {
-  if (!fontFaceCssPromise) {
-    fontFaceCssPromise = fetch(FONT_URL)
-      .then(response => (response.ok ? response.arrayBuffer() : Promise.reject(new Error('font missing'))))
-      .then(buffer => {
-        const bytes = new Uint8Array(buffer)
-        let binary = ''
-        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i])
-        const base64 = btoa(binary)
-        return (
-          `@font-face{font-family:"${FONT_FAMILY}";font-style:normal;font-weight:100 900;` +
-          `src:url(data:font/woff2;base64,${base64}) format("woff2");}`
-        )
-      })
-      .catch(error => {
-        // Cosmetic: the chart text just falls back to the system sans stack, as it
-        // did before embedding. Log so a moved/renamed font file is debuggable.
-        console.error('Failed to load font for share card', error)
-        return ''
-      })
-  }
-  return fontFaceCssPromise
-}
-
 export type CapturedChart = {
   img: HTMLImageElement
   width: number
   height: number
-  // The current theme's resolved colors, so the card we draw around the chart
+  // The current theme's resolved colors and fonts, so the card we draw around the chart
   // matches the live tile (we never re-theme the chart itself).
   surface: string
   foreground: string
   muted: string
   border: string
+  textFont: string
+  titleFont: string
+  titleWeight: number
 }
 
 // Resolve theme colors as concrete rgb() via a hidden probe inside the live node,
 // so CSS variables (oklch) cascade in the current theme and we avoid relying on
-// canvas oklch support. Each var is mapped onto a distinct color property.
-const resolveCardColors = (node: HTMLElement) => {
+// canvas oklch support. Each var is mapped onto a distinct color property. The card's
+// title is a title, never lighter than the medium it has in Pug.
+const resolveCardStyle = (node: HTMLElement) => {
   const probe = document.createElement('span')
   probe.style.position = 'absolute'
   probe.style.visibility = 'hidden'
@@ -135,16 +102,21 @@ const resolveCardColors = (node: HTMLElement) => {
   probe.style.backgroundColor = 'var(--background)'
   probe.style.color = 'var(--foreground)'
   probe.style.textDecorationColor = 'var(--muted-foreground)'
+  probe.style.fontFamily = 'var(--title-font)'
+  probe.style.fontWeight = 'var(--title-weight)'
   node.appendChild(probe)
   const cs = window.getComputedStyle(probe)
-  const colors = {
+  const style = {
     surface: cs.backgroundColor,
     foreground: cs.color,
     muted: cs.textDecorationColor,
     border: cs.borderTopColor,
+    textFont: window.getComputedStyle(node).fontFamily,
+    titleFont: cs.fontFamily,
+    titleWeight: Math.max(500, Number(cs.fontWeight)),
   }
   probe.remove()
-  return colors
+  return style
 }
 
 // A scrollable region (retention heatmap, data table) clips its content to the
@@ -224,23 +196,13 @@ const measureFullSize = (node: HTMLElement, unclip: Set<Element>) => {
   }
 }
 
-const toDataUrl = (blob: Blob) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result as string)
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(blob)
-  })
-
 // The snapshot is itself an image, which loads no other by address, so the flags, emoji and favicons in it go in
 // whole. The page has drawn them, so the browser mostly has them at hand.
 const embedImages = async (clone: HTMLElement) => {
   const images = [...clone.querySelectorAll('img')].filter(({ src }) => src && !src.startsWith('data:'))
   const embed = async (src: string) => {
     try {
-      const response = await fetch(src, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) })
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const dataUrl = await toDataUrl(await response.blob())
+      const dataUrl = await fetchDataUrl(src, LOAD_TIMEOUT_MS)
       for (const img of images) if (img.src === src) img.src = dataUrl
     } catch (error) {
       // Cosmetic: the card only lacks that one.
@@ -272,9 +234,9 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
   const { width, height } = measureFullSize(node, unclip)
   if (width === 0 || height === 0) throw new Error('Nothing to capture')
 
-  const colors = resolveCardColors(node)
-  const fontFaceCss = await loadFontFaceCss()
-
+  const style = resolveCardStyle(node)
+  // The page can change its theme or its numbers while the files load, so all that is read off it is read before that.
+  const fontsLoading = fontFacesFor(node)
   const clone = node.cloneNode(true) as HTMLElement
   inlineComputedStyles(node, clone, unclip)
   // A cloned canvas keeps its element but not its pixels.
@@ -299,6 +261,7 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
   // A control, which print leaves out too.
   for (const control of clone.querySelectorAll('.print\\:hidden')) control.remove()
   await embedImages(clone)
+  const fontFaces = await fontsLoading
   clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml')
   clone.style.margin = '0'
   clone.style.width = `${width}px`
@@ -306,7 +269,7 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
 
   const serialized = new XMLSerializer().serializeToString(clone)
   // base64 src is XML-safe ([A-Za-z0-9+/=]), so the @font-face needs no CDATA wrap.
-  const fontStyle = fontFaceCss ? `<style>${fontFaceCss}</style>` : ''
+  const fontStyle = fontFaces ? `<style>${fontFaces}</style>` : ''
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
     fontStyle +
@@ -320,7 +283,7 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
   // otherwise truncate the URL at a fragment.
   const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
   const img = await loadImage(svgUrl, width, height)
-  return { img, width, height, ...colors }
+  return { img, width, height, ...style }
 }
 
 // logo.svg bakes in a pale badge plate so the full-color mark reads on any surface.
@@ -405,7 +368,6 @@ export type ShareCardOptions = {
   title: string
   // Time-range label (drawn right of the header).
   meta: string
-  fontFamily: string
   // Attribution qualifier (e.g. "Made with") rendered before the logo + brand,
   // in the muted tone, so the mark reads as a tool credit, not the data's owner.
   brandPrefix: string
@@ -421,7 +383,6 @@ export const composeShareCard = async ({
   card,
   title,
   meta,
-  fontFamily,
   brandPrefix,
   brandText,
   logo,
@@ -450,6 +411,15 @@ export const composeShareCard = async ({
     throw new ExportRefused('Chart is too large to export. Narrow the date range or remove a breakdown.')
   }
 
+  const titleFont = `${card.titleWeight} ${TITLE_SIZE}px ${card.titleFont}`
+  const metaFont = `500 ${META_SIZE}px ${card.textFont}`
+  const brandFont = `500 ${BRAND_TEXT_SIZE}px ${card.textFont}`
+  await Promise.all([
+    loadCanvasFont(titleFont, trimmedTitle),
+    loadCanvasFont(metaFont, meta),
+    loadCanvasFont(brandFont, `${brandPrefix}${brandText}`),
+  ])
+
   const canvas = document.createElement('canvas')
   canvas.width = pxW
   canvas.height = pxH
@@ -471,7 +441,7 @@ export const composeShareCard = async ({
 
     let metaW = 0
     if (meta) {
-      ctx.font = `500 ${META_SIZE}px ${fontFamily}`
+      ctx.font = metaFont
       metaW = ctx.measureText(meta).width
       ctx.fillStyle = card.muted
       ctx.textAlign = 'right'
@@ -479,7 +449,7 @@ export const composeShareCard = async ({
       ctx.fillText(meta, cardW - CARD_PAD, baseY)
     }
     if (trimmedTitle) {
-      ctx.font = `500 ${TITLE_SIZE}px ${fontFamily}`
+      ctx.font = titleFont
       ctx.fillStyle = card.foreground
       ctx.textAlign = 'left'
       ctx.textBaseline = 'alphabetic'
@@ -498,7 +468,7 @@ export const composeShareCard = async ({
     let cursor = CARD_PAD
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.font = `500 ${BRAND_TEXT_SIZE}px ${fontFamily}`
+    ctx.font = brandFont
     ctx.fillStyle = card.muted
 
     if (brandPrefix) {

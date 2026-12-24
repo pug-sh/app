@@ -8,8 +8,9 @@ import type { Polarity, TokenName } from './tokens'
 // How a theme draws, beside its colours: the page's frame, its tiles, and how strong its charts are. Every setting is
 // optional, and one left out draws as Pug does.
 
+// The first of each is what one left out draws as.
 export const STYLE_CHOICES = {
-  page: ['inset', 'full'],
+  page: ['full', 'inset'],
   tiles: ['outline', 'card'],
   stats: ['plain', 'lines', 'filled'],
 } as const
@@ -46,6 +47,9 @@ export type CompiledStyle = {
 
 /** How strong a ranked list's bars are unless a theme says. Grey text and links still read on these. */
 export const TODAYS_BARS = 0.2
+
+/** How thick an area chart's line is unless a theme says, which every thinner line is a share of. */
+export const TODAYS_LINE = 2
 
 type Compiled = { tokens: Record<TokenName, Oklch>; data: CompiledDataPalette; polarity: Polarity }
 
@@ -89,9 +93,9 @@ const statTiles = (stats: Choices['stats'], theme: Compiled): StatTile[] => {
 }
 
 export const compileStyle = (spec: StyleSpec | undefined, theme: Compiled): CompiledStyle => ({
-  page: spec?.page ?? 'inset',
-  tiles: spec?.tiles ?? 'outline',
-  stats: statTiles(spec?.stats ?? 'plain', theme),
+  page: spec?.page ?? STYLE_CHOICES.page[0],
+  tiles: spec?.tiles ?? STYLE_CHOICES.tiles[0],
+  stats: statTiles(spec?.stats ?? STYLE_CHOICES.stats[0], theme),
   line: spec?.line ?? null,
   area: spec?.area ?? null,
   bars: spec?.bars ?? TODAYS_BARS,

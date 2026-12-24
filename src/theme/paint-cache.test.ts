@@ -51,20 +51,35 @@ describe('buildPaintCache', () => {
 
   // The page is framed before React loads, so the script has to know. High contrast keeps the frame and not the cards.
   it('carries the frame and the tiles a theme asks for, at each level', () => {
-    const file = { version: 1, name: 'Vivid', variants: { dark: { style: { page: 'full', tiles: 'card', line: 3 } } } }
+    const file = { version: 1, name: 'Vivid', variants: { dark: { style: { page: 'inset', tiles: 'card', line: 3 } } } }
     const vivid: InstalledTheme = { ...grape, id: 'installed-vivid', text: JSON.stringify(file), hash: 'vivid' }
     const { dark } = build({
       library: buildLibrary([grape, vivid]),
       personal: { light: 'pug', dark: vivid.id },
     }).personal
-    expect(dark.standard).toMatchObject({ page: 'full', tiles: 'card' })
-    expect(dark.high).toMatchObject({ page: 'full' })
+    expect(dark.standard).toMatchObject({ page: 'inset', tiles: 'card' })
+    expect(dark.high).toMatchObject({ page: 'inset' })
     expect(Object.keys(dark.high)).toEqual(['vars', 'page'])
   })
 
   it('writes neither for a theme that sets neither', () => {
     const { dark } = build({ personal: { light: 'pug', dark: grape.id } }).personal
     expect(Object.keys(dark.standard)).toEqual(['vars'])
+  })
+
+  // Text drawn in Inter first would change its letters, and so its lines, a moment after the page opened.
+  it('carries the fonts a theme names that aren’t Pug’s, at each level', () => {
+    const file = {
+      version: 1,
+      name: 'Set',
+      fonts: { text: 'figtree', titleWeight: 600 },
+      variants: { dark: { colors: { background: '#1e1b2e' } } },
+    }
+    const set: InstalledTheme = { ...grape, id: 'installed-set', text: JSON.stringify(file), hash: 'set' }
+    const { dark } = build({ library: buildLibrary([set]), personal: { light: 'pug', dark: set.id } }).personal
+    const fonts = { 'data-text-font': 'figtree', 'data-title-font': 'figtree', 'data-title-weight': '600' }
+    expect(dark.standard).toMatchObject({ fonts })
+    expect(dark.high).toMatchObject({ fonts })
   })
 
   // The file has no light variant, so Pug stands in, at each level: a compile of it would paint a project's own.

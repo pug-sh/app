@@ -3,6 +3,7 @@ import { type CssColor, formatColor } from '../lib/color/parse'
 import { builtinRoots } from './builtin'
 import { type CompiledDataPalette, compileDataPalette } from './data-palette'
 import { modeInputs } from './derive'
+import { compileFonts, type ThemeFonts } from './fonts'
 import type { Issue, ThemeFamily } from './format'
 import { type Provenance, resolveTokens } from './resolve'
 import { type CompiledStyle, compileStyle } from './style'
@@ -24,7 +25,7 @@ export type CompiledTheme = {
   /** The level it compiled at: a file marked high contrast is high at every setting. */
   contrast: Contrast
   vision: Vision
-  /** Content hash of the id, the mode, the vars, the data and the style: any change to what draws changes it. */
+  /** Content hash of the id, the mode, the vars, the data, the style and the fonts: any change to what draws moves it. */
   revision: string
   /** `--token` to canonical oklch, for every registry token. */
   vars: Record<`--${TokenName}`, CssColor>
@@ -32,6 +33,8 @@ export type CompiledTheme = {
   provenance: Record<TokenName, Provenance>
   data: CompiledDataPalette
   style: CompiledStyle
+  /** The same in every mode: a theme names its fonts once. */
+  fonts: ThemeFonts
   report: Issue[]
 }
 
@@ -56,7 +59,8 @@ export const compileVariant = (input: CompileInput) => {
   const style = compileStyle(styleSpec, { tokens, data, polarity })
   const report = validateTheme({ tokens, data, style, polarity, contrast: level, vision: access.vision })
   const vars = Object.fromEntries(TOKENS.map(t => [`--${t}`, formatColor(tokens[t])])) as CompiledTheme['vars']
-  const revision = hashString(JSON.stringify([input.id, polarity, vars, data, style]))
+  const fonts = compileFonts(family.fonts)
+  const revision = hashString(JSON.stringify([input.id, polarity, vars, data, style, fonts]))
   const compiled: CompiledTheme = {
     id: input.id,
     builtin: input.builtin,
@@ -69,6 +73,7 @@ export const compileVariant = (input: CompileInput) => {
     provenance,
     data,
     style,
+    fonts,
     report,
   }
   return compiled
@@ -76,10 +81,10 @@ export const compileVariant = (input: CompileInput) => {
 
 // One compile per family, polarity and mode. Families are stable objects (built-ins parse once, installed
 // themes once per text), so a compiled theme keeps its identity until something it depends on
-// changes, and effects keyed on it don't re-run when an unrelated theme is installed. A family object
-// arrives with its own id, so the family is the whole key. Catalog families are the exception: parsed
-// on every read of the list, and compiled for tiles under any of their theme's URLs, which is safe
-// because a tile reads only `vars`, `data`, `tokens` and `style`, none of which depend on the id.
+// changes, and effects keyed on it don't re-run when an unrelated theme is installed. A library entry's
+// family arrives with its own id, so the family is the whole key. A file being checked is the exception,
+// a catalog's included: its families are first compiled as `candidate`, then drawn under any URL, which is
+// safe because a tile reads only `vars`, `data`, `tokens` and `style`, none of which depend on the id.
 const compiledByFamily = new WeakMap<ThemeFamily, Map<string, CompiledTheme>>()
 export const compileOnce = (input: CompileInput) => {
   const { contrast, vision } = input.access ?? STANDARD_ACCESS

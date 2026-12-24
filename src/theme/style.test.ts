@@ -21,7 +21,7 @@ const COLORS = {
 }
 const CATEGORICAL = ['#ca4800', '#096af7', '#8149f5', '#007ab6', '#a96300', '#cb0025', '#143888', '#7b3c17']
 const BRIGHT = ['#ff7a1f', '#2b7dff', '#9468ff', '#17b1f7', '#f7a814', '#ff5166', '#4a68d8', '#d98247']
-const FULL: StyleSpec = { page: 'full', tiles: 'card', stats: 'filled', line: 3, area: 0.42, bars: 0.45 }
+const EVERY: StyleSpec = { page: 'inset', tiles: 'card', stats: 'filled', line: 3, area: 0.42, bars: 0.45 }
 
 const compile = (
   variant: { colors?: Record<string, string>; data?: object; style?: StyleSpec },
@@ -38,9 +38,9 @@ const compile = (
 const vivid = (style: StyleSpec, options?: Parameters<typeof compile>[1]) =>
   compile({ colors: COLORS, data: { categorical: CATEGORICAL, bright: BRIGHT }, style }, options)
 
-const TODAY = { page: 'inset', tiles: 'outline', stats: [], line: null, area: null, bars: 0.2 }
+const TODAY = { page: 'full', tiles: 'outline', stats: [], line: null, area: null, bars: 0.2 }
 
-it.each(['light', 'dark'] as const)('draws Pug %s as it was, in every mode', polarity => {
+it.each(['light', 'dark'] as const)('draws Pug %s edge to edge and at every other default, in every mode', polarity => {
   for (const access of ACCESS_MODES) {
     expect(compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity, access }).style).toEqual(TODAY)
   }
@@ -56,14 +56,24 @@ describe('modes', () => {
     ['high contrast', HIGH],
     ['both at once', BOTH],
   ])('keeps the frame and the line in %s, and nothing else', (_, access) => {
-    const { style, data } = vivid(FULL, { access })
-    expect(style).toEqual({ ...TODAY, page: 'full', line: 3 })
+    const { style, data } = vivid(EVERY, { access })
+    expect(style).toEqual({ ...TODAY, page: 'inset', line: 3 })
     expect([...data.categorical, ...Object.values(data.events)].filter(c => c.ink)).toEqual([])
   })
 
+  // A thin line is a matter of looks, and whoever picks high contrast needs to see it.
+  it('draws no line thinner than Pug’s in high contrast', () => {
+    for (const access of [HIGH, BOTH]) {
+      expect(vivid({ line: 1.5 }, { access }).style.line).toBeNull()
+      expect(vivid({ line: 2.5 }, { access }).style.line).toBe(2.5)
+    }
+    expect(vivid({ line: 1.5 }).style.line).toBe(1.5)
+    expect(vivid({ line: 1.5 }, { access: COLOURBLIND }).style.line).toBe(1.5)
+  })
+
   it('keeps everything but the brighter colours in colourblind-safe', () => {
-    const { style, data } = vivid({ ...FULL, stats: 'lines' }, { access: COLOURBLIND })
-    expect(style).toMatchObject({ page: 'full', tiles: 'card', line: 3, area: 0.42, bars: 0.45 })
+    const { style, data } = vivid({ ...EVERY, stats: 'lines' }, { access: COLOURBLIND })
+    expect(style).toMatchObject({ page: 'inset', tiles: 'card', line: 3, area: 0.42, bars: 0.45 })
     expect(style.stats.length).toBeGreaterThan(3)
     expect([...data.categorical, ...Object.values(data.events)].filter(c => c.ink)).toEqual([])
   })
@@ -71,8 +81,8 @@ describe('modes', () => {
   // It draws in high contrast at either setting, and says its colours are already right for it.
   it('keeps the same of a file marked high contrast at every setting, and its colours as written', () => {
     for (const access of [STANDARD_ACCESS, HIGH]) {
-      const { style, data } = vivid(FULL, { access, contrast: 'high' })
-      expect(style).toEqual({ ...TODAY, page: 'full', line: 3 })
+      const { style, data } = vivid(EVERY, { access, contrast: 'high' })
+      expect(style).toEqual({ ...TODAY, page: 'inset', line: 3 })
       expect(data.categorical[0]).toMatchObject({ line: '#ff7a1f', ink: '#ca4800' })
     }
   })
@@ -174,7 +184,7 @@ describe('filled stat tiles', () => {
     )
     // Pug's grey is 5:1 on white, which no tint worth having leaves readable.
     const { 'muted-foreground': _, ...greyLeftOut } = COLORS
-    const { style, tokens } = compile({ colors: greyLeftOut, data: { categorical: CATEGORICAL }, style: FULL })
+    const { style, tokens } = compile({ colors: greyLeftOut, data: { categorical: CATEGORICAL }, style: EVERY })
     for (const { fill } of style.stats) {
       expect(fromHex(fill?.label as string).l).toBeLessThan(tokens['muted-foreground'].l)
     }

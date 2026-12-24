@@ -1,15 +1,22 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/geist-mono";
-/* Colour tokens: generated from src/theme/presets by `bun run generate:themes`. */
+/* Pug's two fonts and the others a theme can name, then the colour tokens: generated from src/theme/fonts.ts and
+   src/theme/presets by `bun run generate:themes`. */
+@import "./theme/generated/theme-fonts.css";
 @import "./theme/generated/builtin-themes.css";
 
 @custom-variant dark (&:is(.dark *));
-/* A theme's page without an inset, and its tiles as cards. applyCompiledTheme and index.html set both on <html>. */
-@custom-variant full-page (&:is([data-page="full"] *));
+/* The page edge to edge, unless a theme asks for the inset, and a theme's tiles as cards. applyCompiledTheme and
+   index.html set both attributes on <html>. */
+@custom-variant full-page (&:not([data-page="inset"] *));
 @custom-variant card-tiles (&:is([data-tiles="card"] *));
+
+/* A big figure that sets its own size, which the display sizes below can't reach. */
+@utility font-title {
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -47,9 +54,10 @@
 
   --spacing-page-gutter: var(--page-gutter);
 
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
-  --font-heading: var(--font-sans);
+  --font-sans: var(--text-font);
+  --font-mono: var(--code-font);
+  --font-mono--font-feature-settings: var(--code-font-features);
+  --font-heading: var(--title-font);
   /* Two weights carry the hierarchy: 400 for everything read, 500 for labels and controls. */
   --font-weight-medium: 500;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -107,14 +115,14 @@
     @apply font-sans;
   }
 
-  /* Headings carry no weight of their own: size, ink and tracking do the work. Weight is
+  /* Headings carry no weight of their own in Pug: size, ink and tracking do the work. Weight is
      reserved for labels/controls (font-medium at 500), which is the one place it reads as
-     emphasis rather than heft. */
+     emphasis rather than heft. A theme can give its titles a font and a weight. */
   h1,
   h2,
   h3 {
-    font-family: var(--font-heading);
-    font-weight: 400;
+    font-family: var(--title-font);
+    font-weight: var(--title-weight);
     letter-spacing: -0.014em;
   }
 
@@ -126,20 +134,22 @@
     letter-spacing: -0.018em;
   }
 
-  /* Display sizes come back down to 400: weight that reads as emphasis at 14px reads as heft at
-     24px+, and size is already carrying the emphasis. Utilities beat @layer base, so a weight class
-     at the call site still wins, and the display sites deliberately set none. */
+  /* Display sizes are drawn as headings are, so in Pug they come back down to 400: weight that reads
+     as emphasis at 14px reads as heft at 24px+, and size is already carrying the emphasis. Utilities
+     beat @layer base, so a weight class at the call site still wins, and the display sites
+     deliberately set none. */
   .text-xl,
   .text-2xl,
   .text-3xl,
   .text-4xl,
   .text-5xl {
-    font-weight: 400;
+    font-family: var(--title-font);
+    font-weight: var(--title-weight);
   }
 
   /* Markdown headings follow the same rule. */
   .markdown-body :is(h1, h2, h3) {
-    font-weight: 400;
+    font-weight: var(--title-weight);
   }
 
   /* <strong>/<b> take the label weight instead of the UA's 700, the only emphasis weight this

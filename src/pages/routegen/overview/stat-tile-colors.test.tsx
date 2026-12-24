@@ -99,6 +99,7 @@ const settled = async () => {
 }
 const widths = (label: string) =>
   [...small(label).querySelectorAll('path')].map(path => path.getAttribute('stroke-width')).filter(Boolean)
+const fillOf = (label: string) => small(label).querySelector('linearGradient stop')?.getAttribute('stop-opacity')
 const VIVID_TILES = ['#1067f8', '#ff7a1f', '#9468ff', '#17b1f7', '#f7a814', '#1067f8']
 
 describe('the stat tiles', () => {
@@ -109,6 +110,7 @@ describe('the stat tiles', () => {
       expect(tile(label).getAttribute('style'), label).toBeNull()
       expect(small(label).getAttribute('style'), label).toBeNull()
       expect(widths(label), label).toContain('1.5')
+      expect(fillOf(label), label).toBe('0.22')
     }
     expect(small('Visitors').className).toContain('text-chart-1')
     expect(small('Sessions').className).toContain('text-muted-foreground/35')
@@ -121,6 +123,21 @@ describe('the stat tiles', () => {
     expect(LABELS.flatMap(widths)).toContain('2.25')
     // The picked one keeps the outline that says so, in its own colour.
     expect(LABELS.map(label => tile(label).style.borderColor)).toEqual(['', '#ff7a1f80', '', '', '', ''])
+  })
+
+  it.each(['lines', 'filled'] as const)('fills them as faintly as the theme’s big chart, with %s', async stats => {
+    wearing({ stats, line: 1.5, area: 0.16 }, strip())
+    await settled()
+    for (const label of LABELS) {
+      expect(widths(label), label).toContain('1.125')
+      expect(fillOf(label), label).toBe('0.16')
+    }
+  })
+
+  it('fills them for their colour in a theme that leaves the fill alone', async () => {
+    wearing({ stats: 'lines' }, strip())
+    await settled()
+    expect(LABELS.map(fillOf)).toEqual(LABELS.map(() => '0.5'))
   })
 
   it('fills each tile, and the picked one solid, with everything on it in one ink', async () => {

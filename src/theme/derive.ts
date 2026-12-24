@@ -8,7 +8,7 @@ import type { DataSpec, ModeBlock, ThemeFamily, Variant } from './format'
 import { highInkTarget } from './registry'
 import { resolveTokens } from './resolve'
 import { bisectLightness, fitted, solveFitted } from './solve'
-import { keptInHighContrast, type StyleSpec } from './style'
+import { keptInHighContrast, type StyleSpec, TODAYS_LINE } from './style'
 import { type AccessMode, type Contrast, type Polarity, TOKENS, type TokenName } from './tokens'
 import { V14_APART } from './validate'
 
@@ -240,8 +240,11 @@ const colourblindData = (
 // The brighter colours are for shapes, and high contrast wants its shapes to read as well as its text.
 const withoutBright = (data: DataSpec | undefined) => data && { ...data, bright: undefined }
 
-const highContrastStyle = (style: StyleSpec = {}): StyleSpec =>
-  Object.fromEntries(Object.entries(style).filter(([setting]) => keptInHighContrast(setting)))
+// A thicker line helps there. One thinner than Pug's would do the opposite, so it's dropped.
+const highContrastStyle = (style: StyleSpec = {}): StyleSpec => {
+  const kept: StyleSpec = Object.fromEntries(Object.entries(style).filter(([setting]) => keptInHighContrast(setting)))
+  return (kept.line ?? TODAYS_LINE) < TODAYS_LINE ? { ...kept, line: undefined } : kept
+}
 
 export const modeInputs = (family: ThemeFamily, polarity: Polarity, access: AccessMode): ModeInputs => {
   const variant = family.variants[polarity]

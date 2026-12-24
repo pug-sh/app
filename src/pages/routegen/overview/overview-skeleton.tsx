@@ -86,7 +86,7 @@ const ProductSkeleton = ({ granularity }: { granularity: Granularity | undefined
         <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
           {[`Avg ${adverb} active users`, 'Event volume', `Avg ${adverb} events per user`].map(title => (
             <div key={title} className={cn(TILE, 'h-[8.625rem] px-4 py-3')}>
-              <h3 className="truncate text-sm text-muted-foreground">{title}</h3>
+              <h3 className="truncate font-sans text-sm font-normal text-muted-foreground">{title}</h3>
               <span className="mt-1 text-4xl">
                 <PendingFigure />
               </span>

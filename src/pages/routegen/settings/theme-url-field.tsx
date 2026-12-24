@@ -11,7 +11,7 @@ import { type PastedTheme, resolvePastedTheme } from '@/theme/remote'
 import { defaultRepository, repositoryLabel } from '@/theme/repository'
 import { POLARITIES, type Polarity } from '@/theme/tokens'
 
-export type CheckedFile = { url: RemoteId; pin?: Polarity; family: ThemeFamily }
+export type CheckedFile = { url: RemoteId; pin?: Polarity; text: string; family: ThemeFamily }
 
 /** A second use for a checked file, shared with every member: it discloses the host, and holds once `holds` is
  * the file. */
@@ -59,7 +59,7 @@ const Report = ({
   onUse: (file: CheckedFile) => void
 }) => {
   if (!result.ok) return <p className="text-xs text-negative">{failureMessage(result)}</p>
-  const { check, url, pin } = result
+  const { check, url, pin, text } = result
   if (!check.ok) {
     return (
       <div className="space-y-2">
@@ -69,6 +69,7 @@ const Report = ({
     )
   }
   const { family, issues } = check
+  const file: CheckedFile = { url, pin, text, family }
   // The mode a split asks of the main use. A shared one has no such need: a default may lack a mode, and says so.
   const lacks = requires && !family.variants[requires]
   const held = sharedUse?.holds === url
@@ -103,7 +104,7 @@ const Report = ({
       {(!lacks || sharedUse) && (
         <div className="flex flex-wrap items-center gap-2">
           {!lacks && (
-            <Button size="sm" variant="outline" onClick={() => onUse({ url, pin, family })}>
+            <Button size="sm" variant="outline" onClick={() => onUse(file)}>
               {useLabel}
             </Button>
           )}
@@ -113,7 +114,7 @@ const Report = ({
               variant="ghost"
               disabled={held || sharedUse.disabled}
               focusableWhenDisabled
-              onClick={() => sharedUse.onUse({ url, pin, family })}
+              onClick={() => sharedUse.onUse(file)}
               className="aria-disabled:opacity-50"
             >
               {held ? sharedUse.heldLabel : sharedUse.label}

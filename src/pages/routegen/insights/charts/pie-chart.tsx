@@ -160,7 +160,7 @@ export const PieChart = ({
         <text
           textAnchor="middle"
           y="-4"
-          className="fill-foreground text-[22px] font-medium tabular-nums"
+          className="fill-foreground font-(family-name:--title-font) font-[max(500,var(--title-weight))] text-[22px] tabular-nums"
           data-pie-active-label
         >
           {active ? labelName(active.name, 18) : formatValue(total, valueFormat, 'short')}

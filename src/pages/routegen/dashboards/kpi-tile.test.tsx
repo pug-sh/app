@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -11,6 +12,8 @@ import {
   type TrendSeries,
   TrendSeriesSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { wearTheme } from '@/test/wear-theme'
+import type { StyleSpec } from '@/theme/style'
 import { DeltaBadge, KpiTile, Sparkline } from './kpi-tile'
 
 // happy-dom reports the container as 0x0, and an unsized chart renders nothing at all.
@@ -70,6 +73,38 @@ describe('Sparkline', () => {
     const { container } = render(<Sparkline points={[{ value: 10 }, { value: 20 }]} baseline="zero" />)
     expect(linePath(container)).toMatch(/^M0,20\D/)
   })
+
+  const strength = (style: StyleSpec, own: { strokeWidth?: number; fillOpacity?: number } = {}) => {
+    const store = createStore()
+    wearTheme(store, style)
+    const { container } = render(
+      <Provider store={store}>
+        <Sparkline points={[{ value: 10 }, { value: 20 }]} {...own} />
+      </Provider>,
+    )
+    return {
+      line: container.querySelector('path[fill="none"]')?.getAttribute('stroke-width'),
+      // The fill fades out downward, so its strength is its first stop.
+      fill: container.querySelector('linearGradient stop')?.getAttribute('stop-opacity'),
+    }
+  }
+
+  it('keeps its own strength in a theme that leaves charts alone', () => {
+    expect(strength({ page: 'full' })).toEqual({ line: '1.75', fill: '0.22' })
+    expect(strength({ page: 'full' }, { strokeWidth: 1.25, fillOpacity: 0.5 })).toEqual({ line: '1.25', fill: '0.5' })
+  })
+
+  it('is as light as the theme’s big charts, each at its own size', () => {
+    expect(strength({ line: 1.5, area: 0.16 })).toEqual({ line: '1.3125', fill: '0.16' })
+    expect(strength({ line: 1.5, area: 0.16 }, { strokeWidth: 1, fillOpacity: 0.5 })).toEqual({
+      line: '0.75',
+      fill: '0.16',
+    })
+  })
+
+  it('is as heavy as them too', () => {
+    expect(strength({ line: 4, area: 0.6 })).toEqual({ line: '3.5', fill: '0.6' })
+  })
 })
 
 describe('KpiTile', () => {
@@ -124,6 +159,12 @@ describe('KpiTile', () => {
     expect(figure.classList).toContain('truncate')
     // The unit measures the window when the tile is no container.
     expect(figure.closest('.\\@container')).toBeTruthy()
+  })
+
+  // It sizes itself, so the rule for display sizes never reaches it.
+  it('draws the figure in the theme’s title font', () => {
+    render(kpi([series([10, 20])]))
+    expect(screen.getByText('30').classList).toContain('font-title')
   })
 
   it('keeps one size over a hovered bucket, unless the bucket needs more room', () => {

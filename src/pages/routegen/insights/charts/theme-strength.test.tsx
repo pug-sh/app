@@ -81,6 +81,16 @@ describe('a chart’s strength', () => {
     expect(lineWidths('#ff7a1f99')).toEqual(new Set(['1.5']))
   })
 
+  // At its own 1.5 it would be as heavy as the line it is compared with.
+  it.each([
+    ['an area chart', AreaChart],
+    ['a line chart', LineChart],
+  ])('keeps the dashed line of %s thinner than a thin one', (_, Chart) => {
+    render(chart(Chart, 1, { comparison: COMPARISON }), { wrapper: wearing({ line: 1.5 }) })
+    expect(lineWidths('#ff7a1f')).toEqual(new Set(['1.5']))
+    expect(lineWidths('#ff7a1f99')).toEqual(new Set(['1.125']))
+  })
+
   // Strong fills over each other mix into grey.
   it('goes back to the faint fill the moment there is a second series, and keeps the line', () => {
     const { rerender } = render(chart(AreaChart, 1), { wrapper: wearing({ line: 3, area: 0.42 }) })
