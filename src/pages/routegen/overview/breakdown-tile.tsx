@@ -14,7 +14,7 @@ type Props = {
   // Passed literally rather than resolved from schema.autoPropertyKeys: that rollup
   // is sparse and omits many keys events actually carry, whereas the Query RPC reads
   // raw events and always honors the breakdown. Forcing the key here is what keeps the
-  // tile from silently disappearing — the same approach the activity map uses for $country.
+  // tile from silently disappearing. The activity map does the same for $country.
   breakdownProperty: string
   range: TimeRange
   granularity: Granularity | undefined

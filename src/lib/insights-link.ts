@@ -73,6 +73,9 @@ const isOver = (items: readonly unknown[], most: number | undefined) => most !==
 // Whether the insights page has controls for all of a chart's query. Where it hasn't, it would draw other numbers.
 const drawnByInsights = (spec: InsightQuerySpec) => {
   if (spec.session || spec.conversionWindow || takesEither(spec)) return false
+  // It draws as much of a flow as the server does by itself.
+  const { maxHops, maxNodes, maxLinks } = spec.userFlow ?? {}
+  if (maxHops || maxNodes || maxLinks) return false
   // It keeps as many split values as it always does.
   if (spec.breakdowns.length > 0 && spec.breakdownLimit !== BREAKDOWN_RESPONSE_LIMIT) return false
   const { eventEntries, propFilters } = pageState(spec)

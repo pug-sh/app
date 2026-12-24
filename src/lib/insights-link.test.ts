@@ -311,6 +311,9 @@ describe('noteChartHref', () => {
       "the server's own count of split values",
       { insightType: TRENDS, events: [{ event: { kind: 'signup' } }], breakdowns: [{ property: '$os' }] },
     ],
+    ['a flow of fewer steps than it draws', { insightType: USER_FLOW, userFlow: { maxHops: 4 } }],
+    ['a flow of fewer events at each step', { insightType: USER_FLOW, userFlow: { maxNodes: 10 } }],
+    ['a flow of fewer links', { insightType: USER_FLOW, userFlow: { maxLinks: 50 } }],
     // It keeps the first ones and drops the rest.
     ['more events than a chart takes', { insightType: TRENDS, events: rowsOf(51) }],
     ['more steps than a funnel takes', { insightType: FUNNEL, events: rowsOf(21) }],
@@ -577,6 +580,20 @@ describe('tileLinks', () => {
       expect(asks(opened(searchOf(tileLinks(TRENDS_OF_TWO, WINDOW).insights).slice(1)).spec)).toEqual(
         asks(TRENDS_OF_TWO),
       )
+    })
+
+    it("keeps a ranking's own limit", () => {
+      const best = spec({
+        insightType: TOP_K,
+        topK: {
+          dimension: TopKQuery_Dimension.PROPERTY,
+          property: 'product',
+          scope: { kind: 'purchase' },
+          metric: AggregationType.TOTAL,
+          limit: 8,
+        },
+      })
+      expect(asks(opened(searchOf(tileLinks(best, WINDOW).insights).slice(1)).spec)).toEqual(asks(best))
     })
 
     it('keeps the filters of a chart that names no event', () => {
