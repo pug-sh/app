@@ -20,7 +20,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { chartQueryLabel } from '@/lib/chart-query-label'
 import { chartEntry, noteChartHref, noteLinks } from '@/lib/insights-link'
 import { noteLinkHref } from '@/lib/note-link'
-import { isPugOrigin } from '@/lib/note-origin'
+import { isPugOrigin, noteKind } from '@/lib/note-origin'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
 import { LINK, markUp, NoteText } from './annotation-note'
@@ -494,13 +494,15 @@ const PUG_LINK = cn(LINK, 'flex h-6 items-center')
 function PugNoteLinks({ note, timeZone }: { note: Annotation; timeZone: string }) {
   const { events, insights } = noteLinks(note, timeZone)
   if (!events && !insights) return null
+
+  const from = { noteKind: noteKind(note.origin) }
   return (
     <div className="flex flex-wrap gap-x-4 text-xs">
       {events ? (
         <EventsLink
           to={events}
           className={PUG_LINK}
-          onClick={() => trackFeature({ featureId: 'notes.see_events', featureName: 'See note events' })}
+          onClick={() => trackFeature({ featureId: 'notes.see_events', featureName: 'See note events' }, from)}
         >
           <Trans>See events</Trans>
         </EventsLink>
@@ -510,7 +512,7 @@ function PugNoteLinks({ note, timeZone }: { note: Annotation; timeZone: string }
           href={insights}
           state={chartEntry()}
           className={PUG_LINK}
-          onClick={() => trackFeature({ featureId: 'notes.open_insights', featureName: 'Open note in Insights' })}
+          onClick={() => trackFeature({ featureId: 'notes.open_insights', featureName: 'Open note in Insights' }, from)}
         >
           <Trans>Open in Insights</Trans>
         </ProjectLink>
