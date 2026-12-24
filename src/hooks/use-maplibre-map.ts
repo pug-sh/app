@@ -20,9 +20,9 @@ export const useMapTheme = () => {
   return useMemo(
     () => ({
       dark: compiled.polarity === 'dark',
+      high: compiled.contrast === 'high',
       vars: compiled.vars,
-      cardL: compiled.tokens.card.l,
-      neutralHue: compiled.tokens.background.h,
+      tokens: compiled.tokens,
     }),
     [compiled],
   )

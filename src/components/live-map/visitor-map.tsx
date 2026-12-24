@@ -20,6 +20,7 @@ import { MapUnavailable } from '@/components/map-unavailable'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { useMaplibreMap, useMapTheme } from '@/hooks/use-maplibre-map'
 import { INITIAL_VIEW_BOUNDS } from '@/lib/maplibre'
+import './visitor-map.css'
 
 type Props = {
   visitors: ActivityEvent[]

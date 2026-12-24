@@ -125,17 +125,35 @@ describe('ThemeGallery groups', () => {
     expect(screen.getByRole('group', { name: 'themes.pug.sh' })).toBeTruthy()
   })
 
-  it('shows one row of a long group, and the rest on request', async () => {
+  it('shows two rows of a long group, and the rest on request', async () => {
     serve(EIGHT)
     mount()
     await findTile('Moss, Light only')
     const group = screen.getByRole('group', { name: 'themes.pug.sh' })
     const tiles = () => within(group).getAllByRole('button', { pressed: false })
-    expect(tiles()).toHaveLength(3)
+    expect(tiles()).toHaveLength(6)
     fireEvent.click(within(group).getByRole('button', { name: 'Show all 8' }))
     expect(tiles()).toHaveLength(8)
     fireEvent.click(within(group).getByRole('button', { name: 'Show less' }))
-    expect(tiles()).toHaveLength(3)
+    expect(tiles()).toHaveLength(6)
+  })
+
+  it('has nothing to open when two rows hold the group', async () => {
+    serve(listing('Moss', 'Slate', 'Ember', 'Iris', 'Fern', 'Dune'))
+    mount()
+    await findTile('Moss, Light only')
+    const group = screen.getByRole('group', { name: 'themes.pug.sh' })
+    expect(within(group).getAllByRole('button', { pressed: false })).toHaveLength(6)
+    expect(within(group).queryByRole('button', { name: /^Show/ })).toBeNull()
+  })
+
+  it('shows two rows on a phone too, where a row holds two', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    serve(EIGHT)
+    mount()
+    await findTile('Moss, Light only')
+    const group = screen.getByRole('group', { name: 'themes.pug.sh' })
+    expect(within(group).getAllByRole('button', { pressed: false })).toHaveLength(4)
   })
 
   it('keeps the theme in use in a collapsed group', async () => {

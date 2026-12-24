@@ -209,7 +209,7 @@ const LiveVisitorsPage = () => {
             <Trans>No activity in the last {duration} from real visitors.</Trans>
           )}
           {!includeBots && (
-            <button type="button" onClick={() => setIncludeBots(true)} className="text-xs text-primary hover:underline">
+            <button type="button" onClick={() => setIncludeBots(true)} className="text-xs text-link hover:underline">
               <Trans>Include bots</Trans>
             </button>
           )}
@@ -219,7 +219,7 @@ const LiveVisitorsPage = () => {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground">
         <Trans>No visitors match these filters.</Trans>
-        <button type="button" onClick={clearAll} className="text-xs text-primary hover:underline">
+        <button type="button" onClick={clearAll} className="text-xs text-link hover:underline">
           <Trans>Clear filters</Trans>
         </button>
       </div>

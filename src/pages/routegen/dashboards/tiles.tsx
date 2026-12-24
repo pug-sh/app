@@ -33,10 +33,12 @@ import { ShareChartButton } from '@/components/share-chart-button'
 import { TwemojiIcon } from '@/components/twemoji-icon'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { themeStyleAtom } from '@/data/theme.atoms'
 import { fmtDateRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { chartEntry, chartHref } from '@/lib/insights-link'
 import { renderMarkdownHTML } from '@/lib/markdown'
 import { TILE_SURFACE } from '@/lib/tile-surface'
+import { stripWidth } from '@/theme/style'
 import { NotesMenuItem } from '../insights/charts/notes-control'
 import { accentStripClass } from './accent-palette'
 import { AddToDashboard } from './add-to-dashboard'
@@ -79,6 +81,7 @@ export const TileShell = ({
   const icon = tile.header?.icon ?? ''
   const borderless = tile.header?.borderless === true
   const isKpi = tile.viewMode === DashboardTileViewMode.KPI
+  const { line } = useAtomValue(themeStyleAtom)
 
   let header: ReactNode = null
   if (editing && onPatch) {
@@ -120,7 +123,11 @@ export const TileShell = ({
       ].join(' ')}
     >
       {accent ? (
-        <div className={`absolute top-0 left-0 h-full w-[3px] ${accentStripClass(accent)}`} aria-hidden />
+        <div
+          className={`absolute top-0 left-0 h-full ${accentStripClass(accent)}`}
+          style={{ width: stripWidth(line) }}
+          aria-hidden
+        />
       ) : null}
       {header}
       <div

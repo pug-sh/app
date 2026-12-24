@@ -11,7 +11,7 @@ import { AXIS_LABEL_PX_PER_CHAR, formatAxisDate, yAxisLabelWidth } from './helpe
 // theme can name is held to that count: its real widths, and each rounded to a whole pixel, as Linux draws type at 12px.
 const inPx = (id: TextFont) => {
   // The rupee and euro signs are in the second file.
-  const files: Font[] = [fontAt(id), fontAt(id, 400, 'latin-ext')]
+  const files: Font[] = [fontAt(id), fontAt(id, { subset: 'latin-ext' })]
   const widths = new Map<string, number>()
   const glyph = (letter: string) => {
     const known = widths.get(letter)

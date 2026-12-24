@@ -3,13 +3,18 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { DashboardTileSchema, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  DashboardTileSchema,
+  DashboardTileViewMode,
+  TileHeaderSchema,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { TIME_FROM_PARAM } from '@/hooks/use-filter-query-params'
 import { fmtDateRange } from '@/lib/date-presets'
 import { keepFading } from '@/test/note-charts'
+import { wearTheme } from '@/test/wear-theme'
 import type { ShownAnswer } from './insight-tile-content'
 import type { AnswerAge } from './stored-answers'
 
@@ -143,6 +148,24 @@ it("a KPI's name stays in the text font, where a chart's is a title", () => {
   }
   expect(nameOf(DashboardTileViewMode.KPI)).toEqual(expect.arrayContaining(['font-sans', 'font-normal']))
   expect(nameOf(DashboardTileViewMode.LINE).filter(name => name.startsWith('font-'))).toEqual([])
+})
+
+it('thins the strip of its own colour in a theme of hairlines, and in no other', () => {
+  const strip = (line?: number) => {
+    const store = createStore()
+    if (line) wearTheme(store, { line })
+    const tile = trend(DashboardTileViewMode.KPI)
+    tile.header = create(TileHeaderSchema, { accentColor: 'amber' })
+    const { container } = render(
+      <Provider store={store}>
+        <DashboardTileBody tile={tile} />
+      </Provider>,
+    )
+    return container.querySelector<HTMLElement>('.bg-chart-3')?.style.width
+  }
+  expect([strip(), strip(4), strip(1.5)]).toEqual(['3px', '3px', '3px'])
+  expect(strip(1.25)).toBe('2px')
+  expect(strip(1)).toBe('1px')
 })
 
 it("shows an answer's age once it turns old while the board is being edited", () => {

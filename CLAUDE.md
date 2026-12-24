@@ -366,7 +366,7 @@ Tables use plain `<table>` elements (not the Table component), with:
 
 Empty states are minimal: a faded icon + one or two lines of text. No illustrations, no big CTAs, no onboarding wizards.
 
-Event kinds use colored `Badge` with `getSeriesColor()` from `src/lib/event-colors.ts` (consistent palette across pages). IDs and codes use `font-mono`. Times use 24-hour clock, with `HoverSwap` to toggle between relative and absolute. Links use `text-primary hover:underline underline-offset-4`.
+Event kinds use colored `Badge` with `getSeriesColor()` from `src/lib/event-colors.ts` (consistent palette across pages). IDs and codes use `font-mono`. Times use 24-hour clock, with `HoverSwap` to toggle between relative and absolute. Links use `text-link hover:underline underline-offset-4`.
 
 ### Insights Color System
 
@@ -439,9 +439,13 @@ Colours are data. A theme is a file in format v1 (`src/theme/format.ts`; JSON Sc
   - `area` is for a chart with one series, since several strong fills mix into grey. Small charts (`Sparkline`) take `line` and `area` too. A ranked list's row takes `barInks(bars)`: past 0.2, only body ink reads on a bar.
   - High contrast keeps only `page` and a `line` no thinner than Pug's: its page and card are both white, so a tile needs its outline. Colourblind-safe keeps all but `bright`. V15 checks the text on bars, and V7 the brighter colours.
   - Previews draw all of it but `page` and `bars`.
-- **A theme can name its fonts** (`theme/fonts.ts`): `text`, `title` (the text font when left out), `titleWeight` and `code`, once for light, dark and every access mode, so switching moves nothing on the page.
+- **Live's map is drawn from the theme** (`components/live-map/basemap-palette.ts`), never in protomaps' own colours. A theme can set its sea, `map-sea`; left out, it is Pug's blue, at Pug's step off the theme's own card.
+  - The rest is one table, authored for Pug's dark card. Each entry keeps its contrast against the land (a name on the water, against the sea) in both modes, going up from a dark land and down from a light one.
+  - Land (`mapLand` in `theme/map.ts`) is the card in light and a step above it in dark. It is faintly green beside a blue sea and plain beside any other, so a pink sea never sits next to green.
+  - High contrast keeps a theme's own sea hue at Pug High Contrast's step, and raises the names and borders. V4 warns about a sea that can't be told from the land.
+- **A theme can name its fonts** (`theme/fonts.ts`): `text`, `title` (the text font when left out), `titleWeight` and `code`, once for light, dark and every access mode, so switching moves nothing on the page. High contrast draws a title lighter than Pug's at Pug's weight.
   - They come from a list that ships with Pug, never from an address: a font nobody measured can push a figure out of its tile, and an address would send every member's browser to someone else's server. A browser downloads only the fonts drawn on its page.
-  - To add one: its Fontsource package, a line in `TEXT_FONTS` or `CODE_FONTS`, its copyright in `public/typefaces/NOTICE.md`, then `bun run generate:themes`. `fonts.test.ts` and `label-fonts.test.ts` measure the package's own files, so an update that changes a width fails there.
+  - To add one: its Fontsource package, a line in `TEXT_FONTS` or `CODE_FONTS`, its copyright in `public/typefaces/NOTICE.md`, then `bun run generate:themes`. A package can also hold letters drawn for each size, finer in a big figure, as Source Serif's does: `FONT_FILES` (`theme/css.ts`) picks that file. `fonts.test.ts` and `label-fonts.test.ts` measure the package's own files, so an update that changes a width fails there.
   - `title` draws headings and big figures; `text` draws labels, buttons, table heads and chart text; `code` draws IDs, keys and JSON.
   - `<html>` carries ids, never CSS (`fontMarks`, four attributes, each only when it isn't Pug's), and the generated CSS turns one into a stack that ends in Pug's own font, for letters the theme's lacks. The first paint restores the same ids. An id the build doesn't know draws as Pug's.
   - An open theme's preview in Appearance is drawn in its fonts. The sign-in pages stay on Pug's.

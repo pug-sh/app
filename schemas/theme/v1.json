@@ -80,6 +80,7 @@
         "titleWeight": {
           "type": "number",
           "enum": [
+            300,
             400,
             500,
             600,
@@ -512,6 +513,11 @@
                   "type": "string",
                   "maxLength": 64,
                   "description": "A colour: hex, rgb(), hsl() or oklch()"
+                },
+                "map-sea": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "A colour: hex, rgb(), hsl() or oklch()"
                 }
               },
               "additionalProperties": false
@@ -704,7 +710,7 @@
                 },
                 "line": {
                   "type": "number",
-                  "minimum": 1.5,
+                  "minimum": 1,
                   "maximum": 4,
                   "description": "How thick a chart’s lines are, in pixels"
                 },
@@ -1134,6 +1140,11 @@
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
                         },
                         "syntax-class": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "description": "A colour: hex, rgb(), hsl() or oklch()"
+                        },
+                        "map-sea": {
                           "type": "string",
                           "maxLength": 64,
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
@@ -1698,6 +1709,11 @@
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
                         },
                         "syntax-class": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "description": "A colour: hex, rgb(), hsl() or oklch()"
+                        },
+                        "map-sea": {
                           "type": "string",
                           "maxLength": 64,
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
@@ -2272,6 +2288,11 @@
                   "type": "string",
                   "maxLength": 64,
                   "description": "A colour: hex, rgb(), hsl() or oklch()"
+                },
+                "map-sea": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "A colour: hex, rgb(), hsl() or oklch()"
                 }
               },
               "additionalProperties": false
@@ -2464,7 +2485,7 @@
                 },
                 "line": {
                   "type": "number",
-                  "minimum": 1.5,
+                  "minimum": 1,
                   "maximum": 4,
                   "description": "How thick a chart’s lines are, in pixels"
                 },
@@ -2894,6 +2915,11 @@
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
                         },
                         "syntax-class": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "description": "A colour: hex, rgb(), hsl() or oklch()"
+                        },
+                        "map-sea": {
                           "type": "string",
                           "maxLength": 64,
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
@@ -3458,6 +3484,11 @@
                           "description": "A colour: hex, rgb(), hsl() or oklch()"
                         },
                         "syntax-class": {
+                          "type": "string",
+                          "maxLength": 64,
+                          "description": "A colour: hex, rgb(), hsl() or oklch()"
+                        },
+                        "map-sea": {
                           "type": "string",
                           "maxLength": 64,
                           "description": "A colour: hex, rgb(), hsl() or oklch()"

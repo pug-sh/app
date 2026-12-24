@@ -229,7 +229,7 @@
   }
 
   .markdown-body a {
-    @apply text-primary underline-offset-4 hover:underline;
+    @apply text-link underline-offset-4 hover:underline;
   }
 
   .markdown-body blockquote {

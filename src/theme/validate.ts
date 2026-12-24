@@ -4,6 +4,7 @@ import { fromHex, type Oklch } from '../lib/color/oklch'
 import { type CompiledDataPalette, EVENT_COLORS, groupOf, seriesInk } from './data-palette'
 import { drawnFloor, FLOORS, type Floors, HIGH, heatFloor } from './floors'
 import { error, type Issue, type RuleId, warning } from './format'
+import { mapLand } from './map'
 import { IDENTITY_HUES, identityContrast, syntaxGround } from './registry'
 import { type CompiledStyle, TODAYS_BARS } from './style'
 import type { Contrast, Polarity, TokenName, Vision } from './tokens'
@@ -50,6 +51,9 @@ const BLACK = { l: 0, c: 0, h: 0, alpha: 1 }
 // warning vs either 0.051 and failure vs success 0.143, so the solver meets this and it still means something. Pug's
 // standard dark measures 0.005.
 export const V14_APART = 0.05
+
+// The coast on Live's map. Pug's own sits at 1.17:1 in dark.
+const COAST = 1.1
 
 export type Subject = {
   tokens: Record<TokenName, Oklch>
@@ -157,6 +161,8 @@ export const validateTheme = (s: Subject): Issue[] => {
     below('card', 'popover', true)
     below('sidebar', 'background')
   }
+  const coast = contrast(t['map-sea'], mapLand(t, s.polarity))
+  if (coast < COAST) warn('V4', 'map-sea', `map-sea is ${ratio(coast)} against the map’s land; needs ${ratio(COAST)}`)
 
   // V5: form controls use dark:bg-input/30, and /NN multiplies alpha away.
   if (t.input.alpha < 0.999) warn('V5', 'input', 'input must be opaque')

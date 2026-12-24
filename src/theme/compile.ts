@@ -33,7 +33,7 @@ export type CompiledTheme = {
   provenance: Record<TokenName, Provenance>
   data: CompiledDataPalette
   style: CompiledStyle
-  /** The same in every mode: a theme names its fonts once. */
+  /** The same in every mode, as a theme names its fonts once, but for a light title in high contrast. */
   fonts: ThemeFonts
   report: Issue[]
 }
@@ -59,7 +59,7 @@ export const compileVariant = (input: CompileInput) => {
   const style = compileStyle(styleSpec, { tokens, data, polarity })
   const report = validateTheme({ tokens, data, style, polarity, contrast: level, vision: access.vision })
   const vars = Object.fromEntries(TOKENS.map(t => [`--${t}`, formatColor(tokens[t])])) as CompiledTheme['vars']
-  const fonts = compileFonts(family.fonts)
+  const fonts = compileFonts(family.fonts, level)
   const revision = hashString(JSON.stringify([input.id, polarity, vars, data, style, fonts]))
   const compiled: CompiledTheme = {
     id: input.id,

@@ -1,0 +1,14 @@
+/* MapLibre's own credit is a white label with black text, on a dark map too. The extra class outranks its stylesheet,
+   which can load after this one. */
+.maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: color-mix(in oklab, var(--background) 80%, transparent);
+  color: var(--muted-foreground);
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+.dark .maplibregl-ctrl.maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}

@@ -144,6 +144,8 @@ const RULES: Record<TokenName, Def> = {
   'syntax-keyword': { f: 'hueText', hue: 18, tier: 'secondary' },
   'syntax-string': { f: 'hueText', hue: 160, tier: 'secondary' },
   'syntax-class': { f: 'hueText', hue: 255, tier: 'secondary' },
+  // Water is blue in every theme that doesn't say otherwise.
+  'map-sea': { f: 'shift', base: 'card', absoluteChroma: true },
 }
 
 const ruleFor = (token: TokenName, polarity: Polarity, level: Contrast): Rule => {
@@ -158,7 +160,7 @@ export const isRoot = (token: TokenName) => {
   return 'f' in def && def.f === 'root'
 }
 
-const HIGH_TARGETS: Record<Tier, number> = { body: 13, secondary: 8, faint: 4.8, nonText: 3.3 }
+export const HIGH_TARGETS: Record<Tier, number> = { body: 13, secondary: 8, faint: 4.8, nonText: 3.3 }
 
 // Inks on a filled control: the light candidate is Pug's own (per mode), the dark one pure black. Pug's
 // is pure white, as high contrast's always is, and against white or black every fill clears 4.5:1.

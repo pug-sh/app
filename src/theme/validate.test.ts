@@ -36,6 +36,7 @@ it('measures only against grounds the parser keeps opaque', () => {
     'identity-surface',
     'heat-1',
     'heat-7',
+    'map-sea',
   ]
   expect(grounds.filter(ground => !SURFACES.has(ground))).toEqual([])
 })
@@ -73,6 +74,21 @@ describe('each rule fires', () => {
     ['V11', theme({ border: 'oklch(0.97 0 0)' }, { contrast: 'high' }), 'light'],
   ] as const)('%s', (rule, file, polarity) => {
     expect(rules(file as ThemeFile, polarity)).toContain(rule)
+  })
+})
+
+// A coast nobody can see: the map's land is the card in light, and a step above it in dark.
+describe('V4, the map’s sea', () => {
+  const warned = (polarity: Polarity, sea: string, access = STANDARD_ACCESS) =>
+    compileFile(theme({ 'map-sea': sea }, {}, polarity), polarity, access).report.map(i => [i.rule, i.path])
+
+  it.each([
+    ['light', 'oklch(0.985 0.01 10)', true],
+    ['light', 'oklch(0.955 0.02 10)', false],
+    ['dark', 'oklch(0.3 0.01 10)', true],
+    ['dark', 'oklch(0.22 0.02 10)', false],
+  ] as const)('on %s, warns that %s is lost against the land: %s', (polarity, sea, warns) => {
+    expect(warned(polarity, sea)).toEqual(warns ? [['V4', 'map-sea']] : [])
   })
 })
 
