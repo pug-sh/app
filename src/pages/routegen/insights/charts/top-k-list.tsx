@@ -81,7 +81,7 @@ const RowLabel = ({ row, dimension, property }: { row: TopKRow; dimension: TopKQ
   }
 
   // Property and event-kind values are arbitrary human-readable strings (search
-  // terms, plan names, …), so render them in the regular font, not mono.
+  // terms, plan names and so on), so render them in the regular font, not mono.
   return (
     <span className="block truncate" title={row.dimensionValue}>
       {propertyValueLabel(property, row.dimensionValue)}

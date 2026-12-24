@@ -9,7 +9,7 @@ import { type Contrast, GROUPS, type GroupName, type Polarity } from './tokens'
 // Event and breakdown colours. The tables below moved verbatim from lib/event-colors.ts, which is now
 // only the lookup over whichever palette the active theme compiled. Source of truth for the kind set:
 // proto/common/events/v1/*.proto. Events in the same semantic group share a hue; outcome crossovers
-// (failed/refunded → red, paid/converted → green) sit in the failure/success groups so one anchor
+// (failed and refunded in red, paid and converted in green) sit in the failure/success groups so one anchor
 // remaps all of them.
 
 export type SeriesColor = {
@@ -213,7 +213,7 @@ export const FALLBACK_COLORS = [
   '#84cc16',
 ]
 
-// Breakdown palette (getIndexedColor): the vendored charts' own --chart-1…5 hues (bklit's indigo, yellow,
+// Breakdown palette (getIndexedColor): the vendored charts' own --chart-1 to --chart-5 hues (bklit's indigo, yellow,
 // fuchsia, mist, then ink), with the three saturated ones held near two-thirds of their chroma: at full
 // strength they glare against the quiet UI. Bars and lines carry their labels, so yellow on white stays
 // pale, as bklit draws it. A theme's data.categorical replaces it too.

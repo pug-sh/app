@@ -146,7 +146,7 @@ export const KpiTile = ({
   }, [formula, compare, aggregationFor])
   const tone = useMemo(() => evaluateThresholds(current, tile.thresholds), [current, tile.thresholds])
 
-  // No threshold tone → body ink. The accent strip is the affordance for the header's chosen
+  // With no threshold tone it is body ink. The accent strip is the affordance for the header's chosen
   // color, so data state (tone) stays the only thing that recolors the number.
   const numberColor = tone === null ? undefined : toneTextClass(tone)
   const delta = prior !== undefined ? formatDelta(current, prior) : null

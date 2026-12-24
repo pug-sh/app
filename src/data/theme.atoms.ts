@@ -340,7 +340,7 @@ export const themeRevisionAtom = atom(get => get(compiledThemeAtom).revision)
 /** How the active theme draws its page, tiles and charts, past their colours. */
 export const themeStyleAtom = atom(get => get(compiledThemeAtom).style)
 
-/** DiceBear disc colours for the active theme, as bare hex: a leading '#' emits fill="##…". */
+/** DiceBear disc colours for the active theme, as bare hex: a leading '#' emits fill="##ffffff". */
 export const avatarPaletteAtom = atom(get => get(compiledThemeAtom).data.avatars.map(hex => hex.slice(1)))
 
 export type InstallResult = InstallCheck | { ok: false; reason: 'storage'; issues: Issue[] }
