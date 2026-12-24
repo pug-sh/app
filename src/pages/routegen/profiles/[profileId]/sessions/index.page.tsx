@@ -16,7 +16,7 @@ import { stringifyQueryKey } from '@/hooks/use-debounced-query'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow } from '@/hooks/use-relative-time'
 import { useRouteParams } from '@/lib/route-params'
-import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
+import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 
@@ -99,7 +99,7 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
   const query = stringifyQueryKey({ projectId: headers?.['x-project-id'], profileId, sortKey })
   const { rows: sessions, nextToken, setAnswer } = useLastAnswer<ProfileSession>('person sessions', query)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
+  const [error, setError] = useState<{ message: string; pageToken: string; retryToken: string } | null>(null)
   const requestRef = useRef(0)
   const now = useNow()
 
@@ -122,7 +122,9 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
       } catch (err) {
         if (seq !== requestRef.current) return
         toastRPCError(err, 'Failed to load sessions')
-        setError({ message: rpcErrorMessage(err, 'Failed to load sessions'), pageToken })
+        // A refused page token is refused again, so Retry starts from the top.
+        const retryToken = errorReason(err) === 'INVALID_PAGE_TOKEN' ? '' : pageToken
+        setError({ message: rpcErrorMessage(err, 'Failed to load sessions'), pageToken, retryToken })
       } finally {
         if (seq === requestRef.current) setLoading(false)
       }
@@ -198,7 +200,7 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
         <LoadError
           className="mt-4 mb-2 justify-center"
           message={error.message}
-          retry={() => fetchSessions(error.pageToken)}
+          retry={() => fetchSessions(error.retryToken)}
         />
       )}
 

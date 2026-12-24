@@ -2,7 +2,7 @@
 paths:
   - "src/pages/routegen/live/**"
   - "src/components/live-map/**"
-  - "src/lib/{intl,language,trans,translated-text}*"
+  - "src/lib/{error-reasons,intl,language,trans,translated-text}*"
   - "src/test/test-language.ts"
   - "tools/lint/**"
   - "lingui.config.ts"

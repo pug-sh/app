@@ -1,6 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { renderHook, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import { refusedBecause } from '@/test/rpc-errors'
 import { useDebouncedQuery } from './use-debounced-query'
 
 const pendingQuery = (signals: AbortSignal[]) => (signal: AbortSignal) => {
@@ -34,14 +35,22 @@ it('keeps retry stable across renders, so memoized consumers can skip', () => {
   expect(result.current.retry).toBe(first)
 })
 
-const TOO_LARGE = 'the query is larger than 256 KiB; use fewer events, filters or values'
-
 it("shows a refused query in the server's own words, without its code", async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const refusal = new ConnectError(TOO_LARGE, Code.InvalidArgument)
+  const refusal = refusedBecause('INVALID_INSIGHT_QUERY')
   const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(refusal), { debounceMs: 0 }))
 
-  await waitFor(() => expect(result.current.error).toBe(TOO_LARGE))
+  await waitFor(() => expect(result.current.error).toBe('refused'))
+})
+
+it("says a reason in the app's words, without its code", async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const busy = refusedBecause('TOO_MANY_QUERIES', Code.ResourceExhausted)
+  const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(busy), { debounceMs: 0 }))
+
+  await waitFor(() =>
+    expect(result.current.error).toBe('This project has too many queries running. Try again in a moment.'),
+  )
 })
 
 // Every consumer reads an empty error as none, and would draw an empty chart or a link no longer shared.

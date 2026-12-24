@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { formatRelative } from '@/hooks/use-relative-time'
 import { useRouteParams } from '@/lib/route-params'
-import { toastRPCError } from '@/lib/rpc-error'
+import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { structToEntries } from '@/lib/struct'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
@@ -46,7 +46,7 @@ const eventCount = (n: bigint) => `${n.toLocaleString()} ${n === 1n ? 'event' : 
 type HeatmapProps = {
   days: HeatmapDay[]
   failed: boolean
-  error: string | null
+  error: unknown
   onRetry: () => void
   retrying: boolean
 }
@@ -56,7 +56,7 @@ const Heatmap = ({ days, failed, error, onRetry, retrying }: HeatmapProps) => {
     return (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <AlertCircle className="w-3.5 h-3.5" />
-        <span>{error ?? "Couldn't load activity."}</span>
+        <span>{rpcErrorMessage(error, "Couldn't load activity.")}</span>
         <Button variant="outline" size="sm" className="h-6 text-xs" onClick={onRetry} disabled={retrying}>
           {retrying ? 'Retrying…' : 'Retry'}
         </Button>
@@ -143,7 +143,7 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
       .catch(err => {
         if (cancelled) return
         toastRPCError(err, 'Failed to load recent activity')
-        setRecentError(err instanceof Error ? err.message : 'Failed to load recent activity')
+        setRecentError(rpcErrorMessage(err, 'Failed to load recent activity'))
       })
     return () => {
       cancelled = true
