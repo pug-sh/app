@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { ChevronsUpDown, LogOut } from 'lucide-react'
 import { useEffect } from 'react'
@@ -21,7 +23,7 @@ export const AccountMenu = () => {
   const fetchMe = useSetAtom(fetchMeAtom)
   const signOut = useSetAtom(signOutAtom)
   const isDemo = useAtomValue(isDemoSessionAtom)
-  const label = email ?? (meStatus === 'error' ? 'Account' : null)
+  const label = email ?? (meStatus === 'error' ? t`Account` : null)
 
   useEffect(() => {
     if (meStatus === 'idle') fetchMe()
@@ -39,7 +41,11 @@ export const AccountMenu = () => {
           {/* Outside <main>, so autocapture would otherwise send the address as the click's text. */}
           <DropdownMenuTrigger
             render={
-              <SidebarMenuButton size="lg" tooltip="Account" aria-label={email ? `Account, ${email}` : 'Account'} />
+              <SidebarMenuButton
+                size="lg"
+                tooltip={t`Account`}
+                aria-label={email ? t`Account, ${email}` : t`Account`}
+              />
             }
             data-pug-no-capture
           >
@@ -48,14 +54,17 @@ export const AccountMenu = () => {
             ) : (
               <Skeleton className="size-8 shrink-0 rounded-full bg-muted-foreground/15" />
             )}
-            <span className="min-w-0 flex-1 truncate text-left group-data-[collapsible=icon]:hidden">
+            <span
+              translate={email ? 'no' : undefined}
+              className="min-w-0 flex-1 truncate text-left group-data-[collapsible=icon]:hidden"
+            >
               {label ?? <Skeleton className="h-3 w-28 bg-muted-foreground/15" />}
             </span>
             <ChevronsUpDown className="ml-auto size-3.5 text-muted-foreground group-data-[collapsible=icon]:hidden" />
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" sideOffset={6} className="min-w-56 p-1.5" data-pug-no-capture>
             {SOCIAL_LINKS.map(({ label, href, Icon }) => (
-              <DropdownMenuItem key={label} render={<a href={href} target="_blank" rel="noreferrer" />}>
+              <DropdownMenuItem key={label} translate="no" render={<a href={href} target="_blank" rel="noreferrer" />}>
                 <Icon />
                 {label}
               </DropdownMenuItem>
@@ -68,7 +77,7 @@ export const AccountMenu = () => {
                     session that expires too, which has no button to hang off. See App.tsx. */}
                 <DropdownMenuItem onClick={() => signOut()}>
                   <LogOut />
-                  Sign out
+                  <Trans>Sign out</Trans>
                 </DropdownMenuItem>
               </>
             )}
