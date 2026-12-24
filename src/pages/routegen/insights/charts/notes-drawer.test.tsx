@@ -1151,6 +1151,21 @@ describe('writing a note', () => {
     expect(asked()).toEqual(['https://favicons.pug.sh/gitlab.com'])
   })
 
+  // The text's other addresses are the app's too.
+  it('keeps the link an app chose when its address goes from the text', async () => {
+    await renderChart(OrgRole.MEMBER, [
+      personNote('Live at https://chosen.example.com and https://other.example.com', '2026-05-02T09:00:00Z', {
+        uri: 'https://chosen.example.com',
+        uriSetByClient: true,
+      }),
+    ])
+    await openNotes(/^Live at/)
+    press('Edit')
+
+    write('Live at https://other.example.com')
+    expect(link().value).toBe('https://chosen.example.com')
+  })
+
   // The same emoji can be spelled with U+FE0F after it, as the default is, or without.
   it('switches a default emoji in its other spelling too', async () => {
     await renderChart(OrgRole.MEMBER, [

@@ -147,8 +147,9 @@ export function NoteForm({
           readOnly={busy}
           value={text}
           onChange={written => {
-            // The link is the text's, until someone writes it.
-            const follows = !linkWritten && uri === firstHttpsUrl(text)
+            // The link is the text's, until someone writes it. One an app chose stays: the other addresses in the text
+            // can be the app's too.
+            const follows = !linkWritten && !clientUri && uri === firstHttpsUrl(text)
             change({ text: written, uri: follows ? firstHttpsUrl(written) : uri })
           }}
         />
