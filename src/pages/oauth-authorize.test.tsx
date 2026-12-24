@@ -164,7 +164,7 @@ describe('the consent page', () => {
   it('asks the server about the request exactly as the client sent it', async () => {
     mount()
 
-    await screen.findByRole('heading', { name: 'claude.ai wants to read your data and edit dashboards in Pug' })
+    await screen.findByRole('heading', { name: 'claude.ai wants to use Pug as you' })
     expect(rpc.describeAuthorization).toHaveBeenCalledWith({ request })
   })
 
@@ -173,30 +173,37 @@ describe('the consent page', () => {
     rpc.describeAuthorization.mockResolvedValue(consent({ clientName: 'Totally Claude' }))
     mount()
 
-    await screen.findByRole('heading', { name: 'claude.ai wants to read your data and edit dashboards in Pug' })
+    await screen.findByRole('heading', { name: 'claude.ai wants to use Pug as you' })
     expect(screen.getByText('It calls itself “Totally Claude”.')).toBeTruthy()
     expect(screen.getByText('After this you go back to claude.ai.')).toBeTruthy()
     expect(await screen.findByText('dev@acme.com')).toBeTruthy()
   })
 
-  // A connection reads every project in the person's orgs, so the page lists them rather than asking.
-  it('lists every project it will read, by org, then sends the browser back with the code', async () => {
+  // A connection works in every project in the person's orgs, so the page lists them rather than asking.
+  it('lists every project it will work in, by org, then sends the browser back with the code', async () => {
     const replace = leaving()
     mount()
 
-    expect(await screen.findByText('It can read every project in your orgs')).toBeTruthy()
+    expect(await screen.findByText('It can work in every project in your orgs')).toBeTruthy()
     expect(screen.getByText('Acme')).toBeTruthy()
     expect(screen.getByText('Production, Staging')).toBeTruthy()
     expect(screen.getByText('Personal')).toBeTruthy()
     expect(screen.getByText('Side project')).toBeTruthy()
-    expect(screen.getByText(/in projects added to your orgs later/)).toBeTruthy()
-    expect(
-      screen.getByText(/edit existing ones, including removing tiles\. It can't delete or share a dashboard/),
-    ).toBeTruthy()
     await pressAllow()
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith(codeUri))
-    expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request })
+    expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request, fullAccess: true })
+  })
+
+  // fullAccess tells the server that the person read these words, so the two change together.
+  it('says what the app can do, what Pug adds later included, before it asks for that', async () => {
+    mount()
+
+    expect(
+      await screen.findByText(
+        "It can do what you can in these projects, and in projects added to your orgs later: read your data and your users' profiles, and add, change and delete things such as dashboards and chart notes. That includes what Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API keys or your account.",
+      ),
+    ).toBeTruthy()
   })
 
   it('approves the request it showed, even when the address changes under it', async () => {
@@ -210,7 +217,7 @@ describe('the consent page', () => {
     await pressAllow()
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith(codeUri))
-    expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request })
+    expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request, fullAccess: true })
   })
 
   it('sends one approval however often Allow is pressed, and holds Cancel meanwhile', async () => {
@@ -344,7 +351,7 @@ describe('the consent page', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
 
-    await screen.findByRole('heading', { name: 'claude.ai wants to read your data and edit dashboards in Pug' })
+    await screen.findByRole('heading', { name: 'claude.ai wants to use Pug as you' })
     expect(rpc.describeAuthorization).toHaveBeenCalledTimes(2)
   })
 
@@ -423,9 +430,7 @@ describe('the consent page', () => {
   it('keeps the person, their orgs and projects out of click autocapture', async () => {
     mount()
 
-    const heading = await screen.findByRole('heading', {
-      name: 'claude.ai wants to read your data and edit dashboards in Pug',
-    })
+    const heading = await screen.findByRole('heading', { name: 'claude.ai wants to use Pug as you' })
     expect(heading.closest('[data-pug-no-capture]')).not.toBeNull()
     expect(screen.getByText('Production, Staging').closest('[data-pug-no-capture]')).not.toBeNull()
     expect(screen.getByText('Personal').closest('[data-pug-no-capture]')).not.toBeNull()

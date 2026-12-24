@@ -19,7 +19,7 @@ Where things are, for pointing someone at a page:
 - `/p/<projectId>/settings/tracking-health`: problems in the events the project sends, such as an old SDK or email addresses, and how to fix them
 - `/p/<projectId>/settings/organization`: the organization's name, and for admins its verified domains and SSO
 - `/p/<projectId>/settings/billing`: event usage across the organization, with the plan and the bill on Pug Cloud
-- `/p/<projectId>/settings/account`: your email and password, and the apps such as Claude that read your projects and edit dashboards as you, with where to connect and disconnect them
+- `/p/<projectId>/settings/account`: your email and password, and the apps such as Claude that work in Pug as you, with where to connect and disconnect them
 - `/p/<projectId>/settings/appearance`: this browser's theme, and the project's default theme
 - `/p/<projectId>/settings/notifications`: whether you get an email when the project's visitors fall far below usual, on a server that sends alert emails
 
@@ -38,7 +38,7 @@ When helping someone with this dashboard:
 - [Documentation](https://docs.pug.sh/llms.txt): Every docs page, each also served as Markdown
 - [Core concepts](https://docs.pug.sh/get-started/concepts/index.md): Orgs, projects, events, profiles, sessions and insights
 - [Authentication](https://docs.pug.sh/get-started/authentication/index.md): Public keys, private keys and dashboard sign-in, and which credential reaches which service
-- [MCP server](https://docs.pug.sh/mcp/index.md): Analytics tools for an agent, which can also create and edit dashboards, reached by signing in to Pug or with a private API key
+- [MCP server](https://docs.pug.sh/mcp/index.md): Lets an agent read your data and work on dashboards and chart notes as you, reached by signing in to Pug or with a private API key
 - [Insights API](https://docs.pug.sh/api/insights/index.md): The queries behind the Insights page, over HTTP with a private key
 - [Self-hosting the dashboard](https://docs.pug.sh/self-hosting/dashboard/index.md): Building this app and serving it against your own API
 

@@ -181,7 +181,7 @@ const ConsentForm = ({
     setPending('allow')
     setProblem('')
     try {
-      const { redirectUri } = await mcpGrantsRPC.approveAuthorization({ request: query })
+      const { redirectUri } = await mcpGrantsRPC.approveAuthorization({ request: query, fullAccess: true })
       const url = followable(redirectUri)
       if (url) {
         onLeave(url)
@@ -211,7 +211,7 @@ const ConsentForm = ({
   return (
     <>
       <h1 className="text-center text-2xl tracking-tight text-balance wrap-break-word">
-        {consent.clientHost} wants to read your data and edit dashboards in Pug
+        {consent.clientHost} wants to use Pug as you
       </h1>
       {consent.clientName && (
         <p className="mt-2 text-center text-xs text-muted-foreground wrap-break-word">
@@ -225,7 +225,7 @@ const ConsentForm = ({
         </p>
       ) : (
         <div className="mt-6 space-y-2">
-          <p className="text-sm font-medium">It can read every project in your orgs</p>
+          <p className="text-sm font-medium">It can work in every project in your orgs</p>
           <ul className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-border px-3 py-2 text-sm">
             {byOrg(consent.projects).map(([orgId, group]) => (
               <li key={orgId} className="wrap-break-word">
@@ -236,10 +236,12 @@ const ConsentForm = ({
               </li>
             ))}
           </ul>
+          {/* allow() sends fullAccess because this says all of it. The server lets the app do what it covers. */}
           <p className="text-sm text-muted-foreground">
-            It can run insights, browse events and look up user profiles in these projects, and in projects added to
-            your orgs later. Where your role allows, it can also create dashboards in them and edit existing ones,
-            including removing tiles. It can't delete or share a dashboard, or change anything else.
+            It can do what you can in these projects, and in projects added to your orgs later: read your data and your
+            users' profiles, and add, change and delete things such as dashboards and chart notes. That includes what
+            Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API keys or
+            your account.
           </p>
         </div>
       )}
