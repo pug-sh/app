@@ -167,5 +167,21 @@ export const fmtDate = (d: Date) => {
 
 export const fmtDateRange = (range: TimeRange) => `${fmtDate(range.from)} – ${fmtDate(range.to)}`
 
+const TWO_DAYS_MS = 48 * 60 * MINUTE_MS
+const isMidnight = (d: Date) => d.getTime() === startOfDay(d).getTime()
+// h23, since older browsers print midnight as 24:00 with hour12: false.
+const fmtClock = (d: Date) => d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+// What the date chip says for a range without a preset's name. Its days alone would call 09:00 to 21:30 a whole day,
+// so a range shorter than two days that isn't whole ones says its times too.
+export const fmtChipRange = (range: TimeRange) => {
+  const { from, to } = range
+  const wholeDays = isMidnight(from) && (isMidnight(to) || to.getTime() === endOfDay(to).getTime())
+  if (wholeDays || to.getTime() - from.getTime() >= TWO_DAYS_MS) return fmtDateRange(range)
+  const sameDay = startOfDay(from).getTime() === startOfDay(to).getTime()
+  const end = sameDay ? fmtClock(to) : `${fmtDate(to)}, ${fmtClock(to)}`
+  return `${fmtDate(from)}, ${fmtClock(from)} – ${end}`
+}
+
 // Labelled so refreshTimeRange re-resolves it; rolling because 'This month' shrinks to hours on the 1st.
 export const defaultRange = () => fromPreset(LAST_30_DAYS_PRESET)

@@ -5,10 +5,10 @@ import { trackFeature } from '@/analytics/pug'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
-import { insightsEventFiltersSearch, writePropFiltersParam } from '@/hooks/use-filter-query-params'
+import { writePropFiltersParam } from '@/hooks/use-filter-query-params'
 import { CRAWLER_REQUEST_EVENT, STATUS_CODE_PROPERTY } from '@/lib/crawlers'
 import { autoGranularity } from '@/lib/granularity'
-import { useProjectNavigate } from '@/lib/project-path'
+import { chartHref } from '@/lib/insights-link'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
 import type { CompareTo } from '../dashboards/compare-query'
 import { CrawlerSection } from './crawler-section'
@@ -134,12 +134,14 @@ const TrafficAnalyticsView = ({
   )
   const clearFilters = useCallback(() => setFilters([]), [setFilters])
 
-  // Events aren't a cross-filter dimension (the whole view is navigation-scoped), so an event row
-  // drills through to Insights rather than filtering here.
-  const navigate = useProjectNavigate()
-  const openEventInInsights = useCallback(
-    (kind: string) => navigate(`/insights?${insightsEventFiltersSearch([kind])}`),
-    [navigate],
+  // Events aren't a cross-filter dimension (the whole view is navigation-scoped), so an event row opens
+  // the event's own chart rather than filtering here: its total, as the list counts it.
+  const eventHref = useCallback(
+    (kind: string) => {
+      const { spec } = buildTrafficStatQuery(kind, 'pageviews', InsightType.TRENDS, filters)
+      return spec && chartHref(spec, range, granularity)
+    },
+    [filters, range, granularity],
   )
 
   const chartQuery = useMemo(
@@ -217,7 +219,7 @@ const TrafficAnalyticsView = ({
                 <TrafficBreakdownPanel
                   config={panels.events}
                   queryKeyPrefix="overview-traffic-events"
-                  onEventClick={openEventInInsights}
+                  eventHref={eventHref}
                   {...panelProps}
                 />
               </DeferredTile>

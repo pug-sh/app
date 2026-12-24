@@ -2,6 +2,7 @@ import { ContactRound } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { CONSENT_DOCS_URL } from '@/components/cookieless-note'
 import ProjectLink from '@/components/project-link'
 import { defaultRange } from '@/lib/date-presets'
 import { autoGranularity } from '@/lib/granularity'
@@ -13,8 +14,6 @@ import { useTrafficQuery } from '../overview/use-traffic-query'
 // singled out, which is what cookieless mode exists to prevent. The count shows only on an empty,
 // unfiltered list, the one place it is provably theirs. Under the SDK's consent-first setup, a list with
 // profiles also has cookieless visits from people who accepted later, so it gets a note without a number.
-
-const CONSENT_DOCS_URL = 'https://docs.pug.sh/sdks/web/#cookieless-mode'
 
 const LINK_CLASS = 'text-link hover:underline underline-offset-4'
 
@@ -97,13 +96,3 @@ export const ProfilesEmptyState = ({
   if (!nav) return <NoProfilesYet />
   return <CookielessCount nav={nav} />
 }
-
-// Over a list with profiles, without a number: see the note at the top of this file.
-export const CookielessNote = () => (
-  <p className="mb-3 text-xs text-muted-foreground">
-    Visitors who haven't accepted tracking don't get a profile.{' '}
-    <a href={CONSENT_DOCS_URL} target="_blank" rel="noreferrer" className={LINK_CLASS}>
-      Why?
-    </a>
-  </p>
-)

@@ -1,11 +1,12 @@
-import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { TimeRange } from '@/components/date-range-picker'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import { buildBreakdownQuery } from './analytics-queries'
-import type { GlobalOverrides } from './global-overrides'
 import { OverviewTileShell } from './overview-tile-shell'
+import { OverviewTileMenu } from './tile-menu'
 
-type Props = GlobalOverrides & {
+type Props = {
   title: string
   // The event to count (usually the project's primary kind).
   eventKind: string
@@ -13,8 +14,10 @@ type Props = GlobalOverrides & {
   // Passed literally rather than resolved from schema.autoPropertyKeys: that rollup
   // is sparse and omits many keys events actually carry, whereas the Query RPC reads
   // raw events and always honors the breakdown. Forcing the key here is what keeps the
-  // tile from silently disappearing — the same approach the activity map uses for $country.
+  // tile from silently disappearing. The activity map does the same for $country.
   breakdownProperty: string
+  range: TimeRange
+  granularity: Granularity | undefined
   queryKeyPrefix: string
   viewMode?: DashboardTileViewMode
 }
@@ -25,8 +28,8 @@ const BreakdownTile = ({
   breakdownProperty,
   queryKeyPrefix,
   viewMode = DashboardTileViewMode.BAR_STACKED,
-  globalTimeRange,
-  globalGranularity,
+  range,
+  granularity,
 }: Props) => {
   const query = buildBreakdownQuery(eventKind, breakdownProperty)
 
@@ -34,15 +37,16 @@ const BreakdownTile = ({
     <OverviewTileShell
       title={title}
       footer={`via ${eventKind}, broken down by ${breakdownProperty}`}
+      menu={<OverviewTileMenu title={title} query={query} range={range} granularity={granularity} />}
       contentClassName="flex flex-col"
       className="h-[480px]"
     >
       <div className="min-h-0 flex-1">
         <DashboardInsightContent
           query={query}
-          defaultTimeRange={TimeRangePreset.LAST_30_DAYS}
-          timeRangeOverride={globalTimeRange}
-          granularityOverride={globalGranularity}
+          defaultTimeRange={undefined}
+          timeRangeOverride={range}
+          granularityOverride={granularity}
           viewMode={viewMode}
           queryKeyPrefix={queryKeyPrefix}
           compact

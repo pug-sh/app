@@ -1,5 +1,6 @@
 import { ArrowLeftRight } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
+import { trackFeature } from '@/analytics/pug'
 import { AggregationType, type Granularity, type SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { BrandIcon, UnknownBrowserIcon } from '@/components/brand-icon'
 import { CountryFlag } from '@/components/country-flag'
@@ -12,6 +13,7 @@ import { BRAND_ICON_RESOLVERS, type BrandValueKind } from '@/lib/brand-icons'
 import { COUNTRY_PROPERTY, emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
 import { OverviewTileShell } from './overview-tile-shell'
+import { OverviewTileMenu } from './tile-menu'
 import { type RankedRow, rankSessionBreakdown, topKToRankedRows } from './traffic-breakdown'
 import { filtersExcept, hasFilter } from './traffic-filters'
 import {
@@ -123,6 +125,10 @@ const MetricToggle = ({
   )
 }
 
+const trackEventOpen = () =>
+  trackFeature({ featureId: 'overview.event_open_insights', featureName: 'Open event in Insights' })
+
+// The tabs close up on a narrow tile, or its title wouldn't fit beside them and the menu.
 export const TabStrip = <Id extends string>({
   tabs,
   activeId,
@@ -132,14 +138,14 @@ export const TabStrip = <Id extends string>({
   activeId: Id
   onSelect: (id: Id) => void
 }) => (
-  <div className="flex shrink-0 items-center gap-0.5">
+  <div className="flex shrink-0 items-center gap-0.5 @max-[22rem]:gap-0">
     {tabs.map(tab => (
       <button
         key={tab.id}
         type="button"
         onClick={() => onSelect(tab.id)}
         className={cn(
-          'rounded px-1.5 py-0.5 text-xs transition-colors',
+          'rounded px-1.5 py-0.5 text-xs transition-colors @max-[22rem]:px-1',
           tab.id === activeId ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
         )}
       >
@@ -186,7 +192,7 @@ export const TrafficBreakdownPanel = ({
   queryKeyPrefix,
   filters,
   onAddFilter,
-  onEventClick,
+  eventHref,
 }: {
   config: BreakdownPanelConfig
   nav: NavEvent
@@ -195,8 +201,8 @@ export const TrafficBreakdownPanel = ({
   queryKeyPrefix: string
   filters: readonly ActiveFilter[]
   onAddFilter: (property: string, value: string) => void
-  // Event-kind rows aren't cross-filterable; when provided, clicking one drills through (e.g. to Insights).
-  onEventClick?: (kind: string) => void
+  // The chart an event's row opens, since events aren't cross-filterable.
+  eventHref?: (kind: string) => string | undefined
 }) => {
   const [activeId, setActiveId] = useState(config.tabs[0].id)
   const tab = config.tabs.find(candidate => candidate.id === activeId) ?? config.tabs[0]
@@ -213,6 +219,10 @@ export const TrafficBreakdownPanel = ({
   const baseQuery = useMemo(
     () => buildTabQuery(nav.name, tab, queryFilters, propertyMetric),
     [nav, tab, queryFilters, propertyMetric],
+  )
+  const pageQuery = useMemo(
+    () => buildTabQuery(nav.name, tab, filters, propertyMetric),
+    [nav, tab, filters, propertyMetric],
   )
   // The prefix names what the column means (tab and metric, not the filters), so filtering keeps the rows
   // on screen while a new tab or metric drops them.
@@ -232,10 +242,9 @@ export const TrafficBreakdownPanel = ({
     return result.case === 'topK' ? topKToRankedRows(result.value.rows, emptyValueLabel(selfProperty ?? '')) : []
   }, [tab.source, selfProperty, result])
 
-  // Property rows cross-filter the view; event-kind rows drill through (no filter, so no active state).
-  let onRowClick: ((row: RankedRow) => void) | undefined
-  if (selfProperty) onRowClick = row => onAddFilter(selfProperty, row.label)
-  else if (tab.source === 'eventKind' && onEventClick) onRowClick = row => onEventClick(row.label)
+  // Property rows cross-filter the view; event-kind rows open a chart (no filter, so no active state).
+  const onRowClick = selfProperty ? (row: RankedRow) => onAddFilter(selfProperty, row.label) : undefined
+  const rowHref = tab.source === 'eventKind' && eventHref ? (row: RankedRow) => eventHref(row.label) : undefined
   const isActive = selfProperty ? (row: RankedRow) => hasFilter(filters, selfProperty, row.label) : undefined
 
   // A `valueKind`-tagged tab leads each row with a glyph and, for countries, a friendlier label; the
@@ -289,6 +298,15 @@ export const TrafficBreakdownPanel = ({
       // min-h, not fixed h: stretches to the row when the taller map shares it.
       className="min-h-[420px]"
       meta={config.tabs.length > 1 ? <TabStrip tabs={config.tabs} activeId={tab.id} onSelect={setActiveId} /> : null}
+      menu={
+        <OverviewTileMenu
+          title={config.title}
+          query={baseQuery}
+          pageQuery={pageQuery}
+          range={range}
+          granularity={granularity}
+        />
+      }
     >
       {/* absolute so the list scrolls at the tile's height instead of the rows setting it */}
       <div className="absolute inset-0">
@@ -297,6 +315,8 @@ export const TrafficBreakdownPanel = ({
             rows={fresh || rows?.length ? rows : null}
             showShare
             onRowClick={onRowClick}
+            rowHref={rowHref}
+            onRowOpen={trackEventOpen}
             isActive={isActive}
             renderLeading={renderLeading}
             formatLabel={formatLabel}

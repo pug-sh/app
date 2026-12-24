@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
+  AggregationType,
   DataPointSchema,
   Granularity,
   InsightType,
@@ -16,6 +17,7 @@ import {
   UsualRangeResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
+import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { errorFromBody } from '@/test/rpc-errors'
 import type { CompareTo } from '../dashboards/compare-query'
 import { NO_WASH } from '../insights/charts/area-chart'
@@ -47,6 +49,7 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
     children({ width: 800, height: 300 }),
 }))
 
+const { buildAiVisitsQuery } = await import('./crawler-queries')
 const { hadUsualAtom } = await import('./overview.atoms')
 const { buildTrafficStatQuery } = await import('./traffic-queries')
 const { TrafficChartTile } = await import('./traffic-chart-tile')
@@ -313,6 +316,34 @@ describe('TrafficChartTile footer', () => {
     render(tile(offset, Granularity.WEEK))
     await waitFor(() => expect(starts()).toContainEqual(new Date(sunday)))
     await waitFor(() => expect(footer()).toBe(`via page_view · dashed line is ${text} earlier`))
+  })
+})
+
+describe("the chart's links", () => {
+  it('open what it draws, over its dates', async () => {
+    query.mockReturnValue(new Promise(() => {}))
+    render(tile())
+    const button = screen.getByRole('button', { name: 'Tile menu: Visitors' })
+    // The pointer anywhere on the tile shows it. A touch screen has none, and paper has no use for a menu.
+    expect(button.closest('.group\\/tile')).toBeTruthy()
+    expect([...button.classList]).toEqual(
+      expect.arrayContaining(['group-hover/tile:opacity-100', 'pointer-coarse:opacity-100', 'print:hidden']),
+    )
+
+    fireEvent.click(button)
+    const items = (await screen.findAllByRole('menuitem')) as HTMLAnchorElement[]
+    expect(items.map(({ textContent }) => textContent)).toEqual(['Open in Insights', 'See events', 'See people'])
+    for (const { href } of items) expect(readFilterQueryParams(new URL(href).search).timeRange).toEqual(RANGE)
+    const { eventFilters, granularity } = readFilterQueryParams(new URL(items[0].href).search)
+    expect(eventFilters).toMatchObject([{ kind: 'page_view', aggregation: AggregationType.UNIQUE_USERS }])
+    expect(granularity).toBe(Granularity.HOUR)
+  })
+
+  it('are missing, and their button with them, where no page can ask for what it draws', () => {
+    query.mockReturnValue(new Promise(() => {}))
+    const { props } = tile()
+    render(<TrafficChartTile {...props} query={buildAiVisitsQuery('page_view', InsightType.TRENDS)} />)
+    expect(screen.queryByRole('button', { name: /^Tile menu/ })).toBeNull()
   })
 })
 

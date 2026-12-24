@@ -21,6 +21,7 @@ import { COMPARE_CAPTIONS, type CompareCaption } from '../insights/content'
 import { hadUsualAtom, usualRangeRefusedAtom } from './overview.atoms'
 import { OverviewTileShell } from './overview-tile-shell'
 import { refusesInsightType } from './session-stats'
+import { OverviewTileMenu } from './tile-menu'
 import { getTrafficStat, type TrafficStatId } from './traffic-queries'
 import { USUAL_EXPLAINED, usualHours, usualRangeQuery, usualSentence, usualWindow } from './usual-range'
 
@@ -160,6 +161,7 @@ export const TrafficChartTile = ({
           shown
         )
       }
+      menu={<OverviewTileMenu title={statLabel} query={query} range={range} granularity={granularity} />}
       contentClassName="flex flex-col"
       className="h-[420px]"
     >
