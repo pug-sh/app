@@ -537,26 +537,28 @@ describe('project themes', () => {
     expect(store.get(compiledThemeAtom)).toBe(painted)
   })
 
+  // A host that answers when told to. A test using one takes a URL of its own: a fetch left waiting by a failure would
+  // be shared with the next test's.
+  const hold = () => {
+    let answer = (_: Response) => {}
+    const fetcher = vi.fn(
+      () =>
+        new Promise<Response>(resolve => {
+          answer = resolve
+        }),
+    )
+    vi.stubGlobal('fetch', fetcher)
+    return { fetcher, answer: (response: Response) => answer(response) }
+  }
+
   // The line about a check came and went above everything on Appearance, so the page jumped after every pick.
-  // Its own URL: a fetch left waiting by a failure here would be shared with the next test's.
   it('says nothing about a routine check while a copy paints, until it fails', async () => {
     const QUIET = 'https://themes.pug.sh/quiet/theme.json'
-    let answer = (_: Response) => {}
-    const waiting = () =>
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(
-          () =>
-            new Promise<Response>(resolve => {
-              answer = resolve
-            }),
-        ),
-      )
+    const { answer } = hold()
     const store = inProject(QUIET)
     const status = () => store.get(fetchStatusAtom)[QUIET]
     const routine = () => store.set(refreshFetchedThemeAtom, QUIET, { quiet: true })
 
-    waiting()
     const first = routine()
     expect(status()).toEqual({ state: 'loading' })
     answer(fakeResponse(linenText))
@@ -582,6 +584,23 @@ describe('project themes', () => {
     const asked = store.set(refreshFetchedThemeAtom, LINEN)
     expect(store.get(fetchStatusAtom)[LINEN]).toEqual({ state: 'loading' })
     await asked
+  })
+
+  // An admin picks an older release for the project just as the page is checking that file for a theme of their own.
+  it('says so too when the one asking joins a routine check, and still asks the host once', async () => {
+    const JOINED = 'https://themes.pug.sh/joined/theme.json'
+    const { fetcher, answer } = hold()
+    const store = inProject(JOINED)
+    const status = () => store.get(fetchStatusAtom)[JOINED]
+    store.set(keepThemeFileAtom, JOINED, linenText)
+    const routine = store.set(refreshFetchedThemeAtom, JOINED, { quiet: true })
+    expect(status()).toBeUndefined()
+    const asked = store.set(readThemeFileAtom, JOINED)
+    expect(status()).toEqual({ state: 'loading' })
+    answer(fakeResponse(linenText))
+    await Promise.all([routine, asked])
+    expect(status()).toEqual({ state: 'ok', warnings: 0 })
+    expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
   // The list is read on standard variants alone, so a file it holds can still fail in another mode.

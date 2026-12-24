@@ -231,9 +231,12 @@ const inFlight = new Map<string, Promise<void>>()
  * nobody waits for it, and a line that came and went would move the page.
  */
 export const refreshFetchedThemeAtom = atom(null, (get, set, url: RemoteId, { quiet = false } = {}) => {
-  const running = inFlight.get(url)
-  if (running) return running
   const report = (status: FetchStatus) => set(fetchStatusAtom, statuses => ({ ...statuses, [url]: status }))
+  const running = inFlight.get(url)
+  if (running) {
+    if (!quiet) report({ state: 'loading' })
+    return running
+  }
   const run = (async () => {
     const settled = get(fetchedThemesAtom)[url] !== undefined && get(fetchStatusAtom)[url]?.state !== 'failed'
     if (!quiet || !settled) report({ state: 'loading' })
