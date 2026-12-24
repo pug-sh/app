@@ -629,10 +629,10 @@
                 "page": {
                   "type": "string",
                   "enum": [
-                    "inset",
-                    "full"
+                    "full",
+                    "inset"
                   ],
-                  "description": "The page as a panel on the sidebar, or edge to edge"
+                  "description": "The page edge to edge, or as a panel inset on the sidebar"
                 },
                 "tiles": {
                   "type": "string",
@@ -2389,10 +2389,10 @@
                 "page": {
                   "type": "string",
                   "enum": [
-                    "inset",
-                    "full"
+                    "full",
+                    "inset"
                   ],
-                  "description": "The page as a panel on the sidebar, or edge to edge"
+                  "description": "The page edge to edge, or as a panel inset on the sidebar"
                 },
                 "tiles": {
                   "type": "string",

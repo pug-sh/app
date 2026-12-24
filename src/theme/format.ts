@@ -170,7 +170,7 @@ export const authoringSchema = (() => {
   const amount = ([least, most]: readonly [number, number], description: string) =>
     z.number().min(least).max(most).describe(description).optional()
   const style = z.strictObject({
-    page: z.enum(STYLE_CHOICES.page).describe('The page as a panel on the sidebar, or edge to edge').optional(),
+    page: z.enum(STYLE_CHOICES.page).describe('The page edge to edge, or as a panel inset on the sidebar').optional(),
     tiles: z
       .enum(STYLE_CHOICES.tiles)
       .describe('Tiles outlined on the page, or raised in the card colour, for a page with a colour of its own')

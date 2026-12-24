@@ -19,7 +19,7 @@ export const applyCompiledTheme = (theme: CompiledTheme, root: HTMLElement = doc
   const key = theme.builtin ? paintKey(theme) : 'pug'
   mark(root, 'data-theme', key !== 'pug' && key)
   mark(root, 'data-contrast', theme.contrast === 'high' && 'high')
-  mark(root, 'data-page', theme.style.page === 'full' && 'full')
+  mark(root, 'data-page', theme.style.page === 'inset' && 'inset')
   mark(root, 'data-tiles', theme.style.tiles === 'card' && 'card')
   for (const token of TOKENS) root.style.removeProperty(`--${token}`)
   if (!theme.builtin) {
