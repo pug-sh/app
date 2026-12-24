@@ -21,6 +21,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { deviceModelOf } from '@/lib/auto-properties'
 import { getSeriesColor } from '@/lib/event-colors'
+import { i18n } from '@/lib/language'
 import { formatLocality } from '@/lib/location'
 import { structGet } from '@/lib/struct'
 import { formatClock, tsToDate } from '@/lib/timestamp'
@@ -138,10 +139,15 @@ const VisitorRow = ({ visitor, journey, stat, selected, highlighted, onClick, on
               <CountryFlag code={country} size={12} />
               {/* Two ink tiers rather than one faded with alpha, which composites per theme. */}
               <span className="truncate">
-                <span className="text-muted-foreground">{locality || countryName || '–'}</span>
+                <span translate={locality ? 'no' : undefined} className="text-muted-foreground">
+                  {locality || countryName || '–'}
+                </span>
                 {locality && countryName && ` · ${countryName}`}
               </span>
-              <span className="flex shrink-0 items-center gap-1" title={deviceModel || deviceTypeLabel[deviceType]}>
+              <span
+                className="flex shrink-0 items-center gap-1"
+                title={deviceModel || i18n._(deviceTypeLabel[deviceType])}
+              >
                 <span className="text-muted-foreground/30">·</span>
                 <DeviceIcon className="size-3 shrink-0" />
               </span>

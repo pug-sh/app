@@ -4,7 +4,7 @@ import { Check, Globe, ListFilter, type LucideIcon, Monitor, Search, Smartphone,
 import { Fragment, type ReactNode, useState } from 'react'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import type { CountryCount, DeviceBreakdown, KindCount, VisitorDeviceType } from '@/components/live-map/live-visitors'
-import { formatCountryName, LIVE_WINDOW_OPTIONS } from '@/components/live-map/live-visitors'
+import { formatCountryName, formatDuration, LIVE_WINDOW_OPTIONS } from '@/components/live-map/live-visitors'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { chipActiveClass, chipIdleClass, chipTriggerClass } from '@/lib/chip-styles'
@@ -74,7 +74,7 @@ const KindFilter = ({
       <PopoverContent align="start" className="w-60 p-0">
         <Command>
           <CommandInput placeholder={t`Search events...`} className="text-xs" />
-          <CommandList>
+          <CommandList label={t`Suggestions`}>
             <CommandEmpty className="py-4 text-xs">
               <Trans>No events in this window</Trans>
             </CommandEmpty>
@@ -141,7 +141,7 @@ const CountryFilter = ({
       <PopoverContent align="start" className="w-56 p-0">
         <Command>
           <CommandInput placeholder={t`Search countries...`} className="text-xs" />
-          <CommandList>
+          <CommandList label={t`Suggestions`}>
             <CommandEmpty className="py-4 text-xs">
               <Trans>No countries</Trans>
             </CommandEmpty>
@@ -230,18 +230,18 @@ const DeviceToggle = ({
 // Exported because with the filter bar hidden, the window is the one control that must stay reachable.
 export const WindowToggle = ({ windowMs, onChange }: { windowMs: number; onChange: (ms: number) => void }) => (
   <span className="inline-flex h-7 items-center overflow-hidden rounded-md border border-border text-xs">
-    {LIVE_WINDOW_OPTIONS.map((opt, i) => (
-      <span key={opt.ms} className="inline-flex h-full items-center">
+    {LIVE_WINDOW_OPTIONS.map((ms, i) => (
+      <span key={ms} className="inline-flex h-full items-center">
         {i > 0 && <span className="h-full w-px bg-border" />}
         <button
           type="button"
-          onClick={() => onChange(opt.ms)}
+          onClick={() => onChange(ms)}
           className={cn(
             'inline-flex h-full items-center px-2 tabular-nums transition-colors',
-            windowMs === opt.ms ? 'bg-primary/10 text-foreground' : 'text-muted-foreground hover:text-foreground',
+            windowMs === ms ? 'bg-primary/10 text-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
         >
-          {opt.label}
+          {formatDuration(ms)}
         </button>
       </span>
     ))}

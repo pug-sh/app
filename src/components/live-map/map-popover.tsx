@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { Link } from 'wouter'
 
@@ -20,6 +22,7 @@ import { isCookielessId } from '@/lib/cookieless'
 import { getSeriesColor } from '@/lib/event-colors'
 import { formatLocality } from '@/lib/location'
 import { formatClock, tsToDate } from '@/lib/timestamp'
+import { cn } from '@/lib/utils'
 
 const JOURNEY_ROWS = 3
 const KIND_ROWS = 4
@@ -37,27 +40,35 @@ type QuietLinkProps = {
   external?: boolean
   className?: string
   title?: string
+  translate?: 'no'
   children: ReactNode
 }
 
 // Without an href (a map with no pages to open, an event with no session) the same text stands alone.
-const QuietLink = ({ href, external, className = '', title, children }: QuietLinkProps) => {
+const QuietLink = ({ href, external, className = '', title, translate, children }: QuietLinkProps) => {
   if (!href) {
     return (
-      <span className={className} title={title}>
+      <span className={className} title={title} translate={translate}>
         {children}
       </span>
     )
   }
   if (external) {
     return (
-      <a href={href} target="_blank" rel="noreferrer" className={`${className} ${QUIET_LINK}`} title={title}>
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        className={`${className} ${QUIET_LINK}`}
+        title={title}
+        translate={translate}
+      >
         {children}
       </a>
     )
   }
   return (
-    <Link href={href} className={`${className} ${QUIET_LINK}`} title={title}>
+    <Link href={href} className={`${className} ${QUIET_LINK}`} title={title} translate={translate}>
       {children}
     </Link>
   )
@@ -65,7 +76,7 @@ const QuietLink = ({ href, external, className = '', title, children }: QuietLin
 
 const Row = ({ kind, detail, trailing }: { kind: string; detail?: string; trailing?: string }) => (
   <li className="flex items-center justify-between gap-2">
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span translate="no" className="flex min-w-0 items-center gap-1.5">
       <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: getSeriesColor(kind).dot }} />
       <span className="shrink-0 text-foreground">{kind}</span>
       {detail && <span className="truncate text-muted-foreground">{detail}</span>}
@@ -87,8 +98,9 @@ const Section = ({ title, meta, children }: { title: string; meta?: ReactNode; c
 
 // Opaque so the arrow meets the body seamlessly; `relative` is load-bearing: it lifts the body over
 // the arrow's inner half, which is otherwise painted on top. Radius is coupled to ARROW_INSET.
-export const POPOVER_SURFACE =
-  'relative w-[19rem] rounded-xl bg-popover text-popover-foreground shadow-lg ring-1 ring-border/40'
+export const POPOVER_SURFACE = cn(
+  'relative w-[19rem] rounded-xl bg-popover text-popover-foreground shadow-lg ring-1 ring-border/40',
+)
 
 // Next to an OS the device drops its icon, and drops out entirely when the OS already named it.
 const DeviceCell = ({ device, os, osVersion }: { device: string; os?: string; osVersion?: string }) => {
@@ -112,14 +124,24 @@ export const VisitorPopover = ({ marker, journey, profileHref, sessionHref, left
   const country = formatCountryName(marker.iso)
   const place = formatLocality(marker.city, marker.region)
   const clock = localClock(marker.timezone, marker.lastSeen)
+  const lastSeen = marker.lastSeen && formatRelative(marker.lastSeen)
   // Same rule the panel row uses, so the two can't disagree about one visitor on one screen.
   const span = activeSpan(sessionStats(journey).get(marker.distinctId))
+  const eventCount = journey.length
   // The headline already is the newest event; the session list is the trail behind it.
   const trail = journey.slice(1, 1 + JOURNEY_ROWS)
   const href = profileHref?.(marker.distinctId)
   // The latest event's session: the count reads as this visit, and that's the one it opens.
   const sessionLink = marker.sessionId ? sessionHref?.(marker.distinctId, marker.sessionId) : undefined
-  const source = marker.referrer ?? marker.utmSource
+  const sourceName = marker.referrer ?? marker.utmSource
+  const source = sourceName && (
+    <>
+      {marker.referrer && <DomainFavicon domain={marker.referrer} />}
+      <span translate="no" className="truncate text-foreground">
+        {sourceName}
+      </span>
+    </>
+  )
   // For a page view the headline detail already is the path; repeating it is noise.
   const showPage = marker.page !== '–' && marker.page !== marker.detail
 
@@ -132,7 +154,7 @@ export const VisitorPopover = ({ marker, journey, profileHref, sessionHref, left
           className={`size-9 rounded-full ring-1 ring-border/40 ${left ? 'grayscale opacity-70' : ''}`}
         />
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-1.5">
+          <div translate="no" className="flex min-w-0 items-center gap-1.5">
             <span
               className="size-1.5 shrink-0 rounded-full"
               style={{ backgroundColor: getSeriesColor(marker.kind).dot }}
@@ -141,7 +163,7 @@ export const VisitorPopover = ({ marker, journey, profileHref, sessionHref, left
             <span className="truncate text-sm font-medium text-foreground">{marker.kind}</span>
           </div>
           {marker.detail && (
-            <div className="truncate text-muted-foreground">
+            <div translate="no" className="truncate text-muted-foreground">
               {/* Only a detail that is the page links to it; a search term or a product name isn't. */}
               <QuietLink href={marker.detail === marker.page ? marker.pageUrl : undefined} external>
                 {marker.detail}
@@ -155,16 +177,14 @@ export const VisitorPopover = ({ marker, journey, profileHref, sessionHref, left
               href={href}
               className={`truncate ${marker.identity.isFallback ? 'font-mono' : 'text-muted-foreground'}`}
               title={marker.distinctId}
+              translate="no"
             >
               {marker.identity.label}
             </QuietLink>
-            {marker.lastSeen && (
+            {lastSeen && (
               <>
                 <Dot />
-                <span className="shrink-0 tabular-nums">
-                  {left && 'left '}
-                  {formatRelative(marker.lastSeen)}
-                </span>
+                <span className="shrink-0 tabular-nums">{left ? <Trans>left {lastSeen}</Trans> : lastSeen}</span>
               </>
             )}
           </div>
@@ -174,7 +194,9 @@ export const VisitorPopover = ({ marker, journey, profileHref, sessionHref, left
       <div className="space-y-1 border-t border-border/40 px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <CountryFlag code={marker.iso} size={14} />
-          <span className="truncate text-foreground">{place || country}</span>
+          <span translate={place ? 'no' : undefined} className="truncate text-foreground">
+            {place || country}
+          </span>
           {place && country && (
             <>
               <Dot />
@@ -185,19 +207,24 @@ export const VisitorPopover = ({ marker, journey, profileHref, sessionHref, left
         {(showPage || clock) && (
           <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
             {showPage && (
-              <QuietLink href={marker.pageUrl} external className="truncate">
+              <QuietLink href={marker.pageUrl} external className="truncate" translate="no">
                 {marker.page}
               </QuietLink>
             )}
             {showPage && clock && <Dot />}
-            {clock && <span className="shrink-0 tabular-nums text-faint">{clock} local</span>}
+            {clock && (
+              <span className="shrink-0 tabular-nums text-faint">
+                <Trans>{clock} local</Trans>
+              </span>
+            )}
           </div>
         )}
         {source && (
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 text-muted-foreground">from</span>
-            {marker.referrer && <DomainFavicon domain={marker.referrer} />}
-            <span className="truncate text-foreground">{source}</span>
+            <Trans>
+              <span className="shrink-0 text-muted-foreground">from</span>
+              {source}
+            </Trans>
           </div>
         )}
       </div>
@@ -217,11 +244,11 @@ export const VisitorPopover = ({ marker, journey, profileHref, sessionHref, left
 
       {trail.length > 0 && (
         <Section
-          title="Session"
+          title={t`Session`}
           meta={
             <>
               {span && `${span} · `}
-              <QuietLink href={sessionLink}>{`${journey.length} events`}</QuietLink>
+              <QuietLink href={sessionLink}>{plural(eventCount, { one: '# event', other: '# events' })}</QuietLink>
             </>
           }
         >
@@ -247,7 +274,7 @@ export const VisitorPopover = ({ marker, journey, profileHref, sessionHref, left
           href={href}
           className="flex items-center justify-center gap-1 rounded-b-xl border-t border-border/40 px-3 py-2 font-medium text-link underline-offset-4 hover:bg-accent/60 hover:underline"
         >
-          {isCookielessId(marker.distinctId) ? 'View visitor →' : 'View profile →'}
+          {isCookielessId(marker.distinctId) ? t`View visitor →` : t`View profile →`}
         </Link>
       )}
     </div>
@@ -265,14 +292,16 @@ export const ClusterPopover = ({ cluster }: { cluster: ClusterMapMarker }) => {
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-1.5">
             <CountryFlag code={cluster.iso} size={14} />
-            <span className="truncate text-sm font-medium text-foreground">{place || country}</span>
+            <span translate={place ? 'no' : undefined} className="truncate text-sm font-medium text-foreground">
+              {place || country}
+            </span>
           </div>
           {place && <div className="truncate text-muted-foreground">{country}</div>}
         </div>
         <span className="shrink-0 text-sm tabular-nums text-foreground">{cluster.count}</span>
       </div>
 
-      <Section title="Doing now" meta={rest > 0 ? `+${rest} more` : undefined}>
+      <Section title={t`Doing now`} meta={rest > 0 ? plural(rest, { other: '+# more' }) : undefined}>
         <ol className="space-y-1">
           {cluster.kinds.slice(0, KIND_ROWS).map(kind => (
             <Row key={kind.name} kind={kind.name} trailing={String(kind.count)} />
@@ -280,7 +309,9 @@ export const ClusterPopover = ({ cluster }: { cluster: ClusterMapMarker }) => {
         </ol>
       </Section>
 
-      <div className="border-t border-border/40 px-3 py-2 text-center text-faint">Click to zoom in</div>
+      <div className="border-t border-border/40 px-3 py-2 text-center text-faint">
+        <Trans>Click to zoom in</Trans>
+      </div>
     </div>
   )
 }

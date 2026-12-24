@@ -114,7 +114,7 @@ export const BANNER_TEXT: Record<BannerTone, string> = {
   past_due: 'text-negative',
 }
 
-// A dismissal expires with the period, or — lacking one — with the day. A failed payment's also expires
+// A dismissal expires with the period, or with the day where there is none. A failed payment's also expires
 // with its grace window, since a new window is a new failure.
 export const usageBannerKey = (status: GetBillingStatusResponse, tone: BannerTone) => {
   const periodEnd = validDate(tsToDate(status.periodEnd))
@@ -128,7 +128,7 @@ export const usageBannerKey = (status: GetBillingStatusResponse, tone: BannerTon
 export const billingSignature = (status: GetBillingStatusResponse | null) =>
   status ? `${status.plan?.slug ?? ''}:${status.status}:${status.subscriptionStatus}` : null
 
-// en-US like the dates beside it, or a machine defaulting to en-IN renders "1,20,000 / 5,00,000".
+// en-US, or a machine defaulting to en-IN renders "1,20,000 / 5,00,000".
 export const formatEvents = (n: number | bigint) => n.toLocaleString('en-US')
 
 export const retentionLabel = (days: bigint) => `${formatEvents(days)} ${days === 1n ? 'day' : 'days'} of event history`

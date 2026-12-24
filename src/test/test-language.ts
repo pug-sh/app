@@ -6,10 +6,14 @@ import { i18n } from '@/lib/language'
 export const wide = (text: string) =>
   text.replace(/[a-z]/gi, letter => String.fromCharCode(letter.charCodeAt(0) + 0xfee0))
 
-/** Writes every marked text in wide letters until the test ends. */
+/** Until the test ends, writes every marked text in wide letters, and dates and country names in Japanese. */
 export const speakTestLanguage = () => {
   i18n.setMessagesCompiler(message => compileMessage(message, wide))
-  onTestFinished(() => void i18n.setMessagesCompiler(compileMessage))
+  i18n.loadAndActivate({ locale: 'ja', messages: {} })
+  onTestFinished(() => {
+    i18n.setMessagesCompiler(compileMessage)
+    i18n.loadAndActivate({ locale: 'en', messages: {} })
+  })
 }
 
 const TEXT_ATTRIBUTES = ['alt', 'aria-label', 'placeholder', 'title']
