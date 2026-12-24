@@ -1077,8 +1077,9 @@ describe("a bucket's notes", () => {
     const { container } = await renderChart(OrgRole.VIEWER, [
       ...TWO,
       personNote('Old', '2026-05-02T12:00:00Z', { authorDisplayName: '' }),
+      personNote('Asked for', '2026-05-02T13:00:00Z', { clientHost: 'assistant.example' }),
     ])
-    await marker(/^3 notes/)
+    await marker(/^4 notes/)
 
     hover(container, 2)
 
@@ -1087,6 +1088,7 @@ describe("a bucket's notes", () => {
     expect(box?.textContent).toMatch(/222 new visitors, likely automated10:00 .* pugAll from one setup .* at most 3 in/)
     expect(screen.getByText(/^11:00 . Ada$/)).toBeTruthy()
     expect(screen.getByText(/^12:00 . Former member$/)).toBeTruthy()
+    expect(screen.getByText(/^13:00 . Ada via assistant\.example$/)).toBeTruthy()
   })
 
   it('have their emoji there too', async () => {

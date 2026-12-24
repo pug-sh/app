@@ -23,6 +23,13 @@ const MAX_NOTE_LENGTH = 500
 // How long a link stays as it is before its site's icon is asked for, rather than each site typed on the way to it.
 const LINK_SETTLES_MS = 400
 
+// The site whose icon a note with this link draws. A link an app chose stays the app's until another takes its place,
+// as on the server.
+const siteToDraw = (link: string, clientUri = '') => {
+  const uri = toUri(link)
+  return iconSite({ uri, uriSetByClient: uri === toUri(clientUri) })
+}
+
 // Writes a note, new or not, in the notes drawer.
 export function NoteForm({
   title,
@@ -31,6 +38,7 @@ export function NoteForm({
   timeZone,
   draft,
   stored,
+  clientUri,
   error,
   onChange,
   onSave,
@@ -44,6 +52,8 @@ export function NoteForm({
   draft: NoteDraft
   // The note as the server has it, for an edit: what it lets a range keep.
   stored?: NoteDraft
+  // The link it has there, when an app chose it.
+  clientUri?: string
   // Why the last save failed.
   error?: string
   onChange: (draft: NoteDraft) => void
@@ -62,11 +72,11 @@ export function NoteForm({
   // Once someone writes the link, emptying it included, the text leaves it alone.
   const [linkWritten, setLinkWritten] = useState(false)
   const problem = checked ? linkProblem(uri) : ''
-  const [site, setSite] = useState(() => iconSite(toUri(uri)))
+  const [site, setSite] = useState(() => siteToDraw(uri, clientUri))
   useEffect(() => {
-    const timer = setTimeout(() => setSite(iconSite(toUri(uri))), LINK_SETTLES_MS)
+    const timer = setTimeout(() => setSite(siteToDraw(uri, clientUri)), LINK_SETTLES_MS)
     return () => clearTimeout(timer)
-  }, [uri])
+  }, [uri, clientUri])
   const icon = useFavicon(site) ?? undefined
   const capped = rangeCapped(draft, stored)
   const endsWrong = end !== undefined && rangeError(start, end, capped) !== undefined

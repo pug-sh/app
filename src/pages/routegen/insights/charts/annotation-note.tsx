@@ -5,7 +5,7 @@ import { TwemojiText } from '@/components/twemoji-img'
 import { cn } from '@/lib/utils'
 import { NoteIcon } from './note-chip'
 import { formatSpan } from './note-ranges'
-import { BLOCKS, burstSentence, MARKUP, noteAuthor, noteText, noteTitle, withoutScheme } from './note-text'
+import { BLOCKS, burstSentence, MARKUP, noteByline, noteText, noteTitle, withoutScheme } from './note-text'
 
 // Not bg-muted, which is the popover's own tone in dark.
 const CODE = 'rounded bg-accent px-1 font-mono'
@@ -135,10 +135,10 @@ export function NoteBody({ note, formatTime }: { note: Annotation; formatTime: (
   return (
     <>
       <NoteText text={sentence ? noteTitle(note) : noteText(note)} />
-      <p className="text-muted-foreground">
+      <p className="break-words text-muted-foreground">
         {time ? <>{time} &middot; </> : null}
         {length ? <>{length} &middot; </> : null}
-        {noteAuthor(note)}
+        {noteByline(note)}
       </p>
       {sentence ? <NoteText text={sentence} /> : null}
     </>

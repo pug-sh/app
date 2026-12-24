@@ -5,7 +5,7 @@ import { categoryLabel } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
 import { LINK } from './annotation-note'
 import { NoteChip } from './note-chip'
-import { formatNoteWhen, noteAuthor, noteTitle, publicSite, siteOf } from './note-text'
+import { formatNoteWhen, iconSite, noteByline, noteTitle, siteOf } from './note-text'
 
 // A note in a list: its mark, title, time, author and category. In spans, since a list's button can hold nothing
 // bigger.
@@ -26,8 +26,8 @@ export function NoteSummary({
         <span className={cn('block break-words', titleClassName)}>
           <TwemojiText>{noteTitle(note)}</TwemojiText>
         </span>
-        <span className="block text-muted-foreground">
-          {formatNoteWhen(note, timeZone)} &middot; {noteAuthor(note)}
+        <span className="block break-words text-muted-foreground">
+          {formatNoteWhen(note, timeZone)} &middot; {noteByline(note)}
           {category ? <> &middot; {category}</> : null}
         </span>
       </span>
@@ -36,8 +36,9 @@ export function NoteSummary({
 }
 
 // The site a note links to. Nothing for a note without a link.
-export const NoteSite = ({ uri }: { uri: string }) => {
+export const NoteSite = ({ uri, uriSetByClient }: Pick<Annotation, 'uri' | 'uriSetByClient'>) => {
   const site = siteOf(uri)
+  const icon = iconSite({ uri, uriSetByClient })
   return site ? (
     <a
       href={uri}
@@ -46,7 +47,7 @@ export const NoteSite = ({ uri }: { uri: string }) => {
       rel="noreferrer"
       className={cn(LINK, 'flex h-6 min-w-0 items-center gap-1.5 self-start')}
     >
-      {publicSite(site) ? <DomainFavicon domain={site} size={14} /> : <NoFavicon size={14} />}
+      {icon ? <DomainFavicon domain={icon} size={14} /> : <NoFavicon size={14} />}
       <span className="truncate">{site}</span>
     </a>
   ) : null

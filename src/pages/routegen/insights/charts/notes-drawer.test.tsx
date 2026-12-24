@@ -244,6 +244,19 @@ describe('reading', () => {
     expect((await openNotes(/^Bots/)).querySelector('img[src="/logo.svg"]')).not.toBeNull()
   })
 
+  it("names the app that added a person's note, under the person's own avatar", async () => {
+    const { container } = render(<IdentityAvatar id="Ada" />)
+    const avatar = container.querySelector('img')?.getAttribute('src')
+    await renderChart(OrgRole.VIEWER, [
+      personNote('Launch', '2026-05-02T09:00:00Z', { clientHost: 'assistant.example' }),
+    ])
+
+    const note = await openNotes(/^Launch/)
+
+    expect(within(note).getByText('Ada via assistant.example')).toBeTruthy()
+    await waitFor(() => expect(note.querySelector(`img[src="${avatar}"]`)).not.toBeNull())
+  })
+
   it("draws the note's emoji, and leaves those in its title in its name", async () => {
     await renderChart(OrgRole.VIEWER, [
       personNote(`Launch ${PARTY}`, '2026-05-02T09:00:00Z', { category: Category.RELEASE }),
@@ -1113,6 +1126,29 @@ describe('writing a note', () => {
         .querySelector('img')
         ?.getAttribute('src'),
     ).toBe(ICON)
+  })
+
+  it('asks for no icon of a link an app chose, until someone writes another', async () => {
+    const CHOSEN = 'https://chosen.example.com/v2'
+    const fetcher = vi.fn(async (_url: string) => fakeResponse('', { headers: { 'content-type': 'image/png' } }))
+    vi.stubGlobal('fetch', fetcher)
+    const asked = () => fetcher.mock.calls.map(([url]) => url).filter(url => url.startsWith('https://favicons.pug.sh/'))
+    await renderChart(OrgRole.MEMBER, [
+      personNote('Launch', '2026-05-02T09:00:00Z', { uri: CHOSEN, uriSetByClient: true }),
+    ])
+
+    const site = within(await openNotes(/^Launch/)).getByRole('link', { name: 'chosen.example.com' })
+    expect(site.getAttribute('href')).toBe(CHOSEN)
+    expect(document.querySelector('img[src*="favicons.pug.sh"]')).toBeNull()
+
+    press('Edit')
+    expect(emoji()).toBe(PUSHPIN)
+    writeLink('https://gitlab.com/pug-sh')
+    await waitFor(() => expect(emoji()).toBe("the link's icon"))
+    // Written again, it is the app's as before: the server keeps it so.
+    writeLink(CHOSEN)
+    await waitFor(() => expect(emoji()).toBe(PUSHPIN))
+    expect(asked()).toEqual(['https://favicons.pug.sh/gitlab.com'])
   })
 
   // The same emoji can be spelled with U+FE0F after it, as the default is, or without.
