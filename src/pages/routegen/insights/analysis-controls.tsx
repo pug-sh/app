@@ -99,7 +99,7 @@ export function AnalysisControls({ viz, view, granularity, spec, onChange }: Ana
             />
           ))}
           {shares && goals.some(goal => Math.abs(goal.value) > 1) ? (
-            <p className="text-muted-foreground text-xs">Goals past 100% aren't drawn.</p>
+            <p className="text-muted-foreground text-xs">Targets past 100% aren't drawn.</p>
           ) : null}
           <Button
             ref={add}
@@ -110,7 +110,7 @@ export function AnalysisControls({ viz, view, granularity, spec, onChange }: Ana
             onClick={() => onChange({ goalLines: [...goals, create(GoalLineSchema, { value: 0 })] })}
           >
             <Plus className="size-3.5" />
-            Add goal line
+            Add target line
           </Button>
         </div>
       ) : null}
@@ -176,7 +176,7 @@ function GoalRow({
   return (
     <div className="flex items-center gap-1.5">
       <Input
-        aria-label={unit ? `Goal in ${unit}` : 'Goal'}
+        aria-label={unit ? `Target in ${unit}` : 'Target'}
         className="h-7 w-20 shrink-0 px-2 text-xs md:text-xs"
         value={draft ?? typedGoal(goal.value, format)}
         onFocus={event => event.target.select()}
@@ -189,14 +189,14 @@ function GoalRow({
       />
       {unit ? <span className="text-muted-foreground text-xs">{unit}</span> : null}
       <Input
-        aria-label="Goal label"
+        aria-label="Target label"
         placeholder="Label"
         maxLength={GOAL_LABEL_MAX}
         className="h-7 px-2 text-xs md:text-xs"
         value={goal.label}
         onChange={event => patch({ label: event.target.value })}
       />
-      <Button size="icon-xs" variant="ghost" onClick={onRemove} aria-label="Remove goal line">
+      <Button size="icon-xs" variant="ghost" onClick={onRemove} aria-label="Remove target line">
         <Trash2 className="size-3.5" />
       </Button>
     </div>
@@ -211,7 +211,7 @@ export function AnalysisMenu(props: AnalysisProps) {
   const on = [
     analysisLabel(analysis, granularity),
     takes.percentStack && analysis.percentStack && 'Percent stack',
-    takes.goals && analysis.goals.length > 0 && 'Goal lines',
+    takes.goals && analysis.goals.length > 0 && 'Target lines',
   ].filter(Boolean)
 
   return (

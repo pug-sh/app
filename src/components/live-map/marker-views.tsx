@@ -1,3 +1,4 @@
+import { plural, t } from '@lingui/core/macro'
 import IdentityAvatar from '@/components/identity-avatar'
 import type { ClusterMapMarker, VisitorMapMarker } from '@/components/live-map/markers'
 import { getSeriesColor } from '@/lib/event-colors'
@@ -35,11 +36,11 @@ export const MarkerView = ({
   return (
     <button
       type="button"
-      aria-label={`Visitor from ${locationLabel}`}
+      aria-label={t`Visitor from ${locationLabel}`}
       onClick={() => onSelect?.(marker.distinctId)}
       className="group/marker block border-0 bg-transparent p-0"
     >
-      {/* Sized off MARKER_SIZE rather than a class — the placement solver reads it as the anchor
+      {/* Sized off MARKER_SIZE rather than a class: the placement solver reads it as the anchor
           radius, so a class here would drift out from under the popover. */}
       <span
         className={`relative block rounded-full transition-transform duration-200 group-hover/marker:scale-110 ${
@@ -60,18 +61,19 @@ export const ClusterView = ({
   cluster: ClusterMapMarker
   onZoomTo?: (lng: number, lat: number) => void
 }) => {
+  const { count } = cluster
   const place = formatLocationLabel(undefined, cluster.region, cluster.iso)
-  const size = clusterSize(cluster.count)
+  const size = clusterSize(count)
 
   return (
     <button
       type="button"
-      aria-label={`Zoom to ${cluster.count} visitors near ${place}`}
+      aria-label={plural(count, { one: `Zoom to # visitor near ${place}`, other: `Zoom to # visitors near ${place}` })}
       onClick={() => onZoomTo?.(cluster.lng, cluster.lat)}
       style={{ width: size, height: size, borderColor: getSeriesColor(cluster.topKind).dot }}
       className="flex items-center justify-center rounded-full border-2 bg-background/90 text-xs font-semibold text-foreground shadow-md backdrop-blur-sm transition-transform duration-200 hover:scale-110"
     >
-      {cluster.count}
+      {count}
     </button>
   )
 }

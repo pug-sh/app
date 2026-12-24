@@ -51,7 +51,7 @@ it('marks its own text', () => {
   const visit = create(ActivityEventSchema, {
     kind: 'page_view',
     distinctId: 'ana@example.com',
-    autoProperties: { $url: 'https://pug.sh/pricing', $country: 'IN' },
+    autoProperties: { $url: 'https://pug.sh/pricing', $country: 'IN', $city: 'Pune' },
   })
   live.current = feed({ loading: false, lastUpdated: new Date(), events: [visit] })
   render(<LiveVisitorsPage />, { wrapper: TooltipProvider })
@@ -59,21 +59,7 @@ it('marks its own text', () => {
   fireEvent.click(screen.getByText('ana@example.com'))
   fireEvent.click(screen.getByText(wide('All events')))
 
-  // The shared parts' texts, which no pull request has marked yet.
-  expect(unmarkedTexts()).toEqual([
-    'just now',
-    'May 22, 14:05',
-    'Traffic tagged as automated at ingest is hidden',
-    'Bots hidden',
-    '1m',
-    '5m',
-    '15m',
-    '30m',
-    'India',
-    'Desktop',
-    'Event details',
-    'Suggestions',
-  ])
+  expect(unmarkedTexts()).toEqual([])
 })
 
 it('says who is picked, and how many the filters leave', () => {

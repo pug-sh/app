@@ -113,6 +113,7 @@ const NEUTRAL_HUE = 265
 
 const parse = (value: string) => {
   const color = parseColor(value)
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (!color) throw new Error(`basemap palette: ${value} is not a colour`)
   return color
 }

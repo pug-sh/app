@@ -1,9 +1,12 @@
 import type { JsonObject } from '@bufbuild/protobuf'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { declaredDeviceOf, platformOf } from '@/lib/auto-properties'
 import { resolveAvatarUrl } from '@/lib/avatar-traits'
 import { formatSentMoney } from '@/lib/format'
 import { resolveTraitEmail, resolveTraitName } from '@/lib/identity-traits'
+import { dateFormat } from '@/lib/intl'
 import { structFirst, structGet } from '@/lib/struct'
 import { tsToDate } from '@/lib/timestamp'
 
@@ -39,7 +42,7 @@ export const eventIdentity = (event: IdentitySource): EventIdentity => {
     resolveTraitEmail(event.customProperties)
   if (trait) return { label: trait, isFallback: false }
   // An identified visitor is often keyed by their own email, which is a name, not an opaque id.
-  return { label: shortId(event.distinctId) || 'anonymous', isFallback: !event.distinctId.includes('@') }
+  return { label: shortId(event.distinctId) || t`anonymous`, isFallback: !event.distinctId.includes('@') }
 }
 
 export { formatCountryName } from '@/lib/location'
@@ -48,14 +51,9 @@ export const LIVE_POLL_MS = 10_000
 export const LIVE_PAGE_SIZE = 1000
 
 // Selectable "live now" windows. The default (5m) matches the prior hard-coded behaviour.
-export const LIVE_WINDOW_OPTIONS = [
-  { label: '1m', ms: 60_000 },
-  { label: '5m', ms: 5 * 60_000 },
-  { label: '15m', ms: 15 * 60_000 },
-  { label: '30m', ms: 30 * 60_000 },
-] as const
+export const LIVE_WINDOW_OPTIONS = [60_000, 5 * 60_000, 15 * 60_000, 30 * 60_000] as const
 
-export const LIVE_WINDOW_MS = LIVE_WINDOW_OPTIONS[1].ms
+export const LIVE_WINDOW_MS = LIVE_WINDOW_OPTIONS[1]
 
 export type CountryCount = {
   country: string
@@ -152,10 +150,10 @@ export const resolveDeviceType = (auto: JsonObject | undefined): VisitorDeviceTy
   return structGet(auto, '$mobile') === 'true' ? 'mobile' : 'desktop'
 }
 
-export const deviceTypeLabel: Record<VisitorDeviceType, string> = {
-  mobile: 'Mobile',
-  desktop: 'Desktop',
-  tv: 'TV',
+export const deviceTypeLabel: Record<VisitorDeviceType, MessageDescriptor> = {
+  mobile: msg`Mobile`,
+  desktop: msg`Desktop`,
+  tv: msg`TV`,
 }
 
 export const liveTimeRange = (windowMs = LIVE_WINDOW_MS, now = new Date()) => ({
@@ -210,13 +208,15 @@ export const countKinds = (events: Iterable<ActivityEvent>): KindCount[] => {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
 }
 
-/** Coarse duration: these read at a glance in a column, not to the second. */
-const formatDuration = (ms: number) => {
+/** Coarse duration: these read at a glance, not to the second. */
+export const formatDuration = (ms: number) => {
   const seconds = Math.round(ms / 1000)
-  if (seconds < 60) return `${seconds}s`
+  if (seconds < 60) return t`${seconds}s`
   const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m`
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+  if (minutes < 60) return t`${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return t`${hours}h ${rest}m`
 }
 
 export type SessionStat = {
@@ -250,25 +250,12 @@ export const activeSpan = (stat: SessionStat | undefined) => {
   return ms > 0 ? formatDuration(ms) : null
 }
 
-// Constructing one of these costs more than the format call, and a live list re-renders every row on
-// every hover, so they're kept per timezone. `null` memoizes a timezone Intl rejected.
-const clockFormatters = new Map<string, Intl.DateTimeFormat | null>()
-
-const clockFormatter = (tz: string) => {
-  const cached = clockFormatters.get(tz)
-  if (cached !== undefined) return cached
-  let made: Intl.DateTimeFormat | null = null
-  try {
-    made = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false })
-  } catch {
-    made = null
-  }
-  clockFormatters.set(tz, made)
-  return made
-}
-
 /** Best-effort wall clock in a visitor's own timezone. */
 export const localClock = (tz: string | undefined, date: Date | null | undefined) => {
   if (!tz || !date) return null
-  return clockFormatter(tz)?.format(date) ?? null
+  try {
+    return dateFormat({ timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(date)
+  } catch {
+    return null
+  }
 }
