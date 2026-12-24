@@ -1,16 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { useAtomValue } from 'jotai'
-import {
-  ChartLine,
-  Copy,
-  MoreHorizontal,
-  PanelsTopLeft,
-  Pencil,
-  RefreshCw,
-  Share,
-  Trash2,
-  TrendingUp,
-} from 'lucide-react'
+import { Copy, MoreHorizontal, PanelsTopLeft, Pencil, RefreshCw, Share, Trash2, TrendingUp } from 'lucide-react'
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -28,14 +18,14 @@ import { type Granularity, QueryRequestSchema } from '@/api/genproto/shared/insi
 import { canAtom } from '@/auth/permissions'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
-import ProjectLink from '@/components/project-link'
 import { ShareChartButton } from '@/components/share-chart-button'
 import { TwemojiIcon } from '@/components/twemoji-icon'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { themeStyleAtom } from '@/data/theme.atoms'
+import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { fmtDateRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
-import { chartEntry, chartHref } from '@/lib/insights-link'
+import { tileLinks } from '@/lib/insights-link'
 import { renderMarkdownHTML } from '@/lib/markdown'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { stripWidth } from '@/theme/style'
@@ -50,6 +40,7 @@ import { DashboardInsightContent, type ShownAnswer } from './insight-tile-conten
 import { getInitialGranularity, getProtoRange } from './query'
 import type { AnswerAge, StoredAnswers } from './stored-answers'
 import { TileHeaderEdit } from './tile-header-edit'
+import { TileLinkItems } from './tile-links'
 import { tileDrawsNotes } from './tile-settings'
 import { unsavableTile } from './upsert-dashboard'
 
@@ -241,18 +232,21 @@ const formatTileMeta = (tile: DashboardTile, globalTimeRange?: TimeRange, filter
   return filtered ? `${fmtDateRange(range)} · Filtered` : fmtDateRange(range)
 }
 
-// The insights page with a tile's chart, over the range and with the filters the board draws it with.
-const OpenInInsightsItem = ({
+// Where a tile leads, over the range and with the filters the board draws it with.
+const DashboardTileLinks = ({
   tile,
+  editing,
   globalTimeRange,
   globalGranularity,
   globalFilters,
 }: {
   tile: DashboardTile
+  editing?: boolean
   globalTimeRange?: TimeRange
   globalGranularity?: Granularity
   globalFilters?: readonly ActiveFilter[]
 }) => {
+  const timeZone = useAtomValue(activeProjectTimezoneAtom)
   const spec = applyDashboardFilters(
     tile.content.case === 'insight' ? tile.content.value.spec : undefined,
     globalFilters ?? NO_FILTERS,
@@ -260,17 +254,9 @@ const OpenInInsightsItem = ({
   if (!spec) return null
   const query = create(QueryRequestSchema, { spec })
   const range = globalTimeRange ?? resolveDashboardTimeRangePreset(undefined, getProtoRange(query.timeRange))
-  const href = chartHref(spec, range, globalGranularity ?? getInitialGranularity(query))
-  if (!href) return null
-  return (
-    <DropdownMenuItem
-      render={<ProjectLink href={href} state={chartEntry()} />}
-      onClick={() => trackFeature({ featureId: 'dashboard.tile_open_insights', featureName: 'Open tile in Insights' })}
-    >
-      <ChartLine className="size-4" />
-      Open in Insights
-    </DropdownMenuItem>
-  )
+  const granularity = globalGranularity ?? getInitialGranularity(query)
+  const links = tileLinks(spec, { range, granularity, timeZone })
+  return <TileLinkItems links={editing ? { insights: links.insights } : links} place="dashboard" />
 }
 
 // The menu's keys move between its items and find one by its first letters, so they stay out of the list's search. Esc
@@ -332,7 +318,7 @@ export const DashboardTileBody = ({
   const stands = !!refreshed && refreshed.board[0] === globalTimeRange && refreshed.board[1] === globalGranularity
   const timeRange = stands ? refreshed.range : globalTimeRange
   const granularity = stands ? refreshed.granularity : globalGranularity
-  // The chart on screen stays up while the next one loads, so Share names its range and Open in Insights opens it.
+  // The chart on screen stays up while the next one loads, so Share names its range and the menu's links open it.
   const [shown, setShown] = useState<ShownAnswer>()
   const answers = useMemo(
     () => storedAnswers && { ...storedAnswers, refreshes: storedAnswers.refreshes + refreshes },
@@ -410,7 +396,7 @@ export const DashboardTileBody = ({
                 variant="ghost"
                 size="icon-xs"
                 aria-label="Tile menu"
-                className={`${CORNER_BUTTON} right-4`}
+                className={`${CORNER_BUTTON} right-4 pointer-coarse:opacity-100 print:hidden`}
                 onMouseDown={event => event.stopPropagation()}
               />
             }
@@ -448,8 +434,9 @@ export const DashboardTileBody = ({
                     Copy to dashboard
                   </DropdownMenuItem>
                 ) : null}
-                <OpenInInsightsItem
+                <DashboardTileLinks
                   tile={tile}
+                  editing={editing}
                   globalTimeRange={shown?.range ?? timeRange}
                   globalGranularity={shown?.granularity ?? granularity}
                   globalFilters={globalFilters}

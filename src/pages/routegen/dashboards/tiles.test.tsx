@@ -1,17 +1,23 @@
 import { create } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import type { ReactNode } from 'react'
-import { afterEach, expect, it, vi } from 'vitest'
+import type { ComponentProps, ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
+  type DashboardTile,
   DashboardTileSchema,
   DashboardTileViewMode,
   TileHeaderSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { includeBotsAtom } from '@/data/bots.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
-import { TIME_FROM_PARAM } from '@/hooks/use-filter-query-params'
+import { activeProjectAtom } from '@/data/workspace.atoms'
+import { readFilterQueryParams, TIME_FROM_PARAM } from '@/hooks/use-filter-query-params'
 import { fmtDateRange } from '@/lib/date-presets'
 import { keepFading } from '@/test/note-charts'
 import { wearTheme } from '@/test/wear-theme'
@@ -19,7 +25,8 @@ import type { ShownAnswer } from './insight-tile-content'
 import type { AnswerAge } from './stored-answers'
 
 // What a tile's chart draws is tested with the chart; this one only reports the age its test sets.
-const { answer } = vi.hoisted(() => ({
+const { answer, trackFeature } = vi.hoisted(() => ({
+  trackFeature: vi.fn(),
   answer: {
     age: undefined as AnswerAge | undefined,
     refreshes: undefined as number | undefined,
@@ -28,6 +35,10 @@ const { answer } = vi.hoisted(() => ({
     shown: undefined as ShownAnswer | undefined,
     shareMeta: undefined as string | undefined,
   },
+}))
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackFeature,
 }))
 vi.mock('@/components/share-chart-button', () => ({
   ShareChartButton: ({ meta, trigger }: { meta: string; trigger: ReactNode }) => {
@@ -68,12 +79,14 @@ const { DashboardTileBody } = await import('./tiles')
 afterEach(() => {
   vi.restoreAllMocks()
   vi.useRealTimers()
+  trackFeature.mockClear()
   answer.age = undefined
   answer.refreshes = undefined
   answer.timeRange = undefined
   answer.granularity = undefined
   answer.shown = undefined
   answer.shareMeta = undefined
+  window.history.replaceState(null, '', '/')
 })
 
 const trend = (viewMode: DashboardTileViewMode) =>
@@ -195,14 +208,17 @@ it("shows an answer's age once it turns old while the board is being edited", ()
   expect(shown()).toBe(true)
 })
 
-const signups = (viewMode: DashboardTileViewMode) =>
+const signups = (
+  viewMode: DashboardTileViewMode,
+  more: { includeBots?: boolean; events?: { event: { kind: string } }[] } = {},
+) =>
   create(DashboardTileSchema, {
     id: 't1',
     displayName: 'Visitors',
     viewMode,
     content: {
       case: 'insight',
-      value: { spec: { insightType: InsightType.TRENDS, events: [{ event: { kind: 'signup' } }] } },
+      value: { spec: { insightType: InsightType.TRENDS, events: [{ event: { kind: 'signup' } }], ...more } },
     },
   })
 
@@ -244,7 +260,14 @@ it("a viewed tile's menu opens it in Insights, runs it again, and edits it", asy
   expect(screen.getByRole('button', { name: 'Share chart' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
   await screen.findByRole('menu')
-  expect(items()).toEqual(['Open in Insights', 'Refresh this tile', 'Edit tile', 'Hide notes'])
+  expect(items()).toEqual([
+    'Open in Insights',
+    'See events',
+    'See people',
+    'Refresh this tile',
+    'Edit tile',
+    'Hide notes',
+  ])
   const link = screen.getByRole('menuitem', { name: 'Open in Insights' })
   expect(link.getAttribute('href')).toMatch(/^\/insights\?.*signup/)
 
@@ -255,6 +278,103 @@ it("a viewed tile's menu opens it in Insights, runs it again, and edits it", asy
   fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit tile' }))
   expect(onEdit).toHaveBeenCalledWith('t1')
+})
+
+describe("a viewed tile's links to its events and people", () => {
+  const withBots = (includeBots: boolean) => signups(DashboardTileViewMode.LINE, { includeBots })
+  const openView = async (
+    tile: DashboardTile,
+    board: Partial<ComponentProps<typeof DashboardTileBody>> = {},
+    store = createStore(),
+  ) => {
+    render(
+      <Provider store={store}>
+        <DashboardTileBody tile={tile} onEdit={() => {}} {...board} />
+      </Provider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Tile menu' }))
+    await screen.findByRole('menu')
+    return store
+  }
+  const link = (name: string) => screen.getByRole('menuitem', { name }) as HTMLAnchorElement
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])('See events turns the bots switch from %s to %s, as the tile counts', async (before, counted) => {
+    const store = await openView(withBots(counted))
+    store.set(includeBotsAtom, before)
+    fireEvent.click(link('See events'))
+    expect(store.get(includeBotsAtom)).toBe(counted)
+    expect(window.location.pathname).toBe('/events')
+  })
+
+  it('leaves the switch alone where Events includes bots by itself', async () => {
+    const crawlers = { events: [{ event: { kind: 'crawler_request' } }] }
+    const store = await openView(signups(DashboardTileViewMode.LINE, crawlers))
+    store.set(includeBotsAtom, true)
+    fireEvent.click(link('See events'))
+    expect(store.get(includeBotsAtom)).toBe(true)
+    expect(window.location.pathname).toBe('/events')
+  })
+
+  it.each([
+    ['Open in Insights', { featureId: 'dashboard.tile_open_insights', featureName: 'Open tile in Insights' }],
+    ['See events', { featureId: 'dashboard.tile_see_events', featureName: 'See tile events' }],
+    ['See people', { featureId: 'dashboard.tile_see_people', featureName: 'See tile people' }],
+  ])('%s reports that it was used, and nothing of the tile', async (name, feature) => {
+    await openView(withBots(false))
+    fireEvent.click(link(name))
+    expect(trackFeature.mock.calls).toEqual([[feature]])
+  })
+
+  it('leaves the switch alone where See events opens a new tab', async () => {
+    const store = await openView(withBots(false))
+    store.set(includeBotsAtom, true)
+    fireEvent.click(link('See events'), { metaKey: true })
+    expect(store.get(includeBotsAtom)).toBe(true)
+  })
+
+  it('open the answer on screen, not the one still loading', async () => {
+    const range = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-02T00:00:00Z') }
+    answer.shown = { range, granularity: Granularity.HOUR }
+    await openView(withBots(false))
+    for (const name of ['See events', 'See people']) {
+      expect(readFilterQueryParams(new URL(link(name).href).search).timeRange).toEqual(range)
+    }
+  })
+
+  it("carry the board's filters, and start where the project's day does", async () => {
+    const store = createStore()
+    store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1', reportingTimezone: 'Asia/Kolkata' }))
+    const country = { property: '$country', source: PropertySource.AUTO, operator: FilterOperator.EQUALS }
+    const board = {
+      globalTimeRange: { from: new Date('2026-05-01T10:00:00Z'), to: new Date('2026-05-04T10:00:00Z') },
+      globalGranularity: Granularity.DAY,
+      globalFilters: [{ ...country, kind: 'single' as const, value: 'IN' }],
+    }
+    await openView(signups(DashboardTileViewMode.LINE), board, store)
+    const [events, people] = ['See events', 'See people'].map(name =>
+      readFilterQueryParams(new URL(link(name).href).search),
+    )
+    expect(events.timeRange?.from).toEqual(new Date('2026-04-30T18:30:00Z'))
+    expect([events, people].map(({ propFilters }) => propFilters)).toMatchObject([
+      [{ property: '$country', value: 'IN' }],
+      [{ property: '$country', value: 'IN' }],
+    ])
+  })
+})
+
+// A touch screen has no hover to show it, and paper no use for it.
+it("a tile's menu button shows on a touch screen, and never prints", () => {
+  render(
+    <Provider store={createStore()}>
+      <DashboardTileBody tile={signups(DashboardTileViewMode.LINE)} />
+    </Provider>,
+  )
+  const classes = (name: string) => [...screen.getByRole('button', { name }).classList]
+  expect(classes('Tile menu')).toEqual(expect.arrayContaining(['pointer-coarse:opacity-100', 'print:hidden']))
+  expect(classes('Share chart')).not.toContain('pointer-coarse:opacity-100')
 })
 
 const loaded = { from: new Date(2026, 11, 20, 9), to: new Date(2026, 11, 21, 9), label: 'Last 24 hours' }
