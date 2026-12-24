@@ -333,6 +333,7 @@ describe('SankeyChart colours', () => {
 describe('SankeyChart names', () => {
   const WIDTH = 1200
   const LONG = 'payment_method_added'
+  const WIDE = 'minimum_minimum'
   const FONTS = Object.keys(TEXT_FONTS) as TextFont[]
   const widthIn = (id: TextFont, text: string) => {
     const font = fontAt(id)
@@ -362,16 +363,19 @@ describe('SankeyChart names', () => {
 
   // The first and last steps are named in the margin. Past the drawing's edge a name is cut off, with no ellipsis to
   // say so.
-  it.each(FONTS)('are whole in the margins in %s', id => {
-    const { names } = renderIn(
-      id,
-      graph({ nodes: [node('a0', LONG, 0), node('b1', 'pricing', 1), node('c2', LONG, 2)], links: WHOLE.links }),
-    )
-    const [first, , last] = names
-    expect([first.text, last.text]).toEqual([LONG, LONG])
-    expect(first.x - widthIn(id, LONG)).toBeGreaterThanOrEqual(0)
-    expect(last.x + widthIn(id, LONG)).toBeLessThanOrEqual(WIDTH)
-  })
+  it.each(FONTS.flatMap(id => [LONG, WIDE].map(name => ({ id, name }))))(
+    '$name is whole in the margins in $id',
+    ({ id, name }) => {
+      const { names } = renderIn(
+        id,
+        graph({ nodes: [node('a0', name, 0), node('b1', 'pricing', 1), node('c2', name, 2)], links: WHOLE.links }),
+      )
+      const [first, , last] = names
+      expect([first.text, last.text]).toEqual([name, name])
+      expect(first.x - widthIn(id, name)).toBeGreaterThanOrEqual(0)
+      expect(last.x + widthIn(id, name)).toBeLessThanOrEqual(WIDTH)
+    },
+  )
 
   it.each(FONTS)('stop short of the next step in %s', id => {
     const nodes = [node('a0', 'home', 0), node('b1', `${LONG}_${LONG}_${LONG}`, 1), node('c2', 'pricing', 2)]

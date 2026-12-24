@@ -104,13 +104,37 @@ const Y_LABEL_GLYPH_PX: Record<string, number> = {
   m: 11,
   w: 10,
 }
-// A glyph outside ASCII (an emoji, a CJK unit) can run to a full em. Some fonts a theme can name draw a wider 1 than
-// Inter does, so in any of them every digit counts as the widest one: label-fonts.test.ts holds each to that.
-export const yAxisLabelWidth = (label: string, font: TextFont = 'inter') =>
-  [...(font === 'inter' ? label : label.replace(/\d/g, '0'))].reduce(
-    (width, glyph) => width + (Y_LABEL_GLYPH_PX[glyph] ?? (glyph > '~' ? 16 : 8)),
-    0,
-  )
+
+// The same bound for every other font a theme can name: the widest any of them draws each, and one width for every
+// digit. label-fonts.test.ts holds them all to it.
+const OTHER_FONTS_GLYPH_PX: Record<string, number> = Object.fromEntries(
+  (
+    [
+      [3.5, " '|"],
+      [4, '!,.:;ijl'],
+      [5, 'I[]'],
+      [5.5, '"()fr{}'],
+      [6, '-/\\`t'],
+      [6.5, '*sz'],
+      [7, '?av'],
+      [7.5, '$+<>FLcekoxy'],
+      [8, '0123456789EJPSTZbdghnpqu~'],
+      [8.5, 'BRXY^'],
+      [9, '=ACDKV_'],
+      [9.5, '&GNOQU'],
+      [10, 'H'],
+      [10.5, 'w'],
+      [11.5, '#%Mm'],
+      [12.5, '@W…'],
+    ] as const
+  ).flatMap(([px, glyphs]) => [...glyphs].map(glyph => [glyph, px])),
+)
+
+// A glyph outside ASCII (an emoji, a CJK unit) can run to a full em.
+export const yAxisLabelWidth = (label: string, font: TextFont = 'inter') => {
+  const widths = font === 'inter' ? Y_LABEL_GLYPH_PX : OTHER_FONTS_GLYPH_PX
+  return [...label].reduce((width, glyph) => width + (widths[glyph] ?? (glyph > '~' ? 16 : 8)), 0)
+}
 
 // A label's width is worked out at 12px, but text-xs is rem, so the browser's font size setting scales it.
 export const rootScale = () => (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16

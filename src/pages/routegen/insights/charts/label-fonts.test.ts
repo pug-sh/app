@@ -29,6 +29,9 @@ const inPx = (id: TextFont) => {
     )
 }
 
+// Whatever a tile's prefix or an event's name is typed with, and the ellipsis a cut name ends in.
+const TYPED = [...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)), '…']
+
 // Every tick d3 can pick, up to a billion, in every format a tile has.
 const STEPS = [0, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 7.5, 8, 9, 10, 11, 12, 14, 16, 18, 20, 25, 35, 45]
 const TICKS = [0.001, 0.01, 0.1, 1, 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7].flatMap(size => STEPS.map(step => step * size))
@@ -56,6 +59,10 @@ describe.each(Object.keys(TEXT_FONTS) as TextFont[])('labels in %s', id => {
     for (const label of Y_LABELS) expect(width(label), label).toBeLessThanOrEqual(yAxisLabelWidth(label, id))
   })
 
+  it('count no typed character narrower than it is drawn', () => {
+    for (const letter of TYPED) expect(width(letter), letter).toBeLessThanOrEqual(yAxisLabelWidth(letter, id))
+  })
+
   // pickAxisTicks keeps 16px between two labels counted at 7px a letter.
   it('leave most of the gap between two dates', () => {
     expect(X_LABELS.size).toBeGreaterThan(700)
@@ -66,5 +73,5 @@ describe.each(Object.keys(TEXT_FONTS) as TextFont[])('labels in %s', id => {
 it('counts Inter’s narrow 1, and one width for every digit in any other font', () => {
   expect(yAxisLabelWidth('1,111')).toBe(5 + 3.5 + 15)
   expect(yAxisLabelWidth('1,111', 'inter')).toBe(5 + 3.5 + 15)
-  expect(yAxisLabelWidth('1,111', 'source-serif-4')).toBe(8 + 3.5 + 24)
+  expect(yAxisLabelWidth('1,111', 'source-serif-4')).toBe(8 + 4 + 24)
 })

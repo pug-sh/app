@@ -133,7 +133,7 @@ describe('chart edges', () => {
       )
       const { width, pad, labels } = yLabelColumn(container)
       expect(labels).toContain('$100')
-      expect(width - pad).toBe(yAxisLabelWidth('$100', 'source-serif-4'))
+      expect(width - pad).toBe(Math.ceil(yAxisLabelWidth('$100', 'source-serif-4')))
       expect(width - pad).toBeGreaterThan(yAxisLabelWidth('$100'))
     })
 
