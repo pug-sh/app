@@ -162,8 +162,7 @@ const AiConnections = () => {
           title="AI connections"
           description={
             <>
-              Let an AI app work in Pug as you. {connectHint()}{' '}
-              <OutLink href={MCP_DOCS_URL}>Setup guide</OutLink>
+              Let an AI app work in Pug as you. {connectHint()} <OutLink href={MCP_DOCS_URL}>Setup guide</OutLink>
             </>
           }
         />
