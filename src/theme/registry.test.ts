@@ -110,6 +110,27 @@ describe('a partial theme', () => {
     expect(tokens['chart-1']).toEqual(pug.variants.light?.colors['chart-1'])
   })
 
+  it.each([
+    ['light', 'oklch(0.93 0.03 80)', 'oklch(0.96 0.02 80)'],
+    ['dark', 'oklch(0.27 0.04 300)', 'oklch(0.32 0.04 300)'],
+  ] as const)('gives a %s theme the same blue sea as Pug, seated on its own card', (polarity, background, card) => {
+    const parsed = parseThemeObject({
+      version: 1,
+      name: 'partial',
+      variants: { [polarity]: { colors: { background, card } } },
+    })
+    if (!parsed.ok) throw new Error('did not parse')
+    const { tokens } = resolveTokens(
+      parsed.family.variants[polarity],
+      polarity,
+      'standard',
+      builtinRoots(polarity, 'standard'),
+    )
+    const own = pug.variants[polarity]?.colors as Record<TokenName, Oklch>
+    expect([tokens['map-sea'].c, tokens['map-sea'].h]).toEqual([own['map-sea'].c, own['map-sea'].h])
+    expect(contrast(tokens['map-sea'], tokens.card)).toBeCloseTo(contrast(own['map-sea'], own.card), 3)
+  })
+
   it('draws the heatmap in a new primary’s hue, at Pug’s contrast against the page', () => {
     const { tokens } = resolve({ primary: 'oklch(0.6 0.2 40)' })
     const light = pug.variants.light?.colors as Record<TokenName, Oklch>

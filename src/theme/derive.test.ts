@@ -92,6 +92,16 @@ describe('high contrast', () => {
   })
 
   // A status fill carries no V3 pair: only the two filled controls move for their ink.
+  it.each(POLARITIES)(
+    'gives the sea Pug High Contrast’s step, in the theme’s own hue where it has one, %s',
+    polarity => {
+      const pugSea = builtinRoots(polarity, 'high')['map-sea']
+      expect(tokensIn(clayFamily, polarity, HIGH)['map-sea']).toEqual(pugSea)
+      const pink = tokensIn(theme(polarity, { 'map-sea': 'oklch(0.9 0.06 10)' }), polarity, HIGH)['map-sea']
+      expect([pink.l, pink.c, pink.h]).toEqual([pugSea.l, pugSea.c, 10])
+    },
+  )
+
   it('leaves status fills at Pug High Contrast’s lightness', () => {
     const of = theme('light', { success: 'oklch(0.6 0.1 143)', warning: 'oklch(0.7 0.1 143)' })
     const { success, warning } = tokensIn(of, 'light', HIGH)
