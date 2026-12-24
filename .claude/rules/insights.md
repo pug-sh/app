@@ -59,7 +59,7 @@ Rolling average, running total, percent stack and goal lines (`analysis.ts`) run
 
 ## Links out of a tile
 
-A tile's `…` menu opens its chart in Insights, its events on Events, and its people as an Insights ranking of 100. The builders are in `lib/insights-link.ts`. Each returns nothing where the page it opens would count something else, and the item isn't drawn. Events and people leave the split out, and an Overview breakdown opens with Insights' 25 values.
+A tile's `…` menu opens its chart in Insights, its events on Events, and its people as an Insights ranking of 100. The builders are in `lib/insights-link.ts`. Each returns nothing where the page it opens would count something else, and the item isn't drawn. Tiles that count sessions are the exception: a session belongs to the moment it started, so their links can differ by a few page views at either end of the dates. Events and people leave the split out, and an Overview breakdown opens with Insights' 25 values.
 
 - **An Events link carries the window the tile sent**, whose start is aligned to its bucket. Insights aligns the start itself.
 - **Events reads its dates from the address once, as it mounts**, and writes back only dates without a preset's name.
