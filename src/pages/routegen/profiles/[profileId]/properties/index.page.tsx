@@ -102,7 +102,7 @@ const PropertiesSection = ({ title, entries }: { title: string; entries: Entry[]
                   <button
                     type="button"
                     onClick={() => navigator.clipboard.writeText(e.display)}
-                    className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden text-muted-foreground hover:text-foreground"
+                    className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden text-muted-foreground hover:text-foreground"
                     aria-label={t`Copy`}
                   >
                     <Copy className="w-3 h-3" />

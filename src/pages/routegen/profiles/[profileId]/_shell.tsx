@@ -93,7 +93,7 @@ const CopyButton = ({ value }: { value: string }) => (
   <button
     type="button"
     onClick={() => navigator.clipboard.writeText(value)}
-    className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100 print:hidden text-muted-foreground hover:text-foreground"
+    className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 any-pointer-coarse:opacity-100 print:hidden text-muted-foreground hover:text-foreground"
     aria-label={t`Copy`}
   >
     <Copy className="w-3 h-3" />

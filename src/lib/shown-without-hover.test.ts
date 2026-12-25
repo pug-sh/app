@@ -25,10 +25,11 @@ const ARROWS = {
   '/src/pages/routegen/events/index.page.tsx': 1,
 }
 
-// A touch screen never hovers, so a button that waits for it is there to press and never to see.
+// A touch screen never hovers, so a button that waits for it is there to press and never to see. The rule is for any
+// pointer, since `pointer-coarse` asks for the main one only, which on a laptop with a touch screen is its trackpad.
 it('shows on a touch screen every button that a mouse finds by hovering', () => {
   expect(Object.keys(SOURCES).length).toBeGreaterThan(200)
-  expect(waitingForHover(/pointer-coarse:\S*opacity-100/)).toEqual({
+  expect(waitingForHover(/any-pointer-coarse:\S*opacity-100/)).toEqual({
     ...ARROWS,
     // A tooltip's trigger, and no tooltip opens on a press.
     '/src/components/event-cards/peek.tsx': 1,

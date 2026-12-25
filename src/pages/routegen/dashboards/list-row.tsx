@@ -185,7 +185,7 @@ export const DashboardListRow = ({
                       variant="ghost"
                       size="icon-xs"
                       aria-label={t`Dashboard menu`}
-                      className="text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100 pointer-coarse:opacity-100 print:hidden"
+                      className="text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
                     />
                   }
                 >

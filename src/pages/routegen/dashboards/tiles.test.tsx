@@ -375,10 +375,12 @@ it("a tile's buttons show on a touch screen, and never print", () => {
   )
   const button = (name: string) => screen.getByRole('button', { name })
   for (const name of ['Tile menu', 'Share chart']) {
-    expect([...button(name).classList]).toEqual(expect.arrayContaining(['pointer-coarse:opacity-100', 'print:hidden']))
+    expect([...button(name).classList]).toEqual(
+      expect.arrayContaining(['any-pointer-coarse:opacity-100', 'print:hidden']),
+    )
   }
   // Only the menu fits beside a narrow tile's title. The width is the tile's own, so the tile is the container.
-  expect([...button('Share chart').classList]).toContain('pointer-coarse:@max-[11rem]:hidden')
+  expect([...button('Share chart').classList]).toContain('any-pointer-coarse:@max-[11rem]:hidden')
   expect(button('Share chart').closest('[class*="@container"]')).toBe(button('Share chart').parentElement)
 })
 

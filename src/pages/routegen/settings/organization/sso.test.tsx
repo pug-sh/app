@@ -294,6 +294,14 @@ describe('domains', () => {
     expect(screen.getByRole('button', { name: 'Add domain' })).toBeTruthy()
   })
 
+  // It takes the place of a button that never prints. A goal's row asks with the same control.
+  it('keeps the question before removing a domain off paper', async () => {
+    listDomains.mockResolvedValue(listing([pending]))
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove acme.io' }))
+    expect([...screen.getByRole('button', { name: 'Remove?' }).classList]).toContain('print:hidden')
+  })
+
   it('keeps a domain removed during its verify from coming back', async () => {
     let landVerify: (value: unknown) => void = () => {}
     listDomains

@@ -110,8 +110,8 @@ const ADD_CLASS = cn(
   'flex items-center justify-center border-[1.5px] border-dashed border-chart-marker-border bg-chart-marker-background',
   // Under the pointer it drops the delay, not the animation, which would play again once the pointer leaves.
   'animate-in text-muted-foreground delay-150 fade-in fill-mode-backwards hover:text-foreground hover:delay-0 focus-visible:delay-0 print:hidden',
-  'opacity-0 focus-visible:opacity-100 data-hovered:opacity-100 data-end:opacity-100 pointer-coarse:data-last:opacity-100',
-  'pointer-events-none data-hovered:pointer-events-auto data-end:pointer-events-auto pointer-coarse:data-last:pointer-events-auto',
+  'opacity-0 focus-visible:opacity-100 data-hovered:opacity-100 data-end:opacity-100 any-pointer-coarse:data-last:opacity-100',
+  'pointer-events-none data-hovered:pointer-events-auto data-end:pointer-events-auto any-pointer-coarse:data-last:pointer-events-auto',
 )
 
 // key names it by its earliest note, so an edit to its notes, or a chip coming before it, leaves it the same element,

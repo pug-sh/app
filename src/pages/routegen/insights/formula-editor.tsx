@@ -84,7 +84,7 @@ const FormulaRow = ({
           aria-label={t`Remove formula`}
           className={cn(
             'self-center rounded p-1 text-faint transition-colors hover:bg-muted/50 hover:text-foreground',
-            'opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden',
+            'opacity-0 focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden',
           )}
         >
           <X className="h-3 w-3" />

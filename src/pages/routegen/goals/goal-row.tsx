@@ -113,7 +113,7 @@ export const GoalRow = ({ goal, counting }: { goal: Goal; counting: boolean }) =
                 onClick={() => setEditing(true)}
                 disabled={removing}
                 aria-label={t`Edit ${displayName}`}
-                className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden"
+                className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
               >
                 <Pencil className="size-3.5" />
               </button>
