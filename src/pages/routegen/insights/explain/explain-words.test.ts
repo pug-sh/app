@@ -4,7 +4,7 @@ import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/
 import { i18n } from '@/lib/language'
 import { type FindingParts, findingOf, leftOut } from '@/test/findings-rpc'
 import { speak } from '@/test/speak'
-import { columnHeads, comparison, comparisonLines, headline, spanTitle, weeksLeftOut } from './explain-words'
+import { columnHeads, comparison, comparisonLines, hasMoved, headline, spanTitle, weeksLeftOut } from './explain-words'
 
 const { MINUTE, HOUR, DAY, MONTH } = Granularity
 const { byNote, unusual, noDataYet } = leftOut
@@ -203,6 +203,17 @@ describe('what it is compared with', () => {
 
   it('is nothing without an earlier week that counts', () => {
     expect(comparisonOf(day, [byNote(4), noDataYet, noDataYet, noDataYet])).toBeUndefined()
+  })
+})
+
+describe('whether it moved', () => {
+  it.each([
+    ['more than usual', { count: 210, weeks: four(90) }, true],
+    ['fewer than usual', { count: 2, weeks: four(90) }, true],
+    ['as usual', { count: 93, weeks: four(90), usual: true }, false],
+    ['nothing to go by', { count: 210, weeks: [noDataYet, noDataYet] }, false],
+  ] satisfies [string, Pick<FindingParts, 'count' | 'weeks' | 'usual'>, boolean][])('%s: %s', (_name, parts, moved) => {
+    expect(hasMoved(findingOf({ ...day, ...parts }))).toBe(moved)
   })
 })
 

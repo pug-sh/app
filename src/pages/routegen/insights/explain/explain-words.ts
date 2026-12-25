@@ -155,7 +155,7 @@ export const comparison = (finding: Finding, timeZone: string) => {
 }
 
 // What a finding counts.
-const unitOf = ({ spec }: Finding) => {
+export const unitOf = ({ spec }: Finding) => {
   const asked = spec?.events[0]
   const kind = resolveKind(asked?.event?.kind ?? '')
   if (asked?.aggregation === AggregationType.UNIQUE_USERS) return kind === 'page_view' ? 'visitors' : 'users'
@@ -169,6 +169,9 @@ const standingOf = (finding: Finding) => {
   if (finding.observed?.usual) return 'usual'
   return (finding.observed?.change ?? 0) < 0 ? 'fewer' : 'more'
 }
+
+// Whether there is anything to explain.
+export const hasMoved = (finding: Finding) => ['fewer', 'more'].includes(standingOf(finding))
 
 // One message with all of its words, which another language may order its own way. Page and screen views are called what
 // the Overview calls them.
