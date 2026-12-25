@@ -1,12 +1,14 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import type {
+  NonstandardEventNameSchema,
+  NonstandardPropertyNameSchema,
+} from '@/api/genproto/common/trackinghealth/v1/tracking_health_pb'
 import {
   type ClocksAheadDetailsSchema,
   EmailAddressPlaceKind,
   type EmailAddressPlaceSchema,
   GetTrackingHealthResponseSchema,
-  type NonstandardEventNameSchema,
-  type NonstandardPropertyNameSchema,
   type StoppedEventSchema,
   TrackingCheckKind,
   type TrackingCheckSchema,

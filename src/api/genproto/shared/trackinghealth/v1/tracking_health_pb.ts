@@ -8,6 +8,8 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Release } from "../../../common/releases/v1/releases_pb";
 import { file_common_releases_v1_releases } from "../../../common/releases/v1/releases_pb";
+import type { NonstandardNameDetails } from "../../../common/trackinghealth/v1/tracking_health_pb";
+import { file_common_trackinghealth_v1_tracking_health } from "../../../common/trackinghealth/v1/tracking_health_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -16,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file shared/trackinghealth/v1/tracking_health.proto.
  */
 export const file_shared_trackinghealth_v1_tracking_health: GenFile = /*@__PURE__*/
-  fileDesc("Ci5zaGFyZWQvdHJhY2tpbmdoZWFsdGgvdjEvdHJhY2tpbmdfaGVhbHRoLnByb3RvEhhzaGFyZWQudHJhY2tpbmdoZWFsdGgudjEiHAoYR2V0VHJhY2tpbmdIZWFsdGhSZXF1ZXN0WAIitAEKGUdldFRyYWNraW5nSGVhbHRoUmVzcG9uc2USLgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjcKBmNoZWNrcxgDIAMoCzInLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5UcmFja2luZ0NoZWNrWAIi1AUKDVRyYWNraW5nQ2hlY2sSOQoEa2luZBgBIAEoDjIrLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5UcmFja2luZ0NoZWNrS2luZBI7CgVzdGF0ZRgCIAEoDjIsLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5UcmFja2luZ0NoZWNrU3RhdGUSEwoLZXZlbnRfY291bnQYAyABKAMSNQoRb2xkZXN0X2V2ZW50X3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKEW5ld2VzdF9ldmVudF90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBJJCg9vbGRfYnJvd3Nlcl9zZGsYBiABKAsyLi5zaGFyZWQudHJhY2tpbmdoZWFsdGgudjEuT2xkQnJvd3NlclNka0RldGFpbHNIABJICg9lbWFpbF9hZGRyZXNzZXMYByABKAsyLS5zaGFyZWQudHJhY2tpbmdoZWFsdGgudjEuRW1haWxBZGRyZXNzRGV0YWlsc0gAEkQKDGNsb2Nrc19haGVhZBgIIAEoCzIsLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5DbG9ja3NBaGVhZERldGFpbHNIABJICg5iZWZvcmVfcHJvamVjdBgJIAEoCzIuLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5CZWZvcmVQcm9qZWN0RGV0YWlsc0gAEkcKDnN0b3BwZWRfZXZlbnRzGAogASgLMi0uc2hhcmVkLnRyYWNraW5naGVhbHRoLnYxLlN0b3BwZWRFdmVudERldGFpbHNIABJNChFub25zdGFuZGFyZF9uYW1lcxgLIAEoCzIwLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5Ob25zdGFuZGFyZE5hbWVEZXRhaWxzSABCCQoHZGV0YWlsc1gCInIKFE9sZEJyb3dzZXJTZGtEZXRhaWxzEjsKCHZlcnNpb25zGAEgAygLMikuc2hhcmVkLnRyYWNraW5naGVhbHRoLnYxLlNka1ZlcnNpb25Db3VudBIbChNmaXJzdF9maXhlZF92ZXJzaW9uGAIgASgJWAIiOQoPU2RrVmVyc2lvbkNvdW50Eg8KB3ZlcnNpb24YASABKAkSEwoLZXZlbnRfY291bnQYAiABKANYAiJUChNFbWFpbEFkZHJlc3NEZXRhaWxzEjsKBnBsYWNlcxgBIAMoCzIrLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5FbWFpbEFkZHJlc3NQbGFjZVgCIvABChFFbWFpbEFkZHJlc3NQbGFjZRI9CgRraW5kGAEgASgOMi8uc2hhcmVkLnRyYWNraW5naGVhbHRoLnYxLkVtYWlsQWRkcmVzc1BsYWNlS2luZBIMCgRuYW1lGAIgASgJEhMKC2V2ZW50X2NvdW50GAMgASgDEhUKDWFkZHJlc3NfY291bnQYBCABKAMSHgoWZXh0ZXJuYWxfYWRkcmVzc19jb3VudBgFIAEoAxJAChxuZXdlc3RfZXh0ZXJuYWxfYWRkcmVzc190aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFgCIqIBChJDbG9ja3NBaGVhZERldGFpbHMSGwoTY2hlY2tlZF9ldmVudF9jb3VudBgBIAEoAxIaChJmdXR1cmVfZXZlbnRfY291bnQYAiABKAMSOAoUd29yc3RfZGF5X3N0YXJ0X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD3dvcnN0X2RheV9zaGFyZRgEIAEoAVgCIlEKFEJlZm9yZVByb2plY3REZXRhaWxzEjcKE3Byb2plY3RfY3JlYXRlX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wWAIikgEKE1N0b3BwZWRFdmVudERldGFpbHMSNgoGZXZlbnRzGAEgAygLMiYuc2hhcmVkLnRyYWNraW5naGVhbHRoLnYxLlN0b3BwZWRFdmVudBIgChhzdG9wcGVkX2V2ZW50X2tpbmRfY291bnQYAiABKAMSHwoXanVkZ2VkX2V2ZW50X2tpbmRfY291bnQYAyABKANYAiK6AQoMU3RvcHBlZEV2ZW50EhIKCmV2ZW50X2tpbmQYASABKAkSFQoNdmlzaXRvcl9jb3VudBgCIAEoAxIzCg9sYXN0X2V2ZW50X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWF1dG9fY2FwdHVyZWQYBCABKAgSMQoMbGFzdF9yZWxlYXNlGAUgASgLMhsuY29tbW9uLnJlbGVhc2VzLnYxLlJlbGVhc2VYAiKhAQoWTm9uc3RhbmRhcmROYW1lRGV0YWlscxI+CgZldmVudHMYASADKAsyLi5zaGFyZWQudHJhY2tpbmdoZWFsdGgudjEuTm9uc3RhbmRhcmRFdmVudE5hbWUSRQoKcHJvcGVydGllcxgCIAMoCzIxLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5Ob25zdGFuZGFyZFByb3BlcnR5TmFtZVgCIt8BChROb25zdGFuZGFyZEV2ZW50TmFtZRISCgpldmVudF9raW5kGAEgASgJEh0KFXdlbGxfa25vd25fZXZlbnRfa2luZBgCIAEoCRITCgtldmVudF9jb3VudBgDIAEoAxIVCg12aXNpdG9yX2NvdW50GAQgASgDEh4KFndlbGxfa25vd25fZXZlbnRfY291bnQYBSABKAMSEQoJZHVwbGljYXRlGAYgASgIEjMKD2xhc3RfZXZlbnRfdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBYAiKLAQoXTm9uc3RhbmRhcmRQcm9wZXJ0eU5hbWUSEgoKZXZlbnRfa2luZBgBIAEoCRIMCgRuYW1lGAIgASgJEhcKD3dlbGxfa25vd25fbmFtZRgDIAEoCRIzCg9sYXN0X2V2ZW50X3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wWAIqrQIKEVRyYWNraW5nQ2hlY2tLaW5kEiMKH1RSQUNLSU5HX0NIRUNLX0tJTkRfVU5TUEVDSUZJRUQQABInCiNUUkFDS0lOR19DSEVDS19LSU5EX09MRF9CUk9XU0VSX1NESxABEicKI1RSQUNLSU5HX0NIRUNLX0tJTkRfRU1BSUxfQUREUkVTU0VTEAISJAogVFJBQ0tJTkdfQ0hFQ0tfS0lORF9DTE9DS1NfQUhFQUQQAxImCiJUUkFDS0lOR19DSEVDS19LSU5EX0JFRk9SRV9QUk9KRUNUEAQSJgoiVFJBQ0tJTkdfQ0hFQ0tfS0lORF9TVE9QUEVEX0VWRU5UUxAFEikKJVRSQUNLSU5HX0NIRUNLX0tJTkRfTk9OU1RBTkRBUkRfTkFNRVMQBjACKrkBChJUcmFja2luZ0NoZWNrU3RhdGUSJAogVFJBQ0tJTkdfQ0hFQ0tfU1RBVEVfVU5TUEVDSUZJRUQQABIbChdUUkFDS0lOR19DSEVDS19TVEFURV9PSxABEh0KGVRSQUNLSU5HX0NIRUNLX1NUQVRFX0lORk8QAhIdChlUUkFDS0lOR19DSEVDS19TVEFURV9XQVJOEAMSIAocVFJBQ0tJTkdfQ0hFQ0tfU1RBVEVfVU5LTk9XThAEMAIqtQEKFUVtYWlsQWRkcmVzc1BsYWNlS2luZBIoCiRFTUFJTF9BRERSRVNTX1BMQUNFX0tJTkRfVU5TUEVDSUZJRUQQABIlCiFFTUFJTF9BRERSRVNTX1BMQUNFX0tJTkRfUFJPUEVSVFkQARInCiNFTUFJTF9BRERSRVNTX1BMQUNFX0tJTkRfQ0xJQ0tfVEVYVBACEiAKHEVNQUlMX0FERFJFU1NfUExBQ0VfS0lORF9VUkwQAzACMpUBChVUcmFja2luZ0hlYWx0aFNlcnZpY2USfAoRR2V0VHJhY2tpbmdIZWFsdGgSMi5zaGFyZWQudHJhY2tpbmdoZWFsdGgudjEuR2V0VHJhY2tpbmdIZWFsdGhSZXF1ZXN0GjMuc2hhcmVkLnRyYWNraW5naGVhbHRoLnYxLkdldFRyYWNraW5nSGVhbHRoUmVzcG9uc2VCaFpYZ2l0aHViLmNvbS9wdWctc2gvcHVnL2ludGVybmFsL2dlbi9wcm90by9zaGFyZWQvdHJhY2tpbmdoZWFsdGgvdjE7c2hhcmVkdHJhY2tpbmdoZWFsdGh2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_common_releases_v1_releases, file_google_protobuf_timestamp]);
+  fileDesc("Ci5zaGFyZWQvdHJhY2tpbmdoZWFsdGgvdjEvdHJhY2tpbmdfaGVhbHRoLnByb3RvEhhzaGFyZWQudHJhY2tpbmdoZWFsdGgudjEiHAoYR2V0VHJhY2tpbmdIZWFsdGhSZXF1ZXN0WAIitAEKGUdldFRyYWNraW5nSGVhbHRoUmVzcG9uc2USLgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjcKBmNoZWNrcxgDIAMoCzInLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5UcmFja2luZ0NoZWNrWAIi1AUKDVRyYWNraW5nQ2hlY2sSOQoEa2luZBgBIAEoDjIrLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5UcmFja2luZ0NoZWNrS2luZBI7CgVzdGF0ZRgCIAEoDjIsLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5UcmFja2luZ0NoZWNrU3RhdGUSEwoLZXZlbnRfY291bnQYAyABKAMSNQoRb2xkZXN0X2V2ZW50X3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKEW5ld2VzdF9ldmVudF90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBJJCg9vbGRfYnJvd3Nlcl9zZGsYBiABKAsyLi5zaGFyZWQudHJhY2tpbmdoZWFsdGgudjEuT2xkQnJvd3NlclNka0RldGFpbHNIABJICg9lbWFpbF9hZGRyZXNzZXMYByABKAsyLS5zaGFyZWQudHJhY2tpbmdoZWFsdGgudjEuRW1haWxBZGRyZXNzRGV0YWlsc0gAEkQKDGNsb2Nrc19haGVhZBgIIAEoCzIsLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5DbG9ja3NBaGVhZERldGFpbHNIABJICg5iZWZvcmVfcHJvamVjdBgJIAEoCzIuLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5CZWZvcmVQcm9qZWN0RGV0YWlsc0gAEkcKDnN0b3BwZWRfZXZlbnRzGAogASgLMi0uc2hhcmVkLnRyYWNraW5naGVhbHRoLnYxLlN0b3BwZWRFdmVudERldGFpbHNIABJNChFub25zdGFuZGFyZF9uYW1lcxgLIAEoCzIwLmNvbW1vbi50cmFja2luZ2hlYWx0aC52MS5Ob25zdGFuZGFyZE5hbWVEZXRhaWxzSABCCQoHZGV0YWlsc1gCInIKFE9sZEJyb3dzZXJTZGtEZXRhaWxzEjsKCHZlcnNpb25zGAEgAygLMikuc2hhcmVkLnRyYWNraW5naGVhbHRoLnYxLlNka1ZlcnNpb25Db3VudBIbChNmaXJzdF9maXhlZF92ZXJzaW9uGAIgASgJWAIiOQoPU2RrVmVyc2lvbkNvdW50Eg8KB3ZlcnNpb24YASABKAkSEwoLZXZlbnRfY291bnQYAiABKANYAiJUChNFbWFpbEFkZHJlc3NEZXRhaWxzEjsKBnBsYWNlcxgBIAMoCzIrLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5FbWFpbEFkZHJlc3NQbGFjZVgCIvABChFFbWFpbEFkZHJlc3NQbGFjZRI9CgRraW5kGAEgASgOMi8uc2hhcmVkLnRyYWNraW5naGVhbHRoLnYxLkVtYWlsQWRkcmVzc1BsYWNlS2luZBIMCgRuYW1lGAIgASgJEhMKC2V2ZW50X2NvdW50GAMgASgDEhUKDWFkZHJlc3NfY291bnQYBCABKAMSHgoWZXh0ZXJuYWxfYWRkcmVzc19jb3VudBgFIAEoAxJAChxuZXdlc3RfZXh0ZXJuYWxfYWRkcmVzc190aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFgCIqIBChJDbG9ja3NBaGVhZERldGFpbHMSGwoTY2hlY2tlZF9ldmVudF9jb3VudBgBIAEoAxIaChJmdXR1cmVfZXZlbnRfY291bnQYAiABKAMSOAoUd29yc3RfZGF5X3N0YXJ0X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD3dvcnN0X2RheV9zaGFyZRgEIAEoAVgCIlEKFEJlZm9yZVByb2plY3REZXRhaWxzEjcKE3Byb2plY3RfY3JlYXRlX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wWAIikgEKE1N0b3BwZWRFdmVudERldGFpbHMSNgoGZXZlbnRzGAEgAygLMiYuc2hhcmVkLnRyYWNraW5naGVhbHRoLnYxLlN0b3BwZWRFdmVudBIgChhzdG9wcGVkX2V2ZW50X2tpbmRfY291bnQYAiABKAMSHwoXanVkZ2VkX2V2ZW50X2tpbmRfY291bnQYAyABKANYAiK6AQoMU3RvcHBlZEV2ZW50EhIKCmV2ZW50X2tpbmQYASABKAkSFQoNdmlzaXRvcl9jb3VudBgCIAEoAxIzCg9sYXN0X2V2ZW50X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWF1dG9fY2FwdHVyZWQYBCABKAgSMQoMbGFzdF9yZWxlYXNlGAUgASgLMhsuY29tbW9uLnJlbGVhc2VzLnYxLlJlbGVhc2VYAiqtAgoRVHJhY2tpbmdDaGVja0tpbmQSIwofVFJBQ0tJTkdfQ0hFQ0tfS0lORF9VTlNQRUNJRklFRBAAEicKI1RSQUNLSU5HX0NIRUNLX0tJTkRfT0xEX0JST1dTRVJfU0RLEAESJwojVFJBQ0tJTkdfQ0hFQ0tfS0lORF9FTUFJTF9BRERSRVNTRVMQAhIkCiBUUkFDS0lOR19DSEVDS19LSU5EX0NMT0NLU19BSEVBRBADEiYKIlRSQUNLSU5HX0NIRUNLX0tJTkRfQkVGT1JFX1BST0pFQ1QQBBImCiJUUkFDS0lOR19DSEVDS19LSU5EX1NUT1BQRURfRVZFTlRTEAUSKQolVFJBQ0tJTkdfQ0hFQ0tfS0lORF9OT05TVEFOREFSRF9OQU1FUxAGMAIquQEKElRyYWNraW5nQ2hlY2tTdGF0ZRIkCiBUUkFDS0lOR19DSEVDS19TVEFURV9VTlNQRUNJRklFRBAAEhsKF1RSQUNLSU5HX0NIRUNLX1NUQVRFX09LEAESHQoZVFJBQ0tJTkdfQ0hFQ0tfU1RBVEVfSU5GTxACEh0KGVRSQUNLSU5HX0NIRUNLX1NUQVRFX1dBUk4QAxIgChxUUkFDS0lOR19DSEVDS19TVEFURV9VTktOT1dOEAQwAiq1AQoVRW1haWxBZGRyZXNzUGxhY2VLaW5kEigKJEVNQUlMX0FERFJFU1NfUExBQ0VfS0lORF9VTlNQRUNJRklFRBAAEiUKIUVNQUlMX0FERFJFU1NfUExBQ0VfS0lORF9QUk9QRVJUWRABEicKI0VNQUlMX0FERFJFU1NfUExBQ0VfS0lORF9DTElDS19URVhUEAISIAocRU1BSUxfQUREUkVTU19QTEFDRV9LSU5EX1VSTBADMAIylQEKFVRyYWNraW5nSGVhbHRoU2VydmljZRJ8ChFHZXRUcmFja2luZ0hlYWx0aBIyLnNoYXJlZC50cmFja2luZ2hlYWx0aC52MS5HZXRUcmFja2luZ0hlYWx0aFJlcXVlc3QaMy5zaGFyZWQudHJhY2tpbmdoZWFsdGgudjEuR2V0VHJhY2tpbmdIZWFsdGhSZXNwb25zZUJoWlhnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3NoYXJlZC90cmFja2luZ2hlYWx0aC92MTtzaGFyZWR0cmFja2luZ2hlYWx0aHYxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_common_releases_v1_releases, file_common_trackinghealth_v1_tracking_health, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message shared.trackinghealth.v1.GetTrackingHealthRequest
@@ -136,7 +138,7 @@ export type TrackingCheck = Message<"shared.trackinghealth.v1.TrackingCheck"> & 
     case: "stoppedEvents";
   } | {
     /**
-     * @generated from field: shared.trackinghealth.v1.NonstandardNameDetails nonstandard_names = 11;
+     * @generated from field: common.trackinghealth.v1.NonstandardNameDetails nonstandard_names = 11;
      */
     value: NonstandardNameDetails;
     case: "nonstandardNames";
@@ -421,143 +423,6 @@ export type StoppedEvent = Message<"shared.trackinghealth.v1.StoppedEvent"> & {
  */
 export const StoppedEventSchema: GenMessage<StoppedEvent> = /*@__PURE__*/
   messageDesc(file_shared_trackinghealth_v1_tracking_health, 10);
-
-/**
- * @generated from message shared.trackinghealth.v1.NonstandardNameDetails
- */
-export type NonstandardNameDetails = Message<"shared.trackinghealth.v1.NonstandardNameDetails"> & {
-  /**
-   * The events that came under another name than Pug's own, at most 20: those that the most visitors sent first.
-   *
-   * @generated from field: repeated shared.trackinghealth.v1.NonstandardEventName events = 1;
-   */
-  events: NonstandardEventName[];
-
-  /**
-   * The properties of Pug's own events that came spelled another way, at most 20: those on the most events first.
-   *
-   * @generated from field: repeated shared.trackinghealth.v1.NonstandardPropertyName properties = 2;
-   */
-  properties: NonstandardPropertyName[];
-};
-
-/**
- * Describes the message shared.trackinghealth.v1.NonstandardNameDetails.
- * Use `create(NonstandardNameDetailsSchema)` to create a new message.
- */
-export const NonstandardNameDetailsSchema: GenMessage<NonstandardNameDetails> = /*@__PURE__*/
-  messageDesc(file_shared_trackinghealth_v1_tracking_health, 11);
-
-/**
- * An event that Pug has its own name for and that came under another one.
- *
- * @generated from message shared.trackinghealth.v1.NonstandardEventName
- */
-export type NonstandardEventName = Message<"shared.trackinghealth.v1.NonstandardEventName"> & {
-  /**
-   * The name it came under.
-   *
-   * @generated from field: string event_kind = 1;
-   */
-  eventKind: string;
-
-  /**
-   * Pug's own name for it.
-   *
-   * @generated from field: string well_known_event_kind = 2;
-   */
-  wellKnownEventKind: string;
-
-  /**
-   * How many events came under event_kind in the window.
-   *
-   * @generated from field: int64 event_count = 3;
-   */
-  eventCount: bigint;
-
-  /**
-   * How many different visitors sent those. Past some 50,000 it is an estimate, within about 1%. A cookieless visitor
-   * counts anew each day.
-   *
-   * @generated from field: int64 visitor_count = 4;
-   */
-  visitorCount: bigint;
-
-  /**
-   * How many events came under well_known_event_kind in the window. Zero means that the project can send that name
-   * instead.
-   *
-   * @generated from field: int64 well_known_event_count = 5;
-   */
-  wellKnownEventCount: bigint;
-
-  /**
-   * Whether the same actions probably come under both names: nine in ten or more of the events under event_kind have
-   * one under well_known_event_kind from the same visitor on the same day. If one action does send both, the project
-   * can stop sending event_kind. When it is false and well_known_event_count isn't zero, look before a change: a
-   * browser and a server may send the same action for two visitor ids, or an app's older versions still send
-   * event_kind.
-   *
-   * @generated from field: bool duplicate = 6;
-   */
-  duplicate: boolean;
-
-  /**
-   * When an event last came under event_kind.
-   *
-   * @generated from field: google.protobuf.Timestamp last_event_time = 7;
-   */
-  lastEventTime?: Timestamp | undefined;
-};
-
-/**
- * Describes the message shared.trackinghealth.v1.NonstandardEventName.
- * Use `create(NonstandardEventNameSchema)` to create a new message.
- */
-export const NonstandardEventNameSchema: GenMessage<NonstandardEventName> = /*@__PURE__*/
-  messageDesc(file_shared_trackinghealth_v1_tracking_health, 12);
-
-/**
- * A property of one of Pug's own events that came spelled another way.
- *
- * @generated from message shared.trackinghealth.v1.NonstandardPropertyName
- */
-export type NonstandardPropertyName = Message<"shared.trackinghealth.v1.NonstandardPropertyName"> & {
-  /**
-   * The event's name.
-   *
-   * @generated from field: string event_kind = 1;
-   */
-  eventKind: string;
-
-  /**
-   * The property's name as it came, cut at 128 characters.
-   *
-   * @generated from field: string name = 2;
-   */
-  name: string;
-
-  /**
-   * The name Pug's SDKs send it under.
-   *
-   * @generated from field: string well_known_name = 3;
-   */
-  wellKnownName: string;
-
-  /**
-   * When an event last came with it.
-   *
-   * @generated from field: google.protobuf.Timestamp last_event_time = 4;
-   */
-  lastEventTime?: Timestamp | undefined;
-};
-
-/**
- * Describes the message shared.trackinghealth.v1.NonstandardPropertyName.
- * Use `create(NonstandardPropertyNameSchema)` to create a new message.
- */
-export const NonstandardPropertyNameSchema: GenMessage<NonstandardPropertyName> = /*@__PURE__*/
-  messageDesc(file_shared_trackinghealth_v1_tracking_health, 13);
 
 /**
  * What a check is about.

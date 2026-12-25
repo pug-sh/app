@@ -1,14 +1,16 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { plural, t } from '@lingui/core/macro'
 import type { Release } from '@/api/genproto/common/releases/v1/releases_pb'
+import type {
+  NonstandardEventName,
+  NonstandardNameDetails,
+} from '@/api/genproto/common/trackinghealth/v1/tracking_health_pb'
 import {
   type BeforeProjectDetails,
   type ClocksAheadDetails,
   type EmailAddressDetails,
   type EmailAddressPlaceKind,
   type GetTrackingHealthResponse,
-  type NonstandardEventName,
-  type NonstandardNameDetails,
   type OldBrowserSdkDetails,
   type StoppedEventDetails,
   type TrackingCheck,
