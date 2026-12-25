@@ -29,6 +29,17 @@ export interface Bucket {
   end: Date
 }
 
+export const isSameSpan = (a: Bucket, b: Bucket) =>
+  a.start.getTime() === b.start.getTime() && a.end.getTime() === b.end.getTime()
+
+// A bucket as its chart counts it, which the window's own start or end can cut short. A page keeps its last result on
+// screen while the next one loads, so for a moment the window can be another's, and then the bucket stays whole.
+export const cutToChart = ({ start, end }: Bucket, window: { from: Date; to: Date }) => {
+  const from = new Date(Math.max(start.getTime(), window.from.getTime()))
+  const to = new Date(Math.min(end.getTime(), window.to.getTime()))
+  return from < to ? { from, to } : { from: start, to: end }
+}
+
 // Where a note's chip goes: at its start, or at the first bucket's for a range from before that. brief is one shorter
 // than a bucket, which has no bar, and live an ongoing one on a chart that runs to now.
 export interface PlacedChip {
