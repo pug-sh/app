@@ -419,6 +419,39 @@ describe('comparisonWords', () => {
       expect(said(given)).toEqual({ soFar: false, says })
     })
 
+    it.each([
+      [
+        'a day',
+        'UTC',
+        '2026-12-04T00:00:00Z',
+        '2026-12-05T00:00:00Z',
+        'Same day a week before',
+        'Same day 2 weeks before',
+      ],
+      // The clocks go forward on it.
+      [
+        'a day of 23 hours',
+        'Europe/London',
+        '2027-03-28T00:00:00Z',
+        '2027-03-28T23:00:00Z',
+        'Same day a week before',
+        'Same day 2 weeks before',
+      ],
+      [
+        '24 hours of two days',
+        'UTC',
+        '2026-12-04T15:00:00Z',
+        '2026-12-05T15:00:00Z',
+        'Same days before',
+        'Same days 2 weeks before',
+      ],
+    ])('of %s is beside the same time of an earlier week', (_name, timeZone, start, end, last, earlier) => {
+      const [from, to] = [new Date(start), new Date(end)]
+      const given = { ...sale, note: noted(PERSON, from, to), from, to }
+      expect(said(given, timeZone).says.slice(0, 2)).toEqual(['While it ran: 214', `${last}: 121`])
+      expect(said({ ...given, weeks: [[500, NOTE], 98, 130, 110] }, timeZone).says[1]).toBe(`${earlier}: 98`)
+    })
+
     // In Polish 2 i 4 tygodnie, but 2, 4 i 6 tygodni.
     it('counts the weeks of a list by its last number', () => {
       const pickForm = vi.spyOn(Intl.PluralRules.prototype, 'select')
