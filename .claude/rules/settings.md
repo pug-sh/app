@@ -14,7 +14,7 @@ Seven tabs, from the project outward: Project, Tracking health, Organization, Us
 
 ## Tracking health
 
-It draws `GetTrackingHealth`, five checks of what a project sends. `findings.ts` turns the answer into sentences.
+It draws `GetTrackingHealth`, six checks of what a project sends. `findings.ts` turns the answer into sentences.
 
 - **It asks when the tab opens, and nothing else in the app does.** The server keeps no answer and queries the project's events again for each, so a dot on the tab would query them on every page load.
 - **A check that didn't run never reads as fine.** A state this build doesn't know, or details that don't fit, read as couldn't check. One with too little to go on reads as can't tell yet.

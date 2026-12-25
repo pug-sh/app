@@ -5,13 +5,16 @@ import {
   EmailAddressPlaceKind,
   type EmailAddressPlaceSchema,
   GetTrackingHealthResponseSchema,
+  type NonstandardEventNameSchema,
+  type NonstandardPropertyNameSchema,
   type StoppedEventSchema,
   TrackingCheckKind,
   type TrackingCheckSchema,
   TrackingCheckState,
 } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
 
-const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT, STOPPED_EVENTS } = TrackingCheckKind
+const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT, STOPPED_EVENTS, NONSTANDARD_NAMES } =
+  TrackingCheckKind
 const { OK, INFO, WARN, UNKNOWN } = TrackingCheckState
 const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 
@@ -32,6 +35,7 @@ const FINE: Check[] = [
     details: { case: 'beforeProject', value: { projectCreateTime: at('2026-09-02T10:00:00Z') } },
   },
   { kind: STOPPED_EVENTS, state: OK, details: { case: 'stoppedEvents', value: { judgedEventKindCount: 12n } } },
+  { kind: NONSTANDARD_NAMES, state: OK, details: { case: 'nonstandardNames', value: {} } },
 ]
 
 // What the server sends when all is fine, but for the checks passed in, each in the place of its kind.
@@ -153,3 +157,50 @@ export const noneToJudge: Check = {
   state: OK,
   details: { case: 'stoppedEvents', value: {} },
 }
+
+// The server lists 20 of each at most.
+export const namesCheck = (
+  events: MessageInitShape<typeof NonstandardEventNameSchema>[],
+  properties: MessageInitShape<typeof NonstandardPropertyNameSchema>[] = [],
+): Check => ({
+  kind: NONSTANDARD_NAMES,
+  state: INFO,
+  details: { case: 'nonstandardNames', value: { events, properties } },
+})
+
+export const otherNames = namesCheck(
+  [
+    {
+      eventKind: 'pageview',
+      wellKnownEventKind: 'page_view',
+      eventCount: 9_000n,
+      visitorCount: 800n,
+      wellKnownEventCount: 9_100n,
+      duplicate: true,
+      lastEventTime: at('2026-12-22T14:00:00Z'),
+    },
+    {
+      eventKind: 'order_completed',
+      wellKnownEventKind: 'purchase',
+      eventCount: 60n,
+      visitorCount: 50n,
+      wellKnownEventCount: 40n,
+      lastEventTime: at('2026-12-21T16:00:00Z'),
+    },
+    {
+      eventKind: 'Sign-Up',
+      wellKnownEventKind: 'signup',
+      eventCount: 30n,
+      visitorCount: 30n,
+      lastEventTime: at('2026-12-19T16:00:00Z'),
+    },
+  ],
+  [
+    {
+      eventKind: 'add_to_cart',
+      name: 'ProductID',
+      wellKnownName: 'productId',
+      lastEventTime: at('2026-12-15T10:00:00Z'),
+    },
+  ],
+)
