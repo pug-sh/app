@@ -14,8 +14,9 @@ import { formatCount } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
-import { choiceOf, sameEvent, TYPE_LABELS } from './goal-event'
+import { choiceOf, TYPE_LABELS } from './goal-event'
 import { createGoalAtom } from './goals.atoms'
+import { sameEvent } from './same-event'
 
 const MAX_SHOWN = 5
 const PLACEHOLDERS = ['w-40', 'w-32', 'w-44', 'w-48', 'w-36']

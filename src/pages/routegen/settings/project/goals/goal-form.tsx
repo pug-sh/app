@@ -45,10 +45,10 @@ import {
   isComplete,
   NAME_LENGTH,
   pagePath,
-  sameEvent,
   TYPE_LABELS,
 } from './goal-event'
 import { createGoalAtom, updateGoalAtom } from './goals.atoms'
+import { sameEvent } from './same-event'
 
 const nothingOf = (type: GoalType): GoalChoice => {
   if (type === 'page') return { type, path: '' }

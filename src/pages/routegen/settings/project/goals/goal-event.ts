@@ -7,6 +7,7 @@ import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filt
 import { filterViolation } from '@/components/event-filters/filter-validation'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { maxLength } from '@/lib/query-limits'
+import { sameEvent } from './same-event'
 
 // What someone picks as a goal. A page and a button are ready-made events, the same ones the server suggests.
 export type GoalChoice =
@@ -63,23 +64,6 @@ export const eventOf = (choice: GoalChoice): MessageInitShape<typeof EventFilter
       return { kind: choice.entry.kind, filters: toProtoFilters(choice.entry.filters) }
   }
 }
-
-// What an event matches. The server reads a field that was left out as an empty one, and a source only to tell what a
-// person is from what an event holds.
-const matched = ({ kind, filters }: EventFilter) =>
-  JSON.stringify([
-    kind,
-    filters.map(({ property, source, operator, value, values }) => [
-      property,
-      source === PropertySource.PROFILE,
-      operator,
-      value,
-      values,
-    ]),
-  ])
-
-// Whether two events match the same, however each was written.
-export const sameEvent = (a?: EventFilter, b?: EventFilter) => !!a && !!b && matched(a) === matched(b)
 
 // A goal reads as a page or a button only when that is all its event says. Any other shows as an event with its
 // filters, so that saving it again drops none.

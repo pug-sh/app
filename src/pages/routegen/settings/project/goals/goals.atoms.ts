@@ -6,7 +6,7 @@ import type { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { type Goal, type GoalsService, GoalView } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { goalsRPCAtom } from '@/api/rpc'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
-import { sameEvent } from './goal-event'
+import { sameEvent } from './same-event'
 
 // The server's limit, which no proto says.
 export const MAX_GOALS = 3

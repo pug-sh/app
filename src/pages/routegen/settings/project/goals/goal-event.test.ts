@@ -12,7 +12,7 @@ import { createFilter } from '@/components/event-filters/filter-model'
 import { createEntry } from '@/hooks/use-event-filters'
 import { validator } from '@/network/validator'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
-import { asStored, choiceOf, cleanName, eventOf, type GoalChoice, goalName, isComplete, sameEvent } from './goal-event'
+import { asStored, choiceOf, cleanName, eventOf, type GoalChoice, goalName, isComplete } from './goal-event'
 
 const sent = (choice: GoalChoice) => plainEvent(create(EventFilterSchema, eventOf(choice)))
 
@@ -103,32 +103,6 @@ describe('any other event', () => {
     expect(event.kind).toBe('signup')
     expect(event.filters).toHaveLength(1)
     expect(event.filters[0]).toMatchObject({ property: 'plan', operator: FilterOperator.NOT_EQUALS, value: 'free' })
-  })
-})
-
-describe('two events', () => {
-  const event = (filter: MessageInitShape<typeof PropertyFilterSchema> = {}) =>
-    create(EventFilterSchema, {
-      kind: 'signup',
-      filters: [{ property: 'plan', operator: FilterOperator.IN, values: ['pro'], ...filter }],
-    })
-
-  // The app writes an empty value beside a list, and always a source. What the server sends can lack both.
-  it('are the same with a field left out of one', () => {
-    expect(sameEvent(event(), event({ value: '', source: PropertySource.CUSTOM }))).toBe(true)
-  })
-
-  it.each([
-    ['kind', create(EventFilterSchema, { ...event(), kind: 'login' })],
-    ['property', event({ property: 'seats' })],
-    ['operator', event({ operator: FilterOperator.NOT_IN })],
-    ['values', event({ values: ['pro', 'team'] })],
-    ['value', event({ value: 'pro' })],
-    ["holder, a person's property", event({ source: PropertySource.PROFILE })],
-    ['number of filters', create(EventFilterSchema, { kind: 'signup' })],
-    ['presence', undefined],
-  ])('differ by their %s', (_, other) => {
-    expect(sameEvent(event(), other)).toBe(false)
   })
 })
 
