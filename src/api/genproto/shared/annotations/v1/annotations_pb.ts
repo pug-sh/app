@@ -793,7 +793,7 @@ export type TrafficGap = Message<"shared.annotations.v1.TrafficGap"> & {
 
   /**
    * The new version of the project's websites and apps that went out last before visitors fell. It may have left Pug out.
-   * Unset when Pug saw none in the 24 hours before.
+   * Unset when Pug knew of none in the 24 hours before.
    *
    * @generated from field: common.releases.v1.Release last_release = 8;
    */
@@ -992,7 +992,7 @@ export type CookielessShift = Message<"shared.annotations.v1.CookielessShift"> &
 
   /**
    * The new version of the project's websites and apps that went out last before the end of the note's day. It may have
-   * changed the consent banner. Unset when Pug saw none on that day or the one before.
+   * changed the consent banner. Unset when Pug knew of none on that day or the one before.
    *
    * @generated from field: common.releases.v1.Release last_release = 6;
    */
