@@ -162,8 +162,7 @@ const AiConnections = () => {
           title="AI connections"
           description={
             <>
-              Let an AI app read your projects and edit dashboards as you. {connectHint()}{' '}
-              <OutLink href={MCP_DOCS_URL}>Setup guide</OutLink>
+              Let an AI app work in Pug as you. {connectHint()} <OutLink href={MCP_DOCS_URL}>Setup guide</OutLink>
             </>
           }
         />
@@ -182,7 +181,7 @@ const AiConnections = () => {
         <SectionHeader
           title="Connected apps"
           count={result?.enabled ? result.grants.length : undefined}
-          description="Each reads every project in the orgs you were in when you connected it. Disconnect one and its next request fails."
+          description="Each works in every project in the orgs you were in when you connected it. Disconnect one and its next request fails."
         />
         {connected()}
       </section>

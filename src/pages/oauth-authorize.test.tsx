@@ -3,7 +3,7 @@ import { BinaryWriter, WireType } from '@bufbuild/protobuf/wire'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import {
@@ -129,18 +129,42 @@ const mount = (search = query) => {
 
 const leaving = () => vi.spyOn(window.location, 'replace').mockImplementation(() => {})
 
+// Allow is off for the form's first second, which starts only once React has run the form's effects.
+const pressAllow = async () => {
+  const allow = await screen.findByRole('button', { name: 'Allow' })
+  for (let i = 0; i < 20 && allow.hasAttribute('disabled'); i++) await act(() => vi.advanceTimersByTimeAsync(100))
+  fireEvent.click(allow)
+}
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
   rpc.describeAuthorization.mockResolvedValue(consent())
   rpc.approveAuthorization.mockResolvedValue({ redirectUri: codeUri })
   rpc.getMe.mockResolvedValue({ customerId: 'cust-1', email: 'dev@acme.com', emailVerified: true })
   rpc.signOut.mockResolvedValue({})
 })
 
+afterEach(() => vi.useRealTimers())
+
 describe('the consent page', () => {
+  // A site can get someone to double-click and bring this page up between the two clicks, so that the second one
+  // lands on Allow.
+  it('ignores a click on Allow that comes as the page appears', async () => {
+    const replace = leaving()
+    mount()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    expect(rpc.approveAuthorization).not.toHaveBeenCalled()
+
+    await pressAllow()
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(codeUri))
+    expect(rpc.approveAuthorization).toHaveBeenCalledTimes(1)
+  })
+
   it('asks the server about the request exactly as the client sent it', async () => {
     mount()
 
-    await screen.findByRole('heading', { name: 'claude.ai wants to read your data and edit dashboards in Pug' })
+    await screen.findByRole('heading', { name: 'claude.ai wants to use Pug as you' })
     expect(rpc.describeAuthorization).toHaveBeenCalledWith({ request })
   })
 
@@ -149,30 +173,37 @@ describe('the consent page', () => {
     rpc.describeAuthorization.mockResolvedValue(consent({ clientName: 'Totally Claude' }))
     mount()
 
-    await screen.findByRole('heading', { name: 'claude.ai wants to read your data and edit dashboards in Pug' })
+    await screen.findByRole('heading', { name: 'claude.ai wants to use Pug as you' })
     expect(screen.getByText('It calls itself “Totally Claude”.')).toBeTruthy()
     expect(screen.getByText('After this you go back to claude.ai.')).toBeTruthy()
     expect(await screen.findByText('dev@acme.com')).toBeTruthy()
   })
 
-  // A connection reads every project in the person's orgs, so the page lists them rather than asking.
-  it('lists every project it will read, by org, then sends the browser back with the code', async () => {
+  // A connection works in every project in the person's orgs, so the page lists them rather than asking.
+  it('lists every project it will work in, by org, then sends the browser back with the code', async () => {
     const replace = leaving()
     mount()
 
-    expect(await screen.findByText('It can read every project in your orgs')).toBeTruthy()
+    expect(await screen.findByText('It can work in every project in your orgs')).toBeTruthy()
     expect(screen.getByText('Acme')).toBeTruthy()
     expect(screen.getByText('Production, Staging')).toBeTruthy()
     expect(screen.getByText('Personal')).toBeTruthy()
     expect(screen.getByText('Side project')).toBeTruthy()
-    expect(screen.getByText(/in projects added to your orgs later/)).toBeTruthy()
-    expect(
-      screen.getByText(/edit existing ones, including removing tiles\. It can't delete or share a dashboard/),
-    ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith(codeUri))
-    expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request })
+    expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request, fullAccess: true })
+  })
+
+  // fullAccess tells the server that the person read these words, so the two change together.
+  it('says what the app can do, what Pug adds later included, before it asks for that', async () => {
+    mount()
+
+    expect(
+      await screen.findByText(
+        "It can do what you can in these projects, and in projects added to your orgs later: read your data and your users' profiles, and add, change and delete things such as dashboards and chart notes. That includes what Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API keys or your account.",
+      ),
+    ).toBeTruthy()
   })
 
   it('approves the request it showed, even when the address changes under it', async () => {
@@ -183,10 +214,10 @@ describe('the consent page', () => {
     const moved = new URLSearchParams(query)
     moved.set('client_id', 'https://other.example/oauth/metadata')
     act(() => location.navigate(`/oauth/authorize?${moved}`))
-    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith(codeUri))
-    expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request })
+    expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request, fullAccess: true })
   })
 
   it('sends one approval however often Allow is pressed, and holds Cancel meanwhile', async () => {
@@ -195,9 +226,8 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockReturnValue(new Promise(() => {}))
     mount()
 
-    const allow = await screen.findByRole('button', { name: 'Allow' })
-    fireEvent.click(allow)
-    fireEvent.click(allow)
+    await pressAllow()
+    await pressAllow()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(rpc.approveAuthorization).toHaveBeenCalledTimes(1)
@@ -256,7 +286,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockResolvedValue({ redirectUri: url })
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     if (followed) {
       await waitFor(() => expect(replace).toHaveBeenCalledWith(new URL(url).href))
@@ -284,7 +314,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(invalidRequest())
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
     fireEvent.click(await screen.findByRole('button', { name: 'Back to claude.ai' }))
 
     expect(replace).toHaveBeenCalledWith(backUri)
@@ -321,7 +351,7 @@ describe('the consent page', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
 
-    await screen.findByRole('heading', { name: 'claude.ai wants to read your data and edit dashboards in Pug' })
+    await screen.findByRole('heading', { name: 'claude.ai wants to use Pug as you' })
     expect(rpc.describeAuthorization).toHaveBeenCalledTimes(2)
   })
 
@@ -330,7 +360,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(refusal(Code.FailedPrecondition, 'MCP_NO_ORG'))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     expect(await screen.findByText("You aren't in any org anymore.")).toBeTruthy()
     expect(screen.getByText('You have no projects in Pug, so there is nothing to connect.')).toBeTruthy()
@@ -345,7 +375,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(refusal(Code.Unauthenticated, reason))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     expect(await screen.findByText("Couldn't connect the app. Try again.")).toBeTruthy()
   })
@@ -356,7 +386,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(refusal(Code.FailedPrecondition, 'MCP_CLIENT_UNAVAILABLE'))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     await screen.findByText("Pug couldn't load the app's details to confirm who it is. Try again.")
     expect(screen.getByText('Side project')).toBeTruthy()
@@ -369,7 +399,7 @@ describe('the consent page', () => {
     rpc.approveAuthorization.mockRejectedValue(refusal(Code.PermissionDenied, 'ORG_ROLE_FORBIDDEN'))
     mount()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }))
+    await pressAllow()
 
     expect(await screen.findByText("This account is read-only, so it can't connect apps.")).toBeTruthy()
   })
@@ -400,9 +430,7 @@ describe('the consent page', () => {
   it('keeps the person, their orgs and projects out of click autocapture', async () => {
     mount()
 
-    const heading = await screen.findByRole('heading', {
-      name: 'claude.ai wants to read your data and edit dashboards in Pug',
-    })
+    const heading = await screen.findByRole('heading', { name: 'claude.ai wants to use Pug as you' })
     expect(heading.closest('[data-pug-no-capture]')).not.toBeNull()
     expect(screen.getByText('Production, Staging').closest('[data-pug-no-capture]')).not.toBeNull()
     expect(screen.getByText('Personal').closest('[data-pug-no-capture]')).not.toBeNull()
