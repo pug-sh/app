@@ -209,7 +209,7 @@ describe('the consent page', () => {
 
     expect(
       await screen.findByText(
-        "It can do what you can in these projects, and in projects added to your orgs later: read your data and your users' profiles, and add, change and delete things such as dashboards and chart notes. That includes what Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API keys or your account.",
+        "It can do what you can in these projects, and in projects added to your orgs later: read your data and your users' profiles, add, change and delete things such as dashboards and chart notes, and choose which emails you get about a project. That includes what Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API keys or your account.",
       ),
     ).toBeTruthy()
   })
