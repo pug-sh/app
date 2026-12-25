@@ -21,7 +21,7 @@ import {
   suggest,
   uncounted,
 } from '@/test/goals'
-import { goalsRPC } from '@/test/goals-rpc'
+import { goalsRPC, insightsRPC } from '@/test/goals-rpc'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { loadGoalNamesAtom, loadGoalsAtom } from './goals.atoms'
 
@@ -83,14 +83,13 @@ describe('the list', () => {
     }
   })
 
-  // An app gets no note about a surge.
-  it('promises notes for a site alone', async () => {
+  it('says which notes count them, of a site and of an app', async () => {
     have(PRICING)
     await mount()
 
     expect(
       screen.getByText(
-        'What you want visitors to do after they arrive. Notes about a surge on your site say how many of them did it.',
+        'What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it.',
       ),
     ).toBeTruthy()
   })
@@ -130,7 +129,8 @@ describe('the list', () => {
     have()
     await mount()
 
-    expect(await screen.findByText(/No goals yet/)).toBeTruthy()
+    const none = "No goals yet. Until there is one, notes about a surge go by Pug's own guess at what a next step is."
+    expect(await screen.findByText(none)).toBeTruthy()
     expect(goalsRPC.list).toHaveBeenCalledExactlyOnceWith({ view: GoalView.BASIC }, HEADERS)
   })
 
@@ -162,12 +162,12 @@ describe('a goal that people did, and nobody after they arrived', () => {
     [
       39n,
       PAID,
-      "39 people did this, but Pug saw none of them arrive in the day before, so notes can't count it. Pick the page, screen or button before it.",
+      "39 people did this, but Pug saw none of them arrive in the day before, so notes about a surge can't count it. Pick the page, screen or button before it.",
     ],
     [
       1n,
       CALL,
-      "1 person did this, but Pug didn't see them arrive in the day before, so notes can't count it. Pick the page, screen or button before it.",
+      "1 person did this, but Pug didn't see them arrive in the day before, so notes about a surge can't count it. Pick the page, screen or button before it.",
     ],
     [
       50n,
@@ -186,7 +186,7 @@ describe('a goal that people did, and nobody after they arrived', () => {
       '20 people opened this screen, but all of them landed on it. Only people who get there from another screen count.',
     ],
     [1n, HOME, '1 person opened this screen, but landed on it. Only people who get there from another screen count.'],
-  ])('says why notes leave out %s of them', async (did, each, sentence) => {
+  ])('says why %s of them count as nobody', async (did, each, sentence) => {
     have(goal({ ...each, counts: counts(did, 0n) }))
     await mount()
 
@@ -338,6 +338,7 @@ it('is read, not changed, by a viewer', async () => {
   expect(await screen.findByText('33 visitors')).toBeTruthy()
   expect(screen.queryAllByRole('button')).toEqual([])
   expect(goalsRPC.suggest).not.toHaveBeenCalled()
+  expect(insightsRPC.getFilterSchema).not.toHaveBeenCalled()
 })
 
 it('marks its own text', async () => {
