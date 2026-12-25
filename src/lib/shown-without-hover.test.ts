@@ -36,3 +36,13 @@ it('shows on a touch screen every button that a mouse finds by hovering', () => 
     '/src/pages/routegen/dashboards/grid.tsx': 3,
   })
 })
+
+it('shows every one of them as the keyboard reaches it', () => {
+  expect(waitingForHover(/focus-(visible|within)\S*:opacity-100/)).toEqual({
+    ...ARROWS,
+    // The handle a tile is dragged by, which takes no focus.
+    '/src/pages/routegen/dashboards/tile-header-edit.tsx': 1,
+    // The icon in a button whose text always shows.
+    '/src/pages/routegen/settings/project/api-keys.tsx': 1,
+  })
+})

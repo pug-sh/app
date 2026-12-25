@@ -331,7 +331,7 @@ const Members = () => {
                         ) : (
                           <button
                             onClick={() => setConfirmingRemove(m.customerId)}
-                            className="p-1 rounded-md opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden transition-opacity hover:bg-destructive/10 hover:text-negative text-muted-foreground"
+                            className="p-1 rounded-md opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden transition-opacity hover:bg-destructive/10 hover:text-negative text-muted-foreground"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -436,7 +436,7 @@ const Members = () => {
                         onClick={() => handleResend(inv.id)}
                         disabled={resending === inv.id || revoking === inv.id}
                         className={cn(
-                          'p-1 rounded-md opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden transition-opacity hover:bg-muted text-muted-foreground hover:text-foreground',
+                          'p-1 rounded-md opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden transition-opacity hover:bg-muted text-muted-foreground hover:text-foreground',
                           resending === inv.id && 'opacity-100',
                         )}
                         title={t`Resend invitation`}
@@ -463,7 +463,7 @@ const Members = () => {
                         <button
                           onClick={() => setConfirmingRevoke(inv.id)}
                           disabled={resending === inv.id}
-                          className="p-1 rounded-md opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden transition-opacity hover:bg-destructive/10 hover:text-negative text-muted-foreground"
+                          className="p-1 rounded-md opacity-0 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden transition-opacity hover:bg-destructive/10 hover:text-negative text-muted-foreground"
                           title={t`Revoke invitation`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
