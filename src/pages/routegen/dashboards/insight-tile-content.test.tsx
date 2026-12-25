@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
-import { CompareResponseSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
   ComparePeriod,
   DashboardTileSchema,
@@ -24,7 +24,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
-import { markerOf, personNote, trendsOf } from '@/test/note-charts'
+import { markerOf, personNote, trendsOf, weekAfter } from '@/test/note-charts'
 
 const { query, list, compare } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn(), compare: vi.fn() }))
 
@@ -336,33 +336,76 @@ describe('a tile whose data lands in one hour', () => {
   })
 
   // The name an Overview tile goes by is in no query, and neither is a tile's unit.
-  it('has an opened note compared by its own query, told by its name and in its unit', async () => {
-    const launch = personNote('Launch', '2026-01-01T07:10:00Z', { chartQuery: trendsOf('signup') })
-    list.mockResolvedValue(create(ListResponseSchema, { annotations: [launch] }))
-    const from = timestampFromDate(new Date('2026-01-01T07:10:00Z'))
-    const after = { timeRange: { from, to: timestampFromDate(new Date('2026-01-08T07:10:00Z')) }, value: 51 }
-    compare.mockResolvedValue(create(CompareResponseSchema, { comparison: { after } }))
-    const saved = create(DashboardTileSchema, {
-      viewMode: DashboardTileViewMode.BAR_STACKED,
-      visualization: { yAxisFormat: VisualizationOptions_YAxisFormat.CURRENCY_USD },
-    })
-    render(
+  describe('an opened note', () => {
+    const { CURRENCY_USD, PERCENT_OF_HUNDRED } = VisualizationOptions_YAxisFormat
+    const launch = personNote('Launch', '2026-01-01T07:10:00Z', { chartQuery: trendsOf('purchase') })
+    const signups = create(QueryRequestSchema, { spec: trendsOf('signup') })
+
+    const named = (seriesLabel: string, yAxisFormat: VisualizationOptions_YAxisFormat, query = QUERY) => (
       <DashboardInsightContent
-        tile={saved}
-        query={QUERY}
+        tile={create(DashboardTileSchema, {
+          viewMode: DashboardTileViewMode.BAR_STACKED,
+          visualization: { yAxisFormat },
+        })}
+        query={query}
         defaultTimeRange={undefined}
         timeRangeOverride={DAY}
         granularityOverride={Granularity.HOUR}
         queryKeyPrefix="test-tile"
-        seriesLabel="Revenue"
-      />,
+        seriesLabel={seriesLabel}
+      />
     )
-    fireEvent.click(await screen.findByRole('button', { name: /^Launch/ }, { timeout: 5000 }))
+    // What it calls the figure, and what that was after it.
+    const says = () => {
+      const drawer = within(screen.getByRole('dialog'))
+      return [drawer.getByRole('heading', { level: 3 }), drawer.getByRole('definition')].map(each => each.textContent)
+    }
+    const openOnRevenue = async () => {
+      list.mockResolvedValue(create(ListResponseSchema, { annotations: [launch] }))
+      compare.mockReset().mockResolvedValue(weekAfter(launch, []))
+      const { rerender } = render(named('Revenue', CURRENCY_USD))
+      fireEvent.click(await screen.findByRole('button', { name: /^Launch/ }, { timeout: 5000 }))
+      await waitFor(() => expect(says()).toEqual(['Revenue', '$51.00']))
+      return rerender
+    }
 
-    const opened = within(await screen.findByRole('dialog'))
-    expect(await opened.findByText('$51.00')).toBeTruthy()
-    expect(opened.getByText('Revenue')).toBeTruthy()
-    expect(compare.mock.calls.map(([request]) => request)).toEqual([{ id: launch.id, chartQuery: QUERY.spec }])
+    it("is compared by its tile's query, told by its name and in its unit", async () => {
+      await openOnRevenue()
+      expect(compare.mock.calls.map(([request]) => request)).toEqual([{ id: launch.id, chartQuery: QUERY.spec }])
+    })
+
+    it('keeps the name and unit of the answer on screen until the next one lands', async () => {
+      const rerender = await openOnRevenue()
+      let land: (response: unknown) => void = () => {}
+      query.mockImplementation(
+        () =>
+          new Promise(resolve => {
+            land = resolve
+          }),
+      )
+      rerender(named('Signup rate', PERCENT_OF_HUNDRED, signups))
+      await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+      expect(says()).toEqual(['Revenue', '$51.00'])
+
+      await act(async () => land(requestsAt('2026-01-01T07:00:00Z')))
+      await waitFor(() => expect(says()).toEqual(['Signup rate', '51%']))
+    })
+
+    // Without an answer to go by, it is compared by the chart it was written on.
+    it("doesn't take the name and unit of an answer that failed", async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const rerender = await openOnRevenue()
+      query.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+      rerender(named('Signup rate', PERCENT_OF_HUNDRED, signups))
+      await waitFor(() => expect(says()).toEqual(['purchase', '51']))
+    })
+
+    it("takes its tile's new name and unit without a new answer", async () => {
+      const rerender = await openOnRevenue()
+      rerender(named('Margin', PERCENT_OF_HUNDRED))
+      expect(says()).toEqual(['Margin', '51%'])
+      expect(query).toHaveBeenCalledTimes(1)
+    })
   })
 })
 

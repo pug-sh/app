@@ -25,6 +25,7 @@ import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import type { BandRange } from '../insights/charts'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
+import type { GivenFigure } from '../insights/charts/chart-figure'
 import type { CompareCaption } from '../insights/content'
 import { drawnSpec, useTrendsDraw, withoutFormulas } from '../insights/formula-series'
 import { resultFor } from '../insights/helpers'
@@ -52,6 +53,7 @@ type TileAnswer = ReturnType<typeof resultFor> & {
   age?: AnswerAge
   picked?: TimeRange
   filters?: readonly ActiveFilter[]
+  figure?: GivenFigure
 }
 
 // The range picked for the answer on screen, which its query's was aligned from, its buckets, and its board's filters.
@@ -243,11 +245,16 @@ export const DashboardInsightContent = ({
     query: effectiveQuery,
     refreshes,
   })
+  const visualization = tile?.visualization
+  const ownFigure = useMemo(
+    () => ({ name: seriesLabel, format: tileValueFormat(visualization) }),
+    [seriesLabel, visualization],
+  )
   const { data, dataKey, error, retry, loading } = useDebouncedQuery<TileAnswer>(
     queryKey,
     async (signal, show) => {
       if (!effectiveQuery) throw new Error('Missing tile query')
-      const tag = (shown: TileAnswer) => ({ ...shown, picked: effectiveTimeRange, filters })
+      const tag = (shown: TileAnswer) => ({ ...shown, picked: effectiveTimeRange, filters, figure: ownFigure })
       return tag(await answer(effectiveQuery, mainRefreshes, signal, early => show(tag(early))))
     },
     { enabled: runs, debounceMs: 0 },
@@ -332,11 +339,8 @@ export const DashboardInsightContent = ({
   const answersTileSpec = dataKey === queryKey
   const draw = useTrendsDraw(shownSpec, query?.spec, answersTileSpec)
   const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
-  const visualization = tile?.visualization
-  const noteFigure = useMemo(
-    () => ({ name: seriesLabel, format: tileValueFormat(visualization) }),
-    [seriesLabel, visualization],
-  )
+  // While another query loads, its notes tell of the answer still drawn. With none drawn, each goes by its own chart.
+  const noteFigure = answersTileSpec ? ownFigure : data?.figure
   // Either answer to new filters or a new range can land first, so a band goes only behind the line it was asked for. Its
   // hours can't tell: a range that ends later can have the same ones, with more counted in the last.
   const usualShown = useMemo(() => {
