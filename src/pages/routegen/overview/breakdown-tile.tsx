@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
@@ -32,11 +33,17 @@ const BreakdownTile = ({
   granularity,
 }: Props) => {
   const query = buildBreakdownQuery(eventKind, breakdownProperty)
+  const event = <span translate="no">{eventKind}</span>
+  const property = <span translate="no">{breakdownProperty}</span>
 
   return (
     <OverviewTileShell
       title={title}
-      footer={`via ${eventKind}, broken down by ${breakdownProperty}`}
+      footer={
+        <Trans>
+          via {event}, broken down by {property}
+        </Trans>
+      }
       menu={<OverviewTileMenu title={title} query={query} range={range} granularity={granularity} />}
       contentClassName="flex flex-col"
       className="h-[480px]"

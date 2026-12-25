@@ -3,7 +3,7 @@ paths:
   - "src/*.tsx"
   - "src/auth/**"
   - "src/pages/*.tsx"
-  - "src/pages/routegen/{events,live,members,profiles,settings}/**"
+  - "src/pages/routegen/{dashboards,events,live,members,overview,profiles,settings}/**"
   - "src/pages/routegen/notes/**"
   - "src/components/{billing,changelog,event-cards,event-filters,layout,live-map}/**"
   - "src/theme/**"
@@ -17,7 +17,7 @@ paths:
 
 # Text and translation
 
-The app is only in English so far. Its text is being marked with Lingui, one folder at a time. `overrides` in `.oxlintrc.jsonc` lists the folders with text nobody has marked yet. Anywhere else, unmarked text fails `bun run lint`.
+The app is only in English so far. Its text is being marked with Lingui, one folder at a time. `overrides` in `.oxlintrc.jsonc` lists the files and folders with text nobody has marked yet, and vendored code is ignored. Anywhere else, unmarked text fails `bun run lint`, and so CI.
 
 - In JSX: `<Trans>Save note</Trans>`. A string: ``t`Save note` ``. A count: `plural(count, { one: '# event', other: '# events' })`. A constant outside a function: ``msg`Usage` ``, shown with `i18n._(TAB.label)`, where `i18n` comes from `@/lib/language`.
 - **Import the macros straight from `@lingui/react/macro` and `@lingui/core/macro`.** One re-exported by a file of ours blanks the app.

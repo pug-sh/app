@@ -1,5 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { atom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { LayoutGrid } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -14,6 +16,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { filterViolation } from '@/components/event-filters/filter-validation'
 import Page from '@/components/layout/page'
+import { SECTION_LABELS } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom } from '@/data/workspace.atoms'
@@ -25,11 +28,12 @@ import {
 } from '@/hooks/use-filter-query-params'
 import { isDashboardTimeRangePreset, refreshTimeRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import { autoGranularity, clampGranularity, clampRange, resolveTileGranularity } from '@/lib/granularity'
+import { i18n } from '@/lib/language'
 import { useProjectNavigate } from '@/lib/project-path'
 import { useRouteParams } from '@/lib/route-params'
 import { toastRPCError } from '@/lib/rpc-error'
 import { NotesPrint } from '../../insights/charts/notes-print'
-import { newDashboardDraftKey, UNTITLED_DASHBOARD_NAME } from '../constants'
+import { newDashboardDraftKey, untitledDashboard } from '../constants'
 import {
   dashboardListAtom,
   deleteDashboardAtom,
@@ -109,7 +113,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   const [dashboard, drawDashboard] = useState<Dashboard | null>(() =>
     fresh
       ? create(DashboardSchema, {
-          displayName: UNTITLED_DASHBOARD_NAME,
+          displayName: untitledDashboard(),
           description: '',
           defaultTimeRange: TimeRangePreset.UNSPECIFIED,
           defaultGranularity: Granularity.UNSPECIFIED,
@@ -189,7 +193,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   useEffect(() => {
     const { dropped, refused } = restoredFilters
     if (dropped + refused.length > 0) {
-      toast.warning('Could not restore some dashboard filters from URL', {
+      toast.warning(t`Could not restore some dashboard filters from URL`, {
         id: 'dashboard-filter-parse-warning',
         description: refused.join('. ') || undefined,
       })
@@ -204,7 +208,8 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     for (const filter of next) {
       const violation = filterViolation(filter)
       if (violation) {
-        toast.error(`Could not apply the ${filter.property} filter`, { description: violation })
+        const { property } = filter
+        toast.error(t`Could not apply the ${property} filter`, { description: violation })
         return
       }
     }
@@ -287,7 +292,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       try {
         setDashboard(await setVisibility({ id: dashboard.id, isPublic: next }))
       } catch (err) {
-        toastRPCError(err, 'Failed to update sharing')
+        toastRPCError(err, t`Failed to update sharing`)
       } finally {
         setSharing(false)
       }
@@ -304,7 +309,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     setDeleteTarget({
       type: 'dashboard',
       dashboardId: dashboard.id,
-      displayName: dashboard.displayName || UNTITLED_DASHBOARD_NAME,
+      displayName: dashboard.displayName || untitledDashboard(),
     })
   }, [dashboard])
 
@@ -316,7 +321,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
       setDeleteTarget(null)
       navigate('/dashboards', { replace: true })
     } catch (err) {
-      toastRPCError(err, 'Failed to delete dashboard')
+      toastRPCError(err, t`Failed to delete dashboard`)
       setDeleting(false)
     }
   }, [dashboard, deleteDashboard, deleteTarget, navigate])
@@ -327,22 +332,23 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
     if (missing && editor.mode === 'view' && !deleting) setDashboard(null)
   }, [missing, editor.mode, deleting, setDashboard])
 
-  if (!project) return <NoProject title="Dashboards" icon={LayoutGrid} />
+  const section = i18n._(SECTION_LABELS.dashboards)
+  if (!project) return <NoProject title={section} icon={LayoutGrid} />
 
   if (loading && !dashboard) return <DashboardSkeleton />
 
   if (readFailed && !dashboard) {
     return (
-      <Page title="Dashboards" description="Dashboard unavailable">
-        <DashboardEmptyState title="Failed to load dashboard" description="Try reloading this dashboard." />
+      <Page title={section} description={t`Dashboard unavailable`}>
+        <DashboardEmptyState title={t`Failed to load dashboard`} description={t`Try reloading this dashboard.`} />
       </Page>
     )
   }
 
   if (!dashboard) {
     return (
-      <Page title="Dashboards" description="Dashboard unavailable">
-        <DashboardEmptyState title="Dashboard not found" description="This dashboard may have been removed." />
+      <Page title={section} description={t`Dashboard unavailable`}>
+        <DashboardEmptyState title={t`Dashboard not found`} description={t`This dashboard may have been removed.`} />
       </Page>
     )
   }
@@ -407,11 +413,13 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
   return (
     <Page title={dashboard.displayName} description={dashboard.description} header={header}>
       {missing && editor.mode === 'edit' ? (
-        <p className="mb-4 text-muted-foreground text-sm">This dashboard was deleted, so your edits can't be saved</p>
+        <p className="mb-4 text-muted-foreground text-sm">
+          <Trans>This dashboard was deleted, so your edits can't be saved</Trans>
+        </p>
       ) : null}
       {readFailed ? (
         <div className="mb-4 flex items-center gap-2 text-muted-foreground text-sm">
-          Failed to load the latest version of this dashboard
+          <Trans>Failed to load the latest version of this dashboard</Trans>
           <Button
             variant="outline"
             size="sm"
@@ -420,7 +428,7 @@ export const DashboardDetail = ({ fresh = false }: { fresh?: boolean }) => {
             className="aria-disabled:opacity-50 print:hidden"
             onClick={loadDashboard}
           >
-            {loading ? 'Retrying…' : 'Retry'}
+            {loading ? t`Retrying…` : t`Retry`}
           </Button>
         </div>
       ) : null}

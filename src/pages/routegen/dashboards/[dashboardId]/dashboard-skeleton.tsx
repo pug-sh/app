@@ -1,5 +1,8 @@
+import { t } from '@lingui/core/macro'
 import Page from '@/components/layout/page'
+import { SECTION_LABELS } from '@/components/layout/sections'
 import { Skeleton } from '@/components/ui/skeleton'
+import { i18n } from '@/lib/language'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 
@@ -13,7 +16,7 @@ const Tile = ({ className }: { className: string }) => (
 
 // A row of figures over a row of charts, as a typical dashboard has.
 export const TilesSkeleton = () => (
-  <div role="status" aria-label="Loading dashboard" className="grid gap-4 md:grid-cols-12">
+  <div role="status" aria-label={t`Loading dashboard`} className="grid gap-4 md:grid-cols-12">
     <Tile className="h-40.5 md:col-span-3 md:h-36.5" />
     <Tile className="h-40.5 md:col-span-3 md:h-36.5" />
     <Tile className="h-40.5 md:col-span-3 md:h-36.5" />
@@ -26,7 +29,7 @@ export const TilesSkeleton = () => (
 // Laid out like DashboardHeader over its tiles, so a typical dashboard lands in place.
 export const DashboardSkeleton = () => (
   <Page
-    title="Dashboards"
+    title={i18n._(SECTION_LABELS.dashboards)}
     header={
       <div className="space-y-4">
         <div className="flex flex-col gap-3 md:flex-row md:justify-between">

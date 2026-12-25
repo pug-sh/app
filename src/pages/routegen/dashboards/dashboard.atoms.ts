@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import { atom, type ExtractAtomValue, type Getter } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import { trackFeature } from '@/analytics/pug'
@@ -12,9 +13,14 @@ import {
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { dashboardsRPCAtom } from '@/api/rpc'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
-import { UNTITLED_DASHBOARD_NAME } from './constants'
+import { untitledDashboard } from './constants'
 import { dashboardVersion } from './draft-state'
 import { buildUpsertRequest, unsavableTile } from './upsert-dashboard'
+
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
+const noProject = () => new Error('No active project')
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
+const noDashboard = (call: string) => new Error(`${call} returned no dashboard`)
 
 type DashboardListState = {
   projectId: string
@@ -62,7 +68,7 @@ export const fetchDashboardsAtom = atom(null, async (get, set) => {
   } catch (err) {
     if (stale()) return []
     console.error('fetchDashboards failed:', err)
-    set(dashboardListStateAtom, { projectId, dashboards: get(dashboardListAtom), error: 'Failed to load dashboards' })
+    set(dashboardListStateAtom, { projectId, dashboards: get(dashboardListAtom), error: t`Failed to load dashboards` })
     return []
   }
 })
@@ -132,11 +138,11 @@ export const setDashboardVisibilityAtom = atom(
   null,
   async (get, set, { id, isPublic }: { id: string; isPublic: boolean }) => {
     const headers = get(projectHeaderAtom)
-    if (!headers) throw new Error('No active project')
+    if (!headers) throw noProject()
 
     const dashboardsRPC = get(dashboardsRPCAtom)
     const { dashboard: saved } = await dashboardsRPC.get({ id }, { headers })
-    if (!saved) throw new Error('Get returned no dashboard')
+    if (!saved) throw noDashboard('get')
     const resp = await dashboardsRPC.update(
       create(DashboardsServiceUpdateRequestSchema, {
         id,
@@ -148,7 +154,7 @@ export const setDashboardVisibilityAtom = atom(
       }),
       { headers },
     )
-    if (!resp.dashboard) throw new Error('Update returned no dashboard')
+    if (!resp.dashboard) throw noDashboard('update')
     set(keepListedAtom, resp.dashboard)
     return resp.dashboard
   },
@@ -156,11 +162,11 @@ export const setDashboardVisibilityAtom = atom(
 
 export const upsertDashboardAtom = atom(null, async (get, set, draft: Dashboard, base: Dashboard) => {
   const headers = get(projectHeaderAtom)
-  if (!headers) throw new Error('No active project')
+  if (!headers) throw noProject()
 
   const dashboardsRPC = get(dashboardsRPCAtom)
   const resp = await dashboardsRPC.upsert(buildUpsertRequest(draft, base), { headers })
-  if (!resp.dashboard) throw new Error('Upsert returned no dashboard')
+  if (!resp.dashboard) throw noDashboard('upsert')
   // Upsert's answer leaves out the share. The base has it: sharing changed since would have refused the save.
   if (base.shareId) resp.dashboard.shareId ||= base.shareId
   set(keepListedAtom, resp.dashboard)
@@ -182,7 +188,7 @@ const createFilled = async (
   fill: (id: string) => Promise<unknown>,
 ) => {
   const { dashboard } = await dashboardsRPC.create(fields, { headers })
-  if (!dashboard) throw new Error('Create returned no dashboard')
+  if (!dashboard) throw noDashboard('create')
   try {
     await fill(dashboard.id)
   } catch (err) {
@@ -206,7 +212,7 @@ type AddToDashboard = {
 
 export const addToDashboardAtom = atom(null, async (get, set, { target, tile, feature }: AddToDashboard) => {
   const headers = get(projectHeaderAtom)
-  if (!headers) throw new Error('No active project')
+  if (!headers) throw noProject()
   const dashboardsRPC = get(dashboardsRPCAtom)
   const add = (dashboardId: string) =>
     dashboardsRPC.addTiles(create(DashboardsServiceAddTilesRequestSchema, { dashboardId, tiles: [tile] }), { headers })
@@ -234,15 +240,16 @@ export class DuplicateRefused extends Error {}
 // dashboard has it.
 export const duplicateDashboardAtom = atom(null, async (get, set, id: string) => {
   const headers = get(projectHeaderAtom)
-  if (!headers) throw new Error('No active project')
+  if (!headers) throw noProject()
   const dashboardsRPC = get(dashboardsRPCAtom)
   try {
     const { dashboard: source } = await dashboardsRPC.get({ id }, { headers })
-    if (!source) throw new Error('Get returned no dashboard')
+    if (!source) throw noDashboard('get')
     // What is saved can be older than a limit.
     const unsavable = unsavableTile(source)
     if (unsavable) throw new DuplicateRefused(unsavable.error)
-    const displayName = dashboardName(`Copy of ${source.displayName || UNTITLED_DASHBOARD_NAME}`)
+    const name = source.displayName || untitledDashboard()
+    const displayName = dashboardName(t`Copy of ${name}`)
     const tiles = source.tiles.map(tile => ({ ...tile, id: '' }))
     const fields = { displayName, description: source.description }
     const copy = await createFilled(dashboardsRPC, headers, fields, copyId =>

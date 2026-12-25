@@ -1,4 +1,6 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { AlertTriangle, Bot, ShieldAlert } from 'lucide-react'
 import { useMemo } from 'react'
@@ -32,14 +34,21 @@ import { useTrafficQuery } from './use-traffic-query'
 const SKELETON_BLOCKS = ['h-3 w-20', 'h-3 w-24', 'h-3 w-20', 'ml-auto mr-3 h-3 w-8', 'h-3 w-20', 'h-3 w-14', 'h-3 w-16']
 
 const OTHERS = '$others'
-const FAILED_HINT = "Requests that named a crawler but were reported from an address its operator doesn't publish"
 
 const errorKind = (status: number) => {
   if (status === 401 || status === 403) return 'refused'
-  if (status === 404 || status === 410) return 'not found'
-  if (status === 429) return 'rate limited'
-  if (status >= 500) return 'server errors'
-  return 'other errors'
+  if (status === 404 || status === 410) return 'missing'
+  if (status === 429) return 'limited'
+  return status >= 500 ? 'server' : 'other'
+}
+
+const errorText = (kind: ReturnType<typeof errorKind>, total: number) => {
+  const count = compactNumber(total)
+  if (kind === 'refused') return t`${count} refused`
+  if (kind === 'missing') return t`${count} not found`
+  if (kind === 'limited') return t`${count} rate limited`
+  if (kind === 'server') return plural(total, { one: `${count} server error`, other: `${count} server errors` })
+  return plural(total, { one: `${count} other error`, other: `${count} other errors` })
 }
 
 type ErrorCount = { status: string; count: number }
@@ -47,14 +56,14 @@ type ErrorCount = { status: string; count: number }
 const total = (series: TrendSeries) => series.points.reduce((sum, point) => sum + point.value, 0)
 
 const summarizeErrors = (errors: ErrorCount[]) => {
-  const byKind = new Map<string, number>()
+  const byKind = new Map<ReturnType<typeof errorKind>, number>()
   for (const { status, count } of errors) {
     const kind = errorKind(Number(status))
     byKind.set(kind, (byKind.get(kind) ?? 0) + count)
   }
   return [...byKind]
     .sort((a, b) => b[1] - a[1])
-    .map(([kind, count]) => `${compactNumber(count)} ${kind}`)
+    .map(([kind, count]) => errorText(kind, count))
     .join(' · ')
 }
 
@@ -95,15 +104,29 @@ const TableHead = () => (
     </colgroup>
     <thead>
       <tr className="border-b border-border/50 text-left text-xs font-medium tracking-wider text-muted-foreground uppercase">
-        <th className="py-1.5 pr-3 font-medium">Company</th>
-        <th className="py-1.5 pr-3 font-medium">Crawler</th>
-        <th className="py-1.5 pr-3 font-medium">Purpose</th>
-        <th className="py-1.5 pr-3 text-right font-medium">Requests</th>
-        <th className="w-24 py-1.5 pr-3 font-medium">
-          <span className="sr-only">Trend</span>
+        <th className="py-1.5 pr-3 font-medium">
+          <Trans>Company</Trans>
         </th>
-        <th className="py-1.5 pr-3 font-medium">Last active</th>
-        <th className="py-1.5 font-medium">Errors</th>
+        <th className="py-1.5 pr-3 font-medium">
+          <Trans>Crawler</Trans>
+        </th>
+        <th className="py-1.5 pr-3 font-medium">
+          <Trans>Purpose</Trans>
+        </th>
+        <th className="py-1.5 pr-3 text-right font-medium">
+          <Trans>Requests</Trans>
+        </th>
+        <th className="w-24 py-1.5 pr-3 font-medium">
+          <span className="sr-only">
+            <Trans>Trend</Trans>
+          </span>
+        </th>
+        <th className="py-1.5 pr-3 font-medium">
+          <Trans>Last active</Trans>
+        </th>
+        <th className="py-1.5 font-medium">
+          <Trans>Errors</Trans>
+        </th>
       </tr>
     </thead>
   </>
@@ -157,7 +180,7 @@ export const CrawlerTable = ({
       return {
         agent,
         others,
-        operator: others ? { name: 'Other crawlers' } : crawlerOperator(agent, company),
+        operator: others ? { name: t`Other crawlers` } : crawlerOperator(agent, company),
         purpose: others ? '' : (series.breakdown[CRAWLER_CATEGORY_PROPERTY] ?? ''),
         requests: total(series),
         trend: grid.map(point => ({ value: point.values[index] })),
@@ -205,8 +228,12 @@ export const CrawlerTable = ({
     if (errors.error) errors.retry()
     if (checks.error) checks.retry()
   }
-  let footer = 'requests by crawler, grouped by company · click a crawler to filter'
-  if (!reportsStatusCodes) footer += ' · no status codes reported'
+  const title = t`Who reads your site`
+  const footer = [
+    t`requests by crawler, grouped by company`,
+    t`click a crawler to filter`,
+    !reportsStatusCodes && t`no status codes reported`,
+  ]
 
   let body
   if (agents.answered === undefined || emptyUnknown) {
@@ -220,7 +247,9 @@ export const CrawlerTable = ({
     )
   } else if (groups.length === 0 && !failed) {
     body = (
-      <p className="flex h-40 items-center justify-center text-xs text-faint">No crawler requests in this period</p>
+      <p className="flex h-40 items-center justify-center text-xs text-faint">
+        <Trans>No crawler requests in this period</Trans>
+      </p>
     )
   } else {
     body = (
@@ -246,7 +275,12 @@ export const CrawlerTable = ({
                       {index === 0 && (
                         <span className="flex items-center gap-2 whitespace-nowrap">
                           <OperatorLogo domain={row.others ? undefined : row.operator.domain} />
-                          <span className={cn(row.others && 'text-muted-foreground')}>{row.operator.name}</span>
+                          <span
+                            translate={row.others ? undefined : 'no'}
+                            className={cn(row.others && 'text-muted-foreground')}
+                          >
+                            {row.operator.name}
+                          </span>
                         </span>
                       )}
                     </td>
@@ -254,6 +288,7 @@ export const CrawlerTable = ({
                       {row.others ? null : (
                         <button
                           type="button"
+                          translate="no"
                           aria-pressed={active}
                           onClick={() => onAddFilter(CRAWLER_NAME_PROPERTY, row.agent)}
                           className={cn(
@@ -285,7 +320,10 @@ export const CrawlerTable = ({
             {failed && (
               <tr className="border-b border-border/50 transition-colors hover:bg-muted/40">
                 <td className="py-1.5 pr-3">
-                  <span className="flex items-center gap-2 whitespace-nowrap text-muted-foreground" title={FAILED_HINT}>
+                  <span
+                    className="flex items-center gap-2 whitespace-nowrap text-muted-foreground"
+                    title={t`Requests that named a crawler but were reported from an address its operator doesn't publish`}
+                  >
                     <ShieldAlert aria-hidden size={16} className="shrink-0 text-muted-foreground/60" />
                     {propertyValueLabel(CRAWLER_VERIFIED_PROPERTY, 'failed')}
                   </span>
@@ -299,16 +337,18 @@ export const CrawlerTable = ({
         </table>
         {detailsFailed && (
           <p className="mt-2 text-xs text-muted-foreground">
-            Couldn't load error counts or IP checks.{' '}
+            <Trans>Couldn't load error counts or IP checks.</Trans>{' '}
             <button type="button" onClick={retryDetails} className="text-link hover:underline underline-offset-4">
-              Retry
+              <Trans>Retry</Trans>
             </button>
           </p>
         )}
         {failed?.cdnSuspected && (
           <p className="mt-2 flex items-center gap-1.5 text-xs text-caution">
             <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
-            Every IP check failed: behind a CDN, your server may be seeing the CDN's address, not the crawler's
+            <Trans>
+              Every IP check failed: behind a CDN, your server may be seeing the CDN's address, not the crawler's
+            </Trans>
           </p>
         )}
       </div>
@@ -317,11 +357,11 @@ export const CrawlerTable = ({
 
   return (
     <OverviewTileShell
-      title="Who reads your site"
-      footer={footer}
+      title={title}
+      footer={footer.filter(Boolean).join(' · ')}
       menu={
         <OverviewTileMenu
-          title="Who reads your site"
+          title={title}
           query={agentsQuery}
           pageQuery={pageQuery}
           range={range}

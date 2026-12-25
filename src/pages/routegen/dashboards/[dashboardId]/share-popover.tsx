@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Check, Copy, Globe, Loader2, Share } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -36,11 +38,11 @@ export const ShareControl = ({
     try {
       await navigator.clipboard.writeText(shareUrl)
       setCopied(true)
-      toast.success('Link copied')
+      toast.success(t`Link copied`)
       clearTimeout(copyResetRef.current)
       copyResetRef.current = setTimeout(() => setCopied(false), 1500)
     } catch {
-      toast.error('Failed to copy link')
+      toast.error(t`Failed to copy link`)
     }
   }
 
@@ -48,17 +50,21 @@ export const ShareControl = ({
     <Popover>
       <PopoverTrigger render={<Button size="sm" variant={isPublic ? 'secondary' : 'outline'} />}>
         {isPublic ? <Globe className="size-4 text-link" /> : <Share className="size-3" />}
-        {isPublic ? 'Public' : 'Share'}
+        <span>{isPublic ? t`Public` : t`Share`}</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80">
         <PopoverHeader>
-          <PopoverTitle>Share dashboard</PopoverTitle>
-          <PopoverDescription>Make this dashboard viewable by anyone with the link.</PopoverDescription>
+          <PopoverTitle>
+            <Trans>Share dashboard</Trans>
+          </PopoverTitle>
+          <PopoverDescription>
+            <Trans>Make this dashboard viewable by anyone with the link.</Trans>
+          </PopoverDescription>
         </PopoverHeader>
 
         <div className="flex items-center justify-between gap-3 py-1">
           <label htmlFor="share-public-toggle" className="flex items-center gap-2 text-sm font-medium">
-            Public access
+            <Trans>Public access</Trans>
             {sharing ? <Loader2 className="size-3.5 animate-spin text-muted-foreground" /> : null}
           </label>
           <Switch id="share-public-toggle" checked={isPublic} disabled={sharing} onCheckedChange={onTogglePublic} />
@@ -68,11 +74,13 @@ export const ShareControl = ({
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <Input value={shareUrl} readOnly className="h-8 font-mono text-xs" />
-              <Button size="icon-sm" variant="outline" onClick={handleCopy} aria-label="Copy link">
+              <Button size="icon-sm" variant="outline" onClick={handleCopy} aria-label={t`Copy link`}>
                 {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">Anyone with the link can view this dashboard.</p>
+            <p className="text-xs text-muted-foreground">
+              <Trans>Anyone with the link can view this dashboard.</Trans>
+            </p>
           </div>
         ) : null}
       </PopoverContent>

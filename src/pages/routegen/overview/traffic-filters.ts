@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
@@ -9,6 +11,7 @@ import {
   CRAWLER_NAME_PROPERTY,
   CRAWLER_VERIFIED_PROPERTY,
 } from '@/lib/crawlers'
+import { i18n } from '@/lib/language'
 
 // Traffic cross-filters reuse the Insights property-filter model wholesale, down to the shared `pf`
 // URL param. Same-property values are kept as one filter: EQUALS for one, IN for several.
@@ -51,10 +54,11 @@ export const readTrafficFilters = (search?: string) => {
     return true
   })
   const lost = dropped + filters.length - kept.length
-  return {
-    filters: kept,
-    parseWarning: lost > 0 ? `Could not restore ${lost} filter${lost === 1 ? '' : 's'} from URL` : null,
-  }
+  const parseWarning = plural(lost, {
+    one: 'Could not restore # filter from URL',
+    other: 'Could not restore # filters from URL',
+  })
+  return { filters: kept, parseWarning: lost > 0 ? parseWarning : null }
 }
 
 // Preserves position; drops the filter entirely when `next` is empty.
@@ -118,26 +122,29 @@ export const filterGroupFields = (filters: readonly ActiveFilter[]) => ({
 export const filterChips = (filters: readonly ActiveFilter[]) =>
   filters.flatMap(filter => valuesOf(filter).map(value => ({ property: filter.property, value })))
 
-const PROPERTY_LABELS: Record<string, string> = {
-  $pathname: 'Page',
-  [SCREEN_NAME_PROPERTY]: 'Screen',
-  $referrerDomain: 'Referrer',
-  $country: 'Country',
-  $region: 'Region',
-  $city: 'City',
-  $browser: 'Browser',
-  $os: 'OS',
-  $device: 'Device',
+const PROPERTY_LABELS: Record<string, MessageDescriptor> = {
+  $pathname: msg`Page`,
+  [SCREEN_NAME_PROPERTY]: msg`Screen`,
+  $referrerDomain: msg`Referrer`,
+  $country: msg`Country`,
+  $region: msg`Region`,
+  $city: msg`City`,
+  $browser: msg`Browser`,
+  $os: msg`OS`,
+  $device: msg`Device`,
   // Distinct from $device: a `pf` link can carry both, and two chips reading "Device" can't be told apart.
-  $deviceModel: 'Device model',
-  $appVersion: 'App version',
-  $utmSource: 'Source',
-  $utmMedium: 'Medium',
-  $utmCampaign: 'Campaign',
-  [CRAWLER_NAME_PROPERTY]: 'Crawler',
-  [CRAWLER_COMPANY_PROPERTY]: 'Company',
-  [CRAWLER_CATEGORY_PROPERTY]: 'Category',
-  [CRAWLER_VERIFIED_PROPERTY]: 'Verification',
+  $deviceModel: msg`Device model`,
+  $appVersion: msg`App version`,
+  $utmSource: msg`Source`,
+  $utmMedium: msg`Medium`,
+  $utmCampaign: msg`Campaign`,
+  [CRAWLER_NAME_PROPERTY]: msg`Crawler`,
+  [CRAWLER_COMPANY_PROPERTY]: msg`Company`,
+  [CRAWLER_CATEGORY_PROPERTY]: msg`Category`,
+  [CRAWLER_VERIFIED_PROPERTY]: msg`Verification`,
 }
 
-export const filterPropertyLabel = (property: string) => PROPERTY_LABELS[property] ?? property.replace(/^\$/, '')
+export const filterPropertyLabel = (property: string) => {
+  const label = PROPERTY_LABELS[property]
+  return label ? i18n._(label) : property.replace(/^\$/, '')
+}

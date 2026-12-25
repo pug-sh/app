@@ -7,7 +7,7 @@ import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, us
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { Granularity, InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { EventsLink } from '@/components/events-link'
 import ProjectLink from '@/components/project-link'
 import { TwemojiText } from '@/components/twemoji-img'
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { emptyNote, type NoteDraft, type NoteField, type ReadNote } from '@/data/annotations.atoms'
+import type { NotesPrefs } from '@/data/notes-prefs.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { chartQueryLabel } from '@/lib/chart-query-label'
@@ -26,8 +27,10 @@ import { cn } from '@/lib/utils'
 import { PickGoals } from '../../settings/project/goals/pick-goals'
 import { LINK, markUp, NoteText } from './annotation-note'
 import type { ChartAnnotations, Unseen } from './annotations-context'
+import type { GivenFigure } from './chart-figure'
 import { fmtDay } from './helpers'
 import { CategoryName, NoteChip } from './note-chip'
+import { NoteComparisonRows } from './note-comparison-rows'
 import { NoteForm } from './note-form'
 import { NoteDescription, NoteTitle } from './note-heading'
 import { floorToMinute, MINUTE_MS, rangeError, STILL_RUNNING_AFTER_MS } from './note-ranges'
@@ -92,7 +95,8 @@ const removal = ({ origin }: Annotation) => (isPugOrigin(origin) ? 'Dismiss' : '
 // What a click on the rail opens, for the charts of one AnnotationsProvider: a note, a stack's notes, or a form to
 // write one. Rendered while closed too, or it would open without its transition.
 export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotations: ChartAnnotations }) {
-  const { owner, notes, failed, muted, range, firstBucket, granularity, chartQuery, timeZone, canWrite } = annotations
+  const { owner, notes, failed, muted, range, firstBucket, granularity, timeZone, canWrite } = annotations
+  const { chartQuery, figure, prefs } = annotations
   const store = useStore()
   const setOpen = useSetAtom(openNotesAtom)
   const close = useSetAtom(closeNotesAtom)
@@ -264,6 +268,9 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         sheet={mobile}
         note={note}
         chart={{ ...range, granularity }}
+        chartQuery={chartQuery}
+        figure={figure}
+        prefs={prefs}
         timeZone={timeZone}
         kept={kept.get(note.id)}
         error={view?.error}
@@ -540,6 +547,9 @@ function NoteView({
   sheet,
   note,
   chart,
+  chartQuery,
+  figure,
+  prefs,
   timeZone,
   kept = 0,
   error,
@@ -555,6 +565,11 @@ function NoteView({
   note: Annotation
   // What its chart draws, for a link to it.
   chart: { from: Date; to: Date; granularity: Granularity | undefined }
+  // What that chart was drawn from, and what its page calls the figure. A page of notes has neither.
+  chartQuery?: InsightQuerySpec
+  figure?: GivenFigure
+  // Which notes its page shows.
+  prefs: NotesPrefs
   timeZone: string
   // When someone last said here that it still runs, in ms.
   kept?: number
@@ -641,6 +656,15 @@ function NoteView({
               ) : null}
             </div>
           ) : null}
+          {/* The last of what is read, since an answer can take more lines than were held for it. */}
+          <NoteComparisonRows
+            note={note}
+            chart={chartQuery}
+            figure={figure}
+            prefs={prefs}
+            timeZone={timeZone}
+            now={now}
+          />
           {mayEnd ? (
             <div className="flex flex-wrap items-center gap-2">
               {asks ? <p className="mr-auto">Still running?</p> : null}

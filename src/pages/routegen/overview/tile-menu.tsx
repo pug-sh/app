@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { MoreHorizontal } from 'lucide-react'
 import type { Granularity, QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -40,7 +41,7 @@ export const OverviewTileMenu = ({
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={`Tile menu: ${title}`}
+            aria-label={t`Tile menu: ${title}`}
             className={cn(
               '-mr-2 opacity-0 transition-opacity group-hover/tile:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 pointer-coarse:opacity-100 @max-[22rem]:-mr-3.5 @max-[22rem]:w-5 print:hidden',
               className,

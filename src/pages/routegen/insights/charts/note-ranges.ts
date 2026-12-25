@@ -1,6 +1,8 @@
 import { timestampMs } from '@bufbuild/protobuf/wkt'
+import { t } from '@lingui/core/macro'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { formatSpan as formatUnit } from '@/lib/intl'
 import { civilToInstant, floorToZoneBucket, zonedCivil, zoneOffsetMs } from '@/lib/timezone'
 
 export const MINUTE_MS = 60_000
@@ -57,12 +59,12 @@ const UNITS = [
 // By the largest unit and the next one down: "6 days 9 hours".
 export const formatSpan = (ms: number) => {
   const largest = UNITS.findIndex(({ size }) => ms >= size)
-  if (largest < 0) return 'under a minute'
+  if (largest < 0) return t`under a minute`
   let left = ms
   const counts = UNITS.slice(largest, largest + 2).flatMap(({ unit, size }) => {
     const count = Math.floor(left / size)
     left %= size
-    return count > 0 ? [`${count} ${unit}${count === 1 ? '' : 's'}`] : []
+    return count > 0 ? [formatUnit(count, unit)] : []
   })
   return counts.join(' ')
 }
