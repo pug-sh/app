@@ -38,6 +38,7 @@ import {
   keepNoteAtom,
   keptNotesAtom,
   nearestNoteButton,
+  nextListButton,
   noteButtons,
   type OpenNotes,
   openNotesAtom,
@@ -361,20 +362,31 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   )
 })
 
+interface Pressed {
+  button: HTMLElement
+  // The chart's rail or the page's list it is in, and all of the page's lists: one goes with its last note.
+  notes: Element | null
+  lists: Element[]
+  left: number
+  index: number
+}
+
 // Finds what was pressed to open the drawer, or its chart's note button nearest its place once it is gone, as a deleted
-// note's chip is.
+// note's chip is. The Notes page goes on to another of its lists from one without any left.
 const useReturnFocus = (from: HTMLElement | undefined) => {
-  const pressed = useRef<{ button: HTMLElement; notes: Element | null; left: number; index: number }>(undefined)
+  const pressed = useRef<Pressed>(undefined)
   useEffect(() => {
     if (!from?.isConnected) return
-    const notes = from.closest('[data-chart-notes]')
+    const notes = from.closest('[data-chart-notes], [data-note-buttons]')
+    const lists = [...document.querySelectorAll('[data-note-buttons]')]
     const index = noteButtons(notes).findIndex(button => button === from)
-    pressed.current = { button: from, notes, left: from.offsetLeft, index: Math.max(index, 0) }
+    pressed.current = { button: from, notes, lists, left: from.offsetLeft, index: Math.max(index, 0) }
   }, [from])
   return () => {
     if (!pressed.current) return false
-    const { button, notes, left, index } = pressed.current
-    return button.isConnected ? button : (nearestNoteButton(notes, left, index) ?? false)
+    const { button, notes, lists, left, index } = pressed.current
+    if (button.isConnected) return button
+    return nearestNoteButton(notes, left, index) ?? nextListButton(lists, notes) ?? false
   }
 }
 
