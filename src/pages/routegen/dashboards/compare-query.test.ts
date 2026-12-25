@@ -26,6 +26,9 @@ import {
 // Local-time constructors throughout, so the zone cancels out against a host reporting zone.
 const at = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo, d, h, mi)
 
+// Where the date picker ends a finished period.
+const endOf = (y: number, mo: number, d: number) => new Date(y, mo, d, 23, 59, 59, 999)
+
 // Host zone, no alignment. Read lazily so it picks up whatever zone inZone installed.
 const win = (selected: TimeRange, queried = selected, granularity = Granularity.UNSPECIFIED) => ({
   queried,
@@ -90,10 +93,14 @@ describe('priorPeriodRange', () => {
 
   // No DST needed: adding March's length onto Feb 1 ran the prior month three days into this one.
   it('ends the prior month before the current one starts', () => {
-    const range = { from: at(2026, 2, 1), to: at(2026, 2, 31, 23, 59) }
-    const prior = priorPeriodRange(win(range))
-    expect(prior.from).toEqual(at(2026, 1, 1))
-    expect(prior.to).toEqual(at(2026, 1, 28, 23, 59))
+    const march = win({ from: at(2026, 2, 1), to: endOf(2026, 2, 31) })
+    expect(priorPeriodRange(march)).toEqual({ from: at(2026, 1, 1), to: endOf(2026, 1, 28) })
+    expect(formatComparePeriodLabel(march)).toBe('vs prior month')
+  })
+
+  it('compares a finished month against as many days of a longer one', () => {
+    const june = win({ from: at(2026, 5, 1), to: endOf(2026, 5, 30) })
+    expect(priorPeriodRange(june)).toEqual({ from: at(2026, 4, 1), to: endOf(2026, 4, 30) })
   })
 })
 
@@ -101,19 +108,25 @@ describe('priorPeriodRange', () => {
 describe('priorPeriodRange across DST', () => {
   it('still reads a 25-hour fall-back day as a day', () => {
     inZone('America/Los_Angeles', () => {
-      const range = { from: at(2025, 10, 2), to: at(2025, 10, 2, 23, 59) }
+      const range = { from: at(2025, 10, 2), to: endOf(2025, 10, 2) }
       expect(formatComparePeriodLabel(win(range))).toBe('vs prior day')
+      expect(priorPeriodRange(win(range))).toEqual({ from: at(2025, 10, 1), to: endOf(2025, 10, 1) })
+    })
+  })
 
-      const prior = priorPeriodRange(win(range))
-      expect(prior.from).toEqual(at(2025, 10, 1))
-      expect(prior.to).toEqual(at(2025, 10, 1, 23, 59))
+  it('still reads the week the clocks go back as a week', () => {
+    inZone('America/New_York', () => {
+      // Monday to Sunday.
+      const range = { from: at(2026, 9, 26), to: endOf(2026, 10, 1) }
+      expect(formatComparePeriodLabel(win(range))).toBe('vs prior week')
+      expect(priorPeriodRange(win(range))).toEqual({ from: at(2026, 9, 19), to: endOf(2026, 9, 25) })
     })
   })
 
   // Rebuilding the end from elapsed ms pushed the prior day 59 minutes into the current one.
   it('keeps the prior window clear of the current one after a short day', () => {
     inZone('America/Los_Angeles', () => {
-      const range = { from: at(2025, 2, 10), to: at(2025, 2, 10, 23, 59) }
+      const range = { from: at(2025, 2, 10), to: endOf(2025, 2, 10) }
       const prior = priorPeriodRange(win(range))
       expect(prior.to.getTime()).toBeLessThanOrEqual(range.from.getTime())
     })
@@ -207,8 +220,8 @@ describe('priorPeriodRange reads the calendar in the reporting zone', () => {
 
   it("shifts by the reporting zone's DST rather than the host's", () => {
     inZone('UTC', () => {
-      // Nov 2 2025, 00:00 to 23:59 in Los Angeles: a 25-hour day the host zone knows nothing about.
-      const range = { from: new Date('2025-11-02T07:00:00Z'), to: new Date('2025-11-03T07:59:00Z') }
+      // All of Nov 2 2025 in Los Angeles: a 25-hour day the host zone knows nothing about.
+      const range = { from: new Date('2025-11-02T07:00:00Z'), to: new Date('2025-11-03T07:59:59.999Z') }
       const w = {
         queried: range,
         selected: range,
