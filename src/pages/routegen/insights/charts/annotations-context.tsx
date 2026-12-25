@@ -25,6 +25,7 @@ import { activeNotesPrefsAtom, filterNotes, type NotesPrefs } from '@/data/notes
 import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { sharesEventKind } from '@/lib/chart-query-label'
 import { floorToZoneBucket, knownZone } from '@/lib/timezone'
+import type { GivenFigure } from './chart-figure'
 import { NotesDrawer } from './notes-drawer'
 import { formOf, openNotesAtom } from './notes-drawer-state'
 import { useNoteLink } from './use-note-link'
@@ -38,8 +39,8 @@ export type Unseen = 'unread' | 'elsewhere' | 'hidden'
 export interface ChartAnnotations {
   // Whose these are, in the page's notes drawer: a provider's, in one project.
   owner: string
-  // Whether the person has notes turned on. Off, the charts draw none and have no room for them.
-  on: boolean
+  // Which notes the person has the charts draw. Turned off, the charts draw none and have no room for them.
+  prefs: NotesPrefs
   // The notes read, with the ones just saved here, which the read has yet to hold. Past what a read takes, the read
   // ones are the earliest, by start time.
   notes: Annotation[]
@@ -59,6 +60,8 @@ export interface ChartAnnotations {
   // events, which they draw muted.
   chartQuery?: InsightQuerySpec
   muted: ReadonlySet<string>
+  // What the page calls their figure and how it prints it, for what an opened note says of it.
+  figure?: GivenFigure
   // The start of their first bucket, which can be before that. The notes are read from here.
   firstBucket: Date
   // The buckets they draw, which a link to one of the notes names, so the page it opens reads them from the same start.
@@ -201,6 +204,7 @@ export function AnnotationsProvider({
   range,
   granularity,
   chartQuery,
+  figure,
   all = false,
   onZoom,
   children,
@@ -212,6 +216,9 @@ export function AnnotationsProvider({
   granularity: Granularity | undefined
   // What its charts were drawn from, as the server took it: it checks a note's chart as it does a query.
   chartQuery?: InsightQuerySpec
+  // The name and format the page gives their figure, where the query's own aren't the ones on screen. Needs a stable
+  // identity.
+  figure?: GivenFigure
   // For a page that lists notes and has no charts: it gets every one in the range, whatever the person's own settings
   // leave out of their charts.
   all?: boolean
@@ -284,7 +291,7 @@ export function AnnotationsProvider({
         ? null
         : {
             owner,
-            on: prefs.on,
+            prefs,
             notes,
             pending,
             keyOf: note => savedAs.get(note.id) ?? note.id,
@@ -294,6 +301,7 @@ export function AnnotationsProvider({
             range: { from: new Date(givenMs), to: new Date(toMs) },
             chartQuery,
             muted,
+            figure,
             firstBucket: new Date(fromMs),
             granularity,
             timeZone,
@@ -336,7 +344,7 @@ export function AnnotationsProvider({
     [
       owner,
       projectId,
-      prefs.on,
+      prefs,
       notes,
       pending,
       savedAs,
@@ -349,6 +357,7 @@ export function AnnotationsProvider({
       toMs,
       chartQuery,
       muted,
+      figure,
       granularity,
       timeZone,
       canWrite,

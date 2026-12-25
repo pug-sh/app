@@ -108,6 +108,8 @@ export type ValueFormat = {
   decimals?: number
   prefix?: string
   suffix?: string
+  // For an average length in seconds, whose milliseconds say nothing. No tile sets it.
+  wholeSeconds?: boolean
 }
 
 // An unset decimals reads 0 off the message, so presence decides Auto.
@@ -156,10 +158,11 @@ export const formatValue = (value: number, format: ValueFormat | undefined, room
   if (!Number.isFinite(value)) return '–'
   const kind = format?.kind ?? VisualizationOptions_YAxisFormat.UNSPECIFIED
   const decimals = format?.decimals
+  const shown = format?.wholeSeconds ? Math.round(value) : value
   let text =
     decimals !== undefined && takesDecimals(kind)
-      ? printFixed(value, room, kind, decimals)
-      : (PRINT[kind] ?? printPlain)(value, room)
+      ? printFixed(shown, room, kind, decimals)
+      : (PRINT[kind] ?? printPlain)(shown, room)
   // A negative the format rounds to nothing would read -0.
   if (/^-[^1-9]*$/.test(text)) text = text.slice(1)
   return affix(format, text)

@@ -127,6 +127,12 @@ export const priorPeriodRange = (compareWindow: CompareWindow): TimeRange => {
   return { from: new Date(queried.from.getTime() - durationMs), to: new Date(queried.from) }
 }
 
+// The part of a window that has happened by now. A day picked in the calendar ends at 23:59:59.999, and the chart an
+// alert email links ends a day after the email, so compared whole, either would read as a fall. A window that hasn't
+// started stays as it is, since it would end before its start.
+export const untilNow = (range: TimeRange, now: number) =>
+  range.from.getTime() < now && now < range.to.getTime() ? { from: range.from, to: new Date(now) } : range
+
 // `days` is the most days the offset spans: a month back from Apr 1 is 31.
 const OFFSETS: Record<CompareOffset, { unit: CalendarUnit; steps: number; days: number }> = {
   '1w': { unit: 'week', steps: 1, days: 7 },

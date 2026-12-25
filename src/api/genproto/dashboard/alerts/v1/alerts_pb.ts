@@ -4,8 +4,8 @@
 // option features.default_symbol_visibility = STRICT;
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dashboard/alerts/v1/alerts.proto.
  */
 export const file_dashboard_alerts_v1_alerts: GenFile = /*@__PURE__*/
-  fileDesc("CiBkYXNoYm9hcmQvYWxlcnRzL3YxL2FsZXJ0cy5wcm90bxITZGFzaGJvYXJkLmFsZXJ0cy52MSIaChZHZXRTdWJzY3JpcHRpb25SZXF1ZXN0WAIiSQoXR2V0U3Vic2NyaXB0aW9uUmVzcG9uc2USEgoKc3Vic2NyaWJlZBgBIAEoCBIYChBkZWxpdmVyeV9lbmFibGVkGAIgASgIWAIiOQoZVXBkYXRlU3Vic2NyaXB0aW9uUmVxdWVzdBIaCgpzdWJzY3JpYmVkGAEgASgIQga6SAPIAQFYAiIyChpVcGRhdGVTdWJzY3JpcHRpb25SZXNwb25zZRISCgpzdWJzY3JpYmVkGAEgASgIWAIy+AEKDUFsZXJ0c1NlcnZpY2USbgoPR2V0U3Vic2NyaXB0aW9uEisuZGFzaGJvYXJkLmFsZXJ0cy52MS5HZXRTdWJzY3JpcHRpb25SZXF1ZXN0GiwuZGFzaGJvYXJkLmFsZXJ0cy52MS5HZXRTdWJzY3JpcHRpb25SZXNwb25zZSIAEncKElVwZGF0ZVN1YnNjcmlwdGlvbhIuLmRhc2hib2FyZC5hbGVydHMudjEuVXBkYXRlU3Vic2NyaXB0aW9uUmVxdWVzdBovLmRhc2hib2FyZC5hbGVydHMudjEuVXBkYXRlU3Vic2NyaXB0aW9uUmVzcG9uc2UiAEJVWkVnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL2Rhc2hib2FyZC9hbGVydHMvdjE7YWxlcnRzdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate]);
+  fileDesc("CiBkYXNoYm9hcmQvYWxlcnRzL3YxL2FsZXJ0cy5wcm90bxITZGFzaGJvYXJkLmFsZXJ0cy52MSIaChZHZXRTdWJzY3JpcHRpb25SZXF1ZXN0WAIiiAEKF0dldFN1YnNjcmlwdGlvblJlc3BvbnNlEhIKCnN1YnNjcmliZWQYASABKAgSGAoQZGVsaXZlcnlfZW5hYmxlZBgCIAEoCBI9Cg1zdWJzY3JpcHRpb25zGAMgAygLMiYuZGFzaGJvYXJkLmFsZXJ0cy52MS5BbGVydFN1YnNjcmlwdGlvblgCInEKEUFsZXJ0U3Vic2NyaXB0aW9uEiwKBGtpbmQYASABKA4yHi5kYXNoYm9hcmQuYWxlcnRzLnYxLkFsZXJ0S2luZBISCgpzdWJzY3JpYmVkGAIgASgIEhgKEGRlbGl2ZXJ5X2VuYWJsZWQYAyABKAhYAiLVAQoZVXBkYXRlU3Vic2NyaXB0aW9uUmVxdWVzdBISCgpzdWJzY3JpYmVkGAEgASgIEjAKBmNob2ljZRgCIAEoCzIgLmRhc2hib2FyZC5hbGVydHMudjEuQWxlcnRDaG9pY2U6cLpIbRprCh51cGRhdGVfc3Vic2NyaXB0aW9uLm9uZV9jaG9pY2USH3NldCBlaXRoZXIgc3Vic2NyaWJlZCBvciBjaG9pY2UaKGhhcyh0aGlzLnN1YnNjcmliZWQpICE9IGhhcyh0aGlzLmNob2ljZSlYAiJoCgtBbGVydENob2ljZRI7CgRraW5kGAEgASgOMh4uZGFzaGJvYXJkLmFsZXJ0cy52MS5BbGVydEtpbmRCDbpICsgBAYIBBBABIAASGgoKc3Vic2NyaWJlZBgCIAEoCEIGukgDyAEBWAIiMgoaVXBkYXRlU3Vic2NyaXB0aW9uUmVzcG9uc2USEgoKc3Vic2NyaWJlZBgBIAEoCFgCKoEBCglBbGVydEtpbmQSGgoWQUxFUlRfS0lORF9VTlNQRUNJRklFRBAAEhoKFkFMRVJUX0tJTkRfVFJBRkZJQ19HQVAQARIdChlBTEVSVF9LSU5EX1RSQUZGSUNfU09VUkNFEAISGwoXQUxFUlRfS0lORF9XRUVLX1NVTU1BUlkQAzACMvgBCg1BbGVydHNTZXJ2aWNlEm4KD0dldFN1YnNjcmlwdGlvbhIrLmRhc2hib2FyZC5hbGVydHMudjEuR2V0U3Vic2NyaXB0aW9uUmVxdWVzdBosLmRhc2hib2FyZC5hbGVydHMudjEuR2V0U3Vic2NyaXB0aW9uUmVzcG9uc2UiABJ3ChJVcGRhdGVTdWJzY3JpcHRpb24SLi5kYXNoYm9hcmQuYWxlcnRzLnYxLlVwZGF0ZVN1YnNjcmlwdGlvblJlcXVlc3QaLy5kYXNoYm9hcmQuYWxlcnRzLnYxLlVwZGF0ZVN1YnNjcmlwdGlvblJlc3BvbnNlIgBCVVpFZ2l0aHViLmNvbS9wdWctc2gvcHVnL2ludGVybmFsL2dlbi9wcm90by9kYXNoYm9hcmQvYWxlcnRzL3YxO2FsZXJ0c3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate]);
 
 /**
  * @generated from message dashboard.alerts.v1.GetSubscriptionRequest
@@ -29,6 +29,9 @@ export const GetSubscriptionRequestSchema: GenMessage<GetSubscriptionRequest> = 
   messageDesc(file_dashboard_alerts_v1_alerts, 0);
 
 /**
+ * Its first two fields are about ALERT_KIND_TRAFFIC_GAP alone, for a client from
+ * before there were kinds.
+ *
  * @generated from message dashboard.alerts.v1.GetSubscriptionResponse
  */
 export type GetSubscriptionResponse = Message<"dashboard.alerts.v1.GetSubscriptionResponse"> & {
@@ -38,12 +41,16 @@ export type GetSubscriptionResponse = Message<"dashboard.alerts.v1.GetSubscripti
   subscribed: boolean;
 
   /**
-   * Whether this deployment sends alert emails. A client should hide the
-   * setting when it doesn't.
-   *
    * @generated from field: bool delivery_enabled = 2;
    */
   deliveryEnabled: boolean;
+
+  /**
+   * One for each kind, in the enum's order.
+   *
+   * @generated from field: repeated dashboard.alerts.v1.AlertSubscription subscriptions = 3;
+   */
+  subscriptions: AlertSubscription[];
 };
 
 /**
@@ -54,13 +61,53 @@ export const GetSubscriptionResponseSchema: GenMessage<GetSubscriptionResponse> 
   messageDesc(file_dashboard_alerts_v1_alerts, 1);
 
 /**
+ * Whether the caller gets one kind of alert email.
+ *
+ * @generated from message dashboard.alerts.v1.AlertSubscription
+ */
+export type AlertSubscription = Message<"dashboard.alerts.v1.AlertSubscription"> & {
+  /**
+   * @generated from field: dashboard.alerts.v1.AlertKind kind = 1;
+   */
+  kind: AlertKind;
+
+  /**
+   * @generated from field: bool subscribed = 2;
+   */
+  subscribed: boolean;
+
+  /**
+   * Whether this deployment sends the kind. A client should hide its setting
+   * when it doesn't.
+   *
+   * @generated from field: bool delivery_enabled = 3;
+   */
+  deliveryEnabled: boolean;
+};
+
+/**
+ * Describes the message dashboard.alerts.v1.AlertSubscription.
+ * Use `create(AlertSubscriptionSchema)` to create a new message.
+ */
+export const AlertSubscriptionSchema: GenMessage<AlertSubscription> = /*@__PURE__*/
+  messageDesc(file_dashboard_alerts_v1_alerts, 2);
+
+/**
  * @generated from message dashboard.alerts.v1.UpdateSubscriptionRequest
  */
 export type UpdateSubscriptionRequest = Message<"dashboard.alerts.v1.UpdateSubscriptionRequest"> & {
   /**
+   * The choice about ALERT_KIND_TRAFFIC_GAP, from a client from before there were
+   * kinds.
+   *
    * @generated from field: bool subscribed = 1;
    */
   subscribed: boolean;
+
+  /**
+   * @generated from field: dashboard.alerts.v1.AlertChoice choice = 2;
+   */
+  choice?: AlertChoice | undefined;
 };
 
 /**
@@ -68,13 +115,39 @@ export type UpdateSubscriptionRequest = Message<"dashboard.alerts.v1.UpdateSubsc
  * Use `create(UpdateSubscriptionRequestSchema)` to create a new message.
  */
 export const UpdateSubscriptionRequestSchema: GenMessage<UpdateSubscriptionRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_alerts_v1_alerts, 2);
+  messageDesc(file_dashboard_alerts_v1_alerts, 3);
+
+/**
+ * A choice about one kind of alert email.
+ *
+ * @generated from message dashboard.alerts.v1.AlertChoice
+ */
+export type AlertChoice = Message<"dashboard.alerts.v1.AlertChoice"> & {
+  /**
+   * @generated from field: dashboard.alerts.v1.AlertKind kind = 1;
+   */
+  kind: AlertKind;
+
+  /**
+   * @generated from field: bool subscribed = 2;
+   */
+  subscribed: boolean;
+};
+
+/**
+ * Describes the message dashboard.alerts.v1.AlertChoice.
+ * Use `create(AlertChoiceSchema)` to create a new message.
+ */
+export const AlertChoiceSchema: GenMessage<AlertChoice> = /*@__PURE__*/
+  messageDesc(file_dashboard_alerts_v1_alerts, 4);
 
 /**
  * @generated from message dashboard.alerts.v1.UpdateSubscriptionResponse
  */
 export type UpdateSubscriptionResponse = Message<"dashboard.alerts.v1.UpdateSubscriptionResponse"> & {
   /**
+   * The choice that was stored.
+   *
    * @generated from field: bool subscribed = 1;
    */
   subscribed: boolean;
@@ -85,19 +158,59 @@ export type UpdateSubscriptionResponse = Message<"dashboard.alerts.v1.UpdateSubs
  * Use `create(UpdateSubscriptionResponseSchema)` to create a new message.
  */
 export const UpdateSubscriptionResponseSchema: GenMessage<UpdateSubscriptionResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_alerts_v1_alerts, 3);
+  messageDesc(file_dashboard_alerts_v1_alerts, 5);
 
 /**
- * AlertsService holds the caller's own choice about a project's alert emails,
- * which say that its visitors fell far below usual. The project comes from the
- * x-project-id header.
+ * The kinds of alert email.
+ *
+ * @generated from enum dashboard.alerts.v1.AlertKind
+ */
+export enum AlertKind {
+  /**
+   * @generated from enum value: ALERT_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The project's visitors fell far below usual for two days.
+   *
+   * @generated from enum value: ALERT_KIND_TRAFFIC_GAP = 1;
+   */
+  TRAFFIC_GAP = 1,
+
+  /**
+   * A source, such as a site that linked to the project, sent it far more
+   * visitors than usual.
+   *
+   * @generated from enum value: ALERT_KIND_TRAFFIC_SOURCE = 2;
+   */
+  TRAFFIC_SOURCE = 2,
+
+  /**
+   * Something stood out in the project's last week. Sent on Monday.
+   *
+   * @generated from enum value: ALERT_KIND_WEEK_SUMMARY = 3;
+   */
+  WEEK_SUMMARY = 3,
+}
+
+/**
+ * Describes the enum dashboard.alerts.v1.AlertKind.
+ */
+export const AlertKindSchema: GenEnum<AlertKind> = /*@__PURE__*/
+  enumDesc(file_dashboard_alerts_v1_alerts, 0);
+
+/**
+ * AlertsService holds the caller's own choices about a project's alert emails,
+ * one for each kind. The project comes from the x-project-id header.
  *
  * @generated from service dashboard.alerts.v1.AlertsService
  */
 export const AlertsService: GenService<{
   /**
-   * Returns whether the caller gets the project's alert emails. Until they
-   * choose, an admin or a member does and a viewer doesn't.
+   * Returns which kinds of the project's alert emails the caller gets. Until
+   * they choose, an admin or a member gets the two alerts, a viewer gets
+   * neither, and nobody gets the weekly email.
    *
    * @generated from rpc dashboard.alerts.v1.AlertsService.GetSubscription
    */
@@ -107,8 +220,8 @@ export const AlertsService: GenService<{
     output: typeof GetSubscriptionResponseSchema;
   },
   /**
-   * Stores the caller's choice, which holds whatever role they have later. Any
-   * role may choose.
+   * Stores the caller's choice about one kind, which holds whatever role they
+   * have later. Any role may choose.
    *
    * @generated from rpc dashboard.alerts.v1.AlertsService.UpdateSubscription
    */

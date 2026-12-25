@@ -4,13 +4,15 @@ import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import {
   AnnotationSchema,
   Origin,
+  ReleaseDetailsSchema,
   TrafficGapDetailsSchema,
   TrafficSourceDetailsSchema,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 
 // Notes of the kinds pug writes, as the server sends them. Every site and count a test gives them is made up.
 
-const DAY_MS = 24 * 60 * 60_000
+const MINUTE_MS = 60_000
+const DAY_MS = 24 * 60 * MINUTE_MS
 const at = (time: string, afterMs = 0) => timestampFromDate(new Date(new Date(time).getTime() + afterMs))
 
 // What a surge's visitors did next, as pug counted it: did of them took a next step, and pending still have time to.
@@ -56,6 +58,34 @@ export const surgeNote = (
     ...fields,
   })
 
+// What a surge's visitors did about one of the project's goals. Without did, pug couldn't tell.
+interface GoalCount {
+  name: string
+  id?: string
+  // Another once the goal has changed.
+  etag?: string
+  did?: number
+  pending?: number
+}
+
+// A surge from after the project set goals, which take the place of a next step.
+export const goalSurgeNote = (referrerDomain: string, visitors: number, goals: GoalCount[], rest: SurgeRest = {}) =>
+  surgeNote(referrerDomain, visitors, undefined, {
+    ...rest,
+    details: {
+      outcome: {
+        visitorCount: BigInt(visitors),
+        goals: goals.map(({ name, id = name, etag = '1', did, pending = 0 }) => ({
+          goalId: id,
+          goalEtag: etag,
+          displayName: name,
+          ...(did === undefined ? {} : { visitorCount: BigInt(did), pendingVisitorCount: BigInt(pending) }),
+        })),
+      },
+      ...rest.details,
+    },
+  })
+
 // Omit makes one shape of the two that create takes, and only a message has a $typeName.
 type Fields = Omit<MessageInitShape<typeof AnnotationSchema>, 'details' | '$typeName'>
 type SurgeDetails = Omit<MessageInitShape<typeof TrafficSourceDetailsSchema>, '$typeName'>
@@ -80,3 +110,52 @@ export const dropNote = (first: number, second: number, usual: number, start = '
       }),
     },
   })
+
+type Release = MessageInitShape<typeof ReleaseDetailsSchema>['target']
+const releaseNote = (
+  text: string,
+  target: Release,
+  { start = '2026-12-03T08:57:00Z', ...fields }: Fields & { start?: string },
+) =>
+  create(AnnotationSchema, {
+    id: 'id-release',
+    text,
+    origin: Origin.RELEASE,
+    category: Category.RELEASE,
+    emoji: String.fromCodePoint(0x1f4e6),
+    startTime: at(start),
+    endTime: at(start, 15 * MINUTE_MS),
+    details: { case: 'release', value: create(ReleaseDetailsSchema, { target }) },
+    ...fields,
+  })
+
+// A site's new versions, which pug saw within a quarter of an hour from start unless fields say otherwise.
+export const siteReleaseNote = (hostname: string, versions = 1, fields: Parameters<typeof releaseNote>[2] = {}) =>
+  releaseNote(
+    `${versions} new versions of ${hostname}.`,
+    { case: 'website', value: { hostname, versionCount: BigInt(versions) } },
+    fields,
+  )
+
+// An app's new version: how many of each system's people had it, of how many.
+export const appReleaseNote = (
+  version: string,
+  systems: Record<string, [people: number, of: number]>,
+  fields: Parameters<typeof releaseNote>[2] = {},
+) =>
+  releaseNote(
+    `Version ${version}.`,
+    {
+      case: 'app',
+      value: {
+        version,
+        platforms: Object.entries(systems).map(([platform, [people, of]]) => ({
+          platform,
+          releaseTime: at(fields.start ?? '2026-12-03T08:57:00Z', 15 * MINUTE_MS),
+          visitorCount: BigInt(people),
+          platformVisitorCount: BigInt(of),
+        })),
+      },
+    },
+    fields,
+  )

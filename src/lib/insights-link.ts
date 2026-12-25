@@ -277,11 +277,43 @@ const notedViews = ({ details }: Annotation): ActiveFilter[] | undefined => {
   )
 }
 
+// The people on each version of an app, for pug's note about a new one: on every system it is out on, by the event that
+// the Overview counts an app's visitors by.
+const versionsChart = ({ details }: Annotation) => {
+  const target = details.case === 'release' ? details.value.target : undefined
+  const values = target?.case === 'app' ? target.value.platforms.flatMap(({ platform }) => platform || []) : []
+  if (values.length === 0) return undefined
+  const filters = toProtoFilters([{ ...auto('$platform', FilterOperator.IN), kind: 'multi', values }])
+  return create(InsightQuerySpecSchema, {
+    insightType: TRENDS,
+    events: [{ event: { kind: 'screen_view', filters }, aggregation: AggregationType.UNIQUE_USERS }],
+    breakdowns: [{ property: '$appVersion' }],
+    breakdownLimit: BREAKDOWN_RESPONSE_LIMIT,
+    includeCookieless: true,
+  })
+}
+
+const viewsChart = (filters: ActiveFilter[]) =>
+  create(InsightQuerySpecSchema, {
+    insightType: TRENDS,
+    events: [
+      {
+        event: { kind: 'page_view', filters: toProtoFilters(filters) },
+        aggregation: AggregationType.UNIQUE_USERS,
+      },
+    ],
+    includeCookieless: true,
+  })
+
 // The start of a day of the project's, that many days from the one time is in. Not 24 hours each: some days have 23.
 const dayFrom = (time: Date, days: number, timeZone: string) => {
   const civil = zonedCivil(time, timeZone)
   return civilToInstant({ ...civil, day: civil.day + days, hour: 0, minute: 0, second: 0, ms: 0 }, timeZone)
 }
+
+// The window of a chart by day about a span: its own days, and a week before them to see them against.
+export const withWeekBefore = ({ from, to }: { from: Date; to: Date }, timeZone: string) =>
+  wholeBuckets(dayFrom(from, -7, timeZone), new Date(to.getTime() - 1), Granularity.DAY, timeZone)
 
 // How far a chart by day goes on either side of a note: pug takes a source's usual day from as many days before it.
 const DAYS_AROUND = 28
@@ -289,16 +321,12 @@ const DAYS_AROUND = 28
 const BURST_TAIL_MS = HOUR_MS / 2
 
 // Where one of pug's notes leads once opened: to the page views it counted, over its own time, and to their visitors
-// charted around it. Nowhere for any other note.
+// charted around it. One about an app's new version has the chart alone: pug counted people by everything they did, and
+// not by the screens they saw. Nowhere for any other note.
 export const noteLinks = (note: Annotation, timeZone: string): Pick<TileLinks, 'insights' | 'events'> => {
   const filters = notedViews(note)
-  if (!filters) return {}
-  const counted = { kind: 'page_view', filters: toProtoFilters(filters) }
-  const spec = create(InsightQuerySpecSchema, {
-    insightType: TRENDS,
-    events: [{ event: counted, aggregation: AggregationType.UNIQUE_USERS }],
-    includeCookieless: true,
-  })
+  const spec = filters ? viewsChart(filters) : versionsChart(note)
+  if (!spec) return {}
 
   const now = new Date()
   const burst = note.details.case === 'burst'
@@ -313,10 +341,12 @@ export const noteLinks = (note: Annotation, timeZone: string): Pick<TileLinks, '
   const around = wholeBuckets(from, until < now ? until : now, bucket, timeZone)
   return {
     insights: chartHref(spec, around, clampGranularity(bucket, around)),
-    events: eventsLink(spec, {
-      from: firstView ? timestampDate(firstView) : start,
-      to: burst ? new Date(last.getTime() + BURST_TAIL_MS) : last,
-    }),
+    events:
+      filters &&
+      eventsLink(spec, {
+        from: firstView ? timestampDate(firstView) : start,
+        to: burst ? new Date(last.getTime() + BURST_TAIL_MS) : last,
+      }),
   }
 }
 

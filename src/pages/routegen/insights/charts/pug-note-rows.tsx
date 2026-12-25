@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { LastRelease } from '@/components/last-release'
 import { TwemojiText } from '@/components/twemoji-img'
 import { cn } from '@/lib/utils'
 import { pugBody } from './pug-note'
@@ -18,16 +19,28 @@ export function PugNoteRows({
   lines?: boolean
   className?: string
 }) {
-  const { rows = [], closing } = pugBody(note, timeZone) ?? {}
+  const { rows = [], closing, lastRelease } = pugBody(note, timeZone) ?? {}
   if (rows.length === 0 && !closing) return null
 
-  const end = closing ? <p>{closing}</p> : null
+  const end = closing ? (
+    <p className="wrap-anywhere">
+      {closing}
+      {lastRelease ? (
+        <>
+          {' '}
+          <LastRelease release={lastRelease} timeZone={timeZone} />
+        </>
+      ) : null}
+    </p>
+  ) : null
   if (lines) {
     return (
       <div className={cn('wrap-anywhere', className)}>
-        {rows.map(({ label, value, translate }) => (
-          <p key={label}>
-            <span className="text-muted-foreground">{label}: </span>
+        {rows.map(({ label, value, translate, goal }) => (
+          <p key={goal ?? label}>
+            <span translate={goal ? 'no' : undefined} className="text-muted-foreground">
+              <TwemojiText>{`${label}: `}</TwemojiText>
+            </span>
             <span translate={translate}>
               <TwemojiText>{value}</TwemojiText>
             </span>
@@ -39,10 +52,14 @@ export function PugNoteRows({
   }
   return (
     <div className={cn('space-y-2', className)}>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-        {rows.map(({ label, value, translate }) => (
-          <Fragment key={label}>
-            <dt className="text-muted-foreground">{label}</dt>
+      {/* A goal's name can be long, and leaves half of the room to what is said of it. */}
+      <dl className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 gap-y-1">
+        {rows.map(({ label, value, translate, goal }) => (
+          // A goal can have the name of another row.
+          <Fragment key={goal ?? label}>
+            <dt translate={goal ? 'no' : undefined} className="wrap-anywhere text-muted-foreground">
+              <TwemojiText>{label}</TwemojiText>
+            </dt>
             <dd translate={translate} className="wrap-anywhere">
               <TwemojiText>{value}</TwemojiText>
             </dd>

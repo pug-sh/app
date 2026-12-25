@@ -21,6 +21,7 @@ import {
   formatComparePeriodLabel,
   noDataText,
   priorPeriodRange,
+  untilNow,
 } from './compare-query'
 
 // Local-time constructors throughout, so the zone cancels out against a host reporting zone.
@@ -309,6 +310,19 @@ describe('comparisonRange', () => {
       )
       expect(range.from).toEqual(new Date('2026-03-02T08:00:00Z'))
     })
+  })
+})
+
+describe('untilNow', () => {
+  const now = at(2026, 6, 10, 9, 17).getTime()
+
+  it.each([
+    ['ends today so far at now', at(2026, 6, 10), at(2026, 6, 10, 23, 59), at(2026, 6, 10, 9, 17)],
+    ['leaves a window that is over', at(2026, 6, 9), at(2026, 6, 10), at(2026, 6, 10)],
+    // Ended at now, it would end before it starts, which the server refuses.
+    ["leaves one that hasn't started", at(2026, 6, 11), at(2026, 6, 12), at(2026, 6, 12)],
+  ])('%s', (_, from, to, end) => {
+    expect(untilNow({ from, to }, now)).toEqual({ from, to: end })
   })
 })
 

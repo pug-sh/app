@@ -14,6 +14,8 @@ import { UsageService } from './genproto/dashboard/usage/v1/usage_pb'
 import { AuthService } from './genproto/public/auth/v1/auth_pb'
 import { SharedDashboardsService } from './genproto/public/dashboards/v1/dashboards_pb'
 import { ActivityService } from './genproto/shared/activity/v1/activity_pb'
+import { FindingsService } from './genproto/shared/findings/v1/findings_pb'
+import { GoalsService } from './genproto/shared/goals/v1/goals_pb'
 import { InsightsService } from './genproto/shared/insights/v1/insights_pb'
 import { ProfilesService } from './genproto/shared/profiles/v1/profiles_pb'
 
@@ -39,9 +41,11 @@ export const billingRPCAtom = atom(get => createClient(BillingService, get(trans
 // Dashboard, project-scoped (JWT auth + x-project-id header from projectHeaderAtom)
 export const dashboardsRPCAtom = atom(get => createClient(DashboardsService, get(transportAtom)))
 export const insightsRPCAtom = atom(get => createClient(InsightsService, get(transportAtom)))
+export const findingsRPCAtom = atom(get => createClient(FindingsService, get(transportAtom)))
 export const activityRPCAtom = atom(get => createClient(ActivityService, get(transportAtom)))
 export const profilesRPCAtom = atom(get => createClient(ProfilesService, get(transportAtom)))
 export const annotationsRPCAtom = atom(get => createClient(AnnotationsService, get(transportAtom)))
+export const goalsRPCAtom = atom(get => createClient(GoalsService, get(transportAtom)))
 // The caller's own choice about the project's alert emails.
 export const alertsRPCAtom = atom(get => createClient(AlertsService, get(transportAtom)))
 export const trackingHealthRPCAtom = atom(get => createClient(TrackingHealthService, get(transportAtom)))

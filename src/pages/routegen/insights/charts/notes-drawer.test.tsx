@@ -19,6 +19,7 @@ import {
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { ListResponseSchema as GoalsListResponseSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
 import {
   Granularity,
   InsightQuerySpecSchema,
@@ -34,6 +35,7 @@ import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { categoryLabel, NOTE_CATEGORIES } from '@/lib/note-categories'
 import { rpc, size } from '@/test/annotations-rpc'
 import { fakeResponse } from '@/test/fake-response'
+import { goalsRPC } from '@/test/goals-rpc'
 import {
   burstNote,
   chipsDrawn,
@@ -57,8 +59,10 @@ import {
   settle,
   startingOn,
   trendsOf,
+  weekAfter,
   withNotes,
 } from '@/test/note-charts'
+import { appReleaseNote, goalSurgeNote, siteReleaseNote, surgeNote } from '@/test/pug-notes'
 import { refusedBecause } from '@/test/rpc-errors'
 import { sentence } from '@/test/sentence'
 
@@ -66,7 +70,8 @@ vi.mock('@/api/rpc', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/rpc')>()
   const { atom } = await import('jotai')
   const { rpc } = await import('@/test/annotations-rpc')
-  return { ...actual, annotationsRPCAtom: atom(rpc) }
+  const { goalsRPC } = await import('@/test/goals-rpc')
+  return { ...actual, annotationsRPCAtom: atom(rpc), goalsRPCAtom: atom(goalsRPC) }
 })
 
 // The vendored charts size themselves off the DOM, which happy-dom reports as 0x0.
@@ -79,6 +84,7 @@ const [ROCKET, PARTY, FIRE, PUSHPIN, WARNING] = [0x1f680, 0x1f389, 0x1f525, 0x1f
   String.fromCodePoint(codePoint),
 )
 const LAUNCH = personNote('Launch', '2026-05-02T09:00:00Z')
+const SECOND_OF_MAY = { start: '2026-05-02T00:00:00Z' }
 // Close enough in time to share a chip.
 const STACK = [
   burstNote('Bots', '2026-05-02T10:40:00Z'),
@@ -377,8 +383,78 @@ describe('reading', () => {
     expect(links(await openNotes(/^Best day yet/))).toEqual([])
   })
 
+  it('leads on to goals from a note that counted next steps', async () => {
+    goalsRPC.list.mockResolvedValue(create(GoalsListResponseSchema))
+    await renderChart(OrgRole.MEMBER, [surgeNote('x.dev', 20, { did: 3 }, SECOND_OF_MAY)])
+
+    const link = await within(await openNotes(/^20 visitors/)).findByRole('link', { name: 'Pick what counts' })
+
+    expect(link.getAttribute('href')).toBe('/p/p1/settings/project')
+  })
+
+  // Nothing in the note may move when the answer is in.
+  it('has room for the way to goals until it knows whether there are any', async () => {
+    goalsRPC.list.mockReturnValue(new Promise(() => {}))
+    await renderChart(OrgRole.MEMBER, [surgeNote('x.dev', 20, { did: 3 }, SECOND_OF_MAY)])
+
+    const note = within(await openNotes(/^20 visitors/))
+
+    expect(note.getByText('Pick what counts').className).toContain('invisible')
+  })
+
+  it.each([
+    ['counted goals', goalSurgeNote('x.dev', 20, [{ name: 'Contact', did: 3 }], SECOND_OF_MAY)],
+    ['counted neither', surgeNote('x.dev', 20, undefined, SECOND_OF_MAY)],
+  ])("doesn't from one that %s", async (_name, surge) => {
+    await renderChart(OrgRole.MEMBER, [surge])
+
+    const note = within(await openNotes(/^20 visitors/))
+
+    expect(note.queryByText('Pick what counts')).toBeNull()
+    expect(goalsRPC.list).not.toHaveBeenCalled()
+  })
+
+  it("leads from a site's new version to the site", async () => {
+    await renderChart(OrgRole.VIEWER, [siteReleaseNote('app.example.com', 7, { start: '2026-05-02T08:57:00Z' })])
+
+    const note = within(await openNotes(/^7 new versions of app\.example\.com/))
+
+    const link = note.getByRole('link')
+    expect([link.textContent, link.getAttribute('href')]).toEqual(['app.example.com', 'https://app.example.com/'])
+    expect(link.querySelector('img')?.getAttribute('src')).toBe('https://favicons.pug.sh/app.example.com')
+    expect(link.querySelector('[translate="no"]')?.textContent).toBe('app.example.com')
+    expect(note.getByText('Release')).toBeTruthy()
+  })
+
+  it("leads from an app's new version to its people by version", async () => {
+    const systems: Record<string, [number, number]> = { android: [214, 1840], ios: [40, 320] }
+    await renderChart(OrgRole.VIEWER, [appReleaseNote('2.4.0', systems, { start: '2026-05-02T08:57:00Z' })])
+
+    const note = within(await openNotes(/^Version 2\.4\.0 on Android and iOS/))
+
+    expect(note.getByText('iOS').nextElementSibling?.textContent).toBe('40 of 320 people')
+    const link = note.getByRole('link')
+    expect(link.textContent).toBe('Open in Insights')
+    expect(link.getAttribute('href')).toMatch(/\/insights\?.*appVersion/)
+  })
+
+  it.each([
+    ["a site's", 'app.example.com', siteReleaseNote('app.example.com', 1, { start: '2026-05-02T08:57:00Z' })],
+    ["an app's", '2.4.0', appReleaseNote('2.4.0', { android: [214, 1840] }, { start: '2026-05-02T08:57:00Z' })],
+  ])(
+    'keeps a page translator off %s name in the title of its new version, and off nothing else',
+    async (_, name, note) => {
+      await renderChart(OrgRole.VIEWER, [note])
+      await openNotes(/ersion/)
+
+      const title = screen.getByRole('heading', { name: /ersion/ })
+      expect(title.closest('[translate]')).toBeNull()
+      expect([...title.querySelectorAll('[translate="no"]')].map(({ textContent }) => textContent)).toEqual([name])
+    },
+  )
+
   it("puts a note's links under pug's own text, where that stands in for rows", async () => {
-    // It counts a project's goals, which only the server has words for.
+    // As from a newer server, which may count something this build has no words for.
     const value = { referrerDomain: 'x.dev', visitorCount: 20n, outcome: { visitorCount: 20n } }
     const details = { case: 'trafficSource' as const, value }
     const text = '20 visitors from x.dev on May 2. 3 of them signed up.'
@@ -2837,6 +2913,31 @@ describe('a link to a note', () => {
     expect(screen.getByRole('dialog', { name: 'Launch' })).toBeTruthy()
     expect(within(drawer()).getByRole('button', { name: 'Edit' })).toBeTruthy()
     expect(chipsDrawn()).toHaveLength(0)
+  })
+
+  it.each<[string, Partial<NotesPrefs>, string | undefined]>([
+    ['turned off', { on: false }, undefined],
+    ['filtered', { categories: [Category.CAMPAIGN] }, 'Also in these days: Sale (May 4), Advert (May 5), and 1 more.'],
+  ])('names no other note of its days that is hidden, with notes %s', async (_name, prefs, named) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-05-20T12:00:00Z'))
+    const others = [
+      personNote('Outage', '2026-05-03T09:00:00Z', { category: Category.INCIDENT }),
+      personNote('Sale', '2026-05-04T09:00:00Z', { category: Category.CAMPAIGN }),
+      personNote('Advert', '2026-05-05T09:00:00Z', { category: Category.CAMPAIGN }),
+      personNote('Newsletter', '2026-05-06T09:00:00Z', { category: Category.CAMPAIGN }),
+    ]
+    const read = hold(rpc.list)
+    const page = { chartQuery: trendsOf('sign_up') }
+    const { store } = await renderChart(OrgRole.VIEWER, [LINKED], undefined, undefined, page)
+    rpc.compare.mockResolvedValue(weekAfter(LINKED, others))
+    act(() => store.set(activeNotesPrefsAtom, prefs))
+
+    await read.land()
+
+    const note = within(screen.getByRole('dialog', { name: 'Launch' }))
+    await note.findByText('7 days after')
+    expect(note.queryByText(/^Also in these days/)?.textContent).toBe(named)
   })
 
   it('goes from the URL as its note closes', async () => {

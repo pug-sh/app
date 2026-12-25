@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { NoteIcon } from './note-chip'
 import { formatSpan } from './note-ranges'
 import { BLOCKS, MARKUP, noteByline, noteTitle, translateOf, withoutScheme } from './note-text'
-import { pugTitle } from './pug-note'
+import { pugTitle, pugTitleParts } from './pug-note'
 import { PugNoteRows } from './pug-note-rows'
 
 // Not bg-muted, which is the popover's own tone in dark.
@@ -135,6 +135,22 @@ export const NoteText = ({ text, className }: { text: string; className?: string
   </div>
 )
 
+// A note's title as plain text, with a page translator kept off the name of a customer's in one of pug's.
+export const TitleText = ({ note }: { note: Annotation }) => {
+  const parts = pugTitleParts(note)
+  if (!parts) return <TwemojiText>{noteTitle(note)}</TwemojiText>
+  const [before, name, after] = parts
+  return (
+    <>
+      {before}
+      <span translate="no">
+        <TwemojiText>{name}</TwemojiText>
+      </span>
+      {after}
+    </>
+  )
+}
+
 // A note's text, its time where formatTime gives one, and who wrote it. The hover box cuts what doesn't fit, so the
 // time is before the name, which can be long, and what pug counted is last.
 export function NoteBody({
@@ -156,7 +172,7 @@ export function NoteBody({
     <>
       {title ? (
         <p className="break-words">
-          <TwemojiText>{title}</TwemojiText>
+          <TitleText note={note} />
         </p>
       ) : (
         <NoteText text={note.text} />
@@ -206,7 +222,7 @@ const During = ({ ranges, muted, lines }: { ranges: Annotation[]; muted: Readonl
             className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3rem)]')}
           >
             <NoteIcon note={note} size={14} className={cn('mr-1 align-[-2px]', muted.has(note.id) && 'opacity-60')} />
-            <TwemojiText>{noteTitle(note)}</TwemojiText>
+            <TitleText note={note} />
             {i < named.length - 1 ? ',' : null}
           </span>
         </Fragment>

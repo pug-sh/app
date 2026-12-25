@@ -2,7 +2,9 @@ import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { createValidator } from '@bufbuild/protovalidate'
 import { describe, expect, it } from 'vitest'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { AnnotationSchema, CreateRequestSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { appReleaseNote, siteReleaseNote } from '@/test/pug-notes'
 import {
   firstHttpsUrl,
   formatNoteWhen,
@@ -10,6 +12,7 @@ import {
   noteAuthor,
   noteByline,
   noteTitle,
+  noteUri,
   publicSite,
   siteOf,
   splitNote,
@@ -123,6 +126,15 @@ describe('siteOf', () => {
     ['https://', ''],
     ['', ''],
   ])('names the site of %j %j', (uri, site) => expect(siteOf(uri)).toBe(site))
+})
+
+describe('noteUri', () => {
+  it.each([
+    ['what someone gave it', create(AnnotationSchema, { uri: 'https://x.dev/v2' }), 'https://x.dev/v2'],
+    ['the site that has a new version', siteReleaseNote('app.example.com'), 'https://app.example.com/'],
+    ["nothing for an app's", appReleaseNote('2.4.0', { android: [214, 1840] }), ''],
+    ['nothing for a site without a name', siteReleaseNote(''), ''],
+  ])('is %s', (_, note, uri) => expect(noteUri(note)).toBe(uri))
 })
 
 describe('publicSite', () => {
@@ -249,6 +261,22 @@ describe('formatNoteWhen', () => {
   ])('tells an ongoing note from %s as %j', (start, text) => {
     const note = create(AnnotationSchema, { startTime: timestampFromDate(new Date(start)), ongoing: true })
     expect(plain(formatNoteWhen(note, 'UTC', DECEMBER))).toBe(text)
+  })
+
+  const endTime = timestampFromDate(new Date('2026-12-03T18:40:00Z'))
+
+  // They went out in those hours, and didn't last them.
+  it.each([
+    ["a site's", siteReleaseNote('app.example.com', 7, { start: '2026-12-03T08:57:00Z', endTime })],
+    ["an app's", appReleaseNote('2.4.0', { ios: [40, 320] }, { start: '2026-12-03T08:57:00Z', endTime })],
+  ])('never says how long %s new versions lasted', (_, note) =>
+    expect(formatNoteWhen(note, 'UTC', DECEMBER)).toBe('Dec 3, 08:57 to 18:40 UTC'),
+  )
+
+  it("says how long a person's note about a release lasted", () => {
+    const startTime = timestampFromDate(new Date('2026-12-03T08:57:00Z'))
+    const note = create(AnnotationSchema, { startTime, endTime, category: Category.RELEASE })
+    expect(plain(formatNoteWhen(note, 'UTC', DECEMBER))).toBe('Dec 3, 08:57 to 18:40 UTC, 9 hours 43 minutes')
   })
 
   // A list of notes would repeat it on every row.

@@ -31,7 +31,7 @@ export const sharesEventKind = ({ chartQuery }: Annotation, chart: InsightQueryS
 const FILTERS_SHOWN = 2
 
 // An operator says itself but for equals: "country India", "country in India, Nepal".
-const filterLabel = (filter: PropertyFilter) => {
+export const filterLabel = (filter: PropertyFilter) => {
   const operator = FILTER_OPERATORS.find(({ value }) => value === filter.operator)
   const says = operator && filter.operator !== FilterOperator.EQUALS ? i18n._(operator.label) : undefined
   const value = filterValueLabel(fromProtoFilter(filter))

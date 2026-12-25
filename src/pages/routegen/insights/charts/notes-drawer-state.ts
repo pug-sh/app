@@ -1,9 +1,17 @@
 import { atom } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { NoteDraft } from '@/data/annotations.atoms'
 import { dropNoteParam, readNoteParam } from '@/lib/note-link'
+import type { Span } from '../explain/explain-request'
 import { STILL_RUNNING_AFTER_MS } from './note-ranges'
+
+// What a note's numbers are about: a chart, and the days after the note.
+export interface Compared {
+  chart: InsightQuerySpec
+  span: Span
+}
 
 // What the notes drawer shows.
 export interface OpenNotes {
@@ -14,6 +22,9 @@ export interface OpenNotes {
   mode: 'read' | 'compose' | 'edit'
   // The one of ids opened in place, or the one being edited, as it was then.
   note?: Annotation
+  // What its numbers were about when "Why did this move?" was pressed under them, and the note they were of. The answer
+  // shows in place of that note for as long as nobody changes it.
+  explained?: Compared & Pick<Annotation, 'id' | 'etag'>
   // What is written so far, in a form, and what the form started out with.
   draft?: NoteDraft
   initial?: NoteDraft

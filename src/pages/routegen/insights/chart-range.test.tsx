@@ -23,7 +23,10 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ query, getFilterSchema }), annotationsRPCAtom: atom({ list, create: createNote }) }
+  return {
+    insightsRPCAtom: atom({ query, getFilterSchema }),
+    annotationsRPCAtom: atom({ list, create: createNote, compare: async () => ({}) }),
+  }
 })
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {

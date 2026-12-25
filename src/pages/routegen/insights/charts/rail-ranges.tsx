@@ -2,9 +2,9 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { type CSSProperties, memo } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { TwemojiText } from '@/components/twemoji-img'
 import { isPugOrigin } from '@/lib/note-origin'
 import { cn } from '@/lib/utils'
+import { TitleText } from './annotation-note'
 import { type RangeSpan, useNoteNumbers } from './chart-notes'
 import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
 import { NoteIcon, useCategoryColor } from './note-chip'
@@ -209,7 +209,7 @@ export function WindowPill({
       >
         {alone ? <NoteIcon note={note} size={CHIP_ICON} className={cn('mr-1', allMuted && 'opacity-60')} /> : null}
         <span translate={alone ? translateOf(note) : undefined} className="truncate">
-          <TwemojiText>{what}</TwemojiText>
+          {alone ? <TitleText note={note} /> : what}
         </span>
         {maxWidth >= MIN_WORDED_PLOT ? (
           <span className="shrink-0">

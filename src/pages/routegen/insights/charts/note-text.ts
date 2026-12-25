@@ -68,6 +68,13 @@ export const siteOf = (uri: string) => {
   }
 }
 
+// The address a note leads to: the one it was given, or the site that one of pug's says has a new version.
+export const noteUri = ({ uri, details }: Annotation) => {
+  const target = details.case === 'release' ? details.value.target : undefined
+  const hostname = target?.case === 'website' ? target.value.hostname : ''
+  return uri || (hostname && `https://${hostname}/`)
+}
+
 // Names that only a private network resolves: those RFC 6762 lists as used privately, its own local, and home.arpa.
 const PRIVATE_NAME = /(?:^|\.)(?:localhost|local|internal|intranet|private|corp|home|lan|home\.arpa)$/i
 
@@ -158,12 +165,13 @@ const zoneName = (time: Date, timeZone: string) =>
 const lengthOf = (ms: number) => formatSpan(ms).replaceAll(' ', '\u00a0')
 
 // When a note is, as the app tells it wherever no bucket's name does. Without zone the zone's name is left out, for a
-// list that would repeat it on every row, unless the clocks change in between: the two ends could read the same.
+// list that would repeat it on every row, unless the clocks change in between: the two ends could read the same. Without
+// length a range doesn't say how long it is, where it isn't one thing that lasted.
 export const formatWhen = (
   { start, end, ongoing }: NoteTime,
   timeZone: string,
   now = new Date(),
-  { zone = true } = {},
+  { zone = true, length: tellsLength = true } = {},
 ) => {
   const zoned = zone || (end && zoneOffsetMs(timeZone, start) !== zoneOffsetMs(timeZone, end))
   const tell = (time: Date) => ({
@@ -179,29 +187,31 @@ export const formatWhen = (
   }
   if (!end) return at
 
-  const length = lengthOf(rangeMs(start, end, timeZone))
+  const length = tellsLength && lengthOf(rangeMs(start, end, timeZone))
   if (startsDay(start, timeZone) && startsDay(end, timeZone)) {
     const first = from.day
     const last = fmtDay(new Date(end.getTime() - 1), timeZone, now)
-    return first === last ? t`${last}, ${length}` : t`${first} to ${last}, ${length}`
+    if (first === last) return length ? t`${last}, ${length}` : last
+    return length ? t`${first} to ${last}, ${length}` : t`${first} to ${last}`
   }
 
   const to = tell(end)
   const till = dayAndTime(to.day, `${to.clock}${to.zone}`)
-  if (till === at) return t`${at}, ${length}`
+  if (till === at) return length ? t`${at}, ${length}` : at
   // Each end leaves out what the other one says.
   const since = from.zone === to.zone ? dayAndTime(from.day, from.clock) : at
   const until = from.day === to.day ? `${to.clock}${to.zone}` : till
-  return t`${since} to ${until}, ${length}`
+  return length ? t`${since} to ${until}, ${length}` : t`${since} to ${until}`
 }
 
 export const formatNoteWhen = (
-  { startTime, endTime, ongoing }: Annotation,
+  { startTime, endTime, ongoing, details }: Annotation,
   timeZone: string,
   now?: Date,
   options?: { zone: boolean },
 ) => {
   if (!startTime) return ''
   const time = { start: timestampDate(startTime), end: endTime && timestampDate(endTime), ongoing }
-  return formatWhen(time, timeZone, now, options)
+  // New versions went out in that time. They didn't last it.
+  return formatWhen(time, timeZone, now, { ...options, length: details.case !== 'release' })
 }

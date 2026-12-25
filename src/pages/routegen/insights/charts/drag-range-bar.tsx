@@ -1,21 +1,26 @@
 import { Trans } from '@lingui/react/macro'
-import { Plus, ZoomIn } from 'lucide-react'
-import { memo, use, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { Plus, TrendingUpDown, ZoomIn } from 'lucide-react'
+import { memo, use, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { trackFeature } from '@/analytics/pug'
 import { useChartHover, useChartPortalContainer, useChartStable } from '@/components/charts/chart-context'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { emptyNote } from '@/data/annotations.atoms'
-import type { Bucket } from './annotation-buckets'
+import { cn } from '@/lib/utils'
+import { ExplainPanel } from '../explain/explain-panel'
+import { explainBlocked } from '../explain/explain-request'
+import { type Bucket, cutToChart, isSameSpan } from './annotation-buckets'
 import { type ChartAnnotations, ChartAnnotationsContext } from './annotations-context'
-import { useDraggedRange, useEdgeX, usePickedRange } from './chart-notes'
+import { useBucketAt, useDraggedRange, usePickedRange, usePlacedNotes, usePlaceOf } from './chart-notes'
 import { ISOLATED, keepFromDocument, leavePlot } from './chart-pointer'
-import { centredAt } from './date-labels'
+import { centredAt, useDateLabels } from './date-labels'
 import { formatWhen } from './note-text'
 import { nearestNoteButton } from './notes-drawer-state'
 
-// Marks the buckets a person drags across on a time-series chart, which ChartTooltip names, and offers to zoom in to
-// them or to write a note on them once they let go. A drag leads to nothing without an AnnotationsProvider, nor for
-// someone who can do neither.
+// Marks the buckets a person drags across on a time-series chart, or the one they click, which ChartTooltip names, and
+// offers to say why they moved, to zoom in to them or to write a note on them once they let go. Neither leads to anything
+// without an AnnotationsProvider.
 export const DragRangeBar = memo(function DragRangeBar() {
   const annotations = use(ChartAnnotationsContext)
   return annotations && <DraggedRange annotations={annotations} />
@@ -29,23 +34,33 @@ Object.assign(DragRangeBar, { __isPostOverlay: true })
 const BUTTON_CLASS = 'max-w-full hover:bg-foreground/10 dark:hover:bg-foreground/10'
 
 function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
-  const { range, timeZone, canWrite, zoom } = annotations
-  const { containerRef, margin, width, innerHeight } = useChartStable()
+  const { chartQuery, granularity, range, timeZone, canWrite, zoom } = annotations
+  const { containerRef, margin, width, innerHeight, xScale, composedBarDataKeys } = useChartStable()
   const container = useChartPortalContainer(containerRef)
   const { selection } = useChartHover()
-  const x = useEdgeX()
+  const labels = useDateLabels()
+  const placeOf = usePlaceOf()
+  const { chips, bucketAt } = usePlacedNotes()
+  const bucketUnder = useBucketAt()
   const dragged = useDraggedRange()
   const [picked, setPicked] = usePickedRange()
   const child = useRef<SVGGElement>(null)
   const bar = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const shown = dragged ?? picked
   const open = shown !== undefined
+  // What the panel was last opened on, which it has until it has faded out, and whether that was without a pointer.
+  const [explained, setExplained] = useState<Bucket & { byKeyboard: boolean }>()
+  const explaining = picked !== undefined && picked === explained
+  // What the last press closed, and whether that press went on to a second bucket.
+  const press = useRef<{ closed?: Bucket; isDrag?: boolean }>({})
 
   // The chart's selection is gone once the drag ends, so the last one is kept for it.
   const before = useRef<Bucket>(undefined)
   useLayoutEffect(() => {
     if (!selection && before.current) setPicked(before.current)
     before.current = dragged
+    if (dragged) press.current.isDrag = true
   })
 
   // Calls a drag off too. The chart ends one at a release alone, so it gets one made up for it.
@@ -76,62 +91,123 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
     }
   }, [close])
 
+  // The chart tells of no click, and its hover is gone from the press on, so the bucket is told by the pointer.
+  useEffect(() => {
+    const plot = child.current?.parentElement
+    if (!plot) return
+    const pick = (e: MouseEvent) => {
+      const { closed, isDrag } = press.current
+      // The browser has a click for a drag too. One on a note's marker opens the note, and one with Ctrl a Mac's menu.
+      if (isDrag || e.ctrlKey || (e.target as Element).closest('[data-note-marker]')) return
+      const bucket = bucketUnder(e)
+      if (bucket && !(closed && isSameSpan(bucket, closed))) setPicked(bucket)
+    }
+    plot.addEventListener('click', pick)
+    return () => plot.removeEventListener('click', pick)
+  }, [bucketUnder, setPicked])
+
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      if ([bar, panel].some(({ current }) => current?.contains(e.target as Node))) return
+      press.current = { closed: picked }
+      if (open) close()
+    }
+    // On its way down, before anything can keep it to itself.
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [open, picked, close])
+
   useEffect(() => {
     if (!open) return
-    const onPointerDown = (e: PointerEvent) => {
-      if (!bar.current?.contains(e.target as Node)) close()
-    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       // A dashboard being edited would let go of its tile as well.
       e.stopPropagation()
       close()
     }
-    // On its way down, before anything can keep it to itself.
-    document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true)
-      document.removeEventListener('keydown', onKeyDown)
-    }
+    return () => document.removeEventListener('keydown', onKeyDown)
   }, [open, close])
 
-  // Cut where the chart's own window starts or ends within them, so that each bucket keeps its value. The window can
-  // also be the next one, whose buckets are yet to come.
-  const zoomTo = ({ start, end }: Bucket) => {
-    const cuts = (time: Date) => start < time && time < end
-    zoom?.({
-      from: cuts(range.from) ? range.from : start,
-      to: cuts(range.to) ? range.to : new Date(end.getTime() - 1),
-    })
+  const { isOne, left, right } = shown ? placeOf(shown) : { isOne: false, left: 0, right: 0 }
+  // A day that is over ends a millisecond before the next one, as the date picker has it.
+  const zoomTo = (picked: Bucket) => {
+    const { from, to } = cutToChart(picked, range)
+    zoom?.({ from, to: to < picked.end ? to : new Date(to.getTime() - 1) })
     setPicked(undefined)
   }
+  const explain = (picked: Bucket, { pointerType, detail }: Partial<PointerEvent>) => {
+    trackFeature({ featureId: 'chart.explain', featureName: 'Why did this move?' }, { openedFrom: 'chart' })
+    // One of its own, or a later click on the same bucket would open the panel rather than the bar. The keyboard's
+    // click and a screen reader's name no pointer. Before Safari 18.2 none does, and a mouse's is told by its count.
+    const span = { ...picked, byKeyboard: !(pointerType ?? detail) }
+    setPicked(span)
+    setExplained(span)
+  }
+  // The panel stands beside all of the height of what it is about.
+  const anchor = useMemo(
+    () =>
+      container && explained
+        ? {
+            contextElement: container,
+            getBoundingClientRect: () => {
+              const { x, y } = container.getBoundingClientRect()
+              const { left, right } = placeOf(explained)
+              return DOMRect.fromRect({
+                x: x + margin.left + left,
+                y: y + margin.top,
+                width: right - left,
+                height: innerHeight,
+              })
+            },
+          }
+        : undefined,
+    [container, explained, placeOf, margin.left, margin.top, innerHeight],
+  )
+  const noteButtonAt = useCallback(
+    (x: number) => nearestNoteButton(container?.querySelector('[data-chart-notes]') ?? null, x),
+    [container],
+  )
+  // A note's button shows its card once it has the focus, which nobody who came with a mouse has asked for.
+  const returnFocus = useCallback(
+    () => (explained?.byKeyboard ? noteButtonAt(placeOf(explained).left) : undefined),
+    [explained, noteButtonAt, placeOf],
+  )
+  // Beside the note's own marker, as if it had been pressed there: a bar chart has it at its bucket's bar.
+  const openNote = useCallback(
+    (id: string) => {
+      const at = chips.find(({ note }) => note.id === id)?.at
+      const from = (at && noteButtonAt(xScale(composedBarDataKeys ? bucketAt(at) : at))) ?? container
+      close()
+      if (from) annotations.open([id], from)
+    },
+    [annotations, bucketAt, chips, close, composedBarDataKeys, container, noteButtonAt, xScale],
+  )
   // The drawer gives the focus back to what it was opened from, and this bar is gone by then.
   const addNote = ({ start, end }: Bucket) => {
-    const rail = container?.querySelector('[data-chart-notes]') ?? null
-    annotations.compose({ ...emptyNote(start), end }, nearestNoteButton(rail, x(start)))
+    const note = emptyNote(start)
+    annotations.compose(isOne ? note : { ...note, end }, noteButtonAt(left))
     setPicked(undefined)
   }
-
-  const left = shown ? x(shown.start) : 0
-  const right = shown ? x(shown.end) : 0
 
   return (
     <g ref={child} onMouseOut={keepFromDocument} onMouseUp={keepFromDocument}>
       {shown ? (
         <g data-drag-band className="pointer-events-none print:hidden">
           <rect x={left} width={right - left} height={innerHeight} className="fill-foreground/10" />
-          {[left, right].map(edge => (
+          {[...new Set([left, right])].map(edge => (
             <line key={edge} x1={edge} x2={edge} y2={innerHeight} className="stroke-foreground/35" />
           ))}
         </g>
       ) : null}
-      {picked && container
+      {picked && !explaining && container
         ? createPortal(
             <div
               ref={bar}
               role="group"
-              aria-label={formatWhen({ ...picked, ongoing: false }, timeZone)}
+              aria-label={
+                (isOne && labels?.tooltip(picked.start)) || formatWhen({ ...picked, ongoing: false }, timeZone)
+              }
               className="absolute z-50 flex w-max max-w-[calc(100%-8px)] flex-wrap justify-center gap-1 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/14 motion-safe:animate-in motion-safe:duration-120 motion-safe:fade-in print:hidden"
               // Its outline and shadow would be cut off at the edge of a tile.
               style={{ ...centredAt(margin.left + (left + right) / 2, width, 4), top: margin.top }}
@@ -139,7 +215,11 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
               {...ISOLATED}
               onPointerEnter={() => leavePlot(child.current)}
             >
-              {zoom ? (
+              <WhyButton
+                blocked={explainBlocked(chartQuery, granularity, cutToChart(picked, range))}
+                onClick={e => explain(picked, e)}
+              />
+              {zoom && !isOne ? (
                 <Button size="xs" variant="ghost" className={BUTTON_CLASS} onClick={() => zoomTo(picked)}>
                   <ZoomIn aria-hidden />
                   <span className="truncate">
@@ -151,7 +231,7 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
                 <Button size="xs" variant="ghost" className={BUTTON_CLASS} onClick={() => addNote(picked)}>
                   <Plus aria-hidden />
                   <span className="truncate">
-                    <Trans>Add note for this range</Trans>
+                    {isOne ? <Trans>Add note</Trans> : <Trans>Add note for this range</Trans>}
                   </span>
                 </Button>
               ) : null}
@@ -159,6 +239,56 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
             container,
           )
         : null}
+      {container
+        ? createPortal(
+            <div className="contents" {...ISOLATED} onPointerEnter={() => leavePlot(child.current)}>
+              <ExplainPanel
+                chart={annotations}
+                span={explained}
+                open={explaining}
+                anchor={anchor}
+                popup={panel}
+                returnFocus={returnFocus}
+                onOpenNote={openNote}
+                onClose={close}
+              />
+            </div>,
+            container,
+          )
+        : null}
     </g>
+  )
+}
+
+// Greyed out with the reason where it has no answer, and never missing, or nobody would come to look for it.
+function WhyButton({ blocked, onClick }: { blocked: string | undefined; onClick: (e: MouseEvent) => void }) {
+  const reasonId = useId()
+  const button = (
+    <Button
+      size="xs"
+      variant="ghost"
+      className={cn(
+        BUTTON_CLASS,
+        blocked && 'cursor-not-allowed text-faint hover:bg-transparent hover:text-faint dark:hover:bg-transparent',
+      )}
+      aria-disabled={blocked ? true : undefined}
+      aria-describedby={blocked ? reasonId : undefined}
+      onClick={blocked ? undefined : e => onClick(e.nativeEvent)}
+    >
+      <TrendingUpDown aria-hidden />
+      <span className="truncate">
+        <Trans>Why did this move?</Trans>
+      </span>
+    </Button>
+  )
+  if (!blocked) return button
+  return (
+    <Tooltip>
+      <TooltipTrigger render={button} />
+      <TooltipContent side="bottom">{blocked}</TooltipContent>
+      <span id={reasonId} className="sr-only">
+        {blocked}
+      </span>
+    </Tooltip>
   )
 }

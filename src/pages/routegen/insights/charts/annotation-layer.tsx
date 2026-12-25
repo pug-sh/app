@@ -90,7 +90,7 @@ const MUTED_COUNT_STYLE = { '--chart-marker-badge-background': 'var(--muted-fore
 export const AnnotationLayer = memo(function AnnotationLayer() {
   const annotations = use(ChartAnnotationsContext)
   const labels = useDateLabels()
-  return annotations?.on && labels ? <Rail annotations={annotations} labels={labels} /> : null
+  return annotations?.prefs.on && labels ? <Rail annotations={annotations} labels={labels} /> : null
 })
 
 // The chart shell draws a child flagged this way after its interaction overlay and outside its
@@ -190,7 +190,8 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
         look,
         label: t`${what}, ${when}`,
         live: range?.brief && range.live,
-        started: day && t`started ${day}`,
+        // New versions went out from then on. They didn't start.
+        started: day && (note.details.case === 'release' ? t`from ${day}` : t`started ${day}`),
       })
     }
     return chips
