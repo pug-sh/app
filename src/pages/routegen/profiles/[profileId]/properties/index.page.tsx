@@ -135,7 +135,7 @@ const PropertiesSection = ({
                     }
                     className="h-auto justify-self-start whitespace-nowrap opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
                   >
-                    <Trans>Chart it</Trans>
+                    <Trans context="where there is little room">Chart it</Trans>
                   </OnwardLink>
                 </div>
               </td>
