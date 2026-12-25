@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Exclusion } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { i18n } from '@/lib/language'
 import { type FindingParts, findingOf, leftOut } from '@/test/findings-rpc'
 import { columnHeads, comparison, comparisonLines, headline, spanTitle, weeksLeftOut } from './explain-words'
 
@@ -212,6 +213,14 @@ describe('the headline', () => {
     ['order_placed', TOTAL, 'events'],
   ])('counts %s by %s as %s', (kind, aggregation, noun) => {
     expect(says({ kind, aggregation })).toBe(`More than usual: 17 ${noun}.`)
+  })
+
+  // A phrase put into another sentence would reach a translator by itself.
+  it('is one message', () => {
+    const translate = vi.spyOn(i18n, '_')
+    onTestFinished(() => translate.mockRestore())
+    says({ count: 140 })
+    expect(translate).toHaveBeenCalledOnce()
   })
 })
 

@@ -97,6 +97,7 @@ export const explainRows = (finding: Finding) => {
       return rows ? [{ heading, rows }] : []
     }),
     all,
-    same: observed !== undefined && movedAlike(observed),
+    // Without a property to go by, nobody can tell.
+    same: all.length > 0 && observed !== undefined && movedAlike(observed),
   }
 }

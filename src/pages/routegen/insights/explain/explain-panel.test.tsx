@@ -8,6 +8,7 @@ import { type ComponentProps, createRef, useState } from 'react'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
+import { Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
   type ExplainRequest,
@@ -21,6 +22,7 @@ import {
   InsightQuerySpecSchema,
   InsightType,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { filterNotes, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { type FindingParts, findingOf, findings, leftOut } from '@/test/findings-rpc'
@@ -53,6 +55,7 @@ const CHART: Props['chart'] = {
   timeZone: 'Asia/Kolkata',
   range: { from: ist('12T00:00'), to: ist('25T23:59:59.999') },
   notes: [],
+  prefs: { on: true, categories: [], origins: [] },
 }
 
 // The day a post on X brought people in.
@@ -375,22 +378,67 @@ describe('the notes nearby', () => {
   })
   const withNotes = (nearby: Near[], hypotheses: Guess[] = [], parts?: Partial<FindingParts>) =>
     answer({ ...parts, more: { nearby, hypotheses } })
+  const FOUR = ['18T09:00', '18T10:00', '18T11:00', '18T12:00'].map((time, i) => near(`n${i}`, time))
+  const titles = () =>
+    within(panel())
+      .getAllByText(/^Note n/)
+      .map(({ textContent }) => textContent)
 
   it('has three, those that may explain it first, and the rest on Show more', async () => {
-    const times = ['18T09:00', '18T10:00', '18T11:00', '18T12:00']
-    withNotes(
-      times.map((time, i) => near(`n${i}`, time)),
-      [{ annotationId: 'n3', property: '$referrerDomain', value: 't.co' }],
-    )
+    withNotes(FOUR, [{ annotationId: 'n3', property: '$referrerDomain', value: 't.co' }])
     show()
     await screen.findByText('Notes nearby')
-    const titles = () =>
-      within(panel())
-        .getAllByText(/^Note n/)
-        .map(({ textContent }) => textContent)
     expect(titles()).toEqual(['Note n3', 'Note n0', 'Note n1'])
     press('Show more')
     expect(titles()).toEqual(['Note n3', 'Note n0', 'Note n1', 'Note n2'])
+  })
+
+  // As for an event that a server sends without any property.
+  it('has all of them at once where there are no rows', async () => {
+    withNotes(FOUR, [], { dimensions: { $referrerDomain: { '': [140, 54] } }, lead: undefined })
+    show()
+    await screen.findByText('Notes nearby')
+    expect(titles()).toEqual(['Note n0', 'Note n1', 'Note n2', 'Note n3'])
+    expect(within(panel()).queryByRole('button', { name: 'Show more' })).toBeNull()
+  })
+
+  describe('that the person hides from their charts', () => {
+    const { INCIDENT, RELEASE, UNSPECIFIED } = Category
+    // The notes it says anything of, by a title or in a sentence. Those read are the chart's, which draws what it may.
+    const namedWith = async (prefs: Partial<NotesPrefs>, read: string[]) => {
+      const notes = read.map(id => personNote(`Note ${id}`, '2026-11-18T03:30:00Z', { id, category: RELEASE }))
+      const chosen = { ...CHART.prefs, ...prefs }
+      show({ chart: { ...CHART, notes: filterNotes(notes, chosen), prefs: chosen } })
+      await says('More than usual: 140 visitors.')
+      const named = [...new Set(panel().textContent?.match(/Note n\d/g))]
+      expect(within(panel()).queryAllByText('Notes nearby')).toHaveLength(named.length > 0 ? 1 : 0)
+      return named
+    }
+
+    // A chart has the notes of its own days alone, and of the others a finding doesn't say who wrote them.
+    it.each<[string, Partial<NotesPrefs>, string[]]>([
+      ['with notes turned off', { on: false }, []],
+      ['by another category', { categories: [RELEASE] }, ['Note n0', 'Note n1']],
+      ["by who wrote them, with people's picked", { origins: [Origin.PERSON] }, ['Note n0']],
+      ["by who wrote them, with pug's picked", { origins: [Origin.BURST] }, []],
+    ])('are left out %s', async (_name, prefs, left) => {
+      withNotes(
+        [near('n0', '18T09:00'), near('n1', '11T10:00'), near('n2', '18T11:00', { category: INCIDENT })],
+        ['n0', 'n1', 'n2'].map(annotationId => ({ annotationId, text: `Note ${annotationId} may explain the rise.` })),
+      )
+      expect(await namedWith(prefs, ['n0'])).toEqual(left)
+    })
+
+    // Of one it doesn't list, a finding has a sentence with its title, and nothing of what kind of note it is.
+    it.each<[string, Partial<NotesPrefs>, string[], string[]]>([
+      ['with notes turned off', { on: false }, [], []],
+      ['with those without a category picked', { categories: [UNSPECIFIED] }, [], []],
+      ["with pug's picked", { origins: [Origin.BURST] }, [], []],
+      ['unless the chart draws it', { categories: [RELEASE] }, ['n9'], ['Note n9']],
+    ])("are left out where the finding doesn't list them, %s", async (_name, prefs, read, left) => {
+      withNotes([], [{ annotationId: 'n9', text: 'Note n9 may explain the rise.' }])
+      expect(await namedWith(prefs, read)).toEqual(left)
+    })
   })
 
   it.each<[string, Near, Guess, Partial<FindingParts>, string]>([

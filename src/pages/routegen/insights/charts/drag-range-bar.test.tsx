@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { trackFeature } from '@/analytics/pug'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ExplainResponseSchema } from '@/api/genproto/shared/findings/v1/findings_pb'
 import {
@@ -898,6 +899,22 @@ describe('asking why it moved', () => {
       await screen.findByRole('button', { name: 'Edit' })
       escape()
       await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Launch/))
+    })
+
+    it("leaves out one that the page's notes control hides", async () => {
+      const { startTime } = personNote('', '2026-05-03T09:00:00Z')
+      const nearby = [Category.RELEASE, Category.INCIDENT].map(category => ({
+        annotationId: Category[category],
+        title: Category[category],
+        category,
+        startTime,
+      }))
+      answer({ nearby })
+      const { container, store } = await draw()
+      act(() => store.set(activeNotesPrefsAtom, { categories: [Category.INCIDENT] }))
+      await ask(container)
+      const listed = within(panel() as HTMLElement).getAllByRole('listitem')
+      expect(listed.map(({ textContent }) => textContent)).toEqual([expect.stringMatching(/^INCIDENT/)])
     })
 
     const closeWithEscape = async () => {

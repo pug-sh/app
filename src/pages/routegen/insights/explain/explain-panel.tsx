@@ -13,7 +13,7 @@ import { ExplainAnswer } from './explain-answer'
 import { namedEvents } from './explain-request'
 import { spanTitle } from './explain-words'
 
-type ExplainedChart = Pick<ChartAnnotations, 'chartQuery' | 'granularity' | 'timeZone' | 'range' | 'notes'>
+type ExplainedChart = Pick<ChartAnnotations, 'chartQuery' | 'granularity' | 'timeZone' | 'range' | 'notes' | 'prefs'>
 
 // Says what changed in part of a chart, beside it, or from the bottom of a phone. Rendered while closed too, or the sheet
 // would open without its transition, with the last span until it has faded out.

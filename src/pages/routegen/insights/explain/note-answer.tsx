@@ -15,14 +15,14 @@ export function NoteAnswer({
   annotationId,
   chart,
   span,
-  annotations: { figure, notes, timeZone },
+  annotations: { figure, notes, prefs, timeZone },
   onBack,
   onOpenNote,
 }: {
   annotationId: string
   chart: InsightQuerySpec
   span: Span
-  annotations: Pick<ChartAnnotations, 'figure' | 'notes' | 'timeZone'>
+  annotations: Pick<ChartAnnotations, 'figure' | 'notes' | 'prefs' | 'timeZone'>
   onBack: () => void
   onOpenNote: (id: string) => void
 }) {
@@ -50,7 +50,7 @@ export function NoteAnswer({
         granularity={Granularity.DAY}
         span={span}
         annotationId={annotationId}
-        chart={{ timeZone, notes, range: withWeekBefore(span, timeZone) }}
+        chart={{ timeZone, notes, prefs, range: withWeekBefore(span, timeZone) }}
         onOpenNote={onOpenNote}
       />
     </>

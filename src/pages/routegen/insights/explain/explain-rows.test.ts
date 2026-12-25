@@ -110,6 +110,14 @@ describe('about the same everywhere', () => {
     expect(same({ weeks: [0, 0, 0, 0] })).toBe(false)
     expect(same({ weeks: [leftOut.noDataYet] })).toBe(false)
   })
+
+  // As for an event that a server sends without any.
+  it('is not where no event has a property, and one is enough', () => {
+    const halved = (values: Record<string, [number, number]>) =>
+      rowsOf({ $referrerDomain: values }, { count: 100, weeks: [200, 200, 200, 200] }).same
+    expect(halved({ '': [100, 200] })).toBe(false)
+    expect(halved({ '': [50, 100], 't.co': [50, 100] })).toBe(true)
+  })
 })
 
 it('has no earlier number where no week counts', () => {

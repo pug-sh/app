@@ -4,6 +4,7 @@ import { Trans } from '@lingui/react/macro'
 import { type Annotation, AnnotationSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Finding, Hypothesis, NearbyNote } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { TwemojiImg, TwemojiText } from '@/components/twemoji-img'
+import { type NotesPrefs, showsNote } from '@/data/notes-prefs.atoms'
 import { formatCount } from '@/lib/intl'
 import { noteEmoji } from '@/lib/note-categories'
 import { formatSpan } from '../charts/note-ranges'
@@ -14,11 +15,13 @@ import { labelOf } from './explain-rows'
 // How many notes show at first.
 const SHOWN = 3
 
-// The notes around part of a chart, those that may explain its change first. onOpen opens one that the chart has. Each has
-// an emoji alone, never the icon of the site it links to: asking for that would tell the site that someone is reading.
+// The notes around part of a chart, those that may explain its change first, without any that prefs hide. onOpen opens one
+// that the chart has. Each has an emoji alone, never the icon of the site it links to: asking for that would tell the site
+// that someone is reading.
 export function NearbyNotes({
   finding,
   notes,
+  prefs,
   all,
   timeZone,
   askedOn,
@@ -26,6 +29,7 @@ export function NearbyNotes({
 }: {
   finding: Finding
   notes: Annotation[]
+  prefs: NotesPrefs
   all: boolean
   timeZone: string
   // The note whose days these are, if they are one's. It is a note nearby only where it may explain them.
@@ -33,11 +37,20 @@ export function NearbyNotes({
   onOpen: (id: string) => void
 }) {
   const { hypotheses } = finding
+  const heldNote = (id: string) => notes.find(note => note.id === id)
   const guessOf = ({ annotationId }: NearbyNote) => hypotheses.find(each => each.annotationId === annotationId)
-  const nearby = finding.nearby.filter(near => near.annotationId !== askedOn || guessOf(near))
+  // One that the chart doesn't have, as from before its first day, comes without who wrote it.
+  const nearby = finding.nearby.filter(near => {
+    const { annotationId, category } = near
+    if (annotationId === askedOn && !guessOf(near)) return false
+    return showsNote(heldNote(annotationId) ?? { category }, prefs)
+  })
   const sorted = [...nearby].sort((a, b) => Number(!guessOf(a)) - Number(!guessOf(b)))
-  // A long window can have more notes around it than a finding lists.
-  const unlisted = hypotheses.filter(({ annotationId }) => !nearby.some(near => near.annotationId === annotationId))
+  // A long window can have more notes around it than a finding lists, and of those it has only a sentence with the title.
+  const unlisted = hypotheses.filter(
+    ({ annotationId }) =>
+      !finding.nearby.some(near => near.annotationId === annotationId) && showsNote(heldNote(annotationId) ?? {}, prefs),
+  )
   if (nearby.length === 0 && unlisted.length === 0) return null
 
   return (
@@ -53,7 +66,7 @@ export function NearbyNotes({
         ))}
         {(all ? sorted : sorted.slice(0, SHOWN)).map(near => {
           const { annotationId: id, title: text, emoji, category, startTime, endTime, ongoing } = near
-          const held = notes.find(note => note.id === id)
+          const held = heldNote(id)
           const note = held ?? create(AnnotationSchema, { text, emoji, category, startTime, endTime, ongoing })
           const guess = guessOf(near)
           const summary = (
