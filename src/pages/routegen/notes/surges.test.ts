@@ -3,6 +3,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { goalSurgeNote, surgeNote } from '@/test/pug-notes'
+import { speak } from '@/test/speak'
 import { surgesOf } from './surges'
 import { shareOf } from './worked'
 
@@ -81,6 +82,11 @@ describe('the share who took a next step', () => {
     [900, 2, '<1%'],
   ])('of %s visitors, %s of whom did, reads %s', (visitors, did, share) => {
     expect(shareOf(only(surgeNote('one.example', visitors, { did })))).toBe(share)
+  })
+
+  it('is written as the language writes a percentage', () => {
+    speak('ru')
+    expect(shareOf(only(surgeNote('one.example', 900, { did: 180 })))).toBe('20\u00a0%')
   })
 })
 

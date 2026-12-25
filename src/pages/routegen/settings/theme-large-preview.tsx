@@ -1,6 +1,7 @@
 import { msg } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import type { CSSProperties } from 'react'
+import { formatCount, formatPercent, formatShort } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { statTileFill } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
@@ -14,16 +15,22 @@ const SMALL_CHART = 'M0,16 L20,11 L40,13 L60,6 L80,8 L100,3'
 const AREA2 = 'M0,72 L9,70 L18,66 L27,68 L36,60 L45,62 L54,54 L63,56 L72,50 L81,52 L90,44 L100,46'
 
 const NAV = [msg`Insights`, msg`Dashboards`, msg`Profiles`]
+const PAGE_NAME = 'px-1.5 py-1 font-(family-name:--nav-font) font-(--nav-weight)'
 // Fixed sample values, never customer data.
 const FIGURES = [
-  { label: msg`Active users`, value: '12,480', delta: '+8.2%', tone: 'text-positive' },
-  { label: msg`Events`, value: '1.2M', delta: '+3.1%', tone: 'text-positive' },
-  { label: msg`Churn`, value: '2.4%', delta: '+0.6%', tone: 'text-negative' },
+  {
+    label: msg({ message: 'Active users', context: 'where there is little room' }),
+    value: () => formatCount(12_480),
+    delta: 8.2,
+    tone: 'text-positive',
+  },
+  { label: msg`Events`, value: () => formatShort(1_200_000), delta: 3.1, tone: 'text-positive' },
+  { label: msg`Churn`, value: () => formatPercent(2.4, 1), delta: 0.6, tone: 'text-negative' },
 ]
 
 // A miniature dashboard, the close look at a theme. Its root carries every token, so the plain token classes inside
 // read this theme's colours, not the page's: the mapping is `@theme inline`, so a utility reads the variable where
-// it's used. Its fonts go the same way, all four named, and `font-sans` starts the text over from them. No `dark:`
+// it's used. Its fonts go the same way, every one named, and `font-sans` starts the text over from them. No `dark:`
 // classes in here, since the page's mode says nothing about this theme.
 const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' | 'data' | 'style' | 'fonts'> }) => {
   const { data, style } = compiled
@@ -47,11 +54,11 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
       <div className="w-24 shrink-0 space-y-1 bg-sidebar p-2 text-sidebar-foreground">
         {/* oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name */}
         <p className="px-1.5 py-1 font-medium">Pug</p>
-        <p className="rounded-md bg-sidebar-accent px-1.5 py-1 text-sidebar-accent-foreground">
+        <p className={cn(PAGE_NAME, 'rounded-md bg-sidebar-accent text-sidebar-accent-foreground')}>
           <Trans>Overview</Trans>
         </p>
         {NAV.map(item => (
-          <p key={item.id} className="px-1.5 py-1">
+          <p key={item.id} className={PAGE_NAME}>
             {i18n._(item)}
           </p>
         ))}
@@ -82,8 +89,10 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
                 style={statTileFill(tile, picked) ?? outline}
               >
                 <p className="truncate text-muted-foreground">{i18n._(label)}</p>
-                <p className="font-title text-sm tabular-nums">{value}</p>
-                <p className={cn('tabular-nums', tone, tile?.fill && 'w-fit rounded-full bg-card px-1.5')}>{delta}</p>
+                <p className="font-title text-sm tabular-nums">{value()}</p>
+                <p className={cn('tabular-nums', tone, tile?.fill && 'w-fit rounded-full bg-card px-1.5')}>
+                  +{formatPercent(delta, 1)}
+                </p>
                 {tile && (
                   <svg viewBox="0 0 100 18" preserveAspectRatio="none" className="mt-1 h-3.5 w-full">
                     <path

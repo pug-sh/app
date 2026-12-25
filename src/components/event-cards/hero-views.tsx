@@ -59,6 +59,7 @@ import {
 } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
+import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { conversationTitle, messageTitle, whereLine } from './chat-words'
 import type { EventFamily } from './families'
@@ -1047,7 +1048,7 @@ const DepthHero = ({ hero, accent }: Drawn<'depth'>) => {
   const { pixels } = hero
   return (
     <Beside glyph={<PageDepth percent={hero.percent} accent={accent} />}>
-      <Figure>{hero.percent}%</Figure>
+      <Figure>{formatPercent(hero.percent)}</Figure>
       <Note>
         <Trans>down the page</Trans>
       </Note>
@@ -1449,7 +1450,7 @@ const deviceLine = (device: DeviceKind, maker?: string) => {
     case 'phone':
       return maker ? t`${maker} phone` : t`phone`
     case 'tv':
-      return maker ? t`${maker} TV` : t`TV`
+      return maker ? t`${maker} TV` : t({ message: 'TV', context: "among a device's details" })
     case 'desktop':
       return maker ? t`${maker} computer` : t`computer`
     case 'screen':
@@ -2270,7 +2271,7 @@ const ApiKeyHero = ({ hero, accent }: Drawn<'api-key'>) => (
     ) : (
       <span className="flex items-center gap-1.5">
         <Note>
-          <Trans>Created</Trans>
+          <Trans context="an API key">Created</Trans>
         </Note>
         {hero.scope && (
           <Badge variant="outline" translate="no" className="text-muted-foreground">

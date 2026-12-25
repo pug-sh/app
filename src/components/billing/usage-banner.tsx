@@ -20,6 +20,7 @@ import {
   type Usage,
   usageBannerKey,
 } from '@/lib/billing'
+import { formatPercent } from '@/lib/intl'
 import { formatDateTime } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 
@@ -37,7 +38,8 @@ const bannerAlert = (
     return { tone: 'past_due', message }
   }
   if (!usage || usage.tone === 'normal') return null
-  const { used, included, percent } = usage
+  const { used, included } = usage
+  const share = formatPercent(usage.percent)
   const org = <span translate="no">{orgName}</span>
   // Nothing is enforced, so the over message says nothing is dropped, or "past your free events" reads
   // as an outage. Both name the org, since the banner shows above every project's pages and the count
@@ -58,7 +60,7 @@ const bannerAlert = (
     tone: 'caution',
     message: (
       <Trans>
-        You've used {percent}% of your <Plural value={included} one="# free event" other="# free events" /> this period,
+        You've used {share} of your <Plural value={included} one="# free event" other="# free events" /> this period,
         across every project in {org}.
       </Trans>
     ),

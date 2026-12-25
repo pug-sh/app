@@ -32,6 +32,7 @@ import { getSeriesColor } from '@/lib/event-colors'
 import { formatCount } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { useRouteParams } from '@/lib/route-params'
+import { rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
@@ -285,7 +286,7 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
     } catch (err) {
       if (seq !== requestRef.current) return
       console.error('Session feed failed:', err)
-      setError(t`Failed to load session`)
+      setError(rpcErrorMessage(err, t`Failed to load session`))
     }
   }, [profileId, sessionId, headers, activityRPC])
 

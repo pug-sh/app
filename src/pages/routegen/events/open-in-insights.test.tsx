@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { getDefaultStore } from 'jotai'
+import { useLayoutEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type GetFilterSchemaResponse,
@@ -17,6 +18,7 @@ import {
 import { createFilter } from '@/components/event-filters/filter-model'
 import { includeBotsAtom } from '@/data/bots.atoms'
 import { opened } from '@/test/insights-address'
+import { filterSchemaAtom, filterSchemaProjectIdAtom } from './filter-schema.atoms'
 
 const { getEventExplorer, getFilterSchema, trackFeature } = vi.hoisted(() => ({
   getEventExplorer: vi.fn(),
@@ -72,6 +74,7 @@ const param = (key: string, value: unknown) => `${key}=${encodeURIComponent(JSON
 const DATES = `tf=${Date.UTC(2026, 2, 4, 9)}&tt=${Date.UTC(2026, 2, 12, 21, 30)}`
 const over100 = createFilter('amount', PropertySource.CUSTOM, FilterOperator.GT, '100')
 const inIndia = createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, 'IN')
+const gptBot = createFilter('$bot_reason', PropertySource.AUTO, FilterOperator.EQUALS, 'GPTBot')
 
 const open = async (...params: string[]) => {
   window.history.replaceState(null, '', `/events?${params.join('&')}`)
@@ -90,28 +93,35 @@ const purchases = param('ef', [
   { kind: 'purchase', filters: [over100] },
   { kind: 'refund', filters: [] },
 ])
+const lastAsked = () => getEventExplorer.mock.calls.at(-1)?.[0]
+
 it.each([
-  { name: 'with bots hidden', shown: false, sort: [], bots: false },
-  { name: 'with bots shown', shown: true, sort: [], bots: true },
-  // It shows bots by itself, and no filter says so.
-  {
-    name: 'sorted by what only bots have',
-    shown: false,
-    sort: [param('es', { property: '$bot_reason', dir: 'asc' })],
-    bots: true,
-  },
-])('asks for just what the list asked for, $name', async ({ shown, sort, bots }) => {
+  { name: 'with bots hidden', shown: false },
+  { name: 'with bots shown', shown: true },
+])('asks for just what the list asked for, $name', async ({ shown }) => {
   getDefaultStore().set(includeBotsAtom, shown)
-  await open(DATES, purchases, param('pf', [inIndia]), ...sort)
+  await open(DATES, purchases, param('pf', [inIndia]))
 
   const { spec, timeRange } = chart()
-  const asked = getEventExplorer.mock.calls.at(-1)?.[0]
-  expect(asked.includeBots).toBe(bots)
+  const asked = lastAsked()
+  expect(asked.includeBots).toBe(shown)
   expect(spec.events.map(({ event }) => event)).toMatchObject(asked.events)
   expect(spec.filterGroups.flatMap(({ filters }) => filters)).toMatchObject(asked.propertyFilters)
   expect(spec.includeBots).toBe(asked.includeBots)
   expect(timeRange?.from.getTime()).toBe(timestampMs(asked.timeRange.from))
   expect(timeRange?.to.getTime()).toBe(timestampMs(asked.timeRange.to))
+})
+
+const byBotReason = param('es', { property: '$bot_reason', dir: 'asc' })
+it.each([
+  { name: 'a filter, for which Insights shows them by itself', needs: param('pf', [gptBot]), there: true },
+  { name: 'a sort, which stays behind', needs: byBotReason, there: false },
+])("doesn't choose bots for anyone: they only show for $name", async ({ needs, there }) => {
+  await open(DATES, purchases, needs)
+  expect(lastAsked().includeBots).toBe(true)
+
+  expect(new URL(link()?.href ?? '').searchParams.has('bots')).toBe(false)
+  expect(chart().spec.includeBots).toBe(there)
 })
 
 it('charts page views where no event is chosen', async () => {
@@ -123,6 +133,45 @@ it('charts what is listed where a filter leaves no page views', async () => {
   getEventExplorer.mockResolvedValue(listing('purchase'))
   await open(param('pf', [over100]))
   expect(chart().spec.events).toMatchObject([{ event: { kind: 'purchase' } }])
+})
+
+const keepsItsRoom = () => {
+  expect(link()).toBeNull()
+  expect(screen.getByText('Open in Insights').closest('.invisible')).toBeTruthy()
+}
+
+it("doesn't go by rows left from other filters, which stay up until the answer", async () => {
+  getEventExplorer.mockResolvedValue(listing('purchase'))
+  await open(param('pf', [over100]))
+  expect(chart().spec.events).toMatchObject([{ event: { kind: 'purchase' } }])
+
+  let answer: (list: GetEventExplorerResponse) => void = () => {}
+  getEventExplorer.mockReturnValue(new Promise<GetEventExplorerResponse>(resolve => (answer = resolve)))
+  await act(async () => fireEvent.click(screen.getByText('Bots hidden')))
+  expect(screen.getByText('purchase')).toBeTruthy()
+  keepsItsRoom()
+
+  await act(async () => answer(listing('refund')))
+  expect(chart().spec.events).toMatchObject([{ event: { kind: 'refund' } }])
+})
+
+// The page asks for a project's events once it is drawn, so it is drawn once with those of the project before.
+it("never leads to another project's event", async () => {
+  const store = getDefaultStore()
+  store.set(filterSchemaAtom, create(GetFilterSchemaResponseSchema, { events: [{ name: 'signup', count: 9n }] }))
+  store.set(filterSchemaProjectIdAtom, 'p0')
+  const drawnFirst = vi.fn(keepsItsRoom)
+  const Opening = () => {
+    useLayoutEffect(() => drawnFirst(), [])
+    return <EventExplorer />
+  }
+  window.history.replaceState(null, '', '/events')
+  await act(async () => {
+    render(<Opening />)
+  })
+
+  expect(drawnFirst).toHaveBeenCalledOnce()
+  expect(chart().spec.events).toMatchObject([{ event: { kind: 'page_view' } }])
 })
 
 const onlyAda = async () => {
@@ -153,8 +202,7 @@ it("keeps its room until the project's events are known", async () => {
   let answer: (schema: GetFilterSchemaResponse) => void = () => {}
   getFilterSchema.mockReturnValue(new Promise<GetFilterSchemaResponse>(resolve => (answer = resolve)))
   await open()
-  expect(link()).toBeNull()
-  expect(screen.getByText('Open in Insights').closest('.invisible')).toBeTruthy()
+  keepsItsRoom()
 
   await act(async () => answer(schema))
   expect(chart().spec.events).toMatchObject([{ event: { kind: 'page_view' } }])
@@ -182,6 +230,16 @@ describe("where the project's events can't be read", () => {
   it('charts what is listed', async () => {
     getEventExplorer.mockResolvedValue(listing('purchase'))
     await open()
+    expect(chart().spec.events).toMatchObject([{ event: { kind: 'purchase' } }])
+  })
+
+  it('keeps its room until the list is there', async () => {
+    let answer: (list: GetEventExplorerResponse) => void = () => {}
+    getEventExplorer.mockReturnValue(new Promise<GetEventExplorerResponse>(resolve => (answer = resolve)))
+    await open()
+    keepsItsRoom()
+
+    await act(async () => answer(listing('purchase')))
     expect(chart().spec.events).toMatchObject([{ event: { kind: 'purchase' } }])
   })
 
@@ -227,6 +285,19 @@ describe('Chart it, in an opened row', () => {
     expect(spec.filterGroups).toEqual([])
     expect(spec.includeBots).toBe(bots)
     expect(timeRange).toEqual(chart().timeRange)
+  })
+
+  it.each([
+    ["for a bot's event, which would be missing without them", true],
+    ["not for a person's, listed next to them", false],
+  ])('has the bots that only the sort shows %s', async (_name, isBot) => {
+    const event = { ...bought, autoProperties: { ...bought.autoProperties, $bot: isBot } }
+    getEventExplorer.mockResolvedValue(create(GetEventExplorerResponseSchema, { events: [event] }))
+    await open(DATES, byBotReason)
+    await openRow()
+
+    expect(lastAsked().includeBots).toBe(true)
+    expect(chart('Chart it').spec.includeBots).toBe(isBot)
   })
 
   it("is there for one person's events too", async () => {

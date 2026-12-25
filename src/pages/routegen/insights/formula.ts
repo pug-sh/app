@@ -7,6 +7,17 @@ export const MAX_FORMULAS = 10
 export const MAX_EXPRESSION_LENGTH = 200
 export const MAX_NAME_LENGTH = 100
 
+// The Cyrillic letters drawn like a row's: А and В typed on a Russian keyboard would be refused with nothing to see wrong.
+const LOOKALIKES = 'АВСЕНКМОРТХ'
+const LOOKED_LIKE = 'ABCEHKMOPTX'
+
+/** An expression as someone typed it, in letters and spaces a formula takes. */
+export const cleanExpression = (typed: string) =>
+  typed.replace(/\s/g, ' ').replace(/[АВСЕНКМОРТХ]/gi, letter => {
+    const row = LOOKED_LIKE[LOOKALIKES.indexOf(letter.toUpperCase())]
+    return letter === letter.toUpperCase() ? row : row.toLowerCase()
+  })
+
 type BinaryOperator = '+' | '-' | '*' | '/' | '%' | '**'
 
 export type FormulaNode =
@@ -23,7 +34,7 @@ const fail = (message: string): never => {
   throw new FormulaError(message)
 }
 
-const show = (token: Token) => (token.kind === 'number' || token.kind === 'row' ? token.text : `"${token.text}"`)
+const show = ({ kind, text }: Token) => (kind === 'number' || kind === 'row' ? text : t`"${text}"`)
 
 const isDigit = (c: string) => c >= '0' && c <= '9'
 const isLetter = (c: string) => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')

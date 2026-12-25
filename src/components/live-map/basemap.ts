@@ -7,6 +7,7 @@ import {
 import { layersWithPartialCustomTheme } from 'protomaps-themes-base'
 
 import { type BasemapTheme, basemapPalette } from '@/components/live-map/basemap-palette'
+import { i18n } from '@/lib/language'
 import { BASEMAP_FILENAME, POV_CLAIM_LINES_PATH, POV_DISPUTED_LINES_PATH } from '@/lib/map-assets'
 import { ensurePmtilesProtocol, mapAssetsOrigin } from '@/lib/maplibre'
 
@@ -19,15 +20,20 @@ const ATTRIBUTION =
 ensurePmtilesProtocol()
 
 // protomaps-themes-base renders dual-line labels (preferred language on top, the local-script
-// name on a second line, e.g. "Moscow\nМосква"). We want English only, so rewrite every label
-// layer's text-field to name:en, falling back to the local name when a feature has no English tag.
-const ENGLISH_NAME: ExpressionSpecification = ['coalesce', ['get', 'name:en'], ['get', 'name']]
-
-const englishLabels = (layers: LayerSpecification[]) =>
-  layers.map(layer => {
+// name on a second line, e.g. "Moscow\nМосква"). We want the app's language only, so rewrite every label
+// layer's text-field to its name there, falling back to the English name and then to the local one.
+const singleLineLabels = (layers: LayerSpecification[]) => {
+  const languages = [...new Set([i18n.locale, 'en'])]
+  const name: ExpressionSpecification = [
+    'coalesce',
+    ...languages.map((language): ExpressionSpecification => ['get', `name:${language}`]),
+    ['get', 'name'],
+  ]
+  return layers.map(layer => {
     if (layer.type !== 'symbol' || !layer.layout?.['text-field']) return layer
-    return { ...layer, layout: { ...layer.layout, 'text-field': ENGLISH_NAME } }
+    return { ...layer, layout: { ...layer.layout, 'text-field': name } }
   })
+}
 
 // protomaps' `places_locality` layer draws a `townspot` sprite dot beside town labels, but the
 // reference theme loads that sprite from protomaps' CDN, which we don't use (assets are
@@ -99,7 +105,7 @@ export const buildBasemapStyle = (theme: BasemapTheme): StyleSpecification => ({
   layers: overlayClaimLines(
     dropSpriteIcons(
       hideDisputedBoundaries(
-        englishLabels(
+        singleLineLabels(
           layersWithPartialCustomTheme(BASEMAP_SOURCE, theme.dark ? 'dark' : 'light', basemapPalette(theme), 'en'),
         ),
       ),

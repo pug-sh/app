@@ -7,9 +7,10 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filter-proto'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
+import { botOf } from '@/lib/auto-properties'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
-import { autoGranularity, clampRange, MAX_SUPPORTED_RANGE_MS, rangeDurationMs } from '@/lib/granularity'
+import { autoGranularity, MAX_SUPPORTED_RANGE_MS, rangeDurationMs } from '@/lib/granularity'
 import { namesOnePerson } from '@/lib/identity-traits'
 import { chartHref } from '@/lib/insights-link'
 import { listedEvent } from '@/lib/listed-event'
@@ -38,6 +39,10 @@ const trendsHref = (
   })
   return chartHref(spec, range, autoGranularity(range))
 }
+
+// To the exact time, as the lists ask. The address keeps the times it was made with, so whatever a rounded end left out
+// would never be in the chart.
+const upToNow = (range: TimeRange) => refreshTimeRange(range, { exactEnd: true }) ?? range
 
 // How often each event happened, which is what a list of events shows. Cookieless visitors' events are in it too.
 const countsHref = (
@@ -76,12 +81,15 @@ const mostListed = (listed: readonly { kind: string }[]) => {
 }
 
 /**
- * The insights page counting what a list of events shows: the events it was asked for, with the same filters, dates and
- * bots. None for a list over all time, or over more than any chart covers.
+ * The insights page counting what a list of events shows: the events it was asked for, with the same filters and dates.
+ * Every chart starts on a whole hour, day, week or month, so it can count a little more than a list that starts in
+ * between. None for a list over all time, or over more than any chart covers.
+ *
+ * `includeBots` is what the person chose. A sort doesn't come along, and nor do the bots that only it asked for.
  *
  * A chart needs an event. Where none is chosen it's the project's main one, or the one listed most (`listed` is what
- * has loaded) where there is no main one or the filters leave none of it. Null while the project's events aren't known
- * yet.
+ * has loaded) where there is no main one or the filters leave none of it. Null while that isn't known yet: both
+ * `projectEvents` and `listed` are null until they are answered.
  */
 export const eventListChartHref = ({
   entries,
@@ -96,40 +104,49 @@ export const eventListChartHref = ({
   range: TimeRange | undefined
   includeBots: boolean
   projectEvents: readonly EventNameMeta[] | null
-  listed: readonly { kind: string }[]
+  listed: readonly { kind: string }[] | null
 }) => {
-  const window = refreshTimeRange(range)
+  const window = range && upToNow(range)
   if (!window || rangeDurationMs(window) > MAX_SUPPORTED_RANGE_MS) return undefined
 
   const chosen = entries.filter(({ kind }) => kind)
   if (chosen.length > 0) return countsHref(chosen, propFilters, window, includeBots)
 
   if (!projectEvents) return null
-  const main = mainEvent(projectEvents)
-  const isInList = propFilters.length === 0 || listed.some(({ kind }) => kind === main)
-  const kind = (main && isInList ? main : mostListed(listed)) ?? main
+  let kind = mainEvent(projectEvents)
+  if (!kind || propFilters.length > 0) {
+    if (!listed) return null
+    if (!listed.some(event => event.kind === kind)) kind = mostListed(listed) ?? kind
+  }
   return kind ? countsHref([{ kind, filters: [] }], propFilters, window, includeBots) : undefined
 }
 
 type ListedEvent = Pick<ActivityEvent, 'kind' | 'occurTime' | 'autoProperties' | 'customProperties'>
 type Page = { range: TimeRange | undefined; includeBots: boolean }
 
-// The dates of the page that lists an event, or the last 30 days on one without dates. They start at the event itself
-// where that is earlier, so that the event is always in them.
+// The dates of the page that lists an event, or the last 30 days on one without dates. The event itself is always in
+// them, so they reach back to an earlier one. None where that is more than any chart covers.
 const datesWith = ({ occurTime }: ListedEvent, range: TimeRange | undefined) => {
-  const { from, to } = refreshTimeRange(range) ?? defaultRange()
+  const { from, to } = upToNow(range ?? defaultRange())
   const at = tsToDate(occurTime)
-  const window = { from: at && at < from ? at : from, to }
-  return clampRange(window) ?? window
+  const window = {
+    from: at && at < from ? at : from,
+    // The clock of a device can run ahead. What happens at the end itself isn't counted.
+    to: at && at >= to ? new Date(at.getTime() + 1) : to,
+  }
+  return rangeDurationMs(window) > MAX_SUPPORTED_RANGE_MS ? undefined : window
 }
 
 /**
  * The insights page counting one listed event for everybody: a page view by its page, a click by its button. None of
- * the page's filters come along.
+ * the page's filters come along. A bot's event shows bots, or it wouldn't be in its own chart.
  */
 export const eventChartHref = (event: ListedEvent, { range, includeBots }: Page) => {
+  const window = datesWith(event, range)
+  if (!window) return undefined
   const { kind, filters } = listedEvent(event)
-  return countsHref([{ kind, filters: filters.map(fromProtoFilter) }], [], datesWith(event, range), includeBots)
+  const showBots = includeBots || botOf(event.autoProperties)
+  return countsHref([{ kind, filters: filters.map(fromProtoFilter) }], [], window, showBots)
 }
 
 // Asked of a person's property, these fit whoever has no profile too. Profiles lists those people, and a chart leaves

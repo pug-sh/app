@@ -88,6 +88,29 @@
           ],
           "description": "How bold titles and big figures are"
         },
+        "nav": {
+          "type": "string",
+          "enum": [
+            "inter",
+            "figtree",
+            "manrope",
+            "rubik",
+            "space-grotesk",
+            "bricolage-grotesque",
+            "source-serif-4"
+          ],
+          "description": "Page names in the sidebar. Left out, they take the text font"
+        },
+        "navWeight": {
+          "type": "number",
+          "enum": [
+            300,
+            400,
+            500,
+            600
+          ],
+          "description": "How bold those names are. The open page’s is 100 bolder"
+        },
         "code": {
           "type": "string",
           "enum": [
