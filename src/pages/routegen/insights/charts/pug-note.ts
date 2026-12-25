@@ -37,12 +37,19 @@ export interface PugRow {
 
 interface PugNote {
   title: string
-  // A name of the customer's in the title, which no page translator should change.
-  name?: string
+  // The title in three parts, where the second is a name of the customer's, which no page translator should change.
+  parts?: string[]
   rows: (timeZone: string) => (Omit<PugRow, 'value'> & { value?: string })[]
   closing?: string
   // The last new version before a fall, to name after closing.
   lastRelease?: Release
+}
+
+// A title around a name of the customer's. The name can be the same as one of our words, so its place is where it was put,
+// and never looked for.
+const titleAround = (name: string, titled: (name: string) => string) => {
+  const [before, after] = titled('\0').split('\0')
+  return { title: titled(name), parts: [before, name, after] }
 }
 
 // A count as the server sent it, zero included. One it never sent would read as zero too, and gets no row.
@@ -223,11 +230,12 @@ const pageLaunch = (launch: PageLaunchDetails): PugNote | undefined => {
 const websiteRelease = ({ hostname, versionCount }: WebsiteRelease): PugNote | undefined => {
   if (!hostname || versionCount === 0n) return undefined
   return {
-    title: plural(Number(versionCount), {
-      1: `New version of ${hostname}`,
-      other: `# new versions of ${hostname}`,
-    }),
-    name: hostname,
+    ...titleAround(hostname, hostname =>
+      plural(Number(versionCount), {
+        1: `New version of ${hostname}`,
+        other: `# new versions of ${hostname}`,
+      }),
+    ),
     rows: () => [],
   }
 }
@@ -248,8 +256,7 @@ const appRelease = ({ version, platforms }: AppRelease): PugNote | undefined => 
   const systems = formatList(platforms.map(systemOf))
   const closing = platforms.length > 1 ? t`Counted over its first day on each.` : t`Counted over its first day.`
   return {
-    title: t`Version ${version} on ${systems}`,
-    name: version,
+    ...titleAround(version, version => t`Version ${version} on ${systems}`),
     rows: timeZone => {
       const days = platforms.map(({ releaseTime }) => releaseTime && fmtDay(timestampDate(releaseTime), timeZone))
       const isOneDay = new Set(days.filter(Boolean)).size < 2
@@ -383,7 +390,7 @@ const readNote = ({ details, startTime, endTime }: Annotation): PugNote | undefi
 // These read pug's note from the numbers in its details, since its text is one long sentence, written for an email.
 // They have nothing for a person's note, or for one this build can't word, whose text stands.
 export const pugTitle = (note: Annotation) => readNote(note)?.title
-export const pugTitleName = (note: Annotation) => readNote(note)?.name
+export const pugTitleParts = (note: Annotation) => readNote(note)?.parts
 
 export const pugBody = (note: Annotation, timeZone: string) => {
   const read = readNote(note)

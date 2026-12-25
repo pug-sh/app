@@ -629,6 +629,7 @@ describe('what was around that time', () => {
     it.each<[string, string, string, number]>([
       ['with its emoji drawn', `2.4 ${String.fromCodePoint(0x1f384)}`, '2.4 ', 1],
       ["found where it is, and not in 'Version'", 's', 's', 0],
+      ['found where it is, and not in a system of that name', 'iOS', 'iOS', 0],
     ])("leave a version's name to no page translator, %s", async (_name, named, text, pictures) => {
       await showAround([version('18T01:00', { hostname: '', platform: 'ios', version: named })], [])
       const names = [...panel().querySelectorAll('li [translate="no"]')]

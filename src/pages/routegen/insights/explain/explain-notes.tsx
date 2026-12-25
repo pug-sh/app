@@ -11,7 +11,7 @@ import { noteEmoji } from '@/lib/note-categories'
 import { TitleText } from '../charts/annotation-note'
 import { formatSpan, HOUR_MS, MINUTE_MS } from '../charts/note-ranges'
 import { formatNoteWhen, noteTitle } from '../charts/note-text'
-import { pugTitleName } from '../charts/pug-note'
+import { pugTitleParts } from '../charts/pug-note'
 import { CHIP_ICON } from '../charts/rail-layout'
 import { labelOf } from './explain-rows'
 import { groupVersions, versionNote, versionTimes } from './explain-versions'
@@ -118,7 +118,7 @@ export function NearbyNotes({
               <span className="min-w-0">
                 <span
                   // TitleText keeps the name in a title of ours.
-                  translate={pugTitleName(note) ? undefined : 'no'}
+                  translate={pugTitleParts(note) ? undefined : 'no'}
                   className="block text-[13px] leading-5 break-words"
                 >
                   <TitleText note={note} />

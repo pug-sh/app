@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { NoteIcon } from './note-chip'
 import { formatSpan } from './note-ranges'
 import { BLOCKS, MARKUP, noteByline, noteTitle, withoutScheme } from './note-text'
-import { pugTitle, pugTitleName } from './pug-note'
+import { pugTitle, pugTitleParts } from './pug-note'
 import { PugNoteRows } from './pug-note-rows'
 
 // Not bg-muted, which is the popover's own tone in dark.
@@ -129,18 +129,16 @@ export const NoteText = ({ text, className }: { text: string; className?: string
 
 // A note's title as plain text, with a page translator kept off the name of a customer's in one of pug's.
 export const TitleText = ({ note }: { note: Annotation }) => {
-  const title = noteTitle(note)
-  const name = pugTitleName(note)
-  // From the end, where it is: a short id can be part of one of our words.
-  const at = name ? title.lastIndexOf(name) : -1
-  if (!name || at === -1) return <TwemojiText>{title}</TwemojiText>
+  const parts = pugTitleParts(note)
+  if (!parts) return <TwemojiText>{noteTitle(note)}</TwemojiText>
+  const [before, name, after] = parts
   return (
     <>
-      {title.slice(0, at)}
+      {before}
       <span translate="no">
         <TwemojiText>{name}</TwemojiText>
       </span>
-      {title.slice(at + name.length)}
+      {after}
     </>
   )
 }

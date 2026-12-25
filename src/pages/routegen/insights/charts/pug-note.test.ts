@@ -3,7 +3,7 @@ import { type Timestamp, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { speakTestLanguage, wide } from '@/test/test-language'
-import { pugBody, pugTitle, pugTitleName } from './pug-note'
+import { pugBody, pugTitle, pugTitleParts } from './pug-note'
 
 const YEAR = new Date().getUTCFullYear()
 const at = (month: number, day: number, hour = 0, minute = 0) =>
@@ -501,12 +501,15 @@ describe('for translation', () => {
     expect(theirs).toEqual(['Landing page', 'Campaign', 'Setup', 'Site'])
   })
 
-  it.each<[string, Details, string | undefined]>([
-    ["a site's new version", site(), 'app.example.com'],
-    ["an app's", app([ANDROID]), '2.4.0'],
+  it.each<[string, Details, string[] | undefined]>([
+    ["a site's new version", site(), ['New version of ', 'app.example.com', '']],
+    ["an app's", app([ANDROID]), ['Version ', '2.4.0', ' on Android']],
+    ['a version called as its system is', app([IOS], 'iOS'), ['Version ', 'iOS', ' on iOS']],
     ['one it has no words for', site({ versionCount: 0n }), undefined],
     ['a best day', best(), undefined],
-  ])('knows the name in the title of %s', (_, details, name) => expect(pugTitleName(noted(details))).toBe(name))
+  ])('knows where the name is in the title of %s', (_, details, parts) =>
+    expect(pugTitleParts(noted(details))).toEqual(parts),
+  )
 
   // In a language with one form for every count.
   it("counts a site's new versions, and never one", () => {
