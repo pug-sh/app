@@ -7,6 +7,7 @@ import {
   isDashboardTimeRangePreset,
   resolveDashboardTimeRangePreset,
 } from '@/lib/date-presets'
+import { i18n } from '@/lib/language'
 import { granularities } from '../../insights/constants'
 
 export const globalGranularities = (): { label: string; value: Granularity }[] => [
@@ -19,7 +20,7 @@ export const globalGranularities = (): { label: string; value: Granularity }[] =
 // its own range.
 export const defaultRangeOptions = (): { label: string; value: TimeRangePreset }[] => [
   { label: t`No default`, value: TimeRangePreset.UNSPECIFIED },
-  ...DASHBOARD_TIME_RANGE_PRESETS.map(preset => ({ label: preset.label, value: preset.value })),
+  ...DASHBOARD_TIME_RANGE_PRESETS.map(preset => ({ label: i18n._(preset.label), value: preset.value })),
 ]
 
 // Options for the dashboard's saved default granularity (shown in edit mode). UNSPECIFIED =

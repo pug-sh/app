@@ -30,7 +30,17 @@
         // trackAs, trackEvent, trackFeature: our own analytics stay English, or our reports would split by language.
         "ignoreNames": ["className", "contentClassName", "trackAs"],
         // describe: the JSON Schema editors read, which every author of a theme gets in English.
-        "ignoreFunctions": ["cn", "console.*", "window.matchMedia", "trackEvent", "trackFeature", "*.describe"]
+        // matchToken: what browsers and systems call themselves.
+        "ignoreFunctions": [
+          "cn",
+          "console.*",
+          "window.matchMedia",
+          "mediaAtom",
+          "matchToken",
+          "trackEvent",
+          "trackFeature",
+          "*.describe"
+        ]
       }
     ],
     "lingui/no-expression-in-message": "error",
@@ -52,54 +62,6 @@
     "pug/format-in-one-place": "error"
   },
   "overrides": [
-    {
-      // What nobody has marked yet. A file or folder leaves this list in the pull request that marks its text, and a new
-      // one never joins it.
-      "files": [
-        "src/analytics/identity.tsx",
-        "src/analytics/sanitize-url.ts",
-        "src/analytics/sentry.ts",
-        "src/components/activity-heatmap-map.tsx",
-        "src/components/demo-banner.tsx",
-        "src/components/emoji-picker/emoji-button.tsx",
-        "src/components/emoji-picker/emoji-picker.tsx",
-        "src/components/include-cookieless-toggle.tsx",
-        "src/components/region-centroids.ts",
-        "src/components/share-chart-button.tsx",
-        "src/components/social-links.tsx",
-        "src/data/annotations.atoms.ts",
-        "src/data/billing.atoms.ts",
-        "src/data/theme.atoms.ts",
-        "src/data/workspace.atoms.ts",
-        "src/hooks/use-debounced-query.ts",
-        "src/hooks/use-global-filter-schema.ts",
-        "src/lib/brand-icons.ts",
-        "src/lib/capture-chart.ts",
-        "src/lib/chart-query-label.ts",
-        "src/lib/chip-styles.ts",
-        "src/lib/data-url.ts",
-        "src/lib/date-presets.ts",
-        "src/lib/font-faces.ts",
-        "src/lib/format.ts",
-        "src/lib/granularity.ts",
-        "src/lib/lazy.tsx",
-        "src/lib/markdown.ts",
-        "src/lib/note-categories.ts",
-        "src/lib/property-values.ts",
-        "src/lib/rpc-error.ts",
-        "src/lib/tile-surface.ts",
-        "src/lib/timezone.ts",
-        "src/lib/twemoji-text.ts",
-        "src/lib/well-known-events.ts",
-        "src/lib/world-countries.ts",
-        "src/network/transport.ts"
-      ],
-      "rules": {
-        "lingui/no-unlocalized-strings": "off",
-        "pug/no-bare-text": "off",
-        "pug/format-in-one-place": "off"
-      }
-    },
     {
       // The one place.
       "files": ["src/lib/intl.ts"],

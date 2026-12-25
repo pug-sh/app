@@ -53,9 +53,7 @@ const says = (text: string) => expect(document.body.textContent).toContain(wide(
 
 // The notes' own words, a zone's name, how a link starts, and what the toasts' library says.
 const KNOWN = /^(Outage:?|Trial, .*|Launch|page_view|(https:\/\/)?(x\.dev.*)?|.* UTC.*|pug|Notifications alt\+T)$/
-// Named in src/lib and src/components, which nobody has marked yet.
-const OTHERS = /^(Release|Campaign|Incident|Experiment|Traffic|Data|Audience|Other|Emoji: .*)$/
-const unmarked = () => unmarkedTexts().filter(text => !KNOWN.test(text) && !OTHERS.test(text))
+const unmarked = () => unmarkedTexts().filter(text => !KNOWN.test(text))
 
 beforeEach(() => {
   vi.clearAllMocks()

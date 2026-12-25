@@ -116,9 +116,6 @@ const ANSWERS: Partial<Record<InsightType, Result>> = {
 
 // The letters of the events.
 const LETTERS = ['A', 'B']
-// What files in src/components and src/lib say here, which nobody has marked yet.
-const SHARE = 'Share'
-const COOKIELESS = ['Cookieless excluded', 'Visitors who declined cookies are excluded from user counts']
 
 const param = (key: string, value: unknown) => `${key}=${encodeURIComponent(JSON.stringify(value))}`
 const rows = (aggregation = AggregationType.TOTAL) =>
@@ -164,15 +161,15 @@ it('marks the text of an empty page', async () => {
 })
 
 it.each([
-  ['trends', InsightType.TRENDS, [...LETTERS, SHARE]],
-  ['funnel', InsightType.FUNNEL, [...LETTERS, ...COOKIELESS, SHARE]],
-  ['retention', InsightType.RETENTION, [...LETTERS, ...COOKIELESS, SHARE]],
-  ['top-k', InsightType.TOP_K, ['(not set)', SHARE]],
+  ['trends', InsightType.TRENDS, LETTERS],
+  ['funnel', InsightType.FUNNEL, LETTERS],
+  ['retention', InsightType.RETENTION, LETTERS],
+  ['top-k', InsightType.TOP_K, []],
   ['map', InsightType.MAP, []],
 ])('marks the text of a %s insight', async (_, type, others) => {
   await open(`it=${type}`, param('ef', rows()), param('bd', ['$browser']))
   await answered()
-  expect(unmarked()).toEqual([...others].sort())
+  expect(unmarked()).toEqual(others)
 })
 
 it('marks the text of a user flow', async () => {
@@ -186,13 +183,13 @@ it('marks the text of a user flow', async () => {
   await open(`it=${InsightType.USER_FLOW}`, param('uf', flow))
   await answered()
   // The drawing names its events, and can't say that a customer's name isn't to be translated.
-  expect(unmarked()).toEqual([...COOKIELESS, SHARE, 'signup', 'visit'].sort())
+  expect(unmarked()).toEqual(['signup', 'visit'])
 })
 
 it('marks the text of a formula, and of one that does not parse', async () => {
   await open(param('ef', rows()), param('fm', [{ expression: 'B / A' }, { expression: 'B /' }]))
   await answered()
-  expect(unmarked()).toEqual([...LETTERS, 'B / A', SHARE])
+  expect(unmarked()).toEqual([...LETTERS, 'B / A'])
 })
 
 it('marks the text of an answer with nothing in it, and of one that fails', async () => {

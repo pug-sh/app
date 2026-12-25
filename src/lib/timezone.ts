@@ -1,4 +1,5 @@
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { dateFormat } from './intl'
 
 // The proto rule on every zone field: a zone outside it fails the request.
 export const SENDABLE_ZONE = /^[A-Za-z0-9_+/-]{0,64}$/
@@ -7,6 +8,7 @@ export const SENDABLE_ZONE = /^[A-Za-z0-9_+/-]{0,64}$/
 // an offset instead, as V8 does under TZ=GMT.
 export const browserTimezone = () => {
   try {
+    // oxlint-disable-next-line pug/format-in-one-place -- asks for the browser's zone
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
     return SENDABLE_ZONE.test(zone) ? zone : ''
   } catch (err) {
@@ -22,7 +24,7 @@ export const isUtcZone = (zone: string | undefined) => !zone || zone === 'UTC' |
 // The zone, or UTC in place of one this browser doesn't know, such as one newer than it. Intl throws on those.
 export const knownZone = (timeZone: string) => {
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone })
+    dateFormat({ timeZone })
     return timeZone
   } catch {
     return 'UTC'
@@ -55,6 +57,7 @@ const partsFormatters = new Map<string, Intl.DateTimeFormat>()
 const zonedParts = (timeZone: string, instant: Date) => {
   let dtf = partsFormatters.get(timeZone)
   if (!dtf) {
+    // oxlint-disable-next-line pug/format-in-one-place -- read for its numbers, never shown
     dtf = new Intl.DateTimeFormat('en-US', {
       timeZone,
       hourCycle: 'h23',

@@ -7,7 +7,7 @@ import { ACCESS_MODES, type AccessMode, POLARITIES, type Polarity } from '@/them
 import { deltaE } from './color/cvd'
 import { fromHex } from './color/oklch'
 import { pugDataPalette, setSeriesPalette } from './event-colors'
-import { categoryColor, hasDefaultEmoji, NOTE_CATEGORIES, noteEmoji } from './note-categories'
+import { categoryColor, categoryLabel, hasDefaultEmoji, NOTE_CATEGORIES, noteEmoji } from './note-categories'
 import { twemojiStem } from './twemoji'
 import { TWEMOJI_STEMS } from './twemoji-manifest'
 
@@ -50,7 +50,7 @@ describe('hasDefaultEmoji', () => {
 
 describe('NOTE_CATEGORIES', () => {
   it('names the categories', () => {
-    expect(NOTE_CATEGORIES.map(c => c.label)).toEqual([
+    expect(NOTE_CATEGORIES.map(c => categoryLabel(c.category))).toEqual([
       'Release',
       'Campaign',
       'Incident',
@@ -68,7 +68,8 @@ describe('NOTE_CATEGORIES', () => {
   })
 
   it('suggests six emoji each, all of them drawn', () => {
-    for (const { label, emoji } of NOTE_CATEGORIES) {
+    for (const { category, emoji } of NOTE_CATEGORIES) {
+      const label = categoryLabel(category)
       expect(new Set(emoji).size, label).toBe(6)
       const missing = emoji.filter(each => !TWEMOJI_STEMS.has(twemojiStem(each)))
       expect(missing, label).toEqual([])

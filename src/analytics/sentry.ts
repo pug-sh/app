@@ -4,6 +4,7 @@ import { sanitizeUrl } from './sanitize-url'
 
 const dsn = import.meta.env.VITE_SENTRY_DSN
 
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- the names of Sentry's own parts
 const DROPPED_INTEGRATIONS = new Set(['Breadcrumbs', 'BrowserSession'])
 
 // The codes of a request that broke. Any other is an answer the server meant to give (not found, not allowed,

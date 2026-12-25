@@ -132,8 +132,6 @@ afterEach(() => vi.useRealTimers())
 
 // The event a pie draws, whose name is a customer's: a drawing can't say it isn't to be translated.
 const CHARTS = ['signup', 'signup: 4 (100.0%)']
-// The ranges a dashboard can open at, from src/lib.
-const RANGES = ['1 hour', '6 hours', '1 day', '1 week', '2 weeks', '1 month', '3 months', '6 months', '1 year']
 const unmarked = () => unmarkedTexts().sort()
 
 it('marks the text of the list', async () => {
@@ -189,7 +187,7 @@ it('marks the text of editing', async () => {
   await press('Keyboard shortcuts')
 
   fireEvent.click(screen.getByText(wide('default range')))
-  expect(unmarked()).toEqual([...CHARTS, ...RANGES].sort())
+  expect(unmarked()).toEqual(CHARTS)
   fireEvent.click(screen.getByText(wide('default range')))
 
   await press('Tile menu')

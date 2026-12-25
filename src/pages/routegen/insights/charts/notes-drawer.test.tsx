@@ -31,7 +31,7 @@ import { includeBotsAtom } from '@/data/bots.atoms'
 import { activeNotesPrefsAtom, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
-import { NOTE_CATEGORIES } from '@/lib/note-categories'
+import { categoryLabel, NOTE_CATEGORIES } from '@/lib/note-categories'
 import { rpc, size } from '@/test/annotations-rpc'
 import { fakeResponse } from '@/test/fake-response'
 import {
@@ -282,7 +282,7 @@ describe('reading', () => {
     escape()
     await closed()
 
-    const labels = NOTE_CATEGORIES.map(({ label }) => label)
+    const labels = NOTE_CATEGORIES.map(({ category }) => categoryLabel(category))
     expect(within(await openNotes(/^Plain/)).queryByText(text => labels.includes(text))).toBeNull()
   })
 

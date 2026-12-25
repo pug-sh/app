@@ -7,6 +7,7 @@ import type { StatTile } from '@/theme/style'
  * picture all draw on `--background`.
  */
 export const TILE_SURFACE =
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   'border border-border bg-background dark:border-foreground/15 card-tiles:border-transparent card-tiles:shadow-[0_1px_2px_rgb(0_0_0/6%),0_4px_14px_rgb(0_0_0/5%)] card-tiles:[--background:var(--card)] card-tiles:[--chart-background:var(--card)]'
 
 /**
