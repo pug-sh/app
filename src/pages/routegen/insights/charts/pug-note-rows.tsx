@@ -25,9 +25,11 @@ export function PugNoteRows({
   if (lines) {
     return (
       <div className={cn('wrap-anywhere', className)}>
-        {rows.map(({ label, value, translate }) => (
-          <p key={label}>
-            <span className="text-muted-foreground">{label}: </span>
+        {rows.map(({ label, value, translate, goal }) => (
+          <p key={goal ?? label}>
+            <span translate={goal ? 'no' : undefined} className="text-muted-foreground">
+              <TwemojiText>{`${label}: `}</TwemojiText>
+            </span>
             <span translate={translate}>
               <TwemojiText>{value}</TwemojiText>
             </span>
@@ -39,10 +41,14 @@ export function PugNoteRows({
   }
   return (
     <div className={cn('space-y-2', className)}>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-        {rows.map(({ label, value, translate }) => (
-          <Fragment key={label}>
-            <dt className="text-muted-foreground">{label}</dt>
+      {/* A goal's name can be long, and leaves half of the room to what is said of it. */}
+      <dl className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 gap-y-1">
+        {rows.map(({ label, value, translate, goal }) => (
+          // A goal can have the name of another row.
+          <Fragment key={goal ?? label}>
+            <dt translate={goal ? 'no' : undefined} className="wrap-anywhere text-muted-foreground">
+              <TwemojiText>{label}</TwemojiText>
+            </dt>
             <dd translate={translate} className="wrap-anywhere">
               <TwemojiText>{value}</TwemojiText>
             </dd>

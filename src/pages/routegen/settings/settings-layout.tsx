@@ -53,7 +53,7 @@ const SettingsLayout = ({ children }: { children: ReactNode }) => {
   // From the project outward: it, the events it sends, its organization, that organization's bill, then you. Tracking
   // health sets nothing, but as a section of Project, where Settings opens, it would run its checks on every visit.
   const tabs = [
-    { path: 'project', label: t`Project`, description: t`Name, timezone and API keys for this project` },
+    { path: 'project', label: t`Project`, description: t`Name, timezone, goals and API keys for this project` },
     { path: 'tracking-health', label: t`Tracking health`, description: t`Problems in the events this project sends` },
     {
       path: 'organization',

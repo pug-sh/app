@@ -10,6 +10,7 @@ import {
   type Annotation,
   AnnotationSchema,
   BurstDetailsSchema,
+  CompareResponseSchema,
   type CreateRequest,
   CreateResponseSchema,
   type DeleteRequest,
@@ -145,6 +146,7 @@ export const serveNotes = (notes: Annotation[]) => {
   rpc.list.mockImplementation(async (window: ListRequest) =>
     create(ListResponseSchema, { annotations: stored.filter(note => isDuring(note, window)) }),
   )
+  rpc.compare.mockResolvedValue(create(CompareResponseSchema))
   rpc.create.mockImplementation(async (request: CreateRequest) => {
     const { text, startTime, endTime, ongoing, emoji, category, uri, chartQuery } = request
     const annotation = create(AnnotationSchema, {
@@ -177,6 +179,18 @@ export const serveNotes = (notes: Annotation[]) => {
     stored = stored.filter(each => each !== note)
   })
 }
+
+// What the server says of a chart in the week after a note: its figure, and the other notes in those days.
+export const weekAfter = ({ startTime }: Annotation, annotations: Annotation[]) =>
+  create(CompareResponseSchema, {
+    comparison: {
+      after: {
+        timeRange: { from: startTime, to: timestampFromDate(new Date(at(startTime) + 7 * 24 * 60 * 60_000)) },
+        value: 51,
+      },
+      annotations,
+    },
+  })
 
 // The query of a trends chart of these events.
 export const trendsOf = (...kinds: string[]) =>

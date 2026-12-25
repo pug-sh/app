@@ -7,6 +7,7 @@ import {
   type BurstDetails,
   BurstDetailsSchema,
   type CookielessShiftDetails,
+  GoalOutcomeSchema,
   type PageLaunchDetails,
   type TrafficGapDetails,
   TrafficGapDetailsSchema,
@@ -24,6 +25,8 @@ export interface PugRow {
   value: string
   // On what a visitor's browser sent, which no page translator should change.
   translate?: 'no'
+  // The id of the goal it counts, whose name the label then is.
+  goal?: string
 }
 
 interface PugNote {
@@ -74,32 +77,61 @@ const moment = (time: Timestamp | undefined, timeZone: string) => {
   return t`${day}, around ${clock}`
 }
 
-// By the rules of outcomeSentence, in the server's notes/text.go. The usual number has no share beside it: it counts the
-// site's visitors from anywhere, not this source's.
+// These go by the rules of outcomeSentence, goalSentences and onTopOf, in the server's notes/text.go.
+const whoDid = (some: number, all: number, mayGrow: boolean) => {
+  const [count, total] = [number(some), number(all)]
+  if (some === 0) return mayGrow ? t`none of ${total} so far` : t`none of ${total}`
+  const share = some / all < 0.005 ? t`under 1%` : percent(some, all)
+  return mayGrow ? t`${count} of ${total} (${share}) so far` : t`${count} of ${total} (${share})`
+}
+
+// The usual number has no share beside it: it counts the site's visitors from anywhere, not this source's.
+const onTopOf = (took: string, average: number | undefined, days: number, short = false) => {
+  if (average === undefined) return took
+  if (Math.round(average) === 0) return short ? t`${took}, usually none` : t`${took}, usually none in that time`
+  const usual = number(Math.round(average))
+  if (short) return t`${took}, usually ${usual}`
+  return days > 1 ? t`${took}, usually ${usual} over those days` : t`${took}, usually ${usual} in that time`
+}
+
 const nextStep = (outcome: TrafficSourceOutcome | undefined, days: number) => {
   // Where nobody ever takes a next step, there is nothing to say.
   if (!outcome?.visitorCount || !(outcome.nextStepVisitorCount || outcome.usualNextStepVisitorCount)) return undefined
 
-  const [some, all] = [Number(outcome.nextStepVisitorCount), Number(outcome.visitorCount)]
-  const [count, total] = [number(some), number(all)]
-  const mayGrow = outcome.pendingVisitorCount > 0n
-  if (some === 0) return mayGrow ? t`none of ${total} so far` : t`none of ${total}`
-
-  const share = some / all < 0.005 ? t`under 1%` : percent(some, all)
-  const took = mayGrow ? t`${count} of ${total} (${share}) so far` : t`${count} of ${total} (${share})`
-  const average = sent(TrafficSourceOutcomeSchema, outcome, 'usualNextStepVisitorsInSpan')
-  if (average === undefined) return took
-  if (Math.round(average) === 0) return t`${took}, usually none in that time`
-  const usual = number(Math.round(average))
-  return days > 1 ? t`${took}, usually ${usual} over those days` : t`${took}, usually ${usual} in that time`
+  const some = Number(outcome.nextStepVisitorCount)
+  const took = whoDid(some, Number(outcome.visitorCount), outcome.pendingVisitorCount > 0n)
+  if (some === 0) return took
+  return onTopOf(took, sent(TrafficSourceOutcomeSchema, outcome, 'usualNextStepVisitorsInSpan'), days)
 }
+
+const goalRows = ({ goals, visitorCount }: TrafficSourceOutcome, days: number) => {
+  const usual = goals.map(goal =>
+    goal.visitorCount > 0n ? sent(GoalOutcomeSchema, goal, 'usualVisitorsInSpan') : undefined,
+  )
+  // Its row says in how much time, for all of them.
+  const first = usual.findIndex(average => average !== undefined)
+  return goals.map((goal, i) => {
+    // Not sent where pug can't tell whether anyone did.
+    const some = sent(GoalOutcomeSchema, goal, 'visitorCount')
+    const took = some === undefined ? some : whoDid(some, Number(visitorCount), goal.pendingVisitorCount > 0n)
+    return { label: goal.displayName, value: took && onTopOf(took, usual[i], days, i > first), goal: goal.goalId }
+  })
+}
+
+// Whether it counted next steps, which are pug's guess at what a project without goals wants of its visitors.
+const guessed = (outcome: TrafficSourceOutcome | undefined) =>
+  !!outcome?.visitorCount && isFieldSet(outcome, TrafficSourceOutcomeSchema.field.nextStepVisitorCount)
+
+export const countsNextSteps = ({ details }: Annotation) =>
+  details.case === 'trafficSource' && guessed(details.value.outcome)
 
 const trafficSource = (source: TrafficSourceDetails): PugNote | undefined => {
   const { referrerDomain: domain, dayCount, landingPage, campaign, outcome } = source
   const count = Number(source.visitorCount)
-  // With visitors but no count of next steps, it counted a project's goals, which only the server has words for.
-  const goals = !!outcome?.visitorCount && !isFieldSet(outcome, TrafficSourceOutcomeSchema.field.nextStepVisitorCount)
-  if (count === 0 || goals) return undefined
+  const counted = !!outcome?.visitorCount
+  const hasGoals = counted && outcome.goals.length > 0
+  // With visitors and neither goals nor next steps, it counted something that this build has no words for.
+  if (count === 0 || (counted && !hasGoals && !guessed(outcome))) return undefined
 
   const from = [campaign?.utmSource, campaign?.utmMedium].filter(Boolean).join(', ')
   return {
@@ -110,7 +142,7 @@ const trafficSource = (source: TrafficSourceDetails): PugNote | undefined => {
         label: t`Busiest day`,
         value: dayCount > 1 ? visitors(sent(TrafficSourceDetailsSchema, source, 'peakDayVisitorCount')) : undefined,
       },
-      { label: t`Next step`, value: nextStep(outcome, dayCount) },
+      ...(hasGoals ? goalRows(outcome, dayCount) : [{ label: t`Next step`, value: nextStep(outcome, dayCount) }]),
       { label: t`Landing page`, value: landingPage?.path, translate: 'no' },
       {
         label: t`Campaign`,

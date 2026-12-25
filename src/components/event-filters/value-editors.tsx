@@ -13,6 +13,7 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command'
+import { isComposing } from '@/lib/composing'
 import {
   COUNTRY_PROPERTY,
   knownPropertyValues,
@@ -230,7 +231,7 @@ export const MultiValueEditor = ({
               setMultiInput(e.target.value)
             }}
             onKeyDown={e => {
-              if (e.key === 'Enter' || e.key === ',') {
+              if ((e.key === 'Enter' || e.key === ',') && !isComposing(e)) {
                 e.preventDefault()
                 addInput()
               }
@@ -282,6 +283,7 @@ export const SingleValueEditor = ({
   property,
   value,
   onChange,
+  onPick,
   onCommit,
   suggestions,
   loaded,
@@ -292,6 +294,8 @@ export const SingleValueEditor = ({
   property: string
   value: string
   onChange: (v: string) => void
+  // After onChange, for a value taken from the list: one that needs no Apply.
+  onPick?: (v: string) => void
   onCommit: () => void
   suggestions: string[]
   loaded: boolean
@@ -318,7 +322,7 @@ export const SingleValueEditor = ({
             onChange(resolvePropertyValue(property, e.target.value))
           }}
           onKeyDown={e => {
-            if (e.key === 'Enter') onCommit()
+            if (e.key === 'Enter' && !isComposing(e)) onCommit()
           }}
           aria-invalid={hint !== undefined}
           aria-describedby={hint ? hintId : undefined}
@@ -336,6 +340,7 @@ export const SingleValueEditor = ({
         onSelect={option => {
           setTyped('')
           onChange(option.value)
+          onPick?.(option.value)
         }}
       />
       {footer}

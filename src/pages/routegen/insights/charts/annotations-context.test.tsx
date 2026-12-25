@@ -522,6 +522,7 @@ describe('AnnotationsProvider for every note', () => {
 
     await findByText('Launch')
     expect(annotations?.canWrite).toBe(true)
+    expect(annotations?.prefs).toEqual({ on: true, categories: [], origins: [] })
   })
 
   it('never says a note it shows is hidden by the settings of the charts', async () => {

@@ -24,7 +24,7 @@ The app is only in English so far. Its text is being marked with Lingui, one fol
 - No provider is needed, so tests render components bare. `useLingui()` needs one, and crashes.
 - **Never build a sentence from pieces.** Languages order words differently, so mark the whole sentence, once for each way it can read.
 - Put a value in a variable first: ``t`Updated ${updatedAgo}` `` shows a translator `{updatedAgo}`, and a call inside the text shows `{0}`.
-- **Format a date or a country's name with `lib/intl.ts`**, which follows the app's language. `Intl` or `toLocaleString` written in place doesn't, so lint reports it (`pug/format-in-one-place`).
+- **Format a date, a number or a country's name with `lib/intl.ts`**, which follows the app's language. `Intl` or `toLocaleString` written in place doesn't, so lint reports it (`pug/format-in-one-place`).
 - Customer data gets `translate="no"`: event names, people, property values. A sentence around such a name is in several text nodes, so a test finds it with `sentence` (`src/test/sentence.ts`), and a flex container needs a `<span>` around it, or its gap parts the words.
 - **A folder leaves `overrides` in the pull request that marks its text**, and a new folder never joins it. Add the folder to this file's `paths` then.
 - A string lint wrongly takes for text gets an excuse with a reason: `// oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name`. Name the rule lint reported, which for a word like `npm` is `pug/no-bare-text`.

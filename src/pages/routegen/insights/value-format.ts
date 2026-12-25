@@ -108,6 +108,8 @@ export type ValueFormat = {
   decimals?: number
   prefix?: string
   suffix?: string
+  // For an average length in seconds, whose milliseconds say nothing. No tile sets it.
+  wholeSeconds?: boolean
 }
 
 // An unset decimals reads 0 off the message, so presence decides Auto.
@@ -173,7 +175,7 @@ export const formatValue = (value: number, format: ValueFormat | undefined, room
   const decimals = format?.decimals
   const print =
     decimals !== undefined && takesDecimals(kind) ? fixedPrinter(kind, decimals) : (PRINT[kind] ?? printPlain)
-  let text = print(value, room)
+  let text = print(format?.wholeSeconds ? Math.round(value) : value, room)
   // A negative the format rounds to nothing would read -0.
   if (/^-[^1-9]*$/.test(text)) text = text.slice(1)
   return affix(format, text)

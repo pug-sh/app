@@ -67,11 +67,12 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
   const isDemo = useAtomValue(isDemoSessionAtom)
   const [shown, setShown] = useState(BATCH)
   const [allSurges, setAllSurges] = useState(false)
+  const [sortGoal, setSortGoal] = useState<string>()
   const [allSetbacks, setAllSetbacks] = useState(false)
   const [picked, setPicked] = useState(NONE_PICKED)
 
   const notes = annotations?.notes ?? []
-  const { surges, steps } = surgesOf(notes)
+  const { surges, goals, by, steps } = surgesOf(notes, sortGoal)
   const setbacks = setbacksOf(notes)
   const shownSetbacks = firstRows(setbacks, allSetbacks)
   const listed = filterNotes(notes, { on: true, ...picked })
@@ -121,7 +122,7 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
       {failed ? (
         <LoadError
           className="mb-6"
-          message={t`Couldn’t load the notes.`}
+          message={t`Couldn't load the notes.`}
           retry={() => void reread()}
           disabled={loading}
         />
@@ -136,6 +137,9 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
             <WhatWorked
               annotations={annotations}
               surges={surges}
+              goals={goals}
+              by={by}
+              onSort={setSortGoal}
               steps={steps}
               whole={allSurges}
               onShowAll={() => setAllSurges(true)}
@@ -201,7 +205,7 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
                   <Trans>Show older notes</Trans>
                 </Button>
                 <p className="mt-4 hidden text-xs text-muted-foreground print:block">
-                  <Trans>Older notes aren’t shown</Trans>
+                  <Trans>Older notes aren't shown</Trans>
                 </p>
               </>
             ) : null}

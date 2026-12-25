@@ -1,17 +1,20 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import type { MouseEvent } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { FaviconImg, NoFavicon, useFavicon } from '@/components/domain-favicon'
 import SectionHeader from '@/components/section-header'
+import { SortHeader } from '@/components/sort-controls'
+import { TwemojiText } from '@/components/twemoji-img'
 import { formatCount } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import type { ChartAnnotations } from '../insights/charts/annotations-context'
 import { fmtDay } from '../insights/charts/helpers'
 import { publicSite } from '../insights/charts/note-text'
+import { PickGoals } from '../settings/project/goals/pick-goals'
 import { firstRows, ShowMore } from './show-more'
-import { type Surge, shareOf } from './surges'
+import { type Done, type GoalVersion, type Surge, type SurgeGoal, shareOf } from './surges'
 
 const HEAD = cn('py-2 text-xs font-medium text-muted-foreground uppercase tracking-wider')
 const ROW = cn(
@@ -19,6 +22,7 @@ const ROW = cn(
   // The keyboard's focus is on the name, and shows around all that a press opens. No ring: a table row can't have one.
   'has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring/50',
 )
+const COUNT = 'py-2.5 pl-6 whitespace-nowrap tabular-nums'
 const FAINT = 'text-xs text-muted-foreground'
 
 // The days a surge ran on. Its end is the first moment after it.
@@ -31,18 +35,21 @@ const daysOf = ({ startTime, endTime }: Annotation, timeZone: string) => {
   return first === last ? first : t`${first} to ${last}`
 }
 
-const shareText = (surge: Surge) => {
-  const share = shareOf(surge)
-  if (share === 'few') return surge.running ? t`too few so far` : t`too few`
-  return share && surge.running ? t`${share} so far` : share
+const shareText = (done: Done) => {
+  const share = shareOf(done)
+  if (share === 'few') return done.running ? t`too few so far` : t`too few`
+  return share && done.running ? t`${share} so far` : share
 }
 
-const describe = (steps: boolean | undefined) => {
+const describe = (hasGoals: boolean, steps: boolean | undefined) => {
+  if (hasGoals) {
+    return t`Sources that sent far more visitors than usual, and how many of those visitors reached each goal within a day.`
+  }
   if (steps) {
     return t`Sources that sent far more visitors than usual, and how many of those visitors took a next step within a day, such as signing up or sending a form.`
   }
   if (steps === false) {
-    return t`Sources that sent far more visitors than usual. Pug saw nobody take a next step on this site, such as signing up or sending a form, so it can’t tell which of them worked.`
+    return t`Sources that sent far more visitors than usual. Pug saw nobody take a next step on this site, such as signing up or sending a form, so it can't tell which of them worked.`
   }
   return t`Sources that sent far more visitors than usual.`
 }
@@ -52,17 +59,24 @@ const isSelectedIn = (row: Element) => {
   return selection?.isCollapsed === false && selection.getRangeAt(0).intersectsNode(row)
 }
 
-// The sites that sent far more visitors than usual, by how many of those did something next. Where pug never saw a next
-// step, or never counted, nothing is said of one.
+// The sites that sent far more visitors than usual, by how many of those did what the project wants them to. A surge from
+// before it had goals says how many took a next step. Where pug never saw one, or never counted, nothing is said of it.
 export function WhatWorked({
   annotations,
   surges,
+  goals,
+  by,
+  onSort,
   steps,
   whole,
   onShowAll,
 }: {
   annotations: ChartAnnotations
   surges: Surge[]
+  goals: GoalVersion[]
+  // The goal they are in the order of.
+  by?: string
+  onSort: (goal: string) => void
   steps?: boolean
   // Whether it shows every source, and not only the first.
   whole: boolean
@@ -80,12 +94,23 @@ export function WhatWorked({
     }
   const { timeZone } = annotations
   const shown = firstRows(surges, whole)
+  const hasGoals = goals.length > 0
+  const reached = shown.flatMap(surge => surge.goals).filter(({ id }) => goals.some(goal => goal.id === id))
+  // Columns take room, and a table that has none for them becomes a block for each source.
+  const [wide, narrow] = goals.length > 1 ? ['@3xl:table', '@3xl:hidden'] : ['@xl:table', '@xl:hidden']
   return (
     <section aria-label={t`What worked`}>
-      <SectionHeader title={t`What worked`} description={describe(steps)} />
-      {/* A table where it has the room, and else a block for each source. */}
+      <SectionHeader
+        title={t`What worked`}
+        description={
+          <>
+            {/* The goals in the notes can be gone from the project by now. */}
+            {describe(hasGoals, steps)} <PickGoals holdsRoom={!hasGoals} />
+          </>
+        }
+      />
       <div className="@container">
-        <table className="hidden w-full border-collapse text-sm @xl:table">
+        <table className={cn('hidden w-full border-collapse text-sm', wide)}>
           <thead>
             <tr className="border-b border-border text-left">
               <th className={cn(HEAD, 'pr-3')}>
@@ -97,7 +122,16 @@ export function WhatWorked({
               <th className={cn(HEAD, 'text-right')}>
                 <Trans>Visitors</Trans>
               </th>
-              {steps ? (
+              {goals.map(({ id, name }) => (
+                <SortHeader
+                  key={id}
+                  label={<GoalName name={name} />}
+                  direction={id === by ? 'desc' : undefined}
+                  onClick={goals.length > 1 ? () => onSort(id) : undefined}
+                  className={cn(HEAD, 'pl-6')}
+                />
+              ))}
+              {!hasGoals && steps ? (
                 <th className={cn(HEAD, 'pl-6')}>
                   <Trans>Took a next step</Trans>
                 </th>
@@ -112,47 +146,88 @@ export function WhatWorked({
                 </td>
                 <td className="py-2.5 pr-3 whitespace-nowrap text-muted-foreground">{daysOf(surge.note, timeZone)}</td>
                 <td className="py-2.5 text-right tabular-nums">{formatCount(surge.visitors)}</td>
-                {steps ? (
-                  <td className="py-2.5 pl-6 whitespace-nowrap tabular-nums">
-                    {surge.did === undefined ? (
-                      <NotCounted />
-                    ) : (
-                      <>
-                        <span className="inline-block min-w-7 text-right">{formatCount(surge.did)}</span>
-                        <span className="pl-3 text-muted-foreground">{shareText(surge)}</span>
-                      </>
-                    )}
+                {surge.goals.length > 0 ? (
+                  goals.map(goal => {
+                    const done = goalOf(surge, goal.id)
+                    return (
+                      <td key={goal.id} className={COUNT}>
+                        <Reached done={done} />
+                        {done && done.name !== goal.name ? (
+                          <p className={FAINT}>
+                            <GoalName name={done.name} />
+                          </p>
+                        ) : null}
+                        <ChangedSince done={done} goal={goal} />
+                      </td>
+                    )
+                  })
+                ) : hasGoals || steps ? (
+                  <td className={COUNT} colSpan={goals.length || 1}>
+                    <TookStep surge={surge} />
+                    {hasGoals && surge.did !== undefined ? (
+                      <span className="pl-3 text-muted-foreground">
+                        <Trans>Took a next step</Trans>
+                      </span>
+                    ) : null}
                   </td>
                 ) : null}
               </tr>
             ))}
           </tbody>
         </table>
-        <ul data-note-buttons className="@xl:hidden">
+        {/* What a narrow page has for the headings that sort a wide one. */}
+        {goals.length > 1 ? (
+          <div
+            role="group"
+            aria-label={t`Sort by`}
+            className={cn('flex flex-wrap gap-x-4 border-b border-border', narrow)}
+          >
+            {goals.map(({ id, name }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={id === by}
+                onClick={() => onSort(id)}
+                className={cn(HEAD, 'cursor-pointer hover:text-foreground', id === by && 'text-foreground')}
+              >
+                <GoalName name={name} />
+                {id === by ? (
+                  <span aria-hidden className="ml-1">
+                    ↓
+                  </span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <ul data-note-buttons className={narrow}>
           {shown.map(surge => (
             <li key={surge.note.id} className={cn(ROW, 'py-2.5 text-sm')} onClick={openNote(surge)}>
               <Source surge={surge} days={daysOf(surge.note, timeZone)} />
               <dl className="mt-1.5 grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-0.5 pl-6 text-xs tabular-nums">
-                <dt className="text-muted-foreground">
-                  <Trans>Visitors</Trans>
-                </dt>
-                <dd>{formatCount(surge.visitors)}</dd>
-                {steps ? (
-                  <>
-                    <dt className="text-muted-foreground">
-                      <Trans>Took a next step</Trans>
-                    </dt>
-                    <dd>
-                      {surge.did === undefined ? (
-                        <NotCounted />
-                      ) : (
-                        <>
-                          <span>{formatCount(surge.did)}</span>{' '}
-                          <span className="text-muted-foreground">{`(${shareText(surge)})`}</span>
-                        </>
-                      )}
-                    </dd>
-                  </>
+                <Fact label={<Trans>Visitors</Trans>}>{formatCount(surge.visitors)}</Fact>
+                {surge.goals.length > 0
+                  ? goals.map(goal => {
+                      const done = goalOf(surge, goal.id)
+                      return (
+                        <Fact
+                          key={goal.id}
+                          label={
+                            <span translate="no">
+                              <TwemojiText>{done?.name ?? goal.name}</TwemojiText>
+                            </span>
+                          }
+                        >
+                          <Reached done={done} inLine />
+                          <ChangedSince done={done} goal={goal} />
+                        </Fact>
+                      )
+                    })
+                  : null}
+                {surge.goals.length === 0 && steps ? (
+                  <Fact label={<Trans>Took a next step</Trans>}>
+                    <TookStep surge={surge} inLine />
+                  </Fact>
                 ) : null}
               </dl>
             </li>
@@ -160,9 +235,16 @@ export function WhatWorked({
         </ul>
       </div>
       <ShowMore hidden={surges.length - shown.length} onShow={onShowAll} />
-      {steps && shown.some(surge => shareOf(surge) === 'few') ? (
+      {[...shown, ...reached].some(done => shareOf(done) === 'few') ? (
         <p className={cn(FAINT, 'mt-2')}>
           <Trans>Too few: under 100 visitors, and under 10 who did it. The share could be chance.</Trans>
+        </p>
+      ) : null}
+      {reached.some(({ did }) => did === undefined) ? (
+        <p className={cn(FAINT, 'mt-2')}>
+          <Trans>
+            Not seen: Pug saw none of them do it, nor anyone like them in the 28 days before, so it may not be able to.
+          </Trans>
         </p>
       ) : null}
     </section>
@@ -173,6 +255,65 @@ export function WhatWorked({
 const SiteIcon = ({ site }: { site: string }) => {
   const icon = useFavicon(publicSite(site) ? site : undefined)
   return icon ? <FaviconImg src={icon} size={16} /> : <NoFavicon size={16} />
+}
+
+const goalOf = ({ goals }: Surge, goal: string) => goals.find(({ id }) => id === goal)
+
+const GoalName = ({ name }: { name: string }) => (
+  <span translate="no" title={name} className="inline-block max-w-32 truncate align-bottom">
+    <TwemojiText>{name}</TwemojiText>
+  </span>
+)
+
+const Fact = ({ label, children }: { label: ReactNode; children: ReactNode }) => (
+  <>
+    <dt className="wrap-anywhere text-muted-foreground">{label}</dt>
+    <dd>{children}</dd>
+  </>
+)
+
+// How many did it and what share that is, one under the other's in a column, or together in a line.
+const Count = ({ done, inLine }: { done: Done; inLine?: boolean }) => {
+  const count = formatCount(done.did ?? 0)
+  const share = shareText(done)
+  if (inLine) {
+    return (
+      <>
+        <span>{count}</span> <span className="text-muted-foreground">{`(${share})`}</span>
+      </>
+    )
+  }
+  return (
+    <>
+      <span className="inline-block min-w-7 text-right">{count}</span>
+      <span className="pl-3 text-muted-foreground">{share}</span>
+    </>
+  )
+}
+
+const TookStep = ({ surge, inLine }: { surge: Surge; inLine?: boolean }) =>
+  surge.did === undefined ? <NotCounted /> : <Count done={surge} inLine={inLine} />
+
+// A goal set after a surge wasn't counted for it.
+const Reached = ({ done, inLine }: { done?: SurgeGoal; inLine?: boolean }) => {
+  if (!done) return <NotCounted />
+  if (done.did !== undefined) return <Count done={done} inLine={inLine} />
+  return (
+    <span className="text-muted-foreground">
+      <Trans>Not seen</Trans>
+    </span>
+  )
+}
+
+// An edited goal keeps its id, and a note whose days are over keeps its count, so a column can hold counts of two
+// different events. The old name tells them apart, and where the name is the same, this does.
+const ChangedSince = ({ done, goal }: { done?: SurgeGoal; goal: GoalVersion }) => {
+  if (!done || done.name !== goal.name || done.etag === goal.etag) return null
+  return (
+    <p className={FAINT}>
+      <Trans>Goal changed since</Trans>
+    </p>
+  )
 }
 
 const Source = ({ surge: { site, about }, days }: { surge: Surge; days?: string }) => (
