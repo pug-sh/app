@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { cn } from '@/lib/utils'
 
 export const CONSENT_DOCS_URL = 'https://docs.pug.sh/sdks/web/#cookieless-mode'
@@ -5,14 +6,14 @@ export const CONSENT_DOCS_URL = 'https://docs.pug.sh/sdks/web/#cookieless-mode'
 // Says why a list of people can be missing some: their visits are cookieless, and never make a profile.
 export const CookielessNote = ({ className }: { className?: string }) => (
   <p className={cn('text-xs text-muted-foreground', className)}>
-    Visitors who haven't accepted tracking don't get a profile.{' '}
+    <Trans>Visitors who haven't accepted tracking don't get a profile.</Trans>{' '}
     <a
       href={CONSENT_DOCS_URL}
       target="_blank"
       rel="noreferrer"
       className="text-link hover:underline underline-offset-4"
     >
-      Why?
+      <Trans>Why?</Trans>
     </a>
   </p>
 )

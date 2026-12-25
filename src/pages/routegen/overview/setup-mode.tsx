@@ -104,7 +104,7 @@ const SetupMode = ({ project }: { project: Project }) => {
       <section>
         <SectionHeader title="API Keys" />
         <div className="max-w-xl">
-          <CopyableCode label="Project ID" value={project.id} />
+          <CopyableCode label="Project ID" trackAs="Project ID" value={project.id} />
         </div>
         {keysError ? (
           <div className="mt-3 flex items-center gap-3">
@@ -115,7 +115,7 @@ const SetupMode = ({ project }: { project: Project }) => {
           </div>
         ) : keysLoading || publicKey ? (
           <div className="max-w-xl">
-            <CopyableCode label="Public Key" value={publicKey || null} />
+            <CopyableCode label="Public Key" trackAs="Public Key" value={publicKey || null} />
           </div>
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">

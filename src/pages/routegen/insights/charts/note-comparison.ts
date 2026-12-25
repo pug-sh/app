@@ -16,7 +16,7 @@ import {
   InsightType,
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { listFormat } from '@/lib/intl'
+import { formatList } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import { DAY_MS, formatSpan, HOUR_MS, rangeMs } from './note-ranges'
@@ -176,7 +176,7 @@ export const comparisonWords = (
   if (isFieldSet(comparison, ComparisonSchema.field.usual)) {
     const counts = kept.map(figureOf)
     const range = [Math.min(...counts), Math.max(...counts)].map(count => formatValue(count, format, 'full'))
-    const ago = listFormat({}).format(kept.map(window => i18n.number(weeksBack(window))))
+    const ago = formatList(kept.map(window => i18n.number(weeksBack(window))))
     const weeks = { count: kept.length, all: kept.length === earlier.length, ago: isApart ? ago : undefined }
     closing.push(sayVerdict(judge(after.value, counts, usual), weeks, range))
   }

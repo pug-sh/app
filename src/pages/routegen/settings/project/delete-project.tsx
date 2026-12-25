@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useSetAtom } from 'jotai'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -18,17 +20,18 @@ export const DeleteProject = ({ project }: { project: Project }) => {
   const [typedName, setTypedName] = useState('')
   const [deleting, setDeleting] = useState(false)
 
-  const confirmed = typedName !== '' && typedName === project.displayName
+  const projectName = project.displayName
+  const confirmed = typedName !== '' && typedName === projectName
 
   const handleDelete = async () => {
     if (!confirmed || deleting) return
     setDeleting(true)
     try {
       const wasActive = await deleteProject(project.id)
-      toast.success(`Deleted ${project.displayName}`)
+      toast.success(t`Deleted ${projectName}`)
       if (wasActive) navigate('/', { replace: true })
     } catch (err) {
-      toastRPCError(err, 'Failed to delete project')
+      toastRPCError(err, t`Failed to delete project`)
     } finally {
       setDeleting(false)
     }
@@ -39,9 +42,11 @@ export const DeleteProject = ({ project }: { project: Project }) => {
     setTypedName('')
   }
 
+  const name = <span translate="no">{projectName}</span>
+
   return (
     <section>
-      <SectionHeader title="Delete project" />
+      <SectionHeader title={t`Delete project`} />
       {confirming ? (
         <form
           onSubmit={e => {
@@ -51,14 +56,20 @@ export const DeleteProject = ({ project }: { project: Project }) => {
           className="space-y-4"
         >
           <p className="text-sm">
-            <span className="font-medium">Delete {project.displayName}?</span>{' '}
+            <span className="font-medium">
+              <Trans>Delete {name}?</Trans>
+            </span>{' '}
             <span className="text-muted-foreground">
-              This erases the project's events, profiles, dashboards and API keys. It can't be undone. Events already
-              counted stay on your organization's usage.
+              <Trans>
+                This erases the project's events, profiles, dashboards and API keys. It can't be undone. Events already
+                counted stay on your organization's usage.
+              </Trans>
             </span>
           </p>
           <Field className="max-w-80">
-            <FieldLabel htmlFor="delete-project-name">Type the project name to confirm</FieldLabel>
+            <FieldLabel htmlFor="delete-project-name">
+              <Trans>Type the project name to confirm</Trans>
+            </FieldLabel>
             <Input
               id="delete-project-name"
               value={typedName}
@@ -74,20 +85,22 @@ export const DeleteProject = ({ project }: { project: Project }) => {
           </Field>
           <div className="flex items-center gap-2">
             <Button type="submit" variant="destructive" size="sm" disabled={!confirmed || deleting}>
-              <BusyLabel busy={deleting}>Delete project</BusyLabel>
+              <BusyLabel busy={deleting}>
+                <Trans>Delete project</Trans>
+              </BusyLabel>
             </Button>
             <Button variant="ghost" size="sm" onClick={cancel} disabled={deleting}>
-              Cancel
+              <Trans>Cancel</Trans>
             </Button>
           </div>
         </form>
       ) : (
         <div className="flex items-baseline justify-between gap-8">
           <p className="text-xs text-muted-foreground">
-            Erases its events, profiles, dashboards and API keys. It can't be undone.
+            <Trans>Erases its events, profiles, dashboards and API keys. It can't be undone.</Trans>
           </p>
           <Button variant="destructive" size="sm" onClick={() => setConfirming(true)}>
-            Delete project
+            <Trans>Delete project</Trans>
           </Button>
         </div>
       )}

@@ -1,4 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect'
+import { t } from '@lingui/core/macro'
 import { useSetAtom } from 'jotai'
 import { useMemo, useState } from 'react'
 import type { Project } from '@/api/genproto/dashboard/projects/v1/projects_pb'
@@ -13,7 +14,7 @@ import { NameField } from '../name-field'
 import { Saved, useSaved } from '../saved'
 import { IS_PUG_CLOUD, SERVER_URL } from '../server-url'
 import SettingRow from '../setting-row'
-import { TimezonePicker } from './timezone-picker'
+import { TimezonePicker, zoneLabel } from './timezone-picker'
 
 const TimezoneField = ({ id, stored }: { id: string; stored: string }) => {
   const updateProject = useSetAtom(updateProjectAtom)
@@ -26,7 +27,7 @@ const TimezoneField = ({ id, stored }: { id: string; stored: string }) => {
     setError(null)
     if (zone === stored) return
     if (!SENDABLE_ZONE.test(zone)) {
-      setError('Enter a timezone such as America/New_York')
+      setError(t`Enter a timezone such as America/New_York`)
       return
     }
     setSaving(zone)
@@ -35,8 +36,8 @@ const TimezoneField = ({ id, stored }: { id: string; stored: string }) => {
       flashSaved()
     } catch (err) {
       // The zone is all this sends, so a refusal is about it: one newer than the server's own list.
-      if (err instanceof ConnectError && err.code === Code.InvalidArgument) setError(`The server refused ${zone}`)
-      else toastRPCError(err, 'Failed to save the timezone')
+      if (err instanceof ConnectError && err.code === Code.InvalidArgument) setError(t`The server refused ${zone}`)
+      else toastRPCError(err, t`Failed to save the timezone`)
     } finally {
       setSaving(null)
     }
@@ -69,9 +70,9 @@ const General = ({ project }: { project: Project }) => {
 
   return (
     <section>
-      <SectionHeader title="General" />
+      <SectionHeader title={t`General`} />
       <SettingRow
-        label="Name"
+        label={t`Name`}
         htmlFor={canEdit ? 'project-name' : undefined}
         field
         control={
@@ -79,33 +80,39 @@ const General = ({ project }: { project: Project }) => {
             <NameField
               id="project-name"
               value={project.displayName}
-              missing="Project name is required"
+              missing={t`Project name is required`}
               onSave={displayName => updateProject({ displayName })}
             />
           ) : (
-            project.displayName
+            <span translate="no">{project.displayName}</span>
           )
         }
       />
       <SettingRow
-        label="Reporting timezone"
+        label={t`Reporting timezone`}
         htmlFor={canEdit ? 'project-timezone' : undefined}
-        description="How days, weeks and months are grouped in insights and dashboards."
+        description={t`How days, weeks and months are grouped in insights and dashboards.`}
         field
-        control={canEdit ? <TimezoneField id="project-timezone" stored={timezone} /> : timezone || 'UTC'}
+        control={
+          canEdit ? (
+            <TimezoneField id="project-timezone" stored={timezone} />
+          ) : (
+            <span translate="no">{zoneLabel(timezone)}</span>
+          )
+        }
       />
       <SettingRow
-        label="Project ID"
-        description="Identifies this project to the Pug SDKs, alongside a key."
+        label={t`Project ID`}
+        description={t`Identifies this project to the Pug SDKs, alongside a key.`}
         field
-        control={<CopyValue label="Project ID" value={project.id} />}
+        control={<CopyValue label={t`Project ID`} trackAs="Project ID" value={project.id} />}
       />
       {!IS_PUG_CLOUD && (
         <SettingRow
-          label="API endpoint"
-          description="Set it as the endpoint in the Pug SDKs, or they send to Pug Cloud."
+          label={t`API endpoint`}
+          description={t`Set it as the endpoint in the Pug SDKs, or they send to Pug Cloud.`}
           field
-          control={<CopyValue label="API endpoint" value={SERVER_URL} />}
+          control={<CopyValue label={t`API endpoint`} trackAs="API endpoint" value={SERVER_URL} />}
         />
       )}
     </section>

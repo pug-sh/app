@@ -8,6 +8,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SortDirection } from '@/components/event-filters/sort-options'
 import type { ProfileSort, ProfileSortColumn } from '@/pages/routegen/profiles/_sort'
+import { speakTestLanguage, wide } from '@/test/test-language'
 import { createEntry } from './use-event-filters'
 import {
   filterQuerySearch,
@@ -211,6 +212,13 @@ describe('profile sort param', () => {
   it('names a broken sort in the same warning as broken filters', () => {
     expect(readFilterQueryParams('?pf=notjson&sort=create_time').parseWarning).toBe(
       'Could not restore property filters and sort from URL',
+    )
+  })
+
+  it('lists what it lost as the language does', () => {
+    speakTestLanguage()
+    expect(readFilterQueryParams('?pf=notjson&sort=create_time').parseWarning).toBe(
+      wide('Could not restore property filters、sort from URL'),
     )
   })
 

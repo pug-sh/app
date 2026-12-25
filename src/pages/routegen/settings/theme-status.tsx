@@ -1,22 +1,31 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { FetchStatus } from '@/data/theme.atoms'
+import { i18n } from '@/lib/language'
 import { IssueList } from '@/pages/routegen/settings/theme-issues'
+import type { ModeChoice } from '@/pages/routegen/settings/theme-target'
 import type { LibraryEntry } from '@/theme/library'
 import { isUrlTarget, parseReference } from '@/theme/reference'
 import { parseDefaultThemeFile, readOfficial } from '@/theme/repository'
 
-export const MODE = { follow: 'follows each member’s mode', light: 'always light', dark: 'always dark' } as const
+/** A theme and how it takes its mode: "Clay, always light". */
+export const withMode = (name: string, mode: ModeChoice) => {
+  if (mode === 'light') return t`${name}, always light`
+  return mode === 'dark' ? t`${name}, always dark` : t`${name}, follows each member’s mode`
+}
 
 /** A file by name and release: "Clay 1.0.0". */
 export const fileName = ({ name, release }: Pick<LibraryEntry, 'name' | 'release'>) =>
   release ? `${name} ${release}` : name
 
-// A reference in words: its theme's name, the file's host, and its mode. An official theme reads by how it
+// A reference's theme by name, the file's host, and its mode for withMode to word. An official theme reads by how it
 // follows and what it is now, or by its slug until it loads, and drops the host once it has. Null for none,
 // a reference this build can't read, or an id it doesn't have.
 export const describeReference = (value: string, library: LibraryEntry[]) => {
   const reference = parseReference(value)
   if (!reference) return null
-  const mode = MODE[reference.pin ?? 'follow']
+  const mode: ModeChoice = reference.pin ?? 'follow'
   const entry = library.find(e => e.id === reference.target)
   const official = parseDefaultThemeFile(reference.target)
   if (official && entry?.family) {
@@ -35,32 +44,44 @@ export const statusOf = (value: string, statuses: Record<string, FetchStatus>) =
   return statuses[reference.target]
 }
 
-const FAILED: Record<Extract<FetchStatus, { state: 'failed' }>['reason'], string> = {
-  network: 'the host couldn’t be reached, or it doesn’t let other sites read the file (CORS)',
-  timeout: 'the host took too long to answer',
-  status: 'the host didn’t return the file',
-  'too-large': 'the file is over 64 KB',
-  insecure: 'only https URLs can be used',
-  invalid: 'the file has errors',
+const FAILED: Record<Extract<FetchStatus, { state: 'failed' }>['reason'], MessageDescriptor> = {
+  network: msg`Last check failed: the host couldn’t be reached, or it doesn’t let other sites read the file (CORS).`,
+  timeout: msg`Last check failed: the host took too long to answer.`,
+  status: msg`Last check failed: the host didn’t return the file.`,
+  'too-large': msg`Last check failed: the file is over 64 KB.`,
+  insecure: msg`Last check failed: only https URLs can be used.`,
+  invalid: msg`Last check failed: the file has errors.`,
 }
 
 // A file's last check: still running, its warnings, or why it failed, and how to try again if that's offered.
 export const FetchStatusLine = ({ status, onRetry }: { status: FetchStatus; onRetry?: () => void }) => {
-  if (status.state === 'loading') return <p className="mt-1 text-xs text-muted-foreground">Checking the file…</p>
+  if (status.state === 'loading') {
+    return (
+      <p className="mt-1 text-xs text-muted-foreground">
+        <Trans>Checking the file…</Trans>
+      </p>
+    )
+  }
   if (status.state === 'ok') {
     if (status.warnings === 0) return null
-    const count = status.warnings === 1 ? '1 warning' : `${status.warnings} warnings`
-    return <p className="mt-1 text-xs text-caution">The file has {count}.</p>
+    const warnings = plural(status.warnings, {
+      one: 'The file has # warning.',
+      other: 'The file has # warnings.',
+    })
+    return <p className="mt-1 text-xs text-caution">{warnings}</p>
   }
-  let reason = FAILED[status.reason]
-  if (status.reason === 'status' && status.status) reason = `the host answered ${status.status}`
+  const { status: code } = status
+  const reason =
+    status.reason === 'status' && code
+      ? t`Last check failed: the host answered ${code}.`
+      : i18n._(FAILED[status.reason])
   return (
     <div className="mt-1 space-y-1">
       <p className="text-xs text-negative">
-        Last check failed: {reason}.{' '}
+        <span>{reason}</span>{' '}
         {onRetry && (
           <button type="button" onClick={onRetry} className="text-link hover:underline underline-offset-4">
-            Try again
+            <Trans>Try again</Trans>
           </button>
         )}
       </p>

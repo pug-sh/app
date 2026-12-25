@@ -12,6 +12,7 @@ import {
 } from '@/api/genproto/dashboard/alerts/v1/alerts_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { jwtFor } from '@/test/jwt'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const { getSubscription, trackFeature, updateSubscription } = vi.hoisted(() => ({
   getSubscription: vi.fn(),
@@ -256,6 +257,20 @@ it.each([
 
   expect(screen.getByText("This Pug server doesn't send alert emails.")).toBeTruthy()
   expect(choice()).toBeNull()
+})
+
+it.each([
+  ['a switch', () => Promise.resolve(answer(true)), 'Emails'],
+  ['no switch', () => Promise.resolve(answer(true, false)), "This Pug server doesn't send alert emails."],
+  ['an error', () => Promise.reject(new ConnectError('down', Code.Unavailable)), "Couldn't load your choice"],
+])('marks its own text, with %s', async (_, reply, text) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  speakTestLanguage()
+  getSubscription.mockImplementation(reply)
+  await mount()
+
+  expect(screen.getByText(wide(text))).toBeTruthy()
+  expect(unmarkedTexts()).toEqual([])
 })
 
 describe('a choice that could not be read', () => {

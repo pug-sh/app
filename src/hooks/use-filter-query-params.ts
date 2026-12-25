@@ -1,3 +1,4 @@
+import { plural, t } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -5,6 +6,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { createEntry, serializeEntry } from '@/hooks/use-event-filters'
+import { formatList } from '@/lib/intl'
 import { type EventSort, eventSortParamValue, parseEventSortParam } from '@/pages/routegen/events/_sort'
 import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, withoutRows } from '@/pages/routegen/insights/formula'
 import {
@@ -288,24 +290,30 @@ export const readFilterQueryParams = (search = window.location.search) => {
 
   const warnings: string[] = []
   if (hasEf && params.get(EVENT_FILTERS_PARAM) && eventFilters.length === 0) {
-    warnings.push('event filters')
+    warnings.push(t`event filters`)
   } else if (droppedEvents > 0) {
-    warnings.push(`${droppedEvents} event filter${droppedEvents === 1 ? '' : 's'}`)
+    warnings.push(plural(droppedEvents, { one: '# event filter', other: '# event filters' }))
   }
   if (hasPf && params.get(PROP_FILTERS_PARAM) && propFilters.length === 0) {
-    warnings.push('property filters')
+    warnings.push(t`property filters`)
   } else if (droppedProps > 0) {
-    warnings.push(`${droppedProps} property filter${droppedProps === 1 ? '' : 's'}`)
+    warnings.push(plural(droppedProps, { one: '# property filter', other: '# property filters' }))
   }
   if (hasBd && params.get(BREAKDOWNS_PARAM) && breakdowns.length === 0 && validBreakdowns.length === 0) {
-    warnings.push('breakdowns')
+    warnings.push(t`breakdowns`)
   } else if (droppedBreakdowns > 0) {
     const capHit = new Set(validBreakdowns).size > BREAKDOWN_MAX
-    const suffix = capHit ? ` (max ${BREAKDOWN_MAX})` : ''
-    warnings.push(`${droppedBreakdowns} breakdown${droppedBreakdowns === 1 ? '' : 's'}${suffix}`)
+    warnings.push(
+      capHit
+        ? plural(droppedBreakdowns, {
+            one: `# breakdown (max ${BREAKDOWN_MAX})`,
+            other: `# breakdowns (max ${BREAKDOWN_MAX})`,
+          })
+        : plural(droppedBreakdowns, { one: '# breakdown', other: '# breakdowns' }),
+    )
   }
   if (params.get(FORMULAS_PARAM) && (!Array.isArray(rawFormulas) || formulas.length < rawFormulas.length)) {
-    warnings.push('formulas')
+    warnings.push(t`formulas`)
   }
   const rawTopK = parseJSONParam(params.get(TOP_K_PARAM))
   const topK =
@@ -314,14 +322,14 @@ export const readFilterQueryParams = (search = window.location.search) => {
       : undefined
   // Surface a malformed/unusable `tk` like every other restorable param instead
   // of silently falling back to the default ranking.
-  if (hasTk && params.get(TOP_K_PARAM) && !topK) warnings.push('ranking')
+  if (hasTk && params.get(TOP_K_PARAM) && !topK) warnings.push(t`ranking`)
 
   const rawMap = parseJSONParam(params.get(MAP_PARAM))
   const map =
     rawMap && typeof rawMap === 'object' && !Array.isArray(rawMap)
       ? normalizeMapState(rawMap as Record<string, unknown>)
       : undefined
-  if (hasMp && params.get(MAP_PARAM) && !map) warnings.push('map')
+  if (hasMp && params.get(MAP_PARAM) && !map) warnings.push(t`map`)
 
   const insightType = VALID_INSIGHT_TYPES.includes(rawInsightType) ? (rawInsightType as InsightType) : undefined
   const rawUserFlow = parseJSONParam(params.get(USER_FLOW_PARAM))
@@ -329,18 +337,19 @@ export const readFilterQueryParams = (search = window.location.search) => {
   const userFlowConfig = restoredUserFlow ?? DEFAULT_USER_FLOW_CONFIG
   // Same rule as `tk` above. This has to be collected before `parseWarning` is assembled: it
   // used to sit below it, so a warning pushed here could never reach the toast.
-  if (params.get(USER_FLOW_PARAM) && !restoredUserFlow) warnings.push('user flow')
+  if (params.get(USER_FLOW_PARAM) && !restoredUserFlow) warnings.push(t`user flow`)
 
   // The profiles list's sort, same rule again: a value the list doesn't offer is reported, since the
   // page rewrites the param from what it restored.
   const rawProfileSort = params.get(PROFILE_SORT_PARAM)
   const profileSort = rawProfileSort ? parseProfileSortParam(rawProfileSort) : undefined
-  if (rawProfileSort && profileSort === undefined) warnings.push('sort')
+  if (rawProfileSort && profileSort === undefined) warnings.push(t`sort`)
   const rawEventSort = params.get(EVENT_SORT_PARAM)
   const eventSort = rawEventSort ? parseEventSortParam(rawEventSort) : undefined
-  if (rawEventSort && eventSort === undefined && !warnings.includes('sort')) warnings.push('sort')
+  if (rawEventSort && eventSort === undefined && !warnings.includes(t`sort`)) warnings.push(t`sort`)
 
-  const parseWarning = warnings.length > 0 ? `Could not restore ${warnings.join(' and ')} from URL` : null
+  const lost = formatList(warnings)
+  const parseWarning = lost ? t`Could not restore ${lost} from URL` : null
 
   return {
     eventFilters,
