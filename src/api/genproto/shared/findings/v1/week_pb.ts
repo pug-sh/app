@@ -212,7 +212,8 @@ export type WeekVisitors = Message<"shared.findings.v1.WeekVisitors"> & {
 
   /**
    * The average day of the same weeks, without those visitors either. Unset with
-   * usual_visitor_count.
+   * usual_visitor_count, and when a burst of them went over a midnight, since Pug can't tell how
+   * many of them came on both days.
    *
    * @generated from field: double usual_daily_visitor_count = 5;
    */

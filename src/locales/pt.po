@@ -1634,6 +1634,10 @@ msgid "A project can have at most 3 goals."
 msgstr "Um projeto pode ter no máximo 3 objetivos."
 
 #: src/lib/error-reasons.ts
+msgid "A project can have at most 50 ideas. Delete one to add another."
+msgstr "Um projeto pode ter no máximo 50 ideias. Exclua uma para adicionar outra."
+
+#: src/lib/error-reasons.ts
 msgid "A project with this name already exists."
 msgstr "Já existe um projeto com este nome."
 
@@ -9181,6 +9185,10 @@ msgstr "Este objetivo mudou depois que você o abriu."
 #: src/lib/error-reasons.ts
 msgid "This goal was removed."
 msgstr "Este objetivo foi removido."
+
+#: src/lib/error-reasons.ts
+msgid "This idea was deleted."
+msgstr "Esta ideia foi excluída."
 
 #: src/lib/error-reasons.ts
 msgid "This invitation was already accepted."

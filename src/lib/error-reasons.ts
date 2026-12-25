@@ -84,14 +84,19 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   GOAL_LIMIT_REACHED: msg`A project can have at most 3 goals.`,
   GOAL_NAME_TAKEN: msg`A goal with this name already exists.`,
 
+  IDEA_NOT_FOUND: msg`This idea was deleted.`,
+  IDEA_LIMIT_REACHED: msg`A project can have at most 50 ideas. Delete one to add another.`,
+
   DEADLINE_EXCEEDED: msg`The server took too long to answer. Try again in a moment.`,
   UNAVAILABLE: msg`The server isn't available right now. Try again in a few minutes.`,
 
-  // Their text names something the app doesn't have: which domain, or what is wrong with the query or the goal's event.
+  // Their text names something the app doesn't have: which domain, or what is wrong with the query, the goal's event or
+  // the idea's.
   DOMAIN_VERIFICATION_FAILED: null,
   SSO_CONNECTION_IN_USE: null,
   INVALID_INSIGHT_QUERY: null,
   GOAL_EVENT_INVALID: null,
+  IDEA_EVENT_INVALID: null,
 
   // No more than the status code says.
   UNSPECIFIED: null,
@@ -155,6 +160,8 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   EMAIL_TEST_RECIPIENT_MISMATCH: null,
   PERSON_REQUIRED: null,
   MCP_APPROVAL_OUTDATED: null,
+  ALERT_KIND_NOT_SENT: null,
+  EMAIL_NOT_VERIFIED: null,
 } satisfies Record<keyof typeof ErrorReason, MessageDescriptor | null>
 
 export const reasonMessage = (reason = '') => {

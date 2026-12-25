@@ -1634,6 +1634,10 @@ msgid "A project can have at most 3 goals."
 msgstr "一个项目最多可有3个转化目标。"
 
 #: src/lib/error-reasons.ts
+msgid "A project can have at most 50 ideas. Delete one to add another."
+msgstr "一个项目最多可有50个想法。要添加新的，请先删除一个。"
+
+#: src/lib/error-reasons.ts
 msgid "A project with this name already exists."
 msgstr "已有同名的项目。"
 
@@ -9181,6 +9185,10 @@ msgstr "此转化目标在你打开后已被更改。"
 #: src/lib/error-reasons.ts
 msgid "This goal was removed."
 msgstr "此转化目标已被移除。"
+
+#: src/lib/error-reasons.ts
+msgid "This idea was deleted."
+msgstr "此想法已被删除。"
 
 #: src/lib/error-reasons.ts
 msgid "This invitation was already accepted."
