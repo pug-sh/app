@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import { ComparePeriod, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
@@ -301,18 +301,15 @@ describe('comparisonRange', () => {
 })
 
 describe('untilNow', () => {
-  afterEach(() => vi.useRealTimers())
+  const now = at(2026, 6, 10, 9, 17).getTime()
 
-  // At 09:17 on Jul 10.
   it.each([
     ['ends today so far at now', at(2026, 6, 10), at(2026, 6, 10, 23, 59), at(2026, 6, 10, 9, 17)],
     ['leaves a window that is over', at(2026, 6, 9), at(2026, 6, 10), at(2026, 6, 10)],
     // Ended at now, it would end before it starts, which the server refuses.
     ["leaves one that hasn't started", at(2026, 6, 11), at(2026, 6, 12), at(2026, 6, 12)],
   ])('%s', (_, from, to, end) => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(at(2026, 6, 10, 9, 17))
-    expect(untilNow({ from, to })).toEqual({ from, to: end })
+    expect(untilNow({ from, to }, now)).toEqual({ from, to: end })
   })
 })
 

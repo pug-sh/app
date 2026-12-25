@@ -109,7 +109,7 @@ const mount = ({
   compareTo = 'prior' as CompareTo,
   probe = (_: CompareTo): ReactNode => null,
 } = {}) => {
-  const strip = (shown: TimeRange, compared: CompareTo) => (
+  const strip = ({ shown = range, compared = compareTo, narrowed = filters } = {}) => (
     <Provider store={store}>
       <TrafficStatStrip
         nav={{ kind: 'page_view', name: 'page_view' }}
@@ -117,17 +117,18 @@ const mount = ({
         onSelectStat={onSelectStat}
         range={shown}
         granularity={granularity}
-        filters={filters}
+        filters={narrowed}
         compareTo={compared}
       />
       {probe(compared)}
     </Provider>
   )
-  const view = render(strip(range, compareTo))
+  const view = render(strip())
   return {
     ...view,
-    showRange: (shown: TimeRange) => view.rerender(strip(shown, compareTo)),
-    showCompare: (compared: CompareTo) => view.rerender(strip(range, compared)),
+    showRange: (shown: TimeRange) => view.rerender(strip({ shown })),
+    showCompare: (compared: CompareTo) => view.rerender(strip({ compared })),
+    showFilters: (narrowed: ActiveFilter[]) => view.rerender(strip({ narrowed })),
   }
 }
 
@@ -239,21 +240,76 @@ describe('TrafficStatStrip on a server that knows SESSION_STATS', () => {
     await waitFor(() => expect(earlierTotals(range.from)).toEqual([compared, compared]))
   })
 
-  // The tiles' own figures don't change with it, and would stand beside a comparison up to a later minute.
-  it('asks nothing new when the same day is picked again later', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(at(7, 10, 9, 17))
-    serve({ stats: () => sessionStats() })
+  // A figure of a day that isn't over counts up to when it was asked for, and what it is compared with has to end there
+  // too. Visitors and Pageviews ask for the two apart, and the session tiles in one request.
+  describe('a day opened at 09:17 and still going on at 11:40', () => {
     const today = () => ({ from: day(10), to: new Date(day(11).getTime() - 1) })
-    const view = mount({ range: today(), granularity: Granularity.HOUR })
-    await waitFor(() => expect(earlierTotals(day(10))).toHaveLength(2))
-    const asked = sent().length
+    const comparisons = () => statsRequests().map(req => period(req.comparisonTimeRange))
 
-    vi.setSystemTime(at(7, 10, 11, 40))
-    view.showRange(today())
-    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    // What it asked until 09:17 is forgotten.
+    const openToday = async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(at(7, 10, 9, 17))
+      const view = mount({ range: today(), granularity: Granularity.HOUR })
+      await waitFor(() => expect(earlierTotals(day(10))).toHaveLength(2))
+      await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+      query.mockClear()
+      vi.setSystemTime(at(7, 10, 11, 40))
+      return view
+    }
 
-    expect(sent()).toHaveLength(asked)
+    it('asks nothing new when it is picked again', async () => {
+      serve({ stats: () => sessionStats() })
+      const view = await openToday()
+
+      view.showRange(today())
+      await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+
+      expect(sent()).toHaveLength(0)
+    })
+
+    // Only the one request asks for its own figures again.
+    it('ends another comparison where the figure beside it ends', async () => {
+      serve({ stats: () => sessionStats() })
+      const view = await openToday()
+
+      view.showCompare('1w')
+
+      const early = { from: day(3), to: at(7, 3, 9, 17) }
+      await waitFor(() => expect(earlierTotals(day(10))).toEqual([early, early]))
+      expect(comparisons()).toEqual([{ from: day(3), to: at(7, 3, 11, 40) }])
+    })
+
+    it('compares up to now once a filter asks for every figure again', async () => {
+      serve({ stats: () => sessionStats() })
+      const view = await openToday()
+
+      view.showFilters([createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, 'IN')])
+
+      const late = { from: day(9), to: at(7, 9, 11, 40) }
+      await waitFor(() => expect(earlierTotals(day(10))).toEqual([late, late]))
+      expect(comparisons()).toEqual([late])
+    })
+
+    it('compares up to now after a Retry, which asks once', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      let failing = true
+      const unlessFailing = (reply: unknown) =>
+        failing ? Promise.reject(new ConnectError('HTTP 503', Code.Unavailable)) : reply
+      serve({ stats: () => unlessFailing(sessionStats()), perTile: () => unlessFailing(segmentation(3)) })
+      await openToday()
+      await waitFor(() => expect(screen.getAllByText('Failed to load')).toHaveLength(6))
+
+      failing = false
+      for (const label of ['Sessions', 'Visitors']) {
+        fireEvent.click(within(tile(label)).getByRole('button', { name: 'Retry' }))
+      }
+
+      const late = { from: day(9), to: at(7, 9, 11, 40) }
+      await waitFor(() => expect(within(tile('Visitors')).getByText('3')).toBeTruthy())
+      expect(earlierTotals(day(10))).toEqual([late])
+      expect(comparisons()).toEqual([late])
+    })
   })
 
   // An average over a day with no session has no value, and a count of none is zero.

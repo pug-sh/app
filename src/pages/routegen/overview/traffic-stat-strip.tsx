@@ -58,8 +58,16 @@ export const TrafficStatStrip = ({
   const refused = useAtomValue(sessionStatsRefusedAtom)
   const setRefused = useSetAtom(sessionStatsRefusedAtom)
 
-  // The windows a tile of its own would ask about (StatTile).
-  const { queried, comparison } = useComparison(range, granularity, compareTo)
+  const projectId = headers?.['x-project-id'] ?? ''
+  const stats = useMemo(() => buildSessionStatsQuery(nav.name, filters), [nav.name, filters])
+  // The windows a tile of its own would ask about (StatTile). One request has both figures, so another comparison
+  // renews both.
+  const { queried, comparison, renew } = useComparison(
+    range,
+    granularity,
+    compareTo,
+    stringifyQueryKey({ projectId, stats, range, granularity, timeZone, compareTo }),
+  )
   // The server refuses a comparison that overlaps the window (comparison_before_window), as a week back does on a
   // month, or that starts more than 370 days before it (comparison_within_a_year), as the prior period of a longer
   // window does. Such a comparison asks per tile, as before: the limits are the server's rules, not ours.
@@ -68,14 +76,13 @@ export const TrafficStatStrip = ({
   const query = useMemo(
     () =>
       create(QueryRequestSchema, {
-        ...buildSessionStatsQuery(nav.name, filters),
+        ...stats,
         granularity,
         timeRange: create(TimeRangeSchema, toProtoTimeRange(queried)),
         comparisonTimeRange: comparison ? create(TimeRangeSchema, toProtoTimeRange(comparison)) : undefined,
       }),
-    [nav.name, filters, granularity, queried, comparison],
+    [stats, granularity, queried, comparison],
   )
-  const projectId = headers?.['x-project-id'] ?? ''
   const queryKey = useMemo(
     () => stringifyQueryKey({ prefix: 'overview-traffic-session-stats', projectId, query }),
     [projectId, query],
@@ -153,7 +160,10 @@ export const TrafficStatStrip = ({
             spark={sparks.get(metric) ?? []}
             sparkGranularity={data?.granularity ?? granularity}
             failed={error}
-            onRetry={retry}
+            onRetry={() => {
+              renew()
+              retry()
+            }}
           />
         )
       })}

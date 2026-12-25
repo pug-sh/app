@@ -70,9 +70,8 @@ export const StatTile = ({
   compareTo: CompareTo
 }) => {
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
-  const { comparison } = useComparison(range, granularity, compareTo)
-
-  const { result, fresh, error, retry } = useTrafficQuery(scalarQuery, range, granularity, queryKeyPrefix)
+  const { result, fresh, error, retry, queryKey } = useTrafficQuery(scalarQuery, range, granularity, queryKeyPrefix)
+  const { comparison, renew } = useComparison(range, granularity, compareTo, queryKey)
   // Off still hands the hook a window, which it never sends.
   const {
     result: priorResult,
@@ -120,6 +119,7 @@ export const StatTile = ({
       // Retry re-runs all three queries, which fail together.
       failed={error ?? priorError ?? trendError}
       onRetry={() => {
+        renew()
         retry()
         retryPrior()
         retryTrend()
