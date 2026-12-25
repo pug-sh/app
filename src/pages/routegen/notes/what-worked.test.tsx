@@ -189,10 +189,10 @@ describe('goals', () => {
     await open([FORUM, early])
     expect(texts(heads()).slice(3)).toEqual([expect.stringContaining('Contact'), 'Pricing'])
     expect(rows()).toEqual([
-      ['early.example', '248%Demo', 'Not counted'],
       ['forum.example', '147%', '21%'],
+      ['early.example', '248%Demo', 'Not counted'],
     ])
-    expect(part().getAllByRole('listitem')[0].textContent).toBe(
+    expect(part().getAllByRole('listitem')[1].textContent).toBe(
       'early.exampleOct 20Visitors300Demo24 (8%)PricingNot counted',
     )
   })
@@ -203,10 +203,10 @@ describe('goals', () => {
     const early = goalSurgeNote('early.example', 300, [{ id: 'g1', name: 'Contact', etag: '0', did: 24 }], { start })
     await open([FORUM, early])
     expect(rows()).toEqual([
-      ['early.example', '248%Goal changed since', 'Not counted'],
       ['forum.example', '147%', '21%'],
+      ['early.example', '248%Goal changed since', 'Not counted'],
     ])
-    expect(part().getAllByRole('listitem')[0].textContent).toBe(
+    expect(part().getAllByRole('listitem')[1].textContent).toBe(
       'early.exampleOct 20Visitors300Contact24 (8%)Goal changed sincePricingNot counted',
     )
   })
