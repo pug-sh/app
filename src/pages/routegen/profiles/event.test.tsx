@@ -1,0 +1,447 @@
+import { create } from '@bufbuild/protobuf'
+import { Code } from '@connectrpc/connect'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
+import { toast } from 'sonner'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { trackFeature } from '@/analytics/pug'
+import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
+import {
+  type Profile,
+  ProfileListEventAggregation,
+  ProfileListSort,
+  ProfileListSortDirection,
+  ProfileSchema,
+} from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { toProtoTimeRange } from '@/lib/timestamp'
+import { refusedBecause } from '@/test/rpc-errors'
+
+const { list, getFilterSchema } = vi.hoisted(() => ({ list: vi.fn(), getFilterSchema: vi.fn() }))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { profilesRPCAtom: atom({ list }), insightsRPCAtom: atom({ getFilterSchema }) }
+})
+
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return {
+    ...actual,
+    activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
+    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+  }
+})
+
+vi.mock('@/analytics/pug', () => ({
+  trackEvent: vi.fn(),
+  trackFeature: vi.fn(),
+  identifyCustomer: vi.fn(),
+  resetIdentity: vi.fn(),
+  initAnalytics: vi.fn(),
+  analyticsEnabled: false,
+}))
+
+const Profiles = (await import('./index.page')).default
+
+const NOW = new Date(2026, 2, 18, 10, 20, 30)
+const WEEK = { from: new Date(2026, 2, 1), to: new Date(2026, 2, 8) }
+const DATES = { tf: WEEK.from.getTime(), tt: WEEK.to.getTime() }
+const PURCHASE = { ef: [{ kind: 'purchase', filters: [] }] }
+const SUM = 4
+const UNSUPPORTED = "This server can't list people by an event yet"
+const TOO_MANY = 'These dates hold too many events to list. Pick a shorter time range.'
+
+const anybody = (id: string) => create(ProfileSchema, { id })
+// Someone who did the event so often, and what a measure makes of it.
+const did = (id: string, count: number, value?: number) =>
+  create(ProfileSchema, { id, eventSummary: { count: BigInt(count), value } })
+
+const answer = (profiles: Profile[], nextPageToken = '') =>
+  list.mockImplementationOnce(async function* () {
+    yield { profiles, nextPageToken }
+  })
+const refuse = (error: Error) =>
+  list.mockImplementationOnce(async function* () {
+    yield await Promise.reject(error)
+  })
+// An answer that lands once the test lets it.
+const hold = () => {
+  let land = (_: Profile[]) => {}
+  const later = new Promise<Profile[]>(resolve => {
+    land = resolve
+  })
+  list.mockImplementationOnce(async function* () {
+    yield { profiles: await later, nextPageToken: '' }
+  })
+  return (...profiles: Profile[]) => act(async () => land(profiles))
+}
+
+const visit = async (address: Record<string, unknown> = {}, store = createStore()) => {
+  const params = Object.entries(address).map(([key, value]) => [key, JSON.stringify(value)])
+  window.history.replaceState(null, '', `/profiles?${new URLSearchParams(params)}`)
+  return show(store)
+}
+const show = async (store = createStore()) => {
+  let unmount = () => {}
+  await act(async () => {
+    unmount = render(
+      <Provider store={store}>
+        <Profiles />
+      </Provider>,
+    ).unmount
+  })
+  return { store, unmount }
+}
+
+const asked = () => list.mock.lastCall?.[0]
+const inAddress = (key: string) => new URLSearchParams(window.location.search).get(key)
+const press = (target: HTMLElement) => act(async () => void fireEvent.click(target))
+const button = (name: string | RegExp) => screen.getByRole('button', { name })
+const heads = () => screen.getAllByRole('columnheader')
+const cells = (column: number) =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map(row => within(row).getAllByRole('cell')[column].textContent)
+// The event's chip in the box: its name, which opens the list of events, and its ×.
+const eventChip = () => within(screen.getByText('event').parentElement as HTMLElement).getAllByRole('button')
+const pickEvent = async (from: HTMLElement, name: string) => {
+  await press(from)
+  await press(await screen.findByRole('option', { name: new RegExp(`^${name}`) }))
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.mocked(trackFeature).mockClear()
+  list.mockReset()
+  getFilterSchema.mockReset().mockResolvedValue(
+    create(GetFilterSchemaResponseSchema, {
+      events: [{ name: 'purchase' }, { name: 'signup' }, { name: 'crawler_request' }],
+    }),
+  )
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('a link to the people who did an event', () => {
+  it('lists who did it in its dates, those who did it most first', async () => {
+    answer([did('ana', 14), did('bo', 3)])
+    await visit({ ...PURCHASE, ...DATES })
+
+    expect(asked()).toMatchObject({
+      sort: ProfileListSort.EVENT,
+      sortDirection: ProfileListSortDirection.DESCENDING,
+      pageSize: 100,
+      pageToken: '',
+      eventCondition: { event: { kind: 'purchase', filters: [] }, timeRange: toProtoTimeRange(WEEK) },
+    })
+    expect(asked().eventCondition.measure).toBeUndefined()
+    // Beside the name, or it falls off a narrow screen.
+    expect(heads()[1].textContent).toContain('purchase')
+    expect(heads()[1].getAttribute('aria-sort')).toBe('descending')
+    expect(cells(1)).toEqual(['14', '3'])
+    // The order is the list's own, as last seen is without an event, so nothing offers to remove it.
+    expect(screen.queryByRole('button', { name: 'Remove sort' })).toBeNull()
+    expect(inAddress('sort')).toBeNull()
+  })
+
+  it('shows a measure over what each person sent, and a dash where they sent no number', async () => {
+    answer([did('ana', 3, 1284.5), did('bo', 1, 972), did('cy', 2)])
+    await visit({ ef: [{ kind: 'purchase', filters: [], aggregation: SUM, aggregationProperty: 'amount' }] })
+
+    expect(asked().eventCondition.measure).toEqual({ aggregation: ProfileListEventAggregation.SUM, property: 'amount' })
+    expect(heads()[1].textContent).toContain('Sum of amount')
+    expect(cells(1)).toEqual(['1,284.50', '972.00', '–'])
+  })
+
+  // The next event may not have that property, and the page has no control for the measure.
+  it('counts how often once another event takes the place of a measured one', async () => {
+    answer([did('ana', 3, 1284.5)])
+    await visit({ ef: [{ kind: 'purchase', filters: [], aggregation: SUM, aggregationProperty: 'amount' }] })
+    answer([did('bo', 2)])
+    await pickEvent(eventChip()[0], 'signup')
+
+    expect(asked().eventCondition).toMatchObject({ event: { kind: 'signup' }, measure: undefined })
+    expect(heads()[1].textContent).toContain('signup')
+    expect(cells(1)).toEqual(['2'])
+  })
+
+  it('can ask about any event', async () => {
+    answer([did('ana', 14)])
+    await visit({ ef: [{ kind: '', filters: [] }] })
+
+    expect(asked().eventCondition.event.kind).toBe('')
+    expect(eventChip()[0].textContent).toBe('Any event')
+    expect(heads()[1].textContent).toContain('Any event')
+  })
+
+  // Events and Insights can name several in an address, and this page has one box.
+  it('asks for the first event of several, and says so in the address', async () => {
+    answer([did('ana', 14)])
+    await visit({ ef: [...PURCHASE.ef, { kind: 'signup', filters: [] }] })
+
+    expect(asked().eventCondition.event.kind).toBe('purchase')
+    expect(inAddress('ef')).not.toContain('signup')
+  })
+
+  // Only bots have these, so without them such a list is always empty.
+  it("reads bots in for a filter on what only they have, and doesn't keep that for the next list", async () => {
+    const crawler = { kind: 'single', property: '$bot_reason', source: 1, operator: 1, value: 'GPTBot' }
+    answer([])
+    await visit({ ef: [{ kind: 'page_view', filters: [crawler] }] })
+    expect(asked().includeBots).toBe(true)
+
+    answer([anybody('ana')])
+    await press(eventChip()[1])
+    expect(asked().includeBots).toBe(false)
+  })
+
+  it('opens the plain list when it sorts by an event it lost', async () => {
+    const warning = vi.spyOn(toast, 'warning')
+    answer([anybody('ana')])
+    await visit({ sort: { column: 'event', dir: 'asc' } })
+
+    expect(asked().sort).toBe(ProfileListSort.LAST_SEEN)
+    expect(asked().eventCondition).toBeUndefined()
+    expect(warning).toHaveBeenCalledWith('Could not restore sort from URL', expect.anything())
+  })
+})
+
+describe('+ Event', () => {
+  it('asks for an event over the last 30 days, sorted by it, until the event is removed', async () => {
+    answer([anybody('ana')])
+    await visit({ sort: { column: 'views', dir: 'asc' } })
+    answer([did('bo', 2)])
+    await pickEvent(button('Event'), 'purchase')
+
+    expect(asked()).toMatchObject({
+      sort: ProfileListSort.EVENT,
+      sortDirection: ProfileListSortDirection.DESCENDING,
+      eventCondition: {
+        event: { kind: 'purchase' },
+        timeRange: toProtoTimeRange({ from: new Date(2026, 1, 16), to: NOW }),
+      },
+    })
+    expect(trackFeature).toHaveBeenCalledExactlyOnceWith({
+      featureId: 'profiles.add_event',
+      featureName: 'Add event to profiles',
+    })
+    expect(screen.queryByRole('button', { name: 'Event' })).toBeNull()
+    expect(inAddress('ef')).toContain('purchase')
+    // They move with the clock, so they stay out of the address.
+    expect(inAddress('tf')).toBeNull()
+
+    answer([anybody('ana')])
+    await press(eventChip()[1])
+    expect(asked().eventCondition).toBeUndefined()
+    expect(asked().sort).toBe(ProfileListSort.LAST_SEEN)
+    expect(asked().sortDirection).toBe(ProfileListSortDirection.DESCENDING)
+    expect(heads()[1].textContent).toBe('Country')
+    expect(inAddress('ef')).toBeNull()
+    expect(button('Event')).toBeTruthy()
+  })
+
+  // Crawlers are never people, so the list would always be empty.
+  it("doesn't offer the requests of crawlers", async () => {
+    answer([])
+    await visit()
+    await press(button('Event'))
+    expect(await screen.findByRole('option', { name: /^purchase/ })).toBeTruthy()
+    expect(screen.queryByRole('option', { name: /^crawler_request/ })).toBeNull()
+  })
+})
+
+describe("an event's dates", () => {
+  // The server ties a page token to the exact dates.
+  it('are the same for every page, and new for a refresh', async () => {
+    answer([did('ana', 14)], 'T1')
+    await visit(PURCHASE)
+    const first = asked().eventCondition.timeRange
+    expect(first).toEqual(toProtoTimeRange({ from: new Date(2026, 1, 16), to: NOW }))
+
+    const later = new Date(NOW.getTime() + 600_000)
+    vi.setSystemTime(later)
+    answer([did('bo', 3)], 'T2')
+    await press(button('Load more profiles'))
+    expect(asked().pageToken).toBe('T1')
+    expect(asked().eventCondition.timeRange).toEqual(first)
+
+    answer([did('ana', 15)])
+    await press(button('Refresh profiles'))
+    expect(asked().pageToken).toBe('')
+    expect(asked().eventCondition.timeRange).toEqual(toProtoTimeRange({ from: new Date(2026, 1, 16), to: later }))
+  })
+
+  it('stay as picked through a reload', async () => {
+    answer([did('ana', 14)])
+    const { unmount } = await visit(PURCHASE)
+    answer([did('ana', 5)])
+    await press(button(/^time/))
+    await press(await screen.findByText('Last 7 days'))
+    const week = TIME_RANGE_PRESETS.find(({ label }) => label === 'Last 7 days')!.resolve(NOW)
+    expect(asked().eventCondition.timeRange).toEqual(toProtoTimeRange(week))
+    unmount()
+
+    vi.setSystemTime(new Date(NOW.getTime() + 86_400_000))
+    answer([did('ana', 5)])
+    await show()
+    const reloaded = asked().eventCondition.timeRange
+    expect(reloaded.from).toEqual(toProtoTimeRange(week)?.from)
+    // The address holds the start of the minute they were picked in.
+    expect(NOW.getTime() / 1000 - Number(reloaded.to.seconds)).toBeLessThan(60)
+  })
+})
+
+describe("the event's number", () => {
+  it('turns its order round from its head, and the event takes that order along when it goes', async () => {
+    answer([did('ana', 14), did('bo', 3)])
+    await visit({ ...PURCHASE, ...DATES })
+    answer([did('bo', 3), did('ana', 14)])
+    await press(within(heads()[1]).getByRole('button'))
+    expect(asked()).toMatchObject({ sort: ProfileListSort.EVENT, sortDirection: ProfileListSortDirection.ASCENDING })
+    const chip = button('Remove sort').parentElement as HTMLElement
+    expect(within(chip).getByText('purchase')).toBeTruthy()
+
+    answer([anybody('ana')])
+    await press(eventChip()[1])
+    expect(asked()).toMatchObject({
+      sort: ProfileListSort.LAST_SEEN,
+      sortDirection: ProfileListSortDirection.DESCENDING,
+    })
+    expect(screen.queryByRole('button', { name: 'Remove sort' })).toBeNull()
+    expect(inAddress('tf')).toBeNull()
+  })
+
+  it('never stands under the name of the next event', async () => {
+    answer([did('ana', 14)])
+    await visit(PURCHASE)
+    const land = hold()
+    await pickEvent(eventChip()[0], 'signup')
+    expect(heads()[1].textContent).toContain('signup')
+    expect(screen.getAllByText('ana').length).toBeGreaterThan(0)
+    expect(cells(1)).toEqual([''])
+
+    await land(did('ana', 1), did('bo', 1))
+    expect(cells(1)).toEqual(['1', '1'])
+  })
+
+  it('is on a new row from the moment it appears', async () => {
+    answer([did('ana', 14)])
+    await visit(PURCHASE)
+    const land = hold()
+    await pickEvent(eventChip()[0], 'signup')
+    const drawn: ReturnType<typeof cells>[] = []
+    const watcher = new MutationObserver(() => drawn.push(cells(1)))
+    watcher.observe(document.body, { childList: true, subtree: true })
+    await land(did('bo', 3))
+    watcher.disconnect()
+    expect(drawn[0]).toEqual(['3'])
+  })
+
+  it('stays while only the order changes', async () => {
+    answer([did('ana', 14)])
+    await visit(PURCHASE)
+    const land = hold()
+    await press(button('Views'))
+    expect(cells(1)).toEqual(['14'])
+    await land(did('bo', 3))
+    expect(cells(1)).toEqual(['3'])
+  })
+
+  it('is a dash when the next event fails to load', async () => {
+    vi.spyOn(toast, 'error')
+    answer([did('ana', 14)])
+    await visit(PURCHASE)
+    refuse(new Error('down'))
+    await pickEvent(eventChip()[0], 'signup')
+    expect(screen.getByText('Failed to load profiles')).toBeTruthy()
+    expect(cells(1)).toEqual(['–'])
+  })
+})
+
+// It ignores what it doesn't know and lists everybody, which would read as if they had all done it.
+describe('a server from before lists by event', () => {
+  it('shows nobody, and says why', async () => {
+    answer([anybody('ana')])
+    await visit(PURCHASE)
+    expect(screen.getByText(UNSUPPORTED)).toBeTruthy()
+    expect(screen.queryAllByText('ana')).toEqual([])
+  })
+
+  it('takes away the list from before, and keeps none for the next visit', async () => {
+    answer([anybody('ana')])
+    const { store, unmount } = await visit()
+    expect(screen.getAllByText('ana').length).toBeGreaterThan(0)
+    answer([anybody('ana')])
+    await pickEvent(button('Event'), 'purchase')
+    expect(screen.getByText(UNSUPPORTED)).toBeTruthy()
+    expect(screen.queryAllByText('ana')).toEqual([])
+    unmount()
+
+    hold()
+    await show(store)
+    expect(screen.queryAllByText('ana')).toEqual([])
+    expect(screen.queryByText('No profiles match these filters')).toBeNull()
+  })
+})
+
+// The server's words for these also offer fewer breakdowns, which a list has none of.
+it.each(['QUERY_TOO_SLOW', 'QUERY_TOO_MUCH_MEMORY'])('asks for shorter dates after %s', async reason => {
+  const toasted = vi.spyOn(toast, 'error')
+  refuse(refusedBecause(reason, Code.ResourceExhausted))
+  await visit(PURCHASE)
+  expect(screen.getByText(TOO_MANY)).toBeTruthy()
+  expect(toasted).toHaveBeenCalledExactlyOnceWith(TOO_MANY)
+})
+
+describe('how many are listed', () => {
+  it.each([
+    ['with an event', PURCHASE],
+    ['without one', {}],
+  ])('is open while there are more, %s', async (_, address) => {
+    answer([did('ana', 14), did('bo', 8)], 'T1')
+    await visit(address)
+    expect(screen.getByText('2+')).toBeTruthy()
+
+    answer([did('cy', 1)])
+    await press(button('Load more profiles'))
+    expect(screen.queryByText(/\d\+$/)).toBeNull()
+    expect(screen.getByText('3')).toBeTruthy()
+  })
+})
+
+it('says who can be missing when nobody it can name did it', async () => {
+  answer([])
+  await visit(PURCHASE)
+  expect(screen.getByText('No profiles match these filters')).toBeTruthy()
+  expect(screen.getByText("Visitors who haven't accepted tracking don't get a profile.")).toBeTruthy()
+})
+
+// happy-dom lays nothing out, so the widths are given here: an event's column can make the table wider than the page.
+it.each([
+  ['a table that fits', 959, 'overflow-x-clip', true],
+  ['a wider one', 1022, 'overflow-x-auto', false],
+])('keeps every column in reach, and the head on screen where it can: %s', async (_, width, box, sticks) => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly tell: () => void) {}
+      observe = () => this.tell()
+      disconnect = () => {}
+    },
+  )
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width)
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(959)
+  answer([did('ana', 14)])
+  await visit({ ...PURCHASE, ...DATES })
+
+  const table = screen.getByRole('table') as HTMLTableElement
+  expect([...(table.parentElement?.classList ?? [])]).toContain(box)
+  expect(table.tHead?.classList.contains('sticky')).toBe(sticks)
+})

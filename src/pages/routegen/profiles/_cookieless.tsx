@@ -4,7 +4,7 @@ import { ContactRound } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { CONSENT_DOCS_URL } from '@/components/cookieless-note'
+import { CONSENT_DOCS_URL, CookielessNote } from '@/components/cookieless-note'
 import ProjectLink from '@/components/project-link'
 import { defaultRange } from '@/lib/date-presets'
 import { autoGranularity } from '@/lib/granularity'
@@ -15,7 +15,8 @@ import { useTrafficQuery } from '../overview/use-traffic-query'
 // and never become profiles, and the page may count them but never list them: one by one they could be
 // singled out, which is what cookieless mode exists to prevent. The count shows only on an empty,
 // unfiltered list, the one place it is provably theirs. Under the SDK's consent-first setup, a list with
-// profiles also has cookieless visits from people who accepted later, so it gets a note without a number.
+// profiles also has cookieless visits from people who accepted later, so it gets a note without a number, and
+// so does one that filters leave empty.
 
 const LINK_CLASS = 'text-link hover:underline underline-offset-4'
 
@@ -93,7 +94,13 @@ export const ProfilesEmptyState = ({
   schema: GetFilterSchemaResponse | null
   schemaFailed: boolean
 }) => {
-  if (filtered) return <EmptyFrame title={t`No profiles match these filters`} />
+  if (filtered) {
+    return (
+      <EmptyFrame title={t`No profiles match these filters`}>
+        <CookielessNote />
+      </EmptyFrame>
+    )
+  }
   if (schemaFailed) return <NoProfilesYet />
   // The count needs the schema's navigation event, and the generic state now could be swapped for the
   // count a moment later.
