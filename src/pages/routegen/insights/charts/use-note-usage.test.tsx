@@ -19,7 +19,7 @@ import {
   startingOn,
   withNotes,
 } from '@/test/note-charts'
-import { surgeNote } from '@/test/pug-notes'
+import { contentNote, surgeNote } from '@/test/pug-notes'
 import NotesPage from '../../notes/index.page'
 import { writePeriod } from '../../notes/period'
 import { NotesPrint } from './notes-print'
@@ -276,10 +276,16 @@ describe('the notes a page shows', () => {
     const sources = Array.from({ length: 12 }, (_, i) =>
       surgeNote(`site${i}.example`, 900, undefined, { start: day(2, i) }),
     )
-    await renderNotesPage([...sources, ...Array.from({ length: 100 }, (_, i) => personNote(`Note ${i}`, day(4, i)))])
+    const films = Array.from({ length: 11 }, (_, i) => contentNote(`Film ${i}`, 900, [], { start: day(2, i) }))
+    const listed = Array.from({ length: 100 }, (_, i) => personNote(`Note ${i}`, day(4, i)))
+    await renderNotesPage([...sources, ...films, ...listed])
     await wait(1_000)
 
-    expect(trackEvent.mock.calls).toEqual([shown('traffic_source', 10, 'notes'), shown('person', 100, 'notes')])
+    expect(trackEvent.mock.calls).toEqual([
+      shown('traffic_source', 10, 'notes'),
+      shown('content_launch', 10, 'notes'),
+      shown('person', 100, 'notes'),
+    ])
   })
 
   it('count there as a filter leaves them, with the ones above the list', async () => {

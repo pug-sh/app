@@ -1,14 +1,13 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import type { MouseEvent, ReactNode } from 'react'
-import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import { SortHeader } from '@/components/sort-controls'
 import { TwemojiText } from '@/components/twemoji-img'
 import { formatCount } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import type { ChartAnnotations } from '../insights/charts/annotations-context'
 import { firstRows, ShowMore } from './show-more'
-import { type Done, type GoalVersion, type SurgeGoal, shareOf } from './surges'
+import { type Done, type GoalCount, type GoalVersion, shareOf, type Worked } from './worked'
 
 const HEAD = cn('py-2 text-xs font-medium text-muted-foreground uppercase tracking-wider')
 const ROW = cn(
@@ -18,6 +17,12 @@ const ROW = cn(
 )
 const COUNT = 'py-2.5 pl-6 whitespace-nowrap tabular-nums'
 const FAINT = 'text-xs text-muted-foreground'
+
+// What a column's counts are as wide as: its longest, or a 701 would end left of a 1,302 over it.
+const roomFor = (column: (Done | undefined)[]) => {
+  const digits = column.map(done => (done ? formatCount(done.did ?? 0).length : 0))
+  return { '--count': `${Math.max(0, ...digits)}ch` } as CSSProperties
+}
 
 const shareText = (done: Done) => {
   const share = shareOf(done)
@@ -30,19 +35,17 @@ const isSelectedIn = (row: Element) => {
   return selection?.isCollapsed === false && selection.getRangeAt(0).intersectsNode(row)
 }
 
-// What drew many visitors, from the note pug wrote, and how many of them did what the project wants them to.
-export interface WorkedRow extends Done {
-  note: Annotation
+export interface WorkedRow extends Worked {
   // 16px wide.
   icon: ReactNode
   name: ReactNode
   about?: ReactNode
   when: string
-  visitors: number
-  // What it was counted by in place of a next step, once the project had goals.
-  goals: SurgeGoal[]
+  // What it was counted by until the project had goals.
+  step?: Done
 }
 
+// What drew many visitors, and how many of them did what the project wants them to. A press on a row opens its note.
 export function WorkedTable({
   annotations,
   rows,
@@ -82,6 +85,12 @@ export function WorkedTable({
   const shown = firstRows(rows, whole)
   const hasGoals = goals.length > 0
   const reached = shown.flatMap(row => row.goals).filter(({ id }) => goals.some(goal => goal.id === id))
+  const counts = [...shown.flatMap(({ step }) => step ?? []), ...reached]
+  // The first column has the next steps of the rows without goals too.
+  const rooms = [
+    roomFor(shown.map(row => (goals[0] && goalOf(row, goals[0].id)) ?? row.step)),
+    ...goals.slice(1).map(({ id }) => roomFor(shown.map(row => goalOf(row, id)))),
+  ]
   // Columns take room, and a table that has none for them becomes a block for each row.
   const [wide, narrow] = goals.length > 1 ? ['@3xl:table', '@3xl:hidden'] : ['@xl:table', '@xl:hidden']
   return (
@@ -91,7 +100,7 @@ export function WorkedTable({
           <thead>
             <tr className="border-b border-border text-left">
               <th className={cn(HEAD, 'pr-3')}>{heads.name}</th>
-              <th className={cn(HEAD, 'pr-3')}>{heads.when}</th>
+              <th className={cn(HEAD, 'pr-3 whitespace-nowrap')}>{heads.when}</th>
               <th className={cn(HEAD, 'text-right')}>
                 <Trans>Visitors</Trans>
               </th>
@@ -120,10 +129,10 @@ export function WorkedTable({
                 <td className="py-2.5 pr-3 whitespace-nowrap text-muted-foreground">{row.when}</td>
                 <td className="py-2.5 text-right tabular-nums">{formatCount(row.visitors)}</td>
                 {row.goals.length > 0 ? (
-                  goals.map(goal => {
+                  goals.map((goal, i) => {
                     const done = goalOf(row, goal.id)
                     return (
-                      <td key={goal.id} className={COUNT}>
+                      <td key={goal.id} className={COUNT} style={rooms[i]}>
                         <Reached done={done} />
                         {done && done.name !== goal.name ? (
                           <p className={FAINT}>
@@ -135,9 +144,9 @@ export function WorkedTable({
                     )
                   })
                 ) : hasGoals || steps ? (
-                  <td className={COUNT} colSpan={goals.length || 1}>
-                    <TookStep row={row} />
-                    {hasGoals && row.did !== undefined ? (
+                  <td className={COUNT} style={rooms[0]} colSpan={goals.length || 1}>
+                    <TookStep step={row.step} />
+                    {hasGoals && row.step?.did !== undefined ? (
                       <span className="pl-3 text-muted-foreground">
                         <Trans>Took a next step</Trans>
                       </span>
@@ -179,36 +188,35 @@ export function WorkedTable({
               <Name row={row} when={row.when} />
               <dl className="mt-1.5 grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-0.5 pl-6 text-xs tabular-nums">
                 <Fact label={<Trans>Visitors</Trans>}>{formatCount(row.visitors)}</Fact>
-                {row.goals.length > 0
-                  ? goals.map(goal => {
-                      const done = goalOf(row, goal.id)
-                      return (
-                        <Fact
-                          key={goal.id}
-                          label={
-                            <span translate="no">
-                              <TwemojiText>{done?.name ?? goal.name}</TwemojiText>
-                            </span>
-                          }
-                        >
-                          <Reached done={done} inLine />
-                          <ChangedSince done={done} goal={goal} />
-                        </Fact>
-                      )
-                    })
-                  : null}
                 {row.goals.length === 0 && steps ? (
                   <Fact label={<Trans>Took a next step</Trans>}>
-                    <TookStep row={row} inLine />
+                    <TookStep step={row.step} inLine />
                   </Fact>
-                ) : null}
+                ) : (
+                  goals.map(goal => {
+                    const done = goalOf(row, goal.id)
+                    return (
+                      <Fact
+                        key={goal.id}
+                        label={
+                          <span translate="no">
+                            <TwemojiText>{done?.name ?? goal.name}</TwemojiText>
+                          </span>
+                        }
+                      >
+                        <Reached done={done} inLine />
+                        <ChangedSince done={done} goal={goal} />
+                      </Fact>
+                    )
+                  })
+                )}
               </dl>
             </li>
           ))}
         </ul>
       </div>
       <ShowMore hidden={rows.length - shown.length} onShow={onShowAll} />
-      {[...shown, ...reached].some(done => shareOf(done) === 'few') ? (
+      {counts.some(done => shareOf(done) === 'few') ? (
         <p className={cn(FAINT, 'mt-2')}>
           <Trans>Too few: under 100 visitors, and under 10 who did it. The share could be chance.</Trans>
         </p>
@@ -246,17 +254,17 @@ const Count = ({ done, inLine }: { done: Done; inLine?: boolean }) => {
   }
   return (
     <>
-      <span className="inline-block min-w-7 text-right">{count}</span>
+      <span className="inline-block min-w-[max(1.75rem,var(--count))] text-right">{count}</span>
       <span className="pl-3 text-muted-foreground">{share}</span>
     </>
   )
 }
 
-const TookStep = ({ row, inLine }: { row: WorkedRow; inLine?: boolean }) =>
-  row.did === undefined ? <NotCounted /> : <Count done={row} inLine={inLine} />
+const TookStep = ({ step, inLine }: { step?: Done; inLine?: boolean }) =>
+  step?.did === undefined ? <NotCounted /> : <Count done={step} inLine={inLine} />
 
-// A goal set after a surge wasn't counted for it.
-const Reached = ({ done, inLine }: { done?: SurgeGoal; inLine?: boolean }) => {
+// A goal set after a note was written wasn't counted for it.
+const Reached = ({ done, inLine }: { done?: GoalCount; inLine?: boolean }) => {
   if (!done) return <NotCounted />
   if (done.did !== undefined) return <Count done={done} inLine={inLine} />
   return (
@@ -268,7 +276,7 @@ const Reached = ({ done, inLine }: { done?: SurgeGoal; inLine?: boolean }) => {
 
 // An edited goal keeps its id, and a note whose days are over keeps its count, so a column can hold counts of two
 // different events. The old name tells them apart, and where the name is the same, this does.
-const ChangedSince = ({ done, goal }: { done?: SurgeGoal; goal: GoalVersion }) => {
+const ChangedSince = ({ done, goal }: { done?: GoalCount; goal: GoalVersion }) => {
   if (!done || done.name !== goal.name || done.etag === goal.etag) return null
   return (
     <p className={FAINT}>

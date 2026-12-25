@@ -49,7 +49,7 @@ const sent = <Desc extends DescMessage>(
 const number = (n: bigint | number) => i18n.number(Number(n))
 
 // Rounded as the server rounds it, half up, so that the app and an email say the same.
-const percent = (part: number, whole: number) =>
+export const percent = (part: number, whole: number) =>
   i18n.number(Math.round((100 * part) / whole) / 100, { style: 'percent' })
 
 const visitors = (count: number | undefined) => {
@@ -224,6 +224,11 @@ const isReadable = (id: string) =>
 export const contentName = ({ displayName, contentId }: ContentLaunchDetails) =>
   displayName || (isReadable(contentId) ? contentId : undefined)
 
+// Whether its busiest day still runs, and with it the numbers of that day. What else was new then is counted once it is
+// over.
+export const isDayRunning = (launch: ContentLaunchDetails) =>
+  !isFieldSet(launch, ContentLaunchDetailsSchema.field.peakDayOtherLaunchCount)
+
 // By the property that holds its id, which an app spells product_id or productId.
 const newContent = (idProperty: string, name: string | undefined) => {
   const kind = idProperty.replace(/_?id$/i, '')
@@ -241,20 +246,20 @@ const contentLaunch = (launch: ContentLaunchDetails): PugNote | undefined => {
   if (!contentId || !peakDayStartTime || peakDayVisitorCount === 0n) return undefined
 
   const name = displayName ? t`“${displayName}”` : contentName(launch)
-  // Counted once the day is over. Until then its other numbers still grow, beside a whole usual day.
-  const others = sent(ContentLaunchDetailsSchema, launch, 'peakDayOtherLaunchCount')
+  const running = isDayRunning(launch)
   const visitorsOn = (day: string) => {
     const count = number(peakDayVisitorCount)
-    return others === undefined ? t`${count} on ${day} so far` : t`${count} on ${day}`
+    return running ? t`${count} on ${day} so far` : t`${count} on ${day}`
   }
   const shareOfApp = () => {
     const all = Number(launch.peakDayAppVisitorCount)
     if (all === 0) return undefined
     const [share, total] = [percent(Number(peakDayVisitorCount), all), number(all)]
-    if (others === undefined) return t`${share} of ${total} so far`
+    if (running) return t`${share} of ${total} so far`
     return plural(all, { one: `${share} of # visitor`, other: `${share} of # visitors` })
   }
   const usual = number(launch.usualDailyVisitorCount)
+  const others = Number(launch.peakDayOtherLaunchCount)
   // The half hour it was in, where the note starts too.
   const firstSeen =
     firstEventTime && timestampFromMs(Math.floor(timestampMs(firstEventTime) / HALF_HOUR_MS) * HALF_HOUR_MS)

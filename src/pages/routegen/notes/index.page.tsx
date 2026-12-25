@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import { AnnotationsProvider, ChartAnnotationsContext } from '../insights/charts/annotations-context'
 import { floorToMinute } from '../insights/charts/note-ranges'
 import { useCountShownNotes } from '../insights/charts/use-note-usage'
+import { launchesOf } from './launches'
 import { isPicked, NONE_PICKED, NoteListFilter } from './list-filter'
 import { byMonth, inListOrder } from './months'
 import { NoteRow } from './note-row'
@@ -63,20 +64,22 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
   const annotations = use(ChartAnnotationsContext)
   const reread = useSetAtom(rereadNotesAtom)
   const [shown, setShown] = useState(BATCH)
-  const [allSurges, setAllSurges] = useState(false)
+  const [allSources, setAllSources] = useState(false)
+  const [allContent, setAllContent] = useState(false)
   const [sortGoal, setSortGoal] = useState<string>()
   const [allSetbacks, setAllSetbacks] = useState(false)
   const [picked, setPicked] = useState(NONE_PICKED)
 
   const notes = annotations?.notes ?? []
-  const { surges, goals, by, steps } = surgesOf(notes, sortGoal)
+  const sources = surgesOf(notes, sortGoal)
+  const content = launchesOf(notes, sortGoal)
+  const worked = [...firstRows(sources.surges, allSources), ...firstRows(content.launches, allContent)]
   const setbacks = setbacksOf(notes)
   const shownSetbacks = firstRows(setbacks, allSetbacks)
   const listed = filterNotes(notes, { on: true, ...picked })
   const rows = inListOrder(listed).slice(0, shown)
   // Each once: a note above the list is mostly in it too.
-  const shownSurges = firstRows(surges, allSurges).map(({ note }) => note)
-  useCountShownNotes([...new Set([...shownSurges, ...shownSetbacks, ...rows])])
+  useCountShownNotes([...new Set([...worked.map(({ note }) => note), ...shownSetbacks, ...rows])])
   if (!annotations) return null
 
   const { loading, failed, canWrite, timeZone } = annotations
@@ -123,16 +126,12 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
       ) : null}
       {notes.length > 0 ? (
         <div className="max-w-4xl space-y-10">
-          {surges.length > 0 ? (
+          {worked.length > 0 ? (
             <WhatWorked
               annotations={annotations}
-              surges={surges}
-              goals={goals}
-              by={by}
+              sources={{ ...sources, whole: allSources, onShowAll: () => setAllSources(true) }}
+              content={{ ...content, whole: allContent, onShowAll: () => setAllContent(true) }}
               onSort={setSortGoal}
-              steps={steps}
-              whole={allSurges}
-              onShowAll={() => setAllSurges(true)}
             />
           ) : null}
           {setbacks.length > 0 ? (
@@ -238,7 +237,10 @@ const NoNotes = ({ allTime, onShowAll }: { allTime: boolean; onShowAll: () => vo
     <div className="max-w-sm text-pretty">
       <p>{allTime ? t`No notes yet.` : t`No notes in this period.`}</p>
       <p>
-        <Trans>Pug adds one when a site sends far more visitors than usual, or when visitors stop coming.</Trans>
+        <Trans>
+          Pug adds one when a site sends far more visitors than usual, when many of an app's visitors open something
+          new, or when visitors stop coming.
+        </Trans>
       </p>
     </div>
     {allTime ? null : (

@@ -276,6 +276,18 @@ describe('what worked', () => {
     expect(part('What worked').queryByText(/^(Show )?\d+ more/)).toBeNull()
   })
 
+  it.each([
+    ['its sources', 'Show 2 more', [12, 10], 'site10.example'],
+    ['its new content', 'Show 3 more', [10, 13], 'Film 10'],
+  ])('shows the rest of %s alone, and leaves the focus among them', async (_what, button, lengths, first) => {
+    const films = Array.from({ length: 13 }, (_, i) => contentNote(`Film ${i}`, 900 - i))
+    await open([...sources(12), ...films])
+    press(button)
+    const tables = part('What worked').getAllByRole('table')
+    expect(tables.map(each => within(each).getAllByRole('row').length - 1)).toEqual(lengths)
+    expect(focused()).toEqual(['What worked', first])
+  })
+
   it("has a site's icon as a note that links to the site has it", async () => {
     vi.stubGlobal('fetch', async () => new Response('', { headers: { 'content-type': 'image/png' } }))
     await open([
@@ -488,6 +500,9 @@ describe('until the notes are read', () => {
     await act(async () => answers[0]([]))
     expect(loading()).toBeNull()
     expect(saysNone()?.textContent).toBe('No notes in this period.')
+    expect(saysNone()?.nextElementSibling?.textContent).toBe(
+      "Pug adds one when a site sends far more visitors than usual, when many of an app's visitors open something new, or when visitors stop coming.",
+    )
 
     await act(async () => press('Show all time'))
     expect(loading()).toBeTruthy()
@@ -572,7 +587,8 @@ it('follows the address, which a press on Notes in the sidebar takes the period 
 
 it('marks its own text', async () => {
   speakTestLanguage()
-  await open([...NOTES, surgeNote('old.example', 300), ...sources(11), ...incidents(11)])
+  const films = Array.from({ length: 11 }, (_, i) => contentNote(`Film ${i}`, 900 - i))
+  await open([...NOTES, surgeNote('old.example', 300), ...sources(11), ...incidents(11), ...films])
   expect(screen.getByRole('button', { name: wide('Add note') })).toBeTruthy()
 
   // Not its own: what folders nobody has marked yet say here, and the site in a title of pug's.

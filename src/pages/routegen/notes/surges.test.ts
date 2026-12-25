@@ -3,7 +3,8 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { goalSurgeNote, surgeNote } from '@/test/pug-notes'
-import { shareOf, surgesOf } from './surges'
+import { surgesOf } from './surges'
+import { shareOf } from './worked'
 
 const sites = (...args: Parameters<typeof surgesOf>) => surgesOf(...args).surges.map(({ site }) => site)
 const only = (note: Parameters<typeof surgesOf>[0][number]) => surgesOf([note]).surges[0]
