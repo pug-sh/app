@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+
 const PENDING_KEY = 'pug:billingCheckoutPending'
 
 // Carried across the provider's full-page return. `signature` is the plan from *before* checkout;
@@ -112,7 +114,7 @@ export const openCheckoutOverlay = async (checkoutUrl: string): Promise<Checkout
       const mode = modeFor(checkoutUrl)
       timer = setTimeout(() => {
         console.error('no checkout event arrived; check the mode against the host:', mode, checkoutUrl)
-        resolve({ status: 'failed', message: 'Checkout could not be opened' })
+        resolve({ status: 'failed', message: t`Checkout could not be opened` })
       }, HANDSHAKE_TIMEOUT_MS)
       let heard = false
       DodoPayments.Initialize({
@@ -132,10 +134,10 @@ export const openCheckoutOverlay = async (checkoutUrl: string): Promise<Checkout
             const detail = typeof event.data?.message === 'string' ? event.data.message : ''
             console.error('dodo checkout error:', detail || '(no message)')
             // Provider-internal English ('Failed to process message'), so it stays in the log.
-            if (!isNonFatal(detail)) resolve({ status: 'failed', message: 'Checkout could not be completed' })
+            if (!isNonFatal(detail)) resolve({ status: 'failed', message: t`Checkout could not be completed` })
           }
           if (event.event_type === 'checkout.link_expired') {
-            resolve({ status: 'failed', message: 'This checkout link expired' })
+            resolve({ status: 'failed', message: t`This checkout link expired` })
           }
         },
       })

@@ -1,11 +1,11 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
+import { plural, t } from '@lingui/core/macro'
 import type { ReactNode } from 'react'
 import { BillingStatus, type GetBillingStatusResponse } from '@/api/genproto/dashboard/billing/v1/billing_pb'
 import StatusLabel from '@/components/status-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   allowanceApplies,
-  formatEvents,
   graceDeadline,
   hasLiveSubscription,
   isPastDue,
@@ -23,19 +23,21 @@ const periodLine = (status: GetBillingStatusResponse, now = new Date()) => {
   const at = (ts: Timestamp | undefined) => validDate(tsToDate(ts))
   const billingEnd = at(status.currentPeriodEnd)
   if (billingEnd) {
+    const date = formatLocalDate(billingEnd)
     // Neither is a renewal to promise: past its end the provider has not renewed yet (it renews about
     // an hour late, and holds a renewal that never got paid), and a failed card may not renew at all.
-    if (billingEnd <= now) return `Billing period ended ${formatLocalDate(billingEnd)}`
-    if (isPastDue(status)) return `Billing period ends ${formatLocalDate(billingEnd)}`
-    return `Renews ${formatLocalDate(billingEnd)}`
+    if (billingEnd <= now) return t`Billing period ended ${date}`
+    if (isPastDue(status)) return t`Billing period ends ${date}`
+    return t`Renews ${date}`
   }
   const periodEnd = at(status.periodEnd)
-  if (periodEnd && allowanceApplies(status)) return `Free allowance resets ${formatUTCDate(periodEnd)}`
-  return ''
+  if (!periodEnd || !allowanceApplies(status)) return ''
+  const date = formatUTCDate(periodEnd)
+  return t`Free allowance resets ${date}`
 }
 
 export const CurrentPlanSkeleton = () => (
-  <div role="status" aria-label="Loading your plan">
+  <div role="status" aria-label={t`Loading your plan`}>
     <Skeleton className="mt-3 h-3 w-16 bg-muted-foreground/15" />
     <Skeleton className="mt-2.5 h-3 w-44 bg-muted-foreground/15" />
     <Skeleton className="mt-2 h-3 w-64 bg-muted-foreground/15" />
@@ -45,10 +47,18 @@ export const CurrentPlanSkeleton = () => (
 // Checkout and the portal are admin-only, so anyone else is told who can use them.
 const portalNote = (status: GetBillingStatusResponse, canBuy: boolean) => {
   const subscribed = hasLiveSubscription(status)
-  if (subscribed && !canBuy) return 'An admin can change or cancel the plan in the billing portal.'
+  if (subscribed && !canBuy) return t`An admin can change or cancel the plan in the billing portal.`
   if (!status.manageable || !canBuy) return ''
-  if (subscribed) return 'Change or cancel your plan, update your card and get invoices in the billing portal.'
-  return 'Get past invoices and update your card in the billing portal.'
+  if (subscribed) return t`Change or cancel your plan, update your card and get invoices in the billing portal.`
+  return t`Get past invoices and update your card in the billing portal.`
+}
+
+const pastDueNote = (graceEndsAt: Date | null) => {
+  if (!graceEndsAt) {
+    return t`We couldn't charge your card. Nothing has changed about your plan or your free allowance. Update your payment method to avoid an interruption.`
+  }
+  const deadline = formatDateTime(graceEndsAt)
+  return t`We couldn't charge your card. Nothing has changed about your plan or your free allowance. Update your payment method by ${deadline} to avoid an interruption.`
 }
 
 const CurrentPlan = ({
@@ -63,11 +73,9 @@ const CurrentPlan = ({
   const period = periodLine(status)
   const note = portalNote(status, canBuy)
   // The free plan is named after its own state, so the label would repeat the plan name.
-  const planStatus = statusLabel(status.status)
-  const stateLabel = planStatus === status.plan?.displayName ? '' : planStatus
+  const stateLabel = status.status === BillingStatus.FREE ? '' : statusLabel(status.status)
   const stateTone = status.status === BillingStatus.ACTIVE ? 'positive' : 'neutral'
   const pastDue = isPastDue(status)
-  const graceEndsAt = graceDeadline(status)
 
   return (
     <>
@@ -85,26 +93,26 @@ const CurrentPlan = ({
                 events" is the one reading it must never get. */}
             {status.includedEvents !== undefined && (
               <>
-                <span>{formatEvents(status.includedEvents)} free events each month</span>
+                <span>
+                  {plural(Number(status.includedEvents), {
+                    one: '# free event each month',
+                    other: '# free events each month',
+                  })}
+                </span>
                 {' · '}
               </>
             )}
             {/* Absent is NO BOUND, not zero. Nothing deletes on this number today, so it promises rather
                 than warns. */}
             <span>
-              {status.retentionDays === undefined ? 'Unlimited event history' : retentionLabel(status.retentionDays)}
+              {status.retentionDays === undefined ? t`Unlimited event history` : retentionLabel(status.retentionDays)}
             </span>
           </p>
           {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
         </div>
         {portal}
       </div>
-      {pastDue && (
-        <p className="mt-3 text-xs text-negative">
-          We couldn't charge your card. Nothing has changed about your plan or your free allowance. Update your payment
-          method{graceEndsAt && ` by ${formatDateTime(graceEndsAt)}`} to avoid an interruption.
-        </p>
-      )}
+      {pastDue && <p className="mt-3 text-xs text-negative">{pastDueNote(graceDeadline(status))}</p>}
     </>
   )
 }

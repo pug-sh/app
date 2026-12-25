@@ -2,7 +2,8 @@
 paths:
   - "src/pages/routegen/live/**"
   - "src/pages/routegen/notes/**"
-  - "src/pages/routegen/settings/project/goals/**"
+  - "src/pages/routegen/settings/*"
+  - "src/pages/routegen/settings/{billing,organization,project}/**"
   - "src/components/{billing,changelog,layout,live-map}/**"
   - "src/lib/{error-reasons,intl,language,trans,translated-text}*"
   - "src/test/test-language.ts"
@@ -32,4 +33,4 @@ The app is only in English so far. Its text is being marked with Lingui, one fol
 Chrome's page translation replaces the text nodes React rendered, and React's next insert or removal there throws. `tolerateTranslatedText` (`lib/translated-text.ts`), called before React mounts, makes those two calls tolerant.
 
 - It is page-wide and silent, so it hides a stray DOM call of our own as well. Tests don't install it, so one still throws there.
-- Changed text beside other children keeps its first translation. Give a value that changes an element of its own, or `translate="no"` when there is nothing in it to translate, as `DeltaBadge` has.
+- Changed text beside other children keeps its first translation, and so does a value in a `<Trans>`, even one alone in its element. Give text that changes an element of its own, written with `t` or `plural()`, or `translate="no"` when there is nothing in it to translate, as `DeltaBadge` has.

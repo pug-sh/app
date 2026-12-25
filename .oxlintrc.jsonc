@@ -17,9 +17,9 @@
           "^[a-z][a-z0-9-]*\\(.*\\)$",
           "^(\\d+(px)? ){2}"
         ],
-        "ignoreNames": ["className"],
-        // trackFeature: names in our own analytics stay English, or our reports would split by language.
-        "ignoreFunctions": ["cn", "console.*", "window.matchMedia", "trackFeature"]
+        // trackAs, trackEvent, trackFeature: our own analytics stay English, or our reports would split by language.
+        "ignoreNames": ["className", "trackAs"],
+        "ignoreFunctions": ["cn", "console.*", "window.matchMedia", "trackEvent", "trackFeature"]
       }
     ],
     "lingui/no-expression-in-message": "error",
@@ -51,10 +51,8 @@
         "src/components/{emoji-picker,event-cards,event-filters,ui}/**",
         "src/pages/*",
         "src/pages/routegen/{dashboards,events,insights,members,overview,profiles}/**",
-        "src/pages/routegen/settings/*",
-        "src/pages/routegen/settings/{account,ai-connections,api-keys,appearance,billing,general,notifications}/**",
-        "src/pages/routegen/settings/{organization,sso,tracking-health,usage}/**",
-        "src/pages/routegen/settings/project/*"
+        "src/pages/routegen/settings/{account,appearance,notifications,tracking-health}/**",
+        "src/pages/routegen/settings/{add-theme,gallery-themes,theme-}*"
       ],
       "rules": {
         "lingui/no-unlocalized-strings": "off",

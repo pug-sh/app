@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
 import { Checks, WaitingChecks } from './checks'
 import { type Health, readHealth } from './findings'
 
-// The server runs its checks in turn, 15 seconds each at most, and the transport's own limit is that same minute.
+// The server runs its checks in turn, 12 seconds each at most, and the transport's own limit is that same minute.
 const TIMEOUT_MS = 75_000
 
 const CHECKING = 'Checking your events'
