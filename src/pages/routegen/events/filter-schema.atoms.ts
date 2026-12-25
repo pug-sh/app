@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { atom } from 'jotai'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { insightsRPCAtom } from '@/api/rpc'
@@ -29,7 +30,7 @@ export const fetchFilterSchemaAtom = atom(null, async (get, set, kindFilter?: st
     return resp
   } catch (err) {
     if (get(activeProjectAtom)?.id !== requestedProjectId) return null
-    const message = err instanceof Error ? err.message : 'Failed to load filter schema'
+    const message = err instanceof Error ? err.message : t`Failed to load filter schema`
     console.error('fetchFilterSchema failed:', err)
     set(filterSchemaAtom, null)
     set(filterSchemaErrorAtom, message)

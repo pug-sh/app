@@ -126,13 +126,13 @@ describe('what a check says', () => {
       'a few ahead and some in the future',
       clocksCheck(INFO, 196n, { checkedEventCount: 80_000n, futureEventCount: 16n }),
       'note',
-      "180 events (0.2%) were dated 5 minutes or more after they arrived, and 16 more are dated in the future, as when a device's clock runs ahead.",
+      "180 events (0.2%) were dated 5 minutes or more after they arrived, as when a device's clock runs ahead. 16 more are dated in the future.",
     ],
     [
       'one ahead and one in the future',
       clocksCheck(INFO, 2n, { checkedEventCount: 500n, futureEventCount: 1n }),
       'note',
-      "1 event (0.2%) was dated 5 minutes or more after it arrived, and 1 more is dated in the future, as when a device's clock runs ahead.",
+      "1 event (0.2%) was dated 5 minutes or more after it arrived, as when a device's clock runs ahead. 1 more is dated in the future.",
     ],
     [
       'some in the future alone',

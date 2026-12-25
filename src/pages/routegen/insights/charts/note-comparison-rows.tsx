@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { filterNotes, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
-import { listFormat } from '@/lib/intl'
+import { formatList } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { chartFigure, type GivenFigure } from './chart-figure'
 import { fmtDay } from './helpers'
@@ -146,7 +146,7 @@ function OtherNotes({ notes, timeZone }: { notes: Annotation[]; timeZone: string
     return t`${title} (${day})`
   })
   const more = notes.length - named.length
-  const list = listFormat({}).format(more > 0 ? [...named, plural(more, { one: '# more', other: '# more' })] : named)
+  const list = formatList(more > 0 ? [...named, plural(more, { one: '# more', other: '# more' })] : named)
   return (
     <p className="line-clamp-3 text-muted-foreground">
       <Trans>

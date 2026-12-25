@@ -1,6 +1,7 @@
+import { t } from '@lingui/core/macro'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { type SortDirection, type SortValueKind, sortDirectionLabel } from '@/components/event-filters/sort-options'
+import { type SortDirection, type SortValueKind, sortFlip } from '@/components/event-filters/sort-options'
 import { cn } from '@/lib/utils'
 
 // Both controls show the page's one sort and change it through the same handler, so they can't disagree.
@@ -73,23 +74,22 @@ export const SortChip = ({
   onFlip: () => void
   onRemove: () => void
 }) => {
-  const phrase = sortDirectionLabel(valueKind, direction)
-  const flippedPhrase = sortDirectionLabel(valueKind, direction === 'asc' ? 'desc' : 'asc')
-
   return (
     <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
       <button
         type="button"
-        title={`${phrase}, sort ${flippedPhrase} instead`}
+        title={sortFlip(valueKind, direction)}
         onClick={onFlip}
         className="px-2 h-full flex items-center text-faint bg-muted/50 hover:text-foreground hover:bg-muted transition-colors"
       >
         <span aria-hidden="true">{ARROW[direction]}</span>
       </button>
-      <span className={cn('px-2 h-full flex items-center', mono && 'font-mono')}>{label}</span>
+      <span translate={mono ? 'no' : undefined} className={cn('px-2 h-full flex items-center', mono && 'font-mono')}>
+        {label}
+      </span>
       <button
         type="button"
-        aria-label="Remove sort"
+        aria-label={t`Remove sort`}
         onClick={onRemove}
         className="px-1.5 h-full flex items-center text-faint hover:text-foreground hover:bg-muted/40 transition-colors"
       >

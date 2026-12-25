@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { X } from 'lucide-react'
 import { useState } from 'react'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -75,10 +76,13 @@ export const FilterChip = ({
     <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
       {filter.source === PropertySource.PROFILE && (
         <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs border-r border-border/40">
-          Profile
+          <Trans>Profile</Trans>
         </span>
       )}
-      <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center font-mono text-xs">
+      <span
+        translate="no"
+        className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center font-mono text-xs"
+      >
         {filter.property}
       </span>
       <span className="px-1.5 text-faint h-full flex items-center text-xs">{op?.symbol}</span>
@@ -90,7 +94,7 @@ export const FilterChip = ({
               !filterValueNamed(filter) && 'font-mono',
             )}
           >
-            <span className="max-w-56 truncate" title={valueLabel || '...'}>
+            <span translate="no" className="max-w-56 truncate" title={valueLabel || '...'}>
               {valueLabel || '...'}
             </span>
           </PopoverTrigger>

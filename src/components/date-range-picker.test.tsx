@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { speakTestLanguage, wide } from '@/test/test-language'
 import { DateRangePicker } from './date-range-picker'
 
 // Friday, November 20, 2026. The calendar opens on November and December, and later days can't be picked.
@@ -60,4 +61,13 @@ describe('date range picker keys', () => {
       [{ from: new Date(2026, 10, 5), to: new Date(2026, 10, 12, 23, 59, 59, 999) }],
     ])
   })
+})
+
+it('hands back a preset by its English name in any language', () => {
+  speakTestLanguage()
+  const onChange = vi.fn()
+  render(<DateRangePicker value={undefined} onChange={onChange} allowUnset />)
+  fireEvent.click(screen.getByText(wide('All time')))
+  fireEvent.click(screen.getByText(wide('Last 7 days')))
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ label: 'Last 7 days' }))
 })

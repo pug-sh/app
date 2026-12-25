@@ -1,14 +1,17 @@
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useState } from 'react'
 import LoadError from '@/components/load-error'
 import SectionHeader from '@/components/section-header'
 import { Switch } from '@/components/ui/switch'
+import { i18n } from '@/lib/language'
 import { toastRPCError } from '@/lib/rpc-error'
 import { PendingSwitch } from '../pending-switch'
 import SettingRow from '../setting-row'
 import { alertSubscriptionAtom, loadAlertSubscriptionAtom, setAlertSubscriptionAtom } from './alerts.atoms'
 
-const LABEL = "Email me when this project's visitors stop"
+const LABEL = msg`Email me when this project's visitors stop`
 
 const AlertSwitch = ({ subscribed, saving }: { subscribed: boolean; saving: boolean }) => {
   const save = useSetAtom(setAlertSubscriptionAtom)
@@ -17,7 +20,7 @@ const AlertSwitch = ({ subscribed, saving }: { subscribed: boolean; saving: bool
     try {
       await save(on)
     } catch (err) {
-      toastRPCError(err, "Couldn't save your choice")
+      toastRPCError(err, t`Couldn't save your choice`)
     }
   }
 
@@ -26,7 +29,7 @@ const AlertSwitch = ({ subscribed, saving }: { subscribed: boolean; saving: bool
       className="align-middle"
       checked={subscribed}
       disabled={saving}
-      aria-label={LABEL}
+      aria-label={i18n._(LABEL)}
       onCheckedChange={choose}
     />
   )
@@ -46,7 +49,11 @@ const Notifications = () => {
   }
 
   if (alerts?.deliveryEnabled === false) {
-    return <p className="text-sm text-muted-foreground">This Pug server doesn't send alert emails.</p>
+    return (
+      <p className="text-sm text-muted-foreground">
+        <Trans>This Pug server doesn't send alert emails.</Trans>
+      </p>
+    )
   }
 
   const control = () => {
@@ -57,13 +64,15 @@ const Notifications = () => {
 
   return (
     <section>
-      <SectionHeader title="Emails" />
+      <SectionHeader title={t`Emails`} />
       <SettingRow
-        label={LABEL}
-        description="One email when they fall far below usual for two days. Nobody else's emails change."
+        label={i18n._(LABEL)}
+        description={t`One email when they fall far below usual for two days. Nobody else's emails change.`}
         control={control()}
       >
-        {unread && <LoadError className="mt-2" message="Couldn't load your choice" disabled={retrying} retry={retry} />}
+        {unread && (
+          <LoadError className="mt-2" message={t`Couldn't load your choice`} disabled={retrying} retry={retry} />
+        )}
       </SettingRow>
     </section>
   )
