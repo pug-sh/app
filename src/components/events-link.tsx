@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react'
 import ProjectLink from '@/components/project-link'
 import { includeBotsAtom } from '@/data/bots.atoms'
 import type { TileLinks } from '@/lib/insights-link'
+import { chartEntry } from '@/lib/page-entry'
 
 /**
  * A link to the Events page that sets the bots switch as the list it opens needs it. Events, Live and Profiles share
@@ -17,6 +18,7 @@ export const EventsLink = ({
   const setIncludeBots = useSetAtom(includeBotsAtom)
   return (
     <ProjectLink
+      state={chartEntry()}
       {...props}
       href={to.href}
       onClick={event => {

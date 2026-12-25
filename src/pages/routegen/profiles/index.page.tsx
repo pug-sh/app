@@ -32,6 +32,7 @@ import { stringifyQueryKey } from '@/hooks/use-debounced-query'
 import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useIncludeBots } from '@/hooks/use-include-bots'
+import { useKeptPage } from '@/hooks/use-kept-page'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { compactNumber } from '@/lib/format'
@@ -215,6 +216,7 @@ const Profiles = () => {
   const insightsRPC = useAtomValue(insightsRPCAtom)
   const profilesRPC = useAtomValue(profilesRPCAtom)
   const initialFilterState = useMemo(() => readFilterQueryParams(), [])
+  const [, keep] = useKeptPage<null>()
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   const [includeBots, setIncludeBots] = useIncludeBots()
   // Most recently active first unless the URL carries a sort.
@@ -265,6 +267,7 @@ const Profiles = () => {
   useEffect(() => {
     writeFilterQueryParams([], propFilters, { profileSort: sort })
   }, [propFilters, sort])
+  useEffect(() => keep(null))
 
   useEffect(() => {
     if (!project || !headers) {

@@ -8,7 +8,10 @@ import { toast } from 'sonner'
 import { trackEvent } from '@/analytics/pug'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
-import { VisualizationOptionsSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import {
+  type VisualizationOptions,
+  VisualizationOptionsSchema,
+} from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
   Granularity,
@@ -44,11 +47,11 @@ import {
 } from '@/hooks/use-filter-query-params'
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
+import { useKeptPage } from '@/hooks/use-kept-page'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
-import { DEFAULT_INSIGHTS_RANGE, fmtDateRange } from '@/lib/date-presets'
+import { DEFAULT_INSIGHTS_RANGE, fmtDateRange, refreshTimeRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
-import { useOpenedChart } from '@/lib/insights-link'
 import { i18n } from '@/lib/language'
 import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { TILE_SURFACE } from '@/lib/tile-surface'
@@ -144,6 +147,11 @@ const Insights = () => {
   // The memo key for colours from the active theme's palette (see lib/event-colors.ts).
   const themeRevision = useAtomValue(themeRevisionAtom)
   const initialFilterState = useMemo(() => readFilterQueryParams(), [])
+  const [kept, keep] = useKeptPage<{
+    timeRange: TimeRange | undefined
+    viewMode: ViewMode
+    visualization: VisualizationOptions
+  }>()
 
   useEffect(() => {
     if (initialFilterState.parseWarning) {
@@ -154,13 +162,16 @@ const Insights = () => {
   // Local query state.
   const eventFilters = useEventFilters(initialFilterState.eventFilters)
   const formulas = useFormulas(initialFilterState.formulas, eventFilters.filtersAtom)
-  const [timeRange, setTimeRange] = useState<TimeRange | undefined>(
-    () => initialFilterState.timeRange ?? DEFAULT_INSIGHTS_RANGE(),
+  const [timeRange, setTimeRange] = useState<TimeRange | undefined>(() =>
+    kept ? refreshTimeRange(kept.timeRange) : (initialFilterState.timeRange ?? DEFAULT_INSIGHTS_RANGE()),
   )
   const [insightType, setInsightType] = useState(() => getInitialInsightType(initialFilterState.insightType))
-  const [granularity, setGranularity] = useState(() => getInitialGranularity(initialFilterState.granularity))
-  const [viewMode, setViewMode] = useState<ViewMode>('line')
-  const [visualization, setVisualization] = useState(() => create(VisualizationOptionsSchema))
+  // Clamped, since This month can outgrow hours while the page is left.
+  const [granularity, setGranularity] = useState(() =>
+    clampGranularity(getInitialGranularity(initialFilterState.granularity), timeRange),
+  )
+  const [viewMode, setViewMode] = useState<ViewMode>(kept?.viewMode ?? 'line')
+  const [visualization, setVisualization] = useState(() => kept?.visualization ?? create(VisualizationOptionsSchema))
   // readFilterQueryParams always resolves this, falling back to the default itself.
   const [userFlowConfig, setUserFlowConfig] = useState(() => initialFilterState.userFlowConfig)
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
@@ -272,6 +283,7 @@ const Insights = () => {
     cookielessMatters,
     includeBots,
   ])
+  useEffect(() => keep({ timeRange, viewMode, visualization }))
 
   const hasIncompleteNumericAggregation = useMemo(
     () =>
@@ -868,9 +880,4 @@ const Insights = () => {
   )
 }
 
-const InsightsPage = () => {
-  const openedChart = useOpenedChart()
-  return <Insights key={openedChart} />
-}
-
-export default InsightsPage
+export default Insights

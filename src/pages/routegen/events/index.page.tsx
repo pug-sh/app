@@ -36,6 +36,7 @@ import { readFilterQueryParams, writeFilterQueryParams } from '@/hooks/use-filte
 import { useFilterState } from '@/hooks/use-filter-state'
 import { useGlobalFilterSchema } from '@/hooks/use-global-filter-schema'
 import { useIncludeBots } from '@/hooks/use-include-bots'
+import { useKeptPage } from '@/hooks/use-kept-page'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { botOf, deviceModelOf, platformOf } from '@/lib/auto-properties'
@@ -257,6 +258,7 @@ const EventExplorer = () => {
   const schemaError = useAtomValue(filterSchemaErrorAtom)
   const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
   const initialFilterState = useMemo(() => readFilterQueryParams(), [])
+  const [kept, keep] = useKeptPage<{ userFilter: string; timeRange: TimeRange | undefined }>()
   useEffect(() => {
     if (initialFilterState.parseWarning) {
       toast.warning(initialFilterState.parseWarning, { id: 'filter-parse-warning' })
@@ -265,9 +267,9 @@ const EventExplorer = () => {
 
   // Applied filter state (drives API calls)
   const eventFilters = useEventFilters(initialFilterState.eventFilters)
-  const [userFilter, setUserFilter] = useState('')
-  const [timeRange, setTimeRange] = useState<TimeRange | undefined>(
-    () => initialFilterState.timeRange ?? defaultRange(),
+  const [userFilter, setUserFilter] = useState(kept?.userFilter ?? '')
+  const [timeRange, setTimeRange] = useState<TimeRange | undefined>(() =>
+    kept ? kept.timeRange : (initialFilterState.timeRange ?? defaultRange()),
   )
   const [includeBots, setIncludeBots] = useIncludeBots()
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
@@ -338,6 +340,7 @@ const EventExplorer = () => {
   useEffect(() => {
     writeFilterQueryParams(eventFilters.entries, propFilters, { eventSort: sort, timeRange: fixedRange })
   }, [eventFilters.entries, propFilters, sort, fixedRange])
+  useEffect(() => keep({ userFilter, timeRange }))
 
   const fetchEvents = useCallback(
     async (pageToken = '') => {

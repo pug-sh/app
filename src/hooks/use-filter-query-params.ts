@@ -428,6 +428,16 @@ export const filterQuerySearch = (
   return next.search
 }
 
+// The params of a page's own state, without those of others: a campaign's, or the note a link opens. An empty state clears
+// every param of a page but the bots switch's, and what is left then belongs to others.
+export const pageSearch = (href = window.location.href) => {
+  const url = new URL(href)
+  const others = new URLSearchParams(filterQuerySearch(url, { eventFilters: [], propFilters: [] }))
+  others.delete(INCLUDE_BOTS_PARAM)
+  for (const key of others.keys()) url.searchParams.delete(key)
+  return url.search
+}
+
 export const writeFilterQueryParams = (
   eventFilters: EventFilterEntry[],
   propFilters: ActiveFilter[],
