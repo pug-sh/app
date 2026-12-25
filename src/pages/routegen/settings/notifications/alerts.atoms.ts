@@ -7,7 +7,7 @@ import { customerIdAtom } from '@/auth/jwt.atoms'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 
 // The kinds of alert email there is a switch for, in the order they are shown.
-const KINDS = [AlertKind.TRAFFIC_GAP, AlertKind.TRAFFIC_SOURCE] as const
+const KINDS = [AlertKind.TRAFFIC_GAP, AlertKind.TRAFFIC_SOURCE, AlertKind.WEEK_SUMMARY] as const
 
 export type AlertEmailKind = (typeof KINDS)[number]
 
@@ -81,6 +81,7 @@ export const loadAlertSubscriptionAtom = atom(null, async (get, set) => {
 const FEATURES: Record<AlertEmailKind, { id: string; trackAs: string }> = {
   [AlertKind.TRAFFIC_GAP]: { id: 'alert_emails', trackAs: 'alert emails' },
   [AlertKind.TRAFFIC_SOURCE]: { id: 'surge_emails', trackAs: 'surge emails' },
+  [AlertKind.WEEK_SUMMARY]: { id: 'week_emails', trackAs: 'weekly emails' },
 }
 
 // Throws what the server refused with.
@@ -99,7 +100,7 @@ export const setAlertSubscriptionAtom = atom(null, async (get, set, kind: AlertE
     const turned = subscribed ? 'on' : 'off'
     trackFeature({ featureId: `${id}.${turned}`, featureName: `Turn ${turned} ${trackAs}` })
 
-    // Into the answer held now, since the other kind's save may have landed meanwhile. After a visit to another
+    // Into the answer held now, since another kind's save may have landed meanwhile. After a visit to another
     // project, that one's can be held.
     const held = get(resultAtom)
     if (held?.emails && held.customerId === customerId && held.projectId === projectId) {

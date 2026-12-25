@@ -21,7 +21,7 @@ Where things are, for pointing someone at a page:
 - `/p/<projectId>/settings/billing`: event usage across the organization, with the plan and the bill on Pug Cloud
 - `/p/<projectId>/settings/account`: your email and password, and the apps such as Claude that read your projects and edit dashboards as you, with where to connect and disconnect them
 - `/p/<projectId>/settings/appearance`: this browser's theme, and the project's default theme
-- `/p/<projectId>/settings/notifications`: which emails you get about the project, on a server that sends them: when its visitors fall far below usual, and when a source sends far more than usual
+- `/p/<projectId>/settings/notifications`: which emails you get about the project, on a server that sends them: when its visitors fall far below usual, when a source sends far more than usual, and on Monday when something stood out last week
 
 A page that takes no ID also opens without the prefix, in the member's current project, so `/settings/project` is the link to give someone who does not know their project ID.
 

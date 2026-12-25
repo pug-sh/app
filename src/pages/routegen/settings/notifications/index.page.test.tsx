@@ -128,6 +128,7 @@ const mount = async () => {
 
 const DROP = "Email me when this project's visitors stop"
 const SURGE = 'Email me when a source sends far more visitors than usual'
+const WEEK = 'Email me on Monday when something stood out last week'
 
 const choice = () => screen.queryByRole('switch', { name: DROP })
 const isOn = () => choice()?.getAttribute('aria-checked')
@@ -281,12 +282,19 @@ describe('the kinds of email', () => {
     listing(email(AlertKind.TRAFFIC_GAP, drop), email(AlertKind.TRAFFIC_SOURCE, surge))
 
   it('have a switch each', async () => {
-    serve(both(true, false))
+    serve(
+      listing(
+        email(AlertKind.TRAFFIC_GAP, true),
+        email(AlertKind.TRAFFIC_SOURCE, true),
+        email(AlertKind.WEEK_SUMMARY, false),
+      ),
+    )
     await mount()
 
     expect(switches()).toEqual([
       [DROP, 'on'],
-      [SURGE, 'off'],
+      [SURGE, 'on'],
+      [WEEK, 'off'],
     ])
   })
 
@@ -301,6 +309,7 @@ describe('the kinds of email', () => {
       listing(email(AlertKind.TRAFFIC_GAP, true, false), email(AlertKind.TRAFFIC_SOURCE, true)),
       SURGE,
     ],
+    ['the weekly email', listing(email(AlertKind.TRAFFIC_GAP, true), email(AlertKind.WEEK_SUMMARY, true, false)), DROP],
     ['one this app has no words for', listing(email(AlertKind.TRAFFIC_GAP, true), email(99 as AlertKind, true)), DROP],
   ])('leave out %s where the server sends only the other', async (_, sent, shown) => {
     serve(sent)
@@ -333,6 +342,23 @@ describe('the kinds of email', () => {
       featureId: 'surge_emails.off',
       featureName: 'Turn off surge emails',
     })
+  })
+
+  it.each([
+    [true, { featureId: 'week_emails.on', featureName: 'Turn on weekly emails' }],
+    [false, { featureId: 'week_emails.off', featureName: 'Turn off weekly emails' }],
+  ])('save %s for the weekly email', async (subscribed, feature) => {
+    serve(listing(email(AlertKind.WEEK_SUMMARY, !subscribed)))
+    await mount()
+
+    await flipOne(WEEK)
+
+    expect(updateSubscription).toHaveBeenCalledExactlyOnceWith(
+      { choice: { kind: AlertKind.WEEK_SUMMARY, subscribed } },
+      { headers: { 'x-project-id': 'p1' } },
+    )
+    expect(switches()).toEqual([[WEEK, subscribed ? 'on' : 'off']])
+    expect(trackFeature).toHaveBeenCalledExactlyOnceWith(feature)
   })
 
   it('both keep their choice when the answers cross', async () => {
@@ -479,7 +505,14 @@ it.each([
 it.each([
   [
     'a switch for each kind',
-    () => Promise.resolve(listing(email(AlertKind.TRAFFIC_GAP, true), email(AlertKind.TRAFFIC_SOURCE, true))),
+    () =>
+      Promise.resolve(
+        listing(
+          email(AlertKind.TRAFFIC_GAP, true),
+          email(AlertKind.TRAFFIC_SOURCE, true),
+          email(AlertKind.WEEK_SUMMARY, true),
+        ),
+      ),
     'Emails',
   ],
   ['no switch', () => Promise.resolve(answer(true, false)), 'There are no emails to turn on or off here.'],

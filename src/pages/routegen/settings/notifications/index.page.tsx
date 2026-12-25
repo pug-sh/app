@@ -27,6 +27,10 @@ const ROWS: Record<AlertEmailKind, { label: MessageDescriptor; description: Mess
     label: msg`Email me when a source sends far more visitors than usual`,
     description: msg`One email while they are still coming, and at most two in 24 hours.`,
   },
+  [AlertKind.WEEK_SUMMARY]: {
+    label: msg`Email me on Monday when something stood out last week`,
+    description: msg`Your visitors, what worked, what went wrong and your goals. No email after a quiet week.`,
+  },
 }
 
 const textsOf = (kind: AlertEmailKind) => ({
