@@ -164,6 +164,7 @@ const Dashboards = () => {
     <Page
       title={title}
       description={sectionDescription('dashboards')}
+      actionsWrap
       actions={
         <>
           <AiSetupLink />
