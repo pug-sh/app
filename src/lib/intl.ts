@@ -23,6 +23,9 @@ export const dateFormat = kept(
 export const formatLocal = (d: Date, options: Intl.DateTimeFormatOptions) =>
   dateFormat({ ...options, timeZone: 'UTC' }).format(d.getTime() - d.getTimezoneOffset() * 60_000)
 
+/** Gives a date that stands alone its capital, since some languages write months and weekdays without one. */
+export const capitalized = (date: string) => date.charAt(0).toLocaleUpperCase(i18n.locale) + date.slice(1)
+
 export const numberFormat = kept((locale, options: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, options))
 
 /** Writes a count in full, its digits grouped as the language groups them: `1,150`. */
@@ -31,6 +34,18 @@ export const formatCount = (count: number) => numberFormat({}).format(count)
 /** Writes a number with at most this many decimals: `2.3`. */
 export const formatDecimal = (value: number, maximumFractionDigits: number) =>
   numberFormat({ maximumFractionDigits }).format(value)
+
+/** Writes a number shortened to one decimal: `27.4K`. */
+export const formatShort = (value: number) =>
+  numberFormat({ notation: 'compact', maximumFractionDigits: 1 }).format(value)
+
+/** Writes a share of a hundred: `12.5%`. */
+export const formatPercent = (share: number, digits = 0) => {
+  // Rounded first: dividing by 100 can tip a share that lies halfway.
+  const rounded = Number(share.toFixed(digits)) / 100
+  const options = { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }
+  return numberFormat({ style: 'percent', ...options }).format(rounded)
+}
 
 /** Writes a length of time in one unit: `8 hours`. */
 export const formatSpan = (count: number, unit: string) =>
@@ -58,3 +73,6 @@ export const formatChoice = (names: string[]) => listFormat({ type: 'disjunction
 export const joinSpans = (parts: string[]) => listFormat({ type: 'unit', style: 'narrow' }).format(parts)
 
 export const displayNames = kept((locale, options: Intl.DisplayNamesOptions) => new Intl.DisplayNames(locale, options))
+
+/** The same names in English, which people type whatever language the app is in. */
+export const englishNames = kept((_, options: Intl.DisplayNamesOptions) => new Intl.DisplayNames('en', options))

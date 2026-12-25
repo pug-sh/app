@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { dateFormat, formatLocal } from '@/lib/intl'
+import { capitalized, dateFormat, formatLocal } from '@/lib/intl'
 import { zonedCivil } from '@/lib/timezone'
 import type { TextFont } from '@/theme/fonts'
 
@@ -76,8 +76,12 @@ export const formatAxisDate = (d: Date, granularity: Granularity, timeZone?: str
 export const AXIS_LABEL_PX_PER_CHAR = 7.0
 const AXIS_LABEL_MIN_GAP_PX = 16
 
+const byGlyph = (groups: readonly (readonly [px: number, glyphs: string])[]): Record<string, number> =>
+  Object.fromEntries(groups.flatMap(([px, glyphs]) => [...glyphs].map(glyph => [glyph, px])))
+
 // Inter's advances at 12px, the larger of hinted and unhinted; unlisted glyphs get the widest digit's. An upper
 // bound: the y label column is sized off it, and a label wider than its column is clipped. Re-measure on a face change.
+/* oxlint-disable lingui/no-unlocalized-strings -- lists of letters */
 const Y_LABEL_GLYPH_PX: Record<string, number> = {
   ' ': 3.5,
   '1': 5,
@@ -102,38 +106,51 @@ const Y_LABEL_GLYPH_PX: Record<string, number> = {
   Y: 8.5,
   m: 11,
   w: 10,
+  ...byGlyph([
+    [3.5, '\u00a0'],
+    [5.5, 'г'],
+    [6, 'зт–'],
+    [7, 'авеёклсухчьэяГ«»'],
+    [7.5, 'бдийнопрцЕЁЗ'],
+    [8, 'ъБВРТУЬЯ'],
+    [8.5, 'фАКХЧ'],
+    [9, 'ыЛНПСЦЭ'],
+    [9.5, 'мИЙО'],
+    [10, 'жшДФЪ'],
+    [10.5, 'щю'],
+    [11, 'МЫ'],
+    [11.5, 'Ш'],
+    [12, 'ЖЩ'],
+    [12.5, 'Ю'],
+  ]),
 }
 
 // The same bound for every other font a theme can name: the widest any of them draws each, and one width for every
 // digit. label-fonts.test.ts holds them all to it.
-/* oxlint-disable lingui/no-unlocalized-strings -- lists of letters */
-const OTHER_FONTS_GLYPH_PX: Record<string, number> = Object.fromEntries(
-  (
-    [
-      [3.5, " '|"],
-      [4, '!,.:;j'],
-      [4.5, 'il'],
-      [5, 'I[]'],
-      [5.5, '"()f{}'],
-      [6, '-/\\`rt'],
-      [6.5, '*sz'],
-      [7, '?a'],
-      [7.5, '$+<>Fcekovxy'],
-      [8, '0123456789EJLPSTZbdghnpqu~'],
-      [8.5, 'BRXY^'],
-      [9, '=ACDKV_'],
-      [9.5, '&GNOQU'],
-      [10, 'H'],
-      [10.5, 'w'],
-      [11.5, '#%M'],
-      [12, 'm'],
-      [12.5, '@W…'],
-    ] as const
-  ).flatMap(([px, glyphs]) => [...glyphs].map(glyph => [glyph, px])),
-)
+const OTHER_FONTS_GLYPH_PX = byGlyph([
+  [3.5, " '|\u00a0"],
+  [4, '!,.:;j'],
+  [4.5, 'il'],
+  [5, 'I[]'],
+  [5.5, '"()f{}'],
+  [6, '-/\\`rtг'],
+  [6.5, '*szз'],
+  [7, '?aавстхьэГ'],
+  [7.5, '$+<>Fcekovxyбдеёклоучя–З'],
+  [8, '0123456789EJLPSTZbdghnpqu~рцъБЕЁРТЬ'],
+  [8.5, 'BRXY^ийнпВКХЯ«»'],
+  [9, '=ACDKV_АЛСУЧЭ'],
+  [9.5, '&GNOQUОПЦ'],
+  [10, 'HмыДИЙНЪ'],
+  [10.5, 'wжфюФ'],
+  [11.5, '#%MшщМЫ'],
+  [12, 'mЖ'],
+  [12.5, '@W…Ю'],
+  [13.5, 'ШЩ'],
+])
 /* oxlint-enable lingui/no-unlocalized-strings */
 
-// A glyph outside ASCII (an emoji, a CJK unit) can run to a full em.
+// Any other glyph outside ASCII (an emoji, a CJK unit) can run to a full em.
 export const yAxisLabelWidth = (label: string, font: TextFont = 'inter') => {
   const widths = font === 'inter' ? Y_LABEL_GLYPH_PX : OTHER_FONTS_GLYPH_PX
   return [...label].reduce((width, glyph) => width + (widths[glyph] ?? (glyph > '~' ? 16 : 8)), 0)
@@ -204,7 +221,7 @@ export const formatTooltipDate = (d: Date, granularity: Granularity, timeZone?: 
 
   if (granularity === Granularity.MONTH) {
     const sameYear = yearIn(d, timeZone) === yearIn(new Date(), timeZone)
-    return fmtInZone(d, timeZone, { month: 'long', ...(!sameYear && { year: 'numeric' }) })
+    return capitalized(fmtInZone(d, timeZone, { month: 'long', ...(!sameYear && { year: 'numeric' }) }))
   }
 
   // Wrapped too: fmtDay appends the year outside the current one, and "Dec 15, 2025" is three tokens.
@@ -220,4 +237,4 @@ export const formatWithinBucket = (d: Date, start: Date, granularity: Granularit
 }
 
 export const formatTooltipTitle = (d: Date, timeZone?: string) =>
-  fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric' })
+  capitalized(fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric' }))

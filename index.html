@@ -16,6 +16,11 @@
       // cache are read apart, so a bad value in one can't stop the other from painting.
       try {
         const root = document.documentElement
+        // The language chosen in this browser (lib/languages.ts), so that no browser takes the page for English.
+        try {
+          const language = JSON.parse(localStorage.getItem('pug:language'))
+          if (['ru'].includes(language)) root.lang = language
+        } catch {}
         // Read the way themeModeAtom reads it: anything but light or dark follows the OS.
         let mode = 'system'
         try {
@@ -138,6 +143,15 @@
           await new Promise(() => {})
         }
 
+        // Here in each language, since the app's own files can be what is missing.
+        const FAILED = { ru: ['Не удалось загрузить страницу. Обновите её.', 'Обновить'] }
+        const showFailed = () => {
+          const message = document.getElementById('startup-failed')
+          const words = FAILED[document.documentElement.lang]
+          if (words) message.querySelectorAll('p, a').forEach((element, i) => (element.textContent = words[i]))
+          message.removeAttribute('hidden')
+        }
+
         // None of the app runs without its first script, so nothing else could recover from that, or say that it
         // failed. It runs without its stylesheet, but waits for this first (main.tsx): the reload would cut short what
         // it had begun, such as a sign-in link that works once.
@@ -154,7 +168,7 @@
               if (!target.matches?.(NEEDED)) return
               failed = true
               // Most pages are back before anyone could read it.
-              setTimeout(() => document.getElementById('startup-failed').removeAttribute('hidden'), 2000)
+              setTimeout(showFailed, 2000)
               // Offline it would leave the browser's own error page.
               await window.reloadWhenFilesArrive(() => navigator.onLine)
               resolve()

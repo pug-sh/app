@@ -280,11 +280,11 @@ const AppSidebar = () => {
           <SupportChat />
           <ThemeModeSwitch className="group-data-[collapsible=icon]:hidden" />
           {/* Desktop has no header, so this and Cmd/Ctrl+B are the toggle; on mobile the header keeps its own. */}
-          <SidebarTrigger className="text-muted-foreground max-md:hidden" />
+          <SidebarTrigger aria-label={t`Toggle Sidebar`} className="text-muted-foreground max-md:hidden" />
         </div>
       </SidebarFooter>
 
-      <SidebarRail />
+      <SidebarRail aria-label={t`Toggle Sidebar`} title={t`Toggle Sidebar`} />
     </Sidebar>
   )
 }

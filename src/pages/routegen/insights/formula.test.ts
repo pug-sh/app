@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { speak } from '@/test/speak'
 import { evaluateFormula, parseFormula, withoutRows } from './formula'
 import cases from './formula-cases.json'
 
@@ -7,6 +8,11 @@ describe('parseFormula', () => {
   it.each(cases)('reads "$expression" over $rows rows', ({ expression, rows, error }) => {
     const parsed = parseFormula(expression, rows)
     expect('error' in parsed ? parsed.error : undefined).toBe(error)
+  })
+
+  it('quotes a sign as the language quotes', () => {
+    speak('ru')
+    expect(parseFormula('A + *', 1)).toEqual({ error: expect.stringContaining('«+»') })
   })
 })
 

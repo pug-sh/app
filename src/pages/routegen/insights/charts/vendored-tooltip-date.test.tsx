@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ChartContextValue, ChartProvider, useChartStable } from '@/components/charts/chart-context'
 import type { SeriesColor } from '@/lib/event-colors'
+import { speak } from '@/test/speak'
 import { inZone } from '@/test/timezone'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
@@ -130,6 +131,11 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
       expect(formatTooltipDate(at, granularity, 'Asia/Kolkata').split(' ').length).toBeLessThanOrEqual(2)
     },
   )
+
+  it('starts a month with a capital in a language that writes months without one', () => {
+    speak('ru')
+    expect(formatTooltipDate(AT, Granularity.MONTH, 'UTC')).toBe('Июнь')
+  })
 
   it('keeps the year on a day label inside the ticker grammar', () => {
     const label = formatTooltipDate(new Date(Date.UTC(THIS_YEAR - 1, 11, 15)), Granularity.DAY, 'UTC')

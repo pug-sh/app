@@ -1,4 +1,5 @@
 import { type ComponentType, lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
+import { LanguageSelect } from '@/components/language-select'
 
 // Lazy because App imports this shell eagerly: bundled in, the wall rides the entry chunk on every
 // authenticated load for decoration only a signed-out desktop visitor sees. A chunk that never
@@ -52,6 +53,13 @@ export const AuthSplit = ({ children }: { children: ReactNode }) => {
                 never scrolls for the reserve alone, and its logo rests at the top in every view. */}
             <div className="min-h-[min(31.5rem,100svh_-_9rem)]">{children}</div>
           </div>
+        </div>
+        {/* In the column's bottom padding, so that it moves nothing. */}
+        <div className="absolute inset-x-0 bottom-1.5 flex justify-center">
+          <LanguageSelect
+            className="border-transparent text-xs text-muted-foreground hover:text-foreground dark:bg-transparent"
+            contentClassName="auth-surface"
+          />
         </div>
       </div>
 

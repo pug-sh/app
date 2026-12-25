@@ -68,7 +68,7 @@ const shortcuts = () => [
   [t`Save`, mod('S')],
   [t`Add a tile`, mod('K')],
   [t`Duplicate the tile`, mod('D')],
-  [t`Delete the tile`, t`Delete`],
+  [t`Delete the tile`, t({ message: 'Delete', context: 'the key' })],
   [t`Move the tile`, t`Arrow keys`],
   [t`Resize the tile`, MAC ? t`⇧ Arrow keys` : t`Shift+Arrow keys`],
   [t`Deselect`, t`Esc`],

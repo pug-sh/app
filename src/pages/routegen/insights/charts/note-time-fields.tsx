@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { NoteDraft } from '@/data/annotations.atoms'
 import { i18n } from '@/lib/language'
+import { calendarWords } from '@/lib/languages'
 import { civilToInstant, floorToZoneBucket, nextZoneBucket, type ZonedCivil, zonedCivil } from '@/lib/timezone'
 import { fmtDay } from './helpers'
 import { type EndPreset, endPreset, formatSpan, rangeError, rangeMs, startsDay } from './note-ranges'
@@ -27,8 +28,19 @@ const PRESETS: { preset: EndPreset; name: MessageDescriptor }[] = [
   { preset: 'ongoing', name: msg`still going` },
 ]
 
-// Beside the first line of its row, which a narrow phone may wrap.
-const LABEL_CLASS = 'w-8 shrink-0 leading-8 text-muted-foreground'
+// Beside the first line of its row, which a narrow phone may wrap. Each row's holds both words, since the longer one
+// sets where both rows go on.
+const RowLabel = ({ isEnd = false }: { isEnd?: boolean }) => (
+  <span className="grid min-w-8 shrink-0 justify-items-start leading-8 text-muted-foreground *:[grid-area:1/1]">
+    <span className={isEnd ? 'invisible' : undefined}>
+      <Trans context="of a note">Start</Trans>
+    </span>
+    <span className={isEnd ? undefined : 'invisible'}>
+      <Trans context="of a note">End</Trans>
+    </span>
+  </span>
+)
+
 // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
 const ROW_CLASS = 'flex min-h-8 min-w-0 flex-wrap items-center gap-2'
 
@@ -132,6 +144,7 @@ function NoteTimeField({
             defaultMonth={earliest && earliest > value ? earliest : value}
             disabled={earliest && { before: earliest }}
             components={CALENDAR_PARTS}
+            {...calendarWords()}
             onSelect={picked => {
               setOpen(false)
               const { year, month, day } = zonedCivil(picked, timeZone)
@@ -218,9 +231,7 @@ export function NoteTimeFields({
   return (
     <div className="flex flex-col gap-2" onBlur={() => setTyping(false)}>
       <div className="flex gap-2">
-        <span className={LABEL_CLASS}>
-          <Trans>Start</Trans>
-        </span>
+        <RowLabel />
         <div className={ROW_CLASS}>
           <NoteTimeField
             value={start}
@@ -247,9 +258,7 @@ export function NoteTimeFields({
       </div>
       {end || ongoing ? (
         <div role="group" aria-label={t`End`} className="flex gap-2">
-          <span className={LABEL_CLASS}>
-            <Trans>End</Trans>
-          </span>
+          <RowLabel isEnd />
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex gap-2">
               <div className={ROW_CLASS}>

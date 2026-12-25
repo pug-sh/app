@@ -8,6 +8,7 @@ import { initAnalytics } from './analytics/pug'
 import { initSentry } from './analytics/sentry'
 import { demoHandoffUrl } from './auth/demo'
 import { TooltipProvider } from './components/ui/tooltip'
+import { loadLanguage } from './lib/languages'
 import { tolerateTranslatedText } from './lib/translated-text'
 import './index.css'
 
@@ -116,4 +117,4 @@ const start = () => {
 // While the stylesheet is missing the page still reloads (index.html), and nothing may be under way then. The way to the
 // demo needs no styles.
 if (demoHandoff) start()
-else void Promise.resolve(window.stylesheetReady).then(start)
+else void Promise.all([window.stylesheetReady, loadLanguage()]).then(start)

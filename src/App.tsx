@@ -448,7 +448,7 @@ const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
         </div>
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-page-gutter md:hidden print:hidden">
           <span className="relative -ml-1">
-            <SidebarTrigger />
+            <SidebarTrigger aria-label={t`Toggle Sidebar`} />
             {ready && <ChangelogUnreadMark on="page" className="absolute top-1 right-1" />}
           </span>
         </header>

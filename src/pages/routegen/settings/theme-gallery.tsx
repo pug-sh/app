@@ -36,6 +36,7 @@ import {
   isFlat,
   liveFilters,
   siftThemes,
+  sourceGroupLabel,
   sourceLabel,
   type ThemeFilters,
   type ThemeSource,
@@ -98,7 +99,7 @@ const ThemeGallery = ({
   const sourceCount = (name: ThemeSource) => themes.filter(theme => theme.source === name).length
   const total = themes.length
   const sourceText = (name: ThemeFilters['source']) =>
-    name === 'all' ? t`All sources (${total})` : `${sourceLabel(name)} (${sourceCount(name)})`
+    name === 'all' ? t`All sources (${total})` : `${sourceGroupLabel(name)} (${sourceCount(name)})`
 
   const close = () => {
     setOpenKey(null)
@@ -155,7 +156,7 @@ const ThemeGallery = ({
   const groups = () =>
     groupThemes(themes, repository ? [{ address: repository, failed: catalog.status === 'failed' }] : []).map(
       ({ source: name, themes: members, failed }) => {
-        const label = sourceLabel(name)
+        const label = sourceGroupLabel(name)
         const count = members.length
         const open = expanded.includes(name)
         const long = members.length > columns * CLOSED_ROWS

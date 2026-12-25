@@ -1,0 +1,39 @@
+---
+name: translate
+description: Translate the app's text into every language it offers, and check the result. Use it after adding or rewording text, when `bun run text:check` fails, or to add a language.
+---
+
+# Translate the app
+
+The English is in the code. Every other language has one file, `src/locales/<language>.po`, and its words and style are in `src/locales/glossary.md`. How to mark text is in `.claude/rules/translation.md`.
+
+## New and changed texts
+
+1. Run `bun run text:extract`. It adds each new text to every file with an empty `msgstr`, and removes the ones no longer used. A reworded text comes back empty too: `git diff src/locales` still has its old translation.
+2. Read `src/locales/glossary.md`, all of its "Every language" part and the language's own.
+3. For each empty `msgstr`, open the file named above it. Find out where the text shows (a button, a table head, a sentence, a name for screen readers), how much room it has, and what each `{value}` can hold.
+4. Write the translation. Don't touch `msgid`, `msgctxt` or the `#` lines.
+5. Run `bun run text:check` and `bun run test src/locales`.
+6. Have a new agent compare each translation with its English. Give it the texts, the files they come from and `glossary.md`, but not your reasons. It reports and changes nothing. For more than about 600 texts, use several agents.
+7. Fix what it is right about, and run step 5 again. Add a word to `glossary.md` if it settled one.
+
+For a text in a tight place, look at the page in that language: Settings, Appearance, Language.
+
+## When the English gets in the way
+
+Change the code, not only the translation:
+
+- **One English word with two meanings** (Share: a button, and a part of a whole) is one entry until each gets a `context`: `<Trans context="a part of the whole">Share</Trans>`. The context is for translators and never shows.
+- **A sentence made of pieces**, or a value that is itself a word, can't be put right in the translation. Mark the whole sentence once for each way it can read.
+- **A count that is printed shortened** (`1.2K sessions`) picks its plural with `countRead` (`lib/format.ts`). Otherwise 1,001 reads "1K" and takes the form for one.
+
+## A new language
+
+1. Add it to `locales` in `lingui.config.ts`, and to `LANGUAGES` and `PACKS` in `src/lib/languages.ts`. Its name there is in its own words, with "(beta)" until a native speaker has read the file.
+2. Write `src/locales/<language>.ts`, as `ru.ts` does: the words of the calendar, the emoji picker and zod come from those libraries.
+3. In `index.html`, add it to the list that sets the page's language and to `FAILED`, which is what a page says when its files are missing. A test holds those words equal to the app's own.
+4. Write its part of `glossary.md` first, then translate everything as above. Settle the 40 or so words in the list before the rest.
+5. Run the whole test suite. `label-fonts.test.ts` fails if a letter of the language has no measured width, `locales.test.ts` if a plural form is missing.
+6. Open every page in it. Look for cut words, a chart's labels, an exported chart and the map's place names.
+
+A language written from right to left needs work on the layout first.

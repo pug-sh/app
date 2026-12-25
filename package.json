@@ -18,6 +18,8 @@
     "generate:themes": "bun scripts/generate-themes.ts",
     "build:theme-kit": "bun scripts/build-theme-kit.ts",
     "check:air-gap": "bun scripts/check-air-gap.ts",
+    "text:extract": "lingui extract --clean",
+    "text:check": "lingui check sync --clean && lingui check missing --mode catalog",
     "test": "vitest run",
     "test:watch": "vitest",
     "knip": "knip"
@@ -85,6 +87,8 @@
     "@biomejs/biome": "2.6.11",
     "@bufbuild/buf": "^1.76.0",
     "@bufbuild/protoc-gen-es": "^2.17.0",
+    "@lingui/cli": "^6.13.0",
+    "@lingui/format-po": "^6.13.0",
     "@lingui/native-tools": "^0.2.1",
     "@lingui/vite-plugin": "^6.13.0",
     "@oxlint/plugins": "1.99.0",

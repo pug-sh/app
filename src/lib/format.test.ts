@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { compactNumber } from './format'
+import { speak } from '@/test/speak'
+import { compactNumber, countRead } from './format'
+import { formatPercent } from './intl'
 
 describe('compactNumber', () => {
   it.each([
@@ -24,5 +26,50 @@ describe('compactNumber', () => {
 
   it('takes a bigint', () => {
     expect(compactNumber(1_500_000_000n)).toBe('1.5B')
+  })
+
+  it.each([
+    [999, '999'],
+    [27_412, '27,4\u00a0тыс.'],
+    [1_234_567, '1,2\u00a0млн'],
+    [-2_500_000_000, '-2,5\u00a0млрд'],
+  ])('prints %s as %s in Russian', (value, text) => {
+    speak('ru')
+    expect(compactNumber(value)).toBe(text)
+  })
+})
+
+describe('countRead', () => {
+  it.each([
+    [1, 1],
+    [21, 21],
+    [1001, 1000],
+    [1251, 1300],
+    [21_004, 21_000],
+  ])('reads %s as it is printed', (count, read) => {
+    expect(countRead(count, compactNumber(count))).toBe(read)
+  })
+
+  it('takes a long number printed whole as it is', () => {
+    expect(countRead(1001, '1,001')).toBe(1001)
+  })
+})
+
+describe('formatPercent', () => {
+  it.each([
+    [12.345, 0, '12%'],
+    [12.345, 1, '12.3%'],
+    [40, 1, '40.0%'],
+    [1234.5, 0, '1235%'],
+    [0.5, 0, '1%'],
+    // Just under halfway, which dividing by 100 first would tip over.
+    [1.15, 1, '1.1%'],
+  ])('prints %s at %i decimals as %s', (share, digits, text) => {
+    expect(formatPercent(share, digits)).toBe(text)
+  })
+
+  it('prints it as Russian writes it', () => {
+    speak('ru')
+    expect(formatPercent(12.345, 1)).toBe('12,3\u00a0%')
   })
 })

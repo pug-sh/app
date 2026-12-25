@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { translatePage } from '@/test/page-translator'
-import { tolerateTranslatedText } from './translated-text'
+import { onPageTranslated, tolerateTranslatedText } from './translated-text'
 
 const { insertBefore, removeChild } = Node.prototype
 beforeAll(tolerateTranslatedText)
@@ -46,4 +46,40 @@ it('leaves calls on real children alone', () => {
   expect([...p.childNodes].map(node => node.nodeName)).toEqual(['I', 'B', 'U'])
   expect(p.removeChild(b)).toBe(b)
   expect(b.parentNode).toBeNull()
+})
+
+describe('onPageTranslated', () => {
+  const watch = () => {
+    document.body.innerHTML = ''
+    document.documentElement.lang = 'en'
+    const tell = vi.fn()
+    onPageTranslated(tell)
+    return tell
+  }
+
+  it('tells the language the page is in now, once', async () => {
+    const tell = watch()
+    document.documentElement.lang = 'zh-CN'
+    translatePage(document.body)
+    await vi.waitFor(() => expect(tell).toHaveBeenCalledExactlyOnceWith('zh'))
+
+    document.documentElement.lang = 'es'
+    translatePage(document.body)
+    await new Promise(resolve => setTimeout(resolve))
+    expect(tell).toHaveBeenCalledOnce()
+  })
+
+  it("tells the browser's language where the translator names none", async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('pt-BR')
+    const tell = watch()
+    translatePage(document.body)
+    await vi.waitFor(() => expect(tell).toHaveBeenCalledExactlyOnceWith('pt'))
+  })
+
+  it('keeps its word from people and their screen readers', () => {
+    watch()
+    const word = document.body.lastElementChild
+    expect(word?.textContent).toBe('Overview')
+    expect(word?.getAttribute('aria-hidden')).toBe('true')
+  })
 })

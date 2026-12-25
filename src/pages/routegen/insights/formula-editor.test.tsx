@@ -24,6 +24,13 @@ it('types any space a formula is given as a plain one', () => {
   expect(formulas.update).toHaveBeenCalledWith(formulas.formulas[0].id, { expression: 'B / A' })
 })
 
+it('takes the Cyrillic letters that look like a row’s for that row', () => {
+  const formulas = controller('')
+  render(<FormulaRows formulas={formulas} rows={2} />)
+  fireEvent.change(screen.getByLabelText('Formula'), { target: { value: '\u0412 / \u0430' } })
+  expect(formulas.update).toHaveBeenCalledWith(formulas.formulas[0].id, { expression: 'B / a' })
+})
+
 it('offers no formula past the cap', () => {
   const { rerender } = render(<AddFormulaButton formulas={controller()} />)
   expect(screen.queryByText('Formula')).toBeTruthy()

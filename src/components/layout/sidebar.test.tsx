@@ -148,8 +148,9 @@ it('marks its own text', async () => {
   const opens = async (button: HTMLElement, text: string) => {
     fireEvent.click(button)
     await screen.findByText(wide(text))
-    // The names in its labels, and components/ui's own words.
+    // The names in its labels, and components/ui's own words, which a label of ours stands in for.
     expect(unmarkedTexts()).toEqual(['Org A', ', ana@example.com', 'Toggle Sidebar'])
+    expect(screen.queryByRole('button', { name: 'Toggle Sidebar' })).toBeNull()
   }
   await opens(await screen.findByRole('button', { name: new RegExp(wide("What's new")) }), 'Full changelog')
   await opens(screen.getByRole('button', { name: /^Org A/ }), 'Organizations')

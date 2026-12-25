@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { formatOsName } from './brand-icons'
 import { CRAWLER_CATEGORY_PROPERTY, CRAWLER_VERIFIED_PROPERTY } from './crawlers'
-import { displayNames } from './intl'
+import { displayNames, englishNames } from './intl'
 import { i18n } from './language'
 import { formatCountryName } from './location'
 
@@ -28,29 +28,52 @@ const COUNTRY_CODES = `
 
 const KNOWN_COUNTRIES = new Set(COUNTRY_CODES)
 
-// Names people use that the CLDR name doesn't contain.
+// Names people use that the CLDR name doesn't contain, in each language on offer.
 /* oxlint-disable lingui/no-unlocalized-strings -- matched with what someone types */
 const COUNTRY_ALIASES = new Map([
-  ['AE', ['UAE']],
+  ['AE', ['UAE', 'Эмираты']],
   ['BA', ['Bosnia']],
-  ['CD', ['DR Congo', 'Democratic Republic of the Congo']],
-  ['CG', ['Republic of the Congo']],
+  ['BY', ['Белоруссия']],
+  ['CD', ['DR Congo', 'Democratic Republic of the Congo', 'ДР Конго']],
+  ['CF', ['ЦАР']],
+  ['CG', ['Republic of the Congo', 'Республика Конго']],
   ['CI', ['Ivory Coast']],
+  ['CN', ['КНР']],
   ['CV', ['Cabo Verde']],
   ['CZ', ['Czech Republic']],
   ['FK', ['Falklands']],
-  ['GB', ['UK', 'Great Britain', 'Britain', 'England', 'Scotland', 'Wales', 'Northern Ireland']],
-  ['HK', ['Hong Kong']],
-  ['MK', ['Macedonia']],
+  [
+    'GB',
+    [
+      'UK',
+      'Great Britain',
+      'Britain',
+      'England',
+      'Scotland',
+      'Wales',
+      'Northern Ireland',
+      'Англия',
+      'Шотландия',
+      'Уэльс',
+    ],
+  ],
+  ['HK', ['Hong Kong', 'Гонконг']],
+  ['KG', ['Кыргызстан']],
+  ['KP', ['Северная Корея']],
+  ['KR', ['Южная Корея', 'Корея']],
+  ['MD', ['Молдавия']],
+  ['MK', ['Macedonia', 'Македония']],
   ['MM', ['Myanmar', 'Burma']],
-  ['MO', ['Macao', 'Macau']],
-  ['NL', ['Holland']],
-  ['PS', ['Palestine']],
+  ['MO', ['Macao', 'Macau', 'Макао']],
+  ['NL', ['Holland', 'Голландия']],
+  ['PS', ['Palestine', 'Палестина']],
   ['SZ', ['Swaziland']],
   ['TL', ['East Timor']],
+  ['TM', ['Туркмения']],
   ['TR', ['Turkey']],
-  ['US', ['USA', 'America', 'United States of America']],
+  ['US', ['USA', 'America', 'United States of America', 'США', 'Америка']],
   ['VA', ['Vatican']],
+  ['ZA', ['ЮАР']],
 ])
 /* oxlint-enable lingui/no-unlocalized-strings */
 
@@ -103,6 +126,8 @@ const localeLabel = (value: string) => {
 
 type ValueDomain = {
   label: (value: string) => string
+  // The same in English, which finds a value too.
+  english?: (value: string) => string | undefined
   // The closed set, if any: the picker lists it and typed text resolves against it.
   values?: readonly string[]
   aliases?: ReadonlyMap<string, readonly string[]>
@@ -113,6 +138,7 @@ const namedDomain = (names: ReadonlyMap<string, MessageDescriptor>) => ({
     const name = names.get(value)
     return name ? i18n._(name) : value
   },
+  english: (value: string) => names.get(value)?.message,
   values: [...names.keys()],
 })
 
@@ -121,6 +147,7 @@ const DOMAINS = new Map<string, ValueDomain>([
     COUNTRY_PROPERTY,
     {
       label: value => (KNOWN_COUNTRIES.has(value) ? formatCountryName(value) : value),
+      english: value => (KNOWN_COUNTRIES.has(value) ? englishNames({ type: 'region' }).of(value) : undefined),
       values: COUNTRY_CODES,
       aliases: COUNTRY_ALIASES,
     },
@@ -162,11 +189,14 @@ export const propertyValueKeywords = (property: string, value: string) => {
   const domain = DOMAINS.get(property)
   if (!domain) return []
   const label = domain.label(value)
-  const spelled = withoutAccents(label)
-    // oxlint-disable-next-line lingui/no-unlocalized-strings -- matched with what someone types
-    .replace(/^St\. /, 'Saint ')
-    .replaceAll(' & ', ' and ')
-  return [...new Set([label, spelled, ...(domain.aliases?.get(value) ?? [])])]
+  const names = [label, domain.english?.(value) ?? label]
+  const spelled = names.map(name =>
+    withoutAccents(name)
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- matched with what someone types
+      .replace(/^St\. /, 'Saint ')
+      .replaceAll(' & ', ' and '),
+  )
+  return [...new Set([...names, ...spelled, ...(domain.aliases?.get(value) ?? [])])]
 }
 
 // By language too, since what a value is called depends on it.

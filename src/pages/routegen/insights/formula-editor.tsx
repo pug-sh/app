@@ -3,7 +3,7 @@ import { Trans } from '@lingui/react/macro'
 import { Eye, EyeOff, Plus, X } from 'lucide-react'
 import { getIndexedColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
-import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, parseFormula } from './formula'
+import { cleanExpression, MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, parseFormula } from './formula'
 import type { FormulaEntry, FormulasController } from './formula-state'
 
 export const AddFormulaButton = ({ formulas }: { formulas: FormulasController }) =>
@@ -67,7 +67,7 @@ const FormulaRow = ({
           />
           <input
             value={formula.expression}
-            onChange={event => onUpdate(formula.id, { expression: event.target.value.replace(/\s/g, ' ') })}
+            onChange={event => onUpdate(formula.id, { expression: cleanExpression(event.target.value) })}
             // oxlint-disable-next-line lingui/no-unlocalized-strings -- an example formula
             placeholder="B / A"
             maxLength={MAX_EXPRESSION_LENGTH}

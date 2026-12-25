@@ -10,6 +10,7 @@ import {
   InsightQuerySpecSchema,
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { speak } from '@/test/speak'
 import {
   bucketShares,
   goalUnit,
@@ -119,6 +120,16 @@ it.each([
   ['0,125', 0.125],
   ['1 500,25', 1500.25],
 ])('reads a goal typed as %s', (typed, value) => {
+  expect(parseGoal(typed, undefined)).toBe(value)
+})
+
+// Its axis groups thousands with a space, so a comma always marks the decimals.
+it.each([
+  ['1,500', 1.5],
+  ['1 500,25', 1500.25],
+  ['12.5', 12.5],
+])('reads a goal typed as %s in Russian', (typed, value) => {
+  speak('ru')
   expect(parseGoal(typed, undefined)).toBe(value)
 })
 
