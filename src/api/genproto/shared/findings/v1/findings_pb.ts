@@ -21,7 +21,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file shared/findings/v1/findings.proto.
  */
 export const file_shared_findings_v1_findings: GenFile = /*@__PURE__*/
-  fileDesc("CiFzaGFyZWQvZmluZGluZ3MvdjEvZmluZGluZ3MucHJvdG8SEnNoYXJlZC5maW5kaW5ncy52MSKxEAoORXhwbGFpblJlcXVlc3QSOgoEc3BlYxgBIAEoCzIkLnNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0UXVlcnlTcGVjQga6SAPIAQESKgoGc2VyaWVzGAIgASgLMhouc2hhcmVkLmZpbmRpbmdzLnYxLlNlcmllcxIwCgp0aW1lX3JhbmdlGAMgASgLMhQuY29tbW9uLnYxLlRpbWVSYW5nZUIGukgDyAEBEkMKC2dyYW51bGFyaXR5GAQgASgOMh8uc2hhcmVkLmluc2lnaHRzLnYxLkdyYW51bGFyaXR5Qg26SArIAQGCAQQQASAAEigKFWJhc2VsaW5lX3dpbmRvd19jb3VudBgFIAEoBUIJukgGGgQYBCgAOpMOukiPDhqCAgoaZXhwbGFpbl9yZXF1ZXN0LmNoYXJ0X3R5cGUSJkZpbmRpbmdzIGV4cGxhaW4gZXZlbnQgY291bnRzIGZvciBub3cuGrsBIWhhcyh0aGlzLnNwZWMpIHx8ICghaGFzKHRoaXMuc3BlYy5zZXNzaW9uKSAmJiB0aGlzLnNwZWMuaW5zaWdodF90eXBlIGluIFsgIHNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0VHlwZS5JTlNJR0hUX1RZUEVfVFJFTkRTLCAgc2hhcmVkLmluc2lnaHRzLnYxLkluc2lnaHRUeXBlLklOU0lHSFRfVFlQRV9TRUdNRU5UQVRJT05dKRqVAgoZZXhwbGFpbl9yZXF1ZXN0Lm9uZV9ldmVudBIaUGljayBvbmUgZXZlbnQgdG8gZXhwbGFpbi4a2wEhaGFzKHRoaXMuc3BlYykgfHwgaGFzKHRoaXMuc3BlYy5zZXNzaW9uKSB8fCAhKHRoaXMuc3BlYy5pbnNpZ2h0X3R5cGUgaW4gWyAgc2hhcmVkLmluc2lnaHRzLnYxLkluc2lnaHRUeXBlLklOU0lHSFRfVFlQRV9UUkVORFMsICBzaGFyZWQuaW5zaWdodHMudjEuSW5zaWdodFR5cGUuSU5TSUdIVF9UWVBFX1NFR01FTlRBVElPTl0pIHx8IHRoaXMuc3BlYy5ldmVudHMuc2l6ZSgpID09IDEakQIKG2V4cGxhaW5fcmVxdWVzdC5jb3VudHNfb25seRImRmluZGluZ3MgZXhwbGFpbiBldmVudCBjb3VudHMgZm9yIG5vdy4ayQF0aGlzLnNwZWMuZXZlbnRzLnNpemUoKSA+IDUwIHx8IHRoaXMuc3BlYy5ldmVudHMuYWxsKGUsIGUuYWdncmVnYXRpb24gaW4gWyAgc2hhcmVkLmluc2lnaHRzLnYxLkFnZ3JlZ2F0aW9uVHlwZS5BR0dSRUdBVElPTl9UWVBFX1VOU1BFQ0lGSUVELCAgc2hhcmVkLmluc2lnaHRzLnYxLkFnZ3JlZ2F0aW9uVHlwZS5BR0dSRUdBVElPTl9UWVBFX1RPVEFMXSkaZQokZXhwbGFpbl9yZXF1ZXN0LnNlcmllc19ub3RfYnJlYWtkb3duEhtQaWNrIG9uZSBzZXJpZXMgdG8gZXhwbGFpbi4aIHRoaXMuc3BlYy5icmVha2Rvd25zLnNpemUoKSA9PSAwGpcBCiFleHBsYWluX3JlcXVlc3Quc2VyaWVzX25vdF9vdGhlcnMSPVBpY2sgb25lIHZhbHVlOiAkb3RoZXJzIGlzIHRoZSBjaGFydCdzIG90aGVyIHZhbHVlcyB0b2dldGhlci4aMyFoYXModGhpcy5zZXJpZXMpIHx8IHRoaXMuc2VyaWVzLnZhbHVlICE9ICckb3RoZXJzJxqqAQoaZXhwbGFpbl9yZXF1ZXN0Lm1pbl93aW5kb3cSIVBpY2sgYSBzcGFuIG9mIGF0IGxlYXN0IGEgbWludXRlLhppdGhpcy50aW1lX3JhbmdlLnRvIDw9IHRoaXMudGltZV9yYW5nZS5mcm9tfHwgdGhpcy50aW1lX3JhbmdlLnRvIC0gdGhpcy50aW1lX3JhbmdlLmZyb20gPj0gZHVyYXRpb24oJzYwcycpGnwKGmV4cGxhaW5fcmVxdWVzdC5tYXhfd2luZG93Eh9QaWNrIGEgc3BhbiBvZiBhdCBtb3N0IDM1IGRheXMuGj10aGlzLnRpbWVfcmFuZ2UudG8gLSB0aGlzLnRpbWVfcmFuZ2UuZnJvbSA8PSBkdXJhdGlvbignODQxaCcpGtgBCiFleHBsYWluX3JlcXVlc3QubWludXRlX21heF93aW5kb3cSLVBpY2sgYSBzcGFuIG9mIGF0IG1vc3QgNiBob3VycyBieSB0aGUgbWludXRlLhqDAXRoaXMuZ3JhbnVsYXJpdHkgIT0gc2hhcmVkLmluc2lnaHRzLnYxLkdyYW51bGFyaXR5LkdSQU5VTEFSSVRZX01JTlVURXx8IHRoaXMudGltZV9yYW5nZS50byAtIHRoaXMudGltZV9yYW5nZS5mcm9tIDw9IGR1cmF0aW9uKCc2aCcpGtQBCh9leHBsYWluX3JlcXVlc3QuaG91cl9tYXhfd2luZG93EitQaWNrIGEgc3BhbiBvZiBhdCBtb3N0IDE0IGRheXMgYnkgdGhlIGhvdXIuGoMBdGhpcy5ncmFudWxhcml0eSAhPSBzaGFyZWQuaW5zaWdodHMudjEuR3JhbnVsYXJpdHkuR1JBTlVMQVJJVFlfSE9VUnx8IHRoaXMudGltZV9yYW5nZS50byAtIHRoaXMudGltZV9yYW5nZS5mcm9tIDw9IGR1cmF0aW9uKCczMzZoJylYAiJYCgZTZXJpZXMSMwoIcHJvcGVydHkYASABKAlCIbpIHsgBAXIZGIAIMhReXCQ/W2EtekEtWjAtOV8uLV0rJBIXCgV2YWx1ZRgCIAEoCUIIukgFcgMYgAhYAiJBCg9FeHBsYWluUmVzcG9uc2USLAoHZmluZGluZxgBIAEoCzIbLnNoYXJlZC5maW5kaW5ncy52MS5GaW5kaW5nWAIiqgQKB0ZpbmRpbmcSMgoEc3BlYxgBIAEoCzIkLnNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0UXVlcnlTcGVjEioKBnNlcmllcxgCIAEoCzIaLnNoYXJlZC5maW5kaW5ncy52MS5TZXJpZXMSNAoLZ3JhbnVsYXJpdHkYAyABKA4yHy5zaGFyZWQuaW5zaWdodHMudjEuR3JhbnVsYXJpdHkSEQoJdGltZV96b25lGAQgASgJEigKCnRpbWVfcmFuZ2UYBSABKAsyFC5jb21tb24udjEuVGltZVJhbmdlEg8KB2ZpbGxpbmcYBiABKAgSPAoQYmFzZWxpbmVfd2luZG93cxgHIAMoCzIiLnNoYXJlZC5maW5kaW5ncy52MS5CYXNlbGluZVdpbmRvdxIwCgxjb21wdXRlX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKEW5ld2VzdF9ldmVudF90aW1lGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCghvYnNlcnZlZBgKIAEoCzIcLnNoYXJlZC5maW5kaW5ncy52MS5PYnNlcnZlZBIuCgZuZWFyYnkYCyADKAsyHi5zaGFyZWQuZmluZGluZ3MudjEuTmVhcmJ5Tm90ZRIyCgpoeXBvdGhlc2VzGAwgAygLMh4uc2hhcmVkLmZpbmRpbmdzLnYxLkh5cG90aGVzaXNYAiJxCgpIeXBvdGhlc2lzEgwKBHRleHQYASABKAkSLQoIcHJvcGVydHkYAiABKAlCG7pIGHIWMhReXCQ/W2EtekEtWjAtOV8uLV0qJBINCgV2YWx1ZRgDIAEoCRIVCg1hbm5vdGF0aW9uX2lkGAQgASgJWAIilwIKCk5lYXJieU5vdGUSFQoNYW5ub3RhdGlvbl9pZBgBIAEoCRINCgVlbW9qaRgCIAEoCRINCgV0aXRsZRgDIAEoCRIxCghjYXRlZ29yeRgEIAEoDjIfLmNvbW1vbi5hbm5vdGF0aW9ucy52MS5DYXRlZ29yeRIuCgpzdGFydF90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHb25nb2luZxgHIAEoCBIwCg1iZWZvcmVfd2luZG93GAggASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uWAIimgEKDkJhc2VsaW5lV2luZG93EigKCnRpbWVfcmFuZ2UYASABKAsyFC5jb21tb24udjEuVGltZVJhbmdlEhMKC2V2ZW50X2NvdW50GAIgASgDEjAKCWV4Y2x1c2lvbhgDIAEoDjIdLnNoYXJlZC5maW5kaW5ncy52MS5FeGNsdXNpb24SFQoNYW5ub3RhdGlvbl9pZBgEIAEoCVgCIskBCghPYnNlcnZlZBITCgtldmVudF9jb3VudBgBIAEoAxIQCghiYXNlbGluZRgCIAEoARIOCgZjaGFuZ2UYAyABKAESFAoMY2hhbmdlX3JhdGlvGAQgASgBEjcKCmRpbWVuc2lvbnMYBSADKAsyIy5zaGFyZWQuZmluZGluZ3MudjEuRGltZW5zaW9uQ2hhbmdlEiYKBGxlYWQYBiABKAsyGC5zaGFyZWQuZmluZGluZ3MudjEuTGVhZBINCgV1c3VhbBgHIAEoCFgCIqMBCg9EaW1lbnNpb25DaGFuZ2USLQoIcHJvcGVydHkYASABKAlCG7pIGHIWMhReXCQ/W2EtekEtWjAtOV8uLV0rJBIvCgZ2YWx1ZXMYAiADKAsyHy5zaGFyZWQuZmluZGluZ3MudjEuVmFsdWVDaGFuZ2USLgoFb3RoZXIYAyABKAsyHy5zaGFyZWQuZmluZGluZ3MudjEuVmFsdWVDaGFuZ2VYAiJrCgtWYWx1ZUNoYW5nZRINCgV2YWx1ZRgBIAEoCRITCgtldmVudF9jb3VudBgCIAEoAxIQCghiYXNlbGluZRgDIAEoARIOCgZjaGFuZ2UYBCABKAESFAoMY2hhbmdlX3NoYXJlGAUgASgBWAIimgEKBExlYWQSLQoIcHJvcGVydHkYASABKAlCG7pIGHIWMhReXCQ/W2EtekEtWjAtOV8uLV0rJBIuCgV2YWx1ZRgCIAEoCzIfLnNoYXJlZC5maW5kaW5ncy52MS5WYWx1ZUNoYW5nZRIxCghjb250cm9scxgDIAMoCzIfLnNoYXJlZC5maW5kaW5ncy52MS5WYWx1ZUNoYW5nZVgCKm4KCUV4Y2x1c2lvbhIZChVFWENMVVNJT05fVU5TUEVDSUZJRUQQABIZChVFWENMVVNJT05fTk9fREFUQV9ZRVQQARIVChFFWENMVVNJT05fVU5VU1VBTBACEhIKDkVYQ0xVU0lPTl9OT1RFEAMwAjJlCg9GaW5kaW5nc1NlcnZpY2USUgoHRXhwbGFpbhIiLnNoYXJlZC5maW5kaW5ncy52MS5FeHBsYWluUmVxdWVzdBojLnNoYXJlZC5maW5kaW5ncy52MS5FeHBsYWluUmVzcG9uc2VCVlpGZ2l0aHViLmNvbS9wdWctc2gvcHVnL2ludGVybmFsL2dlbi9wcm90by9zaGFyZWQvZmluZGluZ3MvdjE7ZmluZGluZ3N2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_buf_validate_validate, file_common_annotations_v1_annotations, file_common_v1_time, file_google_protobuf_duration, file_google_protobuf_timestamp, file_shared_insights_v1_insights]);
+  fileDesc("CiFzaGFyZWQvZmluZGluZ3MvdjEvZmluZGluZ3MucHJvdG8SEnNoYXJlZC5maW5kaW5ncy52MSKYFAoORXhwbGFpblJlcXVlc3QSMgoEc3BlYxgBIAEoCzIkLnNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0UXVlcnlTcGVjEioKBnNlcmllcxgCIAEoCzIaLnNoYXJlZC5maW5kaW5ncy52MS5TZXJpZXMSKAoKdGltZV9yYW5nZRgDIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2USQAoLZ3JhbnVsYXJpdHkYBCABKA4yHy5zaGFyZWQuaW5zaWdodHMudjEuR3JhbnVsYXJpdHlCCrpIB4IBBBABIAASKAoVYmFzZWxpbmVfd2luZG93X2NvdW50GAUgASgFQgm6SAYaBBgEKAASLAoNYW5ub3RhdGlvbl9pZBgGIAEoCUIVukgSchAyDl5bMC05YS12XXsyMH0kOt8RukjbERrFAQocZXhwbGFpbl9yZXF1ZXN0LnRpbWVfb3Jfbm90ZRJ0U2VuZCBlaXRoZXIgdGltZV9yYW5nZSwgdGhlIHBhcnQgb2YgdGhlIGNoYXJ0IHRvIGV4cGxhaW4sIG9yIGFubm90YXRpb25faWQsIHRvIGV4cGxhaW4gd2hhdCBjaGFuZ2VkIGFmdGVyIHRoYXQgbm90ZS4aL2hhcyh0aGlzLnRpbWVfcmFuZ2UpICE9IGhhcyh0aGlzLmFubm90YXRpb25faWQpGpwBCh5leHBsYWluX3JlcXVlc3QuY2hhcnRfcmVxdWlyZWQSNFNlbmQgdGhlIGNoYXJ0J3MgcXVlcnkgYXMgc3BlYywgYW5kIGl0cyBncmFudWxhcml0eS4aRGhhcyh0aGlzLmFubm90YXRpb25faWQpIHx8IChoYXModGhpcy5zcGVjKSAmJiBoYXModGhpcy5ncmFudWxhcml0eSkpGpMCChpleHBsYWluX3JlcXVlc3QuY2hhcnRfdHlwZRI3RmluZGluZ3MgZXhwbGFpbiBldmVudCBjb3VudHMgYW5kIHVuaXF1ZSB1c2VycyBmb3Igbm93Lhq7ASFoYXModGhpcy5zcGVjKSB8fCAoIWhhcyh0aGlzLnNwZWMuc2Vzc2lvbikgJiYgdGhpcy5zcGVjLmluc2lnaHRfdHlwZSBpbiBbICBzaGFyZWQuaW5zaWdodHMudjEuSW5zaWdodFR5cGUuSU5TSUdIVF9UWVBFX1RSRU5EUywgIHNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0VHlwZS5JTlNJR0hUX1RZUEVfU0VHTUVOVEFUSU9OXSkalQIKGWV4cGxhaW5fcmVxdWVzdC5vbmVfZXZlbnQSGlBpY2sgb25lIGV2ZW50IHRvIGV4cGxhaW4uGtsBIWhhcyh0aGlzLnNwZWMpIHx8IGhhcyh0aGlzLnNwZWMuc2Vzc2lvbikgfHwgISh0aGlzLnNwZWMuaW5zaWdodF90eXBlIGluIFsgIHNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0VHlwZS5JTlNJR0hUX1RZUEVfVFJFTkRTLCAgc2hhcmVkLmluc2lnaHRzLnYxLkluc2lnaHRUeXBlLklOU0lHSFRfVFlQRV9TRUdNRU5UQVRJT05dKSB8fCB0aGlzLnNwZWMuZXZlbnRzLnNpemUoKSA9PSAxGuUCChtleHBsYWluX3JlcXVlc3QuY291bnRzX29ubHkSN0ZpbmRpbmdzIGV4cGxhaW4gZXZlbnQgY291bnRzIGFuZCB1bmlxdWUgdXNlcnMgZm9yIG5vdy4ajAJ0aGlzLnNwZWMuZXZlbnRzLnNpemUoKSA+IDUwIHx8IHRoaXMuc3BlYy5ldmVudHMuYWxsKGUsIGUuYWdncmVnYXRpb24gaW4gWyAgc2hhcmVkLmluc2lnaHRzLnYxLkFnZ3JlZ2F0aW9uVHlwZS5BR0dSRUdBVElPTl9UWVBFX1VOU1BFQ0lGSUVELCAgc2hhcmVkLmluc2lnaHRzLnYxLkFnZ3JlZ2F0aW9uVHlwZS5BR0dSRUdBVElPTl9UWVBFX1RPVEFMLCAgc2hhcmVkLmluc2lnaHRzLnYxLkFnZ3JlZ2F0aW9uVHlwZS5BR0dSRUdBVElPTl9UWVBFX1VOSVFVRV9VU0VSU10pGmUKJGV4cGxhaW5fcmVxdWVzdC5zZXJpZXNfbm90X2JyZWFrZG93bhIbUGljayBvbmUgc2VyaWVzIHRvIGV4cGxhaW4uGiB0aGlzLnNwZWMuYnJlYWtkb3ducy5zaXplKCkgPT0gMBqXAQohZXhwbGFpbl9yZXF1ZXN0LnNlcmllc19ub3Rfb3RoZXJzEj1QaWNrIG9uZSB2YWx1ZTogJG90aGVycyBpcyB0aGUgY2hhcnQncyBvdGhlciB2YWx1ZXMgdG9nZXRoZXIuGjMhaGFzKHRoaXMuc2VyaWVzKSB8fCB0aGlzLnNlcmllcy52YWx1ZSAhPSAnJG90aGVycycaqgEKGmV4cGxhaW5fcmVxdWVzdC5taW5fd2luZG93EiFQaWNrIGEgc3BhbiBvZiBhdCBsZWFzdCBhIG1pbnV0ZS4aaXRoaXMudGltZV9yYW5nZS50byA8PSB0aGlzLnRpbWVfcmFuZ2UuZnJvbXx8IHRoaXMudGltZV9yYW5nZS50byAtIHRoaXMudGltZV9yYW5nZS5mcm9tID49IGR1cmF0aW9uKCc2MHMnKRp8ChpleHBsYWluX3JlcXVlc3QubWF4X3dpbmRvdxIfUGljayBhIHNwYW4gb2YgYXQgbW9zdCAzNSBkYXlzLho9dGhpcy50aW1lX3JhbmdlLnRvIC0gdGhpcy50aW1lX3JhbmdlLmZyb20gPD0gZHVyYXRpb24oJzg0MWgnKRrYAQohZXhwbGFpbl9yZXF1ZXN0Lm1pbnV0ZV9tYXhfd2luZG93Ei1QaWNrIGEgc3BhbiBvZiBhdCBtb3N0IDYgaG91cnMgYnkgdGhlIG1pbnV0ZS4agwF0aGlzLmdyYW51bGFyaXR5ICE9IHNoYXJlZC5pbnNpZ2h0cy52MS5HcmFudWxhcml0eS5HUkFOVUxBUklUWV9NSU5VVEV8fCB0aGlzLnRpbWVfcmFuZ2UudG8gLSB0aGlzLnRpbWVfcmFuZ2UuZnJvbSA8PSBkdXJhdGlvbignNmgnKRrUAQofZXhwbGFpbl9yZXF1ZXN0LmhvdXJfbWF4X3dpbmRvdxIrUGljayBhIHNwYW4gb2YgYXQgbW9zdCAxNCBkYXlzIGJ5IHRoZSBob3VyLhqDAXRoaXMuZ3JhbnVsYXJpdHkgIT0gc2hhcmVkLmluc2lnaHRzLnYxLkdyYW51bGFyaXR5LkdSQU5VTEFSSVRZX0hPVVJ8fCB0aGlzLnRpbWVfcmFuZ2UudG8gLSB0aGlzLnRpbWVfcmFuZ2UuZnJvbSA8PSBkdXJhdGlvbignMzM2aCcpWAIiWAoGU2VyaWVzEjMKCHByb3BlcnR5GAEgASgJQiG6SB7IAQFyGRiACDIUXlwkP1thLXpBLVowLTlfLi1dKyQSFwoFdmFsdWUYAiABKAlCCLpIBXIDGIAIWAIiQQoPRXhwbGFpblJlc3BvbnNlEiwKB2ZpbmRpbmcYASABKAsyGy5zaGFyZWQuZmluZGluZ3MudjEuRmluZGluZ1gCIuMECgdGaW5kaW5nEjIKBHNwZWMYASABKAsyJC5zaGFyZWQuaW5zaWdodHMudjEuSW5zaWdodFF1ZXJ5U3BlYxIqCgZzZXJpZXMYAiABKAsyGi5zaGFyZWQuZmluZGluZ3MudjEuU2VyaWVzEjQKC2dyYW51bGFyaXR5GAMgASgOMh8uc2hhcmVkLmluc2lnaHRzLnYxLkdyYW51bGFyaXR5EhEKCXRpbWVfem9uZRgEIAEoCRIoCgp0aW1lX3JhbmdlGAUgASgLMhQuY29tbW9uLnYxLlRpbWVSYW5nZRIPCgdmaWxsaW5nGAYgASgIEjwKEGJhc2VsaW5lX3dpbmRvd3MYByADKAsyIi5zaGFyZWQuZmluZGluZ3MudjEuQmFzZWxpbmVXaW5kb3cSMAoMY29tcHV0ZV90aW1lGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1ChFuZXdlc3RfZXZlbnRfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoIb2JzZXJ2ZWQYCiABKAsyHC5zaGFyZWQuZmluZGluZ3MudjEuT2JzZXJ2ZWQSLgoGbmVhcmJ5GAsgAygLMh4uc2hhcmVkLmZpbmRpbmdzLnYxLk5lYXJieU5vdGUSMgoKaHlwb3RoZXNlcxgMIAMoCzIeLnNoYXJlZC5maW5kaW5ncy52MS5IeXBvdGhlc2lzEjcKCW5vdGVfc3BlYxgNIAEoCzIkLnNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0UXVlcnlTcGVjWAIicQoKSHlwb3RoZXNpcxIMCgR0ZXh0GAEgASgJEi0KCHByb3BlcnR5GAIgASgJQhu6SBhyFjIUXlwkP1thLXpBLVowLTlfLi1dKiQSDQoFdmFsdWUYAyABKAkSFQoNYW5ub3RhdGlvbl9pZBgEIAEoCVgCIpcCCgpOZWFyYnlOb3RlEhUKDWFubm90YXRpb25faWQYASABKAkSDQoFZW1vamkYAiABKAkSDQoFdGl0bGUYAyABKAkSMQoIY2F0ZWdvcnkYBCABKA4yHy5jb21tb24uYW5ub3RhdGlvbnMudjEuQ2F0ZWdvcnkSLgoKc3RhcnRfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB29uZ29pbmcYByABKAgSMAoNYmVmb3JlX3dpbmRvdxgIIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvblgCIq4BCg5CYXNlbGluZVdpbmRvdxIoCgp0aW1lX3JhbmdlGAEgASgLMhQuY29tbW9uLnYxLlRpbWVSYW5nZRITCgtldmVudF9jb3VudBgCIAEoAxIwCglleGNsdXNpb24YAyABKA4yHS5zaGFyZWQuZmluZGluZ3MudjEuRXhjbHVzaW9uEhUKDWFubm90YXRpb25faWQYBCABKAkSEgoKdXNlcl9jb3VudBgFIAEoA1gCIt0BCghPYnNlcnZlZBITCgtldmVudF9jb3VudBgBIAEoAxIQCghiYXNlbGluZRgCIAEoARIOCgZjaGFuZ2UYAyABKAESFAoMY2hhbmdlX3JhdGlvGAQgASgBEjcKCmRpbWVuc2lvbnMYBSADKAsyIy5zaGFyZWQuZmluZGluZ3MudjEuRGltZW5zaW9uQ2hhbmdlEiYKBGxlYWQYBiABKAsyGC5zaGFyZWQuZmluZGluZ3MudjEuTGVhZBINCgV1c3VhbBgHIAEoCBISCgp1c2VyX2NvdW50GAggASgDWAIiowEKD0RpbWVuc2lvbkNoYW5nZRItCghwcm9wZXJ0eRgBIAEoCUIbukgYchYyFF5cJD9bYS16QS1aMC05Xy4tXSskEi8KBnZhbHVlcxgCIAMoCzIfLnNoYXJlZC5maW5kaW5ncy52MS5WYWx1ZUNoYW5nZRIuCgVvdGhlchgDIAEoCzIfLnNoYXJlZC5maW5kaW5ncy52MS5WYWx1ZUNoYW5nZVgCIn8KC1ZhbHVlQ2hhbmdlEg0KBXZhbHVlGAEgASgJEhMKC2V2ZW50X2NvdW50GAIgASgDEhAKCGJhc2VsaW5lGAMgASgBEg4KBmNoYW5nZRgEIAEoARIUCgxjaGFuZ2Vfc2hhcmUYBSABKAESEgoKdXNlcl9jb3VudBgGIAEoA1gCIpoBCgRMZWFkEi0KCHByb3BlcnR5GAEgASgJQhu6SBhyFjIUXlwkP1thLXpBLVowLTlfLi1dKyQSLgoFdmFsdWUYAiABKAsyHy5zaGFyZWQuZmluZGluZ3MudjEuVmFsdWVDaGFuZ2USMQoIY29udHJvbHMYAyADKAsyHy5zaGFyZWQuZmluZGluZ3MudjEuVmFsdWVDaGFuZ2VYAipuCglFeGNsdXNpb24SGQoVRVhDTFVTSU9OX1VOU1BFQ0lGSUVEEAASGQoVRVhDTFVTSU9OX05PX0RBVEFfWUVUEAESFQoRRVhDTFVTSU9OX1VOVVNVQUwQAhISCg5FWENMVVNJT05fTk9URRADMAIyZQoPRmluZGluZ3NTZXJ2aWNlElIKB0V4cGxhaW4SIi5zaGFyZWQuZmluZGluZ3MudjEuRXhwbGFpblJlcXVlc3QaIy5zaGFyZWQuZmluZGluZ3MudjEuRXhwbGFpblJlc3BvbnNlQlZaRmdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vc2hhcmVkL2ZpbmRpbmdzL3YxO2ZpbmRpbmdzdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate, file_common_annotations_v1_annotations, file_common_v1_time, file_google_protobuf_duration, file_google_protobuf_timestamp, file_shared_insights_v1_insights]);
 
 /**
  * @generated from message shared.findings.v1.ExplainRequest
@@ -29,7 +29,9 @@ export const file_shared_findings_v1_findings: GenFile = /*@__PURE__*/
 export type ExplainRequest = Message<"shared.findings.v1.ExplainRequest"> & {
   /**
    * The chart's query: its event, filters and bot and cookieless settings. No breakdowns: name
-   * the one series to explain in series.
+   * the one series to explain in series. Required with time_range. With annotation_id, unset
+   * means the chart the note was written on, without its breakdowns, or, when that isn't one
+   * event's count, the project's visitors.
    *
    * @generated from field: shared.insights.v1.InsightQuerySpec spec = 1;
    */
@@ -52,7 +54,8 @@ export type ExplainRequest = Message<"shared.findings.v1.ExplainRequest"> & {
   timeRange?: TimeRange | undefined;
 
   /**
-   * The chart's granularity, so the count is the number the chart shows.
+   * The chart's granularity, so the count is the number the chart shows. Required with
+   * time_range. With annotation_id it has no effect: the chart is counted by the day.
    *
    * @generated from field: shared.insights.v1.Granularity granularity = 4;
    */
@@ -64,6 +67,16 @@ export type ExplainRequest = Message<"shared.findings.v1.ExplainRequest"> & {
    * @generated from field: int32 baseline_window_count = 5;
    */
   baselineWindowCount: number;
+
+  /**
+   * A note, to explain what changed after it, in place of time_range: the 7 days after a moment,
+   * or the whole hours since it when fewer have passed, at least 24; a range that is over, of at
+   * most 35 days; or the days after a traffic source's surge ended, counted like a moment's. The
+   * other notes pug writes have no before and after, and are refused.
+   *
+   * @generated from field: string annotation_id = 6;
+   */
+  annotationId: string;
 };
 
 /**
@@ -120,7 +133,7 @@ export const ExplainResponseSchema: GenMessage<ExplainResponse> = /*@__PURE__*/
   messageDesc(file_shared_findings_v1_findings, 2);
 
 /**
- * Finding is what pug observed about one window of an event's count.
+ * Finding is what pug observed about one window of an event's chart.
  *
  * @generated from message shared.findings.v1.Finding
  */
@@ -201,6 +214,16 @@ export type Finding = Message<"shared.findings.v1.Finding"> & {
    * @generated from field: repeated shared.findings.v1.Hypothesis hypotheses = 12;
    */
   hypotheses: Hypothesis[];
+
+  /**
+   * The chart the note in annotation_id was written on, when Explain can't count it and spec is the
+   * project's visitors instead. query_insights answers for it over the same windows. A window's
+   * exclusion is about the visitors, unless it is EXCLUSION_NOTE. Unset when spec is that chart, the
+   * note has none, or the request named a spec.
+   *
+   * @generated from field: shared.insights.v1.InsightQuerySpec note_spec = 13;
+   */
+  noteSpec?: InsightQuerySpec | undefined;
 };
 
 /**
@@ -330,6 +353,8 @@ export type BaselineWindow = Message<"shared.findings.v1.BaselineWindow"> & {
   timeRange?: TimeRange | undefined;
 
   /**
+   * Unset on a chart of people.
+   *
    * @generated from field: int64 event_count = 2;
    */
   eventCount: bigint;
@@ -347,6 +372,13 @@ export type BaselineWindow = Message<"shared.findings.v1.BaselineWindow"> & {
    * @generated from field: string annotation_id = 4;
    */
   annotationId: string;
+
+  /**
+   * The people in this window, each once, on a chart of people.
+   *
+   * @generated from field: int64 user_count = 5;
+   */
+  userCount: bigint;
 };
 
 /**
@@ -363,7 +395,7 @@ export const BaselineWindowSchema: GenMessage<BaselineWindow> = /*@__PURE__*/
  */
 export type Observed = Message<"shared.findings.v1.Observed"> & {
   /**
-   * The events in the window: the number the chart shows.
+   * The events in the window: the number the chart shows. Unset on a chart of people.
    *
    * @generated from field: int64 event_count = 1;
    */
@@ -377,7 +409,7 @@ export type Observed = Message<"shared.findings.v1.Observed"> & {
   baseline: number;
 
   /**
-   * event_count less baseline.
+   * event_count, or user_count, less baseline.
    *
    * @generated from field: double change = 3;
    */
@@ -391,38 +423,53 @@ export type Observed = Message<"shared.findings.v1.Observed"> & {
   changeRatio: number;
 
   /**
-   * Where the change is, by each property, the one that stands out most first. Each one's values,
-   * with other, add up to event_count, baseline and change.
+   * Where the change is, by each property, the one that stands out most first, and versions and
+   * screen sizes after the rest. Each one's values, with other, add up to event_count, baseline and
+   * change. People don't add up: someone with two values is in both.
    * Each one's evidence is this finding's query broken down by property over time_range and each
    * baseline window that counts: pass it to query_insights, as trends for a segmentation chart,
    * which takes no breakdown and counts the same events. A breakdown shows a property's largest
    * values, and folds the rest into one, so to check one value, filter on its property and value
    * instead (is not set, for an empty value). If series is set, add a filter on its property and
-   * value too, or the query counts every series. By the minute or the hour, a baseline window the
-   * clocks went back in can run an hour longer than query_insights takes: query it in two parts
-   * that meet on a half hour, and add them. A time_range that ends under 2 minutes before
-   * compute_time can count, as its bar does, up to the end of its last half hour, so the same
-   * query run later can count a few fewer.
+   * value too, or the query counts every series. People over several buckets can be fewer than
+   * those buckets added up, so check them with a segmentation filtered on the value. By the minute
+   * or the hour, a baseline window the clocks went back in can run an hour longer than
+   * query_insights takes. For events, query it in two parts that meet on a half hour, and add them.
+   * People can't be added, since someone can be in both parts: query them over the whole window, as
+   * a segmentation by the day. A time_range that ends under 2 minutes before compute_time can
+   * count, as its bar does, up to the end of its last half hour, so the same query run later can
+   * count a few fewer.
    *
    * @generated from field: repeated shared.findings.v1.DimensionChange dimensions = 5;
    */
   dimensions: DimensionChange[];
 
   /**
-   * The value that stands out most, beside the other large values of its property. Unset without
-   * a baseline, with one of 0, or when every value moved as the whole did.
+   * The value that stands out most, beside the other large values of its property. Never a browser
+   * version, an OS version or a screen size: an update changes those, so one of them often stands
+   * out and says little. Unset without a baseline, with one of 0, or when every value of the other
+   * properties moved as the whole did.
    *
    * @generated from field: shared.findings.v1.Lead lead = 6;
    */
   lead?: Lead | undefined;
 
   /**
-   * Whether event_count is within the range of the baseline windows that count, widened for
-   * ordinary noise. Unset without one. When it is true, there may be nothing to explain.
+   * Whether event_count, or user_count, is within the range of the baseline windows that count,
+   * widened for ordinary noise. Unset without one. When it is true, there may be nothing to explain.
    *
    * @generated from field: bool usual = 7;
    */
   usual: boolean;
+
+  /**
+   * The people who did the event in the window, each once, on a chart of
+   * AGGREGATION_TYPE_UNIQUE_USERS. For one bucket it is the number the chart shows. Over several,
+   * someone who came in two of them still counts once, so it can be less than their sum.
+   *
+   * @generated from field: int64 user_count = 8;
+   */
+  userCount: bigint;
 };
 
 /**
@@ -452,7 +499,7 @@ export type DimensionChange = Message<"shared.findings.v1.DimensionChange"> & {
   values: ValueChange[];
 
   /**
-   * Every value not listed, together. Unset when there is none.
+   * Every value not listed, together. Unset when there is none, and for people.
    *
    * @generated from field: shared.findings.v1.ValueChange other = 3;
    */
@@ -480,6 +527,8 @@ export type ValueChange = Message<"shared.findings.v1.ValueChange"> & {
   value: string;
 
   /**
+   * Unset on a chart of people.
+   *
    * @generated from field: int64 event_count = 2;
    */
   eventCount: bigint;
@@ -498,11 +547,18 @@ export type ValueChange = Message<"shared.findings.v1.ValueChange"> & {
 
   /**
    * change as a part of the whole change. Values that moved against each other make it negative
-   * or more than 1. Unset when the whole change is 0.
+   * or more than 1. Unset when the whole change is 0, and for people, whose parts overlap.
    *
    * @generated from field: double change_share = 5;
    */
   changeShare: number;
+
+  /**
+   * The people with the value in the window, each once, on a chart of people.
+   *
+   * @generated from field: int64 user_count = 6;
+   */
+  userCount: bigint;
 };
 
 /**
@@ -585,15 +641,16 @@ export const ExclusionSchema: GenEnum<Exclusion> = /*@__PURE__*/
   enumDesc(file_shared_findings_v1_findings, 0);
 
 /**
- * FindingsService answers "why did this move?" with numbers that add up to the chart's.
+ * FindingsService answers "why did this move?" with the chart's own numbers.
  *
  * @generated from service shared.findings.v1.FindingsService
  */
 export const FindingsService: GenService<{
   /**
-   * Explain says what moved when an event count changed: the same window compared with up to 4
-   * earlier weeks, and how much of the change each country, city, OS, browser, device, platform,
-   * page, referrer, channel, campaign, locale and screen size accounts for.
+   * Explain says what moved when an event's count changed, or the number of people who did it: the
+   * same window compared with up to 4 earlier weeks, and how much of the change each country, city,
+   * OS, browser, device, platform, page, referrer, channel, campaign, locale and screen size
+   * accounts for.
    * If observed.usual is true, say first that the count is within its usual range: there may be
    * nothing to explain. If filling is true, events can still arrive late, so the count may rise.
    * The numbers show where a change is, not why: start from them to find the cause. nearby lists
@@ -607,10 +664,17 @@ export const FindingsService: GenService<{
    * value means the events without the property. A change_share is a part of the whole change: one
    * under 0 or over 1 means that values moved against each other.
    * Pass the chart's own query as spec and granularity, and the part of the chart that moved as
-   * time_range. It explains the count of one event: trends or segmentation, with
-   * AGGREGATION_TYPE_TOTAL. To explain one series of a breakdown, such as iOS on a chart by $os,
-   * set series and leave spec.breakdowns empty. $others is the chart's other values together, not
-   * one series: explain them one at a time, or the whole chart.
+   * time_range. It explains one event of a trends or segmentation chart: how often it happened,
+   * with AGGREGATION_TYPE_TOTAL, or how many people did it, with AGGREGATION_TYPE_UNIQUE_USERS.
+   * Events are in event_count, and people in user_count. Someone who saw two pages is in the
+   * user_count of both, so never add people up over values. To explain one series of a breakdown,
+   * such as iOS on a chart by $os, set series and leave spec.breakdowns empty. $others is the
+   * chart's other values together, not one series: explain them one at a time, or the whole chart.
+   * To say what changed after a note, send its id as annotation_id in place of time_range. Without
+   * spec, that explains the chart the note was written on. When it can't count that chart, such as
+   * one of a bounce rate, it explains visitors, and note_spec is the note's chart: ask
+   * query_insights for it over time_range and each of baseline_windows. A trends chart gives one
+   * figure a window as INSIGHT_TYPE_SEGMENTATION, without its breakdowns.
    *
    * @generated from rpc shared.findings.v1.FindingsService.Explain
    */

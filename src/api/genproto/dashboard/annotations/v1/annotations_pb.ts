@@ -9,8 +9,12 @@ import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
 import type { Category } from "../../../common/annotations/v1/annotations_pb";
 import { file_common_annotations_v1_annotations } from "../../../common/annotations/v1/annotations_pb";
+import type { TimeRange } from "../../../common/v1/time_pb";
+import { file_common_v1_time } from "../../../common/v1/time_pb";
 import type { FieldMask, Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_field_mask, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Exclusion } from "../../../shared/findings/v1/findings_pb";
+import { file_shared_findings_v1_findings } from "../../../shared/findings/v1/findings_pb";
 import type { InsightQuerySpec } from "../../../shared/insights/v1/insights_pb";
 import { file_shared_insights_v1_insights } from "../../../shared/insights/v1/insights_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -19,7 +23,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dashboard/annotations/v1/annotations.proto.
  */
 export const file_dashboard_annotations_v1_annotations: GenFile = /*@__PURE__*/
-  fileDesc("CipkYXNoYm9hcmQvYW5ub3RhdGlvbnMvdjEvYW5ub3RhdGlvbnMucHJvdG8SGGRhc2hib2FyZC5hbm5vdGF0aW9ucy52MSK1BwoKQW5ub3RhdGlvbhIKCgJpZBgBIAEoCRIuCgpzdGFydF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEdGV4dBgEIAEoCRIwCgZvcmlnaW4YBSABKA4yIC5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuT3JpZ2luEhsKE2F1dGhvcl9kaXNwbGF5X25hbWUYBiABKAkSNwoFYnVyc3QYByABKAsyJi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQnVyc3REZXRhaWxzSAASSAoOdHJhZmZpY19zb3VyY2UYECABKAsyLi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuVHJhZmZpY1NvdXJjZURldGFpbHNIABJCCgt0cmFmZmljX2dhcBgRIAEoCzIrLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5UcmFmZmljR2FwRGV0YWlsc0gAEj8KCW1pbGVzdG9uZRgSIAEoCzIqLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5NaWxlc3RvbmVEZXRhaWxzSAASQgoLcGFnZV9sYXVuY2gYEyABKAsyKy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuUGFnZUxhdW5jaERldGFpbHNIABJMChBjb29raWVsZXNzX3NoaWZ0GBQgASgLMjAuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkNvb2tpZWxlc3NTaGlmdERldGFpbHNIABIvCgtjcmVhdGVfdGltZRgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLdXBkYXRlX3RpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWVtb2ppGAogASgJEjEKCGNhdGVnb3J5GAsgASgOMh8uY29tbW9uLmFubm90YXRpb25zLnYxLkNhdGVnb3J5EgsKA3VyaRgMIAEoCRIPCgdvbmdvaW5nGA0gASgIEjkKC2NoYXJ0X3F1ZXJ5GA4gASgLMiQuc2hhcmVkLmluc2lnaHRzLnYxLkluc2lnaHRRdWVyeVNwZWMSDAoEZXRhZxgPIAEoCRITCgtjbGllbnRfaG9zdBgVIAEoCRIZChF1cmlfc2V0X2J5X2NsaWVudBgWIAEoCEIJCgdkZXRhaWxzWAIisAIKDEJ1cnN0RGV0YWlscxIZChFuZXdfdmlzaXRvcl9jb3VudBgBIAEoAxIXCg9wYWdlX3ZpZXdfY291bnQYAiABKAMSHgoWcmVmZXJyZWRfdmlzaXRvcl9jb3VudBgDIAEoAxIgChhzZXR1cF9wZWFrX3Zpc2l0b3JfY291bnQYBCABKAMSJAoccHJvamVjdF9tZWRpYW5fdmlzaXRvcl9jb3VudBgFIAEoAxIQCghob3N0bmFtZRgGIAEoCRIPCgdicm93c2VyGAcgASgJEhcKD2Jyb3dzZXJfdmVyc2lvbhgIIAEoCRIKCgJvcxgJIAEoCRISCgpvc192ZXJzaW9uGAogASgJEhMKC3NjcmVlbl9zaXplGAsgASgJEhEKCXRpbWVfem9uZRgMIAEoCVgCIuACChRUcmFmZmljU291cmNlRGV0YWlscxIXCg9yZWZlcnJlcl9kb21haW4YASABKAkSFQoNdmlzaXRvcl9jb3VudBgCIAEoAxIeChZwZWFrX2RheV92aXNpdG9yX2NvdW50GAMgASgDEhEKCWRheV9jb3VudBgEIAEoBRIcChR1c3VhbF9kYWlseV92aXNpdG9ycxgFIAEoARJBCgxsYW5kaW5nX3BhZ2UYBiABKAsyKy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuVHJhZmZpY1NvdXJjZVBhZ2USQQoIY2FtcGFpZ24YByABKAsyLy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuVHJhZmZpY1NvdXJjZUNhbXBhaWduEj8KB291dGNvbWUYCCABKAsyLi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuVHJhZmZpY1NvdXJjZU91dGNvbWVYAiL1AQoUVHJhZmZpY1NvdXJjZU91dGNvbWUSFQoNdmlzaXRvcl9jb3VudBgBIAEoAxIfChduZXh0X3N0ZXBfdmlzaXRvcl9jb3VudBgCIAEoAxIbChN1c3VhbF92aXNpdG9yX2NvdW50GAMgASgDEiUKHXVzdWFsX25leHRfc3RlcF92aXNpdG9yX2NvdW50GAQgASgDEh0KFXBlbmRpbmdfdmlzaXRvcl9jb3VudBgFIAEoAxIoCiB1c3VhbF9uZXh0X3N0ZXBfdmlzaXRvcnNfaW5fc3BhbhgHIAEoAUoECAYQB1IQdXN1YWxfY29tcGFyaXNvblgCIkMKEVRyYWZmaWNTb3VyY2VQYWdlEgwKBHBhdGgYASABKAkSHgoWcGVha19kYXlfdmlzaXRvcl9jb3VudBgCIAEoA1gCIncKFVRyYWZmaWNTb3VyY2VDYW1wYWlnbhIUCgx1dG1fY2FtcGFpZ24YASABKAkSEgoKdXRtX3NvdXJjZRgCIAEoCRISCgp1dG1fbWVkaXVtGAMgASgJEh4KFnBlYWtfZGF5X3Zpc2l0b3JfY291bnQYBCABKANYAiKNAgoRVHJhZmZpY0dhcERldGFpbHMSIQoZdXN1YWxfZGFpbHlfdmlzaXRvcl9jb3VudBgBIAEoAxIiChpmaXJzdF93aW5kb3dfdmlzaXRvcl9jb3VudBgCIAEoAxIjChtzZWNvbmRfd2luZG93X3Zpc2l0b3JfY291bnQYAyABKAMSFQoNdmlzaXRvcl9jb3VudBgEIAEoAxIcChRkYWlseV92aXNpdG9yX2NvdW50cxgFIAMoAxI1ChFsYXN0X3Zpc2l0b3JfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHgoWYXZlcmFnZV9kYWlseV92aXNpdG9ycxgHIAEoAVgCIpoBChBNaWxlc3RvbmVEZXRhaWxzEjUKCGJlc3RfZGF5GAEgASgLMiEuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkJlc3REYXlIABJACg5maXJzdF9haV92aXNpdBgCIAEoCzImLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5GaXJzdEFpVmlzaXRIAEILCgltaWxlc3RvbmVYAiKsAgoHQmVzdERheRIeChZwZWFrX2RheV92aXNpdG9yX2NvdW50GAEgASgDEjcKE3BlYWtfZGF5X3N0YXJ0X3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEicKH3ByZXZpb3VzX2Jlc3RfZGF5X3Zpc2l0b3JfY291bnQYAyABKAMSQAoccHJldmlvdXNfYmVzdF9kYXlfc3RhcnRfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSbWFya192aXNpdG9yX2NvdW50GAUgASgDEhEKCWRheV9jb3VudBgGIAEoBRITCgtoaXN0b3J5X2N1dBgHIAEoCBIXCg9idXJzdHNfbGVmdF9vdXQYCCABKAhYAiInCgxGaXJzdEFpVmlzaXQSFQoNdmlzaXRvcl9jb3VudBgBIAEoA1gCIsgBChFQYWdlTGF1bmNoRGV0YWlscxIMCgRwYXRoGAEgASgJEjMKD2ZpcnN0X3ZpZXdfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNdmlzaXRvcl9jb3VudBgDIAEoAxIeChZwZWFrX2RheV92aXNpdG9yX2NvdW50GAQgASgDEjcKE3BlYWtfZGF5X3N0YXJ0X3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wWAIiugEKFkNvb2tpZWxlc3NTaGlmdERldGFpbHMSFQoNdmlzaXRvcl9jb3VudBgBIAEoAxIgChhjb29raWVsZXNzX3Zpc2l0b3JfY291bnQYAiABKAMSHgoWcHJldmlvdXNfdmlzaXRvcl9jb3VudBgDIAEoAxIpCiFwcmV2aW91c19jb29raWVsZXNzX3Zpc2l0b3JfY291bnQYBCABKAMSGgoScHJldmlvdXNfZGF5X2NvdW50GAUgASgFWAIivAIKC0xpc3RSZXF1ZXN0EjYKCnN0YXJ0X3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQga6SAPIAQESNAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQga6SAPIAQESHQoJcGFnZV9zaXplGAMgASgFQgq6SAcaBRj0AygAEjgKCnBhZ2VfdG9rZW4YBCABKAlCJLpIIXIfMh1eJHxeWzAtOV17MSwxOH1fWzAtOWEtdl17MjB9JDpkukhhGl8KGWVuZF90aW1lX2FmdGVyX3N0YXJ0X3RpbWUSIWVuZF90aW1lIG11c3QgYmUgYWZ0ZXIgc3RhcnRfdGltZRofdGhpcy5lbmRfdGltZSA+IHRoaXMuc3RhcnRfdGltZVgCImQKDExpc3RSZXNwb25zZRI5Cgthbm5vdGF0aW9ucxgBIAMoCzIkLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5Bbm5vdGF0aW9uEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCVgCIpMGCg1DcmVhdGVSZXF1ZXN0Eh8KBHRleHQYASABKAlCEbpIDsgBAXIJEAEY9AO6AQEAEkEKCnN0YXJ0X3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQhG6SA7IAQGyAQgqBgiAh7XDAxIWCgVlbW9qaRgDIAEoCUIHukgEcgIoQBI7CghjYXRlZ29yeRgEIAEoDjIfLmNvbW1vbi5hbm5vdGF0aW9ucy52MS5DYXRlZ29yeUIIukgFggECEAESgwEKA3VyaRgFIAEoCUJ2ukhzugFrCgl1cmlfaHR0cHMSIXVyaSBtdXN0IGJlIGVtcHR5IG9yIGFuIGh0dHBzIFVSSRo7dGhpcyA9PSAnJyB8fCAodGhpcy5zdGFydHNXaXRoKCdodHRwczovLycpICYmIHRoaXMuaXNVcmkoKSlyAxiAEBI8CghlbmRfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDrpIC7IBCCoGCICHtcMDEg8KB29uZ29pbmcYByABKAgSOQoLY2hhcnRfcXVlcnkYCCABKAsyJC5zaGFyZWQuaW5zaWdodHMudjEuSW5zaWdodFF1ZXJ5U3BlYzq2ArpIsgIa0AEKDHJhbmdlX2xlbmd0aBI2ZW5kX3RpbWUgbXVzdCBiZSAxIG1pbnV0ZSB0byA0MDAgZGF5cyBhZnRlciBzdGFydF90aW1lGocBIWhhcyh0aGlzLmVuZF90aW1lKSB8fCAodGhpcy5lbmRfdGltZSAtIHRoaXMuc3RhcnRfdGltZSA+PSBkdXJhdGlvbignNjBzJykgJiYgdGhpcy5lbmRfdGltZSAtIHRoaXMuc3RhcnRfdGltZSA8PSBkdXJhdGlvbignMzQ1NjAwMDBzJykpGl0KE29uZ29pbmdfd2l0aG91dF9lbmQSH2FuIG9uZ29pbmcgbm90ZSBoYXMgbm8gZW5kX3RpbWUaJSEodGhpcy5vbmdvaW5nICYmIGhhcyh0aGlzLmVuZF90aW1lKSlYAiJMCg5DcmVhdGVSZXNwb25zZRI4Cgphbm5vdGF0aW9uGAEgASgLMiQuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkFubm90YXRpb25YAiKnEAoNVXBkYXRlUmVxdWVzdBIkCgJpZBgBIAEoCUIYukgVyAEBchAyDl5bMC05YS12XXsyMH0kEhwKBHRleHQYAiABKAlCDrpIC3IJEAEY9AO6AQEAEj4KCnN0YXJ0X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQg66SAuyAQgqBgiAh7XDAxIWCgVlbW9qaRgEIAEoCUIHukgEcgIoQBI7CghjYXRlZ29yeRgFIAEoDjIfLmNvbW1vbi5hbm5vdGF0aW9ucy52MS5DYXRlZ29yeUIIukgFggECEAESgwEKA3VyaRgGIAEoCUJ2ukhzugFrCgl1cmlfaHR0cHMSIXVyaSBtdXN0IGJlIGVtcHR5IG9yIGFuIGh0dHBzIFVSSRo7dGhpcyA9PSAnJyB8fCAodGhpcy5zdGFydHNXaXRoKCdodHRwczovLycpICYmIHRoaXMuaXNVcmkoKSlyAxiAEBKkAwoLdXBkYXRlX21hc2sYByABKAsyGi5nb29nbGUucHJvdG9idWYuRmllbGRNYXNrQvICukjuAroBVwoVdXBkYXRlX21hc2tfcGF0aHNfbWF4EiV1cGRhdGVfbWFzayBjYW4gbmFtZSBhdCBtb3N0IDIwIHBhdGhzGhd0aGlzLnBhdGhzLnNpemUoKSA8PSAyMLoBkAIKEXVwZGF0ZV9tYXNrX3BhdGhzEml1cGRhdGVfbWFzayBjYW4gbmFtZSBvbmx5IHRleHQsIHN0YXJ0X3RpbWUsIGVtb2ppLCBjYXRlZ29yeSwgdXJpLCBlbmRfdGltZSwgb25nb2luZyBhbmQgY2hhcnRfcXVlcnksIG9yICoajwF0aGlzLnBhdGhzLnNpemUoKSA+IDIwIHx8IHRoaXMucGF0aHMuYWxsKHAsIHAgaW4gWyd0ZXh0JywgJ3N0YXJ0X3RpbWUnLCAnZW1vamknLCAnY2F0ZWdvcnknLCAndXJpJywgJ2VuZF90aW1lJywgJ29uZ29pbmcnLCAnY2hhcnRfcXVlcnknLCAnKiddKRI8CghlbmRfdGltZRgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDrpIC7IBCCoGCICHtcMDEg8KB29uZ29pbmcYCSABKAgSOQoLY2hhcnRfcXVlcnkYCiABKAsyJC5zaGFyZWQuaW5zaWdodHMudjEuSW5zaWdodFF1ZXJ5U3BlYxIiCgRldGFnGAsgASgJQhS6SBFyDzINXlswLTldezEsMjB9JDrfCLpI2wga0gEKDXRleHRfcmVxdWlyZWQSMXRleHQgaXMgcmVxdWlyZWQgdW5sZXNzIHVwZGF0ZV9tYXNrIGxlYXZlcyBpdCBvdXQajQF0aGlzLnVwZGF0ZV9tYXNrLnBhdGhzLnNpemUoKSA+IDIwIHx8IGhhcyh0aGlzLnRleHQpIHx8IChoYXModGhpcy51cGRhdGVfbWFzaykgJiYgIXRoaXMudXBkYXRlX21hc2sucGF0aHMuZXhpc3RzKHAsIHAgPT0gJ3RleHQnIHx8IHAgPT0gJyonKSka6gEKE3N0YXJ0X3RpbWVfcmVxdWlyZWQSN3N0YXJ0X3RpbWUgaXMgcmVxdWlyZWQgdW5sZXNzIHVwZGF0ZV9tYXNrIGxlYXZlcyBpdCBvdXQamQF0aGlzLnVwZGF0ZV9tYXNrLnBhdGhzLnNpemUoKSA+IDIwIHx8IGhhcyh0aGlzLnN0YXJ0X3RpbWUpIHx8IChoYXModGhpcy51cGRhdGVfbWFzaykgJiYgIXRoaXMudXBkYXRlX21hc2sucGF0aHMuZXhpc3RzKHAsIHAgPT0gJ3N0YXJ0X3RpbWUnIHx8IHAgPT0gJyonKSka8AIKDHJhbmdlX2xlbmd0aBIzZW5kX3RpbWUgbXVzdCBiZSBhdCBsZWFzdCAxIG1pbnV0ZSBhZnRlciBzdGFydF90aW1lGqoCdGhpcy51cGRhdGVfbWFzay5wYXRocy5zaXplKCkgPiAyMCB8fCAhaGFzKHRoaXMuZW5kX3RpbWUpIHx8ICFoYXModGhpcy5zdGFydF90aW1lKSB8fCAoaGFzKHRoaXMudXBkYXRlX21hc2spICYmICEodGhpcy51cGRhdGVfbWFzay5wYXRocy5leGlzdHMocCwgcCA9PSAnc3RhcnRfdGltZScgfHwgcCA9PSAnKicpICYmIHRoaXMudXBkYXRlX21hc2sucGF0aHMuZXhpc3RzKHAsIHAgPT0gJ2VuZF90aW1lJyB8fCBwID09ICcqJykpKSB8fCB0aGlzLmVuZF90aW1lIC0gdGhpcy5zdGFydF90aW1lID49IGR1cmF0aW9uKCc2MHMnKRqjAgoTb25nb2luZ193aXRob3V0X2VuZBIfYW4gb25nb2luZyBub3RlIGhhcyBubyBlbmRfdGltZRrqAXRoaXMudXBkYXRlX21hc2sucGF0aHMuc2l6ZSgpID4gMjAgfHwgISh0aGlzLm9uZ29pbmcgJiYgaGFzKHRoaXMuZW5kX3RpbWUpKSB8fCAoaGFzKHRoaXMudXBkYXRlX21hc2spICYmICEodGhpcy51cGRhdGVfbWFzay5wYXRocy5leGlzdHMocCwgcCA9PSAnb25nb2luZycgfHwgcCA9PSAnKicpICYmIHRoaXMudXBkYXRlX21hc2sucGF0aHMuZXhpc3RzKHAsIHAgPT0gJ2VuZF90aW1lJyB8fCBwID09ICcqJykpKVgCIkwKDlVwZGF0ZVJlc3BvbnNlEjgKCmFubm90YXRpb24YASABKAsyJC5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQW5ub3RhdGlvblgCIlsKDURlbGV0ZVJlcXVlc3QSJAoCaWQYASABKAlCGLpIFcgBAXIQMg5eWzAtOWEtdl17MjB9JBIiCgRldGFnGAIgASgJQhS6SBFyDzINXlswLTldezEsMjB9JFgCIhIKDkRlbGV0ZVJlc3BvbnNlWAIqxQEKBk9yaWdpbhIWChJPUklHSU5fVU5TUEVDSUZJRUQQABIRCg1PUklHSU5fUEVSU09OEAESEAoMT1JJR0lOX0JVUlNUEAISGQoVT1JJR0lOX1RSQUZGSUNfU09VUkNFEAMSFgoST1JJR0lOX1RSQUZGSUNfR0FQEAQSFAoQT1JJR0lOX01JTEVTVE9ORRAFEhYKEk9SSUdJTl9QQUdFX0xBVU5DSBAGEhsKF09SSUdJTl9DT09LSUVMRVNTX1NISUZUEAcwAirlAQoPVXN1YWxDb21wYXJpc29uEiAKHFVTVUFMX0NPTVBBUklTT05fVU5TUEVDSUZJRUQQABIlCiFVU1VBTF9DT01QQVJJU09OX1RPT19GRVdfVklTSVRPUlMQARIcChhVU1VBTF9DT01QQVJJU09OX1BFTkRJTkcQAhIfChtVU1VBTF9DT01QQVJJU09OX1dFTExfVU5ERVIQAxIeChpVU1VBTF9DT01QQVJJU09OX1dFTExfT1ZFUhAEEigKJFVTVUFMX0NPTVBBUklTT05fTk9fQ0xFQVJfRElGRkVSRU5DRRAFMAIyggMKEkFubm90YXRpb25zU2VydmljZRJVCgRMaXN0EiUuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkxpc3RSZXF1ZXN0GiYuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkxpc3RSZXNwb25zZRJbCgZDcmVhdGUSJy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQ3JlYXRlUmVxdWVzdBooLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5DcmVhdGVSZXNwb25zZRJbCgZVcGRhdGUSJy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuVXBkYXRlUmVxdWVzdBooLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5VcGRhdGVSZXNwb25zZRJbCgZEZWxldGUSJy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuRGVsZXRlUmVxdWVzdBooLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5EZWxldGVSZXNwb25zZUJfWk9naXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL2Rhc2hib2FyZC9hbm5vdGF0aW9ucy92MTthbm5vdGF0aW9uc3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_common_annotations_v1_annotations, file_google_protobuf_field_mask, file_google_protobuf_timestamp, file_shared_insights_v1_insights]);
+  fileDesc("CipkYXNoYm9hcmQvYW5ub3RhdGlvbnMvdjEvYW5ub3RhdGlvbnMucHJvdG8SGGRhc2hib2FyZC5hbm5vdGF0aW9ucy52MSK1BwoKQW5ub3RhdGlvbhIKCgJpZBgBIAEoCRIuCgpzdGFydF90aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEdGV4dBgEIAEoCRIwCgZvcmlnaW4YBSABKA4yIC5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuT3JpZ2luEhsKE2F1dGhvcl9kaXNwbGF5X25hbWUYBiABKAkSNwoFYnVyc3QYByABKAsyJi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQnVyc3REZXRhaWxzSAASSAoOdHJhZmZpY19zb3VyY2UYECABKAsyLi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuVHJhZmZpY1NvdXJjZURldGFpbHNIABJCCgt0cmFmZmljX2dhcBgRIAEoCzIrLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5UcmFmZmljR2FwRGV0YWlsc0gAEj8KCW1pbGVzdG9uZRgSIAEoCzIqLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5NaWxlc3RvbmVEZXRhaWxzSAASQgoLcGFnZV9sYXVuY2gYEyABKAsyKy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuUGFnZUxhdW5jaERldGFpbHNIABJMChBjb29raWVsZXNzX3NoaWZ0GBQgASgLMjAuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkNvb2tpZWxlc3NTaGlmdERldGFpbHNIABIvCgtjcmVhdGVfdGltZRgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLdXBkYXRlX3RpbWUYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWVtb2ppGAogASgJEjEKCGNhdGVnb3J5GAsgASgOMh8uY29tbW9uLmFubm90YXRpb25zLnYxLkNhdGVnb3J5EgsKA3VyaRgMIAEoCRIPCgdvbmdvaW5nGA0gASgIEjkKC2NoYXJ0X3F1ZXJ5GA4gASgLMiQuc2hhcmVkLmluc2lnaHRzLnYxLkluc2lnaHRRdWVyeVNwZWMSDAoEZXRhZxgPIAEoCRITCgtjbGllbnRfaG9zdBgVIAEoCRIZChF1cmlfc2V0X2J5X2NsaWVudBgWIAEoCEIJCgdkZXRhaWxzWAIisAIKDEJ1cnN0RGV0YWlscxIZChFuZXdfdmlzaXRvcl9jb3VudBgBIAEoAxIXCg9wYWdlX3ZpZXdfY291bnQYAiABKAMSHgoWcmVmZXJyZWRfdmlzaXRvcl9jb3VudBgDIAEoAxIgChhzZXR1cF9wZWFrX3Zpc2l0b3JfY291bnQYBCABKAMSJAoccHJvamVjdF9tZWRpYW5fdmlzaXRvcl9jb3VudBgFIAEoAxIQCghob3N0bmFtZRgGIAEoCRIPCgdicm93c2VyGAcgASgJEhcKD2Jyb3dzZXJfdmVyc2lvbhgIIAEoCRIKCgJvcxgJIAEoCRISCgpvc192ZXJzaW9uGAogASgJEhMKC3NjcmVlbl9zaXplGAsgASgJEhEKCXRpbWVfem9uZRgMIAEoCVgCIuACChRUcmFmZmljU291cmNlRGV0YWlscxIXCg9yZWZlcnJlcl9kb21haW4YASABKAkSFQoNdmlzaXRvcl9jb3VudBgCIAEoAxIeChZwZWFrX2RheV92aXNpdG9yX2NvdW50GAMgASgDEhEKCWRheV9jb3VudBgEIAEoBRIcChR1c3VhbF9kYWlseV92aXNpdG9ycxgFIAEoARJBCgxsYW5kaW5nX3BhZ2UYBiABKAsyKy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuVHJhZmZpY1NvdXJjZVBhZ2USQQoIY2FtcGFpZ24YByABKAsyLy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuVHJhZmZpY1NvdXJjZUNhbXBhaWduEj8KB291dGNvbWUYCCABKAsyLi5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuVHJhZmZpY1NvdXJjZU91dGNvbWVYAiKrAgoUVHJhZmZpY1NvdXJjZU91dGNvbWUSFQoNdmlzaXRvcl9jb3VudBgBIAEoAxIfChduZXh0X3N0ZXBfdmlzaXRvcl9jb3VudBgCIAEoAxIbChN1c3VhbF92aXNpdG9yX2NvdW50GAMgASgDEiUKHXVzdWFsX25leHRfc3RlcF92aXNpdG9yX2NvdW50GAQgASgDEh0KFXBlbmRpbmdfdmlzaXRvcl9jb3VudBgFIAEoAxIoCiB1c3VhbF9uZXh0X3N0ZXBfdmlzaXRvcnNfaW5fc3BhbhgHIAEoARI0CgVnb2FscxgIIAMoCzIlLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5Hb2FsT3V0Y29tZUoECAYQB1IQdXN1YWxfY29tcGFyaXNvblgCIp8BCgtHb2FsT3V0Y29tZRIPCgdnb2FsX2lkGAEgASgJEhEKCWdvYWxfZXRhZxgCIAEoCRIUCgxkaXNwbGF5X25hbWUYAyABKAkSFQoNdmlzaXRvcl9jb3VudBgEIAEoAxIdChVwZW5kaW5nX3Zpc2l0b3JfY291bnQYBSABKAMSHgoWdXN1YWxfdmlzaXRvcnNfaW5fc3BhbhgGIAEoAVgCIkMKEVRyYWZmaWNTb3VyY2VQYWdlEgwKBHBhdGgYASABKAkSHgoWcGVha19kYXlfdmlzaXRvcl9jb3VudBgCIAEoA1gCIncKFVRyYWZmaWNTb3VyY2VDYW1wYWlnbhIUCgx1dG1fY2FtcGFpZ24YASABKAkSEgoKdXRtX3NvdXJjZRgCIAEoCRISCgp1dG1fbWVkaXVtGAMgASgJEh4KFnBlYWtfZGF5X3Zpc2l0b3JfY291bnQYBCABKANYAiKNAgoRVHJhZmZpY0dhcERldGFpbHMSIQoZdXN1YWxfZGFpbHlfdmlzaXRvcl9jb3VudBgBIAEoAxIiChpmaXJzdF93aW5kb3dfdmlzaXRvcl9jb3VudBgCIAEoAxIjChtzZWNvbmRfd2luZG93X3Zpc2l0b3JfY291bnQYAyABKAMSFQoNdmlzaXRvcl9jb3VudBgEIAEoAxIcChRkYWlseV92aXNpdG9yX2NvdW50cxgFIAMoAxI1ChFsYXN0X3Zpc2l0b3JfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHgoWYXZlcmFnZV9kYWlseV92aXNpdG9ycxgHIAEoAVgCIpoBChBNaWxlc3RvbmVEZXRhaWxzEjUKCGJlc3RfZGF5GAEgASgLMiEuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkJlc3REYXlIABJACg5maXJzdF9haV92aXNpdBgCIAEoCzImLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5GaXJzdEFpVmlzaXRIAEILCgltaWxlc3RvbmVYAiKsAgoHQmVzdERheRIeChZwZWFrX2RheV92aXNpdG9yX2NvdW50GAEgASgDEjcKE3BlYWtfZGF5X3N0YXJ0X3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEicKH3ByZXZpb3VzX2Jlc3RfZGF5X3Zpc2l0b3JfY291bnQYAyABKAMSQAoccHJldmlvdXNfYmVzdF9kYXlfc3RhcnRfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGgoSbWFya192aXNpdG9yX2NvdW50GAUgASgDEhEKCWRheV9jb3VudBgGIAEoBRITCgtoaXN0b3J5X2N1dBgHIAEoCBIXCg9idXJzdHNfbGVmdF9vdXQYCCABKAhYAiInCgxGaXJzdEFpVmlzaXQSFQoNdmlzaXRvcl9jb3VudBgBIAEoA1gCIsgBChFQYWdlTGF1bmNoRGV0YWlscxIMCgRwYXRoGAEgASgJEjMKD2ZpcnN0X3ZpZXdfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNdmlzaXRvcl9jb3VudBgDIAEoAxIeChZwZWFrX2RheV92aXNpdG9yX2NvdW50GAQgASgDEjcKE3BlYWtfZGF5X3N0YXJ0X3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wWAIiugEKFkNvb2tpZWxlc3NTaGlmdERldGFpbHMSFQoNdmlzaXRvcl9jb3VudBgBIAEoAxIgChhjb29raWVsZXNzX3Zpc2l0b3JfY291bnQYAiABKAMSHgoWcHJldmlvdXNfdmlzaXRvcl9jb3VudBgDIAEoAxIpCiFwcmV2aW91c19jb29raWVsZXNzX3Zpc2l0b3JfY291bnQYBCABKAMSGgoScHJldmlvdXNfZGF5X2NvdW50GAUgASgFWAIivAIKC0xpc3RSZXF1ZXN0EjYKCnN0YXJ0X3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQga6SAPIAQESNAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQga6SAPIAQESHQoJcGFnZV9zaXplGAMgASgFQgq6SAcaBRj0AygAEjgKCnBhZ2VfdG9rZW4YBCABKAlCJLpIIXIfMh1eJHxeWzAtOV17MSwxOH1fWzAtOWEtdl17MjB9JDpkukhhGl8KGWVuZF90aW1lX2FmdGVyX3N0YXJ0X3RpbWUSIWVuZF90aW1lIG11c3QgYmUgYWZ0ZXIgc3RhcnRfdGltZRofdGhpcy5lbmRfdGltZSA+IHRoaXMuc3RhcnRfdGltZVgCImQKDExpc3RSZXNwb25zZRI5Cgthbm5vdGF0aW9ucxgBIAMoCzIkLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5Bbm5vdGF0aW9uEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCVgCIpMGCg1DcmVhdGVSZXF1ZXN0Eh8KBHRleHQYASABKAlCEbpIDsgBAXIJEAEY9AO6AQEAEkEKCnN0YXJ0X3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQhG6SA7IAQGyAQgqBgiAh7XDAxIWCgVlbW9qaRgDIAEoCUIHukgEcgIoQBI7CghjYXRlZ29yeRgEIAEoDjIfLmNvbW1vbi5hbm5vdGF0aW9ucy52MS5DYXRlZ29yeUIIukgFggECEAESgwEKA3VyaRgFIAEoCUJ2ukhzugFrCgl1cmlfaHR0cHMSIXVyaSBtdXN0IGJlIGVtcHR5IG9yIGFuIGh0dHBzIFVSSRo7dGhpcyA9PSAnJyB8fCAodGhpcy5zdGFydHNXaXRoKCdodHRwczovLycpICYmIHRoaXMuaXNVcmkoKSlyAxiAEBI8CghlbmRfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDrpIC7IBCCoGCICHtcMDEg8KB29uZ29pbmcYByABKAgSOQoLY2hhcnRfcXVlcnkYCCABKAsyJC5zaGFyZWQuaW5zaWdodHMudjEuSW5zaWdodFF1ZXJ5U3BlYzq2ArpIsgIa0AEKDHJhbmdlX2xlbmd0aBI2ZW5kX3RpbWUgbXVzdCBiZSAxIG1pbnV0ZSB0byA0MDAgZGF5cyBhZnRlciBzdGFydF90aW1lGocBIWhhcyh0aGlzLmVuZF90aW1lKSB8fCAodGhpcy5lbmRfdGltZSAtIHRoaXMuc3RhcnRfdGltZSA+PSBkdXJhdGlvbignNjBzJykgJiYgdGhpcy5lbmRfdGltZSAtIHRoaXMuc3RhcnRfdGltZSA8PSBkdXJhdGlvbignMzQ1NjAwMDBzJykpGl0KE29uZ29pbmdfd2l0aG91dF9lbmQSH2FuIG9uZ29pbmcgbm90ZSBoYXMgbm8gZW5kX3RpbWUaJSEodGhpcy5vbmdvaW5nICYmIGhhcyh0aGlzLmVuZF90aW1lKSlYAiJMCg5DcmVhdGVSZXNwb25zZRI4Cgphbm5vdGF0aW9uGAEgASgLMiQuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkFubm90YXRpb25YAiKnEAoNVXBkYXRlUmVxdWVzdBIkCgJpZBgBIAEoCUIYukgVyAEBchAyDl5bMC05YS12XXsyMH0kEhwKBHRleHQYAiABKAlCDrpIC3IJEAEY9AO6AQEAEj4KCnN0YXJ0X3RpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQg66SAuyAQgqBgiAh7XDAxIWCgVlbW9qaRgEIAEoCUIHukgEcgIoQBI7CghjYXRlZ29yeRgFIAEoDjIfLmNvbW1vbi5hbm5vdGF0aW9ucy52MS5DYXRlZ29yeUIIukgFggECEAESgwEKA3VyaRgGIAEoCUJ2ukhzugFrCgl1cmlfaHR0cHMSIXVyaSBtdXN0IGJlIGVtcHR5IG9yIGFuIGh0dHBzIFVSSRo7dGhpcyA9PSAnJyB8fCAodGhpcy5zdGFydHNXaXRoKCdodHRwczovLycpICYmIHRoaXMuaXNVcmkoKSlyAxiAEBKkAwoLdXBkYXRlX21hc2sYByABKAsyGi5nb29nbGUucHJvdG9idWYuRmllbGRNYXNrQvICukjuAroBVwoVdXBkYXRlX21hc2tfcGF0aHNfbWF4EiV1cGRhdGVfbWFzayBjYW4gbmFtZSBhdCBtb3N0IDIwIHBhdGhzGhd0aGlzLnBhdGhzLnNpemUoKSA8PSAyMLoBkAIKEXVwZGF0ZV9tYXNrX3BhdGhzEml1cGRhdGVfbWFzayBjYW4gbmFtZSBvbmx5IHRleHQsIHN0YXJ0X3RpbWUsIGVtb2ppLCBjYXRlZ29yeSwgdXJpLCBlbmRfdGltZSwgb25nb2luZyBhbmQgY2hhcnRfcXVlcnksIG9yICoajwF0aGlzLnBhdGhzLnNpemUoKSA+IDIwIHx8IHRoaXMucGF0aHMuYWxsKHAsIHAgaW4gWyd0ZXh0JywgJ3N0YXJ0X3RpbWUnLCAnZW1vamknLCAnY2F0ZWdvcnknLCAndXJpJywgJ2VuZF90aW1lJywgJ29uZ29pbmcnLCAnY2hhcnRfcXVlcnknLCAnKiddKRI8CghlbmRfdGltZRgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBCDrpIC7IBCCoGCICHtcMDEg8KB29uZ29pbmcYCSABKAgSOQoLY2hhcnRfcXVlcnkYCiABKAsyJC5zaGFyZWQuaW5zaWdodHMudjEuSW5zaWdodFF1ZXJ5U3BlYxIiCgRldGFnGAsgASgJQhS6SBFyDzINXlswLTldezEsMjB9JDrfCLpI2wga0gEKDXRleHRfcmVxdWlyZWQSMXRleHQgaXMgcmVxdWlyZWQgdW5sZXNzIHVwZGF0ZV9tYXNrIGxlYXZlcyBpdCBvdXQajQF0aGlzLnVwZGF0ZV9tYXNrLnBhdGhzLnNpemUoKSA+IDIwIHx8IGhhcyh0aGlzLnRleHQpIHx8IChoYXModGhpcy51cGRhdGVfbWFzaykgJiYgIXRoaXMudXBkYXRlX21hc2sucGF0aHMuZXhpc3RzKHAsIHAgPT0gJ3RleHQnIHx8IHAgPT0gJyonKSka6gEKE3N0YXJ0X3RpbWVfcmVxdWlyZWQSN3N0YXJ0X3RpbWUgaXMgcmVxdWlyZWQgdW5sZXNzIHVwZGF0ZV9tYXNrIGxlYXZlcyBpdCBvdXQamQF0aGlzLnVwZGF0ZV9tYXNrLnBhdGhzLnNpemUoKSA+IDIwIHx8IGhhcyh0aGlzLnN0YXJ0X3RpbWUpIHx8IChoYXModGhpcy51cGRhdGVfbWFzaykgJiYgIXRoaXMudXBkYXRlX21hc2sucGF0aHMuZXhpc3RzKHAsIHAgPT0gJ3N0YXJ0X3RpbWUnIHx8IHAgPT0gJyonKSka8AIKDHJhbmdlX2xlbmd0aBIzZW5kX3RpbWUgbXVzdCBiZSBhdCBsZWFzdCAxIG1pbnV0ZSBhZnRlciBzdGFydF90aW1lGqoCdGhpcy51cGRhdGVfbWFzay5wYXRocy5zaXplKCkgPiAyMCB8fCAhaGFzKHRoaXMuZW5kX3RpbWUpIHx8ICFoYXModGhpcy5zdGFydF90aW1lKSB8fCAoaGFzKHRoaXMudXBkYXRlX21hc2spICYmICEodGhpcy51cGRhdGVfbWFzay5wYXRocy5leGlzdHMocCwgcCA9PSAnc3RhcnRfdGltZScgfHwgcCA9PSAnKicpICYmIHRoaXMudXBkYXRlX21hc2sucGF0aHMuZXhpc3RzKHAsIHAgPT0gJ2VuZF90aW1lJyB8fCBwID09ICcqJykpKSB8fCB0aGlzLmVuZF90aW1lIC0gdGhpcy5zdGFydF90aW1lID49IGR1cmF0aW9uKCc2MHMnKRqjAgoTb25nb2luZ193aXRob3V0X2VuZBIfYW4gb25nb2luZyBub3RlIGhhcyBubyBlbmRfdGltZRrqAXRoaXMudXBkYXRlX21hc2sucGF0aHMuc2l6ZSgpID4gMjAgfHwgISh0aGlzLm9uZ29pbmcgJiYgaGFzKHRoaXMuZW5kX3RpbWUpKSB8fCAoaGFzKHRoaXMudXBkYXRlX21hc2spICYmICEodGhpcy51cGRhdGVfbWFzay5wYXRocy5leGlzdHMocCwgcCA9PSAnb25nb2luZycgfHwgcCA9PSAnKicpICYmIHRoaXMudXBkYXRlX21hc2sucGF0aHMuZXhpc3RzKHAsIHAgPT0gJ2VuZF90aW1lJyB8fCBwID09ICcqJykpKVgCIkwKDlVwZGF0ZVJlc3BvbnNlEjgKCmFubm90YXRpb24YASABKAsyJC5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQW5ub3RhdGlvblgCIlsKDURlbGV0ZVJlcXVlc3QSJAoCaWQYASABKAlCGLpIFcgBAXIQMg5eWzAtOWEtdl17MjB9JBIiCgRldGFnGAIgASgJQhS6SBFyDzINXlswLTldezEsMjB9JFgCIhIKDkRlbGV0ZVJlc3BvbnNlWAIiyAUKDkNvbXBhcmVSZXF1ZXN0EiQKAmlkGAEgASgJQhi6SBXIAQFyEDIOXlswLTlhLXZdezIwfSQSQQoLY2hhcnRfcXVlcnkYAiABKAsyJC5zaGFyZWQuaW5zaWdodHMudjEuSW5zaWdodFF1ZXJ5U3BlY0IGukgDyAEBOsoEukjGBBrDBAoaY29tcGFyZV9yZXF1ZXN0Lm9uZV9maWd1cmUSYUNvbXBhcmUgdGFrZXMgYSB0cmVuZHMgb3Igc2VnbWVudGF0aW9uIGNoYXJ0IG9mIG9uZSBldmVudCBvciBvbmUgc2Vzc2lvbiBtZXRyaWMsIHdpdGggbm8gZm9ybXVsYS4awQMhaGFzKHRoaXMuY2hhcnRfcXVlcnkpIHx8ICh0aGlzLmNoYXJ0X3F1ZXJ5Lmluc2lnaHRfdHlwZSBpbiBbICBzaGFyZWQuaW5zaWdodHMudjEuSW5zaWdodFR5cGUuSU5TSUdIVF9UWVBFX1RSRU5EUywgIHNoYXJlZC5pbnNpZ2h0cy52MS5JbnNpZ2h0VHlwZS5JTlNJR0hUX1RZUEVfU0VHTUVOVEFUSU9OXSAmJiB0aGlzLmNoYXJ0X3F1ZXJ5LmZvcm11bGFzLnNpemUoKSA9PSAwICYmIChoYXModGhpcy5jaGFydF9xdWVyeS5zZXNzaW9uKSAgPyAhKHRoaXMuY2hhcnRfcXVlcnkuc2Vzc2lvbi5tZXRyaWMgaW4gWyAgICBzaGFyZWQuaW5zaWdodHMudjEuU2Vzc2lvbk1ldHJpYy5TRVNTSU9OX01FVFJJQ19FTlRSWSwgICAgc2hhcmVkLmluc2lnaHRzLnYxLlNlc3Npb25NZXRyaWMuU0VTU0lPTl9NRVRSSUNfRVhJVCAgXSkgIDogdGhpcy5jaGFydF9xdWVyeS5ldmVudHMuc2l6ZSgpID09IDEpKVgCIk0KD0NvbXBhcmVSZXNwb25zZRI4Cgpjb21wYXJpc29uGAEgASgLMiQuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkNvbXBhcmlzb25YAiLMAQoKQ29tcGFyaXNvbhI3CgVhZnRlchgBIAEoCzIoLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5Db21wYXJlZFdpbmRvdxI5CgdlYXJsaWVyGAIgAygLMiguZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkNvbXBhcmVkV2luZG93Eg0KBXVzdWFsGAMgASgIEjkKC2Fubm90YXRpb25zGAQgAygLMiQuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkFubm90YXRpb25YAiKUAQoOQ29tcGFyZWRXaW5kb3cSKAoKdGltZV9yYW5nZRgBIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2USDQoFdmFsdWUYAiABKAESMAoJZXhjbHVzaW9uGAMgASgOMh0uc2hhcmVkLmZpbmRpbmdzLnYxLkV4Y2x1c2lvbhIVCg1hbm5vdGF0aW9uX2lkGAQgASgJWAIqxQEKBk9yaWdpbhIWChJPUklHSU5fVU5TUEVDSUZJRUQQABIRCg1PUklHSU5fUEVSU09OEAESEAoMT1JJR0lOX0JVUlNUEAISGQoVT1JJR0lOX1RSQUZGSUNfU09VUkNFEAMSFgoST1JJR0lOX1RSQUZGSUNfR0FQEAQSFAoQT1JJR0lOX01JTEVTVE9ORRAFEhYKEk9SSUdJTl9QQUdFX0xBVU5DSBAGEhsKF09SSUdJTl9DT09LSUVMRVNTX1NISUZUEAcwAirlAQoPVXN1YWxDb21wYXJpc29uEiAKHFVTVUFMX0NPTVBBUklTT05fVU5TUEVDSUZJRUQQABIlCiFVU1VBTF9DT01QQVJJU09OX1RPT19GRVdfVklTSVRPUlMQARIcChhVU1VBTF9DT01QQVJJU09OX1BFTkRJTkcQAhIfChtVU1VBTF9DT01QQVJJU09OX1dFTExfVU5ERVIQAxIeChpVU1VBTF9DT01QQVJJU09OX1dFTExfT1ZFUhAEEigKJFVTVUFMX0NPTVBBUklTT05fTk9fQ0xFQVJfRElGRkVSRU5DRRAFMAIy4gMKEkFubm90YXRpb25zU2VydmljZRJVCgRMaXN0EiUuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkxpc3RSZXF1ZXN0GiYuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkxpc3RSZXNwb25zZRJbCgZDcmVhdGUSJy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuQ3JlYXRlUmVxdWVzdBooLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5DcmVhdGVSZXNwb25zZRJbCgZVcGRhdGUSJy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuVXBkYXRlUmVxdWVzdBooLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5VcGRhdGVSZXNwb25zZRJbCgZEZWxldGUSJy5kYXNoYm9hcmQuYW5ub3RhdGlvbnMudjEuRGVsZXRlUmVxdWVzdBooLmRhc2hib2FyZC5hbm5vdGF0aW9ucy52MS5EZWxldGVSZXNwb25zZRJeCgdDb21wYXJlEiguZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkNvbXBhcmVSZXF1ZXN0GikuZGFzaGJvYXJkLmFubm90YXRpb25zLnYxLkNvbXBhcmVSZXNwb25zZUJfWk9naXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL2Rhc2hib2FyZC9hbm5vdGF0aW9ucy92MTthbm5vdGF0aW9uc3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_common_annotations_v1_annotations, file_common_v1_time, file_google_protobuf_field_mask, file_google_protobuf_timestamp, file_shared_findings_v1_findings, file_shared_insights_v1_insights]);
 
 /**
  * A note pinned to a moment, or to a span, on the project's charts.
@@ -427,6 +431,16 @@ export type TrafficSourceOutcome = Message<"dashboard.annotations.v1.TrafficSour
    * @generated from field: double usual_next_step_visitors_in_span = 7;
    */
   usualNextStepVisitorsInSpan: number;
+
+  /**
+   * How they did on each of the project's goals, in the order the goals were
+   * added. A goal takes the place of pug's guess at a next step, so with any
+   * here next_step_visitor_count, usual_next_step_visitor_count,
+   * pending_visitor_count and usual_next_step_visitors_in_span are unset.
+   *
+   * @generated from field: repeated dashboard.annotations.v1.GoalOutcome goals = 8;
+   */
+  goals: GoalOutcome[];
 };
 
 /**
@@ -435,6 +449,69 @@ export type TrafficSourceOutcome = Message<"dashboard.annotations.v1.TrafficSour
  */
 export const TrafficSourceOutcomeSchema: GenMessage<TrafficSourceOutcome> = /*@__PURE__*/
   messageDesc(file_dashboard_annotations_v1_annotations, 3);
+
+/**
+ * How a traffic source's visitors did on one of the project's goals, as the goal
+ * was when pug last counted it.
+ *
+ * @generated from message dashboard.annotations.v1.GoalOutcome
+ */
+export type GoalOutcome = Message<"dashboard.annotations.v1.GoalOutcome"> & {
+  /**
+   * The goal's id and etag, as shared.goals.v1 has them. The goal has another
+   * etag once it changes.
+   *
+   * @generated from field: string goal_id = 1;
+   */
+  goalId: string;
+
+  /**
+   * @generated from field: string goal_etag = 2;
+   */
+  goalEtag: string;
+
+  /**
+   * @generated from field: string display_name = 3;
+   */
+  displayName: string;
+
+  /**
+   * How many of the note's visitors reached it within a day of their first page
+   * view of the note, and after it: landing on a goal's page isn't reaching it.
+   * Unset when pug can't tell, and the note's text then says nothing of the goal:
+   * none of them did, and neither did any visitor of the project's of their kind,
+   * cookieless or not, in the 28 days before the note. People who sign in on
+   * another site get another id there, for one.
+   *
+   * @generated from field: int64 visitor_count = 4;
+   */
+  visitorCount: bigint;
+
+  /**
+   * How many of the note's visitors hadn't when pug last wrote it but still had
+   * time to. Unset with visitor_count.
+   *
+   * @generated from field: int64 pending_visitor_count = 5;
+   */
+  pendingVisitorCount: bigint;
+
+  /**
+   * How many of the project's visitors, from any source, usually reach it in as
+   * much time as the note covers: the average over the same hours of the days
+   * before it, up to 28 days back. The note's visitor_count came on top of these.
+   * Unset with no such hours to count since the site's first page view.
+   *
+   * @generated from field: double usual_visitors_in_span = 6;
+   */
+  usualVisitorsInSpan: number;
+};
+
+/**
+ * Describes the message dashboard.annotations.v1.GoalOutcome.
+ * Use `create(GoalOutcomeSchema)` to create a new message.
+ */
+export const GoalOutcomeSchema: GenMessage<GoalOutcome> = /*@__PURE__*/
+  messageDesc(file_dashboard_annotations_v1_annotations, 4);
 
 /**
  * A page that a traffic source's visitors landed on.
@@ -463,7 +540,7 @@ export type TrafficSourcePage = Message<"dashboard.annotations.v1.TrafficSourceP
  * Use `create(TrafficSourcePageSchema)` to create a new message.
  */
 export const TrafficSourcePageSchema: GenMessage<TrafficSourcePage> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 4);
+  messageDesc(file_dashboard_annotations_v1_annotations, 5);
 
 /**
  * The campaign that a traffic source's visitors arrived with: the UTM values
@@ -507,7 +584,7 @@ export type TrafficSourceCampaign = Message<"dashboard.annotations.v1.TrafficSou
  * Use `create(TrafficSourceCampaignSchema)` to create a new message.
  */
 export const TrafficSourceCampaignSchema: GenMessage<TrafficSourceCampaign> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 5);
+  messageDesc(file_dashboard_annotations_v1_annotations, 6);
 
 /**
  * What pug saw when the project's visitors fell far below usual.
@@ -577,7 +654,7 @@ export type TrafficGapDetails = Message<"dashboard.annotations.v1.TrafficGapDeta
  * Use `create(TrafficGapDetailsSchema)` to create a new message.
  */
 export const TrafficGapDetailsSchema: GenMessage<TrafficGapDetails> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 6);
+  messageDesc(file_dashboard_annotations_v1_annotations, 7);
 
 /**
  * What pug saw at a milestone of the project's own.
@@ -612,7 +689,7 @@ export type MilestoneDetails = Message<"dashboard.annotations.v1.MilestoneDetail
  * Use `create(MilestoneDetailsSchema)` to create a new message.
  */
 export const MilestoneDetailsSchema: GenMessage<MilestoneDetails> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 7);
+  messageDesc(file_dashboard_annotations_v1_annotations, 8);
 
 /**
  * A day, or days running, each the project's best yet, in its time zone.
@@ -692,7 +769,7 @@ export type BestDay = Message<"dashboard.annotations.v1.BestDay"> & {
  * Use `create(BestDaySchema)` to create a new message.
  */
 export const BestDaySchema: GenMessage<BestDay> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 8);
+  messageDesc(file_dashboard_annotations_v1_annotations, 9);
 
 /**
  * The project's first visitors from AI assistants, as the channel taxonomy
@@ -714,7 +791,7 @@ export type FirstAiVisit = Message<"dashboard.annotations.v1.FirstAiVisit"> & {
  * Use `create(FirstAiVisitSchema)` to create a new message.
  */
 export const FirstAiVisitSchema: GenMessage<FirstAiVisit> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 9);
+  messageDesc(file_dashboard_annotations_v1_annotations, 10);
 
 /**
  * What pug saw of a page that was new and drew many visitors soon after.
@@ -767,7 +844,7 @@ export type PageLaunchDetails = Message<"dashboard.annotations.v1.PageLaunchDeta
  * Use `create(PageLaunchDetailsSchema)` to create a new message.
  */
 export const PageLaunchDetailsSchema: GenMessage<PageLaunchDetails> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 10);
+  messageDesc(file_dashboard_annotations_v1_annotations, 11);
 
 /**
  * What pug saw when the share of the project's visitors that are cookieless
@@ -819,7 +896,7 @@ export type CookielessShiftDetails = Message<"dashboard.annotations.v1.Cookieles
  * Use `create(CookielessShiftDetailsSchema)` to create a new message.
  */
 export const CookielessShiftDetailsSchema: GenMessage<CookielessShiftDetails> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 11);
+  messageDesc(file_dashboard_annotations_v1_annotations, 12);
 
 /**
  * @generated from message dashboard.annotations.v1.ListRequest
@@ -860,7 +937,7 @@ export type ListRequest = Message<"dashboard.annotations.v1.ListRequest"> & {
  * Use `create(ListRequestSchema)` to create a new message.
  */
 export const ListRequestSchema: GenMessage<ListRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 12);
+  messageDesc(file_dashboard_annotations_v1_annotations, 13);
 
 /**
  * @generated from message dashboard.annotations.v1.ListResponse
@@ -884,7 +961,7 @@ export type ListResponse = Message<"dashboard.annotations.v1.ListResponse"> & {
  * Use `create(ListResponseSchema)` to create a new message.
  */
 export const ListResponseSchema: GenMessage<ListResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 13);
+  messageDesc(file_dashboard_annotations_v1_annotations, 14);
 
 /**
  * @generated from message dashboard.annotations.v1.CreateRequest
@@ -954,7 +1031,7 @@ export type CreateRequest = Message<"dashboard.annotations.v1.CreateRequest"> & 
  * Use `create(CreateRequestSchema)` to create a new message.
  */
 export const CreateRequestSchema: GenMessage<CreateRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 14);
+  messageDesc(file_dashboard_annotations_v1_annotations, 15);
 
 /**
  * @generated from message dashboard.annotations.v1.CreateResponse
@@ -971,7 +1048,7 @@ export type CreateResponse = Message<"dashboard.annotations.v1.CreateResponse"> 
  * Use `create(CreateResponseSchema)` to create a new message.
  */
 export const CreateResponseSchema: GenMessage<CreateResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 15);
+  messageDesc(file_dashboard_annotations_v1_annotations, 16);
 
 /**
  * @generated from message dashboard.annotations.v1.UpdateRequest
@@ -1068,7 +1145,7 @@ export type UpdateRequest = Message<"dashboard.annotations.v1.UpdateRequest"> & 
  * Use `create(UpdateRequestSchema)` to create a new message.
  */
 export const UpdateRequestSchema: GenMessage<UpdateRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 16);
+  messageDesc(file_dashboard_annotations_v1_annotations, 17);
 
 /**
  * @generated from message dashboard.annotations.v1.UpdateResponse
@@ -1085,7 +1162,7 @@ export type UpdateResponse = Message<"dashboard.annotations.v1.UpdateResponse"> 
  * Use `create(UpdateResponseSchema)` to create a new message.
  */
 export const UpdateResponseSchema: GenMessage<UpdateResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 17);
+  messageDesc(file_dashboard_annotations_v1_annotations, 18);
 
 /**
  * @generated from message dashboard.annotations.v1.DeleteRequest
@@ -1109,7 +1186,7 @@ export type DeleteRequest = Message<"dashboard.annotations.v1.DeleteRequest"> & 
  * Use `create(DeleteRequestSchema)` to create a new message.
  */
 export const DeleteRequestSchema: GenMessage<DeleteRequest> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 18);
+  messageDesc(file_dashboard_annotations_v1_annotations, 19);
 
 /**
  * @generated from message dashboard.annotations.v1.DeleteResponse
@@ -1122,7 +1199,139 @@ export type DeleteResponse = Message<"dashboard.annotations.v1.DeleteResponse"> 
  * Use `create(DeleteResponseSchema)` to create a new message.
  */
 export const DeleteResponseSchema: GenMessage<DeleteResponse> = /*@__PURE__*/
-  messageDesc(file_dashboard_annotations_v1_annotations, 19);
+  messageDesc(file_dashboard_annotations_v1_annotations, 20);
+
+/**
+ * @generated from message dashboard.annotations.v1.CompareRequest
+ */
+export type CompareRequest = Message<"dashboard.annotations.v1.CompareRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The chart to compare: its one event or session metric, with its filters and
+   * its bot and cookieless settings. Its breakdowns are ignored, so all their
+   * values count together.
+   *
+   * @generated from field: shared.insights.v1.InsightQuerySpec chart_query = 2;
+   */
+  chartQuery?: InsightQuerySpec | undefined;
+};
+
+/**
+ * Describes the message dashboard.annotations.v1.CompareRequest.
+ * Use `create(CompareRequestSchema)` to create a new message.
+ */
+export const CompareRequestSchema: GenMessage<CompareRequest> = /*@__PURE__*/
+  messageDesc(file_dashboard_annotations_v1_annotations, 21);
+
+/**
+ * @generated from message dashboard.annotations.v1.CompareResponse
+ */
+export type CompareResponse = Message<"dashboard.annotations.v1.CompareResponse"> & {
+  /**
+   * Unset when there is nothing to compare.
+   *
+   * @generated from field: dashboard.annotations.v1.Comparison comparison = 1;
+   */
+  comparison?: Comparison | undefined;
+};
+
+/**
+ * Describes the message dashboard.annotations.v1.CompareResponse.
+ * Use `create(CompareResponseSchema)` to create a new message.
+ */
+export const CompareResponseSchema: GenMessage<CompareResponse> = /*@__PURE__*/
+  messageDesc(file_dashboard_annotations_v1_annotations, 22);
+
+/**
+ * A chart's figure after a note and in the weeks before it.
+ *
+ * @generated from message dashboard.annotations.v1.Comparison
+ */
+export type Comparison = Message<"dashboard.annotations.v1.Comparison"> & {
+  /**
+   * @generated from field: dashboard.annotations.v1.ComparedWindow after = 1;
+   */
+  after?: ComparedWindow | undefined;
+
+  /**
+   * The 4 windows like it before the note, nearest first, with the ones that
+   * don't count and why.
+   *
+   * @generated from field: repeated dashboard.annotations.v1.ComparedWindow earlier = 2;
+   */
+  earlier: ComparedWindow[];
+
+  /**
+   * Whether after's value is within the usual range of the earlier ones that
+   * count. Unset when none does, and for a figure that isn't a count, such as a
+   * bounce rate.
+   *
+   * @generated from field: bool usual = 3;
+   */
+  usual: boolean;
+
+  /**
+   * The other notes that start up to 24 hours before after's time_range or
+   * overlap it, the nearest to its start first. At most 20: when more are near,
+   * notes people wrote are kept before those pug wrote.
+   *
+   * @generated from field: repeated dashboard.annotations.v1.Annotation annotations = 4;
+   */
+  annotations: Annotation[];
+};
+
+/**
+ * Describes the message dashboard.annotations.v1.Comparison.
+ * Use `create(ComparisonSchema)` to create a new message.
+ */
+export const ComparisonSchema: GenMessage<Comparison> = /*@__PURE__*/
+  messageDesc(file_dashboard_annotations_v1_annotations, 23);
+
+/**
+ * A chart's figure over one span.
+ *
+ * @generated from message dashboard.annotations.v1.ComparedWindow
+ */
+export type ComparedWindow = Message<"dashboard.annotations.v1.ComparedWindow"> & {
+  /**
+   * @generated from field: common.v1.TimeRange time_range = 1;
+   */
+  timeRange?: TimeRange | undefined;
+
+  /**
+   * The figure as a segmentation of the chart answers it: a count, a sum, an
+   * average or a percentage. Unset for an average or a percentage of nothing,
+   * such as the bounce rate of a day without sessions.
+   *
+   * @generated from field: double value = 2;
+   */
+  value: number;
+
+  /**
+   * Why the window doesn't count. Unset when it does.
+   *
+   * @generated from field: shared.findings.v1.Exclusion exclusion = 3;
+   */
+  exclusion: Exclusion;
+
+  /**
+   * The note that left it out, with EXCLUSION_NOTE.
+   *
+   * @generated from field: string annotation_id = 4;
+   */
+  annotationId: string;
+};
+
+/**
+ * Describes the message dashboard.annotations.v1.ComparedWindow.
+ * Use `create(ComparedWindowSchema)` to create a new message.
+ */
+export const ComparedWindowSchema: GenMessage<ComparedWindow> = /*@__PURE__*/
+  messageDesc(file_dashboard_annotations_v1_annotations, 24);
 
 /**
  * Who wrote a note.
@@ -1308,6 +1517,23 @@ export const AnnotationsService: GenService<{
     methodKind: "unary";
     input: typeof DeleteRequestSchema;
     output: typeof DeleteResponseSchema;
+  },
+  /**
+   * Compares a chart's figure after a note with the same span of the weeks
+   * before it. The span is the 7 days after a moment, or the whole hours since
+   * it when fewer have passed, at least 24; a range that is over, of at most 35
+   * days; or the days after a traffic source's surge ended, counted like a
+   * moment's. The comparison is unset when there is nothing to compare: at any
+   * other time, on the other notes pug writes, and when the chart has nothing
+   * after the note and no figure before it to set that against. A note that
+   * doesn't exist is NOT_FOUND.
+   *
+   * @generated from rpc dashboard.annotations.v1.AnnotationsService.Compare
+   */
+  compare: {
+    methodKind: "unary";
+    input: typeof CompareRequestSchema;
+    output: typeof CompareResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_dashboard_annotations_v1_annotations, 0);
