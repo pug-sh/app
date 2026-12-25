@@ -187,3 +187,11 @@ it("keeps a property's link its room until the project's events are known", asyn
   await act(async () => answer(schema))
   expect(row('plan').getByRole('link', { name: 'Chart it' })).toBeTruthy()
 })
+
+it("gives that room to the value where the project's events can't be read", async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  getFilterSchema.mockRejectedValue(new Error('offline'))
+  await open(Properties)
+  expect(row('plan').getByText('pro')).toBeTruthy()
+  expect(screen.queryByText('Chart it')).toBeNull()
+})

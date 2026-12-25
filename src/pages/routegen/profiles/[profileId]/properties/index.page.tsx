@@ -11,7 +11,7 @@ import { OnwardLink } from '@/components/onward-link'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { traitChartHref } from '@/lib/open-in-insights'
 import { useRouteParams } from '@/lib/route-params'
-import { ensureFilterSchemaAtom, filterSchemaAtom } from '../../../events/filter-schema.atoms'
+import { ensureFilterSchemaAtom, projectEventsAtom } from '../../../events/filter-schema.atoms'
 import { profileFamilyAtom } from '../_data'
 
 type Entry = { key: string; value: JsonValue; type: string; display: string }
@@ -50,7 +50,7 @@ const ProfileProperties = () => {
 const PropertiesBody = ({ profileId }: { profileId: string }) => {
   const profile = useAtomValue(profileFamilyAtom(profileId))
   // The project's events, for the one that a property's chart counts visitors by.
-  const projectEvents = useAtomValue(filterSchemaAtom)?.events ?? null
+  const projectEvents = useAtomValue(projectEventsAtom)
   const readEvents = useSetAtom(ensureFilterSchemaAtom)
   useEffect(() => void readEvents(), [readEvents])
 
@@ -133,7 +133,7 @@ const PropertiesSection = ({
                     onClick={() =>
                       trackFeature({ featureId: 'profile.chart_property', featureName: "Chart a person's property" })
                     }
-                    className="h-auto justify-self-start whitespace-nowrap opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden"
+                    className="h-auto justify-self-start whitespace-nowrap opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
                   >
                     <Trans>Chart it</Trans>
                   </OnwardLink>

@@ -71,7 +71,7 @@ const visitorsHref = (
   const kind = mainEvent(projectEvents)
   if (!kind) return undefined
   const visitors = { kind, filters: [], aggregation: AggregationType.UNIQUE_USERS }
-  return trendsHref([visitors], filters, defaultRange(), { includeBots, includeCookieless: false })
+  return trendsHref([visitors], filters, upToNow(defaultRange()), { includeBots, includeCookieless: false })
 }
 
 const mostListed = (listed: readonly { kind: string }[]) => {

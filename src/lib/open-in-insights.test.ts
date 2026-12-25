@@ -267,6 +267,12 @@ describe('peopleChartHref', () => {
     expect(chart?.timeRange).toEqual(LAST_30_DAYS)
   })
 
+  it('ends now, and not where this minute began', () => {
+    const now = new Date(2026, 4, 20, 15, 30, 40, 250)
+    vi.setSystemTime(now)
+    expect(chartOfPeople()?.timeRange?.to).toEqual(now)
+  })
+
   it.each([true, false])('shows bots as the list does: %s', includeBots => {
     expect(chartOfPeople({ includeBots })?.spec.includeBots).toBe(includeBots)
   })

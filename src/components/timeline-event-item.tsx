@@ -10,7 +10,6 @@ import HoverSwap from '@/components/hover-swap'
 import { InlineEventProps } from '@/components/inline-event-props'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { botOf } from '@/lib/auto-properties'
 import { getSeriesColor, seriesInk } from '@/lib/event-colors'
 import { structToEntries } from '@/lib/struct'
 import { cn } from '@/lib/utils'
@@ -95,10 +94,8 @@ const TimelineEventItem = ({
           <div className="mt-2">
             <EventDetails
               event={event}
-              actions={
-                // A person's pages have no bots switch, so the event itself says whether what it leads to needs bots.
-                <EventActions event={event} range={range} includeBots={botOf(event.autoProperties)} place={place} />
-              }
+              // A person's pages have no bots switch.
+              actions={<EventActions event={event} range={range} includeBots={false} place={place} />}
             />
           </div>
         )}
