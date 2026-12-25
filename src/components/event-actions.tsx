@@ -15,7 +15,7 @@ export const EventActions = ({
   event: ActivityEvent
   range: TimeRange | undefined
   includeBots: boolean
-  place: 'events'
+  place: 'events' | 'profile' | 'session'
 }) => (
   <OnwardLink
     href={eventChartHref(event, { range, includeBots })}

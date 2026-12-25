@@ -133,18 +133,25 @@ export function computeSessionLanes(events: ActivityEvent[]): SessionLane[] {
   return lanes
 }
 
-type DayGroupProps = { label: string; events: ActivityEvent[]; profileId: string; now: number }
+type DayGroupProps = {
+  label: string
+  events: ActivityEvent[]
+  profileId: string
+  range: TimeRange | undefined
+  now: number
+}
 
 // Load more regroups the whole feed into new arrays, so a day compares its events one by one and redraws only when it
-// gained some, or when `now` moves on the page's clock.
+// gained some, when `now` moves on the page's clock, or for other dates, which an open event's links are over.
 const sameDay = (prev: DayGroupProps, next: DayGroupProps) =>
   prev.label === next.label &&
   prev.profileId === next.profileId &&
+  prev.range === next.range &&
   prev.now === next.now &&
   prev.events.length === next.events.length &&
   prev.events.every((event, i) => event === next.events[i])
 
-const DayGroup = memo(function DayGroup({ label, events, profileId, now }: DayGroupProps) {
+const DayGroup = memo(function DayGroup({ label, events, profileId, range, now }: DayGroupProps) {
   // Its events' badges read the palette App swaps on a theme change, which no prop carries.
   useAtomValue(themeRevisionAtom)
   const lanes = computeSessionLanes(events)
@@ -175,6 +182,8 @@ const DayGroup = memo(function DayGroup({ label, events, profileId, now }: DayGr
                       : { primary: formatDateTime(d), secondary: formatRelative(d, now) }
                     : null
                 }
+                place="profile"
+                range={range}
               />
             </div>
             {maxCol > 0 && (
@@ -439,7 +448,14 @@ const UserActivity = () => {
       ) : events.length > 0 ? (
         <>
           {groupedEvents.map(group => (
-            <DayGroup key={group.label} label={group.label} events={group.events} profileId={profileId!} now={now} />
+            <DayGroup
+              key={group.label}
+              label={group.label}
+              events={group.events}
+              profileId={profileId!}
+              range={timeRange}
+              now={now}
+            />
           ))}
 
           {error?.pageToken && (

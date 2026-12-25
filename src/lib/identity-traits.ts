@@ -1,4 +1,5 @@
 import type { JsonObject } from '@bufbuild/protobuf'
+import { AVATAR_KEYS } from '@/lib/avatar-traits'
 import { structFirst } from '@/lib/struct'
 
 // No backend contract defines these: a customer picks whichever key they send on identify() or on
@@ -18,3 +19,13 @@ const composeName = (props: JsonObject | undefined) => {
 export const resolveTraitName = (props: JsonObject | undefined) => structFirst(props, NAME_KEYS) ?? composeName(props)
 
 export const resolveTraitEmail = (props: JsonObject | undefined) => structFirst(props, EMAIL_KEYS)
+
+const ONE_PERSONS = new Set([...NAME_KEYS, ...FIRST_NAME_KEYS, ...LAST_NAME_KEYS, ...EMAIL_KEYS, ...AVATAR_KEYS])
+// The last words of a key that says it holds an address, a phone number or an ID.
+const SAYS_SO = /(email( address)?|(phone|mobile|whatsapp)( ?(number|no))?|\b(u?id|uuid|guid))$/
+
+/** Whether a property's value belongs to one person, going by its key: a name, a contact, a picture or an ID. */
+export const namesOnePerson = (key: string) => {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[^a-zA-Z0-9]+/g, ' ')
+  return ONE_PERSONS.has(key) || SAYS_SO.test(words.toLowerCase())
+}

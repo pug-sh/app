@@ -244,6 +244,7 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
                     <TimelineEventItem
                       event={e}
                       timeLabel={d ? { primary: formatRelative(d), secondary: formatDateTime(d) } : null}
+                      place="profile"
                       rail={false}
                     />
                   </li>

@@ -238,10 +238,13 @@ export const EventRow = memo(function EventRow({
       {expanded && (
         <tr>
           <td colSpan={sortedField ? 8 : 7} className="pb-3 pt-1">
-            <EventDetails
-              event={event}
-              actions={<EventActions event={event} range={range} includeBots={includeBots} place="events" />}
-            />
+            {/* As wide as what is in view of the table, and there while the table scrolls sideways. */}
+            <div className="sticky left-0 w-[100cqw]">
+              <EventDetails
+                event={event}
+                actions={<EventActions event={event} range={range} includeBots={includeBots} place="events" />}
+              />
+            </div>
           </td>
         </tr>
       )}
@@ -619,7 +622,7 @@ const EventExplorer = () => {
       ) : !events || events.length > 0 ? (
         <>
           {/* Only clip keeps overflow-y visible for the sticky header; below xl, reach beats sticking. */}
-          <div className="overflow-x-auto xl:overflow-x-clip">
+          <div className="@container overflow-x-auto xl:overflow-x-clip">
             <table className="w-full min-w-[960px] table-fixed">
               <thead className="static z-9 bg-background xl:sticky" style={{ top: filterH }}>
                 <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">

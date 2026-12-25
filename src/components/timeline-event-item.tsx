@@ -2,12 +2,15 @@ import { t } from '@lingui/core/macro'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
+import type { TimeRange } from '@/components/date-range-picker'
+import { EventActions } from '@/components/event-actions'
 import { EventPeek } from '@/components/event-cards/peek'
 import { EventDetails } from '@/components/event-details'
 import HoverSwap from '@/components/hover-swap'
 import { InlineEventProps } from '@/components/inline-event-props'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { botOf } from '@/lib/auto-properties'
 import { getSeriesColor, seriesInk } from '@/lib/event-colors'
 import { structToEntries } from '@/lib/struct'
 import { cn } from '@/lib/utils'
@@ -16,10 +19,15 @@ import { resolveInlineProps } from '@/lib/well-known-events'
 const TimelineEventItem = ({
   event,
   timeLabel,
+  place,
+  range,
   rail = true,
 }: {
   event: ActivityEvent
   timeLabel: { primary: string; secondary: string } | null
+  // Where it stands, and that page's dates if it has any: what an open event leads to is over the same ones.
+  place: 'profile' | 'session'
+  range?: TimeRange
   // The line and dot that join a timeline's rows. A short list of recent events, like the profile overview's, has no
   // timeline to draw.
   rail?: boolean
@@ -85,7 +93,13 @@ const TimelineEventItem = ({
 
         {expanded && (
           <div className="mt-2">
-            <EventDetails event={event} />
+            <EventDetails
+              event={event}
+              actions={
+                // A person's pages have no bots switch, so the event itself says whether what it leads to needs bots.
+                <EventActions event={event} range={range} includeBots={botOf(event.autoProperties)} place={place} />
+              }
+            />
           </div>
         )}
       </div>
