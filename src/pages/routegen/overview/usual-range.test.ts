@@ -15,6 +15,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { validator } from '@/network/validator'
+import { speak } from '@/test/speak'
 import { buildTrafficStatQuery, type NavKind, type TrafficStatId } from './traffic-queries'
 import { USUAL_MAX_MS, usualHours, usualRangeQuery, usualSentence, usualWindow } from './usual-range'
 
@@ -96,6 +97,11 @@ describe('usualSentence', () => {
     window: TimeRange,
     kind: NavKind = 'page_view',
   ) => usualSentence(create(UsualRangeResultSchema, { total, usualTotal }), { id, kind }, window, ZONE)
+
+  it('takes the plural of a count as it is printed', () => {
+    speak('ru')
+    expect(says('pageviews', 12_341, 12_000, TODAY)).toContain('12,3\u00a0тыс. просмотров страниц')
+  })
 
   it.each<[string, TrafficStatId, number, number, TimeRange]>([
     ['412 visitors by 15:20, usually about 360', 'users', 412, 358.5, TODAY],

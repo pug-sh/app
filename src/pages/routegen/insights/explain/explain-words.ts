@@ -2,7 +2,7 @@ import { msg, plural, select, t } from '@lingui/core/macro'
 import { type BaselineWindow, Exclusion, type Finding } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { resolveKind } from '@/lib/event-aliases'
-import { formatCount, formatList } from '@/lib/intl'
+import { capitalized, formatCount, formatList } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { tsToDate } from '@/lib/timestamp'
 import { zonedCivil } from '@/lib/timezone'
@@ -53,7 +53,7 @@ const readSpan = ({ from, to }: Span, granularity: Granularity, timeZone: string
     endDay: fmtDay(end, timeZone),
     start: fmtInZone(from, timeZone, CLOCK),
     end: clockAtEnd(end, timeZone),
-    weekday: fmtInZone(from, timeZone, { weekday: 'long' }),
+    weekday: capitalized(fmtInZone(from, timeZone, { weekday: 'long' })),
     weekdays: i18n._(WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]),
     days: Math.round((end.getTime() - from.getTime()) / DAY_MS),
     // From whatever hour: it has every weekday whole.

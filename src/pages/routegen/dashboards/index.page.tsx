@@ -33,7 +33,9 @@ import { useDuplicateDashboard } from './use-duplicate-dashboard'
 const NewDashboardButton = ({ onClick, resumes }: { onClick: () => void; resumes: boolean }) => (
   <Button size="sm" onClick={onClick}>
     <Plus className="size-4" />
-    <span>{resumes ? t`Continue new dashboard` : t`New dashboard`}</span>
+    <span>
+      {resumes ? t`Continue new dashboard` : t({ message: 'New dashboard', context: 'the button on Dashboards' })}
+    </span>
   </Button>
 )
 

@@ -1,4 +1,5 @@
 import { type ComponentType, lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
+import { LanguageSelect } from '@/components/language-select'
 
 // Lazy because App imports this shell eagerly: bundled in, the wall rides the entry chunk on every
 // authenticated load for decoration only a signed-out desktop visitor sees. A chunk that never
@@ -15,7 +16,7 @@ const AuthWall = lazy(async (): Promise<{ default: ComponentType }> => {
 
 // Shared by sign-in and the org picker, which App renders into the same slot back to back. One
 // layout is what keeps the wall running across that swap instead of remounting it.
-export const AuthSplit = ({ children }: { children: ReactNode }) => {
+export const AuthSplit = ({ children, canReload }: { children: ReactNode; canReload: boolean }) => {
   // The wall is `hidden lg:block`, which still mounts 1500 nodes a phone never paints.
   // Not useIsMobile: that breaks at 768px, so 768-1023px would pay the cost in full.
   const [wallVisible, setWallVisible] = useState(() => window.matchMedia('(min-width: 64rem)').matches)
@@ -53,6 +54,15 @@ export const AuthSplit = ({ children }: { children: ReactNode }) => {
             <div className="min-h-[min(31.5rem,100svh_-_9rem)]">{children}</div>
           </div>
         </div>
+        {/* In the column's bottom padding, so that it moves nothing. Choosing a language reloads the page. */}
+        {canReload && (
+          <div className="absolute inset-x-0 bottom-1.5 flex justify-center">
+            <LanguageSelect
+              className="border-transparent text-xs text-muted-foreground hover:text-foreground dark:bg-transparent"
+              contentClassName="auth-surface"
+            />
+          </div>
+        )}
       </div>
 
       {/* Right: the product itself, drifting. Desktop only: it's decoration, and the rotated

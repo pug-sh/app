@@ -851,6 +851,14 @@ describe('the popup', () => {
     expect(findings.explain).toHaveBeenCalledOnce()
   })
 
+  it('has one button that closes it on a phone', async () => {
+    vi.stubGlobal('innerWidth', 400)
+    answer()
+    show()
+    await says('More than usual: 210 visitors.')
+    expect(within(panel()).getAllByRole('button', { name: 'Close' })).toHaveLength(1)
+  })
+
   // It is portaled out of <main>, which carries the app's own marker.
   it.each([
     ['a popover', 1200],

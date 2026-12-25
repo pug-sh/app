@@ -1,10 +1,12 @@
 import { act, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { speak } from './test/speak'
 
-const initAnalytics = vi.hoisted(() => vi.fn())
+const { initAnalytics, loadLanguage } = vi.hoisted(() => ({ initAnalytics: vi.fn(), loadLanguage: vi.fn() }))
 vi.mock('./analytics/pug', () => ({ initAnalytics }))
 vi.mock('./analytics/chatwoot', () => ({ initChat: () => {} }))
 vi.mock('./lib/translated-text', () => ({ tolerateTranslatedText: () => {} }))
+vi.mock('./lib/languages', () => ({ loadLanguage }))
 vi.mock('./App.tsx', () => ({ default: () => <p>the app</p> }))
 
 const load = () =>
@@ -16,6 +18,7 @@ describe('main', () => {
   beforeEach(() => {
     vi.resetModules()
     initAnalytics.mockReset()
+    loadLanguage.mockReset().mockResolvedValue(undefined)
     document.body.innerHTML = '<div id="root"></div>'
     vi.stubEnv('VITE_APP_ORIGIN', window.location.origin)
     vi.stubEnv('VITE_DEMO_ORIGIN', 'https://demo.example.com')
@@ -40,6 +43,31 @@ describe('main', () => {
     await act(async () => arrive())
     expect(screen.getByText('the app')).toBeTruthy()
     expect(initAnalytics).toHaveBeenCalledOnce()
+  })
+
+  it('draws nothing in English while another language is on its way', async () => {
+    let arrive = () => {}
+    loadLanguage.mockReturnValue(
+      new Promise<void>(resolve => {
+        arrive = resolve
+      }),
+    )
+    await load()
+    expect(screen.queryByText('the app')).toBeNull()
+
+    await act(async () => arrive())
+    expect(screen.getByText('the app')).toBeTruthy()
+  })
+
+  // Where the language's file didn't load, and where a Content-Security-Policy refuses index.html's script.
+  it.each([
+    ['ru', 'en'],
+    ['en', 'ru'],
+  ] as const)('corrects a page that says it is in %s and opens in %s', async (said, language) => {
+    loadLanguage.mockImplementation(async () => speak(language))
+    document.documentElement.lang = said
+    await load()
+    expect(document.documentElement.lang).toBe(language)
   })
 
   // It needs no styles, and leaves nothing behind that a reload could cut short.

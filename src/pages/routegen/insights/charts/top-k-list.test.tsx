@@ -33,6 +33,22 @@ const row = (dimensionValue: string) => create(TopKRowSchema, { dimensionValue, 
 const label = (value: string) => screen.getByTitle(value).textContent
 
 describe('TopKList', () => {
+  it('says how much of the total its rows cover, and each its own share', () => {
+    render(
+      <TopKList
+        rows={[
+          create(TopKRowSchema, { dimensionValue: 'IN', value: 50 }),
+          create(TopKRowSchema, { value: 10, isOthers: true }),
+        ]}
+        dimension={TopKQuery_Dimension.PROPERTY}
+        property="$country"
+        metric={AggregationType.TOTAL}
+      />,
+    )
+    expect(screen.getByText('Top 1 · 83.3% of total · 16.7% in (others)')).toBeTruthy()
+    expect(screen.getAllByText(/^[\d.]+%$/).map(share => share.textContent)).toEqual(['83.3%', '16.7%'])
+  })
+
   it('names the values of a coded property', () => {
     render(
       <TopKList

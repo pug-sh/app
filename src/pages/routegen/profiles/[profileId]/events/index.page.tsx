@@ -30,7 +30,7 @@ import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { botOf, deviceModelOf, platformOf, referrerDomain } from '@/lib/auto-properties'
 import { refreshTimeRange } from '@/lib/date-presets'
-import { formatLocal } from '@/lib/intl'
+import { capitalized, formatLocal } from '@/lib/intl'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { useRouteParams } from '@/lib/route-params'
 import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
@@ -48,7 +48,7 @@ const formatDateHeader = (d: Date) => {
   const target = new Date(d.getFullYear(), d.getMonth(), d.getDate())
   if (target.getTime() === today.getTime()) return t`Today`
   if (target.getTime() === yesterday.getTime()) return t`Yesterday`
-  return formatLocal(d, { weekday: 'long', month: 'long', day: 'numeric' })
+  return capitalized(formatLocal(d, { weekday: 'long', month: 'long', day: 'numeric' }))
 }
 
 // Session Lanes

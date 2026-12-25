@@ -14,6 +14,7 @@ import {
 } from '@/components/live-map/live-visitors'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { useIncludeBots } from '@/hooks/use-include-bots'
+import { rpcErrorMessage } from '@/lib/rpc-error'
 import { toProtoTimeRange } from '@/lib/timestamp'
 
 // Polls every event kind in the active window. No `events` filter is sent: the backend
@@ -74,7 +75,7 @@ export const useLiveEvents = () => {
     } catch (err) {
       if (seq !== requestRef.current) return
       console.error('activity.getEventExplorer failed:', err)
-      setError(t`Failed to load live activity`)
+      setError(rpcErrorMessage(err, t`Failed to load live activity`))
     } finally {
       if (seq === requestRef.current) setLoading(false)
     }

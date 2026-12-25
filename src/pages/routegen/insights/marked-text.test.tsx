@@ -203,8 +203,8 @@ it('marks the text of an answer with nothing in it, and of one that fails', asyn
   query.mockReset().mockRejectedValue(new ConnectError('down', Code.Unavailable))
   await open(param('ef', rows()))
   await answered()
-  // The error's own words, which are the server's.
-  expect(unmarked()).toEqual(['[unavailable] down', ...LETTERS].sort())
+  expect(screen.getByText(wide("The server isn't available right now. Try again in a few minutes."))).toBeTruthy()
+  expect(unmarked()).toEqual(LETTERS)
 })
 
 it.each([

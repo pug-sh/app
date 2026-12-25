@@ -51,7 +51,7 @@ export const OverviewTileMenu = ({
       >
         <MoreHorizontal className="size-3.5" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent align="end" className="w-auto min-w-44">
         <TileLinkItems links={links} place="overview" />
       </DropdownMenuContent>
     </DropdownMenu>
