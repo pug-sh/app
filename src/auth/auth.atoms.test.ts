@@ -299,6 +299,7 @@ describe('completeMagicLinkAtom', () => {
 })
 
 describe('the sign-in form atoms', () => {
+  const DOWN = "The server isn't available right now. Try again in a few minutes."
   const detail = create(SSORequiredSchema, { domain: 'acme.com' })
 
   const password = { email: 'bob@acme.com', password: 'correct-horse', turnstileToken: 'turnstile-token' }
@@ -367,17 +368,17 @@ describe('the sign-in form atoms', () => {
   })
 
   it.each([
-    ['403', Code.PermissionDenied],
-    ['503', Code.Unavailable],
-  ])("doesn't blame Turnstile for a proxy's bare %s", async (status, code) => {
+    ['403', Code.PermissionDenied, 'Sign in failed', 'Could not send the sign-in link'],
+    ['503', Code.Unavailable, DOWN, DOWN],
+  ])("doesn't blame Turnstile for a proxy's bare %s", async (status, code, signInError, linkError) => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const bare = new ConnectError(`HTTP ${status}`, code)
     signInWithEmail.mockRejectedValue(bare)
     requestMagicLink.mockRejectedValue(bare)
     const store = createStore()
 
-    await expect(store.set(signInAtom, password)).resolves.toEqual({ ok: false, error: bare.rawMessage })
-    await expect(store.set(requestMagicLinkAtom, link)).resolves.toEqual({ ok: false, error: bare.rawMessage })
+    await expect(store.set(signInAtom, password)).resolves.toEqual({ ok: false, error: signInError })
+    await expect(store.set(requestMagicLinkAtom, link)).resolves.toEqual({ ok: false, error: linkError })
   })
 
   it("says a server fault in the app's words, and logs it", async () => {

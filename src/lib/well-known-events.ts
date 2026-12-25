@@ -149,6 +149,7 @@ import {
 } from '@/api/genproto/common/events/v1/workspace_events_pb'
 import { resolveKind } from '@/lib/event-aliases'
 import { formatSentMoney } from '@/lib/format'
+import { formatPercent } from '@/lib/intl'
 import { structGet, structToEntries } from '@/lib/struct'
 
 type Formatter = (props: JsonObject | undefined) => string | null
@@ -263,8 +264,8 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
     schema: ScrollPropertiesSchema,
     headlines: ['percent'],
     format: p => {
-      const v = structGet(p, 'percent')
-      return v ? `${v}%` : null
+      const percent = Number.parseFloat(structGet(p, 'percent') ?? '')
+      return Number.isNaN(percent) ? null : formatPercent(percent)
     },
   },
 

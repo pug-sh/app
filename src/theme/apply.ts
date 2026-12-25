@@ -11,7 +11,7 @@ const mark = (root: HTMLElement, name: string, value: string | false | undefined
 // Puts a compiled theme on <html>: the .dark class every `dark:` variant keys on, the data-theme
 // attribute the generated built-in blocks select, data-contrast for the sign-in pages, which stay Pug
 // under any theme but follow the member's contrast, data-page and data-tiles for the `full-page:` and
-// `card-tiles:` variants, the four that name a font or a weight other than Pug's, and, for an installed
+// `card-tiles:` variants, those that name a font or a weight other than Pug's, and, for an installed
 // theme only, every token as an inline variable, which
 // beats any stylesheet selector. Inline variables are cleared first, so a switch back to a built-in
 // hands control back to the stylesheet, registry tokens the first-paint script set before React

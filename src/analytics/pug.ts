@@ -8,6 +8,7 @@
 // every click in local dev.
 
 import { identify, init, reset, type TrackFn, track } from '@pug-sh/browser'
+import { onPageTranslated } from '@/lib/translated-text'
 import { maskEvent } from './sanitize-url'
 
 const projectId = import.meta.env.VITE_PUG_PROJECT_ID
@@ -52,6 +53,9 @@ export const initAnalytics = () => {
   // The marker keeps both out under the content region while still counting the interaction, so app
   // chrome (sidebar, header) keeps meaningful labels and the data surfaces send structure only.
   // Buttons inside <main> are covered by explicit trackFeature() calls instead (see below).
+
+  // Which languages people already read Pug in, to help pick the ones we offer next.
+  onPageTranslated(language => trackEvent('page_translated', { language }))
 }
 
 // Gated passthrough. Typed as TrackFn so call sites keep the SDK's well-known-event autocomplete

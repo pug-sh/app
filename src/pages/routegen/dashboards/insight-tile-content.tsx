@@ -43,6 +43,7 @@ import {
   drawsComparisonLine,
   formatCompareLabel,
   noDataText,
+  untilNow,
 } from './compare-query'
 import { tileLimitReason } from './dashboard-filters'
 import { InsightTileView } from './insight-tile-view'
@@ -52,6 +53,8 @@ import { ANY_AGE_MS, type AnswerAge, answerAge, endsNow, oldAfterMs, oldestAge, 
 
 type TileAnswer = ReturnType<typeof resultFor> & {
   age?: AnswerAge
+  // Until when it counts, if its window wasn't over.
+  countedTo?: Date
   picked?: TimeRange
   filters?: readonly ActiveFilter[]
   figure?: GivenFigure
@@ -223,8 +226,13 @@ export const DashboardInsightContent = ({
     const live = endsNow(alignedTimeRange.to)
     const ask = async (maxAgeMs?: number) => {
       const sent = maxAgeMs === undefined ? request : { ...request, maxAge: durationFromMs(maxAgeMs) }
+      const askedAt = new Date()
       const resp = await queryInsights(insightsRPC, sent, headers, signal)
-      return { ...resultFor(request, resp), age: answerAge(resp.computedAt, request.granularity, live, timeZone) }
+      const age = answerAge(resp.computedAt, request.granularity, live, timeZone)
+      // Leaves out a range that runs to now, which ends as it is asked for. The server keeps the period before one
+      // ready and knows it by its length, so a shorter one would miss it.
+      const countedTo = askedAt < alignedTimeRange.to ? (age?.computedAt ?? askedAt) : undefined
+      return { ...resultFor(request, resp), age, countedTo }
     }
     if (refreshes === undefined) return ask()
     if (askedRefreshes.current !== refreshes) {
@@ -266,10 +274,15 @@ export const DashboardInsightContent = ({
   // the tile's own spec, as the query's has no formulas.
   const tileCompare = tile && !compareBlockedReason(tile.viewMode, query?.spec) ? tile.compare : undefined
   const compareSetting = compareTo ?? compareToFromPeriod(tileCompare)
-  const comparisonQuery = useMemo(
-    () => buildComparisonQuery(effectiveQuery, compareWindow, compareSetting),
-    [effectiveQuery, compareWindow, compareSetting],
-  )
+  // A KPI is compared only as far as its figure counts, or today so far would read as a fall. While its window isn't
+  // over, the comparison waits for the figure, since a stored one counts only up to when it was made.
+  const answered = dataKey === queryKey
+  const waitsForFigure = !pairsBuckets && !answered && alignedTimeRange.to.getTime() > Date.now()
+  const countedTo = !pairsBuckets && answered ? data?.countedTo : undefined
+  const comparisonQuery = useMemo(() => {
+    const queried = countedTo ? untilNow(compareWindow.queried, countedTo.getTime()) : compareWindow.queried
+    return buildComparisonQuery(effectiveQuery, { ...compareWindow, queried }, compareSetting)
+  }, [effectiveQuery, compareWindow, compareSetting, countedTo])
   const comparisonQueryKey = stringifyQueryKey({
     prefix: `${queryKeyPrefix}::compare`,
     projectId,
@@ -289,7 +302,7 @@ export const DashboardInsightContent = ({
       if (!comparisonQuery) throw new Error('Missing comparison query')
       return answer(comparisonQuery, comparisonRefreshes, signal, show)
     },
-    { enabled: runs && !!comparisonQuery, debounceMs: 0 },
+    { enabled: runs && !!comparisonQuery && !waitsForFigure, debounceMs: 0 },
   )
 
   useEffect(() => {
@@ -310,7 +323,7 @@ export const DashboardInsightContent = ({
     // Until both windows land: a comparison alone has no delta, and its fallback row is a different height.
     // Each hook keeps its last answer when the window changes, so an answer counts only under its own key:
     // a new range's comparison can land first, beside the old range's total.
-    const currentAnswered = (data !== undefined && dataKey === queryKey) || error !== null
+    const currentAnswered = answered || error !== null
     if (!comparisonData || comparisonDataKey !== comparisonQueryKey || !currentAnswered) {
       return { pending: true, label: compareLabel }
     }
@@ -328,9 +341,7 @@ export const DashboardInsightContent = ({
     comparisonData,
     comparisonDataKey,
     comparisonQueryKey,
-    data,
-    dataKey,
-    queryKey,
+    answered,
     error,
     compareWindow,
     compareSetting,
@@ -339,11 +350,10 @@ export const DashboardInsightContent = ({
   const drawnGranularity = data?.granularity ?? effectiveGranularity
   const shownSpec = data?.spec ?? effectiveQuery?.spec
   // The draw InsightTileView makes from these same specs, so a note keeps the formula the tile shows.
-  const answersTileSpec = dataKey === queryKey
-  const draw = useTrendsDraw(shownSpec, query?.spec, answersTileSpec)
+  const draw = useTrendsDraw(shownSpec, query?.spec, answered)
   const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
   // While another query loads, its notes tell of the answer still drawn. With none drawn, each goes by its own chart.
-  const noteFigure = answersTileSpec ? ownFigure : data?.figure
+  const noteFigure = answered ? ownFigure : data?.figure
   // Either answer to new filters or a new range can land first, so a band goes only behind the line it was asked for. Its
   // hours can't tell: a range that ends later can have the same ones, with more counted in the last.
   const usualShown = useMemo(() => {
@@ -372,7 +382,7 @@ export const DashboardInsightContent = ({
         viewMode={viewMode}
         spec={shownSpec}
         tileSpec={query?.spec}
-        answersTileSpec={answersTileSpec}
+        answersTileSpec={answered}
         result={data?.result ?? { case: undefined, value: undefined }}
         granularity={drawnGranularity}
         fillRange={data?.fillRange}

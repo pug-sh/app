@@ -287,7 +287,7 @@ const copyPopup = () => ({ role: 'dialog', 'aria-label': t`Copy to dashboard`, '
 
 const CORNER_BUTTON =
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
-  'absolute top-4 z-20 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100'
+  'absolute top-4 z-20 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100 any-pointer-coarse:opacity-100 print:hidden'
 
 export const DashboardTileBody = ({
   tile,
@@ -356,7 +356,7 @@ export const DashboardTileBody = ({
   const menu = editing ? !!onDuplicate || !!onRemove : insight || !!onEdit
 
   return (
-    <div className="group relative h-full min-h-0">
+    <div className="group @container relative h-full min-h-0">
       <div className="h-full min-h-0">
         {tile.content.case === 'markdown' ? (
           <DashboardMarkdownTile tile={tile} editing={editing} onPatch={onPatch} />
@@ -388,7 +388,8 @@ export const DashboardTileBody = ({
               title={t`Share chart`}
               data-no-drag="true"
               onMouseDown={event => event.stopPropagation()}
-              className={`${CORNER_BUTTON} ${menu ? 'right-11' : 'right-4'}`}
+              // Both buttons would cover the title of a tile this narrow.
+              className={`${CORNER_BUTTON} ${menu ? 'right-11 any-pointer-coarse:@max-[11rem]:hidden' : 'right-4'}`}
             >
               <Share className="size-4" />
             </Button>
@@ -409,7 +410,7 @@ export const DashboardTileBody = ({
                 variant="ghost"
                 size="icon-xs"
                 aria-label={t`Tile menu`}
-                className={`${CORNER_BUTTON} right-4 pointer-coarse:opacity-100 print:hidden`}
+                className={`${CORNER_BUTTON} right-4`}
                 onMouseDown={event => event.stopPropagation()}
               />
             }
@@ -419,7 +420,7 @@ export const DashboardTileBody = ({
           {/* The tile is around the menu for React, and a press that reached it would select it. */}
           <DropdownMenuContent
             align="end"
-            className={copying ? 'w-72 p-0' : 'w-44'}
+            className={copying ? 'w-72 p-0' : 'w-auto min-w-44'}
             onMouseDown={event => event.stopPropagation()}
             {...(copying ? copyPopup() : {})}
           >

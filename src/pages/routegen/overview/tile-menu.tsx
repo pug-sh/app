@@ -43,7 +43,7 @@ export const OverviewTileMenu = ({
             size="icon-xs"
             aria-label={t`Tile menu: ${title}`}
             className={cn(
-              '-mr-2 opacity-0 transition-opacity group-hover/tile:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 pointer-coarse:opacity-100 @max-[22rem]:-mr-3.5 @max-[22rem]:w-5 print:hidden',
+              '-mr-2 opacity-0 transition-opacity group-hover/tile:opacity-100 focus-visible:opacity-100 data-[popup-open]:opacity-100 any-pointer-coarse:opacity-100 @max-[22rem]:-mr-3.5 @max-[22rem]:w-5 print:hidden',
               className,
             )}
           />
@@ -51,7 +51,7 @@ export const OverviewTileMenu = ({
       >
         <MoreHorizontal className="size-3.5" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent align="end" className="w-auto min-w-44">
         <TileLinkItems links={links} place="overview" />
       </DropdownMenuContent>
     </DropdownMenu>

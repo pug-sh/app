@@ -84,6 +84,9 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   GOAL_LIMIT_REACHED: msg`A project can have at most 3 goals.`,
   GOAL_NAME_TAKEN: msg`A goal with this name already exists.`,
 
+  DEADLINE_EXCEEDED: msg`The server took too long to answer. Try again in a moment.`,
+  UNAVAILABLE: msg`The server isn't available right now. Try again in a few minutes.`,
+
   // Their text names something the app doesn't have: which domain, or what is wrong with the query or the goal's event.
   DOMAIN_VERIFICATION_FAILED: null,
   SSO_CONNECTION_IN_USE: null,
@@ -95,7 +98,6 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   UNKNOWN: null,
   CANCELED: null,
   INVALID_ARGUMENT: null,
-  DEADLINE_EXCEEDED: null,
   NOT_FOUND: null,
   ALREADY_EXISTS: null,
   PERMISSION_DENIED: null,
@@ -105,7 +107,6 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   OUT_OF_RANGE: null,
   UNIMPLEMENTED: null,
   INTERNAL: null,
-  UNAVAILABLE: null,
   DATA_LOSS: null,
   UNAUTHENTICATED: null,
 

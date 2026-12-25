@@ -633,6 +633,7 @@ const Insights = () => {
     <Page
       title={i18n._(SECTION_LABELS.insights)}
       description={getPageDescription(insightType)}
+      actionsWrap
       actions={
         <>
           {canShare ? (

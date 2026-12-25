@@ -96,11 +96,11 @@ describe('ThemePreview of a theme with a style', () => {
 
 // theme-fonts.test.ts shows what the attributes draw, inside a page in other fonts too.
 describe('ThemeLargePreview', () => {
-  it('names the theme’s fonts, and draws its titles and figures in the title font', () => {
+  it('names the theme’s fonts, and draws its titles, figures and page names in theirs', () => {
     const file = {
       version: 1,
       name: 'Set',
-      fonts: { text: 'figtree', title: 'rubik', titleWeight: 600 },
+      fonts: { text: 'figtree', title: 'rubik', titleWeight: 600, nav: 'manrope', navWeight: 300 },
       variants: { light: {} },
     }
     const parsed = parseThemeObject(file)
@@ -108,11 +108,16 @@ describe('ThemeLargePreview', () => {
     const theme = compileOnce({ id: 'set', builtin: false, family: parsed.family, polarity: 'light' })
     const { container } = render(<ThemeLargePreview compiled={theme} />)
     expect(container.firstElementChild?.outerHTML).toMatch(
-      /^<div [^>]*data-text-font="figtree" data-title-font="rubik" data-title-weight="600" data-code-font="geist-mono"/,
+      /^<div [^>]*data-text-font="figtree" data-title-font="rubik" data-title-weight="600" data-nav-font="manrope" data-nav-weight="300" data-code-font="geist-mono"/,
     )
     expect(container.firstElementChild?.classList).toContain('font-sans')
-    const [page] = screen.getAllByText('Overview').slice(-1)
+    const [open, page] = screen.getAllByText('Overview')
     expect(page.classList).toContain('font-title')
+    for (const name of [open, screen.getByText('Insights'), screen.getByText('Profiles')]) {
+      expect(name.classList).toContain('font-(family-name:--nav-font)')
+      expect(name.classList).toContain('font-(--nav-weight)')
+    }
+    expect(screen.getByText('Pug').classList).not.toContain('font-(family-name:--nav-font)')
     expect(screen.getByText('12,480').classList).toContain('font-title')
     // Medium in Pug, so a theme's weight counts once it's heavier.
     expect(screen.getByText('Signups by week').classList).toContain('font-[max(500,var(--title-weight))]')

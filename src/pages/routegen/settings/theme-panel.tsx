@@ -14,7 +14,10 @@ import { fileName } from '@/pages/routegen/settings/theme-status'
 import { shownPolarity } from '@/pages/routegen/settings/theme-target'
 import { ACCESS_MODES, type AccessMode, POLARITIES, type Polarity } from '@/theme/tokens'
 
-const MODE_LABEL = { light: msg`Light`, dark: msg`Dark` } as const
+const MODE_LABEL = {
+  light: msg({ message: 'Light', context: 'a version of a theme' }),
+  dark: msg({ message: 'Dark', context: 'a version of a theme' }),
+} as const
 const NO_VERSION = {
   light: msg`No light version. Pug shows in light.`,
   dark: msg`No dark version. Pug shows in dark.`,

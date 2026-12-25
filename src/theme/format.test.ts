@@ -494,8 +494,9 @@ describe('fonts', () => {
     return { family: result.family, issues: result.issues.map(i => `${i.rule} ${i.path}: ${i.message}`) }
   }
 
-  it('reads the four, for light and dark alike', () => {
-    const fonts = { text: 'figtree', title: 'bricolage-grotesque', titleWeight: 600, code: 'jetbrains-mono' }
+  it('reads every one, for light and dark alike', () => {
+    const titles = { title: 'bricolage-grotesque', titleWeight: 600 }
+    const fonts = { text: 'figtree', ...titles, nav: 'source-serif-4', navWeight: 300, code: 'jetbrains-mono' }
     const { family, issues } = read({ fonts })
     expect(issues).toEqual([])
     expect(family.fonts).toEqual(fonts)
@@ -509,6 +510,7 @@ describe('fonts', () => {
   it.each([
     [{ text: 'comic-sans' }, `V12 fonts.text: "text" must be ${TEXT}, so it was ignored`],
     [{ title: 'geist-mono' }, `V12 fonts.title: "title" must be ${TEXT}, so it was ignored`],
+    [{ nav: 'geist-mono' }, `V12 fonts.nav: "nav" must be ${TEXT}, so it was ignored`],
     [{ text: 'constructor' }, `V12 fonts.text: "text" must be ${TEXT}, so it was ignored`],
     [{ code: 'inter' }, 'V12 fonts.code: "code" must be geist-mono or jetbrains-mono, so it was ignored'],
     [{ titleWeight: 450 }, 'V12 fonts.titleWeight: "titleWeight" must be 300, 400, 500, 600 or 700, so it was ignored'],
@@ -516,6 +518,7 @@ describe('fonts', () => {
       { titleWeight: '600' },
       'V12 fonts.titleWeight: "titleWeight" must be 300, 400, 500, 600 or 700, so it was ignored',
     ],
+    [{ navWeight: 700 }, 'V12 fonts.navWeight: "navWeight" must be 300, 400, 500 or 600, so it was ignored'],
     [{ titel: 'rubik' }, 'V12 fonts.titel: Unknown key "titel" was ignored (did you mean "title"?)'],
     ['figtree', 'V12 fonts: "fonts" must be an object, so it was ignored'],
     [['figtree'], 'V12 fonts: "fonts" must be an object, so it was ignored'],
@@ -543,6 +546,8 @@ describe('fonts', () => {
     expect(accepts({ text: 'geist-mono' })).toBe(false)
     expect(accepts({ titleWeight: 300 })).toBe(true)
     expect(accepts({ titleWeight: 450 })).toBe(false)
+    expect(accepts({ nav: 'source-serif-4', navWeight: 300 })).toBe(true)
+    expect(accepts({ navWeight: 700 })).toBe(false)
     expect(accepts({ body: 'figtree' })).toBe(false)
     expect(JSON.stringify(z.toJSONSchema(authoringSchema))).toContain('"space-grotesk"')
   })

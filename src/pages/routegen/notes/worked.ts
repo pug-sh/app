@@ -5,6 +5,7 @@ import {
   GoalOutcomeSchema,
   type TrafficSourceOutcome,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { formatPercent } from '@/lib/intl'
 import { MAX_GOALS } from '../goals/goals.atoms'
 
 // How many of a note's visitors did one thing within a day.
@@ -92,5 +93,5 @@ export const shareOf = ({ did, counted }: Done) => {
   if (did === undefined) return undefined
   if (counted < 100 && did < 10) return 'few'
   const percent = (100 * did) / counted
-  return percent > 0 && percent < 1 ? '<1%' : `${Math.round(percent)}%`
+  return percent > 0 && percent < 1 ? `<${formatPercent(1)}` : formatPercent(percent)
 }

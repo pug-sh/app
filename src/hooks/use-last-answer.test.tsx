@@ -1,15 +1,18 @@
 import { act, render } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { Profiler } from 'react'
+import { Profiler, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { expect, it } from 'vitest'
 import { useLastAnswer } from './use-last-answer'
 
 const visit = (store = createStore()) => {
   let list = {} as ReturnType<typeof useLastAnswer<string>>
+  let setQuery: (query: string) => void = () => {}
   const drawn: (string[] | null)[] = []
   const List = () => {
-    list = useLastAnswer<string>('list', 'q')
+    const [query, set] = useState('q')
+    setQuery = set
+    list = useLastAnswer<string>('list', query)
     return null
   }
   const { unmount } = flushSync(() =>
@@ -25,7 +28,8 @@ const visit = (store = createStore()) => {
     act(() => list.setAnswer({ query: 'q', rows, nextToken: 'page 2', updated: new Date() }))
   const loadMore = (...rows: string[]) =>
     act(() => list.setAnswer(prev => prev && { ...prev, rows: [...prev.rows, ...rows], nextToken: 'page 3' }))
-  return { store, unmount, load, loadMore, drawn, list: () => list }
+  const ask = (query: string) => act(() => setQuery(query))
+  return { store, unmount, load, loadMore, ask, drawn, list: () => list }
 }
 
 // The first commit is what the click that opened the page waits for, and a hundred rows in it held one up for seconds.
@@ -60,4 +64,16 @@ it('comes back to the first page and its token, however far Load more went', () 
   const back = visit(store).list()
   expect(back.rows).toEqual(['ana'])
   expect(back.nextToken).toBe('page 2')
+})
+
+it('says whether its rows answer the query in force, or are left from the one before', () => {
+  const { load, ask, list } = visit()
+  expect(list()).toMatchObject({ rows: null, isCurrent: false })
+  load('ana')
+  expect(list()).toMatchObject({ rows: ['ana'], isCurrent: true })
+
+  ask('another')
+  expect(list()).toMatchObject({ rows: ['ana'], isCurrent: false })
+  ask('q')
+  expect(list()).toMatchObject({ rows: ['ana'], isCurrent: true })
 })

@@ -9,7 +9,7 @@ import { InlineEditableText } from './editor-shared'
 // Shown on the tile under the pointer or selected, and always where there's no hover. Unselectable, or a drag's text
 // selection reaches the title beside it and leaves it focused, taking the next Delete.
 const GRIP_CLASS =
-  'cursor-grab select-none text-faint opacity-0 transition-opacity active:cursor-grabbing group-hover/tile:opacity-100 group-data-selected/tile:opacity-100 pointer-coarse:opacity-100'
+  'cursor-grab select-none text-faint opacity-0 transition-opacity active:cursor-grabbing group-hover/tile:opacity-100 group-data-selected/tile:opacity-100 any-pointer-coarse:opacity-100'
 
 // Edit-mode tile header: the grip is the *only* drag handle (matched by
 // react-grid-layout's dragConfig.handle), and the title/description are

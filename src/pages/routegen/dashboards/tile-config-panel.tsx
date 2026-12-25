@@ -84,8 +84,8 @@ export const TileConfigPanel = ({
           style={{ left: `clamp(1rem, calc(${anchor}% - 6px), calc(100% - 1.75rem))` }}
         />
       )}
-      <div className="flex items-center gap-2 border-border/60 border-b px-4 py-2.5">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center justify-end gap-2 border-border/60 border-b px-4 py-2.5">
+        <div className="min-w-20 flex-1">
           <InlineEditableText
             value={tile.displayName}
             onChange={next => onPatch({ displayName: next })}
@@ -93,17 +93,19 @@ export const TileConfigPanel = ({
             className="font-medium text-sm outline-hidden"
           />
         </div>
-        <Button size="sm" variant="ghost" className="font-normal text-sm" onClick={onDuplicate}>
-          <Copy className="size-4" />
-          <Trans>Duplicate</Trans>
-        </Button>
-        <Button size="sm" variant="ghost" className="font-normal text-negative text-sm" onClick={onDelete}>
-          <Trash2 className="size-4" />
-          <Trans>Delete</Trans>
-        </Button>
-        <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label={t`Close tile settings`}>
-          <X className="size-4" />
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="ghost" className="font-normal text-sm" onClick={onDuplicate}>
+            <Copy className="size-4" />
+            <Trans>Duplicate</Trans>
+          </Button>
+          <Button size="sm" variant="ghost" className="font-normal text-negative text-sm" onClick={onDelete}>
+            <Trash2 className="size-4" />
+            <Trans>Delete</Trans>
+          </Button>
+          <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label={t`Close tile settings`}>
+            <X className="size-4" />
+          </Button>
+        </div>
       </div>
       <div className="grid gap-x-8 gap-y-6 p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Column label={tile.content.case === 'markdown' ? t`Text` : t`Data`}>
