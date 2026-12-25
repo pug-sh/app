@@ -1,7 +1,10 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type LucideIcon, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Button } from '@/components/ui/button'
+import { i18n } from '@/lib/language'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import { type DashboardTemplate, dashboardTemplatesFor } from './dashboard-templates'
@@ -74,14 +77,16 @@ export const DashboardTemplatePicker = ({
   if (templates.length === 0) return null
   return (
     <div className="rounded-lg border border-border/60 p-4">
-      <p className="mb-3 font-medium text-sm">Start from a template</p>
+      <p className="mb-3 font-medium text-sm">
+        <Trans>Start from a template</Trans>
+      </p>
       <div className="grid gap-2 sm:grid-cols-2">
         {templates.map(({ template, tiles }) => (
           <TemplateOption
             key={template.id}
             icon={template.icon}
-            displayName={template.displayName}
-            description={template.description}
+            displayName={i18n._(template.displayName)}
+            description={i18n._(template.description)}
             onClick={() => onSelect(template)}
           >
             <span className="mt-1.5 block text-muted-foreground text-xs">
@@ -102,9 +107,11 @@ export const InlineTemplatePicker = ({ onSelect, onCancel, context, hint }: Inli
     <div className="rounded-lg border border-border/60 p-4">
       <div className="mb-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-medium text-sm">Add a tile</span>
+          <span className="font-medium text-sm">
+            <Trans>Add a tile</Trans>
+          </span>
           {onCancel ? (
-            <Button size="icon-xs" variant="ghost" onClick={onCancel} aria-label="Close">
+            <Button size="icon-xs" variant="ghost" onClick={onCancel} aria-label={t`Close`}>
               <X className="size-4" />
             </Button>
           ) : null}
@@ -120,7 +127,7 @@ export const InlineTemplatePicker = ({ onSelect, onCancel, context, hint }: Inli
           if (items.length === 0) return null
           return (
             <div key={group}>
-              <TileSectionHeader title={label} />
+              <TileSectionHeader title={i18n._(label)} />
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {items.map(template => {
                   const events = seededEvents(template, context)
@@ -128,12 +135,14 @@ export const InlineTemplatePicker = ({ onSelect, onCancel, context, hint }: Inli
                     <TemplateOption
                       key={template.id}
                       icon={template.icon}
-                      displayName={template.displayName}
-                      description={template.description}
+                      displayName={i18n._(template.displayName)}
+                      description={i18n._(template.description)}
                       onClick={() => onSelect(template)}
                     >
                       {events ? (
-                        <span className="mt-1.5 block truncate font-mono text-muted-foreground text-xs">{events}</span>
+                        <span translate="no" className="mt-1.5 block truncate font-mono text-muted-foreground text-xs">
+                          {events}
+                        </span>
                       ) : null}
                     </TemplateOption>
                   )

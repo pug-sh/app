@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { ArrowLeftRight } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { trackFeature } from '@/analytics/pug'
@@ -10,6 +13,7 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { BRAND_ICON_RESOLVERS, type BrandValueKind } from '@/lib/brand-icons'
+import { i18n } from '@/lib/language'
 import { COUNTRY_PROPERTY, emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
 import { OverviewTileShell } from './overview-tile-shell'
@@ -20,13 +24,14 @@ import {
   buildEventKindTopKQuery,
   buildSessionBreakdownQuery,
   buildTopKBreakdownQuery,
-  getTrafficStat,
   type NavEvent,
+  trafficStatLabel,
 } from './traffic-queries'
 import { TrafficRankedList } from './traffic-ranked-list'
 import { useTrafficQuery } from './use-traffic-query'
 import { utmSourceDomain } from './utm-source-domains'
 
+/* oxlint-disable lingui/no-unlocalized-strings -- product names */
 const OS_LABELS: Record<string, string> = {
   ios: 'iOS',
   android: 'Android',
@@ -36,9 +41,10 @@ const OS_LABELS: Record<string, string> = {
   linux: 'Linux',
   fuchsia: 'Fuchsia',
 }
+/* oxlint-enable lingui/no-unlocalized-strings */
 
 // Plain data (no closures) so a panel's tab list stays a module constant.
-export type BreakdownTab = { id: string; label: string } & (
+export type BreakdownTab = { id: string; label: MessageDescriptor } & (
   | {
       source: 'property'
       property: string
@@ -57,8 +63,8 @@ export type BreakdownTab = { id: string; label: string } & (
 )
 
 export type BreakdownPanelConfig = {
-  title: string
-  footer: string
+  title: MessageDescriptor
+  footer: MessageDescriptor
   tabs: readonly BreakdownTab[]
 }
 
@@ -79,11 +85,18 @@ const buildTabQuery = (
 }
 
 // Labels come from the stat row's table so a mobile project reads "Users / Screen views" here too.
-const propertyMetrics = (kind: NavEvent['kind']) =>
-  [
-    { metric: AggregationType.UNIQUE_USERS, label: getTrafficStat('users').label[kind] },
-    { metric: AggregationType.TOTAL, label: getTrafficStat('pageviews').label[kind] },
-  ] as const
+const propertyMetrics = (kind: NavEvent['kind']) => [
+  {
+    metric: AggregationType.UNIQUE_USERS,
+    label: trafficStatLabel('users', kind),
+    show: kind === 'page_view' ? t`Show visitors` : t`Show users`,
+  },
+  {
+    metric: AggregationType.TOTAL,
+    label: trafficStatLabel('pageviews', kind),
+    show: kind === 'page_view' ? t`Show pageviews` : t`Show screen views`,
+  },
+]
 
 type MetricOption = ReturnType<typeof propertyMetrics>[number]
 
@@ -120,7 +133,7 @@ const MetricToggle = ({
           </button>
         }
       />
-      <TooltipContent className="text-xs">Show {next.label.toLowerCase()}</TooltipContent>
+      <TooltipContent className="text-xs">{next.show}</TooltipContent>
     </Tooltip>
   )
 }
@@ -134,7 +147,7 @@ export const TabStrip = <Id extends string>({
   activeId,
   onSelect,
 }: {
-  tabs: readonly { id: Id; label: string }[]
+  tabs: readonly { id: Id; label: MessageDescriptor }[]
   activeId: Id
   onSelect: (id: Id) => void
 }) => (
@@ -149,7 +162,7 @@ export const TabStrip = <Id extends string>({
           tab.id === activeId ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
         )}
       >
-        {tab.label}
+        {i18n._(tab.label)}
       </button>
     ))}
   </div>
@@ -171,7 +184,7 @@ export const PanelBody = ({
       <div className={cn('flex h-full flex-col items-center justify-center gap-2 text-center', className)}>
         <p className="text-xs text-muted-foreground">{error}</p>
         <Button variant="outline" size="sm" onClick={retry}>
-          Retry
+          <Trans>Retry</Trans>
         </Button>
       </div>
     )
@@ -278,7 +291,7 @@ export const TrafficBreakdownPanel = ({
     if (valueKind === 'os') formatLabel = row => (row.muted ? row.label : (OS_LABELS[row.label] ?? row.label))
   }
 
-  let metricControl: ReactNode = 'Count'
+  let metricControl: ReactNode = t`Count`
   if (tab.source === 'property') {
     metricControl = (
       <MetricToggle
@@ -288,19 +301,20 @@ export const TrafficBreakdownPanel = ({
       />
     )
   } else if (tab.source === 'session') {
-    metricControl = 'Sessions'
+    metricControl = t`Sessions`
   }
 
+  const title = i18n._(config.title)
   return (
     <OverviewTileShell
-      title={config.title}
-      footer={config.footer}
+      title={title}
+      footer={i18n._(config.footer)}
       // min-h, not fixed h: stretches to the row when the taller map shares it.
       className="min-h-[420px]"
       meta={config.tabs.length > 1 ? <TabStrip tabs={config.tabs} activeId={tab.id} onSelect={setActiveId} /> : null}
       menu={
         <OverviewTileMenu
-          title={config.title}
+          title={title}
           query={baseQuery}
           pageQuery={pageQuery}
           range={range}
@@ -320,7 +334,7 @@ export const TrafficBreakdownPanel = ({
             isActive={isActive}
             renderLeading={renderLeading}
             formatLabel={formatLabel}
-            dimensionLabel={tab.label}
+            dimensionLabel={i18n._(tab.label)}
             metricControl={metricControl}
           />
         </PanelBody>

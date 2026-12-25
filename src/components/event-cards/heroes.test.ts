@@ -491,6 +491,7 @@ describe('propertyHero: errors', () => {
         type: 'error',
         tone: 'negative',
         label: 'Error',
+        sent: true,
         handled: false,
         code: 'inventory_sync_timeout',
         message: 'Sync timed out',
@@ -503,7 +504,7 @@ describe('propertyHero: errors', () => {
   it('tones a warning down, and marks a caught one', () => {
     expect(
       draw('error_occurred', { error_code: 'search_timeout', severity: 'warning', unhandled: false })?.hero,
-    ).toEqual({ type: 'error', tone: 'caution', label: 'Warning', handled: true, code: 'search_timeout' })
+    ).toEqual({ type: 'error', tone: 'caution', label: 'Warning', sent: true, handled: true, code: 'search_timeout' })
   })
 
   it("splits a crash's message into the exception and what it says", () => {
@@ -632,8 +633,7 @@ describe('propertyHero: chat', () => {
         type: 'message',
         action: 'sent',
         shape: 'text',
-        noun: 'a text',
-        place: 'a group',
+        place: 'group',
         thread: 'reply',
         characters: 42,
         attachments: 2,
@@ -645,7 +645,7 @@ describe('propertyHero: chat', () => {
   it('marks the message that starts a thread, and names a message type it has no drawing for', () => {
     expect(
       draw('chat_message_received', { conversation_type: 'dm', message_type: 'poll', thread_id: 't' })?.hero,
-    ).toEqual({ type: 'message', action: 'received', noun: 'a poll', place: 'a DM', thread: 'start' })
+    ).toEqual({ type: 'message', action: 'received', noun: 'a poll', place: 'dm', thread: 'start' })
   })
 
   it('gives a failed message its reason, and keeps one it knows nothing about as rows', () => {
@@ -653,7 +653,7 @@ describe('propertyHero: chat', () => {
     expect(draw('chat_message_failed', failed)?.hero).toEqual({
       type: 'message',
       action: 'failed',
-      place: 'a channel',
+      place: 'channel',
       thread: 'in',
       reason: 'Rate limited',
     })
@@ -670,7 +670,7 @@ describe('propertyHero: chat', () => {
 
   it('says where someone is typing, and nothing without a place', () => {
     expect(draw('chat_typing_started', { conversation_id: 'c', conversation_type: 'dm' })).toEqual({
-      hero: { type: 'typing', stopped: false, place: 'a DM' },
+      hero: { type: 'typing', stopped: false, place: 'dm' },
       keys: ['conversation_type'],
     })
     expect(draw('chat_typing_stopped', { conversation_id: 'c' })).toBeUndefined()
@@ -678,7 +678,7 @@ describe('propertyHero: chat', () => {
 
   it('counts the people a conversation starts with, and reads a type it has no name for', () => {
     expect(draw('chat_created', { conversation_id: 'c', conversation_type: 'group', participant_count: 5 })).toEqual({
-      hero: { type: 'conversation', action: 'created', place: 'a group', people: 5 },
+      hero: { type: 'conversation', action: 'created', place: 'group', people: 5 },
       keys: ['conversation_type', 'participant_count'],
     })
     expect(draw('chat_left', { conversation_type: 'support_room', reason: 'resolved' })?.hero).toEqual({
@@ -692,7 +692,7 @@ describe('propertyHero: chat', () => {
 
   it("shows a member's role, a role change, and how long a mute lasts", () => {
     expect(draw('chat_member_added', { conversation_id: 'c', member_id: 'mem-1', role: 'admin' })).toEqual({
-      hero: { type: 'member', change: 'added', scope: 'chat', role: 'Admin' },
+      hero: { type: 'member', change: 'added', role: 'Admin' },
       keys: ['role'],
     })
     const changed = { workspace_id: 'w', member_id: 'mem-1', previous_role: 'viewer', new_role: 'editor' }
@@ -706,14 +706,12 @@ describe('propertyHero: chat', () => {
     expect(draw('chat_member_muted', { member_id: 'mem-1', mute_duration: '28800s' })?.hero).toEqual({
       type: 'member',
       change: 'muted',
-      scope: 'chat',
       until: '8 hours',
     })
     // The schema leaves the duration out of a mute that lasts until someone lifts it.
     expect(draw('chat_member_muted', { member_id: 'mem-1' })?.hero).toEqual({
       type: 'member',
       change: 'muted',
-      scope: 'chat',
     })
     expect(draw('chat_member_added', { conversation_id: 'c', member_id: 'mem-1' })).toBeUndefined()
   })
@@ -910,6 +908,7 @@ describe('propertyHero: workspaces and access', () => {
       type: 'mfa',
       enabled: false,
       method: 'Carrier pigeon',
+      sent: true,
     })
   })
 

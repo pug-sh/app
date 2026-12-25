@@ -1,6 +1,7 @@
 import { create, equals } from '@bufbuild/protobuf'
 import { durationFromMs } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { Clock } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -20,7 +21,7 @@ import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReaso
 import { useRouteParams } from '@/lib/route-params'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { floorToZoneBucket } from '@/lib/timezone'
-import { GLOBAL_DASHBOARD_GRANULARITIES } from './routegen/dashboards/[dashboardId]/controls-helpers'
+import { globalGranularities } from './routegen/dashboards/[dashboardId]/controls-helpers'
 import { AnswerTime } from './routegen/dashboards/answer-age'
 import { DashboardGrid } from './routegen/dashboards/grid'
 import { SharedTileBody } from './routegen/dashboards/shared-tile-body'
@@ -180,7 +181,7 @@ const SharedDashboard = () => {
   if (error) {
     return (
       <Shell>
-        <DashboardEmptyState title="Failed to load dashboard" description="Try reloading this dashboard." />
+        <DashboardEmptyState title={t`Failed to load dashboard`} description={t`Try reloading this dashboard.`} />
       </Shell>
     )
   }
@@ -189,8 +190,8 @@ const SharedDashboard = () => {
     return (
       <Shell>
         <DashboardEmptyState
-          title="Dashboard not available"
-          description="This link may be invalid or the dashboard is no longer shared."
+          title={t`Dashboard not available`}
+          description={t`This link may be invalid or the dashboard is no longer shared.`}
         />
       </Shell>
     )
@@ -200,18 +201,27 @@ const SharedDashboard = () => {
     <Shell>
       <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0 flex-1">
-          <h1 className="text-3xl tracking-tight">{dashboard.displayName}</h1>
+          <h1 translate="no" className="text-3xl tracking-tight">
+            {dashboard.displayName}
+          </h1>
           {dashboard.description ? (
-            <p className="mt-2 max-w-3xl text-sm text-muted-foreground">{dashboard.description}</p>
+            <p translate="no" className="mt-2 max-w-3xl text-sm text-muted-foreground">
+              {dashboard.description}
+            </p>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           {data?.age ? <AnswerTime computedAt={data.age.computedAt} /> : null}
-          <DateRangePicker value={timeRange} onChange={handleTimeRangeChange} allowUnset unsetLabel="Default range" />
+          <DateRangePicker
+            value={timeRange}
+            onChange={handleTimeRangeChange}
+            allowUnset
+            unsetLabel={t`Default range`}
+          />
           <OptionChip
-            label="granularity"
+            label={t`granularity`}
             icon={Clock}
-            options={GLOBAL_DASHBOARD_GRANULARITIES}
+            options={globalGranularities()}
             value={granularity}
             onChange={setGranularity}
             isOptionDisabled={v => granularityDisabledReason(v, timeRange ?? savedRange)}
@@ -220,7 +230,7 @@ const SharedDashboard = () => {
       </div>
 
       {tiles.length === 0 ? (
-        <DashboardEmptyState title="No tiles yet" description="This dashboard has no tiles to display." />
+        <DashboardEmptyState title={t`No tiles yet`} description={t`This dashboard has no tiles to display.`} />
       ) : (
         <DashboardGrid
           mode="view"

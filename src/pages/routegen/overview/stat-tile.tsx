@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { type ReactNode, useMemo } from 'react'
 import {
@@ -17,7 +18,7 @@ import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { statTileFill, TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import { statTileAt, TODAYS_LINE } from '@/theme/style'
-import { type CompareTo, compareOffsetText } from '../dashboards/compare-query'
+import { type CompareTo, compareAgo } from '../dashboards/compare-query'
 import { DeltaBadge, formatDelta, Sparkline } from '../dashboards/kpi-tile'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { buildChartData, emptyReadsAsZero } from '../insights/helpers'
@@ -193,10 +194,10 @@ export const StatTileView = ({
         <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
         <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-2">
           <span className="text-xs text-muted-foreground" title={failed}>
-            Failed to load
+            <Trans>Failed to load</Trans>
           </span>
           <Button variant="outline" size="sm" onClick={onRetry}>
-            Retry
+            <Trans>Retry</Trans>
           </Button>
         </div>
       </div>
@@ -222,9 +223,10 @@ export const StatTileView = ({
   } else if (settled && priorEmpty && compareTo !== 'prior' && compareTo !== 'off') {
     // Only for a window someone picked. On the default, a project's first day would say it on every tile, and the
     // chart below says it once. One line tall, so a tile too narrow for the window's name drops it whole.
+    const ago = <span className="whitespace-nowrap">{compareAgo(compareTo)}</span>
     caption = (
       <span className="h-4 overflow-hidden text-xs text-muted-foreground">
-        no data <span className="whitespace-nowrap">{compareOffsetText(compareTo)} ago</span>
+        <Trans>no data {ago}</Trans>
       </span>
     )
   }
