@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { AlertCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -32,7 +33,7 @@ const OAuthCallback = () => {
 
     const connection = pendingOIDCConnection()
     if (!connection && !providers) {
-      setError('Sign-in options could not be loaded. Try again.')
+      setError(t`Sign-in options could not be loaded. Try again.`)
       return
     }
     const providerId = pendingOIDCProviderID()
@@ -41,7 +42,7 @@ const OAuthCallback = () => {
       providers?.find(candidate => candidate.id === providerId && candidate.type === AuthProviderType.OIDC)
     if (!provider) {
       clearPendingOIDCProvider()
-      setError('This sign-in request is no longer available. Start again from the sign-in page.')
+      setError(t`This sign-in request is no longer available. Start again from the sign-in page.`)
       return
     }
 
@@ -58,7 +59,8 @@ const OAuthCallback = () => {
         navigate(returnTo, { replace: true })
       } catch (callbackError) {
         console.error('OIDC callback failed', callbackError)
-        setError(`${provider.displayName} sign-in could not be completed. Try again.`)
+        const { displayName } = provider
+        setError(t`${displayName} sign-in could not be completed. Try again.`)
       }
     })()
   }, [completeOIDC, navigate, providers, inviteToken, returnTo])
@@ -74,20 +76,20 @@ const OAuthCallback = () => {
     )
   }
 
-  if (!error) return <AuthPending label="Completing secure sign-in…" />
+  if (!error) return <AuthPending label={t`Completing secure sign-in…`} />
 
   // A failed sign-in leaves the invite link unused, so going back to it starts over with the invite.
   const backTo = inviteToken ? `/magic-link?token=${encodeURIComponent(inviteToken)}` : returnTo
   // The error can name an org's connection, and this screen is outside <main>'s capture marker.
   return (
     <div data-pug-no-capture>
-      <AuthStatus icon={AlertCircle} tone="negative" title="Sign-in failed" description={error}>
+      <AuthStatus icon={AlertCircle} tone="negative" title={t`Sign-in failed`} description={error}>
         <button
           type="button"
           className="mt-6 text-sm font-medium text-link underline-offset-4 hover:underline"
           onClick={() => navigate(backTo, { replace: true })}
         >
-          {inviteToken ? 'Back to your invite' : 'Back to sign in'}
+          {inviteToken ? t`Back to your invite` : t`Back to sign in`}
         </button>
       </AuthStatus>
     </div>

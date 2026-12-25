@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import type { ReactNode, Ref } from 'react'
 import type { AuthProviderConfig } from '@/api/genproto/public/auth/v1/auth_pb'
 import { SavedAccountRows, type SavedAccountRowsHandle } from './saved-account-rows'
@@ -48,7 +49,9 @@ export const SavedAccountsScreen = ({
     </div>
     <div className="my-5 flex items-center gap-3">
       <div className="h-px flex-1 bg-border" />
-      <span className="text-xs text-muted-foreground">or</span>
+      <span className="text-xs text-muted-foreground">
+        <Trans>or</Trans>
+      </span>
       <div className="h-px flex-1 bg-border" />
     </div>
     <div className="text-center">
@@ -58,7 +61,7 @@ export const SavedAccountsScreen = ({
         disabled={pending !== null}
         className="text-sm font-medium text-link underline-offset-4 hover:underline disabled:opacity-50"
       >
-        Sign in with another account
+        <Trans>Sign in with another account</Trans>
       </button>
     </div>
     {footer}

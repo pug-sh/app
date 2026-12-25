@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { KeyRound, Loader2 } from 'lucide-react'
 import type { AuthProviderConfig } from '@/api/genproto/public/auth/v1/auth_pb'
 import { Button } from '@/components/ui/button'
@@ -36,10 +37,13 @@ export const OIDCSignInButton = ({
     <KeyRound aria-hidden />
   )
 
+  const name = <span translate="no">{provider.displayName}</span>
   return (
     <Button type="button" variant="outline" className="h-10 w-full" disabled={disabled || loading} onClick={begin}>
       {loading ? <Loader2 className="animate-spin" /> : mark}
-      Continue with {provider.displayName}
+      <span>
+        <Trans>Continue with {name}</Trans>
+      </span>
     </Button>
   )
 }

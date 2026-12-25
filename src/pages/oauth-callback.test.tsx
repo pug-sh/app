@@ -12,6 +12,8 @@ import {
   SSORequiredSchema,
 } from '@/api/genproto/public/auth/v1/auth_pb'
 import type { AuthResult } from '@/auth/auth.atoms'
+import { sentence } from '@/test/sentence'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const state = vi.hoisted(() => ({ providers: null as AuthProviderConfig[] | null }))
 const completeOIDC = vi.hoisted(() =>
@@ -193,8 +195,8 @@ describe('OAuth callback provider lookup', () => {
 
     renderCallback()
 
-    expect(await screen.findByText('acme.com accounts sign in with Google')).toBeTruthy()
-    expect(screen.getByText('Use your acme.com Google Workspace account.')).toBeTruthy()
+    expect(await screen.findByText(sentence('acme.com accounts sign in with Google'))).toBeTruthy()
+    expect(screen.getByText(sentence('Use your acme.com Google Workspace account.'))).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }))
     expect(oidc.startOIDCSignIn).toHaveBeenCalledWith(expect.objectContaining({ id: 'google' }), {
       loginHint: undefined,
@@ -303,5 +305,37 @@ describe('OAuth callback provider lookup', () => {
 
     await vi.waitFor(() => expect(completeOIDC).toHaveBeenCalledOnce())
     expect(oidc.completeOIDCRedirect).toHaveBeenCalledOnce()
+  })
+})
+
+describe('in another language', () => {
+  beforeEach(() => {
+    speakTestLanguage()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    state.providers = [companySSO]
+    oidc.pendingOIDCProviderID.mockReturnValue('company_sso')
+    oidc.pendingOIDCConnection.mockReturnValue(null)
+    oidc.pendingOIDCInviteToken.mockReturnValue('')
+  })
+
+  it('marks its own text while it signs in, and when that fails', async () => {
+    let fail = () => {}
+    oidc.completeOIDCRedirect.mockReturnValue(new Promise((_, reject) => (fail = () => reject(new Error('refused')))))
+    renderCallback()
+    expect(screen.getByText(wide('Completing secure sign-in…'))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+
+    fail()
+    expect(await screen.findByText(wide('Sign-in failed'))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual(['Company SSO'])
+  })
+
+  it('marks its own text when the account is the wrong one', async () => {
+    oidc.completeOIDCRedirect.mockResolvedValue(authorization)
+    const ssoRequired = create(SSORequiredSchema, { domain: 'acme.com', providers: [companySSO] })
+    completeOIDC.mockResolvedValue({ ok: false, error: '', ssoRequired })
+    renderCallback()
+    expect(await screen.findByRole('button', { name: wide('Use a different email') })).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
   })
 })

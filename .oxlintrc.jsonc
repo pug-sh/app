@@ -48,12 +48,10 @@
       // Folders with text nobody has marked yet. A folder leaves this list in the pull request that marks its text, and
       // a new folder never joins it.
       "files": [
-        "src/*",
-        "src/{analytics,api,auth,data,hooks,lib,network}/**",
+        "src/{analytics,api,data,hooks,lib,network}/**",
         "src/components/*",
         "src/components/{emoji-picker,ui}/**",
-        "src/pages/*",
-        "src/pages/routegen/{dashboards,insights,members,overview}/**"
+        "src/pages/routegen/{dashboards,insights,overview}/**"
       ],
       "rules": {
         "lingui/no-unlocalized-strings": "off",

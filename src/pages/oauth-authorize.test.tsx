@@ -11,6 +11,8 @@ import {
   DescribeAuthorizationResponseSchema,
 } from '@/api/genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
 import { jwtFor } from '@/test/jwt'
+import { sentence } from '@/test/sentence'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const rpc = vi.hoisted(() => ({
   describeAuthorization: vi.fn(),
@@ -150,8 +152,8 @@ describe('the consent page', () => {
     mount()
 
     await screen.findByRole('heading', { name: 'claude.ai wants to read your data and edit dashboards in Pug' })
-    expect(screen.getByText('It calls itself “Totally Claude”.')).toBeTruthy()
-    expect(screen.getByText('After this you go back to claude.ai.')).toBeTruthy()
+    expect(screen.getByText(sentence('It calls itself “Totally Claude”.'))).toBeTruthy()
+    expect(screen.getByText(sentence('After this you go back to claude.ai.'))).toBeTruthy()
     expect(await screen.findByText('dev@acme.com')).toBeTruthy()
   })
 
@@ -238,7 +240,7 @@ describe('the consent page', () => {
     mount()
 
     expect(await screen.findByText(/This app runs on your computer\./)).toBeTruthy()
-    expect(screen.getByText('After this you go back to localhost:53682.')).toBeTruthy()
+    expect(screen.getByText(sentence('After this you go back to localhost:53682.'))).toBeTruthy()
   })
 
   it.each([
@@ -414,5 +416,57 @@ describe('the consent page', () => {
 
     expect(await screen.findByRole('heading', { name: 'Open this in its own tab' })).toBeTruthy()
     expect(rpc.describeAuthorization).not.toHaveBeenCalled()
+  })
+})
+
+describe('in another language', () => {
+  beforeEach(() => {
+    speakTestLanguage()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  it('marks its own text on the form', async () => {
+    rpc.describeAuthorization.mockResolvedValue(consent({ loopbackRedirect: true }))
+    rpc.approveAuthorization.mockRejectedValue(refusal(Code.FailedPrecondition, 'MCP_NO_ORG'))
+    mount()
+    expect(await screen.findByText('dev@acme.com')).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: wide('Allow') }))
+    expect(await screen.findByText(wide("You aren't in any org anymore."))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it('marks its own text when it could not load the account, and as it leaves', async () => {
+    leaving()
+    rpc.getMe.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+    mount()
+    expect(await screen.findByText(wide("Couldn't load your email."))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: wide('Cancel') }))
+    expect(screen.getByRole('status').textContent).toContain('claude.ai')
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it.each([
+    ['a request with a way back', invalidRequest()],
+    ['MCP_CLIENT_INVALID', refusal(Code.InvalidArgument, 'MCP_CLIENT_INVALID')],
+    ['MCP_REDIRECT_NOT_LISTED', refusal(Code.InvalidArgument, 'MCP_REDIRECT_NOT_LISTED')],
+    ['MCP_OAUTH_DISABLED', refusal(Code.FailedPrecondition, 'MCP_OAUTH_DISABLED')],
+    ['MCP_CLIENT_UNAVAILABLE', refusal(Code.FailedPrecondition, 'MCP_CLIENT_UNAVAILABLE')],
+    ['any other failure', new Error('down')],
+  ])('marks its own text when it refuses %s', async (_kind, err) => {
+    rpc.describeAuthorization.mockRejectedValue(err)
+    mount()
+    expect(await screen.findByRole('heading')).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it('marks its own text inside a frame', async () => {
+    vi.spyOn(window, 'top', 'get').mockReturnValue({} as Window)
+    mount()
+    expect(await screen.findByRole('heading', { name: wide('Open this in its own tab') })).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
   })
 })

@@ -11,6 +11,7 @@ import {
   OrgRole,
   OrgSchema,
 } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const { inviteMember, listInvitations, listMembers, removeMember, resendInvite, updateMemberRole } = vi.hoisted(() => ({
   inviteMember: vi.fn(),
@@ -233,4 +234,30 @@ describe('an invitation', () => {
     expect(await screen.findByText('Pending')).toBeTruthy()
     expect(screen.queryByText('Expired')).toBeNull()
   })
+})
+
+it('marks its own text', async () => {
+  speakTestLanguage()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const joined = { ...member('ana'), joinedViaDomain: 'acme.com' }
+  listMembers.mockResolvedValue({ members: [joined] })
+  listInvitations.mockResolvedValue({ invitations: [invitation('old', LAPSED), invitation('new', LIVE)] })
+  const { unmount } = renderMembers()
+  expect(unmarkedTexts()).toEqual(['Acme'])
+
+  const row = (await screen.findByText('ana@acme.com')).closest('.group') as HTMLElement
+  fireEvent.click(within(row).getAllByRole('button').at(-1) as HTMLElement)
+  expect(within(row).getByText(wide('Remove?'))).toBeTruthy()
+  fireEvent.click(screen.getAllByTitle(wide('Revoke invitation'))[0])
+  fireEvent.click(screen.getByRole('button', { name: wide('Invite member') }))
+  fireEvent.click(within(row).getByRole('combobox'))
+  expect(await screen.findByRole('option', { name: wide('Admin') })).toBeTruthy()
+  // The organization, in the page's description.
+  expect(unmarkedTexts()).toEqual(['Acme'])
+  unmount()
+
+  listMembers.mockRejectedValue(new Error('down'))
+  renderMembers()
+  expect(await screen.findByText(wide('Failed to load members list'))).toBeTruthy()
+  expect(unmarkedTexts()).toEqual(['Acme'])
 })
