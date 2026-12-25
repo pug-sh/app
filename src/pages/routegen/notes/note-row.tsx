@@ -2,10 +2,11 @@ import { timestampDate } from '@bufbuild/protobuf/wkt'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { categoryLabel } from '@/lib/note-categories'
 import { isPugOrigin } from '@/lib/note-origin'
+import { zoneOffsetMs } from '@/lib/timezone'
 import { TitleText } from '../insights/charts/annotation-note'
 import type { ChartAnnotations } from '../insights/charts/annotations-context'
 import { NoteChip } from '../insights/charts/note-chip'
-import { MINUTE_MS, offsetAt } from '../insights/charts/note-ranges'
+import { MINUTE_MS } from '../insights/charts/note-ranges'
 import { formatNoteWhen, noteByline } from '../insights/charts/note-text'
 
 // Whether the reader's clock shows the project's time at both of a note's ends, so that a row needn't name the zone. By
@@ -13,7 +14,7 @@ import { formatNoteWhen, noteByline } from '../insights/charts/note-text'
 const onReadersClock = ({ startTime, endTime }: Annotation, timeZone: string) =>
   [startTime, endTime].every(time => {
     const at = time && timestampDate(time)
-    return !at || offsetAt(at, timeZone) === -at.getTimezoneOffset() * MINUTE_MS
+    return !at || zoneOffsetMs(timeZone, at) === -at.getTimezoneOffset() * MINUTE_MS
   })
 
 // A note in the page's lists, with a line of what it says. The whole row opens it.

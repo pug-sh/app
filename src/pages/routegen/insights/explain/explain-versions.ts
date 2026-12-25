@@ -4,8 +4,8 @@ import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Release } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { propertyValueLabel } from '@/lib/property-values'
+import { zoneOffsetMs } from '@/lib/timezone'
 import { fmtDay } from '../charts/helpers'
-import { offsetAt } from '../charts/note-ranges'
 import { formatWhen } from '../charts/note-text'
 
 // A package, which pug's own notes about new versions have.
@@ -56,7 +56,7 @@ export const versionTimes = (group: Release[], timeZone: string) => {
   if (sorted[0].hostname) return formatWhen({ start, end }, timeZone, undefined, { length: false })
 
   // One name of the zone does for all, unless the clocks change in between.
-  const changes = offsetAt(start, timeZone) !== offsetAt(end, timeZone)
+  const changes = zoneOffsetMs(timeZone, start) !== zoneOffsetMs(timeZone, end)
   const times = sorted.map((release, i) => {
     const when = formatWhen({ start: seenAt(release) }, timeZone, undefined, {
       zone: changes || i === sorted.length - 1,
