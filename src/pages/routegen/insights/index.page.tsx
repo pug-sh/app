@@ -633,17 +633,20 @@ const Insights = () => {
               fallbackName="insight"
             />
           ) : null}
-          {queryConfigured() ? (
-            <AddToDashboardButton
-              title={chartTitle}
-              spec={tileSpec()}
-              limitReason={limitReason}
-              viewMode={viewMode}
-              visualization={isTrends ? visualization : undefined}
-              range={timeRange}
-            />
-          ) : null}
-          {isTrends || isTopK || isMap ? <ChartMenu spec={noteChart} range={queried?.range} /> : null}
+          {/* These two wrap together, or a phone would show the menu on a row of its own. */}
+          <div className="flex items-center gap-2">
+            {queryConfigured() ? (
+              <AddToDashboardButton
+                title={chartTitle}
+                spec={tileSpec()}
+                limitReason={limitReason}
+                viewMode={viewMode}
+                visualization={isTrends ? visualization : undefined}
+                range={timeRange}
+              />
+            ) : null}
+            {isTrends || isTopK || isMap ? <ChartMenu spec={noteChart} range={queried?.range} /> : null}
+          </div>
         </>
       }
     >
