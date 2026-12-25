@@ -87,7 +87,7 @@ const compared = (fields?: MessageInitShape<typeof ComparisonSchema>) =>
       ...fields,
     },
   })
-const answer = (parts?: Partial<FindingParts>) => {
+const responseOf = (parts?: Partial<FindingParts>) => {
   const finding = findingOf({
     ...DAYS,
     granularity: Granularity.DAY,
@@ -100,8 +100,9 @@ const answer = (parts?: Partial<FindingParts>) => {
     lead: ['$referrerDomain', 't.co', 40, 10],
     ...parts,
   })
-  findings.explain.mockResolvedValue(create(ExplainResponseSchema, { finding }))
+  return create(ExplainResponseSchema, { finding })
 }
+const answer = (parts?: Partial<FindingParts>) => findings.explain.mockResolvedValue(responseOf(parts))
 
 const sessions = (metric: SessionMetric) =>
   create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, session: { metric } })
@@ -273,6 +274,21 @@ describe('the answer about the days after a note', () => {
     expect([eventFilters.map(({ kind }) => kind), breakdowns]).toEqual([['signup'], ['$referrerDomain']])
     expect(granularity).toBe(Granularity.DAY)
     expect(timeRange).toEqual({ from: new Date('2026-04-25T00:00:00Z'), to: new Date('2026-05-09T23:59:59.999Z') })
+  })
+
+  // In the first week after a note the server goes by the days so far, which are more by the time it is asked why.
+  it('goes by its own days, which can be more than the numbers under the note had', async () => {
+    let land = (_: unknown) => {}
+    findings.explain.mockReturnValue(new Promise(resolve => (land = resolve)))
+    const threeDays = toProtoTimeRange({ from: DAYS.from, to: new Date('2026-05-05T09:00:00Z') })
+    await open({ numbers: { after: { timeRange: threeDays, value: 460 } } })
+    await ask()
+    expect(shown().getByRole('heading', { name: 'May 2, 09:00 to May 5, 09:00' })).toBeTruthy()
+
+    await act(async () => land(responseOf({ to: new Date('2026-05-06T09:00:00Z') })))
+    expect(shown().getByRole('heading', { name: 'May 2, 09:00 to May 6, 09:00' })).toBeTruthy()
+    const { search } = shown().getByRole<HTMLAnchorElement>('link', { name: 't.co' })
+    expect(readFilterQueryParams(search).timeRange?.to).toEqual(new Date('2026-05-06T23:59:59.999Z'))
   })
 
   const filters = [{ property: '$country', values: ['IN'] }]

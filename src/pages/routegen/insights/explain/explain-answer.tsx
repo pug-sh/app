@@ -41,27 +41,34 @@ interface Group {
 
 const WAITING = Object.entries(HEADINGS).map(([key, heading]) => ({ key, heading }))
 
-// What the server found about part of a chart of one event, or about the days of a note on it: how it compares with
-// earlier weeks, and what changed.
-export function ExplainAnswer({
-  spec,
-  event,
-  granularity,
-  span,
-  annotationId,
-  chart: { timeZone, range, notes, prefs },
-  onOpenNote,
-}: {
+interface Asked {
   spec: InsightQuerySpec
   event: EventQuery
   granularity: Granularity
   span: Span
-  annotationId?: string
   // range is what a value's chart opens over.
   chart: Pick<ChartAnnotations, 'timeZone' | 'range' | 'notes' | 'prefs'>
   onOpenNote: (id: string) => void
-}) {
-  const { answer, retry } = useExplain(explainRequest(spec, event, granularity, span, annotationId))
+}
+
+// Asks about part of a chart of one event.
+export function ExplainAnswer(asked: Asked) {
+  const { spec, event, granularity, span } = asked
+  return <FoundAnswer {...asked} found={useExplain(explainRequest(spec, event, granularity, span))} />
+}
+
+// What the server found about part of a chart of one event, or about the days of a note on it: how it compares with
+// earlier weeks, and what changed.
+export function FoundAnswer({
+  spec,
+  event,
+  granularity,
+  span,
+  found: { answer, retry },
+  annotationId,
+  chart: { timeZone, range, notes, prefs },
+  onOpenNote,
+}: Asked & { found: ReturnType<typeof useExplain>; annotationId?: string }) {
   const [expanded, setExpanded] = useState(false)
   const finding = answer && 'finding' in answer ? answer.finding : undefined
   const refusal = answer && 'refused' in answer ? answer : undefined
