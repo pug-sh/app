@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ChevronDown } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -24,6 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
+import { isComposing } from '@/lib/composing'
 import { i18n } from '@/lib/language'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
@@ -38,16 +39,16 @@ import {
   asStored,
   choiceOf,
   cleanName,
+  cutName,
   eventOf,
   type GoalChoice,
   type GoalType,
   goalName,
   isComplete,
-  NAME_LENGTH,
   pagePath,
   TYPE_LABELS,
 } from './goal-event'
-import { createGoalAtom, updateGoalAtom } from './goals.atoms'
+import { createGoalAtom, goalsAtom, updateGoalAtom } from './goals.atoms'
 import { sameEvent } from './same-event'
 
 const nothingOf = (type: GoalType): GoalChoice => {
@@ -181,27 +182,33 @@ export const GoalForm = ({
   counting?: boolean
   onClose: () => void
 }) => {
+  const store = useStore()
   const goalsRPC = useAtomValue(goalsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const addGoal = useSetAtom(createGoalAtom)
   const changeGoal = useSetAtom(updateGoalAtom)
-  // Null until used. What nobody touched follows the goal and is never sent, or a save would undo what somebody else
-  // has changed.
+  // The goal as it was opened. Saving another row reads the list again, and somebody else's change of this one comes in
+  // with it. A save goes over that only once a refusal has said so.
+  const [opened, setOpened] = useState(goal)
+  // Its count can come after it was opened, and isn't a change.
+  const known = goal?.etag === opened?.etag ? goal : opened
+  // Null until used. What nobody touched is never sent, or a save would undo what somebody else has changed.
   const [picked, setPicked] = useState<GoalChoice | null>(null)
   const [typed, setTyped] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()
   const nameId = useId()
 
-  const stored = goal?.event
+  const stored = known?.event
   const storedChoice = useMemo(() => stored && choiceOf(stored), [stored])
   const choice = picked ?? storedChoice ?? nothingOf('page')
   const event = create(EventFilterSchema, eventOf(choice))
   const repicked = picked !== null && !sameEvent(stored, event)
-  const name = typed ?? goal?.displayName ?? goalName(choice)
+  const name = typed ?? known?.displayName ?? goalName(choice)
   const displayName = cleanName(name)
+  const renamed = typed !== null && displayName !== known?.displayName
   const canCount = repicked && isComplete(choice)
-  const canSave = displayName !== '' && (repicked ? canCount : !!goal)
+  const canSave = displayName !== '' && (repicked ? canCount : !!known)
 
   const key = stringifyQueryKey(eventOf(choice))
   const preview = useDebouncedQuery(key, signal => goalsRPC.preview({ event }, { headers, signal }), {
@@ -210,9 +217,15 @@ export const GoalForm = ({
   })
   const previewed = preview.dataKey === key
 
+  // Goes on from the goal as it is now. A pick or a name that said the same as the old one would undo its change.
+  const takeChanges = () => {
+    if (!repicked) setPicked(null)
+    if (!renamed) setTyped(null)
+    setOpened(store.get(goalsAtom)?.goals?.find(({ id }) => id === known?.id) ?? known)
+  }
+
   const save = async () => {
     if (!canSave || saving) return
-    const renamed = typed !== null && displayName !== goal?.displayName
     if (!renamed && !repicked) {
       onClose()
       return
@@ -220,15 +233,19 @@ export const GoalForm = ({
     setSaving(true)
     setError(undefined)
     try {
-      if (goal) await changeGoal(goal, { ...(renamed && { displayName }), ...(repicked && { event }) })
+      if (known) await changeGoal(known, { ...(renamed && { displayName }), ...(repicked && { event }) })
       else await addGoal({ displayName, event })
       onClose()
     } catch (err) {
       setSaving(false)
       const fallback = t`Couldn't save the goal`
       // Its row is gone by now, and this form with it.
-      if (errorReason(err) === 'GOAL_NOT_FOUND') toastRPCError(err, fallback)
-      else setError(rpcErrorMessage(err, fallback))
+      if (errorReason(err) === 'GOAL_NOT_FOUND') {
+        toastRPCError(err, fallback)
+        return
+      }
+      if (errorReason(err) === 'GOAL_CHANGED') takeChanges()
+      setError(rpcErrorMessage(err, fallback))
     }
   }
 
@@ -242,7 +259,7 @@ export const GoalForm = ({
       }}
       onKeyDown={e => {
         // An input method has an Escape of its own, which only drops what it was composing.
-        if (e.key === 'Escape' && !saving && !e.nativeEvent.isComposing) onClose()
+        if (e.key === 'Escape' && !saving && !isComposing(e)) onClose()
       }}
       className="space-y-2 py-3"
     >
@@ -305,8 +322,9 @@ export const GoalForm = ({
         <Input
           id={nameId}
           value={name}
-          onChange={e => setTyped(e.target.value)}
-          maxLength={NAME_LENGTH}
+          // No maxLength, which counts an emoji as two. Cutting what is still being composed would end the composing.
+          onChange={e => setTyped((e.nativeEvent as InputEvent).isComposing ? e.target.value : cutName(e.target.value))}
+          onCompositionEnd={e => setTyped(cutName(e.currentTarget.value))}
           autoFocus={!!goal}
           disabled={saving}
           className="min-w-36 flex-1"
@@ -331,7 +349,9 @@ export const GoalForm = ({
         {canCount && (
           <CountLine counts={preview.data?.counts} pending={!previewed && !preview.error} kind={event.kind} />
         )}
-        {goal && !repicked && <CountLine counts={goal.counts} pending={!goal.counts && counting} kind={event.kind} />}
+        {known && !repicked && (
+          <CountLine counts={known.counts} pending={!known.counts && counting} kind={event.kind} />
+        )}
       </div>
     </form>
   )

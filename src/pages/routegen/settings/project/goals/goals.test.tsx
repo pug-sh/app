@@ -148,12 +148,12 @@ describe('a goal that people did, and nobody after they arrived', () => {
     [
       39n,
       PAID,
-      "39 people did this, but Pug saw none of them on the site first, so notes can't count it. Pick the page or button before it.",
+      "39 people did this, but Pug saw none of them arrive on the site in the day before, so notes can't count it. Pick the page or button before it.",
     ],
     [
       1n,
       CALL,
-      "1 person did this, but Pug didn't see them on the site first, so notes can't count it. Pick the page or button before it.",
+      "1 person did this, but Pug didn't see them arrive on the site in the day before, so notes can't count it. Pick the page or button before it.",
     ],
     [
       50n,

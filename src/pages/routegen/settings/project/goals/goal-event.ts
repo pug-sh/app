@@ -89,15 +89,18 @@ export const isComplete = (choice: GoalChoice) => {
   }
 }
 
-export const NAME_LENGTH = maxLength(CreateRequestSchema.field.displayName) ?? Infinity
+const NAME_LENGTH = maxLength(CreateRequestSchema.field.displayName) ?? Infinity
 
-// A name as the server cleans the ones it suggests: on one line, and cut by characters, of which an emoji is one.
+// As much of a name as the server takes. It counts characters, of which an emoji is one.
+export const cutName = (name: string) => [...name].slice(0, NAME_LENGTH).join('')
+
+// A name as the server cleans the ones it suggests: on one line, and cut.
 export const cleanName = (name: string) => {
   const line = name
     .replace(/(?!\s)\p{Cc}/gu, '')
     .replace(/\s+/g, ' ')
     .trim()
-  return [...line].slice(0, NAME_LENGTH).join('').trim()
+  return cutName(line).trim()
 }
 
 // What a goal is called until someone names it: what the server would call the same thing.

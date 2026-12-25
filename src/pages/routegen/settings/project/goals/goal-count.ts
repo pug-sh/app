@@ -14,9 +14,9 @@ export const uncountable = ({ visitorCount, afterArrivingVisitorCount }: GoalCou
     })
   }
   return plural(people, {
-    one: "# person did this, but Pug didn't see them on the site first, so notes can't count it. Pick the page or button before it.",
+    one: "# person did this, but Pug didn't see them arrive on the site in the day before, so notes can't count it. Pick the page or button before it.",
     other:
-      "# people did this, but Pug saw none of them on the site first, so notes can't count it. Pick the page or button before it.",
+      "# people did this, but Pug saw none of them arrive on the site in the day before, so notes can't count it. Pick the page or button before it.",
   })
 }
 

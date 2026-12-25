@@ -7,13 +7,28 @@ import { GetFilterSchemaResponseSchema, PropertySource } from '@/api/genproto/co
 import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import {
   CreateResponseSchema,
+  GoalView,
   PreviewResponseSchema,
   UpdateResponseSchema,
 } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { GetPropertyValuesResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
-import { CALL, counts, globex, goal, HEADERS, have, held, mount, PAID, PRICING, suggest } from '@/test/goals'
+import {
+  answer,
+  CALL,
+  counts,
+  globex,
+  goal,
+  HEADERS,
+  have,
+  held,
+  mount,
+  PAID,
+  PRICING,
+  suggest,
+  uncounted,
+} from '@/test/goals'
 import { goalsRPC, insightsRPC, trackFeature } from '@/test/goals-rpc'
 import { refusedBecause } from '@/test/rpc-errors'
 
@@ -256,6 +271,31 @@ describe('a new goal', () => {
     expect(goalsRPC.create).not.toHaveBeenCalled()
   })
 
+  // The server counts characters, and a field's own limit counts an emoji as two.
+  it('has a name of at most 40 characters', async () => {
+    const longest = `${'a'.repeat(39)}🚀`
+    await mount()
+    await openNew()
+
+    nameIt(`${longest} and more`)
+
+    expect(nameField().value).toBe(longest)
+    expect(nameField().hasAttribute('maxlength')).toBe(false)
+  })
+
+  // Cutting a word that is still being composed would end that.
+  it('has its name cut once an input method is done', async () => {
+    const typed = `${'a'.repeat(38)}こんにちは`
+    await mount()
+    await openNew()
+
+    fireEvent.input(nameField(), { target: { value: typed }, isComposing: true })
+    expect(nameField().value).toBe(typed)
+
+    fireEvent.compositionEnd(nameField())
+    expect(nameField().value).toBe(`${'a'.repeat(38)}こん`)
+  })
+
   it('is sent once, however often Save is pressed', async () => {
     const save = held()
     goalsRPC.create.mockReturnValue(save.call)
@@ -474,6 +514,19 @@ describe('changing a goal', () => {
     expect(goalsRPC.preview).toHaveBeenCalledOnce()
   })
 
+  it('shows the count that comes in after it was opened', async () => {
+    const counted = held()
+    goalsRPC.list.mockImplementation(async ({ view }: { view: GoalView }) =>
+      view === GoalView.BASIC ? uncounted([PRICING]) : counted.call,
+    )
+    await mount()
+    await openEdit('Pricing')
+
+    await counted.land(answer([PRICING]))
+
+    expect(screen.getByRole('status').textContent).toBe('33 visitors did this after arriving, in the last 30 days.')
+  })
+
   it("shows the goal's own event again on the way back to its kind", async () => {
     have(PRICING)
     await mount()
@@ -528,12 +581,22 @@ describe('changing a goal', () => {
   })
 
   // A save that put the old name back would undo somebody else's.
-  it('takes on what somebody else changed, and saves over that', async () => {
+  it.each([
+    ['', () => {}],
+    [
+      ', though the old name was typed again',
+      () => {
+        nameIt('Prices')
+        nameIt('Pricing ')
+      },
+    ],
+  ])('takes on what somebody else changed, and saves over that%s', async (_, alsoType) => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     have(PRICING)
     await mount()
     await openEdit('Pricing')
     await type('/pricing', '/plans')
+    alsoType()
     goalsRPC.update.mockRejectedValueOnce(refusedBecause('GOAL_CHANGED', Code.Aborted))
     have(goal({ ...PRICING, displayName: 'Saw prices', etag: '2' }))
 
@@ -563,6 +626,61 @@ describe('changing a goal', () => {
 
     await press('Save')
     expect(goalsRPC.update).toHaveBeenLastCalledWith({ id: 'g1', etag: '2', displayName: 'Prices' }, HEADERS)
+  })
+
+  it("keeps somebody else's event when the old one was picked again", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    have(PAID)
+    await mount()
+    await openEdit('Paid')
+    await press('signup')
+    await act(async () => fireEvent.click(await screen.findByRole('option', { name: /signup/ })))
+    nameIt('Became a customer')
+    goalsRPC.update.mockRejectedValueOnce(refusedBecause('GOAL_CHANGED', Code.Aborted))
+    have(goal({ ...PAID, event: create(EventFilterSchema, { kind: 'checkout' }), etag: '3' }))
+
+    await press('Save')
+    expect(button('checkout')).toBeTruthy()
+
+    await press('Save')
+    expect(goalsRPC.update).toHaveBeenLastCalledWith({ id: 'g3', etag: '3', displayName: 'Became a customer' }, HEADERS)
+  })
+
+  // Any save reads all the rows again. With the etag of that, this one would replace somebody else's event unwarned.
+  it.each([
+    [
+      'the save of another row',
+      async () => {
+        await press('Edit Call us')
+        const call = within(screen.getAllByRole('form')[1])
+        fireEvent.change(call.getByLabelText('Name'), { target: { value: 'Book a call' } })
+        await act(async () => fireEvent.click(call.getByRole('button', { name: 'Save' })))
+      },
+    ],
+    [
+      'a failed save of its own',
+      async () => {
+        goalsRPC.update.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable))
+        await press('Save')
+      },
+    ],
+  ])('is told of a change that came in with %s, before it saves over it', async (_, readAgain) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    have(PRICING, CALL)
+    await mount()
+    await openEdit('Pricing')
+    await type('/pricing', '/plans')
+    have(goal({ ...PRICING, event: pageEvent('/tour', '/tour/'), etag: '2' }), CALL)
+    await readAgain()
+    goalsRPC.update.mockRejectedValueOnce(refusedBecause('GOAL_CHANGED', Code.Aborted))
+
+    await press('Save')
+
+    expect(goalsRPC.update).toHaveBeenLastCalledWith({ id: 'g1', etag: '1', event: expect.anything() }, HEADERS)
+    expect(screen.getByRole('alert').textContent).toBe('This goal changed since you opened it.')
+
+    await press('Save')
+    expect(goalsRPC.update).toHaveBeenLastCalledWith({ id: 'g1', etag: '2', event: expect.anything() }, HEADERS)
   })
 
   it('goes with a goal that somebody else removed, and says so', async () => {
@@ -647,24 +765,26 @@ describe('leaving the form', () => {
     expect(document.activeElement).toBe(button('New goal'))
   })
 
-  // An input method has an Escape of its own, which only drops what it was composing.
-  it.each([
-    ['the name', async () => nameField()],
-    [
-      'a menu',
-      async () => {
-        await press('Pick a page')
-        return screen.findByPlaceholderText('Type a value...')
-      },
-    ],
-  ])('takes more than the Escape that ends composing in %s', async (_, field) => {
-    await mount()
-    await openNew()
-    const input = await field()
+  // An input method has an Escape of its own, which only drops what it was composing. Safari has ended that by then.
+  describe.each([
+    ['composing', { isComposing: true }],
+    ['composing in Safari', { keyCode: 229 }],
+  ])('takes more than the Escape that ends %s', (_, composing) => {
+    it('in the name', async () => {
+      await mount()
+      await openNew()
+      await act(async () => fireEvent.keyDown(nameField(), { key: 'Escape', ...composing }))
+      expect(form()).toBeTruthy()
+    })
 
-    await act(async () => fireEvent.keyDown(input, { key: 'Escape', isComposing: true }))
-
-    expect(form()).toBeTruthy()
+    it('in a menu', async () => {
+      await mount()
+      await openNew()
+      await press('Pick a page')
+      const input = await screen.findByPlaceholderText('Type a value...')
+      await act(async () => fireEvent.keyDown(input, { key: 'Escape', ...composing }))
+      expect(form()).toBeTruthy()
+    })
   })
 
   // The first closes the menu and goes no further, though React would send it up to the form.

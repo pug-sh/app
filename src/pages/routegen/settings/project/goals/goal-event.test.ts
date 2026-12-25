@@ -7,7 +7,7 @@ import {
   FilterOperator,
   PropertyFilterSchema,
 } from '@/api/genproto/common/v1/filters_pb'
-import { CreateRequestSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
+import { CreateRequestSchema, UpdateRequestSchema } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { createEntry } from '@/hooks/use-event-filters'
 import { validator } from '@/network/validator'
@@ -139,6 +139,18 @@ it.each<[string, GoalChoice]>([
   const { kind } = validator.validate(
     CreateRequestSchema,
     create(CreateRequestSchema, { displayName, event: eventOf(choice) }),
+  )
+  expect(kind).toBe('valid')
+})
+
+// The form sends only what was changed, and a name left out isn't an empty one.
+it.each([
+  ['name', { displayName: 'Pricing' }],
+  ['event', { event: eventOf({ type: 'page', path: '/pricing' }) }],
+])('a new %s alone passes the check of a save', (_, change) => {
+  const { kind } = validator.validate(
+    UpdateRequestSchema,
+    create(UpdateRequestSchema, { id: '0'.repeat(20), etag: '1', ...change }),
   )
   expect(kind).toBe('valid')
 })
