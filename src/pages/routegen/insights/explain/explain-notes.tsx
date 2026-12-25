@@ -1,23 +1,40 @@
 import { create } from '@bufbuild/protobuf'
-import { durationMs } from '@bufbuild/protobuf/wkt'
+import { type Duration, durationMs, type Timestamp, timestampMs } from '@bufbuild/protobuf/wkt'
 import { Trans } from '@lingui/react/macro'
 import { type Annotation, AnnotationSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import type { Finding, Hypothesis, NearbyNote } from '@/api/genproto/shared/findings/v1/findings_pb'
+import type { Finding, Hypothesis } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { TwemojiImg, TwemojiText } from '@/components/twemoji-img'
 import { type NotesPrefs, showsNote } from '@/data/notes-prefs.atoms'
 import { formatCount } from '@/lib/intl'
 import { noteEmoji } from '@/lib/note-categories'
+import { TitleText } from '../charts/annotation-note'
 import { formatSpan } from '../charts/note-ranges'
 import { formatNoteWhen, noteTitle } from '../charts/note-text'
+import { pugTitleName } from '../charts/pug-note'
 import { CHIP_ICON } from '../charts/rail-layout'
 import { labelOf } from './explain-rows'
+import { groupVersions, versionNote, versionTimes } from './explain-versions'
 
-// How many notes show at first.
+// How many show at first.
 const SHOWN = 3
 
-// The notes around part of a chart, those that may explain its change first, without any that prefs hide. onOpen opens one
-// that the chart has. Each has an emoji alone, never the icon of the site it links to: asking for that would tell the site
-// that someone is reading.
+interface Row {
+  // A note's id, or what a row of new versions says.
+  key: string
+  note: Annotation
+  when: string
+  // How far it was from the start of the window, in ms. The server puts notes and versions in order by that too.
+  away: number
+  guess?: Hypothesis
+  beforeWindow?: Duration
+}
+
+const msOf = (time?: Timestamp) => (time ? timestampMs(time) : 0)
+
+// What was around part of a chart: notes, and new versions as the note that pug would write about them. Those that may
+// explain its change are first and then the nearest, without any that prefs hide. onOpen opens a note that the chart has.
+// Each has an emoji alone, never the icon of the site it links to: asking for that would tell the site that someone is
+// reading.
 export function NearbyNotes({
   finding,
   notes,
@@ -32,32 +49,54 @@ export function NearbyNotes({
   prefs: NotesPrefs
   all: boolean
   timeZone: string
-  // The note whose days these are, if they are one's. It is a note nearby only where it may explain them, and then
-  // whatever prefs hide, as it is open.
+  // The note whose days these are, if they are one's. It is listed only where it may explain them, and then whatever
+  // prefs hide, as it is open. The versions it is about never are.
   askedOn?: string
   onOpen: (id: string) => void
 }) {
-  const { hypotheses } = finding
+  const { hypotheses, releases, timeRange } = finding
   const heldNote = (id: string) => notes.find(note => note.id === id)
-  const guessOf = ({ annotationId }: NearbyNote) => hypotheses.find(each => each.annotationId === annotationId)
-  // One that the chart doesn't have, as from before its first day, comes without who wrote it.
-  const nearby = finding.nearby.filter(near => {
-    const { annotationId, category } = near
-    return annotationId === askedOn ? guessOf(near) : showsNote(heldNote(annotationId) ?? { category }, prefs)
+  const isListed = (id: string) => finding.nearby.some(near => near.annotationId === id)
+  const away = (time?: Timestamp) => Math.abs(msOf(time) - msOf(timeRange?.from))
+
+  const noteRows = finding.nearby.flatMap((near): Row[] => {
+    const { annotationId: id, title: text, emoji, category, startTime, endTime, ongoing, beforeWindow } = near
+    const guess = hypotheses.find(each => each.annotationId === id)
+    const held = heldNote(id)
+    // One that the chart doesn't have, as from before its first day, comes without who wrote it. If it is about new
+    // versions its title doesn't say of what, but they do.
+    const itsOwn = releases.filter(({ annotationId }) => annotationId === id)
+    const versions = held ? undefined : groupVersions(itsOwn, timeZone).at(0)
+    const known = held ?? (versions && versionNote(versions))
+    if (id === askedOn ? !guess : !showsNote(known ?? { category }, prefs)) return []
+
+    const note = known ?? create(AnnotationSchema, { text, emoji, category, startTime, endTime, ongoing })
+    const when = versions ? versionTimes(versions, timeZone) : formatNoteWhen(note, timeZone)
+    return [{ key: id, note, when, away: away(startTime), guess, beforeWindow }]
   })
-  const sorted = [...nearby].sort((a, b) => Number(!guessOf(a)) - Number(!guessOf(b)))
+
+  // A note about new versions stands for them.
+  const others = releases.filter(({ annotationId: id }) => id !== askedOn && !isListed(id))
+  const versionRows = groupVersions(others, timeZone).flatMap((versions): Row[] => {
+    const note = versionNote(versions)
+    if (!showsNote(note, prefs)) return []
+    const when = versionTimes(versions, timeZone)
+    const nearest = Math.min(...versions.map(({ latestTime }) => away(latestTime)))
+    return [{ key: `${noteTitle(note)} ${when}`, note, when, away: nearest }]
+  })
+
+  const rows = [...noteRows, ...versionRows].sort((a, b) => Number(!a.guess) - Number(!b.guess) || a.away - b.away)
   // A long window can have more notes around it than a finding lists, and of those it has only a sentence with the title.
   const unlisted = hypotheses.filter(
     ({ annotationId }) =>
-      !finding.nearby.some(near => near.annotationId === annotationId) &&
-      (annotationId === askedOn || showsNote(heldNote(annotationId) ?? {}, prefs)),
+      !isListed(annotationId) && (annotationId === askedOn || showsNote(heldNote(annotationId) ?? {}, prefs)),
   )
-  if (nearby.length === 0 && unlisted.length === 0) return null
+  if (rows.length === 0 && unlisted.length === 0) return null
 
   return (
     <div className="flex flex-col gap-1 text-xs">
       <h3 className="font-medium tracking-wider text-muted-foreground uppercase">
-        <Trans>Notes nearby</Trans>
+        <Trans>Around that time</Trans>
       </h3>
       <ul className="-mx-2 flex flex-col gap-1">
         {unlisted.map(({ annotationId, text }) => (
@@ -65,36 +104,36 @@ export function NearbyNotes({
             <TwemojiText>{text}</TwemojiText>
           </li>
         ))}
-        {(all ? sorted : sorted.slice(0, SHOWN)).map(near => {
-          const { annotationId: id, title: text, emoji, category, startTime, endTime, ongoing } = near
-          const held = heldNote(id)
-          const note = held ?? create(AnnotationSchema, { text, emoji, category, startTime, endTime, ongoing })
-          const guess = guessOf(near)
+        {(all ? rows : rows.slice(0, SHOWN)).map(({ key, note, when, guess, beforeWindow }) => {
           const summary = (
             <span className="flex gap-2">
               <span className="flex h-5 shrink-0 items-center">
                 <TwemojiImg emoji={noteEmoji(note)} size={CHIP_ICON} />
               </span>
               <span className="min-w-0">
-                <span translate="no" className="block text-[13px] leading-5 break-words">
-                  <TwemojiText>{noteTitle(note)}</TwemojiText>
+                <span
+                  // TitleText keeps the name in a title of ours.
+                  translate={pugTitleName(note) ? undefined : 'no'}
+                  className="block text-[13px] leading-5 break-words"
+                >
+                  <TitleText note={note} />
                 </span>
-                <span className="block text-muted-foreground">{formatNoteWhen(note, timeZone)}</span>
+                <span className="block text-muted-foreground">{when}</span>
                 {guess ? (
                   <span className="block">
-                    <Guess finding={finding} near={near} guess={guess} />
+                    <Guess finding={finding} beforeWindow={beforeWindow} guess={guess} />
                   </span>
                 ) : null}
               </span>
             </span>
           )
           return (
-            <li key={id}>
-              {held ? (
+            <li key={key}>
+              {heldNote(key) ? (
                 <button
                   type="button"
                   className="w-full cursor-pointer rounded-md px-2 py-1.5 text-left outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring/50"
-                  onClick={() => onOpen(id)}
+                  onClick={() => onOpen(key)}
                 >
                   {summary}
                 </button>
@@ -120,7 +159,7 @@ const wholeNumber = (change: number) => formatCount(Math.round(Math.abs(change))
 
 // How a note may explain the change: by a value that accounts for most of it, or else by when the note started. It never
 // says more than "may".
-function Guess({ finding, near: { beforeWindow }, guess }: { finding: Finding; near: NearbyNote; guess: Hypothesis }) {
+function Guess({ finding, beforeWindow, guess }: { finding: Finding; beforeWindow?: Duration; guess: Hypothesis }) {
   const { property, value, text } = guess
   const change = finding.observed?.change ?? 0
   const part = property ? movedBy(finding, guess) : undefined

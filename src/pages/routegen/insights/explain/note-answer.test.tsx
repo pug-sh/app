@@ -39,6 +39,7 @@ import {
   trendsOf,
   withNotes,
 } from '@/test/note-charts'
+import { siteReleaseNote } from '@/test/pug-notes'
 import { refusedBecause } from '@/test/rpc-errors'
 import { DAY_MS } from '../charts/note-ranges'
 
@@ -339,6 +340,21 @@ describe('the notes near the days after one', () => {
     expect(button('Back to 2 notes')).not.toBeNull()
     await settle()
     expect(rpc.compare).toHaveBeenCalledOnce()
+  })
+
+  // Past the notes that a finding lists, only the version says which note is about it.
+  it("are without the version that the note is about, and with another site's", async () => {
+    const version = siteReleaseNote('shop.example.com', 1, { start: '2026-05-02T08:45:00Z' })
+    const latestTime = version.endTime
+    const releases = [
+      { hostname: 'shop.example.com', latestTime, annotationId: version.id },
+      { hostname: 'app.example.com', latestTime },
+    ]
+    answer({ more: { releases } })
+    await open({ notes: [version], marker: /^New version of shop/ })
+    await ask()
+    await answered()
+    expect(shown().getByRole('listitem').textContent).toMatch(/^New version of app\.example\.com/)
   })
 
   // Opens a note by its link, which does so whatever the person's charts leave out.

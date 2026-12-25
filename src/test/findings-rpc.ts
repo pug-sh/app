@@ -6,6 +6,7 @@ import {
   FindingSchema,
   type HypothesisSchema,
   type NearbyNoteSchema,
+  type ReleaseSchema,
 } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { toProtoTimeRange } from '@/lib/timestamp'
@@ -39,6 +40,7 @@ export interface FindingParts {
     filling?: boolean
     nearby?: MessageInitShape<typeof NearbyNoteSchema>[]
     hypotheses?: MessageInitShape<typeof HypothesisSchema>[]
+    releases?: MessageInitShape<typeof ReleaseSchema>[]
   }
 }
 

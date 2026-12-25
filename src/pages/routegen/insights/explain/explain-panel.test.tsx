@@ -15,6 +15,7 @@ import {
   ExplainResponseSchema,
   type HypothesisSchema,
   type NearbyNoteSchema,
+  type ReleaseSchema,
 } from '@/api/genproto/shared/findings/v1/findings_pb'
 import {
   AggregationType,
@@ -27,6 +28,7 @@ import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { type FindingParts, findingOf, findings, leftOut } from '@/test/findings-rpc'
 import { keepFading, personNote, settle } from '@/test/note-charts'
+import { siteReleaseNote } from '@/test/pug-notes'
 import { refusedBecause } from '@/test/rpc-errors'
 import { ExplainPanel } from './explain-panel'
 
@@ -366,7 +368,7 @@ describe('a row', () => {
   })
 })
 
-describe('the notes nearby', () => {
+describe('what was around that time', () => {
   type Near = MessageInitShape<typeof NearbyNoteSchema>
   type Guess = MessageInitShape<typeof HypothesisSchema>
   const near = (id: string, time: string, rest?: Near): Near => ({
@@ -387,7 +389,7 @@ describe('the notes nearby', () => {
   it('has three, those that may explain it first, and the rest on Show more', async () => {
     withNotes(FOUR, [{ annotationId: 'n3', property: '$referrerDomain', value: 't.co' }])
     show()
-    await screen.findByText('Notes nearby')
+    await screen.findByText('Around that time')
     expect(titles()).toEqual(['Note n3', 'Note n0', 'Note n1'])
     press('Show more')
     expect(titles()).toEqual(['Note n3', 'Note n0', 'Note n1', 'Note n2'])
@@ -397,7 +399,7 @@ describe('the notes nearby', () => {
   it('has all of them at once where there are no rows', async () => {
     withNotes(FOUR, [], { dimensions: { $referrerDomain: { '': [140, 54] } }, lead: undefined })
     show()
-    await screen.findByText('Notes nearby')
+    await screen.findByText('Around that time')
     expect(titles()).toEqual(['Note n0', 'Note n1', 'Note n2', 'Note n3'])
     expect(within(panel()).queryByRole('button', { name: 'Show more' })).toBeNull()
   })
@@ -411,7 +413,7 @@ describe('the notes nearby', () => {
       show({ chart: { ...CHART, notes: filterNotes(notes, chosen), prefs: chosen } })
       await says('More than usual: 140 visitors.')
       const named = [...new Set(panel().textContent?.match(/Note n\d/g))]
-      expect(within(panel()).queryAllByText('Notes nearby')).toHaveLength(named.length > 0 ? 1 : 0)
+      expect(within(panel()).queryAllByText('Around that time')).toHaveLength(named.length > 0 ? 1 : 0)
       return named
     }
 
@@ -493,7 +495,7 @@ describe('the notes nearby', () => {
   it('has when each was, as notes have it elsewhere', async () => {
     withNotes([near('n0', '18T09:00'), near('n1', '17T00:00', { endTime: timestampFromDate(ist('19T00:00')) })])
     show()
-    await screen.findByText('Notes nearby')
+    await screen.findByText('Around that time')
     expect(lines()[0]).toMatch(/^Note n0Nov 18, 09:00 /)
     expect(lines()[1]).toBe('Note n1Nov 17 to Nov 18, 2\u00a0days')
   })
@@ -503,7 +505,7 @@ describe('the notes nearby', () => {
     const { onOpenNote } = show({
       chart: { ...CHART, notes: [personNote('Launch', '2026-11-18T03:30:00Z', { id: 'n0', text: 'Note n0' })] },
     })
-    await screen.findByText('Notes nearby')
+    await screen.findByText('Around that time')
     expect(within(panel()).queryByRole('button', { name: /Note n1/ })).toBeNull()
     fireEvent.click(within(panel()).getByRole('button', { name: /Note n0/ }))
     expect(onOpenNote.mock.calls).toEqual([['n0']])
@@ -514,9 +516,102 @@ describe('the notes nearby', () => {
     withNotes([near('n0', '18T09:00')])
     const uri = 'https://acme.test/launch'
     show({ chart: { ...CHART, notes: [personNote('Launch', '2026-11-18T03:30:00Z', { id: 'n0', uri })] } })
-    await screen.findByText('Notes nearby')
+    await screen.findByText('Around that time')
     const sources = [...panel().querySelectorAll('img')].map(({ src }) => new URL(src).pathname)
     expect(sources).toEqual([expect.stringMatching(/^\/twemoji\//)])
+  })
+
+  describe('new versions', () => {
+    type Version = MessageInitShape<typeof ReleaseSchema>
+    const version = (time: string, rest?: Version): Version => ({
+      hostname: 'shop.example.com',
+      latestTime: timestampFromDate(ist(time)),
+      ...rest,
+    })
+    // The note pug wrote about one that it saw at 22:15, as a finding lists it.
+    const LISTED = near('n0', '17T22:00', {
+      title: 'A new version went out',
+      endTime: timestampFromDate(ist('17T22:15')),
+      beforeWindow: { seconds: 7200n },
+    })
+    const NOTED = version('17T22:15', { annotationId: 'n0' })
+    // Shows what was around that time, and what each row has to start with.
+    const showAround = async (
+      releases: Version[],
+      nearby: Near[],
+      hypotheses: Guess[] = [],
+      props?: Partial<Props>,
+    ) => {
+      answer({ more: { releases, nearby, hypotheses } })
+      const shown = show(props)
+      await screen.findByText('Around that time')
+      return shown
+    }
+    const starting = (...starts: string[]) => starts.map(start => expect.stringMatching(new RegExp(`^${start}`)))
+
+    // The day starts at midnight, which these are an hour, 2 hours and 3 hours from.
+    it('are in one list with the notes, the nearest first', async () => {
+      await showAround([version('17T22:00')], [near('n0', '18T01:00'), near('n1', '18T03:00')])
+      expect(lines()).toEqual(starting('Note n0', 'New version of shop.example.comNov 17, 22:00 ', 'Note n1'))
+      expect(within(panel()).queryByRole('button', { name: /shop/ })).toBeNull()
+    })
+
+    it('are as near as the nearest of those that one row tells of', async () => {
+      await showAround([version('18T02:00'), version('18T20:00')], [near('n0', '18T09:00')])
+      expect(lines()).toEqual(starting('2 new versions of shop.example.comNov 18, 02:00 to 20:00 ', 'Note n0'))
+    })
+
+    it('are after a note that may explain the change', async () => {
+      const guess = { annotationId: 'n0', property: '$referrerDomain', value: 't.co' }
+      await showAround([version('18T01:00')], [near('n0', '18T09:00')], [guess])
+      expect(lines()).toEqual(starting('Note n0', 'New version of '))
+    })
+
+    it('are among the three at first, with the rest on Show more', async () => {
+      const versions = [version('18T01:00'), version('18T02:00', { hostname: 'app.example.com' })]
+      await showAround(versions, [near('n0', '18T03:00'), near('n1', '18T04:00')])
+      expect(lines()).toEqual(starting('New version of shop', 'New version of app', 'Note n0'))
+      press('Show more')
+      expect(lines()).toHaveLength(4)
+    })
+
+    it('leave it to the note about them, which opens', async () => {
+      const notes = [siteReleaseNote('shop.example.com', 3, { id: 'n0', start: '2026-11-17T16:30:00Z' })]
+      const { onOpenNote } = await showAround([NOTED], [LISTED], [], { chart: { ...CHART, notes } })
+      expect(lines()).toEqual(starting('3 new versions of shop.example.comNov 17, 22:00 to 22:15 '))
+      fireEvent.click(within(panel()).getByRole('button', { name: /3 new versions/ }))
+      expect(onOpenNote.mock.calls).toEqual([['n0']])
+    })
+
+    // Of such a note a finding has a title that names no site.
+    it("tell of the note about them where the chart doesn't have it", async () => {
+      await showAround([NOTED], [LISTED], [{ annotationId: 'n0' }])
+      expect(lines()).toEqual([
+        expect.stringMatching(
+          /^New version of shop\.example\.comNov 17, 22:15 [^ ]+May explain the rise: it started 2 hours before\.$/,
+        ),
+      ])
+    })
+
+    it("are there where the finding doesn't list the note about them", async () => {
+      await showAround([version('18T01:00', { annotationId: 'n9' })], [near('n0', '18T09:00')])
+      expect(lines()).toEqual(starting('New version of shop.example.com', 'Note n0'))
+    })
+
+    it.each<[string, Partial<NotesPrefs>, boolean]>([
+      ['notes turned off', { on: false }, false],
+      ['another category picked', { categories: [Category.INCIDENT] }, false],
+      ["people's notes picked", { origins: [Origin.PERSON] }, false],
+      ['releases picked', { categories: [Category.RELEASE] }, true],
+      ["pug's notes picked", { origins: [Origin.BURST] }, true],
+    ])('are there or not as notes about them would be, with %s', async (_name, prefs, shown) => {
+      // One has no note, and the chart doesn't have the other's.
+      answer({ more: { releases: [version('18T01:00', { hostname: 'app.example.com' }), NOTED], nearby: [LISTED] } })
+      show({ chart: { ...CHART, prefs: { ...CHART.prefs, ...prefs } } })
+      await says('More than usual: 140 visitors.')
+      expect(within(panel()).queryAllByText('Around that time')).toHaveLength(shown ? 1 : 0)
+      expect(lines()).toEqual(shown ? starting('New version of app', 'New version of shop') : [])
+    })
   })
 })
 
@@ -702,15 +797,18 @@ describe('the popup', () => {
 
   it('leaves what customers wrote as it is when a browser translates the page', async () => {
     const nearby = [{ annotationId: 'n0', title: 'Launch', startTime: timestampFromDate(day(18).start) }]
-    // It has t.co twice, in its row and in how the note may explain it.
-    answer({ more: { nearby, hypotheses: [{ annotationId: 'n0', property: '$referrerDomain', value: 't.co' }] } })
+    const releases = [{ hostname: 'shop.example.com', latestTime: timestampFromDate(day(18).start) }]
+    const hypotheses = [{ annotationId: 'n0', property: '$referrerDomain', value: 't.co' }]
+    answer({ more: { nearby, hypotheses, releases } })
     show()
-    await screen.findByText('Notes nearby')
+    await screen.findByText('Around that time')
     const kept = (text: string) =>
       within(panel())
         .getAllByText(text)
         .map(each => each.closest('[translate="no"]') !== null)
+    // In its row, and in how the note may explain the change.
     expect(kept('t.co')).toEqual([true, true])
     expect(['/', 'macOS', 'Launch', 'No referrer'].map(kept)).toEqual([[true], [true], [true], [false]])
+    expect(['shop.example.com', 'New version of'].map(kept)).toEqual([[true], [false]])
   })
 })

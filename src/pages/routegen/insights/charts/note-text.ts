@@ -152,12 +152,13 @@ const zoneName = (time: Date, timeZone: string) =>
 const lengthOf = (ms: number) => formatSpan(ms).replaceAll(' ', '\u00a0')
 
 // When a note is, as the app tells it wherever no bucket's name does. Without zone the zone's name is left out, for a
-// list that would repeat it on every row, unless the clocks change in between: the two ends could read the same.
+// list that would repeat it on every row, unless the clocks change in between: the two ends could read the same. Without
+// length a range doesn't say how long it is, where it isn't one thing that lasted.
 export const formatWhen = (
   { start, end, ongoing }: NoteTime,
   timeZone: string,
   now = new Date(),
-  { zone = true } = {},
+  { zone = true, length = true } = {},
 ) => {
   const zoned = zone || (end && offsetAt(start, timeZone) !== offsetAt(end, timeZone))
   const tell = (time: Date) => ({
@@ -170,19 +171,19 @@ export const formatWhen = (
   if (ongoing) return start < now ? `${at} to now, ${lengthOf(rangeMs(start, now, timeZone))}` : `from ${at}`
   if (!end) return at
 
-  const length = lengthOf(rangeMs(start, end, timeZone))
+  const lasted = length ? `, ${lengthOf(rangeMs(start, end, timeZone))}` : ''
   if (startsDay(start, timeZone) && startsDay(end, timeZone)) {
     const last = fmtDay(new Date(end.getTime() - 1), timeZone, now)
-    return `${from.day === last ? last : `${from.day} to ${last}`}, ${length}`
+    return `${from.day === last ? last : `${from.day} to ${last}`}${lasted}`
   }
 
   const to = tell(end)
   const till = `${to.day}, ${to.clock}${to.zone}`
-  if (till === at) return `${at}, ${length}`
+  if (till === at) return `${at}${lasted}`
   // Each end leaves out what the other one says.
   const since = from.zone === to.zone ? `${from.day}, ${from.clock}` : at
   const until = from.day === to.day ? `${to.clock}${to.zone}` : till
-  return `${since} to ${until}, ${length}`
+  return `${since} to ${until}${lasted}`
 }
 
 export const formatNoteWhen = (
