@@ -38,6 +38,7 @@ import {
   refreshOrgsAtom,
   selectOrgAtom,
 } from '@/data/workspace.atoms'
+import { isComposing } from '@/lib/composing'
 import { useRouteProjectId } from '@/lib/project-path'
 
 const AppSidebar = () => {
@@ -229,6 +230,7 @@ const AppSidebar = () => {
                         value={newProjectName}
                         onChange={e => setNewProjectName(e.target.value)}
                         onKeyDown={e => {
+                          if (isComposing(e)) return
                           if (e.key === 'Enter') handleCreateProject()
                           if (e.key === 'Escape') {
                             e.stopPropagation()

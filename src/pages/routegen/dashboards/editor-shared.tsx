@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { isComposing } from '@/lib/composing'
 
 export const TileSectionHeader = ({ title }: { title: string }) => (
   <div className="mb-2 flex items-center gap-2">
@@ -73,7 +74,7 @@ export const InlineEditableText = ({
         }}
         onBlur={onBlur}
         onKeyDown={event => {
-          if (!multiline && event.key === 'Enter') {
+          if (!multiline && event.key === 'Enter' && !isComposing(event)) {
             event.preventDefault()
             event.currentTarget.blur()
           }

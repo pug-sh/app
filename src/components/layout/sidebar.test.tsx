@@ -8,6 +8,7 @@ import { BillingStatus, GetBillingStatusResponseSchema } from '@/api/genproto/da
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetUsageResponseSchema } from '@/api/genproto/dashboard/usage/v1/usage_pb'
+import { COMPOSING } from '@/test/composing'
 import { jwtFor } from '@/test/jwt'
 import { serveByUrl } from '@/test/serve'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
@@ -222,6 +223,40 @@ describe('the sidebar on mobile', () => {
 
     await waitFor(() => expect(document.body.contains(nav)).toBe(false))
     expect(history).toContain('/p/p3/overview')
+  })
+
+  // An input method takes the Enter that picks a word, and the Escape that drops one.
+  describe.each(COMPOSING)('naming a new project, while %s', (_, composing) => {
+    const typeName = async () => {
+      projectCreate.mockReset().mockResolvedValue({})
+      await mount('/p/p1/overview')
+      fireEvent.click(screen.getByRole('button', { name: /Org A/ }))
+      fireEvent.click(await screen.findByRole('button', { name: 'New project' }))
+      const name = screen.getByPlaceholderText<HTMLInputElement>('Project name')
+      fireEvent.change(name, { target: { value: '予約' } })
+      // From this the popover knows that an Escape isn't meant for it either.
+      fireEvent.compositionStart(name)
+      return name
+    }
+
+    it('creates it on the next Enter, not on this one', async () => {
+      const name = await typeName()
+
+      fireEvent.keyDown(name, { key: 'Enter', ...composing })
+      expect(projectCreate).not.toHaveBeenCalled()
+
+      await act(async () => fireEvent.keyDown(name, { key: 'Enter' }))
+      expect(projectCreate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ displayName: '予約' }))
+    })
+
+    it('keeps the name on Escape', async () => {
+      const name = await typeName()
+
+      fireEvent.keyDown(name, { key: 'Escape', ...composing })
+
+      expect(name.isConnected).toBe(true)
+      expect(name.value).toBe('予約')
+    })
   })
 
   it('stays open when the theme is changed', async () => {
