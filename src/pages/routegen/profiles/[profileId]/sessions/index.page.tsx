@@ -192,7 +192,7 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
               <th className="py-2 pr-4 text-left font-medium">
                 <Trans>Session</Trans>
               </th>
-              <SortHeader k="started" label={t`Started`} />
+              <SortHeader k="started" label={t({ message: 'Started', context: 'when a session began' })} />
               <SortHeader k="duration" label={t`Duration`} />
               <SortHeader k="events" label={t`Events`} />
               <th className="py-2 pr-4 text-left font-medium">

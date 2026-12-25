@@ -1702,6 +1702,6 @@ it('marks its own text when the workspace could not be loaded', async () => {
   orgsList.mockRejectedValue(new Error('down'))
   mountApp('/')
   expect(await screen.findByText(wide('Unable to load workspace'))).toBeTruthy()
-  // A made-up amount on the wall, and the key that opens the notifications.
-  await waitFor(() => expect(unmarkedTexts()).toEqual(['Pug', '$21.7k', 'alt+T']))
+  // The key opens the notifications.
+  await waitFor(() => expect(unmarkedTexts()).toEqual(['Pug', 'alt+T']))
 })

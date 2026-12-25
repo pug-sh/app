@@ -1,6 +1,7 @@
 import { msg } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import type { CSSProperties } from 'react'
+import { formatCount, formatPercent, formatShort } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { statTileFill } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
@@ -17,9 +18,14 @@ const NAV = [msg`Insights`, msg`Dashboards`, msg`Profiles`]
 const PAGE_NAME = 'px-1.5 py-1 font-(family-name:--nav-font) font-(--nav-weight)'
 // Fixed sample values, never customer data.
 const FIGURES = [
-  { label: msg`Active users`, value: '12,480', delta: '+8.2%', tone: 'text-positive' },
-  { label: msg`Events`, value: '1.2M', delta: '+3.1%', tone: 'text-positive' },
-  { label: msg`Churn`, value: '2.4%', delta: '+0.6%', tone: 'text-negative' },
+  {
+    label: msg({ message: 'Active users', context: 'where there is little room' }),
+    value: () => formatCount(12_480),
+    delta: 8.2,
+    tone: 'text-positive',
+  },
+  { label: msg`Events`, value: () => formatShort(1_200_000), delta: 3.1, tone: 'text-positive' },
+  { label: msg`Churn`, value: () => formatPercent(2.4, 1), delta: 0.6, tone: 'text-negative' },
 ]
 
 // A miniature dashboard, the close look at a theme. Its root carries every token, so the plain token classes inside
@@ -83,8 +89,10 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
                 style={statTileFill(tile, picked) ?? outline}
               >
                 <p className="truncate text-muted-foreground">{i18n._(label)}</p>
-                <p className="font-title text-sm tabular-nums">{value}</p>
-                <p className={cn('tabular-nums', tone, tile?.fill && 'w-fit rounded-full bg-card px-1.5')}>{delta}</p>
+                <p className="font-title text-sm tabular-nums">{value()}</p>
+                <p className={cn('tabular-nums', tone, tile?.fill && 'w-fit rounded-full bg-card px-1.5')}>
+                  +{formatPercent(delta, 1)}
+                </p>
                 {tile && (
                   <svg viewBox="0 0 100 18" preserveAspectRatio="none" className="mt-1 h-3.5 w-full">
                     <path

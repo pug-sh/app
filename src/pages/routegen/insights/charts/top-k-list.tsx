@@ -9,7 +9,7 @@ import { transitionWithDelay } from '@/components/charts/motion-utils'
 import { themeStyleAtom } from '@/data/theme.atoms'
 import { barInks } from '@/lib/bar-inks'
 import { getIndexedColor } from '@/lib/event-colors'
-import { formatDecimal } from '@/lib/intl'
+import { formatDecimal, formatPercent } from '@/lib/intl'
 import { useProjectPrefix } from '@/lib/project-path'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
@@ -120,10 +120,10 @@ const CoverageSummary = ({
 }) => {
   const parts = [t`Top ${rankedCount}`]
   if (showShare && othersShare !== null) {
-    const ranked = ((1 - othersShare) * 100).toFixed(1)
-    const rest = (othersShare * 100).toFixed(1)
+    const ranked = formatPercent((1 - othersShare) * 100, 1)
+    const rest = formatPercent(othersShare * 100, 1)
     const others = othersLabel()
-    parts.push(t`${ranked}% of total`, t`${rest}% in ${others}`)
+    parts.push(t`${ranked} of total`, t`${rest} in ${others}`)
   } else if (showShare) {
     parts.push(t`all values shown`)
   }
@@ -216,7 +216,7 @@ export const TopKList = ({
                 </span>
                 {showShare && (
                   <span className="relative w-11 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                    {((row.value / total) * 100).toFixed(1)}%
+                    {formatPercent((row.value / total) * 100, 1)}
                   </span>
                 )}
               </div>

@@ -26,7 +26,7 @@ export function OverviewTileShell({ title, footer, meta, menu, children, content
       ref={ref}
       className={cn('group/tile flex h-full min-h-0 flex-col overflow-hidden rounded-lg p-4', TILE_SURFACE, className)}
     >
-      <div className="@container mb-3 flex shrink-0 items-start justify-between gap-1">
+      <div className="@container mb-3 flex shrink-0 flex-wrap items-start justify-between gap-1">
         <h3 className="truncate text-base tracking-[-0.01em]">{title}</h3>
         {(meta || menu) && (
           <div className="flex shrink-0 items-center gap-1 @max-[22rem]:gap-0">

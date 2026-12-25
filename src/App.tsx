@@ -448,7 +448,7 @@ const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
         </div>
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-page-gutter md:hidden print:hidden">
           <span className="relative -ml-1">
-            <SidebarTrigger />
+            <SidebarTrigger aria-label={t`Toggle Sidebar`} />
             {ready && <ChangelogUnreadMark on="page" className="absolute top-1 right-1" />}
           </span>
         </header>
@@ -576,9 +576,10 @@ const App = () => {
     // swaps only its children. The pages used to bring their own, which meant React tore the
     // canvas down between them: the ground changed twice and the wall's drift restarted.
     // The Suspense sits inside it for the same reason: a page's chunk loads on the canvas.
+    // A magic link and a provider's answer work once, so a reload there would lose the sign-in.
     if (onAuthCanvas) {
       return (
-        <AuthSplit>
+        <AuthSplit canReload={!isMagicLink && !isOAuthCallback}>
           <Suspense fallback={<AuthPending />}>{authScreen()}</Suspense>
         </AuthSplit>
       )

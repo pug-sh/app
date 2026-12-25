@@ -6,6 +6,7 @@ import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { contrast } from '@/lib/color/contrast'
 import { fromHex } from '@/lib/color/oklch'
 import type { SeriesColor } from '@/lib/event-colors'
+import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
 import { formatValue, type ValueFormat } from '../value-format'
@@ -45,7 +46,7 @@ const sliceInk = (fill: string) => {
   return contrast(WHITE, ground) >= contrast(NEAR_BLACK, ground) ? 'fill-white' : 'fill-[#171717]'
 }
 
-const percent = (value: number, total: number) => `${((value / total) * 100).toFixed(1)}%`
+const percent = (value: number, total: number) => formatPercent((value / total) * 100, 1)
 const labelName = (name: string, maxLength = 16) =>
   name.length > maxLength ? `${name.slice(0, maxLength - 1)}…` : name
 
