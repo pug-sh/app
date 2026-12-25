@@ -1,6 +1,8 @@
 import { create } from '@bufbuild/protobuf'
+import { Code } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
@@ -10,6 +12,7 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetUsageResponseSchema } from '@/api/genproto/dashboard/usage/v1/usage_pb'
 import { COMPOSING } from '@/test/composing'
 import { jwtFor } from '@/test/jwt'
+import { refusedBecause } from '@/test/rpc-errors'
 import { serveByUrl } from '@/test/serve'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
@@ -257,6 +260,26 @@ describe('the sidebar on mobile', () => {
 
     await waitFor(() => expect(document.body.contains(nav)).toBe(false))
     expect(history).toContain('/p/p3/overview')
+  })
+
+  it.each([
+    ['PROJECT_NAME_TAKEN', Code.AlreadyExists, 'A project with this name already exists.'],
+    ['INTERNAL', Code.Internal, 'Failed to create project'],
+  ])('says why a project could not be created, for %s', async (reason, code, words) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const toastError = vi.spyOn(toast, 'error')
+    projectCreate.mockReset().mockRejectedValue(refusedBecause(reason, code))
+    await mount('/p/p1/overview')
+
+    fireEvent.click(screen.getByRole('button', { name: /Org A/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New project' }))
+    const name = screen.getByPlaceholderText<HTMLInputElement>('Project name')
+    fireEvent.change(name, { target: { value: 'First' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create' })))
+
+    expect(toastError.mock.calls.map(([message]) => message)).toEqual([words])
+    // Still there to change.
+    expect(name.isConnected && name.value).toBe('First')
   })
 
   // An input method takes the Enter that picks a word, and the Escape that drops one.

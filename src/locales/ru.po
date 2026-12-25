@@ -3258,6 +3258,10 @@ msgstr "Источник {label} недоступен."
 msgid "Couldn’t reach the host, or it doesn’t let other sites read the file (CORS)."
 msgstr "Хост недоступен или не разрешает другим сайтам читать файл (CORS)."
 
+#: src/hooks/use-debounced-query.ts
+msgid "Couldn't reach the server. Check your connection and try again."
+msgstr "Не удалось связаться с сервером. Проверьте подключение и попробуйте ещё раз."
+
 #: src/pages/routegen/goals/goal-row.tsx
 msgid "Couldn't remove the goal"
 msgstr "Не удалось удалить цель"
@@ -8316,6 +8320,7 @@ msgstr "На этой странице что-то пошло не так"
 msgid "Something went wrong."
 msgstr "Что-то пошло не так."
 
+#: src/hooks/use-debounced-query.ts
 #: src/pages/sign-in.tsx
 msgid "Something went wrong. Please try again."
 msgstr "Что-то пошло не так. Попробуйте ещё раз."
@@ -8808,6 +8813,10 @@ msgstr "Те же дни предыдущих недель ({without, plural, =0
 msgid "The saved default can’t be used. Members see their own theme."
 msgstr "Сохранённую тему по умолчанию использовать нельзя. Каждый участник видит свою тему."
 
+#: src/lib/error-reasons.ts
+msgid "The server isn't available right now. Try again in a few minutes."
+msgstr "Сервер сейчас недоступен. Попробуйте через несколько минут."
+
 #: src/pages/routegen/settings/project/general.tsx
 msgid "The server refused {zone}"
 msgstr "Сервер не принял {zone}"
@@ -8815,6 +8824,10 @@ msgstr "Сервер не принял {zone}"
 #: src/pages/routegen/overview/setup-mode.tsx
 msgid "The server SDK authenticates with a private key. <0>Create one in settings</0>. It is shown once, when created."
 msgstr "Серверному SDK нужен приватный ключ. <0>Создайте его в настройках</0>. Он показывается один раз, при создании."
+
+#: src/lib/error-reasons.ts
+msgid "The server took too long to answer. Try again in a moment."
+msgstr "Сервер слишком долго не отвечал. Попробуйте ещё раз чуть позже."
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
 msgid "The start of this session isn't shown: only its last {cap} events are."
