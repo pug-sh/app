@@ -1,4 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { botOf } from '@/lib/auto-properties'
 import {
   CRAWLER_CATEGORY_PROPERTY,
@@ -8,6 +10,7 @@ import {
   CRAWLER_VERIFIED_PROPERTY,
 } from '@/lib/crawlers'
 import { resolveKind } from '@/lib/event-aliases'
+import { i18n } from '@/lib/language'
 import { propertyValueLabel } from '@/lib/property-values'
 import { structToEntries } from '@/lib/struct'
 import { hasEventSchema, partitionEventProps, resolveInlineProps } from '@/lib/well-known-events'
@@ -79,7 +82,7 @@ export const propertiesCard = (
   const extras = extraProps.filter(([key]) => !shown.has(key)).sort(byKey)
 
   const sections: CardSection[] = hasEventSchema(kind)
-    ? [{ rows: fields }, { title: 'Custom', rows: extras }]
+    ? [{ rows: fields }, { title: t`Custom`, rows: extras }]
     : [{ rows: [...fields, ...extras] }]
   return { hero: fit?.hero ?? familyHero(kind), ...fitToLimit(sections) }
 }
@@ -136,19 +139,44 @@ const DERIVED_FROM: Record<string, string> = {
 // marks as automated, and on any other it raises a question the card can't answer.
 const BOT_SCORE = '$bot_score'
 
-// Most System keys read as plain words once split (`$utmSource` as UTM source, `$bot_reason` as Bot reason). A `$url`
-// is a row only when it is an app's screen; a web one leads the card.
-const RENAMED: Record<string, string> = {
-  $locale: 'Language',
-  $timezone: 'Time zone',
-  $screenSize: 'Screen',
-  $url: 'Current screen',
+// What Pug calls the System properties its SDKs and ingest send. A `$url` is a row only when it is an app's screen; a web
+// one leads the card.
+const SYSTEM_LABELS: Record<string, MessageDescriptor> = {
+  $appBuild: msg`App build`,
+  $appName: msg`App name`,
+  $appPackage: msg`App package`,
+  $appVersion: msg`App version`,
+  $app_version: msg`App version`,
+  $bot_reason: msg`Bot reason`,
+  $bot_score: msg`Bot score`,
+  $channel: msg`Channel`,
+  $deviceManufacturer: msg`Device manufacturer`,
+  $deviceType: msg`Device type`,
+  $hostname: msg`Hostname`,
+  $locale: msg`Language`,
+  $pageTitle: msg`Page title`,
+  $pathname: msg`Pathname`,
+  $referrer: msg`Referrer`,
+  $referrerDomain: msg`Referrer domain`,
+  $screenHeight: msg`Screen height`,
+  $screenSize: msg`Screen`,
+  $screenWidth: msg`Screen width`,
+  $sdkVersion: msg`SDK version`,
+  $timezone: msg`Time zone`,
+  $url: msg`Current screen`,
+  $utmCampaign: msg`UTM campaign`,
+  $utmContent: msg`UTM content`,
+  $utmMedium: msg`UTM medium`,
+  $utmSource: msg`UTM source`,
+  $utmTerm: msg`UTM term`,
+  $verified_bot: msg`Verified bot`,
 }
 const ACRONYMS = new Set(['id', 'ip', 'os', 'sdk', 'url', 'utm'])
 
+// Any other key reads as plain words once split: `$networkType` as Network type.
 const systemLabel = (key: string) => {
-  const renamed = RENAMED[key]
-  if (renamed) return renamed
+  const label = Object.hasOwn(SYSTEM_LABELS, key) ? SYSTEM_LABELS[key] : undefined
+  if (label) return i18n._(label)
   const words = key
     .replace(/^\$/, '')
     .replace(/([a-z\d])([A-Z])/g, '$1 $2')
@@ -156,8 +184,8 @@ const systemLabel = (key: string) => {
     .split(/[\s_]+/)
     .filter(Boolean)
     .map(word => (ACRONYMS.has(word) ? word.toUpperCase() : word))
-  const label = words.join(' ')
-  return label.charAt(0).toUpperCase() + label.slice(1)
+  const text = words.join(' ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 const originRow = (key: string, value: string): Row => [systemLabel(key), systemValue(key, value)]

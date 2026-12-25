@@ -2,7 +2,7 @@
 paths:
   - "src/pages/routegen/{events,live,profiles,settings}/**"
   - "src/pages/routegen/notes/**"
-  - "src/components/{billing,changelog,event-filters,layout,live-map}/**"
+  - "src/components/{billing,changelog,event-cards,event-filters,layout,live-map}/**"
   - "src/theme/**"
   - "src/lib/{error-reasons,intl,language,trans,translated-text}*"
   - "src/test/test-language.ts"

@@ -51,7 +51,7 @@
         "src/*",
         "src/{analytics,api,auth,data,hooks,lib,network}/**",
         "src/components/*",
-        "src/components/{emoji-picker,event-cards,ui}/**",
+        "src/components/{emoji-picker,ui}/**",
         "src/pages/*",
         "src/pages/routegen/{dashboards,insights,members,overview}/**"
       ],

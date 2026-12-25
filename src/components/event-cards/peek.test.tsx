@@ -166,7 +166,9 @@ describe('RowCard', () => {
   it.each(EVERY_HERO)('draws a $type hero', (hero, words) => {
     renderInRow(heroCard(hero))
 
-    expect(screen.getByText(words)).toBeTruthy()
+    // A value the event sent has an element of its own inside our sentence, so whole elements are read.
+    const read = [...document.querySelectorAll('span')].map(span => span.textContent)
+    expect(read).toContain(words)
   })
 
   it('leaves a click with no known screen undrawn, with what it landed on', () => {

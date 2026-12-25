@@ -1,11 +1,16 @@
 import type { JsonObject } from '@bufbuild/protobuf'
 import { protoCamelCase } from '@bufbuild/protobuf/reflect'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { declaredDeviceOf, platformOf } from '@/lib/auto-properties'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { resolveKind } from '@/lib/event-aliases'
 import { formatMoney } from '@/lib/format'
+import { formatCount, formatSpan } from '@/lib/intl'
+import { i18n } from '@/lib/language'
 import { structGet, structToEntries } from '@/lib/struct'
 import { withProtoNames } from '@/lib/well-known-events'
+import { INTEGRATIONS, METHODS, PAYMENT_METHODS, STORES } from './brand-names'
 import { type EventFamily, familyOf } from './families'
 
 // The top of an event's hover card: what it is about, drawn for its kind. The event card leads with the page it
@@ -106,6 +111,8 @@ export type CardHero =
       money?: string
       reason?: string
     }
+  // `noun` is a kind of message with no drawing, with its article ("a poll"). A `place` is one the schema documents
+  // (`dm`, `group`, `channel`, `broadcast`), or the customer's own with its article ("a support room").
   | {
       type: 'message'
       action: MessageAction
@@ -142,7 +149,7 @@ export type CardHero =
   | { type: 'file'; direction: 'up' | 'down'; name?: string; format?: string; size?: string; attachment: boolean }
   | { type: 'export'; done: boolean; name?: string; size?: string }
   | { type: 'account'; action: AccountAction; method?: string }
-  // `content` is what was shared, with its article ("an article"), and `method` how.
+  // `content` is what was shared, with its article ("an article"), and `method` how: a name, or `sms` or `copy_link`.
   | { type: 'share'; content?: string; method?: string }
   | {
       type: 'workspace'
@@ -184,9 +191,6 @@ const numberOf = (value: string | undefined) => {
 const indexOf = (n: number | undefined) => (n !== undefined && Number.isInteger(n) && n >= 0 ? n : undefined)
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
-
-// Figures read in en-US, as the dashboard's others do.
-const formatNumber = (n: number) => n.toLocaleString('en-US')
 
 // Reads an event's properties for a hero by their proto names, whichever spelling they came under, and notes each one
 // drawn under the keys it came with, so the card's rows can leave it out.
@@ -239,9 +243,21 @@ const humanize = (value: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-const withArticle = (words: string) => `${/^[aeiou]/i.test(words) ? 'an' : 'a'} ${words}`
+const withArticle = (words: string) => (/^[aeiou]/i.test(words) ? t`an ${words}` : t`a ${words}`)
 
-const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB']
+// A code Pug has a word for, else the code itself as words.
+const wordFor = (names: ReadonlyMap<string, MessageDescriptor>, code: string, value = code) => {
+  const name = names.get(code.toLowerCase())
+  return name ? i18n._(name) : humanize(value)
+}
+
+const BYTE_UNITS = [
+  (size: string) => t`${size} B`,
+  (size: string) => t`${size} KB`,
+  (size: string) => t`${size} MB`,
+  (size: string) => t`${size} GB`,
+  (size: string) => t`${size} TB`,
+]
 
 // A size at the scale it reads best, in thousands as file browsers count them: one decimal under ten, whole numbers
 // past it.
@@ -253,36 +269,23 @@ const formatBytes = (bytes: number) => {
     unit += 1
   }
   const shown = unit === 0 || size >= 10 ? Math.round(size) : Math.round(size * 10) / 10
-  return `${formatNumber(shown)} ${BYTE_UNITS[unit]}`
+  return BYTE_UNITS[unit](formatCount(shown))
 }
 
-const SPANS: [number, string, string][] = [
-  [604800, 'week', 'weeks'],
-  [86400, 'day', 'days'],
-  [3600, 'hour', 'hours'],
-  [60, 'minute', 'minutes'],
-  [1, 'second', 'seconds'],
+const SPANS: [number, string][] = [
+  [604800, 'week'],
+  [86400, 'day'],
+  [3600, 'hour'],
+  [60, 'minute'],
+  [1, 'second'],
 ]
 
 // A length of time in the largest unit it fills exactly: 28800 seconds is "8 hours", 5400 is "90 minutes".
-const formatSpan = (seconds: number) => {
+const lengthOf = (seconds: number) => {
   const whole = Math.round(seconds)
-  const [size, one, many] = SPANS.find(([unit]) => whole >= unit && whole % unit === 0) ?? SPANS[SPANS.length - 1]
-  const n = whole / size
-  return `${formatNumber(n)} ${n === 1 ? one : many}`
+  const [size, unit] = SPANS.find(([size]) => whole >= size && whole % size === 0) ?? SPANS[SPANS.length - 1]
+  return formatSpan(whole / size, unit)
 }
-
-// Payment methods their makers spell in ways `humanize` can't guess.
-const PAYMENT_METHODS = new Map([
-  ['paypal', 'PayPal'],
-  ['apple_pay', 'Apple Pay'],
-  ['google_pay', 'Google Pay'],
-  ['upi', 'UPI'],
-  ['sepa_debit', 'SEPA Direct Debit'],
-  ['ach', 'ACH'],
-  ['ach_debit', 'ACH'],
-  ['ideal', 'iDEAL'],
-])
 
 const paymentName = (value: string) => PAYMENT_METHODS.get(value.toLowerCase()) ?? humanize(value)
 
@@ -552,11 +555,12 @@ const mediaHero = (r: Reader, medium: 'video' | 'audio', action: MediaAction) =>
 const depthHero = (r: Reader) => {
   const percent = r.takeNumber('percent')
   if (percent === undefined) return undefined
-  const pixels = r.takeNumber('scroll_y')
+  const scrolled = r.takeNumber('scroll_y')
+  const pixels = scrolled === undefined ? undefined : formatCount(scrolled)
   return {
     type: 'depth' as const,
     percent: Math.round(clamp(percent / 100) * 100),
-    pixels: pixels === undefined ? undefined : `${formatNumber(pixels)} px`,
+    pixels: pixels && t`${pixels} px`,
   }
 }
 
@@ -648,7 +652,7 @@ const errorHero = (r: Reader) => {
   return {
     type: 'error' as const,
     tone: severity ? (SEVERITY_TONES.get(severity.toLowerCase()) ?? 'neutral') : 'negative',
-    label: severity ? humanize(severity) : 'Error',
+    label: severity ? humanize(severity) : t`Error`,
     handled,
     code,
     message,
@@ -663,7 +667,7 @@ const crashHero = (r: Reader) => {
   if (!code && !message) return undefined
   const split = code ? undefined : message?.match(/^([A-Za-z_$][\w.$]*):\s+(.+)$/s)
   if (split) [code, message] = [split[1], split[2]]
-  return { type: 'error' as const, tone: 'negative' as const, label: 'Crash', code, message }
+  return { type: 'error' as const, tone: 'negative' as const, label: t`Crash`, code, message }
 }
 
 // --- Messages and feedback --------------------------------------------------
@@ -675,17 +679,17 @@ const NOTIFICATION_STATES = new Map<string, 'received' | 'clicked' | 'dismissed'
 ])
 
 const CHANNELS = new Map([
-  ['push', 'Push notification'],
-  ['email', 'Email'],
-  ['in_app', 'In-app message'],
-  ['sms', 'Text message'],
+  ['push', msg`Push notification`],
+  ['email', msg`Email`],
+  ['in_app', msg`In-app message`],
+  ['sms', msg`Text message`],
 ])
 
 const notificationHero = (r: Reader, state: 'received' | 'clicked' | 'dismissed') => {
   const type = r.take('notification_type')
   const campaign = r.take('campaign_id')
   if (!type && !campaign) return undefined
-  const channel = type && (CHANNELS.get(type.toLowerCase().replace(/[-\s]/g, '_')) ?? humanize(type))
+  const channel = type && wordFor(CHANNELS, type.replace(/[-\s]/g, '_'), type)
   return { type: 'notification' as const, state, channel, campaign }
 }
 
@@ -750,13 +754,6 @@ export const appHero = (autoProperties: JsonObject | undefined) => {
   return { hero: { type: 'app' as const, ...app, id, maker: take('$deviceManufacturer') }, keys }
 }
 
-const STORES = new Map([
-  ['app_store', 'App Store'],
-  ['play_store', 'Google Play'],
-  ['google_play', 'Google Play'],
-  ['testflight', 'TestFlight'],
-])
-
 const releaseHero = (r: Reader) => {
   const version = r.take('app_version')
   const previous = r.take('previous_version')
@@ -770,21 +767,21 @@ const releaseHero = (r: Reader) => {
   }
 }
 
-const BILLING = new Map<string, { state: string; tone?: Tone }>([
-  ['trial_started', { state: 'Trial started' }],
-  ['trial_converted', { state: 'Trial converted' }],
-  ['subscription_started', { state: 'Subscribed' }],
-  ['subscription_renewed', { state: 'Renewed' }],
-  ['subscription_changed', { state: 'Changed plan' }],
-  ['subscription_resumed', { state: 'Resumed' }],
-  ['subscription_paused', { state: 'Paused', tone: 'caution' }],
-  ['subscription_trial_will_end', { state: 'Trial ends soon', tone: 'caution' }],
-  ['subscription_canceled', { state: 'Canceled', tone: 'negative' }],
-  ['invoice_paid', { state: 'Invoice paid' }],
-  ['payment_succeeded', { state: 'Payment succeeded' }],
-  ['invoice_failed', { state: 'Invoice failed', tone: 'negative' }],
-  ['payment_failed', { state: 'Payment failed', tone: 'negative' }],
-  ['refund_failed', { state: 'Refund failed', tone: 'negative' }],
+const BILLING = new Map<string, { state: MessageDescriptor; tone?: Tone }>([
+  ['trial_started', { state: msg`Trial started` }],
+  ['trial_converted', { state: msg`Trial converted` }],
+  ['subscription_started', { state: msg`Subscribed` }],
+  ['subscription_renewed', { state: msg`Renewed` }],
+  ['subscription_changed', { state: msg`Changed plan` }],
+  ['subscription_resumed', { state: msg`Resumed` }],
+  ['subscription_paused', { state: msg`Paused`, tone: 'caution' }],
+  ['subscription_trial_will_end', { state: msg`Trial ends soon`, tone: 'caution' }],
+  ['subscription_canceled', { state: msg`Canceled`, tone: 'negative' }],
+  ['invoice_paid', { state: msg`Invoice paid` }],
+  ['payment_succeeded', { state: msg`Payment succeeded` }],
+  ['invoice_failed', { state: msg`Invoice failed`, tone: 'negative' }],
+  ['payment_failed', { state: msg`Payment failed`, tone: 'negative' }],
+  ['refund_failed', { state: msg`Refund failed`, tone: 'negative' }],
 ])
 
 const billingHero = (r: Reader, state: string, tone: Tone) => {
@@ -815,12 +812,7 @@ const MESSAGE_ACTIONS = new Map<string, MessageAction>([
 ])
 
 const MESSAGE_SHAPES = new Set<string>(['text', 'image', 'video', 'audio', 'file', 'system'])
-
-// What a message was, the way a person would say it: "an audio message", not "an audio".
-const MESSAGE_NOUNS = new Map([
-  ['audio', 'an audio message'],
-  ['system', 'a system message'],
-])
+const PLACES = new Set(['dm', 'group', 'channel', 'broadcast'])
 
 const CONVERSATION_ACTIONS = new Map<string, ConversationAction>([
   ['chat_created', 'created'],
@@ -837,11 +829,11 @@ const CALL_MEDIA = new Map<string, 'audio' | 'video' | 'screen'>([
   ['screen_share', 'screen'],
 ])
 
-// Where a chat happened, as a phrase: "a group", "a DM".
 const placeOf = (r: Reader) => {
   const type = r.take('conversation_type')
   if (!type) return undefined
-  return type.toLowerCase() === 'dm' ? 'a DM' : withArticle(wordsOf(type))
+  const code = type.trim().toLowerCase()
+  return PLACES.has(code) ? code : withArticle(wordsOf(type))
 }
 
 // A threaded message carries its thread. A reply also carries the message it answers, and the one that starts the
@@ -860,12 +852,13 @@ const messageHero = (r: Reader, action: MessageAction) => {
   const reason = r.take('reason')
   const thread = threadOf(r, action === 'sent' || action === 'received')
   if (!place && !kind && characters === undefined && attachments === undefined && !reason && !thread) return undefined
-  const lower = kind?.toLowerCase()
+  const code = kind?.toLowerCase()
+  const shape = code && MESSAGE_SHAPES.has(code) ? (code as MessageShape) : undefined
   return {
     type: 'message' as const,
     action,
-    shape: lower && MESSAGE_SHAPES.has(lower) ? (lower as MessageShape) : undefined,
-    noun: kind && (MESSAGE_NOUNS.get(lower ?? '') ?? withArticle(wordsOf(kind))),
+    shape,
+    noun: kind && !shape ? withArticle(wordsOf(kind)) : undefined,
     place,
     thread,
     characters,
@@ -920,7 +913,7 @@ const roleChangedHero = (r: Reader, scope: 'chat' | 'workspace') => {
 const mutedHero = (r: Reader) => {
   const seconds = secondsOf(r.fields.get('mute_duration'))
   if (seconds !== undefined) r.take('mute_duration')
-  const until = seconds === undefined ? undefined : formatSpan(seconds)
+  const until = seconds === undefined ? undefined : lengthOf(seconds)
   return { type: 'member' as const, change: 'muted' as const, scope: 'chat' as const, until }
 }
 
@@ -947,10 +940,10 @@ const blockedHero = (r: Reader) => ({ type: 'blocked' as const, user: r.take('us
 const SHORT_FORMAT = /^[a-z][a-z0-9]{0,4}$/i
 
 const MIME_FAMILIES = new Map([
-  ['image', 'Image'],
-  ['video', 'Video'],
-  ['audio', 'Audio'],
-  ['text', 'Text'],
+  ['image', msg`Image`],
+  ['video', msg`Video`],
+  ['audio', msg`Audio`],
+  ['text', msg`Text`],
 ])
 
 // A file's format as people name it: its extension, else the type it came with. A MIME type gives its subtype when
@@ -963,7 +956,8 @@ const formatOf = (name: string | undefined, type: string | undefined) => {
   if (SHORT_FORMAT.test(bare)) return bare.toUpperCase()
   const mime = bare.toLowerCase().match(/^([a-z]+)\/(?:x-)?([^;\s]+)/)
   if (!mime) return humanize(type)
-  return SHORT_FORMAT.test(mime[2]) ? mime[2].toUpperCase() : (MIME_FAMILIES.get(mime[1]) ?? 'File')
+  if (SHORT_FORMAT.test(mime[2])) return mime[2].toUpperCase()
+  return i18n._(MIME_FAMILIES.get(mime[1]) ?? msg`File`)
 }
 
 const sizeOf = (r: Reader) => {
@@ -991,7 +985,8 @@ const exportHero = (r: Reader, done: boolean) => {
   const kind = r.take('export_type')?.trim()
   const size = done ? sizeOf(r) : undefined
   if (!kind && !size) return undefined
-  const name = kind && (SHORT_FORMAT.test(kind) ? `${kind.toUpperCase()} export` : humanize(kind))
+  const format = kind && SHORT_FORMAT.test(kind) && kind.toUpperCase()
+  const name = format ? t`${format} export` : kind && humanize(kind)
   return { type: 'export' as const, done, name, size }
 }
 
@@ -1007,34 +1002,18 @@ const ACCOUNT_ACTIONS = new Map<string, AccountAction>([
   ['password_reset_completed', 'reset-done'],
 ])
 
-// How someone signed in or shared, where `wordsOf` can't guess the spelling. GA4 and Firebase send a `method` on
-// `login`, `sign_up` and `share`.
-const METHOD_NAMES = new Map([
-  ['google', 'Google'],
-  ['github', 'GitHub'],
-  ['apple', 'Apple'],
-  ['microsoft', 'Microsoft'],
-  ['facebook', 'Facebook'],
-  ['twitter', 'Twitter'],
-  ['x', 'X'],
-  ['linkedin', 'LinkedIn'],
-  ['whatsapp', 'WhatsApp'],
-  ['sso', 'SSO'],
-  ['saml', 'SAML'],
-  ['oidc', 'OpenID Connect'],
-  ['sms', 'text message'],
-  ['copy_link', 'a copied link'],
-])
+// The methods whose note is a sentence of its own, marked whole where it is drawn.
+const WORDED_METHODS = new Set(['sms', 'copy_link'])
 
 // A method in the note's words. Firebase names a provider by its domain (`google.com`), and a value with a capital
 // letter is someone's own spelling (`Reddit`), so it stays as written.
 const methodName = (value: string) => {
-  const known = METHOD_NAMES.get(
-    value
-      .trim()
-      .toLowerCase()
-      .replace(/\.com$/, ''),
-  )
+  const code = value
+    .trim()
+    .toLowerCase()
+    .replace(/\.com$/, '')
+  if (WORDED_METHODS.has(code)) return code
+  const known = METHODS.get(code)
   if (known) return known
   return /[A-Z]/.test(value) ? value.trim() : wordsOf(value)
 }
@@ -1058,17 +1037,13 @@ const shareHero = (r: Reader) => {
 
 // --- Workspaces and access --------------------------------------------------
 
-// Names their makers spell in ways `humanize` can't guess.
-const INTEGRATIONS = new Map([
-  ['github', 'GitHub'],
-  ['hubspot', 'HubSpot'],
-])
-
 // The schema's usual methods: totp, sms, email, webauthn and backup_codes.
 const MFA_METHODS = new Map([
-  ['totp', 'Authenticator app'],
-  ['sms', 'Text message'],
-  ['webauthn', 'Security key'],
+  ['totp', msg`Authenticator app`],
+  ['sms', msg`Text message`],
+  ['email', msg`Email`],
+  ['webauthn', msg`Security key`],
+  ['backup_codes', msg`Backup codes`],
 ])
 
 const workspaceCreatedHero = (r: Reader) => {
@@ -1123,7 +1098,7 @@ const apiKeyHero = (r: Reader, revoked: boolean) => {
 const mfaHero = (r: Reader, enabled: boolean) => {
   const method = r.take('method')
   if (!method) return undefined
-  return { type: 'mfa' as const, enabled, method: MFA_METHODS.get(method.toLowerCase()) ?? humanize(method) }
+  return { type: 'mfa' as const, enabled, method: wordFor(MFA_METHODS, method) }
 }
 
 const paymentMethodHero = (r: Reader, removed: boolean) => {
@@ -1350,7 +1325,7 @@ const heroFor = (kind: string, r: Reader, autoProperties: JsonObject | undefined
   const notification = NOTIFICATION_STATES.get(kind)
   if (notification) return notificationHero(r, notification)
   const billing = BILLING.get(kind)
-  if (billing) return billingHero(r, billing.state, billing.tone ?? 'neutral')
+  if (billing) return billingHero(r, i18n._(billing.state), billing.tone ?? 'neutral')
   const media = kind.match(/^(video|audio)_([a-z]+)$/)
   const action = media && MEDIA_ACTIONS.get(media[2])
   if (media && action) return mediaHero(r, media[1] as 'video' | 'audio', action)

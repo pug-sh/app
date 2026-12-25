@@ -28,6 +28,10 @@ const numberFormat = kept((locale, options: Intl.NumberFormatOptions) => new Int
 /** Writes a count in full, its digits grouped as the language groups them: `1,150`. */
 export const formatCount = (count: number) => numberFormat({}).format(count)
 
+/** Writes a length of time in one unit: `8 hours`. */
+export const formatSpan = (count: number, unit: string) =>
+  numberFormat({ style: 'unit', unit, unitDisplay: 'long' }).format(count)
+
 const listFormat = kept((locale, options: Intl.ListFormatOptions) => new Intl.ListFormat(locale, options))
 
 /** Joins names as the language lists them: `filters and sort`, or `filters, breakdowns, and sort`. */

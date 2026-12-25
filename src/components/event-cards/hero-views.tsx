@@ -1,3 +1,5 @@
+import { plural, selectOrdinal, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import {
   AlertCircle,
   AppWindow,
@@ -58,6 +60,7 @@ import {
 import { Fragment, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
+import { conversationTitle, messageTitle, whereLine } from './chat-words'
 import type { EventFamily } from './families'
 import type { AccountAction, AppState, CardHero, DeviceKind, Tone } from './heroes'
 
@@ -77,27 +80,63 @@ const tint = (color: string, percent: number) => `color-mix(in oklab, ${color} $
 const TONE_TEXT = { neutral: 'text-muted-foreground', caution: 'text-caution', negative: 'text-negative' }
 const TONE_COLOR = { neutral: 'var(--muted-foreground)', caution: 'var(--caution)', negative: 'var(--negative)' }
 
-const ordinal = (n: number) => {
-  const tens = n % 100
-  if (tens >= 11 && tens <= 13) return `${n}th`
-  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
-}
-
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
-
 // ── Type ────────────────────────────────────────────────────────────────────
 
-const Title = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <span className={cn('line-clamp-2 text-sm text-foreground [overflow-wrap:anywhere]', className)}>{children}</span>
+// `sent` is for words the event sent and nothing else, which a page translator leaves alone.
+type Words = { children: ReactNode; className?: string; sent?: boolean }
+
+const Title = ({ children, className, sent }: Words) => (
+  <span
+    translate={sent ? 'no' : undefined}
+    className={cn('line-clamp-2 text-sm text-foreground [overflow-wrap:anywhere]', className)}
+  >
+    {children}
+  </span>
 )
 
-const Note = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <span className={cn('truncate text-xs text-muted-foreground', className)}>{children}</span>
+const Note = ({ children, className, sent }: Words) => (
+  <span translate={sent ? 'no' : undefined} className={cn('truncate text-xs text-muted-foreground', className)}>
+    {children}
+  </span>
 )
 
 const Code = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <span className={cn('truncate font-mono text-xs text-muted-foreground', className)}>{children}</span>
+  <span translate="no" className={cn('truncate font-mono text-xs text-muted-foreground', className)}>
+    {children}
+  </span>
 )
+
+// What the event sent, inside a sentence of ours.
+const Sent = ({ children }: { children: ReactNode }) => <span translate="no">{children}</span>
+
+// What happened, and why when the event says.
+const WithReason = ({ what, reason }: { what: string; reason?: string }) => {
+  if (!reason) return what
+  const why = <Sent>{reason}</Sent>
+  return (
+    <Trans>
+      {what}: {why}
+    </Trans>
+  )
+}
+
+const RoleNote = ({ role }: { role: string }) => {
+  const sent = <Sent>{role}</Sent>
+  return (
+    <Note>
+      <Trans>As {sent}</Trans>
+    </Note>
+  )
+}
+
+// Several facts on one line. The ones the event sent come wrapped in <Sent>.
+const Facts = ({ facts }: { facts: ReactNode[] }) =>
+  facts.filter(Boolean).map((fact, i) => (
+    <Fragment key={i}>
+      {i > 0 && ' · '}
+      {fact}
+    </Fragment>
+  ))
 
 // A note that may take a second line: beside a drawing the words get about 13rem.
 const LongNote = ({ children, className }: { children: ReactNode; className?: string }) => (
@@ -111,9 +150,11 @@ const Figure = ({ children, className }: { children: ReactNode; className?: stri
 )
 
 // A value that changed, the old one muted.
-const Change = ({ from, to, className }: { from: string; to: string; className?: string }) => (
+const Change = ({ from, to, className }: { from: string; to: ReactNode; className?: string }) => (
   <span className={cn('flex items-center gap-1.5 text-sm', className)}>
-    <span className="truncate text-muted-foreground">{from}</span>
+    <span translate="no" className="truncate text-muted-foreground">
+      {from}
+    </span>
     <ArrowRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
     <span className="truncate text-foreground">{to}</span>
   </span>
@@ -207,7 +248,7 @@ const breakable = (text: string, after = ADDRESS_BREAKS) => {
 const AddressBar = ({ hero }: { hero: HeroOf<'page'> }) => {
   if (!hero.host && !hero.path) return null
   return (
-    <div className="rounded-md bg-muted/70 px-2 py-1 text-xs">
+    <div translate="no" className="rounded-md bg-muted/70 px-2 py-1 text-xs">
       <span className="line-clamp-2 [overflow-wrap:anywhere]">
         {hero.scheme && <span className="text-muted-foreground">{hero.scheme}</span>}
         {hero.host && <span className="text-foreground">{hero.host}</span>}
@@ -220,7 +261,7 @@ const AddressBar = ({ hero }: { hero: HeroOf<'page'> }) => {
 // The page an event happened on, as a browser shows it: the title, then the address bar.
 const PageWords = ({ hero }: { hero: HeroOf<'page'> }) => (
   <div className="flex flex-col gap-2">
-    {hero.title && <Title>{hero.title}</Title>}
+    {hero.title && <Title sent>{hero.title}</Title>}
     <AddressBar hero={hero} />
   </div>
 )
@@ -369,7 +410,7 @@ const PageHero = ({ hero, accent }: Drawn<'page'>) => {
   return (
     <div className="flex flex-col gap-2">
       <Beside glyph={browser}>
-        <Title>{name}</Title>
+        <Title sent>{name}</Title>
       </Beside>
       <AddressBar hero={hero} />
     </div>
@@ -378,7 +419,7 @@ const PageHero = ({ hero, accent }: Drawn<'page'>) => {
 
 const ScreenHero = ({ hero, accent }: Drawn<'screen'>) => (
   <Beside glyph={<DeviceDrawing device={hero.device} accent={accent} content={appScreen} />}>
-    <Title>{breakable(hero.name, CODE_BREAKS)}</Title>
+    <Title sent>{breakable(hero.name, CODE_BREAKS)}</Title>
     {hero.detail && <Code>{hero.detail}</Code>}
   </Beside>
 )
@@ -413,14 +454,18 @@ const ProductHero = ({ hero, accent }: Drawn<'product'>) => (
           className="size-3.5 shrink-0"
           style={hero.saved === 'added' ? { color: accent, fill: accent } : undefined}
         />
-        {hero.saved === 'added' ? 'Saved to the wishlist' : 'Taken off the wishlist'}
+        {hero.saved === 'added' ? t`Saved to the wishlist` : t`Taken off the wishlist`}
       </span>
     )}
     {(hero.name || hero.id || hero.detail) && (
       <div className="flex flex-col gap-0.5">
-        {hero.name && <Title>{hero.name}</Title>}
-        {hero.id && <span className="truncate font-mono text-sm text-foreground">{hero.id}</span>}
-        {hero.detail && <Note>{hero.detail}</Note>}
+        {hero.name && <Title sent>{hero.name}</Title>}
+        {hero.id && (
+          <span translate="no" className="truncate font-mono text-sm text-foreground">
+            {hero.id}
+          </span>
+        )}
+        {hero.detail && <Note sent>{hero.detail}</Note>}
       </div>
     )}
     {hero.price && <PriceTag price={hero.price} accent={accent} />}
@@ -449,8 +494,12 @@ const CartLineHero = ({ hero, accent }: Drawn<'cart-line'>) => (
         {hero.quantity} × {hero.each}
       </Note>
     )}
-    {hero.name && <Title className="line-clamp-1">{hero.name}</Title>}
-    {hero.detail && <Note>{hero.detail}</Note>}
+    {hero.name && (
+      <Title sent className="line-clamp-1">
+        {hero.name}
+      </Title>
+    )}
+    {hero.detail && <Note sent>{hero.detail}</Note>}
   </Beside>
 )
 
@@ -478,26 +527,29 @@ const Cart = ({ items, accent }: { items?: number; accent: string }) => (
   </svg>
 )
 
-const CartHero = ({ hero, accent }: Drawn<'cart'>) => {
-  const where = hero.stage === 'cart' ? 'in the cart' : 'at checkout'
-  return (
-    <Beside glyph={<Cart items={hero.items} accent={accent} />}>
-      {hero.total && <Figure>{hero.total}</Figure>}
-      <Note>
-        {hero.items === undefined
-          ? where.charAt(0).toUpperCase() + where.slice(1)
-          : `${plural(hero.items, 'item', 'items')} ${where}`}
-      </Note>
-    </Beside>
-  )
+const cartLine = ({ stage, items }: HeroOf<'cart'>) => {
+  if (stage === 'cart') {
+    if (items === undefined) return t`In the cart`
+    return plural(items, { one: '# item in the cart', other: '# items in the cart' })
+  }
+  if (items === undefined) return t`At checkout`
+  return plural(items, { one: '# item at checkout', other: '# items at checkout' })
 }
+
+const CartHero = ({ hero, accent }: Drawn<'cart'>) => (
+  <Beside glyph={<Cart items={hero.items} accent={accent} />}>
+    {hero.total && <Figure>{hero.total}</Figure>}
+    <Note>{cartLine(hero)}</Note>
+  </Beside>
+)
 
 // The steps done so far, this one ticked, and a dashed line on to whatever comes next. The schema doesn't say how
 // many steps a checkout has, so none are drawn ahead.
 const MAX_STEP_DOTS = 6
 
 const StepHero = ({ hero, accent }: Drawn<'step'>) => {
-  const drawn = hero.index === undefined ? 1 : Math.min(hero.index + 1, MAX_STEP_DOTS)
+  const step = hero.index === undefined ? undefined : hero.index + 1
+  const drawn = Math.min(step ?? 1, MAX_STEP_DOTS)
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center" aria-hidden>
@@ -516,8 +568,12 @@ const StepHero = ({ hero, accent }: Drawn<'step'>) => {
         <span className="ml-1 w-7 border-t border-dashed border-muted-foreground/40" />
       </div>
       <div className="flex flex-col gap-0.5">
-        {hero.step && <Title>{hero.step}</Title>}
-        {hero.index !== undefined && <Note>Step {hero.index + 1} done</Note>}
+        {hero.step && <Title sent>{hero.step}</Title>}
+        {step !== undefined && (
+          <Note>
+            <Trans>Step {step} done</Trans>
+          </Note>
+        )}
       </div>
     </div>
   )
@@ -530,17 +586,21 @@ const ReceiptHero = ({ hero }: Drawn<'receipt'>) => (
       <div className="flex flex-col gap-0.5">
         {hero.item && (
           <div className="flex items-baseline gap-3">
-            <Title className="min-w-0 flex-1">{hero.item}</Title>
+            <Title sent className="min-w-0 flex-1">
+              {hero.item}
+            </Title>
             {hero.quantity !== undefined && (
               <span className="shrink-0 text-muted-foreground tabular-nums">×{hero.quantity}</span>
             )}
           </div>
         )}
-        {hero.detail && <Note>{hero.detail}</Note>}
+        {hero.detail && <Note sent>{hero.detail}</Note>}
       </div>
     )}
     <div className="flex items-baseline justify-between gap-3 border-t border-dashed border-muted-foreground/40 pt-2">
-      <span className="text-muted-foreground">Total</span>
+      <span className="text-muted-foreground">
+        <Trans>Total</Trans>
+      </span>
       <Figure>{hero.total}</Figure>
     </div>
     {(hero.payment || hero.order) && (
@@ -548,7 +608,9 @@ const ReceiptHero = ({ hero }: Drawn<'receipt'>) => (
         {hero.payment && (
           <span className="flex min-w-0 items-center gap-1.5">
             <CreditCard aria-hidden className="size-3.5 shrink-0" />
-            <span className="truncate">{hero.payment}</span>
+            <span translate="no" className="truncate">
+              {hero.payment}
+            </span>
           </span>
         )}
         {hero.order && <Code className="ml-auto">{hero.order}</Code>}
@@ -563,13 +625,18 @@ const RefundHero = ({ hero }: Drawn<'refund'>) => (
       {MINUS}
       {hero.total}
     </Figure>
-    {hero.reason && <Note className="text-foreground">{hero.reason}</Note>}
+    {hero.reason && (
+      <Note sent className="text-foreground">
+        {hero.reason}
+      </Note>
+    )}
     {hero.order && <Code>{hero.order}</Code>}
   </Beside>
 )
 
 // A coupon as its ticket: what it took off on the stub, the code past the perforation.
 const CouponHero = ({ hero, accent }: Drawn<'coupon'>) => {
+  const { off } = hero
   const edge = hero.removed ? 'var(--muted-foreground)' : accent
   return (
     <div className="flex flex-col gap-1.5">
@@ -577,19 +644,20 @@ const CouponHero = ({ hero, accent }: Drawn<'coupon'>) => {
         className={cn('flex items-stretch self-start rounded-md border border-dashed', hero.removed && 'opacity-60')}
         style={{ borderColor: edge }}
       >
-        {hero.off && (
+        {off && (
           <span
             className="flex items-center rounded-l-[5px] px-2.5 py-1.5 text-sm text-foreground tabular-nums"
             style={{ background: tint(accent, 16) }}
           >
-            {hero.off} off
+            <Trans>{off} off</Trans>
           </span>
         )}
         {hero.code && (
           <span
+            translate="no"
             className={cn(
               'flex items-center border-dashed px-2.5 py-1.5 font-mono text-sm text-foreground',
-              hero.off && 'border-l',
+              off && 'border-l',
               hero.removed && 'line-through',
             )}
             style={{ borderColor: edge }}
@@ -598,7 +666,11 @@ const CouponHero = ({ hero, accent }: Drawn<'coupon'>) => {
           </span>
         )}
       </div>
-      {hero.removed && <Note>{hero.reason ? `Removed: ${hero.reason}` : 'Removed'}</Note>}
+      {hero.removed && (
+        <Note>
+          <WithReason what={t`Removed`} reason={hero.reason} />
+        </Note>
+      )}
     </div>
   )
 }
@@ -622,12 +694,15 @@ const Shelf = ({ items, accent }: { items?: number; accent: string }) => {
 
 const ListHero = ({ hero, accent }: Drawn<'list'>) => (
   <Beside glyph={<Shelf items={hero.items} accent={accent} />}>
-    {hero.name && <Title>{hero.name}</Title>}
+    {hero.name && <Title sent>{hero.name}</Title>}
     {(hero.items !== undefined || hero.detail) && (
       <Note>
-        {[hero.items !== undefined && plural(hero.items, 'product', 'products'), hero.detail]
-          .filter(Boolean)
-          .join(' · ')}
+        <Facts
+          facts={[
+            hero.items !== undefined && plural(hero.items, { one: '# product', other: '# products' }),
+            hero.detail && <Sent>{hero.detail}</Sent>,
+          ]}
+        />
       </Note>
     )}
   </Beside>
@@ -638,7 +713,9 @@ const ListHero = ({ hero, accent }: Drawn<'list'>) => (
 const SearchBox = ({ query }: { query: string }) => (
   <div className="flex min-w-[min(13rem,100%)] items-center gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5">
     <Search aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-    <Title className="min-w-0">{query}</Title>
+    <Title sent className="min-w-0">
+      {query}
+    </Title>
   </div>
 )
 
@@ -663,7 +740,9 @@ const ResultHero = ({ hero, accent }: Drawn<'result'>) => {
               style={{ background: tint(accent, 14) }}
             >
               <span className="w-4 shrink-0 text-right text-foreground tabular-nums">{n + 1}</span>
-              <span className="truncate font-mono text-foreground">{hero.item ?? 'Picked'}</span>
+              <span className="truncate font-mono text-foreground">
+                {hero.item ? <Sent>{hero.item}</Sent> : t`Picked`}
+              </span>
               <MousePointer2
                 aria-hidden
                 className="ml-auto size-3.5 shrink-0"
@@ -688,6 +767,7 @@ const ResultHero = ({ hero, accent }: Drawn<'result'>) => {
 // A row of recommendations, the one this event is about marked: outlined when shown, filled when clicked.
 const RecommendationHero = ({ hero, accent }: Drawn<'recommendation'>) => {
   const first = hero.index === undefined ? 0 : Math.max(0, hero.index - 2)
+  const place = hero.index === undefined ? undefined : hero.index + 1
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-1.5" aria-hidden>
@@ -715,12 +795,25 @@ const RecommendationHero = ({ hero, accent }: Drawn<'recommendation'>) => {
         )}
       </div>
       <div className="flex flex-col gap-0.5">
-        {hero.item && <span className="truncate font-mono text-sm text-foreground">{hero.item}</span>}
-        {(hero.index !== undefined || hero.source) && (
+        {hero.item && (
+          <span translate="no" className="truncate font-mono text-sm text-foreground">
+            {hero.item}
+          </span>
+        )}
+        {(place !== undefined || hero.source) && (
           <Note>
-            {[hero.index !== undefined && `${ordinal(hero.index + 1)} recommendation`, hero.source]
-              .filter(Boolean)
-              .join(' · ')}
+            <Facts
+              facts={[
+                place !== undefined &&
+                  selectOrdinal(place, {
+                    one: '#st recommendation',
+                    two: '#nd recommendation',
+                    few: '#rd recommendation',
+                    other: '#th recommendation',
+                  }),
+                hero.source && <Sent>{hero.source}</Sent>,
+              ]}
+            />
           </Note>
         )}
       </div>
@@ -741,11 +834,15 @@ const ControlChip = ({ icon, children, accent }: { icon: typeof ListFilter; chil
 
 const FilterHero = ({ hero, accent }: Drawn<'filter'>) => (
   <ControlChip icon={ListFilter} accent={accent}>
-    <span className="shrink-0 text-muted-foreground">{hero.key}</span>
+    <span translate="no" className="shrink-0 text-muted-foreground">
+      {hero.key}
+    </span>
     {hero.value && (
       <>
         <span className="shrink-0 text-muted-foreground">=</span>
-        <span className="truncate text-foreground">{hero.value}</span>
+        <span translate="no" className="truncate text-foreground">
+          {hero.value}
+        </span>
       </>
     )}
   </ControlChip>
@@ -756,10 +853,14 @@ const SORT_ICONS = { asc: ArrowUpNarrowWide, desc: ArrowDownWideNarrow }
 const SortHero = ({ hero, accent }: Drawn<'sort'>) => (
   <div className="flex flex-col gap-1.5">
     <ControlChip icon={hero.direction ? SORT_ICONS[hero.direction] : ArrowUpDown} accent={accent}>
-      <span className="shrink-0 text-muted-foreground">Sort by</span>
-      <span className="truncate text-foreground">{hero.key}</span>
+      <span className="shrink-0 text-muted-foreground">
+        <Trans>Sort by</Trans>
+      </span>
+      <span translate="no" className="truncate text-foreground">
+        {hero.key}
+      </span>
     </ControlChip>
-    {hero.direction && <Note>{hero.direction === 'asc' ? 'Ascending' : 'Descending'}</Note>}
+    {hero.direction && <Note>{hero.direction === 'asc' ? t`Ascending` : t`Descending`}</Note>}
   </div>
 )
 
@@ -774,8 +875,10 @@ const Doc = ({ accent }: { accent: string }) => (
 
 const ArticleHero = ({ hero, accent }: Drawn<'article'>) => (
   <Beside glyph={<Doc accent={accent} />}>
-    <Title className="line-clamp-3">{hero.title}</Title>
-    {hero.detail && <Note>{hero.detail}</Note>}
+    <Title sent className="line-clamp-3">
+      {hero.title}
+    </Title>
+    {hero.detail && <Note sent>{hero.detail}</Note>}
   </Beside>
 )
 
@@ -856,37 +959,40 @@ const Waveform = ({ action, accent }: { action: HeroOf<'media'>['action']; accen
   </svg>
 )
 
-const mediaLine = (hero: HeroOf<'media'>) => {
-  switch (hero.action) {
+const mediaLine = ({ action, medium, at, forward }: HeroOf<'media'>) => {
+  switch (action) {
     case 'start':
-      return 'Started playing'
+      return t`Started playing`
     case 'play':
-      return hero.at ? `Playing from ${hero.at}` : 'Playing'
+      return at ? t`Playing from ${at}` : t`Playing`
     case 'pause':
-      return hero.at ? `Paused at ${hero.at}` : 'Paused'
+      return at ? t`Paused at ${at}` : t`Paused`
     case 'seek':
-      if (!hero.at) return 'Moved through it'
-      return hero.forward ? `Skipped ahead to ${hero.at}` : `Went back to ${hero.at}`
+      if (!at) return t`Moved through it`
+      return forward ? t`Skipped ahead to ${at}` : t`Went back to ${at}`
     case 'end':
-      return hero.medium === 'video' ? 'Watched to the end' : 'Listened to the end'
+      return medium === 'video' ? t`Watched to the end` : t`Listened to the end`
   }
 }
 
-const MediaHero = ({ hero, accent }: Drawn<'media'>) => (
-  <Beside
-    glyph={
-      hero.medium === 'video' ? (
-        <PlayerFrame action={hero.action} forward={hero.forward} accent={accent} />
-      ) : (
-        <Waveform action={hero.action} accent={accent} />
-      )
-    }
-  >
-    <Title className="tabular-nums">{mediaLine(hero)}</Title>
-    {hero.from && <Note className="tabular-nums">from {hero.from}</Note>}
-    {hero.id && <Code>{hero.id}</Code>}
-  </Beside>
-)
+const MediaHero = ({ hero, accent }: Drawn<'media'>) => {
+  const { from } = hero
+  return (
+    <Beside
+      glyph={
+        hero.medium === 'video' ? (
+          <PlayerFrame action={hero.action} forward={hero.forward} accent={accent} />
+        ) : (
+          <Waveform action={hero.action} accent={accent} />
+        )
+      }
+    >
+      <Title className="tabular-nums">{mediaLine(hero)}</Title>
+      {from && <Note className="tabular-nums">{t`from ${from}`}</Note>}
+      {hero.id && <Code>{hero.id}</Code>}
+    </Beside>
+  )
+}
 
 // ── Scroll depth ────────────────────────────────────────────────────────────
 
@@ -937,13 +1043,18 @@ const PageDepth = ({ percent, accent }: { percent: number; accent: string }) => 
   )
 }
 
-const DepthHero = ({ hero, accent }: Drawn<'depth'>) => (
-  <Beside glyph={<PageDepth percent={hero.percent} accent={accent} />}>
-    <Figure>{hero.percent}%</Figure>
-    <Note>down the page</Note>
-    {hero.pixels && <Note className="tabular-nums">{hero.pixels} from the top</Note>}
-  </Beside>
-)
+const DepthHero = ({ hero, accent }: Drawn<'depth'>) => {
+  const { pixels } = hero
+  return (
+    <Beside glyph={<PageDepth percent={hero.percent} accent={accent} />}>
+      <Figure>{hero.percent}%</Figure>
+      <Note>
+        <Trans>down the page</Trans>
+      </Note>
+      {pixels && <Note className="tabular-nums">{t`${pixels} from the top`}</Note>}
+    </Beside>
+  )
+}
 
 // ── Clicks ──────────────────────────────────────────────────────────────────
 
@@ -999,14 +1110,22 @@ const ClickHero = ({ hero, accent }: Drawn<'click'>) => (
   <Beside glyph={hero.spot && <ClickSpot spot={hero.spot} variant={hero.variant} accent={accent} />}>
     {hero.text && (
       <span className="mb-0.5 flex max-w-full self-start rounded-md border border-border bg-background px-2 py-0.5 text-sm text-foreground">
-        <span className="truncate">{hero.text}</span>
+        <span translate="no" className="truncate">
+          {hero.text}
+        </span>
       </span>
     )}
     {hero.selector && <Code>{hero.selector}</Code>}
     {hero.variant === 'rage' && hero.count !== undefined && (
-      <Note className="tabular-nums">{plural(hero.count, 'click', 'clicks')} in a row</Note>
+      <Note className="tabular-nums">
+        {plural(hero.count, { one: '# click in a row', other: '# clicks in a row' })}
+      </Note>
     )}
-    {hero.variant === 'dead' && <Note>Nothing happened</Note>}
+    {hero.variant === 'dead' && (
+      <Note>
+        <Trans>Nothing happened</Trans>
+      </Note>
+    )}
   </Beside>
 )
 
@@ -1050,8 +1169,8 @@ const MiniForm = ({ stage, accent }: { stage: HeroOf<'form'>['stage']; accent: s
 
 const FormHero = ({ hero, accent }: Drawn<'form'>) => (
   <Beside glyph={<MiniForm stage={hero.stage} accent={accent} />}>
-    <Title>{hero.name}</Title>
-    <Note>{hero.stage === 'start' ? 'Started filling it in' : 'Submitted'}</Note>
+    <Title sent>{hero.name}</Title>
+    <Note>{hero.stage === 'start' ? t`Started filling it in` : t`Submitted`}</Note>
     {hero.action && <Code>{hero.action}</Code>}
   </Beside>
 )
@@ -1067,13 +1186,19 @@ const ErrorHero = ({ hero }: Drawn<'error'>) => (
         <span className={cn('font-medium', TONE_TEXT[hero.tone])}>{hero.label}</span>
         {hero.handled !== undefined && (
           <Badge variant="outline" className="text-muted-foreground">
-            {hero.handled ? 'Caught' : 'Uncaught'}
+            {hero.handled ? t`Caught` : t`Uncaught`}
           </Badge>
         )}
       </div>
-      {hero.code && <span className="truncate font-mono text-sm text-foreground">{hero.code}</span>}
+      {hero.code && (
+        <span translate="no" className="truncate font-mono text-sm text-foreground">
+          {hero.code}
+        </span>
+      )}
       {hero.message && (
-        <span className="line-clamp-3 text-xs text-foreground [overflow-wrap:anywhere]">{hero.message}</span>
+        <span translate="no" className="line-clamp-3 text-xs text-foreground [overflow-wrap:anywhere]">
+          {hero.message}
+        </span>
       )}
       {hero.frame && <Code>{hero.frame}</Code>}
     </div>
@@ -1116,35 +1241,37 @@ const Banner = ({ state, accent }: { state: HeroOf<'notification'>['state']; acc
   )
 }
 
-const NOTIFICATION_LINES = { received: 'Received', clicked: 'Opened', dismissed: 'Dismissed' }
+const notificationLine = (state: HeroOf<'notification'>['state']) =>
+  ({ received: t`Received`, clicked: t`Opened`, dismissed: t`Dismissed` })[state]
 
 const NotificationHero = ({ hero, accent }: Drawn<'notification'>) => (
   <Beside glyph={<Banner state={hero.state} accent={accent} />}>
-    <Title>{hero.channel ?? 'Notification'}</Title>
-    <Note>{NOTIFICATION_LINES[hero.state]}</Note>
+    <Title>{hero.channel ?? t`Notification`}</Title>
+    <Note>{notificationLine(hero.state)}</Note>
     {hero.campaign && <Code>{hero.campaign}</Code>}
   </Beside>
 )
 
 // NPS reads 0 to 6 as detractors, 7 and 8 as passives, 9 and 10 as promoters.
 const npsBand = (score: number) => {
-  if (score <= 6) return { label: 'Detractor', text: 'text-negative', color: 'var(--negative)' }
-  if (score <= 8) return { label: 'Passive', text: 'text-caution', color: 'var(--caution)' }
-  return { label: 'Promoter', text: 'text-positive', color: 'var(--positive)' }
+  if (score <= 6) return { label: t`Detractor`, text: 'text-negative', color: 'var(--negative)' }
+  if (score <= 8) return { label: t`Passive`, text: 'text-caution', color: 'var(--caution)' }
+  return { label: t`Promoter`, text: 'text-positive', color: 'var(--positive)' }
 }
 
 // The whole 0 to 10 scale, washed in its bands, with the score given ringed.
 const NpsHero = ({ hero }: Drawn<'nps'>) => {
-  const band = npsBand(hero.score)
+  const { score } = hero
+  const band = npsBand(score)
   return (
     <div className="flex w-[15rem] max-w-full flex-col gap-2">
       <div
         className="grid grid-cols-[repeat(auto-fit,minmax(1rem,1fr))] gap-0.5"
         role="img"
-        aria-label={`Scored ${hero.score} out of 10`}
+        aria-label={t`Scored ${score} out of 10`}
       >
         {Array.from({ length: 11 }, (_, n) => {
-          const chosen = n === hero.score
+          const chosen = n === score
           const color = npsBand(n).color
           return (
             <span
@@ -1165,7 +1292,9 @@ const NpsHero = ({ hero }: Drawn<'nps'>) => {
       </div>
       <span className={cn('text-xs font-medium', band.text)}>{band.label}</span>
       {hero.comment && (
-        <span className="line-clamp-3 text-xs text-foreground [overflow-wrap:anywhere]">“{hero.comment}”</span>
+        <span translate="no" className="line-clamp-3 text-xs text-foreground [overflow-wrap:anywhere]">
+          “{hero.comment}”
+        </span>
       )}
     </div>
   )
@@ -1175,9 +1304,11 @@ const NpsHero = ({ hero }: Drawn<'nps'>) => {
 const FeedbackHero = ({ hero }: Drawn<'feedback'>) => (
   <div className="flex flex-col gap-1.5">
     <div className="self-start rounded-xl rounded-bl-sm bg-muted px-3 py-2">
-      <span className="line-clamp-4 text-sm text-foreground [overflow-wrap:anywhere]">{hero.comment}</span>
+      <span translate="no" className="line-clamp-4 text-sm text-foreground [overflow-wrap:anywhere]">
+        {hero.comment}
+      </span>
     </div>
-    {hero.detail && <Note>{hero.detail}</Note>}
+    {hero.detail && <Note sent>{hero.detail}</Note>}
   </div>
 )
 
@@ -1274,18 +1405,24 @@ const STATE_CONTENT: Record<AppState, Content> = {
 const STATE_MARK: Partial<Record<AppState, LucideIcon>> = { background: ArrowDown, foreground: ArrowUp }
 
 // An app's version, then its build: "2.4.0 · build 112".
-const buildLine = (version?: string, build?: string) => [version, build && `build ${build}`].filter(Boolean).join(' · ')
+const buildLine = (version?: string, build?: string) =>
+  [version, build && t`build ${build}`].filter(Boolean).join(' · ')
+
+const appStateTitle = ({ state, name }: HeroOf<'app-state'>) => {
+  const app = name && <Sent>{name}</Sent>
+  switch (state) {
+    case 'open':
+      return app ? <Trans>Opened {app}</Trans> : t`Opened the app`
+    case 'close':
+      return app ? <Trans>Closed {app}</Trans> : t`Closed the app`
+    case 'background':
+      return app ? <Trans>{app} went to the background</Trans> : t`The app went to the background`
+    case 'foreground':
+      return app ? <Trans>{app} came back</Trans> : t`The app came back`
+  }
+}
 
 const AppStateHero = ({ hero, accent }: Drawn<'app-state'>) => {
-  // An app that sends no name is "the app" inside a sentence, and "The app" at its start.
-  const app = hero.name ?? 'the app'
-  const leading = hero.name ?? 'The app'
-  const title = {
-    open: `Opened ${app}`,
-    close: `Closed ${app}`,
-    background: `${leading} went to the background`,
-    foreground: `${leading} came back`,
-  }[hero.state]
   const line = buildLine(hero.version, hero.build)
   return (
     <Beside
@@ -1298,25 +1435,35 @@ const AppStateHero = ({ hero, accent }: Drawn<'app-state'>) => {
         />
       }
     >
-      <Title>{title}</Title>
+      <Title>{appStateTitle(hero)}</Title>
       {line && <Note className="tabular-nums">{line}</Note>}
     </Beside>
   )
 }
 
-// A plain screen names no device.
-const DEVICE_WORDS: Partial<Record<DeviceKind, string>> = { phone: 'phone', tv: 'TV', desktop: 'computer' }
+// The device by its maker, "Samsung phone". A plain screen names no device.
+const deviceLine = (device: DeviceKind, maker?: string) => {
+  switch (device) {
+    case 'phone':
+      return maker ? t`${maker} phone` : t`phone`
+    case 'tv':
+      return maker ? t`${maker} TV` : t`TV`
+    case 'desktop':
+      return maker ? t`${maker} computer` : t`computer`
+    case 'screen':
+      return maker
+  }
+}
 
 // What an app event came from, as the page is for a web one: the app's name, its package in the bar a page's address
 // takes, then its build and the device it ran on.
 const AppHero = ({ hero }: Drawn<'app'>) => {
-  const device = [hero.maker, DEVICE_WORDS[hero.device]].filter(Boolean).join(' ')
-  const line = [buildLine(hero.version, hero.build), device].filter(Boolean).join(' · ')
+  const line = [buildLine(hero.version, hero.build), deviceLine(hero.device, hero.maker)].filter(Boolean).join(' · ')
   return (
     <div className="flex flex-col gap-2">
-      {hero.name && <Title>{hero.name}</Title>}
+      {hero.name && <Title sent>{hero.name}</Title>}
       {hero.id && (
-        <div className="rounded-md bg-muted/70 px-2 py-1 text-xs">
+        <div translate="no" className="rounded-md bg-muted/70 px-2 py-1 text-xs">
           <span className="line-clamp-2 font-mono text-foreground [overflow-wrap:anywhere]">
             {breakable(hero.id, CODE_BREAKS)}
           </span>
@@ -1327,16 +1474,23 @@ const AppHero = ({ hero }: Drawn<'app'>) => {
   )
 }
 
-const ReleaseHero = ({ hero, accent }: Drawn<'release'>) => (
-  <Beside glyph={<IconTile icon={hero.previous ? RefreshCw : Download} color={accent} />}>
-    {hero.previous ? (
-      <Change from={hero.previous} to={hero.version ?? 'new'} className="tabular-nums" />
-    ) : (
-      <Title className="tabular-nums">Version {hero.version}</Title>
-    )}
-    <Note>{hero.source ? `From ${hero.source}` : hero.previous ? 'Updated' : 'Installed'}</Note>
-  </Beside>
-)
+const ReleaseHero = ({ hero, accent }: Drawn<'release'>) => {
+  const { version, previous } = hero
+  const store = hero.source && <Sent>{hero.source}</Sent>
+  const change = previous ? t`Updated` : t`Installed`
+  return (
+    <Beside glyph={<IconTile icon={previous ? RefreshCw : Download} color={accent} />}>
+      {previous ? (
+        <Change from={previous} to={version ? <Sent>{version}</Sent> : t`new`} className="tabular-nums" />
+      ) : (
+        <Title className="tabular-nums">
+          <Trans>Version {version}</Trans>
+        </Title>
+      )}
+      <Note>{store ? <Trans>From {store}</Trans> : change}</Note>
+    </Beside>
+  )
+}
 
 // A card for anything billed: the plan on its face, the state in its tone.
 const PlanCard = ({ accent, tone }: { accent: string; tone: Tone }) => (
@@ -1367,13 +1521,15 @@ const PlanCard = ({ accent, tone }: { accent: string; tone: Tone }) => (
 const BillingHero = ({ hero, accent }: Drawn<'billing'>) => (
   <Beside glyph={<PlanCard accent={accent} tone={hero.tone} />}>
     {hero.previous && hero.plan ? (
-      <Change from={hero.previous} to={hero.plan} />
+      <Change from={hero.previous} to={<Sent>{hero.plan}</Sent>} />
     ) : (
-      hero.plan && <Title>{hero.plan}</Title>
+      hero.plan && <Title sent>{hero.plan}</Title>
     )}
     {hero.money &&
       (hero.plan ? <Note className="text-foreground tabular-nums">{hero.money}</Note> : <Figure>{hero.money}</Figure>)}
-    <Note className={TONE_TEXT[hero.tone]}>{hero.reason ? `${hero.state}: ${hero.reason}` : hero.state}</Note>
+    <Note className={TONE_TEXT[hero.tone]}>
+      <WithReason what={hero.state} reason={hero.reason} />
+    </Note>
   </Beside>
 )
 
@@ -1463,17 +1619,6 @@ const Bubble = ({
   )
 }
 
-const MESSAGE_VERBS = {
-  sent: 'Sent',
-  received: 'Received',
-  failed: "Couldn't send",
-  read: 'Read',
-  deleted: 'Deleted',
-  edited: 'Edited',
-  pinned: 'Pinned',
-  unpinned: 'Unpinned',
-}
-
 // The mark a chat app puts on a message for what happened to it.
 const MESSAGE_MARKS: Partial<Record<MessageHeroData['action'], LucideIcon>> = {
   sent: Check,
@@ -1483,15 +1628,6 @@ const MESSAGE_MARKS: Partial<Record<MessageHeroData['action'], LucideIcon>> = {
   edited: Pencil,
   pinned: Pin,
   unpinned: PinOff,
-}
-
-const THREAD_PHRASES = { start: 'starting a thread', reply: 'replying in a thread' }
-
-// Where a message went, and where it sat in its thread.
-const whereLine = (place?: string, thread?: MessageHeroData['thread']) => {
-  if (thread === 'in') return place ? `In a thread in ${place}` : 'In a thread'
-  const line = [place && `in ${place}`, thread && THREAD_PHRASES[thread]].filter(Boolean).join(', ')
-  return line.charAt(0).toUpperCase() + line.slice(1)
 }
 
 const messageFill = (action: MessageHeroData['action'], accent: string) => {
@@ -1510,8 +1646,8 @@ const MessageHero = ({ hero, accent }: Drawn<'message'>) => {
   const mark = MESSAGE_MARKS[hero.action]
   const where = whereLine(hero.place, hero.thread)
   const counts = [
-    hero.characters !== undefined && plural(hero.characters, 'character', 'characters'),
-    hero.attachments !== undefined && plural(hero.attachments, 'attachment', 'attachments'),
+    hero.characters !== undefined && plural(hero.characters, { one: '# character', other: '# characters' }),
+    hero.attachments !== undefined && plural(hero.attachments, { one: '# attachment', other: '# attachments' }),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -1529,10 +1665,14 @@ const MessageHero = ({ hero, accent }: Drawn<'message'>) => {
         </span>
       }
     >
-      <Title>{`${MESSAGE_VERBS[hero.action]} ${hero.noun ?? 'a message'}`}</Title>
+      <Title>{messageTitle(hero.action, hero.shape ?? hero.noun)}</Title>
       {where && <LongNote>{where}</LongNote>}
       {counts && <Note className="tabular-nums">{counts}</Note>}
-      {hero.reason && <Note className={cn(hero.action === 'failed' && 'text-negative')}>{hero.reason}</Note>}
+      {hero.reason && (
+        <Note sent className={cn(hero.action === 'failed' && 'text-negative')}>
+          {hero.reason}
+        </Note>
+      )}
     </Beside>
   )
 }
@@ -1545,6 +1685,7 @@ const ReactionHero = ({ hero, accent }: Drawn<'reaction'>) => (
       <span className="flex shrink-0 flex-col items-start">
         <Bubble own={false} fill={BUBBLE_GREY} />
         <span
+          translate="no"
           className={cn(
             '-mt-2.5 ml-3 max-w-[7rem] truncate rounded-full border px-2 text-sm leading-6 text-foreground',
             hero.removed && 'border-dashed text-muted-foreground line-through',
@@ -1560,7 +1701,7 @@ const ReactionHero = ({ hero, accent }: Drawn<'reaction'>) => (
       </span>
     }
   >
-    <Title>{hero.removed ? 'Removed the reaction' : 'Reacted to a message'}</Title>
+    <Title>{hero.removed ? t`Removed the reaction` : t`Reacted to a message`}</Title>
   </Beside>
 )
 
@@ -1587,8 +1728,8 @@ const TypingBubble = ({ stopped, accent }: { stopped: boolean; accent: string })
 
 const TypingHero = ({ hero, accent }: Drawn<'typing'>) => (
   <Beside glyph={<TypingBubble stopped={hero.stopped} accent={accent} />}>
-    <Title>{hero.stopped ? 'Stopped typing' : 'Started typing'}</Title>
-    <Note>In {hero.place}</Note>
+    <Title>{hero.stopped ? t`Stopped typing` : t`Started typing`}</Title>
+    <Note>{whereLine(hero.place)}</Note>
   </Beside>
 )
 
@@ -1644,15 +1785,6 @@ const CONVERSATION_MARKS = {
   unarchived: ArchiveRestore,
 }
 
-const CONVERSATION_VERBS = {
-  created: 'Created',
-  joined: 'Joined',
-  left: 'Left',
-  deleted: 'Deleted',
-  archived: 'Archived',
-  unarchived: 'Unarchived',
-}
-
 const ConversationHero = ({ hero, accent }: Drawn<'conversation'>) => (
   <Beside
     glyph={
@@ -1662,9 +1794,11 @@ const ConversationHero = ({ hero, accent }: Drawn<'conversation'>) => (
       </span>
     }
   >
-    <Title>{`${CONVERSATION_VERBS[hero.action]} ${hero.place ?? 'a conversation'}`}</Title>
-    {hero.people !== undefined && <Note className="tabular-nums">{plural(hero.people, 'person', 'people')}</Note>}
-    {hero.reason && <Note>{hero.reason}</Note>}
+    <Title>{conversationTitle(hero.action, hero.place)}</Title>
+    {hero.people !== undefined && (
+      <Note className="tabular-nums">{plural(hero.people, { one: '# person', other: '# people' })}</Note>
+    )}
+    {hero.reason && <Note sent>{hero.reason}</Note>}
   </Beside>
 )
 
@@ -1672,34 +1806,43 @@ const MEMBER_MARKS = { added: Plus, removed: Minus, role: Shield, muted: BellOff
 
 // What happened to a member, in words: the role change is drawn as one.
 const MemberWords = ({ hero }: { hero: HeroOf<'member'> }) => {
-  const where = hero.scope === 'chat' ? 'the chat' : 'the workspace'
+  const chat = hero.scope === 'chat'
+  const where = chat ? t`In the chat` : t`In the workspace`
+  const role = <Sent>{hero.role}</Sent>
+  const { until } = hero
   switch (hero.change) {
     case 'added':
       return (
         <>
-          <Title>Added to {where}</Title>
-          {hero.role && <Note>As {hero.role}</Note>}
+          <Title>{chat ? t`Added to the chat` : t`Added to the workspace`}</Title>
+          {hero.role && <RoleNote role={hero.role} />}
         </>
       )
     case 'removed':
       return (
         <>
-          <Title>Removed from {where}</Title>
-          {hero.reason && <Note>{hero.reason}</Note>}
+          <Title>{chat ? t`Removed from the chat` : t`Removed from the workspace`}</Title>
+          {hero.reason && <Note sent>{hero.reason}</Note>}
         </>
       )
     case 'role':
       return (
         <>
-          {hero.previous && hero.role ? <Change from={hero.previous} to={hero.role} /> : <Title>Now {hero.role}</Title>}
-          <Note>{`In ${where}`}</Note>
+          {hero.previous && hero.role ? (
+            <Change from={hero.previous} to={role} />
+          ) : (
+            <Title>
+              <Trans>Now {role}</Trans>
+            </Title>
+          )}
+          <Note>{where}</Note>
         </>
       )
     case 'muted':
       return (
         <>
-          <Title>{hero.until ? `Muted for ${hero.until}` : 'Muted indefinitely'}</Title>
-          <Note>{`In ${where}`}</Note>
+          <Title>{until ? t`Muted for ${until}` : t`Muted indefinitely`}</Title>
+          <Note>{where}</Note>
         </>
       )
   }
@@ -1711,13 +1854,18 @@ const MemberHero = ({ hero, accent }: Drawn<'member'>) => (
   </Beside>
 )
 
-const CALL_NAMES = { audio: 'Audio call', video: 'Video call', screen: 'Screen share' }
 const CALL_ICONS = { audio: Phone, video: Video, screen: MonitorUp }
 
-const callLine = (hero: HeroOf<'call'>) => {
-  if (hero.action === 'started') return 'Started'
-  if (hero.action === 'joined') return 'Joined'
-  return hero.duration ? `Left after ${hero.duration}` : 'Left'
+const callTitle = ({ medium, label }: HeroOf<'call'>) => {
+  if (label) return <Sent>{label}</Sent>
+  if (!medium) return t`Call`
+  return { audio: t`Audio call`, video: t`Video call`, screen: t`Screen share` }[medium]
+}
+
+const callLine = ({ action, duration }: HeroOf<'call'>) => {
+  if (action === 'started') return t`Started`
+  if (action === 'joined') return t`Joined`
+  return duration ? t`Left after ${duration}` : t`Left`
 }
 
 // A call by its own button: the one that starts or joins it, or the red one that hangs up.
@@ -1734,7 +1882,7 @@ const CallHero = ({ hero, accent }: Drawn<'call'>) => {
         )
       }
     >
-      <Title>{hero.label ?? (hero.medium ? CALL_NAMES[hero.medium] : 'Call')}</Title>
+      <Title>{callTitle(hero)}</Title>
       <Note className="tabular-nums">{callLine(hero)}</Note>
     </Beside>
   )
@@ -1742,7 +1890,9 @@ const CallHero = ({ hero, accent }: Drawn<'call'>) => {
 
 const BlockedHero = ({ hero, accent }: Drawn<'blocked'>) => (
   <Beside glyph={<Marked glyph={<PersonGlyph accent={accent} />} mark={Ban} color={accent} />}>
-    <Title>Blocked a user</Title>
+    <Title>
+      <Trans>Blocked a user</Trans>
+    </Title>
     {hero.user && <Code>{hero.user}</Code>}
   </Beside>
 )
@@ -1759,8 +1909,12 @@ const RecordingHero = () => (
       </span>
     }
   >
-    <Title>Recording</Title>
-    <Note>Started</Note>
+    <Title>
+      <Trans>Recording</Trans>
+    </Title>
+    <Note>
+      <Trans>Started</Trans>
+    </Note>
   </Beside>
 )
 
@@ -1795,12 +1949,12 @@ const FileGlyph = ({ up, format, accent }: { up: boolean; format?: string; accen
 
 const FileHero = ({ hero, accent }: Drawn<'file'>) => {
   const label = hero.format && hero.format.length <= FORMAT_LABEL_MAX ? hero.format : undefined
-  const line = [hero.direction === 'up' ? 'Uploaded' : 'Downloaded', !label && hero.format, hero.size]
+  const line = [hero.direction === 'up' ? t`Uploaded` : t`Downloaded`, !label && hero.format, hero.size]
     .filter(Boolean)
     .join(' · ')
   return (
     <Beside glyph={<FileGlyph up={hero.direction === 'up'} format={label} accent={accent} />}>
-      {(hero.name || hero.attachment) && <Title>{hero.name ?? 'Chat attachment'}</Title>}
+      {hero.name ? <Title sent>{hero.name}</Title> : hero.attachment && <Title>{t`Chat attachment`}</Title>}
       <Note className="tabular-nums">{line}</Note>
     </Beside>
   )
@@ -1819,8 +1973,10 @@ const ExportHero = ({ hero, accent }: Drawn<'export'>) => (
       </Page>
     }
   >
-    <Title>{hero.name ?? 'Export'}</Title>
-    <Note className="tabular-nums">{hero.done ? ['Finished', hero.size].filter(Boolean).join(' · ') : 'Started'}</Note>
+    <Title>{hero.name ?? t`Export`}</Title>
+    <Note className="tabular-nums">
+      {hero.done ? [t`Finished`, hero.size].filter(Boolean).join(' · ') : t`Started`}
+    </Note>
   </Beside>
 )
 
@@ -1847,14 +2003,15 @@ const ACCOUNT_MARKS = {
   'reset-done': Check,
 }
 
-const ACCOUNT_TITLES = {
-  signup: 'Signed up',
-  signin: 'Signed in',
-  signout: 'Signed out',
-  verified: 'Email verified',
-  'reset-requested': 'Password reset',
-  'reset-done': 'Password reset',
-}
+const accountTitle = (action: AccountAction) =>
+  ({
+    signup: t`Signed up`,
+    signin: t`Signed in`,
+    signout: t`Signed out`,
+    verified: t`Email verified`,
+    'reset-requested': t`Password reset`,
+    'reset-done': t`Password reset`,
+  })[action]
 
 // The person for signing up, in or out, the sealed envelope for an address, and the masked field for a password.
 const AccountGlyph = ({ action, accent }: { action: AccountAction; accent: string }) => {
@@ -1864,9 +2021,14 @@ const AccountGlyph = ({ action, accent }: { action: AccountAction; accent: strin
 }
 
 const accountLine = (hero: HeroOf<'account'>) => {
-  if (hero.method) return `With ${hero.method}`
-  if (hero.action === 'reset-requested') return 'Requested'
-  if (hero.action === 'reset-done') return 'Done'
+  if (hero.method === 'sms') return t`With text message`
+  if (hero.method === 'copy_link') return t`With a copied link`
+  if (hero.method) {
+    const method = <Sent>{hero.method}</Sent>
+    return <Trans>With {method}</Trans>
+  }
+  if (hero.action === 'reset-requested') return t`Requested`
+  if (hero.action === 'reset-done') return t`Done`
   return undefined
 }
 
@@ -1875,19 +2037,29 @@ const AccountHero = ({ hero, accent }: Drawn<'account'>) => {
   const glyph = <AccountGlyph action={hero.action} accent={accent} />
   return (
     <Beside glyph={<Marked glyph={glyph} mark={ACCOUNT_MARKS[hero.action]} color={accent} />}>
-      <Title>{ACCOUNT_TITLES[hero.action]}</Title>
+      <Title>{accountTitle(hero.action)}</Title>
       {line && <Note>{line}</Note>}
     </Beside>
   )
 }
 
+const shareLine = (sent: string) => {
+  if (sent === 'sms') return t`Via text message`
+  if (sent === 'copy_link') return t`Via a copied link`
+  const method = <Sent>{sent}</Sent>
+  return <Trans>Via {method}</Trans>
+}
+
 // A share by the button that makes one.
-const ShareHero = ({ hero, accent }: Drawn<'share'>) => (
-  <Beside glyph={<IconTile icon={Share2} color={accent} round />}>
-    <Title>{hero.content ? `Shared ${hero.content}` : 'Shared'}</Title>
-    {hero.method && <Note>{`Via ${hero.method}`}</Note>}
-  </Beside>
-)
+const ShareHero = ({ hero, accent }: Drawn<'share'>) => {
+  const { content } = hero
+  return (
+    <Beside glyph={<IconTile icon={Share2} color={accent} round />}>
+      <Title>{content ? t`Shared ${content}` : t`Shared`}</Title>
+      {hero.method && <Note>{shareLine(hero.method)}</Note>}
+    </Beside>
+  )
+}
 
 // ── Workspaces and access ───────────────────────────────────────────────────
 
@@ -1908,6 +2080,7 @@ const WorkspaceTile = ({ hero, accent }: Drawn<'workspace'>) => {
   if (!initials) return <IconTile icon={WORKSPACE_ICONS[hero.action]} color={accent} />
   return (
     <span
+      translate="no"
       className="flex size-9 shrink-0 items-center justify-center rounded-[10px] text-sm font-medium text-foreground"
       style={{ background: tint(accent, 24) }}
     >
@@ -1921,29 +2094,37 @@ const WorkspaceWords = ({ hero }: { hero: HeroOf<'workspace'> }) => {
     case 'created':
       return (
         <>
-          {hero.name && <Title>{hero.name}</Title>}
-          <Note>Created</Note>
+          {hero.name && <Title sent>{hero.name}</Title>}
+          <Note>
+            <Trans>Created</Trans>
+          </Note>
         </>
       )
     case 'joined':
       return (
         <>
-          <Title>Joined the workspace</Title>
-          {hero.role && <Note>As {hero.role}</Note>}
+          <Title>
+            <Trans>Joined the workspace</Trans>
+          </Title>
+          {hero.role && <RoleNote role={hero.role} />}
         </>
       )
     case 'deleted':
       return (
         <>
-          <Title>Deleted the workspace</Title>
-          {hero.reason && <Note>{hero.reason}</Note>}
+          <Title>
+            <Trans>Deleted the workspace</Trans>
+          </Title>
+          {hero.reason && <Note sent>{hero.reason}</Note>}
         </>
       )
     case 'setting':
       return (
         <>
-          {hero.setting && <Title>{hero.setting}</Title>}
-          <Note>Setting changed</Note>
+          {hero.setting && <Title sent>{hero.setting}</Title>}
+          <Note>
+            <Trans>Setting changed</Trans>
+          </Note>
         </>
       )
   }
@@ -1998,13 +2179,14 @@ const Envelope = ({ open, accent }: { open: boolean; accent: string }) => (
 )
 
 const inviteLine = (hero: HeroOf<'invite'>) => {
-  if (hero.accepted) return hero.role ? `Joined as ${hero.role}` : 'Accepted'
-  return hero.role ? `Invited as ${hero.role}` : 'Invited'
+  const role = hero.role && <Sent>{hero.role}</Sent>
+  if (hero.accepted) return role ? <Trans>Joined as {role}</Trans> : t`Accepted`
+  return role ? <Trans>Invited as {role}</Trans> : t`Invited`
 }
 
 const InviteHero = ({ hero, accent }: Drawn<'invite'>) => (
   <Beside glyph={<Envelope open={hero.accepted} accent={accent} />}>
-    {hero.email && <Title>{hero.email}</Title>}
+    {hero.email && <Title sent>{hero.email}</Title>}
     <Note>{inviteLine(hero)}</Note>
   </Beside>
 )
@@ -2032,6 +2214,7 @@ const IntegrationGlyph = ({ name, connected, accent }: { name: string; connected
       )}
     </svg>
     <span
+      translate="no"
       className={cn(
         'flex size-6 items-center justify-center rounded-md text-xs font-medium',
         connected ? 'text-foreground' : 'text-muted-foreground',
@@ -2045,8 +2228,10 @@ const IntegrationGlyph = ({ name, connected, accent }: { name: string; connected
 
 const IntegrationHero = ({ hero, accent }: Drawn<'integration'>) => (
   <Beside glyph={<IntegrationGlyph name={hero.name} connected={hero.connected} accent={accent} />}>
-    <Title>{hero.name}</Title>
-    <LongNote>{hero.connected ? 'Connected' : hero.reason ? `Disconnected: ${hero.reason}` : 'Disconnected'}</LongNote>
+    <Title sent>{hero.name}</Title>
+    <LongNote>
+      <WithReason what={hero.connected ? t`Connected` : t`Disconnected`} reason={hero.reason} />
+    </LongNote>
   </Beside>
 )
 
@@ -2074,14 +2259,18 @@ const KeyGlyph = ({ revoked, accent }: { revoked: boolean; accent: string }) => 
 
 const ApiKeyHero = ({ hero, accent }: Drawn<'api-key'>) => (
   <Beside glyph={<KeyGlyph revoked={hero.revoked} accent={accent} />}>
-    <Title>{hero.name ?? 'API key'}</Title>
+    {hero.name ? <Title sent>{hero.name}</Title> : <Title>{t`API key`}</Title>}
     {hero.revoked ? (
-      <Note>{hero.reason ? `Revoked: ${hero.reason}` : 'Revoked'}</Note>
+      <Note>
+        <WithReason what={t`Revoked`} reason={hero.reason} />
+      </Note>
     ) : (
       <span className="flex items-center gap-1.5">
-        <Note>Created</Note>
+        <Note>
+          <Trans>Created</Trans>
+        </Note>
         {hero.scope && (
-          <Badge variant="outline" className="text-muted-foreground">
+          <Badge variant="outline" translate="no" className="text-muted-foreground">
             {hero.scope}
           </Badge>
         )}
@@ -2120,7 +2309,7 @@ const MfaHero = ({ hero, accent }: Drawn<'mfa'>) => (
   <Beside glyph={<ShieldGlyph on={hero.enabled} accent={accent} />}>
     <Title>{hero.method}</Title>
     <Note className={hero.enabled ? undefined : 'text-caution'}>
-      {hero.enabled ? 'Two-step sign-in turned on' : 'Two-step sign-in turned off'}
+      {hero.enabled ? t`Two-step sign-in turned on` : t`Two-step sign-in turned off`}
     </Note>
   </Beside>
 )
@@ -2157,8 +2346,8 @@ const BankCard = ({ removed, accent }: { removed: boolean; accent: string }) => 
 
 const PaymentMethodHero = ({ hero, accent }: Drawn<'payment-method'>) => (
   <Beside glyph={<BankCard removed={hero.removed} accent={accent} />}>
-    <Title>{hero.method}</Title>
-    <Note>{hero.removed ? 'Removed' : 'Added'}</Note>
+    <Title sent>{hero.method}</Title>
+    <Note>{hero.removed ? t`Removed` : t`Added`}</Note>
   </Beside>
 )
 
@@ -2215,20 +2404,25 @@ const PriorityBars = ({ level, tone }: { level: number; tone: Tone }) => (
 
 const TicketHero = ({ hero, accent }: Drawn<'ticket'>) => {
   const tone = hero.tone ?? 'neutral'
+  const priority = hero.priority && <Sent>{hero.priority}</Sent>
   return (
     <Beside glyph={<TicketGlyph resolved={hero.resolved} accent={accent} />}>
       {hero.resolved ? (
         <>
-          {hero.resolution && <Title>{hero.resolution}</Title>}
-          <Note className="text-positive">Resolved</Note>
+          {hero.resolution && <Title sent>{hero.resolution}</Title>}
+          <Note className="text-positive">
+            <Trans>Resolved</Trans>
+          </Note>
         </>
       ) : (
         <>
-          <Title>{hero.category ?? 'Support ticket'}</Title>
-          {hero.priority && (
+          {hero.category ? <Title sent>{hero.category}</Title> : <Title>{t`Support ticket`}</Title>}
+          {priority && (
             <span className={cn('flex items-center gap-1.5 text-xs', TONE_TEXT[tone])}>
               {hero.level !== undefined && <PriorityBars level={hero.level} tone={tone} />}
-              <span className="truncate">{`${hero.priority} priority`}</span>
+              <span className="truncate">
+                <Trans>{priority} priority</Trans>
+              </span>
             </span>
           )}
         </>
@@ -2240,8 +2434,10 @@ const TicketHero = ({ hero, accent }: Drawn<'ticket'>) => {
 // Support's headset beside the topic the chat was opened about, as a call is drawn.
 const SupportChatHero = ({ hero, accent }: Drawn<'support-chat'>) => (
   <Beside glyph={<IconTile icon={Headset} color={accent} round />}>
-    <Title>{hero.topic}</Title>
-    <Note>Started a chat with support</Note>
+    <Title sent>{hero.topic}</Title>
+    <Note>
+      <Trans>Started a chat with support</Trans>
+    </Note>
   </Beside>
 )
 
@@ -2273,14 +2469,17 @@ const Questionnaire = ({ done, questions, accent }: { done: boolean; questions?:
 }
 
 const surveyLine = (hero: HeroOf<'survey'>) => {
-  if (!hero.done) return 'Started'
-  return hero.questions === undefined ? 'Completed' : `Answered ${plural(hero.questions, 'question', 'questions')}`
+  if (!hero.done) return t`Started`
+  if (hero.questions === undefined) return t`Completed`
+  return plural(hero.questions, { one: 'Answered # question', other: 'Answered # questions' })
 }
 
 // A survey is known only by its id.
 const SurveyHero = ({ hero, accent }: Drawn<'survey'>) => (
   <Beside glyph={<Questionnaire done={hero.done} questions={hero.questions} accent={accent} />}>
-    <Title className="font-mono">{hero.name}</Title>
+    <Title sent className="font-mono">
+      {hero.name}
+    </Title>
     <Note className="tabular-nums">{surveyLine(hero)}</Note>
   </Beside>
 )
@@ -2290,6 +2489,7 @@ const FeatureHero = ({ hero, accent }: Drawn<'feature'>) => (
   <div className="flex flex-col gap-2">
     <span className="relative mr-2 mb-1 flex max-w-full self-start">
       <span
+        translate="no"
         className="truncate rounded-md border px-2.5 py-1 text-sm text-foreground"
         style={{ background: tint(accent, 12), borderColor: tint(accent, 45) }}
       >
@@ -2331,7 +2531,7 @@ const FAMILY_ICONS: Record<EventFamily, LucideIcon> = {
 
 const FamilyHero = ({ hero, accent }: Drawn<'family'>) => (
   <Beside glyph={<IconTile icon={FAMILY_ICONS[hero.family]} color={accent} />}>
-    <Title>{hero.name}</Title>
+    <Title sent>{hero.name}</Title>
   </Beside>
 )
 
