@@ -15,7 +15,9 @@ import {
   UserFlowQuery_GroupBy,
   UserFlowQuery_NodeKind,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ProfileListEventAggregation } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
+import { eventConditionRequest } from '@/pages/routegen/profiles/_event'
 import { asks, opened } from '@/test/insights-address'
 import { appReleaseNote, siteReleaseNote } from '@/test/pug-notes'
 import { insightsSearchFromSpec, noteChartHref, noteLinks, tileLinks, withWeekBefore } from './insights-link'
@@ -497,63 +499,109 @@ describe('tileLinks', () => {
   })
 
   describe('See people', () => {
-    const { SUM, AVG, TOTAL, UNIQUE_USERS, PER_USER_AVG } = AggregationType
+    const { SUM, AVG, MIN, MAX, TOTAL, UNIQUE_USERS, PER_USER_AVG } = AggregationType
+    const By = ProfileListEventAggregation
     const purchases = { kind: 'purchase', filters: [is('$country', 'IN')] }
-    const ranked = (of: InsightQuerySpec) => opened(searchOf(tileLinks(of, WINDOW).people).slice(1))
-
-    it.each<[string, AggregationType, string, AggregationType]>([
-      ['a sum', SUM, 'amount', SUM],
-      ['an average', AVG, 'amount', AVG],
-      ['a total', TOTAL, '', TOTAL],
-      ['unique users', UNIQUE_USERS, '', TOTAL],
-      ['an average per user', PER_USER_AVG, '', TOTAL],
-      ['a sum still missing its property', SUM, '', TOTAL],
-    ])('ranks the 100 people behind %s', (_, aggregation, aggregationProperty, metric) => {
-      const { spec: asked, timeRange } = ranked(
-        spec({
-          insightType: TRENDS,
-          events: [{ event: purchases, aggregation, aggregationProperty }],
-          ...filteredBy(is('$browser', 'Firefox')),
-          includeCookieless: true,
-        }),
+    // What the Profiles page asks the server for at the link's address.
+    const listed = (of: InsightQuerySpec, window = WINDOW) => {
+      const { people } = tileLinks(of, window)
+      expect(people?.href).toMatch(/^\/profiles\?/)
+      const { eventFilters, propFilters, profileSort, timeRange, parseWarning } = readFilterQueryParams(
+        searchOf(people?.href),
+        { anyEvent: true },
       )
-      expect(asked).toMatchObject({
-        insightType: TOP_K,
-        topK: {
-          dimension: TopKQuery_Dimension.USER,
-          limit: 100,
-          metric,
-          metricProperty: metric === TOTAL ? '' : 'amount',
-          scope: { kind: 'purchase', filters: [{ property: '$country', value: 'IN' }] },
-        },
-        filterGroups: [{ filters: [{ property: '$browser', value: 'Firefox' }] }],
-        includeCookieless: false,
-        includeBots: false,
+      expect({ propFilters, profileSort, parseWarning }).toEqual({
+        propFilters: [],
+        profileSort: undefined,
+        parseWarning: null,
       })
-      expect(timeRange).toEqual(WEEK)
+      expect(eventFilters).toHaveLength(1)
+      const { event, measure } = eventConditionRequest(eventFilters[0], timeRange ?? WEEK)
+      return { event: event.kind, filters: propertiesOf(event.filters), measure, range: timeRange }
+    }
+
+    it.each<[string, AggregationType, string, ProfileListEventAggregation?]>([
+      ['a total', TOTAL, ''],
+      ['unique users', UNIQUE_USERS, ''],
+      ['an average per user', PER_USER_AVG, ''],
+      ['a sum still missing its property', SUM, ''],
+      ['a sum', SUM, 'amount', By.SUM],
+      ['an average', AVG, 'amount', By.AVG],
+      ['a minimum', MIN, 'amount', By.MIN],
+      ['a maximum', MAX, 'amount', By.MAX],
+    ])('lists who did the event behind %s', (_, aggregation, aggregationProperty, by) => {
+      const of = spec({
+        insightType: TRENDS,
+        events: [{ event: purchases, aggregation, aggregationProperty }],
+        ...filteredBy(is('$browser', 'Firefox')),
+      })
+      expect(listed(of)).toEqual({
+        event: 'purchase',
+        filters: ['$country', '$browser'],
+        measure: by && { aggregation: by, property: 'amount' },
+        range: WEEK,
+      })
     })
 
-    it("ranks by a map's own measure, or a ranking's", () => {
-      expect(ranked(BY_COUNTRY).spec.topK).toMatchObject({ metric: SUM, metricProperty: 'amount' })
-      expect(ranked(TOP_PAGES).spec.topK).toMatchObject({ metric: TOTAL, scope: { kind: 'page_view' } })
+    it("has a map's own measure, or a ranking's", () => {
+      expect(listed(BY_COUNTRY)).toMatchObject({
+        event: 'purchase',
+        filters: ['amount'],
+        measure: { aggregation: By.SUM, property: 'amount' },
+      })
+      expect(listed(TOP_PAGES)).toMatchObject({ event: 'page_view', filters: ['$country', '$browser'] })
+      expect(listed(TOP_PAGES).measure).toBeUndefined()
     })
 
-    it('ranks by how often, where the tile counts sessions', () => {
+    it('counts how often, where the tile counts sessions', () => {
       const session = { metric: SessionMetric.BOUNCE_RATE, scope: { kind: 'page_view' } }
-      expect(ranked(spec({ insightType: TRENDS, session })).spec.topK).toMatchObject({
-        metric: TOTAL,
-        scope: { kind: 'page_view' },
+      expect(listed(spec({ insightType: TRENDS, session }))).toEqual({
+        event: 'page_view',
+        filters: [],
+        measure: undefined,
+        range: WEEK,
       })
     })
 
-    it('ranks by any event, where the tile names none', () => {
-      const { spec: asked } = ranked(anyEvent())
-      expect(asked.topK?.scope).toBeUndefined()
-      expect(propertiesOf(asked.filterGroups.flatMap(({ filters }) => filters))).toEqual(['$browser', '$country'])
+    it('asks for any event, where the tile names none', () => {
+      expect(listed(anyEvent())).toMatchObject({ event: '', filters: ['$country', '$browser'] })
     })
 
-    it('includes bots as the tile does', () => {
-      expect(ranked(spec({ insightType: TRENDS, events: [steps[0]], includeBots: true })).spec.includeBots).toBe(true)
+    // Among the page's own filters, one that mustn't match takes in people without a profile, whom the tile leaves out.
+    it("keeps a trait's filter on the event", () => {
+      const notPro = {
+        property: 'plan',
+        source: PropertySource.PROFILE,
+        operator: FilterOperator.NOT_EQUALS,
+        value: 'pro',
+      }
+      expect(listed(spec({ insightType: TRENDS, events: [steps[0]], ...filteredBy(notPro) })).filters).toEqual(['plan'])
+    })
+
+    it("starts where the tile's first bucket does, in the project's zone", () => {
+      const range = { ...WEEK, from: new Date('2026-05-01T10:00:00Z') }
+      expect(listed(BY_COUNTRY, { ...WINDOW, range, timeZone: 'Asia/Kolkata' }).range).toEqual({
+        from: new Date('2026-04-30T18:30:00Z'),
+        to: WEEK.to,
+      })
+    })
+
+    it('takes as many filters as an event does', () => {
+      expect(listed(spec(signupsWith(QUERY_LIMITS.eventFilters ?? 0))).filters).toHaveLength(50)
+    })
+
+    it.each<[string, InsightQuerySpec, boolean]>([
+      ['a tile without bots', trendsOf(steps[0]), false],
+      ['a tile with bots', spec({ insightType: TRENDS, events: [steps[0]], includeBots: true }), true],
+      [
+        'page views split by crawler',
+        spec({ insightType: TRENDS, events: [steps[0]], breakdowns: [{ property: '$bot_reason' }] }),
+        true,
+      ],
+    ])('says what the bots switch should be for %s', (_, of, includeBots) => {
+      const { people } = tileLinks(of, WINDOW)
+      expect(people?.includeBots).toBe(includeBots)
+      expect(readIncludeBotsParam(searchOf(people?.href))).toBe(includeBots)
     })
 
     it.each<[string, InsightQuerySpec]>([
@@ -569,6 +617,18 @@ describe('tileLinks', () => {
       [
         "one crawler's page views",
         spec({ insightType: TRENDS, events: [steps[0]], ...filteredBy(is('$bot_reason', 'GPTBot')) }),
+      ],
+      [
+        'filters joined by "or"',
+        spec({
+          insightType: TRENDS,
+          events: [steps[0]],
+          filterGroups: [{ operator: OR, filters: [is('a', '1'), is('b', '2')] }],
+        }),
+      ],
+      [
+        "more filters than an event takes, with the page's",
+        spec({ ...signupsWith(QUERY_LIMITS.eventFilters ?? 0), ...filteredBy(is('$country', 'IN')) }),
       ],
       ['a tile that asks for nothing', spec({ insightType: TRENDS })],
     ])('is missing for %s', (_, of) => {
@@ -626,7 +686,9 @@ describe('tileLinks', () => {
     const page = spec({ insightType: TRENDS, events: [steps[0]], ...filteredBy(is('$country', 'IN')) })
     const { insights, events, people } = tileLinks(trendsOf(steps[0]), WINDOW, page)
     const filtersOf = (href: string | undefined) => propertiesOf(readFilterQueryParams(searchOf(href)).propFilters)
-    expect([insights, events?.href, people].map(filtersOf)).toEqual([[], ['$country'], ['$country']])
+    expect([insights, events?.href].map(filtersOf)).toEqual([[], ['$country']])
+    const [entry] = readFilterQueryParams(searchOf(people?.href)).eventFilters
+    expect(propertiesOf(entry.filters)).toEqual(['$country'])
   })
 })
 

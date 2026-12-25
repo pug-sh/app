@@ -5,6 +5,6 @@ import { readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 // between them must not silently re-hide traffic you asked to see. A profile's own pages opt out and
 // always read bots in: you are looking at that one person. Insights (in its URL) and dashboard tiles (in
 // their spec) keep their own, and the Overview has none. The URL seeds this but is read once per store,
-// never subscribed: an in-app link carrying `bots=1` would be overwritten, so EventsLink sets the atom as it is
+// never subscribed: an in-app link carrying `bots=1` would be overwritten, so ListLink sets the atom as it is
 // clicked, and the parameter serves a new tab.
 export const includeBotsAtom = atomWithDefault(() => readIncludeBotsParam())

@@ -13,9 +13,10 @@ import {
   InsightType,
   TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ListRequestSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
-import { createEntry } from '@/hooks/use-event-filters'
+import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
 import { eventKinds } from '@/lib/chart-query-label'
 import { readsBotOnlyData, specReadsBotOnlyData } from '@/lib/crawlers'
@@ -25,9 +26,9 @@ import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/charts/note-ranges'
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
-import { topKIncompleteReason } from '@/pages/routegen/insights/top-k'
 import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
 import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
+import { eventConditionRequest } from '@/pages/routegen/profiles/_event'
 
 const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP } = InsightType
 
@@ -143,12 +144,28 @@ export const chartHref = (spec: InsightQuerySpec, range: { from: Date; to: Date 
   return `/insights?${insightsSearchFromSpec(spec, range, granularity)}`
 }
 
+// A page that lists events or people, and the bots switch as the tile has it: undefined where the page includes bots by
+// itself.
+export interface ListTarget {
+  href: string
+  includeBots: boolean | undefined
+}
+
 // The pages that a tile's menu opens. One is missing where that page can't ask for what the tile counts.
 export interface TileLinks {
   insights?: string
-  // The bots switch as the tile has it, or undefined where the Events page includes bots by itself.
-  events?: { href: string; includeBots: boolean | undefined }
-  people?: string
+  events?: ListTarget
+  people?: ListTarget
+}
+
+const listTarget = (
+  page: '/events' | '/profiles',
+  state: { eventFilters: EventFilterEntry[]; propFilters: ActiveFilter[]; timeRange: { from: Date; to: Date } },
+  includeBots: boolean | undefined,
+): ListTarget => {
+  const params = new URLSearchParams(filterQuerySearch(new URL(window.location.origin), state))
+  if (includeBots) params.set(INCLUDE_BOTS_PARAM, '1')
+  return { href: `${page}?${params}`, includeBots }
 }
 
 // What a tile counts, each once: the events of its sessions, its ranking, map or user flow, or of each row. One
@@ -183,39 +200,32 @@ const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): Ti
   const kinds = eventFilters.map(({ kind }) => kind)
   const forced = readsBotOnlyData(kinds, [...propFilters, ...eventFilters.flatMap(({ filters }) => filters)])
   const includeBots = forced ? undefined : spec.includeBots || specReadsBotOnlyData(spec)
-  const search = filterQuerySearch(new URL(window.location.origin), { eventFilters, propFilters, timeRange: range })
-  const params = new URLSearchParams(search)
-  if (includeBots) params.set(INCLUDE_BOTS_PARAM, '1')
-  return { href: `/events?${params}`, includeBots }
+  return listTarget('/events', { eventFilters, propFilters, timeRange: range }, includeBots)
 }
 
-// The most people a ranking takes.
-const PEOPLE = 100
-
-// The insights page ranking the people behind a tile, by its own measure where people can be ranked by it, or else by
-// how often they did its event. None for a chart that follows people from event to event, or counts several.
-const peopleHref = (spec: InsightQuerySpec, range: { from: Date; to: Date }, granularity: Granularity) => {
-  const { insightType, topK, map, events, filterGroups, filterGroupsOperator, includeBots } = spec
+// The Profiles page with everybody who did a tile's one event, over a range that starts where the tile's first bucket
+// does. Each comes with the tile's own measure where people can have one, or else with how often they did it. None for a
+// chart that follows people from event to event, or counts several.
+const peopleLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): TileLinks['people'] => {
+  const { insightType, topK, map, events } = spec
   const [subject, ...others] = subjectsOf(spec)
   if (!subject || others.length > 0 || [FUNNEL, RETENTION, USER_FLOW].includes(insightType)) return undefined
-  if (topK?.dimension === TopKQuery_Dimension.USER) return undefined
+  if (topK?.dimension === TopKQuery_Dimension.USER || takesEither(spec)) return undefined
+
+  // All of them on the event, a trait's too. Among the page's own, one that mustn't match takes in people without a
+  // profile, whom the tile leaves out.
+  const filters = [...subject.filters, ...parseSpecPropFilters(spec)]
   // Only bots have these.
-  if (readsBotOnlyData([subject.kind], [...subject.filters, ...parseSpecPropFilters(spec)])) return undefined
+  if (readsBotOnlyData([subject.kind], filters)) return undefined
 
   const { metric, metricProperty } = topK ??
     map ?? { metric: events[0]?.aggregation, metricProperty: events[0]?.aggregationProperty }
-  const people = { dimension: TopKQuery_Dimension.USER, property: '', limit: PEOPLE }
-  const own = { ...people, metric: metric ?? AggregationType.TOTAL, metricProperty: metricProperty ?? '' }
-  const ranking = topKIncompleteReason(own) ? { ...people, metric: AggregationType.TOTAL } : own
-  const scope = { kind: subject.kind, filters: toProtoFilters(subject.filters) }
-  const asked = create(InsightQuerySpecSchema, {
-    insightType: TOP_K,
-    topK: { ...ranking, scope },
-    filterGroups,
-    filterGroupsOperator,
-    includeBots,
-  })
-  return chartHref(asked, range, granularity)
+  const entry = createEntry(subject.kind, { filters, aggregation: metric, aggregationProperty: metricProperty })
+  const asked = create(ListRequestSchema, { eventCondition: eventConditionRequest(entry, range) })
+  if (limitViolation(ListRequestSchema, asked)) return undefined
+
+  const includeBots = spec.includeBots || specReadsBotOnlyData(spec)
+  return listTarget('/profiles', { eventFilters: [entry], propFilters: [], timeRange: range }, includeBots)
 }
 
 // Where a tile's menu leads, over the window it covers. A list on the Overview leaves out the page's filter on its own
@@ -224,11 +234,14 @@ export const tileLinks = (
   spec: InsightQuerySpec,
   { range, granularity, timeZone }: { range: { from: Date; to: Date }; granularity: Granularity; timeZone: string },
   pageSpec = spec,
-): TileLinks => ({
-  insights: chartHref(spec, range, granularity),
-  events: eventsLink(pageSpec, { from: alignRangeStart(range, granularity, timeZone), to: range.to }),
-  people: peopleHref(pageSpec, range, granularity),
-})
+): TileLinks => {
+  const fromFirstBucket = { from: alignRangeStart(range, granularity, timeZone), to: range.to }
+  return {
+    insights: chartHref(spec, range, granularity),
+    events: eventsLink(pageSpec, fromFirstBucket),
+    people: peopleLink(pageSpec, fromFirstBucket),
+  }
+}
 
 const auto = (property: string, operator: FilterOperator) => ({ property, source: PropertySource.AUTO, operator })
 const is = (property: string, value: string): ActiveFilter => ({
