@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Can, useCan } from '@/auth/can'
 import SectionHeader from '@/components/section-header'
@@ -17,9 +18,9 @@ const Organization = () => {
   return (
     <div className="space-y-8">
       <section>
-        <SectionHeader title="General" />
+        <SectionHeader title={t`General`} />
         <SettingRow
-          label="Name"
+          label={t`Name`}
           htmlFor={canEdit ? 'org-name' : undefined}
           field
           control={
@@ -27,15 +28,19 @@ const Organization = () => {
               <NameField
                 id="org-name"
                 value={org.displayName}
-                missing="Organization name is required"
+                missing={t`Organization name is required`}
                 onSave={displayName => renameOrg({ orgId: org.id, displayName })}
               />
             ) : (
-              org.displayName
+              <span translate="no">{org.displayName}</span>
             )
           }
         />
-        <SettingRow label="Organization ID" field control={<CopyValue label="Organization ID" value={org.id} />} />
+        <SettingRow
+          label={t`Organization ID`}
+          field
+          control={<CopyValue label={t`Organization ID`} trackAs="Organization ID" value={org.id} />}
+        />
       </section>
       <Can action="read" resource="domain">
         <Sso />

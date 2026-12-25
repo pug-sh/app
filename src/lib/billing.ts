@@ -1,32 +1,38 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural } from '@lingui/core/macro'
 import {
   BillingStatus,
   type GetBillingStatusResponse,
   SubscriptionStatus,
 } from '@/api/genproto/dashboard/billing/v1/billing_pb'
+import { formatCount } from '@/lib/intl'
+import { i18n } from '@/lib/language'
 import { tsToDate, validDate } from '@/lib/timestamp'
 
-const STATUS_LABEL: Record<BillingStatus, string> = {
-  [BillingStatus.UNSPECIFIED]: '',
-  [BillingStatus.TRIALING]: 'Trial',
-  [BillingStatus.ACTIVE]: 'Active',
-  [BillingStatus.FREE]: 'Free',
+const STATUS_LABEL: Record<BillingStatus, MessageDescriptor | null> = {
+  [BillingStatus.UNSPECIFIED]: null,
+  [BillingStatus.TRIALING]: msg`Trial`,
+  [BillingStatus.ACTIVE]: msg`Active`,
+  [BillingStatus.FREE]: msg`Free`,
 }
-
-// `?? ''` is live: proto enums are open, so a newer server can send a value with no key here.
-export const statusLabel = (status: BillingStatus) => STATUS_LABEL[status] ?? ''
 
 // Listed, not Partial, so a new enum member is a compile error.
-const SUB_STATUS_LABEL: Record<SubscriptionStatus, string> = {
-  [SubscriptionStatus.UNSPECIFIED]: '',
-  [SubscriptionStatus.ACTIVE]: '',
-  [SubscriptionStatus.PAST_DUE]: 'Payment failed',
-  [SubscriptionStatus.PAUSED]: '',
-  [SubscriptionStatus.CANCELLED]: '',
-  [SubscriptionStatus.EXPIRED]: '',
-  [SubscriptionStatus.FAILED]: '',
+const SUB_STATUS_LABEL: Record<SubscriptionStatus, MessageDescriptor | null> = {
+  [SubscriptionStatus.UNSPECIFIED]: null,
+  [SubscriptionStatus.ACTIVE]: null,
+  [SubscriptionStatus.PAST_DUE]: msg`Payment failed`,
+  [SubscriptionStatus.PAUSED]: null,
+  [SubscriptionStatus.CANCELLED]: null,
+  [SubscriptionStatus.EXPIRED]: null,
+  [SubscriptionStatus.FAILED]: null,
 }
 
-export const subStatusLabel = (status: SubscriptionStatus) => SUB_STATUS_LABEL[status] ?? ''
+// `undefined` is live: proto enums are open, so a newer server can send a value with no key above.
+const labelOf = (label: MessageDescriptor | null | undefined) => (label ? i18n._(label) : '')
+
+export const statusLabel = (status: BillingStatus) => labelOf(STATUS_LABEL[status])
+
+export const subStatusLabel = (status: SubscriptionStatus) => labelOf(SUB_STATUS_LABEL[status])
 
 // A failed card is a banner, not a degraded product: the server keeps the plan through PAST_DUE.
 export const isPastDue = (status: GetBillingStatusResponse | null) =>
@@ -128,7 +134,8 @@ export const usageBannerKey = (status: GetBillingStatusResponse, tone: BannerTon
 export const billingSignature = (status: GetBillingStatusResponse | null) =>
   status ? `${status.plan?.slug ?? ''}:${status.status}:${status.subscriptionStatus}` : null
 
-// en-US, or a machine defaulting to en-IN renders "1,20,000 / 5,00,000".
-export const formatEvents = (n: number | bigint) => n.toLocaleString('en-US')
+// In the app's language, or a machine defaulting to en-IN renders "1,20,000 / 5,00,000".
+export const formatEvents = (n: number | bigint) => formatCount(Number(n))
 
-export const retentionLabel = (days: bigint) => `${formatEvents(days)} ${days === 1n ? 'day' : 'days'} of event history`
+export const retentionLabel = (days: bigint) =>
+  plural(Number(days), { one: '# day of event history', other: '# days of event history' })
