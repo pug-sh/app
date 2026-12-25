@@ -3,7 +3,7 @@ import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useLocationProperty } from 'wouter/use-browser-location'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
-import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Annotation, ContentLaunchDetails } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { GetEventExplorerRequestSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import {
   AggregationType,
@@ -25,7 +25,7 @@ import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/charts/note-ranges'
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
-import { topKIncompleteReason } from '@/pages/routegen/insights/top-k'
+import { DEFAULT_TOP_K, topKIncompleteReason } from '@/pages/routegen/insights/top-k'
 import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
 import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
 
@@ -237,8 +237,9 @@ const is = (property: string, value: string): ActiveFilter => ({
   value,
 })
 
-// How much of a path the server keeps in a note, in characters.
-const PATH_KEPT = 100
+// How much of a path or an id the server keeps in a note, in characters.
+const KEPT = 100
+const mayBeCut = (value: string) => [...value].length >= KEPT
 
 // The page views that one of pug's notes counted, by their filters. A burst's take in some more: it counted only
 // visitors who were new then, which no filter can ask for. None for a best day, a drop or a cookieless shift: those
@@ -254,7 +255,7 @@ const notedViews = ({ details }: Annotation): ActiveFilter[] | undefined => {
   }
   if (details.case === 'pageLaunch') {
     const { path } = details.value
-    if (!path || [...path].length >= PATH_KEPT) return undefined
+    if (!path || mayBeCut(path)) return undefined
     // pug counts a page's views with a slash after its path and without.
     const bare = path.replace(/\/$/, '')
     return [{ ...auto('$pathname', FilterOperator.IN), kind: 'multi', values: bare ? [bare, `${bare}/`] : [path] }]
@@ -320,21 +321,61 @@ const DAYS_AROUND = 28
 // How long after a burst's last arrival its visitors' page views still count.
 const BURST_TAIL_MS = HOUR_MS / 2
 
+// When a note was on, up to its last moment: any but a burst, which ends at its last arrival, ends as the time after it
+// begins. So a day's note would end on the day after.
+const ownTime = (note: Annotation, timeZone: string, now: Date) => {
+  const { start, end } = noteSpan(note, now)
+  const isBurst = note.details.case === 'burst'
+  return { start, last: !isBurst && startsDay(end, timeZone) ? new Date(end.getTime() - 1) : end }
+}
+
+// The systems an app runs on, by which pug tells an app's events from a site's.
+const APP_PLATFORMS = ['android', 'fuchsia', 'ios', 'linux', 'macos', 'windows']
+
+// To the app's events with the id that new content has, over the note's time, and to which kinds of event those are, by
+// the visitors of its busiest day. A chart by day would need the name of one kind. The events that only showed it are
+// among them, and pug left those out of its count.
+const contentLinks = (note: Annotation, launch: ContentLaunchDetails, timeZone: string) => {
+  const { idProperty, contentId, peakDayStartTime } = launch
+  if (!idProperty || !contentId || !peakDayStartTime || mayBeCut(contentId)) return {}
+
+  const hasId = { property: idProperty, source: PropertySource.CUSTOM, operator: FilterOperator.EQUALS }
+  const filters: ActiveFilter[] = [
+    { ...hasId, kind: 'single', value: contentId },
+    { ...auto('$platform', FilterOperator.IN), kind: 'multi', values: APP_PLATFORMS },
+  ]
+  const spec = create(InsightQuerySpecSchema, {
+    insightType: TOP_K,
+    topK: {
+      dimension: TopKQuery_Dimension.EVENT_KIND,
+      metric: AggregationType.UNIQUE_USERS,
+      limit: DEFAULT_TOP_K.limit,
+      scope: { filters: toProtoFilters(filters) },
+    },
+    includeCookieless: true,
+  })
+  const day = timestampDate(peakDayStartTime)
+  const { start, last } = ownTime(note, timeZone, new Date())
+  return {
+    insights: chartHref(spec, wholeBuckets(day, day, Granularity.DAY, timeZone), Granularity.DAY),
+    events: eventsLink(spec, { from: start, to: last }),
+  }
+}
+
 // Where one of pug's notes leads once opened: to the page views it counted, over its own time, and to their visitors
-// charted around it. One about an app's new version has the chart alone: pug counted people by everything they did, and
-// not by the screens they saw. Nowhere for any other note.
+// charted around it. New content leads to its own events instead, and an app's new version to the chart alone: pug
+// counted people by everything they did, and not by the screens they saw. Nowhere for any other note.
 export const noteLinks = (note: Annotation, timeZone: string): Pick<TileLinks, 'insights' | 'events'> => {
+  if (note.details.case === 'contentLaunch') return contentLinks(note, note.details.value, timeZone)
   const filters = notedViews(note)
   const spec = filters ? viewsChart(filters) : versionsChart(note)
   if (!spec) return {}
 
   const now = new Date()
   const burst = note.details.case === 'burst'
-  const { start, end } = noteSpan(note, now)
+  const { start, last } = ownTime(note, timeZone, now)
   // A new page's visitors are counted from its first view, days before a note that starts once enough of them came.
   const firstView = note.details.case === 'pageLaunch' ? note.details.value.firstViewTime : undefined
-  // A burst ends at its last arrival, any other note as the time after it begins: a day's note, with the day after.
-  const last = !burst && startsDay(end, timeZone) ? new Date(end.getTime() - 1) : end
   const bucket = burst ? Granularity.HOUR : Granularity.DAY
   const from = burst ? new Date(start.getTime() - 7 * DAY_MS) : dayFrom(start, -DAYS_AROUND, timeZone)
   const until = burst ? new Date(last.getTime() + DAY_MS) : dayFrom(last, DAYS_AROUND, timeZone)

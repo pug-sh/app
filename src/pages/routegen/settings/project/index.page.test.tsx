@@ -26,6 +26,7 @@ vi.mock('@/api/rpc', async () => {
   return {
     projectsRPCAtom: atom({ batchGet, createApiKey, delete: deleteProject, listApiKeys, updateMeta }),
     goalsRPCAtom: atom({ list: listGoals, suggest: async () => ({ suggestions: [] }) }),
+    insightsRPCAtom: atom({ getFilterSchema: async () => ({ events: [] }) }),
   }
 })
 

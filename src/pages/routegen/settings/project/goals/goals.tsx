@@ -11,6 +11,7 @@ import SectionHeader from '@/components/section-header'
 import { SkeletonRows } from '@/components/skeleton-rows'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { ensureFilterSchemaAtom } from '@/pages/routegen/events/filter-schema.atoms'
 import { GoalForm } from './goal-form'
 import { GoalRow } from './goal-row'
 import { goalsAtom, loadGoalsAtom, MAX_GOALS } from './goals.atoms'
@@ -57,6 +58,7 @@ const GoalsTable = ({ goals, counting }: { goals: Goal[] | null; counting: boole
 const ProjectGoals = () => {
   const found = useAtomValue(goalsAtom)
   const load = useSetAtom(loadGoalsAtom)
+  const readEvents = useSetAtom(ensureFilterSchemaAtom)
   const canAdd = useCan()('create', 'goal')
   const [adding, setAdding] = useState(false)
   const [retrying, setRetrying] = useState(false)
@@ -65,6 +67,10 @@ const ProjectGoals = () => {
   useEffect(() => {
     void load()
   }, [load])
+  // What the project sends decides how New goal opens, so that is read before anyone presses it.
+  useEffect(() => {
+    if (canAdd) void readEvents()
+  }, [canAdd, readEvents])
 
   const retry = async () => {
     setRetrying(true)
@@ -89,7 +95,7 @@ const ProjectGoals = () => {
       <SectionHeader
         title={t`Goals`}
         count={count === undefined ? undefined : t`${count} of ${MAX_GOALS}`}
-        description={t`What you want visitors to do after they arrive. Notes about a surge on your site say how many of them did it.`}
+        description={t`What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it.`}
       />
 
       {found?.failed && (
@@ -98,7 +104,9 @@ const ProjectGoals = () => {
 
       {count === 0 && (
         <p className="text-sm text-muted-foreground">
-          <Trans>No goals yet. Until there is one, notes go by Pug's own guess at what a next step is.</Trans>
+          <Trans>
+            No goals yet. Until there is one, notes about a surge go by Pug's own guess at what a next step is.
+          </Trans>
         </p>
       )}
       {count !== 0 && !lost && <GoalsTable goals={goals} counting={!!found?.counting} />}

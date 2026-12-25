@@ -85,6 +85,7 @@ beforeEach(() => {
   insightsRPC.getFilterSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) =>
     create(GetFilterSchemaResponseSchema, {
       events: [
+        { name: 'page_view', count: 320n },
         { name: 'signup', count: 41n },
         { name: 'checkout', count: 9n },
       ],
@@ -315,6 +316,58 @@ describe('a new goal', () => {
     expect(form()).toBeTruthy()
     await save.land(create(CreateResponseSchema, {}))
     expect(form()).toBeNull()
+  })
+})
+
+describe('the kind that a new goal starts as', () => {
+  const sent = (...names: string[]) =>
+    create(GetFilterSchemaResponseSchema, { events: names.map(name => ({ name, count: 5n })) })
+  const kind = () => within(form() as HTMLElement).getByRole('button', { pressed: true })
+
+  it.each([
+    ['an event in an app, which has no pages', ['screen_view', 'signup'], 'Event'],
+    ['a page where there are some', ['signup', 'page_view'], 'Page'],
+    ['a page before anything was sent', [], 'Page'],
+  ])('is %s', async (_which, names, label) => {
+    insightsRPC.getFilterSchema.mockResolvedValue(sent(...names))
+    await mount()
+    await openNew()
+
+    expect(kind().textContent).toBe(label)
+    expect(document.activeElement).toBe(kind())
+    expect(canSave()).toBe(false)
+  })
+
+  it('is a page where the events failed to load', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    insightsRPC.getFilterSchema.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+    await mount()
+    await openNew()
+    expect(kind().textContent).toBe('Page')
+  })
+
+  // It would change under the hands of whoever has begun to fill it in.
+  it('stays what it was when the events come in after it opened', async () => {
+    const events = held()
+    insightsRPC.getFilterSchema.mockReturnValue(events.call)
+    await mount()
+    await openNew()
+
+    await events.land(sent('screen_view'))
+    expect(kind().textContent).toBe('Page')
+
+    await press('Cancel')
+    await press('New goal')
+    expect(kind().textContent).toBe('Event')
+  })
+
+  it("is a goal's own once there is one", async () => {
+    insightsRPC.getFilterSchema.mockResolvedValue(sent('screen_view'))
+    have(PRICING)
+    await mount()
+    await screen.findByText('33 visitors')
+    await press('Edit Pricing')
+    expect(kind().textContent).toBe('Page')
   })
 })
 

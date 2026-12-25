@@ -291,7 +291,8 @@ describe('notes that fail to load', () => {
     fireEvent.click(again)
 
     await waitFor(() => expect(again.isConnected).toBe(false))
-    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Notes' }))
+    // An effect moves it, which can be a moment after the button has gone.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Notes' })))
   })
 
   it('are nothing to tell of while they are off', async () => {
