@@ -9,8 +9,10 @@ import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
 import type { PropertySource } from "../../../common/v1/filter_schema_pb";
 import { file_common_v1_filter_schema } from "../../../common/v1/filter_schema_pb";
-import type { LogicalOperator, PropertyFilter } from "../../../common/v1/filters_pb";
+import type { EventFilter, LogicalOperator, PropertyFilter } from "../../../common/v1/filters_pb";
 import { file_common_v1_filters } from "../../../common/v1/filters_pb";
+import type { TimeRange } from "../../../common/v1/time_pb";
+import { file_common_v1_time } from "../../../common/v1/time_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_struct, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
@@ -19,7 +21,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file shared/profiles/v1/profiles.proto.
  */
 export const file_shared_profiles_v1_profiles: GenFile = /*@__PURE__*/
-  fileDesc("CiFzaGFyZWQvcHJvZmlsZXMvdjEvcHJvZmlsZXMucHJvdG8SEnNoYXJlZC5wcm9maWxlcy52MSIlCg1EZWxldGVSZXF1ZXN0EhIKAmlkGAEgASgJQga6SAPIAQFYAiI5ChhEZWxldGVEYXRhU3ViamVjdFJlcXVlc3QSGwoLZXh0ZXJuYWxfaWQYASABKAlCBrpIA8gBAVgCImMKDkRlbGV0ZVJlc3BvbnNlEhIKCnJlcXVlc3RfaWQYASABKAkSOwoGc3RhdHVzGAIgASgOMisuc2hhcmVkLnByb2ZpbGVzLnYxLkNvbXBsaWFuY2VSZXF1ZXN0U3RhdHVzWAIibgoZRGVsZXRlRGF0YVN1YmplY3RSZXNwb25zZRISCgpyZXF1ZXN0X2lkGAEgASgJEjsKBnN0YXR1cxgCIAEoDjIrLnNoYXJlZC5wcm9maWxlcy52MS5Db21wbGlhbmNlUmVxdWVzdFN0YXR1c1gCIjkKGUdldERlbGV0aW9uUmVxdWVzdFJlcXVlc3QSGgoKcmVxdWVzdF9pZBgBIAEoCUIGukgDyAEBWAIipgIKGkdldERlbGV0aW9uUmVxdWVzdFJlc3BvbnNlEhIKCnJlcXVlc3RfaWQYASABKAkSEwoLZXh0ZXJuYWxfaWQYAiABKAkSEgoKcHJvZmlsZV9pZBgDIAEoCRI7CgZzdGF0dXMYBCABKA4yKy5zaGFyZWQucHJvZmlsZXMudjEuQ29tcGxpYW5jZVJlcXVlc3RTdGF0dXMSGQoRZXZlbnRzX2lkZW50aWZpZWQYBSABKAMSMAoMcmVxdWVzdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxjb21wbGV0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWVycm9yGAggASgJWAIiTQoWR2V0QnlFeHRlcm5hbElkUmVxdWVzdBIbCgtleHRlcm5hbF9pZBgBIAEoCUIGukgDyAEBEhQKDGluY2x1ZGVfYm90cxgCIAEoCFgCIkkKF0dldEJ5RXh0ZXJuYWxJZFJlc3BvbnNlEiwKB3Byb2ZpbGUYASABKAsyGy5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZVgCIjgKCkdldFJlcXVlc3QSEgoCaWQYASABKAlCBrpIA8gBARIUCgxpbmNsdWRlX2JvdHMYAiABKAhYAiI9CgtHZXRSZXNwb25zZRIsCgdwcm9maWxlGAEgASgLMhsuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVYAiJ1CgtGaWx0ZXJHcm91cBI2CgdmaWx0ZXJzGAEgAygLMhkuY29tbW9uLnYxLlByb3BlcnR5RmlsdGVyQgq6SAeSAQQIARAyEiwKCG9wZXJhdG9yGAIgASgOMhouY29tbW9uLnYxLkxvZ2ljYWxPcGVyYXRvclgCIpwBChdQcm9maWxlTGlzdFNvcnRQcm9wZXJ0eRJFCghwcm9wZXJ0eRgBIAEoCUIzukgwyAEBcisYgAgyJl5cJD9bYS16QS1aMC05Xy1dKyhcLlthLXpBLVowLTlfLV0rKSokEjgKBnNvdXJjZRgCIAEoDjIZLmNvbW1vbi52MS5Qcm9wZXJ0eVNvdXJjZUINukgKyAEBggEEGAEYA1gCIooFCgtMaXN0UmVxdWVzdBISCgpwYWdlX3Rva2VuGAEgASgJEkAKDWZpbHRlcl9ncm91cHMYAiADKAsyHy5zaGFyZWQucHJvZmlsZXMudjEuRmlsdGVyR3JvdXBCCLpIBZIBAhAyEjoKFmZpbHRlcl9ncm91cHNfb3BlcmF0b3IYAyABKA4yGi5jb21tb24udjEuTG9naWNhbE9wZXJhdG9yEhQKDGluY2x1ZGVfYm90cxgEIAEoCBI7CgRzb3J0GAUgASgOMiMuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0U29ydEIIukgFggECEAESTgoOc29ydF9kaXJlY3Rpb24YBiABKA4yLC5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUxpc3RTb3J0RGlyZWN0aW9uQgi6SAWCAQIQARJCCg1zb3J0X3Byb3BlcnR5GAcgASgLMisuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0U29ydFByb3BlcnR5Eh0KCXBhZ2Vfc2l6ZRgIIAEoBUIKukgHGgUY6AcoADrgAbpI3AEa2QEKGmxpc3RfcmVxdWVzdC5zb3J0X3Byb3BlcnR5ElJzb3J0X3Byb3BlcnR5IGlzIHJlcXVpcmVkIHdpdGggUFJPRklMRV9MSVNUX1NPUlRfUFJPUEVSVFkgYW5kIGFsbG93ZWQgb25seSB3aXRoIGl0GmdoYXModGhpcy5zb3J0X3Byb3BlcnR5KSA9PSAodGhpcy5zb3J0ID09IHNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdFNvcnQuUFJPRklMRV9MSVNUX1NPUlRfUFJPUEVSVFkpWAIiWAoMTGlzdFJlc3BvbnNlEi0KCHByb2ZpbGVzGAEgAygLMhsuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGUSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJWAIiygIKFlByb2ZpbGVBY3Rpdml0eVN1bW1hcnkSLgoKZmlyc3Rfc2VlbhgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJbGFzdF9zZWVuGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgx0b3RhbF9ldmVudHMYAyABKAMSEQoJcGFnZXZpZXdzGAQgASgDEhAKCHNlc3Npb25zGAUgASgDEg8KB2Jyb3dzZXIYBiABKAkSFwoPYnJvd3Nlcl92ZXJzaW9uGAcgASgJEgoKAm9zGAggASgJEhIKCm9zX3ZlcnNpb24YCSABKAkSDgoGZGV2aWNlGAogASgJEg8KB2NvdW50cnkYCyABKAkSDgoGcmVnaW9uGAwgASgJEgwKBGNpdHkYDSABKAkSCwoDYm90GA4gASgIWAIijQIKB1Byb2ZpbGUSLwoLY3JlYXRlX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2V4dGVybmFsX2lkGAIgASgJEgoKAmlkGAMgASgJEisKCnByb3BlcnRpZXMYBCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhIKCnByb2plY3RfaWQYBSABKAkSLwoLdXBkYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjwKCGFjdGl2aXR5GAcgASgLMiouc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVBY3Rpdml0eVN1bW1hcnlYAirmAQoXQ29tcGxpYW5jZVJlcXVlc3RTdGF0dXMSKQolQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19VTlNQRUNJRklFRBAAEiUKIUNPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfUEVORElORxABEigKJENPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfUFJPQ0VTU0lORxACEicKI0NPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfQ09NUExFVEVEEAMSJAogQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19GQUlMRUQQBDACKqECCg9Qcm9maWxlTGlzdFNvcnQSIQodUFJPRklMRV9MSVNUX1NPUlRfVU5TUEVDSUZJRUQQABIhCh1QUk9GSUxFX0xJU1RfU09SVF9DUkVBVEVfVElNRRABEiAKHFBST0ZJTEVfTElTVF9TT1JUX0ZJUlNUX1NFRU4QAhIfChtQUk9GSUxFX0xJU1RfU09SVF9MQVNUX1NFRU4QAxIfChtQUk9GSUxFX0xJU1RfU09SVF9QQUdFVklFV1MQBBIiCh5QUk9GSUxFX0xJU1RfU09SVF9UT1RBTF9FVkVOVFMQBRIeChpQUk9GSUxFX0xJU1RfU09SVF9TRVNTSU9OUxAGEh4KGlBST0ZJTEVfTElTVF9TT1JUX1BST1BFUlRZEAcwAiqgAQoYUHJvZmlsZUxpc3RTb3J0RGlyZWN0aW9uEisKJ1BST0ZJTEVfTElTVF9TT1JUX0RJUkVDVElPTl9VTlNQRUNJRklFRBAAEioKJlBST0ZJTEVfTElTVF9TT1JUX0RJUkVDVElPTl9ERVNDRU5ESU5HEAESKQolUFJPRklMRV9MSVNUX1NPUlRfRElSRUNUSU9OX0FTQ0VORElORxACMAIy1gQKD1Byb2ZpbGVzU2VydmljZRJICgNHZXQSHi5zaGFyZWQucHJvZmlsZXMudjEuR2V0UmVxdWVzdBofLnNoYXJlZC5wcm9maWxlcy52MS5HZXRSZXNwb25zZSIAEmwKD0dldEJ5RXh0ZXJuYWxJZBIqLnNoYXJlZC5wcm9maWxlcy52MS5HZXRCeUV4dGVybmFsSWRSZXF1ZXN0Gisuc2hhcmVkLnByb2ZpbGVzLnYxLkdldEJ5RXh0ZXJuYWxJZFJlc3BvbnNlIgASTQoETGlzdBIfLnNoYXJlZC5wcm9maWxlcy52MS5MaXN0UmVxdWVzdBogLnNoYXJlZC5wcm9maWxlcy52MS5MaXN0UmVzcG9uc2UiADABElEKBkRlbGV0ZRIhLnNoYXJlZC5wcm9maWxlcy52MS5EZWxldGVSZXF1ZXN0GiIuc2hhcmVkLnByb2ZpbGVzLnYxLkRlbGV0ZVJlc3BvbnNlIgAScgoRRGVsZXRlRGF0YVN1YmplY3QSLC5zaGFyZWQucHJvZmlsZXMudjEuRGVsZXRlRGF0YVN1YmplY3RSZXF1ZXN0Gi0uc2hhcmVkLnByb2ZpbGVzLnYxLkRlbGV0ZURhdGFTdWJqZWN0UmVzcG9uc2UiABJ1ChJHZXREZWxldGlvblJlcXVlc3QSLS5zaGFyZWQucHJvZmlsZXMudjEuR2V0RGVsZXRpb25SZXF1ZXN0UmVxdWVzdBouLnNoYXJlZC5wcm9maWxlcy52MS5HZXREZWxldGlvblJlcXVlc3RSZXNwb25zZSIAQlZaRmdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vc2hhcmVkL3Byb2ZpbGVzL3YxO3Byb2ZpbGVzdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate, file_common_v1_filter_schema, file_common_v1_filters, file_google_protobuf_struct, file_google_protobuf_timestamp]);
+  fileDesc("CiFzaGFyZWQvcHJvZmlsZXMvdjEvcHJvZmlsZXMucHJvdG8SEnNoYXJlZC5wcm9maWxlcy52MSIlCg1EZWxldGVSZXF1ZXN0EhIKAmlkGAEgASgJQga6SAPIAQFYAiI5ChhEZWxldGVEYXRhU3ViamVjdFJlcXVlc3QSGwoLZXh0ZXJuYWxfaWQYASABKAlCBrpIA8gBAVgCImMKDkRlbGV0ZVJlc3BvbnNlEhIKCnJlcXVlc3RfaWQYASABKAkSOwoGc3RhdHVzGAIgASgOMisuc2hhcmVkLnByb2ZpbGVzLnYxLkNvbXBsaWFuY2VSZXF1ZXN0U3RhdHVzWAIibgoZRGVsZXRlRGF0YVN1YmplY3RSZXNwb25zZRISCgpyZXF1ZXN0X2lkGAEgASgJEjsKBnN0YXR1cxgCIAEoDjIrLnNoYXJlZC5wcm9maWxlcy52MS5Db21wbGlhbmNlUmVxdWVzdFN0YXR1c1gCIjkKGUdldERlbGV0aW9uUmVxdWVzdFJlcXVlc3QSGgoKcmVxdWVzdF9pZBgBIAEoCUIGukgDyAEBWAIipgIKGkdldERlbGV0aW9uUmVxdWVzdFJlc3BvbnNlEhIKCnJlcXVlc3RfaWQYASABKAkSEwoLZXh0ZXJuYWxfaWQYAiABKAkSEgoKcHJvZmlsZV9pZBgDIAEoCRI7CgZzdGF0dXMYBCABKA4yKy5zaGFyZWQucHJvZmlsZXMudjEuQ29tcGxpYW5jZVJlcXVlc3RTdGF0dXMSGQoRZXZlbnRzX2lkZW50aWZpZWQYBSABKAMSMAoMcmVxdWVzdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxjb21wbGV0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWVycm9yGAggASgJWAIiTQoWR2V0QnlFeHRlcm5hbElkUmVxdWVzdBIbCgtleHRlcm5hbF9pZBgBIAEoCUIGukgDyAEBEhQKDGluY2x1ZGVfYm90cxgCIAEoCFgCIkkKF0dldEJ5RXh0ZXJuYWxJZFJlc3BvbnNlEiwKB3Byb2ZpbGUYASABKAsyGy5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZVgCIjgKCkdldFJlcXVlc3QSEgoCaWQYASABKAlCBrpIA8gBARIUCgxpbmNsdWRlX2JvdHMYAiABKAhYAiI9CgtHZXRSZXNwb25zZRIsCgdwcm9maWxlGAEgASgLMhsuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVYAiJ1CgtGaWx0ZXJHcm91cBI2CgdmaWx0ZXJzGAEgAygLMhkuY29tbW9uLnYxLlByb3BlcnR5RmlsdGVyQgq6SAeSAQQIARAyEiwKCG9wZXJhdG9yGAIgASgOMhouY29tbW9uLnYxLkxvZ2ljYWxPcGVyYXRvclgCIpwBChdQcm9maWxlTGlzdFNvcnRQcm9wZXJ0eRJFCghwcm9wZXJ0eRgBIAEoCUIzukgwyAEBcisYgAgyJl5cJD9bYS16QS1aMC05Xy1dKyhcLlthLXpBLVowLTlfLV0rKSokEjgKBnNvdXJjZRgCIAEoDjIZLmNvbW1vbi52MS5Qcm9wZXJ0eVNvdXJjZUINukgKyAEBggEEGAEYA1gCIqUBChdQcm9maWxlTGlzdEV2ZW50TWVhc3VyZRJTCgthZ2dyZWdhdGlvbhgBIAEoDjIvLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdEV2ZW50QWdncmVnYXRpb25CDbpICsgBAYIBBBABIAASMwoIcHJvcGVydHkYAiABKAlCIbpIHsgBAXIZGIAIMhReXCQ/W2EtekEtWjAtOV8uLV0rJFgCIrwBChlQcm9maWxlTGlzdEV2ZW50Q29uZGl0aW9uEi0KBWV2ZW50GAEgASgLMhYuY29tbW9uLnYxLkV2ZW50RmlsdGVyQga6SAPIAQESMAoKdGltZV9yYW5nZRgCIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2VCBrpIA8gBARI8CgdtZWFzdXJlGAMgASgLMisuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0RXZlbnRNZWFzdXJlWAIijgcKC0xpc3RSZXF1ZXN0EhIKCnBhZ2VfdG9rZW4YASABKAkSQAoNZmlsdGVyX2dyb3VwcxgCIAMoCzIfLnNoYXJlZC5wcm9maWxlcy52MS5GaWx0ZXJHcm91cEIIukgFkgECEDISOgoWZmlsdGVyX2dyb3Vwc19vcGVyYXRvchgDIAEoDjIaLmNvbW1vbi52MS5Mb2dpY2FsT3BlcmF0b3ISFAoMaW5jbHVkZV9ib3RzGAQgASgIEjsKBHNvcnQYBSABKA4yIy5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUxpc3RTb3J0Qgi6SAWCAQIQARJOCg5zb3J0X2RpcmVjdGlvbhgGIAEoDjIsLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdFNvcnREaXJlY3Rpb25CCLpIBYIBAhABEkIKDXNvcnRfcHJvcGVydHkYByABKAsyKy5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUxpc3RTb3J0UHJvcGVydHkSHQoJcGFnZV9zaXplGAggASgFQgq6SAcaBRjoBygAEkYKD2V2ZW50X2NvbmRpdGlvbhgJIAEoCzItLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdEV2ZW50Q29uZGl0aW9uOpwDukiYAxrZAQoabGlzdF9yZXF1ZXN0LnNvcnRfcHJvcGVydHkSUnNvcnRfcHJvcGVydHkgaXMgcmVxdWlyZWQgd2l0aCBQUk9GSUxFX0xJU1RfU09SVF9QUk9QRVJUWSBhbmQgYWxsb3dlZCBvbmx5IHdpdGggaXQaZ2hhcyh0aGlzLnNvcnRfcHJvcGVydHkpID09ICh0aGlzLnNvcnQgPT0gc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVMaXN0U29ydC5QUk9GSUxFX0xJU1RfU09SVF9QUk9QRVJUWSkauQEKF2xpc3RfcmVxdWVzdC5ldmVudF9zb3J0EjhldmVudF9jb25kaXRpb24gaXMgcmVxdWlyZWQgd2l0aCBQUk9GSUxFX0xJU1RfU09SVF9FVkVOVBpkdGhpcy5zb3J0ICE9IHNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlTGlzdFNvcnQuUFJPRklMRV9MSVNUX1NPUlRfRVZFTlQgfHwgaGFzKHRoaXMuZXZlbnRfY29uZGl0aW9uKVgCIlgKDExpc3RSZXNwb25zZRItCghwcm9maWxlcxgBIAMoCzIbLnNoYXJlZC5wcm9maWxlcy52MS5Qcm9maWxlEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCVgCIsoCChZQcm9maWxlQWN0aXZpdHlTdW1tYXJ5Ei4KCmZpcnN0X3NlZW4YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWxhc3Rfc2VlbhgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMdG90YWxfZXZlbnRzGAMgASgDEhEKCXBhZ2V2aWV3cxgEIAEoAxIQCghzZXNzaW9ucxgFIAEoAxIPCgdicm93c2VyGAYgASgJEhcKD2Jyb3dzZXJfdmVyc2lvbhgHIAEoCRIKCgJvcxgIIAEoCRISCgpvc192ZXJzaW9uGAkgASgJEg4KBmRldmljZRgKIAEoCRIPCgdjb3VudHJ5GAsgASgJEg4KBnJlZ2lvbhgMIAEoCRIMCgRjaXR5GA0gASgJEgsKA2JvdBgOIAEoCFgCIjUKE1Byb2ZpbGVFdmVudFN1bW1hcnkSDQoFY291bnQYASABKAMSDQoFdmFsdWUYAiABKAFYAiLNAgoHUHJvZmlsZRIvCgtjcmVhdGVfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLZXh0ZXJuYWxfaWQYAiABKAkSCgoCaWQYAyABKAkSKwoKcHJvcGVydGllcxgEIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSEgoKcHJvamVjdF9pZBgFIAEoCRIvCgt1cGRhdGVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASPAoIYWN0aXZpdHkYByABKAsyKi5zaGFyZWQucHJvZmlsZXMudjEuUHJvZmlsZUFjdGl2aXR5U3VtbWFyeRI+Cg1ldmVudF9zdW1tYXJ5GAggASgLMicuc2hhcmVkLnByb2ZpbGVzLnYxLlByb2ZpbGVFdmVudFN1bW1hcnlYAirmAQoXQ29tcGxpYW5jZVJlcXVlc3RTdGF0dXMSKQolQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19VTlNQRUNJRklFRBAAEiUKIUNPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfUEVORElORxABEigKJENPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfUFJPQ0VTU0lORxACEicKI0NPTVBMSUFOQ0VfUkVRVUVTVF9TVEFUVVNfQ09NUExFVEVEEAMSJAogQ09NUExJQU5DRV9SRVFVRVNUX1NUQVRVU19GQUlMRUQQBDACKr4CCg9Qcm9maWxlTGlzdFNvcnQSIQodUFJPRklMRV9MSVNUX1NPUlRfVU5TUEVDSUZJRUQQABIhCh1QUk9GSUxFX0xJU1RfU09SVF9DUkVBVEVfVElNRRABEiAKHFBST0ZJTEVfTElTVF9TT1JUX0ZJUlNUX1NFRU4QAhIfChtQUk9GSUxFX0xJU1RfU09SVF9MQVNUX1NFRU4QAxIfChtQUk9GSUxFX0xJU1RfU09SVF9QQUdFVklFV1MQBBIiCh5QUk9GSUxFX0xJU1RfU09SVF9UT1RBTF9FVkVOVFMQBRIeChpQUk9GSUxFX0xJU1RfU09SVF9TRVNTSU9OUxAGEh4KGlBST0ZJTEVfTElTVF9TT1JUX1BST1BFUlRZEAcSGwoXUFJPRklMRV9MSVNUX1NPUlRfRVZFTlQQCDACKqABChhQcm9maWxlTGlzdFNvcnREaXJlY3Rpb24SKwonUFJPRklMRV9MSVNUX1NPUlRfRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASKgomUFJPRklMRV9MSVNUX1NPUlRfRElSRUNUSU9OX0RFU0NFTkRJTkcQARIpCiVQUk9GSUxFX0xJU1RfU09SVF9ESVJFQ1RJT05fQVNDRU5ESU5HEAIwAirvAQobUHJvZmlsZUxpc3RFdmVudEFnZ3JlZ2F0aW9uEi4KKlBST0ZJTEVfTElTVF9FVkVOVF9BR0dSRUdBVElPTl9VTlNQRUNJRklFRBAAEiYKIlBST0ZJTEVfTElTVF9FVkVOVF9BR0dSRUdBVElPTl9TVU0QARImCiJQUk9GSUxFX0xJU1RfRVZFTlRfQUdHUkVHQVRJT05fQVZHEAISJgoiUFJPRklMRV9MSVNUX0VWRU5UX0FHR1JFR0FUSU9OX01JThADEiYKIlBST0ZJTEVfTElTVF9FVkVOVF9BR0dSRUdBVElPTl9NQVgQBDACMtYECg9Qcm9maWxlc1NlcnZpY2USSAoDR2V0Eh4uc2hhcmVkLnByb2ZpbGVzLnYxLkdldFJlcXVlc3QaHy5zaGFyZWQucHJvZmlsZXMudjEuR2V0UmVzcG9uc2UiABJsCg9HZXRCeUV4dGVybmFsSWQSKi5zaGFyZWQucHJvZmlsZXMudjEuR2V0QnlFeHRlcm5hbElkUmVxdWVzdBorLnNoYXJlZC5wcm9maWxlcy52MS5HZXRCeUV4dGVybmFsSWRSZXNwb25zZSIAEk0KBExpc3QSHy5zaGFyZWQucHJvZmlsZXMudjEuTGlzdFJlcXVlc3QaIC5zaGFyZWQucHJvZmlsZXMudjEuTGlzdFJlc3BvbnNlIgAwARJRCgZEZWxldGUSIS5zaGFyZWQucHJvZmlsZXMudjEuRGVsZXRlUmVxdWVzdBoiLnNoYXJlZC5wcm9maWxlcy52MS5EZWxldGVSZXNwb25zZSIAEnIKEURlbGV0ZURhdGFTdWJqZWN0Eiwuc2hhcmVkLnByb2ZpbGVzLnYxLkRlbGV0ZURhdGFTdWJqZWN0UmVxdWVzdBotLnNoYXJlZC5wcm9maWxlcy52MS5EZWxldGVEYXRhU3ViamVjdFJlc3BvbnNlIgASdQoSR2V0RGVsZXRpb25SZXF1ZXN0Ei0uc2hhcmVkLnByb2ZpbGVzLnYxLkdldERlbGV0aW9uUmVxdWVzdFJlcXVlc3QaLi5zaGFyZWQucHJvZmlsZXMudjEuR2V0RGVsZXRpb25SZXF1ZXN0UmVzcG9uc2UiAEJWWkZnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3NoYXJlZC9wcm9maWxlcy92MTtwcm9maWxlc3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_common_v1_filter_schema, file_common_v1_filters, file_common_v1_time, file_google_protobuf_struct, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message shared.profiles.v1.DeleteRequest
@@ -324,14 +326,83 @@ export const ProfileListSortPropertySchema: GenMessage<ProfileListSortProperty> 
   messageDesc(file_shared_profiles_v1_profiles, 11);
 
 /**
+ * ProfileListEventMeasure is a number made from a person's matching events, such
+ * as the sum of what their purchases cost. NaN and infinity are no numbers. Sums
+ * and averages count 18 digits after the decimal point and cut the rest, and
+ * leave out numbers of 1e40 or more, positive or negative.
+ *
+ * @generated from message shared.profiles.v1.ProfileListEventMeasure
+ */
+export type ProfileListEventMeasure = Message<"shared.profiles.v1.ProfileListEventMeasure"> & {
+  /**
+   * @generated from field: shared.profiles.v1.ProfileListEventAggregation aggregation = 1;
+   */
+  aggregation: ProfileListEventAggregation;
+
+  /**
+   * The event property that holds the number, stored as a number or as text
+   * such as "10". Automatic properties start with '$'. An event with no number
+   * there still counts in ProfileEventSummary.count.
+   *
+   * @generated from field: string property = 2;
+   */
+  property: string;
+};
+
+/**
+ * Describes the message shared.profiles.v1.ProfileListEventMeasure.
+ * Use `create(ProfileListEventMeasureSchema)` to create a new message.
+ */
+export const ProfileListEventMeasureSchema: GenMessage<ProfileListEventMeasure> = /*@__PURE__*/
+  messageDesc(file_shared_profiles_v1_profiles, 12);
+
+/**
+ * ProfileListEventCondition keeps the people who did an event in a time range.
+ * A person did what any of their ids did, as in a ranking of users in insights,
+ * and like there, cookieless visitors are nobody.
+ *
+ * @generated from message shared.profiles.v1.ProfileListEventCondition
+ */
+export type ProfileListEventCondition = Message<"shared.profiles.v1.ProfileListEventCondition"> & {
+  /**
+   * The event and its filters. An empty kind is any event.
+   *
+   * @generated from field: common.v1.EventFilter event = 1;
+   */
+  event?: EventFilter | undefined;
+
+  /**
+   * An event at from counts, and one at to doesn't.
+   *
+   * @generated from field: common.v1.TimeRange time_range = 2;
+   */
+  timeRange?: TimeRange | undefined;
+
+  /**
+   * Optional. Adds ProfileEventSummary.value.
+   *
+   * @generated from field: shared.profiles.v1.ProfileListEventMeasure measure = 3;
+   */
+  measure?: ProfileListEventMeasure | undefined;
+};
+
+/**
+ * Describes the message shared.profiles.v1.ProfileListEventCondition.
+ * Use `create(ProfileListEventConditionSchema)` to create a new message.
+ */
+export const ProfileListEventConditionSchema: GenMessage<ProfileListEventCondition> = /*@__PURE__*/
+  messageDesc(file_shared_profiles_v1_profiles, 13);
+
+/**
  * @generated from message shared.profiles.v1.ListRequest
  */
 export type ListRequest = Message<"shared.profiles.v1.ListRequest"> & {
   /**
    * Opaque cursor from a previous response's next_page_token. Empty for the first page.
    * A token is bound to the order it was issued under (sort, sort_direction and
-   * sort_property), since the seek predicate is built from it; send the same
-   * order back, or restart from an empty token to change it.
+   * sort_property), since the seek predicate is built from it, and to the
+   * event_condition, dates included; send the same ones back, or restart from
+   * an empty token to change them.
    * A person whose sort key changes mid-pagination can cross the cursor: into
    * the part of the order not yet returned, which lists them twice, or into the
    * part already returned, which misses them on that pass.
@@ -393,6 +464,20 @@ export type ListRequest = Message<"shared.profiles.v1.ListRequest"> & {
    * @generated from field: int32 page_size = 8;
    */
   pageSize: number;
+
+  /**
+   * Optional. Lists only the people who did this event, each with an
+   * event_summary. Every page reads the events again, so set page_size to read
+   * no more pages than you need. Each query has the limits of an insight query,
+   * and List fails past one with QUERY_TOO_SLOW, QUERY_TOO_MUCH_MEMORY,
+   * QUERY_OUT_OF_TIME or TOO_MANY_QUERIES. With this field and filter_groups
+   * over 256 KiB together, it fails with INVALID_PROFILE_FILTER.
+   * A server from before this field ignores it and lists everybody, so check
+   * that the people have an event_summary.
+   *
+   * @generated from field: shared.profiles.v1.ProfileListEventCondition event_condition = 9;
+   */
+  eventCondition?: ProfileListEventCondition | undefined;
 };
 
 /**
@@ -400,7 +485,7 @@ export type ListRequest = Message<"shared.profiles.v1.ListRequest"> & {
  * Use `create(ListRequestSchema)` to create a new message.
  */
 export const ListRequestSchema: GenMessage<ListRequest> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 12);
+  messageDesc(file_shared_profiles_v1_profiles, 14);
 
 /**
  * @generated from message shared.profiles.v1.ListResponse
@@ -424,7 +509,7 @@ export type ListResponse = Message<"shared.profiles.v1.ListResponse"> & {
  * Use `create(ListResponseSchema)` to create a new message.
  */
 export const ListResponseSchema: GenMessage<ListResponse> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 13);
+  messageDesc(file_shared_profiles_v1_profiles, 15);
 
 /**
  * @generated from message shared.profiles.v1.ProfileActivitySummary
@@ -510,7 +595,36 @@ export type ProfileActivitySummary = Message<"shared.profiles.v1.ProfileActivity
  * Use `create(ProfileActivitySummarySchema)` to create a new message.
  */
 export const ProfileActivitySummarySchema: GenMessage<ProfileActivitySummary> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 14);
+  messageDesc(file_shared_profiles_v1_profiles, 16);
+
+/**
+ * ProfileEventSummary is what a person did of ListRequest.event_condition.
+ *
+ * @generated from message shared.profiles.v1.ProfileEventSummary
+ */
+export type ProfileEventSummary = Message<"shared.profiles.v1.ProfileEventSummary"> & {
+  /**
+   * How many matching events the person sent, at least 1.
+   *
+   * @generated from field: int64 count = 1;
+   */
+  count: bigint;
+
+  /**
+   * The condition's measure over those events. Unset when the condition has no
+   * measure, and when none of the events holds a number.
+   *
+   * @generated from field: double value = 2;
+   */
+  value: number;
+};
+
+/**
+ * Describes the message shared.profiles.v1.ProfileEventSummary.
+ * Use `create(ProfileEventSummarySchema)` to create a new message.
+ */
+export const ProfileEventSummarySchema: GenMessage<ProfileEventSummary> = /*@__PURE__*/
+  messageDesc(file_shared_profiles_v1_profiles, 17);
 
 /**
  * @generated from message shared.profiles.v1.Profile
@@ -550,6 +664,13 @@ export type Profile = Message<"shared.profiles.v1.Profile"> & {
    * @generated from field: shared.profiles.v1.ProfileActivitySummary activity = 7;
    */
   activity?: ProfileActivitySummary | undefined;
+
+  /**
+   * Set only by List, on every person, when the request has an event_condition.
+   *
+   * @generated from field: shared.profiles.v1.ProfileEventSummary event_summary = 8;
+   */
+  eventSummary?: ProfileEventSummary | undefined;
 };
 
 /**
@@ -557,7 +678,7 @@ export type Profile = Message<"shared.profiles.v1.Profile"> & {
  * Use `create(ProfileSchema)` to create a new message.
  */
 export const ProfileSchema: GenMessage<Profile> = /*@__PURE__*/
-  messageDesc(file_shared_profiles_v1_profiles, 15);
+  messageDesc(file_shared_profiles_v1_profiles, 18);
 
 /**
  * ComplianceRequestStatus is the lifecycle of a compliance (DSAR) request. It
@@ -603,8 +724,8 @@ export const ComplianceRequestStatusSchema: GenEnum<ComplianceRequestStatus> = /
  * ProfileListSort names the column List orders by. ListRequest.sort_direction
  * picks the direction, descending unless set, and the person id breaks ties in
  * the same direction. A person with no value in the column comes last in both
- * directions: no activity, for first or last seen, or a property that is unset
- * or empty.
+ * directions: no activity, for first or last seen, a property that is unset or
+ * empty, or no number in the events a measure reads.
  *
  * @generated from enum shared.profiles.v1.ProfileListSort
  */
@@ -679,6 +800,15 @@ export enum ProfileListSort {
    * @generated from enum value: PROFILE_LIST_SORT_PROPERTY = 7;
    */
   PROPERTY = 7,
+
+  /**
+   * What the person did of ListRequest.event_condition, which this sort needs:
+   * ProfileEventSummary.value when the condition has a measure, and
+   * ProfileEventSummary.count when it has none.
+   *
+   * @generated from enum value: PROFILE_LIST_SORT_EVENT = 8;
+   */
+  EVENT = 8,
 }
 
 /**
@@ -724,6 +854,47 @@ export const ProfileListSortDirectionSchema: GenEnum<ProfileListSortDirection> =
   enumDesc(file_shared_profiles_v1_profiles, 2);
 
 /**
+ * ProfileListEventAggregation is how a ProfileListEventMeasure puts a person's
+ * numbers together.
+ *
+ * @generated from enum shared.profiles.v1.ProfileListEventAggregation
+ */
+export enum ProfileListEventAggregation {
+  /**
+   * @generated from enum value: PROFILE_LIST_EVENT_AGGREGATION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PROFILE_LIST_EVENT_AGGREGATION_SUM = 1;
+   */
+  SUM = 1,
+
+  /**
+   * The sum divided by how many of the events hold a number.
+   *
+   * @generated from enum value: PROFILE_LIST_EVENT_AGGREGATION_AVG = 2;
+   */
+  AVG = 2,
+
+  /**
+   * @generated from enum value: PROFILE_LIST_EVENT_AGGREGATION_MIN = 3;
+   */
+  MIN = 3,
+
+  /**
+   * @generated from enum value: PROFILE_LIST_EVENT_AGGREGATION_MAX = 4;
+   */
+  MAX = 4,
+}
+
+/**
+ * Describes the enum shared.profiles.v1.ProfileListEventAggregation.
+ */
+export const ProfileListEventAggregationSchema: GenEnum<ProfileListEventAggregation> = /*@__PURE__*/
+  enumDesc(file_shared_profiles_v1_profiles, 3);
+
+/**
  * @generated from service shared.profiles.v1.ProfilesService
  */
 export const ProfilesService: GenService<{
@@ -763,7 +934,8 @@ export const ProfilesService: GenService<{
    * matches. Server-streaming, so it is not exposed as an MCP tool. Derived
    * anonymous persons whose traffic is all bot-tagged are omitted unless
    * include_bots is true; an identified profile is always listed, with
-   * bot-tagged events left out of its activity summary.
+   * bot-tagged events left out of its activity summary. With event_condition
+   * it lists only the people who did an event in a time range.
    *
    * @generated from rpc shared.profiles.v1.ProfilesService.List
    */
