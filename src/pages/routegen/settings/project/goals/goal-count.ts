@@ -2,7 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import type { GoalCounts } from '@/api/genproto/shared/goals/v1/goals_pb'
 
 // Why notes can't count a goal that people did reach, or undefined where they can. They count who did it within a day
-// after arriving, so landing on a page isn't reaching it.
+// after arriving, so landing on a page isn't reaching it, nor is landing on a screen of an app.
 export const uncountable = ({ visitorCount, afterArrivingVisitorCount }: GoalCounts, kind: string) => {
   if (visitorCount === 0n || afterArrivingVisitorCount > 0n) return undefined
   const people = Number(visitorCount)
@@ -13,10 +13,17 @@ export const uncountable = ({ visitorCount, afterArrivingVisitorCount }: GoalCou
         '# people opened this page, but all of them landed on it. Notes only count people who get there from another page.',
     })
   }
+  if (kind === 'screen_view') {
+    return plural(people, {
+      one: '# person opened this screen, but landed on it. Notes only count people who get there from another screen.',
+      other:
+        '# people opened this screen, but all of them landed on it. Notes only count people who get there from another screen.',
+    })
+  }
   return plural(people, {
-    one: "# person did this, but Pug didn't see them arrive on the site in the day before, so notes can't count it. Pick the page or button before it.",
+    one: "# person did this, but Pug didn't see them arrive in the day before, so notes can't count it. Pick the page, screen or button before it.",
     other:
-      "# people did this, but Pug saw none of them arrive on the site in the day before, so notes can't count it. Pick the page or button before it.",
+      "# people did this, but Pug saw none of them arrive in the day before, so notes can't count it. Pick the page, screen or button before it.",
   })
 }
 

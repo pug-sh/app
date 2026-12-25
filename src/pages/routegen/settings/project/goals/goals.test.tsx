@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { GoalView } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
-import { buttonEvent } from '@/test/goal-events'
+import { buttonEvent, screenEvent } from '@/test/goal-events'
 import {
   answer,
   CALL,
@@ -144,16 +144,18 @@ describe('the list', () => {
 })
 
 describe('a goal that people did, and nobody after they arrived', () => {
+  const HOME = goal({ id: 'g4', displayName: 'Home', event: screenEvent('Home') })
+
   it.each([
     [
       39n,
       PAID,
-      "39 people did this, but Pug saw none of them arrive on the site in the day before, so notes can't count it. Pick the page or button before it.",
+      "39 people did this, but Pug saw none of them arrive in the day before, so notes can't count it. Pick the page, screen or button before it.",
     ],
     [
       1n,
       CALL,
-      "1 person did this, but Pug didn't see them arrive on the site in the day before, so notes can't count it. Pick the page or button before it.",
+      "1 person did this, but Pug didn't see them arrive in the day before, so notes can't count it. Pick the page, screen or button before it.",
     ],
     [
       50n,
@@ -164,6 +166,17 @@ describe('a goal that people did, and nobody after they arrived', () => {
       1n,
       PRICING,
       '1 person opened this page, but landed on it. Notes only count people who get there from another page.',
+    ],
+    // The first screen of the day is how somebody arrives in an app.
+    [
+      20n,
+      HOME,
+      '20 people opened this screen, but all of them landed on it. Notes only count people who get there from another screen.',
+    ],
+    [
+      1n,
+      HOME,
+      '1 person opened this screen, but landed on it. Notes only count people who get there from another screen.',
     ],
   ])('says why notes leave out %s of them', async (did, each, sentence) => {
     have(goal({ ...each, counts: counts(did, 0n) }))

@@ -14,6 +14,13 @@ export const buttonEvent = (value: string) =>
     filters: [{ property: 'text', source: PropertySource.CUSTOM, operator: FilterOperator.EQUALS, value }],
   })
 
+// A screen of an app. The server suggests none, and the form has it as an event.
+export const screenEvent = (value: string) =>
+  create(EventFilterSchema, {
+    kind: 'screen_view',
+    filters: [{ property: 'screenName', source: PropertySource.CUSTOM, operator: FilterOperator.EQUALS, value }],
+  })
+
 // What an event says, to compare two by: a field that was left out reads as an empty one, as it does on the server.
 export const plainEvent = ({ kind, filters }: EventFilter) => ({
   kind,
