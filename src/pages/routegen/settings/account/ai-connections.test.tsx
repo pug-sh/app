@@ -94,6 +94,13 @@ describe('AI connections', () => {
     expect(screen.getByText('chatgpt.com')).toBeTruthy()
   })
 
+  // It takes the place of a button that never prints.
+  it('keeps the confirming question off paper', async () => {
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect claude.ai' }))
+    expect([...screen.getByRole('button', { name: 'Disconnect?' }).classList]).toContain('print:hidden')
+  })
+
   it('drops a connection that is already gone without an error', async () => {
     const shown = vi.spyOn(toast, 'error')
     revokeGrant.mockRejectedValue(refusal(Code.NotFound, 'MCP_GRANT_NOT_FOUND'))

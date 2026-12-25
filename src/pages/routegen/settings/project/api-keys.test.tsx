@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { describe, expect, it, vi } from 'vitest'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
-import { ApiKeyKind } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { ApiKeyKind, ApiKeySchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { COMPOSING } from '@/test/composing'
 
 const { createApiKey, listApiKeys } = vi.hoisted(() => ({ createApiKey: vi.fn(), listApiKeys: vi.fn() }))
@@ -33,6 +33,20 @@ it('never says there are no keys before the answer', async () => {
 
   await act(async () => land())
   expect(screen.getByText(NONE)).toBeTruthy()
+})
+
+// It takes the place of a button that never prints.
+it('keeps the question before revoking a key off paper', async () => {
+  listApiKeys.mockResolvedValue({ apiKeys: [create(ApiKeySchema, { id: 'k1', displayName: 'Server' })] })
+  const store = createStore()
+  store.set(activeOrgAtom, create(OrgSchema, { role: OrgRole.ADMIN }))
+  render(
+    <Provider store={store}>
+      <ApiKeys />
+    </Provider>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: /^Revoke/ }))
+  expect([...screen.getByRole('button', { name: 'Revoke?' }).classList]).toContain('print:hidden')
 })
 
 // An input method takes the Enter that picks a word, and the Escape that drops one.
