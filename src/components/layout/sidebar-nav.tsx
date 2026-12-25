@@ -101,7 +101,10 @@ export const SidebarNav = () => {
                       className="data-active:shadow-[0_0_0_1px_var(--sidebar-border),0_1px_2px_0_rgb(0_0_0/0.05)]"
                     >
                       <item.icon />
-                      <span>{label}</span>
+                      {/* The theme's font and weight, the open page a step bolder: in Pug, 500 over 400. */}
+                      <span className="font-(family-name:--nav-font) font-(--nav-weight) group-data-active/menu-button:font-[calc(var(--nav-weight)+100)]">
+                        {label}
+                      </span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 )
