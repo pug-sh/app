@@ -35,6 +35,7 @@ Read this before translating anything. It keeps one word for one idea, whoever t
 | --- | --- | --- |
 | event | событие | |
 | property | свойство | |
+| Pug's name for an event or a property | название, принятое в Pug | over a column «Название в Pug». The one that a site sends instead is «ваше название» |
 | Overview | Обзор | |
 | Live | Сейчас | the page |
 | Insights | Аналитика | the page: «Открыть в Аналитике» |

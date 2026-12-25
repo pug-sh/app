@@ -301,7 +301,7 @@ const Names = ({ names, now }: { names: OtherNames; now: number }) => {
               <Trans>Pug's name</Trans>
             </th>
             <th className="whitespace-nowrap py-2 text-right font-medium">
-              <Trans>Last seen</Trans>
+              <Trans context="an event or an address">Last seen</Trans>
             </th>
           </tr>
         </thead>
