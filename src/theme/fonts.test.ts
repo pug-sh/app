@@ -39,10 +39,11 @@ describe.each(listed)('%s', (id, family) => {
   })
 })
 
-// The open page's name is 100 bolder than the rest, and a font without that weight would draw them all alike.
-it.each(Object.keys(TEXT_FONTS))('%s has a bolder step above every weight a page name can have', id => {
-  const boldest = Array.from(fontStylesheet(id).matchAll(/font-weight: \d+ (\d+)/g), ([, most]) => Number(most))
-  expect(Math.min(...boldest)).toBeGreaterThanOrEqual(NAV_WEIGHTS[NAV_WEIGHTS.length - 1] + 100)
+// The open page's name is 100 bolder than the rest. Every font has a title's boldest, as tested above, and one that
+// stops there would draw them all alike.
+it('leaves a bolder step above every weight a page name can have', () => {
+  const boldest = NAV_WEIGHTS[NAV_WEIGHTS.length - 1] + 100
+  expect(boldest).toBeLessThanOrEqual(TITLE_WEIGHTS[TITLE_WEIGHTS.length - 1])
 })
 
 describe.each(Object.keys(TEXT_FONTS))('%s as the title font', id => {

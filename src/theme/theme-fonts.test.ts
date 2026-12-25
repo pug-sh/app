@@ -116,7 +116,7 @@ describe('a page in a theme’s fonts', () => {
     expect([family(at('.page-name')), family(at('p'))]).toEqual(['Inter Variable', 'Figtree Variable'])
   })
 
-  // What a build from before the nav had a font of its own stored for the first paint.
+  // The first paint an older build stored says nothing about the nav.
   it('draws the page names in the text font when nothing says which font they take', () => {
     root.setAttribute('data-text-font', 'figtree')
     expect(family(page(SAMPLE)('.page-name'))).toBe('Figtree Variable')
