@@ -3,6 +3,7 @@ import { createStore, Provider } from 'jotai'
 import { expect, it } from 'vitest'
 import { compiledThemeAtom, themeContrastAtom, themeModeAtom, themeVisionAtom } from '@/data/theme.atoms'
 import { setSeriesPalette } from '@/lib/event-colors'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { builtinRoots } from '@/theme/builtin'
 import { compileDataPalette } from '@/theme/data-palette'
 import { PUG_CANVAS } from '@/theme/fit'
@@ -46,4 +47,12 @@ it('draws its cards in Pug High Contrast’s colours in high contrast', () => {
   expect(high).not.toBe(standard)
   const drawn = new Set(screen.getAllByText('payment_failed').map(el => el.style.color))
   expect([...drawn]).toEqual([high])
+})
+
+it('marks its own text', () => {
+  speakTestLanguage()
+  render(<AuthWall />)
+  expect(screen.getAllByText(wide('Weekly cohorts')).length).toBeGreaterThan(0)
+  // A made-up amount.
+  expect(unmarkedTexts()).toEqual(['$21.7k'])
 })

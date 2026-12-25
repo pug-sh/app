@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { type CSSProperties, Fragment, memo, type ReactNode } from 'react'
 import { accessModeAtom, resolvedThemeAtom } from '@/data/theme.atoms'
@@ -17,6 +19,7 @@ const sparkPath = (points: number[]) => {
   return points
     .map(
       (p, i) =>
+        // oxlint-disable-next-line pug/no-bare-text -- an SVG path
         `${i ? 'L' : 'M'}${((i / (points.length - 1)) * SPARK_W).toFixed(1)} ${(SPARK_H - ((p - min) / span) * SPARK_H).toFixed(1)}`,
     )
     .join(' ')
@@ -53,7 +56,9 @@ const TrendCard = ({
   const line = sparkPath(points)
   return (
     <Shell>
-      <Kicker>Trends</Kicker>
+      <Kicker>
+        <Trans>Trends</Trans>
+      </Kicker>
       <p className="mt-1 text-sm text-foreground">{label}</p>
       <div className="mt-1 flex items-baseline gap-2">
         <span className="text-lg tabular-nums">{value}</span>
@@ -73,7 +78,9 @@ const FunnelCard = ({ palette, label, steps }: { palette: CompiledDataPalette; l
   const c = seriesColorIn(palette, 'checkout_started')
   return (
     <Shell>
-      <Kicker>Funnel</Kicker>
+      <Kicker>
+        <Trans>Funnel</Trans>
+      </Kicker>
       <p className="mt-1 mb-2 text-sm text-foreground">{label}</p>
       <div className="space-y-1.5">
         {steps.map((pct, i) => (
@@ -91,8 +98,12 @@ const FunnelCard = ({ palette, label, steps }: { palette: CompiledDataPalette; l
 // value-intensity based, and the slate that `signup` legitimately resolves to reads as drab.
 const RetentionCard = ({ cells }: { cells: number[] }) => (
   <Shell>
-    <Kicker>Retention</Kicker>
-    <p className="mt-1 mb-2 text-sm text-foreground">Weekly cohorts</p>
+    <Kicker>
+      <Trans>Retention</Trans>
+    </Kicker>
+    <p className="mt-1 mb-2 text-sm text-foreground">
+      <Trans>Weekly cohorts</Trans>
+    </p>
     <div className="grid grid-cols-6 gap-1">
       {cells.map((v, i) => (
         <div key={`${i}-${v}`} className="aspect-square rounded-sm bg-primary" style={{ opacity: 0.14 + v * 0.66 }} />
@@ -111,7 +122,9 @@ const TopKCard = ({
   rows: { name: string; pct: number }[]
 }) => (
   <Shell>
-    <Kicker>Breakdown</Kicker>
+    <Kicker>
+      <Trans>Breakdown</Trans>
+    </Kicker>
     <p className="mt-1 mb-2 text-sm text-foreground">{label}</p>
     <div className="space-y-1.5">
       {rows.map((r, i) => {
@@ -124,7 +137,9 @@ const TopKCard = ({
               className="absolute inset-y-0 left-0 rounded-sm"
               style={{ width: `${r.pct}%`, backgroundColor: c.fill }}
             />
-            <span className="relative text-xs text-foreground">{r.name}</span>
+            <span translate="no" className="relative text-xs text-foreground">
+              {r.name}
+            </span>
             <span className="relative text-xs text-muted-foreground tabular-nums">{r.pct}%</span>
           </div>
         )
@@ -138,25 +153,25 @@ const EventCard = ({
   event,
   property,
   value,
-  time,
+  minutes,
 }: {
   palette: CompiledDataPalette
   event: string
   property: string
   value: string
-  time: string
+  minutes: number
 }) => {
   const c = seriesColorIn(palette, event)
   return (
     <Shell>
       <div className="flex items-center gap-2">
         <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: c.dot }} />
-        <span className="truncate font-mono text-xs" style={{ color: c.line }}>
+        <span translate="no" className="truncate font-mono text-xs" style={{ color: c.line }}>
           {event}
         </span>
-        <span className="ml-auto shrink-0 text-xs text-faint tabular-nums">{time}</span>
+        <span className="ml-auto shrink-0 text-xs text-faint tabular-nums">{t`${minutes}m ago`}</span>
       </div>
-      <div className="mt-2 flex items-center gap-1.5">
+      <div translate="no" className="mt-2 flex items-center gap-1.5">
         <span className="font-mono text-xs text-muted-foreground">{property}</span>
         <span className="text-xs text-faint">=</span>
         <span className="truncate font-mono text-xs text-foreground">{value}</span>
@@ -172,14 +187,15 @@ const buildDeck = (palette: CompiledDataPalette) => [
     palette={palette}
     key="t1"
     event="signup"
-    label="Signups"
+    label={t`Signups`}
     value="1,284"
     delta="+12.4%"
     points={[8, 11, 9, 14, 13, 18, 17, 23, 26]}
   />,
-  <EventCard palette={palette} key="e1" event="page_view" property="$browser" value="Chrome" time="2m ago" />,
-  <FunnelCard palette={palette} key="f1" label="Checkout" steps={[100, 62, 38, 24]} />,
-  <EventCard palette={palette} key="e2" event="checkout_completed" property="$os" value="iOS" time="5m ago" />,
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name
+  <EventCard palette={palette} key="e1" event="page_view" property="$browser" value="Chrome" minutes={2} />,
+  <FunnelCard palette={palette} key="f1" label={t`Checkout`} steps={[100, 62, 38, 24]} />,
+  <EventCard palette={palette} key="e2" event="checkout_completed" property="$os" value="iOS" minutes={5} />,
   <RetentionCard
     key="r1"
     cells={[1, 0.82, 0.6, 0.44, 0.3, 0.22, 1, 0.74, 0.52, 0.38, 0.26, 0.16, 1, 0.88, 0.66, 0.48, 0.34, 0.24]}
@@ -187,29 +203,29 @@ const buildDeck = (palette: CompiledDataPalette) => [
   <TopKCard
     palette={palette}
     key="k1"
-    label="Top sources"
+    label={t`Top sources`}
     rows={[
       { name: 'github', pct: 46 },
       { name: 'newsletter', pct: 31 },
       { name: 'twitter', pct: 23 },
     ]}
   />,
-  <EventCard palette={palette} key="e3" event="signup" property="$utmSource" value="github" time="11m ago" />,
+  <EventCard palette={palette} key="e3" event="signup" property="$utmSource" value="github" minutes={11} />,
   <TrendCard
     palette={palette}
     key="t2"
     event="page_view"
-    label="Active users"
+    label={t`Active users`}
     value="8,431"
     delta="+3.1%"
     points={[14, 13, 16, 15, 19, 18, 22, 21, 24]}
   />,
-  <EventCard palette={palette} key="e4" event="payment_failed" property="plan" value="pro" time="18m ago" />,
+  <EventCard palette={palette} key="e4" event="payment_failed" property="plan" value="pro" minutes={18} />,
   <TrendCard
     palette={palette}
     key="t3"
     event="checkout_completed"
-    label="Revenue"
+    label={t`Revenue`}
     value="$21.7k"
     delta="+8.6%"
     points={[6, 9, 8, 12, 16, 15, 19, 24, 28]}
@@ -294,4 +310,5 @@ export const AuthWall = memo(() => {
     </div>
   )
 })
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- a component's name
 AuthWall.displayName = 'AuthWall'

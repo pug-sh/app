@@ -1,11 +1,14 @@
 ---
 paths:
-  - "src/pages/routegen/{events,live,profiles,settings}/**"
+  - "src/*.tsx"
+  - "src/auth/**"
+  - "src/pages/*.tsx"
+  - "src/pages/routegen/{events,live,members,profiles,settings}/**"
   - "src/pages/routegen/notes/**"
-  - "src/components/{billing,changelog,event-filters,layout,live-map}/**"
+  - "src/components/{billing,changelog,event-cards,event-filters,layout,live-map}/**"
   - "src/theme/**"
   - "src/lib/{error-reasons,intl,language,trans,translated-text}*"
-  - "src/test/test-language.ts"
+  - "src/test/{sentence,test-language}.ts"
   - "tools/lint/**"
   - "scripts/lingui-macros.ts"
   - "lingui.config.ts"
@@ -22,7 +25,7 @@ The app is only in English so far. Its text is being marked with Lingui, one fol
 - **Never build a sentence from pieces.** Languages order words differently, so mark the whole sentence, once for each way it can read.
 - Put a value in a variable first: ``t`Updated ${updatedAgo}` `` shows a translator `{updatedAgo}`, and a call inside the text shows `{0}`.
 - **Format a date, a number or a country's name with `lib/intl.ts`**, which follows the app's language. `Intl` or `toLocaleString` written in place doesn't, so lint reports it (`pug/format-in-one-place`).
-- Customer data gets `translate="no"`: event names, people, property values.
+- Customer data gets `translate="no"`: event names, people, property values. A sentence around such a name is in several text nodes, so a test finds it with `sentence` (`src/test/sentence.ts`), and a flex container needs a `<span>` around it, or its gap parts the words.
 - **A folder leaves `overrides` in the pull request that marks its text**, and a new folder never joins it. Add the folder to this file's `paths` then.
 - A string lint wrongly takes for text gets an excuse with a reason: `// oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name`. Name the rule lint reported, which for a word like `npm` is `pug/no-bare-text`.
 - **Bun can't read the macros by itself.** `generate:themes` and `build:theme-kit` run `src/theme` through Bun with the plugin in `scripts/lingui-macros.ts`. Without it both stop, asking for `babel-plugin-macros`.
