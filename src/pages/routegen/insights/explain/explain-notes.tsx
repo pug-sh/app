@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { type Duration, durationMs, type Timestamp, timestampMs } from '@bufbuild/protobuf/wkt'
+import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { type Annotation, AnnotationSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Finding, Hypothesis } from '@/api/genproto/shared/findings/v1/findings_pb'
@@ -121,7 +122,7 @@ export function NearbyNotes({
                 <span className="block text-muted-foreground">{when}</span>
                 {guess ? (
                   <span className="block">
-                    <Guess finding={finding} beforeWindow={beforeWindow} guess={guess} />
+                    <Guess finding={finding} beforeWindow={beforeWindow} guess={guess} note={note} />
                   </span>
                 ) : null}
               </span>
@@ -155,11 +156,41 @@ const movedBy = ({ observed }: Finding, { property, value }: Hypothesis) => {
   return [...lead, ...listed].find(each => each?.value === value)?.change
 }
 
+// What a guess says that goes by when its note started. New versions go out instead, and of several the first did then.
+const BY_TIME = {
+  rise: {
+    note: (ago: string) => t`May explain the rise: it started ${ago} before.`,
+    version: (ago: string) => t`May explain the rise: it went out ${ago} before.`,
+    versions: (ago: string) => t`May explain the rise: the first went out ${ago} before.`,
+  },
+  drop: {
+    note: (ago: string) => t`May explain the drop: it started ${ago} before.`,
+    version: (ago: string) => t`May explain the drop: it went out ${ago} before.`,
+    versions: (ago: string) => t`May explain the drop: the first went out ${ago} before.`,
+  },
+}
+
+const kindOf = ({ details }: Annotation) => {
+  if (details.case !== 'release') return 'note'
+  const { target } = details.value
+  return target.case === 'website' && target.value.versionCount > 1n ? 'versions' : 'version'
+}
+
 const wholeNumber = (change: number) => formatCount(Math.round(Math.abs(change)))
 
 // How a note may explain the change: by a value that accounts for most of it, or else by when the note started. It never
 // says more than "may".
-function Guess({ finding, beforeWindow, guess }: { finding: Finding; beforeWindow?: Duration; guess: Hypothesis }) {
+function Guess({
+  finding,
+  beforeWindow,
+  guess,
+  note,
+}: {
+  finding: Finding
+  beforeWindow?: Duration
+  guess: Hypothesis
+  note: Annotation
+}) {
   const { property, value, text } = guess
   const change = finding.observed?.change ?? 0
   const part = property ? movedBy(finding, guess) : undefined
@@ -180,11 +211,7 @@ function Guess({ finding, beforeWindow, guess }: { finding: Finding; beforeWindo
   }
   if (!property && beforeWindow) {
     const ago = formatSpan(durationMs(beforeWindow))
-    return change > 0 ? (
-      <Trans>May explain the rise: it started {ago} before.</Trans>
-    ) : (
-      <Trans>May explain the drop: it started {ago} before.</Trans>
-    )
+    return BY_TIME[change > 0 ? 'rise' : 'drop'][kindOf(note)](ago)
   }
   // One that a later server goes by something else for.
   return <TwemojiText>{text}</TwemojiText>

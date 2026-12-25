@@ -472,6 +472,17 @@ describe('a range in the rail', () => {
       expect(continues).toBeUndefined()
     })
 
+    // They went out, and didn't start.
+    it("says from when a site's new versions are", async () => {
+      const endTime = timestampFromDate(new Date('2026-05-02T00:00:00Z'))
+      const note = siteReleaseNote('app.example.com', 7, { start: '2026-04-20T09:00:00Z', endTime })
+      await renderChart(OrgRole.VIEWER, [note])
+      await marker(/^7 new versions/)
+
+      expect(screen.getByText(/^from Apr 20(, 2026)?$/)).toBeTruthy()
+      expect(tabs()).toEqual([undefined, undefined])
+    })
+
     it("says that it continues, at the plot's right edge", async () => {
       const { container } = await renderChart(OrgRole.VIEWER, [
         rangeNote('Sale', '2026-05-02T00:00:00Z', '2026-05-09T00:00:00Z'),

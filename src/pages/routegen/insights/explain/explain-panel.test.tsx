@@ -578,7 +578,9 @@ describe('what was around that time', () => {
     it('leave it to the note about them, which opens', async () => {
       const notes = [siteReleaseNote('shop.example.com', 3, { id: 'n0', start: '2026-11-17T16:30:00Z' })]
       const { onOpenNote } = await showAround([NOTED], [LISTED], [], { chart: { ...CHART, notes } })
-      expect(lines()).toEqual(starting('3 new versions of shop.example.comNov 17, 22:00 to 22:15 '))
+      expect(lines()).toEqual([
+        expect.stringMatching(/^3 new versions of shop\.example\.comNov 17, 22:00 to 22:15 [^ ]+$/),
+      ])
       fireEvent.click(within(panel()).getByRole('button', { name: /3 new versions/ }))
       expect(onOpenNote.mock.calls).toEqual([['n0']])
     })
@@ -588,9 +590,22 @@ describe('what was around that time', () => {
       await showAround([NOTED], [LISTED], [{ annotationId: 'n0' }])
       expect(lines()).toEqual([
         expect.stringMatching(
-          /^New version of shop\.example\.comNov 17, 22:15 [^ ]+May explain the rise: it started 2 hours before\.$/,
+          /^New version of shop\.example\.comNov 17, 22:15 [^ ]+May explain the rise: it went out 2 hours before\.$/,
         ),
       ])
+    })
+
+    // A finding has how long before it their note starts, which is when the first went out.
+    it.each<[string, number, Partial<FindingParts>, string]>([
+      ['one, a rise', 1, {}, 'May explain the rise: it went out 2 hours before.'],
+      ['one, a drop', 1, { count: 14 }, 'May explain the drop: it went out 2 hours before.'],
+      ['several, a rise', 3, {}, 'May explain the rise: the first went out 2 hours before.'],
+      ['several, a drop', 3, { count: 14 }, 'May explain the drop: the first went out 2 hours before.'],
+    ])('may explain by when they went out: %s', async (_name, count, parts, sentence) => {
+      const notes = [siteReleaseNote('shop.example.com', count, { id: 'n0', start: '2026-11-17T16:30:00Z' })]
+      answer({ ...parts, more: { releases: [NOTED], nearby: [LISTED], hypotheses: [{ annotationId: 'n0' }] } })
+      show({ chart: { ...CHART, notes } })
+      await says(sentence)
     })
 
     it("are there where the finding doesn't list the note about them", async () => {

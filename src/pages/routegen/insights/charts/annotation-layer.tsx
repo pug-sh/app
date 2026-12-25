@@ -167,7 +167,7 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
         continue
       }
       const range = placed.find(each => each.note === note)
-      const start = range?.startedBefore && note.startTime ? timestampDate(note.startTime) : undefined
+      const start = range?.startedBefore && note.startTime ? fmtDay(timestampDate(note.startTime), timeZone) : undefined
       chips.push({
         ...chip,
         key,
@@ -175,7 +175,8 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
         look,
         label: `${noteTitle(note)}, ${formatNoteWhen(note, timeZone)}`,
         live: range?.brief && range.live,
-        started: start && `started ${fmtDay(start, timeZone)}`,
+        // New versions went out from then on. They didn't start.
+        started: start && (note.details.case === 'release' ? `from ${start}` : `started ${start}`),
       })
     }
     return chips

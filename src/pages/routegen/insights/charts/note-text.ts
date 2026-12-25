@@ -187,12 +187,13 @@ export const formatWhen = (
 }
 
 export const formatNoteWhen = (
-  { startTime, endTime, ongoing }: Annotation,
+  { startTime, endTime, ongoing, details }: Annotation,
   timeZone: string,
   now?: Date,
   options?: { zone: boolean },
 ) => {
   if (!startTime) return ''
   const time = { start: timestampDate(startTime), end: endTime && timestampDate(endTime), ongoing }
-  return formatWhen(time, timeZone, now, options)
+  // New versions went out in that time. They didn't last it.
+  return formatWhen(time, timeZone, now, { ...options, length: details.case !== 'release' })
 }
