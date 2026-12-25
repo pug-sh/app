@@ -286,7 +286,7 @@ const EventExplorer = () => {
   const eventFilters = useEventFilters(initialFilterState.eventFilters)
   const [userFilter, setUserFilter] = useState(kept?.userFilter ?? '')
   const [timeRange, setTimeRange] = useState<TimeRange | undefined>(() =>
-    kept ? kept.timeRange : (initialFilterState.timeRange ?? defaultRange()),
+    kept ? refreshTimeRange(kept.timeRange) : (initialFilterState.timeRange ?? defaultRange()),
   )
   const [includeBots, setIncludeBots] = useIncludeBots()
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)

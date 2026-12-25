@@ -15,6 +15,7 @@ import { jwtAtom, refreshTokenAtom } from '@/auth/jwt.atoms'
 import AppSidebar from '@/components/layout/sidebar'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { activeOrgAtom, commitProjectsAtom, resetWorkspaceAtom } from '@/data/workspace.atoms'
+import { fmtDate } from '@/lib/date-presets'
 import { chartEntry } from '@/lib/page-entry'
 import { jwtFor } from '@/test/jwt'
 import Router from './router'
@@ -252,6 +253,19 @@ describe('the dates of a page that was left', () => {
     await go('Insights')
     expect(says('time')).toBe('Last 7 days')
     expect(timestampDate((await asked(query)).timeRange.to)).toEqual(new Date())
+  })
+
+  // The list asks for the right days by itself. The open picker shows the ones the page holds.
+  it('move on in the date picker of Events too', async () => {
+    today(2026, 11, 3)
+    await open('/p/p1/events')
+    await pick('time', 'Last 7 days')
+    await goAway()
+
+    today(2026, 11, 6)
+    await go('Events')
+    await click(chip('time'))
+    expect(await screen.findByRole('button', { name: fmtDate(new Date()) })).toBeTruthy()
   })
 
   it('stay as they are without one', async () => {
