@@ -1,19 +1,25 @@
-import { create } from '@bufbuild/protobuf'
+import { clone, create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useLocationProperty } from 'wouter/use-browser-location'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
+import {
+  type EventFilter,
+  EventFilterSchema,
+  FilterOperator,
+  LogicalOperator,
+} from '@/api/genproto/common/v1/filters_pb'
 import type { Annotation, ContentLaunchDetails } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { GetEventExplorerRequestSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import {
   AggregationType,
+  FilterGroupSchema,
   Granularity,
   type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
   TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { type ActiveFilter, createFilter, propertySource } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
 import { createEntry } from '@/hooks/use-event-filters'
 import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
@@ -25,6 +31,7 @@ import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/charts/note-ranges'
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
+import { hasBreakdown, isOthersBreakdown } from '@/pages/routegen/insights/helpers'
 import { DEFAULT_TOP_K, topKIncompleteReason } from '@/pages/routegen/insights/top-k'
 import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
 import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
@@ -229,6 +236,48 @@ export const tileLinks = (
   events: eventsLink(pageSpec, { from: alignRangeStart(range, granularity, timeZone), to: range.to }),
   people: peopleHref(pageSpec, range, granularity),
 })
+
+// What one line, bar, row or country of a chart counts.
+export interface ChartPart {
+  // The events of the chart's query that it counts, by their index there, or all of them.
+  events?: number[]
+  // Its kind, where the query takes any event.
+  kind?: string
+  // The value it has in each property the chart is split by, empty for the events without the property.
+  values?: Record<string, string>
+}
+
+// A chart's query with only what a part of it counts. It keeps its splits, by which a chart can have bots in it.
+const narrowedTo = ({ events, kind, values = {} }: ChartPart, spec: InsightQuerySpec) => {
+  const own = clone(InsightQuerySpecSchema, spec)
+  const named = (scope?: EventFilter) =>
+    kind && !scope?.kind ? create(EventFilterSchema, { kind, filters: scope?.filters }) : scope
+  if (events) own.events = own.events.filter((_, index) => events.includes(index))
+  for (const entry of own.events) entry.event = named(entry.event)
+  if (own.topK) own.topK.scope = named(own.topK.scope)
+
+  const split = Object.entries(values).map(([property, value]) =>
+    createFilter(property, propertySource(property), value ? FilterOperator.EQUALS : FilterOperator.IS_NOT_SET, value),
+  )
+  const filters = new Map([...parseSpecPropFilters(spec), ...split].map(filter => [JSON.stringify(filter), filter]))
+  // One group for all of them: beside a group of the chart's own, the operator that joins groups would come to count.
+  own.filterGroups = [
+    create(FilterGroupSchema, { operator: LogicalOperator.AND, filters: toProtoFilters([...filters.values()]) }),
+  ]
+  return own
+}
+
+// Where one part of a chart leads, or all of it, over some of its time. A session goes by its first page or its last,
+// while Events would list every view of that page. And no filter asks for what is outside the top values.
+export const partLinks = (
+  spec: InsightQuerySpec,
+  range: { from: Date; to: Date },
+  part: ChartPart = {},
+): Pick<TileLinks, 'events'> => {
+  const { values = {} } = part
+  if (takesEither(spec) || isOthersBreakdown(values) || (spec.session && hasBreakdown(values))) return {}
+  return { events: eventsLink(narrowedTo(part, spec), range) }
+}
 
 const auto = (property: string, operator: FilterOperator) => ({ property, source: PropertySource.AUTO, operator })
 const is = (property: string, value: string): ActiveFilter => ({

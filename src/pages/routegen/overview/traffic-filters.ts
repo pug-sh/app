@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
-import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
+import { type ActiveFilter, createFilter, propertySource } from '@/components/event-filters/filter-model'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import { readPropFiltersParam } from '@/hooks/use-filter-query-params'
 import {
@@ -20,10 +20,6 @@ import { i18n } from '@/lib/language'
 // `screenName`. The one non-`$` key this view ranks and filters on.
 export const SCREEN_NAME_PROPERTY = 'screenName'
 
-// The backend resolves either off the event, but the source is what a restored `pf` filter
-// round-trips through and what Insights reads to place the key in its picker.
-const sourceOf = (property: string) => (property.startsWith('$') ? PropertySource.AUTO : PropertySource.CUSTOM)
-
 const valuesOf = (filter: ActiveFilter) => {
   if (filter.kind === 'single') return [filter.value]
   if (filter.kind === 'multi') return filter.values
@@ -31,7 +27,9 @@ const valuesOf = (filter: ActiveFilter) => {
 }
 
 const makeFilter = (property: string, values: string[]) => {
-  const source = sourceOf(property)
+  // The backend resolves either off the event, but the source is what a restored `pf` filter
+  // round-trips through and what Insights reads to place the key in its picker.
+  const source = propertySource(property)
   if (values.length === 1) return createFilter(property, source, FilterOperator.EQUALS, values[0])
   return createFilter(property, source, FilterOperator.IN, values)
 }
