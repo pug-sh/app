@@ -212,6 +212,36 @@ describe('MultiValueEditor with more values than its list shows', () => {
   })
 })
 
+// An input method takes the Enter that picks a word.
+describe.each([
+  ['composing', { isComposing: true }],
+  ['composing in Safari, which has ended it by then', { keyCode: 229 }],
+])('Enter while %s', (_, composing) => {
+  it('commits no value, and the next one does', () => {
+    const onCommit = vi.fn()
+    const nothing = { onChange: () => {}, suggestions: [], loaded: true, error: false }
+    render(<SingleValueEditor property="text" value="予約" onCommit={onCommit} {...nothing} />)
+
+    fireEvent.keyDown(singleInput(), { key: 'Enter', ...composing })
+    expect(onCommit).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(singleInput(), { key: 'Enter' })
+    expect(onCommit).toHaveBeenCalledOnce()
+  })
+
+  it('adds none of several values, and the next one does', () => {
+    const { onAdd } = multi({ property: 'text', suggestions: [] })
+    const input = screen.getByPlaceholderText('Type value, Enter/comma to add')
+    fireEvent.change(input, { target: { value: '予約' } })
+
+    fireEvent.keyDown(input, { key: 'Enter', ...composing })
+    expect(onAdd).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onAdd).toHaveBeenCalledExactlyOnceWith(['予約'])
+  })
+})
+
 describe('SingleValueEditor on $country', () => {
   it('shows a picked country by name and stores its code', () => {
     const onChange = vi.fn()

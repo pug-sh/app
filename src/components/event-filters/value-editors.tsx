@@ -13,6 +13,7 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command'
+import { isComposing } from '@/lib/composing'
 import {
   COUNTRY_PROPERTY,
   knownPropertyValues,
@@ -230,7 +231,7 @@ export const MultiValueEditor = ({
               setMultiInput(e.target.value)
             }}
             onKeyDown={e => {
-              if (e.key === 'Enter' || e.key === ',') {
+              if ((e.key === 'Enter' || e.key === ',') && !isComposing(e)) {
                 e.preventDefault()
                 addInput()
               }
@@ -321,7 +322,7 @@ export const SingleValueEditor = ({
             onChange(resolvePropertyValue(property, e.target.value))
           }}
           onKeyDown={e => {
-            if (e.key === 'Enter') onCommit()
+            if (e.key === 'Enter' && !isComposing(e)) onCommit()
           }}
           aria-invalid={hint !== undefined}
           aria-describedby={hint ? hintId : undefined}
