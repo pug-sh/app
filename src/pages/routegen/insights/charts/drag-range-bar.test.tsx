@@ -535,11 +535,17 @@ describe('See events', () => {
   })
 
   it("asks for a split's value, and has no link for what is outside the top ones", async () => {
-    const split = [
+    const parts = [
       { events: [0], values: { $os: 'iOS' } },
       { events: [0], values: { $os: '$others' } },
     ]
-    const { container } = await drawTwo(<LineChart {...two} seriesNames={['iOS', '(others)']} seriesParts={split} />)
+    const split = create(InsightQuerySpecSchema, {
+      insightType: InsightType.TRENDS,
+      events: [{ event: { kind: 'signup' } }],
+      breakdowns: [{ property: '$os' }],
+    })
+    const chart = <LineChart {...two} seriesNames={['iOS', '(others)']} seriesParts={parts} />
+    const { container } = await draw(OrgRole.MEMBER, onZoom, linked(chart, split))
     clickOn(container, seriesAt(container, 0, 2))
     expect(asked()).toEqual({ events: ['signup'], filters: [['$os', 'iOS']], range: wholeDay(2) })
     escape()
