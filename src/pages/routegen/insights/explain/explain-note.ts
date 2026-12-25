@@ -24,8 +24,8 @@ const LONGEST_TEXT = 430
 const RISING = '\u{1f4c8}'
 const FALLING = '\u{1f4c9}'
 
-// The properties whose values say what they are: "macOS", but "Page /checkout".
-const CLEAR = ['$country', '$region', '$city', '$os', '$browser', '$device', '$platform', '$locale']
+// The properties whose values say what they are: "macOS", but "Page /checkout" and "Language German".
+const CLEAR = ['$country', '$region', '$city', '$os', '$browser', '$device', '$platform']
 
 const isView = (kind: string) => ['page_view', 'screen_view'].includes(resolveKind(kind))
 

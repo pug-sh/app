@@ -116,6 +116,11 @@ describe('the title', () => {
       'filtered by email',
     ],
     [
+      "one of pug's properties that can have a person in it",
+      { property: '$url', source: AUTO, operator: CONTAINS, value: 'ada@example.com' },
+      'filtered by url',
+    ],
+    [
       "an event's own property that is called like one of pug's",
       { property: '$country', source: CUSTOM, operator: EQUALS, value: 'IN' },
       'filtered by country',
@@ -146,12 +151,12 @@ describe('the title', () => {
 describe('the first row', () => {
   it.each<[string, Partial<FindingParts>, string[]]>([
     [
-      'fell further than the whole, whatever held steady the most',
+      'fell further than the whole, where more fell just as far and some held steady',
       {
-        dimensions: { $pathname: { '/a': [100, 700], '/b': [1000, 1000] }, $os: { macOS: [20, 900] } },
+        dimensions: { $pathname: { '/a': [1000, 2000], '/b': [1000, 1000] }, $os: { macOS: [20, 900] } },
         lead: ['$pathname', '/b', 1000, 1000],
       },
-      ['- macOS: 20 instead of 900', '- Page /a: 100 instead of 700'],
+      ['- macOS: 20 instead of 900', '- Page /a: 1,000 instead of 2,000'],
     ],
     [
       'fell, where another value rose',
@@ -213,6 +218,7 @@ describe('the rows', () => {
     ['$browserVersion', '142.0', 'Browser version 142.0'],
     ['$osVersion', '18.1', 'OS version 18.1'],
     ['$screenSize', 'Laptop', 'Screen size Laptop'],
+    ['$locale', 'de', 'Language German'],
     // These say what they are.
     ['$country', 'IN', 'India'],
     ['$region', 'Karnataka', 'Karnataka'],
@@ -221,7 +227,6 @@ describe('the rows', () => {
     ['$browser', 'Chrome', 'Chrome'],
     ['$device', 'Mobile', 'Mobile'],
     ['$platform', 'ios', 'iOS'],
-    ['$locale', 'de', 'German'],
   ])('call %s %j %j', (property, value, name) => {
     expect(rowsOf({ [property]: { [value]: [100, 900] } })).toEqual([`- ${name}: 100 instead of 900`])
   })
