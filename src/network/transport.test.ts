@@ -16,6 +16,7 @@ import { MCPGrantsService } from '@/api/genproto/dashboard/mcpgrants/v1/mcpgrant
 import { OrgsService } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectsService } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { AuthService, SSORequiredSchema } from '@/api/genproto/public/auth/v1/auth_pb'
+import { GoalsService } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { AggregationType, InsightsService } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ProfilesService } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 
@@ -419,6 +420,8 @@ describe('the request check', () => {
       auth.discoverSignIn,
       MCPGrantsService.method.describeAuthorization,
       ProjectsService.method.batchGet,
+      GoalsService.method.preview,
+      GoalsService.method.suggest,
     ]
     const names = (methods: { name: string }[]) => methods.map(({ name }) => name)
 
