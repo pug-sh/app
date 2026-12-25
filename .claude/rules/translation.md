@@ -18,7 +18,7 @@ paths:
 
 # Text and translation
 
-The app is in English and in Russian, which is a beta until a native speaker has read it. All its text is marked for Lingui. Unmarked text fails `bun run lint`, and so CI, in a new file too. Only vendored code is ignored.
+The app is in English and in Russian. All its text is marked for Lingui. Unmarked text fails `bun run lint`, and so CI, in a new file too. Only vendored code is ignored.
 
 **After adding, rewording, moving or removing text, run `bun run text:extract` and translate what it adds** (the `translate` skill). CI runs `bun run text:check`, which fails while a language lacks a text, or while `text:extract` would change its file. That file names where each text is used, so using one in another file changes it too.
 
@@ -44,7 +44,7 @@ In a merge conflict in `src/locales/<language>.po`, keep both sides and run `tex
 
 ## The language someone sees
 
-- It is chosen in Appearance or on the sign-in page and kept in the browser (`lib/languages.ts`). Choosing one reloads the page, or half of it could stay in the old language. So the menu is left out at `/magic-link` and `/oauth/callback`, whose address works once. Nothing switches by itself while a language is a beta.
+- It is the first of the browser's languages that the app has, or else English (`lib/languages.ts`). One chosen in the account menu, in Appearance or on the sign-in page wins, and is kept in the browser. Choosing one reloads the page, or half of it could stay in the old language. So the menu is left out at `/magic-link` and `/oauth/callback`, whose address works once.
 - `main.tsx` waits for the language's file before it draws, and English has none. **A file that doesn't load in ten seconds leaves the page in English.** The menu shows the language the page is in, so choosing the other one again tries again.
 - `src/locales/<language>.ts` also holds what libraries say: the calendar, the emoji picker and zod.
 - `index.html` names the page's language before the first paint, or a browser would offer to translate Russian into Russian. It also says that the page's files are missing, in words of its own that a test holds equal to the app's.

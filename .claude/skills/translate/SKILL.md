@@ -29,7 +29,7 @@ Change the code, not only the translation:
 
 ## A new language
 
-1. Add it to `locales` in `lingui.config.ts`, and to `LANGUAGES` and `PACKS` in `src/lib/languages.ts`. Its name there is in its own words, with "(beta)" until a native speaker has read the file.
+1. Add it to `locales` in `lingui.config.ts`, and to `LANGUAGES`, `LANGUAGE_FLAGS` and `PACKS` in `src/lib/languages.ts`. Its name there is in its own words. From then on, browsers set to that language open the app in it.
 2. Write `src/locales/<language>.ts`, as `ru.ts` does: the words of the calendar, the emoji picker and zod come from those libraries.
 3. In `index.html`, add it to the list that sets the page's language and to `FAILED`, which is what a page says when its files are missing. A test holds those words equal to the app's own.
 4. Write its part of `glossary.md` first, then translate everything as above. Settle the words in its list before the rest.

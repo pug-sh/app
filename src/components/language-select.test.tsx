@@ -24,7 +24,7 @@ const choose = async (name: string) => {
 beforeEach(() => vi.mocked(chooseLanguage).mockReset().mockReturnValue(true))
 
 it('offers each language in its own words, and hands over the one picked', async () => {
-  await choose('Русский (beta)')
+  await choose('Русский')
   expect(screen.getByRole('combobox', { name: 'Language' }).textContent).toContain('English')
   expect(chooseLanguage).toHaveBeenCalledExactlyOnceWith('ru')
   expect(toastError).not.toHaveBeenCalled()
@@ -33,12 +33,12 @@ it('offers each language in its own words, and hands over the one picked', async
 it('leads back to English from another language', async () => {
   speak('ru')
   await choose('English')
-  expect(screen.getByRole('combobox').textContent).toContain('Русский (beta)')
+  expect(screen.getByRole('combobox').textContent).toContain('Русский')
   expect(chooseLanguage).toHaveBeenCalledExactlyOnceWith('en')
 })
 
 it('says so where the browser refuses to keep it', async () => {
   vi.mocked(chooseLanguage).mockReturnValue(false)
-  await choose('Русский (beta)')
+  await choose('Русский')
   expect(toastError).toHaveBeenCalledOnce()
 })

@@ -44,6 +44,23 @@ it.each([null, '"en"', '"xx"', '"__proto__"', 'ru', '{'])('opens in English with
   expect(reportError).not.toHaveBeenCalled()
 })
 
+it.each([
+  [null, ['ru-RU', 'en'], 'ru'],
+  [null, ['de', 'ru', 'en'], 'ru'],
+  [null, ['en-GB', 'ru'], 'en'],
+  [null, ['de'], 'en'],
+  ['{', ['ru'], 'ru'],
+  ['"xx"', ['ru'], 'ru'],
+  ['"en"', ['ru'], 'en'],
+  ['"ru"', ['en'], 'ru'],
+])('with %s stored in a browser set to %s, opens in %s', async (stored, browser, language) => {
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(browser)
+  if (stored) localStorage.setItem(STORED, stored)
+  runPaintScript()
+  const { i18n } = await load()
+  expect([i18n.locale, document.documentElement.lang]).toEqual([language, language])
+})
+
 it('opens in English where the language file doesn’t load', async () => {
   vi.doMock('@/locales/ru', () => {
     throw new TypeError('Failed to fetch dynamically imported module')

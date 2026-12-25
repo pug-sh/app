@@ -9,10 +9,12 @@ import { i18n } from './language'
 /* oxlint-disable lingui/no-unlocalized-strings -- a language's own name */
 export const LANGUAGES = {
   en: 'English',
-  ru: 'Русский (beta)',
+  ru: 'Русский',
 }
 /* oxlint-enable lingui/no-unlocalized-strings */
 export type Language = keyof typeof LANGUAGES
+
+export const LANGUAGE_FLAGS: Record<Language, string> = { en: 'GB', ru: 'RU' }
 
 /** The app's text in a language, and what the libraries it draws with say in it. */
 export type LanguagePack = {
@@ -28,16 +30,17 @@ const PACKS = {
   ru: () => import('@/locales/ru'),
 } satisfies Record<Exclude<Language, 'en'>, unknown>
 
-// index.html reads it too, to name the page's language.
+// index.html works out the language the same way, to name the page's.
 const STORED = 'pug:language'
 
-const chosen = () => {
+const wanted = () => {
+  let stored: unknown
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(STORED) ?? 'null')
-    return Object.keys(PACKS).find(id => id === stored) as keyof typeof PACKS | undefined
-  } catch {
-    return undefined
-  }
+    stored = JSON.parse(localStorage.getItem(STORED) ?? 'null')
+  } catch {}
+  const offered = Object.keys(LANGUAGES) as Language[]
+  const browser = navigator.languages.map(tag => tag.split('-')[0])
+  return [stored, ...browser].map(id => offered.find(language => language === id)).find(Boolean) ?? 'en'
 }
 
 let current: LanguagePack | undefined
@@ -54,10 +57,10 @@ export const calendarWords = () => ({ locale: current?.calendar, formatters: CAL
 // As long as index.html gives a file that stalls.
 const WAIT_MS = 10_000
 
-/** Loads the language chosen in this browser. Where its file doesn't load, the app stays in English. */
+/** Loads the language chosen here, or else the browser's own. Where its file doesn't load, the app stays in English. */
 export const loadLanguage = async () => {
-  const language = chosen()
-  if (!language) return
+  const language = wanted()
+  if (language === 'en') return
   try {
     const { pack } = await Promise.race([
       PACKS[language](),
