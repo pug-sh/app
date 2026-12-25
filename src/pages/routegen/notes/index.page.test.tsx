@@ -119,6 +119,12 @@ describe('the list', () => {
     expect(row?.textContent).toContain('The provider was down.')
   })
 
+  it('names the app that added a note for its author', async () => {
+    await open([personNote('Launch', '2026-12-10T15:00:00Z', { clientHost: 'assistant.example' })])
+    const row = part('All notes').getByRole('button', { name: 'Launch' }).closest('li')
+    expect(row?.textContent).toMatch(/· Ada via assistant\.example$/)
+  })
+
   it("tells times where the project is, and names its zone where the reader's clock says another", async () => {
     await inZoneAsync('UTC', async () => {
       // The second starts between two minutes, as a burst does.

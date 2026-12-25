@@ -1202,8 +1202,9 @@ describe("a bucket's notes", () => {
     const { container } = await renderChart(OrgRole.VIEWER, [
       ...TWO,
       personNote('Old', '2026-05-02T12:00:00Z', { authorDisplayName: '' }),
+      personNote('Asked for', '2026-05-02T11:30:00Z', { clientHost: 'assistant.example' }),
     ])
-    await marker(/^3 notes/)
+    await marker(/^4 notes/)
 
     hover(container, 2)
 
@@ -1212,6 +1213,7 @@ describe("a bucket's notes", () => {
     expect(box?.textContent).toMatch(/222 new visitors, likely automated10:00 .* pugUsual: at most 3 in half an hour/)
     expect(screen.getByText(/^11:00 . Ada$/)).toBeTruthy()
     expect(screen.getByText(/^12:00 . Former member$/)).toBeTruthy()
+    expect(screen.getByText(/^11:30 . Ada via assistant\.example$/)).toBeTruthy()
   })
 
   // The box cuts by counting lines, and the browser counts none in a grid.
