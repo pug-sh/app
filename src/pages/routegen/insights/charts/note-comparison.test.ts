@@ -2,6 +2,7 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import {
+  type Annotation,
   AnnotationSchema,
   type ComparedWindowSchema,
   CompareRequestSchema,
@@ -36,7 +37,7 @@ describe('mayCompare', () => {
   const now = new Date('2026-12-20T12:00:00Z')
   const ago = (ms: number) => new Date(now.getTime() - ms)
 
-  it.each([
+  it.each<[string, Annotation, boolean]>([
     ['a moment a minute short of a day ago', noted(PERSON, ago(DAY_MS - MINUTE_MS)), false],
     ['a moment a day ago', noted(PERSON, ago(DAY_MS)), true],
     ['a moment tomorrow', noted(PERSON, ago(-DAY_MS)), false],
@@ -52,10 +53,11 @@ describe('mayCompare', () => {
     ['a range of 36 days', noted(PERSON, ago(37 * DAY_MS), ago(DAY_MS)), false],
     ['a surge that ended a day ago', noted(TRAFFIC_SOURCE, ago(3 * DAY_MS), ago(DAY_MS)), true],
     ['a surge that ended 23 hours ago', noted(TRAFFIC_SOURCE, ago(3 * DAY_MS), ago(23 * HOUR_MS)), false],
-    ...[BURST, TRAFFIC_GAP, MILESTONE, PAGE_LAUNCH, COOKIELESS_SHIFT].map(
-      origin =>
-        [`pug's own, of kind ${Origin[origin]}`, noted(origin, ago(90 * DAY_MS), ago(89 * DAY_MS)), false] as const,
-    ),
+    ...[BURST, TRAFFIC_GAP, MILESTONE, PAGE_LAUNCH, COOKIELESS_SHIFT].map((origin): [string, Annotation, boolean] => [
+      `pug's own, of kind ${Origin[origin]}`,
+      noted(origin, ago(90 * DAY_MS), ago(89 * DAY_MS)),
+      false,
+    ]),
   ])('%s', (_name, note, may) => {
     expect(mayCompare(note, now)).toBe(may)
   })
@@ -219,17 +221,41 @@ describe('comparisonWords', () => {
     ],
     [
       'a chart that is new',
-      { after: 51, weeks: [[3, NO_DATA_YET], [0, NO_DATA_YET], [0, NO_DATA_YET], [0, NO_DATA_YET]] },
+      {
+        after: 51,
+        weeks: [
+          [3, NO_DATA_YET],
+          [0, NO_DATA_YET],
+          [0, NO_DATA_YET],
+          [0, NO_DATA_YET],
+        ],
+      },
       ['7 days after: 51', 'Nothing to compare with yet: this chart has no data from the weeks before.'],
     ],
     [
       'notes on every week before',
-      { after: 51, weeks: [[60, NOTE], [70, NOTE], [80, NOTE], [90, NOTE]] },
+      {
+        after: 51,
+        weeks: [
+          [60, NOTE],
+          [70, NOTE],
+          [80, NOTE],
+          [90, NOTE],
+        ],
+      },
       ['7 days after: 51', 'Nothing to compare with: notes mark the weeks before as unusual.'],
     ],
     [
       'a new chart, and a note on its first weeks',
-      { after: 51, weeks: [[60, NOTE], [70, NOTE], [0, NO_DATA_YET], [0, NO_DATA_YET]] },
+      {
+        after: 51,
+        weeks: [
+          [60, NOTE],
+          [70, NOTE],
+          [0, NO_DATA_YET],
+          [0, NO_DATA_YET],
+        ],
+      },
       [
         '7 days after: 51',
         'Nothing to compare with: the weeks before have no data yet, or a note marks them as unusual.',
@@ -282,6 +308,7 @@ describe('comparisonWords', () => {
       return { ...given, note: noted(PERSON, START, to), to }
     }
     const sale = { after: 214, weeks: [121, 98, 130, 110], usual: false }
+    const apart = { ...sale, back: [14, 28, 42, 56] }
 
     it.each<[string, Case, string[]]>([
       [
@@ -301,7 +328,7 @@ describe('comparisonWords', () => {
       ],
       [
         'of ten days, against ones further back',
-        ran(10, { ...sale, back: [14, 28, 42, 56] }),
+        ran(10, apart),
         [
           'While it ran: 214',
           'Same days 2 weeks before: 121',
@@ -310,12 +337,37 @@ describe('comparisonWords', () => {
       ],
       [
         'of ten days, without the second',
-        ran(10, { ...sale, back: [14, 28, 42, 56], weeks: [121, [500, NOTE], 130, 98] }),
+        ran(10, { ...apart, weeks: [121, [500, NOTE], 130, 98] }),
         [
           'While it ran: 214',
           'Same days 2 weeks before: 121',
           'More than usual: the same days 2, 6, and 8 weeks earlier had 98 to 130.',
         ],
+      ],
+      [
+        'of ten days, after ones that a note marks',
+        ran(10, { ...apart, weeks: [[500, NOTE], 121, 130, 98] }),
+        [
+          'While it ran: 214',
+          'Same days 4 weeks before: 121',
+          'More than usual: the same days 4, 6, and 8 weeks earlier had 98 to 130.',
+          'The same days 2 weeks earlier are left out: a note marks them as unusual.',
+        ],
+      ],
+      [
+        'of ten days, after ones far off the others',
+        ran(10, { ...apart, weeks: [[500, UNUSUAL], 121, 130, 98] }),
+        [
+          'While it ran: 214',
+          'Same days 4 weeks before: 121',
+          'More than usual: the same days 4, 6, and 8 weeks earlier had 98 to 130.',
+          'The same days 2 weeks earlier are left out: they were far off the others.',
+        ],
+      ],
+      [
+        'of ten days, with only one stretch like it',
+        ran(10, { ...apart, weeks: [121, [0, NO_DATA_YET], [0, NO_DATA_YET], [0, NO_DATA_YET]] }),
+        ['While it ran: 214', 'Same days 2 weeks before: 121', 'More than usual, going by those days alone.'],
       ],
       [
         'of three hours',
@@ -368,7 +420,15 @@ describe('comparisonWords', () => {
       said({ after: 90, weeks: QUIET, usual: false }),
       said({ after: 51, weeks: [[120, NOTE], 40, 40, 40], usual: true }),
       said({ after: 90, weeks: [[60, NOTE], [70, NOTE], [80, NOTE], 38], usual: false }),
-      said({ after: 51, weeks: [[60, NOTE], [70, NOTE], [0, NO_DATA_YET], [0, NO_DATA_YET]] }),
+      said({
+        after: 51,
+        weeks: [
+          [60, NOTE],
+          [70, NOTE],
+          [0, NO_DATA_YET],
+          [0, NO_DATA_YET],
+        ],
+      }),
     ].flatMap(each => each.says)
     expect(says.join('\n')).not.toMatch(/[a-z]/i)
   })

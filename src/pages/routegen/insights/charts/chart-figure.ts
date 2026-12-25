@@ -20,11 +20,14 @@ export interface GivenFigure {
   format?: ValueFormat
 }
 
-// The server answers a bounce rate from 0 to 100, and a visit's length in seconds.
+// The server answers a bounce rate from 0 to 100, and a visit's length in seconds. Each is rounded as on the Overview.
 const SESSION_FIGURES: Partial<Record<SessionMetric, { name: MessageDescriptor; format?: ValueFormat }>> = {
   [SessionMetric.SESSIONS]: { name: msg`Sessions` },
   [SessionMetric.BOUNCE_RATE]: { name: msg`Bounce rate`, format: { kind: Format.PERCENT_OF_HUNDRED, decimals: 1 } },
-  [SessionMetric.AVG_DURATION]: { name: msg`Visit duration`, format: { kind: Format.DURATION_SECONDS } },
+  [SessionMetric.AVG_DURATION]: {
+    name: msg`Visit duration`,
+    format: { kind: Format.DURATION_SECONDS, wholeSeconds: true },
+  },
   [SessionMetric.AVG_EVENTS_PER_SESSION]: {
     name: msg`Events per session`,
     format: { kind: Format.NUMBER, decimals: 1 },
