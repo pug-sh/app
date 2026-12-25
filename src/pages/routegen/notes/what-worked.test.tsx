@@ -493,8 +493,6 @@ it('marks its own text', async () => {
     contentNote('Paper Moon', 640, [], { details: running }),
     contentNote('', 412, [], { id: 'id-product', details: { idProperty: 'product_id', contentId: 'a1b2c3d4e5f6' } }),
   ])
-  // Not its own: what folders nobody has marked yet say here, and the site in a title of pug's.
-  const isAnothers = (text: string) =>
-    ['time', 'Last 3 months', 'Traffic'].includes(text) || /^((Oct|Nov|Dec) \d|\w+\.example$)/.test(text)
-  expect(unmarkedTexts().filter(text => !isAnothers(text))).toEqual([])
+  // The site in a title of pug's.
+  expect(unmarkedTexts().filter(text => !/^\w+\.example$/.test(text))).toEqual([])
 })
