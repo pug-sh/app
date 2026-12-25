@@ -73,9 +73,10 @@ const PRIVATE_NAME = /(?:^|\.)(?:localhost|local|internal|intranet|private|corp|
 // no other: not an address, a name without a dot, or a name only a private network knows.
 export const publicSite = (site: string) => /^(?:[\w-]+\.)+[a-z]{2,}$/i.test(site) && !PRIVATE_NAME.test(site)
 
-// The site a note's icon can come from: the one its link goes to, when anyone can look it up.
-export const iconSite = (uri: string) => {
-  const site = siteOf(uri)
+// The site a note's icon can come from: the one its link goes to, when anyone can look it up. None for a link an app
+// chose. An app can put what it read of the project in a site's name, and asking for the icon would send that out.
+export const iconSite = ({ uri = '', uriSetByClient }: Partial<Pick<Annotation, 'uri' | 'uriSetByClient'>>) => {
+  const site = uriSetByClient ? '' : siteOf(uri)
   return publicSite(site) ? site : undefined
 }
 
@@ -128,6 +129,10 @@ export const splitNote = (text: string) => {
 
 export const noteAuthor = (note: Annotation) =>
   isPugOrigin(note.origin) ? 'pug' : note.authorDisplayName || 'Former member'
+
+// A note's author as its label has them, with the app that added it for them, if one did.
+export const noteByline = (note: Annotation) =>
+  note.clientHost ? `${noteAuthor(note)} via ${note.clientHost}` : noteAuthor(note)
 
 // A zone's short name at a time, as the person's own locale has it: en-IN says IST where en-US, which fmtInZone speaks,
 // says GMT+5:30.

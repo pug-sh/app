@@ -5,7 +5,7 @@ import { TwemojiText } from '@/components/twemoji-img'
 import { cn } from '@/lib/utils'
 import { NoteIcon } from './note-chip'
 import { formatSpan } from './note-ranges'
-import { BLOCKS, MARKUP, noteAuthor, noteTitle, withoutScheme } from './note-text'
+import { BLOCKS, MARKUP, noteByline, noteTitle, withoutScheme } from './note-text'
 import { pugTitle } from './pug-note'
 import { PugNoteRows } from './pug-note-rows'
 
@@ -153,10 +153,10 @@ export function NoteBody({
       ) : (
         <NoteText text={note.text} />
       )}
-      <p className="text-muted-foreground">
+      <p className="break-words text-muted-foreground">
         {time ? <>{time} &middot; </> : null}
         {length ? <>{length} &middot; </> : null}
-        {noteAuthor(note)}
+        {noteByline(note)}
       </p>
       <PugNoteRows note={note} timeZone={timeZone} lines />
     </>

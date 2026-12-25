@@ -1,4 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { DomainStatus, type OrgDomain, type SSOConnection } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -10,7 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
-const pickADomain = 'Pick at least one domain'
+const pickADomain = () => t`Pick at least one domain`
 
 // The server's rule: HTTPS, or HTTP on localhost, with no credentials, query or fragment.
 const isIssuerURL = (raw: string) => {
@@ -27,23 +29,23 @@ const isIssuerURL = (raw: string) => {
 const connectionSchema = (saved?: SSOConnection) =>
   z
     .object({
-      label: z.string().trim().min(1, 'Enter a button label').max(64, 'Use at most 64 characters'),
+      label: z.string().trim().min(1, t`Enter a button label`).max(64, t`Use at most 64 characters`),
       issuerUrl: z
         .string()
         .trim()
-        .max(2048, 'Use at most 2048 characters')
-        .refine(isIssuerURL, 'Enter an HTTPS URL such as https://acme.okta.com'),
-      clientId: z.string().trim().min(1, 'Enter the client ID').max(255, 'Use at most 255 characters'),
-      clientSecret: z.string().trim().max(4096, 'Use at most 4096 characters'),
-      domainIds: z.array(z.string()).min(1, pickADomain).max(10, 'Pick at most 10 domains'),
+        .max(2048, t`Use at most 2048 characters`)
+        .refine(isIssuerURL, t`Enter an HTTPS URL such as https://acme.okta.com`),
+      clientId: z.string().trim().min(1, t`Enter the client ID`).max(255, t`Use at most 255 characters`),
+      clientSecret: z.string().trim().max(4096, t`Use at most 4096 characters`),
+      domainIds: z.array(z.string()).min(1, pickADomain()).max(10, t`Pick at most 10 domains`),
     })
     .superRefine((data, ctx) => {
       if (data.clientSecret) return
       // A secret belongs to one client at one issuer, so the server won't reuse it for another.
       let message = ''
-      if (!saved) message = 'Enter the client secret'
-      else if (data.issuerUrl !== saved.issuerUrl) message = 'Enter the client secret again for the new issuer'
-      else if (data.clientId !== saved.clientId) message = 'Enter the client secret again for the new client ID'
+      if (!saved) message = t`Enter the client secret`
+      else if (data.issuerUrl !== saved.issuerUrl) message = t`Enter the client secret again for the new issuer`
+      else if (data.clientId !== saved.clientId) message = t`Enter the client secret again for the new client ID`
       if (message) ctx.addIssue({ code: 'custom', path: ['clientSecret'], message })
     })
 
@@ -51,14 +53,17 @@ export type ConnectionFormData = z.infer<ReturnType<typeof connectionSchema>>
 
 // Why a verified domain can't be picked: one connection signs a domain in, across every org.
 const takenBy = (domain: OrgDomain, connection: SSOConnection | undefined, connections: SSOConnection[]) => {
-  if (domain.ssoConnectionElsewhere) return "Another organization's connection signs it in."
+  if (domain.ssoConnectionElsewhere) return t`Another organization's connection signs it in.`
   // A just-saved connection lists its domains before the reload marks them.
   const other = connections.find(
     c => c.id !== connection?.id && (c.id === domain.ssoConnectionId || c.domains.some(d => d.id === domain.id)),
   )
-  if (other) return `${other.label} signs it in.`
+  if (other) {
+    const name = <span translate="no">{other.label}</span>
+    return <Trans>{name} signs it in.</Trans>
+  }
   if (!domain.ssoConnectionId || domain.ssoConnectionId === connection?.id) return ''
-  return 'Another connection signs it in.'
+  return t`Another connection signs it in.`
 }
 
 export const ConnectionForm = ({
@@ -92,7 +97,7 @@ export const ConnectionForm = ({
   const save = (data: ConnectionFormData) => {
     const domainIds = data.domainIds.filter(id => verified.some(d => d.id === id))
     if (domainIds.length > 0) return onSave({ ...data, domainIds })
-    form.setError('domainIds', { message: pickADomain })
+    form.setError('domainIds', { message: pickADomain() })
   }
 
   return (
@@ -105,26 +110,34 @@ export const ConnectionForm = ({
       className="space-y-4 border-b border-border/50 py-3"
     >
       <Field data-invalid={!!errors.label}>
-        <FieldLabel htmlFor="sso-label">Button label</FieldLabel>
+        <FieldLabel htmlFor="sso-label">
+          <Trans>Button label</Trans>
+        </FieldLabel>
         <Input
           {...form.register('label')}
           id="sso-label"
-          placeholder="Acme SSO"
+          placeholder={t`Acme SSO`}
           autoFocus
           maxLength={64}
           disabled={saving}
           aria-invalid={!!errors.label}
         />
-        <p className="text-xs text-muted-foreground">People see it on the sign-in button.</p>
+        <p className="text-xs text-muted-foreground">
+          <Trans>People see it on the sign-in button.</Trans>
+        </p>
         {errors.label && <FieldError errors={[errors.label]} />}
       </Field>
 
       <Field data-invalid={!!errors.issuerUrl}>
-        <FieldLabel htmlFor="sso-issuer">Issuer URL</FieldLabel>
+        <FieldLabel htmlFor="sso-issuer">
+          <Trans>Issuer URL</Trans>
+        </FieldLabel>
         <Input
           {...form.register('issuerUrl')}
           id="sso-issuer"
+          // oxlint-disable-next-line pug/no-bare-text -- an example address
           placeholder="https://acme.okta.com"
+          translate="no"
           inputMode="url"
           autoComplete="off"
           maxLength={2048}
@@ -133,15 +146,19 @@ export const ConnectionForm = ({
         />
         {issuerChanged && (
           <p className="text-xs text-muted-foreground">
-            A new issuer unlinks the people who signed in through this connection. They link again by email at their
-            next sign-in.
+            <Trans>
+              A new issuer unlinks the people who signed in through this connection. They link again by email at their
+              next sign-in.
+            </Trans>
           </p>
         )}
         {errors.issuerUrl && <FieldError errors={[errors.issuerUrl]} />}
       </Field>
 
       <Field data-invalid={!!errors.clientId}>
-        <FieldLabel htmlFor="sso-client-id">Client ID</FieldLabel>
+        <FieldLabel htmlFor="sso-client-id">
+          <Trans>Client ID</Trans>
+        </FieldLabel>
         <Input
           {...form.register('clientId')}
           id="sso-client-id"
@@ -154,12 +171,14 @@ export const ConnectionForm = ({
       </Field>
 
       <Field data-invalid={!!errors.clientSecret}>
-        <FieldLabel htmlFor="sso-client-secret">Client secret</FieldLabel>
+        <FieldLabel htmlFor="sso-client-secret">
+          <Trans>Client secret</Trans>
+        </FieldLabel>
         <Input
           {...form.register('clientSecret')}
           id="sso-client-secret"
           type="password"
-          placeholder={connection ? 'Unchanged' : undefined}
+          placeholder={connection ? t`Unchanged` : undefined}
           autoComplete="new-password"
           maxLength={4096}
           disabled={saving}
@@ -167,7 +186,7 @@ export const ConnectionForm = ({
         />
         {connection && (
           <p className="text-xs text-muted-foreground">
-            Leave it blank to keep the current secret, unless the issuer or client ID changes.
+            <Trans>Leave it blank to keep the current secret, unless the issuer or client ID changes.</Trans>
           </p>
         )}
         {errors.clientSecret && <FieldError errors={[errors.clientSecret]} />}
@@ -175,7 +194,7 @@ export const ConnectionForm = ({
 
       <Field data-invalid={!!errors.domainIds}>
         <span id="sso-domains" className="text-sm font-medium">
-          Domains
+          <Trans>Domains</Trans>
         </span>
         <Controller
           control={form.control}
@@ -194,7 +213,7 @@ export const ConnectionForm = ({
                         field.onChange(on ? [...field.value, domain.id] : field.value.filter(id => id !== domain.id))
                       }
                     />
-                    <label htmlFor={`sso-domain-${domain.id}`} className="font-mono text-sm">
+                    <label htmlFor={`sso-domain-${domain.id}`} translate="no" className="font-mono text-sm">
                       {domain.domain}
                     </label>
                     {reason && <span className="text-xs text-muted-foreground">{reason}</span>}
@@ -205,7 +224,7 @@ export const ConnectionForm = ({
           )}
         />
         <p className="text-xs text-muted-foreground">
-          People with an email on these domains sign in through this connection.
+          <Trans>People with an email on these domains sign in through this connection.</Trans>
         </p>
         {errors.domainIds && <FieldError>{errors.domainIds.message}</FieldError>}
       </Field>
@@ -213,25 +232,29 @@ export const ConnectionForm = ({
       <div className="space-y-1">
         {connection ? (
           <>
-            <p className="text-xs text-muted-foreground">Add this redirect URL in your identity provider.</p>
-            <CopyableCode label="Redirect URL" value={connectionRedirectURI(connection.id)} />
+            <p className="text-xs text-muted-foreground">
+              <Trans>Add this redirect URL in your identity provider.</Trans>
+            </p>
+            <CopyableCode label={t`Redirect URL`} trackAs="Redirect URL" value={connectionRedirectURI(connection.id)} />
           </>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Save to get the redirect URL to add in your identity provider.
+            <Trans>Save to get the redirect URL to add in your identity provider.</Trans>
           </p>
         )}
         <p className="text-xs text-muted-foreground">
-          Pug asks for the openid, profile and email scopes, and your provider must send the email claim.
+          <Trans>Pug asks for the openid, profile and email scopes, and your provider must send the email claim.</Trans>
         </p>
       </div>
 
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={saving}>
-          Cancel
+          <Trans>Cancel</Trans>
         </Button>
         <Button type="submit" size="sm" disabled={saving}>
-          <BusyLabel busy={saving}>Save</BusyLabel>
+          <BusyLabel busy={saving}>
+            <Trans>Save</Trans>
+          </BusyLabel>
         </Button>
       </div>
     </form>

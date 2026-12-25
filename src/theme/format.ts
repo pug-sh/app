@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { z } from 'zod'
 import type { Oklch } from '../lib/color/oklch'
 import { MAX_COLOR_LENGTH, parseColor } from '../lib/color/parse'
@@ -177,8 +178,7 @@ export const authoringSchema = (() => {
   const groups = z.strictObject(Object.fromEntries(GROUPS.map(g => [g, color.optional()])))
   const data = z.strictObject(dataFields(color, groups))
   const block = z.strictObject({ colors: colors.optional(), data: data.optional() })
-  const amount = ([least, most]: readonly [number, number], description: string) =>
-    z.number().min(least).max(most).describe(description).optional()
+  const amount = ([least, most]: readonly [number, number]) => z.number().min(least).max(most)
   const style = z.strictObject({
     page: z.enum(STYLE_CHOICES.page).describe('The page edge to edge, or as a panel inset on the sidebar').optional(),
     tiles: z
@@ -189,9 +189,11 @@ export const authoringSchema = (() => {
       .enum(STYLE_CHOICES.stats)
       .describe('The Overview’s stat tiles: plain, with a coloured line each, or filled with colour')
       .optional(),
-    line: amount(STYLE_RANGES.line, 'How thick a chart’s lines are, in pixels'),
-    area: amount(STYLE_RANGES.area, 'How strong the fill is under a chart of one line, from 0 to 1'),
-    bars: amount(STYLE_RANGES.bars, 'How strong the bars behind a ranked list are, from 0 to 1'),
+    line: amount(STYLE_RANGES.line).describe('How thick a chart’s lines are, in pixels').optional(),
+    area: amount(STYLE_RANGES.area)
+      .describe('How strong the fill is under a chart of one line, from 0 to 1')
+      .optional(),
+    bars: amount(STYLE_RANGES.bars).describe('How strong the bars behind a ranked list are, from 0 to 1').optional(),
   })
   const variant = z.strictObject({
     ...block.shape,
@@ -276,9 +278,10 @@ const distance = (a: string, b: string) => {
   return row[b.length]
 }
 
-const suggest = (name: string, options: readonly string[]) => {
+// What a misspelt name was most likely meant to be.
+const nearest = (name: string, options: readonly string[]) => {
   const best = options.map(o => [o, distance(name, o)] as const).sort((x, y) => x[1] - y[1])[0]
-  return best && best[1] <= 2 ? ` (did you mean "${best[0]}"?)` : ''
+  return best && best[1] <= 2 ? best[0] : null
 }
 
 export const parseThemeText = (text: string): ParseResult => {
@@ -287,7 +290,7 @@ export const parseThemeText = (text: string): ParseResult => {
   try {
     json = JSON.parse(text)
   } catch {
-    return { ok: false, issues: [error('V13', '', 'Not valid JSON')] }
+    return { ok: false, issues: [error('V13', '', t`Not valid JSON`)] }
   }
   return parseThemeObject(json)
 }
@@ -295,16 +298,16 @@ export const parseThemeText = (text: string): ParseResult => {
 export const parseThemeObject = (input: unknown): ParseResult => {
   const issues: Issue[] = []
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    return { ok: false, issues: [error('V13', '', 'A theme must be a JSON object')] }
+    return { ok: false, issues: [error('V13', '', t`A theme must be a JSON object`)] }
   }
 
   let raw = input as Record<string, unknown>
   const version = raw.version
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
-    return { ok: false, issues: [error('V13', 'version', '"version" must be a whole number, starting at 1')] }
+    return { ok: false, issues: [error('V13', 'version', t`"version" must be a whole number, starting at 1`)] }
   }
   if (version > CURRENT_VERSION) {
-    return { ok: false, issues: [error('V13', 'version', 'This theme needs a newer version of Pug')] }
+    return { ok: false, issues: [error('V13', 'version', t`This theme needs a newer version of Pug`)] }
   }
   for (let v = version; v < CURRENT_VERSION; v++) raw = (MIGRATIONS as Record<number, Migration>)[v](raw)
 
@@ -319,11 +322,11 @@ export const parseThemeObject = (input: unknown): ParseResult => {
 
   unknownKeys(raw, KNOWN.root, '', issues)
   if (file.seeds && Object.keys(file.seeds).length > 0) {
-    issues.push(warning('V12', 'seeds', 'Seeds are reserved for a later version and were ignored'))
+    issues.push(warning('V12', 'seeds', t`Seeds are reserved for a later version and were ignored`))
   }
   unknownKeys(file.variants, KNOWN.variants, 'variants', issues)
   if (!file.variants.light && !file.variants.dark) {
-    return { ok: false, issues: [...issues, error('V13', 'variants', 'A theme needs a light or a dark variant')] }
+    return { ok: false, issues: [...issues, error('V13', 'variants', t`A theme needs a light or a dark variant`)] }
   }
 
   const variants: Partial<Record<Polarity, Variant>> = {}
@@ -335,13 +338,13 @@ export const parseThemeObject = (input: unknown): ParseResult => {
     for (const path of [inVariant, ...MODE_NAMES.map(name => [...inVariant, 'modes', name])]) {
       if (hasProtoEventKey(raw, path)) {
         const at = `${path.join('.')}.data.events.__proto__`
-        issues.push(warning('V12', at, '"__proto__" can’t name an event, so it was ignored'))
+        issues.push(warning('V12', at, t`"__proto__" can’t name an event, so it was ignored`))
       }
     }
   }
   // Ahead of the gate, so a file whose variants and name are both broken hears about both at once.
   const name = cleanText(file.name, 'name', issues).trim()
-  if (!hasVisibleText(name)) issues.push(error('V13', 'name', 'A theme needs a visible name'))
+  if (!hasVisibleText(name)) issues.push(error('V13', 'name', t`A theme needs a visible name`))
   if (issues.some(i => i.severity === 'error')) return { ok: false, issues }
 
   const family: ThemeFamily = {
@@ -370,7 +373,7 @@ const readMetadata = (input: unknown, issues: Issue[]) => {
   const metadata: ThemeMetadata = {}
   if (input === undefined) return metadata
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    issues.push(warning('V12', 'metadata', '"metadata" must be an object, so it was ignored'))
+    issues.push(warning('V12', 'metadata', mustBeObject('metadata')))
     return metadata
   }
   const raw = input as Record<string, unknown>
@@ -379,7 +382,7 @@ const readMetadata = (input: unknown, issues: Issue[]) => {
     if (!Object.hasOwn(raw, key)) return undefined
     const value = raw[key]
     if (typeof value === 'string') return value
-    issues.push(warning('V12', `metadata.${key}`, `"${key}" must be text, so it was ignored`))
+    issues.push(warning('V12', `metadata.${key}`, t`"${key}" must be text, so it was ignored`))
     return undefined
   }
   for (const key of ['author', 'description'] as const) {
@@ -387,7 +390,7 @@ const readMetadata = (input: unknown, issues: Issue[]) => {
     if (value === undefined) continue
     const limit = METADATA_TEXT[key]
     if (value.length > limit) {
-      issues.push(warning('V12', `metadata.${key}`, `"${key}" is limited to ${limit} characters, so it was ignored`))
+      issues.push(warning('V12', `metadata.${key}`, t`"${key}" is limited to ${limit} characters, so it was ignored`))
     } else {
       metadata[key] = cleanText(value, `metadata.${key}`, issues)
     }
@@ -396,16 +399,18 @@ const readMetadata = (input: unknown, issues: Issue[]) => {
   if (created !== undefined) {
     if (isCalendarDay(created)) metadata.created = created
     else {
-      const message = `${JSON.stringify(created)} isn’t a day written YYYY-MM-DD, so it was ignored`
-      issues.push(warning('V12', 'metadata.created', message))
+      const written = JSON.stringify(created)
+      issues.push(warning('V12', 'metadata.created', t`${written} isn’t a day written YYYY-MM-DD, so it was ignored`))
     }
   }
   const release = text('release')
   if (release !== undefined) {
     if (parseRelease(release)) metadata.release = release
     else {
-      const message = `${JSON.stringify(release)} isn’t a release written MAJOR.MINOR.PATCH, so it was ignored`
-      issues.push(warning('V12', 'metadata.release', message))
+      const written = JSON.stringify(release)
+      issues.push(
+        warning('V12', 'metadata.release', t`${written} isn’t a release written MAJOR.MINOR.PATCH, so it was ignored`),
+      )
     }
   }
   return metadata
@@ -432,7 +437,7 @@ const parseColorsAndData = (
   const colors = namedColors(source.colors ?? {}, TOKENS, 'token', `${path}.colors`, issues, (value, at, token) => {
     const parsed = colorAt(value, at, issues)
     if (parsed && parsed.alpha < 0.999 && SURFACES.has(token)) {
-      issues.push(error('V5', at, `${token} must be opaque, since text is drawn on it`))
+      issues.push(error('V5', at, t`${token} must be opaque, since text is drawn on it`))
     }
     return parsed
   })
@@ -453,7 +458,7 @@ const parseColorsAndData = (
   const rawEvents = rawData.events ?? {}
   const eventKeys = Object.keys(rawEvents)
   if (eventKeys.length > MAX_EVENTS) {
-    issues.push(error('V13', `${path}.data.events`, `At most ${MAX_EVENTS} event colours`))
+    issues.push(error('V13', `${path}.data.events`, t`At most ${MAX_EVENTS} event colours`))
   }
   // The file key that claimed each event, so a second key for the same event can say which one won.
   const claimedBy = new Map<string, string>()
@@ -463,9 +468,9 @@ const parseColorsAndData = (
     const kind = resolveKind(key)
     const first = claimedBy.get(kind)
     if (!kind) {
-      issues.push(warning('V12', at, `"${key}" names no event, so it was ignored`))
+      issues.push(warning('V12', at, t`"${key}" names no event, so it was ignored`))
     } else if (first !== undefined) {
-      issues.push(warning('V12', at, `"${key}" is the same event as "${first}", so it was ignored`))
+      issues.push(warning('V12', at, t`"${key}" is the same event as "${first}", so it was ignored`))
     } else {
       claimedBy.set(kind, key)
       if (parsed) data.events[kind] = parsed
@@ -492,7 +497,7 @@ const parseModes = (source: z.infer<typeof variantShape>, path: string, markedHi
     const at = `${path}.modes.${name}`
     if (name === 'high-contrast' && markedHigh) {
       issues.push(
-        warning('V12', at, 'A file marked high contrast has no separate high-contrast version, so this was ignored'),
+        warning('V12', at, t`A file marked high contrast has no separate high-contrast version, so this was ignored`),
       )
     } else {
       modes[name] = parseBlock(block, at, issues)
@@ -504,22 +509,29 @@ const parseModes = (source: z.infer<typeof variantShape>, path: string, markedHi
 // A colour for a colour or nothing: a list that came up short would pair the rest with the wrong text.
 const readBright = (input: unknown, categorical: Oklch[] | undefined, path: string, issues: Issue[]) => {
   if (input === undefined) return undefined
-  const ignore = (at: string, why: string) => {
-    issues.push(warning('V12', at, `${why}, so it was ignored`))
+  const ignore = (at: string, message: string) => {
+    issues.push(warning('V12', at, message))
     return undefined
   }
-  if (!Array.isArray(input)) return ignore(path, '"bright" must be a list of colours')
-  if (!categorical) return ignore(path, '"bright" pairs with "categorical", which this variant doesn’t set')
-  if (input.length !== categorical.length) {
-    return ignore(path, `"bright" has ${input.length} colours for the ${categorical.length} in "categorical"`)
+  if (!Array.isArray(input)) return ignore(path, t`"bright" must be a list of colours, so it was ignored`)
+  if (!categorical) {
+    return ignore(path, t`"bright" pairs with "categorical", which this variant doesn’t set, so it was ignored`)
+  }
+  const [has, needs] = [input.length, categorical.length]
+  if (has !== needs) {
+    return ignore(path, t`"bright" has ${has} colours for the ${needs} in "categorical", so it was ignored`)
   }
   const colors = input.map(parseColor)
   const bad = colors.indexOf(null)
-  if (bad >= 0) return ignore(`${path}.${bad}`, '"bright" has a value that is not a colour')
+  if (bad >= 0) return ignore(`${path}.${bad}`, t`"bright" has a value that is not a colour, so it was ignored`)
   return dataColorList(input, path, issues)
 }
 
-const listed = (values: readonly unknown[]) => values.join(', ').replace(/, ([^,]*)$/, ' or $1')
+const mustBeObject = (name: string) => t`"${name}" must be an object, so it was ignored`
+const mustBeOneOf = (key: string, values: readonly unknown[]) => {
+  const [others, last] = [values.slice(0, -1).join(', '), `${values.at(-1)}`]
+  return t`"${key}" must be ${others} or ${last}, so it was ignored`
+}
 
 // An object of settings a theme can do without. Like metadata, a bad value here costs only itself: each is read alone,
 // and an unusable one is left out with a warning that says what it can be. Null for something that isn't an object.
@@ -532,21 +544,25 @@ const readSettings = (
 ) => {
   if (input === undefined) return null
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    issues.push(warning('V12', path, `"${name}" must be an object, so it was ignored`))
+    issues.push(warning('V12', path, mustBeObject(name)))
     return null
   }
   const raw = input as Record<string, unknown>
   unknownKeys(raw, KNOWN[name], path, issues)
-  const read = <T>(key: string, isGood: (value: unknown) => value is T, must: string) => {
+  const read = <T>(key: string, isGood: (value: unknown) => value is T, wrong: () => string) => {
     if (!Object.hasOwn(raw, key)) return {}
     const value = raw[key]
-    const why = isGood(value) ? refuse(key) : `"${key}" must be ${must}`
-    if (!why) return { [key]: value }
-    issues.push(warning('V12', `${path}.${key}`, `${why}, so it was ignored`))
+    const message = isGood(value) ? refuse(key) : wrong()
+    if (!message) return { [key]: value }
+    issues.push(warning('V12', `${path}.${key}`, message))
     return {}
   }
   const oneOf = <T>(key: string, values: readonly T[]) =>
-    read(key, (value): value is T => values.some(known => known === value), listed(values))
+    read(
+      key,
+      (value): value is T => values.some(known => known === value),
+      () => mustBeOneOf(key, values),
+    )
   return { read, oneOf }
 }
 
@@ -571,14 +587,15 @@ const readStyle = (input: unknown, path: string, markedHigh: boolean, issues: Is
     'style',
     path,
     issues,
-    key => markedHigh && !keptInHighContrast(key) && `A file marked high contrast can’t set "${key}"`,
+    key =>
+      markedHigh && !keptInHighContrast(key) && t`A file marked high contrast can’t set "${key}", so it was ignored`,
   )
   if (!settings) return null
   const choice = (key: keyof typeof STYLE_CHOICES) => settings.oneOf<string>(key, STYLE_CHOICES[key])
   const amount = (key: keyof typeof STYLE_RANGES) => {
     const [least, most] = STYLE_RANGES[key]
     const inRange = (value: unknown): value is number => typeof value === 'number' && value >= least && value <= most
-    return settings.read(key, inRange, `a number from ${least} to ${most}`)
+    return settings.read(key, inRange, () => t`"${key}" must be a number from ${least} to ${most}, so it was ignored`)
   }
   const style: StyleSpec = {
     ...choice('page'),
@@ -605,19 +622,24 @@ const parseVariant = (source: z.infer<typeof variantShape>, path: string, marked
   return variant
 }
 
+const unknownName = (noun: 'token' | 'group', key: string, meant: string | null) => {
+  if (noun === 'token') return meant ? t`Unknown token "${key}" (did you mean "${meant}"?)` : t`Unknown token "${key}"`
+  return meant ? t`Unknown group "${key}" (did you mean "${meant}"?)` : t`Unknown group "${key}"`
+}
+
 // Colours keyed by a registry name: tokens or groups. An unknown name gets a warning; known ones are
 // read through the registry, never by copying the file's keys, so __proto__ and friends stay inert.
 const namedColors = <N extends string>(
   raw: Record<string, string>,
   names: readonly N[],
-  noun: string,
+  noun: 'token' | 'group',
   path: string,
   issues: Issue[],
   read: (value: unknown, at: string, name: N) => Oklch | null,
 ) => {
   for (const key of Object.keys(raw)) {
     if (!(names as readonly string[]).includes(key)) {
-      issues.push(warning('V12', `${path}.${key}`, `Unknown ${noun} "${key}"${suggest(key, names)}`))
+      issues.push(warning('V12', `${path}.${key}`, unknownName(noun, key, nearest(key, names))))
     }
   }
   const colors: Partial<Record<N, Oklch>> = {}
@@ -631,7 +653,10 @@ const namedColors = <N extends string>(
 
 const colorAt = (value: unknown, path: string, issues: Issue[]) => {
   const parsed = typeof value === 'string' ? parseColor(value) : null
-  if (!parsed) issues.push(error('V13', path, `${JSON.stringify(value)} is not a colour`))
+  if (!parsed) {
+    const written = JSON.stringify(value)
+    issues.push(error('V13', path, t`${written} is not a colour`))
+  }
   return parsed
 }
 
@@ -639,7 +664,7 @@ const colorAt = (value: unknown, path: string, issues: Issue[]) => {
 const dataColorAt = (value: unknown, path: string, issues: Issue[]) => {
   const parsed = colorAt(value, path, issues)
   if (parsed && parsed.alpha < 0.999)
-    issues.push(warning('V12', path, 'Data colours are drawn solid; its alpha was ignored'))
+    issues.push(warning('V12', path, t`Data colours are drawn solid; its alpha was ignored`))
   return parsed
 }
 
@@ -650,7 +675,11 @@ const unknownKeys = (obj: object, known: string[], path: string, issues: Issue[]
   for (const key of Object.keys(obj)) {
     if (!known.includes(key)) {
       const at = path ? `${path}.${key}` : key
-      issues.push(warning('V12', at, `Unknown key "${key}" was ignored${suggest(key, known)}`))
+      const meant = nearest(key, known)
+      const message = meant
+        ? t`Unknown key "${key}" was ignored (did you mean "${meant}"?)`
+        : t`Unknown key "${key}" was ignored`
+      issues.push(warning('V12', at, message))
     }
   }
 }
@@ -671,7 +700,7 @@ export const readableName = (text: string) => {
 
 const cleanText = (value: string, path: string, issues: Issue[]) => {
   const cleaned = value.replace(UNSAFE_TEXT, '')
-  if (cleaned !== value) issues.push(warning('V12', path, 'Control and direction-override characters were removed'))
+  if (cleaned !== value) issues.push(warning('V12', path, t`Control and direction-override characters were removed`))
   return cleaned
 }
 
@@ -694,4 +723,7 @@ export const error = (rule: RuleId, path: string, message: string) => issue('err
 export const warning = (rule: RuleId, path: string, message: string) => issue('warning', rule, path, message)
 
 /** The refusal for a file over MAX_THEME_BYTES, raised before parsing, and by the UI before reading. */
-export const tooLargeIssue = () => error('V13', '', `Theme files are limited to ${MAX_THEME_BYTES / 1024} KB`)
+export const tooLargeIssue = () => {
+  const limit = MAX_THEME_BYTES / 1024
+  return error('V13', '', t`Theme files are limited to ${limit} KB`)
+}

@@ -1,6 +1,8 @@
 import { clone } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Check, Loader2, Plus, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -32,23 +34,24 @@ import { ConnectionForm, type ConnectionFormData } from './connection-form'
 import { ConnectionRow } from './connection-row'
 import { DomainRow } from './domain-row'
 
-const notADomain = 'Enter a domain name such as acme.com'
-
-const addDomainSchema = z.object({
-  // z.regexes.hostname takes an IP address; the proto's hostname rule refuses an all-digit last label.
-  domain: z
-    .string()
-    .trim()
-    .regex(z.regexes.hostname, notADomain)
-    .refine(domain => !/(^|\.)\d+\.?$/.test(domain), notADomain),
-})
-type AddDomainFormData = z.infer<typeof addDomainSchema>
+const addDomainSchema = () => {
+  const notADomain = t`Enter a domain name such as acme.com`
+  return z.object({
+    // z.regexes.hostname takes an IP address; the proto's hostname rule refuses an all-digit last label.
+    domain: z
+      .string()
+      .trim()
+      .regex(z.regexes.hostname, notADomain)
+      .refine(domain => !/(^|\.)\d+\.?$/.test(domain), notADomain),
+  })
+}
+type AddDomainFormData = z.infer<ReturnType<typeof addDomainSchema>>
 
 const DomainsHeader = ({ count }: { count?: number }) => (
   <SectionHeader
-    title="Domains"
+    title={t`Domains`}
     count={count}
-    description="Prove your organization owns a domain with a DNS record. Where Google sign-in is available, signing in with a Google Workspace account on a verified domain counts as SSO."
+    description={t`Prove your organization owns a domain with a DNS record. Where Google sign-in is available, signing in with a Google Workspace account on a verified domain counts as SSO.`}
   />
 )
 
@@ -56,10 +59,10 @@ const DomainsHeader = ({ count }: { count?: number }) => (
 const connectionsNoteFor = (err: unknown) => {
   const code = err instanceof ConnectError ? err.code : undefined
   if (code === Code.FailedPrecondition) {
-    return "SSO connections aren't turned on for this server. Ask its operator to set PUG_SSO_SECRET_KEY."
+    return t`SSO connections aren't turned on for this server. Ask its operator to set PUG_SSO_SECRET_KEY.`
   }
-  if (code === Code.Unimplemented) return "This server doesn't support SSO connections yet."
-  return 'Failed to load SSO connections'
+  if (code === Code.Unimplemented) return t`This server doesn't support SSO connections yet.`
+  return t`Failed to load SSO connections`
 }
 
 // Can't collide with a connection id, which is a 20-character xid.
@@ -85,7 +88,7 @@ const Sso = () => {
   const [confirmingRemoveConnection, setConfirmingRemoveConnection] = useState<string | null>(null)
   const [removingConnections, setRemovingConnections] = useState<string[]>([])
   const addForm = useForm<AddDomainFormData>({
-    resolver: zodResolver(addDomainSchema),
+    resolver: zodResolver(addDomainSchema()),
     defaultValues: { domain: '' },
   })
   const adding = addForm.formState.isSubmitting
@@ -102,7 +105,7 @@ const Sso = () => {
         const code = err instanceof ConnectError ? err.code : undefined
         // Connections being off shows as the note, not a toast on every reload.
         if (keepOnError && code !== Code.FailedPrecondition && code !== Code.Unimplemented) {
-          toastRPCError(err, 'Failed to refresh SSO connections')
+          toastRPCError(err, t`Failed to refresh SSO connections`)
           return
         }
         console.error('Failed to load SSO connections:', err)
@@ -126,7 +129,8 @@ const Sso = () => {
       const code = err instanceof ConnectError ? err.code : undefined
       // A demoted admin's role stays stale until a reload, which Retry doesn't do.
       if (code === Code.PermissionDenied) setDenied(true)
-      else setError(code === Code.Unimplemented ? "This server doesn't support domains yet." : 'Failed to load domains')
+      else
+        setError(code === Code.Unimplemented ? t`This server doesn't support domains yet.` : t`Failed to load domains`)
     } finally {
       setLoading(false)
     }
@@ -145,7 +149,7 @@ const Sso = () => {
       setSettings(resp.settings ?? null)
       setDomains(resp.domains)
     } catch (err) {
-      toastRPCError(err, 'Failed to refresh domains')
+      toastRPCError(err, t`Failed to refresh domains`)
     }
   }
 
@@ -172,7 +176,7 @@ const Sso = () => {
       const resp = await orgsRPC.setDomainSettings({ orgId, ...next })
       setSettings(resp.settings ?? null)
     } catch (err) {
-      toastRPCError(err, 'Failed to update settings')
+      toastRPCError(err, t`Failed to update settings`)
     } finally {
       setSaving(false)
     }
@@ -189,7 +193,7 @@ const Sso = () => {
       const { domain: added } = await orgsRPC.addDomain({ orgId, domain })
       if (added) setDomains(ds => (ds.some(d => d.id === added.id) ? ds : [...ds, added]))
     } catch (err) {
-      toastRPCError(err, 'Failed to add domain')
+      toastRPCError(err, t`Failed to add domain`)
       return
     }
     closeAdd()
@@ -199,12 +203,13 @@ const Sso = () => {
   // Reloads on failure too, so a domain removed elsewhere drops out instead of failing on every click.
   const handleVerify = async (domain: OrgDomain) => {
     if (!orgId) return
+    const { domain: name } = domain
     setVerifying(ids => [...ids, domain.id])
     try {
       applyDomain((await orgsRPC.verifyDomain({ orgId, domainId: domain.id })).domain)
-      toast.success(`${domain.domain} is verified`)
+      toast.success(t`${name} is verified`)
     } catch (err) {
-      toastRPCError(err, 'Failed to verify domain')
+      toastRPCError(err, t`Failed to verify domain`)
     }
     await refresh()
     setVerifying(ids => ids.filter(id => id !== domain.id))
@@ -216,7 +221,7 @@ const Sso = () => {
     try {
       await orgsRPC.removeDomain({ orgId, domainId: domain.id })
     } catch (err) {
-      toastRPCError(err, 'Failed to remove domain')
+      toastRPCError(err, t`Failed to remove domain`)
     }
     setConfirmingRemove(null)
     await refresh()
@@ -229,7 +234,7 @@ const Sso = () => {
     try {
       applyDomain((await orgsRPC.updateDomain({ orgId, domainId: domain.id, requireSso: on })).domain)
     } catch (err) {
-      toastRPCError(err, 'Failed to update Require SSO')
+      toastRPCError(err, t`Failed to update Require SSO`)
     }
     await refresh()
     setUpdatingSSO(ids => ids.filter(id => id !== domain.id))
@@ -238,6 +243,7 @@ const Sso = () => {
   const handleSaveConnection = async (data: ConnectionFormData) => {
     if (!orgId || !editingConnection) return
     const connectionId = editingConnection === NEW_CONNECTION ? undefined : editingConnection
+    const { label } = data
     try {
       const { connection } = await orgsRPC.setSSOConnection({ orgId, ...data, connectionId })
       if (connection) {
@@ -246,13 +252,13 @@ const Sso = () => {
           return cs.map(c => (c.id === connection.id ? connection : c))
         })
       }
-      let saved = `${data.label} is saved`
-      if (!connectionId) saved += '. Add its redirect URL in your identity provider.'
+      let saved = t`${label} is saved`
+      if (!connectionId) saved = t`${label} is saved. Add its redirect URL in your identity provider.`
       toast.success(saved)
       // Leave open an editor the user switched to mid-save.
       setEditingConnection(current => (current === editingConnection ? null : current))
     } catch (err) {
-      toastRPCError(err, 'Failed to save the SSO connection')
+      toastRPCError(err, t`Failed to save the SSO connection`)
     }
     await refresh()
   }
@@ -264,7 +270,7 @@ const Sso = () => {
       await orgsRPC.deleteSSOConnection({ orgId, connectionId: connection.id })
       setConnections(cs => cs.filter(c => c.id !== connection.id))
     } catch (err) {
-      toastRPCError(err, 'Failed to remove the SSO connection')
+      toastRPCError(err, t`Failed to remove the SSO connection`)
     }
     setConfirmingRemoveConnection(null)
     await refresh()
@@ -276,7 +282,9 @@ const Sso = () => {
     return (
       <section>
         <DomainsHeader />
-        <p className="text-sm text-muted-foreground">Only admins can manage SSO and domains.</p>
+        <p className="text-sm text-muted-foreground">
+          <Trans>Only admins can manage SSO and domains.</Trans>
+        </p>
       </section>
     )
   }
@@ -284,7 +292,7 @@ const Sso = () => {
     return (
       <section>
         <DomainsHeader />
-        <LoadError message={error ?? 'Failed to load domains'} retry={load} />
+        <LoadError message={error ?? t`Failed to load domains`} retry={load} />
       </section>
     )
   }
@@ -294,16 +302,17 @@ const Sso = () => {
   const autoJoinOn = autoJoinRole !== OrgRole.UNSPECIFIED
   const canCreateOrgs = settings?.membersCanCreateOrgs ?? true
   const restrictedElsewhere = domains.filter(d => d.orgCreationRestrictedElsewhere).map(d => d.domain)
+  const restrictedDomains = <span translate="no">{restrictedElsewhere.join(', ')}</span>
   // Turning auto-join on, raising it to Member, or restricting org creation acts on other people, so
   // each needs a verified domain. Going back to the default always works.
-  const needsDomain = settings && !hasVerified ? 'Verify a domain first.' : undefined
-  let joiningNote = 'These apply to every verified domain, including ones verified later.'
-  if (needsDomain) joiningNote += ` ${needsDomain}`
-  let noOrgNote =
-    'With auto-join off too, new people on your domains start with no organization until someone invites them.'
+  const needsDomain = !!settings && !hasVerified
+  let joiningNote = t`These apply to every verified domain, including ones verified later.`
+  if (needsDomain) {
+    joiningNote = t`These apply to every verified domain, including ones verified later. Verify a domain first.`
+  }
+  let noOrgNote = t`With auto-join off too, new people on your domains start with no organization until someone invites them.`
   if (autoJoinOn) {
-    noOrgNote =
-      "New people on your domains who don't sign in through SSO start with no organization until someone invites them."
+    noOrgNote = t`New people on your domains who don't sign in through SSO start with no organization until someone invites them.`
   }
 
   // None until the domains are in: landing after a removal, their first answer would still mark its domains as taken.
@@ -336,7 +345,9 @@ const Sso = () => {
               <div className="flex items-center gap-2">
                 <Input
                   {...addForm.register('domain')}
+                  // oxlint-disable-next-line pug/no-bare-text -- an example address
                   placeholder="acme.com"
+                  translate="no"
                   autoFocus
                   maxLength={253}
                   disabled={adding}
@@ -349,7 +360,7 @@ const Sso = () => {
                 <button
                   type="submit"
                   disabled={adding}
-                  aria-label="Add domain"
+                  aria-label={t`Add domain`}
                   className="rounded-md p-1 text-link hover:bg-muted disabled:opacity-50"
                 >
                   {adding ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
@@ -358,7 +369,7 @@ const Sso = () => {
                   type="button"
                   onClick={closeAdd}
                   disabled={adding}
-                  aria-label="Cancel"
+                  aria-label={t`Cancel`}
                   className="rounded-md p-1 text-muted-foreground hover:bg-muted disabled:opacity-50"
                 >
                   <X className="size-3.5" />
@@ -371,12 +382,14 @@ const Sso = () => {
           <div className="mt-3 flex items-center gap-3">
             <Button variant="outline" size="sm" onClick={() => setShowAdd(true)} disabled={!settings}>
               <Plus />
-              Add domain
+              <Trans>Add domain</Trans>
             </Button>
             {!settings && (
               <span role="status" className="animate-in delay-500 fade-in fill-mode-backwards">
                 <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
-                <span className="sr-only">Loading domains</span>
+                <span className="sr-only">
+                  <Trans>Loading domains</Trans>
+                </span>
               </span>
             )}
           </div>
@@ -385,9 +398,9 @@ const Sso = () => {
 
       <section>
         <SectionHeader
-          title="SSO connections"
+          title={t`SSO connections`}
           count={settings && !connectionsNote ? connections.length : undefined}
-          description="Sign people in through your company's identity provider, such as Okta, Microsoft Entra ID or Keycloak, over OIDC. Google Workspace needs no connection."
+          description={t`Sign people in through your company's identity provider, such as Okta, Microsoft Entra ID or Keycloak, over OIDC. Google Workspace needs no connection.`}
         />
         {connectionsNote ? (
           <p className="text-sm text-muted-foreground">{connectionsNote}</p>
@@ -432,9 +445,13 @@ const Sso = () => {
                   disabled={!hasVerified}
                 >
                   <Plus />
-                  Add connection
+                  <Trans>Add connection</Trans>
                 </Button>
-                {needsDomain && <p className="text-xs text-muted-foreground">{needsDomain}</p>}
+                {needsDomain && (
+                  <p className="text-xs text-muted-foreground">
+                    <Trans>Verify a domain first.</Trans>
+                  </p>
+                )}
               </div>
             )}
           </>
@@ -442,17 +459,17 @@ const Sso = () => {
       </section>
 
       <section>
-        <SectionHeader title="People on your domains" description={joiningNote} />
+        <SectionHeader title={t`People on your domains`} description={joiningNote} />
         <SettingRow
-          label="Auto-join"
-          description="People who sign in through SSO with an email on a verified domain join this organization."
+          label={t`Auto-join`}
+          description={t`People who sign in through SSO with an email on a verified domain join this organization.`}
           control={
             settings ? (
               <Switch
                 className="align-middle"
                 checked={autoJoinOn}
                 disabled={saving || (!autoJoinOn && !hasVerified)}
-                aria-label="Auto-join"
+                aria-label={t`Auto-join`}
                 onCheckedChange={on =>
                   save({
                     autoJoinRole: on ? OrgRole.VIEWER : OrgRole.UNSPECIFIED,
@@ -467,8 +484,8 @@ const Sso = () => {
         />
         {autoJoinOn && (
           <SettingRow
-            label="Role for new people"
-            description="What someone who joins this way starts with."
+            label={t`Role for new people`}
+            description={t`What someone who joins this way starts with.`}
             control={
               <Select
                 value={autoJoinRole}
@@ -477,13 +494,13 @@ const Sso = () => {
                   role !== null && save({ autoJoinRole: role, membersCanCreateOrgs: canCreateOrgs })
                 }
               >
-                <SelectTrigger size="sm" aria-label="Role for new people">
+                <SelectTrigger size="sm" aria-label={t`Role for new people`}>
                   <SelectValue>{v => roleLabel(v ?? autoJoinRole)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent align="end" alignItemWithTrigger={false} className="w-auto min-w-0 p-1">
-                  <SelectItem value={OrgRole.VIEWER}>Viewer</SelectItem>
+                  <SelectItem value={OrgRole.VIEWER}>{roleLabel(OrgRole.VIEWER)}</SelectItem>
                   <SelectItem value={OrgRole.MEMBER} disabled={!hasVerified}>
-                    Member
+                    {roleLabel(OrgRole.MEMBER)}
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -491,15 +508,15 @@ const Sso = () => {
           />
         )}
         <SettingRow
-          label="Let people on your domains create organizations"
-          description="When off, they can't create organizations, and don't get one at sign-up. Admins of this organization still can."
+          label={t`Let people on your domains create organizations`}
+          description={t`When off, they can't create organizations, and don't get one at sign-up. Admins of this organization still can.`}
           control={
             settings ? (
               <Switch
                 className="align-middle"
                 checked={canCreateOrgs}
                 disabled={saving || (canCreateOrgs && !hasVerified)}
-                aria-label="Let people on your domains create organizations"
+                aria-label={t`Let people on your domains create organizations`}
                 onCheckedChange={on => save({ autoJoinRole, membersCanCreateOrgs: on })}
               />
             ) : (
@@ -509,7 +526,7 @@ const Sso = () => {
         >
           {restrictedElsewhere.length > 0 && (
             <p className="mt-1 text-xs text-muted-foreground">
-              Also turned off by another organization that verified {restrictedElsewhere.join(', ')}.
+              <Trans>Also turned off by another organization that verified {restrictedDomains}.</Trans>
             </p>
           )}
           {hasVerified && !canCreateOrgs && <p className="mt-1 text-xs text-muted-foreground">{noOrgNote}</p>}

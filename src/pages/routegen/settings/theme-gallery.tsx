@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { ChevronDown, Plus } from 'lucide-react'
 import { Fragment, useId, useRef, useState } from 'react'
@@ -17,10 +20,11 @@ import {
   removeThemeAtom,
   resolvableLibraryAtom,
   resolvedThemeAtom,
-  STORAGE_REFUSED,
+  storageRefused,
 } from '@/data/theme.atoms'
 import { themeCatalogAtom } from '@/data/theme-catalog.atoms'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import AddTheme from '@/pages/routegen/settings/add-theme'
 import {
@@ -43,10 +47,10 @@ import type { CheckedFile, SharedUse } from '@/pages/routegen/settings/theme-url
 import { defaultRepository } from '@/theme/repository'
 import type { Polarity } from '@/theme/tokens'
 
-const ORDERS: [ThemeFilters['order'], string][] = [
-  ['grouped', 'Grouped'],
-  ['colour', 'By colour'],
-  ['az', 'A to Z'],
+const ORDERS: [ThemeFilters['order'], MessageDescriptor][] = [
+  ['grouped', msg`Grouped`],
+  ['colour', msg`By colour`],
+  ['az', msg`A to Z`],
 ]
 
 // How much of a long group shows before it's opened.
@@ -92,8 +96,9 @@ const ThemeGallery = ({
   const repository = defaultRepository()
   const sources = [...new Set(themes.map(theme => theme.source))]
   const sourceCount = (name: ThemeSource) => themes.filter(theme => theme.source === name).length
+  const total = themes.length
   const sourceText = (name: ThemeFilters['source']) =>
-    name === 'all' ? `All sources (${themes.length})` : `${sourceLabel(name)} (${sourceCount(name)})`
+    name === 'all' ? t`All sources (${total})` : `${sourceLabel(name)} (${sourceCount(name)})`
 
   const close = () => {
     setOpenKey(null)
@@ -102,7 +107,7 @@ const ThemeGallery = ({
 
   const remove = (theme: GalleryTheme) => {
     if (!removeTheme(theme.id)) {
-      toast.error(STORAGE_REFUSED)
+      toast.error(storageRefused())
       return
     }
     setOpenKey(null)
@@ -151,6 +156,7 @@ const ThemeGallery = ({
     groupThemes(themes, repository ? [{ address: repository, failed: catalog.status === 'failed' }] : []).map(
       ({ source: name, themes: members, failed }) => {
         const label = sourceLabel(name)
+        const count = members.length
         const open = expanded.includes(name)
         const long = members.length > columns * CLOSED_ROWS
         return (
@@ -172,13 +178,13 @@ const ThemeGallery = ({
                   onClick={() => toggleGroup(name)}
                   className="text-xs text-link"
                 >
-                  {open ? 'Show less' : `Show all ${members.length}`}
+                  {open ? t`Show less` : t`Show all ${count}`}
                 </button>
               ) : (
-                <span className="text-xs text-muted-foreground">{members.length}</span>
+                <span className="text-xs text-muted-foreground">{count}</span>
               )}
             </div>
-            {failed && <p className="mb-2 text-xs text-muted-foreground">Couldn’t reach {label}.</p>}
+            {failed && <p className="mb-2 text-xs text-muted-foreground">{t`Couldn’t reach ${label}.`}</p>}
             {members.length > 0 && grid(long && !open ? members.slice(0, columns * CLOSED_ROWS) : members, false)}
           </div>
         )
@@ -187,19 +193,25 @@ const ThemeGallery = ({
 
   const flatList = () => {
     const matches = siftThemes(themes, filters, polarity, access)
-    if (matches.length === 0) return <p className="text-xs text-muted-foreground">No theme matches that.</p>
+    if (matches.length === 0) {
+      return (
+        <p className="text-xs text-muted-foreground">
+          <Trans>No theme matches that.</Trans>
+        </p>
+      )
+    }
     return grid(matches, true)
   }
 
   return (
     <section>
-      <SectionHeader title="Themes" count={themes.length} />
+      <SectionHeader title={t`Themes`} count={total} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {canSift(themes) && (
           <>
             <Input
-              aria-label="Search themes"
-              placeholder={`Search ${themes.length} themes`}
+              aria-label={t`Search themes`}
+              placeholder={plural(total, { one: 'Search # theme', other: 'Search # themes' })}
               value={filters.query}
               onChange={event => setQuery(event.target.value)}
               className="w-auto min-w-40 flex-1"
@@ -225,7 +237,7 @@ const ThemeGallery = ({
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-            <div role="group" aria-label="Order" className="inline-flex rounded-lg border border-border p-0.5">
+            <div role="group" aria-label={t`Order`} className="inline-flex rounded-lg border border-border p-0.5">
               {ORDERS.map(([value, label]) => (
                 <button
                   key={value}
@@ -234,7 +246,7 @@ const ThemeGallery = ({
                   onClick={() => setOrder(value)}
                   className={segment(filters.order === value)}
                 >
-                  {label}
+                  {i18n._(label)}
                 </button>
               ))}
             </div>
@@ -248,12 +260,16 @@ const ThemeGallery = ({
           onClick={() => setAdding(open => !open)}
         >
           <Plus />
-          Add a theme
+          <Trans>Add a theme</Trans>
         </Button>
       </div>
       {adding && <AddTheme requires={requires} fileLabel={fileLabel} sharedUse={sharedUse} onUseFile={onUseFile} />}
-      {!repository && <p className="mb-3 text-xs text-muted-foreground">No theme repositories here yet.</p>}
-      <div role="group" aria-label="Theme list" className="space-y-4">
+      {!repository && (
+        <p className="mb-3 text-xs text-muted-foreground">
+          <Trans>No theme repositories here yet.</Trans>
+        </p>
+      )}
+      <div role="group" aria-label={t`Theme list`} className="space-y-4">
         {isFlat(filters) ? flatList() : groups()}
       </div>
     </section>

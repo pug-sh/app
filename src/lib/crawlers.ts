@@ -1,4 +1,5 @@
 import { create, type JsonObject, type MessageInitShape } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventFilterSchema, FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import type { InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -36,7 +37,7 @@ export const crawlerRequestScope = (filters: MessageInitShape<typeof PropertyFil
 
 // Search engines and SEO tools from the crawler-user-agents list carry no company.
 export const crawlerOf = (auto: JsonObject | undefined) => ({
-  name: structGet(auto, CRAWLER_NAME_PROPERTY) || 'Crawler',
+  name: structGet(auto, CRAWLER_NAME_PROPERTY) || t`Crawler`,
   company: structGet(auto, CRAWLER_COMPANY_PROPERTY) || undefined,
   category: structGet(auto, CRAWLER_CATEGORY_PROPERTY) || undefined,
   verified: structGet(auto, CRAWLER_VERIFIED_PROPERTY) || undefined,

@@ -37,4 +37,4 @@ Dodo Payments is the provider. The dashboard sees it only as URLs the server min
 - Every surface reads `useBilling`, so several mounted together send one request: the billing page and its usage section, the sidebar's meter, the banner above the header, and the settings tabs, for the tab's name.
 - Opening the portal expires the cache (`expireBillingAtom`), because the plan changes there.
 - Reading is on the viewer floor (`can('read','billing')`), and `create` is admin-only. Where billing is off, the tab is named Usage and holds the event counts alone.
-- `formatEvents` and `formatCents` print in `en-US`, and only US dollars are sold.
+- `formatEvents` groups digits as the app's language does, never the machine's. `formatCents` prints in `en-US`, and only US dollars are sold.

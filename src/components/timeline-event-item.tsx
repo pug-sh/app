@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
@@ -54,6 +55,7 @@ const TimelineEventItem = ({
           {/* On a narrow row the time wraps under a long event name rather than running past the row's edge. */}
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <Badge
+              translate="no"
               variant="secondary"
               className="text-xs font-medium px-2 py-0.5 shrink-0 max-w-full"
               style={{ backgroundColor: colors.fill, color: seriesInk(colors) }}
@@ -93,7 +95,7 @@ const TimelineEventItem = ({
 
 // Grey rows as tall as the real ones, while those are on the way.
 export const TimelineSkeleton = ({ rows, rail = true }: { rows: number; rail?: boolean }) => (
-  <div role="status" aria-label="Loading events">
+  <div role="status" aria-label={t`Loading events`}>
     {Array.from({ length: rows }, (_, row) => (
       <div
         key={row}

@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
@@ -17,7 +18,11 @@ export const SkeletonRows = ({
       <tr key={row} className={cn('border-b border-border/50', className)}>
         {blocks.map((block, column) => (
           <td key={column}>
-            {row === 0 && column === 0 && <span className="sr-only">Loading</span>}
+            {row === 0 && column === 0 && (
+              <span className="sr-only">
+                <Trans>Loading</Trans>
+              </span>
+            )}
             <div className="flex items-center gap-3">
               {[block].flat().map(part => (
                 <Skeleton key={part} className={cn('bg-muted-foreground/15', part)} />

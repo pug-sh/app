@@ -3,6 +3,7 @@ import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotat
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { FILTER_OPERATORS, filterValueLabel } from '@/components/event-filters/filter-model'
 import { fromProtoFilter } from '@/components/event-filters/filter-proto'
+import { i18n } from './language'
 
 // What a chart reads, by event and filters. The insights without events of their own have one scope for them instead.
 const scopesOf = ({ events, session, topK, map, userFlow }: InsightQuerySpec) => {
@@ -31,7 +32,7 @@ const FILTERS_SHOWN = 2
 // An operator says itself but for equals: "country India", "country in India, Nepal".
 const filterLabel = (filter: PropertyFilter) => {
   const operator = FILTER_OPERATORS.find(({ value }) => value === filter.operator)
-  const says = filter.operator === FilterOperator.EQUALS ? undefined : operator?.label
+  const says = operator && filter.operator !== FilterOperator.EQUALS ? i18n._(operator.label) : undefined
   const value = filterValueLabel(fromProtoFilter(filter))
   return [filter.property.replace(/^\$/, ''), says, value].filter(Boolean).join(' ')
 }
