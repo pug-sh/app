@@ -420,6 +420,7 @@ describe('the request check', () => {
       auth.discoverSignIn,
       FindingsService.method.explain,
       MCPGrantsService.method.describeAuthorization,
+      AnnotationsService.method.compare,
       ProjectsService.method.batchGet,
     ]
     const names = (methods: { name: string }[]) => methods.map(({ name }) => name)

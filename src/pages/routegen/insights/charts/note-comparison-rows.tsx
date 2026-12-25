@@ -12,6 +12,7 @@ import { annotationsRPCAtom } from '@/api/rpc'
 import { TwemojiText } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { filterNotes, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { formatList } from '@/lib/intl'
@@ -35,6 +36,8 @@ interface Asked {
   chart: InsightQuerySpec
   // What the page calls the chart's figure, and how it prints it.
   figure?: GivenFigure
+  // Which of the other notes in the same days it may name.
+  prefs: NotesPrefs
   timeZone: string
   // Asks why the figure moved, on "Why did this move?". Only a count that isn't the usual one has that.
   onExplain: (compared: Compared) => void
@@ -52,7 +55,7 @@ export function NoteComparisonRows({
   return <Rows note={note} chart={chart} {...rest} />
 }
 
-function Rows({ note, chart, figure, timeZone, onExplain }: Asked) {
+function Rows({ note, chart, figure, prefs, timeZone, onExplain }: Asked) {
   const rpc = useAtomValue(annotationsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const { id, etag } = note
@@ -76,6 +79,7 @@ function Rows({ note, chart, figure, timeZone, onExplain }: Asked) {
 
   const { name, translate, format } = chartFigure(chart, figure)
   const words = comparison && comparisonWords(comparison, note, timeZone, format)
+  const others = filterNotes(comparison?.annotations ?? [], prefs)
   const waits = !comparison && !error
   // The days after the note, where they have more or fewer than usual: the server says neither with no weeks to go by.
   const isJudged = comparison && isFieldSet(comparison, ComparisonSchema.field.usual)
@@ -115,7 +119,7 @@ function Rows({ note, chart, figure, timeZone, onExplain }: Asked) {
           {words.closing.length > 0 ? <p>{words.closing.join(' ')}</p> : null}
         </>
       ) : null}
-      {comparison?.annotations.length ? <OtherNotes notes={comparison.annotations} timeZone={timeZone} /> : null}
+      {others.length > 0 ? <OtherNotes notes={others} timeZone={timeZone} /> : null}
       {moved && explainableEvents(chart).length > 0 ? (
         <Button
           variant="outline"

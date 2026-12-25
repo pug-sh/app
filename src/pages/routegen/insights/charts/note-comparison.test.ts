@@ -84,7 +84,7 @@ describe('hasOneFigure', () => {
     ['a bounce rate', { insightType: SEGMENTATION, session: { metric: SessionMetric.BOUNCE_RATE } }, true],
     ['two events', { insightType: TRENDS, events: kinds('sign_up', 'purchase') }, false],
     ['a formula', { insightType: TRENDS, events: kinds('purchase'), formulas: [{ expression: 'A * 2' }] }, false],
-    ['a funnel', { insightType: FUNNEL, events: kinds('sign_up', 'purchase') }, false],
+    ['a funnel of one step', { insightType: FUNNEL, events: kinds('sign_up') }, false],
     ['entry pages', { insightType: TRENDS, session: { metric: SessionMetric.ENTRY }, breakdowns: path }, false],
     ['exit pages', { insightType: TRENDS, session: { metric: SessionMetric.EXIT }, breakdowns: path }, false],
   ])('%s, as the request itself is checked', (_name, spec, one) => {
