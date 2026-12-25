@@ -177,7 +177,7 @@ export const GoalRow = ({
                 'size-3.5 shrink-0 text-muted-foreground print:hidden',
                 !canOpen && 'invisible',
                 !isOpen &&
-                  'opacity-0 transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100 pointer-coarse:opacity-100',
+                  'opacity-0 transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100 any-pointer-coarse:opacity-100',
               )}
             />
           </div>
