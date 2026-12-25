@@ -19,6 +19,7 @@ const failed = () => t`Couldn’t compare it with earlier weeks.`
 // Whether a server is from before Explain, or from before it counted people, whose proto check refuses them.
 const isBehind = (err: ConnectError, { spec }: ExplainRequest) =>
   err.code === Code.Unimplemented ||
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- how the server's message starts
   (err.rawMessage.startsWith('validation error') && spec?.events[0]?.aggregation === AggregationType.UNIQUE_USERS)
 
 // A filter has the server read every event, where it has the counts of a chart without one. The days of a note are the

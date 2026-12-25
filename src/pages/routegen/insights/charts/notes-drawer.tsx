@@ -116,6 +116,7 @@ const differs = (draft: NoteDraft, from: NoteDraft) =>
 // Where a popup is from what it is about.
 type Side = ComponentProps<typeof Popover.Positioner>['side']
 // What the drawer shows, which scrolls under its close button.
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
 const PAGE = 'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4'
 // Not ghost's own hover, which is the popover's tone in dark.
 const QUIET = 'text-muted-foreground hover:bg-foreground/5 dark:hover:bg-foreground/5'
