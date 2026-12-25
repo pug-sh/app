@@ -5689,6 +5689,7 @@ msgid "Month"
 msgstr "Месяц"
 
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
+#: src/pages/routegen/insights/chart-menu.tsx
 msgid "More actions"
 msgstr "Другие действия"
 
@@ -7773,6 +7774,7 @@ msgstr "Посмотреть все заметки"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
 #: src/pages/routegen/goals/goal-links.tsx
+#: src/pages/routegen/insights/charts/drag-range-bar.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "See events"
 msgstr "Показать события"

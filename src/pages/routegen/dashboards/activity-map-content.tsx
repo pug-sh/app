@@ -34,10 +34,9 @@ export const useActivityMapData = ({
   const insightsRPC = useAtomValue(insightsRPCAtom)
   const timeZone = useAtomValue(activeProjectTimezoneAtom)
 
-  // Key the memo on the embedded range's *content* (primitive millis), not on `query`'s
-  // identity. Callers rebuild `query` inline each render; keying on identity re-ran the
-  // preset resolver → new Date() every render, advancing timeRange.to → the stringified
-  // queryKey changed → useDebouncedQuery refetched in an infinite loop.
+  // Key the memo on the embedded range's *content* (primitive millis), not on `query`'s identity. Callers rebuild
+  // `query` inline each render, so keying on identity would resolve the preset again with a new Date() every render.
+  // timeRange.to would move on, the stringified queryKey with it, and useDebouncedQuery would refetch without end.
   const embeddedRange = query ? getProtoRange(query.timeRange) : undefined
   const embeddedFromMs = embeddedRange?.from.getTime()
   const embeddedToMs = embeddedRange?.to.getTime()
@@ -85,20 +84,24 @@ export const useActivityMapData = ({
     async signal => {
       // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       if (!effectiveQuery) throw new Error('Missing activity map query')
-      const resp = await queryInsights(insightsRPC, effectiveQuery, headers, signal)
-      return resp.result
+      const { result } = await queryInsights(insightsRPC, effectiveQuery, headers, signal)
+      return { result, query: effectiveQuery }
     },
     { enabled: !!effectiveQuery && !!headers, debounceMs: 0 },
   )
 
-  const countries = useMemo(() => (data?.case === 'topK' ? countryCountsFromTopKRows(data.value.rows) : []), [data])
+  const countries = useMemo(
+    () => (data?.result.case === 'topK' ? countryCountsFromTopKRows(data.result.value.rows) : []),
+    [data],
+  )
 
   return {
     countries,
+    // What they were asked with, which stays theirs while the next answer loads.
+    asked: data?.query,
     // Not the hook's own flag, which is still false on the first render: the map would say there is no data.
     loading: !error && dataKey !== queryKey,
     error,
     retry,
-    effectiveQuery,
   }
 }

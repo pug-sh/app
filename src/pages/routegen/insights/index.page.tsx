@@ -59,9 +59,11 @@ import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
+import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
+import { PartLinksProvider } from './charts/part-links'
 import {
   EMPTY_ARRAY,
   EMPTY_RESULT,
@@ -632,16 +634,20 @@ const Insights = () => {
               fallbackName="insight"
             />
           ) : null}
-          {queryConfigured() ? (
-            <AddToDashboardButton
-              title={chartTitle}
-              spec={tileSpec()}
-              limitReason={limitReason}
-              viewMode={viewMode}
-              visualization={isTrends ? visualization : undefined}
-              range={timeRange}
-            />
-          ) : null}
+          {/* These two wrap together, or a phone would show the menu on a row of its own. */}
+          <div className="flex items-center gap-2">
+            {queryConfigured() ? (
+              <AddToDashboardButton
+                title={chartTitle}
+                spec={tileSpec()}
+                limitReason={limitReason}
+                viewMode={viewMode}
+                visualization={isTrends ? visualization : undefined}
+                range={timeRange}
+              />
+            ) : null}
+            {isTrends || isTopK || isMap ? <ChartMenu spec={noteChart} range={queried?.range} /> : null}
+          </div>
         </>
       }
     >
@@ -819,48 +825,51 @@ const Insights = () => {
             chartQuery={noteChart}
             onZoom={handleTimeRangeChange}
           >
-            <InsightsContent
-              limitReason={limitReason}
-              pending={pending}
-              stale={resultKey !== queryKey}
-              error={error}
-              retry={retry}
-              unknownResultCase={unknownResultCase}
-              resultCase={result.case}
-              resultSeriesCount={resultSeriesCount}
-              isRetention={isRetention}
-              isTrends={isTrends}
-              isUserFlow={isUserFlow}
-              hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}
-              chartData={drawing.chartData}
-              points={drawing.points}
-              analysis={analysis}
-              seriesNames={seriesNames}
-              seriesColors={seriesColors}
-              seriesAggregations={seriesAggregations}
-              seriesTotals={result.case === 'trends' ? drawing.totals : undefined}
-              recorded={result.case === 'trends' ? drawing.recorded : undefined}
-              viewMode={viewMode}
-              granularity={resultGranularity}
-              breakdowns={breakdowns}
-              breakdownResponseLimit={BREAKDOWN_RESPONSE_LIMIT}
-              retentionSeriesList={retentionSeriesList}
-              retentionLabels={retentionLabels}
-              retentionCohorts={retentionCohorts}
-              funnelSeriesData={funnelSeriesData}
-              userFlowResult={userFlowResult}
-              userFlowProperty={userFlowNodeProperty(userFlowConfig)}
-              isMap={isMap}
-              mapIncompleteReason={mapIncomplete}
-              isTopK={isTopK}
-              topKRows={topKRows}
-              topKDimension={topK.dimension}
-              topKProperty={topK.property}
-              topKMetric={topK.metric}
-              topKOmitOthers={topK.omitOthers}
-              topKIncompleteReason={topKIncomplete}
-              userFlowIncompleteReason={userFlowIncomplete}
-            />
+            <PartLinksProvider spec={noteChart} range={queried?.range}>
+              <InsightsContent
+                limitReason={limitReason}
+                pending={pending}
+                stale={resultKey !== queryKey}
+                error={error}
+                retry={retry}
+                unknownResultCase={unknownResultCase}
+                resultCase={result.case}
+                resultSeriesCount={resultSeriesCount}
+                isRetention={isRetention}
+                isTrends={isTrends}
+                isUserFlow={isUserFlow}
+                hasIncompleteNumericAggregation={hasIncompleteNumericAggregation}
+                chartData={drawing.chartData}
+                points={drawing.points}
+                analysis={analysis}
+                seriesNames={seriesNames}
+                seriesColors={seriesColors}
+                seriesParts={drawing.parts}
+                seriesAggregations={seriesAggregations}
+                seriesTotals={result.case === 'trends' ? drawing.totals : undefined}
+                recorded={result.case === 'trends' ? drawing.recorded : undefined}
+                viewMode={viewMode}
+                granularity={resultGranularity}
+                breakdowns={breakdowns}
+                breakdownResponseLimit={BREAKDOWN_RESPONSE_LIMIT}
+                retentionSeriesList={retentionSeriesList}
+                retentionLabels={retentionLabels}
+                retentionCohorts={retentionCohorts}
+                funnelSeriesData={funnelSeriesData}
+                userFlowResult={userFlowResult}
+                userFlowProperty={userFlowNodeProperty(userFlowConfig)}
+                isMap={isMap}
+                mapIncompleteReason={mapIncomplete}
+                isTopK={isTopK}
+                topKRows={topKRows}
+                topKDimension={resultSpec?.topK?.dimension}
+                topKProperty={resultSpec?.topK?.property}
+                topKMetric={resultSpec?.topK?.metric}
+                topKOmitOthers={resultSpec?.topK?.omitOthers}
+                topKIncompleteReason={topKIncomplete}
+                userFlowIncompleteReason={userFlowIncomplete}
+              />
+            </PartLinksProvider>
           </AnnotationsProvider>
         </div>
       </div>
