@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { AlertCircle, FolderPlus } from 'lucide-react'
 import { Component, Fragment, type ReactNode, Suspense, useEffect, useLayoutEffect } from 'react'
@@ -66,9 +67,11 @@ class RouteErrorBoundary extends Component<{ onClear: () => void; children: Reac
       return (
         <div className="flex flex-col items-center justify-center py-24">
           <AlertCircle className="w-10 h-10 mb-4 text-muted-foreground opacity-30" />
-          <p className="text-sm font-medium mb-1">Something went wrong on this page</p>
+          <p className="text-sm font-medium mb-1">
+            <Trans>Something went wrong on this page</Trans>
+          </p>
           <Button variant="outline" size="sm" className="mt-2" onClick={this.retry}>
-            Try again
+            <Trans>Try again</Trans>
           </Button>
         </div>
       )
@@ -137,20 +140,24 @@ export const ProjectSync = ({ children }: { children: React.ReactNode }) => {
   if (missing && verdict?.unchecked) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
-        <p className="text-sm font-medium mb-1">Couldn't open this project</p>
-        <p className="text-xs mb-3">Some of your organizations didn't answer in time.</p>
+        <p className="text-sm font-medium mb-1">
+          <Trans>Couldn't open this project</Trans>
+        </p>
+        <p className="text-xs mb-3">
+          <Trans>Some of your organizations didn't answer in time.</Trans>
+        </p>
         <div className="flex items-center gap-4">
           <button
             onClick={() => setMissingProject(null)}
             className="text-xs text-link hover:underline underline-offset-4"
           >
-            Try again
+            <Trans>Try again</Trans>
           </button>
           <button
             onClick={() => navigate('/', { replace: true })}
             className="text-xs text-link hover:underline underline-offset-4"
           >
-            Go to overview
+            <Trans>Go to overview</Trans>
           </button>
         </div>
       </div>
@@ -160,13 +167,17 @@ export const ProjectSync = ({ children }: { children: React.ReactNode }) => {
   if (missing) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
-        <p className="text-sm font-medium mb-1">Project not found</p>
-        <p className="text-xs mb-3">This project may have been removed or you don't have access.</p>
+        <p className="text-sm font-medium mb-1">
+          <Trans>Project not found</Trans>
+        </p>
+        <p className="text-xs mb-3">
+          <Trans>This project may have been removed or you don't have access.</Trans>
+        </p>
         <button
           onClick={() => navigate('/', { replace: true })}
           className="text-xs text-link hover:underline underline-offset-4"
         >
-          Go to overview
+          <Trans>Go to overview</Trans>
         </button>
       </div>
     )
@@ -217,8 +228,12 @@ export const ProjectRedirect = () => {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
         <FolderPlus className="w-10 h-10 mb-4 opacity-30" />
-        <p className="text-sm font-medium mb-1">No projects yet</p>
-        <p className="text-xs">Create one from the project switcher to get started.</p>
+        <p className="text-sm font-medium mb-1">
+          <Trans>No projects yet</Trans>
+        </p>
+        <p className="text-xs">
+          <Trans>Create one from the project switcher to get started.</Trans>
+        </p>
       </div>
     )
   }

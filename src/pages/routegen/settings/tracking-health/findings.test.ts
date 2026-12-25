@@ -22,13 +22,16 @@ import {
   manyAhead,
   NOW,
   noEvents,
+  noneToJudge,
   oldSdk,
   oneEmail,
   sdkCheck,
+  stopped,
+  stoppedCheck,
 } from '@/test/tracking-health'
 import { type Mark, readHealth } from './findings'
 
-const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT } = TrackingCheckKind
+const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, STOPPED_EVENTS, BEFORE_PROJECT } = TrackingCheckKind
 const { UNSPECIFIED, OK, INFO, WARN } = TrackingCheckState
 const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 
@@ -123,13 +126,13 @@ describe('what a check says', () => {
       'a few ahead and some in the future',
       clocksCheck(INFO, 196n, { checkedEventCount: 80_000n, futureEventCount: 16n }),
       'note',
-      "180 events (0.2%) were dated 5 minutes or more after they arrived, and 16 more are dated in the future, as when a device's clock runs ahead.",
+      "180 events (0.2%) were dated 5 minutes or more after they arrived, as when a device's clock runs ahead. 16 more are dated in the future.",
     ],
     [
       'one ahead and one in the future',
       clocksCheck(INFO, 2n, { checkedEventCount: 500n, futureEventCount: 1n }),
       'note',
-      "1 event (0.2%) was dated 5 minutes or more after it arrived, and 1 more is dated in the future, as when a device's clock runs ahead.",
+      "1 event (0.2%) was dated 5 minutes or more after it arrived, as when a device's clock runs ahead. 1 more is dated in the future.",
     ],
     [
       'some in the future alone',
@@ -168,6 +171,36 @@ describe('what a check says', () => {
       'No events were dated 5 minutes or more after they arrived.',
     ],
     [
+      'events that stopped',
+      stopped,
+      'look',
+      '3 events stopped while people kept visiting. Their tracking may have broken, or someone removed it.',
+    ],
+    [
+      'one event that stopped',
+      stoppedCheck([{ eventKind: 'scroll', visitorCount: 60n }]),
+      'look',
+      '1 event stopped while people kept visiting. Its tracking may have broken, or someone removed it.',
+    ],
+    [
+      'more events that stopped than the server lists',
+      stoppedCheck([{ eventKind: 'scroll', visitorCount: 60n }], 1_204n),
+      'look',
+      '1,204 events stopped while people kept visiting. Their tracking may have broken, or someone removed it.',
+    ],
+    [
+      'no event that stopped',
+      { kind: STOPPED_EVENTS, state: OK, details: { case: 'stoppedEvents', value: { judgedEventKindCount: 1n } } },
+      'fine',
+      'No event that enough people send stopped while people kept visiting.',
+    ],
+    [
+      'no event to judge',
+      noneToJudge,
+      'unsure',
+      "Pug can't tell yet. It needs four weeks of an event that enough people send.",
+    ],
+    [
       'an import',
       beforeCheck(2_480n),
       'note',
@@ -199,6 +232,8 @@ describe('what a check says', () => {
     ['an email check that failed', failed(EMAIL_ADDRESSES)],
     ['an event times check that failed', failed(CLOCKS_AHEAD)],
     ['a check of earlier events that failed', failed(BEFORE_PROJECT)],
+    ['a check of stopped events that failed', failed(STOPPED_EVENTS)],
+    ['stopped events with none', { kind: STOPPED_EVENTS, state: INFO, details: { case: 'stoppedEvents', value: {} } }],
     ['no state', { ...oldSdk, state: UNSPECIFIED }],
     ['a state it does not know', { ...oldSdk, state: 9 as TrackingCheckState }],
     ['a warning without details', { ...oldSdk, details: { case: undefined } }],
@@ -230,6 +265,23 @@ describe('what a check says', () => {
   })
 })
 
+describe('events that stopped', () => {
+  it('lists each with how many people sent it and when it was last seen', () => {
+    expect(one(stopped)?.stopped).toEqual({
+      events: [
+        { name: 'scroll', people: 5_000, bySdk: true, lastSeen: new Date('2026-12-15T10:00:00Z') },
+        { name: 'Sign up', people: 60, bySdk: false, lastSeen: new Date('2026-12-19T16:00:00Z') },
+        { name: 'form_start', people: 20, bySdk: true, lastSeen: new Date('2026-12-15T09:00:00Z') },
+      ],
+      more: false,
+    })
+  })
+
+  it('says when there are more than it lists', () => {
+    expect(one(stoppedCheck([{ eventKind: 'scroll', visitorCount: 60n }], 2n))?.stopped?.more).toBe(true)
+  })
+})
+
 describe('the top line', () => {
   const WINDOW = 'Pug checked the last 30 days of events.'
   const AGES = `${WINDOW} After a fix, a warning stays until the old events age out.`
@@ -248,6 +300,8 @@ describe('the top line', () => {
     ["a warning beside a note Pug can't judge", [badDay, oneEmail], '1 thing to fix', AGES],
     ["two notes Pug can't judge", [oneEmail, manyAhead], '2 things to look at', WINDOW],
     ['one of them', [oneEmail], '1 thing to look at', WINDOW],
+    ['events that stopped', [stopped], '1 thing to look at', WINDOW],
+    ['no event to judge', [noneToJudge], 'Nothing to fix', WINDOW],
     ['a check that failed', [failed(CLOCKS_AHEAD)], 'Nothing to fix in what Pug could check', WINDOW],
     ['a plain note', [fewAhead], 'Nothing to fix', WINDOW],
     ['nothing', [], 'Nothing to fix', WINDOW],
@@ -261,6 +315,14 @@ describe('the top line', () => {
       note: "There's nothing to check until this project sends some.",
       findings: [],
     })
+  })
+
+  it("drops the row that can't tell yet as well, which says less", () => {
+    expect(kindsIn(answer(noEvents, noneToJudge))).toEqual([])
+  })
+
+  it('keeps the events that stopped before the visits did', () => {
+    expect(kindsIn(answer(noEvents, stopped))).toEqual([STOPPED_EVENTS])
   })
 
   it.each<[name: string, check: Check]>([
@@ -277,13 +339,13 @@ describe('the top line', () => {
   it('does not say there were no events when a check failed', () => {
     const health = answer(noEvents, failed(OLD_BROWSER_SDK))
     expect(readHealth(health, 'UTC', NOW).title).toBe('Nothing to fix in what Pug could check')
-    expect(kindsIn(health)).toHaveLength(4)
+    expect(kindsIn(health)).toHaveLength(5)
   })
 
   it('nor when some are dated in the future', () => {
     const health = answer(clocksCheck(INFO, 16n, { futureEventCount: 16n }))
     expect(readHealth(health, 'UTC', NOW).title).toBe('Nothing to fix')
-    expect(kindsIn(health)).toHaveLength(4)
+    expect(kindsIn(health)).toHaveLength(5)
   })
 
   it('takes the length of the window from the answer', () => {
@@ -292,12 +354,13 @@ describe('the top line', () => {
     expect(readHealth(week(noEvents), 'UTC', NOW).title).toBe('No events in the last 7 days')
   })
 
-  it("keeps the order of the four, whatever the answer's", () => {
+  it("keeps its own order, whatever the answer's", () => {
     const health = answer()
     expect(kindsIn({ ...health, checks: health.checks.toReversed() })).toEqual([
       OLD_BROWSER_SDK,
       EMAIL_ADDRESSES,
       CLOCKS_AHEAD,
+      STOPPED_EVENTS,
       BEFORE_PROJECT,
     ])
   })
@@ -308,7 +371,7 @@ describe('the top line', () => {
     const health = answer()
     const checks = [...health.checks.filter(({ kind }) => kind !== CLOCKS_AHEAD), ...unknownKinds]
     expect(readHealth({ ...health, checks }, 'UTC', NOW)).toMatchObject({ title: 'Nothing to fix', note: WINDOW })
-    expect(kindsIn({ ...health, checks })).toEqual([OLD_BROWSER_SDK, EMAIL_ADDRESSES, BEFORE_PROJECT])
+    expect(kindsIn({ ...health, checks })).toEqual([OLD_BROWSER_SDK, EMAIL_ADDRESSES, STOPPED_EVENTS, BEFORE_PROJECT])
   })
 
   it.each<[name: string, change: Partial<GetTrackingHealthResponse>]>([

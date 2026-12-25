@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
+  AggregationType,
   DataPointSchema,
   Granularity,
   InsightType,
@@ -16,7 +17,10 @@ import {
   UsualRangeResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
+import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
+import { i18n } from '@/lib/language'
 import { errorFromBody } from '@/test/rpc-errors'
+import { sentence } from '@/test/sentence'
 import type { CompareTo } from '../dashboards/compare-query'
 import { NO_WASH } from '../insights/charts/area-chart'
 import refusal from './__fixtures__/session-stats-unknown-type.json'
@@ -47,6 +51,7 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
     children({ width: 800, height: 300 }),
 }))
 
+const { buildAiVisitsQuery } = await import('./crawler-queries')
 const { hadUsualAtom } = await import('./overview.atoms')
 const { buildTrafficStatQuery } = await import('./traffic-queries')
 const { TrafficChartTile } = await import('./traffic-chart-tile')
@@ -82,7 +87,7 @@ const RANGE = { from: at(0), to: at(3) }
 const tile = (compareTo: CompareTo = 'prior', granularity = Granularity.HOUR) => (
   <TrafficChartTile
     tileIndex={0}
-    statId="users"
+    stat={{ id: 'users', kind: 'page_view' }}
     statLabel="Visitors"
     navName="page_view"
     query={QUERY}
@@ -122,9 +127,11 @@ describe('TrafficChartTile footer', () => {
     query.mockResolvedValue(trends([4, 9, 6, 7]))
 
     const { container } = render(tile())
-    expect(screen.getByText('via page_view')).toBeTruthy()
+    expect(screen.getByText(sentence('via page_view'))).toBeTruthy()
 
-    await waitFor(() => expect(screen.getByText('via page_view · dashed line is the previous period')).toBeTruthy())
+    await waitFor(() =>
+      expect(screen.getByText(sentence('via page_view · dashed line is the previous period'))).toBeTruthy(),
+    )
     expect(container.querySelectorAll('p.text-faint')).toHaveLength(1)
   })
 
@@ -134,13 +141,15 @@ describe('TrafficChartTile footer', () => {
     render(tile())
 
     await waitFor(() => expect(asked(InsightType.TRENDS)).toHaveLength(2))
-    expect(screen.getByText('via page_view')).toBeTruthy()
+    expect(screen.getByText(sentence('via page_view'))).toBeTruthy()
   })
 
   it('names the offset on the footer, and queries that window', async () => {
     query.mockResolvedValue(trends([4, 9, 6, 7]))
     render(tile('1w'))
-    await waitFor(() => expect(screen.getByText('via page_view · dashed line is 1 week earlier')).toBeTruthy())
+    await waitFor(() =>
+      expect(screen.getByText(sentence('via page_view · dashed line is 1 week earlier'))).toBeTruthy(),
+    )
     expect(starts()).toContainEqual(new Date(Date.UTC(2026, 6, 13)))
   })
 
@@ -192,7 +201,7 @@ describe('TrafficChartTile footer', () => {
     await waitFor(() => expect(query).toHaveBeenCalled())
     await timers()
     expect(asked(InsightType.TRENDS)).toHaveLength(1)
-    expect(screen.getByText('via page_view')).toBeTruthy()
+    expect(screen.getByText(sentence('via page_view'))).toBeTruthy()
   })
 
   // The chart reports that its dashed line went in an effect, a commit later, and RTL runs effects
@@ -213,7 +222,9 @@ describe('TrafficChartTile footer', () => {
       </>
     )
     const { rerender } = render(view('4w'))
-    await waitFor(() => expect(screen.getByText('via page_view · dashed line is 4 weeks earlier')).toBeTruthy())
+    await waitFor(() =>
+      expect(screen.getByText(sentence('via page_view · dashed line is 4 weeks earlier'))).toBeTruthy(),
+    )
 
     rerender(view(next))
     expect(footers.at(-1)).toBe('via page_view')
@@ -313,6 +324,34 @@ describe('TrafficChartTile footer', () => {
     render(tile(offset, Granularity.WEEK))
     await waitFor(() => expect(starts()).toContainEqual(new Date(sunday)))
     await waitFor(() => expect(footer()).toBe(`via page_view · dashed line is ${text} earlier`))
+  })
+})
+
+describe("the chart's links", () => {
+  it('open what it draws, over its dates', async () => {
+    query.mockReturnValue(new Promise(() => {}))
+    render(tile())
+    const button = screen.getByRole('button', { name: 'Tile menu: Visitors' })
+    // The pointer anywhere on the tile shows it. A touch screen has none, and paper has no use for a menu.
+    expect(button.closest('.group\\/tile')).toBeTruthy()
+    expect([...button.classList]).toEqual(
+      expect.arrayContaining(['group-hover/tile:opacity-100', 'pointer-coarse:opacity-100', 'print:hidden']),
+    )
+
+    fireEvent.click(button)
+    const items = (await screen.findAllByRole('menuitem')) as HTMLAnchorElement[]
+    expect(items.map(({ textContent }) => textContent)).toEqual(['Open in Insights', 'See events', 'See people'])
+    for (const { href } of items) expect(readFilterQueryParams(new URL(href).search).timeRange).toEqual(RANGE)
+    const { eventFilters, granularity } = readFilterQueryParams(new URL(items[0].href).search)
+    expect(eventFilters).toMatchObject([{ kind: 'page_view', aggregation: AggregationType.UNIQUE_USERS }])
+    expect(granularity).toBe(Granularity.HOUR)
+  })
+
+  it('are missing, and their button with them, where no page can ask for what it draws', () => {
+    query.mockReturnValue(new Promise(() => {}))
+    const { props } = tile()
+    render(<TrafficChartTile {...props} query={buildAiVisitsQuery('page_view', InsightType.TRENDS)} />)
+    expect(screen.queryByRole('button', { name: /^Tile menu/ })).toBeNull()
   })
 })
 
@@ -437,10 +476,10 @@ describe('what is usual', () => {
   })
 
   it.each<[string, Partial<TileProps>]>([
-    ['bounce rate', { statId: 'bounceRate' }],
-    ['pages in a session', { statId: 'pagesPerSession' }],
-    ['the length of a visit', { statId: 'avgDuration' }],
-    ['a chart that draws none of the stats', { statId: undefined }],
+    ['bounce rate', { stat: { id: 'bounceRate', kind: 'page_view' } }],
+    ['pages in a session', { stat: { id: 'pagesPerSession', kind: 'page_view' } }],
+    ['the length of a visit', { stat: { id: 'avgDuration', kind: 'page_view' } }],
+    ['a chart that draws none of the stats', { stat: undefined }],
     ['daily buckets', { granularity: Granularity.DAY }],
     ['a week by the hour', { range: { from: at(0), to: at(7 * 24) } }],
   ])('asks nothing for %s', async (_, change) => {
@@ -632,10 +671,11 @@ describe('what is usual', () => {
     serve(() => usual(22, 18))
     render(view())
     await waitFor(() => expect(says()).toBeTruthy())
-    expect(says()?.getAttribute('aria-description')).toBe(USUAL_EXPLAINED)
-    expect(screen.queryByText(USUAL_EXPLAINED)).toBeNull()
+    const explained = i18n._(USUAL_EXPLAINED)
+    expect(says()?.getAttribute('aria-description')).toBe(explained)
+    expect(screen.queryByText(explained)).toBeNull()
 
     fireEvent.focus(says()!)
-    expect(await screen.findByText(USUAL_EXPLAINED)).toBeTruthy()
+    expect(await screen.findByText(explained)).toBeTruthy()
   })
 })

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { type ReactNode, useEffect } from 'react'
 import { fetchMeAtom, meAtom, meStatusAtom } from '@/auth/auth.atoms'
@@ -18,15 +19,15 @@ const Account = () => {
     fetchMe()
   }, [fetchMe])
 
-  let email: ReactNode = me?.email
+  let email: ReactNode = <span translate="no">{me?.email}</span>
   if (!me && meStatus === 'error') email = '–'
   else if (!me) email = <Skeleton className="inline-block h-3 w-40 bg-muted-foreground/15" />
 
   return (
     <div className="space-y-8">
       <section>
-        <SectionHeader title="Sign-in" />
-        <SettingRow label="Email" field control={email} />
+        <SectionHeader title={t`Sign-in`} />
+        <SettingRow label={t`Email`} field control={email} />
         <Password />
       </section>
       <AiConnections />

@@ -4,7 +4,8 @@ paths:
   - "src/pages/routegen/dashboards/insight-tile-*"
   - "src/pages/routegen/dashboards/panels/**"
   - "src/components/event-filters/**"
-  - "src/lib/{granularity,query-limits,crawlers,property-values,format}*"
+  - "src/lib/{granularity,query-limits,crawlers,property-values,format,insights-link}*"
+  - "src/{components/events-link,data/bots}*"
   - "src/hooks/use-{event-filters,filter-state,filter-query-params,global-filter-schema,include-bots}*"
 ---
 
@@ -48,10 +49,20 @@ Every value a trends tile prints goes through `formatValue(value, format, room)`
 
 ## Analysis options
 
-Rolling average, running total, percent stack and goal lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer.
+Rolling average, running total, percent stack and target lines (`analysis.ts`) run in the browser on the answer already loaded. None changes the query or the stored answer.
 
 - **The order is transform the rows, run the formulas, stack, then print**, so a 7-day conversion rate is seven days of signups over seven days of visits.
 - `drawTrends` returns `chartData`, which the chart, tooltip and table show, and `points`, the buckets' own values. The legend and the pie add up `points`, or a total would add averages together.
 - A rolling average of a count or sum takes in every empty bucket the answer covers (`coveredRange`). A bucket still filling has no average, unless the chart draws only two.
 - **A stored option that can't apply stays stored and draws as if it were off.** `VIEW_ANALYSIS` keeps it off the controls.
-- A goal is typed as it reads: 25 for 0.25 in a percent. A percent stack reads a goal as a share.
+- A target is typed as it reads: 25 for 0.25 in a percent. A percent stack reads a target as a share.
+- **A target line is a `GoalLine` in the code and the proto, and never a goal on screen.** A goal is something visitors do, such as signing up.
+
+## Links out of a tile
+
+A tile's `…` menu opens its chart in Insights, its events on Events, and its people as an Insights ranking of 100. The builders are in `lib/insights-link.ts`. Each returns nothing where the page it opens would count something else, and the item isn't drawn. Tiles that count sessions are the exception: a session belongs to the moment it started, so their links can differ by a few page views at either end of the dates. Events and people leave the split out, and an Overview breakdown opens with Insights' 25 values.
+
+- **An Events link carries the window the tile sent**, whose start is aligned to its bucket. Insights aligns the start itself.
+- **Events reads its dates from the address once, as it mounts**, and writes back only dates without a preset's name.
+- **See events sets `includeBotsAtom` as it is clicked.** The atom reads the address once per store, so `bots=1` alone works only in a new tab.
+- **pug's notes are drawn from `details`**, as a title and rows. A kind this build doesn't know shows its `text`.

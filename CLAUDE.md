@@ -38,7 +38,7 @@ What holds in one area only is in `.claude/rules/`. Claude Code loads a file the
 | `dashboards.md` | Opening, stored answers, comparing, adding and copying tiles |
 | `deploy.md` | Files missing during a deploy, source maps, the air gap, knip, Renovate |
 | `icons.md` | Browser, OS and device marks, Twemoji |
-| `insights.md` | Aggregations, filters, limits, granularity, number formats, analysis options |
+| `insights.md` | Aggregations, filters, limits, granularity, number formats, analysis options, links out of a tile |
 | `loading.md` | Placeholders, lists asked again, opening on the last visit |
 | `network.md` | Transports, token refresh, validation, wording and reporting errors |
 | `overview.md` | The usual band, tiles built on scroll, setup snippets |
@@ -111,7 +111,7 @@ Light and minimal, on purpose. Don't add visual or interaction weight.
 
 ## Text
 
-- **Mark every string a person reads** outside the folders `.oxlintrc.jsonc` still lists, or lint fails: `<Trans>`, `` t`...` `` or `plural()` from Lingui (`translation.md`). A new folder is never added to that list.
+- **Mark every string a person reads** outside what `.oxlintrc.jsonc` still lists, or lint fails: `<Trans>`, `` t`...` `` or `plural()` from Lingui (`translation.md`). A new file or folder is never added to that list.
 - Never build a sentence from pieces: languages order words differently.
 - Customer data (event names, people, property values) gets `translate="no"`.
 - Emoji are drawn with `TwemojiImg`, `TwemojiText` or `TwemojiIcon`, never as native characters. Operator symbols such as `=` and the check mark are type, and stay text.

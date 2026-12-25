@@ -173,6 +173,20 @@ describe('the sidebar on mobile', () => {
     expect(history).toContain('/p/p1/insights')
   })
 
+  // Unlike what other sheets show, these are the app's own words. Click capture gets them from the column beside the
+  // page too.
+  it('leaves the names of its pages in click capture', async () => {
+    const { nav } = await mount('/p/p1/overview')
+    expect(nav.closest('[data-pug-no-capture]')).toBeNull()
+  })
+
+  it('keeps the names of the organization and the project out of click capture', async () => {
+    await mount('/p/p1/overview')
+    for (const name of ['Org A', 'First']) {
+      expect(screen.getByText(name).closest('[data-pug-no-capture]')).not.toBeNull()
+    }
+  })
+
   // The sheet covers the page, so landing back on the page you were already on still has to reveal
   // it. Were the dismissal keyed off the location changing, this one would stay open.
   it('dismisses itself when the nav item picked is the current page', async () => {

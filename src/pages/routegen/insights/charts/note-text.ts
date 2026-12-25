@@ -1,8 +1,10 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
-import type { Annotation, BurstDetails } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { isPugOrigin } from '@/lib/note-origin'
+import { zoneOffsetMs } from '@/lib/timezone'
 import { fmtDay, fmtInZone } from './helpers'
 import { formatSpan, type NoteTime, rangeMs, startsDay } from './note-ranges'
+import { pugTitle } from './pug-note'
 
 const either = (parts: RegExp[], flags: string) => new RegExp(parts.map(part => part.source).join('|'), flags)
 
@@ -72,9 +74,10 @@ const PRIVATE_NAME = /(?:^|\.)(?:localhost|local|internal|intranet|private|corp|
 // no other: not an address, a name without a dot, or a name only a private network knows.
 export const publicSite = (site: string) => /^(?:[\w-]+\.)+[a-z]{2,}$/i.test(site) && !PRIVATE_NAME.test(site)
 
-// The site a note's icon can come from: the one its link goes to, when anyone can look it up.
-export const iconSite = (uri: string) => {
-  const site = siteOf(uri)
+// The site a note's icon can come from: the one its link goes to, when anyone can look it up. None for a link an app
+// chose. An app can put what it read of the project in a site's name, and asking for the icon would send that out.
+export const iconSite = ({ uri = '', uriSetByClient }: Partial<Pick<Annotation, 'uri' | 'uriSetByClient'>>) => {
+  const site = uriSetByClient ? '' : siteOf(uri)
   return publicSite(site) ? site : undefined
 }
 
@@ -100,18 +103,21 @@ export const firstHttpsUrl = (text: string): string => {
   return ''
 }
 
-// The first line of a note that says anything, without the mark of the list, quote or heading it is in. A fence says
+// The lines of a note that say anything, each without the mark of the list, quote or heading it is in. A fence says
 // nothing, but one that never closes is text, as the drawer shows it.
-const titleLine = (text: string) => {
-  const first =
-    text
-      .replace(FENCES, '$<fence>')
-      .split('\n')
-      .find(line => line.trim()) ?? ''
-  return first.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, '')
-}
+const linesOf = (text: string) =>
+  text
+    .replace(FENCES, '$<fence>')
+    .split('\n')
+    .map(line => line.trim().replace(/^(?:#{1,6}|[-*]|\d{1,2}\.|>) +/, ''))
+    .filter(Boolean)
 
-export const noteTitle = (note: Annotation) => withoutMarks(titleLine(noteText(note)))
+const titleLine = (text: string) => linesOf(text)[0] ?? ''
+
+export const noteTitle = (note: Annotation) => pugTitle(note) ?? withoutMarks(titleLine(note.text))
+
+// The line after the title, as plain text too.
+export const noteNextLine = (note: Annotation) => withoutMarks(linesOf(note.text)[1] ?? '')
 
 // A note's title, still in Markdown, and the text to show under it. A list, a quote or code stays whole there: without
 // its first line it would say something else.
@@ -125,6 +131,10 @@ export const splitNote = (text: string) => {
 export const noteAuthor = (note: Annotation) =>
   isPugOrigin(note.origin) ? 'pug' : note.authorDisplayName || 'Former member'
 
+// A note's author as its label has them, with the app that added it for them, if one did.
+export const noteByline = (note: Annotation) =>
+  note.clientHost ? `${noteAuthor(note)} via ${note.clientHost}` : noteAuthor(note)
+
 // A zone's short name at a time, as the person's own locale has it: en-IN says IST where en-US, which fmtInZone speaks,
 // says GMT+5:30.
 const zoneName = (time: Date, timeZone: string) =>
@@ -135,15 +145,22 @@ const zoneName = (time: Date, timeZone: string) =>
 // How long a range is. A line breaks before it, and never in it.
 const lengthOf = (ms: number) => formatSpan(ms).replaceAll(' ', '\u00a0')
 
-// When a note is, as the app tells it wherever no bucket's name does.
-export const formatWhen = ({ start, end, ongoing }: NoteTime, timeZone: string, now = new Date()) => {
+// When a note is, as the app tells it wherever no bucket's name does. Without zone the zone's name is left out, for a
+// list that would repeat it on every row, unless the clocks change in between: the two ends could read the same.
+export const formatWhen = (
+  { start, end, ongoing }: NoteTime,
+  timeZone: string,
+  now = new Date(),
+  { zone = true } = {},
+) => {
+  const zoned = zone || (end && zoneOffsetMs(timeZone, start) !== zoneOffsetMs(timeZone, end))
   const tell = (time: Date) => ({
     day: fmtDay(time, timeZone, now),
     clock: fmtInZone(time, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false }),
-    zone: zoneName(time, timeZone),
+    zone: zoned ? ` ${zoneName(time, timeZone)}` : '',
   })
   const from = tell(start)
-  const at = `${from.day}, ${from.clock} ${from.zone}`
+  const at = `${from.day}, ${from.clock}${from.zone}`
   if (ongoing) return start < now ? `${at} to now, ${lengthOf(rangeMs(start, now, timeZone))}` : `from ${at}`
   if (!end) return at
 
@@ -154,39 +171,21 @@ export const formatWhen = ({ start, end, ongoing }: NoteTime, timeZone: string, 
   }
 
   const to = tell(end)
-  const till = `${to.day}, ${to.clock} ${to.zone}`
+  const till = `${to.day}, ${to.clock}${to.zone}`
   if (till === at) return `${at}, ${length}`
   // Each end leaves out what the other one says.
   const since = from.zone === to.zone ? `${from.day}, ${from.clock}` : at
-  const until = from.day === to.day ? `${to.clock} ${to.zone}` : till
+  const until = from.day === to.day ? `${to.clock}${to.zone}` : till
   return `${since} to ${until}, ${length}`
 }
 
-export const formatNoteWhen = ({ startTime, endTime, ongoing }: Annotation, timeZone: string, now?: Date) => {
+export const formatNoteWhen = (
+  { startTime, endTime, ongoing }: Annotation,
+  timeZone: string,
+  now?: Date,
+  options?: { zone: boolean },
+) => {
   if (!startTime) return ''
-  return formatWhen({ start: timestampDate(startTime), end: endTime && timestampDate(endTime), ongoing }, timeZone, now)
+  const time = { start: timestampDate(startTime), end: endTime && timestampDate(endTime), ongoing }
+  return formatWhen(time, timeZone, now, options)
 }
-
-const counted = (n: bigint, unit: string) => `${n.toLocaleString('en-US')} ${unit}${n === 1n ? '' : 's'}`
-
-const burstText = (burst: BurstDetails) => {
-  const { newVisitorCount: visitors, referredVisitorCount: referred, setupPeakVisitorCount: peak } = burst
-  const usual = peak > 0n ? `at most ${peak.toLocaleString('en-US')} in half an hour` : 'no one'
-  const browser = [burst.browser, burst.browserVersion.split('.')[0]].filter(Boolean).join(' ')
-  const setup = [burst.os, burst.browser && browser, burst.screenSize].filter(Boolean).join(', ')
-  let referrers = `${referred.toLocaleString('en-US')} of them`
-  if (referred === 0n) referrers = 'None'
-  else if (referred === visitors) referrers = 'All'
-  const pages = Math.max(1, Math.round(Number(burst.pageViewCount) / Number(visitors)))
-  // Not "usually": the peak leaves out the setup's other bursts, which may come daily.
-  const came = `All${burst.hostname && ` to ${burst.hostname},`} from one setup that otherwise brings ${usual}`
-  return `${counted(visitors, 'new visitor')}, likely automated
-${came}${setup && `: ${setup}`}. ${referrers} with a referrer, about ${counted(BigInt(pages), 'page')} each.`
-}
-
-// What a note says. A burst is told from its counts: the text it comes with is one sentence, too long for a title.
-export const noteText = ({ text, details }: Pick<Annotation, 'text' | 'details'>) =>
-  details.case === 'burst' && details.value.newVisitorCount > 0n ? burstText(details.value) : text
-
-// What a burst says under its title. No other note has it.
-export const burstSentence = (note: Annotation) => (note.details.case === 'burst' ? splitNote(noteText(note)).body : '')

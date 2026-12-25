@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { X } from 'lucide-react'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { propertyValueLabel } from '@/lib/property-values'
@@ -44,17 +46,21 @@ export const TrafficFilterBar = ({
       ref={watchStuck}
       className="sticky -top-px z-30 -mx-page-gutter -mt-3 -mb-[calc(--spacing(2.5)+1px)] flex flex-wrap items-center gap-2 border-b border-transparent bg-background px-page-gutter pt-3 pb-2.5 data-stuck:border-border/50 print:static"
     >
-      <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Filters</span>
+      <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        <Trans>Filters</Trans>
+      </span>
       {filterChips(filters).map(({ property, value }) => (
         <button
           key={`${property}:${value}`}
           type="button"
           onClick={() => onRemove(property, value)}
           className="group inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 py-1 pr-2 pl-2.5 text-xs transition-colors hover:bg-muted"
-          title="Remove filter"
+          title={t`Remove filter`}
         >
           <span className="text-muted-foreground">{filterPropertyLabel(property)}</span>
-          <span className="max-w-[12rem] truncate font-medium">{propertyValueLabel(property, value)}</span>
+          <span translate="no" className="max-w-[12rem] truncate font-medium">
+            {propertyValueLabel(property, value)}
+          </span>
           <X className="size-3 text-muted-foreground group-hover:text-foreground" />
         </button>
       ))}
@@ -63,7 +69,7 @@ export const TrafficFilterBar = ({
         onClick={onClear}
         className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
       >
-        Clear all
+        <Trans>Clear all</Trans>
       </button>
     </div>
   )

@@ -1,5 +1,9 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import type { DatePreset, TimeRange } from '@/components/date-range-picker'
+import { formatLocal } from './intl'
+import { i18n } from './language'
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
 const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999)
@@ -94,6 +98,10 @@ const thisYear = (now = presetNow()): TimeRange => {
 }
 
 const LAST_30_DAYS_PRESET: DatePreset = { label: 'Last 30 days', resolve: now => lastNDays(30, now) }
+const LAST_3_MONTHS_PRESET: DatePreset = { label: 'Last 3 months', resolve: now => lastNMonths(3, now) }
+
+// What the Notes page opens on.
+export const last3MonthsRange = () => fromPreset(LAST_3_MONTHS_PRESET)
 
 // One list behind every page-level picker.
 export const TIME_RANGE_PRESETS: DatePreset[] = [
@@ -103,7 +111,7 @@ export const TIME_RANGE_PRESETS: DatePreset[] = [
   { label: 'Last 7 days', resolve: now => lastNDays(7, now) },
   { label: 'Last 14 days', resolve: now => lastNDays(14, now) },
   LAST_30_DAYS_PRESET,
-  { label: 'Last 3 months', resolve: now => lastNMonths(3, now) },
+  LAST_3_MONTHS_PRESET,
   { label: 'Last 6 months', resolve: now => lastNMonths(6, now) },
   { label: 'Last 12 months', resolve: now => lastNMonths(12, now) },
   { label: 'This week', resolve: thisWeek },
@@ -145,6 +153,32 @@ export const DASHBOARD_TIME_RANGE_PRESETS = [
   { label: '1 year', value: TimeRangePreset.LAST_365_DAYS, resolve: () => named(lastNDays(365), 'Last 365 days') },
 ] as const
 
+// A range's label is also its id: query keys hold it, and refreshTimeRange finds a picker's preset by it. So it stays in
+// English until shown. The dashboard list's own labels (`1 week`) are only text.
+const PRESET_NAMES: Record<string, MessageDescriptor> = {
+  'Last hour': msg`Last hour`,
+  'Last 6 hours': msg`Last 6 hours`,
+  'Last 24 hours': msg`Last 24 hours`,
+  Today: msg`Today`,
+  Yesterday: msg`Yesterday`,
+  'Last 7 days': msg`Last 7 days`,
+  'Last 14 days': msg`Last 14 days`,
+  'Last 30 days': msg`Last 30 days`,
+  'Last 90 days': msg`Last 90 days`,
+  'Last 180 days': msg`Last 180 days`,
+  'Last 365 days': msg`Last 365 days`,
+  'Last 3 months': msg`Last 3 months`,
+  'Last 6 months': msg`Last 6 months`,
+  'Last 12 months': msg`Last 12 months`,
+  'This week': msg`This week`,
+  'Last week': msg`Last week`,
+  'This month': msg`This month`,
+  'Last month': msg`Last month`,
+  'This year': msg`This year`,
+}
+
+export const presetName = (label: string) => (Object.hasOwn(PRESET_NAMES, label) ? i18n._(PRESET_NAMES[label]) : label)
+
 export const isDashboardTimeRangePreset = (
   preset: TimeRangePreset | undefined,
 ): preset is (typeof DASHBOARD_TIME_RANGE_PRESETS)[number]['value'] =>
@@ -162,10 +196,31 @@ export const resolveDashboardTimeRangePreset = (
 
 export const fmtDate = (d: Date) => {
   const sameYear = d.getFullYear() === new Date().getFullYear()
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(!sameYear && { year: 'numeric' }) })
+  return formatLocal(d, { month: 'short', day: 'numeric', ...(!sameYear && { year: 'numeric' }) })
 }
 
 export const fmtDateRange = (range: TimeRange) => `${fmtDate(range.from)} – ${fmtDate(range.to)}`
+
+const TWO_DAYS_MS = 48 * 60 * MINUTE_MS
+const isMidnight = (d: Date) => d.getTime() === startOfDay(d).getTime()
+// h23, since older browsers print midnight as 24:00 with hour12: false.
+const fmtClock = (d: Date) => formatLocal(d, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+const fmtMoment = (d: Date) => {
+  const day = fmtDate(d)
+  const clock = fmtClock(d)
+  return t`${day}, ${clock}`
+}
+
+// What the date chip says for a range without a preset's name. Its days alone would call 09:00 to 21:30 a whole day,
+// so a range shorter than two days that isn't whole ones says its times too.
+export const fmtChipRange = (range: TimeRange) => {
+  const { from, to } = range
+  const wholeDays = isMidnight(from) && (isMidnight(to) || to.getTime() === endOfDay(to).getTime())
+  if (wholeDays || to.getTime() - from.getTime() >= TWO_DAYS_MS) return fmtDateRange(range)
+  const sameDay = startOfDay(from).getTime() === startOfDay(to).getTime()
+  return `${fmtMoment(from)} – ${sameDay ? fmtClock(to) : fmtMoment(to)}`
+}
 
 // Labelled so refreshTimeRange re-resolves it; rolling because 'This month' shrinks to hours on the 1st.
 export const defaultRange = () => fromPreset(LAST_30_DAYS_PRESET)

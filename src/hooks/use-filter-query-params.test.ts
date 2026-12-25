@@ -8,33 +8,15 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SortDirection } from '@/components/event-filters/sort-options'
 import type { ProfileSort, ProfileSortColumn } from '@/pages/routegen/profiles/_sort'
+import { speakTestLanguage, wide } from '@/test/test-language'
 import { createEntry } from './use-event-filters'
 import {
   filterQuerySearch,
-  insightsEventFiltersSearch,
   readFilterQueryParams,
   readIncludeBotsParam,
+  readTimeGranularityQueryParams,
   writeFilterQueryParams,
 } from './use-filter-query-params'
-
-// The Overview events drill-through builds an Insights `?ef=...` with insightsEventFiltersSearch and
-// relies on the Insights page reading it straight back via readFilterQueryParams. Guard that contract.
-describe('insightsEventFiltersSearch round-trips through readFilterQueryParams', () => {
-  it('preloads the given event kinds as bare event rows, in order', () => {
-    const { eventFilters, parseWarning } = readFilterQueryParams(
-      `?${insightsEventFiltersSearch(['signup', 'purchase'])}`,
-    )
-    expect(eventFilters.map(entry => entry.kind)).toEqual(['signup', 'purchase'])
-    expect(eventFilters.every(entry => entry.filters.length === 0)).toBe(true)
-    expect(parseWarning).toBeNull()
-  })
-
-  it('round-trips a single event (the drill-through call shape)', () => {
-    expect(
-      readFilterQueryParams(`?${insightsEventFiltersSearch(['page_view'])}`).eventFilters.map(e => e.kind),
-    ).toEqual(['page_view'])
-  })
-})
 
 // Switching the node kind to Property opens the picker before anything is selected, and that
 // half-configured state is written straight to the URL. Restoring used to run the *runnable*
@@ -151,6 +133,22 @@ describe('filterQuerySearch', () => {
   })
 })
 
+describe('the dates in an address', () => {
+  const rangeOf = (search: string) => readTimeGranularityQueryParams(search).timeRange
+
+  it('are read up to the last one there is', () => {
+    expect(rangeOf('?tf=0&tt=8640000000000000')).toEqual({ from: new Date(0), to: new Date(8_640_000_000_000_000) })
+  })
+
+  // 1e20 is a number like any other, but no date.
+  it.each(['?tf=1e20&tt=1e20', '?tf=0&tt=1e20', '?tf=-1e20&tt=0', '?tf=2&tt=1', '?tf=1', ''])(
+    'are no range: %j',
+    search => {
+      expect(rangeOf(search)).toBeUndefined()
+    },
+  )
+})
+
 // Only `1` opts in. A "generalisation" to `!== '0'` would flip every link that omits the param,
 // which is every default-view link, since the writer only emits the opt-in.
 describe('readIncludeBotsParam', () => {
@@ -214,6 +212,13 @@ describe('profile sort param', () => {
   it('names a broken sort in the same warning as broken filters', () => {
     expect(readFilterQueryParams('?pf=notjson&sort=create_time').parseWarning).toBe(
       'Could not restore property filters and sort from URL',
+    )
+  })
+
+  it('lists what it lost as the language does', () => {
+    speakTestLanguage()
+    expect(readFilterQueryParams('?pf=notjson&sort=create_time').parseWarning).toBe(
+      wide('Could not restore property filters、sort from URL'),
     )
   })
 

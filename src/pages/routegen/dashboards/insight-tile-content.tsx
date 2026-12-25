@@ -16,6 +16,7 @@ import {
 import { queryInsights } from '@/api/insights-query'
 import { insightsRPCAtom } from '@/api/rpc'
 import type { TimeRange } from '@/components/date-range-picker'
+import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
@@ -46,10 +47,14 @@ import type { KpiCompare } from './kpi-tile'
 import { getInitialGranularity, getProtoRange, specHasIncompleteNumericAggregation, specHasNoSubject } from './query'
 import { ANY_AGE_MS, type AnswerAge, answerAge, endsNow, oldAfterMs, oldestAge, replaceIfOld } from './stored-answers'
 
-type TileAnswer = ReturnType<typeof resultFor> & { age?: AnswerAge; picked?: TimeRange }
+type TileAnswer = ReturnType<typeof resultFor> & {
+  age?: AnswerAge
+  picked?: TimeRange
+  filters?: readonly ActiveFilter[]
+}
 
-// The range picked for the answer on screen, which its query's was aligned from, and its buckets.
-export type ShownAnswer = { range: TimeRange; granularity: Granularity }
+// The range picked for the answer on screen, which its query's was aligned from, its buckets, and its board's filters.
+export type ShownAnswer = { range: TimeRange; granularity: Granularity; filters?: readonly ActiveFilter[] }
 
 // What is usual for each hour, by the hour's start in ms, and the chart spec and picked range it was asked for.
 export type UsualBand = { spec: InsightQuerySpec; range: TimeRange; hours: ReadonlyMap<number, BandRange> }
@@ -84,6 +89,7 @@ export const DashboardInsightContent = ({
   tile,
   viewMode,
   query,
+  filters,
   defaultTimeRange,
   timeRangeOverride,
   granularityOverride,
@@ -109,6 +115,8 @@ export const DashboardInsightContent = ({
   tile?: DashboardTile
   viewMode?: DashboardTileViewMode
   query: QueryRequest | undefined
+  // A board's own, which `query` has in it. They only come back with the answer, in onShown.
+  filters?: readonly ActiveFilter[]
   defaultTimeRange: TimeRangePreset | undefined
   timeRangeOverride?: TimeRange
   granularityOverride?: Granularity
@@ -137,7 +145,8 @@ export const DashboardInsightContent = ({
   refreshes?: number
   // The oldest answer the tile shows, its comparison included.
   onAnswerAge?: (age: AnswerAge | undefined) => void
-  onShown?: (shown: ShownAnswer) => void
+  // Gets undefined while no answer is up, as after a failure.
+  onShown?: (shown: ShownAnswer | undefined) => void
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -236,8 +245,9 @@ export const DashboardInsightContent = ({
   const { data, dataKey, error, retry, loading } = useDebouncedQuery<TileAnswer>(
     queryKey,
     async (signal, show) => {
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       if (!effectiveQuery) throw new Error('Missing tile query')
-      const tag = (shown: TileAnswer) => ({ ...shown, picked: effectiveTimeRange })
+      const tag = (shown: TileAnswer) => ({ ...shown, picked: effectiveTimeRange, filters })
       return tag(await answer(effectiveQuery, mainRefreshes, signal, early => show(tag(early))))
     },
     { enabled: runs, debounceMs: 0 },
@@ -266,6 +276,7 @@ export const DashboardInsightContent = ({
   } = useDebouncedQuery<TileAnswer>(
     comparisonQueryKey,
     async (signal, show) => {
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       if (!comparisonQuery) throw new Error('Missing comparison query')
       return answer(comparisonQuery, comparisonRefreshes, signal, show)
     },
@@ -273,7 +284,7 @@ export const DashboardInsightContent = ({
   )
 
   useEffect(() => {
-    if (data?.picked) onShown?.({ range: data.picked, granularity: data.granularity })
+    onShown?.(data?.picked && { range: data.picked, granularity: data.granularity, filters: data.filters })
   }, [onShown, data])
 
   useEffect(() => {

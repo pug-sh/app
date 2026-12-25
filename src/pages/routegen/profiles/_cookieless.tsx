@@ -1,7 +1,10 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { ContactRound } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { CONSENT_DOCS_URL } from '@/components/cookieless-note'
 import ProjectLink from '@/components/project-link'
 import { defaultRange } from '@/lib/date-presets'
 import { autoGranularity } from '@/lib/granularity'
@@ -14,8 +17,6 @@ import { useTrafficQuery } from '../overview/use-traffic-query'
 // unfiltered list, the one place it is provably theirs. Under the SDK's consent-first setup, a list with
 // profiles also has cookieless visits from people who accepted later, so it gets a note without a number.
 
-const CONSENT_DOCS_URL = 'https://docs.pug.sh/sdks/web/#cookieless-mode'
-
 const LINK_CLASS = 'text-link hover:underline underline-offset-4'
 
 const EmptyFrame = ({ title, children }: { title: string; children?: ReactNode }) => (
@@ -27,8 +28,10 @@ const EmptyFrame = ({ title, children }: { title: string; children?: ReactNode }
 )
 
 const NoProfilesYet = () => (
-  <EmptyFrame title="No profiles yet">
-    <p className="text-xs">Profiles appear here once visitors who've accepted tracking send events.</p>
+  <EmptyFrame title={t`No profiles yet`}>
+    <p className="text-xs">
+      <Trans>Profiles appear here once visitors who've accepted tracking send events.</Trans>
+    </p>
   </EmptyFrame>
 )
 
@@ -49,7 +52,7 @@ const CookielessCount = ({ nav }: { nav: NavEvent }) => {
 
   // Not `loading` alone: the hook's first render reports neither loading nor data, and reading that as
   // an answer would draw the generic state for a commit before the count.
-  if (error === null && (answered === undefined || loading)) return <EmptyFrame title="No profiles yet" />
+  if (error === null && (answered === undefined || loading)) return <EmptyFrame title={t`No profiles yet`} />
 
   const total = result.case === 'segmentation' ? result.value.total : 0
   if (error !== null || total <= 0) return <NoProfilesYet />
@@ -60,18 +63,21 @@ const CookielessCount = ({ nav }: { nav: NavEvent }) => {
     stat: 'sessions',
   })
   return (
-    <EmptyFrame title="No profiles yet">
+    <EmptyFrame title={t`No profiles yet`}>
       <p className="max-w-sm text-center text-xs">
-        {total.toLocaleString('en-US')} {total === 1 ? 'visit' : 'visits'} in the last 30 days, all from visitors who
-        haven't accepted tracking, so none of them have a profile.
+        {plural(total, {
+          one: "# visit in the last 30 days, all from visitors who haven't accepted tracking, so none of them have a profile.",
+          other:
+            "# visits in the last 30 days, all from visitors who haven't accepted tracking, so none of them have a profile.",
+        })}
       </p>
       <div className="mt-2 flex items-center gap-2 text-xs">
         <ProjectLink href={`/overview?${overview}`} className={LINK_CLASS}>
-          See their traffic in Overview
+          <Trans>See their traffic in Overview</Trans>
         </ProjectLink>
         <span aria-hidden>·</span>
         <a href={CONSENT_DOCS_URL} target="_blank" rel="noreferrer" className={LINK_CLASS}>
-          How consent works
+          <Trans>How consent works</Trans>
         </a>
       </div>
     </EmptyFrame>
@@ -87,23 +93,13 @@ export const ProfilesEmptyState = ({
   schema: GetFilterSchemaResponse | null
   schemaFailed: boolean
 }) => {
-  if (filtered) return <EmptyFrame title="No profiles match these filters" />
+  if (filtered) return <EmptyFrame title={t`No profiles match these filters`} />
   if (schemaFailed) return <NoProfilesYet />
   // The count needs the schema's navigation event, and the generic state now could be swapped for the
   // count a moment later.
-  if (!schema) return <EmptyFrame title="No profiles yet" />
+  if (!schema) return <EmptyFrame title={t`No profiles yet`} />
 
   const nav = resolveNavEvent(schema.events)
   if (!nav) return <NoProfilesYet />
   return <CookielessCount nav={nav} />
 }
-
-// Over a list with profiles, without a number: see the note at the top of this file.
-export const CookielessNote = () => (
-  <p className="mb-3 text-xs text-muted-foreground">
-    Visitors who haven't accepted tracking don't get a profile.{' '}
-    <a href={CONSENT_DOCS_URL} target="_blank" rel="noreferrer" className={LINK_CLASS}>
-      Why?
-    </a>
-  </p>
-)

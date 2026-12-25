@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 export const useSaved = () => {
@@ -14,7 +15,7 @@ export const useSaved = () => {
   return { saved, flashSaved }
 }
 
-export const Saved = ({ children = 'Saved' }: { children?: string }) => (
+export const Saved = ({ children = t`Saved` }: { children?: string }) => (
   <span role="status" className="shrink-0 animate-in text-xs text-positive fade-in">
     {children}
   </span>

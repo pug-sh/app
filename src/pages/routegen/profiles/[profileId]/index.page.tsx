@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type ExtractAtomValue, useAtom, useAtomValue } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { AlertCircle, User } from 'lucide-react'
@@ -41,7 +43,7 @@ const densifyHeatmap = (days: HeatmapDay[]) => {
   })
 }
 
-const eventCount = (n: bigint) => `${n.toLocaleString()} ${n === 1n ? 'event' : 'events'}`
+const eventCount = (n: bigint) => plural(Number(n), { one: '# event', other: '# events' })
 
 type HeatmapProps = {
   days: HeatmapDay[]
@@ -56,24 +58,30 @@ const Heatmap = ({ days, failed, error, onRetry, retrying }: HeatmapProps) => {
     return (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <AlertCircle className="w-3.5 h-3.5" />
-        <span>{rpcErrorMessage(error, "Couldn't load activity.")}</span>
+        <span>{rpcErrorMessage(error, t`Couldn't load activity.`)}</span>
         <Button variant="outline" size="sm" className="h-6 text-xs" onClick={onRetry} disabled={retrying}>
-          {retrying ? 'Retrying…' : 'Retry'}
+          {retrying ? t`Retrying…` : t`Retry`}
         </Button>
       </div>
     )
   }
-  if (days.length === 0) return <p className="text-xs text-muted-foreground">No activity in the last 60 days.</p>
+  if (days.length === 0) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        <Trans>No activity in the last 60 days.</Trans>
+      </p>
+    )
+  }
 
   const cells = densifyHeatmap(days)
   const maxNum = Number(cells.reduce((m, d) => (d.count > m ? d.count : m), 0n)) || 1
-  const total = cells.reduce((sum, d) => sum + d.count, 0n)
+  const total = eventCount(cells.reduce((sum, d) => sum + d.count, 0n))
 
   return (
     <div
       className="flex gap-[2px] overflow-x-auto"
       role="img"
-      aria-label={`Activity over the last ${HEATMAP_DAYS} days: ${eventCount(total)}`}
+      aria-label={t`Activity over the last ${HEATMAP_DAYS} days: ${total}`}
     >
       {cells.map(d => {
         const empty = d.count === 0n
@@ -114,7 +122,7 @@ const ActivityStrip = ({ profileId }: { profileId: string }) => {
 const ProfileOverview = () => {
   const { profileId } = useRouteParams<{ profileId: string }>()
   const project = useAtomValue(activeProjectAtom)
-  if (!project) return <NoProject title="Profile" icon={User} />
+  if (!project) return <NoProject title={t`Profile`} icon={User} />
   if (!profileId) return null
   return <OverviewBody profileId={profileId} />
 }
@@ -142,8 +150,8 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
       })
       .catch(err => {
         if (cancelled) return
-        toastRPCError(err, 'Failed to load recent activity')
-        setRecentError(rpcErrorMessage(err, 'Failed to load recent activity'))
+        toastRPCError(err, t`Failed to load recent activity`)
+        setRecentError(rpcErrorMessage(err, t`Failed to load recent activity`))
       })
     return () => {
       cancelled = true
@@ -162,18 +170,23 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
   return (
     <div className="space-y-8">
       <section>
-        <SectionHeader title="Activity" right="last 60 days" />
+        <SectionHeader title={t`Activity`} right={t`last 60 days`} />
         <ActivityStrip profileId={profileId} />
       </section>
 
       {topProps.length > 0 && (
         <section>
-          <SectionHeader title="Identified properties" right={`${totalProps} traits`} />
+          <SectionHeader
+            title={t`Identified properties`}
+            right={plural(totalProps, { one: '# trait', other: '# traits' })}
+          />
           <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-xs">
             {topProps.map(([key, value]) => (
               <div key={key} className="contents">
-                <dt className="font-mono text-muted-foreground">{key}</dt>
-                <dd className="truncate" title={value}>
+                <dt translate="no" className="font-mono text-muted-foreground">
+                  {key}
+                </dt>
+                <dd translate="no" className="truncate" title={value}>
                   {value}
                 </dd>
               </div>
@@ -184,7 +197,7 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
               href={`/profiles/${encodeURIComponent(profileId)}/properties`}
               className="mt-3 inline-block text-xs text-link hover:underline underline-offset-4"
             >
-              See all {totalProps} →
+              {t`See all ${totalProps} →`}
             </ProjectLink>
           )}
         </section>
@@ -195,24 +208,29 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
         <LoadingSpinner />
       ) : (
         <section>
-          <SectionHeader title="Recent activity" right="last 10 events" />
+          <SectionHeader title={t`Recent activity`} right={t`last 10 events`} />
           {recentError ? (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <AlertCircle className="w-3.5 h-3.5" />
               <span>{recentError}</span>
               <Button variant="outline" size="sm" className="h-6 text-xs" onClick={() => setReloadKey(k => k + 1)}>
-                Retry
+                <Trans>Retry</Trans>
               </Button>
             </div>
           ) : !recent ? (
             <TimelineSkeleton rows={10} rail={false} />
           ) : recent.length === 0 ? (
             <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">No events yet for this profile.</p>
+              <p className="text-xs text-muted-foreground">
+                <Trans>No events yet for this profile.</Trans>
+              </p>
               {project && (
                 <p className="text-xs text-faint">
-                  Project <span className="font-mono">{project.id}</span>
-                  {project.displayName && <> · {project.displayName}</>}
+                  <Trans>Project</Trans>{' '}
+                  <span translate="no">
+                    <span className="font-mono">{project.id}</span>
+                    {project.displayName && <> · {project.displayName}</>}
+                  </span>
                 </p>
               )}
             </div>
@@ -237,7 +255,7 @@ const OverviewBody = ({ profileId }: { profileId: string }) => {
             href={`/profiles/${encodeURIComponent(profileId)}/events`}
             className="mt-3 inline-block text-xs text-link hover:underline underline-offset-4"
           >
-            See all events →
+            <Trans>See all events →</Trans>
           </ProjectLink>
         </section>
       )}

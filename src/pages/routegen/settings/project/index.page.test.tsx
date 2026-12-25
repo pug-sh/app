@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
@@ -7,11 +8,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Router, Switch } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
-import { type Project, ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { ApiKeyKind, ApiKeySchema, type Project, ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { jwtFor } from '@/test/jwt'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
-const { batchGet, deleteProject, listApiKeys, updateMeta } = vi.hoisted(() => ({
+const { batchGet, createApiKey, deleteProject, listApiKeys, updateMeta } = vi.hoisted(() => ({
   batchGet: vi.fn(),
+  createApiKey: vi.fn(),
   deleteProject: vi.fn(),
   listApiKeys: vi.fn(),
   updateMeta: vi.fn(),
@@ -19,7 +22,7 @@ const { batchGet, deleteProject, listApiKeys, updateMeta } = vi.hoisted(() => ({
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { projectsRPCAtom: atom({ batchGet, delete: deleteProject, listApiKeys, updateMeta }) }
+  return { projectsRPCAtom: atom({ batchGet, createApiKey, delete: deleteProject, listApiKeys, updateMeta }) }
 })
 
 vi.mock('@/analytics/pug', () => ({
@@ -31,6 +34,7 @@ vi.mock('@/analytics/pug', () => ({
   analyticsEnabled: false,
 }))
 
+const { trackEvent } = await import('@/analytics/pug')
 const { WorkspaceBootstrap } = await import('@/App')
 const { ProjectRedirect, ProjectSync } = await import('@/pages/router')
 const { jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
@@ -324,5 +328,56 @@ describe('the reporting timezone', () => {
     const both = { displayName: 'Renamed', reportingTimezone: 'Asia/Tokyo' }
     expect(store.get(activeProjectAtom)).toMatchObject(both)
     expect(store.get(projectsAtom)[0]).toMatchObject(both)
+  })
+})
+
+describe('in another language', () => {
+  const createTime = timestampFromDate(new Date())
+  const publicKey = { id: 'k1', kind: ApiKeyKind.PUBLIC, key: 'pub_1', displayName: 'Web', createTime }
+  const privateKey = { id: 'k2', kind: ApiKeyKind.PRIVATE, masked: 'prv_...3f9c', createTime }
+
+  const mountTranslated = async () => {
+    speakTestLanguage()
+    listApiKeys.mockResolvedValue({ apiKeys: [create(ApiKeySchema, publicKey), create(ApiKeySchema, privateKey)] })
+    createApiKey.mockResolvedValue({ apiKey: create(ApiKeySchema, privateKey), key: 'prv_secret' })
+    mountPage(OrgRole.ADMIN, create(ProjectSchema, { id: 'doomed', displayName: 'Doomed', orgId: 'org-a' }))
+    await screen.findByText('pub_1')
+  }
+
+  const createPrivateKey = async () => {
+    fireEvent.click(screen.getByRole('button', { name: wide('New key') }))
+    fireEvent.click(screen.getByRole('combobox'))
+    // Base UI commits a mouse pick only when the press started on the item.
+    const option = await screen.findByRole('option', { name: new RegExp(wide('Private')) })
+    const listed = unmarkedTexts()
+    fireEvent.pointerDown(option)
+    fireEvent.click(option)
+    fireEvent.click(screen.getByRole('button', { name: wide('Create key') }))
+    await screen.findByText('prv_secret')
+    return listed
+  }
+
+  it('marks its own text', async () => {
+    await mountTranslated()
+    fireEvent.click(screen.getByRole('button', { name: wide('Delete project') }))
+    const whileCreating = await createPrivateKey()
+    fireEvent.click(screen.getByLabelText(wide('Reporting timezone')))
+    await screen.findByText(wide('All timezones'))
+
+    // The values in its labels.
+    const values = [': doomed', ': http://vitest.invalid', 'pub_1', 'Web']
+    expect(whileCreating).toEqual(values)
+    expect(unmarkedTexts()).toEqual(values)
+  })
+
+  it('keeps our own analytics in English', async () => {
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    await mountTranslated()
+
+    fireEvent.click(screen.getByRole('button', { name: /doomed$/ }))
+    await waitFor(() => expect(trackEvent).toHaveBeenCalledWith('copied', { context: 'identifier:Project ID' }))
+
+    await createPrivateKey()
+    expect(trackEvent).toHaveBeenCalledWith('api_key_created', { apiKeyId: 'k2', scope: 'Private' })
   })
 })

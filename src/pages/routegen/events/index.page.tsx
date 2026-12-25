@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { AlertCircle, ChevronDown, ChevronRight, List, Loader2, RefreshCw, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -41,6 +43,7 @@ import { isCookielessId } from '@/lib/cookieless'
 import { CRAWLER_REQUEST_EVENT, crawlerOf, isCrawlerId, readsBotOnlyData } from '@/lib/crawlers'
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
 import { getSeriesColor, seriesInk } from '@/lib/event-colors'
+import { formatCount } from '@/lib/intl'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet, structToEntries } from '@/lib/struct'
@@ -88,6 +91,7 @@ const IdCell = ({
     // on a text-xs line box an offset-4 underline lands past the bottom edge and never renders.
     className={cn('text-xs font-mono text-link hover:underline underline-offset-2', className)}
     title={title}
+    translate="no"
   >
     {label}
   </ProjectLink>
@@ -123,7 +127,8 @@ export const EventRow = memo(function EventRow({
   const city = structGet(event.autoProperties, '$city')
   const country = structGet(event.autoProperties, '$country')
   const region = structGet(event.autoProperties, '$region')
-  const profileBase = `/profiles/${encodeURIComponent(event.distinctId)}`
+  const { distinctId } = event
+  const profileBase = `/profiles/${encodeURIComponent(distinctId)}`
   const sortedValue = sortedField && structGet(event.autoProperties, sortedField.property)
   // A card's "+N more" opens the row, which lists everything.
   const expand = () => setExpanded(true)
@@ -142,6 +147,7 @@ export const EventRow = memo(function EventRow({
         </td>
         <td className="py-2.5 pr-2 align-middle">
           <Badge
+            translate="no"
             variant="secondary"
             className="text-xs font-medium px-2 py-0.5"
             style={{ backgroundColor: colors.fill, color: seriesInk(colors) }}
@@ -179,7 +185,7 @@ export const EventRow = memo(function EventRow({
               sortedField.numeric ? 'text-right tabular-nums' : 'text-muted-foreground',
             )}
           >
-            <div title={sortedValue || undefined} className="truncate">
+            <div translate="no" title={sortedValue || undefined} className="truncate">
               {sortedValue || '–'}
             </div>
           </td>
@@ -191,8 +197,8 @@ export const EventRow = memo(function EventRow({
           <div className="flex items-center justify-end">
             <IdCell
               href={`${profileBase}/events`}
-              label={event.distinctId}
-              title={isCookielessId(event.distinctId) ? `${event.distinctId} · Cookieless visitor` : event.distinctId}
+              label={distinctId}
+              title={isCookielessId(distinctId) ? t`${distinctId} · Cookieless visitor` : distinctId}
               className="truncate min-w-0"
             />
             {event.sessionId && (
@@ -259,7 +265,9 @@ const EventExplorer = () => {
   // Applied filter state (drives API calls)
   const eventFilters = useEventFilters(initialFilterState.eventFilters)
   const [userFilter, setUserFilter] = useState('')
-  const [timeRange, setTimeRange] = useState<TimeRange | undefined>(defaultRange)
+  const [timeRange, setTimeRange] = useState<TimeRange | undefined>(
+    () => initialFilterState.timeRange ?? defaultRange(),
+  )
   const [includeBots, setIncludeBots] = useIncludeBots()
   const { propFilters, addFilter, updateFilter, removeFilter } = useFilterState(initialFilterState.propFilters)
   // The list's one sort (see _sort.ts), restored from the link. Time pages on the server's tokens; any other
@@ -324,9 +332,11 @@ const EventExplorer = () => {
     if (project) fetchSchema()
   }, [project, fetchSchema])
 
+  // A preset stays out of the address: its window moves with the clock, and written as times it would stop.
+  const fixedRange = timeRange?.label ? undefined : timeRange
   useEffect(() => {
-    writeFilterQueryParams(eventFilters.entries, propFilters, { eventSort: sort })
-  }, [eventFilters.entries, propFilters, sort])
+    writeFilterQueryParams(eventFilters.entries, propFilters, { eventSort: sort, timeRange: fixedRange })
+  }, [eventFilters.entries, propFilters, sort, fixedRange])
 
   const fetchEvents = useCallback(
     async (pageToken = '') => {
@@ -370,7 +380,7 @@ const EventExplorer = () => {
       } catch (err) {
         if (seq !== requestRef.current) return
         console.error('Event explorer failed:', err)
-        const fallback = pageToken ? 'Failed to load more events' : 'Failed to load events'
+        const fallback = pageToken ? t`Failed to load more events` : t`Failed to load events`
         // A refused page token is refused again, so Retry starts from the top.
         const retryToken = errorReason(err) === 'INVALID_PAGE_TOKEN' ? '' : pageToken
         setError({ message: rpcErrorMessage(err, fallback), pageToken, retryToken })
@@ -453,10 +463,11 @@ const EventExplorer = () => {
     [sortedColumn, sort.key, sortKind],
   )
 
-  if (!project) return <NoProject title="Events" icon={List} />
+  const cap = formatCount(SORTED_EVENTS_LIMIT)
+  if (!project) return <NoProject title={t`Events`} icon={List} />
 
   return (
-    <Page title="Events" description={sectionDescription('events')}>
+    <Page title={t`Events`} description={sectionDescription('events')}>
       {/* Filter bar */}
       <div
         ref={filterRef}
@@ -475,13 +486,13 @@ const EventExplorer = () => {
               size="icon-sm"
               onClick={handleRefresh}
               disabled={loading}
-              aria-label="Refresh events"
+              aria-label={t`Refresh events`}
               className="text-muted-foreground"
             >
               {loading && events ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             </Button>
             {lastUpdated && (
-              <HoverSwap primary={`Updated ${lastUpdatedLabel}`} secondary={formatDateTime(lastUpdated)} />
+              <HoverSwap primary={t`Updated ${lastUpdatedLabel}`} secondary={formatDateTime(lastUpdated)} />
             )}
             {error && !error.pageToken && listed.length > 0 && (
               <LoadError message={error.message} retry={() => fetchEvents()} />
@@ -499,15 +510,20 @@ const EventExplorer = () => {
         <div className="flex items-center gap-2 flex-wrap">
           {userFilter && (
             <span className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7">
-              <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">user</span>
+              <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
+                <Trans>user</Trans>
+              </span>
               <Popover>
-                <PopoverTrigger className="px-2 h-full flex items-center font-mono hover:bg-muted/40 transition-colors">
+                <PopoverTrigger
+                  translate="no"
+                  className="px-2 h-full flex items-center font-mono hover:bg-muted/40 transition-colors"
+                >
                   {userFilter}
                 </PopoverTrigger>
                 <PopoverContent align="start" className="w-52 p-2">
                   <input
                     defaultValue={userFilter}
-                    placeholder="User ID"
+                    placeholder={t`User ID`}
                     onKeyDown={e => {
                       if (e.key === 'Enter') {
                         const v = (e.target as HTMLInputElement).value.trim()
@@ -551,7 +567,9 @@ const EventExplorer = () => {
           />
           <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
           {visible.length > 0 && (
-            <span className="ml-auto text-xs text-muted-foreground tabular-nums">{visible.length} events</span>
+            <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+              {plural(visible.length, { one: '# event', other: '# events' })}
+            </span>
           )}
         </div>
       </div>
@@ -562,7 +580,7 @@ const EventExplorer = () => {
           <AlertCircle className="w-10 h-10 mb-4 opacity-15" />
           <p className="text-sm font-medium mb-1">{error.message}</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => fetchEvents()}>
-            Retry
+            <Trans>Retry</Trans>
           </Button>
         </div>
       ) : !events || events.length > 0 ? (
@@ -572,14 +590,15 @@ const EventExplorer = () => {
             <table className="w-full min-w-[960px] table-fixed">
               <thead className="static z-9 bg-background xl:sticky" style={{ top: filterH }}>
                 <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  <SortHeader label="Time" {...columnHeader('time')} className="pr-2 w-24" />
-                  <SortHeader label="Event" {...columnHeader('event')} className="pr-2 w-44" />
-                  <SortHeader label="Location" {...fieldsHeader('location')} className="pr-2 w-32" />
-                  <SortHeader label="Platform" {...fieldsHeader('platform')} className="pr-2 w-44" />
+                  <SortHeader label={t`Time`} {...columnHeader('time')} className="pr-2 w-24" />
+                  <SortHeader label={t`Event`} {...columnHeader('event')} className="pr-2 w-44" />
+                  <SortHeader label={t`Location`} {...fieldsHeader('location')} className="pr-2 w-32" />
+                  <SortHeader label={t`Platform`} {...fieldsHeader('platform')} className="pr-2 w-44" />
                   {sortedField && (
                     <SortHeader
                       label={
                         <span
+                          translate="no"
                           title={sortedField.property}
                           className="inline-block max-w-32 truncate align-bottom font-mono normal-case tracking-normal"
                         >
@@ -592,8 +611,12 @@ const EventExplorer = () => {
                       className="pr-2 w-40"
                     />
                   )}
-                  <th className="py-2 pr-2 text-left font-medium">Properties</th>
-                  <th className="py-2 pr-2 text-right font-medium w-36">User / Session</th>
+                  <th className="py-2 pr-2 text-left font-medium">
+                    <Trans>Properties</Trans>
+                  </th>
+                  <th className="py-2 pr-2 text-right font-medium w-36">
+                    <Trans>User / Session</Trans>
+                  </th>
                   <th className="w-11" />
                 </tr>
               </thead>
@@ -622,23 +645,26 @@ const EventExplorer = () => {
           {!error && canLoadMore && (
             <div className="mt-4 mb-8">
               <Button variant="outline" size="sm" className="w-full" onClick={loadMore} disabled={loading}>
-                {loading ? <Loader2 className="animate-spin" /> : 'Load more events'}
+                {loading ? <Loader2 className="animate-spin" /> : t`Load more events`}
               </Button>
             </div>
           )}
 
           {!error && sortedListCut && (
             <p className="mt-4 mb-8 text-center text-xs text-muted-foreground">
-              Sorted lists stop at {SORTED_EVENTS_LIMIT.toLocaleString('en-US')} events. Narrow the filters or the time
-              range to see the rest.
+              {t`Sorted lists stop at ${cap} events. Narrow the filters or the time range to see the rest.`}
             </p>
           )}
         </>
       ) : (
         <div className="flex flex-col items-center justify-center py-16">
           <List className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm font-medium mb-1">No events found</p>
-          <p className="text-xs text-muted-foreground">Try adjusting filters or check a different time range</p>
+          <p className="text-sm font-medium mb-1">
+            <Trans>No events found</Trans>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            <Trans>Try adjusting filters or check a different time range</Trans>
+          </p>
         </div>
       )}
     </Page>

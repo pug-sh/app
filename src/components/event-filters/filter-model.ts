@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { z } from 'zod'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -33,24 +35,24 @@ export type ActiveFilter = z.infer<typeof activeFilterSchema>
 
 export const FILTER_OPERATORS: readonly {
   value: FilterOperator
-  label: string
+  label: MessageDescriptor
   symbol?: string
   arity?: 'none' | 'list' | 'range'
 }[] = [
-  { value: FilterOperator.EQUALS, label: 'equals', symbol: '=' },
-  { value: FilterOperator.NOT_EQUALS, label: 'not equals', symbol: '≠' },
-  { value: FilterOperator.CONTAINS, label: 'contains', symbol: '⊃' },
-  { value: FilterOperator.NOT_CONTAINS, label: 'not contains', symbol: '⊅' },
-  { value: FilterOperator.IN, label: 'in', symbol: '∈', arity: 'list' },
-  { value: FilterOperator.NOT_IN, label: 'not in', symbol: '∉', arity: 'list' },
-  { value: FilterOperator.IS_SET, label: 'is set', symbol: '✓', arity: 'none' },
-  { value: FilterOperator.IS_NOT_SET, label: 'is not set', symbol: '✗', arity: 'none' },
-  { value: FilterOperator.GT, label: 'greater than', symbol: '>' },
-  { value: FilterOperator.GTE, label: 'greater or equal', symbol: '≥' },
-  { value: FilterOperator.LT, label: 'less than', symbol: '<' },
-  { value: FilterOperator.LTE, label: 'less or equal', symbol: '≤' },
-  { value: FilterOperator.BETWEEN, label: 'between', symbol: '↔', arity: 'range' },
-  { value: FilterOperator.NOT_BETWEEN, label: 'not between', symbol: '↮', arity: 'range' },
+  { value: FilterOperator.EQUALS, label: msg`equals`, symbol: '=' },
+  { value: FilterOperator.NOT_EQUALS, label: msg`not equals`, symbol: '≠' },
+  { value: FilterOperator.CONTAINS, label: msg`contains`, symbol: '⊃' },
+  { value: FilterOperator.NOT_CONTAINS, label: msg`not contains`, symbol: '⊅' },
+  { value: FilterOperator.IN, label: msg`in`, symbol: '∈', arity: 'list' },
+  { value: FilterOperator.NOT_IN, label: msg`not in`, symbol: '∉', arity: 'list' },
+  { value: FilterOperator.IS_SET, label: msg`is set`, symbol: '✓', arity: 'none' },
+  { value: FilterOperator.IS_NOT_SET, label: msg`is not set`, symbol: '✗', arity: 'none' },
+  { value: FilterOperator.GT, label: msg`greater than`, symbol: '>' },
+  { value: FilterOperator.GTE, label: msg`greater or equal`, symbol: '≥' },
+  { value: FilterOperator.LT, label: msg`less than`, symbol: '<' },
+  { value: FilterOperator.LTE, label: msg`less or equal`, symbol: '≤' },
+  { value: FilterOperator.BETWEEN, label: msg`between`, symbol: '↔', arity: 'range' },
+  { value: FilterOperator.NOT_BETWEEN, label: msg`not between`, symbol: '↮', arity: 'range' },
 ]
 
 export const createFilter = (
@@ -60,6 +62,7 @@ export const createFilter = (
   payload?: string | string[],
 ): ActiveFilter => {
   const meta = FILTER_OPERATORS.find(o => o.value === operator)
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (!meta) throw new Error(`createFilter: unknown filter operator ${operator}`)
   switch (meta.arity) {
     case 'none':

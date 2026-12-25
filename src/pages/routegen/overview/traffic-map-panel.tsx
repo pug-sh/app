@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useMemo } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ActivityMapView } from '@/components/activity-map-view'
@@ -6,6 +7,7 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
 import { useActivityMapData } from '../dashboards/activity-map-content'
 import { OverviewTileShell } from './overview-tile-shell'
+import { OverviewTileMenu } from './tile-menu'
 import { filtersExcept, filterValues } from './traffic-filters'
 import { buildCountryMapQuery, type NavEvent } from './traffic-queries'
 
@@ -29,6 +31,7 @@ export const TrafficMapPanel = ({
   queryKeyPrefix: string
 }) => {
   const query = useMemo(() => buildCountryMapQuery(nav.name, filtersExcept(filters, COUNTRY_PROPERTY)), [nav, filters])
+  const pageQuery = useMemo(() => buildCountryMapQuery(nav.name, filters), [nav, filters])
   const selectedCountries = useMemo(() => filterValues(filters, COUNTRY_PROPERTY), [filters])
   const { countries, loading, error, retry } = useActivityMapData({
     query,
@@ -38,10 +41,18 @@ export const TrafficMapPanel = ({
     queryKeyPrefix,
   })
 
+  const title = t`Map`
   return (
     // Height follows width so the ~1.41:1 world frame fills the tile at any viewport; capped so
     // ultrawide gets margins rather than a 900px-tall tile.
-    <OverviewTileShell title="Map" footer={footer} className="h-auto w-full aspect-[1.2] max-h-[720px] min-h-[420px]">
+    <OverviewTileShell
+      title={title}
+      footer={footer}
+      menu={
+        <OverviewTileMenu title={title} query={query} pageQuery={pageQuery} range={range} granularity={granularity} />
+      }
+      className="h-auto w-full aspect-[1.2] max-h-[720px] min-h-[420px]"
+    >
       <ActivityMapView
         countries={countries}
         loading={loading}

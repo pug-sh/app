@@ -1,19 +1,14 @@
-import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { createValidator } from '@bufbuild/protovalidate'
 import { describe, expect, it } from 'vitest'
-import {
-  AnnotationSchema,
-  BurstDetailsSchema,
-  CreateRequestSchema,
-  Origin,
-} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { AnnotationSchema, CreateRequestSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
   firstHttpsUrl,
   formatNoteWhen,
   linkProblem,
   noteAuthor,
-  noteText,
+  noteByline,
   noteTitle,
   publicSite,
   siteOf,
@@ -47,6 +42,15 @@ describe('noteTitle', () => {
     // A fence that never closes, which the drawer shows as text too.
     '```example',
   ])('leaves %j as typed', text => expect(noteTitle(create(AnnotationSchema, { text }))).toBe(text))
+
+  it.each([
+    ['its counts', { path: '/**a**/b', visitorCount: 24n }, 'New page /**a**/b'],
+    ['its text, without them', {}, 'As written'],
+  ])("titles pug's note from %s", (_, value, title) =>
+    expect(noteTitle(create(AnnotationSchema, { text: 'As written', details: { case: 'pageLaunch', value } }))).toBe(
+      title,
+    ),
+  )
 })
 
 describe('splitNote', () => {
@@ -144,47 +148,6 @@ describe('publicSite', () => {
   ])('takes %j as public: %j', (site, isPublic) => expect(publicSite(site)).toBe(isPublic))
 })
 
-describe('noteText', () => {
-  const SETUP = { os: 'Linux', browser: 'Google Chrome', browserVersion: '158.0.1', screenSize: '2560x1440' }
-  const burst = (counts: MessageInitShape<typeof BurstDetailsSchema>) =>
-    noteText(
-      create(AnnotationSchema, {
-        text: 'As written',
-        details: { case: 'burst', value: create(BurstDetailsSchema, counts) },
-      }),
-    )
-
-  it.each([
-    [
-      'a setup with no usual',
-      { newVisitorCount: 222n, pageViewCount: 230n, hostname: 'demo.example.com', ...SETUP },
-      '222 new visitors, likely automated\nAll to demo.example.com, from one setup that otherwise brings no one: Linux, Google Chrome 158, 2560x1440. None with a referrer, about 1 page each.',
-    ],
-    [
-      'a setup that has a usual',
-      {
-        newVisitorCount: 1200n,
-        pageViewCount: 2300n,
-        referredVisitorCount: 1100n,
-        setupPeakVisitorCount: 3n,
-        os: 'Linux',
-        browser: 'Firefox',
-      },
-      '1,200 new visitors, likely automated\nAll from one setup that otherwise brings at most 3 in half an hour: Linux, Firefox. 1,100 of them with a referrer, about 2 pages each.',
-    ],
-    [
-      'a setup that said nothing of itself',
-      { newVisitorCount: 60n, pageViewCount: 60n, referredVisitorCount: 60n, browserVersion: '158' },
-      '60 new visitors, likely automated\nAll from one setup that otherwise brings no one. All with a referrer, about 1 page each.',
-    ],
-  ])('tells a burst from %s', (_, counts, text) => expect(burst(counts)).toBe(text))
-
-  it('leaves a burst without counts, and any other note, as written', () => {
-    expect(burst({ setupPeakVisitorCount: 3n })).toBe('As written')
-    expect(noteText(create(AnnotationSchema, { text: 'Launch' }))).toBe('Launch')
-  })
-})
-
 describe('noteAuthor', () => {
   it('names pug for a burst', () => expect(noteAuthor(create(AnnotationSchema, { origin: Origin.BURST }))).toBe('pug'))
 
@@ -196,6 +159,16 @@ describe('noteAuthor', () => {
     ['', 'Former member'],
   ])('names a person %j as %j', (authorDisplayName, name) =>
     expect(noteAuthor(create(AnnotationSchema, { origin: Origin.PERSON, authorDisplayName }))).toBe(name),
+  )
+})
+
+describe('noteByline', () => {
+  it.each([
+    ['Ada', '', 'Ada'],
+    ['Ada', 'assistant.example', 'Ada via assistant.example'],
+    ['', 'assistant.example', 'Former member via assistant.example'],
+  ])('names a note of %j added by %j as %j', (authorDisplayName, clientHost, byline) =>
+    expect(noteByline(create(AnnotationSchema, { origin: Origin.PERSON, authorDisplayName, clientHost }))).toBe(byline),
   )
 })
 
@@ -276,5 +249,31 @@ describe('formatNoteWhen', () => {
   ])('tells an ongoing note from %s as %j', (start, text) => {
     const note = create(AnnotationSchema, { startTime: timestampFromDate(new Date(start)), ongoing: true })
     expect(plain(formatNoteWhen(note, 'UTC', DECEMBER))).toBe(text)
+  })
+
+  // A list of notes would repeat it on every row.
+  it.each([
+    [undefined, false, 'Dec 3, 09:00'],
+    ['2026-12-03T10:20:00Z', false, 'Dec 3, 09:00 to 10:20, 1 hour 20 minutes'],
+    ['2026-12-05T00:00:00Z', false, 'Dec 3, 09:00 to Dec 5, 00:00, 1 day 15 hours'],
+    [undefined, true, 'Dec 3, 09:00 to now, 13 days 3 hours'],
+  ])("leaves the zone's name out of a note to %s, ongoing %s, where asked to", (end, ongoing, text) => {
+    const note = create(AnnotationSchema, {
+      startTime: timestampFromDate(new Date('2026-12-03T09:00:00Z')),
+      endTime: end ? timestampFromDate(new Date(end)) : undefined,
+      ongoing,
+    })
+    expect(plain(formatNoteWhen(note, 'UTC', DECEMBER, { zone: false }))).toBe(text)
+  })
+
+  // Without them the two ends would read the same.
+  it('names both zones over a clock change, also where asked to leave them out', () => {
+    const note = create(AnnotationSchema, {
+      startTime: timestampFromDate(new Date('2026-11-01T05:30:00Z')),
+      endTime: timestampFromDate(new Date('2026-11-01T06:30:00Z')),
+    })
+    expect(plain(formatNoteWhen(note, 'America/New_York', DECEMBER, { zone: false }))).toMatch(
+      /^Nov 1, 01:30 (EDT|GMT-4) to 01:30 (EST|GMT-5), 1 hour$/,
+    )
   })
 })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
+import { speakTestLanguage } from '@/test/test-language'
 import { sessionForAI } from './ai-json'
 import { storyOf } from './story'
 import { ev, feed } from './test-events'
@@ -49,6 +50,13 @@ describe('the session', () => {
       'context',
     ])
     expect(out.about).not.toContain('start is missing')
+  })
+
+  it('reads the same in any language', () => {
+    const events = [ev(0, 'page_view', { $url: A }), ev(75, 'signup', { $url: A })]
+    const english = build(events)
+    speakTestLanguage()
+    expect(build(events)).toEqual(english)
   })
 
   it('says when the start is missing', () => {

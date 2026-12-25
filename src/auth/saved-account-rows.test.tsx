@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthProviderConfigSchema, AuthProviderType } from '@/api/genproto/public/auth/v1/auth_pb'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { SavedAccountRows, savedAccountKey } from './saved-account-rows'
 import type { SavedAccount } from './saved-accounts'
 
@@ -96,4 +97,13 @@ describe('SavedAccountRows', () => {
     expect(screen.getByRole('button', { name: /^Continue as a\.very/ }).classList).toContain('min-w-0')
     expect(screen.getByRole('button', { name: `Forget ${email}` })).toBeTruthy()
   })
+})
+
+it('marks its own text', () => {
+  speakTestLanguage()
+  renderRows()
+  expect(screen.getAllByText(wide('Last used'))).toHaveLength(1)
+  // The addresses and the providers, in the buttons' names.
+  const names = accounts.map(({ email }) => email)
+  expect(unmarkedTexts().filter(text => !names.includes(text))).toEqual(['Google,', 'Okta'])
 })

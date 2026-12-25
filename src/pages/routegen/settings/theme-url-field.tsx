@@ -1,7 +1,11 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type ReactNode, useState } from 'react'
 import BusyLabel from '@/components/busy-label'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { i18n } from '@/lib/language'
 import { IssueList, warningSummary } from '@/pages/routegen/settings/theme-issues'
 import ThemePreview from '@/pages/routegen/settings/theme-preview'
 import { compileOnce } from '@/theme/compile'
@@ -26,24 +30,32 @@ export type SharedUse = {
 
 type Failure = Extract<PastedTheme, { ok: false }>
 
-const FAILURE: Record<Failure['reason'], string> = {
-  'not-a-url': 'Enter an https URL.',
-  insecure: 'Only https URLs can be used.',
-  network: 'Couldn’t reach the host, or it doesn’t let other sites read the file (CORS).',
-  timeout: 'Couldn’t load it. The host took too long to answer.',
-  status: 'The host didn’t return the file.',
-  'too-large': 'Theme files are limited to 64 KB.',
-  'not-json': 'That URL doesn’t return a theme file.',
+const FAILURE: Record<Failure['reason'], MessageDescriptor> = {
+  'not-a-url': msg`Enter an https URL.`,
+  insecure: msg`Only https URLs can be used.`,
+  network: msg`Couldn’t reach the host, or it doesn’t let other sites read the file (CORS).`,
+  timeout: msg`Couldn’t load it. The host took too long to answer.`,
+  status: msg`The host didn’t return the file.`,
+  'too-large': msg`Theme files are limited to 64 KB.`,
+  'not-json': msg`That URL doesn’t return a theme file.`,
 }
 
 // The short form only means something in a repository this build reads.
-const placeholder = (repository: string | null) =>
-  repository ? `${repositoryLabel(repository)}/name, or a link to a theme file` : 'A link to a theme file'
-
-const failureMessage = (failure: Failure) => {
-  if (failure.reason === 'status' && failure.status) return `The host answered ${failure.status}.`
-  return FAILURE[failure.reason]
+const placeholder = (repository: string | null) => {
+  if (!repository) return t`A link to a theme file`
+  const address = repositoryLabel(repository)
+  return t`${address}/name, or a link to a theme file`
 }
+
+const failureMessage = ({ reason, status }: Failure) => {
+  if (reason === 'status' && status) return t`The host answered ${status}.`
+  return i18n._(FAILURE[reason])
+}
+
+const figureLabel = (name: string, polarity: Polarity) => (polarity === 'light' ? t`${name}, light` : t`${name}, dark`)
+
+const lacksNote = (name: string, polarity: Polarity) =>
+  polarity === 'light' ? t`${name} has no light variant.` : t`${name} has no dark variant.`
 
 const Report = ({
   result,
@@ -63,7 +75,9 @@ const Report = ({
   if (!check.ok) {
     return (
       <div className="space-y-2">
-        <p className="text-sm">This file can’t be used.</p>
+        <p className="text-sm">
+          <Trans>This file can’t be used.</Trans>
+        </p>
         <IssueList issues={check.issues} />
       </div>
     )
@@ -73,6 +87,7 @@ const Report = ({
   // The mode a split asks of the main use. A shared one has no such need: a default may lack a mode, and says so.
   const lacks = requires && !family.variants[requires]
   const held = sharedUse?.holds === url
+  const { host } = new URL(url)
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-3">
@@ -81,9 +96,7 @@ const Report = ({
             <span className="block h-20 overflow-hidden rounded-md">
               <ThemePreview compiled={compileOnce({ id: url, builtin: false, family, polarity })} />
             </span>
-            <figcaption className="text-xs text-muted-foreground">
-              {family.name}, {polarity}
-            </figcaption>
+            <figcaption className="text-xs text-muted-foreground">{figureLabel(family.name, polarity)}</figcaption>
           </figure>
         ))}
       </div>
@@ -94,13 +107,9 @@ const Report = ({
         </div>
       )}
       {sharedUse && (
-        <p className="text-xs text-muted-foreground">Members’ browsers will load this file from {new URL(url).host}.</p>
+        <p className="text-xs text-muted-foreground">{t`Members’ browsers will load this file from ${host}.`}</p>
       )}
-      {lacks && (
-        <p className="text-xs text-muted-foreground">
-          {family.name} has no {requires} variant.
-        </p>
-      )}
+      {lacks && <p className="text-xs text-muted-foreground">{lacksNote(family.name, requires)}</p>}
       {(!lacks || sharedUse) && (
         <div className="flex flex-wrap items-center gap-2">
           {!lacks && (
@@ -129,7 +138,7 @@ const Report = ({
 
 // Checks a pasted URL from this browser, the origin members' browsers fetch from too, and reports it.
 const ThemeUrlField = ({
-  label = 'Theme URL',
+  label = t`Theme URL`,
   requires,
   useLabel,
   sharedUse,
@@ -168,7 +177,9 @@ const ThemeUrlField = ({
           onChange={event => setInput(event.target.value)}
         />
         <Button type="submit" variant="outline" size="sm" disabled={checking || input.trim() === ''}>
-          <BusyLabel busy={checking}>Check</BusyLabel>
+          <BusyLabel busy={checking}>
+            <Trans>Check</Trans>
+          </BusyLabel>
         </Button>
       </form>
       {result && (

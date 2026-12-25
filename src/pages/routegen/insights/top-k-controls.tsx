@@ -8,7 +8,7 @@ import { AGGREGATIONS, NUMERIC_AGGREGATIONS } from './constants'
 import { filterNumericSchema } from './controls'
 import { OTHERS_LABEL } from './helpers'
 import { InsightPropertyChip } from './property-chip'
-import { TOP_K_DIMENSIONS, TOP_K_LIMITS, TOP_K_USER_FORBIDDEN_METRICS, type TopKState } from './top-k'
+import { TOP_K_DIMENSIONS, TOP_K_USER_FORBIDDEN_METRICS, type TopKState, topKLimits } from './top-k'
 
 // A checkbox-style toggle chip, sized to match the OptionChip siblings. Used for
 // boolean options as a direct toggle (button state) rather than a popover, per the
@@ -111,7 +111,7 @@ export const TopKControls = ({
       <OptionChip
         label="limit"
         icon={ListOrdered}
-        options={TOP_K_LIMITS}
+        options={topKLimits(topK.limit)}
         value={topK.limit}
         onChange={limit => onChange({ ...topK, limit })}
       />

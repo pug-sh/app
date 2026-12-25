@@ -1,8 +1,10 @@
+import { Trans } from '@lingui/react/macro'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { StickyNote, StickyNoteOff } from 'lucide-react'
 import { type ReactNode, useId, useRef, useState } from 'react'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
@@ -12,6 +14,7 @@ import { notesLoadFailedAtom, rereadNotesAtom } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { NOTE_CATEGORIES } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
+import { LINK } from './annotation-note'
 import { CategoryDot } from './note-chip'
 import { useKeptFocus } from './use-kept-focus'
 
@@ -21,11 +24,11 @@ interface Option<T> {
   mark?: ReactNode
 }
 
-const CATEGORIES: Option<Category>[] = [
+export const CATEGORIES: Option<Category>[] = [
   ...NOTE_CATEGORIES,
   { label: 'No category', category: Category.UNSPECIFIED },
 ].map(({ label, category }) => ({ label, value: category, mark: <CategoryDot category={category} /> }))
-const ORIGINS: Option<Origin>[] = [
+export const ORIGINS: Option<Origin>[] = [
   { label: 'People', value: Origin.PERSON },
   { label: 'pug', value: Origin.BURST },
 ]
@@ -120,13 +123,16 @@ export function NotesControl() {
           disabled={!on}
           onChange={next => setPrefs({ origins: next })}
         />
+        <ProjectLink href="/notes" className={cn(LINK, 'flex h-6 w-fit items-center text-xs')}>
+          <Trans>See all notes</Trans>
+        </ProjectLink>
       </PopoverContent>
     </Popover>
   )
 }
 
 // The notes to leave in: those of the options picked, or all of them while none is.
-function NotesFilter<T extends Category | Origin>({
+export function NotesFilter<T extends Category | Origin>({
   name,
   options,
   picked,
@@ -136,7 +142,7 @@ function NotesFilter<T extends Category | Origin>({
   name: string
   options: Option<T>[]
   picked: T[]
-  disabled: boolean
+  disabled?: boolean
   onChange: (picked: T[]) => void
 }) {
   const id = useId()

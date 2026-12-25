@@ -18,6 +18,7 @@ import {
   type SSOConnection,
   SSOConnectionSchema,
 } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const {
   listDomains,
@@ -60,6 +61,7 @@ vi.mock('@/api/rpc', async () => {
 
 vi.mock('@/analytics/pug', () => ({ trackEvent: vi.fn() }))
 
+const { trackEvent } = await import('@/analytics/pug')
 const { activeOrgAtom } = await import('@/data/workspace.atoms')
 const Sso = (await import('./sso')).default
 
@@ -185,7 +187,9 @@ describe('domains', () => {
     listDomains.mockResolvedValue(listing([verified]))
     mount()
 
-    expect(await screen.findByText('Also turned off by another organization that verified acme.com.')).toBeTruthy()
+    expect((await screen.findByText(/^Also turned off by/)).textContent).toBe(
+      'Also turned off by another organization that verified acme.com.',
+    )
   })
 
   it('needs a verified domain before auto-join can go on', async () => {
@@ -259,7 +263,7 @@ describe('domains', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Verify now' }))
 
     await waitFor(() => expect(verifyDomain).toHaveBeenCalledWith({ orgId: 'org-a', domainId: 'd-pending' }))
-    expect(await screen.findByText('acme.com')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Remove acme.com' })).toBeTruthy()
   })
 
   it('says why a domain could not be verified', async () => {
@@ -475,7 +479,7 @@ describe('domains', () => {
     await typeDomain('acme.io')
 
     await waitFor(() => expect(error).toHaveBeenCalledWith('Failed to refresh domains'))
-    expect(screen.getByText('acme.com')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove acme.com' })).toBeTruthy()
     expect(screen.getByText('_pug-verification.acme.io')).toBeTruthy()
   })
 
@@ -505,7 +509,9 @@ describe('domains', () => {
     mount()
 
     expect(isDisabled(await screen.findByRole('switch', { name: 'Require SSO for acme.com' }))).toBe(true)
-    expect(screen.getByText('Sign in once through SSO with an account on acme.com to turn this on.')).toBeTruthy()
+    expect(screen.getByText(/^Sign in once through SSO/).textContent).toBe(
+      'Sign in once through SSO with an account on acme.com to turn this on.',
+    )
     expect(screen.queryByRole('switch', { name: 'Require SSO for acme.io' })).toBeNull()
   })
 
@@ -532,7 +538,9 @@ describe('domains', () => {
     listDomains.mockResolvedValue(listing([create(OrgDomainSchema, { ...verifiedInit, ssoRequiredElsewhere: true })]))
     mount()
 
-    expect(await screen.findByText('Also required by another organization that verified acme.com.')).toBeTruthy()
+    expect((await screen.findByText(/^Also required by/)).textContent).toBe(
+      'Also required by another organization that verified acme.com.',
+    )
   })
 
   // The options are how an admin learns what a domain is for, so none waits for one to be shown.
@@ -587,7 +595,7 @@ describe('SSO connections', () => {
     mount()
 
     expect(await screen.findByText('Acme SSO')).toBeTruthy()
-    expect(screen.getByText('Signs in acme.com')).toBeTruthy()
+    expect(screen.getByText(/^Signs in/).textContent).toBe('Signs in acme.com')
     expect(screen.getByText('https://acme.okta.com')).toBeTruthy()
     expect(screen.getByText(`${window.location.origin}/oauth/callback/${acmeSSO.id}`)).toBeTruthy()
   })
@@ -855,7 +863,7 @@ describe('SSO connections', () => {
     await press('Add connection')
 
     expect(isDisabled(screen.getByRole('checkbox', { name: 'acme.com' }))).toBe(true)
-    expect(screen.getByText('Acme SSO signs it in.')).toBeTruthy()
+    expect(screen.getByText('signs it in.').textContent).toBe('Acme SSO signs it in.')
   })
 
   // Only ListDomains sets ssoConnectionElsewhere; UpdateDomain's reply leaves it false.
@@ -920,7 +928,7 @@ describe('SSO connections', () => {
       ),
     ).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Add connection' })).toBeNull()
-    expect(await screen.findByText('acme.com')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Remove acme.com' })).toBeTruthy()
   })
 
   it("doesn't toast connections being off on every reload", async () => {
@@ -952,5 +960,42 @@ describe('SSO connections', () => {
 
     await waitFor(() => expect(error).toHaveBeenCalledWith('Failed to refresh SSO connections'))
     expect(screen.getByText('Acme SSO')).toBeTruthy()
+  })
+
+  describe('in another language', () => {
+    const elsewhere = { ssoRequiredElsewhere: true, ssoConnectionId: acmeSSO.id }
+    const press = (name: string) => fireEvent.click(screen.getAllByRole('button', { name: wide(name) })[0])
+
+    beforeEach(async () => {
+      speakTestLanguage()
+      const domains = [create(OrgDomainSchema, { ...verifiedInit, ...elsewhere }), pending]
+      listDomains.mockResolvedValue(listing(domains, OrgRole.VIEWER, false))
+      listSSOConnections.mockResolvedValue(connectionListing([acmeSSO]))
+      mount()
+      await screen.findByText('Acme SSO')
+    })
+
+    it('marks its own text', async () => {
+      // The names in its labels.
+      const names = ['acme.com', 'acme.io', 'Acme SSO']
+      expect(unmarkedTexts()).toEqual(names)
+
+      press('Show record')
+      press('Add domain')
+      press('Add connection')
+      expect(unmarkedTexts()).toEqual(names)
+
+      press('Save')
+      await screen.findByText(wide('Pick at least one domain'))
+      fireEvent.click(screen.getByRole('combobox'))
+      await screen.findByRole('option', { name: wide('Member') })
+      expect(unmarkedTexts()).toEqual(names)
+    })
+
+    it('keeps our own analytics in English', async () => {
+      vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+      press('Copy Redirect URL')
+      await waitFor(() => expect(trackEvent).toHaveBeenCalledWith('copied', { context: 'identifier:Redirect URL' }))
+    })
   })
 })

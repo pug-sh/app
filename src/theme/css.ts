@@ -1,3 +1,4 @@
+// oxlint-disable lingui/no-unlocalized-strings, pug/no-bare-text -- CSS
 import { BUILTINS, paintKey } from './builtin'
 import { compileVariant } from './compile'
 import { CODE_FONTS, PUG_FONTS, TEXT_FONTS, TITLE_WEIGHTS } from './fonts'

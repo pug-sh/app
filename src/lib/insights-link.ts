@@ -1,22 +1,48 @@
+import { create } from '@bufbuild/protobuf'
+import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { useLocationProperty } from 'wouter/use-browser-location'
-import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { GetEventExplorerRequestSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import {
+  AggregationType,
   Granularity,
   type InsightQuerySpec,
   InsightQuerySpecSchema,
   InsightType,
+  TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { ActiveFilter } from '@/components/event-filters/filter-model'
+import { fromProtoFilter, toProtoEventFilters, toProtoFilters } from '@/components/event-filters/filter-proto'
+import { createEntry } from '@/hooks/use-event-filters'
 import { BREAKDOWN_RESPONSE_LIMIT, filterQuerySearch, INCLUDE_BOTS_PARAM } from '@/hooks/use-filter-query-params'
 import { eventKinds } from '@/lib/chart-query-label'
-import { autoGranularity, clampRange } from '@/lib/granularity'
+import { readsBotOnlyData, specReadsBotOnlyData } from '@/lib/crawlers'
+import { alignRangeStart, autoGranularity, clampGranularity, clampRange } from '@/lib/granularity'
 import { limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
-import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
-import { parseSpec } from '@/pages/routegen/dashboards/query'
-import { DAY_MS, HOUR_MS, noteSpan } from '@/pages/routegen/insights/charts/note-ranges'
+import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@/lib/timezone'
+import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
+import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/charts/note-ranges'
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
+import { topKIncompleteReason } from '@/pages/routegen/insights/top-k'
+import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
+import { AI_CHANNEL } from '@/pages/routegen/overview/ai-referrers'
 
 const { TRENDS, FUNNEL, RETENTION, USER_FLOW, TOP_K, MAP } = InsightType
+
+// What the insights page shows for a chart. A ranking, a map or a user flow can count any event by some filters, and
+// the page has no row for an event without a name. So those filters join the chart's own, which asks for the same.
+const pageState = (spec: InsightQuerySpec) => {
+  const state = parseSpec(spec)
+  const scope = (spec.topK ?? spec.map ?? spec.userFlow)?.scope
+  if (!scope || scope.kind) return state
+  return {
+    ...state,
+    propFilters: [...state.propFilters, ...scope.filters.map(fromProtoFilter)],
+    userFlowConfig: { ...state.userFlowConfig, scope: DEFAULT_USER_FLOW_SCOPE },
+  }
+}
 
 // The insights page's URL query (`?<this>`) that draws a chart's query over a range.
 export const insightsSearchFromSpec = (
@@ -24,7 +50,7 @@ export const insightsSearchFromSpec = (
   range: { from: Date; to: Date },
   granularity: Granularity,
 ) => {
-  const { eventEntries, topK, map, includeBots, ...state } = parseSpec(spec)
+  const { eventEntries, topK, map, includeBots, ...state } = pageState(spec)
   const search = filterQuerySearch(new URL(window.location.origin), {
     ...state,
     eventFilters: eventEntries,
@@ -40,20 +66,27 @@ export const insightsSearchFromSpec = (
 
 const isEither = (operator: LogicalOperator, joined: unknown[]) => operator === LogicalOperator.OR && joined.length > 1
 
+// Whether a chart takes what matches either of two filters. No page's address can ask for that.
+const takesEither = ({ filterGroups, filterGroupsOperator }: InsightQuerySpec) => {
+  const groups = filterGroups.filter(({ filters }) => filters.length > 0)
+  return isEither(filterGroupsOperator, groups) || groups.some(({ operator, filters }) => isEither(operator, filters))
+}
+
+const isOver = (items: readonly unknown[], most: number | undefined) => most !== undefined && items.length > most
+
 // Whether the insights page has controls for all of a chart's query. Where it hasn't, it would draw other numbers.
 const drawnByInsights = (spec: InsightQuerySpec) => {
-  const groups = spec.filterGroups.filter(({ filters }) => filters.length > 0)
-  const anyOf = groups.some(({ operator, filters }) => isEither(operator, filters))
-  if (spec.session || spec.conversionWindow || anyOf || isEither(spec.filterGroupsOperator, groups)) return false
+  if (spec.session || spec.conversionWindow || takesEither(spec)) return false
+  // It draws as much of a flow as the server does by itself.
+  const { maxHops, maxNodes, maxLinks } = spec.userFlow ?? {}
+  if (maxHops || maxNodes || maxLinks) return false
   // It keeps as many split values as it always does.
   if (spec.breakdowns.length > 0 && spec.breakdownLimit !== BREAKDOWN_RESPONSE_LIMIT) return false
-  const { eventEntries, propFilters } = parseSpec(spec)
+  const { eventEntries, propFilters } = pageState(spec)
   // It keeps only the first events its kind of chart takes.
-  const eventCap = eventEntryCap(spec.insightType)
-  if (eventCap !== undefined && eventEntries.length > eventCap) return false
+  if (isOver(eventEntries, eventEntryCap(spec.insightType))) return false
   // It writes every group's filters as one, which takes only so many.
-  const filterCap = QUERY_LIMITS.groupFilters
-  if (filterCap !== undefined && propFilters.length > filterCap) return false
+  if (isOver(propFilters, QUERY_LIMITS.groupFilters)) return false
   if ([USER_FLOW, TOP_K, MAP].includes(spec.insightType)) return true
   // These have a row for each event, and none for every event at once.
   return [TRENDS, FUNNEL, RETENTION].includes(spec.insightType) && eventKinds(spec).length > 0
@@ -66,6 +99,13 @@ const BUCKET_MS: Partial<Record<Granularity, number>> = {
   [Granularity.DAY]: DAY_MS,
   [Granularity.WEEK]: 7 * DAY_MS,
   [Granularity.MONTH]: 31 * DAY_MS,
+}
+
+// Whole buckets of the project's zone, from the one that from is in to the one that until is in.
+const wholeBuckets = (from: Date, until: Date, granularity: Granularity, timeZone: string) => {
+  const last = floorToZoneBucket(until, granularity, timeZone)
+  const after = nextZoneBucket(last, granularity, timeZone) ?? last
+  return { from: floorToZoneBucket(from, granularity, timeZone), to: new Date(after.getTime() - 1) }
 }
 
 // The window that a note's chart opens with: whole buckets of the project's zone, with a tenth of a range's length on
@@ -83,9 +123,7 @@ const windowAround = (note: Annotation, timeZone: string) => {
   const { from, to } = widened(Math.max(length / 10, BUCKETS_AROUND * (BUCKET_MS[granularity] ?? 0)))
 
   const until = Math.min(to.getTime(), Math.max(last, now.getTime()))
-  const lastBucket = floorToZoneBucket(new Date(until), granularity, timeZone)
-  const after = nextZoneBucket(lastBucket, granularity, timeZone) ?? lastBucket
-  const whole = { from: floorToZoneBucket(from, granularity, timeZone), to: new Date(after.getTime() - 1) }
+  const whole = wholeBuckets(from, new Date(until), granularity, timeZone)
   return { range: clampRange(whole) ?? whole, granularity }
 }
 
@@ -103,6 +141,183 @@ export const noteChartHref = (note: Annotation, timeZone: string) => {
 export const chartHref = (spec: InsightQuerySpec, range: { from: Date; to: Date }, granularity: Granularity) => {
   if (!drawnByInsights(spec) || limitViolation(InsightQuerySpecSchema, spec)) return undefined
   return `/insights?${insightsSearchFromSpec(spec, range, granularity)}`
+}
+
+// The pages that a tile's menu opens. One is missing where that page can't ask for what the tile counts.
+export interface TileLinks {
+  insights?: string
+  // The bots switch as the tile has it, or undefined where the Events page includes bots by itself.
+  events?: { href: string; includeBots: boolean | undefined }
+  people?: string
+}
+
+// What a tile counts, each once: the events of its sessions, its ranking, map or user flow, or of each row. One
+// without a kind is any event, by its filters.
+const subjectsOf = ({ session, topK, map, userFlow, events }: InsightQuerySpec) => {
+  const scoped = session ?? topK ?? map ?? userFlow
+  const scopes = scoped ? [scoped.scope] : events.map(({ event }) => event)
+  const subjects = scopes.map(scope => ({
+    kind: scope?.kind ?? '',
+    filters: (scope?.filters ?? []).map(fromProtoFilter),
+  }))
+  return [...new Map(subjects.map(subject => [JSON.stringify(subject), subject])).values()]
+}
+
+// The Events page with what a tile counts, over a range that starts where the tile's first bucket does.
+const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): TileLinks['events'] => {
+  const subjects = subjectsOf(spec)
+  const any = subjects.find(({ kind }) => !kind)
+  // It lists the events it names, or any event, never both.
+  if (subjects.length === 0 || (any && subjects.length > 1) || takesEither(spec)) return undefined
+
+  const eventFilters = any ? [] : subjects.map(({ kind, filters }) => createEntry(kind, { filters }))
+  const propFilters = [...parseSpecPropFilters(spec), ...(any?.filters ?? [])]
+  // limitViolation knows the limits inside the two lists, not how long each can be.
+  if (isOver(eventFilters, QUERY_LIMITS.explorerEvents) || isOver(propFilters, QUERY_LIMITS.explorerFilters)) {
+    return undefined
+  }
+  const events = toProtoEventFilters(eventFilters)
+  const asked = create(GetEventExplorerRequestSchema, { events, propertyFilters: toProtoFilters(propFilters) })
+  if (limitViolation(GetEventExplorerRequestSchema, asked)) return undefined
+
+  const kinds = eventFilters.map(({ kind }) => kind)
+  const forced = readsBotOnlyData(kinds, [...propFilters, ...eventFilters.flatMap(({ filters }) => filters)])
+  const includeBots = forced ? undefined : spec.includeBots || specReadsBotOnlyData(spec)
+  const search = filterQuerySearch(new URL(window.location.origin), { eventFilters, propFilters, timeRange: range })
+  const params = new URLSearchParams(search)
+  if (includeBots) params.set(INCLUDE_BOTS_PARAM, '1')
+  return { href: `/events?${params}`, includeBots }
+}
+
+// The most people a ranking takes.
+const PEOPLE = 100
+
+// The insights page ranking the people behind a tile, by its own measure where people can be ranked by it, or else by
+// how often they did its event. None for a chart that follows people from event to event, or counts several.
+const peopleHref = (spec: InsightQuerySpec, range: { from: Date; to: Date }, granularity: Granularity) => {
+  const { insightType, topK, map, events, filterGroups, filterGroupsOperator, includeBots } = spec
+  const [subject, ...others] = subjectsOf(spec)
+  if (!subject || others.length > 0 || [FUNNEL, RETENTION, USER_FLOW].includes(insightType)) return undefined
+  if (topK?.dimension === TopKQuery_Dimension.USER) return undefined
+  // Only bots have these.
+  if (readsBotOnlyData([subject.kind], [...subject.filters, ...parseSpecPropFilters(spec)])) return undefined
+
+  const { metric, metricProperty } = topK ??
+    map ?? { metric: events[0]?.aggregation, metricProperty: events[0]?.aggregationProperty }
+  const people = { dimension: TopKQuery_Dimension.USER, property: '', limit: PEOPLE }
+  const own = { ...people, metric: metric ?? AggregationType.TOTAL, metricProperty: metricProperty ?? '' }
+  const ranking = topKIncompleteReason(own) ? { ...people, metric: AggregationType.TOTAL } : own
+  const scope = { kind: subject.kind, filters: toProtoFilters(subject.filters) }
+  const asked = create(InsightQuerySpecSchema, {
+    insightType: TOP_K,
+    topK: { ...ranking, scope },
+    filterGroups,
+    filterGroupsOperator,
+    includeBots,
+  })
+  return chartHref(asked, range, granularity)
+}
+
+// Where a tile's menu leads, over the window it covers. A list on the Overview leaves out the page's filter on its own
+// property, so it passes what the whole page asks as `pageSpec`, for the events and the people.
+export const tileLinks = (
+  spec: InsightQuerySpec,
+  { range, granularity, timeZone }: { range: { from: Date; to: Date }; granularity: Granularity; timeZone: string },
+  pageSpec = spec,
+): TileLinks => ({
+  insights: chartHref(spec, range, granularity),
+  events: eventsLink(pageSpec, { from: alignRangeStart(range, granularity, timeZone), to: range.to }),
+  people: peopleHref(pageSpec, range, granularity),
+})
+
+const auto = (property: string, operator: FilterOperator) => ({ property, source: PropertySource.AUTO, operator })
+const is = (property: string, value: string): ActiveFilter => ({
+  ...auto(property, FilterOperator.EQUALS),
+  kind: 'single',
+  value,
+})
+
+// How much of a path the server keeps in a note, in characters.
+const PATH_KEPT = 100
+
+// The page views that one of pug's notes counted, by their filters. A burst's take in some more: it counted only
+// visitors who were new then, which no filter can ask for. None for a best day, a drop or a cookieless shift: those
+// count the visitors of every kind of event, which no page does.
+const notedViews = ({ details }: Annotation): ActiveFilter[] | undefined => {
+  if (details.case === 'trafficSource') {
+    const { referrerDomain } = details.value
+    return referrerDomain ? [is('$referrerDomain', referrerDomain)] : undefined
+  }
+  if (details.case === 'milestone') {
+    // pug goes by referrer or utm_source, from the lists that make this channel. An address can't ask for either one.
+    return details.value.milestone.case === 'firstAiVisit' ? [is('$channel', AI_CHANNEL)] : undefined
+  }
+  if (details.case === 'pageLaunch') {
+    const { path } = details.value
+    if (!path || [...path].length >= PATH_KEPT) return undefined
+    // pug counts a page's views with a slash after its path and without.
+    const bare = path.replace(/\/$/, '')
+    return [{ ...auto('$pathname', FilterOperator.IN), kind: 'multi', values: bare ? [bare, `${bare}/`] : [path] }]
+  }
+  // Every web page view has a site. The server leaves out a name it finds odd, and nothing says which one that was.
+  if (details.case !== 'burst' || !details.value.hostname) return undefined
+  const { hostname, browser, browserVersion, os, osVersion, screenSize, timeZone } = details.value
+  const setup = {
+    $hostname: hostname,
+    $browser: browser,
+    $browserVersion: browserVersion,
+    $os: os,
+    $osVersion: osVersion,
+    $screenSize: screenSize,
+    $timezone: timeZone,
+  }
+  // What the burst's visitors didn't report is part of their setup too.
+  return Object.entries(setup).map(([property, value]) =>
+    value ? is(property, value) : { ...auto(property, FilterOperator.IS_NOT_SET), kind: 'presence' },
+  )
+}
+
+// The start of a day of the project's, that many days from the one time is in. Not 24 hours each: some days have 23.
+const dayFrom = (time: Date, days: number, timeZone: string) => {
+  const civil = zonedCivil(time, timeZone)
+  return civilToInstant({ ...civil, day: civil.day + days, hour: 0, minute: 0, second: 0, ms: 0 }, timeZone)
+}
+
+// How far a chart by day goes on either side of a note: pug takes a source's usual day from as many days before it.
+const DAYS_AROUND = 28
+// How long after a burst's last arrival its visitors' page views still count.
+const BURST_TAIL_MS = HOUR_MS / 2
+
+// Where one of pug's notes leads once opened: to the page views it counted, over its own time, and to their visitors
+// charted around it. Nowhere for any other note.
+export const noteLinks = (note: Annotation, timeZone: string): Pick<TileLinks, 'insights' | 'events'> => {
+  const filters = notedViews(note)
+  if (!filters) return {}
+  const counted = { kind: 'page_view', filters: toProtoFilters(filters) }
+  const spec = create(InsightQuerySpecSchema, {
+    insightType: TRENDS,
+    events: [{ event: counted, aggregation: AggregationType.UNIQUE_USERS }],
+    includeCookieless: true,
+  })
+
+  const now = new Date()
+  const burst = note.details.case === 'burst'
+  const { start, end } = noteSpan(note, now)
+  // A new page's visitors are counted from its first view, days before a note that starts once enough of them came.
+  const firstView = note.details.case === 'pageLaunch' ? note.details.value.firstViewTime : undefined
+  // A burst ends at its last arrival, any other note as the time after it begins: a day's note, with the day after.
+  const last = !burst && startsDay(end, timeZone) ? new Date(end.getTime() - 1) : end
+  const bucket = burst ? Granularity.HOUR : Granularity.DAY
+  const from = burst ? new Date(start.getTime() - 7 * DAY_MS) : dayFrom(start, -DAYS_AROUND, timeZone)
+  const until = burst ? new Date(last.getTime() + DAY_MS) : dayFrom(last, DAYS_AROUND, timeZone)
+  const around = wholeBuckets(from, until < now ? until : now, bucket, timeZone)
+  return {
+    insights: chartHref(spec, around, clampGranularity(bucket, around)),
+    events: eventsLink(spec, {
+      from: firstView ? timestampDate(firstView) : start,
+      to: burst ? new Date(last.getTime() + BURST_TAIL_MS) : last,
+    }),
+  }
 }
 
 // The insights page reads its URL only as it mounts. So a link to a chart gives its entry in the history a key, and the

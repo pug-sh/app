@@ -358,6 +358,7 @@ export const groupOf = (event: string): GroupName => {
   if (event.startsWith('integration_')) return 'integrations'
   if (event.startsWith('api_key_')) return 'api'
   if (event === 'share') return 'sharing'
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   throw new Error(`data-palette: "${event}" has no colour group; add it to groupOf`)
 }
 
@@ -485,5 +486,6 @@ export const compileDataPalette = (
 
 // Every group must have its anchor in the map, or a renamed event would silently stop moving.
 for (const group of GROUPS) {
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (!EVENT_COLORS[ANCHORS[group]]) throw new Error(`data-palette: anchor for ${group} is missing`)
 }

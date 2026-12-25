@@ -15,7 +15,9 @@ import {
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { GetUsageResponseSchema } from '@/api/genproto/dashboard/usage/v1/usage_pb'
 import { formatDateTime, formatLocalDate } from '@/lib/timestamp'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
+import { formatUtcStamp } from './usage-helpers'
 
 const { getBillingStatus, getUsage, listPlans, createCheckoutSession, createPortalSession, confirmCheckout } =
   vi.hoisted(() => ({
@@ -913,5 +915,55 @@ describe('the checkout return', () => {
     expect(toastError).not.toHaveBeenCalled()
     expect(toastInfo).not.toHaveBeenCalled()
     expect(sessionStorage.getItem(PENDING_KEY)).toContain('cs_1')
+  })
+})
+
+describe('in another language', () => {
+  const meteredAt = new Date()
+
+  beforeEach(() => {
+    speakTestLanguage()
+    getUsage.mockResolvedValue(
+      create(GetUsageResponseSchema, {
+        usageComputedAt: timestampFromDate(meteredAt),
+        daily: [{ day: timestampFromDate(meteredAt), projectId: 'p', eventCount: 111n }],
+      }),
+    )
+  })
+
+  it('marks its own text for a free organization', async () => {
+    getBillingStatus.mockResolvedValue(status({ purchasable: true, manageable: true, retentionDays: 90n }))
+    listPlans.mockResolvedValue({ plans: [usagePlan(), deal()] })
+    renderPage()
+    await screen.findByText('Acme Enterprise')
+    fireEvent.click(await screen.findByText(wide('range')))
+    await screen.findByText(wide('Last 90 days'))
+
+    // The plans' names, which the server writes, and the zone.
+    expect(unmarkedTexts()).toEqual(['Free', 'Pay as you go', 'Acme Enterprise', formatUtcStamp(meteredAt)])
+  })
+
+  it('marks its own text for a subscriber whose payment failed', async () => {
+    getBillingStatus.mockResolvedValue(
+      subscribed({
+        subscriptionStatus: SubscriptionStatus.PAST_DUE,
+        gracePeriodEndsAt: timestampFromDate(new Date('2099-01-15T12:00:00Z')),
+        tierUsage: [create(TierUsageSchema, { fromEvents: 100n, upToEvents: 500n, events: 111n, amountCents: 50n })],
+        tierUsageAsOf: timestampFromDate(new Date(Date.now() - 5 * 60_000)),
+        fixedFeeCents: 900n,
+        currentPeriodAmountCents: 950n,
+      }),
+    )
+    renderPage()
+    await screen.findByText(wide('Fixed fee'))
+    await screen.findByText(wide('By project'))
+
+    expect(unmarkedTexts()).toEqual(['Pay as you go', formatUtcStamp(meteredAt)])
+  })
+
+  it("doesn't repeat a free plan's name as its status", async () => {
+    renderPage()
+    expect(await screen.findByText('Free')).toBeTruthy()
+    expect(screen.queryByText(wide('Free'))).toBeNull()
   })
 })

@@ -1,10 +1,14 @@
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import type { ReactNode } from 'react'
+import ProjectLink from '@/components/project-link'
 import { Skeleton } from '@/components/ui/skeleton'
 import { themeStyleAtom } from '@/data/theme.atoms'
 import { barInks } from '@/lib/bar-inks'
 import { getIndexedColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
+import { chartEntry } from '@/lib/insights-link'
+import { formatDecimal } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import type { RankedRow } from './traffic-breakdown'
 
@@ -15,6 +19,8 @@ export const TrafficRankedList = <Row extends RankedRow>({
   rows,
   showShare = false,
   onRowClick,
+  rowHref,
+  onRowOpen,
   isActive,
   renderLeading,
   formatLabel,
@@ -27,6 +33,9 @@ export const TrafficRankedList = <Row extends RankedRow>({
   // share would mean % of shown.
   showShare?: boolean
   onRowClick?: (row: Row) => void
+  // The chart a row opens, in place of a click handler. A row without one is plain.
+  rowHref?: (row: Row) => string | undefined
+  onRowOpen?: () => void
   isActive?: (row: Row) => boolean
   // Fixed-size slot before the label; return a same-size spacer for glyph-less rows so labels align.
   renderLeading?: (row: Row) => ReactNode
@@ -38,7 +47,11 @@ export const TrafficRankedList = <Row extends RankedRow>({
   const { bars } = useAtomValue(themeStyleAtom)
 
   if (rows?.length === 0) {
-    return <div className="flex h-full items-center justify-center text-xs text-faint">No data</div>
+    return (
+      <div className="flex h-full items-center justify-center text-xs text-faint">
+        <Trans>No data</Trans>
+      </div>
+    )
   }
 
   const head = dimensionLabel && (
@@ -56,7 +69,9 @@ export const TrafficRankedList = <Row extends RankedRow>({
       // As wide as a list beside its scrollbar, so the columns stay put when a long one lands.
       <div className="h-full overflow-hidden [scrollbar-gutter:stable]">
         {head}
-        <span className="sr-only">Loading</span>
+        <span className="sr-only">
+          <Trans>Loading</Trans>
+        </span>
         {Array.from({ length: 10 }, (_, row) => (
           <div key={row} className="mb-0.5 flex h-7 items-center gap-1.5 px-2">
             {renderLeading && <Skeleton className="size-4 bg-muted-foreground/15" />}
@@ -80,7 +95,8 @@ export const TrafficRankedList = <Row extends RankedRow>({
       {rows.map((row, index) => {
         const active = isActive?.(row) ?? false
         const label = formatLabel ? formatLabel(row) : row.label
-        const canClick = !!onRowClick && !row.muted
+        const href = row.muted ? undefined : rowHref?.(row)
+        const canClick = !!href || (!!onRowClick && !row.muted)
         const inks = row.muted ? undefined : barInks(bars)
         const fill = row.muted ? 'var(--muted-foreground)' : getIndexedColor(index).dot
         const barWidth = maxValue > 0 ? Math.min(Math.max((row.value / maxValue) * 100, 0.5), 100) : 0
@@ -97,6 +113,8 @@ export const TrafficRankedList = <Row extends RankedRow>({
             <div className={cn('relative flex min-w-0 flex-1 items-center text-xs', renderLeading && 'gap-1.5')}>
               {renderLeading?.(row)}
               <span
+                // A catch-all's label is our own.
+                translate={row.muted ? undefined : 'no'}
                 className={cn(
                   'block min-w-0 truncate',
                   row.muted && 'text-muted-foreground',
@@ -109,7 +127,7 @@ export const TrafficRankedList = <Row extends RankedRow>({
             </div>
             <span
               className="relative w-20 shrink-0 text-right text-xs font-medium tabular-nums"
-              title={row.value.toLocaleString('en-US', { maximumFractionDigits: 6 })}
+              title={formatDecimal(row.value, 6)}
             >
               {compactNumber(row.value)}
             </span>
@@ -134,6 +152,20 @@ export const TrafficRankedList = <Row extends RankedRow>({
           !canClick && 'cursor-default',
         )
 
+        if (href) {
+          return (
+            <ProjectLink
+              key={row.key}
+              href={href}
+              state={chartEntry()}
+              onClick={onRowOpen}
+              className={rowClass}
+              style={inks}
+            >
+              {content}
+            </ProjectLink>
+          )
+        }
         if (canClick) {
           return (
             <button

@@ -1,5 +1,9 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { ArrowLeftRight } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
+import { trackFeature } from '@/analytics/pug'
 import { AggregationType, type Granularity, type SessionMetric } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { BrandIcon, UnknownBrowserIcon } from '@/components/brand-icon'
 import { CountryFlag } from '@/components/country-flag'
@@ -9,22 +13,25 @@ import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { BRAND_ICON_RESOLVERS, type BrandValueKind } from '@/lib/brand-icons'
+import { i18n } from '@/lib/language'
 import { COUNTRY_PROPERTY, emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
 import { OverviewTileShell } from './overview-tile-shell'
+import { OverviewTileMenu } from './tile-menu'
 import { type RankedRow, rankSessionBreakdown, topKToRankedRows } from './traffic-breakdown'
 import { filtersExcept, hasFilter } from './traffic-filters'
 import {
   buildEventKindTopKQuery,
   buildSessionBreakdownQuery,
   buildTopKBreakdownQuery,
-  getTrafficStat,
   type NavEvent,
+  trafficStatLabel,
 } from './traffic-queries'
 import { TrafficRankedList } from './traffic-ranked-list'
 import { useTrafficQuery } from './use-traffic-query'
 import { utmSourceDomain } from './utm-source-domains'
 
+/* oxlint-disable lingui/no-unlocalized-strings -- product names */
 const OS_LABELS: Record<string, string> = {
   ios: 'iOS',
   android: 'Android',
@@ -34,9 +41,10 @@ const OS_LABELS: Record<string, string> = {
   linux: 'Linux',
   fuchsia: 'Fuchsia',
 }
+/* oxlint-enable lingui/no-unlocalized-strings */
 
 // Plain data (no closures) so a panel's tab list stays a module constant.
-export type BreakdownTab = { id: string; label: string } & (
+export type BreakdownTab = { id: string; label: MessageDescriptor } & (
   | {
       source: 'property'
       property: string
@@ -55,8 +63,8 @@ export type BreakdownTab = { id: string; label: string } & (
 )
 
 export type BreakdownPanelConfig = {
-  title: string
-  footer: string
+  title: MessageDescriptor
+  footer: MessageDescriptor
   tabs: readonly BreakdownTab[]
 }
 
@@ -77,11 +85,18 @@ const buildTabQuery = (
 }
 
 // Labels come from the stat row's table so a mobile project reads "Users / Screen views" here too.
-const propertyMetrics = (kind: NavEvent['kind']) =>
-  [
-    { metric: AggregationType.UNIQUE_USERS, label: getTrafficStat('users').label[kind] },
-    { metric: AggregationType.TOTAL, label: getTrafficStat('pageviews').label[kind] },
-  ] as const
+const propertyMetrics = (kind: NavEvent['kind']) => [
+  {
+    metric: AggregationType.UNIQUE_USERS,
+    label: trafficStatLabel('users', kind),
+    show: kind === 'page_view' ? t`Show visitors` : t`Show users`,
+  },
+  {
+    metric: AggregationType.TOTAL,
+    label: trafficStatLabel('pageviews', kind),
+    show: kind === 'page_view' ? t`Show pageviews` : t`Show screen views`,
+  },
+]
 
 type MetricOption = ReturnType<typeof propertyMetrics>[number]
 
@@ -118,32 +133,36 @@ const MetricToggle = ({
           </button>
         }
       />
-      <TooltipContent className="text-xs">Show {next.label.toLowerCase()}</TooltipContent>
+      <TooltipContent className="text-xs">{next.show}</TooltipContent>
     </Tooltip>
   )
 }
 
+const trackEventOpen = () =>
+  trackFeature({ featureId: 'overview.event_open_insights', featureName: 'Open event in Insights' })
+
+// The tabs close up on a narrow tile, or its title wouldn't fit beside them and the menu.
 export const TabStrip = <Id extends string>({
   tabs,
   activeId,
   onSelect,
 }: {
-  tabs: readonly { id: Id; label: string }[]
+  tabs: readonly { id: Id; label: MessageDescriptor }[]
   activeId: Id
   onSelect: (id: Id) => void
 }) => (
-  <div className="flex shrink-0 items-center gap-0.5">
+  <div className="flex shrink-0 items-center gap-0.5 @max-[22rem]:gap-0">
     {tabs.map(tab => (
       <button
         key={tab.id}
         type="button"
         onClick={() => onSelect(tab.id)}
         className={cn(
-          'rounded px-1.5 py-0.5 text-xs transition-colors',
+          'rounded px-1.5 py-0.5 text-xs transition-colors @max-[22rem]:px-1',
           tab.id === activeId ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
         )}
       >
-        {tab.label}
+        {i18n._(tab.label)}
       </button>
     ))}
   </div>
@@ -165,7 +184,7 @@ export const PanelBody = ({
       <div className={cn('flex h-full flex-col items-center justify-center gap-2 text-center', className)}>
         <p className="text-xs text-muted-foreground">{error}</p>
         <Button variant="outline" size="sm" onClick={retry}>
-          Retry
+          <Trans>Retry</Trans>
         </Button>
       </div>
     )
@@ -186,7 +205,7 @@ export const TrafficBreakdownPanel = ({
   queryKeyPrefix,
   filters,
   onAddFilter,
-  onEventClick,
+  eventHref,
 }: {
   config: BreakdownPanelConfig
   nav: NavEvent
@@ -195,8 +214,8 @@ export const TrafficBreakdownPanel = ({
   queryKeyPrefix: string
   filters: readonly ActiveFilter[]
   onAddFilter: (property: string, value: string) => void
-  // Event-kind rows aren't cross-filterable; when provided, clicking one drills through (e.g. to Insights).
-  onEventClick?: (kind: string) => void
+  // The chart an event's row opens, since events aren't cross-filterable.
+  eventHref?: (kind: string) => string | undefined
 }) => {
   const [activeId, setActiveId] = useState(config.tabs[0].id)
   const tab = config.tabs.find(candidate => candidate.id === activeId) ?? config.tabs[0]
@@ -213,6 +232,10 @@ export const TrafficBreakdownPanel = ({
   const baseQuery = useMemo(
     () => buildTabQuery(nav.name, tab, queryFilters, propertyMetric),
     [nav, tab, queryFilters, propertyMetric],
+  )
+  const pageQuery = useMemo(
+    () => buildTabQuery(nav.name, tab, filters, propertyMetric),
+    [nav, tab, filters, propertyMetric],
   )
   // The prefix names what the column means (tab and metric, not the filters), so filtering keeps the rows
   // on screen while a new tab or metric drops them.
@@ -232,10 +255,9 @@ export const TrafficBreakdownPanel = ({
     return result.case === 'topK' ? topKToRankedRows(result.value.rows, emptyValueLabel(selfProperty ?? '')) : []
   }, [tab.source, selfProperty, result])
 
-  // Property rows cross-filter the view; event-kind rows drill through (no filter, so no active state).
-  let onRowClick: ((row: RankedRow) => void) | undefined
-  if (selfProperty) onRowClick = row => onAddFilter(selfProperty, row.label)
-  else if (tab.source === 'eventKind' && onEventClick) onRowClick = row => onEventClick(row.label)
+  // Property rows cross-filter the view; event-kind rows open a chart (no filter, so no active state).
+  const onRowClick = selfProperty ? (row: RankedRow) => onAddFilter(selfProperty, row.label) : undefined
+  const rowHref = tab.source === 'eventKind' && eventHref ? (row: RankedRow) => eventHref(row.label) : undefined
   const isActive = selfProperty ? (row: RankedRow) => hasFilter(filters, selfProperty, row.label) : undefined
 
   // A `valueKind`-tagged tab leads each row with a glyph and, for countries, a friendlier label; the
@@ -269,7 +291,7 @@ export const TrafficBreakdownPanel = ({
     if (valueKind === 'os') formatLabel = row => (row.muted ? row.label : (OS_LABELS[row.label] ?? row.label))
   }
 
-  let metricControl: ReactNode = 'Count'
+  let metricControl: ReactNode = t`Count`
   if (tab.source === 'property') {
     metricControl = (
       <MetricToggle
@@ -279,16 +301,26 @@ export const TrafficBreakdownPanel = ({
       />
     )
   } else if (tab.source === 'session') {
-    metricControl = 'Sessions'
+    metricControl = t`Sessions`
   }
 
+  const title = i18n._(config.title)
   return (
     <OverviewTileShell
-      title={config.title}
-      footer={config.footer}
+      title={title}
+      footer={i18n._(config.footer)}
       // min-h, not fixed h: stretches to the row when the taller map shares it.
       className="min-h-[420px]"
       meta={config.tabs.length > 1 ? <TabStrip tabs={config.tabs} activeId={tab.id} onSelect={setActiveId} /> : null}
+      menu={
+        <OverviewTileMenu
+          title={title}
+          query={baseQuery}
+          pageQuery={pageQuery}
+          range={range}
+          granularity={granularity}
+        />
+      }
     >
       {/* absolute so the list scrolls at the tile's height instead of the rows setting it */}
       <div className="absolute inset-0">
@@ -297,10 +329,12 @@ export const TrafficBreakdownPanel = ({
             rows={fresh || rows?.length ? rows : null}
             showShare
             onRowClick={onRowClick}
+            rowHref={rowHref}
+            onRowOpen={trackEventOpen}
             isActive={isActive}
             renderLeading={renderLeading}
             formatLabel={formatLabel}
-            dimensionLabel={tab.label}
+            dimensionLabel={i18n._(tab.label)}
             metricControl={metricControl}
           />
         </PanelBody>

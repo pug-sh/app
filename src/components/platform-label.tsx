@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { BotBrowserIcon, BrandIcon, UnknownBrowserIcon } from '@/components/brand-icon'
 import { DetailTooltip, TooltipInline, TooltipInlineItem, tooltipPanelContent } from '@/components/detail-tooltip'
@@ -51,7 +52,16 @@ export const PlatformTooltip = ({
   // The icon slot only swaps when the browser is unmatched, so a datacenter Chrome keeps its mark:
   // this is the one place every bot row says so, and the only one a screen reader reaches.
   if (bot) {
-    items.push(<TooltipInlineItem key="bot" label={<span className="text-muted-foreground">Automated</span>} />)
+    items.push(
+      <TooltipInlineItem
+        key="bot"
+        label={
+          <span className="text-muted-foreground">
+            <Trans>Automated</Trans>
+          </span>
+        }
+      />,
+    )
   }
   if (browserName?.trim()) {
     items.push(
@@ -226,7 +236,9 @@ export const PlatformLabel = ({
       className={cn('items-center gap-1.5', className)}
     >
       <BrandIcon name={icon} size={iconSize} unknownGlyph={unknownGlyph} />
-      <span className="truncate">{primary}</span>
+      <span translate="no" className="truncate">
+        {primary}
+      </span>
     </DetailTooltip>
   )
 }
@@ -287,9 +299,15 @@ export const PlatformStackLabel = ({
     >
       <span className="flex max-w-full items-center gap-1.5">
         <BrandIcon name={icon} size={iconSize} unknownGlyph={unknownGlyph} />
-        <span className="truncate">{primary}</span>
+        <span translate="no" className="truncate">
+          {primary}
+        </span>
       </span>
-      {secondary && <span className="max-w-full truncate text-xs text-muted-foreground">{secondary}</span>}
+      {secondary && (
+        <span translate="no" className="max-w-full truncate text-xs text-muted-foreground">
+          {secondary}
+        </span>
+      )}
     </DetailTooltip>
   )
 }

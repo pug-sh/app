@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { ErrorReason } from '@/api/genproto/common/errors/v1/errors_pb'
@@ -27,6 +27,7 @@ import {
   QueryResponseSchema,
   TrendsResultSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
 import SharedDashboard from './shared-dashboard'
 
@@ -527,4 +528,29 @@ it('draws a newer answer in the zone it names, which a project can change in bet
   await waitFor(() => expect(screen.getAllByText('Updated just now').length).toBeGreaterThan(0))
   await waitFor(() => expect(container.textContent).toContain('Nov 12'))
   expect(container.textContent).toContain('floor4')
+})
+
+describe('in another language', () => {
+  beforeEach(() => {
+    speakTestLanguage()
+  })
+
+  it('marks its text', async () => {
+    const dashboard = { id: 'traffic', displayName: 'Traffic', description: 'Every visit', tiles: [] }
+    query.mockResolvedValue(create(SharedDashboardsServiceQueryResponseSchema, { dashboard }))
+    mount()
+    expect(await screen.findByText(wide('No tiles yet'))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual(['Pug'])
+  })
+
+  it.each([
+    [Code.NotFound, 'Dashboard not available'],
+    [Code.Unavailable, 'Failed to load dashboard'],
+  ])('marks its own text for a link that shows nothing, code %i', async (code, title) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    query.mockRejectedValue(new ConnectError('no', code))
+    mount()
+    expect(await screen.findByText(wide(title))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual(['Pug'])
+  })
 })

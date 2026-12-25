@@ -5,6 +5,8 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type ActivityEvent, GetActivityFeedResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { translatePage } from '@/test/page-translator'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { ev, feed } from './test-events'
 
 const { getActivityFeed, params, trackFeature } = vi.hoisted(() => ({
@@ -230,6 +232,16 @@ describe('copy for AI', () => {
     expect(box().getAttribute('aria-checked')).toBe('true')
   })
 
+  it('says Copied on a page the browser has translated', async () => {
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+    respond(feed(VIEW, CLICK))
+    await mount()
+    openCopy()
+    translatePage(document.body)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy JSON' }))
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy()
+  })
+
   it('says how big a large copy is', async () => {
     const searches = Array.from({ length: 600 }, (_, i) =>
       ev(i + 1, 'search', { $url: 'https://pug.sh/' }, { query: `${'x'.repeat(400)} ${i}` }),
@@ -267,6 +279,16 @@ describe('save as PDF', () => {
       expect(line.className.split(' ')).toEqual(expect.arrayContaining(['hidden', 'print:block']))
     })
   })
+
+  // What Chrome reports when the system names no zone. Intl refuses it back.
+  it('dates the print where the browser has no zone', async () => {
+    respond(feed(VIEW, CLICK))
+    await mount()
+    const options = { ...new Intl.DateTimeFormat().resolvedOptions(), timeZone: 'Etc/Unknown' }
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue(options)
+    act(() => void window.dispatchEvent(new Event('beforeprint')))
+    expect(screen.getByText(/^Saved from Pug on .* GMT/)).toBeTruthy()
+  })
 })
 
 describe('printing the timeline', () => {
@@ -293,4 +315,37 @@ describe('printing the timeline', () => {
     await mount('?view=timeline')
     expect(screen.getByText('1 earlier event not shown')).toBeTruthy()
   }, 15_000)
+})
+
+describe('in another language', () => {
+  const at = { $url: 'https://pug.sh/pricing' }
+  const visit = feed(
+    ev(0, 'page_view', {
+      ...at,
+      $pageTitle: 'Pricing',
+      $utmSource: 'newsletter',
+      $utmCampaign: 'spring',
+      $browser: 'Chrome',
+      $city: 'Pune',
+    }),
+    ev(2, 'page_view', { ...at, $pageTitle: 'Pricing' }),
+    ...Array.from({ length: 30 }, (_, i) => ev(i + 3, 'click', at, { x: 1, y: i * 50, text: 'Go' })),
+    ev(90, 'page_view', { $url: 'https://pug.sh/docs' }),
+  )
+
+  // The city, and the source the visit came from.
+  it.each([
+    ['Timeline', '', ['Pune']],
+    ['Journey', '/journey', ['Pune', 'newsletter']],
+  ])('marks its own text on the %s', async (_, address, values) => {
+    speakTestLanguage()
+    respond(visit)
+    open(address)
+    await screen.findByText('Chrome')
+    expect(unmarkedTexts()).toEqual(values)
+
+    fireEvent.click(screen.getByRole('button', { name: wide('Copy for AI') }))
+    await screen.findByText(wide('Copy JSON'))
+    expect(unmarkedTexts()).toEqual(values)
+  })
 })

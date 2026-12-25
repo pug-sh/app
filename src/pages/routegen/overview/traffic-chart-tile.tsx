@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { useCallback, useMemo, useState } from 'react'
 import { DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -11,24 +13,33 @@ import { compiledThemeAtom } from '@/data/theme.atoms'
 import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { toHex } from '@/lib/color/oklch'
+import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { seriesColor } from '@/theme/data-palette'
 import { statTileAt } from '@/theme/style'
-import { type CompareTo, compareOffsetText, lineCompareTo, noDataText } from '../dashboards/compare-query'
+import { type CompareOffset, type CompareTo, lineCompareTo, noDataText } from '../dashboards/compare-query'
 import { DashboardInsightContent, type UsualBand } from '../dashboards/insight-tile-content'
 import { NO_WASH } from '../insights/charts/area-chart'
-import { COMPARE_CAPTIONS, type CompareCaption } from '../insights/content'
+import type { CompareCaption } from '../insights/content'
 import { hadUsualAtom, usualRangeRefusedAtom } from './overview.atoms'
-import { OverviewTileShell } from './overview-tile-shell'
+import { OverviewTileShell, ViaEvent } from './overview-tile-shell'
 import { refusesInsightType } from './session-stats'
-import { getTrafficStat, type TrafficStatId } from './traffic-queries'
-import { USUAL_EXPLAINED, usualHours, usualRangeQuery, usualSentence, usualWindow } from './usual-range'
+import { OverviewTileMenu } from './tile-menu'
+import { getTrafficStat } from './traffic-queries'
+import {
+  type CountedStat,
+  USUAL_EXPLAINED,
+  usualHours,
+  usualRangeQuery,
+  usualSentence,
+  usualWindow,
+} from './usual-range'
 
 type Props = {
   // The place in its row of the stat tile the chart draws, whose color it takes.
   tileIndex: number
   // The stat the chart draws, to say what is usual for it. The crawler charts draw none of them.
-  statId?: TrafficStatId
+  stat?: CountedStat
   statLabel: string
   navName: string
   query: QueryRequest
@@ -38,16 +49,24 @@ type Props = {
   compareTo: CompareTo
 }
 
+const EARLIER: Record<CompareOffset, MessageDescriptor> = {
+  '1w': msg`dashed line is 1 week earlier`,
+  '4w': msg`dashed line is 4 weeks earlier`,
+  '1m': msg`dashed line is 1 month earlier`,
+  '1y': msg`dashed line is 1 year earlier`,
+  '52w': msg`dashed line is 52 weeks earlier`,
+}
+
 const compareText = (compareTo: Exclude<CompareTo, 'off'>, caption: CompareCaption) => {
-  if (compareTo === 'prior') return COMPARE_CAPTIONS[caption].toLowerCase()
-  return caption === 'empty' ? noDataText(compareTo) : `dashed line is ${compareOffsetText(compareTo)} earlier`
+  if (compareTo !== 'prior') return caption === 'empty' ? noDataText(compareTo) : i18n._(EARLIER[compareTo])
+  return caption === 'empty' ? t`no data in the previous period` : t`dashed line is the previous period`
 }
 
 // Its own component so the compare caption's state flip re-renders this tile alone, held one level
 // up it also re-rendered the six stat tiles, both breakdown panels and the MapLibre map beside it.
 export const TrafficChartTile = ({
   tileIndex,
-  statId,
+  stat,
   statLabel,
   navName,
   query,
@@ -79,14 +98,15 @@ export const TrafficChartTile = ({
   const setRefused = useSetAtom(usualRangeRefusedAtom)
   // By the range's ends, as the chart asks: today picked again gets no new line, and a band asked for again would count
   // up to a later minute.
+  const { id: statId, kind: navKind } = stat ?? {}
   const fromMs = range.from.getTime()
   const toMs = range.to.getTime()
   const question = useMemo(() => {
-    if (!statId || getTrafficStat(statId).format !== 'count') return undefined
+    if (!statId || !navKind || getTrafficStat(statId).format !== 'count') return undefined
     const picked = { from: new Date(fromMs), to: new Date(toMs) }
     const window = usualWindow(picked, granularity, timeZone)
-    return window && { stat: { id: statId, label: statLabel }, picked, window, query: usualRangeQuery(query, window) }
-  }, [statId, statLabel, query, fromMs, toMs, granularity, timeZone])
+    return window && { stat: { id: statId, kind: navKind }, picked, window, query: usualRangeQuery(query, window) }
+  }, [statId, navKind, query, fromMs, toMs, granularity, timeZone])
   const projectId = headers?.['x-project-id'] ?? ''
   const [{ had }, remember] = useAtom(hadUsualAtom(projectId))
   const usualKey = useMemo(
@@ -140,9 +160,15 @@ export const TrafficChartTile = ({
   const roomForBand = leavesRoom || (usual?.band?.hours.size ?? 0) > 1
 
   const footer = (caption: CompareCaption | undefined, band: boolean) => {
-    const legend = [lineTo !== 'off' && caption && compareText(lineTo, caption), band && 'shaded band is a usual day']
-    const words = legend.filter(Boolean).join(', ')
-    return `via ${navName}${words && ` · ${words}`}`
+    const line = lineTo !== 'off' && caption && compareText(lineTo, caption)
+    const shade = band && t`shaded band is a usual day`
+    const words = line && shade ? t`${line}, ${shade}` : line || shade
+    return (
+      <>
+        <ViaEvent event={navName} />
+        {words && <span>{` · ${words}`}</span>}
+      </>
+    )
   }
   // Matched to the request: the chart reports a replaced comparison gone a render later.
   const shown = footer(reported?.request === request ? reported.caption : undefined, bandDrawn)
@@ -160,6 +186,7 @@ export const TrafficChartTile = ({
           shown
         )
       }
+      menu={<OverviewTileMenu title={statLabel} query={query} range={range} granularity={granularity} />}
       contentClassName="flex flex-col"
       className="h-[420px]"
     >
@@ -189,7 +216,7 @@ export const TrafficChartTile = ({
       {usual?.sentence && (
         <Tooltip>
           <TooltipTrigger
-            aria-description={USUAL_EXPLAINED}
+            aria-description={i18n._(USUAL_EXPLAINED)}
             className={cn(
               'mt-2 -mb-1 shrink-0 cursor-help self-start text-left text-xs text-muted-foreground tabular-nums',
               // Held blank while the next answer loads, and until the chart draws the line it is about, so the chart
@@ -199,7 +226,7 @@ export const TrafficChartTile = ({
           >
             {usual.sentence}
           </TooltipTrigger>
-          <TooltipContent align="start">{USUAL_EXPLAINED}</TooltipContent>
+          <TooltipContent align="start">{i18n._(USUAL_EXPLAINED)}</TooltipContent>
         </Tooltip>
       )}
     </OverviewTileShell>

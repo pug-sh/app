@@ -1,4 +1,6 @@
 import type { JsonValue } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Copy, User } from 'lucide-react'
 import { useMemo } from 'react'
@@ -35,7 +37,7 @@ const toEntries = (obj: Record<string, JsonValue> | undefined) => {
 const ProfileProperties = () => {
   const { profileId } = useRouteParams<{ profileId: string }>()
   const project = useAtomValue(activeProjectAtom)
-  if (!project) return <NoProject title="Profile" icon={User} />
+  if (!project) return <NoProject title={t`Profile`} icon={User} />
   if (!profileId) return null
   return <PropertiesBody profileId={profileId} />
 }
@@ -53,13 +55,17 @@ const PropertiesBody = ({ profileId }: { profileId: string }) => {
   }, [profile?.properties])
 
   if (total === 0) {
-    return <p className="text-xs text-muted-foreground">No properties identified for this profile yet.</p>
+    return (
+      <p className="text-xs text-muted-foreground">
+        <Trans>No properties identified for this profile yet.</Trans>
+      </p>
+    )
   }
 
   return (
     <div className="space-y-6">
-      {custom.length > 0 && <PropertiesSection title="Custom traits" entries={custom} />}
-      {system.length > 0 && <PropertiesSection title="System traits" entries={system} />}
+      {custom.length > 0 && <PropertiesSection title={t`Custom traits`} entries={custom} />}
+      {system.length > 0 && <PropertiesSection title={t`System traits`} entries={system} />}
     </div>
   )
 }
@@ -78,22 +84,26 @@ const PropertiesSection = ({ title, entries }: { title: string; entries: Entry[]
           {entries.map(e => (
             <tr key={e.key} className="group border-b border-border/50 transition-colors hover:bg-muted/40">
               <td className="py-2 pr-6 align-baseline whitespace-nowrap leading-5">
-                <span className="font-mono text-xs">{e.key}</span>
+                <span translate="no" className="font-mono text-xs">
+                  {e.key}
+                </span>
               </td>
               <td className="py-2 pr-6 align-baseline whitespace-nowrap leading-5">
-                <span className="text-xs text-muted-foreground uppercase tracking-wider">{e.type}</span>
+                <span translate="no" className="text-xs text-muted-foreground uppercase tracking-wider">
+                  {e.type}
+                </span>
               </td>
               <td className="py-2 pr-4 align-baseline w-full leading-5">
                 {/* minmax(0, …): a long value truncates instead of widening the table. */}
                 <div className="grid min-w-32 grid-cols-[minmax(0,max-content)_auto] items-baseline gap-2">
-                  <span className="truncate text-xs" title={e.display}>
+                  <span translate="no" className="truncate text-xs" title={e.display}>
                     {e.display}
                   </span>
                   <button
                     type="button"
                     onClick={() => navigator.clipboard.writeText(e.display)}
                     className="opacity-0 transition-opacity group-hover:opacity-100 text-muted-foreground hover:text-foreground"
-                    aria-label="Copy"
+                    aria-label={t`Copy`}
                   >
                     <Copy className="w-3 h-3" />
                   </button>

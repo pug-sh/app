@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Route } from 'lucide-react'
 import { type Dispatch, type ReactNode, type SetStateAction, useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -5,10 +7,11 @@ import { trackFeature } from '@/analytics/pug'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
-import { insightsEventFiltersSearch, writePropFiltersParam } from '@/hooks/use-filter-query-params'
+import { writePropFiltersParam } from '@/hooks/use-filter-query-params'
 import { CRAWLER_REQUEST_EVENT, STATUS_CODE_PROPERTY } from '@/lib/crawlers'
 import { autoGranularity } from '@/lib/granularity'
-import { useProjectNavigate } from '@/lib/project-path'
+import { chartHref } from '@/lib/insights-link'
+import { i18n } from '@/lib/language'
 import { COUNTRY_PROPERTY } from '@/lib/property-values'
 import type { CompareTo } from '../dashboards/compare-query'
 import { CrawlerSection } from './crawler-section'
@@ -28,11 +31,12 @@ import { TrafficMapPanel } from './traffic-map-panel'
 import { trafficPanels } from './traffic-panels'
 import {
   buildTrafficStatQuery,
-  getTrafficStat,
   type NavEvent,
+  type NavKind,
   resolveNavEvent,
   type TrafficStatId,
   trafficStatIndex,
+  trafficStatLabel,
 } from './traffic-queries'
 import { TrafficStatStrip } from './traffic-stat-strip'
 import { resolveOverviewDefaultRange } from './url-state'
@@ -43,6 +47,12 @@ type Props = GlobalOverrides & {
   onSelectStat: (id: TrafficStatId) => void
   compareTo: CompareTo
 }
+
+const NavEventName = ({ name }: { name: NavKind }) => (
+  <span translate="no" className="font-mono">
+    {name}
+  </span>
+)
 
 const TrafficAnalyticsMode = ({ schema, ...props }: Props) => {
   const nav = useMemo(() => resolveNavEvent(schema.events), [schema.events])
@@ -76,15 +86,20 @@ const TrafficAnalyticsMode = ({ schema, ...props }: Props) => {
   )
 
   if (!nav) {
+    const webEvent = <NavEventName name="page_view" />
+    const appEvent = <NavEventName name="screen_view" />
     return (
       <div className="flex flex-col gap-9">
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <Route className="mb-4 size-10 opacity-15" />
-          <p className="mb-1 text-sm font-medium">Traffic analytics needs navigation events</p>
+          <p className="mb-1 text-sm font-medium">
+            <Trans>Traffic analytics needs navigation events</Trans>
+          </p>
           <p className="max-w-sm text-[13px] text-muted-foreground">
-            This project has no <span className="font-mono">page_view</span> or{' '}
-            <span className="font-mono">screen_view</span> events yet. Send them with the web SDK or a mobile SDK, or
-            switch to Product analytics for an event-based overview.
+            <Trans>
+              This project has no {webEvent} or {appEvent} events yet. Send them with the web SDK or a mobile SDK, or
+              switch to Product analytics for an event-based overview.
+            </Trans>
           </p>
         </div>
         {crawlers}
@@ -134,12 +149,14 @@ const TrafficAnalyticsView = ({
   )
   const clearFilters = useCallback(() => setFilters([]), [setFilters])
 
-  // Events aren't a cross-filter dimension (the whole view is navigation-scoped), so an event row
-  // drills through to Insights rather than filtering here.
-  const navigate = useProjectNavigate()
-  const openEventInInsights = useCallback(
-    (kind: string) => navigate(`/insights?${insightsEventFiltersSearch([kind])}`),
-    [navigate],
+  // Events aren't a cross-filter dimension (the whole view is navigation-scoped), so an event row opens
+  // the event's own chart rather than filtering here: its total, as the list counts it.
+  const eventHref = useCallback(
+    (kind: string) => {
+      const { spec } = buildTrafficStatQuery(kind, 'pageviews', InsightType.TRENDS, filters)
+      return spec && chartHref(spec, range, granularity)
+    },
+    [filters, range, granularity],
   )
 
   const chartQuery = useMemo(
@@ -147,7 +164,7 @@ const TrafficAnalyticsView = ({
     [nav, selectedStat, filters],
   )
 
-  const statLabel = getTrafficStat(selectedStat).label[nav.kind]
+  const statLabel = trafficStatLabel(selectedStat, nav.kind)
 
   const panelProps = { nav, range, granularity, filters, onAddFilter: addFilter }
 
@@ -172,7 +189,7 @@ const TrafficAnalyticsView = ({
 
             <TrafficChartTile
               tileIndex={trafficStatIndex(selectedStat)}
-              statId={selectedStat}
+              stat={{ id: selectedStat, kind: nav.kind }}
               statLabel={statLabel}
               navName={nav.name}
               query={chartQuery}
@@ -196,28 +213,32 @@ const TrafficAnalyticsView = ({
                 queryKeyPrefix="overview-traffic-sources"
                 {...panelProps}
               />
-              <DeferredTile title="Map" className="h-auto w-full aspect-[1.2] max-h-[720px] min-h-[420px]">
-                <TrafficMapPanel footer={panels.mapFooter} queryKeyPrefix="overview-traffic-map" {...panelProps} />
+              <DeferredTile title={t`Map`} className="h-auto w-full aspect-[1.2] max-h-[720px] min-h-[420px]">
+                <TrafficMapPanel
+                  footer={i18n._(panels.mapFooter)}
+                  queryKeyPrefix="overview-traffic-map"
+                  {...panelProps}
+                />
               </DeferredTile>
-              <DeferredTile title={panels.locations.title} className="min-h-[420px]">
+              <DeferredTile title={i18n._(panels.locations.title)} className="min-h-[420px]">
                 <TrafficBreakdownPanel
                   config={panels.locations}
                   queryKeyPrefix="overview-traffic-locations"
                   {...panelProps}
                 />
               </DeferredTile>
-              <DeferredTile title={panels.devices.title} className="min-h-[420px]">
+              <DeferredTile title={i18n._(panels.devices.title)} className="min-h-[420px]">
                 <TrafficBreakdownPanel
                   config={panels.devices}
                   queryKeyPrefix="overview-traffic-devices"
                   {...panelProps}
                 />
               </DeferredTile>
-              <DeferredTile title={panels.events.title} className="min-h-[420px]">
+              <DeferredTile title={i18n._(panels.events.title)} className="min-h-[420px]">
                 <TrafficBreakdownPanel
                   config={panels.events}
                   queryKeyPrefix="overview-traffic-events"
-                  onEventClick={openEventInInsights}
+                  eventHref={eventHref}
                   {...panelProps}
                 />
               </DeferredTile>

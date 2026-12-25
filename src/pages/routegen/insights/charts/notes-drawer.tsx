@@ -1,12 +1,16 @@
 import { Popover } from '@base-ui/react/popover'
 import { timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ArrowLeft, Plus, X } from 'lucide-react'
 import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { trackFeature } from '@/analytics/pug'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { EventsLink } from '@/components/events-link'
 import ProjectLink from '@/components/project-link'
+import { TwemojiText } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
@@ -14,9 +18,9 @@ import { emptyNote, type NoteDraft, type NoteField, type ReadNote } from '@/data
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { chartQueryLabel } from '@/lib/chart-query-label'
-import { chartEntry, noteChartHref } from '@/lib/insights-link'
+import { chartEntry, noteChartHref, noteLinks } from '@/lib/insights-link'
 import { noteLinkHref } from '@/lib/note-link'
-import { isPugOrigin } from '@/lib/note-origin'
+import { isPugOrigin, noteKind } from '@/lib/note-origin'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
 import { LINK, markUp, NoteText } from './annotation-note'
@@ -27,24 +31,28 @@ import { NoteForm } from './note-form'
 import { NoteDescription, NoteTitle } from './note-heading'
 import { floorToMinute, MINUTE_MS, rangeError, STILL_RUNNING_AFTER_MS } from './note-ranges'
 import { NoteSite, NoteSummary } from './note-summary'
-import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, noteText, splitNote } from './note-text'
+import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, noteByline, splitNote } from './note-text'
 import {
   closeNotesAtom,
   formOf,
   keepNoteAtom,
   keptNotesAtom,
   nearestNoteButton,
+  nextListButton,
+  noteButtons,
   type OpenNotes,
   openNotesAtom,
   openNotesOfAtom,
 } from './notes-drawer-state'
+import { pugTitle } from './pug-note'
+import { PugNoteRows } from './pug-note-rows'
 import { stackOrder } from './rail-layout'
 import { useKeptFocus } from './use-kept-focus'
 
 const SAVE_FAILED = "Couldn't save the note."
 const SAVED_UNSEEN: Record<Unseen, string> = {
-  unread: "Note saved, but the chart's notes couldn't be loaded.",
-  elsewhere: "Note saved, at a time this chart doesn't show.",
+  unread: "Note saved, but the notes couldn't be loaded.",
+  elsewhere: "Note saved, at a time that isn't shown here.",
   hidden: 'Note saved, but your notes settings hide it.',
 }
 
@@ -83,7 +91,7 @@ const removal = ({ origin }: Annotation) => (isPugOrigin(origin) ? 'Dismiss' : '
 // What a click on the rail opens, for the charts of one AnnotationsProvider: a note, a stack's notes, or a form to
 // write one. Rendered while closed too, or it would open without its transition.
 export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotations: ChartAnnotations }) {
-  const { owner, notes, muted, range, firstBucket, granularity, chartQuery, timeZone, canWrite } = annotations
+  const { owner, notes, failed, muted, range, firstBucket, granularity, chartQuery, timeZone, canWrite } = annotations
   const store = useStore()
   const setOpen = useSetAtom(openNotesAtom)
   const close = useSetAtom(closeNotesAtom)
@@ -206,16 +214,20 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
       title={original ? 'Edit note' : 'Add note'}
       sheet={mobile}
       // Anew for each change, or a screen reader would say the first alone.
-      notice={view?.changed ? <ChangedNote key={theirs?.etag} note={theirs} timeZone={timeZone} /> : null}
+      notice={
+        view?.changed ? <ChangedNote key={theirs?.etag} note={theirs} failed={failed} timeZone={timeZone} /> : null
+      }
       timeZone={timeZone}
       draft={written}
       stored={original && draftOf(original)}
+      clientUri={original?.uriSetByClient ? original.uri : undefined}
       error={view?.error}
       onChange={changed => show({ draft: changed })}
       onSave={ready => {
         if (!original) return saveNew(ready)
-        // The note the edit began from, or the one that has since been shown above it.
-        return saveEdit(view?.changed ? { id: original.id, etag: theirs?.etag ?? '' } : original, ready)
+        // The note the edit began from, or the one that has since been shown above it. While that one fails to load, it
+        // is still the first, which the server refuses again: nobody has seen what this would replace.
+        return saveEdit(view?.changed && !failed ? { id: original.id, etag: theirs?.etag ?? '' } : original, ready)
       }}
       onCancel={leaveForm}
     />
@@ -350,19 +362,31 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   )
 })
 
+interface Pressed {
+  button: HTMLElement
+  // The chart's rail or the page's list it is in, and all of the page's lists: one goes with its last note.
+  notes: Element | null
+  lists: Element[]
+  left: number
+  index: number
+}
+
 // Finds what was pressed to open the drawer, or its chart's note button nearest its place once it is gone, as a deleted
-// note's chip is.
+// note's chip is. The Notes page goes on to another of its lists from one without any left.
 const useReturnFocus = (from: HTMLElement | undefined) => {
-  const pressed = useRef<{ button: HTMLElement; notes: Element | null; left: number }>(undefined)
+  const pressed = useRef<Pressed>(undefined)
   useEffect(() => {
-    if (from?.isConnected) {
-      pressed.current = { button: from, notes: from.closest('[data-chart-notes]'), left: from.offsetLeft }
-    }
+    if (!from?.isConnected) return
+    const notes = from.closest('[data-chart-notes], [data-note-buttons]')
+    const lists = [...document.querySelectorAll('[data-note-buttons]')]
+    const index = noteButtons(notes).findIndex(button => button === from)
+    pressed.current = { button: from, notes, lists, left: from.offsetLeft, index: Math.max(index, 0) }
   }, [from])
   return () => {
     if (!pressed.current) return false
-    const { button, notes, left } = pressed.current
-    return button.isConnected ? button : (nearestNoteButton(notes, left) ?? false)
+    const { button, notes, lists, left, index } = pressed.current
+    if (button.isConnected) return button
+    return nearestNoteButton(notes, left, index) ?? nextListButton(lists, notes) ?? false
   }
 }
 
@@ -405,16 +429,21 @@ const CENTRE = {
 
 const intoView = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' })
 
-// Why an edit was refused: the note as it is now, or no more than that it changed where the charts don't have it.
-function ChangedNote({ note, timeZone }: { note?: Annotation; timeZone: string }) {
+// Why an edit was refused: the note as it is now, or no more than that it changed where the charts don't have it, or
+// failed to load it.
+function ChangedNote({ note, failed, timeZone }: { note?: Annotation; failed: boolean; timeZone: string }) {
   const body = note && splitNote(note.text).body
   return (
     // The margin is the form's title, which keeps it clear of the drawer's close button.
     <div ref={intoView} className="flex scroll-mt-20 flex-col gap-2 rounded-lg border p-2.5">
-      <FieldError>This note changed since you opened it. Your edit is below: save again to replace it.</FieldError>
+      <FieldError>
+        {failed
+          ? "This note changed since you opened it, but the change couldn't be loaded. Your edit is below: save again to retry."
+          : 'This note changed since you opened it. Your edit is below: save again to replace it.'}
+      </FieldError>
       {note ? <NoteSummary note={note} timeZone={timeZone} /> : null}
       {body ? <NoteText text={body} /> : null}
-      {note ? <NoteSite uri={note.uri} /> : null}
+      {note ? <NoteSite uri={note.uri} uriSetByClient={note.uriSetByClient} /> : null}
     </div>
   )
 }
@@ -472,6 +501,39 @@ const useNow = (on: boolean) => {
   return now
 }
 
+const PUG_LINK = cn(LINK, 'flex h-6 items-center')
+
+// What pug counted for a note it wrote, on the pages that can show it.
+function PugNoteLinks({ note, timeZone }: { note: Annotation; timeZone: string }) {
+  const { events, insights } = noteLinks(note, timeZone)
+  if (!events && !insights) return null
+
+  const from = { noteKind: noteKind(note.origin) }
+  return (
+    <div className="flex flex-wrap gap-x-4 text-xs">
+      {events ? (
+        <EventsLink
+          to={events}
+          className={PUG_LINK}
+          onClick={() => trackFeature({ featureId: 'notes.see_events', featureName: 'See note events' }, from)}
+        >
+          <Trans>See events</Trans>
+        </EventsLink>
+      ) : null}
+      {insights ? (
+        <ProjectLink
+          href={insights}
+          state={chartEntry()}
+          className={PUG_LINK}
+          onClick={() => trackFeature({ featureId: 'notes.open_insights', featureName: 'Open note in Insights' }, from)}
+        >
+          <Trans>Open in Insights</Trans>
+        </ProjectLink>
+      ) : null}
+    </div>
+  )
+}
+
 function NoteView({
   sheet,
   note,
@@ -527,10 +589,11 @@ function NoteView({
   const asks = mayEnd && now.getTime() - lastKnown >= STILL_RUNNING_AFTER_MS
 
   const pugWrote = isPugOrigin(note.origin)
-  // pug's one-line texts say what happened in their first sentence: all of it for a new page, whose path may hold ". ".
+  const counted = pugTitle(note)
+  // A note of pug's that this build can't word is one line of text, whose first sentence says what happened: all of it
+  // for a new page, whose path may hold ". ".
   const first = note.origin === Origin.PAGE_LAUNCH ? /^(.+)\.$/ : /^(.+?)\.(?: |$)/
-  const { title, body } = splitNote(pugWrote ? noteText(note).replace(first, '$1\n') : noteText(note))
-  const author = noteAuthor(note)
+  const { title, body } = splitNote(pugWrote ? note.text.replace(first, '$1\n') : note.text)
   const chartHref = noteChartHref(note, timeZone)
   return (
     <>
@@ -545,24 +608,26 @@ function NoteView({
         <div className="flex min-w-0 flex-1 flex-col gap-3 pt-0.5 text-[13px]">
           <div>
             <NoteTitle sheet={sheet} className="pr-8 font-normal break-words">
-              {markUp(title)}
+              {counted ? <TwemojiText>{counted}</TwemojiText> : markUp(title)}
             </NoteTitle>
             <NoteDescription sheet={sheet}>{formatNoteWhen(note, timeZone, now)}</NoteDescription>
           </div>
-          {body ? <NoteText text={body} className="space-y-2 text-pretty" /> : null}
+          <PugNoteRows note={note} timeZone={timeZone} />
+          {body && !counted ? <NoteText text={body} className="space-y-2 text-pretty" /> : null}
+          <PugNoteLinks note={note} timeZone={timeZone} />
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="flex min-w-0 items-center gap-1.5">
               {pugWrote ? (
                 <img src="/logo.svg" alt="" className="size-4" />
               ) : (
                 <Suspense fallback={<span className="size-4 shrink-0" />}>
-                  <IdentityAvatar id={author} className="size-4 rounded-full" />
+                  <IdentityAvatar id={noteAuthor(note)} className="size-4 rounded-full" />
                 </Suspense>
               )}
-              <span className="truncate">{author}</span>
+              <span className="truncate">{noteByline(note)}</span>
             </span>
             <CategoryName category={note.category} />
-            <NoteSite uri={note.uri} />
+            <NoteSite uri={note.uri} uriSetByClient={note.uriSetByClient} />
           </div>
           {note.chartQuery ? (
             <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">

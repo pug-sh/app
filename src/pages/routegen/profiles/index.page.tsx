@@ -1,4 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { ContactRound, Loader2, RefreshCw } from 'lucide-react'
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -8,6 +10,7 @@ import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_sc
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { Profile } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { insightsRPCAtom, profilesRPCAtom } from '@/api/rpc'
+import { CookielessNote } from '@/components/cookieless-note'
 import { LocationLabel } from '@/components/country-flag'
 import { DetailTooltip, tooltipPanelContent } from '@/components/detail-tooltip'
 import { FilterBuilder, FilterChip } from '@/components/event-filters'
@@ -37,7 +40,7 @@ import { toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { ProfileAvatar } from './_avatar'
-import { CookielessNote, ProfilesEmptyState } from './_cookieless'
+import { ProfilesEmptyState } from './_cookieless'
 import { resolveIdentity } from './_identity'
 import { PropertiesTooltip } from './_properties-tooltip'
 import {
@@ -45,9 +48,9 @@ import {
   DEFAULT_PROFILE_SORT,
   flipProfileSort,
   PROFILE_AUTO_PROPERTIES,
-  PROFILE_SORT_COLUMNS,
   type ProfileSort,
   type ProfileSortColumn,
+  profileSortColumns,
   profileSortLabel,
   profileSortRequest,
   profileSortValueKind,
@@ -126,6 +129,7 @@ const ProfileRow = memo(function ProfileRow({
             <div className="min-w-0">
               <ProjectLink
                 href={`/profiles/${encodeURIComponent(profileId)}`}
+                translate="no"
                 className={cn(
                   'block truncate font-medium text-foreground hover:text-link',
                   identity.isFallback && 'font-mono',
@@ -133,7 +137,7 @@ const ProfileRow = memo(function ProfileRow({
               >
                 {identity.name}
               </ProjectLink>
-              <div className="truncate text-xs text-muted-foreground">
+              <div translate="no" className="truncate text-xs text-muted-foreground">
                 {identity.email ? identity.email : <span className="font-mono">{profileId}</span>}
               </div>
             </div>
@@ -147,7 +151,11 @@ const ProfileRow = memo(function ProfileRow({
           ) : (
             '–'
           )}
-          {location.secondary && <div className="truncate text-xs text-muted-foreground">{location.secondary}</div>}
+          {location.secondary && (
+            <div translate="no" className="truncate text-xs text-muted-foreground">
+              {location.secondary}
+            </div>
+          )}
         </ShrinkableCell>
       </td>
       <td className="py-3 pr-3 text-sm text-muted-foreground">
@@ -180,7 +188,7 @@ const ProfileRow = memo(function ProfileRow({
           )}
         >
           <ShrinkableCell>
-            <span title={traitText} className="block truncate">
+            <span translate="no" title={traitText} className="block truncate">
               {traitText ?? '–'}
             </span>
           </ShrinkableCell>
@@ -278,7 +286,7 @@ const Profiles = () => {
         if (cancelled) return
         console.error('fetchFilterSchema for profiles failed:', err)
         setSchema(null)
-        setSchemaError(err instanceof Error ? err.message : 'Failed to load filter schema')
+        setSchemaError(err instanceof Error ? err.message : t`Failed to load filter schema`)
       }
     }
 
@@ -337,13 +345,12 @@ const Profiles = () => {
         // filters, sort and bots setting. Resending a refused token (one an older server minted, met
         // across a deploy) is refused again, so Retry starts over from the first page instead.
         if (pageToken && err instanceof ConnectError && err.code === Code.InvalidArgument) {
-          const message = 'The list changed since it loaded'
-          console.error(`${message}:`, err)
-          setError({ message, pageToken: '' })
-          toast.error(`${message}. Retry reloads it from the top.`)
+          console.error('The list changed since it loaded:', err)
+          setError({ message: t`The list changed since it loaded`, pageToken: '' })
+          toast.error(t`The list changed since it loaded. Retry reloads it from the top.`)
           return
         }
-        const fallback = pageToken ? 'Failed to load more profiles' : 'Failed to load profiles'
+        const fallback = pageToken ? t`Failed to load more profiles` : t`Failed to load profiles`
         setError({ message: fallback, pageToken })
         toastRPCError(err, fallback)
       } finally {
@@ -386,7 +393,7 @@ const Profiles = () => {
 
   // + Filter offers a sort only where toProfileSort makes one, so it never asks for a sort the server refuses.
   const filterSort: FilterBuilderSort = {
-    activity: PROFILE_SORT_COLUMNS,
+    activity: profileSortColumns(),
     canSortProperty: (property, source) => toProfileSort({ kind: 'property', property, source }, 'desc') !== undefined,
     onSort: (target, direction) => {
       const next = toProfileSort(target, direction)
@@ -408,10 +415,10 @@ const Profiles = () => {
   // A trait has no column of its own, so the table adds one showing the sorted trait's values.
   const sortedTrait = sortedColumn === 'trait' && sort.key.kind === 'property' ? sort.key.property : undefined
 
-  if (!project) return <NoProject title="Profiles" icon={ContactRound} />
+  if (!project) return <NoProject title={t`Profiles`} icon={ContactRound} />
 
   return (
-    <Page title="Profiles" description={sectionDescription('profiles')}>
+    <Page title={t`Profiles`} description={sectionDescription('profiles')}>
       <div
         ref={filterRef}
         className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter -mt-4 pt-1 pb-2 mb-4 space-y-2 border-b border-border/50"
@@ -454,13 +461,13 @@ const Profiles = () => {
               size="icon-sm"
               onClick={handleRefresh}
               disabled={loading}
-              aria-label="Refresh profiles"
+              aria-label={t`Refresh profiles`}
               className="text-muted-foreground"
             >
               {loading && profiles ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             </Button>
             {lastUpdated && (
-              <HoverSwap primary={`Updated ${lastUpdatedLabel}`} secondary={formatDateTime(lastUpdated)} />
+              <HoverSwap primary={t`Updated ${lastUpdatedLabel}`} secondary={formatDateTime(lastUpdated)} />
             )}
             {error && !error.pageToken && !!profiles?.length && (
               <LoadError message={error.message} retry={() => fetchProfilesPage()} />
@@ -474,7 +481,7 @@ const Profiles = () => {
           <ContactRound className="w-10 h-10 mb-4 opacity-15" />
           <p className="text-sm font-medium mb-1">{error.message}</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={reloadFromTop}>
-            Retry
+            <Trans>Retry</Trans>
           </Button>
         </div>
       ) : profiles?.length === 0 ? (
@@ -482,31 +489,45 @@ const Profiles = () => {
       ) : (
         <>
           <div className="mt-4 mb-2 flex items-center justify-between gap-3">
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Profiles</span>
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <Trans>Profiles</Trans>
+            </span>
             <span className="text-xs text-muted-foreground">{profiles?.length}</span>
           </div>
-          <CookielessNote />
+          <CookielessNote className="mb-3" />
           {/* Only clip keeps overflow-y visible for the sticky header; below xl, reach beats sticking. */}
           <div className="overflow-x-auto xl:overflow-x-clip">
             <table className="w-full border-collapse">
               <thead className="static z-9 bg-background xl:sticky" style={{ top: filterH }}>
                 <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  <th className="min-w-35 py-2 pr-3 text-left font-medium">User</th>
-                  <SortHeader label="Country" {...propertyHeader('country')} className="w-[14%] min-w-35 pr-3" />
-                  <SortHeader label="Platform" {...propertyHeader('platform')} className="w-[14%] min-w-35 pr-3" />
-                  <SortHeader label="Views" {...activityHeader('views')} align="right" className="w-[6%] pl-4" />
-                  <SortHeader label="Events" {...activityHeader('events')} align="right" className="w-[7%] pl-4" />
-                  <SortHeader label="Sessions" {...activityHeader('sessions')} align="right" className="w-[8%] pl-4" />
+                  <th className="min-w-35 py-2 pr-3 text-left font-medium">
+                    <Trans>User</Trans>
+                  </th>
+                  <SortHeader label={t`Country`} {...propertyHeader('country')} className="w-[14%] min-w-35 pr-3" />
+                  <SortHeader label={t`Platform`} {...propertyHeader('platform')} className="w-[14%] min-w-35 pr-3" />
+                  <SortHeader label={t`Views`} {...activityHeader('views')} align="right" className="w-[6%] pl-4" />
+                  <SortHeader label={t`Events`} {...activityHeader('events')} align="right" className="w-[7%] pl-4" />
                   <SortHeader
-                    label="Last Seen"
+                    label={t`Sessions`}
+                    {...activityHeader('sessions')}
+                    align="right"
+                    className="w-[8%] pl-4"
+                  />
+                  <SortHeader
+                    label={t`Last Seen`}
                     {...activityHeader('lastSeen')}
                     className="w-[13%] min-w-34 pl-6 pr-3"
                   />
-                  <SortHeader label="First Seen" {...activityHeader('firstSeen')} className="w-[11%] min-w-29 pl-4" />
+                  <SortHeader
+                    label={t`First Seen`}
+                    {...activityHeader('firstSeen')}
+                    className="w-[11%] min-w-29 pl-4"
+                  />
                   {sortedTrait !== undefined && (
                     <SortHeader
                       label={
                         <span
+                          translate="no"
                           title={sortedTrait}
                           className="inline-block max-w-48 truncate align-bottom font-mono normal-case tracking-normal"
                         >
@@ -553,7 +574,7 @@ const Profiles = () => {
                 onClick={() => fetchProfilesPage(nextToken)}
                 disabled={loading}
               >
-                {loading ? <Loader2 className="animate-spin" /> : 'Load more profiles'}
+                {loading ? <Loader2 className="animate-spin" /> : t`Load more profiles`}
               </Button>
             </div>
           )}
