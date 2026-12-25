@@ -3,7 +3,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { type ReactNode, useLayoutEffect } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { InsightType, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  InsightType,
+  QueryResponseSchema,
+  TopKQuery_Dimension,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { eventsAsked } from '@/test/events-asked'
 
 const { query, getFilterSchema } = vi.hoisted(() => ({ query: vi.fn(), getFilterSchema: vi.fn() }))
 
@@ -34,7 +40,8 @@ let land = (_: unknown) => {}
 
 beforeEach(() => {
   query.mockReset().mockImplementation(() => new Promise(resolve => (land = resolve)))
-  getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema, {}))
+  const schema = create(GetFilterSchemaResponseSchema, { autoPropertyKeys: [{ name: '$os' }] })
+  getFilterSchema.mockReset().mockResolvedValue(schema)
 })
 
 it('never says a chart opened from a link has no data before its answer', async () => {
@@ -93,6 +100,36 @@ it.each([
   expect(document.body.textContent).not.toMatch(NOTHING)
   await act(async () => land(create(QueryResponseSchema, { result })))
   expect(document.body.textContent).toMatch(NOTHING)
+})
+
+// The rows stay up until the next ranking lands, and by then the controls are about that one.
+it.each<[string, (() => HTMLElement)?]>([
+  ['property', () => screen.getByRole('option', { name: /^\$os/ })],
+  ['rank', () => screen.getByRole('button', { name: 'Events' })],
+  ['measure', () => screen.getByRole('button', { name: 'Unique users' })],
+  ['Omit (others)'],
+])('draws and links a ranking as it was asked for, after a change to "%s"', async (control, choice) => {
+  const { PROPERTY } = TopKQuery_Dimension
+  const ranking = { dimension: PROPERTY, property: '$browser', metric: AggregationType.TOTAL, limit: 10 }
+  window.history.replaceState(null, '', `${chart(InsightType.TOP_K)}&tk=${encodeURIComponent(JSON.stringify(ranking))}`)
+  await act(async () => void render(<Insights />))
+  await vi.waitFor(() => expect(query).toHaveBeenCalledOnce())
+  const rows = [
+    { dimensionValue: 'Chrome', value: 3 },
+    { dimensionValue: 'Safari', value: 1 },
+  ]
+  await act(async () => land(create(QueryResponseSchema, { result: { case: 'topK', value: { rows } } })))
+  const chrome = screen.getByRole('button', { name: /Chrome/ })
+  const drawn = chrome.textContent
+  expect(drawn).toMatch(/^1Chrome375.*%$/)
+
+  fireEvent.click(screen.getByText(control))
+  if (choice) fireEvent.click(choice())
+  await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+  expect(chrome.textContent).toBe(drawn)
+  fireEvent.click(chrome)
+  const link = screen.getByRole<HTMLAnchorElement>('menuitem', { name: 'See events' })
+  expect(eventsAsked(link)).toMatchObject({ events: [], filters: [['$browser', 'Chrome']] })
 })
 
 it('still asks for an event when none is picked', async () => {

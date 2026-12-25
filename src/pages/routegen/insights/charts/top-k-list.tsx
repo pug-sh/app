@@ -173,8 +173,10 @@ export const TopKList = ({
       }),
     [rows, dimension, property, leads],
   )
-  // The one whose menu is open, or else the one pointed at.
-  const lit = shown && parts.includes(shown) ? parts.indexOf(shown) : hovered
+  // The row whose menu is open, found by what it counts: another answer has rows of its own.
+  const opened = shown ? parts.findIndex(part => JSON.stringify(part) === JSON.stringify(shown)) : -1
+  // That one, or else the one pointed at.
+  const lit = opened < 0 ? hovered : opened
   const { bars } = useAtomValue(themeStyleAtom)
   // The bars compare the ranked values; the catch-all is often larger than all of them and runs full width.
   const ranked = rows.filter(row => !row.isOthers)
@@ -208,7 +210,7 @@ export const TopKList = ({
             const part = parts[i]
             const button =
               part &&
-              rowButton(part === shown, (under, byKeyboard) =>
+              rowButton(i === opened, (under, byKeyboard) =>
                 open(part, valueLabel(labelProperty, row.dimensionValue), under, byKeyboard),
               )
             return (

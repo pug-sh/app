@@ -862,10 +862,10 @@ const Insights = () => {
                 mapIncompleteReason={mapIncomplete}
                 isTopK={isTopK}
                 topKRows={topKRows}
-                topKDimension={topK.dimension}
-                topKProperty={topK.property}
-                topKMetric={topK.metric}
-                topKOmitOthers={topK.omitOthers}
+                topKDimension={resultSpec?.topK?.dimension}
+                topKProperty={resultSpec?.topK?.property}
+                topKMetric={resultSpec?.topK?.metric}
+                topKOmitOthers={resultSpec?.topK?.omitOthers}
                 topKIncompleteReason={topKIncomplete}
                 userFlowIncompleteReason={userFlowIncomplete}
               />
