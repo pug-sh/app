@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { Braces, Check, Copy } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { Button } from '@/components/ui/button'
 import { PropChip } from '@/components/ui/prop-chip'
@@ -11,7 +11,8 @@ import { structToEntries } from '@/lib/struct'
 import { tsToDate } from '@/lib/timestamp'
 import { partitionEventProps } from '@/lib/well-known-events'
 
-export const EventDetails = ({ event }: { event: ActivityEvent }) => {
+// `actions` stand beside the raw data's buttons: links to what goes on with the event.
+export const EventDetails = ({ event, actions }: { event: ActivityEvent; actions?: ReactNode }) => {
   const [jsonMode, setJsonMode] = useState(false)
   const { copied, copy } = useCopyToClipboard()
   const d = tsToDate(event.occurTime)
@@ -47,6 +48,7 @@ export const EventDetails = ({ event }: { event: ActivityEvent }) => {
         >
           {copied ? <Check className="w-3.5 h-3.5 text-positive" /> : <Copy className="w-3.5 h-3.5" />}
         </Button>
+        {actions && <div className="ml-2 flex flex-wrap gap-x-4">{actions}</div>}
       </div>
       {jsonMode ? (
         <pre
