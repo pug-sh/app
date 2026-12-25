@@ -13,7 +13,7 @@ Where things are, for pointing someone at a page:
 - `/p/<projectId>/insights`: trends, funnels, retention, user flow, top K and map
 - `/p/<projectId>/dashboards`: saved dashboards of insight tiles and notes, each at `/p/<projectId>/dashboards/<dashboardId>`
 - `/p/<projectId>/notes`: every note on the project's charts, with what worked and what went wrong
-- `/p/<projectId>/goals`: up to three things the project wants its visitors to do, and how many did each in the last 30 days, within a day after arriving (landing on a page doesn't count)
+- `/p/<projectId>/goals`: up to three things the project wants its visitors to do, and how many did each within a day after arriving, in the last 30 days
 - `/p/<projectId>/profiles`: one profile per user, each at `/p/<projectId>/profiles/<profileId>` with its events, properties and sessions
 - `/p/<projectId>/events`: raw events across all users
 - `/p/<projectId>/members`: the organization's members and invitations
