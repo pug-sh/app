@@ -7,6 +7,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type Annotation,
+  ComparedWindowSchema,
   type CompareResponse,
   CompareResponseSchema,
   type ComparisonSchema,
@@ -41,10 +42,11 @@ const LAUNCH = personNote('New pricing page is live', LAUNCHED.toISOString(), { 
 const NEWSLETTER = personNote('Newsletter sent', at(6, 12, 9).toISOString())
 const RELEASE = personNote('iOS 2.4.0', at(6, 14, 9).toISOString())
 
-const windowOf = (from: Date, ms: number, value: number) => ({
-  timeRange: { from: timestampFromDate(from), to: timestampFromDate(new Date(from.getTime() + ms)) },
-  value,
-})
+const windowOf = (from: Date, ms: number, value: number) =>
+  create(ComparedWindowSchema, {
+    timeRange: { from: timestampFromDate(from), to: timestampFromDate(new Date(from.getTime() + ms)) },
+    value,
+  })
 const answerOf = (fields: MessageInitShape<typeof ComparisonSchema> = {}, length = 7 * DAY_MS, from = LAUNCHED) =>
   create(CompareResponseSchema, {
     comparison: {
@@ -71,9 +73,13 @@ const show = (props?: Partial<Props>) => {
 }
 
 const held = () => {
-  const { promise, resolve } = Promise.withResolvers<CompareResponse>()
-  rpc.compare.mockReturnValueOnce(promise)
-  return (answer: CompareResponse) => act(async () => resolve(answer))
+  let land: (answer: CompareResponse) => void = () => {}
+  rpc.compare.mockReturnValueOnce(
+    new Promise<CompareResponse>(resolve => {
+      land = resolve
+    }),
+  )
+  return (answer: CompareResponse) => act(async () => land(answer))
 }
 const table = () => {
   const [labels, values] = ['term', 'definition'].map(role => screen.queryAllByRole(role).map(each => each.textContent))

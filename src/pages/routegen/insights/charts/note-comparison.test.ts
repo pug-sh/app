@@ -2,6 +2,7 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import {
+  type Annotation,
   AnnotationSchema,
   type ComparedWindowSchema,
   CompareRequestSchema,
@@ -36,7 +37,7 @@ describe('mayCompare', () => {
   const now = new Date('2026-12-20T12:00:00Z')
   const ago = (ms: number) => new Date(now.getTime() - ms)
 
-  it.each([
+  it.each<[string, Annotation, boolean]>([
     ['a moment a minute short of a day ago', noted(PERSON, ago(DAY_MS - MINUTE_MS)), false],
     ['a moment a day ago', noted(PERSON, ago(DAY_MS)), true],
     ['a moment tomorrow', noted(PERSON, ago(-DAY_MS)), false],
@@ -52,10 +53,11 @@ describe('mayCompare', () => {
     ['a range of 36 days', noted(PERSON, ago(37 * DAY_MS), ago(DAY_MS)), false],
     ['a surge that ended a day ago', noted(TRAFFIC_SOURCE, ago(3 * DAY_MS), ago(DAY_MS)), true],
     ['a surge that ended 23 hours ago', noted(TRAFFIC_SOURCE, ago(3 * DAY_MS), ago(23 * HOUR_MS)), false],
-    ...[BURST, TRAFFIC_GAP, MILESTONE, PAGE_LAUNCH, COOKIELESS_SHIFT].map(
-      origin =>
-        [`pug's own, of kind ${Origin[origin]}`, noted(origin, ago(90 * DAY_MS), ago(89 * DAY_MS)), false] as const,
-    ),
+    ...[BURST, TRAFFIC_GAP, MILESTONE, PAGE_LAUNCH, COOKIELESS_SHIFT].map((origin): [string, Annotation, boolean] => [
+      `pug's own, of kind ${Origin[origin]}`,
+      noted(origin, ago(90 * DAY_MS), ago(89 * DAY_MS)),
+      false,
+    ]),
   ])('%s', (_name, note, may) => {
     expect(mayCompare(note, now)).toBe(may)
   })
