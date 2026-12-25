@@ -1,6 +1,9 @@
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { compiledTheme, type GalleryTheme, sourceLabel, tunedIn } from '@/pages/routegen/settings/gallery-themes'
 import ThemeDetails from '@/pages/routegen/settings/theme-details'
@@ -11,13 +14,33 @@ import { fileName } from '@/pages/routegen/settings/theme-status'
 import { shownPolarity } from '@/pages/routegen/settings/theme-target'
 import { ACCESS_MODES, type AccessMode, POLARITIES, type Polarity } from '@/theme/tokens'
 
-const MODE_LABEL = { light: 'Light', dark: 'Dark' } as const
+const MODE_LABEL = { light: msg`Light`, dark: msg`Dark` } as const
+const NO_VERSION = {
+  light: msg`No light version. Pug shows in light.`,
+  dark: msg`No dark version. Pug shows in dark.`,
+} as const
 
 const VERSIONS = [
-  { access: ACCESS_MODES[0], label: 'Standard' },
-  { access: ACCESS_MODES[1], label: 'High contrast' },
-  { access: ACCESS_MODES[2], label: 'Colourblind' },
-  { access: ACCESS_MODES[3], label: 'Both' },
+  {
+    access: ACCESS_MODES[0],
+    label: msg`Standard`,
+    show: { light: msg`Show light`, dark: msg`Show dark` },
+  },
+  {
+    access: ACCESS_MODES[1],
+    label: msg`High contrast`,
+    show: { light: msg`Show light, high contrast`, dark: msg`Show dark, high contrast` },
+  },
+  {
+    access: ACCESS_MODES[2],
+    label: msg`Colourblind`,
+    show: { light: msg`Show light, colourblind`, dark: msg`Show dark, colourblind` },
+  },
+  {
+    access: ACCESS_MODES[3],
+    label: msg`Both`,
+    show: { light: msg`Show light, both`, dark: msg`Show dark, both` },
+  },
 ]
 
 const sameAccess = (a: AccessMode, b: AccessMode) => a.contrast === b.contrast && a.vision === b.vision
@@ -34,13 +57,13 @@ const RemoveButton = ({ onRemove }: { onRemove: () => void }) => {
     <Button
       variant="ghost"
       size="xs"
-      aria-label={armed ? 'Confirm remove' : 'Remove theme'}
+      aria-label={armed ? t`Confirm remove` : t`Remove theme`}
       onClick={() => (armed ? onRemove() : setArmed(true))}
       onBlur={() => setArmed(false)}
       onMouseLeave={() => setArmed(false)}
       className={cn(armed && 'text-negative')}
     >
-      {armed ? 'Remove?' : <Trash2 />}
+      {armed ? <Trans>Remove?</Trans> : <Trash2 />}
     </Button>
   )
 }
@@ -75,7 +98,7 @@ const ThemePanel = ({
     <div
       id={id}
       role="region"
-      aria-label={`${name} details`}
+      aria-label={t`${name} details`}
       className="col-span-full space-y-3 rounded-lg border border-border bg-card p-3"
     >
       <div className="flex items-start justify-between gap-3">
@@ -86,10 +109,12 @@ const ThemePanel = ({
             name={installed && entry ? fileName(entry) : undefined}
           />
         ) : (
-          <p className="text-sm font-medium">{name}</p>
+          <p translate="no" className="text-sm font-medium">
+            {name}
+          </p>
         )}
         <Button variant="ghost" size="xs" onClick={onClose}>
-          Close
+          <Trans>Close</Trans>
         </Button>
       </div>
       {family && shown && (
@@ -98,17 +123,16 @@ const ThemePanel = ({
           <div className="grid grid-cols-2 gap-2">
             {POLARITIES.map(mode => (
               <div key={mode} className="min-w-0 space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">{MODE_LABEL[mode]}</p>
+                <p className="text-xs font-medium text-muted-foreground">{i18n._(MODE_LABEL[mode])}</p>
                 {family.variants[mode] ? (
                   VERSIONS.map(version => {
                     const selected = shown.polarity === mode && sameAccess(shown.access, version.access)
-                    const isStandard = version.access === ACCESS_MODES[0]
                     return (
                       <button
-                        key={version.label}
+                        key={version.label.id}
                         type="button"
                         aria-pressed={selected}
-                        aria-label={isStandard ? `Show ${mode}` : `Show ${mode}, ${version.label.toLowerCase()}`}
+                        aria-label={i18n._(version.show[mode])}
                         onClick={() => setFlip({ polarity: mode, access: version.access })}
                         className={cn(
                           'flex w-full min-w-0 items-center gap-2 rounded-md border p-1 text-left text-xs transition-colors',
@@ -119,18 +143,18 @@ const ThemePanel = ({
                           <ThemePreview compiled={compiledTheme({ ...theme, family }, mode, version.access)} />
                         </span>
                         <span className="min-w-0">
-                          <span className="block truncate">{version.label}</span>
+                          <span className="block truncate">{i18n._(version.label)}</span>
                           {tunedIn(family, mode, version.access) && (
-                            <span className="block text-muted-foreground">tuned</span>
+                            <span className="block text-muted-foreground">
+                              <Trans>tuned</Trans>
+                            </span>
                           )}
                         </span>
                       </button>
                     )
                   })
                 ) : (
-                  <p className="text-xs text-muted-foreground">
-                    No {mode} version. Pug shows in {mode}.
-                  </p>
+                  <p className="text-xs text-muted-foreground">{i18n._(NO_VERSION[mode])}</p>
                 )}
               </div>
             ))}
@@ -140,7 +164,7 @@ const ThemePanel = ({
       {installed && family && (
         <div className="space-y-1">
           <p className="text-xs text-muted-foreground">
-            {issues.length === 0 ? 'Checks passed.' : warningSummary(issues)}
+            {issues.length === 0 ? t`Checks passed.` : warningSummary(issues)}
           </p>
           {issues.length > 0 && <IssueList issues={issues} />}
         </div>

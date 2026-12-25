@@ -12,11 +12,15 @@ import {
   TrackingCheckState,
 } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
 import { formatDateTime } from '@/lib/timestamp'
+import { translatePage } from '@/test/page-translator'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import {
   answer,
   at,
   badDay,
+  beforeCheck,
   type Check,
+  clocksCheck,
   emailCheck,
   emails,
   failed,
@@ -584,5 +588,81 @@ describe('Tracking health: events that stopped', () => {
     await open(noneToJudge)
     expect(within(row(STOPPED)).queryByRole('table')).toBeNull()
     expect(text()).not.toContain(GONE)
+  })
+})
+
+describe('Tracking health: its text', () => {
+  const ago = { newestExternalAddressTime: at('2026-12-22T13:10:00Z') }
+  const everyPlace = [PROPERTY, CLICK_TEXT, URL, 9].map(kind => ({
+    ...ago,
+    kind,
+    name: 'email',
+    addressCount: 9n,
+    externalAddressCount: 2n,
+  }))
+  const site = { kind: URL, addressCount: 9n }
+  const manyStopped = stoppedCheck([{ eventKind: 'scroll', visitorCount: 60n, autoCaptured: true }], 21n)
+
+  it('is marked while the first checks run', () => {
+    speakTestLanguage()
+    mount()
+
+    expect(titles()).toEqual(TITLES.map(wide))
+    expect(row(wide(BEFORE)).querySelector('.invisible')?.textContent).toContain('2026年9月2日')
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it.each<[name: string, checks: Check[], title: string]>([
+    ['nothing found', [], 'Nothing to fix'],
+    ['problems', [oldSdk, emailCheck(WARN, ...everyPlace, site), badDay, manyStopped], '3 things to fix'],
+    ['notes', [oneEmail, manyAhead, noneToJudge, beforeCheck(2n)], '2 things to look at'],
+    ['a check that failed', [failed(TrackingCheckKind.CLOCKS_AHEAD)], 'Nothing to fix in what Pug could check'],
+    ['no events', [noEvents, beforeCheck(2n)], 'No events in the last 30 days'],
+  ])('is marked with %s', async (_, checks, title) => {
+    speakTestLanguage()
+    await open(...checks)
+
+    expect(top()).toBe(wide(title))
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it("dates a day in the language, in the project's zone", async () => {
+    speakTestLanguage()
+    await open(badDay)
+
+    expect(row(wide(TIMES)).textContent).toContain('12月11日')
+    expect(row(wide(TIMES)).textContent).toContain('21:40')
+  })
+
+  it.each([
+    [new ConnectError('old', Code.Unimplemented), "This Pug server can't check tracking health yet."],
+    [down(), FAILED],
+  ])('is marked when the first check fails: %s', async (err, text) => {
+    speakTestLanguage()
+    mount()
+    await requests[0].fail(err)
+
+    expect(screen.getByText(wide(text), { selector: 'p' })).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it('is marked when a later one fails', async () => {
+    speakTestLanguage()
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: wide('Check again') }))
+    await requests[1].fail(down())
+
+    expect(said()).toBe(wide(FAILED_AGAIN))
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it('follows a new answer on a page the browser has translated', async () => {
+    const { container } = await open(fewAhead)
+    translatePage(container)
+
+    fireEvent.click(again())
+    await requests[1].land(answer(clocksCheck(INFO, 200n, { checkedEventCount: 80_000n })))
+
+    expect(row(TIMES).textContent).toContain('200 events')
   })
 })

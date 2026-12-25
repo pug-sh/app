@@ -1,6 +1,9 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Calendar, Clock, Timer } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname } from 'wouter/use-browser-location'
 import { trackFeature } from '@/analytics/pug'
 import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_pb'
@@ -26,6 +29,8 @@ import {
   resolveOsIcon,
 } from '@/lib/brand-icons'
 import { getSeriesColor } from '@/lib/event-colors'
+import { formatCount } from '@/lib/intl'
+import { i18n } from '@/lib/language'
 import { useRouteParams } from '@/lib/route-params'
 import { structGet } from '@/lib/struct'
 import { formatClock, formatDateTime, tsToDate } from '@/lib/timestamp'
@@ -39,7 +44,7 @@ import { formatDuration } from './time'
 
 // ── Session Summary ─────────────────────────────────────────────────────────
 
-const SummaryStat = ({ label, value }: { label: string; value: string | number | null }) => (
+const SummaryStat = ({ label, value }: { label: string; value: ReactNode }) => (
   <div>
     <p className="text-xs text-muted-foreground mb-0.5">{label}</p>
     {value === null ? (
@@ -104,14 +109,17 @@ const SessionSummary = ({
         </div>
         <div className="min-w-0 grow basis-56">
           <div className="flex items-center gap-2">
-            <p className="text-sm font-medium">Session</p>
-            <Badge variant="secondary" className="font-mono text-xs">
+            <p className="text-sm font-medium">
+              <Trans>Session</Trans>
+            </p>
+            <Badge translate="no" variant="secondary" className="font-mono text-xs">
               {sessionId.slice(0, 16)}
             </Badge>
           </div>
           <div className="flex items-center gap-1.5 mt-1">
             <ProjectLink
               href={`/profiles/${encodeURIComponent(distinctId)}/events`}
+              translate="no"
               className="text-xs text-link font-mono hover:underline underline-offset-4"
             >
               {distinctId}
@@ -133,10 +141,10 @@ const SessionSummary = ({
 
       {/* Stats grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t">
-        <SummaryStat label="Duration" value={loading ? null : lasted} />
-        <SummaryStat label="Events" value={loading ? null : events.length} />
-        <SummaryStat label="Entry" value={entryEvent} />
-        <SummaryStat label="Exit" value={exitEvent} />
+        <SummaryStat label={t`Duration`} value={loading ? null : lasted} />
+        <SummaryStat label={t`Events`} value={loading ? null : events.length} />
+        <SummaryStat label={t`Entry`} value={entryEvent && <span translate="no">{entryEvent}</span>} />
+        <SummaryStat label={t`Exit`} value={exitEvent && <span translate="no">{exitEvent}</span>} />
       </div>
 
       {/* Time + device row */}
@@ -167,9 +175,11 @@ const SessionSummary = ({
             <BrandIcon name={browserIcon} size={14} unknownGlyph={browser ? unknownBrowserGlyph(bot, 14) : null} />
             <BrandIcon name={osIcon} size={14} />
             <BrandIcon name={deviceIcon} size={14} />
-            {[formatBrowserLabel(browser, browserVersion), formatOsLabel(os, osVersion), device]
-              .filter(Boolean)
-              .join(' / ')}
+            <span translate="no">
+              {[formatBrowserLabel(browser, browserVersion), formatOsLabel(os, osVersion), device]
+                .filter(Boolean)
+                .join(' / ')}
+            </span>
           </DetailTooltip>
         )}
         {(country || city) && (
@@ -185,7 +195,7 @@ const SessionSummary = ({
         ) : (
           <span className="flex items-center gap-1">
             <Clock className="w-3 h-3" />
-            {uniqueKinds} event types
+            {plural(uniqueKinds, { one: '# event type', other: '# event types' })}
           </span>
         )}
       </div>
@@ -201,13 +211,13 @@ type SessionMode = 'journey' | 'timeline'
 // a whole session, so a slow machine is never asked to lay out all 5,000 at once.
 const EVENTS_PER_BATCH = 1000
 
-const MODES: [SessionMode, string][] = [
-  ['timeline', 'Timeline'],
-  ['journey', 'Journey'],
+const MODES: [SessionMode, MessageDescriptor][] = [
+  ['timeline', msg`Timeline`],
+  ['journey', msg`Journey`],
 ]
 
 const ViewSwitch = ({ view, onChange }: { view: SessionMode; onChange: (view: SessionMode) => void }) => (
-  <div role="group" aria-label="Session view" className="inline-flex rounded-lg border border-border p-0.5">
+  <div role="group" aria-label={t`Session view`} className="inline-flex rounded-lg border border-border p-0.5">
     {MODES.map(([mode, label]) => (
       <button
         key={mode}
@@ -219,7 +229,7 @@ const ViewSwitch = ({ view, onChange }: { view: SessionMode; onChange: (view: Se
           view === mode ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
         )}
       >
-        {label}
+        {i18n._(label)}
       </button>
     ))}
   </div>
@@ -275,7 +285,7 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
     } catch (err) {
       if (seq !== requestRef.current) return
       console.error('Session feed failed:', err)
-      setError('Failed to load session')
+      setError(t`Failed to load session`)
     }
   }, [profileId, sessionId, headers, activityRPC])
 
@@ -292,11 +302,11 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
       const d = tsToDate(e.occurTime)
       if (!d) return ''
       const ms = d.getTime() - sessionStart.getTime()
-      if (ms < 1000) return '+0s'
-      const s = Math.floor(ms / 1000)
-      if (s < 60) return `+${s}s`
-      const m = Math.floor(s / 60)
-      return `+${m}m${s % 60}s`
+      const total = Math.max(0, Math.floor(ms / 1000))
+      const seconds = total % 60
+      if (total < 60) return t`+${seconds}s`
+      const minutes = Math.floor(total / 60)
+      return t`+${minutes}m${seconds}s`
     })
   }, [events, sessionStart])
 
@@ -314,9 +324,10 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
 
   const rows = useMemo(() => storyOf(events), [events])
   const heldBack = events.length - timelineShown
+  const cap = formatCount(SESSION_EVENT_CAP)
   const journey = session ? <JourneyView rows={rows} /> : <JourneySkeleton />
 
-  if (!project) return <NoProject title="Session" icon={Timer} />
+  if (!project) return <NoProject title={t`Session`} icon={Timer} />
 
   return (
     <>
@@ -325,7 +336,7 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
           <Timer className="w-10 h-10 mb-4 opacity-15" />
           <p className="text-sm font-medium mb-1">{error}</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => fetchEvents()}>
-            Retry
+            <Trans>Retry</Trans>
           </Button>
         </div>
       ) : !session || events.length > 0 ? (
@@ -345,8 +356,7 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
 
           {truncated && (
             <p className="mb-4 text-xs text-muted-foreground">
-              The start of this session isn't shown: only its last {SESSION_EVENT_CAP.toLocaleString('en-US')} events
-              are.
+              {t`The start of this session isn't shown: only its last ${cap} events are.`}
             </p>
           )}
 
@@ -358,7 +368,11 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
               <div className="sticky top-0 z-10 bg-background -mx-page-gutter px-page-gutter py-3 border-b border-border/50 flex flex-wrap gap-1.5 print:static">
                 {!session && <Skeleton className="my-0.5 h-3 w-48 bg-muted-foreground/15" />}
                 {uniqueKinds.map(kind => (
-                  <span key={kind} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span
+                    key={kind}
+                    translate="no"
+                    className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+                  >
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: getSeriesColor(kind).dot }} />
                     {kind}
                   </span>
@@ -386,11 +400,11 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
                       className="w-full"
                       onClick={() => setTimelineShown(count => count + EVENTS_PER_BATCH)}
                     >
-                      Show more events
+                      <Trans>Show more events</Trans>
                     </Button>
                   </div>
                   <p className="my-4 hidden text-xs text-muted-foreground print:block">
-                    {heldBack === 1 ? '1 earlier event not shown' : `${heldBack} earlier events not shown`}
+                    {plural(heldBack, { one: '# earlier event not shown', other: '# earlier events not shown' })}
                   </p>
                 </>
               )}
@@ -400,8 +414,12 @@ const SessionView = ({ profileId, sessionId }: { profileId: string; sessionId: s
       ) : (
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
           <Timer className="w-10 h-10 mb-4 opacity-15" />
-          <p className="text-sm font-medium mb-1">No events found</p>
-          <p className="text-xs">This session has no recorded events</p>
+          <p className="text-sm font-medium mb-1">
+            <Trans>No events found</Trans>
+          </p>
+          <p className="text-xs">
+            <Trans>This session has no recorded events</Trans>
+          </p>
         </div>
       )}
     </>

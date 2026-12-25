@@ -1,4 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -16,11 +18,6 @@ import { type Health, readHealth } from './findings'
 
 // The server runs its checks in turn, 12 seconds each at most, and the transport's own limit is that same minute.
 const TIMEOUT_MS = 75_000
-
-const CHECKING = 'Checking your events'
-const FAILED = "Couldn't check this project's events."
-const FAILED_AGAIN = "Couldn't check again, so these are the last results."
-const UNSUPPORTED = "This Pug server can't check tracking health yet."
 
 const ProjectHealth = ({ projectId, timeZone }: { projectId: string; timeZone: string }) => {
   const rpc = useAtomValue(trackingHealthRPCAtom)
@@ -59,10 +56,15 @@ const ProjectHealth = ({ projectId, timeZone }: { projectId: string; timeZone: s
     void check()
   }
 
-  const failed = failure === 'unsupported' ? UNSUPPORTED : FAILED
+  const checkingText = t`Checking your events`
+  const failedAgain = t`Couldn't check again, so these are the last results.`
+  const failed =
+    failure === 'unsupported'
+      ? t`This Pug server can't check tracking health yet.`
+      : t`Couldn't check this project's events.`
   const said = () => {
-    if (checking) return CHECKING
-    if (failure) return last ? FAILED_AGAIN : failed
+    if (checking) return checkingText
+    if (failure) return last ? failedAgain : failed
     return last?.health.title
   }
 
@@ -80,22 +82,25 @@ const ProjectHealth = ({ projectId, timeZone }: { projectId: string; timeZone: s
               className="aria-disabled:opacity-50 print:hidden"
               onClick={() => void check()}
             >
-              <BusyLabel busy={checking}>Retry</BusyLabel>
+              <BusyLabel busy={checking}>
+                <Trans>Retry</Trans>
+              </BusyLabel>
             </Button>
           )}
         </div>
       )
     }
+    const checked = last && formatRelative(last.checkedAt, now)
     return (
       <>
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg">{last ? last.health.title : CHECKING}</h2>
+          <h2 className="text-lg">{last ? last.health.title : checkingText}</h2>
           <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-            {last && <span>{`Checked ${formatRelative(last.checkedAt, now)}`}</span>}
+            {checked && <span>{t`Checked ${checked}`}</span>}
             <Button
               variant="ghost"
               size="sm"
-              aria-label="Check again"
+              aria-label={t`Check again`}
               disabled={checking}
               focusableWhenDisabled
               className="aria-disabled:opacity-50 print:hidden"
@@ -106,10 +111,10 @@ const ProjectHealth = ({ projectId, timeZone }: { projectId: string; timeZone: s
           </div>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
-          {last ? last.health.note : 'This usually takes a few seconds.'}
+          {last ? last.health.note : t`This usually takes a few seconds.`}
         </p>
         {last && failure && (
-          <LoadError className="mt-4" message={FAILED_AGAIN} retry={() => void check()} disabled={checking} />
+          <LoadError className="mt-4" message={failedAgain} retry={() => void check()} disabled={checking} />
         )}
         {!last && <WaitingChecks />}
         {last && last.health.findings.length > 0 && (

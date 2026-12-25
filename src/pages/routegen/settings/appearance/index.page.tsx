@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -9,9 +11,9 @@ import {
   refreshFetchedThemeAtom,
   resolvableLibraryAtom,
   resolvedThemeAtom,
-  STORAGE_REFUSED,
   selectThemeAtom,
   setProjectOverrideAtom,
+  storageRefused,
   themeChoiceAtom,
   themeSelectionAtom,
 } from '@/data/theme.atoms'
@@ -40,6 +42,7 @@ import {
 } from './apply'
 import HowYouSeeIt from './how-you-see-it'
 import InUse from './in-use'
+import { lackingNote } from './names'
 import PersonalStrip from './personal-strip'
 import ProjectDefault from './project-default'
 import ProjectStrip from './project-strip'
@@ -84,7 +87,7 @@ const Appearance = () => {
 
   // A write the browser refused changed nothing: say so, or the click looks like it did nothing.
   const saved = (ok: boolean) => {
-    if (!ok) toast.error(STORAGE_REFUSED)
+    if (!ok) toast.error(storageRefused())
     return ok
   }
   // The catalog came with each theme's newest file, so a pick of that one paints now rather than once it's fetched.
@@ -119,30 +122,34 @@ const Appearance = () => {
     try {
       await saveProjectTheme(reference)
     } catch (err) {
-      toastRPCError(err, 'Couldn’t save the default theme')
+      toastRPCError(err, t`Couldn’t save the default theme`)
     } finally {
       setSaving(false)
     }
   }
   // This browser's own pick for the project paints over the default, so an admin who sets one may not see it.
   const defaultTarget = project ? parseReference(project.defaultTheme)?.target : undefined
+  const picked = override === undefined ? undefined : describeReference(override, library)?.name
   const hiddenDefault = choice.source === 'override' && override !== undefined && (
     <p className="text-xs text-muted-foreground">
-      You picked {describeReference(override, library)?.name ?? 'another theme'} for this project, so that’s what you
-      see.{' '}
+      <span>
+        {picked
+          ? t`You picked ${picked} for this project, so that’s what you see.`
+          : t`You picked another theme for this project, so that’s what you see.`}
+      </span>{' '}
       <button
         type="button"
         onClick={() => applyToProject(null)}
         className="text-link hover:underline underline-offset-4"
       >
-        Show the default
+        <Trans>Show the default</Trans>
       </button>
     </p>
   )
   // An admin's second button on a checked link saves the file as the default, in its only mode when it has one.
   const linkAsDefault = {
-    label: 'Set as project default',
-    heldLabel: 'Project default',
+    label: t`Set as project default`,
+    heldLabel: t`Project default`,
     holds: defaultTarget,
     disabled: saving,
     note: hiddenDefault,
@@ -190,11 +197,7 @@ const Appearance = () => {
       ],
       note: (
         <>
-          {lacking && (
-            <p className="text-xs text-negative">
-              {chosen.name} has no {mode} version, so Pug is showing instead.
-            </p>
-          )}
+          {lacking && <p className="text-xs text-negative">{lackingNote(chosen.name, mode)}</p>}
           {status && (
             <FetchStatusLine
               status={status}
@@ -205,7 +208,7 @@ const Appearance = () => {
           {forEveryone?.held && hiddenDefault}
           {admin && chosen.source === 'installed' && (
             <p className="text-xs text-muted-foreground">
-              Installed themes stay in this browser, so one can’t be the project default.
+              <Trans>Installed themes stay in this browser, so one can’t be the project default.</Trans>
             </p>
           )}
         </>
