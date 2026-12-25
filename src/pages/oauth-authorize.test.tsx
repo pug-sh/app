@@ -242,6 +242,24 @@ describe('the consent page', () => {
     expect(rpc.approveAuthorization).not.toHaveBeenCalled()
   })
 
+  // The code in that answer is for the account that pressed Allow, which the page no longer shows.
+  it('ignores the answer to an Allow that another account pressed', async () => {
+    const replace = leaving()
+    let answer = (_: { redirectUri: string }) => {}
+    rpc.approveAuthorization.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    mount()
+    await pressAllow()
+
+    rpc.describeAuthorization.mockResolvedValue(consent({ projects: [side] }))
+    savedByAnotherTab(jwtFor('cust-2'))
+    await screen.findByText('Side project')
+    await act(async () => answer({ redirectUri: codeUri }))
+
+    expect(replace).not.toHaveBeenCalled()
+    expect(screen.getByText('Side project')).toBeTruthy()
+    expect(screen.queryByText('Production, Staging')).toBeNull()
+  })
+
   it('keeps the form when only the session is renewed', async () => {
     mount()
     await screen.findByText('Production, Staging')
