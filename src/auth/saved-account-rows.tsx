@@ -79,7 +79,7 @@ export const SavedAccountRows = ({
               </span>
               {lastUsed && (
                 <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-link">
-                  <Trans>Last used</Trans>
+                  <Trans context="the account signed in with last">Last used</Trans>
                 </span>
               )}
               <ArrowRight aria-hidden className="ml-auto text-muted-foreground" />

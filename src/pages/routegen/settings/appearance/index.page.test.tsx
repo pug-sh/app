@@ -1725,7 +1725,7 @@ describe('in another language', () => {
     fireEvent.change(screen.getByLabelText(wide('Theme URL')), { target: { value: LINK } })
     fireEvent.click(screen.getByRole('button', { name: wide('Check') }))
     await screen.findByText(`Linen, ${wide('light')}`)
-    // What the texts are about: names of themes and of their colours, authors, addresses, and the preview's figures.
+    // What the texts are about: names of themes and of their colours, authors and addresses.
     const values = [
       ...[': Clay,', 'Pug ·', '2026年10月 · themes.pug.sh', 'Warm linen paper.', ', Pug,', 'Clay,', 'themes.pug.sh/'],
       ...['Linen,', '"foregrund" (', '"foreground"?)', 'foreground', 'background', 'card', 'popover'],
@@ -1739,7 +1739,7 @@ describe('in another language', () => {
         'Hazy,',
         'Hazy',
       ],
-      ...['1.2M', 'themes.pug.sh', 'Clay', 'Dune', 'Ember', 'Fjord', 'Iris', 'Opal'],
+      ...['themes.pug.sh', 'Clay', 'Dune', 'Ember', 'Fjord', 'Iris', 'Opal'],
     ]
     expect(unmarkedTexts()).toEqual(values)
 
@@ -1747,4 +1747,9 @@ describe('in another language', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Clay/ }))
     expect(unmarkedTexts().filter(text => !values.includes(text))).toEqual([])
   })
+})
+
+it('offers the languages', async () => {
+  mount()
+  expect(await screen.findByRole('combobox', { name: 'Language' })).toBeTruthy()
 })

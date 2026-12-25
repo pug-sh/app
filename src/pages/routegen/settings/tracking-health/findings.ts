@@ -16,7 +16,7 @@ import {
   TrackingCheckState,
 } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
 import { formatEvents } from '@/lib/billing'
-import { dateFormat, formatList } from '@/lib/intl'
+import { dateFormat, formatList, formatPercent } from '@/lib/intl'
 import { tsToDate, validDate } from '@/lib/timestamp'
 import { knownZone } from '@/lib/timezone'
 
@@ -76,7 +76,11 @@ const MAX_NAMES = 20
 const dateOf = (ts: Timestamp | undefined) => validDate(tsToDate(ts)) ?? undefined
 const sentences = (...all: (string | false | undefined)[]) => all.filter(Boolean).join(' ')
 // In percent. Under 0.05 it would print as 0.
-const share = (part: number) => (part > 0 && part < 0.0005 ? '<0.1%' : `${Number((part * 100).toFixed(1))}%`)
+const share = (part: number) => {
+  if (part > 0 && part < 0.0005) return `<${formatPercent(0.1, 1)}`
+  const percent = Number((part * 100).toFixed(1))
+  return formatPercent(percent, Number.isInteger(percent) ? 0 : 1)
+}
 const inZone = (d: Date, timeZone: string, options: Intl.DateTimeFormatOptions) =>
   dateFormat({ ...options, timeZone }).format(d)
 const fullDay = (d: Date, zone: string) => inZone(d, zone, { month: 'short', day: 'numeric', year: 'numeric' })

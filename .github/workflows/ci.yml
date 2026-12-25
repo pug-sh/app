@@ -33,6 +33,11 @@ jobs:
         # branch that was never formatted.
         run: bun run lint:ci
 
+      - name: Check the translations
+        # Fails when `bun run text:extract` would change a language file, as after moving or removing a text, or when a
+        # text has no translation. A reworded one counts as new.
+        run: bun run text:check
+
       - name: Typecheck and build
         # `tsc -b && vite build`. tsc covers the test files too (tsconfig.app.json includes all of
         # src), so a broken test type fails here rather than at the next person's `bun run build`.

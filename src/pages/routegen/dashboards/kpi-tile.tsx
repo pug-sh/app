@@ -10,6 +10,7 @@ import { AreaSparkline, useSparklineHover } from '@/components/charts/sparkline'
 import type { TimeRange } from '@/components/date-range-picker'
 import PendingFigure from '@/components/pending-figure'
 import { themeStyleAtom } from '@/data/theme.atoms'
+import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { TODAYS_LINE } from '@/theme/style'
 import { yAxisLabelWidth } from '../insights/charts/helpers'
@@ -66,7 +67,7 @@ const summarize = (series: TrendSeries[], aggregationFor: SeriesAggregationResol
 }
 
 // A figure's width in em, at most. The glyph table is in 12px, and tabular-nums sets every digit as wide as the widest.
-const figureEms = (text: string) => yAxisLabelWidth(text.replace(/\d/g, '0')) / 12
+export const figureEms = (text: string) => yAxisLabelWidth(text.replace(/\d/g, '0')) / 12
 
 // Exported so the traffic stat tiles show the identical increasing/decreasing badge: one
 // source of truth for the delta visual across both overview modes.
@@ -74,7 +75,7 @@ export const formatDelta = (current: number, prior: number): { pct: number; labe
   if (!Number.isFinite(prior) || prior === 0) return null
   if (!Number.isFinite(current)) return null
   const pct = ((current - prior) / Math.abs(prior)) * 100
-  return { pct, label: `${Math.abs(pct).toFixed(1)}%` }
+  return { pct, label: formatPercent(Math.abs(pct), 1) }
 }
 
 export const DeltaBadge = ({

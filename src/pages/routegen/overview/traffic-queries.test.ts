@@ -9,6 +9,7 @@ import {
   TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
+import { speak } from '@/test/speak'
 import {
   buildCountryMapQuery,
   buildEventKindTopKQuery,
@@ -253,6 +254,8 @@ describe('buildCountryMapQuery', () => {
 describe('formatTrafficStatValue', () => {
   it('formats percent from a 0-100 value (no rescale)', () => {
     expect(formatTrafficStatValue('bounceRate', 42.5)).toBe('42.5%')
+    speak('ru')
+    expect(formatTrafficStatValue('bounceRate', 42.5)).toBe('42,5\u00a0%')
   })
 
   it('formats duration from seconds', () => {
@@ -261,7 +264,7 @@ describe('formatTrafficStatValue', () => {
     expect(formatTrafficStatValue('avgDuration', 3661)).toBe('1h 1m')
   })
 
-  // A stat tile is sized for "23h 59m", so nothing longer may come out of this: 100h 59m ran past its edge.
+  // "23h 59m" is the widest a stat tile draws at full size. A longer one, such as 100h 59m, would be drawn smaller.
   it('prints a day and longer in days', () => {
     expect(formatTrafficStatValue('avgDuration', 86_399)).toBe('23h 59m')
     expect(formatTrafficStatValue('avgDuration', 86_400)).toBe('1d')

@@ -12,6 +12,7 @@ import {
 } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ProfileListSort, ProfileListSortDirection, ProfileSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { includeBotsAtom } from '@/data/bots.atoms'
+import { refusedBecause } from '@/test/rpc-errors'
 
 const { list, getFilterSchema } = vi.hoisted(() => ({ list: vi.fn(), getFilterSchema: vi.fn() }))
 
@@ -513,16 +514,16 @@ describe('sorting by a property', () => {
     expect(sortParam()).toBe('{"property":"seats","source":3,"dir":"desc"}')
   })
 
-  // A trait the URL check let through can still be one the server refuses. The page says the list failed
-  // and keeps the chip, whose remove button is the way back.
+  // A trait the URL check let through can still be one the server refuses. The page says so and
+  // keeps the chip, whose remove button is the way back.
   it('recovers from a sort the server refuses on page one', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     openWith('{"property":"plan","source":3,"dir":"asc"}')
     list.mockImplementationOnce(() => {
-      throw new ConnectError('invalid profile sort', Code.InvalidArgument)
+      throw refusedBecause('INVALID_PROFILE_SORT')
     })
     render(<Profiles />)
-    await waitFor(() => expect(screen.getByText('Failed to load profiles')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText("Profiles can't be sorted by this property.")).toBeTruthy())
     expect(removeSort()).toBeTruthy()
 
     list.mockImplementationOnce(() => page(['anon-a'], ''))

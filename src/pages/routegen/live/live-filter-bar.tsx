@@ -4,7 +4,7 @@ import { Check, Globe, ListFilter, type LucideIcon, Monitor, Search, Smartphone,
 import { Fragment, type ReactNode, useState } from 'react'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import type { CountryCount, DeviceBreakdown, KindCount, VisitorDeviceType } from '@/components/live-map/live-visitors'
-import { formatCountryName, formatDuration, LIVE_WINDOW_OPTIONS } from '@/components/live-map/live-visitors'
+import { formatCountryName, LIVE_WINDOW_OPTIONS } from '@/components/live-map/live-visitors'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { chipActiveClass, chipIdleClass, chipTriggerClass } from '@/lib/chip-styles'
@@ -230,21 +230,24 @@ const DeviceToggle = ({
 // Exported because with the filter bar hidden, the window is the one control that must stay reachable.
 export const WindowToggle = ({ windowMs, onChange }: { windowMs: number; onChange: (ms: number) => void }) => (
   <span className="inline-flex h-7 items-center overflow-hidden rounded-md border border-border text-xs">
-    {LIVE_WINDOW_OPTIONS.map((ms, i) => (
-      <span key={ms} className="inline-flex h-full items-center">
-        {i > 0 && <span className="h-full w-px bg-border" />}
-        <button
-          type="button"
-          onClick={() => onChange(ms)}
-          className={cn(
-            'inline-flex h-full items-center px-2 tabular-nums transition-colors',
-            windowMs === ms ? 'bg-primary/10 text-foreground' : 'text-muted-foreground hover:text-foreground',
-          )}
-        >
-          {formatDuration(ms)}
-        </button>
-      </span>
-    ))}
+    {LIVE_WINDOW_OPTIONS.map((ms, i) => {
+      const minutes = ms / 60_000
+      return (
+        <span key={ms} className="inline-flex h-full items-center">
+          {i > 0 && <span className="h-full w-px bg-border" />}
+          <button
+            type="button"
+            onClick={() => onChange(ms)}
+            className={cn(
+              'inline-flex h-full items-center px-2 tabular-nums transition-colors',
+              windowMs === ms ? 'bg-primary/10 text-foreground' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {t({ message: `${minutes}m`, context: 'where there is little room' })}
+          </button>
+        </span>
+      )
+    })}
   </span>
 )
 

@@ -28,6 +28,7 @@ import { deviceModelOf } from '@/lib/auto-properties'
 import { getSeriesColor } from '@/lib/event-colors'
 import { structGet } from '@/lib/struct'
 import { formatDateTime } from '@/lib/timestamp'
+import { cn } from '@/lib/utils'
 import LiveFilterBar, { type DeviceFilter, WindowToggle } from './live-filter-bar'
 import { useLiveEvents } from './use-live-events'
 import VisitorRow, { VisitorRowSkeletons } from './visitor-row'
@@ -268,7 +269,7 @@ const LiveVisitorsPage = () => {
           >
             {/* Live count + freshness: the single source of "is this still ticking" */}
             <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <LiveDot />
                 <span className="flex items-baseline gap-1.5">
                   {lastUpdated ? (
@@ -297,20 +298,23 @@ const LiveVisitorsPage = () => {
                   </span>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                {loading && lastUpdated && <Loader2 className="size-3 animate-spin" />}
+              <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                {loading && lastUpdated && <Loader2 className="size-3 shrink-0 animate-spin" />}
                 {/* First thing to go: collapsed below md the window toggle needs the room, and the
                     pinging dot still says the feed is ticking. */}
                 {lastUpdated && (
-                  <span className={collapsed ? 'hidden md:inline' : undefined}>
-                    <HoverSwap primary={t`Updated ${updatedAgo}`} secondary={formatDateTime(lastUpdated)} />
+                  <span className={cn('truncate', collapsed && 'hidden md:inline')}>
+                    <HoverSwap
+                      primary={t({ message: `Updated ${updatedAgo}`, context: 'where there is little room' })}
+                      secondary={formatDateTime(lastUpdated)}
+                    />
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={() => setCollapsed(c => !c)}
                   aria-label={collapsed ? t`Expand panel` : t`Collapse panel`}
-                  className="text-faint hover:text-foreground"
+                  className="shrink-0 text-faint hover:text-foreground"
                 >
                   {collapsed ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
                 </button>

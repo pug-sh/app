@@ -13,6 +13,7 @@ import { OptionChip } from '@/components/option-chip'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { granularityDisabledReason } from '@/lib/granularity'
+import { cn } from '@/lib/utils'
 import { NotesControl } from '../../insights/charts/notes-control'
 import { BoardAnswerTime } from '../answer-age'
 import { untitledDashboard } from '../constants'
@@ -46,7 +47,7 @@ const DashboardMenu = ({
       <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t`More actions`} />}>
         <MoreHorizontal className="size-4" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      <DropdownMenuContent align="end" className="w-auto min-w-48">
         {canDuplicate ? (
           <DropdownMenuItem onClick={onDuplicate}>
             <Copy className="size-4" />
@@ -131,7 +132,8 @@ export const DashboardHeader = ({
       </div>
       {/* Beside the name, the actions wrap where they would leave it less than 14.25rem. */}
       <div className="shrink-0 md:max-w-[calc(100%-15rem)] md:pt-1.5">
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        {/* Not while editing: the edit bar wraps by itself, and the menu stays beside it. */}
+        <div className={cn('flex flex-wrap items-center justify-end gap-2', editing && 'md:flex-nowrap md:items-end')}>
           {editing ? (
             editActions
           ) : (

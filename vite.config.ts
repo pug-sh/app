@@ -150,6 +150,8 @@ export default defineConfig({
             return 'vendor-style-utils'
           }
           if (ROUTE_ONLY_PACKAGES.test(id)) return
+          // What libraries say in other languages, left to the chunk of each language (src/locales).
+          if (/\/(zod\/v4\/locales\/(?!en\.)|react-day-picker\/.*\/locale\/|date-fns\/locale\/)/.test(id)) return
 
           return 'vendor-misc'
         },

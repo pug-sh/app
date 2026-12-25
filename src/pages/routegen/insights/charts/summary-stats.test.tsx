@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { speak } from '@/test/speak'
 import type { ValueFormat } from '../value-format'
 import { SummaryStats } from './summary-stats'
 
@@ -93,4 +94,25 @@ it('names the bucket beside each split of people per bucket', () => {
     true,
   )
   expect(screen.getAllByText('per week')).toHaveLength(2)
+})
+
+it('gives a name beside a longer value a wider track', () => {
+  const named = (value: number) => {
+    const { container } = render(
+      <SummaryStats
+        series={['toys']}
+        data={[{ date: new Date(Date.UTC(2026, 0, 1)), values: [value] }]}
+        seriesColors={[]}
+        aggregations={[AggregationType.TOTAL]}
+        valueFormat={{ kind: VisualizationOptions_YAxisFormat.CURRENCY_USD }}
+        compact
+        showSeriesNames
+      />,
+    )
+    const legend = container.querySelector<HTMLElement>('.grid')
+    return [legend?.querySelector('.tabular-nums')?.textContent, legend?.style.getPropertyValue('--named-track')]
+  }
+  expect(named(49_712)).toEqual(['$49.7K', '8rem'])
+  speak('ru')
+  expect(named(49_712)).toEqual(['49,7\u00a0тыс.\u00a0$', '9.5rem'])
 })

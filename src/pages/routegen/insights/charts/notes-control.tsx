@@ -206,7 +206,7 @@ export function NotesMenuItem() {
   return (
     <DropdownMenuItem onClick={() => setPrefs({ on: !hides })}>
       <Icon className="size-4" />
-      {hides ? t`Hide notes` : t`Show notes`}
+      {hides ? t`Hide notes` : t({ message: 'Show notes', context: 'one press, not a setting' })}
     </DropdownMenuItem>
   )
 }
