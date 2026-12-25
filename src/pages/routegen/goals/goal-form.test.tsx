@@ -795,6 +795,19 @@ describe('removing a goal', () => {
     expect(button('Remove Pricing')).toBeTruthy()
   })
 
+  // The pencil is back by the time the focus moves, so Shift and Tab lead to it.
+  it.each(['Escape', 'Tab'])('stops asking on %s, too', async key => {
+    have(PRICING)
+    await mount()
+    await screen.findByText('Pricing')
+    await press('Remove Pricing')
+
+    fireEvent.keyDown(button('Remove?'), { key })
+
+    expect(button('Remove Pricing')).toBeTruthy()
+    expect(button('Edit Pricing').className).not.toContain('max-lg:hidden')
+  })
+
   it('says why it was refused, and shows the goal as it is now', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const shown = vi.spyOn(toast, 'error').mockImplementation(() => '')

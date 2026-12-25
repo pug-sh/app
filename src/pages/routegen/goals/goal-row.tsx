@@ -119,6 +119,10 @@ export const GoalRow = ({
     <tbody
       className="group border-b border-border/50 transition-colors hover:bg-muted/40"
       onMouseLeave={() => setConfirming(false)}
+      // The keyboard's way out. On keydown, since Shift and Tab lead to the pencil, which has to be back by then.
+      onKeyDown={({ key }) => {
+        if (key === 'Escape' || key === 'Tab') setConfirming(false)
+      }}
     >
       <tr {...row}>
         <td translate="no" className="wrap-anywhere py-2.5 pr-4 text-sm">
