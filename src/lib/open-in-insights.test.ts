@@ -81,6 +81,12 @@ describe('eventListChartHref', () => {
     expect(chartOf({ range })?.timeRange).toEqual({ from: new Date(2026, 4, 21), to: new Date(2026, 4, 21, 9, 0) })
   })
 
+  it('ends now, as the list does, and not where this minute began', () => {
+    const now = new Date(2026, 4, 20, 15, 30, 40, 250)
+    vi.setSystemTime(now)
+    expect(chartOf({ range: preset('Today') })?.timeRange?.to).toEqual(now)
+  })
+
   it.each([
     ['Today', Granularity.HOUR],
     ['Last 30 days', Granularity.DAY],
@@ -129,6 +135,18 @@ describe('eventListChartHref', () => {
       expect(eventListChartHref({ ...list, projectEvents: null, range: undefined })).toBeUndefined()
     })
 
+    it('is null until the list has answered, where the event depends on it', () => {
+      const list = { entries: [], range: MAY, includeBots: false, listed: null }
+      const projectEvents = project({ page_view: 500, purchase: 10 })
+      expect(eventListChartHref({ ...list, projectEvents, propFilters: [over100] })).toBeNull()
+      // No main event to go by.
+      expect(eventListChartHref({ ...list, projectEvents: [], propFilters: [] })).toBeNull()
+
+      expect(kindsOf(chartOf({ projectEvents, listed: null }))).toEqual(['page_view'])
+      const chosen = { entries: [createEntry('signup')], propFilters: [over100] }
+      expect(kindsOf(chartOf({ projectEvents, listed: null, ...chosen }))).toEqual(['signup'])
+    })
+
     it('charts crawler requests where only crawlers came, once the list shows them', () => {
       const projectEvents = project({ [CRAWLER_REQUEST_EVENT]: 10 })
       expect(chartOf({ projectEvents })).toBeUndefined()
@@ -141,7 +159,11 @@ describe('eventListChartHref', () => {
 })
 
 describe('eventChartHref', () => {
-  const eventAt = (time: Date) => ({ kind: 'purchase', occurTime: timestampFromDate(time) })
+  const eventAt = (time: Date, autoProperties = {}) => ({
+    kind: 'purchase',
+    occurTime: timestampFromDate(time),
+    autoProperties,
+  })
   const chartIt = (event: ReturnType<typeof eventAt>, page: Partial<Parameters<typeof eventChartHref>[1]> = {}) => {
     const href = eventChartHref(event, { range: MAY, includeBots: false, ...page })
     return href ? opened(href.replace('/insights?', '')) : undefined
@@ -164,6 +186,10 @@ describe('eventChartHref', () => {
     expect(chartIt(eventAt(NOW), { includeBots })?.spec.includeBots).toBe(includeBots)
   })
 
+  it("shows bots for a bot's event, or it wouldn't be in its own chart", () => {
+    expect(chartIt(eventAt(NOW, { $bot: true, $bot_reason: 'asn:64500' }))?.spec.includeBots).toBe(true)
+  })
+
   it('covers the last 30 days on a page without dates', () => {
     const { from, to } = preset('Last 30 days')
     expect(chartIt(eventAt(new Date(2026, 4, 19)), { range: undefined })?.timeRange).toEqual({ from, to })
@@ -181,9 +207,24 @@ describe('eventChartHref', () => {
     expect(chartIt(eventAt(listed), { range })?.timeRange?.from).toEqual(listed)
   })
 
-  it('goes back no further than a chart can', () => {
-    const chart = chartIt(eventAt(new Date(2010, 0, 1)), { range: undefined })
-    expect(chart?.timeRange?.from.getFullYear()).toBe(2016)
-    expect(chart?.granularity).toBe(Granularity.MONTH)
+  describe.each([
+    ['with dates', 'Last 24 hours'],
+    ['without dates', undefined],
+  ])('on a page %s', (_name, label) => {
+    it.each([
+      ['of this minute', new Date(2026, 4, 20, 15, 30, 20)],
+      ['of this very moment', new Date(2026, 4, 20, 15, 30, 40)],
+      ['from a device whose clock runs ahead', new Date(2026, 4, 20, 18, 0)],
+    ])('has an event %s in it', (_event, time) => {
+      vi.setSystemTime(new Date(2026, 4, 20, 15, 30, 40))
+      const chart = chartIt(eventAt(time), { range: label ? preset(label) : undefined })
+      // A chart counts up to its end, and not what happened at it.
+      expect(chart?.timeRange?.to.getTime()).toBeGreaterThan(time.getTime())
+    })
+  })
+
+  it('is missing where the event or the dates go back further than any chart', () => {
+    expect(chartIt(eventAt(new Date(2010, 0, 1)), { range: undefined })).toBeUndefined()
+    expect(chartIt(eventAt(NOW), { range: { from: new Date(2014, 0, 1), to: NOW } })).toBeUndefined()
   })
 })

@@ -73,7 +73,12 @@ import {
   toEventSort,
 } from './_sort'
 import { CrawlerLabel } from './crawler-label'
-import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from './filter-schema.atoms'
+import {
+  fetchFilterSchemaAtom,
+  filterSchemaAtom,
+  filterSchemaErrorAtom,
+  projectEventsAtom,
+} from './filter-schema.atoms'
 
 // Event Row
 
@@ -266,6 +271,7 @@ const EventExplorer = () => {
   const activityRPC = useAtomValue(activityRPCAtom)
   const schema = useAtomValue(filterSchemaAtom)
   const schemaError = useAtomValue(filterSchemaErrorAtom)
+  const projectEvents = useAtomValue(projectEventsAtom)
   const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
   const initialFilterState = useMemo(() => readFilterQueryParams(), [])
   useEffect(() => {
@@ -314,7 +320,7 @@ const EventExplorer = () => {
   )
   // A preset by its name, since its window moves with the clock.
   const query = stringifyQueryKey({ projectId: project?.id, range: timeRange?.label ?? timeRange, request })
-  const { rows: events, nextToken, lastUpdated, setAnswer } = useLastAnswer<ActivityEvent>('events', query)
+  const { rows: events, isCurrent, nextToken, lastUpdated, setAnswer } = useLastAnswer<ActivityEvent>('events', query)
   // How many of a sorted list's events show; Load more adds a page of them without asking again.
   const [shown, setShown] = useState(EVENT_PAGE_SIZE)
   const [loading, setLoading] = useState(true)
@@ -482,9 +488,9 @@ const EventExplorer = () => {
         entries: eventFilters.entries,
         propFilters,
         range: timeRange,
-        includeBots: requestBots,
-        projectEvents: schemaError ? [] : (schema?.events ?? null),
-        listed,
+        includeBots,
+        projectEvents,
+        listed: isCurrent ? events : null,
       })
 
   const cap = formatCount(SORTED_EVENTS_LIMIT)
@@ -667,7 +673,7 @@ const EventExplorer = () => {
                     sortedField={sortedField}
                     now={now}
                     range={timeRange}
-                    includeBots={requestBots}
+                    includeBots={includeBots}
                   />
                 ))}
               </tbody>
