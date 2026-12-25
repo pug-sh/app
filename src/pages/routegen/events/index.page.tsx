@@ -39,6 +39,7 @@ import { useIncludeBots } from '@/hooks/use-include-bots'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { botOf, deviceModelOf, platformOf } from '@/lib/auto-properties'
+import { isComposing } from '@/lib/composing'
 import { isCookielessId } from '@/lib/cookieless'
 import { CRAWLER_REQUEST_EVENT, crawlerOf, isCrawlerId, readsBotOnlyData } from '@/lib/crawlers'
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
@@ -525,7 +526,7 @@ const EventExplorer = () => {
                     defaultValue={userFilter}
                     placeholder={t`User ID`}
                     onKeyDown={e => {
-                      if (e.key === 'Enter') {
+                      if (e.key === 'Enter' && !isComposing(e)) {
                         const v = (e.target as HTMLInputElement).value.trim()
                         if (v) setUserFilter(v)
                       }

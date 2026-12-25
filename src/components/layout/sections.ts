@@ -10,6 +10,7 @@ export const SECTION_LABELS = {
   dashboards: msg`Dashboards`,
   insights: msg`Insights`,
   notes: msg`Notes`,
+  goals: msg`Goals`,
   profiles: msg`Profiles`,
   events: msg`Events`,
   members: msg`Members`,
@@ -22,6 +23,7 @@ const SECTION_DESCRIPTIONS: Partial<Record<Section, MessageDescriptor>> = {
   overview: msg`A starter view auto-built from your events`,
   dashboards: msg`Track the metrics and notes your team checks repeatedly`,
   notes: msg`What happened in this project, and what came of it`,
+  goals: msg`What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it.`,
   profiles: msg`Browse profiles collected for this project`,
   events: msg`Browse raw events across all users`,
 }

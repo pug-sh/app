@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { isComposing } from '@/lib/composing'
 import { supportedTimezones } from '@/lib/timezone'
 import { cn } from '@/lib/utils'
 
@@ -38,7 +39,7 @@ export const TimezonePicker = ({
         defaultValue={value}
         onBlur={e => onChange(e.target.value.trim())}
         onKeyDown={e => {
-          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Enter' && !isComposing(e)) e.currentTarget.blur()
         }}
         placeholder={zoneLabel('')}
         translate="no"

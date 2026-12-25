@@ -389,7 +389,7 @@ describe('reading', () => {
 
     const link = await within(await openNotes(/^20 visitors/)).findByRole('link', { name: 'Pick what counts' })
 
-    expect(link.getAttribute('href')).toBe('/p/p1/settings/project')
+    expect(link.getAttribute('href')).toBe('/p/p1/goals')
   })
 
   // Nothing in the note may move when the answer is in.

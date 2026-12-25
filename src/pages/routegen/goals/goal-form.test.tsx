@@ -13,6 +13,7 @@ import {
 } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { GetPropertyValuesResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { COMPOSING } from '@/test/composing'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
 import {
   answer,
@@ -818,11 +819,8 @@ describe('leaving the form', () => {
     expect(document.activeElement).toBe(button('New goal'))
   })
 
-  // An input method has an Escape of its own, which only drops what it was composing. Safari has ended that by then.
-  describe.each([
-    ['composing', { isComposing: true }],
-    ['composing in Safari', { keyCode: 229 }],
-  ])('takes more than the Escape that ends %s', (_, composing) => {
+  // An input method has an Escape of its own, which only drops what it was composing.
+  describe.each(COMPOSING)('takes more than the Escape that ends %s', (_, composing) => {
     it('in the name', async () => {
       await mount()
       await openNew()

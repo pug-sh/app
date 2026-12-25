@@ -54,7 +54,7 @@ export const Suggestions = ({ goals }: { goals: Goal[] | null }) => {
   }
 
   return (
-    <div className="mt-3">
+    <div className="mt-6 print:hidden">
       <p className="mb-2 text-xs text-muted-foreground">
         <Trans>Suggested, with their visitors in the last 30 days</Trans>
       </p>

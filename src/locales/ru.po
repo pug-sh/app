@@ -349,7 +349,7 @@ msgstr "{count} в день"
 msgid "{count} not found"
 msgstr "не найдено: {count}"
 
-#: src/pages/routegen/settings/project/goals/goals.tsx
+#: src/pages/routegen/goals/index.page.tsx
 msgid "{count} of {MAX_GOALS}"
 msgstr "{count} из {MAX_GOALS}"
 
@@ -918,15 +918,15 @@ msgstr "{others, plural, one {Вы присоединились к новой о
 msgid "{outside}, plus {atSite} at the site's own domain"
 msgstr "{outside} и ещё {atSite} на домене самого сайта"
 
-#: src/pages/routegen/settings/project/goals/goal-count.ts
+#: src/pages/routegen/goals/goal-count.ts
 msgid "{people, plural, one {# person did this, but Pug didn't see them arrive in the day before, so notes about a surge can't count it. Pick the page, screen or button before it.} other {# people did this, but Pug saw none of them arrive in the day before, so notes about a surge can't count it. Pick the page, screen or button before it.}}"
 msgstr "{people, plural, =1 {Это сделал # человек, но за сутки до этого Pug не видел, как он пришёл, поэтому заметки о всплесках не могут это учесть. Выберите страницу, экран или кнопку на шаг раньше.} one {Это сделал # человек, но за сутки до этого Pug не видел, как они пришли, поэтому заметки о всплесках не могут это учесть. Выберите страницу, экран или кнопку на шаг раньше.} few {Это сделали # человека, но за сутки до этого Pug не видел, как они пришли, поэтому заметки о всплесках не могут это учесть. Выберите страницу, экран или кнопку на шаг раньше.} many {Это сделали # человек, но за сутки до этого Pug не видел, как они пришли, поэтому заметки о всплесках не могут это учесть. Выберите страницу, экран или кнопку на шаг раньше.} other {Это сделали # человека, но за сутки до этого Pug не видел, как они пришли, поэтому заметки о всплесках не могут это учесть. Выберите страницу, экран или кнопку на шаг раньше.}}"
 
-#: src/pages/routegen/settings/project/goals/goal-count.ts
+#: src/pages/routegen/goals/goal-count.ts
 msgid "{people, plural, one {# person opened this page, but landed on it. Notes only count people who get there from another page.} other {# people opened this page, but all of them landed on it. Notes only count people who get there from another page.}}"
 msgstr "{people, plural, =1 {Эту страницу открыл # человек, но она была для него страницей входа. Заметки учитывают только тех, кто перешёл на неё с другой страницы.} one {Эту страницу открыл # человек, но для всех она была страницей входа. Заметки учитывают только тех, кто перешёл на неё с другой страницы.} few {Эту страницу открыли # человека, но для всех она была страницей входа. Заметки учитывают только тех, кто перешёл на неё с другой страницы.} many {Эту страницу открыли # человек, но для всех она была страницей входа. Заметки учитывают только тех, кто перешёл на неё с другой страницы.} other {Эту страницу открыли # человека, но для всех она была страницей входа. Заметки учитывают только тех, кто перешёл на неё с другой страницы.}}"
 
-#: src/pages/routegen/settings/project/goals/goal-count.ts
+#: src/pages/routegen/goals/goal-count.ts
 msgid "{people, plural, one {# person opened this screen, but landed on it. Only people who get there from another screen count.} other {# people opened this screen, but all of them landed on it. Only people who get there from another screen count.}}"
 msgstr "{people, plural, =1 {Этот экран открыл # человек, но с него и начал. Учитываются только те, кто перешёл на него с другого экрана.} one {Этот экран открыл # человек, но все они с него начали. Учитываются только те, кто перешёл на него с другого экрана.} few {Этот экран открыли # человека, но все они с него начали. Учитываются только те, кто перешёл на него с другого экрана.} many {Этот экран открыли # человек, но все они с него начали. Учитываются только те, кто перешёл на него с другого экрана.} other {Этот экран открыли # человека, но все они с него начали. Учитываются только те, кто перешёл на него с другого экрана.}}"
 
@@ -1238,15 +1238,15 @@ msgstr "{verdict, select, usual {Ничего необычного} more {Бол
 msgid "{visitorCount} on {date}"
 msgstr "{visitorCount} за {date}"
 
-#: src/pages/routegen/settings/project/goals/goal-count.ts
+#: src/pages/routegen/goals/goal-count.ts
 msgid "{visitors, plural, one {# visitor did this after arriving, in the last 30 days.} other {# visitors did this after arriving, in the last 30 days.}}"
 msgstr "{visitors, plural, one {За последние 30 дней это сделали после прихода: # посетитель.} few {За последние 30 дней это сделали после прихода: # посетителя.} many {За последние 30 дней это сделали после прихода: # посетителей.} other {За последние 30 дней это сделали после прихода: # посетителя.}}"
 
-#: src/pages/routegen/settings/project/goals/goal-count.ts
+#: src/pages/routegen/goals/goal-count.ts
 msgid "{visitors, plural, one {# visitor} other {# visitors}}"
 msgstr "{visitors, plural, one {# посетитель} few {# посетителя} many {# посетителей} other {# посетителя}}"
 
-#: src/pages/routegen/settings/project/goals/suggestions.tsx
+#: src/pages/routegen/goals/suggestions.tsx
 msgid "{visitors, plural, one {Add {displayName} as a goal, # visitor} other {Add {displayName} as a goal, # visitors}}"
 msgstr "{visitors, plural, one {Добавить цель «{displayName}», # посетитель} few {Добавить цель «{displayName}», # посетителя} many {Добавить цель «{displayName}», # посетителей} other {Добавить цель «{displayName}», # посетителя}}"
 
@@ -2523,7 +2523,7 @@ msgstr "Встроенные"
 msgid "Busiest day"
 msgstr "Самый активный день"
 
-#: src/pages/routegen/settings/project/goals/goal-event.ts
+#: src/pages/routegen/goals/goal-event.ts
 msgid "Button"
 msgstr "Кнопка"
 
@@ -2576,6 +2576,7 @@ msgstr "Пока неясно"
 
 #: src/pages/oauth-authorize.tsx
 #: src/pages/routegen/dashboards/delete-confirmation.tsx
+#: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/insights/charts/note-form.tsx
 #: src/pages/routegen/settings/account/password.tsx
 #: src/pages/routegen/settings/add-theme.tsx
@@ -2584,7 +2585,6 @@ msgstr "Пока неясно"
 #: src/pages/routegen/settings/organization/sso.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
 #: src/pages/routegen/settings/project/delete-project.tsx
-#: src/pages/routegen/settings/project/goals/goal-form.tsx
 #: src/pages/select-org.tsx
 msgid "Cancel"
 msgstr "Отмена"
@@ -2620,7 +2620,7 @@ msgstr "На платёжном портале можно сменить тар�
 msgid "Change plan in the billing portal"
 msgstr "Сменить тариф на платёжном портале"
 
-#: src/pages/routegen/settings/project/goals/goal-form.tsx
+#: src/pages/routegen/goals/goal-form.tsx
 msgid "Change the goal"
 msgstr "Изменить цель"
 
@@ -3128,7 +3128,7 @@ msgstr "Не удалось войти. Попробуйте ещё раз со 
 msgid "Could not start the demo. Please try again."
 msgstr "Не удалось запустить демо. Попробуйте ещё раз."
 
-#: src/pages/routegen/settings/project/goals/suggestions.tsx
+#: src/pages/routegen/goals/suggestions.tsx
 msgid "Couldn't add the goal"
 msgstr "Не удалось добавить цель"
 
@@ -3161,8 +3161,8 @@ msgstr "Не удалось сравнить с предыдущими неде�
 msgid "Couldn't connect the app. Try again."
 msgstr "Не удалось подключить приложение. Попробуйте ещё раз."
 
-#: src/pages/routegen/settings/project/goals/goal-form.tsx
-#: src/pages/routegen/settings/project/goals/goal-row.tsx
+#: src/pages/routegen/goals/goal-form.tsx
+#: src/pages/routegen/goals/goal-row.tsx
 msgid "Couldn't count it just now"
 msgstr "Не удалось посчитать прямо сейчас"
 
@@ -3202,7 +3202,7 @@ msgstr "Не удалось загрузить. Хост слишком долг
 msgid "Couldn't load the emoji. Close this and try again. If that keeps failing, save your work and reload the page."
 msgstr "Не удалось загрузить эмодзи. Закройте это окно и попробуйте ещё раз. Если не поможет, сохраните работу и обновите страницу."
 
-#: src/pages/routegen/settings/project/goals/goals.tsx
+#: src/pages/routegen/goals/index.page.tsx
 msgid "Couldn't load the goals"
 msgstr "Не удалось загрузить цели"
 
@@ -3258,7 +3258,7 @@ msgstr "Источник {label} недоступен."
 msgid "Couldn’t reach the host, or it doesn’t let other sites read the file (CORS)."
 msgstr "Хост недоступен или не разрешает другим сайтам читать файл (CORS)."
 
-#: src/pages/routegen/settings/project/goals/goal-row.tsx
+#: src/pages/routegen/goals/goal-row.tsx
 msgid "Couldn't remove the goal"
 msgstr "Не удалось удалить цель"
 
@@ -3270,7 +3270,7 @@ msgstr "Не удалось сохранить это в браузере. Хр�
 msgid "Couldn’t save the default theme"
 msgstr "Не удалось сохранить тему по умолчанию"
 
-#: src/pages/routegen/settings/project/goals/goal-form.tsx
+#: src/pages/routegen/goals/goal-form.tsx
 msgid "Couldn't save the goal"
 msgstr "Не удалось сохранить цель"
 
@@ -3777,7 +3777,7 @@ msgstr "Каждое работает во всех проектах орган�
 msgid "Edit"
 msgstr "Изменить"
 
-#: src/pages/routegen/settings/project/goals/goal-row.tsx
+#: src/pages/routegen/goals/goal-row.tsx
 msgid "Edit {displayName}"
 msgstr "Изменить «{displayName}»"
 
@@ -4014,7 +4014,7 @@ msgstr "событие"
 #: src/components/event-filters/pickers.tsx
 #: src/pages/routegen/events/_sort.ts
 #: src/pages/routegen/events/index.page.tsx
-#: src/pages/routegen/settings/project/goals/goal-event.ts
+#: src/pages/routegen/goals/goal-event.ts
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Event"
 msgstr "Событие"
@@ -4670,7 +4670,7 @@ msgstr "Перейти к обзору"
 msgid "Goal changed since"
 msgstr "Цель с тех пор изменилась"
 
-#: src/pages/routegen/settings/project/goals/goals.tsx
+#: src/components/layout/sections.ts
 msgid "Goals"
 msgstr "Цели"
 
@@ -5026,10 +5026,6 @@ msgid "It calls itself “{appName}”."
 msgstr "Приложение называет себя «{appName}»."
 
 #: src/pages/oauth-authorize.tsx
-msgid "It can do what you can in these projects, and in projects added to your orgs later: read your data and your users' profiles, and add, change and delete things such as dashboards and chart notes. That includes what Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API keys or your account."
-msgstr "Оно сможет делать то же, что и вы, в этих проектах и в тех, что появятся в ваших организациях позже: читать ваши данные и профили ваших пользователей, а также добавлять, менять и удалять, например, дашборды и заметки на графиках. Это относится и к тому, что появится в Pug позже. Оно не сможет удалить проект, стереть данные человека, управлять участниками, оплатой, API-ключами или вашим аккаунтом."
-
-#: src/pages/oauth-authorize.tsx
 msgid "It can work in every project in your orgs"
 msgstr "Приложение сможет работать во всех проектах ваших организаций"
 
@@ -5126,8 +5122,8 @@ msgid "Last 3 months"
 msgstr "Последние 3 месяца"
 
 #: src/lib/date-presets.ts
+#: src/pages/routegen/goals/index.page.tsx
 #: src/pages/routegen/settings/billing/usage-helpers.ts
-#: src/pages/routegen/settings/project/goals/goals.tsx
 msgid "Last 30 days"
 msgstr "Последние 30 дней"
 
@@ -5711,12 +5707,12 @@ msgstr "Без звука: {until}"
 msgid "Muted indefinitely"
 msgstr "Без звука бессрочно"
 
+#: src/pages/routegen/goals/goal-form.tsx
+#: src/pages/routegen/goals/index.page.tsx
 #: src/pages/routegen/insights/formula-editor.tsx
 #: src/pages/routegen/settings/organization/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
 #: src/pages/routegen/settings/project/general.tsx
-#: src/pages/routegen/settings/project/goals/goal-form.tsx
-#: src/pages/routegen/settings/project/goals/goals.tsx
 msgid "Name"
 msgstr "Название"
 
@@ -5729,8 +5725,8 @@ msgid "Name, domains and SSO for this organization"
 msgstr "Название, домены и SSO этой организации"
 
 #: src/pages/routegen/settings/settings-layout.tsx
-msgid "Name, timezone, goals and API keys for this project"
-msgstr "Название, часовой пояс, цели и API-ключи этого проекта"
+msgid "Name, timezone and API keys for this project"
+msgstr "Название, часовой пояс и API-ключи этого проекта"
 
 #: src/pages/routegen/dashboards/compare-query.ts
 msgid "Needs a count or a sum"
@@ -5828,8 +5824,8 @@ msgstr "Создать"
 msgid "New dashboard “{typed}”"
 msgstr "Новый дашборд «{typed}»"
 
-#: src/pages/routegen/settings/project/goals/goal-form.tsx
-#: src/pages/routegen/settings/project/goals/goals.tsx
+#: src/pages/routegen/goals/goal-form.tsx
+#: src/pages/routegen/goals/index.page.tsx
 msgid "New goal"
 msgstr "Новая цель"
 
@@ -6051,7 +6047,7 @@ msgstr "Нет событий, время которых опережает их
 msgid "No events yet for this profile."
 msgstr "У этого профиля пока нет событий."
 
-#: src/pages/routegen/settings/project/goals/goals.tsx
+#: src/pages/routegen/goals/index.page.tsx
 msgid "No goals yet. Until there is one, notes about a surge go by Pug's own guess at what a next step is."
 msgstr "Целей пока нет. Пока их нет, в заметках о всплесках Pug сам предполагает, что считать следующим шагом."
 
@@ -6196,7 +6192,7 @@ msgstr "Нет значений"
 msgid "No visitors match these filters."
 msgstr "Нет посетителей, подходящих под эти фильтры."
 
-#: src/pages/routegen/settings/project/goals/goal-count.ts
+#: src/pages/routegen/goals/goal-count.ts
 msgid "Nobody did this in the last 30 days."
 msgstr "За последние 30 дней этого никто не сделал."
 
@@ -6629,10 +6625,10 @@ msgstr "Пересекается с фильтрами дашборда"
 msgid "Overview"
 msgstr "Обзор"
 
+#: src/pages/routegen/goals/goal-event.ts
 #: src/pages/routegen/insights/explain/explain-rows.ts
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/traffic-filters.ts
-#: src/pages/routegen/settings/project/goals/goal-event.ts
 msgid "Page"
 msgstr "Страница"
 
@@ -6815,11 +6811,11 @@ msgstr "Доли в процентах"
 msgid "phone"
 msgstr "телефон"
 
-#: src/pages/routegen/settings/project/goals/goal-form.tsx
+#: src/pages/routegen/goals/goal-form.tsx
 msgid "Pick a button"
 msgstr "Выберите кнопку"
 
-#: src/pages/routegen/settings/project/goals/goal-form.tsx
+#: src/pages/routegen/goals/goal-form.tsx
 msgid "Pick a page"
 msgstr "Выберите страницу"
 
@@ -6860,7 +6856,7 @@ msgstr "Выберите не больше 35 дней"
 msgid "Pick at most 6 hours by the minute"
 msgstr "По минутам: не больше 6 часов"
 
-#: src/pages/routegen/settings/project/goals/pick-goals.tsx
+#: src/pages/routegen/goals/pick-goals.tsx
 msgid "Pick what counts"
 msgstr "Выбрать, что считать"
 
@@ -7593,10 +7589,10 @@ msgid "Saturdays"
 msgstr "Субботы"
 
 #: src/pages/routegen/dashboards/edit-bar.tsx
+#: src/pages/routegen/goals/goal-form.tsx
 #: src/pages/routegen/insights/charts/note-form.tsx
 #: src/pages/routegen/settings/name-field.tsx
 #: src/pages/routegen/settings/organization/connection-form.tsx
-#: src/pages/routegen/settings/project/goals/goal-form.tsx
 msgid "Save"
 msgstr "Сохранить"
 
@@ -8560,7 +8556,7 @@ msgstr "Подходящие"
 msgid "Suggested metrics"
 msgstr "Готовые показатели"
 
-#: src/pages/routegen/settings/project/goals/suggestions.tsx
+#: src/pages/routegen/goals/suggestions.tsx
 msgid "Suggested, with their visitors in the last 30 days"
 msgstr "Предложения и число посетителей за последние 30 дней"
 
@@ -9142,6 +9138,10 @@ msgstr "Этот проект удалён."
 msgid "This Pug server can't check tracking health yet."
 msgstr "Этот сервер Pug пока не умеет проверять сбор данных."
 
+#: src/pages/routegen/goals/index.page.tsx
+msgid "This Pug server doesn't have goals yet."
+msgstr "На этом сервере Pug целей пока нет."
+
 #: src/lib/error-reasons.ts
 #: src/pages/oauth-authorize.tsx
 msgid "This Pug server doesn't let apps connect."
@@ -9523,8 +9523,8 @@ msgstr "Имя TXT"
 msgid "TXT value"
 msgstr "Значение TXT"
 
+#: src/pages/routegen/goals/index.page.tsx
 #: src/pages/routegen/settings/project/api-keys.tsx
-#: src/pages/routegen/settings/project/goals/goals.tsx
 msgid "Type"
 msgstr "Тип"
 
@@ -10198,7 +10198,7 @@ msgstr "Перемотка назад до {at}"
 msgid "What AI products, search engines and SEO tools do with your site, as your server reports them, and the visits AI sends you."
 msgstr "Что делают с вашим сайтом ИИ-сервисы, поисковики и SEO-сервисы по данным вашего сервера и какие визиты приносит ИИ."
 
-#: src/pages/routegen/settings/project/goals/goal-form.tsx
+#: src/pages/routegen/goals/goal-form.tsx
 msgid "What counts"
 msgstr "Что считать"
 
@@ -10218,7 +10218,7 @@ msgstr "Что произошло? Дайте ссылку на пост, зап
 msgid "What someone who joins this way starts with."
 msgstr "С ней начинают те, кто попал в организацию таким способом."
 
-#: src/pages/routegen/settings/project/goals/goals.tsx
+#: src/pages/routegen/goals/index.page.tsx
 msgid "What visitors do"
 msgstr "Что делают посетители"
 
@@ -10230,7 +10230,7 @@ msgstr "Что пошло не так"
 msgid "What worked"
 msgstr "Что сработало"
 
-#: src/pages/routegen/settings/project/goals/goals.tsx
+#: src/components/layout/sections.ts
 msgid "What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it."
 msgstr "Что посетители должны сделать после прихода. Заметки о всплесках на сайте или о новом контенте в приложении показывают, сколько из них это сделали."
 
@@ -10394,6 +10394,10 @@ msgstr "Вчера"
 #: src/pages/routegen/insights/charts/annotations-context.tsx
 msgid "You"
 msgstr "Вы"
+
+#: src/pages/oauth-authorize.tsx
+msgid "You allow it to do what you can in these projects, and in projects added to your orgs later: read your data and your users' profiles, add, change and delete things such as dashboards and chart notes, and choose which emails you get about a project. That includes what Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API keys or your account."
+msgstr "Вы разрешаете приложению делать то же, что можете сами, в этих проектах и в тех, что появятся в ваших организациях позже: читать ваши данные и профили ваших пользователей, добавлять, менять и удалять, например, дашборды и заметки на графиках, а также выбирать, какие письма о проекте вы получаете. Это относится и к тому, что появится в Pug позже. Оно не сможет удалить проект, стереть данные человека, управлять участниками, оплатой, API-ключами или вашим аккаунтом."
 
 #: src/pages/oauth-authorize.tsx
 msgid "You aren't in any org anymore."

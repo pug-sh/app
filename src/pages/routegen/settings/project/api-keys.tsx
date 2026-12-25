@@ -19,6 +19,7 @@ import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { useApiKeys } from '@/hooks/use-api-keys'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatRelative } from '@/hooks/use-relative-time'
+import { isComposing } from '@/lib/composing'
 import { i18n } from '@/lib/language'
 import { toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
@@ -35,7 +36,7 @@ const KIND_LABEL: Record<ApiKeyKind, MessageDescriptor | null> = {
 }
 
 // proto3 enums are open: a kind off the wire may not be a declared key (e.g. shipped
-// backend-first). Unknown kind → no label, mirroring roleLabel.
+// backend-first). An unknown one has no label, as in roleLabel.
 const kindLabel = (kind: ApiKeyKind) => {
   const label = KIND_LABEL[kind]
   return label ? i18n._(label) : ''
@@ -316,6 +317,7 @@ const ApiKeys = () => {
                   value={name}
                   onChange={e => setName(e.target.value)}
                   onKeyDown={e => {
+                    if (isComposing(e)) return
                     if (e.key === 'Enter') handleCreate()
                     if (e.key === 'Escape') closeCreate()
                   }}

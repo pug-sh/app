@@ -2,7 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { knownPropertyValues } from '@/lib/property-values'
-import { MultiValueEditor, SingleValueEditor } from './value-editors'
+import { COMPOSING } from '@/test/composing'
+import { BetweenValueEditor, MultiValueEditor, SingleValueEditor } from './value-editors'
 
 const optionTexts = (container: HTMLElement = document.body) =>
   within(container)
@@ -213,10 +214,7 @@ describe('MultiValueEditor with more values than its list shows', () => {
 })
 
 // An input method takes the Enter that picks a word.
-describe.each([
-  ['composing', { isComposing: true }],
-  ['composing in Safari, which has ended it by then', { keyCode: 229 }],
-])('Enter while %s', (_, composing) => {
+describe.each(COMPOSING)('Enter while %s', (_, composing) => {
   it('commits no value, and the next one does', () => {
     const onCommit = vi.fn()
     const nothing = { onChange: () => {}, suggestions: [], loaded: true, error: false }
@@ -239,6 +237,32 @@ describe.each([
 
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onAdd).toHaveBeenCalledExactlyOnceWith(['予約'])
+  })
+
+  const range = (onCommit = () => {}) => {
+    render(<BetweenValueEditor min="1" max="5" onMinChange={() => {}} onMaxChange={() => {}} onCommit={onCommit} />)
+    return { min: screen.getByPlaceholderText('Min'), max: screen.getByPlaceholderText('Max') }
+  }
+
+  it('stays in Min, and the next one goes on to Max', () => {
+    const { min, max } = range()
+
+    fireEvent.keyDown(min, { key: 'Enter', ...composing })
+    expect(document.activeElement).toBe(min)
+
+    fireEvent.keyDown(min, { key: 'Enter' })
+    expect(document.activeElement).toBe(max)
+  })
+
+  it('commits no range from Max, and the next one does', () => {
+    const onCommit = vi.fn()
+    const { max } = range(onCommit)
+
+    fireEvent.keyDown(max, { key: 'Enter', ...composing })
+    expect(onCommit).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(max, { key: 'Enter' })
+    expect(onCommit).toHaveBeenCalledOnce()
   })
 })
 
