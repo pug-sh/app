@@ -50,6 +50,16 @@ const withoutMarks = (text: string): string =>
     return code ?? label ?? (url && withoutScheme(url)) ?? withoutMarks(bold ?? strong ?? struck ?? italic)
   })
 
+// A name as a note has to have it to show it as it came: on one line, and between code marks where it would read as
+// Markdown. Those can hold no backtick.
+export const verbatim = (name: string) => {
+  const line = name
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
+    .replaceAll('`', "'")
+    .trim()
+  return withoutMarks(line) === line && line.search(BLOCKS) === -1 ? line : `\`${line}\``
+}
+
 // An address with whatever the server doesn't take in one escaped: an address bar keeps the likes of ?filter[plan]=pro.
 export const toUri = (address: string) =>
   encodeURI(address.trim())

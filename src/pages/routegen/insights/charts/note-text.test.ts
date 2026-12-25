@@ -17,6 +17,7 @@ import {
   siteOf,
   splitNote,
   toUri,
+  verbatim,
 } from './note-text'
 
 describe('noteTitle', () => {
@@ -80,6 +81,37 @@ describe('firstHttpsUrl', () => {
     ['`https://x.dev/a`', ''],
     ['https:// and x.dev', ''],
   ])('finds in %j %j', (text, url) => expect(firstHttpsUrl(text)).toBe(url))
+})
+
+describe('verbatim', () => {
+  it.each(['/checkout', 'user_id_', '[EU] Sale', '#1', '-5%', '3.5', 'a * b'])('leaves %j as it is', name =>
+    expect(verbatim(name)).toBe(name),
+  )
+
+  // Whoever makes a link to a site writes its UTM tags, and whoever visits it the page's address.
+  it.each([
+    'https://example.com/a',
+    '[a](https://example.com)',
+    '**https://example.com**',
+    '**bold**',
+    '_it_',
+    '# Big',
+    '1. One',
+    '- a',
+    '> a',
+  ])('puts %j between code marks, where no link is', name => {
+    expect(verbatim(name)).toBe(`\`${name}\``)
+    expect(firstHttpsUrl(`- Page ${verbatim(name)}: 1`)).toBe('')
+  })
+
+  // One of them would end the code marks, or begin some.
+  it('has an apostrophe for a backtick', () => {
+    expect(verbatim('a`b')).toBe("a'b")
+    expect(verbatim('`https://example.com`')).toBe("`'https://example.com'`")
+  })
+
+  it('is one line, without what the server refuses', () =>
+    expect(verbatim('\na\r\nb\tc\0d\u2028e\n')).toBe('a b c d e'))
 })
 
 describe('linkProblem', () => {
