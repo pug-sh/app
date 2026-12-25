@@ -15,8 +15,10 @@ export const usePageHeld = (ms: number) => {
     restart()
     document.addEventListener('visibilitychange', restart)
     // Gaining focus is how a page learns that the window over it closed. Nothing sits over a page on a phone, where
-    // some browsers give it focus only at the first tap (WebKit bug 226025), and that tap would be lost.
-    if (window.matchMedia('(hover: hover)').matches) {
+    // some browsers give it focus only at the first tap (WebKit bug 226025), and that tap would be lost. No hover query
+    // tells a phone from a tablet: Chrome says nothing hovers on a Windows tablet, even one with a mouse.
+    const onPhone = /Mobi/.test(navigator.userAgent)
+    if (!onPhone) {
       window.addEventListener('focus', restart)
       window.addEventListener('blur', restart)
     }

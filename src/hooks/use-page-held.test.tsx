@@ -50,13 +50,43 @@ it.each(['focus', 'blur'] as const)('starts over on %s', type => {
   expect(held()).toBe(true)
 })
 
-it('keeps its hold through the first tap on a phone', () => {
+const onTouchDevice = (userAgent: string) => {
   vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(5)
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+}
+
+it.each([
+  [
+    'an iPhone',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+  ],
+  ['an Android phone', 'Mozilla/5.0 (Android 16; Mobile; rv:147.0) Gecko/147.0 Firefox/147.0'],
+])('keeps its hold through the first tap on %s', (_device, userAgent) => {
+  onTouchDevice(userAgent)
   const held = open()
   wait(1000)
 
   fire('focus')
   expect(held()).toBe(true)
+})
+
+// Its windows overlap like a laptop's, whether or not it has a mouse.
+it.each([
+  [
+    'a Windows tablet',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36',
+  ],
+  [
+    'an Android tablet',
+    'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36',
+  ],
+])('starts over on %s, too', (_device, userAgent) => {
+  onTouchDevice(userAgent)
+  const held = open()
+  wait(1000)
+
+  fire('focus')
+  expect(held()).toBe(false)
 })
 
 it('counts nothing while the tab is hidden, and starts over when it shows', () => {
