@@ -83,6 +83,18 @@ describe('the list', () => {
     }
   })
 
+  // An app gets no note about a surge.
+  it('promises notes for a site alone', async () => {
+    have(PRICING)
+    await mount()
+
+    expect(
+      screen.getByText(
+        'What you want visitors to do after they arrive. Notes about a surge on your site say how many of them did it.',
+      ),
+    ).toBeTruthy()
+  })
+
   it('never says there are none before the answer', async () => {
     const list = held()
     goalsRPC.list.mockReturnValue(list.call)
@@ -171,13 +183,9 @@ describe('a goal that people did, and nobody after they arrived', () => {
     [
       20n,
       HOME,
-      '20 people opened this screen, but all of them landed on it. Notes only count people who get there from another screen.',
+      '20 people opened this screen, but all of them landed on it. Only people who get there from another screen count.',
     ],
-    [
-      1n,
-      HOME,
-      '1 person opened this screen, but landed on it. Notes only count people who get there from another screen.',
-    ],
+    [1n, HOME, '1 person opened this screen, but landed on it. Only people who get there from another screen count.'],
   ])('says why notes leave out %s of them', async (did, each, sentence) => {
     have(goal({ ...each, counts: counts(did, 0n) }))
     await mount()

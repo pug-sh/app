@@ -13,11 +13,12 @@ export const uncountable = ({ visitorCount, afterArrivingVisitorCount }: GoalCou
         '# people opened this page, but all of them landed on it. Notes only count people who get there from another page.',
     })
   }
+  // Says nothing of notes, which don't count an app's goals yet.
   if (kind === 'screen_view') {
     return plural(people, {
-      one: '# person opened this screen, but landed on it. Notes only count people who get there from another screen.',
+      one: '# person opened this screen, but landed on it. Only people who get there from another screen count.',
       other:
-        '# people opened this screen, but all of them landed on it. Notes only count people who get there from another screen.',
+        '# people opened this screen, but all of them landed on it. Only people who get there from another screen count.',
     })
   }
   return plural(people, {

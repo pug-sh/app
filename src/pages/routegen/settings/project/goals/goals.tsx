@@ -89,7 +89,7 @@ const ProjectGoals = () => {
       <SectionHeader
         title={t`Goals`}
         count={count === undefined ? undefined : t`${count} of ${MAX_GOALS}`}
-        description={t`What you want visitors to do after they arrive. Notes about a surge say how many of them did it.`}
+        description={t`What you want visitors to do after they arrive. Notes about a surge on your site say how many of them did it.`}
       />
 
       {found?.failed && (
