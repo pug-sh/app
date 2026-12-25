@@ -166,7 +166,14 @@ describe('the first-paint script', () => {
     const text = JSON.stringify({
       version: 1,
       name: 'Duo',
-      fonts: { text: 'manrope', title: 'source-serif-4', titleWeight: 500, code: 'jetbrains-mono' },
+      fonts: {
+        text: 'manrope',
+        title: 'source-serif-4',
+        titleWeight: 500,
+        nav: 'figtree',
+        navWeight: 600,
+        code: 'jetbrains-mono',
+      },
       variants: { light: { colors: { background: '#fdf6e3' } }, dark: { colors: { background: '#002b36' } } },
     })
     const check = checkInstall(text, [])
@@ -358,6 +365,8 @@ describe('the first-paint script, version 3', () => {
       'data-text-font': 'figtree',
       'data-title-font': 'source-serif-4',
       'data-title-weight': '600',
+      'data-nav-font': 'source-serif-4',
+      'data-nav-weight': '300',
       'data-code-font': 'jetbrains-mono',
     }
     v3({ personal: { light: { standard: { vars: {}, fonts }, high: { vars: {} } }, dark: pug } })
@@ -365,7 +374,7 @@ describe('the first-paint script, version 3', () => {
     expect(Object.fromEntries(FONT_ATTRIBUTES.map(name => [name, root.getAttribute(name)]))).toEqual(fonts)
   })
 
-  // Storage is untrusted: only these four attributes, and only a plain name in one.
+  // Storage is untrusted: only these attributes, and only a plain name in one.
   it.each([
     ['an attribute it doesn’t know', { vars: {}, fonts: { onclick: 'figtree', 'data-page': 'inset' } }],
     ['a value that is no name', { vars: {}, fonts: { 'data-text-font': 'a"] *', 'data-title-weight': 600 } }],

@@ -73,7 +73,15 @@
           }
           if (paint.page === 'inset') root.setAttribute('data-page', 'inset')
           if (paint.tiles === 'card') root.setAttribute('data-tiles', 'card')
-          for (const key of ['data-text-font', 'data-title-font', 'data-title-weight', 'data-code-font']) {
+          const fonts = [
+            'data-text-font',
+            'data-title-font',
+            'data-title-weight',
+            'data-nav-font',
+            'data-nav-weight',
+            'data-code-font',
+          ]
+          for (const key of fonts) {
             const font = paint.fonts?.[key]
             if (typeof font === 'string' && /^[a-z0-9-]+$/.test(font)) root.setAttribute(key, font)
           }

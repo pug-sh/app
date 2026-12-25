@@ -185,6 +185,16 @@ describe('the menu', () => {
     expect(screen.getByRole('link', { name: 'Goals' })).toBeTruthy()
   })
 
+  it('draws the names of its pages as the theme says, the open one a step bolder', () => {
+    pages(false)
+    const { classList } = screen.getByText('Insights')
+    expect(classList).toContain('font-(family-name:--nav-font)')
+    expect(classList).toContain('font-(--nav-weight)')
+    expect(classList).toContain('group-data-active/menu-button:font-[calc(var(--nav-weight)+100)]')
+    // The link has to be that group, or no name is ever the bolder one.
+    expect(screen.getByRole('link', { name: 'Insights' }).classList).toContain('group/menu-button')
+  })
+
   // Its settings hold the account that every visitor shares, and it has no goals.
   it('has neither settings nor goals in the demo', () => {
     expect(pages(true)).toEqual(

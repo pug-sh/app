@@ -161,7 +161,7 @@ const AiConnections = () => {
                     <button
                       type="button"
                       onClick={() => disconnect(grant)}
-                      className="whitespace-nowrap text-xs font-medium text-negative underline-offset-2 hover:underline"
+                      className="whitespace-nowrap text-xs font-medium text-negative underline-offset-2 hover:underline print:hidden"
                     >
                       <Trans>Disconnect?</Trans>
                     </button>
@@ -170,7 +170,7 @@ const AiConnections = () => {
                       type="button"
                       onClick={() => setConfirming(grant.id)}
                       aria-label={disconnectLabel(grant.clientHost)}
-                      className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-negative focus-visible:opacity-100"
+                      className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-negative focus-visible:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
                     >
                       <Unplug className="size-3.5" />
                     </button>

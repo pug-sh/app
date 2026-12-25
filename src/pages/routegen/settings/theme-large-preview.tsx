@@ -15,6 +15,7 @@ const SMALL_CHART = 'M0,16 L20,11 L40,13 L60,6 L80,8 L100,3'
 const AREA2 = 'M0,72 L9,70 L18,66 L27,68 L36,60 L45,62 L54,54 L63,56 L72,50 L81,52 L90,44 L100,46'
 
 const NAV = [msg`Insights`, msg`Dashboards`, msg`Profiles`]
+const PAGE_NAME = 'px-1.5 py-1 font-(family-name:--nav-font) font-(--nav-weight)'
 // Fixed sample values, never customer data.
 const FIGURES = [
   {
@@ -29,7 +30,7 @@ const FIGURES = [
 
 // A miniature dashboard, the close look at a theme. Its root carries every token, so the plain token classes inside
 // read this theme's colours, not the page's: the mapping is `@theme inline`, so a utility reads the variable where
-// it's used. Its fonts go the same way, all four named, and `font-sans` starts the text over from them. No `dark:`
+// it's used. Its fonts go the same way, every one named, and `font-sans` starts the text over from them. No `dark:`
 // classes in here, since the page's mode says nothing about this theme.
 const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' | 'data' | 'style' | 'fonts'> }) => {
   const { data, style } = compiled
@@ -53,11 +54,11 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
       <div className="w-24 shrink-0 space-y-1 bg-sidebar p-2 text-sidebar-foreground">
         {/* oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name */}
         <p className="px-1.5 py-1 font-medium">Pug</p>
-        <p className="rounded-md bg-sidebar-accent px-1.5 py-1 text-sidebar-accent-foreground">
+        <p className={cn(PAGE_NAME, 'rounded-md bg-sidebar-accent text-sidebar-accent-foreground')}>
           <Trans>Overview</Trans>
         </p>
         {NAV.map(item => (
-          <p key={item.id} className="px-1.5 py-1">
+          <p key={item.id} className={PAGE_NAME}>
             {i18n._(item)}
           </p>
         ))}
