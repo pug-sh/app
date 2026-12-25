@@ -1,13 +1,12 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { categoryLabel } from '@/lib/note-categories'
-import { isPugOrigin } from '@/lib/note-origin'
 import { zoneOffsetMs } from '@/lib/timezone'
 import { TitleText } from '../insights/charts/annotation-note'
 import type { ChartAnnotations } from '../insights/charts/annotations-context'
 import { NoteChip } from '../insights/charts/note-chip'
 import { MINUTE_MS } from '../insights/charts/note-ranges'
-import { formatNoteWhen, noteByline } from '../insights/charts/note-text'
+import { formatNoteWhen, noteByline, translateOf } from '../insights/charts/note-text'
 
 // Whether the reader's clock shows the project's time at both of a note's ends, so that a row needn't name the zone. By
 // offset, since a browser can call the project's zone by another name.
@@ -30,8 +29,7 @@ export function NoteRow({
   const { timeZone, pending, open } = annotations
   const when = formatNoteWhen(note, timeZone, undefined, { zone: !onReadersClock(note, timeZone) })
   const category = categoryLabel(note.category)
-  // What a person wrote is no text of the app's, to be put in another language.
-  const translate = isPugOrigin(note.origin) ? undefined : 'no'
+  const translate = translateOf(note)
   return (
     <li className="relative flex gap-2 border-b border-border/50 py-2.5 transition-colors hover:bg-muted/40">
       {/* The mark has room around its icon for a chart's rail. Here the icon lines up with the headings. */}

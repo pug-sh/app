@@ -25,6 +25,7 @@ import {
   startingOn,
   withNotes,
 } from '@/test/note-charts'
+import { sentence } from '@/test/sentence'
 import { NotesPrint } from './notes-print'
 
 vi.mock('@/api/rpc', async importOriginal => {
@@ -106,7 +107,7 @@ describe('the list a page prints of its notes', () => {
 
     const [row] = rows()
     expect(listed()).toEqual(['1. Launch of v2'])
-    expect(within(row).getByText(/^May 1(, 2026)?, 09:00 UTC . Ada . Release$/)).toBeTruthy()
+    expect(within(row).getByText(sentence(/^May 1(, 2026)?, 09:00 UTC . Ada . Release$/))).toBeTruthy()
     expect(within(row).getByText('every').tagName).toBe('EM')
     expect(within(row).getByRole('link', { name: 'x.dev/releases/2' }).getAttribute('href')).toBe(uri)
   })

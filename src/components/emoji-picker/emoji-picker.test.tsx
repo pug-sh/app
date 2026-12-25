@@ -5,6 +5,7 @@ import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { jwtAtom } from '@/auth/jwt.atoms'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { jwtFor } from '@/test/jwt'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { EmojiButton } from './emoji-button'
 import { resolvePugEmojiData } from './emoji-data'
 
@@ -212,4 +213,20 @@ it("keeps each person's skin tone", async () => {
   await open()
   expect(screen.getByRole('button', { name: 'Skin tone: medium-light' })).toBeTruthy()
   expect(await thumb()).toBe('/twemoji/1f44d-1f3fc.svg')
+})
+
+it('marks its text', async () => {
+  speakTestLanguage()
+  renderButton()
+  fireEvent.click(screen.getByRole('button', { name: `${wide('Emoji')}: ${ROCKET}` }))
+  await inGrid('Grinning face')
+  expect(screen.getByRole('button', { name: wide('Skin tone: default') })).toBeTruthy()
+
+  // Emojibase names its emoji and their groups in English, and Frimousse measures a hidden heading.
+  const { categories, emojis } = await resolvePugEmojiData('en', {})
+  const names = new Set(['Category', ...[...categories, ...emojis].map(({ label }) => label)])
+  expect(unmarkedTexts().filter(text => !names.has(text))).toEqual([])
+
+  fireEvent.change(screen.getByRole('textbox', { name: wide('Search emoji') }), { target: { value: 'zzzz' } })
+  expect(await screen.findByText(wide('No emoji found'))).toBeTruthy()
 })

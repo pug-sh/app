@@ -32,7 +32,7 @@ import { includeBotsAtom } from '@/data/bots.atoms'
 import { activeNotesPrefsAtom, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
-import { NOTE_CATEGORIES } from '@/lib/note-categories'
+import { categoryLabel, NOTE_CATEGORIES } from '@/lib/note-categories'
 import { rpc, size } from '@/test/annotations-rpc'
 import { fakeResponse } from '@/test/fake-response'
 import { goalsRPC } from '@/test/goals-rpc'
@@ -64,6 +64,7 @@ import {
 } from '@/test/note-charts'
 import { appReleaseNote, goalSurgeNote, siteReleaseNote, surgeNote } from '@/test/pug-notes'
 import { refusedBecause } from '@/test/rpc-errors'
+import { sentence } from '@/test/sentence'
 
 vi.mock('@/api/rpc', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/rpc')>()
@@ -287,7 +288,7 @@ describe('reading', () => {
     escape()
     await closed()
 
-    const labels = NOTE_CATEGORIES.map(({ label }) => label)
+    const labels = NOTE_CATEGORIES.map(({ category }) => categoryLabel(category))
     expect(within(await openNotes(/^Plain/)).queryByText(text => labels.includes(text))).toBeNull()
   })
 
@@ -2502,7 +2503,7 @@ describe('the chart a note is written on', () => {
 
     await openNotes(/^Launch/)
 
-    expect(within(drawer()).getByText('Written on: signup, signup_verified')).toBeTruthy()
+    expect(within(drawer()).getByText(sentence('Written on: signup, signup_verified'))).toBeTruthy()
   })
 
   it('opens around the note, for a viewer as well', async () => {
@@ -2525,7 +2526,7 @@ describe('the chart a note is written on', () => {
 
     await openNotes(/^Launch/)
 
-    expect(within(drawer()).getByText('Written on: page_view')).toBeTruthy()
+    expect(within(drawer()).getByText(sentence('Written on: page_view'))).toBeTruthy()
     expect(within(drawer()).queryByRole('link', openChart)).toBeNull()
   })
 
@@ -2584,7 +2585,7 @@ describe('a note someone else has changed', () => {
     const theirs = within(drawer()).getByRole('alert').parentElement as HTMLElement
     const { getByText, getByRole } = within(theirs)
     expect(getByText('Launch day')).toBeTruthy()
-    expect(getByText(/^May 2, (2026, )?10:00 UTC . Ada . Release$/)).toBeTruthy()
+    expect(getByText(sentence(/^May 2, (2026, )?10:00 UTC . Ada . Release$/))).toBeTruthy()
     expect(theirs.textContent?.match(/Release/g)).toHaveLength(1)
     expect(getByText('in every region')).toBeTruthy()
     expect(getByRole('link', { name: 'x.dev' })).toBeTruthy()

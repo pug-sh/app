@@ -45,6 +45,7 @@ const CASES: [code: string, ...reported: string[]][] = [
   [jsx('n.toLocaleString()'), FORMAT],
   [jsx("new Intl.DateTimeFormat('en-US').format(n)"), FORMAT],
   [jsx("dateFormat({ month: 'short' }).format(n)")],
+  [jsx("Intl.supportedValuesOf('timeZone')")],
 
   ['export const TITLE = t`Usage`', 'lingui(t-call-in-function)'],
   [jsx('t`Hi ${name.trim()}`'), 'lingui(no-expression-in-message)'],

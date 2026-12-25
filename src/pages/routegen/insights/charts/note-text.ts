@@ -1,8 +1,9 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { plural, t } from '@lingui/core/macro'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { isPugOrigin } from '@/lib/note-origin'
 import { zoneOffsetMs } from '@/lib/timezone'
-import { fmtDay, fmtInZone } from './helpers'
+import { dayAndTime, fmtDay, fmtInZone } from './helpers'
 import { formatSpan, type NoteTime, rangeMs, startsDay } from './note-ranges'
 import { pugTitle } from './pug-note'
 
@@ -95,9 +96,10 @@ const MAX_LINK_LENGTH = 2048
 export const linkProblem = (link: string) => {
   const uri = toUri(link)
   if (!uri) return ''
-  if (!uri.startsWith('https://')) return 'Links must start with https://'
-  if (!siteOf(uri)) return 'Enter a full link, such as https://example.com'
-  return uri.length > MAX_LINK_LENGTH ? 'Links can have at most 2,048 characters' : ''
+  if (!uri.startsWith('https://')) return t`Links must start with https://`
+  if (!siteOf(uri)) return t`Enter a full link, such as https://example.com`
+  if (uri.length <= MAX_LINK_LENGTH) return ''
+  return plural(MAX_LINK_LENGTH, { other: 'Links can have at most # characters' })
 }
 
 // The first https address in a note's text, as the server takes it.
@@ -136,15 +138,25 @@ export const splitNote = (text: string) => {
 }
 
 export const noteAuthor = (note: Annotation) =>
-  isPugOrigin(note.origin) ? 'pug' : note.authorDisplayName || 'Former member'
+  isPugOrigin(note.origin) ? 'pug' : note.authorDisplayName || t`Former member`
 
 // A note's author as its label has them, with the app that added it for them, if one did.
-export const noteByline = (note: Annotation) =>
-  note.clientHost ? `${noteAuthor(note)} via ${note.clientHost}` : noteAuthor(note)
+export const noteByline = (note: Annotation) => {
+  const { clientHost } = note
+  const author = noteAuthor(note)
+  return clientHost ? t`${author} via ${clientHost}` : author
+}
 
-// A zone's short name at a time, as the person's own locale has it: en-IN says IST where en-US, which fmtInZone speaks,
+// The translate of a note's own text: what a person wrote is no text of the app's, to be put in another language.
+export const translateOf = ({ origin }: Pick<Annotation, 'origin'>) => (isPugOrigin(origin) ? undefined : 'no')
+
+// How many notes a stack holds, always two or more.
+export const countNotes = (count: number) => plural(count, { other: '# notes' })
+
+// A zone's short name at a time, as the person's own locale has it: en-IN says IST where en, which fmtInZone speaks,
 // says GMT+5:30.
 const zoneName = (time: Date, timeZone: string) =>
+  // oxlint-disable-next-line pug/format-in-one-place -- the name depends on where the person is
   new Intl.DateTimeFormat(undefined, { timeZone, timeZoneName: 'short' })
     .formatToParts(time)
     .find(({ type }) => type === 'timeZoneName')?.value
@@ -159,7 +171,7 @@ export const formatWhen = (
   { start, end, ongoing }: NoteTime,
   timeZone: string,
   now = new Date(),
-  { zone = true, length = true } = {},
+  { zone = true, length: tellsLength = true } = {},
 ) => {
   const zoned = zone || (end && zoneOffsetMs(timeZone, start) !== zoneOffsetMs(timeZone, end))
   const tell = (time: Date) => ({
@@ -168,23 +180,28 @@ export const formatWhen = (
     zone: zoned ? ` ${zoneName(time, timeZone)}` : '',
   })
   const from = tell(start)
-  const at = `${from.day}, ${from.clock}${from.zone}`
-  if (ongoing) return start < now ? `${at} to now, ${lengthOf(rangeMs(start, now, timeZone))}` : `from ${at}`
+  const at = dayAndTime(from.day, `${from.clock}${from.zone}`)
+  if (ongoing) {
+    const length = lengthOf(rangeMs(start, now, timeZone))
+    return start < now ? t`${at} to now, ${length}` : t`from ${at}`
+  }
   if (!end) return at
 
-  const lasted = length ? `, ${lengthOf(rangeMs(start, end, timeZone))}` : ''
+  const length = tellsLength && lengthOf(rangeMs(start, end, timeZone))
   if (startsDay(start, timeZone) && startsDay(end, timeZone)) {
+    const first = from.day
     const last = fmtDay(new Date(end.getTime() - 1), timeZone, now)
-    return `${from.day === last ? last : `${from.day} to ${last}`}${lasted}`
+    if (first === last) return length ? t`${last}, ${length}` : last
+    return length ? t`${first} to ${last}, ${length}` : t`${first} to ${last}`
   }
 
   const to = tell(end)
-  const till = `${to.day}, ${to.clock}${to.zone}`
-  if (till === at) return `${at}${lasted}`
+  const till = dayAndTime(to.day, `${to.clock}${to.zone}`)
+  if (till === at) return length ? t`${at}, ${length}` : at
   // Each end leaves out what the other one says.
-  const since = from.zone === to.zone ? `${from.day}, ${from.clock}` : at
+  const since = from.zone === to.zone ? dayAndTime(from.day, from.clock) : at
   const until = from.day === to.day ? `${to.clock}${to.zone}` : till
-  return `${since} to ${until}${lasted}`
+  return length ? t`${since} to ${until}, ${length}` : t`${since} to ${until}`
 }
 
 export const formatNoteWhen = (

@@ -71,7 +71,7 @@ const SALE = personNote('Sale', '2026-05-03T10:00:00Z', { etag: '1' })
 const FIX = personNote('Fix', '2026-05-02T09:30:00Z', { etag: '1' })
 // The days after the launch, and what the same ones of the four weeks before had.
 const DAYS = { from: new Date('2026-05-02T09:00:00Z'), to: new Date('2026-05-09T09:00:00Z') }
-const WEEKS = [277, 281, 270, 280]
+const WEEKS = [420, 431, 409, 420]
 
 const windowOf = (value: number, weeksBack = 0) => {
   const [from, to] = [DAYS.from, DAYS.to].map(time => new Date(time.getTime() - weeksBack * 7 * DAY_MS))
@@ -81,27 +81,28 @@ const windowOf = (value: number, weeksBack = 0) => {
 const compared = (fields?: MessageInitShape<typeof ComparisonSchema>) =>
   create(CompareResponseSchema, {
     comparison: {
-      after: windowOf(300),
+      after: windowOf(460),
       earlier: WEEKS.map((count, i) => windowOf(count, i + 1)),
       usual: false,
       ...fields,
     },
   })
-const answer = (parts?: Partial<FindingParts>) => {
+const responseOf = (parts?: Partial<FindingParts>) => {
   const finding = findingOf({
     ...DAYS,
     granularity: Granularity.DAY,
     timeZone: 'UTC',
     kind: 'signup',
     aggregation: AggregationType.TOTAL,
-    count: 300,
+    count: 460,
     weeks: WEEKS,
     dimensions: { $referrerDomain: { 't.co': [40, 10] } },
     lead: ['$referrerDomain', 't.co', 40, 10],
     ...parts,
   })
-  findings.explain.mockResolvedValue(create(ExplainResponseSchema, { finding }))
+  return create(ExplainResponseSchema, { finding })
 }
+const answer = (parts?: Partial<FindingParts>) => findings.explain.mockResolvedValue(responseOf(parts))
 
 const sessions = (metric: SessionMetric) =>
   create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, session: { metric } })
@@ -136,7 +137,7 @@ const drawer = () => screen.getByRole('dialog')
 const button = (name: string | RegExp) => within(drawer()).queryByRole('button', { name })
 const press = (name: string | RegExp) => fireEvent.click(within(drawer()).getByRole('button', { name }))
 const ask = async () => fireEvent.click(await within(drawer()).findByRole('button', { name: WHY }))
-const answered = () => within(drawer()).findByText('More than usual: 300 events.')
+const answered = () => within(drawer()).findByText('More than usual: 460 events.')
 // What the drawer has in place of the note.
 const shown = () => within(within(drawer()).getByRole('button', { name: BACK }).parentElement as HTMLElement)
 const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -154,7 +155,7 @@ beforeEach(() => {
 
 describe("the button under a note's numbers", () => {
   it.each([
-    ['more', 300],
+    ['more', 460],
     ['fewer', 100],
   ])('is there for %s than usual', async (_name, count) => {
     await open({ numbers: { after: windowOf(count) } })
@@ -187,7 +188,7 @@ describe('the answer about the days after a note', () => {
 
     expect(shown().getByRole('heading', { name: 'May 2, 09:00 to May 9, 09:00' })).toBeTruthy()
     expect(shown().getByText('signup').getAttribute('translate')).toBe('no')
-    expect(shown().getByText('The 4 weeks before had 277 on average.')).toBeTruthy()
+    expect(shown().getByText('The 4 weeks before had 420 on average.')).toBeTruthy()
     expect(shown().getByRole('row', { name: /^t\.co/ }).textContent).toBe('t.co4010')
     expect([button(WHY), button('Copy link')]).toEqual([null, null])
   })
@@ -200,7 +201,7 @@ describe('the answer about the days after a note', () => {
 
     // With the numbers it had, which nothing asks for again.
     expect(button(WHY)).not.toBeNull()
-    expect(screen.queryByText('More than usual: 300 events.')).toBeNull()
+    expect(screen.queryByText('More than usual: 460 events.')).toBeNull()
     await settle()
     expect(rpc.compare).toHaveBeenCalledOnce()
   })
@@ -273,6 +274,21 @@ describe('the answer about the days after a note', () => {
     expect([eventFilters.map(({ kind }) => kind), breakdowns]).toEqual([['signup'], ['$referrerDomain']])
     expect(granularity).toBe(Granularity.DAY)
     expect(timeRange).toEqual({ from: new Date('2026-04-25T00:00:00Z'), to: new Date('2026-05-09T23:59:59.999Z') })
+  })
+
+  // In the first week after a note the server goes by the days so far, which are more by the time it is asked why.
+  it('goes by its own days, which can be more than the numbers under the note had', async () => {
+    let land = (_: unknown) => {}
+    findings.explain.mockReturnValue(new Promise(resolve => (land = resolve)))
+    const threeDays = toProtoTimeRange({ from: DAYS.from, to: new Date('2026-05-05T09:00:00Z') })
+    await open({ numbers: { after: { timeRange: threeDays, value: 460 } } })
+    await ask()
+    expect(shown().getByRole('heading', { name: 'May 2, 09:00 to May 5, 09:00' })).toBeTruthy()
+
+    await act(async () => land(responseOf({ to: new Date('2026-05-06T09:00:00Z') })))
+    expect(shown().getByRole('heading', { name: 'May 2, 09:00 to May 6, 09:00' })).toBeTruthy()
+    const { search } = shown().getByRole<HTMLAnchorElement>('link', { name: 't.co' })
+    expect(readFilterQueryParams(search).timeRange?.to).toEqual(new Date('2026-05-06T23:59:59.999Z'))
   })
 
   const filters = [{ property: '$country', values: ['IN'] }]

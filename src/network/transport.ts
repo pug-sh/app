@@ -9,6 +9,7 @@ import {
 } from '@connectrpc/connect'
 import { getAbortSignalReason } from '@connectrpc/connect/protocol'
 import { createConnectTransport } from '@connectrpc/connect-web'
+import { t } from '@lingui/core/macro'
 import { atom, getDefaultStore } from 'jotai'
 import { toast } from 'sonner'
 import { reportError } from '@/analytics/sentry'
@@ -71,6 +72,7 @@ const protovalidate: Interceptor = next => async req => {
     if (result?.kind === 'error') {
       // A rule this build can't evaluate, never bad input, so it fails every request that reaches it.
       const error = new ConnectError(
+        // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
         `Proto validation error: ${result.error}`,
         Code.Unknown,
         undefined,
@@ -108,6 +110,7 @@ const reportFaults: Interceptor = next => async req => {
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
 if (!apiBaseUrl) {
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   throw new Error('VITE_API_BASE_URL is not configured. Check your .env file.')
 }
 
@@ -211,7 +214,7 @@ const doRefresh = async (refreshToken: string): Promise<string | null> => {
       // The demo's own origin has no sign-in to send anyone to; it signs straight back in.
       const detail = ssoRequiredOf(err)
       if (detail) store.set(ssoBlockAtom, { detail, sessionEnded: true })
-      else if (!isDemoHost()) toast.error('Session expired. Please sign in again.')
+      else if (!isDemoHost()) toast.error(t`Session expired. Please sign in again.`)
       return null
     }
     // Transient: keep the session intact.
@@ -237,10 +240,11 @@ const authBearer: Interceptor = next => async req => {
     if (!token) {
       // doRefresh already cleared the session (authoritative) or kept it (transient), or the
       // session is over or someone else's by now. Whichever it is, there's no token to send this with.
-      throw new ConnectError('not authenticated', Code.Unauthenticated)
+      throw new ConnectError(t`not authenticated`, Code.Unauthenticated)
     }
   }
   if (token) {
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- a header
     req.header.set('authorization', `Bearer ${token}`)
   }
 
@@ -259,6 +263,7 @@ const authBearer: Interceptor = next => async req => {
     if (!getRefreshToken()) throw err
     const fresh = await renew(token)
     if (!fresh) throw err
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- a header
     req.header.set('authorization', `Bearer ${fresh}`)
     return await next(req)
   }

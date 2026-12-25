@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { findChips, hover, marker, openNotes, personNote, pointAt, renderChart } from '@/test/note-charts'
 import { contentNote } from '@/test/pug-notes'
+import { sentence } from '@/test/sentence'
 
 vi.mock('@/api/rpc', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/rpc')>()
@@ -44,7 +45,7 @@ describe("a page translator is kept off new content's name", () => {
 
     const card = (await screen.findByText(/UTC/)).closest('[data-note-card]')
     expect(card?.textContent).toMatch(/^New content “Harbour Lights”/)
-    expect(kept(card)).toEqual(['“Harbour Lights”'])
+    expect(kept(card)).toEqual(['“Harbour Lights”', 'pug'])
   })
 
   it('in the box under the pointer', async () => {
@@ -53,9 +54,9 @@ describe("a page translator is kept off new content's name", () => {
 
     hover(container, 2)
 
-    const box = (await screen.findByText(/^08:30 . pug$/)).closest('[style*="--lines"]')
+    const box = (await screen.findByText(sentence(/^08:30 . pug$/))).closest('[style*="--lines"]')
     expect(box?.textContent).toMatch(/^New content “Harbour Lights”/)
-    expect(kept(box)).toEqual(['“Harbour Lights”'])
+    expect(kept(box)).toEqual(['“Harbour Lights”', 'pug'])
   })
 
   it('among what is on that day', async () => {
@@ -81,7 +82,7 @@ describe("a page translator is kept off new content's name", () => {
     const list = await openNotes(/^2 notes/)
 
     expect(within(list).getByText(/^New content/).textContent).toBe('New content “Harbour Lights”')
-    expect(kept(list)).toEqual(['“Harbour Lights”'])
+    expect(kept(list)).toEqual(['New prices', 'Ada', '“Harbour Lights”', 'pug'])
   })
 })
 

@@ -1,24 +1,36 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { i18n } from '@/lib/language'
 import { chartEventLimit, formatLimit, limitReason } from '@/lib/query-limits'
 
-export const GRANULARITIES = [
-  { label: 'Hour', value: Granularity.HOUR },
-  { label: 'Day', value: Granularity.DAY },
-  { label: 'Week', value: Granularity.WEEK },
-  { label: 'Month', value: Granularity.MONTH },
+const translated = <Value>(options: readonly { label: MessageDescriptor; value: Value }[]) =>
+  options.map(({ label, value }) => ({ label: i18n._(label), value }))
+
+const GRANULARITIES = [
+  { label: msg`Hour`, value: Granularity.HOUR },
+  { label: msg`Day`, value: Granularity.DAY },
+  { label: msg`Week`, value: Granularity.WEEK },
+  { label: msg`Month`, value: Granularity.MONTH },
 ] as const
+
+export const granularities = () => translated(GRANULARITIES)
 
 export const GRANULARITY_VALUES = GRANULARITIES.map(x => x.value) as Granularity[]
 
-export const AGGREGATIONS = [
-  { label: 'Total events', value: AggregationType.TOTAL },
-  { label: 'Unique users', value: AggregationType.UNIQUE_USERS },
-  { label: 'Avg per user', value: AggregationType.PER_USER_AVG },
-  { label: 'Sum', value: AggregationType.SUM },
-  { label: 'Average', value: AggregationType.AVG },
-  { label: 'Min', value: AggregationType.MIN },
-  { label: 'Max', value: AggregationType.MAX },
+const AGGREGATIONS = [
+  { label: msg`Total events`, value: AggregationType.TOTAL },
+  { label: msg`Unique users`, value: AggregationType.UNIQUE_USERS },
+  { label: msg`Avg per user`, value: AggregationType.PER_USER_AVG },
+  { label: msg`Sum`, value: AggregationType.SUM },
+  { label: msg`Average`, value: AggregationType.AVG },
+  { label: msg`Min`, value: AggregationType.MIN },
+  { label: msg`Max`, value: AggregationType.MAX },
 ] as const
+
+export const aggregations = () => translated(AGGREGATIONS)
+
+export const AGGREGATION_VALUES = AGGREGATIONS.map(x => x.value) as AggregationType[]
 
 export const NUMERIC_AGGREGATIONS = new Set([
   AggregationType.SUM,
@@ -33,14 +45,16 @@ export const NUMERIC_AGGREGATIONS = new Set([
 export const isIncompleteNumericAggregation = (aggregation?: AggregationType, aggregationProperty?: string) =>
   NUMERIC_AGGREGATIONS.has(aggregation ?? AggregationType.TOTAL) && !(aggregationProperty ?? '').trim()
 
-export const INSIGHT_TYPES = [
-  { label: 'Trends', value: InsightType.TRENDS },
-  { label: 'Funnel', value: InsightType.FUNNEL },
-  { label: 'Retention', value: InsightType.RETENTION },
-  { label: 'User flow', value: InsightType.USER_FLOW },
-  { label: 'Top K', value: InsightType.TOP_K },
-  { label: 'Map', value: InsightType.MAP },
+const INSIGHT_TYPES = [
+  { label: msg`Trends`, value: InsightType.TRENDS },
+  { label: msg`Funnel`, value: InsightType.FUNNEL },
+  { label: msg`Retention`, value: InsightType.RETENTION },
+  { label: msg`User flow`, value: InsightType.USER_FLOW },
+  { label: msg`Top K`, value: InsightType.TOP_K },
+  { label: msg`Map`, value: InsightType.MAP },
 ] as const
+
+export const insightTypes = () => translated(INSIGHT_TYPES)
 
 export const INSIGHT_TYPE_VALUES = INSIGHT_TYPES.map(x => x.value) as InsightType[]
 
@@ -72,7 +86,9 @@ export const eventCapReason = (insightType: InsightType) => {
 export const eventCapNotice = (insightType: InsightType) => {
   const limit = eventLimit(insightType)
   if (!limit) return undefined
-  return `${limit.sentence}. Kept the first ${formatLimit(limit.max)}.`
+  const { sentence } = limit
+  const kept = formatLimit(limit.max)
+  return t`${sentence}. Kept the first ${kept}.`
 }
 
 // Every member here is a trends chart that `renderChart` can draw. There is deliberately no
@@ -82,13 +98,13 @@ export const eventCapNotice = (insightType: InsightType) => {
 // DashboardTileViewMode.SANKEY still exists for persistence; it maps to the default here.
 export type ViewMode = 'line' | 'area' | 'bar-grouped' | 'bar-stacked' | 'pie' | 'table'
 
-export const VIEW_MODES: readonly { label: string; value: ViewMode }[] = [
-  { label: 'Line', value: 'line' },
-  { label: 'Area', value: 'area' },
-  { label: 'Bar (grouped)', value: 'bar-grouped' },
-  { label: 'Bar (stacked)', value: 'bar-stacked' },
-  { label: 'Pie', value: 'pie' },
-  { label: 'Table', value: 'table' },
+export const viewModes = (): { label: string; value: ViewMode }[] => [
+  { label: t`Line`, value: 'line' },
+  { label: t`Area`, value: 'area' },
+  { label: t`Bar (grouped)`, value: 'bar-grouped' },
+  { label: t`Bar (stacked)`, value: 'bar-stacked' },
+  { label: t`Pie`, value: 'pie' },
+  { label: t`Table`, value: 'table' },
 ]
 
 // Whether a view draws its trends over time, as the only charts with notes do.
@@ -98,10 +114,10 @@ export const EMPTY_RESULT = { case: undefined, value: undefined } as const
 export const EMPTY_ARRAY: never[] = []
 
 export const getPageDescription = (insightType: InsightType) => {
-  if (insightType === InsightType.TRENDS) return 'Analyze event trends'
-  if (insightType === InsightType.RETENTION) return 'Analyze cohort retention over time'
-  if (insightType === InsightType.USER_FLOW) return 'Explore how sessions move between events'
-  if (insightType === InsightType.TOP_K) return 'Rank top events, property values, or users'
-  if (insightType === InsightType.MAP) return 'See where in the world your traffic comes from'
-  return 'Analyze step-by-step conversion'
+  if (insightType === InsightType.TRENDS) return t`Analyze event trends`
+  if (insightType === InsightType.RETENTION) return t`Analyze cohort retention over time`
+  if (insightType === InsightType.USER_FLOW) return t`Explore how sessions move between events`
+  if (insightType === InsightType.TOP_K) return t`Rank top events, property values, or users`
+  if (insightType === InsightType.MAP) return t`See where in the world your traffic comes from`
+  return t`Analyze step-by-step conversion`
 }

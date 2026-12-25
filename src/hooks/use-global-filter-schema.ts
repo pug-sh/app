@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -46,7 +47,8 @@ export const fetchSchemaForKind = (
   if (!opts?.force) {
     const failedAt = failureCache.get(key)
     if (failedAt && Date.now() - failedAt < FAILURE_TTL) {
-      return Promise.reject(new Error('Schema fetch recently failed — retry in a few seconds'))
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
+      return Promise.reject(new Error('Schema fetch recently failed, retry in a few seconds'))
     }
   } else {
     failureCache.delete(key)
@@ -148,15 +150,17 @@ export const useGlobalFilterSchema = ({
       const failures: string[] = []
       for (const r of results) {
         if (r.status === 'fulfilled') schemas.push(r.value)
+        // oxlint-disable-next-line lingui/no-unlocalized-strings -- only the console shows it
         else failures.push(r.reason instanceof Error ? r.reason.message : 'Unknown error')
       }
       const failedKinds = kinds.filter((_, i) => results[i].status === 'rejected')
       if (failedKinds.length > 0) console.warn('Filter schemas failed for:', failedKinds, failures)
+      const failed = failedKinds.join(', ')
       let error: string | null = null
       if (schemas.length === 0) {
-        error = `Failed to load filter schema for ${failedKinds.join(', ')}`
+        error = t`Failed to load filter schema for ${failed}`
       } else if (failedKinds.length > 0) {
-        error = `Filter schemas failed for: ${failedKinds.join(', ')} — filter properties may be incomplete`
+        error = t`Filter schemas failed for: ${failed}. Filter properties may be incomplete.`
       }
       if (error && schemas.length > 0) toast.warning(error)
       setResult({

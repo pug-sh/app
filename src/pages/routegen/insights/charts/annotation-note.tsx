@@ -1,15 +1,18 @@
 import { timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
+import { plural } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type CSSProperties, Fragment, type ReactNode } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TwemojiText } from '@/components/twemoji-img'
 import { cn } from '@/lib/utils'
 import { NoteIcon } from './note-chip'
 import { formatSpan } from './note-ranges'
-import { BLOCKS, MARKUP, noteByline, noteTitle, withoutScheme } from './note-text'
-import { pugTitle, pugTitleName } from './pug-note'
+import { BLOCKS, MARKUP, noteByline, noteTitle, translateOf, withoutScheme } from './note-text'
+import { pugTitle, pugTitleParts } from './pug-note'
 import { PugNoteRows } from './pug-note-rows'
 
 // Not bg-muted, which is the popover's own tone in dark.
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
 const CODE = 'rounded bg-accent px-1 font-mono'
 export const LINK = 'text-link underline-offset-4 hover:underline'
 
@@ -18,6 +21,7 @@ export const markUp = (text: string): ReactNode[] => {
   const nodes: ReactNode[] = []
   let end = 0
   const addText = (until?: number) =>
+    // oxlint-disable-next-line pug/no-bare-text -- a key
     nodes.push(<TwemojiText key={`text ${end}`}>{text.slice(end, until)}</TwemojiText>)
   for (const match of text.matchAll(MARKUP)) {
     const { code, label, href, url, bold, strong, struck, italic } = match.groups ?? {}
@@ -65,6 +69,7 @@ export const markUp = (text: string): ReactNode[] => {
 const drawItems = (list: string) =>
   // A line indented further than the first belongs to the item above it.
   list
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- a pattern
     .split(new RegExp(`\\n(?! {${list.search(/\S/) + 1}})`))
     .map((item, i) => <li key={i}>{drawBlocks(item.replace(/^ *(?:[-*]|\d{1,2}\.) +/, ''))}</li>)
 
@@ -75,6 +80,7 @@ const drawBlocks = (text: string) => {
     const between = text.slice(end, until).replace(/^\n+|\n+$/g, '')
     if (!between.trim()) return
     nodes.push(
+      // oxlint-disable-next-line pug/no-bare-text -- a key
       <p key={`text ${end}`} className="whitespace-pre-wrap">
         {markUp(between)}
       </p>,
@@ -124,23 +130,23 @@ const drawBlocks = (text: string) => {
 
 // A note's text, with its Markdown drawn. An image is only linked to, never loaded.
 export const NoteText = ({ text, className }: { text: string; className?: string }) => (
-  <div className={cn('space-y-1 break-words', className)}>{drawBlocks(text.replaceAll('\t', '    '))}</div>
+  <div translate="no" className={cn('space-y-1 break-words', className)}>
+    {drawBlocks(text.replaceAll('\t', '    '))}
+  </div>
 )
 
 // A note's title as plain text, with a page translator kept off the name of a customer's in one of pug's.
 export const TitleText = ({ note }: { note: Annotation }) => {
-  const title = noteTitle(note)
-  const name = pugTitleName(note)
-  // From the end, where it is: a short id can be part of one of our words.
-  const at = name ? title.lastIndexOf(name) : -1
-  if (!name || at === -1) return <TwemojiText>{title}</TwemojiText>
+  const parts = pugTitleParts(note)
+  if (!parts) return <TwemojiText>{noteTitle(note)}</TwemojiText>
+  const [before, name, after] = parts
   return (
     <>
-      {title.slice(0, at)}
+      {before}
       <span translate="no">
         <TwemojiText>{name}</TwemojiText>
       </span>
-      {title.slice(at + name.length)}
+      {after}
     </>
   )
 }
@@ -172,9 +178,17 @@ export function NoteBody({
         <NoteText text={note.text} />
       )}
       <p className="break-words text-muted-foreground">
-        {time ? <>{time} &middot; </> : null}
-        {length ? <>{length} &middot; </> : null}
-        {noteByline(note)}
+        {time ? (
+          <>
+            <span>{time}</span> ·{' '}
+          </>
+        ) : null}
+        {length ? (
+          <>
+            <span>{length}</span> ·{' '}
+          </>
+        ) : null}
+        <span translate="no">{noteByline(note)}</span>
       </p>
       <PugNoteRows note={note} timeZone={timeZone} lines />
     </>
@@ -196,19 +210,29 @@ const During = ({ ranges, muted, lines }: { ranges: Annotation[]; muted: Readonl
   const more = ranges.length - named.length
   return (
     <p className="not-first:mt-1.5">
-      <span className="text-muted-foreground">During: </span>
+      <span className="text-muted-foreground">
+        <Trans>During:</Trans>{' '}
+      </span>
       {named.map((note, i) => (
         <Fragment key={note.id}>
           {i > 0 ? ' ' : null}
           {/* The first has "During:" beside it. A comma is cut with its name, or would stand apart from it. */}
-          <span className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3rem)]')}>
+          <span
+            translate={translateOf(note)}
+            className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3rem)]')}
+          >
             <NoteIcon note={note} size={14} className={cn('mr-1 align-[-2px]', muted.has(note.id) && 'opacity-60')} />
             <TitleText note={note} />
             {i < named.length - 1 ? ',' : null}
           </span>
         </Fragment>
       ))}
-      {more > 0 ? <span className="text-muted-foreground"> and {more} more</span> : null}
+      {more > 0 ? (
+        <>
+          {' '}
+          <span className="text-muted-foreground">{plural(more, { other: 'and # more' })}</span>
+        </>
+      ) : null}
     </p>
   )
 }

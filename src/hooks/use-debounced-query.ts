@@ -1,4 +1,5 @@
 import { Code, ConnectError } from '@connectrpc/connect'
+import { t } from '@lingui/core/macro'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { reasonMessage } from '@/lib/error-reasons'
 import { errorReason } from '@/lib/rpc-error'
@@ -18,8 +19,11 @@ const failureMessage = (err: unknown) => {
     if (err.code === Code.InvalidArgument && err.rawMessage) return err.rawMessage
     return err.message
   }
-  if (err instanceof Error) return `Unexpected error: ${err.message}`
-  return 'Query failed'
+  if (err instanceof Error) {
+    const { message } = err
+    return t`Unexpected error: ${message}`
+  }
+  return t`Query failed`
 }
 
 export const useDebouncedQuery = <T>(

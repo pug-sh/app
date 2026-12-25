@@ -150,7 +150,7 @@ describe('TitleText', () => {
     expect(name.querySelector('img')?.getAttribute('src')).toBe('/twemoji/1f384.svg')
   })
 
-  it('finds an id that one of our words has in it too', () => {
+  it('marks an id, not the same letters in a word of ours', () => {
     const { container } = render(<TitleText note={contentNote('', 1200, [], { details: { contentId: 'en' } })} />)
     const name = container.querySelector('[translate="no"]')
     expect([name?.previousSibling?.textContent, name?.textContent]).toEqual(['New content ', 'en'])

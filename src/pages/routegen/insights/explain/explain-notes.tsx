@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { type Duration, durationMs, type Timestamp, timestampMs } from '@bufbuild/protobuf/wkt'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { type Annotation, AnnotationSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { Finding, Hypothesis } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { TwemojiImg, TwemojiText } from '@/components/twemoji-img'
 import { type NotesPrefs, showsNote } from '@/data/notes-prefs.atoms'
@@ -10,8 +10,7 @@ import { formatCount } from '@/lib/intl'
 import { noteEmoji } from '@/lib/note-categories'
 import { TitleText } from '../charts/annotation-note'
 import { formatSpan, HOUR_MS, MINUTE_MS } from '../charts/note-ranges'
-import { formatNoteWhen, noteTitle } from '../charts/note-text'
-import { pugTitleName } from '../charts/pug-note'
+import { formatNoteWhen, noteTitle, translateOf } from '../charts/note-text'
 import { CHIP_ICON } from '../charts/rail-layout'
 import { labelOf } from './explain-rows'
 import { groupVersions, versionNote, versionTimes } from './explain-versions'
@@ -71,7 +70,9 @@ export function NearbyNotes({
     const known = held ?? (versions && versionNote(versions))
     if (id === askedOn ? !guess : !showsNote(known ?? { category }, prefs)) return []
 
-    const note = known ?? create(AnnotationSchema, { text, emoji, category, startTime, endTime, ongoing })
+    // Nothing says who wrote it, so its title is kept as a person's is.
+    const note =
+      known ?? create(AnnotationSchema, { text, emoji, category, startTime, endTime, ongoing, origin: Origin.PERSON })
     const when = versions ? versionTimes(versions, timeZone) : formatNoteWhen(note, timeZone)
     return [{ key: id, note, when, away: away(startTime), guess, beforeWindow }]
   })
@@ -83,15 +84,19 @@ export function NearbyNotes({
     if (!showsNote(note, prefs)) return []
     const when = versionTimes(versions, timeZone)
     const nearest = Math.min(...versions.map(({ latestTime }) => away(latestTime)))
-    return [{ key: `${noteTitle(note)} ${when}`, note, when, away: nearest }]
+    const ids = versions.map(({ annotationId }) => annotationId).filter(Boolean)
+    const guess = hypotheses.find(({ annotationId }) => ids.includes(annotationId))
+    return [{ key: `${noteTitle(note)} ${when}`, note, when, away: nearest, guess }]
   })
 
   const rows = [...noteRows, ...versionRows].sort((a, b) => Number(!a.guess) - Number(!b.guess) || a.away - b.away)
   // A long window can have more notes around it than a finding lists, and of those it has only a sentence with the title.
-  const unlisted = hypotheses.filter(
-    ({ annotationId }) =>
-      !isListed(annotationId) && (annotationId === askedOn || showsNote(heldNote(annotationId) ?? {}, prefs)),
-  )
+  // One about new versions has their row.
+  const unlisted = hypotheses.filter(hypothesis => {
+    const { annotationId: id } = hypothesis
+    if (isListed(id) || versionRows.some(({ guess }) => guess === hypothesis)) return false
+    return id === askedOn || showsNote(heldNote(id) ?? {}, prefs)
+  })
   if (rows.length === 0 && unlisted.length === 0) return null
 
   return (
@@ -112,11 +117,7 @@ export function NearbyNotes({
                 <TwemojiImg emoji={noteEmoji(note)} size={CHIP_ICON} />
               </span>
               <span className="min-w-0">
-                <span
-                  // TitleText keeps the name in a title of ours.
-                  translate={pugTitleName(note) ? undefined : 'no'}
-                  className="block text-[13px] leading-5 break-words"
-                >
+                <span translate={translateOf(note)} className="block text-[13px] leading-5 break-words">
                   <TitleText note={note} />
                 </span>
                 <span className="block text-muted-foreground">{when}</span>

@@ -159,6 +159,7 @@ export function GoalLines({
 }
 
 // The shell goes by name: it widens the y range to the values under this one's keys, as it does for a band.
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- a component's name
 GoalLines.displayName = 'Band'
 
 export const GOAL_KEYS = { upperKey: GOAL_HIGH_KEY, lowerKey: GOAL_LOW_KEY, showInTooltip: false } as const

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { MotionConfig, motion } from 'motion/react'
 import { type ReactNode, useState } from 'react'
@@ -8,27 +9,35 @@ import { transitionWithDelay } from '@/components/charts/motion-utils'
 import { themeStyleAtom } from '@/data/theme.atoms'
 import { barInks } from '@/lib/bar-inks'
 import { getIndexedColor } from '@/lib/event-colors'
+import { formatDecimal } from '@/lib/intl'
 import { useProjectPrefix } from '@/lib/project-path'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
 import { resolveIdentity } from '../../profiles/_identity'
-import { OTHERS_LABEL } from '../helpers'
+import { othersLabel } from '../helpers'
 import { topKShareInfo } from '../top-k'
 import { formatValues, type ValueFormat } from '../value-format'
 
-const OTHERS_HINT = 'Everything outside the top results, aggregated into a single bucket.'
-const EMPTY_HINT = 'Events carrying no value for this property. Ranked as a real bucket, not an error.'
-
 // Full-precision value for the hover title; compactNumber drops digits ("1.2K").
-const exactValue = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 6 })
+const exactValue = (row: TopKRow) => {
+  const value = formatDecimal(row.value, 6)
+  return row.isOthers ? t`${value}. Everything outside the top results, aggregated into a single bucket.` : value
+}
 
 // A shared dashboard has no project to link into.
 const ProfileLink = ({ id, className, children }: { id: string; className?: string; children: ReactNode }) => {
   const prefix = useProjectPrefix()
-  if (!prefix) return <span className={cn('block truncate', className)}>{children}</span>
+  if (!prefix) {
+    return (
+      <span translate="no" className={cn('block truncate', className)}>
+        {children}
+      </span>
+    )
+  }
   return (
     <Link
       href={`${prefix}/profiles/${encodeURIComponent(id)}`}
+      translate="no"
       className={cn('block truncate text-link hover:underline underline-offset-4', className)}
     >
       {children}
@@ -39,8 +48,11 @@ const ProfileLink = ({ id, className, children }: { id: string; className?: stri
 const RowLabel = ({ row, dimension, property }: { row: TopKRow; dimension: TopKQuery_Dimension; property: string }) => {
   if (row.isOthers) {
     return (
-      <span className="block truncate text-muted-foreground" title={OTHERS_HINT}>
-        {OTHERS_LABEL}
+      <span
+        className="block truncate text-muted-foreground"
+        title={t`Everything outside the top results, aggregated into a single bucket.`}
+      >
+        {othersLabel()}
       </span>
     )
   }
@@ -62,7 +74,10 @@ const RowLabel = ({ row, dimension, property }: { row: TopKRow; dimension: TopKQ
           {identity.name}
         </ProfileLink>
         {secondary && secondary !== identity.name && (
-          <span className={cn('block truncate text-xs text-muted-foreground', !identity.email && 'font-mono')}>
+          <span
+            translate="no"
+            className={cn('block truncate text-xs text-muted-foreground', !identity.email && 'font-mono')}
+          >
             {secondary}
           </span>
         )}
@@ -74,7 +89,10 @@ const RowLabel = ({ row, dimension, property }: { row: TopKRow; dimension: TopKQ
   // Muted, like the overflow row, to read as a marker rather than a value.
   if (!row.dimensionValue) {
     return (
-      <span className="block truncate text-muted-foreground" title={EMPTY_HINT}>
+      <span
+        className="block truncate text-muted-foreground"
+        title={t`Events carrying no value for this property. Ranked as a real bucket, not an error.`}
+      >
         {emptyValueLabel(property)}
       </span>
     )
@@ -83,7 +101,7 @@ const RowLabel = ({ row, dimension, property }: { row: TopKRow; dimension: TopKQ
   // Property and event-kind values are arbitrary human-readable strings (search
   // terms, plan names and so on), so render them in the regular font, not mono.
   return (
-    <span className="block truncate" title={row.dimensionValue}>
+    <span translate="no" className="block truncate" title={row.dimensionValue}>
       {propertyValueLabel(property, row.dimensionValue)}
     </span>
   )
@@ -100,14 +118,14 @@ const CoverageSummary = ({
   othersShare: number | null
   showShare: boolean
 }) => {
-  const parts = [`Top ${rankedCount}`]
+  const parts = [t`Top ${rankedCount}`]
   if (showShare && othersShare !== null) {
-    parts.push(
-      `${((1 - othersShare) * 100).toFixed(1)}% of total`,
-      `${(othersShare * 100).toFixed(1)}% in ${OTHERS_LABEL}`,
-    )
+    const ranked = ((1 - othersShare) * 100).toFixed(1)
+    const rest = (othersShare * 100).toFixed(1)
+    const others = othersLabel()
+    parts.push(t`${ranked}% of total`, t`${rest}% in ${others}`)
   } else if (showShare) {
-    parts.push('all values shown')
+    parts.push(t`all values shown`)
   }
   return <p className="shrink-0 text-xs text-muted-foreground tabular-nums">{parts.join(' · ')}</p>
 }
@@ -192,7 +210,7 @@ export const TopKList = ({
                 <span
                   className="relative shrink-0 text-right text-xs font-medium tabular-nums"
                   style={{ minWidth: valueWidth }}
-                  title={`${exactValue(row.value)}${row.isOthers ? `. ${OTHERS_HINT}` : ''}`}
+                  title={exactValue(row)}
                 >
                   {values[i]}
                 </span>

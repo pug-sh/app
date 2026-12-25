@@ -8,12 +8,14 @@ import { activeOrgAtom, activeProjectAtom, workspaceSettledAtom } from '@/data/w
 import { analyticsEnabled, type CustomerTraits, identifyCustomer, resetIdentity } from './pug'
 
 // Not roleLabel, which follows the app's language: our own reports would split by it.
+/* oxlint-disable lingui/no-unlocalized-strings -- our analytics stay English */
 const ROLE_TRAIT: Record<OrgRole, string> = {
   [OrgRole.UNSPECIFIED]: '',
   [OrgRole.VIEWER]: 'Viewer',
   [OrgRole.MEMBER]: 'Member',
   [OrgRole.ADMIN]: 'Admin',
 }
+/* oxlint-enable lingui/no-unlocalized-strings */
 
 // Keeps the SDK's identity in step with the session. Mounted from App.tsx alongside ThemeApplier,
 // which is the pattern for a null-rendering effect that syncs a module to atom state.

@@ -1,4 +1,5 @@
 import type { DescMessage, JsonObject } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import {
   ApiKeyCreatedPropertiesSchema,
   ApiKeyRevokedPropertiesSchema,
@@ -392,8 +393,10 @@ const WELL_KNOWN: Record<string, { schema: DescMessage; headlines: string[]; for
     schema: SharePropertiesSchema,
     headlines: ['content_type', 'method'],
     format: p => {
+      const type = structGet(p, 'content_type')
       const method = structGet(p, 'method')
-      return [structGet(p, 'content_type'), method && `via ${method}`].filter(Boolean).join(' ') || null
+      if (!method) return type || null
+      return type ? t`${type} via ${method}` : t`via ${method}`
     },
   },
 

@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { PrimitiveAtom } from 'jotai'
 import { useAtomValue } from 'jotai'
 import { selectAtom } from 'jotai/utils'
@@ -10,7 +12,7 @@ import { OptionChip } from '@/components/option-chip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { EntryId, EventFilterEntry } from '@/hooks/use-event-filters'
 import { cn } from '@/lib/utils'
-import { AGGREGATIONS, NUMERIC_AGGREGATIONS } from './constants'
+import { aggregations, NUMERIC_AGGREGATIONS } from './constants'
 
 const NUMERIC_VALUE_TYPES = new Set([PropertyValueType.INTEGER, PropertyValueType.FLOAT])
 
@@ -32,9 +34,9 @@ const RowAggregationPicker = memo(
     const value = useAtomValue(aggregationAtom)
     return (
       <OptionChip
-        label="measure"
+        label={t`measure`}
         icon={Ruler}
-        options={AGGREGATIONS}
+        options={aggregations()}
         value={value}
         onChange={v => setAggregation(entryId, v)}
       />
@@ -77,16 +79,21 @@ const RowAggregationPropertyPicker = memo(
     return (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7 hover:bg-muted/40 transition-colors">
-          <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">property</span>
-          <span className={cn('px-2 h-full flex items-center', !value && 'text-muted-foreground')}>
-            {value || 'Select numeric property'}
+          <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs">
+            <Trans>property</Trans>
+          </span>
+          <span
+            translate={value ? 'no' : undefined}
+            className={cn('px-2 h-full flex items-center', !value && 'text-muted-foreground')}
+          >
+            {value || t`Select numeric property`}
           </span>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-0">
           <PropertyPickerList
             schema={numericSchema}
             schemaError={schemaError}
-            placeholder="Aggregate property..."
+            placeholder={t`Aggregate property...`}
             mode={{ kind: 'pick' }}
             onSelect={name => {
               setAggregationProperty(entryId, name)
