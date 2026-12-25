@@ -89,26 +89,26 @@ describe('what it is compared with', () => {
     ],
     ['a minute', minute, [0, 1, 0, 0], 'At 16:05 on the 4 Wednesdays before there were 0.3 on average.'],
     ['hours over midnight', overnight, four(9), 'In the same hours of the 4 weeks before there were 9 on average.'],
-    ['a day', day, [50, 58, 52, 57], 'The 4 Wednesdays before had 54 on average.'],
+    ['a day', day, [86, 94, 88, 93], 'The 4 Wednesdays before had 90 on average.'],
     ['a busy day', day, four(12_340), 'The 4 Wednesdays before had 12,340 on average.'],
     ['today', today, four(30), 'Until 15:00 on the 4 Wednesdays before there were 30 on average.'],
-    ['three days', threeDays, four(160), 'The same days of the 4 weeks before had 160 on average.'],
+    ['three days', threeDays, four(260), 'The same days of the 4 weeks before had 260 on average.'],
     [
       'three days so far',
       threeDaysSoFar,
       four(150),
       'In the same hours of the 4 weeks before there were 150 on average.',
     ],
-    ['a week', week, four(277), 'The 4 weeks before had 277 on average.'],
-    ['a week to 23:59', { ...week, to: ist('16T23:59:59.999') }, four(277), 'The 4 weeks before had 277 on average.'],
-    ['a week from the middle of a day', weekFromThree, four(277), 'The 4 weeks before had 277 on average.'],
-    ['a week as the clocks go back', longWeek, four(277), 'The 4 weeks before had 277 on average.'],
+    ['a week', week, four(420), 'The 4 weeks before had 420 on average.'],
+    ['a week to 23:59', { ...week, to: ist('16T23:59:59.999') }, four(420), 'The 4 weeks before had 420 on average.'],
+    ['a week from the middle of a day', weekFromThree, four(420), 'The 4 weeks before had 420 on average.'],
+    ['a week as the clocks go back', longWeek, four(420), 'The 4 weeks before had 420 on average.'],
     ['a quiet week', weekFromThree, four(0), 'The 4 weeks before had none.'],
     ['a week so far', weekSoFar, four(250), 'In the same hours of the 4 weeks before there were 250 on average.'],
     // Its weeks end where the surge began, so that none has any of it.
-    ['the week after a surge', weekAfterSurge, four(277), 'The 4 weeks before the note had 277 on average.'],
-    ['the week after a long one', { ...week, gap: 4 }, four(277), 'The 4 weeks before the note had 277 on average.'],
-    ['ten days', tenDays, four(540), 'The same 10 days 2, 4, 6, and 8 weeks earlier had 540 on average.'],
+    ['the week after a surge', weekAfterSurge, four(420), 'The 4 weeks before the note had 420 on average.'],
+    ['the week after a long one', { ...week, gap: 4 }, four(420), 'The 4 weeks before the note had 420 on average.'],
+    ['ten days', tenDays, four(880), 'The same 10 days 2, 4, 6, and 8 weeks earlier had 880 on average.'],
     [
       'ten days so far',
       tenDaysSoFar,
@@ -116,7 +116,7 @@ describe('what it is compared with', () => {
       'In the same hours 2, 4, 6, and 8 weeks earlier there were 500 on average.',
     ],
     ['a month', month, four(900), 'The same 30 days 5, 10, 15, and 20 weeks earlier had 900 on average.'],
-    ['the day the clocks go back', longDay, four(54), 'The 4 Sundays before had 54 on average.'],
+    ['the day the clocks go back', longDay, four(90), 'The 4 Sundays before had 90 on average.'],
     [
       'the hour before they do',
       repeatedHour,
@@ -158,10 +158,10 @@ describe('what it is compared with', () => {
 
   it.each([
     ['an hour', hour, 4, 'Wednesday, Nov 11, 16:00 to 17:00 had 4.'],
-    ['a day', day, 54, 'Wednesday, Nov 11 had 54.'],
-    ['three days', threeDays, 160, 'Nov 9 to Nov 11 had 160.'],
-    ['ten days', tenDays, 540, 'Oct 26 to Nov 4 had 540.'],
-    ['a week from the middle of a day', weekFromThree, 277, 'Nov 3, 15:00 to Nov 10, 15:00 had 277.'],
+    ['a day', day, 90, 'Wednesday, Nov 11 had 90.'],
+    ['three days', threeDays, 260, 'Nov 9 to Nov 11 had 260.'],
+    ['ten days', tenDays, 880, 'Oct 26 to Nov 4 had 880.'],
+    ['a week from the middle of a day', weekFromThree, 420, 'Nov 3, 15:00 to Nov 10, 15:00 had 420.'],
     ['none', day, 0, 'Wednesday, Nov 11 had none.'],
   ] satisfies [string, Asked, number, string][])('with the last week alone: %s', (_name, asked, count, sentence) => {
     expect(comparisonOf(asked, [count, noDataYet, noDataYet, noDataYet])).toBe(sentence)
@@ -187,14 +187,14 @@ describe('what it is compared with', () => {
 })
 
 describe('the headline', () => {
-  const says = (parts: Partial<FindingParts>) => headline(findingOf({ ...day, count: 17, weeks: four(4), ...parts }))
+  const says = (parts: Partial<FindingParts>) => headline(findingOf({ ...day, count: 25, weeks: four(6), ...parts }))
 
   it.each([
-    ['more', { count: 140, weeks: four(54) }, 'More than usual: 140 visitors.'],
-    ['fewer', { count: 2, weeks: four(54) }, 'Fewer than usual: 2 visitors.'],
-    ['one', { count: 1, weeks: four(54) }, 'Fewer than usual: 1 visitor.'],
-    ['none', { count: 0, weeks: four(54) }, 'Fewer than usual: no visitors.'],
-    ['as usual', { count: 56, weeks: four(54), usual: true }, 'Nothing unusual: 56 visitors.'],
+    ['more', { count: 210, weeks: four(90) }, 'More than usual: 210 visitors.'],
+    ['fewer', { count: 2, weeks: four(90) }, 'Fewer than usual: 2 visitors.'],
+    ['one', { count: 1, weeks: four(90) }, 'Fewer than usual: 1 visitor.'],
+    ['none', { count: 0, weeks: four(90) }, 'Fewer than usual: no visitors.'],
+    ['as usual', { count: 93, weeks: four(90), usual: true }, 'Nothing unusual: 93 visitors.'],
     ['nothing to go by', { count: 1234, weeks: [noDataYet, noDataYet] }, 'Nothing to compare with: 1,234 visitors.'],
   ] satisfies [string, Partial<FindingParts>, string][])('%s', (_name, parts, text) => {
     expect(says(parts)).toBe(text)
@@ -212,14 +212,14 @@ describe('the headline', () => {
     ['order_placed', UNIQUE_USERS, 'users'],
     ['order_placed', TOTAL, 'events'],
   ])('counts %s by %s as %s', (kind, aggregation, noun) => {
-    expect(says({ kind, aggregation })).toBe(`More than usual: 17 ${noun}.`)
+    expect(says({ kind, aggregation })).toBe(`More than usual: 25 ${noun}.`)
   })
 
   // A phrase put into another sentence would reach a translator by itself.
   it('is one message', () => {
     const translate = vi.spyOn(i18n, '_')
     onTestFinished(() => translate.mockRestore())
-    says({ count: 140 })
+    says({ count: 210 })
     expect(translate).toHaveBeenCalledOnce()
   })
 })

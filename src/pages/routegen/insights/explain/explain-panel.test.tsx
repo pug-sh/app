@@ -65,28 +65,28 @@ const LAUNCH: FindingParts = {
   from: day(18).start,
   to: day(18).end,
   granularity: Granularity.DAY,
-  count: 140,
-  weeks: [54, 54, 54, 54],
+  count: 210,
+  weeks: [90, 90, 90, 90],
   dimensions: {
-    $referrerDomain: { 't.co': [72, 0.25], '': [64, 39], 'google.com': [9, 12], 'bing.com': [1, 2] },
-    $pathname: { '/': [126, 35] },
-    $os: { macOS: [53, 20], iOS: [33, 2], Android: [24, 6] },
-    $country: { US: [60, 5] },
+    $referrerDomain: { 't.co': [110, 0.25], '': [90, 70], 'google.com': [12, 18], 'bing.com': [2, 4] },
+    $pathname: { '/': [190, 60] },
+    $os: { macOS: [80, 35], iOS: [50, 8], Android: [40, 12] },
+    $country: { US: [90, 10] },
   },
-  lead: ['$referrerDomain', 't.co', 72, 0.25],
+  lead: ['$referrerDomain', 't.co', 110, 0.25],
 }
 const TOP_ROWS = [
   ['Value', 'Nov 18', 'Wednesdays before'],
   ['Where they came from'],
-  ['t.co', '72', '0.3'],
-  ['No referrer', '64', '39'],
-  ['google.com', '9', '12'],
+  ['t.co', '110', '0.3'],
+  ['No referrer', '90', '70'],
+  ['google.com', '12', '18'],
   ['Which pages they saw'],
-  ['/', '126', '35'],
+  ['/', '190', '60'],
   ['Who they are'],
-  ['macOS', '53', '20'],
-  ['iOS', '33', '2'],
-  ['Android', '24', '6'],
+  ['macOS', '80', '35'],
+  ['iOS', '50', '8'],
+  ['Android', '40', '12'],
 ]
 
 const responseOf = (parts: Partial<FindingParts> = {}) =>
@@ -175,7 +175,7 @@ describe('asking', () => {
   it('asks once, for the project, about the day pressed', async () => {
     answer()
     const { redraw } = show()
-    await says('More than usual: 140 visitors.')
+    await says('More than usual: 210 visitors.')
     // The chart's own redraws, as when its window's notes load, are no new question.
     redraw({ chart: { ...CHART, chartQuery: counting(['page_view', UNIQUE_USERS]) } })
     await settle()
@@ -206,7 +206,7 @@ describe('asking', () => {
     await waitFor(() => expect(findings.explain).toHaveBeenCalled())
 
     await land()
-    await says('More than usual: 140 visitors.')
+    await says('More than usual: 210 visitors.')
     expect(panel()).toBe(popup)
     expect(screen.getByText('Who they are')).toBe(heading)
     expect(panel().querySelectorAll('[data-slot="skeleton"]')).toHaveLength(0)
@@ -229,7 +229,7 @@ describe('asking', () => {
     const until = (time: string) => ({ chart: { ...CHART, range: { from: CHART.range.from, to: ist(time) } } })
     answer()
     const { redraw } = show(until('18T15:00'))
-    await says('More than usual: 140 visitors.')
+    await says('More than usual: 210 visitors.')
     answerLater()
     redraw(until('18T16:00'))
     await waitFor(() => expect(findings.explain).toHaveBeenCalledTimes(2))
@@ -247,46 +247,46 @@ describe('asking', () => {
     await land()
     await settle()
 
-    expect(within(panel()).queryByText(/140 visitors/)).toBeNull()
+    expect(within(panel()).queryByText(/210 visitors/)).toBeNull()
     expect(screen.getByRole('dialog', { name: 'Tuesday, Nov 17' })).toBeTruthy()
   })
 })
 
 describe('what changed', () => {
-  const BEFORE = 'The 4 Wednesdays before had 54 on average.'
+  const BEFORE = 'The 4 Wednesdays before had 90 on average.'
 
   it('has how the day compares, and what moved most under each heading', async () => {
     answer()
     show()
-    await waitFor(() => expect(summary()).toEqual(['More than usual: 140 visitors.', BEFORE]))
+    await waitFor(() => expect(summary()).toEqual(['More than usual: 210 visitors.', BEFORE]))
     expect(rows()).toEqual(TOP_ROWS)
   })
 
   it('has every property by name on Show more, and goes back', async () => {
     answer()
     show()
-    await says('More than usual: 140 visitors.')
+    await says('More than usual: 210 visitors.')
     press('Show more')
     expect(rows()).toEqual([
       TOP_ROWS[0],
       ['Referrer'],
-      ['t.co', '72', '0.3'],
-      ['No referrer', '64', '39'],
-      ['google.com', '9', '12'],
-      ['bing.com', '1', '2'],
+      ['t.co', '110', '0.3'],
+      ['No referrer', '90', '70'],
+      ['google.com', '12', '18'],
+      ['bing.com', '2', '4'],
       ['Page'],
-      ['/', '126', '35'],
+      ['/', '190', '60'],
       ['OS'],
       ...TOP_ROWS.slice(-3),
       ['Country'],
-      ['United States', '60', '5'],
+      ['United States', '90', '10'],
     ])
     press('Show less')
     expect(rows()).toEqual(TOP_ROWS)
   })
 
   it.each([
-    ['nothing is unusual', { count: 56, usual: true }, ['Nothing unusual: 56 visitors.', BEFORE]],
+    ['nothing is unusual', { count: 93, usual: true }, ['Nothing unusual: 93 visitors.', BEFORE]],
     [
       'it moved alike everywhere',
       { count: 5 },
@@ -309,15 +309,15 @@ describe('what changed', () => {
   it('has one column where no earlier week counts, and says why', async () => {
     answer({ weeks: [leftOut.byNote(90), leftOut.noDataYet, leftOut.noDataYet, leftOut.noDataYet] })
     show()
-    await says('Nothing to compare with: 140 visitors.')
-    expect(rows().slice(0, 3)).toEqual([['Value', 'Nov 18'], ['Where they came from'], ['t.co', '72']])
+    await says('Nothing to compare with: 210 visitors.')
+    expect(rows().slice(0, 3)).toEqual([['Value', 'Nov 18'], ['Where they came from'], ['t.co', '110']])
     expect(lines()).toEqual(['Nov 11 doesn’t count: a note marks it as unusual.', 'Nov 4 and before: not tracked yet.'])
   })
 
   it('names the note that rules a week out, when the chart has it', async () => {
-    answer({ weeks: [leftOut.byNote(90), 54, leftOut.unusual(12), 54] })
+    answer({ weeks: [leftOut.byNote(400), 90, leftOut.unusual(12), 90] })
     show({ chart: { ...CHART, notes: [personNote('**Checkout** outage', '2026-11-11T04:00:00Z', { id: 'note-1' })] } })
-    await says('2 of the 4 Wednesdays before had 54 on average.')
+    await says('2 of the 4 Wednesdays before had 90 on average.')
     expect(lines()).toEqual([
       'Nov 11 doesn’t count: the note “Checkout outage” marks it as unusual.',
       'Oct 28 doesn’t count: 12 is far from the other weeks.',
@@ -326,7 +326,7 @@ describe('what changed', () => {
 
   // Only some answers have these, and above the rows they would push them down as they land.
   it('has what else to know about the count under its rows', async () => {
-    answer({ more: { filling: true }, weeks: [54, leftOut.unusual(12), 54, 54] })
+    answer({ more: { filling: true }, weeks: [90, leftOut.unusual(12), 90, 90] })
     show()
     await says('Events can still come in late, so this may rise.')
     const table = within(panel()).getByRole('table')
@@ -362,7 +362,7 @@ describe('a row', () => {
       filterGroups: [{ filters }, { filters }],
     })
     show({ chart: { ...CHART, chartQuery } })
-    await says('More than usual: 140 visitors.')
+    await says('More than usual: 210 visitors.')
     expect(rows()).toEqual(TOP_ROWS)
     expect(within(panel()).queryByRole('link')).toBeNull()
   })
@@ -397,7 +397,7 @@ describe('what was around that time', () => {
 
   // As for an event that a server sends without any property.
   it('has all of them at once where there are no rows', async () => {
-    withNotes(FOUR, [], { dimensions: { $referrerDomain: { '': [140, 54] } }, lead: undefined })
+    withNotes(FOUR, [], { dimensions: { $referrerDomain: { '': [210, 90] } }, lead: undefined })
     show()
     await screen.findByText('Around that time')
     expect(titles()).toEqual(['Note n0', 'Note n1', 'Note n2', 'Note n3'])
@@ -411,7 +411,7 @@ describe('what was around that time', () => {
       const notes = read.map(id => personNote(`Note ${id}`, '2026-11-18T03:30:00Z', { id, category: RELEASE }))
       const chosen = { ...CHART.prefs, ...prefs }
       show({ chart: { ...CHART, notes: filterNotes(notes, chosen), prefs: chosen } })
-      await says('More than usual: 140 visitors.')
+      await says('More than usual: 210 visitors.')
       const named = [...new Set(panel().textContent?.match(/Note n\d/g))]
       expect(within(panel()).queryAllByText('Around that time')).toHaveLength(named.length > 0 ? 1 : 0)
       return named
@@ -449,14 +449,14 @@ describe('what was around that time', () => {
       {},
       { property: '$referrerDomain', value: 't.co' },
       {},
-      'May explain the rise: t.co accounts for 72 of the 86 more.',
+      'May explain the rise: t.co accounts for 110 of the 120 more.',
     ],
     [
       'by a value, for a drop',
       {},
       { property: '$referrerDomain', value: '' },
-      { count: 14, lead: ['$referrerDomain', '', 2, 39] },
-      'May explain the drop: No referrer accounts for 37 of the 40 fewer.',
+      { count: 20, lead: ['$referrerDomain', '', 5, 70] },
+      'May explain the drop: No referrer accounts for 65 of the 70 fewer.',
     ],
     [
       'by when it started, for a rise',
@@ -652,7 +652,7 @@ describe('what was around that time', () => {
       // One has no note, and the chart doesn't have the other's.
       answer({ more: { releases: [version('18T01:00', { hostname: 'app.example.com' }), NOTED], nearby: [LISTED] } })
       show({ chart: { ...CHART, prefs: { ...CHART.prefs, ...prefs } } })
-      await says('More than usual: 140 visitors.')
+      await says('More than usual: 210 visitors.')
       expect(within(panel()).queryAllByText('Around that time')).toHaveLength(shown ? 1 : 0)
       expect(lines()).toEqual(shown ? starting('New version of app', 'New version of shop') : [])
     })
@@ -771,7 +771,7 @@ describe('no answer', () => {
     await waitFor(() => expect(findings.explain).toHaveBeenCalledTimes(2))
     expect([summary(), waiting(), retry()]).toEqual([[], 2, null])
     await land()
-    await says('More than usual: 140 visitors.')
+    await says('More than usual: 210 visitors.')
     expect(retry()).toBeNull()
   })
 })
@@ -804,7 +804,7 @@ describe('the popup', () => {
   it('has what it showed until it has faded out', async () => {
     answer()
     show()
-    await says('More than usual: 140 visitors.')
+    await says('More than usual: 210 visitors.')
     keepFading()
     press('Close')
     await settle()
@@ -818,7 +818,7 @@ describe('the popup', () => {
     onTestFinished(() => resize(innerWidth))
     answer()
     show()
-    await says('More than usual: 140 visitors.')
+    await says('More than usual: 210 visitors.')
     await resize(400)
     await settle()
     expect([panel().getAttribute('data-slot'), rows()]).toEqual([null, TOP_ROWS])
@@ -833,7 +833,7 @@ describe('the popup', () => {
     vi.stubGlobal('innerWidth', width)
     answer()
     show()
-    await says('More than usual: 140 visitors.')
+    await says('More than usual: 210 visitors.')
     expect(rows()).toEqual(TOP_ROWS)
     expect(panel().getAttribute('data-slot')).toBe(width === 400 ? 'sheet-content' : null)
     expect(panel().closest('[data-pug-no-capture]')).not.toBeNull()

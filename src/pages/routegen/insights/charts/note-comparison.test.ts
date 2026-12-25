@@ -280,13 +280,13 @@ describe('comparisonWords', () => {
   it('leaves a surge itself out of both sides', () => {
     const end = later(START, 2 * DAY_MS)
     const surge = { note: noted(TRAFFIC_SOURCE, START, end), from: end, back: [9, 16, 23, 30], usual: true }
-    expect(said({ ...surge, after: 300, weeks: [277, 356, 310, 290] }).says).toEqual([
-      '7 days after it: 300',
-      '7 days before it: 277',
-      'Nothing unusual: the 4 weeks before had 277 to 356.',
+    expect(said({ ...surge, after: 450, weeks: [420, 510, 480, 440] }).says).toEqual([
+      '7 days after it: 450',
+      '7 days before it: 420',
+      'Nothing unusual: the 4 weeks before had 420 to 510.',
     ])
-    expect(said({ ...surge, after: 300, weeks: [[900, NOTE], 356, 310, 290] }).says[1]).toBe(
-      '8 to 14 days before it: 356',
+    expect(said({ ...surge, after: 450, weeks: [[900, NOTE], 510, 480, 440] }).says[1]).toBe(
+      '8 to 14 days before it: 510',
     )
   })
 
