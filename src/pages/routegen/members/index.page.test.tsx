@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { renderToString } from 'react-dom/server'
 import { toast } from 'sonner'
@@ -11,6 +11,7 @@ import {
   OrgRole,
   OrgSchema,
 } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { COMPOSING } from '@/test/composing'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const { inviteMember, listInvitations, listMembers, removeMember, resendInvite, updateMemberRole } = vi.hoisted(() => ({
@@ -208,6 +209,36 @@ describe('inviting a member', () => {
       expect(error).toHaveBeenCalledWith('This address already has an invitation. Resend it from the list below.'),
     )
     expect(inviteMember).not.toHaveBeenCalled()
+  })
+
+  // An input method takes the Enter that picks a word, and the Escape that drops one.
+  describe.each(COMPOSING)('with an address typed while %s', (_, composing) => {
+    const typeAddress = async () => {
+      renderMembers()
+      fireEvent.click(await screen.findByRole('button', { name: 'Invite member' }))
+      const input = screen.getByPlaceholderText<HTMLInputElement>('colleague@company.com')
+      fireEvent.change(input, { target: { value: 'bo@acme.com' } })
+      return input
+    }
+
+    it('sends it on the next Enter, not on this one', async () => {
+      const input = await typeAddress()
+
+      fireEvent.keyDown(input, { key: 'Enter', ...composing })
+      expect(inviteMember).not.toHaveBeenCalled()
+
+      await act(async () => fireEvent.keyDown(input, { key: 'Enter' }))
+      expect(inviteMember).toHaveBeenCalledOnce()
+    })
+
+    it('keeps the address on Escape', async () => {
+      const input = await typeAddress()
+
+      fireEvent.keyDown(input, { key: 'Escape', ...composing })
+
+      expect(input.isConnected).toBe(true)
+      expect(input.value).toBe('bo@acme.com')
+    })
   })
 })
 

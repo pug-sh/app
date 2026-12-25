@@ -9,25 +9,21 @@ import { Route, Router, Switch } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ApiKeyKind, ApiKeySchema, type Project, ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { COMPOSING } from '@/test/composing'
 import { jwtFor } from '@/test/jwt'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
-const { batchGet, createApiKey, deleteProject, listApiKeys, listGoals, updateMeta } = vi.hoisted(() => ({
+const { batchGet, createApiKey, deleteProject, listApiKeys, updateMeta } = vi.hoisted(() => ({
   batchGet: vi.fn(),
   createApiKey: vi.fn(),
   deleteProject: vi.fn(),
   listApiKeys: vi.fn(),
-  listGoals: vi.fn(),
   updateMeta: vi.fn(),
 }))
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return {
-    projectsRPCAtom: atom({ batchGet, createApiKey, delete: deleteProject, listApiKeys, updateMeta }),
-    goalsRPCAtom: atom({ list: listGoals, suggest: async () => ({ suggestions: [] }) }),
-    insightsRPCAtom: atom({ getFilterSchema: async () => ({ events: [] }) }),
-  }
+  return { projectsRPCAtom: atom({ batchGet, createApiKey, delete: deleteProject, listApiKeys, updateMeta }) }
 })
 
 vi.mock('@/analytics/pug', () => ({
@@ -114,14 +110,6 @@ const confirmDelete = async () => {
 beforeEach(() => {
   vi.resetAllMocks()
   listApiKeys.mockResolvedValue({ apiKeys: [] })
-  listGoals.mockResolvedValue({ goals: [] })
-})
-
-it('has the goals between the settings and the API keys', async () => {
-  mountPage(OrgRole.VIEWER)
-
-  expect(await screen.findByText(/No goals yet/)).toBeTruthy()
-  expect(document.body.textContent).toMatch(/General.*Goals.*API keys/)
 })
 
 describe('deleting a project', () => {
@@ -318,6 +306,20 @@ describe('the reporting timezone', () => {
     fireEvent.change(input, { target: { value: 'Europe/Berlin' } })
     fireEvent.blur(input)
     expect(screen.queryByText('Enter a timezone such as America/New_York')).toBeNull()
+  })
+
+  // An input method takes the Enter that picks a word.
+  it.each(COMPOSING)('goes on with a typed zone after the Enter pressed while %s', (_, composing) => {
+    vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue([])
+    mountPage(OrgRole.ADMIN, create(ProjectSchema, onZone))
+    const input = screen.getByLabelText('Reporting timezone')
+    act(() => input.focus())
+
+    fireEvent.keyDown(input, { key: 'Enter', ...composing })
+    expect(document.activeElement).toBe(input)
+
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(document.activeElement).not.toBe(input)
   })
 
   // Each saves on its own, so the first save's answer can land last, still holding the other's old value.

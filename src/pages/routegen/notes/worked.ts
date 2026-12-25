@@ -5,7 +5,7 @@ import {
   GoalOutcomeSchema,
   type TrafficSourceOutcome,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { MAX_GOALS } from '../settings/project/goals/goals.atoms'
+import { MAX_GOALS } from '../goals/goals.atoms'
 
 // How many of a note's visitors did one thing within a day.
 export interface Done {

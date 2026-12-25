@@ -248,7 +248,7 @@ describe('goals', () => {
 describe('the way to pick goals', () => {
   it('is offered where the project has none', async () => {
     await open([BEFORE])
-    expect(link()?.getAttribute('href')).toBe('/p/p1/settings/project')
+    expect(link()?.getAttribute('href')).toBe('/p/p1/goals')
     expect(goalsRPC.list).toHaveBeenCalledExactlyOnceWith(
       { view: GoalView.BASIC },
       { headers: { 'x-project-id': 'p1' } },

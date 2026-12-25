@@ -1,16 +1,19 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
-import { Plus } from 'lucide-react'
+import { Flag, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { useCan } from '@/auth/can'
+import Page from '@/components/layout/page'
+import { SECTION_LABELS, sectionDescription } from '@/components/layout/sections'
 import LoadError from '@/components/load-error'
-import SectionHeader from '@/components/section-header'
+import NoProject from '@/components/no-project'
 import { SkeletonRows } from '@/components/skeleton-rows'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { i18n } from '@/lib/language'
 import { ensureFilterSchemaAtom } from '@/pages/routegen/events/filter-schema.atoms'
 import { GoalForm } from './goal-form'
 import { GoalRow } from './goal-row'
@@ -83,7 +86,13 @@ const ProjectGoals = () => {
     newGoal.current?.focus()
   }
 
-  if (found && !found.available) return null
+  if (found && !found.available) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        <Trans>This Pug server doesn't have goals yet.</Trans>
+      </p>
+    )
+  }
 
   const goals = found?.goals ?? null
   const count = goals?.length
@@ -91,13 +100,7 @@ const ProjectGoals = () => {
   const lost = !goals && !!found?.failed
 
   return (
-    <section id="goals">
-      <SectionHeader
-        title={t`Goals`}
-        count={count === undefined ? undefined : t`${count} of ${MAX_GOALS}`}
-        description={t`What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it.`}
-      />
-
+    <div className="max-w-4xl">
       {found?.failed && (
         <LoadError message={t`Couldn't load the goals`} retry={retry} disabled={retrying} className="mb-3" />
       )}
@@ -113,28 +116,42 @@ const ProjectGoals = () => {
 
       {/* First, so that no suggestion slides under the pointer on its way here: one press sets it. */}
       {canAdd && adding && <GoalForm onClose={closeForm} />}
-      {canAdd && !adding && hasRoom && !lost && (
-        <Button
-          ref={newGoal}
-          variant="outline"
-          size="sm"
-          onClick={() => setAdding(true)}
-          disabled={!goals}
-          className="mt-3"
-        >
-          <Plus />
-          <Trans>New goal</Trans>
-        </Button>
+      {canAdd && !adding && !lost && (
+        <div className="mt-3 flex items-center gap-3">
+          {hasRoom && (
+            <Button
+              ref={newGoal}
+              variant="outline"
+              size="sm"
+              onClick={() => setAdding(true)}
+              disabled={!goals}
+              className="print:hidden"
+            >
+              <Plus />
+              <Trans>New goal</Trans>
+            </Button>
+          )}
+          {count !== undefined && (
+            <span className="text-xs text-muted-foreground tabular-nums">{t`${count} of ${MAX_GOALS}`}</span>
+          )}
+        </div>
       )}
       {canAdd && hasRoom && !lost && <Suggestions goals={goals} />}
-    </section>
+    </div>
   )
 }
 
-// What the project wants its visitors to do. Keyed, so a goal half typed isn't there in the next project.
-const Goals = () => {
+const GoalsPage = () => {
   const projectId = useAtomValue(activeProjectAtom)?.id
-  return projectId ? <ProjectGoals key={projectId} /> : null
+  const title = i18n._(SECTION_LABELS.goals)
+  if (!projectId) return <NoProject title={title} icon={Flag} />
+
+  return (
+    <Page title={title} description={sectionDescription('goals')}>
+      {/* Keyed, so a goal half typed isn't there in the next project. */}
+      <ProjectGoals key={projectId} />
+    </Page>
+  )
 }
 
-export default Goals
+export default GoalsPage

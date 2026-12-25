@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { activeOrgAtom } from '@/data/workspace.atoms'
+import { isComposing } from '@/lib/composing'
 import { EMAIL_PATTERN } from '@/lib/email'
 import { toastRPCError } from '@/lib/rpc-error'
 
@@ -357,6 +358,7 @@ const Members = () => {
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     onKeyDown={e => {
+                      if (isComposing(e)) return
                       if (e.key === 'Enter') handleInvite()
                       if (e.key === 'Escape') closeInvite()
                     }}
