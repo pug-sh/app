@@ -500,7 +500,6 @@ describe('changing a goal', () => {
     expect(goalsRPC.update).not.toHaveBeenCalled()
   })
 
-  // The server leaves out the empty value that the app writes beside a list, and it is the same event.
   // Another event may not have the properties they name.
   it('drops the filters along with the event they were for', async () => {
     have(PAID)
@@ -514,6 +513,7 @@ describe('changing a goal', () => {
     expect(eventSentBy(goalsRPC.update)).toEqual({ kind: 'checkout', filters: [] })
   })
 
+  // The server leaves out the empty value that the app writes beside a list, and it is the same event.
   it('sends nothing when the same event is picked again', async () => {
     have(PAID)
     await mount()
