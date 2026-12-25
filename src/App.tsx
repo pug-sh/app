@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { AlertCircle } from 'lucide-react'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -181,7 +183,21 @@ export const SessionUrlGuard = () => {
   return null
 }
 
-const sayOrgGone = () => toast.message('Your previous organization is no longer available')
+const joinedMessage = (name: string | undefined, others: number) => {
+  if (others === 0) return name === undefined ? t`You joined a new organization.` : t`You joined ${name}.`
+  if (name === undefined) {
+    return plural(others, {
+      one: 'You joined a new organization and # more organization.',
+      other: 'You joined a new organization and # more organizations.',
+    })
+  }
+  return plural(others, {
+    one: `You joined ${name} and # more organization.`,
+    other: `You joined ${name} and # more organizations.`,
+  })
+}
+
+const sayOrgGone = () => toast.message(t`Your previous organization is no longer available`)
 
 // Exported for its tests: this owns the only default project pick in the app, and the rules it
 // follows (defer to the route, restore the last visit, then fall back to the first) are each a
@@ -350,11 +366,8 @@ export const WorkspaceBootstrap = () => {
 
   useEffect(() => {
     if (status !== 'ready' || joinedOrgIds.length === 0 || !activeOrg) return
-    const name = [activeOrg, ...orgs].find(org => org.id === joinedOrgIds[0])?.displayName ?? 'a new organization'
-    const others = joinedOrgIds.length - 1
-    let message = `You joined ${name}.`
-    if (others > 0) message = `You joined ${name} and ${others} more organization${others > 1 ? 's' : ''}.`
-    toast.success(message)
+    const name = [activeOrg, ...orgs].find(org => org.id === joinedOrgIds[0])?.displayName
+    toast.success(joinedMessage(name, joinedOrgIds.length - 1))
     setJoinedOrgIds([])
   }, [status, joinedOrgIds, activeOrg, orgs, setJoinedOrgIds])
 
@@ -477,9 +490,9 @@ const AuthenticatedApp = ({ ready }: { ready: boolean }) => {
 }
 
 const WorkspaceError = ({ message }: { message: string }) => (
-  <AuthStatus icon={AlertCircle} tone="negative" title="Unable to load workspace" description={message}>
+  <AuthStatus icon={AlertCircle} tone="negative" title={t`Unable to load workspace`} description={message}>
     <Button variant="outline" className="mt-6 h-10" onClick={() => window.location.reload()}>
-      Retry
+      <Trans>Retry</Trans>
     </Button>
   </AuthStatus>
 )
@@ -546,9 +559,9 @@ const App = () => {
     // The demo's own origin has no sign-in: everyone there is the demo viewer.
     if (!authenticated) return isDemoHost() ? <Demo /> : <SignIn />
     if (isOAuthAuthorize) return <OAuthAuthorize />
-    if (failed) return <WorkspaceError message={workspaceError ?? 'Please try again.'} />
+    if (failed) return <WorkspaceError message={workspaceError ?? t`Please try again.`} />
     if (status === 'needs-selection') return <SelectOrg />
-    return <AuthPending label="Loading your workspace…" />
+    return <AuthPending label={t`Loading your workspace…`} />
   }
 
   const content = () => {
@@ -592,7 +605,7 @@ const App = () => {
       {mountsWorkspace ? <LandingPreload /> : null}
       {/* Outside <main>, and a toast can name a dashboard, project or domain. */}
       <div data-pug-no-capture>
-        <Toaster position="bottom-right" />
+        <Toaster position="bottom-right" containerAriaLabel={t`Notifications`} />
       </div>
     </>
   )

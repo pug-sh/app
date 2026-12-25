@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useSetAtom } from 'jotai'
 import { AlertCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -29,19 +31,19 @@ const Demo = () => {
 
   if (error) {
     return (
-      <AuthStatus icon={AlertCircle} tone="negative" title="Demo unavailable" description={error}>
+      <AuthStatus icon={AlertCircle} tone="negative" title={t`Demo unavailable`} description={error}>
         <button
           type="button"
           onClick={() => window.location.reload()}
           className="mt-6 text-sm font-medium text-link underline-offset-4 hover:underline"
         >
-          Try again
+          <Trans>Try again</Trans>
         </button>
       </AuthStatus>
     )
   }
 
-  return <AuthPending label="Starting the demo…" />
+  return <AuthPending label={t`Starting the demo…`} />
 }
 
 export default Demo

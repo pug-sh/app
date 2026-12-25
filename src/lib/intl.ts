@@ -28,6 +28,10 @@ const numberFormat = kept((locale, options: Intl.NumberFormatOptions) => new Int
 /** Writes a count in full, its digits grouped as the language groups them: `1,150`. */
 export const formatCount = (count: number) => numberFormat({}).format(count)
 
+/** Writes a length of time in one unit: `8 hours`. */
+export const formatSpan = (count: number, unit: string) =>
+  numberFormat({ style: 'unit', unit, unitDisplay: 'long' }).format(count)
+
 const listFormat = kept((locale, options: Intl.ListFormatOptions) => new Intl.ListFormat(locale, options))
 
 /** Joins names as the language lists them: `filters and sort`, or `filters, breakdowns, and sort`. */
@@ -35,5 +39,8 @@ export const formatList = (names: string[]) => listFormat({}).format(names)
 
 /** The same list in parts, to draw each name in an element of its own. */
 export const listParts = (names: string[]) => listFormat({}).formatToParts(names)
+
+/** Joins names as a choice between them: `Google or Okta`. */
+export const formatChoice = (names: string[]) => listFormat({ type: 'disjunction' }).format(names)
 
 export const displayNames = kept((locale, options: Intl.DisplayNamesOptions) => new Intl.DisplayNames(locale, options))

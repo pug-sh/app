@@ -1,4 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Eye, EyeOff, Loader2, Lock, Mail, MailCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -34,34 +36,35 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { EMAIL_PATTERN } from '@/lib/email'
+import { formatChoice } from '@/lib/intl'
+import { i18n } from '@/lib/language'
 
-const authSchema = z.object({
-  email: z.string().min(1, 'Email is required').regex(EMAIL_PATTERN, 'Invalid email address'),
-  password: z.string().min(1, 'Password is required').min(6, 'Password must be at least 6 characters'),
-})
+const authSchema = () =>
+  z.object({
+    email: z.string().min(1, t`Email is required`).regex(EMAIL_PATTERN, t`Invalid email address`),
+    password: z.string().min(1, t`Password is required`).min(6, t`Password must be at least 6 characters`),
+  })
 
-type AuthFormData = z.infer<typeof authSchema>
+type AuthFormData = z.infer<ReturnType<typeof authSchema>>
 
 const controlHeight = 'h-10'
 
 const MODE_COPY = {
   link: {
-    title: 'Sign in to Pug',
-    blurb: "We'll email you a secure link to sign in or create your account.",
-    submit: 'Continue',
-    toggle: 'Sign in with password',
+    title: msg`Sign in to Pug`,
+    blurb: msg`We'll email you a secure link to sign in or create your account.`,
+    submit: msg`Continue`,
+    toggle: msg`Sign in with password`,
   },
   password: {
-    title: 'Sign in with password',
-    blurb: 'For accounts with a password. New to Pug? Sign up with an email link.',
-    submit: 'Sign in',
-    toggle: 'Email me a sign-in link instead',
+    title: msg`Sign in with password`,
+    blurb: msg`For accounts with a password. New to Pug? Sign up with an email link.`,
+    submit: msg`Sign in`,
+    toggle: msg`Email me a sign-in link instead`,
   },
 }
 
 type SSOStep = { email: string; domain: string; providers: AuthProviderConfig[]; requireSso: boolean }
-
-const orList = new Intl.ListFormat('en', { type: 'disjunction' })
 
 const SignIn = () => {
   const signIn = useSetAtom(signInAtom)
@@ -117,7 +120,7 @@ const SignIn = () => {
   }, [])
 
   const authForm = useForm<AuthFormData>({
-    resolver: zodResolver(authSchema),
+    resolver: zodResolver(authSchema()),
     defaultValues: { email: '', password: '' },
   })
 
@@ -139,14 +142,16 @@ const SignIn = () => {
   const step = mode === 'link' && ssoStep?.email === authForm.watch('email') ? ssoStep : null
 
   const withProviders = (message: string) => {
-    const names = (step?.providers ?? oidcProviders).map(provider => provider.displayName)
-    return names.length > 0 ? `${message} You can still continue with ${orList.format(names)}.` : message
+    const providers = step?.providers ?? oidcProviders
+    if (providers.length === 0) return message
+    const names = formatChoice(providers.map(provider => provider.displayName))
+    return t`${message} You can still continue with ${names}.`
   }
 
   const verify = async () => {
     const token = await turnstile.take()
     if (token === null) {
-      setError(withProviders("Verification didn't complete. Try again, or reload the page."))
+      setError(withProviders(t`Verification didn't complete. Try again, or reload the page.`))
     }
     return token
   }
@@ -178,7 +183,7 @@ const SignIn = () => {
     } catch (err) {
       console.error('sign-in submit failed', err)
       reportError(err)
-      setError('Something went wrong. Please try again.')
+      setError(t`Something went wrong. Please try again.`)
     } finally {
       setPending(null)
     }
@@ -205,7 +210,7 @@ const SignIn = () => {
     } catch (err) {
       console.error('email sign-in failed', err)
       reportError(err)
-      setError('Something went wrong. Please try again.')
+      setError(t`Something went wrong. Please try again.`)
     } finally {
       setPending(null)
     }
@@ -345,9 +350,9 @@ const SignIn = () => {
   const copy = MODE_COPY[mode]
 
   if (ssoBlock) {
-    const { domain } = ssoBlock.detail
-    let description = `Passwords and email links are turned off for ${domain}.`
-    if (ssoBlock.sessionEnded) description = `SSO is now required for ${domain}. Sign in again to continue.`
+    const domain = <span translate="no">{ssoBlock.detail.domain}</span>
+    let description = <Trans>Passwords and email links are turned off for {domain}.</Trans>
+    if (ssoBlock.sessionEnded) description = <Trans>SSO is now required for {domain}. Sign in again to continue.</Trans>
     return (
       <SSORequiredScreen
         detail={ssoBlock.detail}
@@ -372,7 +377,7 @@ const SignIn = () => {
         disabled={authBusy}
         className="text-xs font-medium text-link underline-offset-4 hover:underline disabled:opacity-50"
       >
-        Explore the live demo →
+        <Trans>Explore the live demo →</Trans>
       </button>
     </div>
   )
@@ -380,7 +385,7 @@ const SignIn = () => {
   if (savedViewShown) {
     return (
       <SavedAccountsScreen
-        title={MODE_COPY.link.title}
+        title={i18n._(MODE_COPY.link.title)}
         rowsRef={savedRows}
         accounts={accounts}
         providers={oidcProviders}
@@ -395,6 +400,13 @@ const SignIn = () => {
     )
   }
 
+  const sentTo = (
+    <span translate="no" className="font-medium break-all text-foreground">
+      {magicLinkEmail}
+    </span>
+  )
+  const stepDomain = <span translate="no">{step?.domain}</span>
+
   return (
     <>
       {magicLinkEmail ? (
@@ -403,14 +415,10 @@ const SignIn = () => {
         <div data-pug-no-capture>
           <AuthStatus
             icon={MailCheck}
-            title="Check your inbox"
+            title={t`Check your inbox`}
             titleRef={statusTitle}
             description={
-              <>
-                We sent a sign-in link to{' '}
-                <span className="font-medium break-all text-foreground">{magicLinkEmail}</span>. Click it to continue.
-                It expires in 15 minutes.
-              </>
+              <Trans>We sent a sign-in link to {sentTo}. Click it to continue. It expires in 15 minutes.</Trans>
             }
           >
             <button
@@ -423,16 +431,16 @@ const SignIn = () => {
                 setFocusNext('email')
               }}
             >
-              Use a different email
+              <Trans>Use a different email</Trans>
             </button>
           </AuthStatus>
         </div>
       ) : (
         // Click autocapture would send the SSO step's text or an error, either of which can name a connection.
         <div data-pug-no-capture={step || error ? '' : undefined}>
-          <h1 className="text-center text-3xl tracking-tight">{copy.title}</h1>
+          <h1 className="text-center text-3xl tracking-tight">{i18n._(copy.title)}</h1>
           <p className="mt-2 mb-6 text-center text-sm text-muted-foreground">
-            {step ? `${step.domain} accounts sign in through SSO.` : copy.blurb}
+            {step ? <Trans>{stepDomain} accounts sign in through SSO.</Trans> : i18n._(copy.blurb)}
           </p>
 
           {oidcProviders.length > 0 && (
@@ -457,7 +465,9 @@ const SignIn = () => {
               </div>
               <div className="my-5 flex items-center gap-3">
                 <div className="h-px flex-1 bg-border" />
-                <span className="text-xs text-muted-foreground">or continue with email</span>
+                <span className="text-xs text-muted-foreground">
+                  <Trans>or continue with email</Trans>
+                </span>
                 <div className="h-px flex-1 bg-border" />
               </div>
             </>
@@ -475,7 +485,9 @@ const SignIn = () => {
             className="space-y-4"
           >
             <Field data-invalid={!!authForm.formState.errors.email}>
-              <FieldLabel htmlFor="email">Email</FieldLabel>
+              <FieldLabel htmlFor="email">
+                <Trans>Email</Trans>
+              </FieldLabel>
               <div className="relative">
                 <Mail
                   className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-faint"
@@ -485,7 +497,9 @@ const SignIn = () => {
                   {...authForm.register('email')}
                   id="email"
                   type="email"
+                  // oxlint-disable-next-line pug/no-bare-text -- an example address
                   placeholder="you@company.com"
+                  translate="no"
                   className={`${controlHeight} pl-9`}
                   aria-invalid={!!authForm.formState.errors.email}
                   autoComplete="email"
@@ -497,14 +511,16 @@ const SignIn = () => {
             {mode === 'password' && (
               <Field data-invalid={!!authForm.formState.errors.password}>
                 <div className="flex items-center justify-between">
-                  <FieldLabel htmlFor="password">Password</FieldLabel>
+                  <FieldLabel htmlFor="password">
+                    <Trans>Password</Trans>
+                  </FieldLabel>
                   <button
                     type="button"
                     onClick={() => withEmail(sendLink)}
                     disabled={authBusy}
                     className="text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
                   >
-                    Forgot?
+                    <Trans>Forgot?</Trans>
                   </button>
                 </div>
                 <div className="relative">
@@ -525,7 +541,7 @@ const SignIn = () => {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t`Hide password` : t`Show password`}
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden />
@@ -570,7 +586,7 @@ const SignIn = () => {
             ) : (
               <Button type="submit" className={`${controlHeight} w-full`} disabled={authBusy}>
                 {pending === mode && <Loader2 className="animate-spin" />}
-                {copy.submit}
+                {i18n._(copy.submit)}
               </Button>
             )}
           </form>
@@ -583,7 +599,7 @@ const SignIn = () => {
                 disabled={authBusy}
                 className="text-sm font-medium text-link underline-offset-4 hover:underline disabled:opacity-50"
               >
-                {step ? 'Email me a link instead' : copy.toggle}
+                {step ? t`Email me a link instead` : i18n._(copy.toggle)}
               </button>
             </div>
           )}
@@ -597,7 +613,7 @@ const SignIn = () => {
                 disabled={authBusy}
                 className="text-sm font-medium text-link underline-offset-4 hover:underline disabled:opacity-50"
               >
-                Use a saved account
+                <Trans>Use a saved account</Trans>
               </button>
             </div>
           )}
