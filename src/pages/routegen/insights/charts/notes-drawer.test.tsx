@@ -57,6 +57,7 @@ import {
   settle,
   startingOn,
   trendsOf,
+  weekAfter,
   withNotes,
 } from '@/test/note-charts'
 import { refusedBecause } from '@/test/rpc-errors'
@@ -2836,6 +2837,31 @@ describe('a link to a note', () => {
     expect(screen.getByRole('dialog', { name: 'Launch' })).toBeTruthy()
     expect(within(drawer()).getByRole('button', { name: 'Edit' })).toBeTruthy()
     expect(chipsDrawn()).toHaveLength(0)
+  })
+
+  it.each<[string, Partial<NotesPrefs>, string | undefined]>([
+    ['turned off', { on: false }, undefined],
+    ['filtered', { categories: [Category.CAMPAIGN] }, 'Also in these days: Sale (May 4), Advert (May 5), and 1 more.'],
+  ])('names no other note of its days that is hidden, with notes %s', async (_name, prefs, named) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-05-20T12:00:00Z'))
+    const others = [
+      personNote('Outage', '2026-05-03T09:00:00Z', { category: Category.INCIDENT }),
+      personNote('Sale', '2026-05-04T09:00:00Z', { category: Category.CAMPAIGN }),
+      personNote('Advert', '2026-05-05T09:00:00Z', { category: Category.CAMPAIGN }),
+      personNote('Newsletter', '2026-05-06T09:00:00Z', { category: Category.CAMPAIGN }),
+    ]
+    const read = hold(rpc.list)
+    const page = { chartQuery: trendsOf('sign_up') }
+    const { store } = await renderChart(OrgRole.VIEWER, [LINKED], undefined, undefined, page)
+    rpc.compare.mockResolvedValue(weekAfter(LINKED, others))
+    act(() => store.set(activeNotesPrefsAtom, prefs))
+
+    await read.land()
+
+    const note = within(screen.getByRole('dialog', { name: 'Launch' }))
+    await note.findByText('7 days after')
+    expect(note.queryByText(/^Also in these days/)?.textContent).toBe(named)
   })
 
   it('goes from the URL as its note closes', async () => {

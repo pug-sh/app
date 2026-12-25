@@ -87,7 +87,7 @@ const MUTED_COUNT_STYLE = { '--chart-marker-badge-background': 'var(--muted-fore
 export const AnnotationLayer = memo(function AnnotationLayer() {
   const annotations = use(ChartAnnotationsContext)
   const labels = useDateLabels()
-  return annotations?.on && labels ? <Rail annotations={annotations} labels={labels} /> : null
+  return annotations?.prefs.on && labels ? <Rail annotations={annotations} labels={labels} /> : null
 })
 
 // The chart shell draws a child flagged this way after its interaction overlay and outside its

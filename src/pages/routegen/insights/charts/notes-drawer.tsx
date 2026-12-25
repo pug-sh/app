@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { emptyNote, type NoteDraft, type NoteField, type ReadNote } from '@/data/annotations.atoms'
+import type { NotesPrefs } from '@/data/notes-prefs.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { chartQueryLabel } from '@/lib/chart-query-label'
@@ -94,7 +95,7 @@ const removal = ({ origin }: Annotation) => (isPugOrigin(origin) ? 'Dismiss' : '
 // write one. Rendered while closed too, or it would open without its transition.
 export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotations: ChartAnnotations }) {
   const { owner, notes, failed, muted, range, firstBucket, granularity, timeZone, canWrite } = annotations
-  const { chartQuery, figure } = annotations
+  const { chartQuery, figure, prefs } = annotations
   const store = useStore()
   const setOpen = useSetAtom(openNotesAtom)
   const close = useSetAtom(closeNotesAtom)
@@ -268,6 +269,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         chart={{ ...range, granularity }}
         chartQuery={chartQuery}
         figure={figure}
+        prefs={prefs}
         timeZone={timeZone}
         kept={kept.get(note.id)}
         error={view?.error}
@@ -545,6 +547,7 @@ function NoteView({
   chart,
   chartQuery,
   figure,
+  prefs,
   timeZone,
   kept = 0,
   error,
@@ -563,6 +566,8 @@ function NoteView({
   // What that chart was drawn from, and what its page calls the figure. A page of notes has neither.
   chartQuery?: InsightQuerySpec
   figure?: GivenFigure
+  // Which notes its page shows.
+  prefs: NotesPrefs
   timeZone: string
   // When someone last said here that it still runs, in ms.
   kept?: number
@@ -650,7 +655,14 @@ function NoteView({
             </div>
           ) : null}
           {/* The last of what is read, since an answer can take more lines than were held for it. */}
-          <NoteComparisonRows note={note} chart={chartQuery} figure={figure} timeZone={timeZone} now={now} />
+          <NoteComparisonRows
+            note={note}
+            chart={chartQuery}
+            figure={figure}
+            prefs={prefs}
+            timeZone={timeZone}
+            now={now}
+          />
           {mayEnd ? (
             <div className="flex flex-wrap items-center gap-2">
               {asks ? <p className="mr-auto">Still running?</p> : null}

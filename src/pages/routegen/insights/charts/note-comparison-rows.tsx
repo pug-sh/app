@@ -10,6 +10,7 @@ import { annotationsRPCAtom } from '@/api/rpc'
 import { TwemojiText } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { filterNotes, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
 import { listFormat } from '@/lib/intl'
@@ -30,6 +31,8 @@ interface Compared {
   chart: InsightQuerySpec
   // What the page calls the chart's figure, and how it prints it.
   figure?: GivenFigure
+  // Which of the other notes in the same days it may name.
+  prefs: NotesPrefs
   timeZone: string
 }
 
@@ -45,7 +48,7 @@ export function NoteComparisonRows({
   return <Rows note={note} chart={chart} {...rest} />
 }
 
-function Rows({ note, chart, figure, timeZone }: Compared) {
+function Rows({ note, chart, figure, prefs, timeZone }: Compared) {
   const rpc = useAtomValue(annotationsRPCAtom)
   const headers = useAtomValue(projectHeaderAtom)
   const { id, etag } = note
@@ -69,6 +72,7 @@ function Rows({ note, chart, figure, timeZone }: Compared) {
 
   const { name, translate, format } = chartFigure(chart, figure)
   const words = comparison && comparisonWords(comparison, note, timeZone, format)
+  const others = filterNotes(comparison?.annotations ?? [], prefs)
   const waits = !comparison && !error
   return (
     <div aria-live="polite" aria-busy={waits} className="flex flex-col gap-1">
@@ -105,7 +109,7 @@ function Rows({ note, chart, figure, timeZone }: Compared) {
           {words.closing.length > 0 ? <p>{words.closing.join(' ')}</p> : null}
         </>
       ) : null}
-      {comparison?.annotations.length ? <OtherNotes notes={comparison.annotations} timeZone={timeZone} /> : null}
+      {others.length > 0 ? <OtherNotes notes={others} timeZone={timeZone} /> : null}
     </div>
   )
 }

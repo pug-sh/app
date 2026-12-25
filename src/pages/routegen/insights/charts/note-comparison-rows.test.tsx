@@ -61,8 +61,9 @@ const answerOf = (fields: MessageInitShape<typeof ComparisonSchema> = {}, length
 const NOTHING = create(CompareResponseSchema)
 
 type Props = ComponentProps<typeof NoteComparisonRows>
+const EVERY_NOTE = { on: true, categories: [], origins: [] }
 const rowsOf = (props: Partial<Props> = {}) => (
-  <NoteComparisonRows note={LAUNCH} chart={SIGN_UPS} timeZone="UTC" now={NOW} {...props} />
+  <NoteComparisonRows note={LAUNCH} chart={SIGN_UPS} prefs={EVERY_NOTE} timeZone="UTC" now={NOW} {...props} />
 )
 const show = (props?: Partial<Props>) => {
   const store = createStore()

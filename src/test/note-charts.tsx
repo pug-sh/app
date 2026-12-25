@@ -180,6 +180,18 @@ export const serveNotes = (notes: Annotation[]) => {
   })
 }
 
+// What the server says of a chart in the week after a note: its figure, and the other notes in those days.
+export const weekAfter = ({ startTime }: Annotation, annotations: Annotation[]) =>
+  create(CompareResponseSchema, {
+    comparison: {
+      after: {
+        timeRange: { from: startTime, to: timestampFromDate(new Date(at(startTime) + 7 * 24 * 60 * 60_000)) },
+        value: 51,
+      },
+      annotations,
+    },
+  })
+
 // The query of a trends chart of these events.
 export const trendsOf = (...kinds: string[]) =>
   create(InsightQuerySpecSchema, {
