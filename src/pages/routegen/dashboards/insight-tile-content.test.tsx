@@ -3,7 +3,7 @@ import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -454,16 +454,12 @@ describe('a KPI tile', () => {
       },
     })
   const priorDay = (request: QueryRequest) => request.timeRange!.from!.seconds < BigInt(DAY.from.getTime() / 1000)
-  const kpi = (refreshes: number) => (
+  const kpi = (refreshes: number, range = DAY, viewMode = DashboardTileViewMode.KPI) => (
     <DashboardInsightContent
-      tile={create(DashboardTileSchema, {
-        id: 'kpi',
-        viewMode: DashboardTileViewMode.KPI,
-        compare: ComparePeriod.PRIOR,
-      })}
+      tile={create(DashboardTileSchema, { id: 'kpi', viewMode, compare: ComparePeriod.PRIOR })}
       query={COUNT}
       defaultTimeRange={undefined}
-      timeRangeOverride={DAY}
+      timeRangeOverride={range}
       granularityOverride={Granularity.DAY}
       queryKeyPrefix="test-kpi"
       refreshes={refreshes}
@@ -534,6 +530,106 @@ describe('a KPI tile', () => {
     render(kpi(0))
     fireEvent.click(await screen.findByText('Retry'))
     expect(await screen.findByText('100.0%')).toBeTruthy()
+  })
+
+  // The calendar ends a range with its last day. Compared whole, today so far would read as a fall until midnight.
+  describe('over days picked up to today', () => {
+    const MONDAY_ON = { from: new Date('2026-01-12T00:00:00Z'), to: new Date('2026-01-15T23:59:59.999Z') }
+    const thursday = (time: string) => new Date(`2026-01-15T${time}Z`)
+    const weekBefore = (time: string) => ({
+      from: new Date('2026-01-05T00:00:00Z'),
+      to: new Date(`2026-01-08T${time}Z`),
+    })
+
+    const answerFrom = (time: string) =>
+      query
+        .mockReset()
+        .mockImplementation(async () => ({ ...counted(100), computedAt: timestampFromDate(thursday(time)) }))
+    const asked = () =>
+      query.mock.calls.map(([{ timeRange }]) => ({
+        from: timestampDate(timeRange.from),
+        to: timestampDate(timeRange.to),
+      }))
+    const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 0)))
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(thursday('09:17:00'))
+      list.mockReset().mockResolvedValue(create(ListResponseSchema))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    // The answer was stored 37 minutes ago, and is new enough to stay.
+    it('compares only as much as its figure counts', async () => {
+      answerFrom('08:40:00')
+      render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toEqual([MONDAY_ON, weekBefore('08:40:00')]))
+    })
+
+    it('compares as much as the new figure counts after a Refresh', async () => {
+      answerFrom('08:40:00')
+      const { rerender } = render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toHaveLength(2))
+
+      vi.setSystemTime(thursday('11:40:00'))
+      answerFrom('11:40:00')
+      rerender(kpi(1, MONDAY_ON))
+      await waitFor(() => expect(asked()).toEqual([MONDAY_ON, weekBefore('11:40:00')]))
+    })
+
+    // Its figure still counts up to Thursday morning.
+    it('asks for nothing more when the day ends on an open page', async () => {
+      answerFrom('08:40:00')
+      const { rerender } = render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toHaveLength(2))
+
+      vi.setSystemTime(new Date('2026-01-16T00:30:00Z'))
+      rerender(kpi(0, { ...MONDAY_ON }))
+      await settle()
+      expect(asked()).toHaveLength(2)
+    })
+
+    it('keeps room for the comparison, which waits for the figure', async () => {
+      query.mockReset().mockImplementation(() => new Promise(() => {}))
+      render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toEqual([MONDAY_ON]))
+      expect(screen.getByText('vs prior week')).toBeTruthy()
+    })
+
+    it("doesn't wait once the days are over", async () => {
+      vi.setSystemTime(new Date('2026-01-16T09:17:00Z'))
+      query.mockReset().mockImplementation(() => new Promise(() => {}))
+      render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toEqual([MONDAY_ON, weekBefore('23:59:59.999')]))
+    })
+
+    // The server keeps the days before a board's own range ready, and knows them by their length.
+    it('leaves the comparison of a range that runs to now as long as the range', async () => {
+      const last7 = { from: new Date('2026-01-08T00:00:00Z'), to: thursday('09:17:00') }
+      vi.setSystemTime(thursday('09:17:30'))
+      answerFrom('08:40:00')
+      render(kpi(0, last7))
+      await screen.findByText('100')
+      await settle()
+      expect(asked()).toEqual([last7, { from: new Date('2025-12-31T14:43:00Z'), to: last7.from }])
+    })
+
+    it('names the days that were picked, today among them', async () => {
+      answerFrom('09:17:00')
+      render(kpi(0, { from: new Date('2026-01-13T00:00:00Z'), to: MONDAY_ON.to }))
+      await waitFor(() => expect(asked()).toHaveLength(2))
+      await settle()
+      expect(screen.getByText('vs prior 3d')).toBeTruthy()
+    })
+
+    // Its dashed line goes as far as the axis does.
+    it('leaves the comparison of a chart whole', async () => {
+      answerFrom('08:40:00')
+      render(kpi(0, MONDAY_ON, DashboardTileViewMode.LINE))
+      await waitFor(() => expect(asked()).toHaveLength(2))
+      await settle()
+      expect(asked()).toEqual([MONDAY_ON, weekBefore('23:59:59.999')])
+    })
   })
 })
 
