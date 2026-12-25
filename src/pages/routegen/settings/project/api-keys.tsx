@@ -78,7 +78,7 @@ const KeyValue = ({ apiKey }: { apiKey: ApiKey }) => {
       {copied ? (
         <Check className="size-3 shrink-0 text-positive" />
       ) : (
-        <Copy className="size-3 shrink-0 opacity-0 transition-opacity group-hover/copy:opacity-100" />
+        <Copy className="size-3 shrink-0 opacity-0 transition-opacity group-hover/copy:opacity-100 any-pointer-coarse:opacity-100 print:hidden" />
       )}
     </button>
   )
@@ -278,7 +278,7 @@ const ApiKeys = () => {
                             <button
                               type="button"
                               onClick={() => handleRevoke(k.id)}
-                              className="whitespace-nowrap text-xs font-medium text-negative underline-offset-2 hover:underline"
+                              className="whitespace-nowrap text-xs font-medium text-negative underline-offset-2 hover:underline print:hidden"
                             >
                               <Trans>Revoke?</Trans>
                             </button>
@@ -287,7 +287,7 @@ const ApiKeys = () => {
                               type="button"
                               onClick={() => setConfirmingRevoke(k.id)}
                               aria-label={revokeLabel(k)}
-                              className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-negative focus-visible:opacity-100 group-hover:opacity-100"
+                              className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-negative focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
                             >
                               <Trash2 className="size-3.5" />
                             </button>

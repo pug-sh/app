@@ -38,7 +38,7 @@ export const ConnectionRow = ({
           onClick={onEdit}
           disabled={removing}
           aria-label={t`Edit ${label}`}
-          className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+          className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
         >
           <Pencil className="size-3.5" />
         </button>

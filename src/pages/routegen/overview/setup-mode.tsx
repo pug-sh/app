@@ -58,7 +58,7 @@ const CodeBlock = ({
           variant="ghost"
           size="icon-xs"
           onClick={() => copy(code, context)}
-          className="absolute right-1.5 top-1.5 opacity-0 transition-opacity group-hover:opacity-100"
+          className="absolute right-1.5 top-1.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:bg-muted any-pointer-coarse:opacity-100 print:hidden"
         >
           {copied ? <Check className="h-3 w-3 text-positive" /> : <Copy className="h-3 w-3" />}
         </Button>

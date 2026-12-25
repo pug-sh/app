@@ -267,6 +267,20 @@ describe('an invitation', () => {
   })
 })
 
+// They take the place of buttons that never print.
+it('keeps what it asks before removing somebody off paper', async () => {
+  listMembers.mockResolvedValue({ members: [{ ...member('ana'), joinedViaDomain: 'acme.com' }] })
+  listInvitations.mockResolvedValue({ invitations: [invitation('new', LIVE)] })
+  renderMembers()
+
+  const row = (await screen.findByText('ana@acme.com')).closest('.group') as HTMLElement
+  fireEvent.click(within(row).getAllByRole('button').at(-1) as HTMLElement)
+  fireEvent.click(screen.getByTitle('Revoke invitation'))
+  for (const asked of ['Remove?', /^While auto-join is on/, 'Revoke?']) {
+    expect(screen.getByText(asked).closest('.print\\:hidden')).toBeTruthy()
+  }
+})
+
 it('marks its own text', async () => {
   speakTestLanguage()
   vi.spyOn(console, 'error').mockImplementation(() => {})
