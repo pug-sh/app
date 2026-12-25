@@ -6953,11 +6953,11 @@ msgstr "100% empilhado"
 msgid "phone"
 msgstr "celular"
 
-#: src/pages/routegen/goals/goal-form.tsx
+#: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick a button"
 msgstr "Escolha um botão"
 
-#: src/pages/routegen/goals/goal-form.tsx
+#: src/pages/routegen/goals/choice-pickers.tsx
 msgid "Pick a page"
 msgstr "Escolha uma página"
 
