@@ -11,7 +11,7 @@ import {
   type TopKRow,
   type UserFlowResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { ActivityMapView, type EmptyQualifier } from '@/components/activity-map-view'
+import type { EmptyQualifier } from '@/components/activity-map-view'
 import { CookielessNote } from '@/components/cookieless-note'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -39,6 +39,7 @@ import {
   TopKList,
 } from './charts'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
+import { CountryMap } from './country-map'
 import { cohortName } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
@@ -562,7 +563,7 @@ export const InsightsContent = memo(function InsightsContent({
     }
     const countries = countryCountsFromTopKRows(topKRows)
     const map = (
-      <ActivityMapView
+      <CountryMap
         countries={countries}
         loading={stale || resultCase !== 'topK'}
         error={null}

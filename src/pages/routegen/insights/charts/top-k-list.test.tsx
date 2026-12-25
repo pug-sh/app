@@ -1,8 +1,10 @@
 import { create } from '@bufbuild/protobuf'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { trackFeature } from '@/analytics/pug'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
@@ -12,10 +14,17 @@ import {
   InsightType,
   TopKQuery_Dimension,
   TopKResultSchema,
+  type TopKRow,
   TopKRowSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { eventsAsked } from '@/test/events-asked'
+import { speakTestLanguage, wide } from '@/test/test-language'
 import type { ValueFormat } from '../value-format'
 
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackFeature: vi.fn(),
+}))
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
   return { orgsRPCAtom: atom({}), projectsRPCAtom: atom({}), insightsRPCAtom: atom({}) }
@@ -25,6 +34,7 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
     children({ width: 800, height: 300 }),
 }))
 
+const { PartLinksProvider } = await import('./part-links')
 const { TopKList } = await import('./top-k-list')
 const { activeProjectAtom } = await import('@/data/workspace.atoms')
 const { InsightTileView } = await import('../../dashboards/insight-tile-view')
@@ -152,5 +162,126 @@ describe('TopKList', () => {
       </Provider>,
     )
     expect(label('IN')).toBe('India')
+  })
+})
+
+describe("a row's events", () => {
+  const { PROPERTY, EVENT_KIND, USER } = TopKQuery_Dimension
+  const MAY = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-31T23:59:59.999Z') }
+  const others = create(TopKRowSchema, { value: 2, isOthers: true, dimensionValue: '$others' })
+
+  // Purchases by something, or every event.
+  const renderRanking = (rows: TopKRow[], dimension = PROPERTY, property = '$os', kind = 'purchase', linked = true) => {
+    const topK = { dimension, property, metric: AggregationType.TOTAL, scope: { kind } }
+    const spec = create(InsightQuerySpecSchema, { insightType: InsightType.TOP_K, topK })
+    return render(
+      <Provider store={createStore()}>
+        <PartLinksProvider spec={linked ? spec : undefined} range={MAY}>
+          <TopKList rows={rows} dimension={dimension} property={property} metric={topK.metric} />
+        </PartLinksProvider>
+      </Provider>,
+    )
+  }
+  const rowOf = (name: RegExp) => screen.getByRole('button', { name })
+  const link = () => screen.getByRole<HTMLAnchorElement>('menuitem', { name: 'See events' })
+
+  beforeEach(() => {
+    vi.mocked(trackFeature).mockClear()
+    window.getSelection()?.removeAllRanges()
+  })
+
+  it.each<[string, () => void, RegExp, object]>([
+    ['value', () => renderRanking([row('iOS')]), /iOS/, { events: ['purchase'], filters: [['$os', 'iOS']] }],
+    [
+      'missing value',
+      () => renderRanking([row('')]),
+      /not set/,
+      { events: ['purchase'], filters: [['$os', FilterOperator.IS_NOT_SET]] },
+    ],
+    [
+      'property of its own',
+      () => renderRanking([row('pro')], PROPERTY, 'plan', ''),
+      /pro/,
+      { events: [], filters: [['plan', 'pro']] },
+    ],
+    ['event', () => renderRanking([row('signup')], EVENT_KIND, '', ''), /signup/, { events: ['signup'], filters: [] }],
+  ])('are those of its %s, over the time of the chart', (_name, renderIt, name, asked) => {
+    renderIt()
+    fireEvent.click(rowOf(name))
+    expect(screen.getByRole('menu', { name })).toBeTruthy()
+    expect(eventsAsked(link())).toEqual({ ...asked, range: MAY })
+  })
+
+  it.each([
+    ['Enter', 'keyDown'],
+    [' ', 'keyUp'],
+  ] as const)('open on the first link with the key "%s", and Escape goes back to the row', async (key, moment) => {
+    renderRanking([row('iOS'), row('Android')])
+    const android = rowOf(/Android/)
+    android.focus()
+    // Space scrolls the page otherwise.
+    expect(fireEvent.keyDown(android, { key })).toBe(false)
+    if (moment === 'keyUp') {
+      expect(screen.queryByRole('menu')).toBeNull()
+      fireEvent.keyUp(android, { key })
+    }
+    expect(screen.getByRole('menu', { name: 'Android' })).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(link()))
+    fireEvent.keyDown(link(), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    expect(document.activeElement).toBe(android)
+  })
+
+  it('open on none of the links under a pointer', async () => {
+    renderRanking([row('iOS')])
+    fireEvent.click(rowOf(/iOS/), { detail: 1 })
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('menu')))
+  })
+
+  it.each<[string, () => void]>([
+    ['for what is outside the top ones', () => renderRanking([others])],
+    ['for a person, whose name leads to them', () => renderRanking([row('u1')], USER, '')],
+    [
+      'where there is no page to open, as on a shared dashboard',
+      () => {
+        renderRanking([row('iOS')], PROPERTY, '$os', 'purchase', false)
+      },
+    ],
+  ])('are missing %s', (_name, renderIt) => {
+    renderIt()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('stay closed after a click that selected some of the text', () => {
+    renderRanking([row('iOS')])
+    window.getSelection()?.selectAllChildren(rowOf(/iOS/))
+    fireEvent.click(rowOf(/iOS/))
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('have their row lit for as long as the menu is open', () => {
+    renderRanking([row('iOS'), row('Android')])
+    const [ios, android] = [rowOf(/iOS/), rowOf(/Android/)]
+    fireEvent.mouseEnter(ios)
+    fireEvent.click(ios)
+    fireEvent.mouseEnter(android)
+    expect([ios, android].map(each => each.className.includes('opacity-45'))).toEqual([false, true])
+  })
+
+  it('count their use, and tell nothing of the row', () => {
+    renderRanking([row('iOS')])
+    fireEvent.click(rowOf(/iOS/))
+    fireEvent.click(link())
+    expect(vi.mocked(trackFeature).mock.calls).toEqual([
+      [{ featureId: 'chart.see_events', featureName: 'See events' }, { openedFrom: 'row' }],
+    ])
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('have their text marked', () => {
+    speakTestLanguage()
+    renderRanking([row('iOS')])
+    fireEvent.click(rowOf(/iOS/))
+    expect(screen.getByRole('menuitem').textContent).toBe(wide('See events'))
   })
 })

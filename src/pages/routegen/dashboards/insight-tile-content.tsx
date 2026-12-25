@@ -117,6 +117,7 @@ export const DashboardInsightContent = ({
   refreshes,
   onAnswerAge,
   onShown,
+  editing = false,
 }: {
   // Pass either a full DashboardTile (for dashboard pages, where threshold + compare
   // + viz options apply) or just a viewMode (for overview/static tiles).
@@ -155,6 +156,8 @@ export const DashboardInsightContent = ({
   onAnswerAge?: (age: AnswerAge | undefined) => void
   // Gets undefined while no answer is up, as after a failure.
   onShown?: (shown: ShownAnswer | undefined) => void
+  // Its board is, so nothing in the chart leads away from it.
+  editing?: boolean
 }) => {
   const headers = useAtomValue(projectHeaderAtom)
   const insightsRPC = useAtomValue(insightsRPCAtom)
@@ -378,7 +381,7 @@ export const DashboardInsightContent = ({
       figure={noteFigure}
       onZoom={zoomPage}
     >
-      <PartLinksProvider spec={noteChart} range={data?.range}>
+      <PartLinksProvider spec={editing ? undefined : noteChart} range={data?.range}>
         <InsightTileView
           tile={tile}
           viewMode={viewMode}

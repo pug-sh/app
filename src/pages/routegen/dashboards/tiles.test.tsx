@@ -34,6 +34,7 @@ const { answer, trackFeature } = vi.hoisted(() => ({
     timeRange: undefined as TimeRange | undefined,
     granularity: undefined as Granularity | undefined,
     shown: undefined as ShownAnswer | undefined,
+    editing: undefined as boolean | undefined,
     shareMeta: undefined as string | undefined,
   },
 }))
@@ -56,16 +57,19 @@ vi.mock('./insight-tile-content', async () => {
       refreshes,
       timeRangeOverride,
       granularityOverride,
+      editing,
     }: {
       onAnswerAge?: (age: AnswerAge) => void
       onShown?: (shown: ShownAnswer) => void
       refreshes?: number
       timeRangeOverride?: TimeRange
       granularityOverride?: Granularity
+      editing?: boolean
     }) => {
       answer.refreshes = refreshes
       answer.timeRange = timeRangeOverride
       answer.granularity = granularityOverride
+      answer.editing = editing
       useEffect(() => {
         if (answer.age) onAnswerAge?.(answer.age)
         if (answer.shown) onShown?.(answer.shown)
@@ -364,6 +368,11 @@ describe("a viewed tile's links to its events and people", () => {
       [{ property: '$country', value: 'IN' }],
     ])
   })
+})
+
+it("a tile's chart hears that its board is being edited", async () => {
+  await openMenu(DashboardTileViewMode.LINE)
+  expect(answer.editing).toBe(true)
 })
 
 // A touch screen has no hover to show it, and paper no use for it.

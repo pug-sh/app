@@ -21,10 +21,12 @@ import {
   type QueryRequest,
   QueryRequestSchema,
   QueryResponseSchema,
+  TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
-import { markerOf, personNote, trendsOf, weekAfter } from '@/test/note-charts'
+import { eventsAsked } from '@/test/events-asked'
+import { markerOf, middleOf, personNote, plotOf, trendsOf, weekAfter } from '@/test/note-charts'
 
 const { query, list, compare } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn(), compare: vi.fn() }))
 
@@ -410,6 +412,81 @@ describe('a tile whose data lands in one hour', () => {
 })
 
 // The Overview draws with this component too, and stays live: only a board asks for stored answers.
+describe('the events behind a part of the chart', () => {
+  const spec = create(InsightQuerySpecSchema, {
+    insightType: InsightType.TOP_K,
+    topK: {
+      dimension: TopKQuery_Dimension.PROPERTY,
+      property: '$os',
+      metric: AggregationType.TOTAL,
+      limit: 10,
+      scope: { kind: 'signup' },
+    },
+  })
+  const ranking = (country: string, editing = false) => {
+    const filter = createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, country)
+    return (
+      <DashboardInsightContent
+        query={create(QueryRequestSchema, { spec: applyDashboardFilters(spec, [filter]) })}
+        defaultTimeRange={undefined}
+        timeRangeOverride={ROLLING}
+        granularityOverride={Granularity.HOUR}
+        queryKeyPrefix="ranking"
+        editing={editing}
+        compact
+      />
+    )
+  }
+
+  beforeEach(() => {
+    const rows = [{ dimensionValue: 'iOS', value: 3 }]
+    query.mockReset().mockResolvedValue(create(QueryResponseSchema, { result: { case: 'topK', value: { rows } } }))
+    list.mockReset().mockResolvedValue(create(ListResponseSchema))
+  })
+
+  it('are those of the answer on screen, not of the one still loading', async () => {
+    const { rerender } = render(ranking('IN'))
+    const ios = await screen.findByRole('button', { name: /iOS/ })
+    query.mockImplementation(() => new Promise(() => {}))
+    rerender(ranking('FR'))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    fireEvent.click(ios)
+    expect(eventsAsked(screen.getByRole('menuitem', { name: 'See events' }))).toEqual({
+      events: ['signup'],
+      filters: [
+        ['$country', 'IN'],
+        ['$os', 'iOS'],
+      ],
+      // Its first hour is a whole one.
+      range: { from: new Date('2026-01-01T00:00:00Z'), to: ROLLING.to },
+    })
+  })
+
+  it("are no way out of a board that's being edited", async () => {
+    render(ranking('IN', true))
+    expect(await screen.findByText('iOS')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('are those of the one piece of a bar that was clicked', async () => {
+    query.mockResolvedValue(requestsAt('2026-01-01T07:00:00Z'))
+    const { container } = render(tile(DAY))
+    // Those of the other hours are flat.
+    const pieces = () =>
+      [...container.querySelectorAll('g.series-bar rect')].filter(
+        bar => Number.parseFloat(bar.getAttribute('height') ?? '') > 0,
+      )
+    await waitFor(() => expect(pieces()).toHaveLength(2))
+    fireEvent.click(plotOf(container), middleOf(container, pieces()[1]))
+    expect(screen.getByRole('group', { name: 'Search' })).toBeTruthy()
+    expect(eventsAsked(screen.getByRole('link', { name: 'See events' }))).toEqual({
+      events: ['crawler_request'],
+      filters: [['$crawler_category', 'search']],
+      range: { from: new Date('2026-01-01T07:00:00Z'), to: new Date('2026-01-01T07:59:59.999Z') },
+    })
+  })
+})
+
 it('asks for no stored answer outside a board', async () => {
   query.mockReset().mockImplementation(async () => requestsAt('2026-01-01T07:00:00Z'))
   render(tile(DAY))
