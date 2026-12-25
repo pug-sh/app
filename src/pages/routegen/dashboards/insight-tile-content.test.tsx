@@ -478,6 +478,8 @@ describe('the events behind a part of the chart', () => {
         bar => Number.parseFloat(bar.getAttribute('height') ?? '') > 0,
       )
     await waitFor(() => expect(pieces()).toHaveLength(2))
+    // The chart hears no click until its effects have run, a moment after its bars are in the page.
+    await act(async () => {})
     fireEvent.click(plotOf(container), middleOf(container, pieces()[1]))
     expect(screen.getByRole('group', { name: 'Search' })).toBeTruthy()
     expect(eventsAsked(screen.getByRole('link', { name: 'See events' }))).toEqual({
