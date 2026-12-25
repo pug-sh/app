@@ -135,7 +135,7 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
     setPicked(undefined)
   }
   const explain = (picked: Bucket, { pointerType, detail }: Partial<PointerEvent>) => {
-    trackFeature({ featureId: 'chart.explain', featureName: 'Why did this move?' })
+    trackFeature({ featureId: 'chart.explain', featureName: 'Why did this move?' }, { openedFrom: 'chart' })
     // One of its own, or a later click on the same bucket would open the panel rather than the bar. The keyboard's
     // click and a screen reader's name no pointer. Before Safari 18.2 none does, and a mouse's is told by its count.
     const span = { ...picked, byKeyboard: !(pointerType ?? detail) }

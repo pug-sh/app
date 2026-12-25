@@ -760,7 +760,7 @@ describe('asking why it moved', () => {
     await screen.findByText('More than usual: 30 events.')
     moveTo(container, 4)
     expect(vi.mocked(trackFeature).mock.calls).toEqual([
-      [{ featureId: 'chart.explain', featureName: 'Why did this move?' }],
+      [{ featureId: 'chart.explain', featureName: 'Why did this move?' }, { openedFrom: 'chart' }],
     ])
   })
 

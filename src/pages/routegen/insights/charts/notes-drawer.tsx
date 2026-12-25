@@ -3,7 +3,19 @@ import { timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ArrowLeft, Plus, X } from 'lucide-react'
-import { type ComponentType, lazy, memo, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ComponentProps,
+  type ComponentType,
+  Fragment,
+  lazy,
+  memo,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -23,6 +35,7 @@ import { noteLinkHref } from '@/lib/note-link'
 import { isPugOrigin, noteKind } from '@/lib/note-origin'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
+import { NoteAnswer } from '../explain/note-answer'
 import { LINK, markUp, NoteText } from './annotation-note'
 import type { ChartAnnotations, Unseen } from './annotations-context'
 import type { GivenFigure } from './chart-figure'
@@ -35,6 +48,7 @@ import { floorToMinute, MINUTE_MS, rangeError, STILL_RUNNING_AFTER_MS } from './
 import { NoteSite, NoteSummary } from './note-summary'
 import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, noteByline, splitNote } from './note-text'
 import {
+  type Compared,
   closeNotesAtom,
   formOf,
   keepNoteAtom,
@@ -85,6 +99,10 @@ const differs = (draft: NoteDraft, from: NoteDraft) =>
   draft.emoji !== from.emoji ||
   draft.category !== from.category ||
   draft.uri !== from.uri
+// Where a popup is from what it is about.
+type Side = ComponentProps<typeof Popover.Positioner>['side']
+// What the drawer shows, which scrolls under its close button.
+const PAGE = 'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4'
 // Not ghost's own hover, which is the popover's tone in dark.
 const QUIET = 'text-muted-foreground hover:bg-foreground/5 dark:hover:bg-foreground/5'
 // What removing a note is called: pug's own is only dismissed.
@@ -112,6 +130,8 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   const stack = found.length > 0 ? found : held
   const note = stack.length === 1 ? stack[0] : stack.find(({ id }) => id === view?.note?.id)
   const draft = view?.draft
+  const asked = view?.explained
+  const explained = asked && note?.id === asked.id && note.etag === asked.etag ? asked : undefined
 
   const gone = open?.mode === 'read' && found.length === 0
   const error = open?.error
@@ -146,6 +166,21 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   // None of these act while it fades out, when its buttons still take clicks and keys.
   const show = (next: Partial<OpenNotes>) => {
     if (open) setOpen({ ...open, error: undefined, ...next })
+  }
+  // Where the note is from its marker, which its answer keeps to.
+  const [side, setSide] = useState<Side>()
+  const explain = ({ id, etag }: Annotation, compared: Compared) => {
+    trackFeature({ featureId: 'chart.explain', featureName: 'Why did this move?' }, { openedFrom: 'note' })
+    // Before the note with its button is hidden, which leaves the keyboard nowhere.
+    popup.current?.focus()
+    setSide(popup.current?.dataset.side as Side | undefined)
+    show({ explained: { id, etag, ...compared } })
+  }
+  const openNearby = (id: string) => {
+    if (!open || id === explained?.id) return show({ explained: undefined })
+    // Done with the first one, which the page's URL can link to.
+    close()
+    setOpen({ owner, ids: [id], mode: 'read', from: open.from })
   }
   const leaveForm = () => {
     if (ids?.length) show({ mode: 'read', draft: undefined })
@@ -272,6 +307,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         kept={kept.get(note.id)}
         error={view?.error}
         back={stack.length > 1 ? { to: `${stack.length} notes`, onClick: () => show({ note: undefined }) } : undefined}
+        onExplain={compared => explain(note, compared)}
         onEdit={() => show({ note, ...formOf('edit', draftOf(note)) })}
         onKeep={() => keep(note)}
         onEnd={at =>
@@ -300,10 +336,25 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     finalFocus: () => !store.get(openNotesAtom) && returnFocus(),
     onFocus,
   }
+  // The note stays as it is under its answer, hidden, so that the way back asks for nothing again.
   const body = view ? (
-    <div key={draft ? view.mode : note?.id} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-      {draft ? drawForm(draft) : drawNotes()}
-    </div>
+    <Fragment key={draft ? view.mode : note?.id}>
+      <div hidden={explained !== undefined} className={PAGE}>
+        {draft ? drawForm(draft) : drawNotes()}
+      </div>
+      {explained ? (
+        <div className={PAGE}>
+          <NoteAnswer
+            annotationId={explained.id}
+            chart={explained.chart}
+            span={explained.span}
+            annotations={annotations}
+            onBack={() => show({ explained: undefined })}
+            onOpenNote={openNearby}
+          />
+        </div>
+      ) : null}
+    </Fragment>
   ) : null
 
   return (
@@ -321,7 +372,10 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
               side="bottom"
               // Two tokens are for a page: on a sheet, --foreground is fainter than the text, which titles would be too,
               // and in dark --input is the sheet's own color, which leaves fields and buttons without an edge.
-              className="max-h-[85dvh] outline-none [--foreground:var(--popover-foreground)] [--input:var(--border)]"
+              className={cn(
+                'max-h-[85dvh] outline-none [--foreground:var(--popover-foreground)] [--input:var(--border)]',
+                explained && 'data-[side=bottom]:h-[85dvh]',
+              )}
               {...popupProps}
             >
               {body}
@@ -334,14 +388,21 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
             <Popover.Portal>
               <Popover.Positioner
                 anchor={anchor}
-                side="bottom"
+                side={(explained && side) ?? 'bottom'}
+                // An answer is taller than most notes. Where its side has too little room for it, it grows over the marker:
+                // on another side it would no longer be where the button was pressed, and a double click would close it.
+                collisionAvoidance={explained && { side: 'shift', align: 'shift' }}
                 sideOffset={8}
                 collisionPadding={12}
                 className="isolate z-50"
               >
                 <Popover.Popup
                   ref={popup}
-                  className="relative flex max-h-(--available-height) w-96 origin-(--transform-origin) flex-col rounded-lg bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/14 outline-none duration-100 [--foreground:var(--popover-foreground)] [--input:var(--border)] data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95"
+                  className={cn(
+                    'relative flex max-h-(--available-height) w-96 origin-(--transform-origin) flex-col rounded-lg bg-popover text-sm text-popover-foreground shadow-md ring-1 ring-foreground/14 outline-none duration-100 [--foreground:var(--popover-foreground)] [--input:var(--border)] data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
+                    // As tall as an answer gets from the start: over its marker it would move as one lands.
+                    explained && 'h-[min(48rem,var(--available-height))]',
+                  )}
                   {...popupProps}
                 >
                   {body}
@@ -549,6 +610,7 @@ function NoteView({
   kept = 0,
   error,
   back,
+  onExplain,
   onEdit,
   onKeep,
   onEnd,
@@ -569,6 +631,7 @@ function NoteView({
   error?: string
   // To the stack it was opened from.
   back?: { to: string; onClick: () => void }
+  onExplain: (compared: Compared) => void
   onEdit: () => void
   onKeep: () => void
   onEnd: (at: Date) => Promise<void>
@@ -650,7 +713,14 @@ function NoteView({
             </div>
           ) : null}
           {/* The last of what is read, since an answer can take more lines than were held for it. */}
-          <NoteComparisonRows note={note} chart={chartQuery} figure={figure} timeZone={timeZone} now={now} />
+          <NoteComparisonRows
+            note={note}
+            chart={chartQuery}
+            figure={figure}
+            timeZone={timeZone}
+            now={now}
+            onExplain={onExplain}
+          />
           {mayEnd ? (
             <div className="flex flex-wrap items-center gap-2">
               {asks ? <p className="mr-auto">Still running?</p> : null}

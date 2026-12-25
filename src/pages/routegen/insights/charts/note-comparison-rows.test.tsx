@@ -62,7 +62,7 @@ const NOTHING = create(CompareResponseSchema)
 
 type Props = ComponentProps<typeof NoteComparisonRows>
 const rowsOf = (props: Partial<Props> = {}) => (
-  <NoteComparisonRows note={LAUNCH} chart={SIGN_UPS} timeZone="UTC" now={NOW} {...props} />
+  <NoteComparisonRows note={LAUNCH} chart={SIGN_UPS} timeZone="UTC" now={NOW} onExplain={() => {}} {...props} />
 )
 const show = (props?: Partial<Props>) => {
   const store = createStore()

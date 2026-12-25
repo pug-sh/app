@@ -9,7 +9,7 @@ import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-quer
 import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 
 // What was asked is wrong or unknown to the server, and stays so however often it is asked.
-const FINAL = [Code.InvalidArgument, Code.Unimplemented]
+const FINAL = [Code.InvalidArgument, Code.Unimplemented, Code.NotFound]
 
 // The limits that a span is too large for. The server has others of the same code, which are over in a moment.
 const SIZE_LIMITS = ['FINDING_TOO_LARGE', 'QUERY_TOO_SLOW', 'QUERY_TOO_MUCH_MEMORY']
@@ -21,13 +21,16 @@ const isBehind = (err: ConnectError, { spec }: ExplainRequest) =>
   err.code === Code.Unimplemented ||
   (err.rawMessage.startsWith('validation error') && spec?.events[0]?.aggregation === AggregationType.UNIQUE_USERS)
 
-// A filter has the server read every event, where it has the counts of a chart without one.
-const tooLarge = (limit: string, { spec }: ExplainRequest) => {
+// A filter has the server read every event, where it has the counts of a chart without one. The days of a note are the
+// server's pick, so nobody can make them fewer.
+const tooLarge = (limit: string, { spec, annotationId }: ExplainRequest) => {
   const isFiltered = [...(spec?.filterGroups ?? []), spec?.events[0]?.event].some(each => each?.filters.length)
   if (limit === 'FINDING_TOO_LARGE' && isFiltered) {
-    return t`Too many events to compare here. Pick a shorter span, or remove the filters to compare every event.`
+    return annotationId
+      ? t`Too many events to compare here. Remove the filters to compare every event.`
+      : t`Too many events to compare here. Pick a shorter span, or remove the filters to compare every event.`
   }
-  return t`Too many events to compare here. Pick a shorter span.`
+  return annotationId ? t`Too many events to compare here.` : t`Too many events to compare here. Pick a shorter span.`
 }
 
 const refusalOf = (err: unknown, request: ExplainRequest) => {

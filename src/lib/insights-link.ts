@@ -283,6 +283,10 @@ const dayFrom = (time: Date, days: number, timeZone: string) => {
   return civilToInstant({ ...civil, day: civil.day + days, hour: 0, minute: 0, second: 0, ms: 0 }, timeZone)
 }
 
+// The window of a chart by day about a span: its own days, and a week before them to see them against.
+export const withWeekBefore = ({ from, to }: { from: Date; to: Date }, timeZone: string) =>
+  wholeBuckets(dayFrom(from, -7, timeZone), new Date(to.getTime() - 1), Granularity.DAY, timeZone)
+
 // How far a chart by day goes on either side of a note: pug takes a source's usual day from as many days before it.
 const DAYS_AROUND = 28
 // How long after a burst's last arrival its visitors' page views still count.

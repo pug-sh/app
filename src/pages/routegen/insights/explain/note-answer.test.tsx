@@ -1,0 +1,358 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { Code } from '@connectrpc/connect'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { trackFeature } from '@/analytics/pug'
+import {
+  type Annotation,
+  ComparedWindowSchema,
+  CompareResponseSchema,
+  type ComparisonSchema,
+} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { type ExplainRequest, ExplainResponseSchema } from '@/api/genproto/shared/findings/v1/findings_pb'
+import {
+  AggregationType,
+  Granularity,
+  type InsightQuerySpec,
+  InsightQuerySpecSchema,
+  InsightType,
+  SessionMetric,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
+import { annotationsRevisionAtom } from '@/data/annotations.atoms'
+import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
+import { toProtoTimeRange } from '@/lib/timestamp'
+import NotesPage from '@/pages/routegen/notes/index.page'
+import { rpc } from '@/test/annotations-rpc'
+import { type FindingParts, findingOf, findings, leftOut } from '@/test/findings-rpc'
+import {
+  lineChart,
+  may,
+  openNotes,
+  personNote,
+  RISING,
+  renderPage,
+  serveNotes,
+  settle,
+  trendsOf,
+  withNotes,
+} from '@/test/note-charts'
+import { refusedBecause } from '@/test/rpc-errors'
+import { DAY_MS } from '../charts/note-ranges'
+
+vi.mock('@/api/rpc', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/api/rpc')>()
+  const { atom } = await import('jotai')
+  const { rpc } = await import('@/test/annotations-rpc')
+  const { findings } = await import('@/test/findings-rpc')
+  return { ...actual, annotationsRPCAtom: atom(rpc), findingsRPCAtom: atom(findings) }
+})
+
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackFeature: vi.fn(),
+}))
+
+// happy-dom reports a chart's size as 0x0, at which it draws nothing.
+vi.mock('@/components/charts/chart-parent-size', async () => {
+  const { size } = await import('@/test/annotations-rpc')
+  return { ParentSize: ({ children }: { children: (s: typeof size) => ReactNode }) => children(size) }
+})
+
+const WHY = 'Why did this move?'
+const BACK = 'Back to the note'
+const SIGN_UPS = trendsOf('signup')
+const LAUNCH = personNote('Launch', '2026-05-02T09:00:00Z', { etag: '1' })
+const SALE = personNote('Sale', '2026-05-03T10:00:00Z', { etag: '1' })
+// Close enough in time to the launch to share a marker.
+const FIX = personNote('Fix', '2026-05-02T09:30:00Z', { etag: '1' })
+// The days after the launch, and what the same ones of the four weeks before had.
+const DAYS = { from: new Date('2026-05-02T09:00:00Z'), to: new Date('2026-05-09T09:00:00Z') }
+const WEEKS = [277, 281, 270, 280]
+
+const windowOf = (value: number, weeksBack = 0) => {
+  const [from, to] = [DAYS.from, DAYS.to].map(time => new Date(time.getTime() - weeksBack * 7 * DAY_MS))
+  return create(ComparedWindowSchema, { timeRange: toProtoTimeRange({ from, to }), value })
+}
+// The numbers under the note, which are more than usual unless fields say otherwise.
+const compared = (fields?: MessageInitShape<typeof ComparisonSchema>) =>
+  create(CompareResponseSchema, {
+    comparison: {
+      after: windowOf(300),
+      earlier: WEEKS.map((count, i) => windowOf(count, i + 1)),
+      usual: false,
+      ...fields,
+    },
+  })
+const answer = (parts?: Partial<FindingParts>) => {
+  const finding = findingOf({
+    ...DAYS,
+    granularity: Granularity.DAY,
+    timeZone: 'UTC',
+    kind: 'signup',
+    aggregation: AggregationType.TOTAL,
+    count: 300,
+    weeks: WEEKS,
+    dimensions: { $referrerDomain: { 't.co': [40, 10] } },
+    lead: ['$referrerDomain', 't.co', 40, 10],
+    ...parts,
+  })
+  findings.explain.mockResolvedValue(create(ExplainResponseSchema, { finding }))
+}
+
+const sessions = (metric: SessionMetric) =>
+  create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, session: { metric } })
+
+interface Opened {
+  notes?: Annotation[]
+  chartQuery?: InsightQuerySpec
+  numbers?: MessageInitShape<typeof ComparisonSchema>
+  marker?: RegExp
+}
+// Opens a note on a chart of sign-ups.
+const open = async ({ notes = [LAUNCH, SALE], chartQuery = SIGN_UPS, numbers, marker = /^Launch/ }: Opened = {}) => {
+  serveNotes(notes)
+  rpc.compare.mockResolvedValue(compared(numbers))
+  const chart = withNotes(lineChart(RISING), may(1, 4), { chartQuery })
+  const view = await renderPage(OrgRole.VIEWER, undefined, chart)
+  await openNotes(marker)
+  return view
+}
+
+const drawer = () => screen.getByRole('dialog')
+const button = (name: string | RegExp) => within(drawer()).queryByRole('button', { name })
+const press = (name: string | RegExp) => fireEvent.click(within(drawer()).getByRole('button', { name }))
+const ask = async () => fireEvent.click(await within(drawer()).findByRole('button', { name: WHY }))
+const answered = () => within(drawer()).findByText('More than usual: 300 events.')
+// What the drawer has in place of the note.
+const shown = () => within(within(drawer()).getByRole('button', { name: BACK }).parentElement as HTMLElement)
+const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.useFakeTimers({ now: new Date('2026-05-20T12:00:00Z'), toFake: ['Date'] })
+  answer()
+  return () => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    window.history.replaceState(null, '', '/')
+  }
+})
+
+describe("the button under a note's numbers", () => {
+  it.each([
+    ['more', 300],
+    ['fewer', 100],
+  ])('is there for %s than usual', async (_name, count) => {
+    await open({ numbers: { after: windowOf(count) } })
+    expect(await within(drawer()).findByRole('button', { name: WHY })).toBeTruthy()
+  })
+
+  const noWeeks = WEEKS.map((_, i) => ({ ...windowOf(0, i + 1), exclusion: leftOut.noDataYet.why }))
+  it.each<[string, Opened, RegExp]>([
+    ['nothing unusual', { numbers: { usual: true } }, /^Nothing unusual/],
+    ['nothing to compare with', { numbers: { usual: undefined, earlier: noWeeks } }, /^Nothing to compare with/],
+    ['a rate', { chartQuery: sessions(SessionMetric.BOUNCE_RATE), numbers: { usual: undefined } }, /^7 days after$/],
+    ['sessions, which are no event', { chartQuery: sessions(SessionMetric.SESSIONS) }, /^More than usual/],
+  ])('is not there for %s', async (_name, opened, says) => {
+    await open(opened)
+    await within(drawer()).findByText(says)
+    expect(button(WHY)).toBeNull()
+  })
+})
+
+describe('the answer about the days after a note', () => {
+  it('takes the place of the note, and is about its chart', async () => {
+    await open()
+    await ask()
+    await answered()
+
+    const request: ExplainRequest = findings.explain.mock.calls[0][0]
+    expect(findings.explain).toHaveBeenCalledOnce()
+    expect([request.annotationId, request.timeRange]).toEqual([LAUNCH.id, undefined])
+    expect(request.spec?.events).toEqual(SIGN_UPS.events)
+
+    expect(shown().getByRole('heading', { name: 'May 2, 09:00 to May 9, 09:00' })).toBeTruthy()
+    expect(shown().getByText('signup').getAttribute('translate')).toBe('no')
+    expect(shown().getByText('The 4 weeks before had 277 on average.')).toBeTruthy()
+    expect(shown().getByRole('row', { name: /^t\.co/ }).textContent).toBe('t.co4010')
+    expect([button(WHY), button('Copy link')]).toEqual([null, null])
+  })
+
+  it('goes back to the note as it was', async () => {
+    await open()
+    await ask()
+    await answered()
+    press(BACK)
+
+    // With the numbers it had, which nothing asks for again.
+    expect(button(WHY)).not.toBeNull()
+    expect(screen.queryByText('More than usual: 300 events.')).toBeNull()
+    await settle()
+    expect(rpc.compare).toHaveBeenCalledOnce()
+  })
+
+  // What is pressed is hidden or goes, and a browser would leave the keyboard nowhere.
+  it.each([
+    ['a popup', 1200],
+    ["a phone's sheet", 400],
+  ])("keeps the note's name and the keyboard, in %s", async (_name, innerWidth) => {
+    vi.stubGlobal('innerWidth', innerWidth)
+    await open()
+    const popup = drawer()
+    await within(popup).findByRole('button', { name: WHY })
+
+    for (const name of [WHY, BACK]) {
+      const pressed = within(popup).getByRole('button', { name })
+      pressed.focus()
+      fireEvent.click(pressed)
+      expect(screen.getByRole('dialog', { name: 'Launch' })).toBe(popup)
+      expect(document.activeElement).toBe(popup)
+    }
+  })
+
+  it.each<[string, Annotation[], string]>([
+    ['changed', [personNote('Launch day', '2026-05-02T09:10:00Z', { id: LAUNCH.id, etag: '2' })], 'Launch day'],
+    ['deleted', [], 'Fix'],
+  ])('gives way to a note once this one is %s', async (_name, left, name) => {
+    const { store } = await open({ notes: [LAUNCH, FIX], marker: /^2 notes/ })
+    press(/Launch/)
+    await ask()
+    await answered()
+
+    serveNotes([...left, FIX])
+    act(() => store.set(annotationsRevisionAtom, n => n + 1))
+
+    expect(await screen.findByRole('dialog', { name })).toBeTruthy()
+    expect(button(BACK)).toBeNull()
+  })
+
+  it('closes on Escape, and its marker opens the note again', async () => {
+    await open()
+    await ask()
+    await answered()
+    fireEvent.keyDown(drawer(), { key: 'Escape' })
+    await closed()
+
+    await openNotes(/^Launch/)
+    expect(button(BACK)).toBeNull()
+    expect(await within(drawer()).findByRole('button', { name: WHY })).toBeTruthy()
+  })
+
+  it('counts a press with where it was', async () => {
+    await open()
+    await ask()
+    await answered()
+    const counted = vi.mocked(trackFeature).mock.calls.filter(([{ featureId }]) => featureId === 'chart.explain')
+    expect(counted).toEqual([[{ featureId: 'chart.explain', featureName: WHY }, { openedFrom: 'note' }]])
+  })
+
+  // The Notes page has no chart, and the one here ends before the note's days do.
+  it.each<[string, () => Promise<unknown>]>([
+    ['on a chart', () => open()],
+    [
+      'on the Notes page',
+      async () => {
+        serveNotes([personNote('Launch', '2026-05-02T09:00:00Z', { chartQuery: SIGN_UPS })])
+        rpc.compare.mockResolvedValue(compared())
+        window.history.replaceState(null, '', '/p/p1/notes')
+        await renderPage(OrgRole.VIEWER, undefined, <NotesPage />)
+        await openNotes(/^Launch/)
+      },
+    ],
+  ])('has a value open Insights with the week before those days too, %s', async (_name, openNote) => {
+    await openNote()
+    await ask()
+    const row = await within(drawer()).findByRole<HTMLAnchorElement>('link', { name: 't.co' })
+
+    const { eventFilters, breakdowns, granularity, timeRange } = readFilterQueryParams(row.search)
+    expect([eventFilters.map(({ kind }) => kind), breakdowns]).toEqual([['signup'], ['$referrerDomain']])
+    expect(granularity).toBe(Granularity.DAY)
+    expect(timeRange).toEqual({ from: new Date('2026-04-25T00:00:00Z'), to: new Date('2026-05-09T23:59:59.999Z') })
+  })
+
+  const filters = [{ property: '$country', values: ['IN'] }]
+  const filtered = create(InsightQuerySpecSchema, {
+    insightType: InsightType.TRENDS,
+    events: [{ event: { kind: 'signup' } }],
+    filterGroups: [{ filters }],
+  })
+  // The days are the server's pick, so nobody can make them fewer.
+  it.each([
+    ['there is too much', refusedBecause('FINDING_TOO_LARGE', Code.ResourceExhausted), SIGN_UPS, ''],
+    [
+      'there is too much behind its filters',
+      refusedBecause('FINDING_TOO_LARGE', Code.ResourceExhausted),
+      filtered,
+      ' Remove the filters to compare every event.',
+    ],
+  ])('says so where %s', async (_name, refusal, chartQuery, hint) => {
+    findings.explain.mockRejectedValue(refusal)
+    await open({ chartQuery })
+    await ask()
+    expect(await within(drawer()).findByText(`Too many events to compare here.${hint}`)).toBeTruthy()
+  })
+
+  it('says that the note was deleted, and has nothing to try again', async () => {
+    findings.explain.mockRejectedValue(refusedBecause('ANNOTATION_NOT_FOUND', Code.NotFound))
+    await open()
+    await ask()
+    expect(await within(drawer()).findByText('This note was deleted.')).toBeTruthy()
+    expect(button('Try again')).toBeNull()
+  })
+})
+
+describe('the notes near the days after one', () => {
+  const near = ({ id, text, startTime }: Annotation) => ({ annotationId: id, title: text, startTime })
+  const nearby = [near(LAUNCH), near(SALE)]
+  const listed = () => ['Launch', 'Sale'].filter(title => button(new RegExp(title)))
+
+  it('are the others alone, which one opens in its place', async () => {
+    answer({ more: { nearby } })
+    await open()
+    await ask()
+    await answered()
+    expect(listed()).toEqual(['Sale'])
+
+    press(/Sale/)
+    expect(screen.getByRole('dialog', { name: 'Sale' })).toBeTruthy()
+    expect(button(BACK)).toBeNull()
+  })
+
+  // Without it another one alone would look like the explanation.
+  it('are with the note itself where that may explain the change, which goes back to it', async () => {
+    answer({
+      more: { nearby, hypotheses: [{ annotationId: LAUNCH.id, property: '$referrerDomain', value: 't.co' }] },
+    })
+    await open({ notes: [LAUNCH, FIX, SALE], marker: /^2 notes/ })
+    press(/Launch/)
+    await ask()
+    await answered()
+    expect(listed()).toEqual(['Launch', 'Sale'])
+
+    press(/Launch/)
+    expect(button(WHY)).not.toBeNull()
+    // It is still one of its marker's.
+    expect(button('Back to 2 notes')).not.toBeNull()
+    await settle()
+    expect(rpc.compare).toHaveBeenCalledOnce()
+  })
+
+  it("take the first note's link out of the page's URL when one opens", async () => {
+    const linked = { ...LAUNCH, id: 'a'.repeat(20) }
+    window.history.replaceState(null, '', `/p/p1/overview?gr=2&note=${linked.id}`)
+    answer({ more: { nearby } })
+    serveNotes([linked, SALE])
+    rpc.compare.mockResolvedValue(compared())
+    const chart = withNotes(lineChart(RISING), may(1, 4), { chartQuery: SIGN_UPS })
+    await renderPage(OrgRole.VIEWER, undefined, chart)
+    await screen.findByRole('dialog', { name: 'Launch' })
+    await ask()
+    await answered()
+    expect(window.location.search).toContain(linked.id)
+
+    press(/Sale/)
+    expect(window.location.search).toBe('?gr=2')
+  })
+})

@@ -21,16 +21,20 @@ export function NearbyNotes({
   notes,
   all,
   timeZone,
+  askedOn,
   onOpen,
 }: {
   finding: Finding
   notes: Annotation[]
   all: boolean
   timeZone: string
+  // The note whose days these are, if they are one's. It is a note nearby only where it may explain them.
+  askedOn?: string
   onOpen: (id: string) => void
 }) {
-  const { nearby, hypotheses } = finding
+  const { hypotheses } = finding
   const guessOf = ({ annotationId }: NearbyNote) => hypotheses.find(each => each.annotationId === annotationId)
+  const nearby = finding.nearby.filter(near => near.annotationId !== askedOn || guessOf(near))
   const sorted = [...nearby].sort((a, b) => Number(!guessOf(a)) - Number(!guessOf(b)))
   // A long window can have more notes around it than a finding lists.
   const unlisted = hypotheses.filter(({ annotationId }) => !nearby.some(near => near.annotationId === annotationId))

@@ -17,7 +17,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { asks, opened } from '@/test/insights-address'
-import { insightsSearchFromSpec, noteChartHref, noteLinks, tileLinks } from './insights-link'
+import { insightsSearchFromSpec, noteChartHref, noteLinks, tileLinks, withWeekBefore } from './insights-link'
 import { QUERY_LIMITS } from './query-limits'
 
 const { AND, OR } = LogicalOperator
@@ -763,4 +763,35 @@ describe('noteLinks', () => {
     ['a cookieless shift', wrote({ case: 'cookielessShift', value: { visitorCount: 9n } })],
     ["a person's note", wrote({ case: undefined }, undefined, undefined, Origin.PERSON)],
   ])('are missing for %s', (_, note) => expect(noteLinks(note, 'UTC')).toEqual({}))
+})
+
+describe('withWeekBefore', () => {
+  // New York's midnight is at 04:00 UTC from March 8 to November 1, and at 05:00 otherwise.
+  it.each([
+    [
+      'from the middle of a day',
+      '2026-11-03T20:00:00Z',
+      '2026-11-10T20:00:00Z',
+      '2026-10-27T04:00:00Z',
+      '2026-11-11T04:59:59.999Z',
+    ],
+    [
+      'to the end of a day, without the next',
+      '2026-11-03T05:00:00Z',
+      '2026-11-05T05:00:00Z',
+      '2026-10-27T04:00:00Z',
+      '2026-11-05T04:59:59.999Z',
+    ],
+    // 168 hours before it is an evening.
+    [
+      'from a midnight just after the clocks went forward',
+      '2026-03-10T04:00:00Z',
+      '2026-03-12T04:00:00Z',
+      '2026-03-03T05:00:00Z',
+      '2026-03-12T03:59:59.999Z',
+    ],
+  ])('has whole days, seven of them before a span %s', (_name, from, to, first, last) => {
+    const window = withWeekBefore({ from: new Date(from), to: new Date(to) }, 'America/New_York')
+    expect([window.from, window.to]).toEqual([new Date(first), new Date(last)])
+  })
 })
