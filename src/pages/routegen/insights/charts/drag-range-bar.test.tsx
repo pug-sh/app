@@ -1,8 +1,8 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactElement, ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { trackFeature } from '@/analytics/pug'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
@@ -15,7 +15,9 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createAnnotationAtom, emptyNote } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
+import type { ChartPart } from '@/lib/insights-link'
 import { rpc, size } from '@/test/annotations-rpc'
+import { eventsAsked } from '@/test/events-asked'
 import { type FindingParts, findingOf, findings } from '@/test/findings-rpc'
 import {
   COLORS,
@@ -26,6 +28,7 @@ import {
   keepFading,
   lineChart,
   may,
+  middleOf,
   NAMES,
   personNote,
   plotBox,
@@ -40,6 +43,8 @@ import {
 import { speakTestLanguage, wide } from '@/test/test-language'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
+import { LineChart } from './line-chart'
+import { PartLinksProvider } from './part-links'
 
 vi.mock('@/api/rpc', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/rpc')>()
@@ -83,6 +88,13 @@ const LINES = lineChart(DAYS)
 const onZoom = vi.fn()
 const draw = (role = OrgRole.MEMBER, zoom: typeof onZoom | undefined = onZoom, chart = LINES, range = may(1, 6)) =>
   renderChart(role, [], chart, range, { onZoom: zoom, chartQuery: trendsOf('purchase') })
+
+// A chart whose parts link to the events of a query.
+const linked = (chart: ReactElement, spec = trendsOf('purchase'), range = may(1, 6)) => (
+  <PartLinksProvider spec={spec} range={range}>
+    {chart}
+  </PartLinksProvider>
+)
 
 // On a day's point, or on its bar.
 const dayAt = (container: HTMLElement, day: number) => {
@@ -131,6 +143,7 @@ const labels = (container: HTMLElement) =>
     .filter(label => label.style.opacity !== '0')
     .map(label => label.textContent)
 const WHY = 'Why did this move?'
+const SEE_EVENTS = 'See events'
 // What someone who can write notes is offered about several buckets, and about one.
 const FOR_RANGE = [WHY, 'Zoom in', 'Add note for this range']
 const FOR_ONE = [WHY, 'Add note']
@@ -432,14 +445,174 @@ describe('a click on a chart', () => {
 })
 
 it.each<[string, (container: HTMLElement) => void, string[]]>([
-  ['one bucket', container => click(container, 2), FOR_ONE],
-  ['several', container => drag(container, 2, 4), FOR_RANGE],
+  ['one bucket', container => click(container, 2), [WHY, SEE_EVENTS, 'Add note']],
+  ['several', container => drag(container, 2, 4), [WHY, 'Zoom in', SEE_EVENTS, 'Add note for this range']],
 ])('marks the text of what it offers about %s', async (_name, pick, offered) => {
   speakTestLanguage()
-  const { container } = await draw()
+  const { container } = await draw(OrgRole.MEMBER, onZoom, linked(LINES))
   pick(container)
-  const buttons = within(screen.getByRole('group')).getAllByRole('button')
-  expect(buttons.map(({ textContent }) => textContent)).toEqual(offered.map(wide))
+  const texts = Array.from(screen.getByRole('group').querySelectorAll('a, button'), each => each.textContent)
+  expect(texts).toEqual(offered.map(wide))
+})
+
+describe('See events', () => {
+  // Signups and purchases, a flat line or a bar of each a day.
+  const TWO = daily([4, 10], [4, 10], [4, 10], [4, 10], [4, 10])
+  const PARTS: ChartPart[] = [{ events: [0] }, { events: [1] }]
+  const two = {
+    data: TWO,
+    seriesNames: ['Signups', 'Purchases'],
+    seriesColors: [COLORS[0], { ...COLORS[1], line: '#e5484d', dot: '#e5484d' }],
+    seriesParts: PARTS,
+    granularity: Granularity.DAY,
+    timeZone: 'UTC',
+  }
+  const drawTwo = (chart = <LineChart {...two} />, range = may(1, 6)) =>
+    draw(OrgRole.MEMBER, onZoom, linked(chart, trendsOf('signup', 'purchase'), range), range)
+
+  const link = () => screen.queryByRole<HTMLAnchorElement>('link', { name: SEE_EVENTS })
+  const asked = () => eventsAsked(link())
+  const lastOf = (day: number) => new Date(may(1, day + 1).to.getTime() - 1)
+  const wholeDay = (day: number) => ({ from: may(day, day + 1).from, to: lastOf(day) })
+
+  // The middle of a series on a day, as the chart draws it: a line by its path, a bar by its box.
+  const seriesAt = (container: HTMLElement, index: number, day: number) => {
+    const color = two.seriesColors[index].line
+    const bars = container.querySelectorAll(`.series-bar rect[fill="${color}"]`)
+    if (bars.length > 0) return middleOf(container, bars[day - 1])
+    const path = container.querySelector(`path[stroke="${color}"]`)?.getAttribute('d') ?? ''
+    const y = Number(path.match(/^M[\d.]+,([\d.]+)/)?.[1])
+    return { ...dayAt(container, day), clientY: plotBox(container).top + y }
+  }
+  const clickOn = (container: HTMLElement, at: { clientX: number; clientY: number }) => {
+    fireEvent.pointerDown(plotOf(container), { pointerType: 'mouse' })
+    fireEvent.mouseDown(plotOf(container), at)
+    letGo(container, at)
+  }
+  const between = (container: HTMLElement, day: number) => {
+    const [first, second] = [0, 1].map(index => seriesAt(container, index, day))
+    return { ...first, clientY: (first.clientY + second.clientY) / 2 }
+  }
+  const named = () => within(bar() as HTMLElement).queryByRole('group')?.textContent
+
+  it("lists a day of a chart's only line, wherever it is clicked, and names no line", async () => {
+    const one = <LineChart {...series} seriesParts={[{ events: [0] }]} />
+    const { container } = await draw(OrgRole.MEMBER, onZoom, linked(one))
+    click(container, 3)
+    expect(asked()).toEqual({ events: ['purchase'], filters: [], range: wholeDay(3) })
+    expect(within(bar() as HTMLElement).queryByRole('group')).toBeNull()
+  })
+
+  it.each([
+    ['a line', <LineChart {...two} />],
+    ['an area', <AreaChart {...two} />],
+    ['a bar beside others', <BarChart {...two} />],
+    ['a piece of a stack', <BarChart {...two} stacked />],
+  ])('lists and names %s that was clicked', async (_name, chart) => {
+    const { container } = await drawTwo(chart)
+    clickOn(container, seriesAt(container, 0, 2))
+    expect(asked()).toEqual({ events: ['signup'], filters: [], range: wholeDay(2) })
+    expect(named()).toBe(`Signups${SEE_EVENTS}`)
+    escape()
+    clickOn(container, seriesAt(container, 1, 4))
+    expect(asked()).toEqual({ events: ['purchase'], filters: [], range: wholeDay(4) })
+    expect(named()).toBe(`Purchases${SEE_EVENTS}`)
+  })
+
+  it('lists the events of every line where the click is on none, and over the days of a drag', async () => {
+    const { container } = await drawTwo()
+    clickOn(container, between(container, 2))
+    expect(asked()).toEqual({ events: ['signup', 'purchase'], filters: [], range: wholeDay(2) })
+    expect(named()).toBeUndefined()
+    escape()
+    drag(container, 2, 4)
+    expect(asked()).toEqual({
+      events: ['signup', 'purchase'],
+      filters: [],
+      range: { from: may(2, 3).from, to: lastOf(4) },
+    })
+    expect(named()).toBeUndefined()
+  })
+
+  it("asks for a split's value, and has no link for what is outside the top ones", async () => {
+    const split = [
+      { events: [0], values: { $os: 'iOS' } },
+      { events: [0], values: { $os: '$others' } },
+    ]
+    const { container } = await drawTwo(<LineChart {...two} seriesNames={['iOS', '(others)']} seriesParts={split} />)
+    clickOn(container, seriesAt(container, 0, 2))
+    expect(asked()).toEqual({ events: ['signup'], filters: [['$os', 'iOS']], range: wholeDay(2) })
+    escape()
+    clickOn(container, seriesAt(container, 1, 2))
+    expect(offers()).toEqual(FOR_ONE)
+    expect([link(), named()]).toEqual([null, undefined])
+  })
+
+  it("covers only what the chart's window has of a day", async () => {
+    const range = { from: new Date('2026-05-01T06:00:00Z'), to: new Date('2026-05-05T09:30:00Z') }
+    const { container } = await drawTwo(undefined, range)
+    clickOn(container, seriesAt(container, 0, 5))
+    expect(asked().range).toEqual({ from: may(5, 6).from, to: range.to })
+    escape()
+    clickOn(container, seriesAt(container, 0, 1))
+    expect(asked().range).toEqual({ from: range.from, to: lastOf(1) })
+  })
+
+  it('moves to another line of the same day, and closes on the same one or on none', async () => {
+    const { container } = await drawTwo()
+    clickOn(container, seriesAt(container, 0, 3))
+    clickOn(container, seriesAt(container, 1, 3))
+    expect(asked().events).toEqual(['purchase'])
+    clickOn(container, seriesAt(container, 1, 3))
+    expect(bar()).toBeNull()
+    clickOn(container, seriesAt(container, 1, 3))
+    clickOn(container, between(container, 3))
+    expect(bar()).toBeNull()
+  })
+
+  it('follows a line to another answer, and lists all of them once the line is gone', async () => {
+    const { container, redraw } = await drawTwo()
+    clickOn(container, seriesAt(container, 0, 3))
+    const answer = trendsOf('signup', 'purchase')
+    const turned = {
+      ...two,
+      seriesNames: [...two.seriesNames].reverse(),
+      seriesParts: [...PARTS].reverse(),
+    }
+    await redraw(linked(<LineChart {...turned} />, answer))
+    expect([named(), asked().events]).toEqual([`Signups${SEE_EVENTS}`, ['signup']])
+
+    const others = { ...two, seriesNames: ['Refunds', 'Purchases'] }
+    await redraw(linked(<LineChart {...others} />, trendsOf('refund', 'purchase')))
+    expect([named(), asked().events]).toEqual([undefined, ['refund', 'purchase']])
+  })
+
+  it('counts its use, by what was picked, and tells nothing of the chart', async () => {
+    onTestFinished(() => window.history.replaceState(null, '', '/'))
+    const { container } = await drawTwo()
+    clickOn(container, seriesAt(container, 0, 3))
+    fireEvent.click(link() as HTMLElement)
+    drag(container, 2, 4)
+    fireEvent.click(link() as HTMLElement)
+    const feature = { featureId: 'chart.see_events', featureName: 'See events' }
+    expect(vi.mocked(trackFeature).mock.calls).toEqual([
+      [feature, { openedFrom: 'bucket' }],
+      [feature, { openedFrom: 'range' }],
+    ])
+    expect(window.location.pathname).toBe('/p/p1/events')
+  })
+
+  it('is missing without a query to ask, as on a chart that is still to be answered', async () => {
+    const { container } = await draw(
+      OrgRole.MEMBER,
+      onZoom,
+      <PartLinksProvider spec={undefined} range={may(1, 6)}>
+        {LINES}
+      </PartLinksProvider>,
+    )
+    click(container, 3)
+    expect([offers(), link()]).toEqual([FOR_ONE, null])
+  })
 })
 
 describe('the end of a drag', () => {

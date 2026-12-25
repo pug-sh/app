@@ -42,6 +42,7 @@ import { refusedBecause } from './rpc-errors'
 // and without a border width to take off that, every pointer would resolve to the last bucket.
 Object.defineProperty(window.SVGSVGElement.prototype, 'getScreenCTM', { value: () => null, configurable: true })
 Object.defineProperty(window.SVGElement.prototype, 'clientLeft', { value: 0, configurable: true })
+Object.defineProperty(window.SVGElement.prototype, 'clientTop', { value: 0, configurable: true })
 
 export const COLORS: SeriesColor[] = Array.from({ length: 6 }, () => ({
   line: '#4c8dff',
@@ -270,10 +271,22 @@ export const pointerAt = (day: number) => ({ clientX: 60 + (day - 1) * 360 })
 export const plotOf = (container: HTMLElement) =>
   container.querySelector('svg > g[transform^="translate("]') as SVGGElement
 // Where the plot starts in the chart, and how wide it is.
-export const plotBox = (container: HTMLElement) => ({
-  left: Number.parseFloat(plotOf(container).getAttribute('transform')?.slice('translate('.length) ?? ''),
-  width: Number(plotOf(container).querySelector('rect')?.getAttribute('width')),
-})
+export const plotBox = (container: HTMLElement) => {
+  const [left, top] =
+    plotOf(container)
+      .getAttribute('transform')
+      ?.match(/[\d.]+/g)
+      ?.map(Number) ?? []
+  return { left, top, width: Number(plotOf(container).querySelector('rect')?.getAttribute('width')) }
+}
+// The middle of a bar of the chart, for a pointer.
+export const middleOf = (container: HTMLElement, bar: Element) => {
+  const { left, top } = plotBox(container)
+  const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(name =>
+    Number.parseFloat(bar.getAttribute(name) ?? ''),
+  )
+  return { clientX: left + x + width / 2, clientY: top + y + height / 2 }
+}
 export const hover = (container: HTMLElement, day: number) => fireEvent.mouseMove(plotOf(container), pointerAt(day))
 
 // The marker a chip's button stands for, which has the pointer, and where the pointer lands on it.

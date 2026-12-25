@@ -11,6 +11,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { getIndexedColor, OTHERS_SERIES_COLOR } from '@/lib/event-colors'
+import type { ChartPart } from '@/lib/insights-link'
 import { type Analysis, rowTransform } from './analysis'
 import type { ChartPoint } from './charts/types'
 import { EMPTY_ARRAY } from './constants'
@@ -121,6 +122,13 @@ const valueGrid = (
   return buildChartData(series, granularity, timeZone, range, index => (readsAsZero[index] ? 0 : Number.NaN))
 }
 
+// What a series counts: its row of the query, and its kind where that row takes any event.
+const partOf = (entry: TrendSeries, kinds: readonly string[]): ChartPart => {
+  const row = seriesEventIndex(entry, kinds)
+  const part = { events: row < 0 ? [] : [row], values: entry.breakdown }
+  return kinds[row] === '' ? { ...part, kind: entry.eventKind } : part
+}
+
 // The rows that aren't hidden, then each formula once per breakdown value. A row draws as it always has, with an
 // empty bucket at 0; a formula has no value where a row it reads has none. A rolling average or a running total is
 // taken of the rows and the formulas run on those, so a 7-day conversion is 7 days of signups over 7 days of visits.
@@ -186,6 +194,11 @@ export const drawTrends = (
       ...formulas.map(({ formula, group }) =>
         split ? `${formula.label} · ${breakdownLabel(group.breakdown, '')}` : formula.label,
       ),
+    ],
+    // What each line counts. A formula's is every row it reads.
+    parts: [
+      ...shown.map(si => partOf(series[si], draw.kinds)),
+      ...formulas.map(({ formula, group }): ChartPart => ({ events: rowsRead(formula.node), values: group.breakdown })),
     ],
     // A split formula's colours follow every series' own, which a split row takes by its place in `series`.
     colors: [

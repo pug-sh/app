@@ -27,6 +27,7 @@ import { toProtoTimeRange } from '@/lib/timestamp'
 import type { BandRange } from '../insights/charts'
 import { AnnotationsProvider } from '../insights/charts/annotations-context'
 import type { GivenFigure } from '../insights/charts/chart-figure'
+import { PartLinksProvider } from '../insights/charts/part-links'
 import type { CompareCaption } from '../insights/content'
 import { drawnSpec, useTrendsDraw, withoutFormulas } from '../insights/formula-series'
 import { resultFor } from '../insights/helpers'
@@ -377,33 +378,35 @@ export const DashboardInsightContent = ({
       figure={noteFigure}
       onZoom={zoomPage}
     >
-      <InsightTileView
-        tile={tile}
-        viewMode={viewMode}
-        spec={shownSpec}
-        tileSpec={query?.spec}
-        answersTileSpec={answered}
-        result={data?.result ?? { case: undefined, value: undefined }}
-        granularity={drawnGranularity}
-        fillRange={data?.fillRange}
-        coveredRange={data?.coveredRange}
-        error={error}
-        limitReason={limitReason}
-        pending={runs && data === undefined && error === null}
-        onRetry={retry}
-        compare={compare}
-        comparePrior={compareSetting !== 'off' && drawsByBucket(compareSetting, drawnGranularity)}
-        compact={compact}
-        kpiMetadata={kpiMetadata}
-        lightMetrics={lightMetrics}
-        hideSummary={hideSummary}
-        seriesLabel={seriesLabel}
-        seriesColor={seriesColor}
-        onComparisonCaption={onComparisonCaption}
-        usualHours={usualShown?.hours}
-        onBandDrawn={onBandDrawn}
-        emptyQualifier={emptyQualifier}
-      />
+      <PartLinksProvider spec={noteChart} range={data?.range}>
+        <InsightTileView
+          tile={tile}
+          viewMode={viewMode}
+          spec={shownSpec}
+          tileSpec={query?.spec}
+          answersTileSpec={answered}
+          result={data?.result ?? { case: undefined, value: undefined }}
+          granularity={drawnGranularity}
+          fillRange={data?.fillRange}
+          coveredRange={data?.coveredRange}
+          error={error}
+          limitReason={limitReason}
+          pending={runs && data === undefined && error === null}
+          onRetry={retry}
+          compare={compare}
+          comparePrior={compareSetting !== 'off' && drawsByBucket(compareSetting, drawnGranularity)}
+          compact={compact}
+          kpiMetadata={kpiMetadata}
+          lightMetrics={lightMetrics}
+          hideSummary={hideSummary}
+          seriesLabel={seriesLabel}
+          seriesColor={seriesColor}
+          onComparisonCaption={onComparisonCaption}
+          usualHours={usualShown?.hours}
+          onBandDrawn={onBandDrawn}
+          emptyQualifier={emptyQualifier}
+        />
+      </PartLinksProvider>
     </AnnotationsProvider>
   )
 }

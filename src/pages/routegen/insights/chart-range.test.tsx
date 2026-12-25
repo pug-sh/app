@@ -7,6 +7,7 @@ import { navigate } from 'wouter/use-browser-location'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { AggregationType, Granularity, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { eventsAsked } from '@/test/events-asked'
 import { personNote, plotBox, plotOf, trendsOf } from '@/test/note-charts'
 
 const { query, getFilterSchema, list, createNote } = vi.hoisted(() => ({
@@ -228,6 +229,19 @@ it('zooms in to the days dragged across its chart', async () => {
   expect(granularity).toBe(Granularity.DAY)
   const params = new URLSearchParams(window.location.search)
   expect([params.get('tf'), params.get('tt')]).toEqual([`${jan(1).getTime()}`, `${to.getTime()}`])
+})
+
+it('leads from a day of its chart to the events of that day', async () => {
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  const { container } = open({ kind: 'page_view' })
+  await waitFor(() => expect(axisDays()).toContain('Jan 3'))
+  const { left, width } = plotBox(container)
+  fireEvent.click(plotOf(container), { clientX: left + width / 2 })
+  expect(eventsAsked(screen.getByRole('link', { name: 'See events' }))).toEqual({
+    events: ['page_view'],
+    filters: [],
+    range: { from: jan(4), to: new Date(jan(5).getTime() - 1) },
+  })
 })
 
 // The chart stays up while the page's next query runs, and a note is about what its writer sees.
