@@ -3,6 +3,7 @@ import { useAtomValue } from 'jotai'
 import {
   BookOpen,
   ContactRound,
+  Flag,
   LayoutDashboard,
   PanelsTopLeft,
   Radio,
@@ -39,6 +40,7 @@ const navGroups = [
       { path: 'dashboards', label: SECTION_LABELS.dashboards, icon: PanelsTopLeft },
       { path: 'insights', label: SECTION_LABELS.insights, icon: TrendingUp },
       { path: 'notes', label: SECTION_LABELS.notes, icon: StickyNote },
+      { path: 'goals', label: SECTION_LABELS.goals, icon: Flag },
     ],
   },
   {
@@ -58,8 +60,9 @@ const navGroups = [
 ]
 
 // Nav paths hidden during the read-only demo. Settings exposes the shared demo account's
-// email/password + org config; its /settings route is guarded in SettingsLayout as well.
-const DEMO_HIDDEN_PATHS = ['settings']
+// email/password + org config; its /settings route is guarded in SettingsLayout as well. The demo
+// has no goals, and nobody in it can set one.
+const DEMO_HIDDEN_PATHS = ['goals', 'settings']
 
 export const SidebarNav = () => {
   const [location] = useLocation()

@@ -49,6 +49,8 @@ vi.mock('@/analytics/pug', () => ({
 
 const { SidebarProvider, SidebarTrigger } = await import('@/components/ui/sidebar')
 const AppSidebar = (await import('@/components/layout/sidebar')).default
+const { SidebarSkeleton } = await import('@/components/layout/sidebar-nav')
+const { isDemoSessionAtom } = await import('@/auth/demo')
 const { activeOrgAtom, activeProjectAtom, commitProjectsAtom, projectsAtom } = await import('@/data/workspace.atoms')
 const { jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 const { themeModeAtom } = await import('@/data/theme.atoms')
@@ -156,6 +158,37 @@ it('marks its own text', async () => {
   await opens(screen.getByRole('button', { name: /^Org A/ }), 'Organizations')
   await opens(screen.getByText(wide('New project')), 'Create')
   await opens(await screen.findByRole('button', { name: /ana@example.com/ }), 'Sign out')
+})
+
+describe('the menu', () => {
+  const pages = (isDemo: boolean) => {
+    const store = createStore()
+    store.set(activeProjectAtom, projects[0])
+    store.set(isDemoSessionAtom, isDemo)
+    render(
+      <Provider store={store}>
+        <SidebarProvider>
+          <SidebarSkeleton />
+        </SidebarProvider>
+      </Provider>,
+    )
+    return screen.getAllByRole('link').map(link => link.getAttribute('href'))
+  }
+
+  it('leads to the goals right after the notes', () => {
+    const found = pages(false)
+    expect(found[found.indexOf('/p/p1/notes') + 1]).toBe('/p/p1/goals')
+    expect(screen.getByRole('link', { name: 'Goals' })).toBeTruthy()
+  })
+
+  // Its settings hold the account that every visitor shares, and it has no goals.
+  it('has neither settings nor goals in the demo', () => {
+    expect(pages(true)).toEqual(
+      ['overview', 'live', 'dashboards', 'insights', 'notes', 'profiles', 'events', 'members'].map(
+        page => `/p/p1/${page}`,
+      ),
+    )
+  })
 })
 
 describe('the sidebar on mobile', () => {

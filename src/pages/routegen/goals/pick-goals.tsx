@@ -36,7 +36,7 @@ export function PickGoals({
   }
   return (
     <ProjectLink
-      href="/settings/project"
+      href="/goals"
       className={cn('whitespace-nowrap text-link underline-offset-4 hover:underline print:hidden', className)}
     >
       <Trans>Pick what counts</Trans>

@@ -83,10 +83,11 @@ describe('the list', () => {
     }
   })
 
-  it('says which notes count them, of a site and of an app', async () => {
-    have(PRICING)
+  it('says from the start what goals are, and which notes count them', async () => {
+    goalsRPC.list.mockReturnValue(held().call)
     await mount()
 
+    expect(screen.getByRole('heading', { name: 'Goals' })).toBeTruthy()
     expect(
       screen.getByText(
         'What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it.',
@@ -195,14 +196,16 @@ describe('a goal that people did, and nobody after they arrived', () => {
   })
 })
 
-describe('a server without goals', () => {
-  it('draws no section', async () => {
-    goalsRPC.list.mockRejectedValue(new ConnectError('unknown service', Code.Unimplemented))
-    await mount()
+// The menu leads here whatever the server knows, so the page never stays blank.
+it('says so on a server without goals, and offers nothing to press', async () => {
+  goalsRPC.list.mockRejectedValue(new ConnectError('unknown service', Code.Unimplemented))
+  await mount()
 
-    expect(document.body.textContent).toBe('')
-    expect(goalsRPC.suggest).not.toHaveBeenCalled()
-  })
+  expect(screen.getByRole('heading', { name: 'Goals' })).toBeTruthy()
+  expect(screen.getByText("This Pug server doesn't have goals yet.")).toBeTruthy()
+  expect(screen.queryByRole('table')).toBeNull()
+  expect(screen.queryAllByRole('button')).toEqual([])
+  expect(goalsRPC.suggest).not.toHaveBeenCalled()
 })
 
 describe('goals that could not be read', () => {
@@ -337,8 +340,21 @@ it('is read, not changed, by a viewer', async () => {
 
   expect(await screen.findByText('33 visitors')).toBeTruthy()
   expect(screen.queryAllByRole('button')).toEqual([])
+  // How many there may be only matters to who can add one.
+  expect(screen.queryByText('1 of 3')).toBeNull()
   expect(goalsRPC.suggest).not.toHaveBeenCalled()
   expect(insightsRPC.getFilterSchema).not.toHaveBeenCalled()
+})
+
+// On paper there is nothing to press.
+it('prints the goals without what sets one', async () => {
+  have(PRICING)
+  suggest({ displayName: 'Book a call', event: CALL.event })
+  await mount()
+
+  for (const name of ['New goal', /^Add Book a call/]) {
+    expect((await screen.findByRole('button', { name })).closest('[class*="print:hidden"]')).toBeTruthy()
+  }
 })
 
 it('marks its own text', async () => {
