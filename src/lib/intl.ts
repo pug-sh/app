@@ -33,4 +33,7 @@ const listFormat = kept((locale, options: Intl.ListFormatOptions) => new Intl.Li
 /** Joins names as the language lists them: `filters and sort`, or `filters, breakdowns, and sort`. */
 export const formatList = (names: string[]) => listFormat({}).format(names)
 
+/** The same list in parts, to draw each name in an element of its own. */
+export const listParts = (names: string[]) => listFormat({}).formatToParts(names)
+
 export const displayNames = kept((locale, options: Intl.DisplayNamesOptions) => new Intl.DisplayNames(locale, options))

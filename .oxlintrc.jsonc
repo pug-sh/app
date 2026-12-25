@@ -53,8 +53,7 @@
         "src/components/*",
         "src/components/{emoji-picker,event-cards,ui}/**",
         "src/pages/*",
-        "src/pages/routegen/{dashboards,insights,members,overview}/**",
-        "src/pages/routegen/settings/{account,notifications,tracking-health}/**"
+        "src/pages/routegen/{dashboards,insights,members,overview}/**"
       ],
       "rules": {
         "lingui/no-unlocalized-strings": "off",

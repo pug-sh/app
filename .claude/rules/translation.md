@@ -1,9 +1,7 @@
 ---
 paths:
-  - "src/pages/routegen/{events,live,profiles}/**"
+  - "src/pages/routegen/{events,live,profiles,settings}/**"
   - "src/pages/routegen/notes/**"
-  - "src/pages/routegen/settings/*"
-  - "src/pages/routegen/settings/{appearance,billing,organization,project}/**"
   - "src/components/{billing,changelog,event-filters,layout,live-map}/**"
   - "src/theme/**"
   - "src/lib/{error-reasons,intl,language,trans,translated-text}*"

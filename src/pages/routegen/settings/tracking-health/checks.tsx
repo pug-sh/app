@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { CircleCheck, CircleHelp, ExternalLink, Info, type LucideIcon, TriangleAlert } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { EmailAddressPlaceKind, TrackingCheckKind } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
@@ -6,9 +9,11 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatRelative } from '@/hooks/use-relative-time'
 import { formatEvents } from '@/lib/billing'
+import { listParts } from '@/lib/intl'
+import { i18n } from '@/lib/language'
 import { formatDateTime } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import type { Finding, Mark, Place, StoppedEvent } from './findings'
+import { FINE, type Finding, type Mark, type Place, type StoppedEvent } from './findings'
 
 const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, STOPPED_EVENTS, BEFORE_PROJECT } = TrackingCheckKind
 const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
@@ -18,24 +23,28 @@ const REDACT_URL = 'https://docs.pug.sh/sdks/web/#redacting-pii'
 const EVENTS_API_URL = 'https://docs.pug.sh/api/events/'
 const AUTO_TRACKING_URL = 'https://docs.pug.sh/sdks/web/#auto-tracking'
 
+// Names in code, kept out of the sentences that hold them, or a translation could change them.
+const NO_CAPTURE = 'data-pug-no-capture'
+const EMAIL_PARAMETER = 'email'
+
 // The most places the server lists.
 const MAX_PLACES = 20
 
-const TITLES: Partial<Record<TrackingCheckKind, string>> = {
-  [OLD_BROWSER_SDK]: 'Browser SDK version',
-  [EMAIL_ADDRESSES]: 'Email addresses in events',
-  [CLOCKS_AHEAD]: 'Event times',
-  [STOPPED_EVENTS]: 'Events that stopped',
-  [BEFORE_PROJECT]: 'Events from before this project',
+const TITLES: Partial<Record<TrackingCheckKind, MessageDescriptor>> = {
+  [OLD_BROWSER_SDK]: msg`Browser SDK version`,
+  [EMAIL_ADDRESSES]: msg`Email addresses in events`,
+  [CLOCKS_AHEAD]: msg`Event times`,
+  [STOPPED_EVENTS]: msg`Events that stopped`,
+  [BEFORE_PROJECT]: msg`Events from before this project`,
 }
 
-const MARKS: Record<Mark, { icon: LucideIcon; color: string; word: string }> = {
-  warn: { icon: TriangleAlert, color: 'text-caution', word: 'To fix' },
-  look: { icon: Info, color: 'text-muted-foreground', word: 'To look at' },
-  note: { icon: Info, color: 'text-muted-foreground', word: 'Note' },
-  fine: { icon: CircleCheck, color: 'text-positive', word: 'Fine' },
-  unsure: { icon: CircleHelp, color: 'text-muted-foreground', word: "Can't tell yet" },
-  unknown: { icon: CircleHelp, color: 'text-muted-foreground', word: "Couldn't check" },
+const MARKS: Record<Mark, { icon: LucideIcon; color: string; word: MessageDescriptor }> = {
+  warn: { icon: TriangleAlert, color: 'text-caution', word: msg`To fix` },
+  look: { icon: Info, color: 'text-muted-foreground', word: msg`To look at` },
+  note: { icon: Info, color: 'text-muted-foreground', word: msg`Note` },
+  fine: { icon: CircleCheck, color: 'text-positive', word: msg`Fine` },
+  unsure: { icon: CircleHelp, color: 'text-muted-foreground', word: msg`Can't tell yet` },
+  unknown: { icon: CircleHelp, color: 'text-muted-foreground', word: msg`Couldn't check` },
 }
 
 const Docs = ({ href, children }: { href: string; children: ReactNode }) => (
@@ -56,41 +65,46 @@ const Code = ({ children }: { children: ReactNode }) => (
   </code>
 )
 
-const howToKeepOut = <Docs href={REDACT_URL}>How to keep them out</Docs>
+const howToKeepOut = (
+  <Docs href={REDACT_URL}>
+    <Trans>How to keep them out</Trans>
+  </Docs>
+)
 
 // What to do about addresses in each kind of place.
 const ADVICE: [kind: EmailAddressPlaceKind, text: ReactNode][] = [
-  [PROPERTY, 'Send an ID instead of an address in a property.'],
+  [PROPERTY, <Trans>Send an ID instead of an address in a property.</Trans>],
   [
     CLICK_TEXT,
-    <>
-      Add <Code>data-pug-no-capture</Code> to an element that shows one, and its clicks still count.
-    </>,
+    <Trans>
+      Add <Code>{NO_CAPTURE}</Code> to an element that shows one, and its clicks still count.
+    </Trans>,
   ],
   [
     URL,
-    <>
-      The browser SDK redacts a URL parameter named <Code>email</Code> since 0.1.0. Anything else in a URL needs a
-      setting.
-    </>,
+    <Trans>
+      The browser SDK redacts a URL parameter named <Code>{EMAIL_PARAMETER}</Code> since 0.1.0. Anything else in a URL
+      needs a setting.
+    </Trans>,
   ],
 ]
 
 const where = ({ kind, name }: Place) => {
-  if (kind === CLICK_TEXT) return 'Clicked text'
-  if (kind === URL) return 'Page URL'
-  if (kind !== PROPERTY) return 'Another part of the event'
+  if (kind === CLICK_TEXT) return t`Clicked text`
+  if (kind === URL) return t`Page URL`
+  if (kind !== PROPERTY) return t`Another part of the event`
   return (
-    <>
+    <Trans>
       <Code>{name}</Code> <span className="text-muted-foreground">property</span>
-    </>
+    </Trans>
   )
 }
 
 const addresses = ({ external, own }: Place) => {
-  const site = `${formatEvents(own)} at the site's own domain`
-  if (external === 0) return site
-  return own > 0 ? `${formatEvents(external)}, plus ${site}` : formatEvents(external)
+  const outside = formatEvents(external)
+  const atSite = formatEvents(own)
+  if (external === 0) return t`${atSite} at the site's own domain`
+  return own > 0 ? t`${outside}, plus ${atSite} at the site's own domain` : outside
 }
 
 const Places = ({ places, now }: { places: Place[]; now: number }) => {
@@ -100,9 +114,17 @@ const Places = ({ places, now }: { places: Place[]; now: number }) => {
       <table className="mt-2 w-full">
         <thead>
           <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            <th className="py-2 pr-4 text-left font-medium">Where</th>
-            <th className="py-2 pr-4 text-left font-medium">Addresses</th>
-            {dated && <th className="whitespace-nowrap py-2 text-right font-medium">Last seen</th>}
+            <th className="py-2 pr-4 text-left font-medium">
+              <Trans>Where</Trans>
+            </th>
+            <th className="py-2 pr-4 text-left font-medium">
+              <Trans>Addresses</Trans>
+            </th>
+            {dated && (
+              <th className="whitespace-nowrap py-2 text-right font-medium">
+                <Trans>Last seen</Trans>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -129,26 +151,33 @@ const Places = ({ places, now }: { places: Place[]; now: number }) => {
       </table>
       {places.length >= MAX_PLACES && (
         <p className="mt-2 text-xs text-muted-foreground">
-          These are the first {MAX_PLACES} places. There may be more.
+          {plural(MAX_PLACES, { other: 'These are the first # places. There may be more.' })}
         </p>
       )}
     </>
   )
 }
 
-const list = new Intl.ListFormat('en')
-
 const Stopped = ({ events, more, now }: { events: StoppedEvent[]; more: boolean; now: number }) => {
   const bySdk = events.filter(event => event.bySdk).map(({ name }) => name)
+  const names = (
+    <>{listParts(bySdk).map(({ type, value }) => (type === 'element' ? <Code key={value}>{value}</Code> : value))}</>
+  )
   return (
     <>
       <table className="mt-2 w-full">
         <thead>
           <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            <th className="py-2 pr-4 text-left font-medium">Event</th>
+            <th className="py-2 pr-4 text-left font-medium">
+              <Trans>Event</Trans>
+            </th>
             {/* On a narrow screen its words would take the room of the names, which then break anywhere. */}
-            <th className="w-32 py-2 pr-4 text-left font-medium lg:w-auto">People in the 4 weeks before</th>
-            <th className="whitespace-nowrap py-2 text-right font-medium">Last seen</th>
+            <th className="w-32 py-2 pr-4 text-left font-medium lg:w-auto">
+              <Trans>People in the 4 weeks before</Trans>
+            </th>
+            <th className="whitespace-nowrap py-2 text-right font-medium">
+              <Trans>Last seen</Trans>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -166,46 +195,59 @@ const Stopped = ({ events, more, now }: { events: StoppedEvent[]; more: boolean;
         </tbody>
       </table>
       {more && (
-        <p className="mt-2 text-xs text-muted-foreground">These are the {events.length} sent by the most people.</p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {plural(events.length, {
+            one: 'This is the one sent by the most people.',
+            other: 'These are the # sent by the most people.',
+          })}
+        </p>
       )}
       {bySdk.length > 0 && (
         <p className="mt-3">
-          The browser SDK sends{' '}
-          {list
-            .formatToParts(bySdk)
-            .map(({ type, value }) => (type === 'element' ? <Code key={value}>{value}</Code> : value))}{' '}
-          by itself, unless its settings say otherwise. <Docs href={AUTO_TRACKING_URL}>Auto-tracking</Docs>
+          <Trans>The browser SDK sends {names} by itself, unless its settings say otherwise.</Trans>{' '}
+          <Docs href={AUTO_TRACKING_URL}>
+            <Trans>Auto-tracking</Trans>
+          </Docs>
         </p>
       )}
       {/* 90 days is the server's limit. */}
       <p className="mt-3 text-muted-foreground">
-        If you removed one on purpose, it leaves this list 90 days after it was last seen.
+        <Trans>If you removed one on purpose, it leaves this list 90 days after it was last seen.</Trans>
       </p>
     </>
   )
 }
 
-const Row = ({ kind, icon, children }: { kind: TrackingCheckKind; icon: ReactNode; children: ReactNode }) => (
-  <li className="flex gap-3 border-b border-border/50 py-4">
-    {icon}
-    <div className="min-w-0 flex-1 text-sm">
-      <h3>{TITLES[kind]}</h3>
-      {children}
-    </div>
-  </li>
-)
+const Row = ({ kind, icon, children }: { kind: TrackingCheckKind; icon: ReactNode; children: ReactNode }) => {
+  const title = TITLES[kind]
+  return (
+    <li className="flex gap-3 border-b border-border/50 py-4">
+      {icon}
+      <div className="min-w-0 flex-1 text-sm">
+        <h3>{title && i18n._(title)}</h3>
+        {children}
+      </div>
+    </li>
+  )
+}
 
 const Icon = ({ mark }: { mark: Mark }) => {
   const { icon: Glyph, color, word } = MARKS[mark]
   return (
     <>
       <Glyph className={cn('mt-0.5 size-4 shrink-0', color)} />
-      <span className="sr-only">{word}</span>
+      <span className="sr-only">{i18n._(word)}</span>
     </>
   )
 }
 
 const List = ({ children }: { children: ReactNode }) => <ul className="mt-4 border-t border-border/50">{children}</ul>
+
+const LastSeen = ({ date, now }: { date: Date; now: number }) => {
+  const ago = formatRelative(date, now)
+  const at = formatDateTime(date)
+  return <HoverSwap primary={t`Last seen ${ago}.`} secondary={t`Last seen ${at}.`} />
+}
 
 type Props = { findings: Finding[]; now: number; checking: boolean; onTryAgain: () => void }
 
@@ -214,13 +256,11 @@ export const Checks = ({ findings, now, checking, onTryAgain }: Props) => (
     {findings.map(({ kind, mark, text, lastSeen, fixedIn, places, stopped }) => (
       <Row key={kind} kind={kind} icon={<Icon mark={mark} />}>
         <p className="mt-1 text-muted-foreground">
-          {text}
-          {/* The full stop goes with both times, or it would stand apart from the shorter one. */}
+          <span>{text}</span>
           {lastSeen && (
             <>
               {' '}
-              Last seen{' '}
-              <HoverSwap primary={`${formatRelative(lastSeen, now)}.`} secondary={`${formatDateTime(lastSeen)}.`} />
+              <LastSeen date={lastSeen} now={now} />
             </>
           )}
           {kind === EMAIL_ADDRESSES && mark === 'look' && <> {howToKeepOut}</>}
@@ -234,15 +274,17 @@ export const Checks = ({ findings, now, checking, onTryAgain }: Props) => (
                 className="h-auto border-0 p-0 font-normal aria-disabled:opacity-50 print:hidden"
                 onClick={onTryAgain}
               >
-                Try again
+                <Trans>Try again</Trans>
               </Button>
             </>
           )}
         </p>
         {fixedIn && (
           <p className="mt-2">
-            Update the SDK on your site to {fixedIn} or later. Read the <Docs href={UPGRADE_URL}>upgrade notes</Docs>{' '}
-            first: newer versions change what's stored about visitors.
+            <Trans>
+              Update the SDK on your site to {fixedIn} or later. Read the <Docs href={UPGRADE_URL}>upgrade notes</Docs>{' '}
+              first: newer versions change what's stored about visitors.
+            </Trans>
           </p>
         )}
         {stopped && <Stopped {...stopped} now={now} />}
@@ -257,8 +299,10 @@ export const Checks = ({ findings, now, checking, onTryAgain }: Props) => (
         )}
         {kind === CLOCKS_AHEAD && (mark === 'warn' || mark === 'look') && (
           <p className="mt-2">
-            If a server sends them, its clock must be right and its times in UTC or with an offset.{' '}
-            <Docs href={EVENTS_API_URL}>Events API</Docs>
+            <Trans>If a server sends them, its clock must be right and its times in UTC or with an offset.</Trans>{' '}
+            <Docs href={EVENTS_API_URL}>
+              <Trans>Events API</Trans>
+            </Docs>
           </p>
         )}
       </Row>
@@ -268,12 +312,12 @@ export const Checks = ({ findings, now, checking, onTryAgain }: Props) => (
 
 // What each check says when it finds nothing, for a version and a date like the real ones, and how wide its grey bar is.
 // Hidden under the bar, the words hold their room, so a row that turns out fine doesn't move, wherever they wrap.
-const WAITING: [kind: TrackingCheckKind, text: string, width: string][] = [
-  [OLD_BROWSER_SDK, 'No events from versions before 0.0.4.', 'w-3/5'],
-  [EMAIL_ADDRESSES, 'Found none in page URLs, and no property or clicked text that is an address.', 'w-3/4'],
-  [CLOCKS_AHEAD, 'No events were dated 5 minutes or more after they arrived.', 'w-1/2'],
-  [STOPPED_EVENTS, 'No event that enough people send stopped while people kept visiting.', 'w-3/5'],
-  [BEFORE_PROJECT, 'None. This project was created on Sep 2, 2026.', 'w-2/3'],
+const WAITING: [kind: TrackingCheckKind, text: () => string, width: string][] = [
+  [OLD_BROWSER_SDK, () => FINE.oldBrowserSdk('0.0.4'), 'w-3/5'],
+  [EMAIL_ADDRESSES, FINE.emailAddresses, 'w-3/4'],
+  [CLOCKS_AHEAD, FINE.clocksAhead, 'w-1/2'],
+  [STOPPED_EVENTS, FINE.stoppedEvents, 'w-3/5'],
+  [BEFORE_PROJECT, () => FINE.beforeProject(new Date('2026-09-02T00:00:00Z'), 'UTC'), 'w-2/3'],
 ]
 
 export const WaitingChecks = () => (
@@ -285,7 +329,7 @@ export const WaitingChecks = () => (
         icon={<Skeleton className="mt-0.5 size-4 shrink-0 rounded-full bg-muted-foreground/15" />}
       >
         <div className="relative mt-1">
-          <span className="invisible">{text}</span>
+          <span className="invisible">{text()}</span>
           <Skeleton className={cn('absolute inset-y-0.5 left-0 bg-muted-foreground/15', width)} />
         </div>
       </Row>
