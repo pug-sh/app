@@ -42,9 +42,10 @@ const clockAtEnd = (end: Date, timeZone: string) => {
   return fmtInZone(new Date(Date.UTC(2000, 0, 1, hour, minute + 1)), 'UTC', CLOCK)
 }
 
-const readSpan = ({ from, to }: Span, granularity: Granularity, timeZone: string) => {
-  // A day that is over ends a millisecond before the next one starts, and a window that isn't ends within a minute.
-  const end = floorToMinute(new Date(to.getTime() + 1))
+const readSpan = (span: Span, granularity: Granularity, timeZone: string) => {
+  // A day that is over ends a millisecond before the next one starts, and a window that isn't ends within a minute. The
+  // start loses its seconds too, or a week from a note that has some would be short of 7 days.
+  const [from, end] = [span.from, span.to].map(time => floorToMinute(new Date(time.getTime() + 1)))
   const { year, month, day } = zonedCivil(from, timeZone)
   return {
     shape: shapeOf(from, end, granularity, timeZone),
