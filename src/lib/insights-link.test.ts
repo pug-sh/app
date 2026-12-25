@@ -789,6 +789,13 @@ describe('partLinks', () => {
       ['CUSTOM plan pro', 'AUTO $country IN'],
     ],
     [
+      "a ranking's value that is called as the rest of a split is",
+      anyEventBy(TopKQuery_Dimension.PROPERTY, 'plan'),
+      { values: { plan: '$others' } },
+      [],
+      ['CUSTOM plan $others', 'AUTO $country IN'],
+    ],
+    [
       "a map's country",
       BY_COUNTRY,
       { values: { $country: 'IN' } },

@@ -151,7 +151,9 @@ export const chartHref = (spec: InsightQuerySpec, range: { from: Date; to: Date 
   return `/insights?${insightsSearchFromSpec(spec, range, granularity)}`
 }
 
-// The pages that a tile's menu opens. One is missing where that page can't ask for what the tile counts.
+// The pages that a tile's menu opens. One is missing where that page can't ask for what the tile counts. Events can still
+// list a little more, which nothing there can leave out: visitors without cookies, whom a chart of people may not count,
+// and the events of a session that a chart left out because a bot was in it.
 export interface TileLinks {
   insights?: string
   // The bots switch as the tile has it, or undefined where the Events page includes bots by itself.
@@ -288,7 +290,8 @@ const narrowedTo = ({ events, kind, values = {} }: ChartPart, spec: InsightQuery
 }
 
 // Where one part of a chart leads, or all of it, over some of its time. A session goes by its first page or its last,
-// while Events would list every view of that page. And no filter asks for what is outside the top values.
+// while Events would list every view of that page. And no filter asks for what a split has outside its top values. A
+// ranking marks that row by itself, so a value of the same name is one like any other there.
 export const partLinks = (
   spec: InsightQuerySpec,
   range: { from: Date; to: Date },
@@ -296,7 +299,8 @@ export const partLinks = (
 ): Pick<TileLinks, 'events'> => {
   const { values = {} } = part
   if (followsPeople(spec) || takesEither(spec)) return {}
-  if (isOthersBreakdown(values) || (spec.session && hasBreakdown(values))) return {}
+  if (spec.breakdowns.length > 0 && isOthersBreakdown(values)) return {}
+  if (spec.session && hasBreakdown(values)) return {}
   return { events: eventsLink(narrowedTo(part, spec), range) }
 }
 
