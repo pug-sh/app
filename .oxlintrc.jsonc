@@ -9,17 +9,20 @@
     "lingui/no-unlocalized-strings": [
       "error",
       {
-        // What isn't text: ids (`events`, `OK`), lists of Tailwind classes, and CSS (`oklch(0.2 0 0)`, `0 2px 6px`).
+        // What isn't text: ids (`events`, `OK`), lists of Tailwind classes, CSS (`oklch(0.2 0 0)`, `0 2px 6px`), and SVG
+        // paths written with commas (`M0,16 L20,11`).
         "ignore": [
           "^(?![A-Z])\\S+$",
           "^[A-Z0-9_-]+$",
           "^([^A-Z\\s:-]*[-:][^A-Z\\s]*(\\s+|$))+$",
           "^[a-z][a-z0-9-]*\\(.*\\)$",
-          "^(\\d+(px)? ){2}"
+          "^(\\d+(px)? ){2}",
+          "^M[\\d.]+,"
         ],
         // trackAs, trackEvent, trackFeature: our own analytics stay English, or our reports would split by language.
         "ignoreNames": ["className", "trackAs"],
-        "ignoreFunctions": ["cn", "console.*", "window.matchMedia", "trackEvent", "trackFeature"]
+        // describe: the JSON Schema editors read, which every author of a theme gets in English.
+        "ignoreFunctions": ["cn", "console.*", "window.matchMedia", "trackEvent", "trackFeature", "*.describe"]
       }
     ],
     "lingui/no-expression-in-message": "error",
@@ -46,13 +49,12 @@
       // a new folder never joins it.
       "files": [
         "src/*",
-        "src/{analytics,api,auth,data,hooks,lib,network,theme}/**",
+        "src/{analytics,api,auth,data,hooks,lib,network}/**",
         "src/components/*",
-        "src/components/{emoji-picker,event-cards,event-filters,ui}/**",
+        "src/components/{emoji-picker,event-cards,ui}/**",
         "src/pages/*",
-        "src/pages/routegen/{dashboards,events,insights,members,overview,profiles}/**",
-        "src/pages/routegen/settings/{account,appearance,notifications,tracking-health}/**",
-        "src/pages/routegen/settings/{add-theme,gallery-themes,theme-}*"
+        "src/pages/routegen/{dashboards,insights,members,overview}/**",
+        "src/pages/routegen/settings/{account,notifications,tracking-health}/**"
       ],
       "rules": {
         "lingui/no-unlocalized-strings": "off",

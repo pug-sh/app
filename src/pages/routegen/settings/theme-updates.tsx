@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,7 +21,7 @@ export const segment = (pressed: boolean) =>
 const ThemeUpdates = ({
   releases,
   track,
-  label = 'Updates',
+  label = t`Updates`,
   disabled = false,
   onChange,
 }: {
@@ -32,14 +34,17 @@ const ThemeUpdates = ({
   const lines = majorLines(releases)
   const now = resolveTrack(releases, track)
   const followed = track.kind === 'major' ? track.major : (lines[0]?.major ?? 1)
-  const follow = `Follow ${followed}.x`
-  const only = track.kind === 'exact' ? `Only ${track.release}` : 'Only one release'
+  const follow = t`Follow ${followed}.x`
+  const pinned = track.kind === 'exact' && track.release
+  const only = pinned ? t`Only ${pinned}` : t`Only one release`
   const notice = updateNotice(releases, track)
 
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-muted-foreground">Updates</span>
+        <span className="text-xs font-medium text-muted-foreground">
+          <Trans>Updates</Trans>
+        </span>
         <div role="group" aria-label={label} className="inline-flex rounded-lg border border-border p-0.5">
           <button
             type="button"
@@ -48,7 +53,7 @@ const ThemeUpdates = ({
             onClick={() => onChange({ kind: 'latest' })}
             className={segment(track.kind === 'latest')}
           >
-            Latest
+            <Trans>Latest</Trans>
           </button>
           {lines.length > 1 ? (
             <DropdownMenu>
@@ -69,9 +74,9 @@ const ThemeUpdates = ({
                   value={track.kind === 'major' ? String(track.major) : ''}
                   onValueChange={value => onChange({ kind: 'major', major: Number(value) })}
                 >
-                  {lines.map(line => (
-                    <DropdownMenuRadioItem key={line.major} value={String(line.major)} closeOnClick>
-                      {line.major}.x, now {line.release}
+                  {lines.map(({ major, release }) => (
+                    <DropdownMenuRadioItem key={major} value={String(major)} closeOnClick>
+                      {t`${major}.x, now ${release}`}
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
@@ -127,7 +132,7 @@ const ThemeUpdates = ({
             </button>
           )}
         </div>
-        {now && <span className="text-xs text-muted-foreground">now {now}</span>}
+        {now && <span className="text-xs text-muted-foreground">{t`now ${now}`}</span>}
       </div>
       {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
     </div>

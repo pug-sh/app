@@ -53,7 +53,9 @@ const ThemeTile = ({
       </span>
       <span className="flex items-center gap-1 px-0.5 text-xs">
         {held && <Check className="size-3 shrink-0" />}
-        <span className="truncate font-medium">{name}</span>
+        <span translate="no" className="truncate font-medium">
+          {name}
+        </span>
         {(note || source) && (
           <span className="ml-auto truncate text-muted-foreground">
             {note}

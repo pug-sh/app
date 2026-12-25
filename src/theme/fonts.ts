@@ -1,3 +1,4 @@
+// oxlint-disable lingui/no-unlocalized-strings -- the names of fonts
 import type { Contrast } from './tokens'
 
 // The fonts a theme can name, each by its Fontsource package and with the family that package declares. They ship with

@@ -1,18 +1,22 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { FileDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { trackFeature } from '@/analytics/pug'
 import { Button } from '@/components/ui/button'
+import { dateFormat } from '@/lib/intl'
+import { browserTimezone, knownZone } from '@/lib/timezone'
 
 // When a PDF was saved, to the minute, in the zone of the browser that saved it: `Saved from Pug on Dec 7, 2026,
 // 16:40 GMT+5:30`. Three reads, since one with every option joins the date and the time with " at " in newer ICU data.
-export const savedOnText = (at: Date, timeZone?: string) => {
-  const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone })
-  const clock = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone })
-  const zone = new Intl.DateTimeFormat('en-US', { timeZoneName: 'shortOffset', timeZone })
+export const savedOnText = (at: Date, timeZone: string) => {
+  const date = dateFormat({ month: 'short', day: 'numeric', year: 'numeric', timeZone }).format(at)
+  const clock = dateFormat({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(at)
+  const zone = dateFormat({ timeZoneName: 'shortOffset', timeZone })
     .formatToParts(at)
     .find(part => part.type === 'timeZoneName')?.value
-  return [`Saved from Pug on ${date.format(at)}, ${clock.format(at)}`, zone].filter(Boolean).join(' ')
+  return zone ? t`Saved from Pug on ${date}, ${clock} ${zone}` : t`Saved from Pug on ${date}, ${clock}`
 }
 
 // The browser's print dialog, where Save as PDF is a destination.
@@ -24,7 +28,7 @@ export const SavePdfButton = ({ disabled }: { disabled: boolean }) => {
   return (
     <Button variant="outline" size="sm" onClick={save} disabled={disabled}>
       <FileDown className="size-4" />
-      Save as PDF
+      <Trans>Save as PDF</Trans>
     </Button>
   )
 }
@@ -41,5 +45,6 @@ export const SavedOn = () => {
   }, [])
 
   if (!at) return null
-  return <p className="hidden text-xs text-muted-foreground print:block">{savedOnText(at)}</p>
+  const zone = knownZone(browserTimezone())
+  return <p className="hidden text-xs text-muted-foreground print:block">{savedOnText(at, zone)}</p>
 }

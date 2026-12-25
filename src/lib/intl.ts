@@ -28,4 +28,9 @@ const numberFormat = kept((locale, options: Intl.NumberFormatOptions) => new Int
 /** Writes a count in full, its digits grouped as the language groups them: `1,150`. */
 export const formatCount = (count: number) => numberFormat({}).format(count)
 
+const listFormat = kept((locale, options: Intl.ListFormatOptions) => new Intl.ListFormat(locale, options))
+
+/** Joins names as the language lists them: `filters and sort`, or `filters, breakdowns, and sort`. */
+export const formatList = (names: string[]) => listFormat({}).format(names)
+
 export const displayNames = kept((locale, options: Intl.DisplayNamesOptions) => new Intl.DisplayNames(locale, options))
