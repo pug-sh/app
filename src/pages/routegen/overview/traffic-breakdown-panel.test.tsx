@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { msg } from '@lingui/core/macro'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -44,17 +45,17 @@ const { trafficPanels } = await import('./traffic-panels')
 // Two `property` tabs, which is the case that breaks: both read a topK result, so the previous tab's rows
 // map cleanly under the next one. No `valueKind`, to keep flag/brand icon assets out of the render.
 const CONFIG: BreakdownPanelConfig = {
-  title: 'Sources',
-  footer: 'by referrer / UTM',
+  title: msg`Sources`,
+  footer: msg`by referrer / UTM`,
   tabs: [
     {
       id: 'referrer',
-      label: 'Referrer',
+      label: msg`Referrer`,
       source: 'property',
       property: '$referrerDomain',
       metric: AggregationType.TOTAL,
     },
-    { id: 'source', label: 'Source', source: 'property', property: '$utmSource', metric: AggregationType.TOTAL },
+    { id: 'source', label: msg`Source`, source: 'property', property: '$utmSource', metric: AggregationType.TOTAL },
   ],
 }
 

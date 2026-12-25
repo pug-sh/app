@@ -7,6 +7,7 @@ const ARROWS: Record<string, Nudge> = { ArrowLeft: 'left', ArrowRight: 'right', 
 const ownsKeys = (target: EventTarget | null) =>
   target instanceof Element &&
   !!target.closest(
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
     'input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], [role="dialog"], [role="slider"]',
   )
 
@@ -65,6 +66,7 @@ export const useEditorShortcuts = ({
       // Ctrl+Z reverts the typing, not a tile move.
       if (mod && (event.key.toLowerCase() === 'z' || (event.key.toLowerCase() === 'y' && !event.shiftKey))) {
         const target = event.target as HTMLElement | null
+        // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
         if (target?.closest('input, textarea, [contenteditable="true"]')) return
         event.preventDefault()
         if (event.key.toLowerCase() === 'y' || event.shiftKey) onRedo()

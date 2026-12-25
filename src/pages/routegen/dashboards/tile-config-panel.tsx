@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Copy, Trash2, X } from 'lucide-react'
 import { type ReactNode, useEffect, useRef } from 'react'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -5,6 +7,7 @@ import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Button } from '@/components/ui/button'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
+import { untitledTile } from './constants'
 import { InlineEditableText } from './editor-shared'
 import { DataTab } from './panels/data-tab'
 import { DisplayTab } from './panels/display-tab'
@@ -73,7 +76,7 @@ export const TileConfigPanel = ({
   }, [onClose])
 
   return (
-    <section ref={ref} aria-label="Tile settings" className={cn('relative rounded-lg', TILE_SURFACE)}>
+    <section ref={ref} aria-label={t`Tile settings`} className={cn('relative rounded-lg', TILE_SURFACE)}>
       {anchor === null ? null : (
         <span
           aria-hidden
@@ -86,32 +89,32 @@ export const TileConfigPanel = ({
           <InlineEditableText
             value={tile.displayName}
             onChange={next => onPatch({ displayName: next })}
-            placeholder="Untitled tile"
+            placeholder={untitledTile()}
             className="font-medium text-sm outline-hidden"
           />
         </div>
         <Button size="sm" variant="ghost" className="font-normal text-sm" onClick={onDuplicate}>
           <Copy className="size-4" />
-          Duplicate
+          <Trans>Duplicate</Trans>
         </Button>
         <Button size="sm" variant="ghost" className="font-normal text-negative text-sm" onClick={onDelete}>
           <Trash2 className="size-4" />
-          Delete
+          <Trans>Delete</Trans>
         </Button>
-        <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label="Close tile settings">
+        <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label={t`Close tile settings`}>
           <X className="size-4" />
         </Button>
       </div>
       <div className="grid gap-x-8 gap-y-6 p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Column label={tile.content.case === 'markdown' ? 'Text' : 'Data'}>
+        <Column label={tile.content.case === 'markdown' ? t`Text` : t`Data`}>
           <DataTab tile={tile} onPatch={onPatch} />
         </Column>
         <div className="min-w-0 space-y-6">
-          <Column label="Display">
+          <Column label={t`Display`}>
             <DisplayTab tile={tile} onPatch={onPatch} onWidth={onWidth} granularity={granularity} />
           </Column>
           {hasFormat ? (
-            <Column label="Format">
+            <Column label={t`Format`}>
               <FormatTab tile={tile} onPatch={onPatch} />
             </Column>
           ) : null}

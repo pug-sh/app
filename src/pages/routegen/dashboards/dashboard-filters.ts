@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import {
   type GetFilterSchemaResponse,
   type PropertyKeyMeta,
@@ -103,8 +104,8 @@ export const applyDashboardFilters = (spec: InsightQuerySpec | undefined, filter
 export const tileLimitReason = (saved: InsightQuerySpec | undefined, sent: InsightQuerySpec | undefined) => {
   const own = saved ?? sent
   const ownSentence = own && limitViolation(InsightQuerySpecSchema, own)
-  if (ownSentence) return `This tile is over a query limit. ${ownSentence}.`
+  if (ownSentence) return t`This tile is over a query limit. ${ownSentence}.`
   const sentSentence = sent && sent !== own && limitViolation(InsightQuerySpecSchema, sent)
-  if (sentSentence) return `This board's filters take this tile over a query limit. ${sentSentence}.`
+  if (sentSentence) return t`This board's filters take this tile over a query limit. ${sentSentence}.`
   return undefined
 }

@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Plus } from 'lucide-react'
 import { useCallback } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -20,8 +22,12 @@ const scrollIntoViewOnMount = (node: HTMLDivElement | null) => {
 
 const BuildWithAgentHint = () => (
   <>
-    Or connect Claude or another AI assistant to Pug's MCP server and ask it to build this dashboard for you.{' '}
-    <McpGuideLink>Setup guide</McpGuideLink>
+    <Trans>
+      Or connect Claude or another AI assistant to Pug's MCP server and ask it to build this dashboard for you.
+    </Trans>{' '}
+    <McpGuideLink>
+      <Trans>Setup guide</Trans>
+    </McpGuideLink>
   </>
 )
 
@@ -136,7 +142,7 @@ export const DashboardCanvas = ({
         ) : null}
 
         {mode === 'view' && tileCount === 0 ? (
-          <DashboardEmptyState title="No tiles yet" description="Click Edit to start adding tiles." />
+          <DashboardEmptyState title={t`No tiles yet`} description={t`Click Edit to start adding tiles.`} />
         ) : (
           <div className="space-y-4">
             {tileCount > 0 ? (
@@ -209,7 +215,7 @@ export const DashboardCanvas = ({
                   className="flex w-full items-center justify-center gap-2 rounded-lg border border-primary/40 border-dashed py-6 text-link text-sm transition-colors hover:bg-primary/5"
                 >
                   <Plus className="size-4" />
-                  Add tile
+                  <Trans>Add tile</Trans>
                 </button>
               )
             ) : null}

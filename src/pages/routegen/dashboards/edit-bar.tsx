@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Check, Keyboard, Pencil, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import BusyLabel from '@/components/busy-label'
@@ -11,6 +13,8 @@ import './edit-bar.css'
 
 // The last step taken, or undone.
 export type LastChange = { label: string; undone: boolean; seq: number }
+
+const changeText = ({ label, undone }: LastChange) => (undone ? t`Undone: ${label}` : label)
 
 const HistoryButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
   <button type="button" onClick={onClick} className="shrink-0 text-link underline-offset-4 hover:underline">
@@ -42,36 +46,35 @@ const LastChangeLine = ({
           <span aria-hidden className="text-faint">
             ·
           </span>
-          <span className="truncate text-muted-foreground">
-            {change.undone ? `Undone: ${change.label}` : change.label}
-          </span>
+          <span className="truncate text-muted-foreground">{changeText(change)}</span>
         </span>
       ) : null}
     </span>
-    {canUndo ? <HistoryButton label="Undo" onClick={onUndo} /> : null}
-    {canRedo ? <HistoryButton label="Redo" onClick={onRedo} /> : null}
+    {canUndo ? <HistoryButton label={t`Undo`} onClick={onUndo} /> : null}
+    {canRedo ? <HistoryButton label={t`Redo`} onClick={onRedo} /> : null}
   </span>
 )
 
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent)
 const mod = (key: string, shift = false) => {
   if (MAC) return `${shift ? '⇧' : ''}⌘${key}`
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- the names of keys
   return `Ctrl+${shift ? 'Shift+' : ''}${key}`
 }
 
-const SHORTCUTS = [
-  ['Undo', mod('Z')],
-  ['Redo', mod('Z', true)],
-  ['Save', mod('S')],
-  ['Add a tile', mod('K')],
-  ['Duplicate the tile', mod('D')],
-  ['Delete the tile', 'Delete'],
-  ['Move the tile', 'Arrow keys'],
-  ['Resize the tile', MAC ? '⇧ Arrow keys' : 'Shift+Arrow keys'],
-  ['Deselect', 'Esc'],
-  ['Edit the dashboard', 'E'],
-  ['These shortcuts', '?'],
-] as const
+const shortcuts = () => [
+  [t`Undo`, mod('Z')],
+  [t`Redo`, mod('Z', true)],
+  [t`Save`, mod('S')],
+  [t`Add a tile`, mod('K')],
+  [t`Duplicate the tile`, mod('D')],
+  [t`Delete the tile`, t`Delete`],
+  [t`Move the tile`, t`Arrow keys`],
+  [t`Resize the tile`, MAC ? t`⇧ Arrow keys` : t`Shift+Arrow keys`],
+  [t`Deselect`, t`Esc`],
+  [t`Edit the dashboard`, 'E'],
+  [t`These shortcuts`, '?'],
+]
 
 const ShortcutsButton = ({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) => (
   <Popover open={open} onOpenChange={onOpenChange}>
@@ -80,8 +83,8 @@ const ShortcutsButton = ({ open, onOpenChange }: { open: boolean; onOpenChange: 
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label="Keyboard shortcuts"
-          title="Keyboard shortcuts"
+          aria-label={t`Keyboard shortcuts`}
+          title={t`Keyboard shortcuts`}
           data-keeps-tile
         >
           <Keyboard className="size-4" />
@@ -90,7 +93,7 @@ const ShortcutsButton = ({ open, onOpenChange }: { open: boolean; onOpenChange: 
     />
     <PopoverContent align="end" className="w-64">
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-xs">
-        {SHORTCUTS.map(([action, keys]) => (
+        {shortcuts().map(([action, keys]) => (
           <div key={action} className="contents">
             <dt className="text-muted-foreground">{action}</dt>
             <dd>
@@ -99,7 +102,9 @@ const ShortcutsButton = ({ open, onOpenChange }: { open: boolean; onOpenChange: 
           </div>
         ))}
       </dl>
-      <p className="text-faint text-xs">The tile ones act on the selected tile. E works outside edit mode.</p>
+      <p className="text-faint text-xs">
+        <Trans>The tile ones act on the selected tile. E works outside edit mode.</Trans>
+      </p>
     </PopoverContent>
   </Popover>
 )
@@ -178,7 +183,6 @@ export const EditBar = ({
     onDiscard()
   }
 
-  const changes = `${dirtyCount} ${dirtyCount === 1 ? 'change' : 'changes'}`
   const floating = variant === 'floating'
 
   return (
@@ -193,11 +197,11 @@ export const EditBar = ({
       {floating ? (
         <span className="flex shrink-0 items-center gap-2 font-medium text-foreground text-sm">
           <Pencil className="size-3.5 text-muted-foreground" />
-          Editing
+          <Trans>Editing</Trans>
         </span>
       ) : null}
       <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-        {dirtyCount === 0 ? 'No changes' : changes}
+        {dirtyCount === 0 ? t`No changes` : plural(dirtyCount, { one: '# change', other: '# changes' })}
       </span>
       <span className={floating ? 'flex flex-1' : 'flex max-w-80 flex-1'}>
         <LastChangeLine change={lastChange} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} />
@@ -206,17 +210,23 @@ export const EditBar = ({
         {/* Pressing it leaves the selected tile selected, for the new one to go beside. */}
         <Button size="sm" variant="ghost" data-keeps-tile onClick={onAdd} disabled={saving}>
           <Plus className="size-4" />
-          Add tile
+          <Trans>Add tile</Trans>
         </Button>
         <ShortcutsButton open={shortcutsOpen && inView} onOpenChange={onShortcutsOpenChange} />
         {confirming ? (
-          <span className="text-muted-foreground text-xs">Discard {changes}?</span>
+          <span className="text-muted-foreground text-xs">
+            {plural(dirtyCount, { one: 'Discard # change?', other: 'Discard # changes?' })}
+          </span>
         ) : canSave ? (
           <span className="mr-1">
-            <McpGuideLink>Set up with AI</McpGuideLink>
+            <McpGuideLink>
+              <Trans>Set up with AI</Trans>
+            </McpGuideLink>
           </span>
         ) : (
-          <span className="mr-1 text-muted-foreground text-xs">The demo doesn't keep changes</span>
+          <span className="mr-1 text-muted-foreground text-xs">
+            <Trans>The demo doesn't keep changes</Trans>
+          </span>
         )}
         <Button
           size="sm"
@@ -225,14 +235,18 @@ export const EditBar = ({
           onClick={handleDiscardClick}
           disabled={saving}
         >
-          {confirming ? 'Confirm discard' : 'Discard'}
+          {confirming ? t`Confirm discard` : t`Discard`}
         </Button>
         {canSave ? (
           <Button size="sm" onClick={onSave} disabled={saving || dirtyCount === 0}>
-            <BusyLabel busy={saving}>Save</BusyLabel>
+            <BusyLabel busy={saving}>
+              <Trans>Save</Trans>
+            </BusyLabel>
           </Button>
         ) : (
-          <DemoSignUpLink className={buttonVariants({ size: 'sm' })}>Sign up to save</DemoSignUpLink>
+          <DemoSignUpLink className={buttonVariants({ size: 'sm' })}>
+            <Trans>Sign up to save</Trans>
+          </DemoSignUpLink>
         )}
       </div>
     </div>
@@ -261,6 +275,6 @@ export const FloatingEditBar = ({ anchor, ...props }: EditBarProps & { anchor?: 
 export const SavedMark = () => (
   <span role="status" className="dashboard-saved-mark flex items-center gap-1 text-muted-foreground text-xs">
     <Check className="size-3.5" />
-    Saved
+    <Trans>Saved</Trans>
   </span>
 )

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { type Atom, useAtomValue } from 'jotai'
 import { useMemo } from 'react'
 import HoverSwap from '@/components/hover-swap'
@@ -11,13 +12,14 @@ export const TileAnswerAge = ({ age, editing }: { age: AnswerAge; editing?: bool
   const relative = useRelativeTime(age.computedAt)
   const old = isOld(age)
   let shown = ''
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   if (!old) shown = editing ? 'hidden' : 'hidden @min-[16rem]:group-hover:inline'
   return (
     <span className={['mt-1 ml-auto min-w-0 truncate text-xs text-muted-foreground', shown].join(' ')}>
       {old && age.updating ? (
-        'Updating…'
+        t`Updating…`
       ) : (
-        <HoverSwap primary={`Updated ${relative}`} secondary={formatDateTime(age.computedAt)} />
+        <HoverSwap primary={t`Updated ${relative}`} secondary={formatDateTime(age.computedAt)} />
       )}
     </span>
   )
@@ -27,7 +29,7 @@ export const AnswerTime = ({ computedAt }: { computedAt: Date }) => {
   const relative = useRelativeTime(computedAt)
   return (
     <span className="text-xs text-muted-foreground">
-      <HoverSwap primary={`Updated ${relative}`} secondary={formatDateTime(computedAt)} />
+      <HoverSwap primary={t`Updated ${relative}`} secondary={formatDateTime(computedAt)} />
     </span>
   )
 }
