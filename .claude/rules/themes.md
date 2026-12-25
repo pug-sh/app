@@ -30,6 +30,7 @@ Colours are data. A theme is a file in format v1 (`src/theme/format.ts`). Pug is
 - **Contrast and colour vision are personal.** They apply to whatever theme shows, and no project or reference can pin one.
 - **Every theme gets both computed** (`modeInputs` in `derive.ts`), with no work from its author. A variant can hand-tune one under `modes`, and its values beat computed ones.
 - Validation is WCAG 2 (`lib/color/contrast.ts`), not APCA, whose package's licence restricts use. Floors are pinned in `floors.ts` (`measureFloors` regenerates them).
+- **The sidebar's page names are `sidebar-foreground` at 70%, but the checker tests it at full strength**, so a theme can pass with names too faint to read. Measure the mix when you choose that ink. Don't tighten the checker instead: a published release can't change, and one that fails stops the themes repository from publishing anything.
 - In colourblind-safe, outcome events (failure and success) take Pug Colourblind's two anchors in every theme, since that pair is the one that stays apart.
 
 ## The official repository
@@ -62,7 +63,7 @@ Colours are data. A theme is a file in format v1 (`src/theme/format.ts`). Pug is
 - A theme can set how Pug draws (`style.ts`): the page frame, tiles, stat tiles, and the strength of lines, areas and bars. A setting left out draws as Pug does.
 - A new tile takes `TILE_SURFACE`, never a border and ground of its own. A ranked list's row takes `barInks(bars)`.
 - `data.bright` is a key of its own because older self-hosted builds read the same files. They ignore a key they don't know, but would write text in a bright `categorical`.
-- **A theme names its fonts from the list that ships with Pug** (`fonts.ts`), never an address. A font nobody measured can push a figure out of its tile, and an address sends every member's browser to someone else's server. `<html>` carries their ids, and one the build doesn't know draws as Pug's.
+- **A theme names its fonts from the list that ships with Pug** (`fonts.ts`), never an address. A font nobody measured can push a figure out of its tile, and an address sends every member's browser to someone else's server. `<html>` carries their ids, and one the build doesn't know draws as Pug's. The sidebar's page names take the theme's text font instead, also when there is no id: a first paint stored by an older build has none for them.
 
 ## Live's map
 
