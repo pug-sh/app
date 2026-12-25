@@ -470,7 +470,8 @@ describe('the events behind a part of the chart', () => {
 
   it('are those of the one piece of a bar that was clicked', async () => {
     query.mockResolvedValue(requestsAt('2026-01-01T07:00:00Z'))
-    const { container } = render(tile(DAY))
+    // Drawn at once, since a piece that is still growing has no middle yet.
+    const { container } = render(<StaticChartPreviewProvider>{tile(DAY)}</StaticChartPreviewProvider>)
     // Those of the other hours are flat.
     const pieces = () =>
       [...container.querySelectorAll('g.series-bar rect')].filter(
