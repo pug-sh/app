@@ -24,7 +24,7 @@ export const ChartMenu = ({
           <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t`More actions`} />}>
             <MoreHorizontal className="size-4" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuContent align="end" className="w-auto min-w-44">
             <SeeEventsItem to={events} onClick={() => countSeeEvents('chart')} />
           </DropdownMenuContent>
         </DropdownMenu>
