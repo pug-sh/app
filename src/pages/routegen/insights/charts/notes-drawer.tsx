@@ -31,7 +31,7 @@ import { NoteForm } from './note-form'
 import { NoteDescription, NoteTitle } from './note-heading'
 import { floorToMinute, MINUTE_MS, rangeError, STILL_RUNNING_AFTER_MS } from './note-ranges'
 import { NoteSite, NoteSummary } from './note-summary'
-import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, splitNote } from './note-text'
+import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, noteByline, splitNote } from './note-text'
 import {
   closeNotesAtom,
   formOf,
@@ -220,6 +220,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
       timeZone={timeZone}
       draft={written}
       stored={original && draftOf(original)}
+      clientUri={original?.uriSetByClient ? original.uri : undefined}
       error={view?.error}
       onChange={changed => show({ draft: changed })}
       onSave={ready => {
@@ -442,7 +443,7 @@ function ChangedNote({ note, failed, timeZone }: { note?: Annotation; failed: bo
       </FieldError>
       {note ? <NoteSummary note={note} timeZone={timeZone} /> : null}
       {body ? <NoteText text={body} /> : null}
-      {note ? <NoteSite uri={note.uri} /> : null}
+      {note ? <NoteSite uri={note.uri} uriSetByClient={note.uriSetByClient} /> : null}
     </div>
   )
 }
@@ -593,7 +594,6 @@ function NoteView({
   // for a new page, whose path may hold ". ".
   const first = note.origin === Origin.PAGE_LAUNCH ? /^(.+)\.$/ : /^(.+?)\.(?: |$)/
   const { title, body } = splitNote(pugWrote ? note.text.replace(first, '$1\n') : note.text)
-  const author = noteAuthor(note)
   const chartHref = noteChartHref(note, timeZone)
   return (
     <>
@@ -621,13 +621,13 @@ function NoteView({
                 <img src="/logo.svg" alt="" className="size-4" />
               ) : (
                 <Suspense fallback={<span className="size-4 shrink-0" />}>
-                  <IdentityAvatar id={author} className="size-4 rounded-full" />
+                  <IdentityAvatar id={noteAuthor(note)} className="size-4 rounded-full" />
                 </Suspense>
               )}
-              <span className="truncate">{author}</span>
+              <span className="truncate">{noteByline(note)}</span>
             </span>
             <CategoryName category={note.category} />
-            <NoteSite uri={note.uri} />
+            <NoteSite uri={note.uri} uriSetByClient={note.uriSetByClient} />
           </div>
           {note.chartQuery ? (
             <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">

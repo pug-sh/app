@@ -8,6 +8,7 @@ import {
   formatNoteWhen,
   linkProblem,
   noteAuthor,
+  noteByline,
   noteTitle,
   publicSite,
   siteOf,
@@ -158,6 +159,16 @@ describe('noteAuthor', () => {
     ['', 'Former member'],
   ])('names a person %j as %j', (authorDisplayName, name) =>
     expect(noteAuthor(create(AnnotationSchema, { origin: Origin.PERSON, authorDisplayName }))).toBe(name),
+  )
+})
+
+describe('noteByline', () => {
+  it.each([
+    ['Ada', '', 'Ada'],
+    ['Ada', 'assistant.example', 'Ada via assistant.example'],
+    ['', 'assistant.example', 'Former member via assistant.example'],
+  ])('names a note of %j added by %j as %j', (authorDisplayName, clientHost, byline) =>
+    expect(noteByline(create(AnnotationSchema, { origin: Origin.PERSON, authorDisplayName, clientHost }))).toBe(byline),
   )
 })
 
