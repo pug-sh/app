@@ -1,3 +1,4 @@
+import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { StickyNote, StickyNoteOff } from 'lucide-react'
@@ -12,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch'
 import { notesLoadFailedAtom, rereadNotesAtom } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
-import { NOTE_CATEGORIES } from '@/lib/note-categories'
+import { categoryLabel, NOTE_CATEGORIES } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
 import { LINK } from './annotation-note'
 import { CategoryDot } from './note-chip'
@@ -24,12 +25,14 @@ interface Option<T> {
   mark?: ReactNode
 }
 
-export const CATEGORIES: Option<Category>[] = [
-  ...NOTE_CATEGORIES,
-  { label: 'No category', category: Category.UNSPECIFIED },
-].map(({ label, category }) => ({ label, value: category, mark: <CategoryDot category={category} /> }))
-export const ORIGINS: Option<Origin>[] = [
-  { label: 'People', value: Origin.PERSON },
+export const categoryOptions = (): Option<Category>[] =>
+  [...NOTE_CATEGORIES.map(({ category }) => category), Category.UNSPECIFIED].map(category => ({
+    label: categoryLabel(category) ?? t`No category`,
+    value: category,
+    mark: <CategoryDot category={category} />,
+  }))
+export const originOptions = (): Option<Origin>[] => [
+  { label: t`People`, value: Origin.PERSON },
   { label: 'pug', value: Origin.BURST },
 ]
 
@@ -45,16 +48,18 @@ export function NotesControl() {
   const onFocus = useKeptFocus(popup, open)
   const switchId = useId()
 
+  const allCategories = categoryOptions()
+  const allOrigins = originOptions()
   const picked = [
-    ...CATEGORIES.filter(({ value }) => categories.includes(value)),
-    ...ORIGINS.filter(({ value }) => origins.includes(value)),
+    ...allCategories.filter(({ value }) => categories.includes(value)),
+    ...allOrigins.filter(({ value }) => origins.includes(value)),
   ]
   const unavailable = on && failed
   const shown = () => {
-    if (!on) return 'Off'
-    if (failed) return 'Unavailable'
-    if (picked.length === 0) return 'On'
-    return picked.length === 1 ? picked[0].label : `${picked.length} filters`
+    if (!on) return t`Off`
+    if (failed) return t`Unavailable`
+    if (picked.length === 0) return t`On`
+    return picked.length === 1 ? picked[0].label : plural(picked.length, { one: '# filter', other: '# filters' })
   }
 
   return (
@@ -62,14 +67,14 @@ export function NotesControl() {
       <PopoverTrigger className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7 hover:bg-muted/40 transition-colors">
         <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs gap-1">
           <StickyNote className="w-3 h-3" />
-          notes
+          <Trans>notes</Trans>
         </span>
         <span className={cn('px-2 h-full flex items-center', unavailable && 'text-negative')}>{shown()}</span>
       </PopoverTrigger>
       <PopoverContent
         ref={popup}
         align="start"
-        aria-label="Notes"
+        aria-label={t`Notes`}
         // In dark, --input is the popover's own color, and the checkboxes would have no edge.
         className="[--input:var(--border)]"
         onFocus={onFocus}
@@ -77,10 +82,10 @@ export function NotesControl() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <label htmlFor={switchId} className="cursor-pointer font-medium select-none">
-              Show notes
+              <Trans>Show notes</Trans>
             </label>
             <p id={`${switchId}-hint`} className="text-xs text-muted-foreground">
-              Only for you, across this project.
+              <Trans>Only for you, across this project.</Trans>
             </p>
           </div>
           <Switch
@@ -92,7 +97,9 @@ export function NotesControl() {
         </div>
         {unavailable ? (
           <div className="flex items-center justify-between gap-3">
-            <p className="text-negative">Notes unavailable</p>
+            <p className="text-negative">
+              <Trans>Notes unavailable</Trans>
+            </p>
             <Button
               variant="outline"
               size="xs"
@@ -105,20 +112,20 @@ export function NotesControl() {
                 setBusy(false)
               }}
             >
-              Try again
+              <Trans>Try again</Trans>
             </Button>
           </div>
         ) : null}
         <NotesFilter
-          name="Categories"
-          options={CATEGORIES}
+          name={t`Categories`}
+          options={allCategories}
           picked={categories}
           disabled={!on}
           onChange={next => setPrefs({ categories: next })}
         />
         <NotesFilter
-          name="Written by"
-          options={ORIGINS}
+          name={t`Written by`}
+          options={allOrigins}
           picked={origins}
           disabled={!on}
           onChange={next => setPrefs({ origins: next })}
@@ -155,11 +162,11 @@ export function NotesFilter<T extends Category | Origin>({
         </span>
         {isAll ? (
           <span id={`${id}-all`} className="text-muted-foreground">
-            All
+            <Trans>All</Trans>
           </span>
         ) : disabled ? null : (
           <Button variant="link" size="xs" className="-mr-2" onClick={() => onChange([])}>
-            Show all
+            <Trans>Show all</Trans>
           </Button>
         )}
       </div>
@@ -199,7 +206,7 @@ export function NotesMenuItem() {
   return (
     <DropdownMenuItem onClick={() => setPrefs({ on: !hides })}>
       <Icon className="size-4" />
-      {hides ? 'Hide notes' : 'Show notes'}
+      {hides ? t`Hide notes` : t`Show notes`}
     </DropdownMenuItem>
   )
 }

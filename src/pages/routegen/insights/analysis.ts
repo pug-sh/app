@@ -1,3 +1,4 @@
+import { plural, t } from '@lingui/core/macro'
 import { cumsum, mean, sum } from 'd3-array'
 import {
   type GoalLine,
@@ -32,37 +33,42 @@ export const VIEW_ANALYSIS: Record<ViewMode, { percentStack?: true; goals?: true
   pie: {},
 }
 
-const DAYS = { unit: 'day', windows: [7, 14, 28] }
+const DAYS = [7, 14, 28]
 
-const ROLLING: Record<Granularity, { unit: string; windows: number[] }> = {
+const ROLLING: Record<Granularity, number[]> = {
   [Granularity.UNSPECIFIED]: DAYS,
-  [Granularity.MINUTE]: { unit: 'minute', windows: [] },
-  [Granularity.HOUR]: { unit: 'hour', windows: [24] },
+  [Granularity.MINUTE]: [],
+  [Granularity.HOUR]: [24],
   [Granularity.DAY]: DAYS,
-  [Granularity.WEEK]: { unit: 'week', windows: [4] },
-  [Granularity.MONTH]: { unit: 'month', windows: [3] },
+  [Granularity.WEEK]: [4],
+  [Granularity.MONTH]: [3],
 }
 
 // The windows to pick from, with the one already picked: a tile keeps its 7 buckets when its dashboard goes weekly.
 export const rollingWindows = (granularity: Granularity, picked: number | undefined) => {
-  const windows = [...ROLLING[granularity].windows]
+  const windows = [...ROLLING[granularity]]
   if (picked && !windows.includes(picked)) windows.push(picked)
   return windows.sort((a, b) => a - b)
 }
 
-export const rollingLabel = (window: number, granularity: Granularity) =>
-  `${window}-${ROLLING[granularity].unit} average`
+export const rollingLabel = (window: number, granularity: Granularity) => {
+  if (granularity === Granularity.MINUTE) return plural(window, { other: '#-minute average' })
+  if (granularity === Granularity.HOUR) return plural(window, { other: '#-hour average' })
+  if (granularity === Granularity.WEEK) return plural(window, { other: '#-week average' })
+  if (granularity === Granularity.MONTH) return plural(window, { other: '#-month average' })
+  return plural(window, { other: '#-day average' })
+}
 
 // What each point of the chart holds, when that isn't its bucket's own value.
 export const analysisLabel = ({ rolling, runningTotal }: Analysis, granularity: Granularity) => {
-  if (runningTotal) return 'Running total'
+  if (runningTotal) return t`Running total`
   return rolling ? rollingLabel(rolling, granularity) : undefined
 }
 
 export const runningTotalBlockedReason = (spec: InsightQuerySpec | undefined) => {
   const aggregations = specAggregations(spec)
-  if (aggregations.includes(AggregationType.UNIQUE_USERS)) return 'Would count returning users again'
-  if (aggregations.some(aggregation => SERIES_COLLAPSE[aggregation] !== 'sum')) return 'Needs totals or sums'
+  if (aggregations.includes(AggregationType.UNIQUE_USERS)) return t`Would count returning users again`
+  if (aggregations.some(aggregation => SERIES_COLLAPSE[aggregation] !== 'sum')) return t`Needs totals or sums`
   return null
 }
 
@@ -121,18 +127,18 @@ export const bucketShares = (points: readonly ChartPoint[]): ChartPoint[] =>
 
 const F = VisualizationOptions_YAxisFormat
 
-const GOAL_UNITS: Partial<Record<VisualizationOptions_YAxisFormat, string>> = {
+const goalUnits = (): Partial<Record<VisualizationOptions_YAxisFormat, string>> => ({
   [F.PERCENT]: '%',
   [F.PERCENT_OF_HUNDRED]: '%',
   [F.DURATION_MS]: 'ms',
-  [F.DURATION_SECONDS]: 'sec',
-  [F.DURATION_MINUTES]: 'min',
-  [F.DURATION_HOURS]: 'hours',
-  [F.SIZE_BYTES]: 'bytes',
+  [F.DURATION_SECONDS]: t`sec`,
+  [F.DURATION_MINUTES]: t`min`,
+  [F.DURATION_HOURS]: t`hours`,
+  [F.SIZE_BYTES]: t`bytes`,
   ...CURRENCIES,
-}
+})
 
-export const goalUnit = (format: ValueFormat | undefined) => format && GOAL_UNITS[format.kind]
+export const goalUnit = (format: ValueFormat | undefined) => format && goalUnits()[format.kind]
 
 const goalScale = (format: ValueFormat | undefined) => (format?.kind === F.PERCENT ? 100 : 1)
 

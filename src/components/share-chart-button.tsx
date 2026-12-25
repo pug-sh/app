@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Check, Copy, Download, ImageOff, Loader2, Share } from 'lucide-react'
 import { type ReactElement, type RefObject, useEffect, useId, useRef, useState } from 'react'
@@ -18,7 +20,6 @@ import {
   loadBrandLogo,
 } from '@/lib/capture-chart'
 
-const BRAND_PREFIX = 'Powered by'
 const BRAND_TEXT = 'pug.sh'
 
 const slugify = (value: string) =>
@@ -87,7 +88,7 @@ export const ShareChartButton = ({
       card: capture,
       title,
       meta,
-      brandPrefix: showBranding ? BRAND_PREFIX : '',
+      brandPrefix: showBranding ? t`Powered by` : '',
       brandText: showBranding ? BRAND_TEXT : '',
       logo: showBranding ? logo : null,
     })
@@ -102,7 +103,7 @@ export const ShareChartButton = ({
         if (!(error instanceof ExportRefused)) reportError(error)
         setComposed(null)
         setPreview(null)
-        toast.error(error instanceof Error ? error.message : 'Could not render share image')
+        toast.error(error instanceof ExportRefused ? error.message : t`Could not render share image`)
       })
     return () => {
       cancelled = true
@@ -125,12 +126,12 @@ export const ShareChartButton = ({
 
     const node = targetRef.current
     if (!node) {
-      toast.error('Could not capture chart image')
+      toast.error(t`Could not capture chart image`)
       setOpen(false)
       return
     }
 
-    setTitle(defaultTitle.trim() || 'Chart')
+    setTitle(defaultTitle.trim() || t`Chart`)
     loadBrandLogo(resolvedTheme).then(loaded => {
       if (sessionRef.current === session) setLogo(loaded)
     })
@@ -143,7 +144,7 @@ export const ShareChartButton = ({
       console.error('Failed to capture chart', error)
       if (!(error instanceof ExportRefused)) reportError(error)
       if (sessionRef.current !== session) return
-      toast.error(error instanceof Error ? error.message : 'Could not capture chart image')
+      toast.error(error instanceof ExportRefused ? error.message : t`Could not capture chart image`)
       setOpen(false)
     } finally {
       if (sessionRef.current === session) setCapturing(false)
@@ -157,17 +158,17 @@ export const ShareChartButton = ({
   const handleDownload = () => {
     if (!ready || !composed) return
     downloadBlob(composed.blob, filename())
-    toast.success('Chart image downloaded')
+    toast.success(t`Chart image downloaded`)
   }
 
   const handleCopy = async () => {
     if (!ready || !composed) return
     if (!(await copyImageToClipboard(composed.blob))) {
-      toast.error('Clipboard not available')
+      toast.error(t`Clipboard not available`)
       return
     }
     setCopied(true)
-    toast.success('Chart copied to clipboard')
+    toast.success(t`Chart copied to clipboard`)
     clearTimeout(copyResetRef.current)
     copyResetRef.current = setTimeout(() => setCopied(false), 1500)
   }
@@ -179,7 +180,7 @@ export const ShareChartButton = ({
           trigger ?? (
             <Button variant="outline" size="sm">
               <Share className="size-4" />
-              Share
+              <Trans>Share</Trans>
             </Button>
           )
         }
@@ -187,18 +188,20 @@ export const ShareChartButton = ({
 
       <PopoverContent align="end" className="w-80">
         <PopoverHeader>
-          <PopoverTitle>Share chart</PopoverTitle>
+          <PopoverTitle>
+            <Trans>Share chart</Trans>
+          </PopoverTitle>
         </PopoverHeader>
 
         <div className="space-y-1">
           <label htmlFor={`share-title-${fieldId}`} className="text-xs font-medium text-muted-foreground">
-            Title
+            <Trans>Title</Trans>
           </label>
           <Input
             id={`share-title-${fieldId}`}
             value={title}
             onChange={event => setTitle(event.target.value)}
-            placeholder="Chart title"
+            placeholder={t`Chart title`}
             className="h-8"
           />
         </div>
@@ -210,7 +213,7 @@ export const ShareChartButton = ({
             onCheckedChange={value => setShowBranding(value === true)}
           />
           <label htmlFor={`share-brand-${fieldId}`} className="cursor-pointer select-none text-xs font-medium">
-            Show pug.sh branding
+            <Trans>Show pug.sh branding</Trans>
           </label>
         </div>
 
@@ -218,7 +221,7 @@ export const ShareChartButton = ({
           {capturing ? (
             <Loader2 className="size-4 animate-spin text-muted-foreground" />
           ) : previewUrl ? (
-            <img src={previewUrl} alt="Share card preview" className="max-h-52 w-full object-contain" />
+            <img src={previewUrl} alt={t`Share card preview`} className="max-h-52 w-full object-contain" />
           ) : (
             <ImageOff className="size-4 text-muted-foreground" />
           )}
@@ -227,9 +230,9 @@ export const ShareChartButton = ({
         <div className="flex gap-2">
           <Button size="sm" className="flex-1" disabled={!ready} onClick={handleDownload}>
             <Download className="size-4" />
-            Download PNG
+            <Trans>Download PNG</Trans>
           </Button>
-          <Button size="icon-sm" variant="outline" disabled={!ready} onClick={handleCopy} aria-label="Copy image">
+          <Button size="icon-sm" variant="outline" disabled={!ready} onClick={handleCopy} aria-label={t`Copy image`}>
             {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
           </Button>
         </div>

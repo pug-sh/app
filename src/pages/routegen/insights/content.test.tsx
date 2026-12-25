@@ -312,7 +312,7 @@ describe('InsightsContent user flow', () => {
   // Matching events with no transitions between them are still events: "no events match" would be false.
   it('keeps its own wording under dashboard filters', () => {
     const { container } = render(
-      <InsightsContent {...userFlow} userFlowResult={flow([], [])} emptyQualifier="under the dashboard filters" />,
+      <InsightsContent {...userFlow} userFlowResult={flow([], [])} emptyQualifier="dashboard" />,
     )
     expect(shows(container, 'No transitions recorded in this period under the dashboard filters')).toBe(true)
   })
@@ -446,7 +446,7 @@ describe('InsightsContent empty trends', () => {
     ['no series', { resultSeriesCount: 0, chartData: [] }],
     ['all zeros', { chartData: ZERO }],
   ])('adds the condition the caller queried under (%s)', (_, result) => {
-    const { container } = render(<InsightsContent {...base} {...result} emptyQualifier="under the dashboard filters" />)
+    const { container } = render(<InsightsContent {...base} {...result} emptyQualifier="dashboard" />)
     expect(shows(container, `${EMPTY} under the dashboard filters`)).toBe(true)
   })
 })
@@ -520,7 +520,7 @@ describe('InsightsContent completed but empty', () => {
   it('says the map has no data in this period, and under what condition when the caller has one', () => {
     const map = { ...base, isTrends: false, isMap: true, resultCase: 'topK', chartData: [] }
     expect(shows(render(<InsightsContent {...map} />).container, 'No location data in this period')).toBe(true)
-    const { container } = render(<InsightsContent {...map} emptyQualifier="under the dashboard filters" />)
+    const { container } = render(<InsightsContent {...map} emptyQualifier="dashboard" />)
     expect(shows(container, 'No location data in this period under the dashboard filters')).toBe(true)
   })
 })

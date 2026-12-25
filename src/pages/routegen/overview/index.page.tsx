@@ -20,7 +20,7 @@ import { COMPARE_TO, type CompareTo, compareAgo } from '../dashboards/compare-qu
 import { PageZoomContext } from '../dashboards/insight-tile-content'
 import { NotesControl } from '../insights/charts/notes-control'
 import { NotesPrint } from '../insights/charts/notes-print'
-import { GRANULARITIES } from '../insights/constants'
+import { granularities } from '../insights/constants'
 import AnalyticsMode from './analytics-mode'
 import {
   fetchOverviewSchemaAtom,
@@ -152,7 +152,7 @@ const Overview = () => {
 
   const showsActions = !error && (!schema || hasEvents)
   const modes = MODE_OPTIONS.map(({ label, value }) => ({ label: i18n._(label), value }))
-  const granularities = [{ label: t`Auto`, value: Granularity.UNSPECIFIED }, ...GRANULARITIES]
+  const granularityOptions = [{ label: t`Auto`, value: Granularity.UNSPECIFIED }, ...granularities()]
   const comparisons = COMPARE_TO.map(value => ({ label: compareLabel(value), value }))
   const pageActions = showsActions ? (
     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -166,7 +166,7 @@ const Overview = () => {
       <OptionChip
         label={t`granularity`}
         icon={Clock}
-        options={granularities}
+        options={granularityOptions}
         value={globalGranularity}
         onChange={setGlobalGranularity}
         isOptionDisabled={v => granularityDisabledReason(v, globalTimeRange)}

@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Eye, EyeOff, Plus, X } from 'lucide-react'
 import { getIndexedColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
@@ -15,7 +17,7 @@ export const AddFormulaButton = ({ formulas }: { formulas: FormulasController })
       )}
     >
       <Plus className="h-3 w-3" />
-      Formula
+      <Trans>Formula</Trans>
     </button>
   ) : null
 
@@ -58,19 +60,20 @@ const FormulaRow = ({
           <input
             value={formula.name}
             onChange={event => onUpdate(formula.id, { name: event.target.value })}
-            placeholder="Name"
+            placeholder={t`Name`}
             maxLength={MAX_NAME_LENGTH}
-            aria-label="Formula name"
+            aria-label={t`Formula name`}
             className="h-5 w-24 min-w-0 bg-transparent text-xs outline-none placeholder:text-faint"
           />
           <input
             value={formula.expression}
             onChange={event => onUpdate(formula.id, { expression: event.target.value.replace(/\s/g, ' ') })}
+            // oxlint-disable-next-line lingui/no-unlocalized-strings -- an example formula
             placeholder="B / A"
             maxLength={MAX_EXPRESSION_LENGTH}
             spellCheck={false}
             autoComplete="off"
-            aria-label="Formula"
+            aria-label={t`Formula`}
             aria-invalid={error !== undefined}
             className="h-5 w-48 min-w-0 bg-transparent font-mono text-xs outline-none placeholder:text-faint"
           />
@@ -78,7 +81,7 @@ const FormulaRow = ({
         <button
           type="button"
           onClick={() => onRemove(formula.id)}
-          aria-label="Remove formula"
+          aria-label={t`Remove formula`}
           className={cn(
             'self-center rounded p-1 text-faint transition-colors hover:bg-muted/50 hover:text-foreground',
             'opacity-0 focus-visible:opacity-100 group-hover:opacity-100',
@@ -93,7 +96,7 @@ const FormulaRow = ({
         </p>
       ) : (
         <p className="hidden text-xs text-muted-foreground group-focus-within:block">
-          Combine row letters with + - * / and ( ). B / A * 100 is B as a % of A.
+          <Trans>Combine row letters with + - * / and ( ). B / A * 100 is B as a % of A.</Trans>
         </p>
       )}
     </div>
@@ -104,9 +107,9 @@ export const RowVisibilityToggle = ({ hidden, onChange }: { hidden: boolean; onC
   <button
     type="button"
     onClick={() => onChange(!hidden)}
-    aria-label="Hide from the chart"
+    aria-label={t`Hide from the chart`}
     aria-pressed={hidden}
-    title={hidden ? 'Show on the chart' : 'Hide from the chart'}
+    title={hidden ? t`Show on the chart` : t`Hide from the chart`}
     className="rounded p-0.5 text-faint transition-colors hover:text-foreground"
   >
     {hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}

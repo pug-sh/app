@@ -28,7 +28,7 @@ import {
   eventCapNotice,
   eventEntryCap,
   eventShapeCap,
-  INSIGHT_TYPES,
+  insightTypes,
   isIncompleteNumericAggregation,
 } from '../../insights/constants'
 import { InsightsRowAggregationControls } from '../../insights/controls'
@@ -267,7 +267,7 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
   return (
     <div className="space-y-4">
       <Section label={t`Insight type`}>
-        <OptionChip label={t`insight`} options={INSIGHT_TYPES} value={insightType} onChange={changeInsightType} />
+        <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={changeInsightType} />
       </Section>
 
       <Section label={sectionLabel(insightType)}>

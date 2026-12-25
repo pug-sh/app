@@ -2,7 +2,7 @@ import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { t } from '@lingui/core/macro'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { formatSpan as formatUnit } from '@/lib/intl'
+import { formatSpan as formatUnit, joinSpans } from '@/lib/intl'
 import { civilToInstant, floorToZoneBucket, zonedCivil, zoneOffsetMs } from '@/lib/timezone'
 
 export const MINUTE_MS = 60_000
@@ -66,7 +66,7 @@ export const formatSpan = (ms: number) => {
     left %= size
     return count > 0 ? [formatUnit(count, unit)] : []
   })
-  return counts.join(' ')
+  return joinSpans(counts)
 }
 
 export const floorToMinute = (time: Date) => new Date(Math.floor(time.getTime() / MINUTE_MS) * MINUTE_MS)
@@ -100,9 +100,9 @@ export const rangeCapped = (
 // Why the server would refuse a range, held to 400 days where rangeCapped says it is.
 export const rangeError = (start: Date, end: Date, capped = true) => {
   const ms = end.getTime() - start.getTime()
-  if (ms < 0) return 'The end must be after the start.'
-  if (ms < RANGE_MIN_MS) return 'A range lasts at least a minute.'
-  return capped && ms > RANGE_MAX_MS ? 'A range can last at most 400 days.' : undefined
+  if (ms < 0) return t`The end must be after the start.`
+  if (ms < RANGE_MIN_MS) return t`A range lasts at least a minute.`
+  return capped && ms > RANGE_MAX_MS ? t`A range can last at most 400 days.` : undefined
 }
 
 // How many lanes ranges that overlap take, before the rest share one more.

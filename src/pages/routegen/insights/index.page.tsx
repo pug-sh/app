@@ -1,4 +1,6 @@
 import { create } from '@bufbuild/protobuf'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { BarChart3, CircleHelp, Clock, Loader2, TrendingUp } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -22,6 +24,7 @@ import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import IncludeBotsToggle from '@/components/include-bots-toggle'
 import IncludeCookielessToggle from '@/components/include-cookieless-toggle'
 import Page from '@/components/layout/page'
+import { SECTION_LABELS } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
 import { OptionChip } from '@/components/option-chip'
 import { ShareChartButton } from '@/components/share-chart-button'
@@ -46,6 +49,7 @@ import { DEFAULT_INSIGHTS_RANGE, fmtDateRange } from '@/lib/date-presets'
 import { getIndexedColor, getSeriesColor } from '@/lib/event-colors'
 import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReason } from '@/lib/granularity'
 import { useOpenedChart } from '@/lib/insights-link'
+import { i18n } from '@/lib/language'
 import { limitReached, limitViolation, QUERY_LIMITS } from '@/lib/query-limits'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { toProtoTimeRange } from '@/lib/timestamp'
@@ -64,16 +68,16 @@ import {
   eventCapNotice,
   eventCapReason,
   eventEntryCap,
-  GRANULARITIES,
   GRANULARITY_VALUES,
   getPageDescription,
+  granularities,
   INSIGHT_TYPE_VALUES,
-  INSIGHT_TYPES,
+  insightTypes,
   isIncompleteNumericAggregation,
   NUMERIC_AGGREGATIONS,
-  VIEW_MODES,
   type ViewMode,
   viewDrawsNotes,
+  viewModes,
 } from './constants'
 import { InsightsContent } from './content'
 import { InsightsRowAggregationControls } from './controls'
@@ -84,9 +88,11 @@ import { useFormulas, writtenFormulas } from './formula-state'
 import {
   breakdownLabel,
   canShareInsight,
+  cohortName,
   disambiguateLabels,
   eventRowColors,
   resultFor,
+  seriesName,
   shareCardTitle,
   sortFunnelSteps,
   sortTrendSeries,
@@ -228,6 +234,7 @@ const Insights = () => {
   const isMap = insightType === InsightType.MAP
   const isTimeSeriesInsight = isTrends || isRetention
   const userFlowReady = isUserFlowConfigValid(userFlowConfig)
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   const stickyClassName = isRetention ? 'relative z-auto' : 'sticky top-0 z-10'
   const maxEvents = eventEntryCap(insightType)
   const cookielessMatters = cookielessAffectsQuery({ insightType, entries: validEntries, topK, map })
@@ -506,7 +513,7 @@ const Insights = () => {
   }, [result])
 
   const funnelSeriesData = useMemo(() => {
-    const labels = disambiguateLabels(funnelSeriesList.map((s, si) => breakdownLabel(s.breakdown, `Series ${si + 1}`)))
+    const labels = disambiguateLabels(funnelSeriesList.map((s, si) => breakdownLabel(s.breakdown, seriesName(si + 1))))
     return funnelSeriesList.map((series, si) => ({
       label: labels[si],
       steps: sortFunnelSteps(series.steps, kindOrder),
@@ -516,13 +523,13 @@ const Insights = () => {
   }, [funnelSeriesList, kindOrder, themeRevision])
 
   const retentionLabels = useMemo(
-    () => disambiguateLabels(retentionSeriesList.map((s, si) => breakdownLabel(s.breakdown, `Series ${si + 1}`))),
+    () => disambiguateLabels(retentionSeriesList.map((s, si) => breakdownLabel(s.breakdown, seriesName(si + 1)))),
     [retentionSeriesList],
   )
 
   const seriesNames = useMemo(() => {
     if (result.case === 'retention') {
-      return retentionCohorts.map((c, i) => c.cohort || `Cohort ${i + 1}`)
+      return retentionCohorts.map((c, i) => c.cohort || cohortName(i + 1))
     }
 
     return drawing.names
@@ -608,11 +615,11 @@ const Insights = () => {
     })
 
   // Page render.
-  if (!project) return <NoProject title="Insights" icon={TrendingUp} />
+  if (!project) return <NoProject title={i18n._(SECTION_LABELS.insights)} icon={TrendingUp} />
 
   return (
     <Page
-      title="Insights"
+      title={i18n._(SECTION_LABELS.insights)}
       description={getPageDescription(insightType)}
       actions={
         <>
@@ -645,7 +652,7 @@ const Insights = () => {
       >
         <div className="flex flex-wrap items-center gap-2">
           <DateRangePicker value={timeRange} onChange={handleTimeRangeChange} />
-          <OptionChip label="insight" options={INSIGHT_TYPES} value={insightType} onChange={setInsightType} />
+          <OptionChip label={t`insight`} options={insightTypes()} value={insightType} onChange={setInsightType} />
           {isTopK && (
             <TopKControls topK={topK} onChange={setTopK} schema={globalSchema} schemaError={globalSchemaError} />
           )}
@@ -653,18 +660,18 @@ const Insights = () => {
           {isTimeSeriesInsight && (
             <>
               <OptionChip
-                label="granularity"
+                label={t`granularity`}
                 icon={Clock}
-                options={GRANULARITIES}
+                options={granularities()}
                 value={granularity}
                 onChange={setGranularity}
                 isOptionDisabled={v => granularityDisabledReason(v, timeRange)}
               />
               {isTrends && (
                 <OptionChip
-                  label="view"
+                  label={t`view`}
                   icon={BarChart3}
-                  options={VIEW_MODES}
+                  options={viewModes()}
                   value={viewMode}
                   onChange={setViewMode}
                 />
@@ -715,11 +722,15 @@ const Insights = () => {
                       <CircleHelp className="w-3.5 h-3.5" />
                     </TooltipTrigger>
                     <TooltipContent side="bottom" align="start" className="max-w-xs text-xs">
-                      Use up to two events: A defines the cohort entry event, B defines the return event. If B is
-                      omitted, A is used for both cohort and return.
+                      <Trans>
+                        Use up to two events: A defines the cohort entry event, B defines the return event. If B is
+                        omitted, A is used for both cohort and return.
+                      </Trans>
                     </TooltipContent>
                   </Tooltip>
-                  <span>Retention supports up to 2 events (A = cohort, B = return).</span>
+                  <span>
+                    <Trans>Retention supports up to 2 events (A = cohort, B = return).</Trans>
+                  </span>
                 </div>
               )}
               {(isTopK || isMap) && (
@@ -729,11 +740,16 @@ const Insights = () => {
                       <CircleHelp className="w-3.5 h-3.5" />
                     </TooltipTrigger>
                     <TooltipContent side="bottom" align="start" className="max-w-xs text-xs">
-                      Optionally scope {isMap ? 'the map' : 'the ranking'} to a single event (with per-event filters).
-                      Without a scope, all events participate.
+                      {isMap
+                        ? t`Optionally scope the map to a single event (with per-event filters). Without a scope, all events participate.`
+                        : t`Optionally scope the ranking to a single event (with per-event filters). Without a scope, all events participate.`}
                     </TooltipContent>
                   </Tooltip>
-                  <span>Event scope is optional. Leave empty to {isMap ? 'map' : 'rank across'} all events.</span>
+                  <span>
+                    {isMap
+                      ? t`Event scope is optional. Leave empty to map all events.`
+                      : t`Event scope is optional. Leave empty to rank across all events.`}
+                  </span>
                 </div>
               )}
             </>
@@ -777,7 +793,9 @@ const Insights = () => {
                 onAdd={addBreakdown}
                 onRemove={removeBreakdown}
                 disabled={
-                  breakdowns.length >= BREAKDOWN_MAX ? { reason: `Up to ${BREAKDOWN_MAX} breakdowns` } : undefined
+                  breakdowns.length >= BREAKDOWN_MAX
+                    ? { reason: plural(BREAKDOWN_MAX, { other: 'Up to # breakdowns' }) }
+                    : undefined
                 }
               />
             </>

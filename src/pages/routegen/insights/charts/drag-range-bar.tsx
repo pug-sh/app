@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { Plus, TrendingUpDown, ZoomIn } from 'lucide-react'
 import { memo, use, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -26,6 +27,7 @@ export const DragRangeBar = memo(function DragRangeBar() {
 })
 
 // Drawn over the series, as AnnotationLayer is.
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- a component's name
 DragRangeBar.displayName = 'DragRangeBar'
 Object.assign(DragRangeBar, { __isPostOverlay: true })
 
@@ -220,13 +222,17 @@ function DraggedRange({ annotations }: { annotations: ChartAnnotations }) {
               {zoom && !isOne ? (
                 <Button size="xs" variant="ghost" className={BUTTON_CLASS} onClick={() => zoomTo(picked)}>
                   <ZoomIn aria-hidden />
-                  <span className="truncate">Zoom in</span>
+                  <span className="truncate">
+                    <Trans>Zoom in</Trans>
+                  </span>
                 </Button>
               ) : null}
               {canWrite ? (
                 <Button size="xs" variant="ghost" className={BUTTON_CLASS} onClick={() => addNote(picked)}>
                   <Plus aria-hidden />
-                  <span className="truncate">{isOne ? 'Add note' : 'Add note for this range'}</span>
+                  <span className="truncate">
+                    {isOne ? <Trans>Add note</Trans> : <Trans>Add note for this range</Trans>}
+                  </span>
                 </Button>
               ) : null}
             </div>,

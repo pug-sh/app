@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import {
   AggregationType,
   type InsightQuerySpec,
@@ -9,12 +10,12 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
-import { AGGREGATIONS, NUMERIC_AGGREGATIONS } from './constants'
+import { AGGREGATION_VALUES, NUMERIC_AGGREGATIONS } from './constants'
 
 // Metrics the UI actually offers (everything except UNSPECIFIED). Mirrors the
 // dimension/limit allowlists below so all three field validations use one
 // representation-independent technique.
-const VALID_METRICS = new Set<AggregationType>(AGGREGATIONS.map(a => a.value))
+const VALID_METRICS = new Set(AGGREGATION_VALUES)
 
 // Editor state for a top-k insight. The optional event scope is not part of
 // this state: it rides on the shared event-filters entries (capped at 1).
@@ -29,31 +30,23 @@ export type TopKState = {
   omitOthers: boolean
 }
 
-export const TOP_K_DIMENSIONS = [
-  { label: 'Events', value: TopKQuery_Dimension.EVENT_KIND },
-  { label: 'Property values', value: TopKQuery_Dimension.PROPERTY },
-  { label: 'Users', value: TopKQuery_Dimension.USER },
-] as const
+export const topKDimensions = () => [
+  { label: t`Events`, value: TopKQuery_Dimension.EVENT_KIND },
+  { label: t`Property values`, value: TopKQuery_Dimension.PROPERTY },
+  { label: t`Users`, value: TopKQuery_Dimension.USER },
+]
 
-const TOP_K_DIMENSION_VALUES = TOP_K_DIMENSIONS.map(x => x.value) as TopKQuery_Dimension[]
+const TOP_K_DIMENSION_VALUES = [TopKQuery_Dimension.EVENT_KIND, TopKQuery_Dimension.PROPERTY, TopKQuery_Dimension.USER]
 
 // The server takes any limit up to the last of these, and an agent can save a tile with one in between.
-const TOP_K_LIMITS = [
-  { label: 'Top 5', value: 5 },
-  { label: 'Top 10', value: 10 },
-  { label: 'Top 20', value: 20 },
-  { label: 'Top 50', value: 50 },
-  { label: 'Top 100', value: 100 },
-] as const
+const TOP_K_LIMITS = [5, 10, 20, 50, 100]
 
-const MOST_ROWS = Math.max(...TOP_K_LIMITS.map(x => x.value))
+const MOST_ROWS = Math.max(...TOP_K_LIMITS)
 const isLimit = (limit: number) => Number.isInteger(limit) && limit >= 1 && limit <= MOST_ROWS
 
 // What the limit chip offers: the usual ones, and the ranking's own among them.
-export const topKLimits = (own: number) => {
-  if (TOP_K_LIMITS.some(({ value }) => value === own)) return TOP_K_LIMITS
-  return [...TOP_K_LIMITS, { label: `Top ${own}`, value: own }].sort((a, b) => a.value - b.value)
-}
+export const topKLimits = (own: number) =>
+  [...new Set([...TOP_K_LIMITS, own])].sort((a, b) => a - b).map(limit => ({ label: t`Top ${limit}`, value: limit }))
 
 // UNIQUE_USERS / PER_USER_AVG are degenerate when each group is a single user;
 // the backend rejects them for DIMENSION_USER.
@@ -71,23 +64,23 @@ export const DEFAULT_TOP_K: TopKState = {
 // Works for both TopKState and the TopKQuery proto message (same field names).
 export const topKIncompleteReason = (topK: Pick<TopKState, 'dimension' | 'property' | 'metric' | 'metricProperty'>) => {
   if (topK.dimension === TopKQuery_Dimension.PROPERTY && !topK.property.trim()) {
-    return 'Select a property to rank'
+    return t`Select a property to rank`
   }
   // The editor controls prevent this, but a saved/migrated spec can carry it.
   // Gate it here so the dashboard replay path catches it client-side instead of
   // letting the backend reject the query.
   if (topK.dimension === TopKQuery_Dimension.USER && TOP_K_USER_FORBIDDEN_METRICS.has(topK.metric)) {
-    return 'This measure isn’t available when ranking users'
+    return t`This measure isn’t available when ranking users`
   }
   if (NUMERIC_AGGREGATIONS.has(topK.metric) && !topK.metricProperty.trim()) {
-    return 'Select a numeric property for this measure'
+    return t`Select a numeric property for this measure`
   }
   return null
 }
 
 // Null when the spec is a runnable top-k query; otherwise the reason it isn't.
 export const topKSpecIncompleteReason = (spec?: InsightQuerySpec) => {
-  if (!spec?.topK) return 'Configure the ranking to start'
+  if (!spec?.topK) return t`Configure the ranking to start`
   return topKIncompleteReason(spec.topK)
 }
 

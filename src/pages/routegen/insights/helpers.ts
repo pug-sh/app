@@ -1,5 +1,6 @@
 import { isFieldSet } from '@bufbuild/protobuf'
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
+import { t } from '@lingui/core/macro'
 import {
   AggregationType,
   type FunnelSeries,
@@ -19,7 +20,7 @@ import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket, nextZoneBucket } from '@/lib/timezone'
 import type { BandRange, ChartBand } from './charts/common'
-import { INSIGHT_TYPES } from './constants'
+import { insightTypes } from './constants'
 import type { TopKState } from './top-k'
 
 // How a series' per-bucket values collapse into the one number a KPI or a summary headline shows.
@@ -201,12 +202,17 @@ type ChartPoint = {
   values: number[]
 }
 
+// What a series, a cohort or a funnel's step is called when the answer has no name for it.
+export const seriesName = (number: number) => t`Series ${number}`
+export const cohortName = (number: number) => t`Cohort ${number}`
+export const stepName = (number: number) => t`Step ${number}`
+
 export const sortFunnelSteps = (steps: FunnelSeries['steps'], kindOrder: string[]) => {
   const byKind = new Map(steps.map(s => [s.eventKind, Number(s.total) || 0]))
-  return kindOrder.map((kind, i) => ({ name: kind || `Step ${i + 1}`, count: byKind.get(kind) ?? 0 }))
+  return kindOrder.map((kind, i) => ({ name: kind || stepName(i + 1), count: byKind.get(kind) ?? 0 }))
 }
 
-export const OTHERS_LABEL = '(others)'
+export const othersLabel = () => t`(others)`
 
 // A series with no breakdown keys is unsplit: the backend returns exactly one such
 // series when the request asked for no breakdown. That is distinct from a requested
@@ -220,7 +226,7 @@ export const isOthersBreakdown = (breakdown: Record<string, string>) =>
 
 export const breakdownLabel = (breakdown: Record<string, string>, fallback: string) => {
   if (!hasBreakdown(breakdown)) return fallback
-  if (isOthersBreakdown(breakdown)) return OTHERS_LABEL
+  if (isOthersBreakdown(breakdown)) return othersLabel()
   return Object.entries(breakdown)
     .map(([property, value]) => (value ? propertyValueLabel(property, value) : emptyValueLabel(property)))
     .join(' / ')
@@ -243,7 +249,7 @@ export const trendSeriesNames = (trendSeries: readonly TrendSeries[], kinds: rea
     if (events.has(key)) return
     const at = seriesEventIndex(series, kinds)
     const named = series.eventKind !== '' && kinds[at] === series.eventKind
-    events.set(key, named ? kindNames[at] : series.eventKind || `Series ${index + 1}`)
+    events.set(key, named ? kindNames[at] : series.eventKind || seriesName(index + 1))
   })
   const labels = disambiguateLabels([...events.values()])
   const eventLabel = new Map([...events.keys()].map((key, index) => [key, labels[index]]))
@@ -268,6 +274,7 @@ export const trendSeriesColor = (series: TrendSeries, index: number, kinds: read
   if (isOthersBreakdown(series.breakdown)) return OTHERS_SERIES_COLOR
   if (hasBreakdown(series.breakdown)) return getIndexedColor(index)
   if (sharesKind(kinds, series.eventKind)) return getIndexedColor(seriesEventIndex(series, kinds))
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- picks its colour, the same in every language
   return getSeriesColor(series.eventKind || `Series ${index + 1}`, index)
 }
 
@@ -282,6 +289,7 @@ export const eventRowColors = (
   return entries.map((entry, index) => {
     const at = sent.indexOf(entry)
     if (trends && at !== -1 && sharesKind(kinds, entry.kind)) return getIndexedColor(at)
+    // oxlint-disable-next-line pug/no-bare-text -- picks its colour, the same in every language
     return getSeriesColor(entry.kind || `step ${index + 1}`, index)
   })
 }
@@ -296,12 +304,13 @@ export const shareCardTitle = ({
   eventKinds: string[]
   topK: Pick<TopKState, 'dimension' | 'property'>
 }) => {
-  const typeLabel = INSIGHT_TYPES.find(t => t.value === insightType)?.label ?? 'Insight'
+  const typeLabel = insightTypes().find(type => type.value === insightType)?.label ?? t`Insight`
   // Top-k's subject is its dimension, not the optional scope event.
   if (insightType === InsightType.TOP_K) {
-    if (topK.dimension === TopKQuery_Dimension.USER) return 'Top users'
-    if (topK.dimension !== TopKQuery_Dimension.PROPERTY) return 'Top events'
-    return topK.property ? `Top ${topK.property}` : typeLabel
+    if (topK.dimension === TopKQuery_Dimension.USER) return t`Top users`
+    if (topK.dimension !== TopKQuery_Dimension.PROPERTY) return t`Top events`
+    const { property } = topK
+    return property ? t`Top ${property}` : typeLabel
   }
   const events = [...new Set(eventKinds.filter(Boolean))]
   if (events.length === 0) return typeLabel

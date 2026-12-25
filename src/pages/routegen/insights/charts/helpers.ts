@@ -1,4 +1,6 @@
+import { t } from '@lingui/core/macro'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { dateFormat, formatLocal } from '@/lib/intl'
 import { zonedCivil } from '@/lib/timezone'
 import type { TextFont } from '@/theme/fonts'
 
@@ -6,20 +8,14 @@ import type { TextFont } from '@/theme/fonts'
 // axis/tooltip labels must render in that same zone or a day bucket (e.g. IST midnight
 // = 18:30 UTC the prior day) lands under the wrong date. A malformed/unknown zone throws
 // in Intl, so fall back to UTC (mirrors the server's resolveEffectiveWindow) rather than
-// crashing a tile. Cached because toLocaleString builds a new formatter on every call.
-const formatters = new Map<string, Intl.DateTimeFormat>()
+// crashing a tile.
 export const fmtInZone = (d: Date, timeZone: string | undefined, opts: Intl.DateTimeFormatOptions): string => {
-  const key = `${timeZone ?? ''}|${JSON.stringify(opts)}`
-  let formatter = formatters.get(key)
-  if (!formatter) {
-    try {
-      formatter = new Intl.DateTimeFormat('en-US', { ...opts, timeZone: timeZone || undefined })
-    } catch {
-      formatter = new Intl.DateTimeFormat('en-US', { ...opts, timeZone: 'UTC' })
-    }
-    formatters.set(key, formatter)
+  if (!timeZone) return formatLocal(d, opts)
+  try {
+    return dateFormat({ ...opts, timeZone }).format(d)
+  } catch {
+    return dateFormat({ ...opts, timeZone: 'UTC' }).format(d)
   }
-  return formatter.format(d)
 }
 
 const yearIn = (d: Date, timeZone: string | undefined) => fmtInZone(d, timeZone, { year: 'numeric' })
@@ -35,6 +31,7 @@ export const fmtDay = (d: Date, timeZone: string | undefined, now = new Date()):
 // the wall clock it would rebuild doesn't exist in a zone that springs forward at midnight.
 const fmtDayAfter = (d: Date, days: number, timeZone: string | undefined): string => {
   try {
+    // oxlint-disable-next-line pug/format-in-one-place -- the browser's own zone
     const zone = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone
     const c = zonedCivil(d, zone)
     const cal = new Date(Date.UTC(c.year, c.month - 1, c.day + days))
@@ -61,7 +58,9 @@ export const spansMultipleDays = (dates: readonly Date[], timeZone?: string): bo
 export const formatAxisDate = (d: Date, granularity: Granularity, timeZone?: string, withDay = false): string => {
   if (granularity === Granularity.HOUR) {
     const clock = fmtInZone(d, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false })
-    return withDay ? `${fmtDay(d, timeZone)} ${clock}` : clock
+    if (!withDay) return clock
+    const day = fmtDay(d, timeZone)
+    return `${day} ${clock}`
   }
   if (granularity === Granularity.MONTH) return fmtInZone(d, timeZone, { month: 'short', year: '2-digit' })
   return fmtInZone(d, timeZone, { month: 'short', day: 'numeric' })
@@ -107,6 +106,7 @@ const Y_LABEL_GLYPH_PX: Record<string, number> = {
 
 // The same bound for every other font a theme can name: the widest any of them draws each, and one width for every
 // digit. label-fonts.test.ts holds them all to it.
+/* oxlint-disable lingui/no-unlocalized-strings -- lists of letters */
 const OTHER_FONTS_GLYPH_PX: Record<string, number> = Object.fromEntries(
   (
     [
@@ -131,6 +131,7 @@ const OTHER_FONTS_GLYPH_PX: Record<string, number> = Object.fromEntries(
     ] as const
   ).flatMap(([px, glyphs]) => [...glyphs].map(glyph => [glyph, px])),
 )
+/* oxlint-enable lingui/no-unlocalized-strings */
 
 // A glyph outside ASCII (an emoji, a CJK unit) can run to a full em.
 export const yAxisLabelWidth = (label: string, font: TextFont = 'inter') => {
@@ -147,6 +148,7 @@ let ruler: CanvasRenderingContext2D | null | undefined
 export const labelWidth = (label: string) => {
   if (ruler === undefined) ruler = document.createElement('canvas').getContext('2d')
   if (!ruler) return yAxisLabelWidth(label) * rootScale()
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS font
   ruler.font = `500 ${12 * rootScale()}px ${getComputedStyle(document.body).fontFamily}`
   return ruler.measureText(label).width
 }
@@ -186,14 +188,18 @@ const asTickerLabel = (label: string) => {
 // column leaves "Jun  21 - Jun 27" split across two columns. One token keeps it in a single column.
 const asWholeTickerLabel = (label: string) => label.replaceAll(' ', '\u00a0')
 
+export const dayAndTime = (day: string, time: string) => t`${day}, ${time}`
+
 export const formatTooltipDate = (d: Date, granularity: Granularity, timeZone?: string): string => {
   if (granularity === Granularity.HOUR) {
     const clock = fmtInZone(d, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false })
-    return asTickerLabel(`${fmtDay(d, timeZone)}, ${clock}`)
+    return asTickerLabel(dayAndTime(fmtDay(d, timeZone), clock))
   }
 
   if (granularity === Granularity.WEEK) {
-    return asWholeTickerLabel(`${fmtDay(d, timeZone)} - ${fmtDayAfter(d, 6, timeZone)}`)
+    const first = fmtDay(d, timeZone)
+    const last = fmtDayAfter(d, 6, timeZone)
+    return asWholeTickerLabel(t`${first} - ${last}`)
   }
 
   if (granularity === Granularity.MONTH) {
@@ -210,7 +216,7 @@ export const formatWithinBucket = (d: Date, start: Date, granularity: Granularit
   if (d.getTime() === start.getTime()) return ''
   const clock = fmtInZone(d, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false })
   const spansDays = granularity === Granularity.WEEK || granularity === Granularity.MONTH
-  return spansDays ? `${fmtDay(d, timeZone)}, ${clock}` : clock
+  return spansDays ? dayAndTime(fmtDay(d, timeZone), clock) : clock
 }
 
 export const formatTooltipTitle = (d: Date, timeZone?: string) =>

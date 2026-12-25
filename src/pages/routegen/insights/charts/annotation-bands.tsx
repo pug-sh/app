@@ -34,12 +34,14 @@ export function AnnotationBands() {
 }
 
 // The chart shell files its children by name, and minification mangles the function's.
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- a component's name
 AnnotationBands.displayName = 'AnnotationBands'
 
 // Up its start, along the middle of the markers and down its end, or level to an end that has no side.
 const outlineOf = ({ left, right, startedBefore, continues, live }: RangeSpan, height: number) => {
   const r = Math.min(CORNER_RADIUS, (right - left) / 2)
   // No side where the window cuts it, as if it started or ended there, nor at now for one that has yet to end.
+  /* oxlint-disable lingui/no-unlocalized-strings -- an SVG path */
   const start = startedBefore
     ? `M${left},${MARKER_Y}`
     : `M${left},${height} L${left},${MARKER_Y + r} A${r} ${r} 0 0 1 ${left + r},${MARKER_Y}`
@@ -47,6 +49,7 @@ const outlineOf = ({ left, right, startedBefore, continues, live }: RangeSpan, h
     continues || live
       ? `L${right},${MARKER_Y}`
       : `L${right - r},${MARKER_Y} A${r} ${r} 0 0 1 ${right},${MARKER_Y + r} L${right},${height}`
+  /* oxlint-enable lingui/no-unlocalized-strings */
   return `${start} ${end}`
 }
 

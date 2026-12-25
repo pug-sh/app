@@ -13,6 +13,7 @@ import {
   InsightType,
   type QueryResponse,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import type { EmptyQualifier } from '@/components/activity-map-view'
 import type { TimeRange } from '@/components/date-range-picker'
 import { Button } from '@/components/ui/button'
 import { themeRevisionAtom } from '@/data/theme.atoms'
@@ -28,8 +29,10 @@ import {
   alignComparisonValues,
   bandOver,
   breakdownLabel,
+  cohortName,
   disambiguateLabels,
   emptyReadsAsZero,
+  seriesName,
   sortFunnelSteps,
   sortTrendSeries,
 } from '../insights/helpers'
@@ -43,8 +46,6 @@ import { specHasNoSubject } from './query'
 import { dashboardTileViewModeToViewMode, resolveDashboardLegendPosition } from './tile-settings'
 
 const noop = () => {}
-const seriesName = (number: number) => t`Series ${number}`
-const cohortName = (number: number) => t`Cohort ${number}`
 
 // Presentational core of an insight tile: given an already-resolved query result
 // (from a live fetch OR a server-pre-rendered RenderedTile) plus the tile's spec,
@@ -117,7 +118,7 @@ export const InsightTileView = ({
   // What is usual for each hour, by its start in ms, asked with the spec the result answers.
   usualHours?: ReadonlyMap<number, BandRange>
   onBandDrawn?: (drawn: boolean) => void
-  emptyQualifier?: string
+  emptyQualifier?: EmptyQualifier
   // The zone the result was bucketed in, when no active project names it (the public shared page).
   timeZone?: string
   // The range a trend's axis is filled out to, from the result itself (see resultFor).

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import type { BrandIconName } from '@/lib/brand-icon-assets'
 import { isMobileOS } from '@/lib/format'
 
@@ -147,6 +148,7 @@ export const formatBrowserLabel = (browser?: string, browserVersion?: string) =>
 // The native SDKs report Dart's `Platform.operatingSystem`, which is lowercase, while the web SDK and
 // the backend's UA parse both send the canonical casing, so an app row read "android 14" next to a
 // browser row's "macOS 15". Exact-match only, so an already-canonical name passes through untouched.
+/* oxlint-disable lingui/no-unlocalized-strings -- product names */
 const OS_DISPLAY_NAMES: Record<string, string> = {
   android: 'Android',
   fuchsia: 'Fuchsia',
@@ -156,6 +158,7 @@ const OS_DISPLAY_NAMES: Record<string, string> = {
   tvos: 'tvOS',
   windows: 'Windows',
 }
+/* oxlint-enable lingui/no-unlocalized-strings */
 
 export const formatOsName = (os?: string) => {
   const name = os?.trim()
@@ -209,8 +212,9 @@ export const formatPlatformPrimary = (browser?: string, os?: string) =>
   [browser, formatOsName(os)].filter(Boolean).join(' · ')
 
 export const formatDeviceLabel = (device?: string, os?: string) => {
-  const isMobile = isMobileDevice(device, os)
-  return device?.trim() || (os ? (isMobile ? 'Mobile' : 'Desktop') : '')
+  if (device?.trim()) return device.trim()
+  if (!os) return ''
+  return isMobileDevice(device, os) ? t`Mobile` : t`Desktop`
 }
 
 export const isMobileDevice = (device?: string, os?: string) => {

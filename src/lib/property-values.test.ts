@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { speakTestLanguage, wide } from '@/test/test-language'
 import {
   COUNTRY_PROPERTY,
   emptyValueLabel,
@@ -116,6 +117,16 @@ describe('resolvePropertyValue', () => {
     )
     expect(strays).toEqual([])
   })
+})
+
+it('names values in the language of the app, and takes those names typed', () => {
+  expect(resolvePropertyValue('$continent', 'Europe')).toBe('EU')
+  speakTestLanguage()
+  expect(propertyValueLabel('$continent', 'EU')).toBe(wide('Europe'))
+  expect(propertyValueLabel('$locale', 'en-US')).toBe('英語 (アメリカ合衆国)')
+  expect(emptyValueLabel('$utmSource')).toBe(`(${wide('not set')})`)
+  expect(resolvePropertyValue('$continent', wide('Europe'))).toBe('EU')
+  expect(resolvePropertyValue('$country', '日本')).toBe('JP')
 })
 
 // The picker lists every code with its flag, and public/ never enters the module graph: a code

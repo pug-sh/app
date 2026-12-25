@@ -45,6 +45,7 @@ import {
   withNotes,
 } from '@/test/note-charts'
 import { siteReleaseNote } from '@/test/pug-notes'
+import { sentence } from '@/test/sentence'
 import { CARD_GRACE_MS } from './annotation-layer'
 import { AnnotationsProvider } from './annotations-context'
 import { AreaChart } from './area-chart'
@@ -1230,11 +1231,11 @@ describe("a bucket's notes", () => {
     hover(container, 2)
 
     // The rows come last: the box cuts what doesn't fit.
-    const box = (await screen.findByText(/^10:00 . 30 minutes . pug$/)).closest('.z-50')
+    const box = (await screen.findByText(sentence(/^10:00 . 30 minutes . pug$/))).closest('.z-50')
     expect(box?.textContent).toMatch(/222 new visitors, likely automated10:00 .* pugUsual: at most 3 in half an hour/)
-    expect(screen.getByText(/^11:00 . Ada$/)).toBeTruthy()
-    expect(screen.getByText(/^12:00 . Former member$/)).toBeTruthy()
-    expect(screen.getByText(/^11:30 . Ada via assistant\.example$/)).toBeTruthy()
+    expect(screen.getByText(sentence(/^11:00 . Ada$/))).toBeTruthy()
+    expect(screen.getByText(sentence(/^12:00 . Former member$/))).toBeTruthy()
+    expect(screen.getByText(sentence(/^11:30 . Ada via assistant\.example$/))).toBeTruthy()
   })
 
   // The box cuts by counting lines, and the browser counts none in a grid.
@@ -1305,7 +1306,7 @@ describe("a bucket's notes", () => {
 
     hover(container, 2)
 
-    expect(await screen.findByText(line)).toBeTruthy()
+    expect(await screen.findByText(sentence(line))).toBeTruthy()
   })
 
   // CI runs in UTC, so a chart in UTC can't tell the project's zone from the browser's.
@@ -1326,7 +1327,7 @@ describe("a bucket's notes", () => {
 
     hover(container, 2)
 
-    expect(await screen.findByText(/^23:30 . Ada$/)).toBeTruthy()
+    expect(await screen.findByText(sentence(/^23:30 . Ada$/))).toBeTruthy()
   })
 
   describe('name the ranges that are on', () => {

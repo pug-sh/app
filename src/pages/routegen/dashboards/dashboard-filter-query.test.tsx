@@ -130,9 +130,9 @@ describe('dashboard filter overlap flag', () => {
   it.each(['view', 'edit'] as const)('flags tiles that filter or split by a dashboard property (%s mode)', mode => {
     const { rerender } = render(view(safari, mode))
     expect(flags()).toHaveLength(2)
-    expect(emptyQualifiers.get('own-filter')).toBe("under both this tile's filters and the dashboard's")
-    expect(emptyQualifiers.get('split')).toBe('under the dashboard filters')
-    expect(emptyQualifiers.get('unrelated')).toBe('under the dashboard filters')
+    expect(emptyQualifiers.get('own-filter')).toBe('both')
+    expect(emptyQualifiers.get('split')).toBe('dashboard')
+    expect(emptyQualifiers.get('unrelated')).toBe('dashboard')
 
     rerender(view([], mode))
     expect(flags()).toHaveLength(0)

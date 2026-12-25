@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
@@ -36,12 +37,14 @@ export const DataTable = ({
       <table className="w-full">
         <thead>
           <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            <th className="py-2 pr-2 text-left font-medium sticky top-0 bg-background">Date</th>
+            <th className="py-2 pr-2 text-left font-medium sticky top-0 bg-background">
+              <Trans>Date</Trans>
+            </th>
             {seriesNames.map((name, i) => (
               <th key={i} className="py-2 pr-2 text-right font-medium sticky top-0 bg-background">
                 <span className="flex items-center gap-1.5 justify-end">
                   <span className="w-2 h-2 rounded-full" style={{ background: seriesColors[i]?.dot }} />
-                  {name}
+                  <span translate="no">{name}</span>
                 </span>
               </th>
             ))}

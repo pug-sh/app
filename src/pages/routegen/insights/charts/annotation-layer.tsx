@@ -1,4 +1,5 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { Plus } from 'lucide-react'
 import { MotionConfig } from 'motion/react'
@@ -37,7 +38,7 @@ import { fmtDay } from './helpers'
 import { NoteChip, useCategoryColor } from './note-chip'
 import { NoteHoverCard } from './note-hover-card'
 import { noteShape } from './note-ranges'
-import { formatNoteWhen, noteTitle } from './note-text'
+import { countNotes, formatNoteWhen, noteTitle } from './note-text'
 import { openNotesAtom } from './notes-drawer-state'
 import {
   CHIP_ICON,
@@ -53,7 +54,9 @@ import {
 import { EdgeTabs, LiveDot, RailBar, SharedLane, WindowPill } from './rail-ranges'
 
 // What a chart says in place of its notes when its window holds more than a read takes.
-export const OVERFLOW_TEXT = 'Showing only the earliest notes: pick a shorter range for later ones'
+export const overflowText = () => t`Showing only the earliest notes: pick a shorter range for later ones`
+
+const addLabel = (bucket: string) => t`Add a note, ${bucket}`
 
 // Where a marker's button starts in the row over the plot, and how far under it a "+" goes that it would cover.
 const MARKER_TOP = MARKER_ROW + MARKER_Y - MARKER_SIZE / 2
@@ -92,9 +95,11 @@ export const AnnotationLayer = memo(function AnnotationLayer() {
 
 // The chart shell draws a child flagged this way after its interaction overlay and outside its
 // reveal clip, as it does its own markers.
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- a component's name
 AnnotationLayer.displayName = 'AnnotationLayer'
 Object.assign(AnnotationLayer, { __isPostOverlay: true })
 
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
 const BUTTON_CLASS = 'absolute cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
 // Over its marker, which has the pointer: a chip's button is for the keyboard and a screen reader.
 const CHIP_CLASS = cn(BUTTON_CLASS, 'pointer-events-none')
@@ -155,6 +160,7 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
     const chips: Chip[] = []
     for (const chip of layoutRail(placed, x, innerWidth, muted)) {
       const bucket = bucketAt(chip.first)
+      // oxlint-disable-next-line pug/no-bare-text -- a key
       const key = `chip ${keyOf(earliest(chip, at))}`
       const held = chip.notes.flatMap(note => spanOf.get(note) ?? [])
       const look = lookOf(chip, held, ({ start }) => x(start))
@@ -162,21 +168,30 @@ const useChips = ({ keyOf, timeZone }: ChartAnnotations, labels: DateLabelFormat
       if (others.length > 0 || noteShape(note) === 'point') {
         const from = labels.tooltip(bucket)
         const to = labels.tooltip(bucketAt(chip.last))
-        const what = others.length > 0 ? `${chip.notes.length} notes` : noteTitle(note)
-        chips.push({ ...chip, key, bucket, look, label: `${what}, ${from === to ? from : `${from} to ${to}`}` })
+        const what = others.length > 0 ? countNotes(chip.notes.length) : noteTitle(note)
+        chips.push({
+          ...chip,
+          key,
+          bucket,
+          look,
+          label: from === to ? t`${what}, ${from}` : t`${what}, ${from} to ${to}`,
+        })
         continue
       }
       const range = placed.find(each => each.note === note)
-      const start = range?.startedBefore && note.startTime ? fmtDay(timestampDate(note.startTime), timeZone) : undefined
+      const start = range?.startedBefore && note.startTime ? timestampDate(note.startTime) : undefined
+      const what = noteTitle(note)
+      const when = formatNoteWhen(note, timeZone)
+      const day = start && fmtDay(start, timeZone)
       chips.push({
         ...chip,
         key,
         bucket,
         look,
-        label: `${noteTitle(note)}, ${formatNoteWhen(note, timeZone)}`,
+        label: t`${what}, ${when}`,
         live: range?.brief && range.live,
         // New versions went out from then on. They didn't start.
-        started: start && (note.details.case === 'release' ? `from ${start}` : `started ${start}`),
+        started: day && (note.details.case === 'release' ? t`from ${day}` : t`started ${day}`),
       })
     }
     return chips
@@ -399,7 +414,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
               className="pointer-events-none absolute -translate-y-full rounded-sm bg-background/80 px-1 text-xs text-muted-foreground"
               style={{ left: margin.left + 4, top: margin.top + innerHeight - 4 }}
             >
-              {OVERFLOW_TEXT}
+              {overflowText()}
             </p>
           ) : null}
           {whole.length > 0 ? (
@@ -420,7 +435,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
             // under it, and only the rail and the "+" take the pointer: the markers' buttons are for the keyboard.
             <div
               role="toolbar"
-              aria-label="Notes"
+              aria-label={t`Notes`}
               className="pointer-events-none absolute"
               style={{
                 left: margin.left,
@@ -537,7 +552,7 @@ function Rail({ annotations, labels }: { annotations: ChartAnnotations; labels: 
                   key={addsAt}
                   type="button"
                   aria-haspopup="dialog"
-                  aria-label={`Add a note, ${labels.tooltip(new Date(addsAt))}`}
+                  aria-label={addLabel(labels.tooltip(new Date(addsAt)))}
                   className={cn(BUTTON_CLASS, ADD_CLASS)}
                   style={{ ...placeAdd(addsAt), width: MARKER_SIZE, height: MARKER_SIZE }}
                   data-note-add={addsAt}

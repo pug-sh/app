@@ -1,8 +1,9 @@
+import { t } from '@lingui/core/macro'
 import { Ruler } from 'lucide-react'
 import { useMemo } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { OptionChip } from '@/components/option-chip'
-import { AGGREGATIONS, NUMERIC_AGGREGATIONS } from './constants'
+import { aggregations, NUMERIC_AGGREGATIONS } from './constants'
 import { filterNumericSchema } from './controls'
 import type { MapState } from './map'
 import { InsightPropertyChip } from './property-chip'
@@ -26,17 +27,17 @@ export const MapControls = ({
   return (
     <>
       <OptionChip
-        label="measure"
+        label={t`measure`}
         icon={Ruler}
-        options={AGGREGATIONS}
+        options={aggregations()}
         value={map.metric}
         onChange={metric => onChange({ ...map, metric })}
       />
       {NUMERIC_AGGREGATIONS.has(map.metric) && (
         <InsightPropertyChip
-          label="property"
+          label={t`property`}
           value={map.metricProperty}
-          placeholder="Select numeric property"
+          placeholder={t`Select numeric property`}
           schema={numericSchema}
           schemaError={schemaError}
           onSelect={metricProperty => onChange({ ...map, metricProperty })}

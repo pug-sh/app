@@ -73,11 +73,15 @@ const noBareText: Rule = {
   },
 }
 
-/** Reports `Intl` or `toLocaleString` written in place, which doesn't follow the app's language. */
+/**
+ * Reports `Intl` or `toLocaleString` written in place, which doesn't follow the app's language. The three names left out
+ * write nothing.
+ */
 const formatInOnePlace: Rule = {
   create: context => ({
-    ':matches([object.name="Intl"], [property.name=/^toLocale(Date|Time)?String$/])': (node: Node) =>
-      context.report({ node, message: 'Format it in src/lib/intl.ts, which follows the app’s language.' }),
+    ':matches([object.name="Intl"]:not([property.name=/^(getCanonicalLocales|Segmenter|supportedValuesOf)$/]), [property.name=/^toLocale(Date|Time)?String$/])':
+      (node: Node) =>
+        context.report({ node, message: 'Format it in src/lib/intl.ts, which follows the app’s language.' }),
   }),
 }
 

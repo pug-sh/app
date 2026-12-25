@@ -111,7 +111,7 @@ Light and minimal, on purpose. Don't add visual or interaction weight.
 
 ## Text
 
-- **Mark every string a person reads** outside what `.oxlintrc.jsonc` still lists, or lint fails: `<Trans>`, `` t`...` `` or `plural()` from Lingui (`translation.md`). A new file or folder is never added to that list.
+- **Mark every string a person reads**, or lint fails: `<Trans>`, `` t`...` `` or `plural()` from Lingui (`translation.md`). No file is exempt but vendored code.
 - Never build a sentence from pieces: languages order words differently.
 - Customer data (event names, people, property values) gets `translate="no"`.
 - Emoji are drawn with `TwemojiImg`, `TwemojiText` or `TwemojiIcon`, never as native characters. Operator symbols such as `=` and the check mark are type, and stay text.

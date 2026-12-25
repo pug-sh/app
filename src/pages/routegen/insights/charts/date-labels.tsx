@@ -132,6 +132,7 @@ export function XAxis({ numTicks = 5, ...props }: Omit<XAxisProps, 'labels' | 'n
 }
 
 // The shell files "XAxis" with its own axes by name, and minification mangles the function's.
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- a component's name
 XAxis.displayName = 'XAxis'
 
 // Upstream's date pill is sized for a roomy chart. Its 24px rows drive the scroll offsets (TICKER_ITEM_HEIGHT), so on a

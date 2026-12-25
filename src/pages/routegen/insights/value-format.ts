@@ -1,52 +1,57 @@
 import { isFieldSet } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import {
   type VisualizationOptions,
   VisualizationOptions_YAxisFormat,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { compactNumber, shortenBy } from '@/lib/format'
+import { formatCount, formatDecimal, numberFormat } from '@/lib/intl'
 
 // Plain and money print the two differently: 27.4K where room is short (the axis, the legend, the pie's centre, the
 // map's key, a band's hover row), 27,412 in full.
 export type Room = 'short' | 'full'
 
-const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 // Two decimals, or two significant digits where those keep more, so 0.004 doesn't read 0 and ticks 0.005 apart
 // don't print alike.
 const PRECISION = { maximumFractionDigits: 2, maximumSignificantDigits: 2, roundingPriority: 'morePrecision' } as const
-const plain = new Intl.NumberFormat('en-US', PRECISION)
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
-const percent = new Intl.NumberFormat('en-US', { style: 'percent', ...PRECISION })
+const plain = (value: number) => numberFormat(PRECISION).format(value)
+const percent = (value: number) => numberFormat({ style: 'percent', ...PRECISION }).format(value)
 
+// Each unit prints with what is left over in the next one.
 const DURATION_UNITS = [
-  ['d', 86_400_000],
-  ['h', 3_600_000],
-  ['m', 60_000],
-  ['s', 1000],
-  ['ms', 1],
-] as const
+  { size: 86_400_000, print: (days: string, hours: number) => (hours > 0 ? t`${days}d ${hours}h` : t`${days}d`) },
+  {
+    size: 3_600_000,
+    print: (hours: string, minutes: number) => (minutes > 0 ? t`${hours}h ${minutes}m` : t`${hours}h`),
+  },
+  {
+    size: 60_000,
+    print: (minutes: string, seconds: number) => (seconds > 0 ? t`${minutes}m ${seconds}s` : t`${minutes}m`),
+  },
+  { size: 1000, print: (seconds: string, ms: number) => (ms > 0 ? t`${seconds}s ${ms}ms` : t`${seconds}s`) },
+  { size: 1, print: (ms: string) => t`${ms}ms` },
+]
 
 const largestUnit = (ms: number) => {
-  const index = DURATION_UNITS.findIndex(([, size]) => ms >= size)
+  const index = DURATION_UNITS.findIndex(({ size }) => ms >= size)
   return index === -1 ? DURATION_UNITS.length - 1 : index
 }
 
 // Rounding can carry into a larger unit (59.9996s is 1m), so the unit is picked again after it.
 const formatDuration = (ms: number) => {
   const abs = Math.abs(ms)
-  const step = DURATION_UNITS[largestUnit(abs) + 1]?.[1] ?? 1
+  const step = DURATION_UNITS[largestUnit(abs) + 1]?.size ?? 1
   const rounded = Math.round(abs / step) * step
-  if (rounded === 0) return '0s'
+  if (rounded === 0) return t`0s`
   const index = largestUnit(rounded)
-  const [unit, size] = DURATION_UNITS[index]
+  const { size, print } = DURATION_UNITS[index]
   const whole = Math.floor(rounded / size)
-  const text = `${ms < 0 ? '-' : ''}${number.format(whole)}${unit}`
   const next = DURATION_UNITS[index + 1]
-  if (!next) return text
-  const rest = Math.round((rounded - whole * size) / next[1])
-  return rest > 0 ? `${text} ${rest}${next[0]}` : text
+  return print(formatCount(ms < 0 ? -whole : whole), next ? Math.round((rounded - whole * size) / next.size) : 0)
 }
 
+/* oxlint-disable pug/no-bare-text -- unit symbols */
 const BYTE_UNITS = [
   [1e12, ' TB'],
   [1e9, ' GB'],
@@ -59,37 +64,32 @@ const formatBytes = (bytes: number) => {
   const whole = Math.round(bytes)
   return shortenBy(whole, BYTE_UNITS) ?? `${whole} B`
 }
+/* oxlint-enable pug/no-bare-text */
 
 // At the currency's own decimals in full. Where room is short a whole amount drops its .00, and one that rounds to
 // 1,000 or more shortens like Plain.
-const money = (currency: string) => {
-  const full = new Intl.NumberFormat('en-US', { style: 'currency', currency })
-  const whole = new Intl.NumberFormat('en-US', { style: 'currency', currency, trailingZeroDisplay: 'stripIfInteger' })
-  const short = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  })
-  const digits = full.resolvedOptions().maximumFractionDigits ?? 2
-  return (value: number, room: Room) => {
-    if (room === 'full') return full.format(value)
-    const rounded = Number(value.toFixed(digits))
-    return Math.abs(rounded) >= 1000 ? short.format(rounded) : whole.format(value)
-  }
+const money = (currency: string) => (value: number, room: Room) => {
+  const inCurrency = { style: 'currency', currency } as const
+  const full = numberFormat(inCurrency)
+  if (room === 'full') return full.format(value)
+  const rounded = Number(value.toFixed(full.resolvedOptions().maximumFractionDigits))
+  if (Math.abs(rounded) < 1000)
+    return numberFormat({ ...inCurrency, trailingZeroDisplay: 'stripIfInteger' }).format(value)
+  return numberFormat({ ...inCurrency, notation: 'compact', maximumFractionDigits: 1 }).format(rounded)
 }
 
-// compactNumber prints anything nearer zero than 1,000 in the browser's locale, so it gets only what it shortens.
+// compactNumber prints anything nearer zero than 1,000 with a third decimal, so it gets only what it shortens.
 const printPlain = (value: number, room: Room) =>
-  room === 'short' && Math.abs(value) >= 1000 ? compactNumber(value) : plain.format(value)
+  room === 'short' && Math.abs(value) >= 1000 ? compactNumber(value) : plain(value)
 
 // Total, so a format added to the proto fails the type check until it prints.
 const PRINT: Record<VisualizationOptions_YAxisFormat, (value: number, room: Room) => string> = {
   [VisualizationOptions_YAxisFormat.UNSPECIFIED]: printPlain,
-  [VisualizationOptions_YAxisFormat.NUMBER]: value => number.format(value),
-  [VisualizationOptions_YAxisFormat.COMPACT]: value => compact.format(value),
-  [VisualizationOptions_YAxisFormat.PERCENT]: value => percent.format(value),
-  [VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED]: value => percent.format(value / 100),
+  [VisualizationOptions_YAxisFormat.NUMBER]: value => formatDecimal(value, 2),
+  [VisualizationOptions_YAxisFormat.COMPACT]: value =>
+    numberFormat({ notation: 'compact', maximumFractionDigits: 1 }).format(value),
+  [VisualizationOptions_YAxisFormat.PERCENT]: percent,
+  [VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED]: value => percent(value / 100),
   [VisualizationOptions_YAxisFormat.DURATION_MS]: value => formatDuration(value),
   [VisualizationOptions_YAxisFormat.DURATION_SECONDS]: value => formatDuration(value * 1000),
   [VisualizationOptions_YAxisFormat.DURATION_MINUTES]: value => formatDuration(value * 60_000),
@@ -135,36 +135,21 @@ export const takesDecimals = (kind: VisualizationOptions_YAxisFormat) =>
   kind === VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED ||
   kind in CURRENCIES
 
-const fixedPrinters = new Map<string, (value: number, room: Room) => string>()
-
-const fixedPrinter = (kind: VisualizationOptions_YAxisFormat, decimals: number) => {
-  const key = `${kind}:${decimals}`
-  const cached = fixedPrinters.get(key)
-  if (cached) return cached
+const printFixed = (value: number, room: Room, kind: VisualizationOptions_YAxisFormat, decimals: number) => {
   const digits = { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
   const currency = CURRENCIES[kind]
-  let print: (value: number, room: Room) => string
   if (currency) {
-    const full = new Intl.NumberFormat('en-US', { style: 'currency', currency, ...digits })
-    const short = new Intl.NumberFormat('en-US', { style: 'currency', currency, notation: 'compact', ...digits })
-    print = (value, room) => {
-      if (room === 'full') return full.format(value)
-      const rounded = Number(value.toFixed(decimals))
-      return Math.abs(rounded) >= 1000 ? short.format(rounded) : full.format(value)
-    }
-  } else if (kind === VisualizationOptions_YAxisFormat.COMPACT) {
-    const f = new Intl.NumberFormat('en-US', { notation: 'compact', ...digits })
-    print = value => f.format(value)
-  } else if (kind === VisualizationOptions_YAxisFormat.NUMBER) {
-    const f = new Intl.NumberFormat('en-US', digits)
-    print = value => f.format(value)
-  } else {
-    const f = new Intl.NumberFormat('en-US', { style: 'percent', ...digits })
-    const scale = kind === VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED ? 100 : 1
-    print = value => f.format(value / scale)
+    const options = { style: 'currency', currency, ...digits } as const
+    const rounded = Number(value.toFixed(decimals))
+    if (room === 'full' || Math.abs(rounded) < 1000) return numberFormat(options).format(value)
+    return numberFormat({ ...options, notation: 'compact' }).format(rounded)
   }
-  fixedPrinters.set(key, print)
-  return print
+  if (kind === VisualizationOptions_YAxisFormat.COMPACT) {
+    return numberFormat({ notation: 'compact', ...digits }).format(value)
+  }
+  if (kind === VisualizationOptions_YAxisFormat.NUMBER) return numberFormat(digits).format(value)
+  const scale = kind === VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED ? 100 : 1
+  return numberFormat({ style: 'percent', ...digits }).format(value / scale)
 }
 
 const affix = (format: ValueFormat | undefined, text: string) => `${format?.prefix ?? ''}${text}${format?.suffix ?? ''}`
@@ -173,9 +158,11 @@ export const formatValue = (value: number, format: ValueFormat | undefined, room
   if (!Number.isFinite(value)) return '–'
   const kind = format?.kind ?? VisualizationOptions_YAxisFormat.UNSPECIFIED
   const decimals = format?.decimals
-  const print =
-    decimals !== undefined && takesDecimals(kind) ? fixedPrinter(kind, decimals) : (PRINT[kind] ?? printPlain)
-  let text = print(format?.wholeSeconds ? Math.round(value) : value, room)
+  const shown = format?.wholeSeconds ? Math.round(value) : value
+  let text =
+    decimals !== undefined && takesDecimals(kind)
+      ? printFixed(shown, room, kind, decimals)
+      : (PRINT[kind] ?? printPlain)(shown, room)
   // A negative the format rounds to nothing would read -0.
   if (/^-[^1-9]*$/.test(text)) text = text.slice(1)
   return affix(format, text)
@@ -192,7 +179,11 @@ export const formatValues = (values: number[], format: ValueFormat | undefined, 
     const abs = Math.abs(value)
     return Number.isFinite(value) && abs >= 0.01 && !(room === 'short' && abs >= 1000)
   }
-  const digits = Math.max(2, ...values.filter(aligned).map(value => plain.format(value).split('.')[1]?.length ?? 0))
-  const shared = new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  const decimals = (value: number) =>
+    numberFormat(PRECISION)
+      .formatToParts(value)
+      .find(({ type }) => type === 'fraction')?.value.length ?? 0
+  const digits = Math.max(2, ...values.filter(aligned).map(decimals))
+  const shared = numberFormat({ minimumFractionDigits: digits, maximumFractionDigits: digits })
   return values.map(value => (aligned(value) ? affix(format, shared.format(value)) : formatValue(value, format, room)))
 }
