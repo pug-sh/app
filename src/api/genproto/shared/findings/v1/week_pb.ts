@@ -21,7 +21,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file shared/findings/v1/week.proto.
  */
 export const file_shared_findings_v1_week: GenFile = /*@__PURE__*/
-  fileDesc("Ch1zaGFyZWQvZmluZGluZ3MvdjEvd2Vlay5wcm90bxISc2hhcmVkLmZpbmRpbmdzLnYxItoDCgtXZWVrU3VtbWFyeRIRCgl0aW1lX3pvbmUYASABKAkSKAoKdGltZV9yYW5nZRgCIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2USDwoHZmlsbGluZxgDIAEoCBINCgVxdWlldBgEIAEoCBIyCgh2aXNpdG9ycxgFIAEoCzIgLnNoYXJlZC5maW5kaW5ncy52MS5XZWVrVmlzaXRvcnMSMQoGd29ya2VkGAYgAygLMiEuc2hhcmVkLmFubm90YXRpb25zLnYxLkFubm90YXRpb24SNQoKd2VudF93cm9uZxgHIAMoCzIhLnNoYXJlZC5hbm5vdGF0aW9ucy52MS5Bbm5vdGF0aW9uEj4KDnN0b3BwZWRfZXZlbnRzGAggAygLMiYuc2hhcmVkLnRyYWNraW5naGVhbHRoLnYxLlN0b3BwZWRFdmVudBIrCgVnb2FscxgJIAMoCzIcLnNoYXJlZC5maW5kaW5ncy52MS5XZWVrR29hbBIvCgdjaGFuZ2VzGAogAygLMh4uc2hhcmVkLmZpbmRpbmdzLnYxLldlZWtDaGFuZ2USMAoMY29tcHV0ZV90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFgCIqgBCgxXZWVrVmlzaXRvcnMSFQoNdmlzaXRvcl9jb3VudBgBIAEoAxIbChN1c3VhbF92aXNpdG9yX2NvdW50GAIgASgBEg0KBXVzdWFsGAMgASgIEhwKFGRhaWx5X3Zpc2l0b3JfY291bnRzGAQgAygDEiEKGXVzdWFsX2RhaWx5X3Zpc2l0b3JfY291bnQYBSABKAESEgoKZXZlbnRfa2luZBgGIAEoCVgCInYKCFdlZWtHb2FsEg8KB2dvYWxfaWQYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhUKDXZpc2l0b3JfY291bnQYAyABKAMSGwoTdXN1YWxfdmlzaXRvcl9jb3VudBgEIAEoARINCgV1c3VhbBgFIAEoCFgCIpcBCgpXZWVrQ2hhbmdlEi0KCHByb3BlcnR5GAEgASgJQhu6SBhyFjIUXlwkP1thLXpBLVowLTlfLi1dKyQSDQoFdmFsdWUYAiABKAkSFQoNdmlzaXRvcl9jb3VudBgDIAEoAxIbChN1c3VhbF92aXNpdG9yX2NvdW50GAQgASgBEhUKDXN0ZWFkeV92YWx1ZXMYBSADKAlYAkJWWkZnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL3NoYXJlZC9maW5kaW5ncy92MTtmaW5kaW5nc3YxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_buf_validate_validate, file_common_v1_time, file_google_protobuf_timestamp, file_shared_annotations_v1_annotations, file_shared_trackinghealth_v1_tracking_health]);
+  fileDesc("Ch1zaGFyZWQvZmluZGluZ3MvdjEvd2Vlay5wcm90bxISc2hhcmVkLmZpbmRpbmdzLnYxIpIECgtXZWVrU3VtbWFyeRIRCgl0aW1lX3pvbmUYASABKAkSKAoKdGltZV9yYW5nZRgCIAEoCzIULmNvbW1vbi52MS5UaW1lUmFuZ2USDwoHZmlsbGluZxgDIAEoCBINCgVxdWlldBgEIAEoCBIyCgh2aXNpdG9ycxgFIAEoCzIgLnNoYXJlZC5maW5kaW5ncy52MS5XZWVrVmlzaXRvcnMSMQoGd29ya2VkGAYgAygLMiEuc2hhcmVkLmFubm90YXRpb25zLnYxLkFubm90YXRpb24SNQoKd2VudF93cm9uZxgHIAMoCzIhLnNoYXJlZC5hbm5vdGF0aW9ucy52MS5Bbm5vdGF0aW9uEj4KDnN0b3BwZWRfZXZlbnRzGAggAygLMiYuc2hhcmVkLnRyYWNraW5naGVhbHRoLnYxLlN0b3BwZWRFdmVudBIrCgVnb2FscxgJIAMoCzIcLnNoYXJlZC5maW5kaW5ncy52MS5XZWVrR29hbBIvCgdjaGFuZ2VzGAogAygLMh4uc2hhcmVkLmZpbmRpbmdzLnYxLldlZWtDaGFuZ2USMAoMY29tcHV0ZV90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI2Cg53b3JrZWRfc291cmNlcxgMIAMoCzIeLnNoYXJlZC5maW5kaW5ncy52MS5XZWVrU291cmNlWAIiTwoKV2Vla1NvdXJjZRIVCg1hbm5vdGF0aW9uX2lkGAEgASgJEhUKDXZpc2l0b3JfY291bnQYAiABKAMSEQoJc3Rvb2Rfb3V0GAMgASgIWAIi6gEKDFdlZWtWaXNpdG9ycxIVCg12aXNpdG9yX2NvdW50GAEgASgDEhsKE3VzdWFsX3Zpc2l0b3JfY291bnQYAiABKAESDQoFdXN1YWwYAyABKAgSHAoUZGFpbHlfdmlzaXRvcl9jb3VudHMYBCADKAMSIQoZdXN1YWxfZGFpbHlfdmlzaXRvcl9jb3VudBgFIAEoARISCgpldmVudF9raW5kGAYgASgJEh8KF2F1dG9tYXRlZF92aXNpdG9yX2NvdW50GAcgASgDEh8KF2Zld2VyX3dpdGhvdXRfYXV0b21hdGVkGAggASgIWAIidgoIV2Vla0dvYWwSDwoHZ29hbF9pZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSFQoNdmlzaXRvcl9jb3VudBgDIAEoAxIbChN1c3VhbF92aXNpdG9yX2NvdW50GAQgASgBEg0KBXVzdWFsGAUgASgIWAIilwEKCldlZWtDaGFuZ2USLQoIcHJvcGVydHkYASABKAlCG7pIGHIWMhReXCQ/W2EtekEtWjAtOV8uLV0rJBINCgV2YWx1ZRgCIAEoCRIVCg12aXNpdG9yX2NvdW50GAMgASgDEhsKE3VzdWFsX3Zpc2l0b3JfY291bnQYBCABKAESFQoNc3RlYWR5X3ZhbHVlcxgFIAMoCVgCQlZaRmdpdGh1Yi5jb20vcHVnLXNoL3B1Zy9pbnRlcm5hbC9nZW4vcHJvdG8vc2hhcmVkL2ZpbmRpbmdzL3YxO2ZpbmRpbmdzdjGSAws4A0AEwj4EEAMYAGIIZWRpdGlvbnNw6Qd6Imdvb2dsZS9wcm90b2J1Zi9jcHBfZmVhdHVyZXMucHJvdG8", [file_buf_validate_validate, file_common_v1_time, file_google_protobuf_timestamp, file_shared_annotations_v1_annotations, file_shared_trackinghealth_v1_tracking_health]);
 
 /**
  * WeekSummary is how one week went for a project.
@@ -51,9 +51,10 @@ export type WeekSummary = Message<"shared.findings.v1.WeekSummary"> & {
   filling: boolean;
 
   /**
-   * Nothing stood out: neither the visitors nor a goal's count is outside its usual range, no event
-   * stopped, and Pug wrote no note that week about a source, a new page, a milestone or a fall.
-   * Changes, notes that people wrote and goals that couldn't be counted make no difference.
+   * Nothing stood out: neither the visitors nor a goal's count is outside its usual range,
+   * fewer_without_automated is unset, no event stopped, no source stood out, and Pug wrote no note
+   * that week about a new page, new content in an app, a milestone or a fall. Changes, notes that
+   * people wrote and goals that couldn't be counted make no difference.
    *
    * @generated from field: bool quiet = 4;
    */
@@ -67,10 +68,13 @@ export type WeekSummary = Message<"shared.findings.v1.WeekSummary"> & {
   visitors?: WeekVisitors | undefined;
 
   /**
-   * What worked: sources that sent far more visitors than usual, new pages that drew many, best
-   * days, and the first visitors from AI assistants. Sources come first, by how many of their
-   * visitors reached the first of the project's goals, or took a next step when it has none. A
-   * note can start before the week or end after it, and its counts are about all of it.
+   * What worked: sources that sent far more visitors than usual, new pages and new content in an
+   * app that drew many, the project's best day yet, and the first visitors from AI assistants.
+   * Sources come first, by how many of their visitors reached the first of the project's goals, or
+   * took a next step when it has none, but one that didn't stand out comes last of all. A source or
+   * a new page whose visitors mostly look automated isn't here. A note can start before the week or
+   * end after it. Its counts are about all of it, but new content's and a best day's are about one
+   * day. worked_sources has what a source sent in the week.
    *
    * @generated from field: repeated shared.annotations.v1.Annotation worked = 6;
    */
@@ -86,8 +90,8 @@ export type WeekSummary = Message<"shared.findings.v1.WeekSummary"> & {
 
   /**
    * Events that stopped in the week while people kept visiting, the ones most visitors had sent
-   * first. An event has stopped once it is silent for longer than usual, so last_event_time can be
-   * before the week.
+   * first, less those that people sent again within two days after it. An event has stopped once it
+   * is silent for longer than usual, so last_event_time can be before the week.
    *
    * @generated from field: repeated shared.trackinghealth.v1.StoppedEvent stopped_events = 8;
    */
@@ -102,8 +106,9 @@ export type WeekSummary = Message<"shared.findings.v1.WeekSummary"> & {
 
   /**
    * The source, the page and the country whose visitors moved furthest, the largest move first.
-   * Each is here only when it is outside its usual range, at least 15 visitors shared it in the
-   * week or usually do, and worked doesn't name it. Empty without a usual number of visitors.
+   * Each is here only when it is outside its usual range, also without visitors who look automated
+   * in this week or in those before, at least 15 visitors shared it in the week or usually do, and
+   * worked doesn't name it. Empty without a usual number of visitors.
    *
    * @generated from field: repeated shared.findings.v1.WeekChange changes = 10;
    */
@@ -113,6 +118,13 @@ export type WeekSummary = Message<"shared.findings.v1.WeekSummary"> & {
    * @generated from field: google.protobuf.Timestamp compute_time = 11;
    */
   computeTime?: Timestamp | undefined;
+
+  /**
+   * What each source in worked sent in this week alone, in the same order.
+   *
+   * @generated from field: repeated shared.findings.v1.WeekSource worked_sources = 12;
+   */
+  workedSources: WeekSource[];
 };
 
 /**
@@ -121,6 +133,42 @@ export type WeekSummary = Message<"shared.findings.v1.WeekSummary"> & {
  */
 export const WeekSummarySchema: GenMessage<WeekSummary> = /*@__PURE__*/
   messageDesc(file_shared_findings_v1_week, 0);
+
+/**
+ * WeekSource is how many visitors a source in worked sent in the week.
+ *
+ * @generated from message shared.findings.v1.WeekSource
+ */
+export type WeekSource = Message<"shared.findings.v1.WeekSource"> & {
+  /**
+   * Its note's id in worked.
+   *
+   * @generated from field: string annotation_id = 1;
+   */
+  annotationId: string;
+
+  /**
+   * Each person once. For a surge that lies whole in the week, as many as its note says.
+   *
+   * @generated from field: int64 visitor_count = 2;
+   */
+  visitorCount: bigint;
+
+  /**
+   * Whether it makes the week stand out. The part of a longer surge that falls in the week does so
+   * only when it is at least a fifth of the project's visitors on a usual day.
+   *
+   * @generated from field: bool stood_out = 3;
+   */
+  stoodOut: boolean;
+};
+
+/**
+ * Describes the message shared.findings.v1.WeekSource.
+ * Use `create(WeekSourceSchema)` to create a new message.
+ */
+export const WeekSourceSchema: GenMessage<WeekSource> = /*@__PURE__*/
+  messageDesc(file_shared_findings_v1_week, 1);
 
 /**
  * WeekVisitors is how many people came in the week, as the project's Overview counts them: bots
@@ -137,16 +185,18 @@ export type WeekVisitors = Message<"shared.findings.v1.WeekVisitors"> & {
   visitorCount: bigint;
 
   /**
-   * The mean of the 4 weeks before, without those that explain_change leaves out. Unset when fewer
-   * than two are left.
+   * The mean of the 4 weeks before, without their visitors who looked automated. It leaves out the
+   * weeks that explain_change does, and one in which Pug can't tell how many looked automated, as
+   * when a burst of them went over its edge. Unset when fewer than two are left.
    *
    * @generated from field: double usual_visitor_count = 2;
    */
   usualVisitorCount: number;
 
   /**
-   * Whether visitor_count is within its usual range. Unset when there is too little to tell: fewer
-   * than two earlier weeks count, or neither this week nor any of those had 50 visitors.
+   * Whether visitor_count is within its usual range. Unset when that can't be told: fewer than two
+   * earlier weeks count, neither this week nor any of those had 50 visitors who don't look
+   * automated, or the answer would be another without this week's automated visitors.
    *
    * @generated from field: bool usual = 3;
    */
@@ -161,7 +211,8 @@ export type WeekVisitors = Message<"shared.findings.v1.WeekVisitors"> & {
   dailyVisitorCounts: bigint[];
 
   /**
-   * The average day of the weeks that count. Unset with usual_visitor_count.
+   * The average day of the same weeks, without those visitors either. Unset with
+   * usual_visitor_count.
    *
    * @generated from field: double usual_daily_visitor_count = 5;
    */
@@ -174,6 +225,22 @@ export type WeekVisitors = Message<"shared.findings.v1.WeekVisitors"> & {
    * @generated from field: string event_kind = 6;
    */
   eventKind: string;
+
+  /**
+   * How many of visitor_count came in bursts that Pug noted as likely automated, and that began and
+   * ended in the week. Unset for none.
+   *
+   * @generated from field: int64 automated_visitor_count = 7;
+   */
+  automatedVisitorCount: bigint;
+
+  /**
+   * Set when automated visitors are why usual is unset, and those who are left were fewer than
+   * usual. Such a week isn't quiet.
+   *
+   * @generated from field: bool fewer_without_automated = 8;
+   */
+  fewerWithoutAutomated: boolean;
 };
 
 /**
@@ -181,7 +248,7 @@ export type WeekVisitors = Message<"shared.findings.v1.WeekVisitors"> & {
  * Use `create(WeekVisitorsSchema)` to create a new message.
  */
 export const WeekVisitorsSchema: GenMessage<WeekVisitors> = /*@__PURE__*/
-  messageDesc(file_shared_findings_v1_week, 1);
+  messageDesc(file_shared_findings_v1_week, 2);
 
 /**
  * WeekGoal is how many people reached one of the project's goals in the week.
@@ -210,13 +277,17 @@ export type WeekGoal = Message<"shared.findings.v1.WeekGoal"> & {
   visitorCount: bigint;
 
   /**
-   * Both as in WeekVisitors.
+   * The mean of the 4 weeks before, without those that explain_change leaves out. For a goal about
+   * page views, a week with visitors who looked automated doesn't count either, since Pug can't
+   * tell how many of them reached it. Unset when fewer than two are left.
    *
    * @generated from field: double usual_visitor_count = 4;
    */
   usualVisitorCount: number;
 
   /**
+   * As in WeekVisitors.
+   *
    * @generated from field: bool usual = 5;
    */
   usual: boolean;
@@ -227,7 +298,7 @@ export type WeekGoal = Message<"shared.findings.v1.WeekGoal"> & {
  * Use `create(WeekGoalSchema)` to create a new message.
  */
 export const WeekGoalSchema: GenMessage<WeekGoal> = /*@__PURE__*/
-  messageDesc(file_shared_findings_v1_week, 2);
+  messageDesc(file_shared_findings_v1_week, 3);
 
 /**
  * WeekChange is a source, page or country whose visitors moved.
@@ -255,6 +326,8 @@ export type WeekChange = Message<"shared.findings.v1.WeekChange"> & {
   visitorCount: bigint;
 
   /**
+   * As explain_change gives it, visitors who looked automated included.
+   *
    * @generated from field: double usual_visitor_count = 4;
    */
   usualVisitorCount: number;
@@ -273,5 +346,5 @@ export type WeekChange = Message<"shared.findings.v1.WeekChange"> & {
  * Use `create(WeekChangeSchema)` to create a new message.
  */
 export const WeekChangeSchema: GenMessage<WeekChange> = /*@__PURE__*/
-  messageDesc(file_shared_findings_v1_week, 3);
+  messageDesc(file_shared_findings_v1_week, 4);
 
