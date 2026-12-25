@@ -8,7 +8,7 @@ import { type ComponentProps, createRef, useState } from 'react'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
-import { Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import {
   type ExplainRequest,
@@ -28,7 +28,7 @@ import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { type FindingParts, findingOf, findings, leftOut } from '@/test/findings-rpc'
 import { keepFading, personNote, settle } from '@/test/note-charts'
-import { siteReleaseNote } from '@/test/pug-notes'
+import { dropNote, siteReleaseNote } from '@/test/pug-notes'
 import { refusedBecause } from '@/test/rpc-errors'
 import { ExplainPanel } from './explain-panel'
 
@@ -509,6 +509,18 @@ describe('what was around that time', () => {
     expect(within(panel()).queryByRole('button', { name: /Note n1/ })).toBeNull()
     fireEvent.click(within(panel()).getByRole('button', { name: /Note n0/ }))
     expect(onOpenNote.mock.calls).toEqual([['n0']])
+  })
+
+  // Of one that the chart doesn't have, a finding doesn't say who wrote it.
+  it.each<[string, Annotation[], string, boolean]>([
+    ["a person's title", [personNote('Sale', '2026-11-18T03:30:00Z', { id: 'n0' })], 'Sale', true],
+    ["the title of one the chart doesn't have", [], 'Note n0', true],
+    ["no title of pug's own", [dropNote(3, 0, 120)], 'Visitors fell far below usual', false],
+  ])('keeps a page translator off %s', async (_name, notes, title, kept) => {
+    withNotes([near(notes.at(0)?.id ?? 'n0', '18T09:00')])
+    show({ chart: { ...CHART, notes } })
+    const shown = await screen.findByText(title)
+    expect(shown.closest('[translate="no"]') !== null).toBe(kept)
   })
 
   // A note's link can be one that an app picked, and asking its site for an icon would tell that site.
