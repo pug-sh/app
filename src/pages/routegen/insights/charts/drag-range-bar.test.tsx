@@ -37,6 +37,7 @@ import {
   trendsOf,
   withNotes,
 } from '@/test/note-charts'
+import { speakTestLanguage, wide } from '@/test/test-language'
 import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
 
@@ -428,6 +429,17 @@ describe('a click on a chart', () => {
     click(container, 3)
     expect([bar(), covered(container)]).toEqual([null, undefined])
   })
+})
+
+it.each<[string, (container: HTMLElement) => void, string[]]>([
+  ['one bucket', container => click(container, 2), FOR_ONE],
+  ['several', container => drag(container, 2, 4), FOR_RANGE],
+])('marks the text of what it offers about %s', async (_name, pick, offered) => {
+  speakTestLanguage()
+  const { container } = await draw()
+  pick(container)
+  const buttons = within(screen.getByRole('group')).getAllByRole('button')
+  expect(buttons.map(({ textContent }) => textContent)).toEqual(offered.map(wide))
 })
 
 describe('the end of a drag', () => {

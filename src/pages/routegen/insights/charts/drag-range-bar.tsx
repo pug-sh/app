@@ -276,7 +276,9 @@ function WhyButton({ blocked, onClick }: { blocked: string | undefined; onClick:
       onClick={blocked ? undefined : e => onClick(e.nativeEvent)}
     >
       <TrendingUpDown aria-hidden />
-      <span className="truncate">Why did this move?</span>
+      <span className="truncate">
+        <Trans>Why did this move?</Trans>
+      </span>
     </Button>
   )
   if (!blocked) return button
