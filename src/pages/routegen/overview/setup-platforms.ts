@@ -114,7 +114,7 @@ init('${projectId}', { apiKey: '${publicKey}', trackingConsent: 'granted' })
 identify('user_123', { email: 'ada@example.com', plan: 'pro' })
 
 // Track what they do
-track('signed_up', { plan: 'pro' })`,
+track('signup', { method: 'google' })`,
       },
     ],
   },
@@ -192,7 +192,7 @@ class App : Application() {
 Pug.identify("user_123", mapOf("email" to "ada@example.com", "plan" to "pro"))
 
 // Track what they do
-Pug.track("signed_up", mapOf("plan" to "pro"))`,
+Pug.track.signup(method = "google")`,
       },
     ],
   },
@@ -233,7 +233,7 @@ struct MyApp: App {
 Pug.identify("user_123", traits: ["email": "ada@example.com", "plan": "pro"])
 
 // Track what they do
-Pug.track("signed_up", properties: ["plan": "pro"])`,
+Pug.track.signup(method: "google")`,
       },
     ],
   },
@@ -255,7 +255,7 @@ init('${projectId}', { apiKey: '${publicKey}' })
 identify('user_123', { email: 'ada@example.com', plan: 'pro' })
 
 // Track what they do
-track('signed_up', { plan: 'pro' })`,
+track('signup', { method: 'google' })`,
       },
     ],
   },
@@ -276,7 +276,7 @@ await Pug.init('${projectId}', const PugOptions(apiKey: '${publicKey}'));
 await Pug.identify('user_123', traits: {'email': 'ada@example.com', 'plan': 'pro'});
 
 // Track what they do
-Pug.track('signed_up', props: {'plan': 'pro'});`,
+Pug.track.signup(method: 'google');`,
       },
     ],
   },
@@ -297,7 +297,7 @@ const pug = new Pug({ apiKey: process.env.PUG_API_KEY })
 
 await pug.identify('user_123', { email: 'ada@example.com', plan: 'pro' })
 
-pug.track('user_123', 'order_completed', { revenue: 49 })`,
+pug.track('user_123', 'purchase', { amount: 49, currency: 'USD' })`,
       },
     ],
   },
@@ -328,7 +328,7 @@ if err != nil {
 
 client.Identify("user_123", pug.Email("ada@example.com"), pug.String("plan", "pro"))
 
-client.Track("user_123", "order_completed", pug.Int("revenue", 49))
+client.Track("user_123", "purchase", pug.Float("amount", 49), pug.String("currency", "USD"))
 
 // Drain on shutdown so no queued events are lost
 client.Close(context.Background())`,
@@ -353,7 +353,7 @@ pug = Pug::Client.new(api_key: ENV.fetch("PUG_API_KEY"))
 
 pug.identify("user_123", email: "ada@example.com", plan: "pro")
 
-pug.track("user_123", "order_completed", revenue: 49)
+pug.track("user_123", "purchase", amount: 49, currency: "USD")
 
 # Drain on shutdown so no buffered events are lost
 pug.close`,
