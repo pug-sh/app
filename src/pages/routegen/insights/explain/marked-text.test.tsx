@@ -1,13 +1,15 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { createRef } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
+import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { ExplainResponseSchema } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { activeProjectAtom } from '@/data/workspace.atoms'
 import { type FindingParts, findingOf, findings, leftOut } from '@/test/findings-rpc'
 import { trendsOf } from '@/test/note-charts'
 import { refusedBecause } from '@/test/rpc-errors'
@@ -58,10 +60,13 @@ const answer = (parts: Partial<FindingParts> = {}) => {
   })
   findings.explain.mockResolvedValue(create(ExplainResponseSchema, { finding }))
 }
-const open = async (...kinds: string[]) => {
+const open = (...kinds: string[]) => {
+  const store = createStore()
+  // Nothing is asked without one.
+  store.set(activeProjectAtom, create(ProjectSchema, { id: 'p1' }))
   const anchor = { getBoundingClientRect: () => DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 200 }) }
   render(
-    <Provider store={createStore()}>
+    <Provider store={store}>
       <ExplainPanel
         chart={{ ...chart, chartQuery: trendsOf('signup', ...kinds) }}
         span={DAY}
@@ -74,11 +79,11 @@ const open = async (...kinds: string[]) => {
       />
     </Provider>,
   )
-  await act(async () => {})
 }
-const says = (text: string) => expect(screen.getByRole('dialog').textContent).toContain(wide(text))
-// The values of visitors, which are theirs, and the zone's name.
-const unmarked = () => unmarkedTexts().filter(text => !/^(UTC|\/pricing|example\.com|Linux)$/.test(text))
+// What waits for an answer has nothing unmarked either, so each test needs its own words to be there first.
+const says = (text: string) => waitFor(() => expect(screen.getByRole('dialog').textContent).toContain(wide(text)))
+// Without the times, which end with the zone's name.
+const unmarked = () => unmarkedTexts().filter(text => !/ UTC$/.test(text))
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -98,9 +103,9 @@ it('marks the text of an answer, with what was around that time', async () => {
       releases: [{ hostname: 'shop.example.com', latestTime: timestampFromDate(at('18T10:00')) }],
     },
   })
-  await open()
-  says('More than usual')
-  says('Around that time')
+  open()
+  await says('More than usual')
+  await says('Around that time')
   expect(unmarked()).toEqual([])
 })
 
@@ -111,22 +116,23 @@ it.each<[string, Partial<FindingParts>, string]>([
   ['nothing to compare with', { weeks: [leftOut.noDataYet, leftOut.noDataYet] }, 'Nothing to compare with'],
 ])('marks the text of an answer with %s', async (_name, parts, said) => {
   answer(parts)
-  await open()
-  says(said)
+  open()
+  await says(said)
   expect(unmarked()).toEqual([])
 })
 
 it.each([
-  ['cannot be had now', new ConnectError('down', Code.Unavailable)],
-  ['is about too many events', refusedBecause('FINDING_TOO_LARGE', Code.ResourceExhausted)],
-])('marks the text of an answer that %s', async (_name, refusal) => {
+  ['cannot be had now', new ConnectError('internal error', Code.Internal), 'Couldn’t compare it'],
+  ['is about too many events', refusedBecause('FINDING_TOO_LARGE', Code.ResourceExhausted), 'Too many events'],
+])('marks the text of an answer that %s', async (_name, refusal, said) => {
   findings.explain.mockRejectedValue(refusal)
-  await open()
+  open()
+  await says(said)
   expect(unmarked()).toEqual([])
 })
 
 it('marks the text that asks which event is meant', async () => {
-  await open('purchase')
-  says('Which one?')
+  open('purchase')
+  await says('Which one?')
   expect(unmarked()).toEqual([])
 })

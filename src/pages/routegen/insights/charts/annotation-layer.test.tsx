@@ -1261,7 +1261,7 @@ describe("a bucket's notes", () => {
 
     hover(container, 2)
 
-    const box = (await screen.findByText(/^10:00 . pug$/)).closest('[style*="--lines"]')
+    const box = (await screen.findByText(sentence(/^10:00 . pug$/))).closest('[style*="--lines"]')
     expect(box?.textContent).toMatch(/^New version of app\.example\.com/)
     expect(box?.querySelector('[translate="no"]')?.textContent).toBe('app.example.com')
   })
