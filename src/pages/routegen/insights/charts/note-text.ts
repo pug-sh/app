@@ -1,8 +1,9 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { isPugOrigin } from '@/lib/note-origin'
+import { zoneOffsetMs } from '@/lib/timezone'
 import { fmtDay, fmtInZone } from './helpers'
-import { formatSpan, type NoteTime, offsetAt, rangeMs, startsDay } from './note-ranges'
+import { formatSpan, type NoteTime, rangeMs, startsDay } from './note-ranges'
 import { pugTitle } from './pug-note'
 
 const either = (parts: RegExp[], flags: string) => new RegExp(parts.map(part => part.source).join('|'), flags)
@@ -152,7 +153,7 @@ export const formatWhen = (
   now = new Date(),
   { zone = true } = {},
 ) => {
-  const zoned = zone || (end && offsetAt(start, timeZone) !== offsetAt(end, timeZone))
+  const zoned = zone || (end && zoneOffsetMs(timeZone, start) !== zoneOffsetMs(timeZone, end))
   const tell = (time: Date) => ({
     day: fmtDay(time, timeZone, now),
     clock: fmtInZone(time, timeZone, { hour: '2-digit', minute: '2-digit', hour12: false }),

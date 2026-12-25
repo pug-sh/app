@@ -40,6 +40,7 @@ export const AuthSplit = ({ children }: { children: ReactNode }) => {
           <div className="w-full max-w-sm">
             <div className="mb-8 flex items-center justify-center gap-2.5">
               <img src="/logo.svg" alt="" className="h-8 w-8" />
+              {/* oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name */}
               <span className="text-lg font-medium tracking-tight">Pug</span>
             </div>
             {/* Reserved, because this column is vertically centred: a view of another height would

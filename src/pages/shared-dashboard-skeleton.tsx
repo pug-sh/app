@@ -10,6 +10,7 @@ export const Shell = ({ children }: { children: ReactNode }) => (
     <div className="mx-auto max-w-6xl px-6 py-8">
       <div className="mb-8 flex items-center gap-3">
         <img src="/logo.svg" alt="" className="size-9" />
+        {/* oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name */}
         <span className="text-lg font-medium tracking-tight">Pug</span>
       </div>
       {children}

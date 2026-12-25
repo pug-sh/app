@@ -1,15 +1,22 @@
 import { create } from '@bufbuild/protobuf'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Router as Location } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
-import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
-import { activeOrgAtom, commitProjectsAtom } from '@/data/workspace.atoms'
+import { type Project, ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
+import { activeOrgAtom, commitProjectsAtom, missingProjectAtom } from '@/data/workspace.atoms'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import Router from './router'
 
-vi.mock('./routegen/events/index.page', () => ({ default: () => <p>events page</p> }))
+const page = vi.hoisted(() => ({ fails: false }))
+vi.mock('./routegen/events/index.page', () => ({
+  default: () => {
+    if (page.fails) throw new Error('down')
+    return <p>events page</p>
+  },
+}))
 vi.mock('./routegen/members/index.page', () => ({ default: () => <p>members page</p> }))
 vi.mock('./routegen/profiles/[profileId]/sessions/[sessionId]/index.page', () => ({
   default: () => <p>session page</p>,
@@ -20,11 +27,14 @@ vi.mock('./routegen/profiles/[profileId]/_shell', () => ({
 
 const project = create(ProjectSchema, { id: 'p1', displayName: 'First' })
 
-const open = async (path: string, { listed = true } = {}) => {
+type Setup = { listed?: boolean; projects?: Project[]; missing?: { projectId: string; unchecked: boolean } }
+
+const open = async (path: string, { listed = true, projects = [project], missing }: Setup = {}) => {
   const store = createStore()
   store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'Org A' }))
-  const list = () => store.set(commitProjectsAtom, { orgId: 'org-a', projects: [project] })
+  const list = () => store.set(commitProjectsAtom, { orgId: 'org-a', projects })
   if (listed) list()
+  if (missing) store.set(missingProjectAtom, missing)
   const { hook, navigate } = memoryLocation({ path })
   await act(async () =>
     render(
@@ -84,4 +94,36 @@ it("keeps the place when a session's other view opens", async () => {
   await navigate('/p/p1/profiles/u1/sessions/s1/journey')
   await screen.findByText('session page')
   expect(panel.scrollTop).toBe(500)
+})
+
+describe('in another language', () => {
+  beforeEach(() => {
+    speakTestLanguage()
+  })
+
+  it.each([
+    [false, 'Project not found'],
+    [true, "Couldn't open this project"],
+  ])('marks its own text for a project it has not got, unchecked: %s', async (unchecked, title) => {
+    await open('/p/p9/events', { missing: { projectId: 'p9', unchecked } })
+    expect(screen.getByText(wide(title))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it('marks its own text for an org with no projects', async () => {
+    await open('/', { projects: [] })
+    expect(screen.getByText(wide('No projects yet'))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+  })
+
+  it('marks its own text for a page that failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    page.fails = true
+    onTestFinished(() => {
+      page.fails = false
+    })
+    await open('/p/p1/events')
+    expect(await screen.findByText(wide('Something went wrong on this page'))).toBeTruthy()
+    expect(unmarkedTexts()).toEqual([])
+  })
 })

@@ -79,7 +79,9 @@ const zonedParts = (timeZone: string, instant: Date) => {
 // `timeZone`'s offset from UTC (ms) at `instant`. Positive = ahead of UTC.
 export const zoneOffsetMs = (timeZone: string, instant: Date) => {
   const p = zonedParts(timeZone, instant)
-  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - instant.getTime()
+  // The parts stop at the second. Without the milliseconds, civilToInstant puts the last moment of a day in the next.
+  const ms = instant.getMilliseconds()
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second, ms) - instant.getTime()
 }
 
 // A wall-clock time in some zone. Month is 1-12, matching zonedParts.

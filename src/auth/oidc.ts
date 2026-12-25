@@ -1,4 +1,5 @@
 import { fromJsonString, toJsonString } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import { OidcClient, UserManager, type UserManagerSettings, WebStorageStateStore } from 'oidc-client-ts'
 import { type AuthProviderConfig, AuthProviderConfigSchema } from '@/api/genproto/public/auth/v1/auth_pb'
 
@@ -51,11 +52,11 @@ const clientFor = (provider: AuthProviderConfig) => new OidcClient(settingsFor(p
 export class UnsafeProviderError extends Error {}
 
 // What a sign-in control says when startOIDCSignIn throws.
-export const oidcStartError = (provider: AuthProviderConfig, error: unknown) => {
+export const oidcStartError = ({ displayName }: AuthProviderConfig, error: unknown) => {
   if (error instanceof UnsafeProviderError) {
-    return `${provider.displayName} isn't set up correctly, so sign-in can't start. Ask your administrator.`
+    return t`${displayName} isn't set up correctly, so sign-in can't start. Ask your administrator.`
   }
-  return `${provider.displayName} sign-in could not be started. Try again.`
+  return t`${displayName} sign-in could not be started. Try again.`
 }
 
 // The issuer's host controls this URL, and a javascript: one would run here. Read through the
@@ -66,11 +67,13 @@ const assertSafeAuthorizationEndpoint = async (manager: UserManager) => {
   try {
     url = new URL(endpoint)
   } catch {
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
     throw new UnsafeProviderError(`The identity provider advertised an unreadable authorization endpoint: ${endpoint}`)
   }
   const localhost = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
   const secure = url.protocol === 'https:' || (url.protocol === 'http:' && localhost)
   if (!secure) {
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
     throw new UnsafeProviderError(`The identity provider advertised a non-https authorization endpoint: ${endpoint}`)
   }
 }
@@ -160,8 +163,10 @@ export const completeOIDCRedirect = async (provider: AuthProviderConfig) => {
   const expectedRedirectURI = redirectURIFor(provider)
   try {
     const { state, response } = await clientFor(provider).readSigninResponseState(window.location.href, true)
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
     if (response.error) throw new Error('The identity provider rejected the sign-in request')
     if (!response.code || !state.code_verifier || !state.nonce) {
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       throw new Error('OIDC response did not include the required authorization values')
     }
     // The library reads only the query, so the path the code landed on is checked here.
@@ -172,6 +177,7 @@ export const completeOIDCRedirect = async (provider: AuthProviderConfig) => {
       state.redirect_uri !== expectedRedirectURI ||
       landedOn !== expectedRedirectURI
     ) {
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       throw new Error('OIDC response did not match the original sign-in request')
     }
     return {

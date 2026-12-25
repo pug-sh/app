@@ -3,7 +3,14 @@ import { createValidator } from '@bufbuild/protovalidate'
 import { describe, expect, it, vi } from 'vitest'
 import { CreateRequestSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { browserTimezone, civilToInstant, floorToZoneBucket, nextZoneBucket } from './timezone'
+import {
+  browserTimezone,
+  civilToInstant,
+  floorToZoneBucket,
+  nextZoneBucket,
+  zonedCivil,
+  zoneOffsetMs,
+} from './timezone'
 
 describe('browserTimezone', () => {
   // V8 reports '+00:00' under TZ=GMT, and no zone at all under TZ=UTC0.
@@ -22,6 +29,23 @@ describe('browserTimezone', () => {
     expect(zone).toBe(expected)
     const request = create(CreateRequestSchema, { displayName: 'acme', reportingTimezone: zone })
     expect(createValidator().validate(CreateRequestSchema, request).kind).toBe('valid')
+  })
+})
+
+// A picked day ends at 23:59:59.999.
+describe('a time with milliseconds', () => {
+  it.each([
+    ['UTC', '2026-06-30T23:59:59.999Z'],
+    ['Asia/Kolkata', '2026-06-30T18:29:59.999Z'],
+    // The day the clocks go back.
+    ['America/New_York', '2026-11-02T04:59:59.999Z'],
+  ])('comes back from the calendar in %s as it was', (zone, instant) => {
+    const time = new Date(instant)
+    expect(civilToInstant(zonedCivil(time, zone), zone)).toEqual(time)
+  })
+
+  it.each([0, 1, 999])('has the same offset from UTC at %i ms', ms => {
+    expect(zoneOffsetMs('Asia/Kolkata', new Date(Date.UTC(2026, 5, 30) + ms))).toBe(5.5 * 60 * 60_000)
   })
 })
 
