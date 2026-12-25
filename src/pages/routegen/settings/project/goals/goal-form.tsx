@@ -83,7 +83,7 @@ const SeenPicker = ({
   const options = type === 'page' ? [...new Set(suggestions.map(pagePath))] : suggestions
 
   const pick = (picked: string) => {
-    if (picked.trim() && picked !== value) onPick(picked)
+    if (picked.trim()) onPick(picked)
     setOpen(false)
   }
   // A menu that was only opened still holds the value it has.
