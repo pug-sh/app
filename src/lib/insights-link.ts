@@ -31,6 +31,7 @@ import { civilToInstant, floorToZoneBucket, nextZoneBucket, zonedCivil } from '@
 import { parseSpec, parseSpecPropFilters } from '@/pages/routegen/dashboards/query'
 import { DAY_MS, HOUR_MS, noteSpan, startsDay } from '@/pages/routegen/insights/charts/note-ranges'
 import { eventEntryCap } from '@/pages/routegen/insights/constants'
+import { parseFormula, rowsRead } from '@/pages/routegen/insights/formula'
 import { hasBreakdown, isOthersBreakdown } from '@/pages/routegen/insights/helpers'
 import { DEFAULT_TOP_K, topKIncompleteReason } from '@/pages/routegen/insights/top-k'
 import { DEFAULT_USER_FLOW_SCOPE } from '@/pages/routegen/insights/user-flow'
@@ -158,11 +159,22 @@ export interface TileLinks {
   people?: string
 }
 
+// The rows of a chart that it draws, by themselves or in a formula. Adding a formula hides every row, and one that no
+// formula reads is nowhere on the chart. Until a formula draws, none is hidden.
+const drawnRows = ({ events, formulas }: InsightQuerySpec) => {
+  const nodes = formulas.flatMap(({ expression }) => {
+    const parsed = parseFormula(expression, events.length)
+    return 'node' in parsed ? [parsed.node] : []
+  })
+  const read = new Set(nodes.flatMap(rowsRead))
+  return nodes.length > 0 ? events.filter(({ hidden }, row) => !hidden || read.has(row)) : events
+}
+
 // What a tile counts, each once: the events of its sessions, its ranking, map or user flow, or of each row. One
 // without a kind is any event, by its filters.
-const subjectsOf = ({ session, topK, map, userFlow, events }: InsightQuerySpec) => {
-  const scoped = session ?? topK ?? map ?? userFlow
-  const scopes = scoped ? [scoped.scope] : events.map(({ event }) => event)
+const subjectsOf = (spec: InsightQuerySpec) => {
+  const scoped = spec.session ?? spec.topK ?? spec.map ?? spec.userFlow
+  const scopes = scoped ? [scoped.scope] : drawnRows(spec).map(({ event }) => event)
   const subjects = scopes.map(scope => ({
     kind: scope?.kind ?? '',
     filters: (scope?.filters ?? []).map(fromProtoFilter),
@@ -205,15 +217,16 @@ const PEOPLE = 100
 // The insights page ranking the people behind a tile, by its own measure where people can be ranked by it, or else by
 // how often they did its event. None for a chart that follows people from event to event, or counts several.
 const peopleHref = (spec: InsightQuerySpec, range: { from: Date; to: Date }, granularity: Granularity) => {
-  const { topK, map, events, filterGroups, filterGroupsOperator, includeBots } = spec
+  const { topK, map, filterGroups, filterGroupsOperator, includeBots } = spec
   const [subject, ...others] = subjectsOf(spec)
   if (!subject || others.length > 0 || followsPeople(spec)) return undefined
   if (topK?.dimension === TopKQuery_Dimension.USER) return undefined
   // Only bots have these.
   if (readsBotOnlyData([subject.kind], [...subject.filters, ...parseSpecPropFilters(spec)])) return undefined
 
+  const [row] = drawnRows(spec)
   const { metric, metricProperty } = topK ??
-    map ?? { metric: events[0]?.aggregation, metricProperty: events[0]?.aggregationProperty }
+    map ?? { metric: row?.aggregation, metricProperty: row?.aggregationProperty }
   const people = { dimension: TopKQuery_Dimension.USER, property: '', limit: PEOPLE }
   const own = { ...people, metric: metric ?? AggregationType.TOTAL, metricProperty: metricProperty ?? '' }
   const ranking = topKIncompleteReason(own) ? { ...people, metric: AggregationType.TOTAL } : own
@@ -255,7 +268,11 @@ const narrowedTo = ({ events, kind, values = {} }: ChartPart, spec: InsightQuery
   const own = clone(InsightQuerySpecSchema, spec)
   const named = (scope?: EventFilter) =>
     kind && !scope?.kind ? create(EventFilterSchema, { kind, filters: scope?.filters }) : scope
-  if (events) own.events = own.events.filter((_, index) => events.includes(index))
+  if (events) {
+    own.events = own.events.filter((_, index) => events.includes(index))
+    // Their letters are places among all of the rows.
+    own.formulas = []
+  }
   for (const entry of own.events) entry.event = named(entry.event)
   if (own.topK) own.topK.scope = named(own.topK.scope)
 

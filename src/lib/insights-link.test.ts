@@ -404,6 +404,17 @@ describe('tileLinks', () => {
         [['signup', '$country'], ['purchase']],
         ['$browser', 'amount'],
       ],
+      // Adding a formula hides every row.
+      [
+        "a chart's events, without one that is hidden and that no formula reads",
+        spec({
+          insightType: TRENDS,
+          events: ['signup', 'purchase', 'refund'].map(kind => ({ event: { kind }, hidden: true })),
+          formulas: [{ expression: 'B / A' }],
+        }),
+        [['signup'], ['purchase']],
+        [],
+      ],
       ["a funnel's steps", STEPS, [['signup'], ['purchase']], []],
       ['the one event a map counts', BY_COUNTRY, [['purchase', 'amount']], []],
       ['every event, by its filters, where none is named', anyEvent(), [], ['$browser', '$country']],
@@ -540,6 +551,17 @@ describe('tileLinks', () => {
         includeBots: false,
       })
       expect(timeRange).toEqual(WEEK)
+    })
+
+    it('ranks by the row that a formula reads, not by one it leaves hidden', () => {
+      const signup = { event: { kind: 'signup' }, aggregation: TOTAL, hidden: true }
+      const amounts = { event: purchases, aggregation: SUM, aggregationProperty: 'amount', hidden: true }
+      const chart = spec({ insightType: TRENDS, events: [signup, amounts], formulas: [{ expression: 'B / 100' }] })
+      expect(ranked(chart).spec.topK).toMatchObject({
+        metric: SUM,
+        metricProperty: 'amount',
+        scope: { kind: 'purchase' },
+      })
     })
 
     it("ranks by a map's own measure, or a ranking's", () => {
@@ -682,6 +704,15 @@ describe('partLinks', () => {
 
   it('lists every event that a formula reads', () => {
     expect(listed(TRENDS_OF_TWO, { events: [0, 1] }).events).toEqual([['signup', 'AUTO $country IN'], ['purchase']])
+  })
+
+  it('lists them beside a formula that reads others', () => {
+    const chart = spec({
+      insightType: TRENDS,
+      events: ['visit', 'signup', 'purchase'].map(kind => ({ event: { kind }, hidden: true })),
+      formulas: [{ expression: 'A / 100' }, { expression: 'C / B' }],
+    })
+    expect(listed(chart, { events: [1, 2] }).events).toEqual([['signup'], ['purchase']])
   })
 
   it("asks for a split's values beside the chart's own filters", () => {
