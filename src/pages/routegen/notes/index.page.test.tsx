@@ -16,7 +16,7 @@ import { rereadNotesAtom } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { rpc } from '@/test/annotations-rpc'
-import { personNote, pugNote, rangeNote, renderPage, serveNotes } from '@/test/note-charts'
+import { personNote, pugNote, rangeNote, renderPage, serveNotes, trendsOf } from '@/test/note-charts'
 import { dropNote, surgeNote } from '@/test/pug-notes'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
@@ -371,6 +371,15 @@ describe('a note', () => {
     await open(NOTES)
     press('New prices', part('All notes'))
     expect(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Edit' })).toBeTruthy()
+  })
+
+  // No chart is open here, so its own says what to compare.
+  it('is compared by the chart it was written on', async () => {
+    const chartQuery = trendsOf('signup')
+    await open([personNote('New prices', '2026-12-10T15:00:00Z', { chartQuery })])
+    press('New prices', part('All notes'))
+    await waitFor(() => expect(rpc.compare).toHaveBeenCalled())
+    expect(rpc.compare.mock.calls.map(([request]) => request)).toEqual([{ id: 'id-New prices', chartQuery }])
   })
 
   it.each([

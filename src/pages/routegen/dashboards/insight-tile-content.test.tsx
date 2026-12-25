@@ -1,16 +1,17 @@
 import { clone, create } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
-import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { CompareResponseSchema, ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
   ComparePeriod,
   DashboardTileSchema,
   DashboardTileViewMode,
+  VisualizationOptions_YAxisFormat,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
   AggregationType,
@@ -25,7 +26,7 @@ import { StaticChartPreviewProvider } from '@/components/charts/static-chart-pre
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
 import { markerOf, personNote, trendsOf } from '@/test/note-charts'
 
-const { query, list } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn() }))
+const { query, list, compare } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn(), compare: vi.fn() }))
 
 const WIDTH = 800
 
@@ -37,7 +38,7 @@ vi.mock('@/components/charts/chart-parent-size', () => ({
 
 vi.mock('@/api/rpc', async () => {
   const { atom } = await import('jotai')
-  return { insightsRPCAtom: atom({ query }), annotationsRPCAtom: atom({ list }) }
+  return { insightsRPCAtom: atom({ query }), annotationsRPCAtom: atom({ list, compare }) }
 })
 
 vi.mock('@/data/workspace.atoms', async importOriginal => {
@@ -332,6 +333,36 @@ describe('a tile whose data lands in one hour', () => {
 
     await act(async () => land(requestsAt('2026-01-01T07:00:00Z')))
     await waitFor(() => expect(isMuted(screen.getByRole('button', { name: /^Launch/ }))).toBe(false))
+  })
+
+  // The name an Overview tile goes by is in no query, and neither is a tile's unit.
+  it('has an opened note compared by its own query, told by its name and in its unit', async () => {
+    const launch = personNote('Launch', '2026-01-01T07:10:00Z', { chartQuery: trendsOf('signup') })
+    list.mockResolvedValue(create(ListResponseSchema, { annotations: [launch] }))
+    const from = timestampFromDate(new Date('2026-01-01T07:10:00Z'))
+    const after = { timeRange: { from, to: timestampFromDate(new Date('2026-01-08T07:10:00Z')) }, value: 51 }
+    compare.mockResolvedValue(create(CompareResponseSchema, { comparison: { after } }))
+    const saved = create(DashboardTileSchema, {
+      viewMode: DashboardTileViewMode.BAR_STACKED,
+      visualization: { yAxisFormat: VisualizationOptions_YAxisFormat.CURRENCY_USD },
+    })
+    render(
+      <DashboardInsightContent
+        tile={saved}
+        query={QUERY}
+        defaultTimeRange={undefined}
+        timeRangeOverride={DAY}
+        granularityOverride={Granularity.HOUR}
+        queryKeyPrefix="test-tile"
+        seriesLabel="Revenue"
+      />,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /^Launch/ }, { timeout: 5000 }))
+
+    const opened = within(await screen.findByRole('dialog'))
+    expect(await opened.findByText('$51')).toBeTruthy()
+    expect(opened.getByText('Revenue')).toBeTruthy()
+    expect(compare.mock.calls.map(([request]) => request)).toEqual([{ id: launch.id, chartQuery: QUERY.spec }])
   })
 })
 

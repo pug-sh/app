@@ -10,6 +10,7 @@ import {
   type Annotation,
   AnnotationSchema,
   BurstDetailsSchema,
+  CompareResponseSchema,
   type CreateRequest,
   CreateResponseSchema,
   type DeleteRequest,
@@ -145,6 +146,7 @@ export const serveNotes = (notes: Annotation[]) => {
   rpc.list.mockImplementation(async (window: ListRequest) =>
     create(ListResponseSchema, { annotations: stored.filter(note => isDuring(note, window)) }),
   )
+  rpc.compare.mockResolvedValue(create(CompareResponseSchema))
   rpc.create.mockImplementation(async (request: CreateRequest) => {
     const { text, startTime, endTime, ongoing, emoji, category, uri, chartQuery } = request
     const annotation = create(AnnotationSchema, {

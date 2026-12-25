@@ -24,6 +24,7 @@ import { activeNotesPrefsAtom, filterNotes, type NotesPrefs } from '@/data/notes
 import { activeProjectAtom, activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { sharesEventKind } from '@/lib/chart-query-label'
 import { floorToZoneBucket, knownZone } from '@/lib/timezone'
+import type { GivenFigure } from './chart-figure'
 import { NotesDrawer } from './notes-drawer'
 import { formOf, openNotesAtom } from './notes-drawer-state'
 import { useNoteLink } from './use-note-link'
@@ -58,6 +59,8 @@ export interface ChartAnnotations {
   // events, which they draw muted.
   chartQuery?: InsightQuerySpec
   muted: ReadonlySet<string>
+  // What the page calls their figure and how it prints it, for what an opened note says of it.
+  figure?: GivenFigure
   // The start of their first bucket, which can be before that. The notes are read from here.
   firstBucket: Date
   // The buckets they draw, which a link to one of the notes names, so the page it opens reads them from the same start.
@@ -200,6 +203,7 @@ export function AnnotationsProvider({
   range,
   granularity,
   chartQuery,
+  figure,
   all = false,
   onZoom,
   children,
@@ -211,6 +215,9 @@ export function AnnotationsProvider({
   granularity: Granularity | undefined
   // What its charts were drawn from, as the server took it: it checks a note's chart as it does a query.
   chartQuery?: InsightQuerySpec
+  // The name and format the page gives their figure, where the query's own aren't the ones on screen. Needs a stable
+  // identity.
+  figure?: GivenFigure
   // For a page that lists notes and has no charts: it gets every one in the range, whatever the person's own settings
   // leave out of their charts.
   all?: boolean
@@ -293,6 +300,7 @@ export function AnnotationsProvider({
             range: { from: new Date(givenMs), to: new Date(toMs) },
             chartQuery,
             muted,
+            figure,
             firstBucket: new Date(fromMs),
             granularity,
             timeZone,
@@ -347,6 +355,7 @@ export function AnnotationsProvider({
       toMs,
       chartQuery,
       muted,
+      figure,
       granularity,
       timeZone,
       canWrite,

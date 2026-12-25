@@ -31,6 +31,7 @@ import { resultFor } from '../insights/helpers'
 import { mapSpecIncompleteReason } from '../insights/map'
 import { topKSpecIncompleteReason } from '../insights/top-k'
 import { userFlowSpecIncompleteReason } from '../insights/user-flow'
+import { tileValueFormat } from '../insights/value-format'
 import {
   buildComparisonQuery,
   type CompareTo,
@@ -331,6 +332,11 @@ export const DashboardInsightContent = ({
   const answersTileSpec = dataKey === queryKey
   const draw = useTrendsDraw(shownSpec, query?.spec, answersTileSpec)
   const noteChart = useMemo(() => drawnSpec(data?.spec, draw), [data?.spec, draw])
+  const visualization = tile?.visualization
+  const noteFigure = useMemo(
+    () => ({ name: seriesLabel, format: tileValueFormat(visualization) }),
+    [seriesLabel, visualization],
+  )
   // Either answer to new filters or a new range can land first, so a band goes only behind the line it was asked for. Its
   // hours can't tell: a range that ends later can have the same ones, with more counted in the last.
   const usualShown = useMemo(() => {
@@ -351,6 +357,7 @@ export const DashboardInsightContent = ({
       range={data?.range ?? effectiveTimeRange}
       granularity={drawnGranularity}
       chartQuery={noteChart}
+      figure={noteFigure}
       onZoom={zoomPage}
     >
       <InsightTileView
