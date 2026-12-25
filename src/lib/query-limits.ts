@@ -7,6 +7,7 @@ import {
   type MessageShape,
 } from '@bufbuild/protobuf'
 import { isReflectList, isReflectMessage, type ReflectMessage, reflect } from '@bufbuild/protobuf/reflect'
+import { t } from '@lingui/core/macro'
 import {
   type FieldRules,
   field as fieldRules,
@@ -20,6 +21,7 @@ import {
 } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { FilterGroupSchema, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { FilterGroupSchema as ProfileFilterGroupSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
+import { formatCount } from './intl'
 
 // Kept, because getOption decodes a field's rules again on every call.
 const decoded = new Map<DescField, FieldRules>()
@@ -70,50 +72,57 @@ export const QUERY_LIMITS = {
 // InsightQuerySpec. query-limits.test.ts runs the validator at 20 and 21, so the two can't drift apart.
 export const FUNNEL_MAX_STEPS = 20
 
-export const formatLimit = (limit: number) => limit.toLocaleString('en-US')
+export const formatLimit = formatCount
+
+type Limited = 'events' | 'filters' | 'steps'
 
 // Why an add control is off once its list is full.
-export const limitReason = (max: number, noun: string) => `Up to ${formatLimit(max)} ${noun}`
+export const limitReason = (max: number, noun: Limited) => {
+  const most = formatLimit(max)
+  if (noun === 'events') return t`Up to ${most} events`
+  return noun === 'filters' ? t`Up to ${most} filters` : t`Up to ${most} steps`
+}
 
 // The reason an add control is off, or undefined while its list has room or no limit.
-export const limitReached = (count: number, max: number | undefined, noun: string) => {
+export const limitReached = (count: number, max: number | undefined, noun: Limited) => {
   if (max === undefined || count < max) return undefined
   return { reason: limitReason(max, noun) }
 }
 
-const chartEvents = (max: string) => `A chart can have at most ${max} events`
-const FUNNEL_STEPS = `A funnel can have at most ${formatLimit(FUNNEL_MAX_STEPS)} steps`
+const chartEvents = (max: string) => t`A chart can have at most ${max} events`
+const funnelSteps = () => t`A funnel can have at most ${FUNNEL_MAX_STEPS} steps`
 
 // The most events a chart takes, what a person calls them, and the limit in words: a funnel's steps, or any
 // other chart's events.
 export const chartEventLimit = (funnel: boolean) => {
-  if (funnel) return { max: FUNNEL_MAX_STEPS, noun: 'steps', sentence: FUNNEL_STEPS }
+  if (funnel) return { max: FUNNEL_MAX_STEPS, noun: 'steps' as const, sentence: funnelSteps() }
   const max = QUERY_LIMITS.events
   if (max === undefined) return undefined
-  return { max, noun: 'events', sentence: chartEvents(formatLimit(max)) }
+  return { max, noun: 'events' as const, sentence: chartEvents(formatLimit(max)) }
 }
 
 // The Insights page writes its filters as one group, which a person reads as the chart's.
 const groupFilters = (max: string, groups: number) => {
-  if (groups > 1) return `A filter group can have at most ${max} filters`
-  return `A chart can have at most ${max} filters`
+  if (groups > 1) return t`A filter group can have at most ${max} filters`
+  return t`A chart can have at most ${max} filters`
 }
 
 const LIST_SENTENCES = new Map<DescField, (max: string, groups: number) => string>([
   [InsightQuerySpecSchema.field.events, chartEvents],
-  [InsightQuerySpecSchema.field.filterGroups, max => `A chart can have at most ${max} filter groups`],
-  [InsightQuerySpecSchema.field.breakdowns, max => `A chart can have at most ${max} breakdowns`],
+  [InsightQuerySpecSchema.field.filterGroups, max => t`A chart can have at most ${max} filter groups`],
+  [InsightQuerySpecSchema.field.breakdowns, max => t`A chart can have at most ${max} breakdowns`],
   [FilterGroupSchema.field.filters, groupFilters],
-  [EventFilterSchema.field.filters, max => `An event can have at most ${max} filters`],
-  [PropertyFilterSchema.field.values, max => `A filter can have at most ${max} values`],
+  [EventFilterSchema.field.filters, max => t`An event can have at most ${max} filters`],
+  [PropertyFilterSchema.field.values, max => t`A filter can have at most ${max} values`],
 ])
 
-// What a capped string holds, read off its field's name: each one names a value, an event or a property.
-const stringNoun = (field: DescField) => {
-  if (field.name === 'value' || field.name === 'values') return 'A value'
-  if (field.name === 'kind' || field.name === 'event_kind') return 'An event name'
+// How long a capped string can be, by what its field's name says it holds. Undefined for a formula's name and
+// expression, whose inputs stop at the limit.
+const lengthSentence = (field: DescField, max: string) => {
+  if (field.name === 'value' || field.name === 'values') return t`A value can be at most ${max} characters`
+  if (field.name === 'kind' || field.name === 'event_kind') return t`An event name can be at most ${max} characters`
   if (field.name === 'property' || field.name === 'property_key' || field.name.endsWith('_property')) {
-    return 'A property name'
+    return t`A property name can be at most ${max} characters`
   }
   return undefined
 }
@@ -129,17 +138,17 @@ function* brokenLimits(message: ReflectMessage, siblings = 1): Generator<string,
     const sentence = LIST_SENTENCES.get(field)
     if (sentence && items.length > most) yield sentence(formatLimit(most), siblings)
     const longest = maxLength(field) ?? Infinity
-    const noun = stringNoun(field)
     for (const item of items) {
       if (isReflectMessage(item)) yield* brokenLimits(item, items.length)
-      if (noun && typeof item === 'string' && [...item].length > longest) {
-        yield `${noun} can be at most ${formatLimit(longest)} characters`
+      if (typeof item === 'string' && [...item].length > longest) {
+        const tooLong = lengthSentence(field, formatLimit(longest))
+        if (tooLong) yield tooLong
       }
     }
   }
   const spec = message.message
   if (!isMessage(spec, InsightQuerySpecSchema) || spec.insightType !== InsightType.FUNNEL) return
-  if (spec.events.length > FUNNEL_MAX_STEPS) yield FUNNEL_STEPS
+  if (spec.events.length > FUNNEL_MAX_STEPS) yield funnelSteps()
 }
 
 // The first limit a message breaks, in plain words, or undefined when it keeps to every limit. The Overview's charts ask

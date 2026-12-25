@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { useEffect, useRef, useState } from 'react'
 import type { Project } from '@/api/genproto/dashboard/projects/v1/projects_pb'
@@ -23,7 +24,7 @@ import { missingMode } from '@/theme/choice'
 import { isInstalledId, isRemoteId, type RemoteId } from '@/theme/library'
 import { formatReference, parseReference } from '@/theme/reference'
 import type { Track } from '@/theme/repository'
-import { sourceOf } from './names'
+import { lackingNote, onlyVariantNote, sourceOf } from './names'
 import type { ProjectTheme } from './project-theme'
 import { skippedOverride } from './project-theme'
 
@@ -94,11 +95,7 @@ const ProjectStrip = ({
   return (
     <div className="mt-2 space-y-2 border-t border-border/50 pt-2">
       <p className="text-sm">{theme.sentence}</p>
-      {lacking && (
-        <p className="text-xs text-negative">
-          {fileName(lacking)} has no {mode} version, so Pug is showing instead.
-        </p>
-      )}
+      {lacking && <p className="text-xs text-negative">{lackingNote(fileName(lacking), mode)}</p>}
       {skipped && <p className="text-xs text-negative">{skipped}</p>}
       {status && <FetchStatusLine status={status} onRetry={isRemoteId(target) ? retry : undefined} />}
       {readingStatus && <FetchStatusLine status={readingStatus} />}
@@ -114,19 +111,15 @@ const ProjectStrip = ({
           <ThemeModeControl
             value={reference.pin && (!family || family.variants[reference.pin]) ? reference.pin : 'follow'}
             family={family}
-            followLabel="Follow my mode"
+            followLabel={t`Follow my mode`}
             onChange={next => onApply(formatReference({ target: reference.target, pin: pinOf(next) }))}
           />
-          {family && single && (
-            <p className="text-xs text-muted-foreground">
-              {family.name} has only a {single} variant.
-            </p>
-          )}
+          {family && single && <p className="text-xs text-muted-foreground">{onlyVariantNote(family.name, single)}</p>}
         </div>
       )}
       {listing && ownControls && (
         <ThemeUpdates
-          label="This project updates"
+          label={t`This project updates`}
           releases={listing.theme.releases}
           track={listing.track}
           onChange={follow}
@@ -134,7 +127,7 @@ const ProjectStrip = ({
       )}
       {override !== undefined && (
         <Button variant="ghost" size="sm" onClick={() => onApply(null)}>
-          {describeReference(project.defaultTheme, library) ? 'Back to project default' : 'Back to your theme'}
+          {describeReference(project.defaultTheme, library) ? t`Back to project default` : t`Back to your theme`}
         </Button>
       )}
     </div>

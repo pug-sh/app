@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { useEffect, useRef, useState } from 'react'
 import { fetchStatusAtom, readThemeFileAtom, resolvableLibraryAtom } from '@/data/theme.atoms'
@@ -11,6 +12,7 @@ import ThemeUpdates from '@/pages/routegen/settings/theme-updates'
 import type { RemoteId } from '@/theme/library'
 import { formatReference, parseReference } from '@/theme/reference'
 import type { Track } from '@/theme/repository'
+import { onlyVariantNote } from './names'
 
 // How the saved default takes its mode and follows its releases, each saving at once. A release the catalog doesn't
 // carry is read first, since its own modes decide the pin, and the read lands only if it's still the latest and the
@@ -60,19 +62,15 @@ const DefaultThemeControls = ({
       <ThemeModeControl
         value={reference.pin && (!family || family.variants[reference.pin]) ? reference.pin : 'follow'}
         family={family}
-        followLabel="Follow each member’s mode"
-        label="Mode for everyone"
+        followLabel={t`Follow each member’s mode`}
+        label={t`Mode for everyone`}
         disabled={saving}
         onChange={next => onSave(formatReference({ target: reference.target, pin: pinOf(next) }))}
       />
-      {family && single && (
-        <p className="text-xs text-muted-foreground">
-          {family.name} has only a {single} variant.
-        </p>
-      )}
+      {family && single && <p className="text-xs text-muted-foreground">{onlyVariantNote(family.name, single)}</p>}
       {listing && (
         <ThemeUpdates
-          label="Project default updates"
+          label={t`Project default updates`}
           releases={listing.theme.releases}
           track={listing.track}
           disabled={saving}
