@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { TileConfigPanel } from './tile-config-panel'
 
@@ -10,20 +10,25 @@ const tile = create(DashboardTileSchema, {
   content: { case: 'markdown', value: { body: 'Hello' } },
 })
 
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => vi.useRealTimers())
+
 const mount = () => {
-  const onClose = vi.fn()
+  const heard: string[] = []
   const root = document.createElement('div')
   root.id = 'root'
   document.body.append(root)
-  render(
+  const { unmount } = render(
     <>
-      <button type="button">Elsewhere on the board</button>
+      <button type="button" onClick={() => heard.push('the press lands')}>
+        Elsewhere on the board
+      </button>
       <div className="react-grid-item">Another tile</div>
       <TileConfigPanel
         tile={tile}
         anchor={50}
         granularity={undefined}
-        onClose={onClose}
+        onClose={() => heard.push('the strip folds')}
         onPatch={() => {}}
         onWidth={() => {}}
         onDelete={() => {}}
@@ -35,29 +40,68 @@ const mount = () => {
   const portal = document.createElement('div')
   portal.textContent = 'A popup'
   document.body.append(portal)
-  return { onClose, portal }
+  return { heard, portal, unmount, elsewhere: screen.getByText('Elsewhere on the board') }
+}
+const wait = () => vi.advanceTimersByTime(1000)
+
+const pressWithoutClick = (on: Element) => {
+  fireEvent.pointerDown(on)
+  fireEvent.pointerUp(on)
 }
 
 describe('TileConfigPanel', () => {
-  // Not on the press: the strip folding moves Add tile up, and the release lands on whatever took its place.
-  it('folds away once a press elsewhere on the board is released', () => {
-    const { onClose } = mount()
-    const elsewhere = screen.getByText('Elsewhere on the board')
-    fireEvent.pointerDown(elsewhere)
-    expect(onClose).not.toHaveBeenCalled()
-    fireEvent.pointerUp(elsewhere)
-    expect(onClose).toHaveBeenCalledTimes(1)
+  // Folding moves Add tile, which a finger's click finds only once the finger is up. But a tile that is still selected
+  // when Add tile hears the click gets the new one beside it.
+  it('folds away with the click of a press elsewhere on the board, just before that lands', () => {
+    const { heard, elsewhere } = mount()
+    pressWithoutClick(elsewhere)
+    expect(heard).toEqual([])
+
+    fireEvent.click(elsewhere)
+    wait()
+    expect(heard).toEqual(['the strip folds', 'the press lands'])
+  })
+
+  it('folds away a moment after a press that gets no click', () => {
+    const { heard, elsewhere } = mount()
+    pressWithoutClick(elsewhere)
+    expect(heard).toEqual([])
+
+    wait()
+    expect(heard).toEqual(['the strip folds'])
+  })
+
+  it('forgets such a press once it is gone, or the tile opened next would close', () => {
+    const { heard, elsewhere, unmount } = mount()
+    pressWithoutClick(elsewhere)
+    unmount()
+
+    wait()
+    expect(heard).toEqual([])
   })
 
   it('stays open for a press inside it, on another tile, or in a popup', () => {
-    const { onClose, portal } = mount()
+    const { heard, portal, elsewhere } = mount()
+    // One that selects text can end elsewhere.
     const press = (target: Element) => {
       fireEvent.pointerDown(target)
-      fireEvent.pointerUp(document.body)
+      fireEvent.pointerUp(elsewhere)
+      fireEvent.click(document.body)
+      wait()
     }
     press(screen.getByRole('region', { name: 'Tile settings' }))
     press(screen.getByText('Another tile'))
     press(portal)
-    expect(onClose).not.toHaveBeenCalled()
+    expect(heard).toEqual([])
+  })
+
+  it('stays open for a key pressed in it after a scroll that began elsewhere', () => {
+    const { heard, elsewhere } = mount()
+    fireEvent.pointerDown(elsewhere)
+    fireEvent.pointerCancel(elsewhere)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }))
+    wait()
+    expect(heard).toEqual([])
   })
 })
