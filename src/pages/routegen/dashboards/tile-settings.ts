@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import {
   type DashboardTile,
   DashboardTileViewMode,
@@ -18,26 +19,27 @@ export const resolveDashboardLegendPosition = (position: VisualizationOptions_Le
   return VisualizationOptions_LegendPosition.TOP
 }
 
-export const DASHBOARD_TILE_VIEW_MODES = [
-  { label: 'KPI', value: DashboardTileViewMode.KPI },
-  { label: 'Line', value: DashboardTileViewMode.LINE },
-  { label: 'Area', value: DashboardTileViewMode.AREA },
-  { label: 'Bar (grouped)', value: DashboardTileViewMode.BAR_GROUPED },
-  { label: 'Bar (stacked)', value: DashboardTileViewMode.BAR_STACKED },
-  { label: 'Pie', value: DashboardTileViewMode.PIE },
-  { label: 'Table', value: DashboardTileViewMode.TABLE },
-] as const
+export const dashboardTileViewModes = () =>
+  [
+    { label: t`KPI`, value: DashboardTileViewMode.KPI },
+    { label: t`Line`, value: DashboardTileViewMode.LINE },
+    { label: t`Area`, value: DashboardTileViewMode.AREA },
+    { label: t`Bar (grouped)`, value: DashboardTileViewMode.BAR_GROUPED },
+    { label: t`Bar (stacked)`, value: DashboardTileViewMode.BAR_STACKED },
+    { label: t`Pie`, value: DashboardTileViewMode.PIE },
+    { label: t`Table`, value: DashboardTileViewMode.TABLE },
+  ] as const
 
 // Sankey is deliberately absent from the list above: it is the only view a user-flow tile can
 // take, and no other insight type can render it. Offering it beside the trends views let a
 // trends tile be set to Sankey, which silently drew a bar chart. A one-option picker looks
 // redundant, but it names the tile's view the same way every other tile's does, and it is where
 // further flow layouts would land.
-export const USER_FLOW_TILE_VIEW_MODES = [{ label: 'Sankey', value: DashboardTileViewMode.SANKEY }] as const
+export const userFlowTileViewModes = () => [{ label: t`Sankey`, value: DashboardTileViewMode.SANKEY }] as const
 
 // Same reasoning as Sankey above: the only view a map tile can take, kept as a named picker rather
 // than no picker at all. A second entry lands here if the ranked country table ever becomes a view.
-export const MAP_TILE_VIEW_MODES = [{ label: 'Map', value: DashboardTileViewMode.MAP }] as const
+export const mapTileViewModes = () => [{ label: t`Map`, value: DashboardTileViewMode.MAP }] as const
 
 export const getInitialDashboardTileViewMode = (mode: DashboardTileViewMode | undefined): DashboardTileViewMode => {
   switch (mode) {

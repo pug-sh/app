@@ -1,3 +1,5 @@
+// oxlint-disable lingui/no-unlocalized-strings -- code to paste, and names their makers gave them
+
 // Per-platform onboarding shown on the Overview setup screen while a project has no events yet.
 //
 // Snippets are verified against the published SDKs: @pug-sh/browser (init(projectId, { apiKey })),
@@ -28,7 +30,10 @@
 // README. Docs links go to each SDK's own page (docs.pug.sh/sdks/<id>/); the CDN install is
 // documented on the web one.
 
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import type { LanguageName } from 'sugar-high'
+import { i18n } from '@/lib/language'
 
 const DOCS_BASE = 'https://docs.pug.sh/sdks'
 
@@ -72,14 +77,15 @@ export type PlatformId = (typeof PLATFORM_ORDER)[number]
 // until it answers, which is how this module keeps the rest of its metadata honest (see
 // PLATFORM_ORDER above).
 export type CodeSection = {
-  label: string
+  label: MessageDescriptor
   credential: 'public' | 'none'
   code: (projectId: string, publicKey: string) => string
   lang?: LanguageName
 }
 
 export type Platform = {
-  label: string
+  // A string is the name its maker gave it.
+  label: MessageDescriptor | string
   icon: string
   docsUrl: string
   sections: CodeSection[]
@@ -91,13 +97,13 @@ export type Platform = {
 
 export const PLATFORMS: Record<PlatformId, Platform> = {
   web: {
-    label: 'Web',
+    label: msg`Web`,
     icon: '/sdk/javascript.svg',
     docsUrl: `${DOCS_BASE}/web/`,
     sections: [
-      { label: 'Install', credential: 'none', code: () => 'npm install @pug-sh/browser' },
+      { label: msg`Install`, credential: 'none', code: () => 'npm install @pug-sh/browser' },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'public',
         code: (projectId, publicKey) => `import { init, identify, track } from '@pug-sh/browser'
 
@@ -113,12 +119,12 @@ track('signed_up', { plan: 'pro' })`,
     ],
   },
   script: {
-    label: 'Script',
+    label: msg`Script`,
     icon: '/sdk/html5.svg',
     docsUrl: `${DOCS_BASE}/web/#loader-snippet`,
     sections: [
       {
-        label: 'Add to your <head>',
+        label: msg`Add to your <head>`,
         credential: 'public',
         code: (projectId, publicKey) => `<script>
   !(function (w, d) {
@@ -141,7 +147,7 @@ track('signed_up', { plan: 'pro' })`,
 </script>`,
       },
       {
-        label: 'Or, under a strict CSP (no inline script)',
+        label: msg`Or, under a strict CSP (no inline script)`,
         credential: 'public',
         code: (projectId, publicKey) => `<script
   async
@@ -158,7 +164,7 @@ track('signed_up', { plan: 'pro' })`,
     docsUrl: `${DOCS_BASE}/android/`,
     sections: [
       {
-        label: 'Install',
+        label: msg`Install`,
         credential: 'none',
         lang: 'kotlin',
         code: () => `// app/build.gradle.kts
@@ -167,7 +173,7 @@ dependencies {
 }`,
       },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'public',
         lang: 'kotlin',
         code: (projectId, publicKey) => `import android.app.Application
@@ -196,12 +202,12 @@ Pug.track("signed_up", mapOf("plan" to "pro"))`,
     docsUrl: `${DOCS_BASE}/ios/`,
     sections: [
       {
-        label: 'Install in Xcode: File > Add Package Dependencies',
+        label: msg`Install in Xcode: File > Add Package Dependencies`,
         credential: 'none',
         code: () => 'https://github.com/pug-sh/sdk-ios',
       },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'public',
         lang: 'swift',
         code: (projectId, publicKey) => `import Pug
@@ -236,9 +242,9 @@ Pug.track("signed_up", properties: ["plan": "pro"])`,
     icon: '/sdk/react.svg',
     docsUrl: `${DOCS_BASE}/react-native/`,
     sections: [
-      { label: 'Install, then rebuild the app', credential: 'none', code: () => 'npm install @pug-sh/react-native' },
+      { label: msg`Install, then rebuild the app`, credential: 'none', code: () => 'npm install @pug-sh/react-native' },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'public',
         code: (projectId, publicKey) => `import { identify, init, track } from '@pug-sh/react-native'
 
@@ -258,9 +264,9 @@ track('signed_up', { plan: 'pro' })`,
     icon: '/sdk/flutter.svg',
     docsUrl: `${DOCS_BASE}/flutter/`,
     sections: [
-      { label: 'Install', credential: 'none', code: () => 'flutter pub add pug_flutter' },
+      { label: msg`Install`, credential: 'none', code: () => 'flutter pub add pug_flutter' },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'public',
         code: (projectId, publicKey) => `import 'package:pug_flutter/pug_flutter.dart';
 
@@ -280,9 +286,9 @@ Pug.track('signed_up', props: {'plan': 'pro'});`,
     docsUrl: `${DOCS_BASE}/node/`,
     needsPrivateKey: true,
     sections: [
-      { label: 'Install', credential: 'none', code: () => 'npm install @pug-sh/node' },
+      { label: msg`Install`, credential: 'none', code: () => 'npm install @pug-sh/node' },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'none',
         code: () => `import { Pug } from '@pug-sh/node'
 
@@ -301,9 +307,9 @@ pug.track('user_123', 'order_completed', { revenue: 49 })`,
     docsUrl: `${DOCS_BASE}/go/`,
     needsPrivateKey: true,
     sections: [
-      { label: 'Install', credential: 'none', code: () => 'go get github.com/pug-sh/sdk-go' },
+      { label: msg`Install`, credential: 'none', code: () => 'go get github.com/pug-sh/sdk-go' },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'none',
         lang: 'go',
         code: () => `import (
@@ -335,9 +341,9 @@ client.Close(context.Background())`,
     docsUrl: `${DOCS_BASE}/ruby/`,
     needsPrivateKey: true,
     sections: [
-      { label: 'Install', credential: 'none', code: () => 'bundle add pug-sh' },
+      { label: msg`Install`, credential: 'none', code: () => 'bundle add pug-sh' },
       {
-        label: 'Initialize & track',
+        label: msg`Initialize & track`,
         credential: 'none',
         lang: 'ruby',
         code: () => `require "pug"
@@ -354,4 +360,9 @@ pug.close`,
       },
     ],
   },
+}
+
+export const platformLabel = (id: PlatformId) => {
+  const { label } = PLATFORMS[id]
+  return typeof label === 'string' ? label : i18n._(label)
 }

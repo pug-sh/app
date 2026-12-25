@@ -1,4 +1,6 @@
 import { create } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Copy, MoreHorizontal, PanelsTopLeft, Pencil, RefreshCw, Share, Trash2, TrendingUp } from 'lucide-react'
 import {
@@ -87,6 +89,7 @@ export const TileShell = ({
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
             <h3
+              translate="no"
               className={
                 isKpi
                   ? 'min-w-16 truncate font-sans text-sm font-normal text-muted-foreground'
@@ -97,7 +100,11 @@ export const TileShell = ({
             </h3>
             {flag}
           </div>
-          {tile.description ? <p className="mt-1 text-xs text-muted-foreground">{tile.description}</p> : null}
+          {tile.description ? (
+            <p translate="no" className="mt-1 text-xs text-muted-foreground">
+              {tile.description}
+            </p>
+          ) : null}
         </div>
       </div>
     )
@@ -142,6 +149,7 @@ export const DashboardMarkdownTile = ({ tile, editing, onPatch }: TileContentPro
   return (
     <TileShell tile={tile} editing={editing} onPatch={onPatch}>
       <div
+        translate="no"
         className="markdown-body h-full overflow-auto pr-1 text-sm leading-6 text-foreground"
         dangerouslySetInnerHTML={{ __html: html }}
       />
@@ -230,7 +238,8 @@ const tileRange = (tile: DashboardTile, globalTimeRange?: TimeRange) => {
 const formatTileMeta = (tile: DashboardTile, globalTimeRange?: TimeRange, filtered = false) => {
   const range = tileRange(tile, globalTimeRange)
   if (!range) return ''
-  return filtered ? `${fmtDateRange(range)} · Filtered` : fmtDateRange(range)
+  const dates = fmtDateRange(range)
+  return filtered ? t`${dates} · Filtered` : dates
 }
 
 // Where a tile leads, over the range and with the filters the board draws it with.
@@ -271,11 +280,13 @@ const dropSecondClick = (event: MouseEvent) => {
   if (event.detail > 1) event.stopPropagation()
 }
 
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- our analytics stay English
 const COPY_FEATURE = { featureId: 'dashboard.tile_copy', featureName: 'Copy tile to dashboard' }
 // With the list in it the popup is no menu, and it shows names someone gave.
-const COPY_POPUP = { role: 'dialog', 'aria-label': 'Copy to dashboard', 'data-pug-no-capture': true }
+const copyPopup = () => ({ role: 'dialog', 'aria-label': t`Copy to dashboard`, 'data-pug-no-capture': true })
 
 const CORNER_BUTTON =
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   'absolute top-4 z-20 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100'
 
 export const DashboardTileBody = ({
@@ -373,8 +384,8 @@ export const DashboardTileBody = ({
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="Share chart"
-              title="Share chart"
+              aria-label={t`Share chart`}
+              title={t`Share chart`}
               data-no-drag="true"
               onMouseDown={event => event.stopPropagation()}
               className={`${CORNER_BUTTON} ${menu ? 'right-11' : 'right-4'}`}
@@ -397,7 +408,7 @@ export const DashboardTileBody = ({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Tile menu"
+                aria-label={t`Tile menu`}
                 className={`${CORNER_BUTTON} right-4 pointer-coarse:opacity-100 print:hidden`}
                 onMouseDown={event => event.stopPropagation()}
               />
@@ -410,7 +421,7 @@ export const DashboardTileBody = ({
             align="end"
             className={copying ? 'w-72 p-0' : 'w-44'}
             onMouseDown={event => event.stopPropagation()}
-            {...(copying ? COPY_POPUP : {})}
+            {...(copying ? copyPopup() : {})}
           >
             {copying ? (
               <div onKeyDown={keepKeys} onClickCapture={dropSecondClick}>
@@ -427,13 +438,13 @@ export const DashboardTileBody = ({
                 {editing && onDuplicate ? (
                   <DropdownMenuItem onClick={() => onDuplicate(tile)}>
                     <Copy className="size-4" />
-                    Duplicate
+                    <Trans>Duplicate</Trans>
                   </DropdownMenuItem>
                 ) : null}
                 {canCopy ? (
                   <DropdownMenuItem closeOnClick={false} onClick={handleCopy}>
                     <PanelsTopLeft className="size-4" />
-                    Copy to dashboard
+                    <Trans>Copy to dashboard</Trans>
                   </DropdownMenuItem>
                 ) : null}
                 <DashboardTileLinks
@@ -452,20 +463,20 @@ export const DashboardTileBody = ({
                     }}
                   >
                     <RefreshCw className="size-4" />
-                    Refresh this tile
+                    <Trans>Refresh this tile</Trans>
                   </DropdownMenuItem>
                 ) : null}
                 {!editing && onEdit ? (
                   <DropdownMenuItem onClick={() => onEdit(tile.id)}>
                     <Pencil className="size-4" />
-                    Edit tile
+                    <Trans>Edit tile</Trans>
                   </DropdownMenuItem>
                 ) : null}
                 {notes ? <NotesMenuItem /> : null}
                 {editing && onRemove ? (
                   <DropdownMenuItem variant="destructive" onClick={() => onRemove(tile.id)}>
                     <Trash2 className="size-4" />
-                    Delete
+                    <Trans>Delete</Trans>
                   </DropdownMenuItem>
                 ) : null}
               </>

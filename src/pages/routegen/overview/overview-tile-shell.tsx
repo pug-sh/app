@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import type { ReactNode, Ref } from 'react'
 import { TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
@@ -11,6 +12,12 @@ type Props = {
   contentClassName?: string
   className?: string
   ref?: Ref<HTMLDivElement>
+}
+
+// What a tile counts, for its footer.
+export const ViaEvent = ({ event }: { event: string }) => {
+  const name = <span translate="no">{event}</span>
+  return <Trans>via {name}</Trans>
 }
 
 export function OverviewTileShell({ title, footer, meta, menu, children, contentClassName, className, ref }: Props) {

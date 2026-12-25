@@ -1,4 +1,6 @@
 import { create, equals } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -52,10 +54,10 @@ type DataTabProps = {
 // Each insight type puts something different in this section, and "Events" is actively wrong for
 // the two that carry none.
 const sectionLabel = (insightType: InsightType) => {
-  if (insightType === InsightType.TOP_K) return 'Ranking'
-  if (insightType === InsightType.USER_FLOW) return 'Flow'
-  if (insightType === InsightType.MAP) return 'Map'
-  return 'Events'
+  if (insightType === InsightType.TOP_K) return t`Ranking`
+  if (insightType === InsightType.USER_FLOW) return t`Flow`
+  if (insightType === InsightType.MAP) return t`Map`
+  return t`Events`
 }
 
 // The view a tile is pinned to by its insight type: the type's only renderer, and one no other
@@ -264,8 +266,8 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
 
   return (
     <div className="space-y-4">
-      <Section label="Insight type">
-        <OptionChip label="insight" options={INSIGHT_TYPES} value={insightType} onChange={changeInsightType} />
+      <Section label={t`Insight type`}>
+        <OptionChip label={t`insight`} options={INSIGHT_TYPES} value={insightType} onChange={changeInsightType} />
       </Section>
 
       <Section label={sectionLabel(insightType)}>
@@ -299,7 +301,9 @@ const InsightDataTab = ({ tile, onPatch }: DataTabProps) => {
           formulas={formulas}
         />
         {hasIncompleteNumericAggregation ? (
-          <p className="mt-2 text-xs text-muted-foreground">Select a numeric property to run this aggregation.</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            <Trans>Select a numeric property to run this aggregation.</Trans>
+          </p>
         ) : null}
       </Section>
 
@@ -346,7 +350,9 @@ const CompareCheckbox = ({
         disabled={blockedReason != null}
         onCheckedChange={checked => onChange(checked ? ComparePeriod.PRIOR : ComparePeriod.UNSPECIFIED)}
       />
-      <label htmlFor="tile-compare-prior">Compare to prior period</label>
+      <label htmlFor="tile-compare-prior">
+        <Trans>Compare to prior period</Trans>
+      </label>
     </span>
   )
   if (!blockedReason) return control
@@ -362,7 +368,7 @@ const MarkdownDataTab = ({ tile, onPatch }: DataTabProps) => {
   if (tile.content.case !== 'markdown') return null
   const body = tile.content.value.body
   return (
-    <Section label="Body">
+    <Section label={t`Body`}>
       <textarea
         className="h-48 w-full rounded-md border border-border bg-background p-2 text-sm"
         value={body}

@@ -1,6 +1,9 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { GripVertical } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { DashboardTile } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { untitledTile } from './constants'
 import { InlineEditableText } from './editor-shared'
 
 // Shown on the tile under the pointer or selected, and always where there's no hover. Unselectable, or a drag's text
@@ -30,7 +33,7 @@ export const TileHeaderEdit = ({
     return (
       <div className="absolute top-4 right-10 z-10 flex items-start gap-2">
         {flag}
-        <span className={`tile-drag-handle ${GRIP_CLASS}`} aria-label="Drag to move tile">
+        <span className={`tile-drag-handle ${GRIP_CLASS}`} aria-label={t`Drag to move tile`}>
           <GripVertical className="size-4" />
         </span>
       </div>
@@ -44,11 +47,13 @@ export const TileHeaderEdit = ({
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
       }}
     >
-      <span className={`tile-drag-handle mt-0.5 shrink-0 ${GRIP_CLASS}`} aria-label="Drag to move tile">
+      <span className={`tile-drag-handle mt-0.5 shrink-0 ${GRIP_CLASS}`} aria-label={t`Drag to move tile`}>
         <GripVertical className="size-4" />
       </span>
       {hideTitle ? (
-        <span className="mt-0.5 text-faint text-xs italic">Title hidden</span>
+        <span className="mt-0.5 text-faint text-xs italic">
+          <Trans>Title hidden</Trans>
+        </span>
       ) : (
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
@@ -56,7 +61,7 @@ export const TileHeaderEdit = ({
               <InlineEditableText
                 value={tile.displayName}
                 onChange={next => onPatch({ displayName: next })}
-                placeholder="Untitled tile"
+                placeholder={untitledTile()}
                 className="font-medium text-sm outline-hidden"
               />
             </div>
@@ -65,7 +70,7 @@ export const TileHeaderEdit = ({
           <InlineEditableText
             value={tile.description}
             onChange={next => onPatch({ description: next })}
-            placeholder="Add a description"
+            placeholder={t`Add a description`}
             className="text-muted-foreground text-xs outline-hidden"
           />
         </div>

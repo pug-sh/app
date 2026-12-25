@@ -1,6 +1,7 @@
 import { clone, create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { msg } from '@lingui/core/macro'
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { type ReactNode, useState } from 'react'
@@ -624,8 +625,8 @@ describe('the last change', () => {
 describe('starting from a dashboard template', () => {
   const template = {
     id: 'test',
-    displayName: 'Product overview',
-    description: '',
+    displayName: msg`Product overview`,
+    description: msg`Who uses the product`,
     icon: TILE_TEMPLATES[0].icon,
     tiles: () =>
       [36, 36, 72].map(w => {
