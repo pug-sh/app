@@ -1,5 +1,6 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
 import { plural, t } from '@lingui/core/macro'
+import type { Release } from '@/api/genproto/common/releases/v1/releases_pb'
 import {
   type BeforeProjectDetails,
   type ClocksAheadDetails,
@@ -29,7 +30,8 @@ export type Mark = 'warn' | 'look' | 'note' | 'fine' | 'unsure' | 'unknown'
 export type Place = { kind: EmailAddressPlaceKind; name: string; external: number; own: number; lastSeen?: Date }
 
 // `people` sent it in the four weeks up to the day it was last seen. `bySdk` is one the browser SDK sends by itself.
-export type StoppedEvent = { name: string; people: number; bySdk: boolean; lastSeen?: Date }
+// `lastRelease` is the last new version before it stopped, if pug saw one.
+export type StoppedEvent = { name: string; people: number; bySdk: boolean; lastSeen?: Date; lastRelease?: Release }
 
 type Says = {
   mark: Mark
@@ -222,6 +224,7 @@ const stoppedEvents = (details: StoppedEventDetails, mark: Mark): Says | null =>
         people: Number(event.visitorCount),
         bySdk: event.autoCaptured,
         lastSeen: dateOf(event.lastEventTime),
+        lastRelease: event.lastRelease,
       })),
       more: count > details.events.length,
     },

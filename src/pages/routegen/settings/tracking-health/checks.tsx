@@ -5,6 +5,7 @@ import { CircleCheck, CircleHelp, ExternalLink, Info, type LucideIcon, TriangleA
 import { Fragment, type ReactNode } from 'react'
 import { EmailAddressPlaceKind, TrackingCheckKind } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
 import HoverSwap from '@/components/hover-swap'
+import { LastRelease } from '@/components/last-release'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatRelative } from '@/hooks/use-relative-time'
@@ -181,10 +182,15 @@ const Stopped = ({ events, more, now }: { events: StoppedEvent[]; more: boolean;
           </tr>
         </thead>
         <tbody>
-          {events.map(({ name, people, lastSeen }) => (
-            <tr key={name} className="border-b border-border/50 last:border-b-0">
+          {events.map(({ name, people, lastSeen, lastRelease }) => (
+            <tr key={name} className="border-b border-border/50 align-baseline last:border-b-0">
               <td className="py-2 pr-4">
                 <Code>{name}</Code>
+                {lastRelease && (
+                  <p className="mt-0.5 text-xs text-muted-foreground wrap-anywhere">
+                    <LastRelease release={lastRelease} />
+                  </p>
+                )}
               </td>
               <td className="py-2 pr-4 tabular-nums">{formatEvents(people)}</td>
               <td className="whitespace-nowrap py-2 text-right text-xs text-muted-foreground">
