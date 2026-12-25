@@ -32,6 +32,7 @@ import { firstRows, ShowMore, showMore } from './show-more'
 import { surgesOf } from './surges'
 import { WeeklyEmailLink } from './weekly-email-link'
 import { WhatWorked } from './what-worked'
+import { sharedGoal } from './worked'
 
 // How many notes the list starts with, and adds at a time.
 const BATCH = 100
@@ -74,8 +75,10 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
   const [picked, setPicked] = useState(NONE_PICKED)
 
   const notes = annotations?.notes ?? []
-  const sources = surgesOf(notes, sortGoal)
-  const content = launchesOf(notes, sortGoal)
+  // Each table goes by the goal that was picked, or else by one that both have.
+  const shared = sharedGoal(surgesOf(notes).surges, launchesOf(notes).launches)
+  const sources = surgesOf(notes, sortGoal, shared)
+  const content = launchesOf(notes, sortGoal, shared)
   const worked = [...firstRows(sources.surges, allSources), ...firstRows(content.launches, allContent)]
   const setbacks = setbacksOf(notes)
   const shownSetbacks = firstRows(setbacks, allSetbacks)

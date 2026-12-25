@@ -463,6 +463,45 @@ describe('new content', () => {
       ])
     })
 
+    // The notes about content are from before Pricing was dropped.
+    describe('once a project has changed its goals', () => {
+      const counts = (goals: Record<string, number>) => Object.entries(goals).map(([name, did]) => ({ name, did }))
+      const EARLIER = { start: '2026-12-08T00:00:00Z' }
+      const FILMS = [
+        contentNote('Harbour Lights', 1200, counts({ Pricing: 90, Contact: 30 }), EARLIER),
+        contentNote('Paper Moon', 1200, counts({ Pricing: 40, Contact: 60 }), EARLIER),
+      ]
+      const forum = (goals: Record<string, number>) =>
+        goalSurgeNote('forum.example', 200, counts(goals), { start: '2026-12-18T00:00:00Z' })
+      const blog = goalSurgeNote('blog.example', 300, counts({ Pricing: 24, Contact: 5 }), EARLIER)
+      const pick = (each: number, goal: string) =>
+        fireEvent.click(within(tables()[each]).getByRole('button', { name: goal }))
+      const sorted = () => tables().map(each => each.querySelector('[aria-sort] button')?.textContent)
+
+      it.each([
+        ['the first of the newest count', [forum({ Contact: 14, Signup: 3 })]],
+        ['the second in both', [forum({ Signup: 3, Contact: 14 })]],
+        ['the one it still has, of two', [forum({ Contact: 14, Signup: 3 }), blog]],
+      ])('goes by the goal that both have: %s', async (_which, sources) => {
+        await open([...FILMS, ...sources])
+        expect(sorted()).toEqual(['Contact↓', 'Contact↓'])
+        expect(buttons(tables()[1])).toEqual(['Paper Moon', 'Harbour Lights'])
+      })
+
+      it('stays with that one where the goal picked was never counted for it', async () => {
+        await open([...FILMS, forum({ Contact: 14, Signup: 3 })])
+        pick(0, 'Signup')
+        expect(sorted()).toEqual(['Signup↓', 'Contact↓'])
+        pick(1, 'Pricing')
+        expect(sorted()).toEqual(['Contact↓', 'Pricing↓'])
+      })
+
+      it('goes by its own first where they share none', async () => {
+        await open([...FILMS, forum({ Signup: 3, Trial: 1 })])
+        expect(sorted()).toEqual(['Signup↓', 'Pricing↓'])
+      })
+    })
+
     it('says what it is, and what "Not seen" means for it', async () => {
       await open([NUMBERED, FORUM, BLOG])
       expect(description().compareDocumentPosition(tables()[0])).toBe(Node.DOCUMENT_POSITION_FOLLOWING)

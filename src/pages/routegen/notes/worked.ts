@@ -25,6 +25,9 @@ export interface GoalCount extends Done {
 
 export type GoalVersion = Pick<GoalCount, 'id' | 'name' | 'etag'>
 
+// Ids of goals to go by, the most wanted first.
+export type Wanted = (string | undefined)[]
+
 // What drew many visitors, and how many of them reached each goal, from the note pug wrote.
 export interface Worked {
   note: Annotation
@@ -51,16 +54,28 @@ export const goalsOf = (outcome?: Pick<TrafficSourceOutcome, 'goals' | 'visitorC
 // Pug counts again for as long as a note's visitors keep coming, so its end tells how new its count is.
 const endOf = ({ note: { endTime } }: Worked) => (endTime ? timestampMs(endTime) : 0)
 
-// The goals that were counted, each as the newest count has it, and the one to go by: the one that was picked, or the
-// first until one is, and once that one is gone. No more than a project has at a time, those of the newest count first,
-// or a project that changed its goals would get a column for every one it ever had.
-export const goalsIn = (rows: Worked[], picked?: string) => {
+// Every goal that was counted, each as the newest count has it, those of the newest count first.
+const countedIn = (rows: Worked[]) => {
   const newest = new Map<string, GoalVersion>()
   for (const { goals } of rows.toSorted((a, b) => endOf(b) - endOf(a))) {
     for (const { id, name, etag } of goals) if (!newest.has(id)) newest.set(id, { id, name, etag })
   }
-  const goals = [...newest.values()].slice(0, MAX_GOALS)
-  return { goals, by: goals.some(({ id }) => id === picked) ? picked : goals[0]?.id }
+  return [...newest.values()]
+}
+
+const has = (goals: GoalVersion[], wanted?: string) => goals.some(({ id }) => id === wanted)
+
+// The goals that have a column, and the one to go by: the first of those wanted that has one, or else the first of all.
+// No more than a project has at a time, or one that changed its goals would get a column for every goal it ever had.
+export const goalsIn = (rows: Worked[], wanted: Wanted = []) => {
+  const goals = countedIn(rows).slice(0, MAX_GOALS)
+  return { goals, by: wanted.find(goal => has(goals, goal)) ?? goals[0]?.id }
+}
+
+// The first goal that has a column in both tables.
+export const sharedGoal = (one: Worked[], other: Worked[]) => {
+  const columns = [one, other].map(rows => goalsIn(rows).goals)
+  return countedIn([...one, ...other]).find(({ id }) => columns.every(goals => has(goals, id)))?.id
 }
 
 // The one that brought the most people to the goal first. Not the highest share: a post that 900 people follow and 45 act
