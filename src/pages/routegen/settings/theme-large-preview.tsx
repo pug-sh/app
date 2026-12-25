@@ -1,4 +1,7 @@
+import { msg } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { CSSProperties } from 'react'
+import { i18n } from '@/lib/language'
 import { statTileFill } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import type { CompiledTheme } from '@/theme/compile'
@@ -10,12 +13,12 @@ const AREA = 'M0,62 L9,58 L18,60 L27,48 L36,50 L45,36 L54,40 L63,26 L72,30 L81,1
 const SMALL_CHART = 'M0,16 L20,11 L40,13 L60,6 L80,8 L100,3'
 const AREA2 = 'M0,72 L9,70 L18,66 L27,68 L36,60 L45,62 L54,54 L63,56 L72,50 L81,52 L90,44 L100,46'
 
-const NAV = ['Insights', 'Dashboards', 'Profiles']
+const NAV = [msg`Insights`, msg`Dashboards`, msg`Profiles`]
 // Fixed sample values, never customer data.
 const FIGURES = [
-  { label: 'Active users', value: '12,480', delta: '+8.2%', tone: 'text-positive' },
-  { label: 'Events', value: '1.2M', delta: '+3.1%', tone: 'text-positive' },
-  { label: 'Churn', value: '2.4%', delta: '+0.6%', tone: 'text-negative' },
+  { label: msg`Active users`, value: '12,480', delta: '+8.2%', tone: 'text-positive' },
+  { label: msg`Events`, value: '1.2M', delta: '+3.1%', tone: 'text-positive' },
+  { label: msg`Churn`, value: '2.4%', delta: '+0.6%', tone: 'text-negative' },
 ]
 
 // A miniature dashboard, the close look at a theme. Its root carries every token, so the plain token classes inside
@@ -42,19 +45,24 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
       className="flex h-60 overflow-hidden rounded-lg border border-border bg-background font-sans text-xs text-foreground"
     >
       <div className="w-24 shrink-0 space-y-1 bg-sidebar p-2 text-sidebar-foreground">
+        {/* oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name */}
         <p className="px-1.5 py-1 font-medium">Pug</p>
-        <p className="rounded-md bg-sidebar-accent px-1.5 py-1 text-sidebar-accent-foreground">Overview</p>
+        <p className="rounded-md bg-sidebar-accent px-1.5 py-1 text-sidebar-accent-foreground">
+          <Trans>Overview</Trans>
+        </p>
         {NAV.map(item => (
-          <p key={item} className="px-1.5 py-1">
-            {item}
+          <p key={item.id} className="px-1.5 py-1">
+            {i18n._(item)}
           </p>
         ))}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate font-title text-base">Overview</span>
+          <span className="truncate font-title text-base">
+            <Trans>Overview</Trans>
+          </span>
           <span className="shrink-0 rounded-md bg-primary px-2 py-1 font-medium text-primary-foreground">
-            New dashboard
+            <Trans>New dashboard</Trans>
           </span>
         </div>
         <div className="grid grid-cols-3 gap-2">
@@ -65,7 +73,7 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
             const outline = picked && tile ? { borderColor: `${tile.color.line}80` } : undefined
             return (
               <div
-                key={label}
+                key={label.id}
                 className={cn(
                   'min-w-0',
                   tile && !tile.fill && [tileClass, 'p-1.5'],
@@ -73,7 +81,7 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
                 )}
                 style={statTileFill(tile, picked) ?? outline}
               >
-                <p className="truncate text-muted-foreground">{label}</p>
+                <p className="truncate text-muted-foreground">{i18n._(label)}</p>
                 <p className="font-title text-sm tabular-nums">{value}</p>
                 <p className={cn('tabular-nums', tone, tile?.fill && 'w-fit rounded-full bg-card px-1.5')}>{delta}</p>
                 {tile && (
@@ -94,9 +102,11 @@ const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' 
         <div className={cn(tileClass, 'flex min-h-0 flex-1 flex-col gap-1 p-2')}>
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-(family-name:--title-font) font-[max(500,var(--title-weight))]">
-              Signups by week
+              <Trans>Signups by week</Trans>
             </span>
-            <span className="shrink-0 text-link">View insight</span>
+            <span className="shrink-0 text-link">
+              <Trans>View insight</Trans>
+            </span>
           </div>
           <svg viewBox="0 0 100 80" preserveAspectRatio="none" className="min-h-0 w-full flex-1">
             <path data-chart="fill" d={`${AREA} L100,80 L0,80 Z`} fill={first.line} opacity={fillOpacity} />

@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Globe } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useState } from 'react'
 import { Hero } from '@/components/event-cards/hero-views'
@@ -41,18 +43,24 @@ const Meta = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">{children}</div>
 )
 
-const WayInLines = ({ wayIn: { channel, source, campaign } }: { wayIn: WayIn }) => {
-  const where = [source && `from ${source}`, campaign].filter(Boolean).join(' · ')
-  return (
-    <>
-      {channel && <span>{channel}</span>}
-      {where && <span>{where}</span>}
-    </>
-  )
-}
+const WayInLines = ({ wayIn: { channel, source, campaign } }: { wayIn: WayIn }) => (
+  <>
+    {channel && <span>{channel}</span>}
+    {(source || campaign) && (
+      <span>
+        {source && t`from ${source}`}
+        {source && campaign && ' · '}
+        {campaign && <span translate="no">{campaign}</span>}
+      </span>
+    )}
+  </>
+)
 
 const ChapterRow = ({ number, chapter }: { number: number; chapter: Chapter }) => {
   const [showAll, setShowAll] = useState(false)
+  const { from } = chapter
+  const duration = chapter.duration !== undefined && formatDuration(chapter.duration)
+  const openedAt = chapter.openedAt !== undefined && replayClock(chapter.openedAt)
   const accent = getSeriesColor(chapter.kind).dot
   return (
     <li className="relative flex gap-3">
@@ -64,20 +72,28 @@ const ChapterRow = ({ number, chapter }: { number: number; chapter: Chapter }) =
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start gap-x-6 gap-y-2 print:break-inside-avoid print:break-after-avoid">
           <Lead>
-            {chapter.back && <p className="mb-1.5 text-xs text-muted-foreground">Back on</p>}
+            {chapter.back && (
+              <p className="mb-1.5 text-xs text-muted-foreground">
+                <Trans>Back on</Trans>
+              </p>
+            )}
             {chapter.hero ? (
               <Drawing hero={chapter.hero} accent={accent} />
             ) : (
-              <p className="pt-0.5 text-sm text-muted-foreground">No page or screen recorded</p>
+              <p className="pt-0.5 text-sm text-muted-foreground">
+                <Trans>No page or screen recorded</Trans>
+              </p>
             )}
           </Lead>
           <Meta>
             <Clock at={chapter.start} />
-            {chapter.duration !== undefined && <span>{formatDuration(chapter.duration)} here</span>}
-            {chapter.views > 1 && <span>viewed {chapter.views} times</span>}
-            {chapter.openedAt !== undefined && <span>opened in a new tab at {replayClock(chapter.openedAt)}</span>}
+            {duration && <span>{t`${duration} here`}</span>}
+            {chapter.views > 1 && (
+              <span>{plural(chapter.views, { one: 'viewed # time', other: 'viewed # times' })}</span>
+            )}
+            {openedAt && <span>{t`opened in a new tab at ${openedAt}`}</span>}
             {chapter.wayIn && <WayInLines wayIn={chapter.wayIn} />}
-            {chapter.from && <span>from {chapter.from}</span>}
+            {from && <span>{t`from ${from}`}</span>}
           </Meta>
         </div>
         <StepTiles
@@ -138,6 +154,7 @@ const AwayRow = ({ row }: { row: Away }) => {
         {tiles}
       </MarkerRow>
     )
+  const duration = formatDuration(row.duration)
   return (
     <li className="group/away relative flex gap-3">
       {/* Over the rail from the row before to the row after, through the gaps between them. */}
@@ -148,7 +165,7 @@ const AwayRow = ({ row }: { row: Away }) => {
       <div className="min-w-0 flex-1 py-1">
         <div className="flex flex-wrap items-start gap-x-6 gap-y-1 print:break-inside-avoid print:break-after-avoid">
           <Lead>
-            <p className="text-xs text-muted-foreground">Away from the app for {formatDuration(row.duration)}</p>
+            <p className="text-xs text-muted-foreground">{t`Away from the app for ${duration}`}</p>
           </Lead>
           <Meta>
             <Clock at={row.at} />
@@ -169,7 +186,9 @@ const SiteRow = ({ host }: { host: string }) => (
       </span>
     </div>
     <div className="flex min-w-0 flex-1 items-center gap-2">
-      <span className="truncate text-xs font-medium text-muted-foreground">{host}</span>
+      <span translate="no" className="truncate text-xs font-medium text-muted-foreground">
+        {host}
+      </span>
       <div className="h-px flex-1 bg-border" />
     </div>
   </li>
@@ -185,7 +204,9 @@ const KindBadge = ({ kind }: { kind: string }) => {
       className="min-w-0 shrink"
       style={{ backgroundColor: colors.fill, color: seriesInk(colors) }}
     >
-      <span className="truncate">{kind}</span>
+      <span translate="no" className="truncate">
+        {kind}
+      </span>
     </Badge>
   )
 }
@@ -206,7 +227,11 @@ const StepTile = ({ step, number }: { step: Step; number: number }) => {
           <Clock at={step.at} />
         </span>
       </div>
-      {step.newTab && <p className="mt-1 text-xs text-muted-foreground">Opened in a new tab</p>}
+      {step.newTab && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          <Trans>Opened in a new tab</Trans>
+        </p>
+      )}
       {hero && (
         <div className="mt-2.5">
           <Drawing hero={hero} accent={accent} />
@@ -250,10 +275,10 @@ const StepTiles = ({
             className="self-center px-2 text-xs text-link hover:underline underline-offset-4 print:hidden"
             onClick={onShowAll}
           >
-            Show {hidden} more
+            {t`Show ${hidden} more`}
           </button>
           <p className="hidden self-center px-2 text-xs text-muted-foreground print:block">
-            {hidden === 1 ? '1 more step not shown' : `${hidden} more steps not shown`}
+            {plural(hidden, { one: '# more step not shown', other: '# more steps not shown' })}
           </p>
         </>
       )}
@@ -292,11 +317,12 @@ const batchesEnd = (rows: Row[], batches: number) => {
 }
 
 const RAIL =
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   'relative space-y-6 before:absolute before:top-3 before:bottom-0 before:left-2.75 before:w-px before:bg-border dark:before:bg-foreground/15'
 
 // A few chapters in grey, while the session's own are on the way.
 export const JourneySkeleton = () => (
-  <div role="status" aria-label="Loading session" className={RAIL}>
+  <div role="status" aria-label={t`Loading session`} className={RAIL}>
     {[2, 3, 1].map((steps, chapter) => (
       <div key={chapter} className="relative flex gap-3">
         <div className="size-6 shrink-0 rounded-full border border-border bg-background dark:border-foreground/15" />
@@ -349,10 +375,12 @@ export const JourneyView = ({ rows }: { rows: Row[] }) => {
         <>
           <div className="my-4 print:hidden">
             <Button variant="outline" size="sm" className="w-full" onClick={() => setBatches(count => count + 1)}>
-              Show more steps
+              <Trans>Show more steps</Trans>
             </Button>
           </div>
-          <p className="my-4 hidden text-xs text-muted-foreground print:block">The rest of this session isn't shown</p>
+          <p className="my-4 hidden text-xs text-muted-foreground print:block">
+            <Trans>The rest of this session isn't shown</Trans>
+          </p>
         </>
       )}
     </>

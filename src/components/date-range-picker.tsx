@@ -1,9 +1,11 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { CalendarDays } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { FocusableDayButton } from '@/components/focusable-day-button'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { fmtChipRange, fmtDate, TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { fmtChipRange, fmtDate, presetName, TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { cn } from '@/lib/utils'
 
 const CALENDAR_PARTS = { DayButton: FocusableDayButton }
@@ -13,7 +15,7 @@ const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(
 export interface TimeRange {
   from: Date
   to: Date
-  // Set only when the range came from a preset, so the chip can name it instead of showing dates.
+  // A preset's name, or a page's own words. The chip shows it (presetName) instead of dates.
   label?: string
 }
 
@@ -28,7 +30,7 @@ export function DateRangePicker({
   onChange,
   allowUnset,
   presets = TIME_RANGE_PRESETS,
-  unsetLabel = 'All time',
+  unsetLabel = t`All time`,
 }: {
   value: TimeRange | undefined
   onChange: (range: TimeRange | undefined) => void
@@ -71,14 +73,15 @@ export function DateRangePicker({
     }
   }
 
-  const label = value ? (value.label ?? fmtChipRange(value)) : unsetLabel
+  let label = unsetLabel
+  if (value) label = value.label ? presetName(value.label) : fmtChipRange(value)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger className="inline-flex items-center text-xs border border-border rounded-md overflow-hidden h-7 hover:bg-muted/40 transition-colors">
         <span className="px-2 text-muted-foreground bg-muted/50 h-full flex items-center text-xs gap-1">
           <CalendarDays className="w-3 h-3" />
-          time
+          <Trans>time</Trans>
         </span>
         <span className="px-2 h-full flex items-center">{label}</span>
       </PopoverTrigger>
@@ -124,7 +127,7 @@ export function DateRangePicker({
                   }}
                   className="flex items-baseline justify-between gap-3 px-2.5 py-1 text-xs text-left rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
                 >
-                  <span className="whitespace-nowrap">{preset.label}</span>
+                  <span className="whitespace-nowrap">{presetName(preset.label)}</span>
                   <span className="shrink-0 whitespace-nowrap text-faint tabular-nums">
                     {fmtDate(display.from)} – {fmtDate(display.to)}
                   </span>

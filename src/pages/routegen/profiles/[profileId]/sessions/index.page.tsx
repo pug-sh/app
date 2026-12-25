@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { AlertCircle, Loader2, User } from 'lucide-react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
@@ -15,18 +17,20 @@ import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey } from '@/hooks/use-debounced-query'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow } from '@/hooks/use-relative-time'
+import { formatCount } from '@/lib/intl'
 import { useRouteParams } from '@/lib/route-params'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 
 const formatDuration = (ms: number) => {
-  const s = Math.max(0, Math.floor(ms / 1000))
-  if (s < 60) return `${s}s`
-  const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m ${s % 60}s`
-  const h = Math.floor(m / 60)
-  return `${h}h ${m % 60}m`
+  const total = Math.max(0, Math.floor(ms / 1000))
+  const seconds = total % 60
+  if (total < 60) return t`${seconds}s`
+  const minutes = Math.floor(total / 60) % 60
+  if (total < 3600) return t`${minutes}m ${seconds}s`
+  const hours = Math.floor(total / 3600)
+  return t`${hours}h ${minutes}m`
 }
 
 type SortKey = 'started' | 'duration' | 'events'
@@ -54,6 +58,7 @@ const SessionRow = memo(function SessionRow({
       <td className="py-2.5 pr-4">
         <ProjectLink
           href={`/profiles/${encodeURIComponent(profileId)}/sessions/${encodeURIComponent(s.sessionId)}/journey`}
+          translate="no"
           className="text-xs font-mono text-link hover:underline underline-offset-4"
         >
           {s.sessionId.slice(0, 8)}
@@ -65,7 +70,7 @@ const SessionRow = memo(function SessionRow({
       <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">
         {startedAt && endedAt ? formatDuration(endedAt.getTime() - startedAt.getTime()) : '–'}
       </td>
-      <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">{s.eventCount.toLocaleString()}</td>
+      <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">{formatCount(Number(s.eventCount))}</td>
       <td className="py-2.5 pr-4 text-xs text-muted-foreground">
         <PlatformLabel
           browser={s.browser}
@@ -83,7 +88,7 @@ const SessionRow = memo(function SessionRow({
 const ProfileSessions = () => {
   const { profileId } = useRouteParams<{ profileId: string }>()
   const project = useAtomValue(activeProjectAtom)
-  if (!project) return <NoProject title="Profile" icon={User} />
+  if (!project) return <NoProject title={t`Profile`} icon={User} />
   if (!profileId) return null
   // ProjectSync keys the route subtree by project, not by profile, so without a key of its own this
   // list would render one profile's rows under the next profile's links.
@@ -97,7 +102,7 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
   const headers = useAtomValue(projectHeaderAtom)
   const [sortKey, setSortKey] = useState<SortKey>('started')
   const query = stringifyQueryKey({ projectId: headers?.['x-project-id'], profileId, sortKey })
-  const { rows: sessions, nextToken, setAnswer } = useLastAnswer<ProfileSession>('person sessions', query)
+  const { rows: sessions, nextToken, setAnswer } = useLastAnswer<ProfileSession>('person-sessions', query)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<{ message: string; pageToken: string; retryToken: string } | null>(null)
   const requestRef = useRef(0)
@@ -121,10 +126,10 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
         else setAnswer({ query, rows, nextToken, updated: new Date() })
       } catch (err) {
         if (seq !== requestRef.current) return
-        toastRPCError(err, 'Failed to load sessions')
+        toastRPCError(err, t`Failed to load sessions`)
         // A refused page token is refused again, so Retry starts from the top.
         const retryToken = errorReason(err) === 'INVALID_PAGE_TOKEN' ? '' : pageToken
-        setError({ message: rpcErrorMessage(err, 'Failed to load sessions'), pageToken, retryToken })
+        setError({ message: rpcErrorMessage(err, t`Failed to load sessions`), pageToken, retryToken })
       } finally {
         if (seq === requestRef.current) setLoading(false)
       }
@@ -142,13 +147,17 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
         <AlertCircle className="w-10 h-10 mb-4 opacity-15" />
         <p className="text-sm font-medium mb-1">{error.message}</p>
         <Button variant="outline" size="sm" className="mt-2" onClick={() => fetchSessions()}>
-          Retry
+          <Trans>Retry</Trans>
         </Button>
       </div>
     )
   }
   if (sessions?.length === 0) {
-    return <p className="text-xs text-muted-foreground">No sessions yet for this profile.</p>
+    return (
+      <p className="text-xs text-muted-foreground">
+        <Trans>No sessions yet for this profile.</Trans>
+      </p>
+    )
   }
 
   const SortHeader = ({ k, label }: { k: SortKey; label: string }) => (
@@ -180,11 +189,15 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
           </colgroup>
           <thead>
             <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-              <th className="py-2 pr-4 text-left font-medium">Session</th>
-              <SortHeader k="started" label="Started" />
-              <SortHeader k="duration" label="Duration" />
-              <SortHeader k="events" label="Events" />
-              <th className="py-2 pr-4 text-left font-medium">Device</th>
+              <th className="py-2 pr-4 text-left font-medium">
+                <Trans>Session</Trans>
+              </th>
+              <SortHeader k="started" label={t`Started`} />
+              <SortHeader k="duration" label={t`Duration`} />
+              <SortHeader k="events" label={t`Events`} />
+              <th className="py-2 pr-4 text-left font-medium">
+                <Trans>Device</Trans>
+              </th>
             </tr>
           </thead>
           {!sessions && <SkeletonRows className="h-10.5" blocks={SKELETON_BLOCKS} />}
@@ -213,7 +226,7 @@ const SessionsBody = ({ profileId }: { profileId: string }) => {
             onClick={() => fetchSessions(nextToken)}
             disabled={loading}
           >
-            {loading ? <Loader2 className="animate-spin" /> : 'Load more sessions'}
+            {loading ? <Loader2 className="animate-spin" /> : t`Load more sessions`}
           </Button>
         </div>
       )}

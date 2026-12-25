@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dashboard/trackinghealth/v1/tracking_health.proto.
  */
 export const file_dashboard_trackinghealth_v1_tracking_health: GenFile = /*@__PURE__*/
-  fileDesc("CjFkYXNoYm9hcmQvdHJhY2tpbmdoZWFsdGgvdjEvdHJhY2tpbmdfaGVhbHRoLnByb3RvEhtkYXNoYm9hcmQudHJhY2tpbmdoZWFsdGgudjEiHAoYR2V0VHJhY2tpbmdIZWFsdGhSZXF1ZXN0WAIitwEKGUdldFRyYWNraW5nSGVhbHRoUmVzcG9uc2USLgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjoKBmNoZWNrcxgDIAMoCzIqLmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5UcmFja2luZ0NoZWNrWAIizgQKDVRyYWNraW5nQ2hlY2sSPAoEa2luZBgBIAEoDjIuLmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5UcmFja2luZ0NoZWNrS2luZBI+CgVzdGF0ZRgCIAEoDjIvLmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5UcmFja2luZ0NoZWNrU3RhdGUSEwoLZXZlbnRfY291bnQYAyABKAMSNQoRb2xkZXN0X2V2ZW50X3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKEW5ld2VzdF9ldmVudF90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBJMCg9vbGRfYnJvd3Nlcl9zZGsYBiABKAsyMS5kYXNoYm9hcmQudHJhY2tpbmdoZWFsdGgudjEuT2xkQnJvd3NlclNka0RldGFpbHNIABJLCg9lbWFpbF9hZGRyZXNzZXMYByABKAsyMC5kYXNoYm9hcmQudHJhY2tpbmdoZWFsdGgudjEuRW1haWxBZGRyZXNzRGV0YWlsc0gAEkcKDGNsb2Nrc19haGVhZBgIIAEoCzIvLmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5DbG9ja3NBaGVhZERldGFpbHNIABJLCg5iZWZvcmVfcHJvamVjdBgJIAEoCzIxLmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5CZWZvcmVQcm9qZWN0RGV0YWlsc0gAQgkKB2RldGFpbHNYAiJ1ChRPbGRCcm93c2VyU2RrRGV0YWlscxI+Cgh2ZXJzaW9ucxgBIAMoCzIsLmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5TZGtWZXJzaW9uQ291bnQSGwoTZmlyc3RfZml4ZWRfdmVyc2lvbhgCIAEoCVgCIjkKD1Nka1ZlcnNpb25Db3VudBIPCgd2ZXJzaW9uGAEgASgJEhMKC2V2ZW50X2NvdW50GAIgASgDWAIiVwoTRW1haWxBZGRyZXNzRGV0YWlscxI+CgZwbGFjZXMYASADKAsyLi5kYXNoYm9hcmQudHJhY2tpbmdoZWFsdGgudjEuRW1haWxBZGRyZXNzUGxhY2VYAiLzAQoRRW1haWxBZGRyZXNzUGxhY2USQAoEa2luZBgBIAEoDjIyLmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5FbWFpbEFkZHJlc3NQbGFjZUtpbmQSDAoEbmFtZRgCIAEoCRITCgtldmVudF9jb3VudBgDIAEoAxIVCg1hZGRyZXNzX2NvdW50GAQgASgDEh4KFmV4dGVybmFsX2FkZHJlc3NfY291bnQYBSABKAMSQAocbmV3ZXN0X2V4dGVybmFsX2FkZHJlc3NfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBYAiKiAQoSQ2xvY2tzQWhlYWREZXRhaWxzEhsKE2NoZWNrZWRfZXZlbnRfY291bnQYASABKAMSGgoSZnV0dXJlX2V2ZW50X2NvdW50GAIgASgDEjgKFHdvcnN0X2RheV9zdGFydF90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIXCg93b3JzdF9kYXlfc2hhcmUYBCABKAFYAiJRChRCZWZvcmVQcm9qZWN0RGV0YWlscxI3ChNwcm9qZWN0X2NyZWF0ZV90aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFgCKtoBChFUcmFja2luZ0NoZWNrS2luZBIjCh9UUkFDS0lOR19DSEVDS19LSU5EX1VOU1BFQ0lGSUVEEAASJwojVFJBQ0tJTkdfQ0hFQ0tfS0lORF9PTERfQlJPV1NFUl9TREsQARInCiNUUkFDS0lOR19DSEVDS19LSU5EX0VNQUlMX0FERFJFU1NFUxACEiQKIFRSQUNLSU5HX0NIRUNLX0tJTkRfQ0xPQ0tTX0FIRUFEEAMSJgoiVFJBQ0tJTkdfQ0hFQ0tfS0lORF9CRUZPUkVfUFJPSkVDVBAEMAIquQEKElRyYWNraW5nQ2hlY2tTdGF0ZRIkCiBUUkFDS0lOR19DSEVDS19TVEFURV9VTlNQRUNJRklFRBAAEhsKF1RSQUNLSU5HX0NIRUNLX1NUQVRFX09LEAESHQoZVFJBQ0tJTkdfQ0hFQ0tfU1RBVEVfSU5GTxACEh0KGVRSQUNLSU5HX0NIRUNLX1NUQVRFX1dBUk4QAxIgChxUUkFDS0lOR19DSEVDS19TVEFURV9VTktOT1dOEAQwAiq1AQoVRW1haWxBZGRyZXNzUGxhY2VLaW5kEigKJEVNQUlMX0FERFJFU1NfUExBQ0VfS0lORF9VTlNQRUNJRklFRBAAEiUKIUVNQUlMX0FERFJFU1NfUExBQ0VfS0lORF9QUk9QRVJUWRABEicKI0VNQUlMX0FERFJFU1NfUExBQ0VfS0lORF9DTElDS19URVhUEAISIAocRU1BSUxfQUREUkVTU19QTEFDRV9LSU5EX1VSTBADMAIyngEKFVRyYWNraW5nSGVhbHRoU2VydmljZRKEAQoRR2V0VHJhY2tpbmdIZWFsdGgSNS5kYXNoYm9hcmQudHJhY2tpbmdoZWFsdGgudjEuR2V0VHJhY2tpbmdIZWFsdGhSZXF1ZXN0GjYuZGFzaGJvYXJkLnRyYWNraW5naGVhbHRoLnYxLkdldFRyYWNraW5nSGVhbHRoUmVzcG9uc2UiAEJlWlVnaXRodWIuY29tL3B1Zy1zaC9wdWcvaW50ZXJuYWwvZ2VuL3Byb3RvL2Rhc2hib2FyZC90cmFja2luZ2hlYWx0aC92MTt0cmFja2luZ2hlYWx0aHYxkgMLOANABMI+BBADGABiCGVkaXRpb25zcOkHeiJnb29nbGUvcHJvdG9idWYvY3BwX2ZlYXR1cmVzLnByb3Rv", [file_google_protobuf_timestamp]);
+  fileDesc("CjFkYXNoYm9hcmQvdHJhY2tpbmdoZWFsdGgvdjEvdHJhY2tpbmdfaGVhbHRoLnByb3RvEhtkYXNoYm9hcmQudHJhY2tpbmdoZWFsdGgudjEiHAoYR2V0VHJhY2tpbmdIZWFsdGhSZXF1ZXN0WAIitwEKGUdldFRyYWNraW5nSGVhbHRoUmVzcG9uc2USLgoKc3RhcnRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIZW5kX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjoKBmNoZWNrcxgDIAMoCzIqLmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5UcmFja2luZ0NoZWNrWAIimgUKDVRyYWNraW5nQ2hlY2sSPAoEa2luZBgBIAEoDjIuLmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5UcmFja2luZ0NoZWNrS2luZBI+CgVzdGF0ZRgCIAEoDjIvLmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5UcmFja2luZ0NoZWNrU3RhdGUSEwoLZXZlbnRfY291bnQYAyABKAMSNQoRb2xkZXN0X2V2ZW50X3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKEW5ld2VzdF9ldmVudF90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBJMCg9vbGRfYnJvd3Nlcl9zZGsYBiABKAsyMS5kYXNoYm9hcmQudHJhY2tpbmdoZWFsdGgudjEuT2xkQnJvd3NlclNka0RldGFpbHNIABJLCg9lbWFpbF9hZGRyZXNzZXMYByABKAsyMC5kYXNoYm9hcmQudHJhY2tpbmdoZWFsdGgudjEuRW1haWxBZGRyZXNzRGV0YWlsc0gAEkcKDGNsb2Nrc19haGVhZBgIIAEoCzIvLmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5DbG9ja3NBaGVhZERldGFpbHNIABJLCg5iZWZvcmVfcHJvamVjdBgJIAEoCzIxLmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5CZWZvcmVQcm9qZWN0RGV0YWlsc0gAEkoKDnN0b3BwZWRfZXZlbnRzGAogASgLMjAuZGFzaGJvYXJkLnRyYWNraW5naGVhbHRoLnYxLlN0b3BwZWRFdmVudERldGFpbHNIAEIJCgdkZXRhaWxzWAIidQoUT2xkQnJvd3NlclNka0RldGFpbHMSPgoIdmVyc2lvbnMYASADKAsyLC5kYXNoYm9hcmQudHJhY2tpbmdoZWFsdGgudjEuU2RrVmVyc2lvbkNvdW50EhsKE2ZpcnN0X2ZpeGVkX3ZlcnNpb24YAiABKAlYAiI5Cg9TZGtWZXJzaW9uQ291bnQSDwoHdmVyc2lvbhgBIAEoCRITCgtldmVudF9jb3VudBgCIAEoA1gCIlcKE0VtYWlsQWRkcmVzc0RldGFpbHMSPgoGcGxhY2VzGAEgAygLMi4uZGFzaGJvYXJkLnRyYWNraW5naGVhbHRoLnYxLkVtYWlsQWRkcmVzc1BsYWNlWAIi8wEKEUVtYWlsQWRkcmVzc1BsYWNlEkAKBGtpbmQYASABKA4yMi5kYXNoYm9hcmQudHJhY2tpbmdoZWFsdGgudjEuRW1haWxBZGRyZXNzUGxhY2VLaW5kEgwKBG5hbWUYAiABKAkSEwoLZXZlbnRfY291bnQYAyABKAMSFQoNYWRkcmVzc19jb3VudBgEIAEoAxIeChZleHRlcm5hbF9hZGRyZXNzX2NvdW50GAUgASgDEkAKHG5ld2VzdF9leHRlcm5hbF9hZGRyZXNzX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wWAIiogEKEkNsb2Nrc0FoZWFkRGV0YWlscxIbChNjaGVja2VkX2V2ZW50X2NvdW50GAEgASgDEhoKEmZ1dHVyZV9ldmVudF9jb3VudBgCIAEoAxI4ChR3b3JzdF9kYXlfc3RhcnRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoPd29yc3RfZGF5X3NoYXJlGAQgASgBWAIiUQoUQmVmb3JlUHJvamVjdERldGFpbHMSNwoTcHJvamVjdF9jcmVhdGVfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBYAiKVAQoTU3RvcHBlZEV2ZW50RGV0YWlscxI5CgZldmVudHMYASADKAsyKS5kYXNoYm9hcmQudHJhY2tpbmdoZWFsdGgudjEuU3RvcHBlZEV2ZW50EiAKGHN0b3BwZWRfZXZlbnRfa2luZF9jb3VudBgCIAEoAxIfChdqdWRnZWRfZXZlbnRfa2luZF9jb3VudBgDIAEoA1gCIocBCgxTdG9wcGVkRXZlbnQSEgoKZXZlbnRfa2luZBgBIAEoCRIVCg12aXNpdG9yX2NvdW50GAIgASgDEjMKD2xhc3RfZXZlbnRfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNYXV0b19jYXB0dXJlZBgEIAEoCFgCKoICChFUcmFja2luZ0NoZWNrS2luZBIjCh9UUkFDS0lOR19DSEVDS19LSU5EX1VOU1BFQ0lGSUVEEAASJwojVFJBQ0tJTkdfQ0hFQ0tfS0lORF9PTERfQlJPV1NFUl9TREsQARInCiNUUkFDS0lOR19DSEVDS19LSU5EX0VNQUlMX0FERFJFU1NFUxACEiQKIFRSQUNLSU5HX0NIRUNLX0tJTkRfQ0xPQ0tTX0FIRUFEEAMSJgoiVFJBQ0tJTkdfQ0hFQ0tfS0lORF9CRUZPUkVfUFJPSkVDVBAEEiYKIlRSQUNLSU5HX0NIRUNLX0tJTkRfU1RPUFBFRF9FVkVOVFMQBTACKrkBChJUcmFja2luZ0NoZWNrU3RhdGUSJAogVFJBQ0tJTkdfQ0hFQ0tfU1RBVEVfVU5TUEVDSUZJRUQQABIbChdUUkFDS0lOR19DSEVDS19TVEFURV9PSxABEh0KGVRSQUNLSU5HX0NIRUNLX1NUQVRFX0lORk8QAhIdChlUUkFDS0lOR19DSEVDS19TVEFURV9XQVJOEAMSIAocVFJBQ0tJTkdfQ0hFQ0tfU1RBVEVfVU5LTk9XThAEMAIqtQEKFUVtYWlsQWRkcmVzc1BsYWNlS2luZBIoCiRFTUFJTF9BRERSRVNTX1BMQUNFX0tJTkRfVU5TUEVDSUZJRUQQABIlCiFFTUFJTF9BRERSRVNTX1BMQUNFX0tJTkRfUFJPUEVSVFkQARInCiNFTUFJTF9BRERSRVNTX1BMQUNFX0tJTkRfQ0xJQ0tfVEVYVBACEiAKHEVNQUlMX0FERFJFU1NfUExBQ0VfS0lORF9VUkwQAzACMp4BChVUcmFja2luZ0hlYWx0aFNlcnZpY2UShAEKEUdldFRyYWNraW5nSGVhbHRoEjUuZGFzaGJvYXJkLnRyYWNraW5naGVhbHRoLnYxLkdldFRyYWNraW5nSGVhbHRoUmVxdWVzdBo2LmRhc2hib2FyZC50cmFja2luZ2hlYWx0aC52MS5HZXRUcmFja2luZ0hlYWx0aFJlc3BvbnNlIgBCZVpVZ2l0aHViLmNvbS9wdWctc2gvcHVnL2ludGVybmFsL2dlbi9wcm90by9kYXNoYm9hcmQvdHJhY2tpbmdoZWFsdGgvdjE7dHJhY2tpbmdoZWFsdGh2MZIDCzgDQATCPgQQAxgAYghlZGl0aW9uc3DpB3oiZ29vZ2xlL3Byb3RvYnVmL2NwcF9mZWF0dXJlcy5wcm90bw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message dashboard.trackinghealth.v1.GetTrackingHealthRequest
@@ -79,7 +79,8 @@ export type TrackingCheck = Message<"dashboard.trackinghealth.v1.TrackingCheck">
   /**
    * How many events the check found, over what its kind counts: the window, or
    * all time for TRACKING_CHECK_KIND_BEFORE_PROJECT. Zero on OK, and unset on
-   * UNKNOWN.
+   * UNKNOWN. Always unset on TRACKING_CHECK_KIND_STOPPED_EVENTS, which is about
+   * events that no longer come.
    *
    * @generated from field: int64 event_count = 3;
    */
@@ -87,7 +88,7 @@ export type TrackingCheck = Message<"dashboard.trackinghealth.v1.TrackingCheck">
 
   /**
    * When the earliest and the latest of those events were dated. Unset on OK
-   * and UNKNOWN.
+   * and UNKNOWN, and wherever event_count always is.
    *
    * @generated from field: google.protobuf.Timestamp oldest_event_time = 4;
    */
@@ -127,6 +128,12 @@ export type TrackingCheck = Message<"dashboard.trackinghealth.v1.TrackingCheck">
      */
     value: BeforeProjectDetails;
     case: "beforeProject";
+  } | {
+    /**
+     * @generated from field: dashboard.trackinghealth.v1.StoppedEventDetails stopped_events = 10;
+     */
+    value: StoppedEventDetails;
+    case: "stoppedEvents";
   } | { case: undefined; value?: undefined };
 };
 
@@ -330,6 +337,88 @@ export const BeforeProjectDetailsSchema: GenMessage<BeforeProjectDetails> = /*@_
   messageDesc(file_dashboard_trackinghealth_v1_tracking_health, 8);
 
 /**
+ * @generated from message dashboard.trackinghealth.v1.StoppedEventDetails
+ */
+export type StoppedEventDetails = Message<"dashboard.trackinghealth.v1.StoppedEventDetails"> & {
+  /**
+   * The events that stopped, at most 20: those that the most visitors sent
+   * first.
+   *
+   * @generated from field: repeated dashboard.trackinghealth.v1.StoppedEvent events = 1;
+   */
+  events: StoppedEvent[];
+
+  /**
+   * How many events stopped, those past the first 20 included.
+   *
+   * @generated from field: int64 stopped_event_kind_count = 2;
+   */
+  stoppedEventKindCount: bigint;
+
+  /**
+   * How many events the check could judge, the stopped ones included. Zero
+   * means that it could judge none, and OK then says nothing about the
+   * project's events.
+   *
+   * @generated from field: int64 judged_event_kind_count = 3;
+   */
+  judgedEventKindCount: bigint;
+};
+
+/**
+ * Describes the message dashboard.trackinghealth.v1.StoppedEventDetails.
+ * Use `create(StoppedEventDetailsSchema)` to create a new message.
+ */
+export const StoppedEventDetailsSchema: GenMessage<StoppedEventDetails> = /*@__PURE__*/
+  messageDesc(file_dashboard_trackinghealth_v1_tracking_health, 9);
+
+/**
+ * An event that stopped.
+ *
+ * @generated from message dashboard.trackinghealth.v1.StoppedEvent
+ */
+export type StoppedEvent = Message<"dashboard.trackinghealth.v1.StoppedEvent"> & {
+  /**
+   * The event's name.
+   *
+   * @generated from field: string event_kind = 1;
+   */
+  eventKind: string;
+
+  /**
+   * How many different visitors sent it in the four weeks up to the day it was
+   * last seen. Past some 50,000 it is an estimate, within about 1%. A cookieless
+   * visitor counts anew each day.
+   *
+   * @generated from field: int64 visitor_count = 2;
+   */
+  visitorCount: bigint;
+
+  /**
+   * When it was last seen.
+   *
+   * @generated from field: google.protobuf.Timestamp last_event_time = 3;
+   */
+  lastEventTime?: Timestamp | undefined;
+
+  /**
+   * Whether it came from the web under a name that pug-web sends by itself,
+   * unless its autoCapture option leaves it out: a page view, a click, a scroll
+   * or a form event.
+   *
+   * @generated from field: bool auto_captured = 4;
+   */
+  autoCaptured: boolean;
+};
+
+/**
+ * Describes the message dashboard.trackinghealth.v1.StoppedEvent.
+ * Use `create(StoppedEventSchema)` to create a new message.
+ */
+export const StoppedEventSchema: GenMessage<StoppedEvent> = /*@__PURE__*/
+  messageDesc(file_dashboard_trackinghealth_v1_tracking_health, 10);
+
+/**
  * What a check is about.
  *
  * @generated from enum dashboard.trackinghealth.v1.TrackingCheckKind
@@ -382,6 +471,24 @@ export enum TrackingCheckKind {
    * @generated from enum value: TRACKING_CHECK_KIND_BEFORE_PROJECT = 4;
    */
   BEFORE_PROJECT = 4,
+
+  /**
+   * Events that visitors sent regularly and that stopped while the project's
+   * visitors kept coming: their tracking may have broken, or someone removed
+   * it. It judges an event by the four weeks up to the day it was last seen, if
+   * it was first seen on their first day or before and 15 different visitors or
+   * more sent it in them. The event stopped once it has been silent for 2 days,
+   * for twice its longest silence in the four weeks, and for as long as 15
+   * visitors usually take to send it, if the project has had half its usual
+   * visitors or more since. It is reported until it comes back, or until 90 days
+   * after it was last seen, so this kind looks further back than the window.
+   * Bots don't count, and rage_click and dead_click aren't judged, since fewer
+   * of those is no problem. INFO when it found any, never WARN: only the
+   * project's owner can tell a break from a removal.
+   *
+   * @generated from enum value: TRACKING_CHECK_KIND_STOPPED_EVENTS = 5;
+   */
+  STOPPED_EVENTS = 5,
 }
 
 /**
@@ -409,7 +516,8 @@ export enum TrackingCheckState {
   OK = 1,
 
   /**
-   * Something worth knowing, with nothing to fix.
+   * Something worth knowing. It needs no fix, or only the project's owner can
+   * tell whether it does.
    *
    * @generated from enum value: TRACKING_CHECK_STATE_INFO = 2;
    */

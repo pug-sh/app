@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import {
   BillingStatus,
   GetBillingStatusResponseSchema,
@@ -18,6 +18,7 @@ import {
   usageBannerKey,
   usageFor,
 } from './billing'
+import { i18n } from './language'
 
 describe('usageFor', () => {
   // Either half missing means no meter to draw; substituting a zero for the other is the one thing
@@ -86,7 +87,7 @@ describe('retentionLabel', () => {
   })
 
   // Grouped the way the allowance beside it is, not the way the browser locale would.
-  it('groups in en-US', () => {
+  it('groups its digits', () => {
     expect(retentionLabel(3_650n)).toBe('3,650 days of event history')
   })
 })
@@ -210,20 +211,11 @@ describe('hasLiveSubscription', () => {
   })
 })
 
-describe('the en-US pin', () => {
-  // CI runs under an en-US default, where dropping the pin changes nothing and an output assertion
-  // cannot go red. The argument is the contract, so that is what this reads.
-  it('names the locale rather than taking the machine default', () => {
-    const toLocaleString = vi.spyOn(Number.prototype, 'toLocaleString')
-    const toLocaleStringBig = vi.spyOn(BigInt.prototype, 'toLocaleString')
-    try {
-      formatEvents(500_000)
-      retentionLabel(90n)
-      expect(toLocaleString).toHaveBeenCalledWith('en-US')
-      expect(toLocaleStringBig).toHaveBeenCalledWith('en-US')
-    } finally {
-      toLocaleString.mockRestore()
-      toLocaleStringBig.mockRestore()
-    }
-  })
+// The machine speaks en-US in CI, so only an app in another language shows whose grouping this is.
+it("groups digits as the app's language does, not the machine's", () => {
+  i18n.loadAndActivate({ locale: 'de', messages: {} })
+  onTestFinished(() => i18n.loadAndActivate({ locale: 'en', messages: {} }))
+  expect(formatEvents(500_000)).toBe('500.000')
+  expect(formatEvents(500_000n)).toBe('500.000')
+  expect(retentionLabel(3_650n)).toBe('3.650 days of event history')
 })

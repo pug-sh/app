@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue } from 'jotai'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ApiKey } from '@/api/genproto/dashboard/projects/v1/projects_pb'
@@ -39,7 +40,7 @@ export const useApiKeys = () => {
       setResult({ keys: resp.apiKeys, error: null })
     } catch (err) {
       if (requestId !== latestRequestRef.current) return
-      const fallback = 'Failed to load API keys'
+      const fallback = t`Failed to load API keys`
       setResult({ keys: [], error: fallback })
       toastRPCError(err, fallback)
     } finally {

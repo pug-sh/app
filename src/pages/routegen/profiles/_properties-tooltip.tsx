@@ -1,4 +1,6 @@
 import type { JsonObject } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import ProjectLink from '@/components/project-link'
 import { structToEntries } from '@/lib/struct'
 
@@ -19,13 +21,19 @@ export const PropertiesTooltip = ({ profileId, properties }: { profileId: string
 
   return (
     <div className="min-w-[9rem] max-w-[18rem] px-3 py-2">
-      <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Properties</div>
+      <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+        <Trans>Properties</Trans>
+      </div>
       <div className="-mx-3 my-2 h-px bg-border/60" />
       <div className="flex flex-col gap-1.5">
         {shown.map(([key, value]) => (
           <div key={key} className="flex items-baseline justify-between gap-4 text-xs">
-            <span className="shrink-0 text-muted-foreground">{key}</span>
-            <span className="min-w-0 truncate text-right font-medium text-foreground">{value}</span>
+            <span translate="no" className="shrink-0 text-muted-foreground">
+              {key}
+            </span>
+            <span translate="no" className="min-w-0 truncate text-right font-medium text-foreground">
+              {value}
+            </span>
           </div>
         ))}
         {extra > 0 && (
@@ -33,7 +41,7 @@ export const PropertiesTooltip = ({ profileId, properties }: { profileId: string
             href={`/profiles/${encodeURIComponent(profileId)}/properties`}
             className="self-start text-xs text-link underline-offset-4 hover:underline"
           >
-            +{extra} more
+            {t`+${extra} more`}
           </ProjectLink>
         )}
       </div>

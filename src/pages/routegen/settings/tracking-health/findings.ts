@@ -1,4 +1,5 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
+import { plural, t } from '@lingui/core/macro'
 import {
   type BeforeProjectDetails,
   type ClocksAheadDetails,
@@ -6,24 +7,29 @@ import {
   type EmailAddressPlaceKind,
   type GetTrackingHealthResponse,
   type OldBrowserSdkDetails,
+  type StoppedEventDetails,
   type TrackingCheck,
   TrackingCheckKind,
   TrackingCheckState,
 } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
 import { formatEvents } from '@/lib/billing'
+import { dateFormat, formatList } from '@/lib/intl'
 import { tsToDate, validDate } from '@/lib/timestamp'
-import { fmtDay, fmtInZone } from '../../insights/charts/helpers'
+import { knownZone } from '@/lib/timezone'
 
-const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT } = TrackingCheckKind
+const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, STOPPED_EVENTS, BEFORE_PROJECT } = TrackingCheckKind
 
-// In the order they are drawn. The first three count the window's events, the last all of the project's.
-const CHECK_KINDS = [OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, BEFORE_PROJECT]
+// In the order they are drawn. The first three count the window's events, and the last two look back further.
+const CHECK_KINDS = [OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, STOPPED_EVENTS, BEFORE_PROJECT]
 
-// `look` is a note that may be a problem, which Pug can't tell.
-export type Mark = 'warn' | 'look' | 'note' | 'fine' | 'unknown'
+// `look` is a note that may be a problem, which Pug can't tell. `unsure` is a check that had too little to go on.
+export type Mark = 'warn' | 'look' | 'note' | 'fine' | 'unsure' | 'unknown'
 
 // `external` addresses are probably people's, `own` are at the site's own domain.
 export type Place = { kind: EmailAddressPlaceKind; name: string; external: number; own: number; lastSeen?: Date }
+
+// `people` sent it in the four weeks up to the day it was last seen. `bySdk` is one the browser SDK sends by itself.
+export type StoppedEvent = { name: string; people: number; bySdk: boolean; lastSeen?: Date }
 
 type Says = {
   mark: Mark
@@ -33,6 +39,8 @@ type Says = {
   fixedIn?: string
   // Email addresses' only, unless there are none.
   places?: Place[]
+  // Stopped events' only, unless there are none. `more` stopped than the server lists.
+  stopped?: { events: StoppedEvent[]; more: boolean }
 }
 export type Finding = Says & { kind: TrackingCheckKind }
 export type Health = { title: string; note: string; findings: Finding[] }
@@ -47,38 +55,63 @@ const MARKS: Partial<Record<TrackingCheckState, Mark>> = {
 // only of a day with enough events and visitors to judge.
 const MANY_AHEAD = 0.05
 
-const list = new Intl.ListFormat('en')
-
 const dateOf = (ts: Timestamp | undefined) => validDate(tsToDate(ts)) ?? undefined
-const events = (n: bigint) => `${formatEvents(n)} ${n === 1n ? 'event' : 'events'}`
+const sentences = (...all: (string | false | undefined)[]) => all.filter(Boolean).join(' ')
 // In percent. Under 0.05 it would print as 0.
 const share = (part: number) => (part > 0 && part < 0.0005 ? '<0.1%' : `${Number((part * 100).toFixed(1))}%`)
-const fullDay = (d: Date, zone: string) => fmtInZone(d, zone, { month: 'short', day: 'numeric', year: 'numeric' })
+const inZone = (d: Date, timeZone: string, options: Intl.DateTimeFormatOptions) =>
+  dateFormat({ ...options, timeZone }).format(d)
+const fullDay = (d: Date, zone: string) => inZone(d, zone, { month: 'short', day: 'numeric', year: 'numeric' })
+const yearOf = (d: Date, zone: string) => inZone(d, zone, { year: 'numeric' })
+// Without the year when it is this one.
+const dayOf = (d: Date, zone: string, now: Date) =>
+  yearOf(d, zone) === yearOf(now, zone) ? inZone(d, zone, { month: 'short', day: 'numeric' }) : fullDay(d, zone)
 // h23, since older browsers print midnight as 24:00 with hour12: false.
-const clock = (d: Date, zone: string) => fmtInZone(d, zone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const clock = (d: Date, zone: string) => inZone(d, zone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+// What each check says when it finds nothing. While they run, the page holds the room of the same words.
+export const FINE = {
+  oldBrowserSdk: (firstFixedVersion: string) => t`No events from versions before ${firstFixedVersion}.`,
+  emailAddresses: () => t`Found none in page URLs, and no property or clicked text that is an address.`,
+  clocksAhead: () => t`No events were dated 5 minutes or more after they arrived.`,
+  stoppedEvents: () => t`No event that enough people send stopped while people kept visiting.`,
+  beforeProject: (projectCreated: Date, zone: string) => {
+    const created = fullDay(projectCreated, zone)
+    return t`None. This project was created on ${created}.`
+  },
+}
 
 const oldBrowserSdk = (check: TrackingCheck, details: OldBrowserSdkDetails, mark: Mark): Says => {
   const { versions, firstFixedVersion } = details
-  if (mark === 'fine') return { mark, text: `No events from versions before ${firstFixedVersion}.` }
+  if (mark === 'fine') return { mark, text: FINE.oldBrowserSdk(firstFixedVersion) }
 
-  let from = `an old version of the browser SDK, ${versions[0]?.version}`
-  if (versions.length > 1) {
-    const each = versions.map(({ version, eventCount }) => `${version} (${formatEvents(eventCount)})`)
-    from = `old versions of the browser SDK, ${list.format(each)}`
-  }
-  const them = check.eventCount === 1n ? 'it' : 'them'
+  const count = Number(check.eventCount)
+  const names = formatList(versions.map(({ version, eventCount }) => `${version} (${formatEvents(eventCount)})`))
+  const version = versions[0]?.version
+  const from =
+    versions.length > 1
+      ? plural(count, {
+          one: `# event came from old versions of the browser SDK, ${names}.`,
+          other: `# events came from old versions of the browser SDK, ${names}.`,
+        })
+      : plural(count, {
+          one: `# event came from an old version of the browser SDK, ${version}.`,
+          other: `# events came from an old version of the browser SDK, ${version}.`,
+        })
+  const bots = plural(count, {
+    one: "Pug can't spot bots in it, so bots count as people.",
+    other: "Pug can't spot bots in them, so bots count as people.",
+  })
   return {
     mark,
-    text: `${events(check.eventCount)} came from ${from}. Pug can't spot bots in ${them}, so bots count as people.`,
+    text: sentences(from, bots),
     lastSeen: dateOf(check.newestEventTime),
     fixedIn: firstFixedVersion,
   }
 }
 
 const emailAddresses = (details: EmailAddressDetails, mark: Mark): Says => {
-  if (mark === 'fine') {
-    return { mark, text: 'Found none in page URLs, and no property or clicked text that is an address.' }
-  }
+  if (mark === 'fine') return { mark, text: FINE.emailAddresses() }
 
   const places = details.places.map(place => {
     const external = Number(place.externalAddressCount)
@@ -95,69 +128,124 @@ const emailAddresses = (details: EmailAddressDetails, mark: Mark): Says => {
   if (mark === 'warn') {
     return {
       mark,
-      text: "Some are probably people's, which you may not want to store. Pug counts them and never shows them here.",
+      text: t`Some are probably people's, which you may not want to store. Pug counts them and never shows them here.`,
       places,
     }
   }
   if (places.some(({ external }) => external > 0)) {
     return {
       mark: 'look',
-      text: "An address on its own could be a person's or a contact link's, so Pug doesn't warn about it.",
+      text: t`An address on its own could be a person's or a contact link's, so Pug doesn't warn about it.`,
       places,
     }
   }
-  const these = places.reduce((n, { own }) => n + own, 0) === 1 ? 'This looks' : 'These look'
+  const count = places.reduce((n, { own }) => n + own, 0)
   return {
     mark,
-    text: `${these} like the site's own, as in a contact link. There's probably nothing to fix.`,
+    text: plural(count, {
+      one: "This looks like the site's own, as in a contact link. There's probably nothing to fix.",
+      other: "These look like the site's own, as in a contact link. There's probably nothing to fix.",
+    }),
     places,
   }
 }
 
-const clocksAhead = (check: TrackingCheck, details: ClocksAheadDetails, mark: Mark, zone: string, now: Date): Says => {
-  if (mark === 'fine') return { mark, text: 'No events were dated 5 minutes or more after they arrived.' }
+const latestText = (latest: Date | undefined, zone: string, now: Date) => {
+  if (!latest) return
+  const day = dayOf(latest, zone, now)
+  const time = clock(latest, zone)
+  return t`The latest is dated ${day}, ${time}.`
+}
 
-  const day = dateOf(details.worstDayStartTime)
-  if (mark === 'warn' && day) {
-    const latest = dateOf(check.newestEventTime)
-    const newest = latest ? ` The latest is dated ${fmtDay(latest, zone, now)}, ${clock(latest, zone)}.` : ''
+const clocksAhead = (check: TrackingCheck, details: ClocksAheadDetails, mark: Mark, zone: string, now: Date): Says => {
+  if (mark === 'fine') return { mark, text: FINE.clocksAhead() }
+
+  const worst = dateOf(details.worstDayStartTime)
+  if (mark === 'warn' && worst) {
+    const day = dayOf(worst, zone, now)
     const part = share(details.worstDayShare)
     return {
       mark,
-      text: `On ${fmtDay(day, zone, now)}, ${part} of events were dated 5 minutes or more after they arrived, so some may count on the wrong hour or day.${newest}`,
+      text: sentences(
+        t`On ${day}, ${part} of events were dated 5 minutes or more after they arrived, so some may count on the wrong hour or day.`,
+        latestText(dateOf(check.newestEventTime), zone, now),
+      ),
     }
   }
 
   // The checked events end with the window, so those dated later are counted apart, or the share wouldn't match.
-  const future = details.futureEventCount
-  const ahead = check.eventCount - future
-  if (ahead <= 0n) {
-    const are = future === 1n ? 'is' : 'are'
-    return { mark, text: `${events(future)} ${are} dated in the future, as when a device's clock runs ahead.` }
+  const future = Number(details.futureEventCount)
+  const ahead = Number(check.eventCount) - future
+  if (ahead <= 0) {
+    return {
+      mark,
+      text: plural(future, {
+        one: "# event is dated in the future, as when a device's clock runs ahead.",
+        other: "# events are dated in the future, as when a device's clock runs ahead.",
+      }),
+    }
   }
-  const part = Number(ahead) / Number(details.checkedEventCount)
-  const many = part >= MANY_AHEAD
-  const [were, they] = ahead === 1n ? ['was', 'it'] : ['were', 'they']
-  const more =
-    future > 0n ? `, and ${formatEvents(future)} more ${future === 1n ? 'is' : 'are'} dated in the future` : ''
-  const why = many ? 'a clock runs ahead or a local time is sent as UTC' : "a device's clock runs ahead"
+  const ratio = ahead / Number(details.checkedEventCount)
+  const many = ratio >= MANY_AHEAD
+  const part = share(ratio)
+  const text = many
+    ? plural(ahead, {
+        one: `# event (${part}) was dated 5 minutes or more after it arrived, as when a clock runs ahead or a local time is sent as UTC.`,
+        other: `# events (${part}) were dated 5 minutes or more after they arrived, as when a clock runs ahead or a local time is sent as UTC.`,
+      })
+    : plural(ahead, {
+        one: `# event (${part}) was dated 5 minutes or more after it arrived, as when a device's clock runs ahead.`,
+        other: `# events (${part}) were dated 5 minutes or more after they arrived, as when a device's clock runs ahead.`,
+      })
+  const more = plural(future, { one: '# more is dated in the future.', other: '# more are dated in the future.' })
+  return { mark: many && mark === 'note' ? 'look' : mark, text: sentences(text, future > 0 && more) }
+}
+
+const stoppedEvents = (details: StoppedEventDetails, mark: Mark): Says | null => {
+  if (mark === 'fine') {
+    return details.judgedEventKindCount > 0n
+      ? { mark, text: FINE.stoppedEvents() }
+      : { mark: 'unsure', text: t`Pug can't tell yet. It needs four weeks of an event that enough people send.` }
+  }
+
+  const count = Number(details.stoppedEventKindCount)
+  if (count === 0) return null
   return {
-    mark: many && mark === 'note' ? 'look' : mark,
-    text: `${events(ahead)} (${share(part)}) ${were} dated 5 minutes or more after ${they} arrived${more}, as when ${why}.`,
+    mark: mark === 'note' ? 'look' : mark,
+    text: plural(count, {
+      one: '# event stopped while people kept visiting. Its tracking may have broken, or someone removed it.',
+      other: '# events stopped while people kept visiting. Their tracking may have broken, or someone removed it.',
+    }),
+    stopped: {
+      events: details.events.map(event => ({
+        name: event.eventKind,
+        people: Number(event.visitorCount),
+        bySdk: event.autoCaptured,
+        lastSeen: dateOf(event.lastEventTime),
+      })),
+      more: count > details.events.length,
+    },
   }
 }
 
 const beforeProject = (check: TrackingCheck, details: BeforeProjectDetails, mark: Mark, zone: string) => {
-  const created = dateOf(details.projectCreateTime)
-  if (!created) return null
-  if (mark === 'fine') return { mark, text: `None. This project was created on ${fullDay(created, zone)}.` }
+  const projectCreated = dateOf(details.projectCreateTime)
+  if (!projectCreated) return null
+  if (mark === 'fine') return { mark, text: FINE.beforeProject(projectCreated, zone) }
 
-  const one = check.eventCount === 1n
+  const count = Number(check.eventCount)
+  const created = fullDay(projectCreated, zone)
   const oldest = dateOf(check.oldestEventTime)
-  const from = oldest ? ` ${one ? "It's" : 'The earliest is'} from ${fullDay(oldest, zone)}.` : ''
+  const from = oldest && fullDay(oldest, zone)
   return {
     mark,
-    text: `${events(check.eventCount)} ${one ? 'is' : 'are'} dated before this project was created on ${fullDay(created, zone)}, as after an import.${from}`,
+    text: sentences(
+      plural(count, {
+        one: `# event is dated before this project was created on ${created}, as after an import.`,
+        other: `# events are dated before this project was created on ${created}, as after an import.`,
+      }),
+      from && plural(count, { one: `It's from ${from}.`, other: `The earliest is from ${from}.` }),
+    ),
   }
 }
 
@@ -169,56 +257,68 @@ const read = (check: TrackingCheck, zone: string, now: Date) => {
   if (kind === OLD_BROWSER_SDK && details.case === 'oldBrowserSdk') return oldBrowserSdk(check, details.value, mark)
   if (kind === EMAIL_ADDRESSES && details.case === 'emailAddresses') return emailAddresses(details.value, mark)
   if (kind === CLOCKS_AHEAD && details.case === 'clocksAhead') return clocksAhead(check, details.value, mark, zone, now)
+  if (kind === STOPPED_EVENTS && details.case === 'stoppedEvents') return stoppedEvents(details.value, mark)
   if (kind === BEFORE_PROJECT && details.case === 'beforeProject')
     return beforeProject(check, details.value, mark, zone)
   return null
 }
 
-const things = (n: number) => `${n} ${n === 1 ? 'thing' : 'things'}`
-
 // Throws on an answer without its window, or with no check this build knows: nothing in it can be said.
 export const readHealth = (answer: GetTrackingHealthResponse, timeZone: string, now = new Date()): Health => {
   const start = dateOf(answer.startTime)
   const end = dateOf(answer.endTime)
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (!start || !end) throw new Error('tracking health: an answer without its window')
 
   const checks = CHECK_KINDS.flatMap(kind => answer.checks.find(check => check.kind === kind) ?? [])
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (checks.length === 0) throw new Error('tracking health: an answer without a check this build knows')
+  const zone = knownZone(timeZone)
   const findings: Finding[] = checks.map(check => ({
     kind: check.kind,
-    ...(read(check, timeZone, now) ?? { mark: 'unknown', text: "Couldn't check this time." }),
+    ...(read(check, zone, now) ?? { mark: 'unknown', text: t`Couldn't check this time.` }),
   }))
   const marked = (mark: Mark) => findings.filter(finding => finding.mark === mark)
 
-  const window = `the last ${Math.round((end.getTime() - start.getTime()) / 86_400_000)} days`
+  const days = Math.round((end.getTime() - start.getTime()) / 86_400_000)
   const times = checks.find(({ kind }) => kind === CLOCKS_AHEAD)?.details
   const counted = times?.case === 'clocksAhead' ? times.value.checkedEventCount : undefined
   // One that failed, or found events dated in the future, says there may be some.
   const fine = [OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD].every(kind => marked('fine').some(f => f.kind === kind))
   if (counted === 0n && fine) {
-    // The last check counts all of the project's events, so its row can still be here.
-    const left = findings.filter(({ mark }) => mark !== 'fine')
-    const nothing = left.length > 0 ? 'nothing else' : 'nothing'
+    // The last two checks look back further, so their rows can still be here.
+    const left = findings.filter(({ mark }) => mark !== 'fine' && mark !== 'unsure')
     return {
-      title: `No events in ${window}`,
-      note: `There's ${nothing} to check until this project sends some.`,
+      title: plural(days, { one: 'No events in the last day', other: 'No events in the last # days' }),
+      note:
+        left.length > 0
+          ? t`There's nothing else to check until this project sends some.`
+          : t`There's nothing to check until this project sends some.`,
       findings: left,
     }
   }
 
-  const note = `Pug checked ${window} of events.`
+  const note = plural(days, {
+    one: 'Pug checked the last day of events.',
+    other: 'Pug checked the last # days of events.',
+  })
   const warnings = marked('warn')
   if (warnings.length > 0) {
     const dated = warnings.some(({ lastSeen, places }) => lastSeen || places?.some(place => place.lastSeen))
-    const seen = dated ? ' "Last seen" shows whether new ones still arrive.' : ''
     return {
-      title: `${things(warnings.length)} to fix`,
-      note: `${note} After a fix, a warning stays until the old events age out.${seen}`,
+      title: plural(warnings.length, { one: '# thing to fix', other: '# things to fix' }),
+      note: sentences(
+        note,
+        t`After a fix, a warning stays until the old events age out.`,
+        dated && t`"Last seen" shows whether new ones still arrive.`,
+      ),
       findings,
     }
   }
   const looks = marked('look').length
-  if (looks > 0) return { title: `${things(looks)} to look at`, note, findings }
+  if (looks > 0) {
+    return { title: plural(looks, { one: '# thing to look at', other: '# things to look at' }), note, findings }
+  }
   const missed = marked('unknown').length > 0
-  return { title: missed ? 'Nothing to fix in what Pug could check' : 'Nothing to fix', note, findings }
+  return { title: missed ? t`Nothing to fix in what Pug could check` : t`Nothing to fix`, note, findings }
 }

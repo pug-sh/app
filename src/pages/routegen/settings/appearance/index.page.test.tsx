@@ -8,6 +8,7 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { loadValidator } from '@/network/load-validator'
 import { fakeResponse } from '@/test/fake-response'
 import { serveByUrl } from '@/test/serve'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { applyTheme, findTile, MOSS, openTheme, panel, themeList, tile } from '@/test/theme-gallery'
 import { CLAY_LIST, clayFile, LIST_URL, listOf } from '@/test/theme-repository'
 import type { InstalledTheme, RemoteId } from '@/theme/library'
@@ -37,7 +38,7 @@ const {
   keepThemeFileAtom,
   projectOverridesAtom,
   refreshFetchedThemeAtom,
-  STORAGE_REFUSED,
+  storageRefused,
   setProjectOverrideAtom,
   themeChoiceAtom,
   themeContrastAtom,
@@ -146,7 +147,7 @@ describe('Settings, Appearance', () => {
     } finally {
       refusal.mockRestore()
     }
-    expect(toast.error).toHaveBeenCalledWith(STORAGE_REFUSED)
+    expect(toast.error).toHaveBeenCalledWith(storageRefused())
     expect(store.get(accessModeAtom).contrast).toBe('standard')
   })
 
@@ -252,7 +253,7 @@ describe('Settings, Appearance', () => {
     })
     try {
       fireEvent.click(within(panel()).getByRole('button', { name: 'Use this theme' }))
-      expect(toast.error).toHaveBeenCalledWith(STORAGE_REFUSED)
+      expect(toast.error).toHaveBeenCalledWith(storageRefused())
       expect(tile('Pug').getAttribute('aria-pressed')).toBe('true')
 
       fireEvent.click(screen.getByRole('button', { name: 'Dark' }))
@@ -420,7 +421,7 @@ describe('In use', () => {
     } finally {
       refusal.mockRestore()
     }
-    expect(toast.error).toHaveBeenCalledWith(STORAGE_REFUSED)
+    expect(toast.error).toHaveBeenCalledWith(storageRefused())
     expect(screen.getByText('In dark: Moss.')).toBeTruthy()
   })
 
@@ -570,7 +571,7 @@ describe('This project', () => {
     } finally {
       refusal.mockRestore()
     }
-    expect(toast.error).toHaveBeenCalledWith(STORAGE_REFUSED)
+    expect(toast.error).toHaveBeenCalledWith(storageRefused())
     expect(store.get(projectOverridesAtom)).toEqual({})
   })
 
@@ -1487,7 +1488,7 @@ describe('official themes in your own rows', () => {
     } finally {
       refusal.mockRestore()
     }
-    expect(toast.error).toHaveBeenCalledWith(STORAGE_REFUSED)
+    expect(toast.error).toHaveBeenCalledWith(storageRefused())
     expect(store.get(fetchedThemesAtom)).toEqual({})
   })
 
@@ -1682,5 +1683,68 @@ describe('official themes in your own rows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Light' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Use for light' }))
     expect(store.get(themeSelectionAtom)).toEqual({ light: 'https://example.com/paper.json', dark: 'pug' })
+  })
+})
+
+describe('in another language', () => {
+  const CLAY_1 = 'https://themes.pug.sh/clay/1/theme.json'
+  const LINK = 'https://cdn.example.com/linen/theme.json'
+  const release = (name: string) => ({
+    slug: name.toLowerCase(),
+    releases: ['2.0.0', '1.1.0', '1.0.0'],
+    latest: { ...clayFile('2.0.0'), name },
+  })
+  const faint = (name: string) => {
+    const colors = { foreground: '#bbbbbb', foregrund: '#000000' }
+    return JSON.stringify({ version: 1, name, variants: { light: { colors } } })
+  }
+  const HAZY = { ...MOSS, text: faint('Hazy') } as const
+
+  beforeEach(() => {
+    speakTestLanguage()
+    const list = listOf(...['Clay', 'Dune', 'Ember', 'Fjord', 'Iris', 'Opal'].map(release))
+    serveByUrl({ [LIST_URL]: list, [CLAY_1]: JSON.stringify(clayFile('1.1.0')), [LINK]: faint('Linen') })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('marks its own text', async () => {
+    const project = create(ProjectSchema, { id: 'p1', displayName: 'Acme', defaultTheme: CLAY_1 })
+    const store = createStore()
+    store.set(installedThemesAtom, [HAZY])
+    store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'Org A', role: OrgRole.ADMIN }))
+    store.set(projectsAtom, [project])
+    store.set(activeProjectAtom, project)
+    render(
+      <Provider store={store}>
+        <Appearance />
+      </Provider>,
+    )
+    await act(() => store.set(refreshFetchedThemeAtom, CLAY_1))
+    fireEvent.click(await screen.findByRole('button', { name: /^Hazy/ }))
+    fireEvent.click(screen.getByRole('button', { name: wide('Add a theme') }))
+    fireEvent.change(screen.getByLabelText(wide('Theme URL')), { target: { value: LINK } })
+    fireEvent.click(screen.getByRole('button', { name: wide('Check') }))
+    await screen.findByText(`Linen, ${wide('light')}`)
+    // What the texts are about: names of themes and of their colours, authors, addresses, and the preview's figures.
+    const values = [
+      ...[': Clay,', 'Pug ·', '2026年10月 · themes.pug.sh', 'Warm linen paper.', ', Pug,', 'Clay,', 'themes.pug.sh/'],
+      ...['Linen,', '"foregrund" (', '"foreground"?)', 'foreground', 'background', 'card', 'popover'],
+      ...[
+        'secondary-foreground',
+        'secondary',
+        'accent-foreground',
+        'accent',
+        'cdn.example.com.',
+        'Pug',
+        'Hazy,',
+        'Hazy',
+      ],
+      ...['1.2M', 'themes.pug.sh', 'Clay', 'Dune', 'Ember', 'Fjord', 'Iris', 'Opal'],
+    ]
+    expect(unmarkedTexts()).toEqual(values)
+
+    fireEvent.click(screen.getByRole('button', { name: wide('Use a different theme for dark') }))
+    fireEvent.click(screen.getByRole('button', { name: /^Clay/ }))
+    expect(unmarkedTexts().filter(text => !values.includes(text))).toEqual([])
   })
 })
