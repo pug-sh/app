@@ -44,6 +44,7 @@ import {
   startingOn,
   withNotes,
 } from '@/test/note-charts'
+import { siteReleaseNote } from '@/test/pug-notes'
 import { CARD_GRACE_MS } from './annotation-layer'
 import { AnnotationsProvider } from './annotations-context'
 import { AreaChart } from './area-chart'
@@ -753,6 +754,15 @@ describe('a range in the rail', () => {
       expect((await marker(/: all of this window$/)).classList.contains('border-dashed')).toBe(dashed)
     })
 
+    it('keeps a page translator off the name of a site that has a new version', async () => {
+      const endTime = timestampFromDate(new Date('2026-05-20T00:00:00Z'))
+      const note = siteReleaseNote('app.example.com', 7, { start: '2026-04-20T09:00:00Z', endTime })
+      await renderChart(OrgRole.VIEWER, [note])
+
+      const pill = await marker(/^7 new versions of app\.example\.com: all of this window$/)
+      expect(pill.querySelector('[translate="no"]')?.textContent).toBe('app.example.com')
+    })
+
     // Beside the words, nothing of it would be left to read there.
     it('has only its title on a narrow plot', async () => {
       size.width = 240
@@ -1231,6 +1241,19 @@ describe("a bucket's notes", () => {
     expect(box?.querySelector('dl, strong, a')).toBeNull()
   })
 
+  it('keep a page translator off the name of a site that has a new version', async () => {
+    const { container } = await renderChart(OrgRole.VIEWER, [
+      siteReleaseNote('app.example.com', 1, { start: '2026-05-02T10:00:00Z' }),
+    ])
+    await marker(/^New version of app\.example\.com/)
+
+    hover(container, 2)
+
+    const box = (await screen.findByText(/^10:00 . pug$/)).closest('[style*="--lines"]')
+    expect(box?.textContent).toMatch(/^New version of app\.example\.com/)
+    expect(box?.querySelector('[translate="no"]')?.textContent).toBe('app.example.com')
+  })
+
   it('have their emoji there too', async () => {
     const { container } = await renderChart(OrgRole.VIEWER, TWO)
     await marker(/^2 notes/)
@@ -1317,6 +1340,18 @@ describe("a bucket's notes", () => {
       hover(container, 3)
       await screen.findByText('Sun, May 3')
       expect(during()?.textContent).toBe('During: Winter sale')
+    })
+
+    it('with a page translator kept off the name of a site that has a new version', async () => {
+      const [start, end] = DAY_LONG
+      const note = siteReleaseNote('app.example.com', 7, { start, endTime: timestampFromDate(new Date(end)) })
+      const { container } = await renderChart(OrgRole.VIEWER, [note])
+      await findChips()
+
+      hover(container, 2)
+      await screen.findByText('Sat, May 2')
+      expect(during()?.textContent).toBe('During: 7 new versions of app.example.com')
+      expect(during()?.querySelector('[translate="no"]')?.textContent).toBe('app.example.com')
     })
 
     it.each([

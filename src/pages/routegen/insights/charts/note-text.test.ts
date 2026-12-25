@@ -3,6 +3,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { createValidator } from '@bufbuild/protovalidate'
 import { describe, expect, it } from 'vitest'
 import { AnnotationSchema, CreateRequestSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { appReleaseNote, siteReleaseNote } from '@/test/pug-notes'
 import {
   firstHttpsUrl,
   formatNoteWhen,
@@ -10,6 +11,7 @@ import {
   noteAuthor,
   noteByline,
   noteTitle,
+  noteUri,
   publicSite,
   siteOf,
   splitNote,
@@ -123,6 +125,15 @@ describe('siteOf', () => {
     ['https://', ''],
     ['', ''],
   ])('names the site of %j %j', (uri, site) => expect(siteOf(uri)).toBe(site))
+})
+
+describe('noteUri', () => {
+  it.each([
+    ['what someone gave it', create(AnnotationSchema, { uri: 'https://x.dev/v2' }), 'https://x.dev/v2'],
+    ['the site that has a new version', siteReleaseNote('app.example.com'), 'https://app.example.com/'],
+    ["nothing for an app's", appReleaseNote('2.4.0', { android: [214, 1840] }), ''],
+    ['nothing for a site without a name', siteReleaseNote(''), ''],
+  ])('is %s', (_, note, uri) => expect(noteUri(note)).toBe(uri))
 })
 
 describe('publicSite', () => {

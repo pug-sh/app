@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { NoteIcon } from './note-chip'
 import { formatSpan } from './note-ranges'
 import { BLOCKS, MARKUP, noteByline, noteTitle, withoutScheme } from './note-text'
-import { pugTitle } from './pug-note'
+import { pugTitle, pugTitleName } from './pug-note'
 import { PugNoteRows } from './pug-note-rows'
 
 // Not bg-muted, which is the popover's own tone in dark.
@@ -127,6 +127,21 @@ export const NoteText = ({ text, className }: { text: string; className?: string
   <div className={cn('space-y-1 break-words', className)}>{drawBlocks(text.replaceAll('\t', '    '))}</div>
 )
 
+// A note's title as plain text, with a page translator kept off the name of a customer's in one of pug's.
+export const TitleText = ({ note }: { note: Annotation }) => {
+  const title = noteTitle(note)
+  const name = pugTitleName(note)
+  const at = name ? title.indexOf(name) : -1
+  if (!name || at === -1) return <TwemojiText>{title}</TwemojiText>
+  return (
+    <>
+      {title.slice(0, at)}
+      <span translate="no">{name}</span>
+      {title.slice(at + name.length)}
+    </>
+  )
+}
+
 // A note's text, its time where formatTime gives one, and who wrote it. The hover box cuts what doesn't fit, so the
 // time is before the name, which can be long, and what pug counted is last.
 export function NoteBody({
@@ -148,7 +163,7 @@ export function NoteBody({
     <>
       {title ? (
         <p className="break-words">
-          <TwemojiText>{title}</TwemojiText>
+          <TitleText note={note} />
         </p>
       ) : (
         <NoteText text={note.text} />
@@ -185,7 +200,7 @@ const During = ({ ranges, muted, lines }: { ranges: Annotation[]; muted: Readonl
           {/* The first has "During:" beside it. A comma is cut with its name, or would stand apart from it. */}
           <span className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3rem)]')}>
             <NoteIcon note={note} size={14} className={cn('mr-1 align-[-2px]', muted.has(note.id) && 'opacity-60')} />
-            <TwemojiText>{noteTitle(note)}</TwemojiText>
+            <TitleText note={note} />
             {i < named.length - 1 ? ',' : null}
           </span>
         </Fragment>

@@ -22,7 +22,7 @@ import { speakTestLanguage } from '@/test/test-language'
 import { comparisonWords, hasOneFigure, isCount, mayCompare } from './note-comparison'
 import { DAY_MS, HOUR_MS, MINUTE_MS } from './note-ranges'
 
-const { PERSON, TRAFFIC_SOURCE, BURST, TRAFFIC_GAP, MILESTONE, PAGE_LAUNCH, COOKIELESS_SHIFT } = Origin
+const { PERSON, TRAFFIC_SOURCE, BURST, TRAFFIC_GAP, MILESTONE, PAGE_LAUNCH, COOKIELESS_SHIFT, RELEASE } = Origin
 const { NO_DATA_YET, NOTE, UNUSUAL } = Exclusion
 
 const noted = (origin: Origin, start: Date, end?: Date, ongoing = false) =>
@@ -53,6 +53,8 @@ describe('mayCompare', () => {
     ['a range of 36 days', noted(PERSON, ago(37 * DAY_MS), ago(DAY_MS)), false],
     ['a surge that ended a day ago', noted(TRAFFIC_SOURCE, ago(3 * DAY_MS), ago(DAY_MS)), true],
     ['a surge that ended 23 hours ago', noted(TRAFFIC_SOURCE, ago(3 * DAY_MS), ago(23 * HOUR_MS)), false],
+    ['a new version seen a day ago', noted(RELEASE, ago(DAY_MS + HOUR_MS), ago(DAY_MS)), true],
+    ['a new version seen 23 hours ago', noted(RELEASE, ago(DAY_MS), ago(23 * HOUR_MS)), false],
     ...[BURST, TRAFFIC_GAP, MILESTONE, PAGE_LAUNCH, COOKIELESS_SHIFT].map((origin): [string, Annotation, boolean] => [
       `pug's own, of kind ${Origin[origin]}`,
       noted(origin, ago(90 * DAY_MS), ago(89 * DAY_MS)),
@@ -286,6 +288,17 @@ describe('comparisonWords', () => {
     expect(said({ ...surge, after: 300, weeks: [[900, NOTE], 356, 310, 290] }).says[1]).toBe(
       '8 to 14 days before it: 356',
     )
+  })
+
+  // It went out within minutes, unlike a surge.
+  it('tells the days around a new version as those around a moment', () => {
+    const end = later(START, 15 * MINUTE_MS)
+    const release = { note: noted(RELEASE, START, end), from: end, usual: true }
+    expect(said({ ...release, after: 51, weeks: QUIET }).says).toEqual([
+      '7 days after: 51',
+      '7 days before: 38',
+      'Nothing unusual: the 4 weeks before had 33 to 47.',
+    ])
   })
 
   it('sets part of a week against the same hours', () => {

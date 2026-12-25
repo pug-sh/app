@@ -2,8 +2,8 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { type Timestamp, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { speakTestLanguage } from '@/test/test-language'
-import { pugBody, pugTitle } from './pug-note'
+import { speakTestLanguage, wide } from '@/test/test-language'
+import { pugBody, pugTitle, pugTitleName } from './pug-note'
 
 const YEAR = new Date().getUTCFullYear()
 const at = (month: number, day: number, hour = 0, minute = 0) =>
@@ -106,6 +106,17 @@ const LAUNCH = {
 }
 const launch = (fields = {}): Details => ({ case: 'pageLaunch', value: { ...LAUNCH, ...fields } })
 
+const site = (fields = {}): Details => ({
+  case: 'release',
+  value: { target: { case: 'website', value: { hostname: 'app.example.com', versionCount: 1n, ...fields } } },
+})
+const ANDROID = { platform: 'android', releaseTime: at(3, 4, 10), visitorCount: 214n, platformVisitorCount: 1840n }
+const IOS = { platform: 'ios', releaseTime: at(3, 4, 20), visitorCount: 40n, platformVisitorCount: 320n }
+const app = (platforms: Partial<typeof ANDROID>[], version = '2.4.0'): Details => ({
+  case: 'release',
+  value: { target: { case: 'app', value: { version, platforms } } },
+})
+
 const KINDS: [string, Details, Timestamp | undefined, ReturnType<typeof read>][] = [
   [
     'a traffic source',
@@ -146,6 +157,16 @@ const KINDS: [string, Details, Timestamp | undefined, ReturnType<typeof read>][]
       title: 'New page /pricing',
       rows: ['Visitors: 1,234', 'Busiest day: Mar 4, 820 visitors', 'First view: Mar 3, around 14:30'],
       closing: undefined,
+    },
+  ],
+  [
+    "an app's new version",
+    app([ANDROID, { ...IOS, releaseTime: at(3, 6, 9) }]),
+    undefined,
+    {
+      title: 'Version 2.4.0 on Android and iOS',
+      rows: ['Android: Mar 4, 214 of 1,840 people', 'iOS: Mar 6, 40 of 320 people'],
+      closing: 'Counted over its first day on each.',
     },
   ],
   [
@@ -346,6 +367,30 @@ describe('a cookieless shift', () => {
   })
 })
 
+describe('a new version', () => {
+  it.each([
+    ['one', 1n, 'New version of app.example.com'],
+    ['several of a day', 7n, '7 new versions of app.example.com'],
+  ])('of a site has all of it in its title: %s', (_, versionCount, title) =>
+    expect(read(site({ versionCount }))).toEqual({ title, rows: [], closing: undefined }),
+  )
+
+  it('of an app has a row for its system, under the name people know', () =>
+    expect(read(app([{ ...ANDROID, platform: 'macos' }]))).toEqual({
+      title: 'Version 2.4.0 on macOS',
+      rows: ['macOS: 214 of 1,840 people'],
+      closing: 'Counted over its first day.',
+    }))
+
+  // The second came out at 20:00 UTC, which is half past one the next night in Kolkata.
+  it.each([
+    ['UTC', ['214 of 1,840 people', '40 of 320 people']],
+    ['Asia/Kolkata', ['Mar 4, 214 of 1,840 people', 'Mar 5, 40 of 320 people']],
+  ])("of an app says each system's day only where they differ, in %s", (timeZone, values) =>
+    expect(pugBody(noted(app([ANDROID, IOS])), timeZone)?.rows.map(({ value }) => value)).toEqual(values),
+  )
+})
+
 describe('what pug never sent', () => {
   it.each<[string, Details, string[]]>([
     [
@@ -360,12 +405,20 @@ describe('what pug never sent', () => {
     ],
     ['a burst', { case: 'burst', value: { newVisitorCount: 20n } }, []],
     ['a traffic gap', { case: 'trafficGap', value: { usualDailyVisitorCount: 20n } }, ['Usual: about 20 a day']],
+    ["an app's new version", app([{ platform: 'android' }, IOS]), ['iOS: 40 of 320 people']],
     [
       'a best day',
       { case: 'milestone', value: { milestone: { case: 'bestDay', value: { peakDayVisitorCount: 20n } } } },
       ['Visitors: 20'],
     ],
   ])('has no row on %s', (_, details, rows) => expect(read(details, LONGER).rows).toEqual(rows))
+
+  it('leaves a version whose people it never counted without a word on when', () =>
+    expect(read(app([{ platform: 'android' }]))).toEqual({
+      title: 'Version 2.4.0 on Android',
+      rows: [],
+      closing: undefined,
+    }))
 
   it.each<[string, Details]>([
     ['a person', { case: undefined }],
@@ -375,6 +428,11 @@ describe('what pug never sent', () => {
     ['a page without its visitors', { case: 'pageLaunch', value: { path: '/a' } }],
     ['a shift without its days', shift({ previousDayCount: 0 })],
     ['a shift without its visitors', shift({ previousVisitorCount: 0n })],
+    ['a version of something it does not know', { case: 'release', value: { target: { case: undefined } } }],
+    ['a site without its name', site({ hostname: '' })],
+    ['a site without its versions', site({ versionCount: 0n })],
+    ['an app without its version', app([ANDROID], '')],
+    ['an app without its systems', app([])],
   ])('leaves the text to a note from %s', (_, details) => expect(read(details)).toEqual(STORED_TEXT))
 })
 
@@ -386,8 +444,25 @@ describe('for translation', () => {
     expect(theirs).toEqual(['Landing page', 'Campaign', 'Setup', 'Site'])
   })
 
-  // A path, a domain and a day are nobody's to mark.
-  const plainWords = (text = '') => text.replace(/\S*[./]\S+|[A-Z][a-z]{2} \d+/g, '').match(/[a-z]+/gi)
+  it.each<[string, Details, string | undefined]>([
+    ["a site's new version", site(), 'app.example.com'],
+    ["an app's", app([ANDROID]), '2.4.0'],
+    ['one it has no words for', site({ versionCount: 0n }), undefined],
+    ['a best day', best(), undefined],
+  ])('knows the name in the title of %s', (_, details, name) => expect(pugTitleName(noted(details))).toBe(name))
+
+  // In a language with one form for every count.
+  it("counts a site's new versions, and never one", () => {
+    speakTestLanguage()
+    const titles = [1n, 7n].map(versionCount => pugTitle(noted(site({ versionCount }))))
+    expect(titles).toEqual([
+      `${wide('New version of')} app.example.com`,
+      `7 ${wide('new versions of')} app.example.com`,
+    ])
+  })
+
+  // A path, a domain, a version, a system and a day are nobody's to mark.
+  const plainWords = (text = '') => text.replace(/\S*[./]\S+|[A-Z][a-z]{2} \d+|Android|iOS/g, '').match(/[a-z]+/gi)
   it.each(KINDS)('has every word of ours marked on %s', (_, details, end) => {
     speakTestLanguage()
     const note = noted(details, end)

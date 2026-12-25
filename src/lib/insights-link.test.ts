@@ -17,6 +17,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { asks, opened } from '@/test/insights-address'
+import { appReleaseNote, siteReleaseNote } from '@/test/pug-notes'
 import { insightsSearchFromSpec, noteChartHref, noteLinks, tileLinks, withWeekBefore } from './insights-link'
 import { QUERY_LIMITS } from './query-limits'
 
@@ -741,6 +742,22 @@ describe('noteLinks', () => {
     expect(windowOf(insights)).toEqual(['2026-02-04T00:00:00.000Z', '2026-03-25T23:59:59.999Z'])
   })
 
+  it("charts an app's people by version, on each system the note's one is out on", () => {
+    const note = appReleaseNote('2.4.0', { android: [214, 1840], ios: [40, 320] }, { start: '2026-03-04T09:00:00Z' })
+    const { events, insights } = noteLinks(note, 'UTC')
+    expect(conditions(insights)).toEqual([['screen_view', '$platform', IN, ['android', 'ios']]])
+    expect(asked(insights).eventFilters[0].aggregation).toBe(AggregationType.UNIQUE_USERS)
+    expect(asked(insights)).toMatchObject({
+      insightType: TRENDS,
+      breakdowns: ['$appVersion'],
+      includeCookieless: true,
+      granularity: Granularity.DAY,
+    })
+    expect(windowOf(insights)).toEqual(['2026-02-04T00:00:00.000Z', '2026-03-25T23:59:59.999Z'])
+    // pug counted people by everything they did, which is more than screens.
+    expect(events).toBeUndefined()
+  })
+
   it('charts no further than 28 days after it', () => {
     const { insights } = noteLinks(fromSite('2026-01-05T09:00:00Z', '2026-01-06T09:00:00Z'), 'UTC')
     expect(windowOf(insights)).toEqual(['2025-12-08T00:00:00.000Z', '2026-02-03T23:59:59.999Z'])
@@ -761,6 +778,8 @@ describe('noteLinks', () => {
     ['a best day', milestone('bestDay')],
     ['a drop', wrote({ case: 'trafficGap', value: { usualDailyVisitorCount: 9n } })],
     ['a cookieless shift', wrote({ case: 'cookielessShift', value: { visitorCount: 9n } })],
+    ["a site's new version", siteReleaseNote('app.example.com')],
+    ['an app on no system', appReleaseNote('2.4.0', {})],
     ["a person's note", wrote({ case: undefined }, undefined, undefined, Origin.PERSON)],
   ])('are missing for %s', (_, note) => expect(noteLinks(note, 'UTC')).toEqual({}))
 })

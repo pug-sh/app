@@ -3,6 +3,8 @@ import { type Timestamp, timestampDate, timestampMs } from '@bufbuild/protobuf/w
 import { plural, t } from '@lingui/core/macro'
 import {
   type Annotation,
+  type AppRelease,
+  type AppReleasePlatform,
   type BestDay,
   type BurstDetails,
   BurstDetailsSchema,
@@ -14,8 +16,11 @@ import {
   TrafficSourceDetailsSchema,
   type TrafficSourceOutcome,
   TrafficSourceOutcomeSchema,
+  type WebsiteRelease,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { formatList } from '@/lib/intl'
 import { i18n } from '@/lib/language'
+import { propertyValueLabel } from '@/lib/property-values'
 import { fmtDay, fmtInZone } from './helpers'
 import { DAY_MS } from './note-ranges'
 
@@ -28,6 +33,8 @@ export interface PugRow {
 
 interface PugNote {
   title: string
+  // A name of the customer's in the title, which no page translator should change.
+  name?: string
   rows: (timeZone: string) => (Omit<PugRow, 'value'> & { value?: string })[]
   closing?: string
 }
@@ -178,6 +185,48 @@ const pageLaunch = (launch: PageLaunchDetails): PugNote | undefined => {
   }
 }
 
+const websiteRelease = ({ hostname, versionCount }: WebsiteRelease): PugNote | undefined => {
+  if (!hostname || versionCount === 0n) return undefined
+  return {
+    title: plural(Number(versionCount), {
+      1: `New version of ${hostname}`,
+      other: `# new versions of ${hostname}`,
+    }),
+    name: hostname,
+    rows: () => [],
+  }
+}
+
+const systemOf = ({ platform }: AppReleasePlatform) => propertyValueLabel('$platform', platform)
+
+// How many people on a system had a version in its first day there, and from which day on.
+const adoption = ({ visitorCount, platformVisitorCount }: AppReleasePlatform, day: string | undefined) => {
+  if (platformVisitorCount === 0n) return undefined
+  const [count, all] = [number(visitorCount), Number(platformVisitorCount)]
+  if (!day) return plural(all, { one: `${count} of # person`, other: `${count} of # people` })
+  return plural(all, { one: `${day}, ${count} of # person`, other: `${day}, ${count} of # people` })
+}
+
+const appRelease = ({ version, platforms }: AppRelease): PugNote | undefined => {
+  if (!version || platforms.length === 0) return undefined
+
+  const systems = formatList(platforms.map(systemOf))
+  const closing = platforms.length > 1 ? t`Counted over its first day on each.` : t`Counted over its first day.`
+  return {
+    title: t`Version ${version} on ${systems}`,
+    name: version,
+    rows: timeZone => {
+      const days = platforms.map(({ releaseTime }) => releaseTime && fmtDay(timestampDate(releaseTime), timeZone))
+      const isOneDay = new Set(days.filter(Boolean)).size < 2
+      return platforms.map((platform, i) => ({
+        label: systemOf(platform),
+        value: adoption(platform, isOneDay ? undefined : days[i]),
+      }))
+    },
+    closing: platforms.some(({ platformVisitorCount }) => platformVisitorCount > 0n) ? closing : undefined,
+  }
+}
+
 const bestDay = (best: BestDay): PugNote | undefined => {
   if (best.peakDayVisitorCount === 0n) return undefined
 
@@ -283,15 +332,21 @@ const readNote = ({ details, startTime, endTime }: Annotation): PugNote | undefi
     const ms = startTime && endTime ? timestampMs(endTime) - timestampMs(startTime) : 0
     return trafficGap(details.value, ms > 2 * DAY_MS)
   }
+  if (details.case === 'release') {
+    const { target } = details.value
+    if (target.case === 'website') return websiteRelease(target.value)
+    return target.case === 'app' ? appRelease(target.value) : undefined
+  }
   if (details.case !== 'milestone') return undefined
   const { milestone } = details.value
   if (milestone.case === 'bestDay') return bestDay(milestone.value)
   return milestone.case === 'firstAiVisit' ? firstAiVisit(milestone.value.visitorCount) : undefined
 }
 
-// Both read pug's note from the numbers in its details, since its text is one long sentence, written for an email.
+// These read pug's note from the numbers in its details, since its text is one long sentence, written for an email.
 // They have nothing for a person's note, or for one this build can't word, whose text stands.
 export const pugTitle = (note: Annotation) => readNote(note)?.title
+export const pugTitleName = (note: Annotation) => readNote(note)?.name
 
 export const pugBody = (note: Annotation, timeZone: string) => {
   const read = readNote(note)

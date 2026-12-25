@@ -1,12 +1,12 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { TwemojiText } from '@/components/twemoji-img'
 import { categoryLabel } from '@/lib/note-categories'
 import { isPugOrigin } from '@/lib/note-origin'
+import { TitleText } from '../insights/charts/annotation-note'
 import type { ChartAnnotations } from '../insights/charts/annotations-context'
 import { NoteChip } from '../insights/charts/note-chip'
 import { MINUTE_MS, offsetAt } from '../insights/charts/note-ranges'
-import { formatNoteWhen, noteByline, noteTitle } from '../insights/charts/note-text'
+import { formatNoteWhen, noteByline } from '../insights/charts/note-text'
 
 // Whether the reader's clock shows the project's time at both of a note's ends, so that a row needn't name the zone. By
 // offset, since a browser can call the project's zone by another name.
@@ -47,7 +47,7 @@ export function NoteRow({
           onClick={event => open([note.id], event.currentTarget)}
         >
           <span className="line-clamp-2 break-words">
-            <TwemojiText>{noteTitle(note)}</TwemojiText>
+            <TitleText note={note} />
           </span>
         </button>
         {/* An element each: an edit changes them, and a translated page keeps text beside other text as it was. */}

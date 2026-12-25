@@ -26,15 +26,16 @@ const WEEK_MS = 7 * DAY_MS
 // The longest range the server compares, with the hour more that one has when the clocks go back inside it.
 const LONGEST_MS = 35 * DAY_MS + HOUR_MS
 
-// Whether the server can have weeks to compare a note with: a person's note or a surge, once a day has gone by since
-// it, or its range is over. It may ask in vain, but never leaves out a note that the server would answer for.
+// Whether the server can have weeks to compare a note with: a person's note, a surge or a new version, once a day has
+// gone by since it, or its range is over. It may ask in vain, but never leaves out a note that the server would answer
+// for.
 export const mayCompare = ({ origin, ongoing, startTime, endTime }: Annotation, now: Date) => {
   if (ongoing || !startTime) return false
   const start = timestampMs(startTime)
   const end = endTime ? timestampMs(endTime) : start
   const since = now.getTime() - end
   if (origin === Origin.PERSON && end > start) return since >= 0 && end - start <= LONGEST_MS
-  return (origin === Origin.PERSON || origin === Origin.TRAFFIC_SOURCE) && since >= DAY_MS
+  return [Origin.PERSON, Origin.TRAFFIC_SOURCE, Origin.RELEASE].includes(origin) && since >= DAY_MS
 }
 
 // Whether a chart draws one figure, by the rule in CompareRequest's proto.

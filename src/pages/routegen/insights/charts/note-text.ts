@@ -66,6 +66,13 @@ export const siteOf = (uri: string) => {
   }
 }
 
+// The address a note leads to: the one it was given, or the site that one of pug's says has a new version.
+export const noteUri = ({ uri, details }: Annotation) => {
+  const target = details.case === 'release' ? details.value.target : undefined
+  const hostname = target?.case === 'website' ? target.value.hostname : ''
+  return uri || (hostname && `https://${hostname}/`)
+}
+
 // Names that only a private network resolves: those RFC 6762 lists as used privately, its own local, and home.arpa.
 const PRIVATE_NAME = /(?:^|\.)(?:localhost|local|internal|intranet|private|corp|home|lan|home\.arpa)$/i
 
