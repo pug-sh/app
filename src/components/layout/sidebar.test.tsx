@@ -175,16 +175,21 @@ describe('the menu', () => {
     return screen.getAllByRole('link').map(link => link.getAttribute('href'))
   }
 
-  it('leads to the goals right after the notes', () => {
-    const found = pages(false)
-    expect(found[found.indexOf('/p/p1/notes') + 1]).toBe('/p/p1/goals')
-    expect(screen.getByRole('link', { name: 'Goals' })).toBeTruthy()
+  it('has the pages that answer questions under Research', () => {
+    pages(false)
+    const groups = [...document.querySelectorAll('[data-slot="sidebar-group"]')]
+    const entries = groups.map(group => [...group.querySelectorAll('[data-slot="sidebar-group-label"], a')])
+    expect(entries.map(group => group.map(entry => entry.textContent))).toEqual([
+      ['Overview', 'Live', 'Dashboards', 'Notes'],
+      ['Research', 'Insights', 'Events', 'Profiles', 'Goals'],
+      ['Workspace', 'Members', 'Settings'],
+    ])
   })
 
   // Its settings hold the account that every visitor shares, and it has no goals.
   it('has neither settings nor goals in the demo', () => {
     expect(pages(true)).toEqual(
-      ['overview', 'live', 'dashboards', 'insights', 'notes', 'profiles', 'events', 'members'].map(
+      ['overview', 'live', 'dashboards', 'notes', 'insights', 'events', 'profiles', 'members'].map(
         page => `/p/p1/${page}`,
       ),
     )

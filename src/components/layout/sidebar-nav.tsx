@@ -40,16 +40,16 @@ const navGroups = [
       { path: 'overview', label: SECTION_LABELS.overview, icon: LayoutDashboard },
       { path: 'live', label: SECTION_LABELS.live, icon: Radio },
       { path: 'dashboards', label: SECTION_LABELS.dashboards, icon: PanelsTopLeft },
-      { path: 'insights', label: SECTION_LABELS.insights, icon: TrendingUp },
       { path: 'notes', label: SECTION_LABELS.notes, icon: StickyNote },
-      { path: 'goals', label: SECTION_LABELS.goals, icon: Flag },
     ],
   },
   {
-    label: msg`Data`,
+    label: msg`Research`,
     items: [
-      { path: 'profiles', label: SECTION_LABELS.profiles, icon: ContactRound },
+      { path: 'insights', label: SECTION_LABELS.insights, icon: TrendingUp },
       { path: 'events', label: SECTION_LABELS.events, icon: BookOpen },
+      { path: 'profiles', label: SECTION_LABELS.profiles, icon: ContactRound },
+      { path: 'goals', label: SECTION_LABELS.goals, icon: Flag },
     ],
   },
   {
