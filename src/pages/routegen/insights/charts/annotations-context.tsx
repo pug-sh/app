@@ -37,8 +37,8 @@ export type Unseen = 'unread' | 'elsewhere' | 'hidden'
 export interface ChartAnnotations {
   // Whose these are, in the page's notes drawer: a provider's, in one project.
   owner: string
-  // Whether the person has notes turned on. Off, the charts draw none and have no room for them.
-  on: boolean
+  // Which notes the person has the charts draw. Turned off, the charts draw none and have no room for them.
+  prefs: NotesPrefs
   // The notes read, with the ones just saved here, which the read has yet to hold. Past what a read takes, the read
   // ones are the earliest, by start time.
   notes: Annotation[]
@@ -283,7 +283,7 @@ export function AnnotationsProvider({
         ? null
         : {
             owner,
-            on: prefs.on,
+            prefs,
             notes,
             pending,
             keyOf: note => savedAs.get(note.id) ?? note.id,
@@ -334,7 +334,7 @@ export function AnnotationsProvider({
     [
       owner,
       projectId,
-      prefs.on,
+      prefs,
       notes,
       pending,
       savedAs,

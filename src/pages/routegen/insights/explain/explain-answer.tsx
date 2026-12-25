@@ -47,14 +47,14 @@ export function ExplainAnswer({
   event,
   granularity,
   span,
-  chart: { timeZone, range, notes },
+  chart: { timeZone, range, notes, prefs },
   onOpenNote,
 }: {
   spec: InsightQuerySpec
   event: EventQuery
   granularity: Granularity
   span: Span
-  chart: Pick<ChartAnnotations, 'timeZone' | 'range' | 'notes'>
+  chart: Pick<ChartAnnotations, 'timeZone' | 'range' | 'notes' | 'prefs'>
   onOpenNote: (id: string) => void
 }) {
   const { answer, retry } = useExplain(explainRequest(spec, event, granularity, span))
@@ -108,7 +108,15 @@ export function ExplainAnswer({
         </Button>
       ) : null}
       {finding ? (
-        <NearbyNotes finding={finding} notes={notes} all={expanded} timeZone={timeZone} onOpen={onOpenNote} />
+        <NearbyNotes
+          finding={finding}
+          notes={notes}
+          prefs={prefs}
+          // Without any rows there is no "Show more" to press.
+          all={expanded || rows?.all.length === 0}
+          timeZone={timeZone}
+          onOpen={onOpenNote}
+        />
       ) : null}
     </>
   )
