@@ -339,7 +339,8 @@ it('is read, not changed, by a viewer', async () => {
   await mount(inAcme(OrgRole.VIEWER))
 
   expect(await screen.findByText('33 visitors')).toBeTruthy()
-  expect(screen.queryAllByRole('button')).toEqual([])
+  // Its name opens it.
+  expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['Pricing'])
   // How many there may be only matters to who can add one.
   expect(screen.queryByText('1 of 3')).toBeNull()
   expect(goalsRPC.suggest).not.toHaveBeenCalled()

@@ -1,9 +1,11 @@
+import { line } from 'd3-shape'
 import { useChartStable, useSettledYScale } from '@/components/charts/chart-context'
 import { localPoint } from '@/components/charts/local-point'
 import { computeSeriesBarLayout } from '@/components/charts/series-bar'
 import { computeSeriesBarWidth } from '@/components/charts/series-bar-layout'
 import { stackSegmentPosition } from '@/components/charts/y-domain-utils'
 import type { Bucket } from './annotation-buckets'
+import { SERIES_CURVE } from './common'
 
 export type Point = { x: number; y: number }
 export type Box = { left: number; top: number; width: number; height: number }
@@ -12,6 +14,8 @@ export type Box = { left: number; top: number; width: number; height: number }
 const REACH = 16
 // How much nearer a line has to be than the next one, in px. Two that meet can't be told apart.
 const CLEAR = 4
+// A bend between two points is measured as this many straight pieces, each within a px of it.
+const PIECES = 32
 
 const distanceTo = (at: Point, from: Point, to: Point) => {
   const [dx, dy] = [to.x - from.x, to.y - from.y]
@@ -20,13 +24,48 @@ const distanceTo = (at: Point, from: Point, to: Point) => {
   return Math.hypot(at.x - from.x - part * dx, at.y - from.y - part * dy)
 }
 
+// Where a cubic curve is after a part of its way, along x or y, by its start, its two handles and its end.
+const along = (part: number, start: number, first: number, second: number, end: number) => {
+  const rest = 1 - part
+  return rest ** 3 * start + 3 * rest ** 2 * part * first + 3 * rest * part ** 2 * second + part ** 3 * end
+}
+
+// How far a pointer is from a line as the chart draws it, which is by a curve through its points.
+const distanceToLine = (at: Point, points: readonly (Point | undefined)[]) => {
+  let nearest = Number.POSITIVE_INFINITY
+  let last: Point = { x: 0, y: 0 }
+  const goTo = (x: number, y: number) => {
+    nearest = Math.min(nearest, distanceTo(at, last, { x, y }))
+    last = { x, y }
+  }
+  // All that a curve draws with.
+  const pen = {
+    moveTo: (x: number, y: number) => {
+      last = { x, y }
+      goTo(x, y)
+    },
+    lineTo: goTo,
+    bezierCurveTo: (x1: number, y1: number, x2: number, y2: number, x: number, y: number) => {
+      const from = last
+      for (let piece = 1; piece <= PIECES; piece++) {
+        const part = piece / PIECES
+        goTo(along(part, from.x, x1, x2, x), along(part, from.y, y1, y2, y))
+      }
+    },
+    closePath: () => {},
+  }
+  line<Point | undefined>()
+    .defined(point => point !== undefined)
+    .x(point => point?.x ?? 0)
+    .y(point => point?.y ?? 0)
+    .curve(SERIES_CURVE)
+    .context(pen as unknown as CanvasRenderingContext2D)(points)
+  return nearest
+}
+
 // Which line a pointer is on, by index. A line is its points in order, with undefined for each gap.
 export const lineUnder = (at: Point, lines: readonly (readonly (Point | undefined)[])[]) => {
-  const distances = lines.map(line =>
-    Math.min(
-      ...line.map((point, i) => (point ? distanceTo(at, point, line[i + 1] ?? point) : Number.POSITIVE_INFINITY)),
-    ),
-  )
+  const distances = lines.map(points => distanceToLine(at, points))
   const nearest = Math.min(...distances)
   if (nearest > REACH || distances.filter(distance => distance < nearest + CLEAR).length !== 1) return undefined
   return distances.indexOf(nearest)

@@ -2,7 +2,7 @@ import { clone, create } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
@@ -468,23 +468,54 @@ describe('the events behind a part of the chart', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('are those of the one piece of a bar that was clicked', async () => {
-    query.mockResolvedValue(requestsAt('2026-01-01T07:00:00Z'))
-    // Drawn at once, since a piece that is still growing has no middle yet.
-    const { container } = render(<StaticChartPreviewProvider>{tile(DAY)}</StaticChartPreviewProvider>)
-    // Those of the other hours are flat.
-    const pieces = () =>
+  const SEVEN = { from: new Date('2026-01-01T07:00:00Z'), to: new Date('2026-01-01T07:59:59.999Z') }
+  // Clicks one of a tile's bars, of as many as have a height, and gives what its link then asks for.
+  const clickBar = async (drawn: ReactElement, index: number, count: number) => {
+    // Drawn at once, since a bar that is still growing has no middle yet.
+    const { container } = render(<StaticChartPreviewProvider>{drawn}</StaticChartPreviewProvider>)
+    const bars = () =>
       [...container.querySelectorAll('g.series-bar rect')].filter(
         bar => Number.parseFloat(bar.getAttribute('height') ?? '') > 0,
       )
-    await waitFor(() => expect(pieces()).toHaveLength(2))
-    fireEvent.click(plotOf(container), middleOf(container, pieces()[1]))
-    expect(screen.getByRole('group', { name: 'Search' })).toBeTruthy()
-    expect(eventsAsked(screen.getByRole('link', { name: 'See events' }))).toEqual({
+    await waitFor(() => expect(bars()).toHaveLength(count))
+    // The chart hears no click until its effects have run, a moment after its bars are in the page.
+    await act(async () => {})
+    fireEvent.click(plotOf(container), middleOf(container, bars()[index]))
+    return eventsAsked(screen.getByRole('link', { name: 'See events' }))
+  }
+
+  it('are those of the one piece of a bar that was clicked', async () => {
+    query.mockResolvedValue(requestsAt('2026-01-01T07:00:00Z'))
+    expect(await clickBar(tile(DAY), 1, 2)).toEqual({
       events: ['crawler_request'],
       filters: [['$crawler_category', 'search']],
-      range: { from: new Date('2026-01-01T07:00:00Z'), to: new Date('2026-01-01T07:59:59.999Z') },
+      range: SEVEN,
     })
+    expect(screen.getByRole('group', { name: 'Search' })).toBeTruthy()
+  })
+
+  // Its bar at seven holds what came before as well, while the link is for the hour that the click names.
+  it('are those of the clicked hour alone on a running total', async () => {
+    const points = [5, 6, 7].map(hour => ({ time: timestampFromDate(new Date(Date.UTC(2026, 0, 1, hour))), value: 5 }))
+    const series = [{ eventKind: 'signup', points }]
+    query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series } } }))
+    const events = [{ event: { kind: 'signup' }, aggregation: AggregationType.TOTAL }]
+    const total = (
+      <DashboardInsightContent
+        tile={create(DashboardTileSchema, {
+          viewMode: DashboardTileViewMode.BAR_GROUPED,
+          visualization: { runningTotal: true },
+        })}
+        query={create(QueryRequestSchema, { spec: { insightType: InsightType.TRENDS, events } })}
+        defaultTimeRange={undefined}
+        timeRangeOverride={DAY}
+        granularityOverride={Granularity.HOUR}
+        queryKeyPrefix="test-running-total"
+        compact
+      />
+    )
+    // It has a bar for every hour from five to the end of the day.
+    expect(await clickBar(total, 2, 19)).toEqual({ events: ['signup'], filters: [], range: SEVEN })
   })
 })
 

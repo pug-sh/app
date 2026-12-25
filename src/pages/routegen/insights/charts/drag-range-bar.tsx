@@ -174,6 +174,7 @@ function DraggedRange({ annotations, names, colors, parts }: { annotations: Char
   // Which series the bar is about, where that is one of several. Without one, as after a drag, it is about them all.
   const index = picked?.series === undefined ? -1 : keys.indexOf(picked.series)
   const part = parts?.[names.length === 1 ? 0 : index]
+  // Over the dates that the bar names, also where a running total or an average took in earlier ones.
   const events = picked && linksTo?.(part, timeOf(picked)).events
   const explain = (picked: Bucket, { pointerType, detail }: Partial<PointerEvent>) => {
     trackFeature({ featureId: 'chart.explain', featureName: 'Why did this move?' }, { openedFrom: 'chart' })

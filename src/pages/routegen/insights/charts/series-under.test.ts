@@ -21,6 +21,19 @@ describe('lineUnder', () => {
     expect(lineUnder({ x: 18, y: 100 }, [steep])).toBe(0)
   })
 
+  // Straight from its first point to its second, it would be further off than the level line below.
+  it.each<[string, Point]>([
+    ['half way down', { x: 50, y: 93.75 }],
+    ['where it levels off', { x: 87.5, y: 6.74 }],
+  ])('follows a line round its bends, as the chart draws it: %s', (_, at) => {
+    const falling = [
+      { x: 0, y: 300 },
+      { x: 100, y: 0 },
+      { x: 200, y: 0 },
+    ]
+    expect(lineUnder(at, [falling, level(at.y + 6)])).toBe(0)
+  })
+
   it('knows none where two are about as near', () => {
     const close = [level(100), level(106)]
     expect(lineUnder({ x: 50, y: 103 }, close)).toBeUndefined()

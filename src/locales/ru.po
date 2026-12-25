@@ -123,7 +123,7 @@ msgstr "{0, plural, one {История событий за # день} few {И�
 
 #. placeholder {0}: Number(n)
 #. placeholder {0}: events.length
-#. placeholder {0}: visible.length
+#. placeholder {0}: visible.length || EVENT_PAGE_SIZE
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/events/index.page.tsx
 #: src/pages/routegen/profiles/[profileId]/index.page.tsx
@@ -2678,6 +2678,10 @@ msgstr "Изображение графика скачано"
 msgid "Chart is too large to export. Narrow the date range or remove a breakdown."
 msgstr "График слишком большой для экспорта. Сократите период или уберите разбивку."
 
+#: src/components/event-actions.tsx
+msgid "Chart it"
+msgstr "Построить график"
+
 #: src/components/share-chart-button.tsx
 msgid "Chart title"
 msgstr "Название графика"
@@ -4984,6 +4988,10 @@ msgstr "Тип отчёта"
 msgid "Insights"
 msgstr "Аналитика"
 
+#: src/pages/routegen/goals/goal-links.tsx
+msgid "Insights and Events show everyone who did it, while a goal counts only those who did it within a day of arriving."
+msgstr "В Аналитике и Событиях видны все, кто это сделал, а цель учитывает только тех, кто сделал это в течение суток после прихода."
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Install"
 msgstr "Установка"
@@ -6597,6 +6605,8 @@ msgid "Open chart"
 msgstr "Открыть график"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
+#: src/pages/routegen/events/index.page.tsx
+#: src/pages/routegen/goals/goal-links.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Open in Insights"
 msgstr "Открыть в Аналитике"
@@ -7848,10 +7858,15 @@ msgid "See all notes"
 msgstr "Посмотреть все заметки"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
+#: src/pages/routegen/goals/goal-links.tsx
 #: src/pages/routegen/insights/charts/drag-range-bar.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "See events"
 msgstr "Показать события"
+
+#: src/pages/routegen/goals/goal-links.tsx
+msgid "See notes"
+msgstr "Показать заметки"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
 msgid "See people"

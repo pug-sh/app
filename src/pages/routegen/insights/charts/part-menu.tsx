@@ -1,15 +1,17 @@
 import { type KeyboardEvent, type MouseEvent, use, useCallback, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
-import type { ChartPart } from '@/lib/insights-link'
+import type { ChartPart, TileLinks } from '@/lib/insights-link'
 import { isSelectedIn } from '@/lib/selection'
 import { cn } from '@/lib/utils'
 import { SeeEventsItem } from '../../dashboards/tile-links'
 import { countSeeEvents, PartLinksContext } from './part-links'
 
+// All of it as it was then: an answer that comes in later changes nothing under the pointer, and can take away the row.
 interface Opened {
   part: ChartPart
+  events: TileLinks['events']
   name: string
-  // Where it stands: under this. A new answer can take away the row it was opened from.
+  // Where it stands: under this.
   under: DOMRect
   byKeyboard: boolean
 }
@@ -27,18 +29,17 @@ export const usePartMenu = (openedFrom: 'row' | 'country') => {
   // It keeps what it was opened for until it has faded out.
   const [opened, setOpened] = useState<Opened>()
   const [isOpen, setIsOpen] = useState(false)
-  const events = opened && linksTo?.(opened.part).events
-  const isShown = isOpen && events !== undefined
+  const events = opened?.events
 
   return {
     leads: useCallback((part: ChartPart) => linksTo?.(part).events !== undefined, [linksTo]),
-    shown: isShown ? opened?.part : undefined,
+    shown: isOpen ? opened?.part : undefined,
     open: (part: ChartPart, name: string, under: DOMRect, byKeyboard = false) => {
-      setOpened({ part, name, under, byKeyboard })
+      setOpened({ part, events: linksTo?.(part).events, name, under, byKeyboard })
       setIsOpen(true)
     },
     menu: (
-      <DropdownMenu open={isShown} onOpenChange={setIsOpen}>
+      <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
         <DropdownMenuContent
           ref={opened?.byKeyboard ? focusFirst : undefined}
           anchor={opened && { getBoundingClientRect: () => opened.under }}

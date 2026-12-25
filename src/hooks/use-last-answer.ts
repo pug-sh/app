@@ -26,6 +26,8 @@ export const useLastAnswer = <Row>(page: string, query: string) => {
   const shown = drawn && (drawn.rows.length > 0 || drawn.query === query) ? drawn : null
   return {
     rows: shown?.rows ?? null,
+    // False while the rows are still those of the query before.
+    isCurrent: shown?.query === query,
     nextToken: shown?.nextToken ?? '',
     lastUpdated: answer?.updated ?? null,
     // Flushed, or React finishes drawing the rows it kept before it turns to the answer that replaces them.

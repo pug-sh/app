@@ -186,17 +186,20 @@ describe("a row's events", () => {
   const MAY = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-31T23:59:59.999Z') }
   const others = create(TopKRowSchema, { value: 2, isOthers: true, dimensionValue: '$others' })
 
-  // Purchases by something, or every event.
+  // Purchases by something, or every event. `answer` puts another answer in place of the rows.
   const renderRanking = (rows: TopKRow[], dimension = PROPERTY, property = '$os', kind = 'purchase', linked = true) => {
     const topK = { dimension, property, metric: AggregationType.TOTAL, scope: { kind } }
     const spec = create(InsightQuerySpecSchema, { insightType: InsightType.TOP_K, topK })
-    return render(
-      <Provider store={createStore()}>
-        <PartLinksProvider spec={linked ? spec : undefined} range={MAY}>
+    const store = createStore()
+    const ranking = (rows: TopKRow[], range = MAY) => (
+      <Provider store={store}>
+        <PartLinksProvider spec={linked ? spec : undefined} range={range}>
           <TopKList rows={rows} dimension={dimension} property={property} metric={topK.metric} />
         </PartLinksProvider>
-      </Provider>,
+      </Provider>
     )
+    const { rerender } = render(ranking(rows))
+    return { answer: (rows: TopKRow[], range: typeof MAY) => rerender(ranking(rows, range)) }
   }
   const rowOf = (name: RegExp) => screen.getByRole('button', { name })
   const link = () => screen.getByRole<HTMLAnchorElement>('menuitem', { name: 'See events' })
@@ -282,6 +285,28 @@ describe("a row's events", () => {
     fireEvent.click(ios)
     fireEvent.mouseEnter(android)
     expect([ios, android].map(each => each.className.includes('opacity-45'))).toEqual([false, true])
+  })
+
+  it('stay those the menu was opened for when another answer comes in, and so does the row that is lit', () => {
+    const { answer } = renderRanking([row('iOS'), row('Android')])
+    fireEvent.click(rowOf(/iOS/))
+    const asked = eventsAsked(link())
+    const JUNE = { from: new Date('2026-06-01T00:00:00Z'), to: new Date('2026-06-30T23:59:59.999Z') }
+    const rows = () =>
+      screen
+        .getAllByRole('button', { hidden: true })
+        .map(each => [each.getAttribute('aria-expanded'), each.className.includes('opacity-45')])
+
+    answer([row('Android'), row('iOS')], JUNE)
+    expect(eventsAsked(link())).toEqual(asked)
+    expect(rows()).toEqual([
+      ['false', true],
+      ['true', false],
+    ])
+
+    answer([row('Android')], JUNE)
+    expect(eventsAsked(link())).toEqual(asked)
+    expect(rows()).toEqual([['false', false]])
   })
 
   it('count their use, and tell nothing of the row', () => {
