@@ -390,6 +390,16 @@ describe('reading', () => {
     expect(link.getAttribute('href')).toBe('/p/p1/settings/project')
   })
 
+  // Nothing in the note may move when the answer is in.
+  it('has room for the way to goals until it knows whether there are any', async () => {
+    goalsRPC.list.mockReturnValue(new Promise(() => {}))
+    await renderChart(OrgRole.MEMBER, [surgeNote('x.dev', 20, { did: 3 }, SECOND_OF_MAY)])
+
+    const note = within(await openNotes(/^20 visitors/))
+
+    expect(note.getByText('Pick what counts').className).toContain('invisible')
+  })
+
   it.each([
     ['counted goals', goalSurgeNote('x.dev', 20, [{ name: 'Contact', did: 3 }], SECOND_OF_MAY)],
     ['counted neither', surgeNote('x.dev', 20, undefined, SECOND_OF_MAY)],
