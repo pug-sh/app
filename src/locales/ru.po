@@ -4931,6 +4931,10 @@ msgstr "Тип отчёта"
 msgid "Insights"
 msgstr "Аналитика"
 
+#: src/pages/routegen/goals/goal-links.tsx
+msgid "Insights and Events show everyone who did it, while a goal counts only those who did it within a day of arriving."
+msgstr "В Аналитике и Событиях видны все, кто это сделал, а цель учитывает только тех, кто сделал это в течение суток после прихода."
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Install"
 msgstr "Установка"
@@ -6515,6 +6519,7 @@ msgid "Open chart"
 msgstr "Открыть график"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
+#: src/pages/routegen/goals/goal-links.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "Open in Insights"
 msgstr "Открыть в Аналитике"
@@ -7762,9 +7767,14 @@ msgid "See all notes"
 msgstr "Посмотреть все заметки"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
+#: src/pages/routegen/goals/goal-links.tsx
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "See events"
 msgstr "Показать события"
+
+#: src/pages/routegen/goals/goal-links.tsx
+msgid "See notes"
+msgstr "Показать заметки"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
 msgid "See people"
