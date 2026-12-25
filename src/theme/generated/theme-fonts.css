@@ -90,6 +90,55 @@
   --title-weight: 700;
 }
 
+:root {
+  --nav-font: var(--text-font);
+}
+
+[data-nav-font="inter"] {
+  --nav-font: "Inter Variable", system-ui, sans-serif;
+}
+
+[data-nav-font="figtree"] {
+  --nav-font: "Figtree Variable", "Inter Variable", system-ui, sans-serif;
+}
+
+[data-nav-font="manrope"] {
+  --nav-font: "Manrope Variable", "Inter Variable", system-ui, sans-serif;
+}
+
+[data-nav-font="rubik"] {
+  --nav-font: "Rubik Variable", "Inter Variable", system-ui, sans-serif;
+}
+
+[data-nav-font="space-grotesk"] {
+  --nav-font: "Space Grotesk Variable", "Inter Variable", system-ui, sans-serif;
+}
+
+[data-nav-font="bricolage-grotesque"] {
+  --nav-font: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif;
+}
+
+[data-nav-font="source-serif-4"] {
+  --nav-font: "Source Serif 4 Variable", "Inter Variable", system-ui, sans-serif;
+}
+
+:root,
+[data-nav-weight="400"] {
+  --nav-weight: 400;
+}
+
+[data-nav-weight="300"] {
+  --nav-weight: 300;
+}
+
+[data-nav-weight="500"] {
+  --nav-weight: 500;
+}
+
+[data-nav-weight="600"] {
+  --nav-weight: 600;
+}
+
 :root,
 [data-code-font="geist-mono"] {
   --code-font: "Geist Mono Variable", ui-monospace, monospace;
@@ -105,6 +154,8 @@
   --text-font: "Inter Variable", system-ui, sans-serif;
   --title-font: "Inter Variable", system-ui, sans-serif;
   --title-weight: 400;
+  --nav-font: "Inter Variable", system-ui, sans-serif;
+  --nav-weight: 400;
   --code-font: "Geist Mono Variable", ui-monospace, monospace;
   --code-font-features: normal;
   font-family: var(--text-font);
