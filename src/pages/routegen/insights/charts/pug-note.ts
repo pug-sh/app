@@ -1,8 +1,11 @@
 import { type DescMessage, isFieldSet, type MessageShape } from '@bufbuild/protobuf'
 import { type Timestamp, timestampDate, timestampFromMs, timestampMs } from '@bufbuild/protobuf/wkt'
 import { plural, t } from '@lingui/core/macro'
+import type { Release } from '@/api/genproto/common/releases/v1/releases_pb'
 import {
   type Annotation,
+  type AppRelease,
+  type AppReleasePlatform,
   type BestDay,
   type BurstDetails,
   BurstDetailsSchema,
@@ -17,8 +20,11 @@ import {
   TrafficSourceDetailsSchema,
   type TrafficSourceOutcome,
   TrafficSourceOutcomeSchema,
+  type WebsiteRelease,
 } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { formatList } from '@/lib/intl'
 import { i18n } from '@/lib/language'
+import { propertyValueLabel } from '@/lib/property-values'
 import { fmtDay, fmtInZone } from './helpers'
 import { DAY_MS } from './note-ranges'
 
@@ -37,6 +43,8 @@ interface PugNote {
   name?: string
   rows: (timeZone: string) => (Omit<PugRow, 'value'> & { value?: string })[]
   closing?: string
+  // The last new version before a fall, to name after closing.
+  lastRelease?: Release
 }
 
 // A count as the server sent it, zero included. One it never sent would read as zero too, and gets no row.
@@ -286,6 +294,48 @@ const contentLaunch = (launch: ContentLaunchDetails): PugNote | undefined => {
   }
 }
 
+const websiteRelease = ({ hostname, versionCount }: WebsiteRelease): PugNote | undefined => {
+  if (!hostname || versionCount === 0n) return undefined
+  return {
+    title: plural(Number(versionCount), {
+      1: `New version of ${hostname}`,
+      other: `# new versions of ${hostname}`,
+    }),
+    name: hostname,
+    rows: () => [],
+  }
+}
+
+const systemOf = ({ platform }: AppReleasePlatform) => propertyValueLabel('$platform', platform)
+
+// How many people on a system had a version in its first day there, and from which day on.
+const adoption = ({ visitorCount, platformVisitorCount }: AppReleasePlatform, day: string | undefined) => {
+  if (platformVisitorCount === 0n) return undefined
+  const [count, all] = [number(visitorCount), Number(platformVisitorCount)]
+  if (!day) return plural(all, { one: `${count} of # person`, other: `${count} of # people` })
+  return plural(all, { one: `${day}, ${count} of # person`, other: `${day}, ${count} of # people` })
+}
+
+const appRelease = ({ version, platforms }: AppRelease): PugNote | undefined => {
+  if (!version || platforms.length === 0) return undefined
+
+  const systems = formatList(platforms.map(systemOf))
+  const closing = platforms.length > 1 ? t`Counted over its first day on each.` : t`Counted over its first day.`
+  return {
+    title: t`Version ${version} on ${systems}`,
+    name: version,
+    rows: timeZone => {
+      const days = platforms.map(({ releaseTime }) => releaseTime && fmtDay(timestampDate(releaseTime), timeZone))
+      const isOneDay = new Set(days.filter(Boolean)).size < 2
+      return platforms.map((platform, i) => ({
+        label: systemOf(platform),
+        value: adoption(platform, isOneDay ? undefined : days[i]),
+      }))
+    },
+    closing: platforms.some(({ platformVisitorCount }) => platformVisitorCount > 0n) ? closing : undefined,
+  }
+}
+
 const bestDay = (best: BestDay): PugNote | undefined => {
   if (best.peakDayVisitorCount === 0n) return undefined
 
@@ -347,6 +397,7 @@ const trafficGap = (gap: TrafficGapDetails, longer: boolean): PugNote | undefine
       { label: t`Last visitor`, value: moment(gap.lastVisitorTime, timeZone) },
     ],
     closing: t`Tracking may have stopped.`,
+    lastRelease: gap.lastRelease,
   }
 }
 
@@ -379,6 +430,7 @@ const cookielessShift = (shift: CookielessShiftDetails): PugNote | undefined => 
       { label: t`With them`, value: withThem() },
     ],
     closing: t`The consent banner or SDK setup may have changed.`,
+    lastRelease: shift.lastRelease,
   }
 }
 
@@ -391,6 +443,11 @@ const readNote = ({ details, startTime, endTime }: Annotation): PugNote | undefi
   if (details.case === 'trafficGap') {
     const ms = startTime && endTime ? timestampMs(endTime) - timestampMs(startTime) : 0
     return trafficGap(details.value, ms > 2 * DAY_MS)
+  }
+  if (details.case === 'release') {
+    const { target } = details.value
+    if (target.case === 'website') return websiteRelease(target.value)
+    return target.case === 'app' ? appRelease(target.value) : undefined
   }
   if (details.case !== 'milestone') return undefined
   const { milestone } = details.value
@@ -407,5 +464,5 @@ export const pugBody = (note: Annotation, timeZone: string) => {
   const read = readNote(note)
   if (!read) return undefined
   const rows = read.rows(timeZone).flatMap(({ value, ...row }): PugRow[] => (value ? [{ ...row, value }] : []))
-  return { rows, closing: read.closing }
+  return { rows, closing: read.closing, lastRelease: read.lastRelease }
 }

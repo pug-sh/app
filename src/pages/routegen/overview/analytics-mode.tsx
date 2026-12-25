@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { useMemo } from 'react'
 import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
@@ -8,7 +10,7 @@ import { resolveDashboardTimeRangePreset } from '@/lib/date-presets'
 import type { CompareTo } from '../dashboards/compare-query'
 import { DashboardInsightContent } from '../dashboards/insight-tile-content'
 import { ActivityMapTile } from './activity-map-tile'
-import { buildTopEventsQuery, buildTrendsQuery, perBucketAdverb } from './analytics-queries'
+import { activeUsersTitle, buildTopEventsQuery, buildTrendsQuery, eventsPerUserTitle } from './analytics-queries'
 import BreakdownTile from './breakdown-tile'
 import { DeferredTile } from './deferred-tile'
 import FunnelTile from './funnel-tile'
@@ -16,7 +18,7 @@ import type { GlobalOverrides } from './global-overrides'
 import KpiTile from './kpi-tile'
 import { overviewBindingsAtom, overviewSchemaAtom } from './overview.atoms'
 import OverviewSectionHeader, { ActivityHeader } from './overview-section-header'
-import { OverviewTileShell } from './overview-tile-shell'
+import { OverviewTileShell, ViaEvent } from './overview-tile-shell'
 import { composeFunnelSteps } from './tile-bindings'
 import { OverviewTileMenu } from './tile-menu'
 
@@ -60,7 +62,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
         <div className="flex flex-col gap-3.5">
           <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
             <KpiTile
-              title={`Avg ${perBucketAdverb(globalGranularity)} active users`}
+              title={activeUsersTitle(globalGranularity)}
               via={bindings.primary}
               query={buildTrendsQuery(bindings.primary, AggregationType.UNIQUE_USERS)}
               range={last30}
@@ -69,7 +71,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
               compareTo={compareTo}
             />
             <KpiTile
-              title="Event volume"
+              title={t`Event volume`}
               via={bindings.primary}
               query={buildTrendsQuery(bindings.primary, AggregationType.TOTAL)}
               range={last30}
@@ -78,7 +80,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
               compareTo={compareTo}
             />
             <KpiTile
-              title={`Avg ${perBucketAdverb(globalGranularity)} events per user`}
+              title={eventsPerUserTitle(globalGranularity)}
               via={bindings.primary}
               query={buildTrendsQuery(bindings.primary, AggregationType.PER_USER_AVG)}
               range={last30}
@@ -88,7 +90,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
             />
             {bindings.signinLike ? (
               <KpiTile
-                title="New signups"
+                title={t`New signups`}
                 via={bindings.signinLike}
                 // The title promises a count over the whole window, so the aggregation has to be one
                 // whose buckets sum. Per-bucket uniques don't, and would render a sixty-signup month
@@ -102,7 +104,7 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
             ) : null}
             {bindings.conversionLike ? (
               <KpiTile
-                title="Conversions"
+                title={t`Conversions`}
                 via={bindings.conversionLike}
                 query={buildTrendsQuery(bindings.conversionLike, AggregationType.TOTAL)}
                 range={last30}
@@ -119,11 +121,11 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
             </div>
             <div className="min-h-0 overflow-hidden lg:col-span-3 lg:h-full">
               <OverviewTileShell
-                title="Active users trend"
-                footer={`via ${bindings.primary}`}
+                title={t`Active users trend`}
+                footer={<ViaEvent event={bindings.primary} />}
                 menu={
                   <OverviewTileMenu
-                    title="Active users trend"
+                    title={t`Active users trend`}
                     query={activeQuery}
                     range={last90}
                     granularity={globalGranularity}
@@ -152,15 +154,15 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
 
       {showConversionSection ? (
         <section className="flex flex-col gap-4">
-          <OverviewSectionHeader title="Conversion" description="How users move toward your key outcome." />
+          <OverviewSectionHeader title={t`Conversion`} description={t`How users move toward your key outcome.`} />
           <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
             <FunnelTile bindings={bindings} range={last30} granularity={globalGranularity} />
             <OverviewTileShell
-              title="Conversion trend"
-              footer={`via ${conversionKind}`}
+              title={t`Conversion trend`}
+              footer={<ViaEvent event={conversionKind} />}
               menu={
                 <OverviewTileMenu
-                  title="Conversion trend"
+                  title={t`Conversion trend`}
                   query={conversionQuery}
                   range={last90}
                   granularity={globalGranularity}
@@ -187,11 +189,11 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
       ) : null}
 
       <section className="flex flex-col gap-4">
-        <OverviewSectionHeader title="Acquisition" description="Where your users are coming from." />
+        <OverviewSectionHeader title={t`Acquisition`} description={t`Where your users are coming from.`} />
         <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-          <DeferredTile title="Platform breakdown" className="h-[480px]">
+          <DeferredTile title={t`Platform breakdown`} className="h-[480px]">
             <BreakdownTile
-              title="Platform breakdown"
+              title={t`Platform breakdown`}
               eventKind={bindings.primary}
               breakdownProperty={OS_PROPERTY}
               queryKeyPrefix="overview-breakdown-os"
@@ -199,9 +201,9 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
               granularity={globalGranularity}
             />
           </DeferredTile>
-          <DeferredTile title="Traffic source" className="h-[480px]">
+          <DeferredTile title={t`Traffic source`} className="h-[480px]">
             <BreakdownTile
-              title="Traffic source"
+              title={t`Traffic source`}
               eventKind={bindings.primary}
               breakdownProperty={UTM_SOURCE_PROPERTY}
               queryKeyPrefix="overview-breakdown-utm-source"
@@ -213,14 +215,14 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
       </section>
 
       <section className="flex flex-col gap-4">
-        <OverviewSectionHeader title="Top events" description="The most frequent events across all kinds." />
-        <DeferredTile title="Most frequent events" className="h-[420px]">
+        <OverviewSectionHeader title={t`Top events`} description={t`The most frequent events across all kinds.`} />
+        <DeferredTile title={t`Most frequent events`} className="h-[420px]">
           <OverviewTileShell
-            title="Most frequent events"
-            footer="across all events"
+            title={t`Most frequent events`}
+            footer={t`across all events`}
             menu={
               <OverviewTileMenu
-                title="Most frequent events"
+                title={t`Most frequent events`}
                 query={topEventsQuery}
                 range={last90}
                 granularity={globalGranularity}
@@ -242,9 +244,9 @@ const AnalyticsMode = ({ globalTimeRange, globalGranularity, compareTo }: Props)
 
       <div className="border-t border-border/60 pt-1.5 text-center">
         <p className="text-xs text-muted-foreground">
-          Want a view tailored to your team?{' '}
+          <Trans>Want a view tailored to your team?</Trans>{' '}
           <ProjectLink href="/dashboards" className="text-link hover:underline underline-offset-4">
-            Build your own →
+            <Trans>Build your own →</Trans>
           </ProjectLink>
         </p>
       </div>

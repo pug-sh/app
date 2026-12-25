@@ -1,4 +1,6 @@
 import { create } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Plus } from 'lucide-react'
 import {
   type DashboardTile,
@@ -20,56 +22,60 @@ import { Section } from './section'
 
 const F = VisualizationOptions_YAxisFormat
 
+/* oxlint-disable lingui/no-unlocalized-strings -- currency codes */
+const CURRENCIES = [
+  { label: '$ USD', value: F.CURRENCY_USD },
+  { label: '€ EUR', value: F.CURRENCY_EUR },
+  { label: '£ GBP', value: F.CURRENCY_GBP },
+  { label: '₹ INR', value: F.CURRENCY_INR },
+  { label: '¥ JPY', value: F.CURRENCY_JPY },
+]
+/* oxlint-enable lingui/no-unlocalized-strings */
+
 // A kind's chip value is its default format, so the chip can stay a plain enum picker.
-const FORMAT_KINDS = [
-  { label: 'Plain', value: F.UNSPECIFIED, units: [] },
-  { label: 'Number', value: F.NUMBER, units: [] },
-  { label: 'Compact (27K)', value: F.COMPACT, units: [] },
+const formatKinds = () => [
+  { label: t`Plain`, value: F.UNSPECIFIED, units: [] },
+  { label: t`Number`, value: F.NUMBER, units: [] },
+  { label: t`Compact (27K)`, value: F.COMPACT, units: [] },
   {
-    label: 'Percent',
+    label: t`Percent`,
     value: F.PERCENT_OF_HUNDRED,
-    unitLabel: 'scale',
+    unitLabel: t`scale`,
     units: [
-      { label: '0 to 1', value: F.PERCENT },
-      { label: '0 to 100', value: F.PERCENT_OF_HUNDRED },
+      { label: t`0 to 1`, value: F.PERCENT },
+      { label: t`0 to 100`, value: F.PERCENT_OF_HUNDRED },
     ],
   },
   {
-    label: 'Duration',
+    label: t`Duration`,
     value: F.DURATION_SECONDS,
-    unitLabel: 'unit',
+    unitLabel: t`unit`,
     units: [
-      { label: 'Milliseconds', value: F.DURATION_MS },
-      { label: 'Seconds', value: F.DURATION_SECONDS },
-      { label: 'Minutes', value: F.DURATION_MINUTES },
-      { label: 'Hours', value: F.DURATION_HOURS },
+      { label: t`Milliseconds`, value: F.DURATION_MS },
+      { label: t`Seconds`, value: F.DURATION_SECONDS },
+      { label: t`Minutes`, value: F.DURATION_MINUTES },
+      { label: t`Hours`, value: F.DURATION_HOURS },
     ],
   },
-  { label: 'Size (bytes)', value: F.SIZE_BYTES, units: [] },
+  { label: t`Size (bytes)`, value: F.SIZE_BYTES, units: [] },
   {
-    label: 'Currency',
+    label: t`Currency`,
     value: F.CURRENCY_USD,
-    unitLabel: 'currency',
-    units: [
-      { label: '$ USD', value: F.CURRENCY_USD },
-      { label: '€ EUR', value: F.CURRENCY_EUR },
-      { label: '£ GBP', value: F.CURRENCY_GBP },
-      { label: '₹ INR', value: F.CURRENCY_INR },
-      { label: '¥ JPY', value: F.CURRENCY_JPY },
-    ],
+    unitLabel: t`currency`,
+    units: CURRENCIES,
   },
 ]
 
 // -1 stands for Auto, the chip's unset value.
-const DECIMALS = [
-  { label: 'Auto', value: -1 },
+const decimalOptions = () => [
+  { label: t`Auto`, value: -1 },
   ...Array.from({ length: 9 }, (_, n) => ({ label: String(n), value: n })),
 ]
 
 const AFFIX_MAX = 12
 
-const kindOf = (format: VisualizationOptions_YAxisFormat) =>
-  FORMAT_KINDS.find(kind => kind.value === format || kind.units.some(unit => unit.value === format))
+const kindOf = (kinds: ReturnType<typeof formatKinds>, format: VisualizationOptions_YAxisFormat) =>
+  kinds.find(kind => kind.value === format || kind.units.some(unit => unit.value === format))
 
 type FormatTabProps = {
   tile: DashboardTile
@@ -107,12 +113,13 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
 
   const { showKpiOptions, showValueFormat } = tileOptionApplicability(tile)
   const format = viz?.yAxisFormat ?? F.UNSPECIFIED
-  const kind = kindOf(format)
+  const kinds = formatKinds()
+  const kind = kindOf(kinds, format)
 
   return (
     <div className="space-y-4">
       {showKpiOptions ? (
-        <Section label="Thresholds">
+        <Section label={t`Thresholds`}>
           <div className="space-y-2">
             {tile.thresholds.map((rule, idx) => (
               <ThresholdRuleEditor
@@ -124,21 +131,21 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
             ))}
             <Button size="sm" variant="ghost" onClick={addRule} disabled={tile.thresholds.length >= 5}>
               <Plus className="size-3.5" />
-              Add rule
+              <Trans>Add rule</Trans>
             </Button>
           </div>
         </Section>
       ) : null}
 
       {showValueFormat ? (
-        <Section label="Number format">
+        <Section label={t`Number format`}>
           <div className="flex flex-wrap gap-2">
             <OptionChip
-              label="format"
-              options={FORMAT_KINDS}
+              label={t`format`}
+              options={kinds}
               value={kind?.value ?? format}
               onChange={next => {
-                if (kindOf(next) !== kind) setViz({ yAxisFormat: next })
+                if (kindOf(kinds, next) !== kind) setViz({ yAxisFormat: next })
               }}
             />
             {kind?.unitLabel ? (
@@ -151,8 +158,8 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
             ) : null}
             {takesDecimals(format) ? (
               <OptionChip
-                label="decimals"
-                options={DECIMALS}
+                label={t`decimals`}
+                options={decimalOptions()}
                 value={tileDecimals(viz) ?? -1}
                 onChange={next => setViz({ decimals: next === -1 ? undefined : next })}
               />
@@ -160,15 +167,15 @@ export const FormatTab = ({ tile, onPatch }: FormatTabProps) => {
           </div>
           <div className="mt-2 flex gap-2">
             <Input
-              aria-label="Prefix"
-              placeholder="Prefix"
+              aria-label={t`Prefix`}
+              placeholder={t`Prefix`}
               maxLength={AFFIX_MAX}
               value={viz?.prefix ?? ''}
               onChange={event => setViz({ prefix: event.target.value || undefined })}
             />
             <Input
-              aria-label="Suffix"
-              placeholder="Suffix"
+              aria-label={t`Suffix`}
+              placeholder={t`Suffix`}
               maxLength={AFFIX_MAX}
               value={viz?.suffix ?? ''}
               onChange={event => setViz({ suffix: event.target.value || undefined })}

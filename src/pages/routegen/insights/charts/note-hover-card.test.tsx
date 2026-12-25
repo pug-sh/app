@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { siteReleaseNote } from '@/test/pug-notes'
 import { NoteHoverCard } from './note-hover-card'
 
 const YEAR = new Date().getUTCFullYear()
@@ -74,6 +75,13 @@ describe('NoteHoverCard', () => {
     expect(within(card).getByText('New page /pricing')).toBeTruthy()
     const labels = within(card).queryAllByText('Visitors')
     expect(labels.map(label => label.nextElementSibling?.textContent)).toEqual(counted)
+  })
+
+  it('keeps a page translator off the name of a site that has a new version', async () => {
+    const card = await openCard([siteReleaseNote('app.example.com')])
+
+    expect(card.textContent).toMatch(/^New version of app\.example\.com/)
+    expect(card.querySelector('[translate="no"]')?.textContent).toBe('app.example.com')
   })
 
   it('has no link for a note that has some once opened', async () => {

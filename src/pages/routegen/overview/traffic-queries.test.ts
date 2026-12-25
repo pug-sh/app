@@ -20,6 +20,7 @@ import {
   NAV_KINDS,
   resolveNavEvent,
   TRAFFIC_STATS,
+  trafficStatLabel,
 } from './traffic-queries'
 
 const events = (...entries: ([string] | [string, number])[]) =>
@@ -288,16 +289,14 @@ describe('stat polarity', () => {
 describe('stat labels', () => {
   it('names every stat in both vocabularies', () => {
     for (const stat of TRAFFIC_STATS) {
-      for (const kind of NAV_KINDS) expect(stat.label[kind]).toBeTruthy()
+      for (const kind of NAV_KINDS) expect(trafficStatLabel(stat.id, kind)).toBeTruthy()
     }
   })
 
   // A mobile project reading "Pageviews" over its screen views is the tell that the label table went
   // back to one vocabulary.
   it('reads a mobile project in screens, not pages', () => {
-    const labelOf = (id: (typeof TRAFFIC_STATS)[number]['id']) =>
-      TRAFFIC_STATS.find(stat => stat.id === id)?.label.screen_view
-    expect(labelOf('pageviews')).toBe('Screen views')
-    expect(labelOf('pagesPerSession')).toBe('Screens / session')
+    expect(trafficStatLabel('pageviews', 'screen_view')).toBe('Screen views')
+    expect(trafficStatLabel('pagesPerSession', 'screen_view')).toBe('Screens / session')
   })
 })

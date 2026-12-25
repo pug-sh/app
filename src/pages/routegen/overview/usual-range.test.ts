@@ -15,7 +15,7 @@ import type { TimeRange } from '@/components/date-range-picker'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { validator } from '@/network/validator'
-import { buildTrafficStatQuery, getTrafficStat, type TrafficStatId } from './traffic-queries'
+import { buildTrafficStatQuery, type NavKind, type TrafficStatId } from './traffic-queries'
 import { USUAL_MAX_MS, usualHours, usualRangeQuery, usualSentence, usualWindow } from './usual-range'
 
 const ZONE = 'Asia/Kolkata'
@@ -94,14 +94,8 @@ describe('usualSentence', () => {
     total: number,
     usualTotal: number | undefined,
     window: TimeRange,
-    kind = 'page_view',
-  ) =>
-    usualSentence(
-      create(UsualRangeResultSchema, { total, usualTotal }),
-      { id, label: getTrafficStat(id).label[kind as 'page_view' | 'screen_view'] },
-      window,
-      ZONE,
-    )
+    kind: NavKind = 'page_view',
+  ) => usualSentence(create(UsualRangeResultSchema, { total, usualTotal }), { id, kind }, window, ZONE)
 
   it.each<[string, TrafficStatId, number, number, TimeRange]>([
     ['412 visitors by 15:20, usually about 360', 'users', 412, 358.5, TODAY],

@@ -1,16 +1,29 @@
+import { create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { trackFeature } from '@/analytics/pug'
+import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
-import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { ExplainResponseSchema } from '@/api/genproto/shared/findings/v1/findings_pb'
+import {
+  AggregationType,
+  Granularity,
+  InsightQuerySpecSchema,
+  InsightType,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createAnnotationAtom, emptyNote } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { rpc, size } from '@/test/annotations-rpc'
+import { type FindingParts, findingOf, findings } from '@/test/findings-rpc'
 import {
   COLORS,
+  clickWith,
   daily,
   findChips,
+  hitOf,
+  keepFading,
   lineChart,
   may,
   NAMES,
@@ -31,8 +44,14 @@ vi.mock('@/api/rpc', async importOriginal => {
   const actual = await importOriginal<typeof import('@/api/rpc')>()
   const { atom } = await import('jotai')
   const { rpc } = await import('@/test/annotations-rpc')
-  return { ...actual, annotationsRPCAtom: atom(rpc) }
+  const { findings } = await import('@/test/findings-rpc')
+  return { ...actual, annotationsRPCAtom: atom(rpc), findingsRPCAtom: atom(findings) }
 })
+
+vi.mock('@/analytics/pug', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/analytics/pug')>()),
+  trackFeature: vi.fn(),
+}))
 
 // happy-dom reports a chart's size as 0x0, at which it draws nothing.
 vi.mock('@/components/charts/chart-parent-size', async () => {
@@ -76,12 +95,22 @@ const startDrag = (container: HTMLElement, from: number, to: number) => {
   fireEvent.mouseDown(plotOf(container), dayAt(container, from))
   moveTo(container, to)
 }
+const letGo = (container: HTMLElement, at: { clientX: number }) => {
+  fireEvent.mouseUp(plotOf(container), at)
+  // A browser sends one after a drag as well.
+  fireEvent.click(plotOf(container), at)
+}
 const drag = (container: HTMLElement, from: number, to: number) => {
   startDrag(container, from, to)
-  fireEvent.mouseUp(plotOf(container))
+  letGo(container, dayAt(container, to))
+}
+const click = (container: HTMLElement, day: number) => {
+  fireEvent.pointerDown(plotOf(container), { pointerType: 'mouse' })
+  fireEvent.mouseDown(plotOf(container), dayAt(container, day))
+  letGo(container, dayAt(container, day))
 }
 
-const bar = () => screen.queryByRole('group', { name: /days?$/ })
+const bar = () => screen.queryByRole('group', { name: /^(May|Jun) / })
 const offers = () => {
   const open = bar()
   return (
@@ -100,7 +129,12 @@ const labels = (container: HTMLElement) =>
   Array.from(container.querySelectorAll<HTMLElement>('div[style*="bottom: 12px"] > span'))
     .filter(label => label.style.opacity !== '0')
     .map(label => label.textContent)
-const BOTH = ['Zoom in', 'Add note for this range']
+const WHY = 'Why did this move?'
+// What someone who can write notes is offered about several buckets, and about one.
+const FOR_RANGE = [WHY, 'Zoom in', 'Add note for this range']
+const FOR_ONE = [WHY, 'Add note']
+// Its year shows from the next one on.
+const MAY_3 = /^May 3(, 2026)?$/
 // Where the dragged buckets start and end, as parts of the plot's width.
 const covered = (container: HTMLElement) => {
   const fill = container.querySelector('[data-drag-band] rect')
@@ -117,7 +151,7 @@ describe('a drag across a chart', () => {
   ])('offers to zoom in to the buckets it covers, and to note them, on a chart of %s', async (_name, chart) => {
     const { container } = await draw(OrgRole.MEMBER, onZoom, chart)
     drag(container, 2, 4)
-    expect(offers()).toEqual(BOTH)
+    expect(offers()).toEqual(FOR_RANGE)
     expect(dates(container)).toMatch(/^May 2(, 2026)? to May 4(, 2026)?, 3\sdays$/)
     expect(screen.getByRole('group', { name: /^May 2(, 2026)? to May 4(, 2026)?, 3\sdays$/ })).toBe(bar())
   })
@@ -134,17 +168,14 @@ describe('a drag across a chart', () => {
     moveTo(container, 1)
     fireEvent.mouseUp(plotOf(container))
     expect(dates(container)).toMatch(/^May 1(, 2026)? to May 2(, 2026)?, 2\sdays$/)
-    expect([offers(), covered(container)]).toEqual([BOTH, [0, 0.5]])
+    expect([offers(), covered(container)]).toEqual([FOR_RANGE, [0, 0.5]])
   })
 
-  it('offers nothing over one bucket, or back on its first', async () => {
+  it('offers nothing back on its first bucket', async () => {
     const { container } = await draw()
-    drag(container, 2, 2.3)
-    expect([bar(), covered(container)]).toEqual([null, undefined])
-
     startDrag(container, 2, 4)
     moveTo(container, 2)
-    fireEvent.mouseUp(plotOf(container))
+    letGo(container, dayAt(container, 2))
     expect([bar(), covered(container)]).toEqual([null, undefined])
   })
 
@@ -164,16 +195,19 @@ describe('a drag across a chart', () => {
     const { container } = await draw(OrgRole.MEMBER, onZoom, year, may(1, 362))
     const { left } = plotBox(container)
     const dragBy = (px: number) => {
+      fireEvent.pointerDown(plotOf(container), { pointerType: 'mouse' })
       fireEvent.mouseDown(plotOf(container), { clientX: left + 100 })
       fireEvent.mouseMove(plotOf(container), { clientX: left + 100 + px })
-      fireEvent.mouseUp(plotOf(container))
+      letGo(container, { clientX: left + 100 + px })
     }
     dragBy(4)
-    expect([bar(), covered(container)]).toEqual([null, undefined])
+    expect(offers()).toEqual(FOR_ONE)
+    escape()
     dragBy(-4)
-    expect([bar(), covered(container)]).toEqual([null, undefined])
+    expect(offers()).toEqual(FOR_ONE)
+    escape()
     dragBy(6)
-    expect(offers()).toEqual(BOTH)
+    expect(offers()).toEqual(FOR_RANGE)
   })
 
   it('covers whole bars', async () => {
@@ -188,38 +222,30 @@ describe('a drag across a chart', () => {
     fireEvent.touchStart(plotOf(container), { touches: [dayAt(container, 4), dayAt(container, 2)] })
     expect([bar(), covered(container)]).toEqual([null, [0.25, 1]])
     fireEvent.touchEnd(plotOf(container))
-    expect(offers()).toEqual(BOTH)
+    expect(offers()).toEqual(FOR_RANGE)
   })
 
-  it('offers a viewer only to zoom in, and nothing on a page that has no window to change', async () => {
+  it('offers a viewer no note, and nobody to zoom in on a page that has no window to change', async () => {
     const viewer = await draw(OrgRole.VIEWER)
     drag(viewer.container, 2, 4)
-    expect(offers()).toEqual(['Zoom in'])
+    expect(offers()).toEqual([WHY, 'Zoom in'])
     viewer.unmount()
 
     const member = await renderChart(OrgRole.MEMBER, [], LINES, may(1, 6))
     drag(member.container, 2, 4)
-    expect(offers()).toEqual(['Add note for this range'])
+    expect(offers()).toEqual([WHY, 'Add note for this range'])
     member.unmount()
 
     const { container } = await renderChart(OrgRole.VIEWER, [], LINES, may(1, 6))
-    startDrag(container, 2, 4)
-    expect([bar(), covered(container)]).toEqual([null, undefined])
-    fireEvent.mouseUp(plotOf(container))
-    expect([bar(), covered(container)]).toEqual([null, undefined])
+    drag(container, 2, 4)
+    expect(offers()).toEqual([WHY])
   })
 
-  it('can still zoom in while notes are turned off', async () => {
-    const page = await draw()
-    act(() => page.store.set(activeNotesPrefsAtom, { on: false }))
-    drag(page.container, 2, 4)
-    expect(offers()).toEqual(['Zoom in'])
-    page.unmount()
-
-    const { container, store } = await renderChart(OrgRole.MEMBER, [], LINES, may(1, 6))
+  it('offers no note while notes are turned off', async () => {
+    const { container, store } = await draw()
     act(() => store.set(activeNotesPrefsAtom, { on: false }))
     drag(container, 2, 4)
-    expect([bar(), covered(container)]).toEqual([null, undefined])
+    expect(offers()).toEqual([WHY, 'Zoom in'])
   })
 
   it('offers nothing on a chart without notes', async () => {
@@ -272,6 +298,135 @@ describe('a drag across a chart', () => {
     fireEvent.mouseMove(plotOf(container), at(from + 1))
     expect(labels(container)).toEqual(rest)
     fireEvent.mouseUp(plotOf(container))
+  })
+})
+
+describe('a click on a chart', () => {
+  it.each([
+    ['lines', LINES, 2.8, [0.5, 0.5]],
+    ['areas', <AreaChart {...series} />, 3.2, [0.5, 0.5]],
+    // The whole of its bar.
+    ['bars', <BarChart {...series} />, 3.2, [0.4, 0.6]],
+  ])('picks the nearest bucket on a chart of %s', async (_name, chart, day, place) => {
+    const { container } = await draw(OrgRole.MEMBER, onZoom, chart)
+    click(container, day)
+    expect(offers()).toEqual(FOR_ONE)
+    // As the chart's own hover names it.
+    expect(dates(container)).toMatch(MAY_3)
+    expect(bar()?.getAttribute('aria-label')).toBe(dates(container))
+    expect(covered(container)).toEqual(place)
+  })
+
+  it('has its bar over the point, and its date under it', async () => {
+    const { container } = await draw()
+    click(container, 3)
+    const { left, width } = plotBox(container)
+    const pillOf = container.querySelector<HTMLElement>('[data-range-pill]')
+    for (const part of [bar(), pillOf]) {
+      expect(Number.parseFloat(part?.style.left ?? '')).toBeCloseTo(left + width / 2)
+    }
+  })
+
+  it('can slide along a wide bucket', async () => {
+    const { container } = await draw()
+    drag(container, 3, 3.3)
+    expect(offers()).toEqual(FOR_ONE)
+    expect(dates(container)).toMatch(MAY_3)
+  })
+
+  it('opens the composer as the "+" there does, on a note that has no end', async () => {
+    const { container } = await draw()
+    click(container, 3)
+    press('Add note')
+    const text = await screen.findByRole('textbox', { name: 'Note' })
+    expect(covered(container)).toBeUndefined()
+    fireEvent.change(text, { target: { value: 'Sale' } })
+    press('Save')
+    await waitFor(() => expect(rpc.create).toHaveBeenCalledOnce())
+    const { startTime, endTime } = rpc.create.mock.calls[0][0]
+    expect([timestampDate(startTime), endTime]).toEqual([may(3, 4).from, undefined])
+  })
+
+  it('moves the bar to another point, and closes it on the same one', async () => {
+    const { container } = await draw()
+    click(container, 3)
+    click(container, 4)
+    expect(offers()).toEqual(FOR_ONE)
+    expect(dates(container)).toMatch(/^May 4(, 2026)?$/)
+    click(container, 4)
+    expect([bar(), covered(container)]).toEqual([null, undefined])
+    click(container, 4)
+    expect(offers()).toEqual(FOR_ONE)
+  })
+
+  // A drag's first bucket is a part of what it left open.
+  it('picks one of the buckets dragged across', async () => {
+    const { container } = await draw()
+    drag(container, 3, 4)
+    click(container, 3)
+    expect(offers()).toEqual(FOR_ONE)
+    expect(dates(container)).toMatch(MAY_3)
+  })
+
+  // The press closes the bar and no click comes of it.
+  it('opens the bar after a press on the same point that let go elsewhere', async () => {
+    const { container } = await draw()
+    click(container, 3)
+    fireEvent.pointerDown(plotOf(container), { pointerType: 'mouse' })
+    fireEvent.mouseDown(plotOf(container), dayAt(container, 3))
+    fireEvent.mouseUp(document.body)
+    fireEvent.mouseLeave(plotOf(container))
+    expect(bar()).toBeNull()
+    click(container, 3)
+    expect(offers()).toEqual(FOR_ONE)
+  })
+
+  it('can be a tap', async () => {
+    const { container } = await draw()
+    const at = dayAt(container, 2)
+    fireEvent.pointerDown(plotOf(container), { pointerType: 'touch' })
+    fireEvent.touchStart(plotOf(container), { touches: [at] })
+    fireEvent.touchEnd(plotOf(container))
+    fireEvent.mouseDown(plotOf(container), at)
+    letGo(container, at)
+    expect(offers()).toEqual(FOR_ONE)
+    expect(dates(container)).toMatch(/^May 2(, 2026)?$/)
+  })
+
+  // On a Mac that opens the browser's menu.
+  it('is not one with Ctrl held down', async () => {
+    const { container } = await draw()
+    fireEvent.pointerDown(plotOf(container), { pointerType: 'mouse', ctrlKey: true })
+    fireEvent.click(plotOf(container), { ...dayAt(container, 3), ctrlKey: true })
+    expect(bar()).toBeNull()
+  })
+
+  it("leaves a note's marker its own", async () => {
+    const { container } = await renderChart(
+      OrgRole.MEMBER,
+      [personNote('Launch', '2026-05-03T00:00:00Z')],
+      LINES,
+      may(1, 6),
+      { onZoom },
+    )
+    const capture = vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {})
+    const [chip] = await findChips()
+    fireEvent.pointerDown(hitOf(chip), { pointerType: 'mouse' })
+    fireEvent.click(hitOf(chip), dayAt(container, 3))
+    // The note's drawer would hide the bar from a query by its role, and not the mark.
+    expect([bar(), covered(container), capture.mock.calls]).toEqual([null, undefined, []])
+  })
+
+  it('offers a viewer to say why it moved', async () => {
+    const { container } = await draw(OrgRole.VIEWER)
+    click(container, 3)
+    expect(offers()).toEqual([WHY])
+  })
+
+  it('leads to nothing on a chart without notes', async () => {
+    const { container } = await renderChart(OrgRole.MEMBER, undefined, LINES)
+    click(container, 3)
+    expect([bar(), covered(container)]).toEqual([null, undefined])
   })
 })
 
@@ -434,7 +589,7 @@ describe('the bar a drag leaves', () => {
     expect(Number.parseFloat(left) + Number(most)).toBe(360 - 4)
     // On a chart too narrow for its buttons side by side, it is as wide as that leaves, and a longer label is cut short.
     expect(bar()?.className).toContain('max-w-[calc(100%-8px)]')
-    for (const label of BOTH.map(name => screen.getByText(name))) {
+    for (const label of FOR_RANGE.map(name => screen.getByText(name))) {
       expect(label.className).toBe('truncate')
       expect(label.closest('button')?.className).toContain('max-w-full')
     }
@@ -447,7 +602,7 @@ describe('the bar a drag leaves', () => {
     drag(container, 2, 4)
 
     fireEvent.keyDown(document.body, { key: 'a' })
-    expect([offers(), heard.mock.calls.length]).toEqual([BOTH, 1])
+    expect([offers(), heard.mock.calls.length]).toEqual([FOR_RANGE, 1])
     escape()
     expect([bar(), covered(container), heard.mock.calls.length]).toEqual([null, undefined, 1])
     // It has the key only while it is open.
@@ -461,7 +616,7 @@ describe('the bar a drag leaves', () => {
     drag(container, 2, 4)
     fireEvent.pointerDown(bar() as HTMLElement)
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Zoom in' }))
-    expect(offers()).toEqual(BOTH)
+    expect(offers()).toEqual(FOR_RANGE)
 
     // Whatever it is on, and whoever keeps the press to themselves.
     const elsewhere = document.createElement('button')
@@ -480,7 +635,7 @@ describe('the bar a drag leaves', () => {
     moveTo(container, 2)
     expect([bar(), covered(container)]).toEqual([null, [0, 0.5]])
     fireEvent.mouseUp(plotOf(container))
-    expect([offers(), covered(container)]).toEqual([BOTH, [0, 0.5]])
+    expect([offers(), covered(container)]).toEqual([FOR_RANGE, [0, 0.5]])
   })
 
   it('keeps a press on it from the chart', async () => {
@@ -488,7 +643,7 @@ describe('the bar a drag leaves', () => {
     drag(container, 2, 4)
     fireEvent.mouseDown(screen.getByRole('button', { name: 'Zoom in' }), dayAt(container, 3))
     moveTo(container, 5)
-    expect([offers(), covered(container)]).toEqual([BOTH, [0.25, 1]])
+    expect([offers(), covered(container)]).toEqual([FOR_RANGE, [0.25, 1]])
     fireEvent.mouseUp(plotOf(container))
   })
 
@@ -499,10 +654,10 @@ describe('the bar a drag leaves', () => {
       store.set(createAnnotationAtom, { ...emptyNote(new Date('2026-05-01T09:00:00Z')), text: 'Launch' }),
     )
     await findChips()
-    expect([offers(), covered(container)]).toEqual([BOTH, [0.25, 1]])
+    expect([offers(), covered(container)]).toEqual([FOR_RANGE, [0.25, 1]])
 
     await redraw(lineChart(daily([5], [4], [3], [2], [1])))
-    expect([offers(), covered(container)]).toEqual([BOTH, [0.25, 1]])
+    expect([offers(), covered(container)]).toEqual([FOR_RANGE, [0.25, 1]])
   })
 
   it.each([
@@ -552,5 +707,243 @@ describe("the chart's hover", () => {
     // Nothing but the chart is told.
     expect(left).not.toHaveBeenCalled()
     document.removeEventListener('mouseout', left)
+  })
+})
+
+describe('asking why it moved', () => {
+  const panel = () => screen.queryByRole('dialog')
+  const answer = (more?: FindingParts['more']) =>
+    findings.explain.mockResolvedValue(
+      create(ExplainResponseSchema, {
+        finding: findingOf({
+          ...may(3, 4),
+          kind: 'purchase',
+          aggregation: AggregationType.TOTAL,
+          granularity: Granularity.DAY,
+          timeZone: 'UTC',
+          count: 30,
+          weeks: [10, 10, 10, 10],
+          more,
+        }),
+      }),
+    )
+  // Opens the panel on May 3, past its answer.
+  const ask = async (container: HTMLElement, pressOn = (why: HTMLElement) => clickWith(why, 'mouse')) => {
+    click(container, 3)
+    pressOn(screen.getByRole('button', { name: WHY }))
+    await screen.findByText('More than usual: 30 events.')
+  }
+
+  it.each([
+    ['the days dragged across', (container: HTMLElement) => drag(container, 2, 4), [2, 5], [0.25, 1]],
+    ['the day clicked', (container: HTMLElement) => click(container, 3), [3, 4], [0.5, 0.5]],
+  ])('opens on %s in place of the bar, and leaves them marked', async (_name, pick, [from, to], marked) => {
+    answer()
+    const { container } = await draw()
+    pick(container)
+    const named = dates(container)
+    press(WHY)
+
+    await screen.findByText('More than usual: 30 events.')
+    expect([bar(), covered(container), dates(container)]).toEqual([null, marked, named])
+    expect(findings.explain).toHaveBeenCalledOnce()
+    const { timeRange, spec } = findings.explain.mock.calls[0][0]
+    expect([timestampDate(timeRange.from), timestampDate(timeRange.to)]).toEqual([may(from, to).from, may(from, to).to])
+    expect(spec.events[0].event.kind).toBe('purchase')
+  })
+
+  it('is counted each time it opens, by nothing of the chart', async () => {
+    answer()
+    const { container } = await draw()
+    click(container, 3)
+    expect(trackFeature).not.toHaveBeenCalled()
+    press(WHY)
+    await screen.findByText('More than usual: 30 events.')
+    moveTo(container, 4)
+    expect(vi.mocked(trackFeature).mock.calls).toEqual([
+      [{ featureId: 'chart.explain', featureName: 'Why did this move?' }, { openedFrom: 'chart' }],
+    ])
+  })
+
+  it('is greyed out with its reason where the server has no answer', async () => {
+    const chartQuery = create(InsightQuerySpecSchema, {
+      insightType: InsightType.TRENDS,
+      events: [{ event: { kind: 'purchase' }, aggregation: AggregationType.SUM, aggregationProperty: 'amount' }],
+    })
+    const { container } = await renderChart(OrgRole.VIEWER, [], LINES, may(1, 6), { chartQuery })
+    click(container, 3)
+    const button = screen.getByRole('button', { name: WHY, description: 'Works on event counts and unique users' })
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    // A button that is disabled outright can't have the focus, nor the pointer.
+    expect(button.hasAttribute('disabled')).toBe(false)
+
+    fireEvent.click(button)
+    await settle()
+    expect([offers(), panel()]).toEqual([[WHY], null])
+    expect([findings.explain, trackFeature].map(each => vi.mocked(each).mock.calls)).toEqual([[], []])
+  })
+
+  // On a page opened seconds after midnight.
+  it('is greyed out on a day that has only just begun', async () => {
+    const range = { from: may(1, 6).from, to: new Date('2026-05-05T00:00:30Z') }
+    const { container } = await draw(OrgRole.MEMBER, onZoom, LINES, range)
+    click(container, 5)
+    expect(screen.getByRole('button', { name: WHY, description: 'Pick a span of at least a minute' })).toBeTruthy()
+  })
+
+  it('goes with its mark on Escape, which nothing else on the page then hears', async () => {
+    answer()
+    const { container } = await draw()
+    await ask(container)
+    const heard = vi.fn()
+    window.addEventListener('keydown', heard)
+    escape()
+    window.removeEventListener('keydown', heard)
+    await waitFor(() => expect(panel()).toBeNull())
+    expect([bar(), covered(container), heard.mock.calls]).toEqual([null, undefined, []])
+  })
+
+  it('stays on a press on itself, and goes on one elsewhere', async () => {
+    answer()
+    const { container } = await draw()
+    await ask(container)
+    const popup = panel() as HTMLElement
+    fireEvent.pointerDown(popup)
+    fireEvent.pointerDown(within(popup).getByText('More than usual: 30 events.'))
+    expect([panel(), covered(container)]).toEqual([popup, [0.5, 0.5]])
+
+    fireEvent.pointerDown(document.body)
+    await waitFor(() => expect(panel()).toBeNull())
+    expect([bar(), covered(container)]).toEqual([null, undefined])
+  })
+
+  it('gives way to the bar of another day, and of the same one later', async () => {
+    answer()
+    const { container } = await draw()
+    await ask(container)
+    click(container, 4)
+    await waitFor(() => expect(panel()).toBeNull())
+    expect([offers(), dates(container)]).toEqual([FOR_ONE, expect.stringMatching(/^May 4(, 2026)?$/)])
+
+    click(container, 3)
+    expect([offers(), panel()]).toEqual([FOR_ONE, null])
+  })
+
+  it('goes once its day is gone from under it', async () => {
+    answer()
+    const { container, redraw } = await draw()
+    await ask(container)
+    await redraw(lineChart(startingOn(4, 5)))
+    await waitFor(() => expect(panel()).toBeNull())
+    expect(covered(container)).toBeUndefined()
+  })
+
+  it('has what it had until it has faded out', async () => {
+    answer()
+    const { container } = await draw()
+    await ask(container)
+    keepFading()
+    escape()
+    await settle()
+    expect(covered(container)).toBeUndefined()
+    expect(screen.getByText('More than usual: 30 events.')).toBeTruthy()
+  })
+
+  // React has what is in a portal inside what draws it, and the chart would take a press there for its own.
+  it('keeps the pointer from the chart', async () => {
+    answer()
+    const { container } = await draw()
+    await ask(container)
+    moveTo(container, 3)
+    await settle()
+    const popup = panel() as HTMLElement
+    fireEvent.pointerEnter(popup)
+    fireEvent.mouseDown(popup, dayAt(container, 1))
+    fireEvent.mouseMove(popup, dayAt(container, 4))
+    await settle()
+    expect(covered(container)).toEqual([0.5, 0.5])
+
+    escape()
+    await waitFor(() => expect(panel()).toBeNull())
+    await settle()
+    expect(pill(container)).toBeNull()
+  })
+
+  describe('with a note nearby', () => {
+    const drawWithNotes = async (notes = [personNote('Launch', '2026-05-03T09:00:00Z')], chart = LINES) => {
+      const [{ id: annotationId, text: title, startTime }] = notes
+      answer({ nearby: [{ annotationId, title, startTime }] })
+      const chartQuery = trendsOf('purchase')
+      const { container } = await renderChart(OrgRole.MEMBER, notes, chart, may(1, 6), { onZoom, chartQuery })
+      await findChips()
+      return container
+    }
+
+    it("opens the note in the page's notes drawer, in its own place", async () => {
+      const container = await drawWithNotes()
+      await ask(container)
+      fireEvent.click(within(panel() as HTMLElement).getByRole('button', { name: /Launch/ }))
+      await waitFor(() => expect(screen.queryByText('More than usual: 30 events.')).toBeNull())
+      expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy()
+      expect([bar(), covered(container)]).toEqual([null, undefined])
+    })
+
+    // A chart of bars has a note's marker at its day's bar. The next day's is nearer to the time of this one.
+    it("opens it at the note's own marker, which gets the focus back", async () => {
+      vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+        return Number.parseFloat(this.style.left) || 0
+      })
+      const notes = [personNote('Launch', '2026-05-03T18:00:00Z'), personNote('Sale', '2026-05-04T00:00:00Z')]
+      await ask(await drawWithNotes(notes, <BarChart {...series} />))
+      fireEvent.click(within(panel() as HTMLElement).getByRole('button', { name: /Launch/ }))
+      await screen.findByRole('button', { name: 'Edit' })
+      escape()
+      await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Launch/))
+    })
+
+    it("leaves out one that the page's notes control hides", async () => {
+      const { startTime } = personNote('', '2026-05-03T09:00:00Z')
+      const nearby = [Category.RELEASE, Category.INCIDENT].map(category => ({
+        annotationId: Category[category],
+        title: Category[category],
+        category,
+        startTime,
+      }))
+      answer({ nearby })
+      const { container, store } = await draw()
+      act(() => store.set(activeNotesPrefsAtom, { categories: [Category.INCIDENT] }))
+      await ask(container)
+      const listed = within(panel() as HTMLElement).getAllByRole('listitem')
+      expect(listed.map(({ textContent }) => textContent)).toEqual([expect.stringMatching(/^INCIDENT/)])
+    })
+
+    const closeWithEscape = async () => {
+      await waitFor(() => expect(panel()?.contains(document.activeElement)).toBe(true))
+      fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' })
+      await waitFor(() => expect(panel()).toBeNull())
+    }
+
+    it.each([
+      ['the keyboard', (why: HTMLElement) => fireEvent.click(why)],
+      ['a screen reader', (why: HTMLElement) => clickWith(why, '')],
+    ])('gives the focus to the nearest note once Escape closes it, opened by %s', async (_name, pressOn) => {
+      await ask(await drawWithNotes(), pressOn)
+      const [chip] = await findChips()
+      await closeWithEscape()
+      await waitFor(() => expect(document.activeElement).toBe(chip))
+    })
+
+    // With the focus, a note's button would show its card and the chart's hover.
+    it.each([
+      ['a mouse', (why: HTMLElement) => clickWith(why, 'mouse')],
+      // Whose clicks name no pointer.
+      ['a mouse in Safari before 18.2', (why: HTMLElement) => fireEvent.click(why, { detail: 1 })],
+    ])('leaves the notes alone once Escape closes it, opened by %s', async (_name, pressOn) => {
+      const container = await drawWithNotes()
+      await ask(container, pressOn)
+      await closeWithEscape()
+      await settle()
+      expect([document.activeElement, pill(container)]).toEqual([document.body, null])
+    })
   })
 })

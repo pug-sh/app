@@ -1,4 +1,6 @@
 import { create } from '@bufbuild/protobuf'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import type { LucideIcon } from 'lucide-react'
 import { BarChart3, Bot, DollarSign, FileText, Hash, LineChart, ListOrdered, Repeat, Trophy } from 'lucide-react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -79,8 +81,9 @@ export const buildTemplateContext = (schema: GetFilterSchemaResponse | null): Te
 export type TileTemplate = {
   id: TileTemplateId
   group: TileTemplateGroup
-  displayName: string
-  description: string
+  // The picker's. A tile is saved under a name of its own, in the language it was added in.
+  displayName: MessageDescriptor
+  description: MessageDescriptor
   icon: LucideIcon
   // Optional gate: a template is only offered in the picker when this returns
   // true (or is absent). Used to hide tiles that are meaningless for the project
@@ -115,12 +118,12 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
   'kpi-big-number': {
     id: 'kpi-big-number',
     group: 'blank',
-    displayName: 'Big number (KPI)',
-    description: 'Single metric with delta vs prior and a sparkline.',
+    displayName: msg`Big number (KPI)`,
+    description: msg`Single metric with delta vs prior and a sparkline.`,
     icon: Hash,
     build: () =>
       create(DashboardTileInputSchema, {
-        displayName: 'Big number',
+        displayName: t`Big number`,
         content: insightContent(InsightType.TRENDS),
         viewMode: DashboardTileViewMode.KPI,
         compare: ComparePeriod.PRIOR,
@@ -130,14 +133,14 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
   'daily-active-users': {
     id: 'daily-active-users',
     group: 'suggested',
-    displayName: 'Daily active users',
-    description: 'Trend line of unique users by day.',
+    displayName: msg`Daily active users`,
+    description: msg`Trend line of unique users by day.`,
     icon: LineChart,
     // Unique users of the project's most-active event: the same metric the overview
     // page surfaces as its "active users" tile.
     build: ({ bindings }) =>
       create(DashboardTileInputSchema, {
-        displayName: 'Daily active users',
+        displayName: t`Daily active users`,
         content: insightContent(
           InsightType.TRENDS,
           bindings ? [{ kind: bindings.primary, aggregation: AggregationType.UNIQUE_USERS }] : [],
@@ -149,8 +152,8 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
   'signup-activation-funnel': {
     id: 'signup-activation-funnel',
     group: 'suggested',
-    displayName: 'Signup → activation funnel',
-    description: 'Conversion through ordered steps.',
+    displayName: msg`Signup → activation funnel`,
+    description: msg`Conversion through ordered steps.`,
     icon: BarChart3,
     // Prefer the convention-based shape (signin → primary → conversion); for apps
     // whose events don't match those conventions, fall back to the top events by
@@ -159,7 +162,7 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
       const conventional = bindings ? composeFunnelSteps(bindings) : []
       const steps = conventional.length >= 2 ? conventional : topEventKinds.slice(0, 3)
       return create(DashboardTileInputSchema, {
-        displayName: 'Funnel',
+        displayName: t`Funnel`,
         content: insightContent(
           InsightType.FUNNEL,
           steps.map(kind => ({ kind })),
@@ -172,13 +175,13 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
   'day-7-retention': {
     id: 'day-7-retention',
     group: 'suggested',
-    displayName: 'Day-7 retention',
-    description: 'Cohort retention curve.',
+    displayName: msg`Day-7 retention`,
+    description: msg`Cohort retention curve.`,
     icon: Repeat,
     // Retention of the most-active event; user can add a distinct return event.
     build: ({ bindings }) =>
       create(DashboardTileInputSchema, {
-        displayName: 'Retention',
+        displayName: t`Retention`,
         content: insightContent(InsightType.RETENTION, bindings ? [{ kind: bindings.primary }] : []),
         viewMode: DashboardTileViewMode.LINE,
         position: positionFor(36, 18),
@@ -187,13 +190,13 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
   'top-events': {
     id: 'top-events',
     group: 'suggested',
-    displayName: 'Top events',
-    description: 'Ranked event volume.',
+    displayName: msg`Top events`,
+    description: msg`Ranked event volume.`,
     icon: Trophy,
     // The highest-volume events as a ranked total-count table.
     build: () =>
       create(DashboardTileInputSchema, {
-        displayName: 'Top events',
+        displayName: t`Top events`,
         content: {
           case: 'insight',
           value: create(InsightTileContentSchema, {
@@ -214,8 +217,8 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
   revenue: {
     id: 'revenue',
     group: 'suggested',
-    displayName: 'Revenue',
-    description: 'Sum of amount over time.',
+    displayName: msg`Revenue`,
+    description: msg`Sum of amount over time.`,
     icon: DollarSign,
     // Only meaningful when the project has a monetization event. Hidden otherwise
     // so non-revenue apps aren't offered a tile that can't be configured.
@@ -224,7 +227,7 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
     // convention across all well-known monetization events.
     build: ({ bindings }) =>
       create(DashboardTileInputSchema, {
-        displayName: 'Revenue',
+        displayName: t`Revenue`,
         content: insightContent(
           InsightType.TRENDS,
           bindings?.revenueLike
@@ -238,13 +241,13 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
   'crawler-requests': {
     id: 'crawler-requests',
     group: 'suggested',
-    displayName: 'Crawler requests',
-    description: 'Requests from AI and search crawlers, by category.',
+    displayName: msg`Crawler requests`,
+    description: msg`Requests from AI and search crawlers, by category.`,
     icon: Bot,
     isAvailable: ({ hasCrawlerRequests }) => hasCrawlerRequests,
     build: () =>
       create(DashboardTileInputSchema, {
-        displayName: 'Crawler requests',
+        displayName: t`Crawler requests`,
         content: {
           case: 'insight',
           value: create(InsightTileContentSchema, {
@@ -269,13 +272,13 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
   'top-crawlers': {
     id: 'top-crawlers',
     group: 'suggested',
-    displayName: 'Top crawlers',
-    description: 'The crawlers reading your site most.',
+    displayName: msg`Top crawlers`,
+    description: msg`The crawlers reading your site most.`,
     icon: Bot,
     isAvailable: ({ hasCrawlerRequests }) => hasCrawlerRequests,
     build: () =>
       create(DashboardTileInputSchema, {
-        displayName: 'Top crawlers',
+        displayName: t`Top crawlers`,
         content: {
           case: 'insight',
           value: create(InsightTileContentSchema, {
@@ -299,15 +302,17 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
   'text-note': {
     id: 'text-note',
     group: 'blank',
-    displayName: 'Text note',
-    description: 'Markdown for context or links.',
+    displayName: msg`Text note`,
+    description: msg`Markdown for context or links.`,
     icon: FileText,
     build: () =>
       create(DashboardTileInputSchema, {
-        displayName: 'Note',
+        displayName: t`Note`,
         content: {
           case: 'markdown',
-          value: create(MarkdownTileContentSchema, { body: '# Note\n\nWrite a short note here.' }),
+          value: create(MarkdownTileContentSchema, {
+            body: `# ${t`Note`}\n\n${t`Write a short note here.`}`,
+          }),
         },
         position: positionFor(24, 13),
       }),
@@ -315,12 +320,12 @@ export const TILE_TEMPLATES_BY_ID: Record<TileTemplateId, TileTemplate> = {
   'custom-chart': {
     id: 'custom-chart',
     group: 'blank',
-    displayName: 'Custom chart',
-    description: 'Empty insight to configure from scratch.',
+    displayName: msg`Custom chart`,
+    description: msg`Empty insight to configure from scratch.`,
     icon: ListOrdered,
     build: () =>
       create(DashboardTileInputSchema, {
-        displayName: 'Untitled chart',
+        displayName: t`Untitled chart`,
         content: insightContent(InsightType.TRENDS),
         viewMode: DashboardTileViewMode.LINE,
         position: positionFor(36, 18),
@@ -347,13 +352,12 @@ export const TILE_TEMPLATES: readonly TileTemplate[] = TEMPLATE_ORDER.map(id => 
 // single-level list (no nested menus, per the light/minimal aesthetic). Labels
 // are keyed by TileTemplateGroup so a new group must declare a label (and thus
 // can't silently fail to render).
-const TEMPLATE_GROUP_LABELS: Record<TileTemplateGroup, string> = {
-  suggested: 'Suggested metrics',
-  blank: 'Build your own',
+const TEMPLATE_GROUP_LABELS: Record<TileTemplateGroup, MessageDescriptor> = {
+  suggested: msg`Suggested metrics`,
+  blank: msg`Build your own`,
 }
 
 const TEMPLATE_GROUP_ORDER: readonly TileTemplateGroup[] = ['suggested', 'blank']
 
-export const TEMPLATE_GROUPS: readonly { label: string; group: TileTemplateGroup }[] = TEMPLATE_GROUP_ORDER.map(
-  group => ({ label: TEMPLATE_GROUP_LABELS[group], group }),
-)
+export const TEMPLATE_GROUPS: readonly { label: MessageDescriptor; group: TileTemplateGroup }[] =
+  TEMPLATE_GROUP_ORDER.map(group => ({ label: TEMPLATE_GROUP_LABELS[group], group }))

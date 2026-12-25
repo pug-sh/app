@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { BookOpen, ChartLine, ContactRound } from 'lucide-react'
 import { trackFeature } from '@/analytics/pug'
 import { EventsLink } from '@/components/events-link'
@@ -20,7 +21,7 @@ export const TileLinkItems = ({
         onClick={() => trackFeature({ featureId: `${place}.tile_open_insights`, featureName: 'Open tile in Insights' })}
       >
         <ChartLine className="size-4" />
-        Open in Insights
+        <Trans>Open in Insights</Trans>
       </DropdownMenuItem>
     ) : null}
     {events ? (
@@ -29,7 +30,7 @@ export const TileLinkItems = ({
         onClick={() => trackFeature({ featureId: `${place}.tile_see_events`, featureName: 'See tile events' })}
       >
         <BookOpen className="size-4" />
-        See events
+        <Trans>See events</Trans>
       </DropdownMenuItem>
     ) : null}
     {people ? (
@@ -38,7 +39,7 @@ export const TileLinkItems = ({
         onClick={() => trackFeature({ featureId: `${place}.tile_see_people`, featureName: 'See tile people' })}
       >
         <ContactRound className="size-4" />
-        See people
+        <Trans>See people</Trans>
       </DropdownMenuItem>
     ) : null}
   </>

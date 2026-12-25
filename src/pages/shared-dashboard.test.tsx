@@ -535,13 +535,12 @@ describe('in another language', () => {
     speakTestLanguage()
   })
 
-  // Its tiles come from the dashboards' folder, which nobody has marked yet.
-  it('marks its own text above the tiles', async () => {
+  it('marks its text', async () => {
     const dashboard = { id: 'traffic', displayName: 'Traffic', description: 'Every visit', tiles: [] }
     query.mockResolvedValue(create(SharedDashboardsServiceQueryResponseSchema, { dashboard }))
     mount()
     expect(await screen.findByText(wide('No tiles yet'))).toBeTruthy()
-    expect(unmarkedTexts()).toEqual(['Pug', 'Select granularity'])
+    expect(unmarkedTexts()).toEqual(['Pug'])
   })
 
   it.each([

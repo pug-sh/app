@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { CircleHelp } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
@@ -103,10 +105,12 @@ export const InsightFields = ({
                     <CircleHelp className="h-3.5 w-3.5" />
                   </TooltipTrigger>
                   <TooltipContent side="bottom" align="start" className="max-w-xs text-xs">
-                    Use up to two events: A defines the cohort entry event, B defines the return event.
+                    <Trans>Use up to two events: A defines the cohort entry event, B defines the return event.</Trans>
                   </TooltipContent>
                 </Tooltip>
-                <span>Retention supports up to 2 events.</span>
+                <span>
+                  <Trans>Retention supports up to 2 events.</Trans>
+                </span>
               </div>
             ) : null}
             {isTopK || isMap ? (
@@ -116,11 +120,22 @@ export const InsightFields = ({
                     <CircleHelp className="h-3.5 w-3.5" />
                   </TooltipTrigger>
                   <TooltipContent side="bottom" align="start" className="max-w-xs text-xs">
-                    Optionally scope {isMap ? 'the map' : 'the ranking'} to a single event (with per-event filters).
-                    Without a scope, all events participate.
+                    {isMap ? (
+                      <Trans>
+                        Optionally scope the map to a single event (with per-event filters). Without a scope, all events
+                        participate.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        Optionally scope the ranking to a single event (with per-event filters). Without a scope, all
+                        events participate.
+                      </Trans>
+                    )}
                   </TooltipContent>
                 </Tooltip>
-                <span>Event scope is optional.</span>
+                <span>
+                  <Trans>Event scope is optional.</Trans>
+                </span>
               </div>
             ) : null}
           </div>
@@ -155,7 +170,7 @@ export const InsightFields = ({
               breakdowns={breakdowns}
               onAdd={addBreakdown}
               onRemove={removeBreakdown}
-              disabled={breakdowns.length >= 5 ? { reason: 'Up to 5 breakdowns' } : undefined}
+              disabled={breakdowns.length >= 5 ? { reason: t`Up to 5 breakdowns` } : undefined}
             />
           </>
         )}

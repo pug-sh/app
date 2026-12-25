@@ -14,6 +14,7 @@ import {
 import { formatDateTime } from '@/lib/timestamp'
 import { translatePage } from '@/test/page-translator'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
+import { inZoneAsync } from '@/test/timezone'
 import {
   answer,
   at,
@@ -552,6 +553,18 @@ describe('Tracking health: events that stopped', () => {
     expect(names).toEqual(['scroll', 'Sign up', 'form_start', 'scroll', 'form_start'])
   })
 
+  it("names under one the new version that went out last before, on the reader's clock", async () => {
+    const lastRelease = { hostname: 'shop.example.com', releaseTime: at('2026-12-15T09:40:00Z') }
+    await inZoneAsync('Asia/Kolkata', async () => {
+      await open(stoppedCheck([{ ...event('scroll'), lastRelease }, event('Sign up')]))
+
+      expect(lines(STOPPED).map(([name]) => name)).toEqual([
+        'scrollA new version of shop.example.com went out on Dec 15 around 15:10.',
+        'Sign up',
+      ])
+    })
+  })
+
   it('says how many it lists when there are more', async () => {
     const names = Array.from({ length: 20 }, (_, i) => event(`event_${i}`))
     await open(stoppedCheck(names, 21n))
@@ -601,7 +614,8 @@ describe('Tracking health: its text', () => {
     externalAddressCount: 2n,
   }))
   const site = { kind: URL, addressCount: 9n }
-  const manyStopped = stoppedCheck([{ eventKind: 'scroll', visitorCount: 60n, autoCaptured: true }], 21n)
+  const lastRelease = { hostname: 'shop.example.com', releaseTime: at('2026-12-15T09:40:00Z') }
+  const manyStopped = stoppedCheck([{ eventKind: 'scroll', visitorCount: 60n, autoCaptured: true, lastRelease }], 21n)
 
   it('is marked while the first checks run', () => {
     speakTestLanguage()

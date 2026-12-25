@@ -47,7 +47,9 @@ export const NoteSite = ({ uri, uriSetByClient }: Pick<Annotation, 'uri' | 'uriS
       className={cn(LINK, 'flex h-6 min-w-0 items-center gap-1.5 self-start')}
     >
       {icon ? <DomainFavicon domain={icon} size={14} /> : <NoFavicon size={14} />}
-      <span className="truncate">{site}</span>
+      <span translate="no" className="truncate">
+        {site}
+      </span>
     </a>
   ) : null
 }
