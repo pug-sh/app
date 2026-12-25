@@ -9,7 +9,7 @@ import { type NotesPrefs, showsNote } from '@/data/notes-prefs.atoms'
 import { formatCount } from '@/lib/intl'
 import { noteEmoji } from '@/lib/note-categories'
 import { TitleText } from '../charts/annotation-note'
-import { formatSpan } from '../charts/note-ranges'
+import { formatSpan, HOUR_MS, MINUTE_MS } from '../charts/note-ranges'
 import { formatNoteWhen, noteTitle } from '../charts/note-text'
 import { pugTitleName } from '../charts/pug-note'
 import { CHIP_ICON } from '../charts/rail-layout'
@@ -157,16 +157,17 @@ const movedBy = ({ observed }: Finding, { property, value }: Hypothesis) => {
 }
 
 // What a guess says that goes by when its note started. New versions go out instead, and of several the first did then.
+// Pug looks for those every 15 minutes, so it says about when.
 const BY_TIME = {
   rise: {
     note: (ago: string) => t`May explain the rise: it started ${ago} before.`,
-    version: (ago: string) => t`May explain the rise: it went out ${ago} before.`,
-    versions: (ago: string) => t`May explain the rise: the first went out ${ago} before.`,
+    version: (ago: string) => t`May explain the rise: it went out about ${ago} before.`,
+    versions: (ago: string) => t`May explain the rise: the first went out about ${ago} before.`,
   },
   drop: {
     note: (ago: string) => t`May explain the drop: it started ${ago} before.`,
-    version: (ago: string) => t`May explain the drop: it went out ${ago} before.`,
-    versions: (ago: string) => t`May explain the drop: the first went out ${ago} before.`,
+    version: (ago: string) => t`May explain the drop: it went out about ${ago} before.`,
+    versions: (ago: string) => t`May explain the drop: the first went out about ${ago} before.`,
   },
 }
 
@@ -174,6 +175,13 @@ const kindOf = ({ details }: Annotation) => {
   if (details.case !== 'release') return 'note'
   const { target } = details.value
   return target.case === 'website' && target.value.versionCount > 1n ? 'versions' : 'version'
+}
+
+// A length of time to 5 minutes, or to the hour from an hour and a half on. Never none. Its row has the time that it
+// counts from, mostly a quarter hour: to 10 minutes, 13:45 would be "about 10 minutes" before 14:00.
+const roughly = (ms: number) => {
+  const unit = ms < 90 * MINUTE_MS ? 5 * MINUTE_MS : HOUR_MS
+  return Math.max(Math.round(ms / unit), 1) * unit
 }
 
 const wholeNumber = (change: number) => formatCount(Math.round(Math.abs(change)))
@@ -210,8 +218,10 @@ function Guess({
     )
   }
   if (!property && beforeWindow) {
-    const ago = formatSpan(durationMs(beforeWindow))
-    return BY_TIME[change > 0 ? 'rise' : 'drop'][kindOf(note)](ago)
+    const kind = kindOf(note)
+    const before = durationMs(beforeWindow)
+    const ago = formatSpan(kind === 'note' ? before : roughly(before))
+    return BY_TIME[change > 0 ? 'rise' : 'drop'][kind](ago)
   }
   // One that a later server goes by something else for.
   return <TwemojiText>{text}</TwemojiText>

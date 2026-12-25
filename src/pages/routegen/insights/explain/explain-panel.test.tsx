@@ -460,17 +460,17 @@ describe('what was around that time', () => {
     ],
     [
       'by when it started, for a rise',
-      { beforeWindow: { seconds: 2400n } },
+      { beforeWindow: { seconds: 2820n } },
       {},
       {},
-      'May explain the rise: it started 40 minutes before.',
+      'May explain the rise: it started 47 minutes before.',
     ],
     [
       'by when it started, for a drop',
-      { beforeWindow: { seconds: 7200n } },
+      { beforeWindow: { seconds: 7980n } },
       {},
       { count: 14 },
-      'May explain the drop: it started 2 hours before.',
+      'May explain the drop: it started 2 hours 13 minutes before.',
     ],
     [
       "in the server's words, by a value it doesn't list",
@@ -529,11 +529,13 @@ describe('what was around that time', () => {
       ...rest,
     })
     // The note pug wrote about one that it saw at 22:15, as a finding lists it.
-    const LISTED = near('n0', '17T22:00', {
-      title: 'A new version went out',
-      endTime: timestampFromDate(ist('17T22:15')),
-      beforeWindow: { seconds: 7200n },
-    })
+    const listed = (seconds: bigint) =>
+      near('n0', '17T22:00', {
+        title: 'A new version went out',
+        endTime: timestampFromDate(ist('17T22:15')),
+        beforeWindow: { seconds },
+      })
+    const LISTED = listed(7200n)
     const NOTED = version('17T22:15', { annotationId: 'n0' })
     // Shows what was around that time, and what each row has to start with.
     const showAround = async (
@@ -590,22 +592,37 @@ describe('what was around that time', () => {
       await showAround([NOTED], [LISTED], [{ annotationId: 'n0' }])
       expect(lines()).toEqual([
         expect.stringMatching(
-          /^New version of shop\.example\.comNov 17, 22:15 [^ ]+May explain the rise: it went out 2 hours before\.$/,
+          /^New version of shop\.example\.comNov 17, 22:15 [^ ]+May explain the rise: it went out about 2 hours before\.$/,
         ),
       ])
     })
 
-    // A finding has how long before it their note starts, which is when the first went out.
+    // A finding has how long before it their note starts, which is about when the first went out.
     it.each<[string, number, Partial<FindingParts>, string]>([
-      ['one, a rise', 1, {}, 'May explain the rise: it went out 2 hours before.'],
-      ['one, a drop', 1, { count: 14 }, 'May explain the drop: it went out 2 hours before.'],
-      ['several, a rise', 3, {}, 'May explain the rise: the first went out 2 hours before.'],
-      ['several, a drop', 3, { count: 14 }, 'May explain the drop: the first went out 2 hours before.'],
+      ['one, a rise', 1, {}, 'May explain the rise: it went out about 2 hours before.'],
+      ['one, a drop', 1, { count: 14 }, 'May explain the drop: it went out about 2 hours before.'],
+      ['several, a rise', 3, {}, 'May explain the rise: the first went out about 2 hours before.'],
+      ['several, a drop', 3, { count: 14 }, 'May explain the drop: the first went out about 2 hours before.'],
     ])('may explain by when they went out: %s', async (_name, count, parts, sentence) => {
       const notes = [siteReleaseNote('shop.example.com', count, { id: 'n0', start: '2026-11-17T16:30:00Z' })]
       answer({ ...parts, more: { releases: [NOTED], nearby: [LISTED], hypotheses: [{ annotationId: 'n0' }] } })
       show({ chart: { ...CHART, notes } })
       await says(sentence)
+    })
+
+    // Pug looks for new versions every 15 minutes, so it can't say to the minute. The note starts at its last look before
+    // the first, which the row says too: 15 minutes, for a note from 13:45 and a drop from 14:00.
+    it.each<[string, bigint, string]>([
+      ['2 minutes', 120n, 'about 5 minutes'],
+      ['14 minutes 50 seconds', 890n, 'about 15 minutes'],
+      ['47 minutes', 2820n, 'about 45 minutes'],
+      ['1 hour 26 minutes', 5160n, 'about 1 hour 25 minutes'],
+      ['1 hour 40 minutes', 6000n, 'about 2 hours'],
+      ['2 hours 13 minutes', 7980n, 'about 2 hours'],
+      ['10 hours 40 minutes', 38_400n, 'about 11 hours'],
+    ])('may explain by about when they went out: %s before', async (_name, seconds, ago) => {
+      await showAround([NOTED], [listed(seconds)], [{ annotationId: 'n0' }])
+      await says(`May explain the rise: it went out ${ago} before.`)
     })
 
     it("are there where the finding doesn't list the note about them", async () => {
