@@ -67,7 +67,16 @@ const FormulaRow = ({
           />
           <input
             value={formula.expression}
-            onChange={event => onUpdate(formula.id, { expression: cleanExpression(event.target.value) })}
+            onChange={({ target }) => {
+              const expression = cleanExpression(target.value)
+              if (expression !== target.value) {
+                // Set by React instead, it would leave the caret at the end, and the next letter typed would go there.
+                const caret = target.selectionStart
+                target.value = expression
+                target.setSelectionRange(caret, caret)
+              }
+              onUpdate(formula.id, { expression })
+            }}
             // oxlint-disable-next-line lingui/no-unlocalized-strings -- an example formula
             placeholder="B / A"
             maxLength={MAX_EXPRESSION_LENGTH}

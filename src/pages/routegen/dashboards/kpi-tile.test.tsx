@@ -12,9 +12,10 @@ import {
   type TrendSeries,
   TrendSeriesSchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { speak } from '@/test/speak'
 import { wearTheme } from '@/test/wear-theme'
 import type { StyleSpec } from '@/theme/style'
-import { DeltaBadge, KpiTile, Sparkline } from './kpi-tile'
+import { DeltaBadge, formatDelta, KpiTile, Sparkline } from './kpi-tile'
 
 // happy-dom reports the container as 0x0, and an unsized chart renders nothing at all.
 vi.mock('@/components/charts/chart-parent-size', () => ({
@@ -196,4 +197,10 @@ describe('KpiTile', () => {
     expect(screen.getByText('150')).toBeTruthy()
     expect(screen.queryByText('2026-07-03')).toBeNull()
   })
+})
+
+it('writes a change as the language writes a percentage', () => {
+  expect(formatDelta(112.34, 100)?.label).toBe('12.3%')
+  speak('ru')
+  expect(formatDelta(112.34, 100)?.label).toBe('12,3\u00a0%')
 })

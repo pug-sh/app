@@ -4,7 +4,7 @@ Read this before translating anything. It keeps one word for one idea, whoever t
 
 ## Every language
 
-- Open the code around a text before translating it. The same English word can be a button, a column or part of a chart, and `ru.po` names the file of each.
+- Open the code around a text before translating it. The same English word can be a button, a column or part of a chart, and the language's `.po` names the file of each.
 - Say what the English says, no more and no less. Shorter is better, since the room on screen was measured for English.
 - Keep every `{value}` and every numbered tag. They may change places.
 - A value can be a customer's word, a number or a date. It is dropped in as it is, so build the sentence so that it needs no ending.
@@ -22,10 +22,10 @@ Read this before translating anything. It keeps one word for one idea, whoever t
 - What a visitor did has no gender: «Сообщение отправлено», never «Отправил сообщение».
 - A name or value stays in the nominative. Put a noun before it (проект «{name}»), or put it after a colon (Участник удалён: {name}).
 - A number in a plain text can't change the word beside it, so put the word first: Событий может быть не больше {max}. In a `plural`, write one, few, many and other. `other` is for fractions: 1,5 события.
-- `one` also covers 21 and 31, so it always shows `#`. For exactly one, use `=1`.
+- `one` also covers 21 and 31, so it always shows the number: `#`, or the value the English shows. For exactly one, use `=1`.
 - «Ёлочки» for quotes. Straight quotes only around a key of a JSON file, as it is written there.
 - An en dash between the two ends of a range, with spaces: {from} – {to}. It isn't used to join sentences: use a colon, a comma or two sentences.
-- A no-break space goes before a unit and before %: 5 мин, 12 %.
+- A no-break space (U+00A0) goes before a unit and before %: 5 мин, 12 %.
 - A date with a year ends in «г.», so no full stop follows it.
 - A decimal is written with a comma.
 

@@ -8,7 +8,7 @@ export default {
   catalogs: [
     { path: '<rootDir>/src/locales/{locale}', include: ['src'], exclude: ['**/*.test.*', 'src/test/**', 'src/api/**'] },
   ],
-  // With line numbers, moving code would change every language file.
+  // With line numbers, every edit above a text would change the language files. Moving one to another file still does.
   format: formatter({ lineNumbers: false }),
   extractors: [createSwcExtractor()],
   // Ours set up English as they load, and need no provider around them.

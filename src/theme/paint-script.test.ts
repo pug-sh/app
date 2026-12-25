@@ -131,6 +131,13 @@ describe('the first-paint script', () => {
     expect(root.getAttribute('data-theme')).toBe('pug-colourblind')
   })
 
+  it('still paints it when the stored language is not JSON', () => {
+    localStorage.setItem('pug:language', 'ru')
+    localStorage.setItem('pug:theme', JSON.stringify('dark'))
+    paint()
+    expect(root.classList.contains('dark')).toBe(true)
+  })
+
   it('leaves auto contrast off when the cache says so', () => {
     media({ '(prefers-contrast: more)': true })
     cache({

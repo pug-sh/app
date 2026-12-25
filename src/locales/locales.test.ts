@@ -3,6 +3,7 @@ import { formatter } from '@lingui/format-po'
 import { type CompiledMessage, compileMessageOrThrow } from '@lingui/message-utils/compileMessage'
 import { describe, expect, it } from 'vitest'
 import { LANGUAGES, type Language } from '@/lib/languages'
+import lingui from '../../lingui.config'
 
 // What `bun run text:check` can't see: a translation that is there, and broken.
 
@@ -11,8 +12,15 @@ const SAME: Partial<Record<Language, string[]>> = {
   ru: ['Acme SSO', 'Delete', 'Esc', 'ID', 'KPI'],
 }
 
-type Plural = { value: string; type: string; forms: string[] }
+type Plural = { value: string; type: string; forms: string[]; prints: Set<string> }
 type Parts = { values: Set<string>; tags: Set<string>; plurals: Plural[]; words: string }
+
+// The number and values a form prints.
+const printedBy = (form: CompiledMessage) =>
+  [...form]
+    .flatMap(token => (typeof token === 'string' ? (token.match(/#/g) ?? []) : token[0]))
+    .sort()
+    .join(' ')
 
 const partsOf = (
   message: CompiledMessage,
@@ -28,7 +36,10 @@ const partsOf = (
     parts.values.add(value)
     if (!type || !choices || typeof choices !== 'object') continue
     const { offset: _, ...forms } = choices as Record<string, CompiledMessage>
-    parts.plurals.push({ value, type, forms: Object.keys(forms) })
+    // One for a single number, such as `=0`, may leave that number out.
+    const inflected = Object.entries(forms).filter(([form]) => type !== 'select' && !/^\d/.test(form))
+    const prints = new Set(inflected.map(([, form]) => printedBy(form)))
+    parts.plurals.push({ value, type, forms: Object.keys(forms), prints })
     for (const form of Object.values(forms)) partsOf(form, parts)
   }
   return parts
@@ -53,6 +64,10 @@ const textsOf = async (language: Language) => {
 
 const translated = Object.keys(LANGUAGES).filter((language): language is Language => language !== 'en')
 
+it('cover each language that text:extract and text:check keep up to date', () => {
+  expect(translated).toEqual(lingui.locales)
+})
+
 describe.each(translated)('the texts in %s', async language => {
   const texts = await textsOf(language)
   const wrong = (isWrong: (text: (typeof texts)[number]) => boolean) =>
@@ -67,18 +82,25 @@ describe.each(translated)('the texts in %s', async language => {
     expect(wrong(({ has, keeps }) => list(has.tags) !== list(keeps.tags))).toEqual([])
   })
 
-  // Where English has a singular, the language needs each of its own forms. One for a single number stays: `=0` is '0'.
+  // The language needs each of its own forms where English has a singular, and where it writes any of them itself. One
+  // for a single number stays: `=0` is '0'.
   it('have every plural form', () => {
     const lacks = ({ has, keeps }: (typeof texts)[number]) =>
       has.plurals.some(({ value, type, forms }) => {
-        const needed = [
-          ...(forms.includes('one') ? formsOf(language, type) : []),
-          ...forms.filter(form => type === 'select' || /^\d/.test(form)),
-        ]
+        const own: string[] = type === 'select' ? [] : formsOf(language, type)
+        const single = forms.filter(form => type === 'select' || /^\d/.test(form))
         const kept = keeps.plurals.filter(plural => plural.value === value && plural.type === type)
-        return kept.length === 0 || kept.some(plural => needed.some(form => !plural.forms.includes(form)))
+        const isShort = (plural: Plural) => {
+          const inflects = [...forms, ...plural.forms].some(form => form !== 'other' && own.includes(form))
+          return [...single, ...(inflects ? own : [])].some(form => !plural.forms.includes(form))
+        }
+        return kept.length === 0 || kept.some(isShort)
       })
     expect(wrong(lacks)).toEqual([])
+  })
+
+  it('print the same number and values in each form of a plural', () => {
+    expect(wrong(({ keeps }) => keeps.plurals.some(({ prints }) => prints.size > 1))).toEqual([])
   })
 
   it('are not the English pasted in', () => {

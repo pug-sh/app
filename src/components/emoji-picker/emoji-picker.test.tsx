@@ -222,7 +222,8 @@ it('marks its text', async () => {
   await inGrid('Grinning face')
   expect(screen.getByRole('button', { name: wide('Skin tone: default') })).toBeTruthy()
 
-  // Emojibase names its emoji and their groups in English, and Frimousse measures a hidden heading.
+  // The test language has no names for emoji or their groups, so these are English. Frimousse measures a hidden
+  // heading.
   const { categories, emojis } = await resolvePugEmojiData('en', {})
   const names = new Set(['Category', ...[...categories, ...emojis].map(({ label }) => label)])
   expect(unmarkedTexts().filter(text => !names.has(text))).toEqual([])

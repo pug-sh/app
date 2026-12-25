@@ -41,7 +41,7 @@ export const formatShort = (value: number) =>
 
 /** Writes a share of a hundred: `12.5%`. */
 export const formatPercent = (share: number, digits = 0) => {
-  // Rounded first: dividing by 100 can tip a share that lies halfway.
+  // Rounded first: divided by 100, 1.15 (just under halfway) would print as 1.2%.
   const rounded = Number(share.toFixed(digits)) / 100
   const options = { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }
   return numberFormat({ style: 'percent', ...options }).format(rounded)

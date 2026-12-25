@@ -1748,3 +1748,8 @@ describe('in another language', () => {
     expect(unmarkedTexts().filter(text => !values.includes(text))).toEqual([])
   })
 })
+
+it('offers the languages', async () => {
+  mount()
+  expect(await screen.findByRole('combobox', { name: 'Language' })).toBeTruthy()
+})

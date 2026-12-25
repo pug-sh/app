@@ -191,7 +191,7 @@ export const DashboardListRow = ({
                 >
                   <MoreHorizontal className="size-4" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-36">
+                <DropdownMenuContent align="end" className="w-auto min-w-36">
                   {canDuplicate ? (
                     <DropdownMenuItem onClick={onDuplicate}>
                       <Copy className="size-4" />

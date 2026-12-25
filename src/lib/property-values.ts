@@ -28,20 +28,23 @@ const COUNTRY_CODES = `
 
 const KNOWN_COUNTRIES = new Set(COUNTRY_CODES)
 
-// Names people use that the CLDR name doesn't contain, in each language on offer.
+// Names people type that aren't the whole CLDR name, in each language on offer.
 /* oxlint-disable lingui/no-unlocalized-strings -- matched with what someone types */
 const COUNTRY_ALIASES = new Map([
-  ['AE', ['UAE', 'Эмираты']],
-  ['BA', ['Bosnia']],
+  ['AE', ['UAE', 'Эмираты', 'Объединённые Арабские Эмираты']],
+  ['BA', ['Bosnia', 'Босния']],
+  ['BM', ['Бермуды']],
   ['BY', ['Белоруссия']],
-  ['CD', ['DR Congo', 'Democratic Republic of the Congo', 'ДР Конго']],
+  ['CD', ['DR Congo', 'Democratic Republic of the Congo', 'ДР Конго', 'ДРК', 'Демократическая Республика Конго']],
   ['CF', ['ЦАР']],
   ['CG', ['Republic of the Congo', 'Республика Конго']],
-  ['CI', ['Ivory Coast']],
+  ['CI', ['Ivory Coast', 'Берег Слоновой Кости']],
   ['CN', ['КНР']],
   ['CV', ['Cabo Verde']],
-  ['CZ', ['Czech Republic']],
-  ['FK', ['Falklands']],
+  ['CZ', ['Czech Republic', 'Чешская Республика']],
+  ['DO', ['Доминикана']],
+  ['FK', ['Falklands', 'Фолкленды']],
+  ['FO', ['Фареры']],
   [
     'GB',
     [
@@ -52,28 +55,34 @@ const COUNTRY_ALIASES = new Map([
       'Scotland',
       'Wales',
       'Northern Ireland',
+      'Британия',
+      'Соединённое Королевство',
       'Англия',
       'Шотландия',
       'Уэльс',
+      'Северная Ирландия',
     ],
   ],
   ['HK', ['Hong Kong', 'Гонконг']],
   ['KG', ['Кыргызстан']],
   ['KP', ['Северная Корея']],
   ['KR', ['Южная Корея', 'Корея']],
+  ['KY', ['Каймановы острова']],
   ['MD', ['Молдавия']],
   ['MK', ['Macedonia', 'Македония']],
-  ['MM', ['Myanmar', 'Burma']],
+  ['MM', ['Myanmar', 'Burma', 'Мьянма', 'Бирма']],
   ['MO', ['Macao', 'Macau', 'Макао']],
   ['NL', ['Holland', 'Голландия']],
   ['PS', ['Palestine', 'Палестина']],
-  ['SZ', ['Swaziland']],
+  ['RU', ['РФ', 'Российская Федерация']],
+  ['SC', ['Сейшелы']],
+  ['SZ', ['Swaziland', 'Свазиленд']],
   ['TL', ['East Timor']],
   ['TM', ['Туркмения']],
   ['TR', ['Turkey']],
-  ['US', ['USA', 'America', 'United States of America', 'США', 'Америка']],
+  ['US', ['USA', 'America', 'United States of America', 'США', 'Америка', 'Соединённые Штаты Америки']],
   ['VA', ['Vatican']],
-  ['ZA', ['ЮАР']],
+  ['ZA', ['ЮАР', 'Южная Африка']],
 ])
 /* oxlint-enable lingui/no-unlocalized-strings */
 
@@ -114,11 +123,10 @@ const CRAWLER_VERDICTS = new Map([
 ])
 
 // Ingest canonicalizes tags, so any other spelling matches nothing and is shown as sent.
-const localeLabel = (value: string) => {
+const localeLabel = (value: string, names = displayNames) => {
   try {
     if (Intl.getCanonicalLocales(value)[0] !== value) return value
-    const names = displayNames({ type: 'language', languageDisplay: 'standard', fallback: 'none' })
-    return names.of(value) ?? value
+    return names({ type: 'language', languageDisplay: 'standard', fallback: 'none' }).of(value) ?? value
   } catch {
     return value
   }
@@ -127,7 +135,7 @@ const localeLabel = (value: string) => {
 type ValueDomain = {
   label: (value: string) => string
   // The same in English, which finds a value too.
-  english?: (value: string) => string | undefined
+  english: (value: string) => string | undefined
   // The closed set, if any: the picker lists it and typed text resolves against it.
   values?: readonly string[]
   aliases?: ReadonlyMap<string, readonly string[]>
@@ -153,8 +161,8 @@ const DOMAINS = new Map<string, ValueDomain>([
     },
   ],
   ['$continent', namedDomain(CONTINENTS)],
-  ['$platform', { label: platformLabel, values: PLATFORMS }],
-  ['$locale', { label: localeLabel }],
+  ['$platform', { label: platformLabel, english: value => value, values: PLATFORMS }],
+  ['$locale', { label: localeLabel, english: value => localeLabel(value, englishNames) }],
   [CRAWLER_CATEGORY_PROPERTY, namedDomain(CRAWLER_CATEGORIES)],
   [CRAWLER_VERIFIED_PROPERTY, namedDomain(CRAWLER_VERDICTS)],
 ])
@@ -183,18 +191,25 @@ export const emptyValueLabel = (property: string) => i18n._(EMPTY_VALUE_LABELS.g
 
 export const knownPropertyValues = (property: string) => DOMAINS.get(property)?.values ?? []
 
+/* oxlint-disable lingui/no-unlocalized-strings -- matched with what someone types */
+const SPELLED_OUT = [
+  [/^St\. /, 'Saint '],
+  [/ & /g, ' and '],
+  ['о-ва', 'острова'],
+  ['о-в', 'остров'],
+  ['Св.', 'Святой'],
+] as const
+/* oxlint-enable lingui/no-unlocalized-strings */
+
 // What a value is found by besides its code. cmdk folds case only, so "turkiye" would miss Türkiye
-// and "saint lucia" would miss St. Lucia.
+// and "saint lucia" would miss St. Lucia. Russian shortens islands: "о-ва Кука".
 export const propertyValueKeywords = (property: string, value: string) => {
   const domain = DOMAINS.get(property)
   if (!domain) return []
   const label = domain.label(value)
-  const names = [label, domain.english?.(value) ?? label]
+  const names = [label, domain.english(value) ?? label]
   const spelled = names.map(name =>
-    withoutAccents(name)
-      // oxlint-disable-next-line lingui/no-unlocalized-strings -- matched with what someone types
-      .replace(/^St\. /, 'Saint ')
-      .replaceAll(' & ', ' and '),
+    SPELLED_OUT.reduce((text, [short, long]) => text.replace(short, long), withoutAccents(name)),
   )
   return [...new Set([...names, ...spelled, ...(domain.aliases?.get(value) ?? [])])]
 }

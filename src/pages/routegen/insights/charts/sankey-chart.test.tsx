@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { compiledThemeAtom, installedThemesAtom, themeModeAtom, themeSelectionAtom } from '@/data/theme.atoms'
 import { setSeriesPalette } from '@/lib/event-colors'
 import { fontAt } from '@/test/font-file'
+import { speak } from '@/test/speak'
 import { VIVID, wearTheme } from '@/test/wear-theme'
 import { TEXT_FONTS, type TextFont } from '@/theme/fonts'
 import type { SankeyGraph } from '../user-flow'
@@ -390,4 +391,11 @@ describe('SankeyChart names', () => {
     expect(text).toMatch(/^payment_method_added_.*…$/)
     expect(x + widthIn(id, text)).toBeLessThan(bars[2])
   })
+})
+
+it('takes the plural of a link’s count as it is printed', () => {
+  speak('ru')
+  const [first, second] = WHOLE.links
+  const { container } = render(<SankeyChart data={{ ...WHOLE, links: [{ ...first, value: 12_341 }, second] }} />)
+  expect(container.querySelector('.sr-only li')?.textContent).toContain('12,3\u00a0тыс. сессий')
 })

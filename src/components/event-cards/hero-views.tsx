@@ -1450,7 +1450,7 @@ const deviceLine = (device: DeviceKind, maker?: string) => {
     case 'phone':
       return maker ? t`${maker} phone` : t`phone`
     case 'tv':
-      return maker ? t`${maker} TV` : t`TV`
+      return maker ? t`${maker} TV` : t({ message: 'TV', context: "among a device's details" })
     case 'desktop':
       return maker ? t`${maker} computer` : t`computer`
     case 'screen':

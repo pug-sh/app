@@ -67,6 +67,9 @@ describe.each(Object.keys(TEXT_FONTS) as TextFont[])('labels in %s', id => {
     const labels = yLabels()
     expect(labels.size).toBeGreaterThan(1000)
     for (const label of labels) expect(width(label), label).toBeLessThanOrEqual(yAxisLabelWidth(label, id))
+    // One left out counts as wide as any letter can be, which leaves the plot less room.
+    const letters = new Set([...labels].join('').match(/\p{L}/gu))
+    for (const letter of letters) expect(yAxisLabelWidth(letter, id), letter).toBeLessThan(14)
   })
 
   it('count no typed character narrower than it is drawn', () => {

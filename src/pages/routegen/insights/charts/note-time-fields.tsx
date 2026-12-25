@@ -28,8 +28,8 @@ const PRESETS: { preset: EndPreset; name: MessageDescriptor }[] = [
   { preset: 'ongoing', name: msg`still going` },
 ]
 
-// Beside the first line of its row, which a narrow phone may wrap. Each row's holds both words, since the longer one
-// sets where both rows go on.
+// Beside the first line of its row, which a narrow phone may wrap. Each holds both words, one of them hidden, so that
+// both rows' fields start at the same place whichever word is longer.
 const RowLabel = ({ isEnd = false }: { isEnd?: boolean }) => (
   <span className="grid min-w-8 shrink-0 justify-items-start leading-8 text-muted-foreground *:[grid-area:1/1]">
     <span className={isEnd ? 'invisible' : undefined}>

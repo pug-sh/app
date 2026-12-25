@@ -26,10 +26,10 @@ export const onPageTranslated = (tell: (language: string) => void) => {
 
   const watcher = new MutationObserver(() => {
     watcher.disconnect()
-    // Chrome and Firefox name the new language on the page. Where nothing does, it is most likely the browser's own.
-    const { lang } = document.documentElement
-    const language = lang === i18n.locale ? navigator.language : lang
-    tell(language.split('-')[0])
+    // Chrome and Firefox name the new language on the page. Where nothing does, it is most likely the first of the
+    // browser's own that the page wasn't in already.
+    const languages = [document.documentElement.lang, ...navigator.languages].map(tag => tag.split('-')[0])
+    tell(languages.find(language => language !== i18n.locale) ?? 'unknown')
   })
   watcher.observe(word, { childList: true, characterData: true, subtree: true })
 }

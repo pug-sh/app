@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { runPaintScript } from '@/test/paint-script'
 
 const { reportError, trackEvent } = vi.hoisted(() => ({ reportError: vi.fn(), trackEvent: vi.fn() }))
@@ -25,6 +25,8 @@ it('opens in the language chosen in this browser', async () => {
   localStorage.setItem(STORED, '"ru"')
   const { i18n, calendarWords } = await load()
   expect(i18n.locale).toBe('ru')
+  const { presetName } = await import('./date-presets')
+  expect(presetName('Last 7 days')).toBe('Последние 7 дней')
   const { locale, formatters } = calendarWords()
   expect(locale?.code).toBe('ru')
   // The calendar's own caption would start in lower case.
@@ -42,20 +44,77 @@ it.each([null, '"en"', '"xx"', '"__proto__"', 'ru', '{'])('opens in English with
   expect(reportError).not.toHaveBeenCalled()
 })
 
-it('opens in English where the language file doesn’t load, and says that the page is', async () => {
-  const missing = new TypeError('Failed to fetch dynamically imported module')
+it('opens in English where the language file doesn’t load', async () => {
   vi.doMock('@/locales/ru', () => {
-    throw missing
+    throw new TypeError('Failed to fetch dynamically imported module')
   })
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})
   localStorage.setItem(STORED, '"ru"')
-  runPaintScript()
-  expect(document.documentElement.lang).toBe('ru')
 
   const { i18n, languagePack } = await load()
-  expect([i18n.locale, languagePack(), document.documentElement.lang]).toEqual(['en', undefined, 'en'])
-  expect(reportError).toHaveBeenCalledOnce()
+  expect([i18n.locale, languagePack()]).toEqual(['en', undefined])
+  expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), { language: 'ru' })
   expect(log).toHaveBeenCalledOnce()
+})
+
+it('waits ten seconds for a language file that stalls, and lets one that comes later change nothing', async () => {
+  let arrive = () => {}
+  vi.doMock('@/locales/ru', async importOriginal => {
+    await new Promise<void>(resolve => {
+      arrive = resolve
+    })
+    return importOriginal()
+  })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const [{ loadLanguage, languagePack }, { i18n }, { config, z }] = await Promise.all([
+    import('./languages'),
+    import('./language'),
+    import('zod'),
+  ])
+  // Every test here shares zod, and an earlier one may have left it in Russian.
+  config(z.locales.en())
+  localStorage.setItem(STORED, '"ru"')
+  vi.useFakeTimers()
+  onTestFinished(() => void vi.useRealTimers())
+
+  const opened = vi.fn()
+  void loadLanguage().then(opened)
+  await vi.advanceTimersByTimeAsync(9_999)
+  expect(opened).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(opened).toHaveBeenCalledOnce()
+
+  vi.useRealTimers()
+  arrive()
+  await import('@/locales/ru')
+  expect([i18n.locale, languagePack()]).toEqual(['en', undefined])
+  expect(z.string().safeParse(1).error?.issues[0].message).toMatch(/^Invalid input/)
+})
+
+// During a deploy the stylesheet can be missing too, and the page reloads for that until it has both.
+it('reports a language file that doesn’t load only once no reload is coming, and asks for it again', async () => {
+  vi.doMock('@/locales/ru', () => {
+    throw new TypeError('Failed to fetch dynamically imported module')
+  })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  let settle = () => {}
+  window.stylesheetReady = new Promise(resolve => {
+    settle = resolve
+  })
+  window.reloadWhenFilesArrive = vi.fn(async () => {})
+  onTestFinished(() => {
+    delete window.stylesheetReady
+    delete window.reloadWhenFilesArrive
+  })
+  localStorage.setItem(STORED, '"ru"')
+  await load()
+  expect(reportError).not.toHaveBeenCalled()
+
+  settle()
+  await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())
+  // Past the browser, which may have kept a wrong answer for it. The page is in use by then, so it doesn't reload.
+  const mayReload = vi.mocked(window.reloadWhenFilesArrive).mock.lastCall?.[0]
+  expect(await mayReload?.()).toBe(false)
 })
 
 it('names each language on offer in the page’s head before the app loads', async () => {
@@ -80,9 +139,11 @@ it('keeps a choice and reloads', async () => {
 
 it('stays where the browser refuses to keep the choice', async () => {
   const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {})
-  vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+  const refusal = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
     throw new DOMException('full', 'QuotaExceededError')
   })
+  // Vitest doesn't undo a spy on happy-dom's storage by itself.
+  onTestFinished(() => refusal.mockRestore())
   const { chooseLanguage } = await load()
   expect(chooseLanguage('ru')).toBe(false)
   expect(reload).not.toHaveBeenCalled()

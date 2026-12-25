@@ -123,10 +123,12 @@ it.each([
   expect(parseGoal(typed, undefined)).toBe(value)
 })
 
-// Its axis groups thousands with a space, so a comma always marks the decimals.
+// Its axis groups thousands with a no-break space, so one comma always marks the decimals.
 it.each([
   ['1,500', 1.5],
+  ['1,500,000', 1_500_000],
   ['1 500,25', 1500.25],
+  ['1\u00a0500,25', 1500.25],
   ['12.5', 12.5],
 ])('reads a goal typed as %s in Russian', (typed, value) => {
   speak('ru')

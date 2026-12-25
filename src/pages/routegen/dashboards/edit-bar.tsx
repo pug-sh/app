@@ -6,6 +6,7 @@ import BusyLabel from '@/components/busy-label'
 import { DemoSignUpLink } from '@/components/demo-banner'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { cn } from '@/lib/utils'
 
 import { McpGuideLink } from './mcp-guide-link'
 
@@ -203,7 +204,8 @@ export const EditBar = ({
       <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
         {dirtyCount === 0 ? t`No changes` : plural(dirtyCount, { one: '# change', other: '# changes' })}
       </span>
-      <span className={floating ? 'flex flex-1' : 'flex max-w-80 flex-1'}>
+      {/* With longer words, the buttons take a second row to leave this room. The demo's would in English too. */}
+      <span className={cn('flex flex-1', !floating && 'max-w-80', canSave && 'md:min-w-52')}>
         <LastChangeLine change={lastChange} canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} />
       </span>
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2">

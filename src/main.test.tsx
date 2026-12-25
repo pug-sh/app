@@ -1,5 +1,6 @@
 import { act, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { speak } from './test/speak'
 
 const { initAnalytics, loadLanguage } = vi.hoisted(() => ({ initAnalytics: vi.fn(), loadLanguage: vi.fn() }))
 vi.mock('./analytics/pug', () => ({ initAnalytics }))
@@ -56,6 +57,17 @@ describe('main', () => {
 
     await act(async () => arrive())
     expect(screen.getByText('the app')).toBeTruthy()
+  })
+
+  // Where the language's file didn't load, and where a Content-Security-Policy refuses index.html's script.
+  it.each([
+    ['ru', 'en'],
+    ['en', 'ru'],
+  ] as const)('corrects a page that says it is in %s and opens in %s', async (said, language) => {
+    loadLanguage.mockImplementation(async () => speak(language))
+    document.documentElement.lang = said
+    await load()
+    expect(document.documentElement.lang).toBe(language)
   })
 
   // It needs no styles, and leaves nothing behind that a reload could cut short.

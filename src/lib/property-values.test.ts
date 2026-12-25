@@ -136,6 +136,7 @@ it('names values in the language of the app, and takes those names typed', () =>
   // People type the English names too, whatever language the app is in.
   expect(resolvePropertyValue('$continent', 'Europe')).toBe('EU')
   expect(resolvePropertyValue('$country', 'japan')).toBe('JP')
+  expect(propertyValueKeywords('$locale', 'de')).toContain('German')
 })
 
 it.each([
@@ -143,6 +144,11 @@ it.each([
   ['соединенные штаты', 'US'],
   ['Южная корея', 'KR'],
   ['белоруссия', 'BY'],
+  // The browser shortens these: о-ва Кука, о-в Св. Елены, Мьянма (Бирма).
+  ['острова Кука', 'CK'],
+  ['остров Святой Елены', 'SH'],
+  ['Мьянма', 'MM'],
+  ['Российская Федерация', 'RU'],
   ['usa', 'US'],
 ])('finds a country typed as %s in Russian', (typed, code) => {
   speak('ru')

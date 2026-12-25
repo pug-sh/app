@@ -18,13 +18,15 @@ export type Language = keyof typeof LANGUAGES
 export type LanguagePack = {
   messages: Messages
   calendar: Locale
+  /** Gives zod its words. Only once the language is in use, or a late file would change them on an English page. */
+  forms: () => void
   emoji: () => Promise<[typeof import('emojibase-data/en/data.json'), typeof import('emojibase-data/en/messages.json')]>
 }
 
-// English has none: the app's is in the code, and it is what libraries speak by themselves.
+// English needs none: its texts are in the code, and libraries speak it by themselves.
 const PACKS = {
   ru: () => import('@/locales/ru'),
-}
+} satisfies Record<Exclude<Language, 'en'>, unknown>
 
 // index.html reads it too, to name the page's language.
 const STORED = 'pug:language'
@@ -49,18 +51,32 @@ const CALENDAR_FORMATTERS = {
 /** What a calendar takes to be in the app's language. */
 export const calendarWords = () => ({ locale: current?.calendar, formatters: CALENDAR_FORMATTERS })
 
+// As long as index.html gives a file that stalls.
+const WAIT_MS = 10_000
+
 /** Loads the language chosen in this browser. Where its file doesn't load, the app stays in English. */
 export const loadLanguage = async () => {
   const language = chosen()
   if (!language) return
   try {
-    const { pack } = await PACKS[language]()
+    const { pack } = await Promise.race([
+      PACKS[language](),
+      new Promise<never>((_, reject) =>
+        // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
+        setTimeout(() => reject(new Error('The language file took too long')), WAIT_MS),
+      ),
+    ])
     i18n.loadAndActivate({ locale: language, messages: pack.messages })
+    pack.forms()
     current = pack
   } catch (error) {
-    document.documentElement.lang = i18n.locale
     console.error('Failed to load the language', error)
-    reportError(error)
+    // Not while the page is about to reload for its stylesheet: the next load asks for this file again.
+    void Promise.resolve(window.stylesheetReady).then(() => {
+      reportError(error, { language })
+      // Asks past the browser for a file it was given index.html for, or choosing the language again would find that.
+      return window.reloadWhenFilesArrive?.(async () => false)
+    })
   }
 }
 

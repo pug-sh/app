@@ -34,7 +34,8 @@ jobs:
         run: bun run lint:ci
 
       - name: Check the translations
-        # Fails on a text that isn't in the language files yet, or has no translation. A reworded one counts as new.
+        # Fails when `bun run text:extract` would change a language file, as after moving or removing a text, or when a
+        # text has no translation. A reworded one counts as new.
         run: bun run text:check
 
       - name: Typecheck and build

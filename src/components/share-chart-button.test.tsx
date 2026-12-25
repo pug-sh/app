@@ -72,6 +72,7 @@ it('reports any other failure, and says so in words of its own', async () => {
 it.each([
   ['Signups & trials', 'signups-trials'],
   ['Регистрации за июнь', 'регистрации-за-июнь'],
+  ['हिन्दी रिपोर्ट', 'हिन्दी-रिपोर्ट'],
   ['🚀', 'signups'],
 ])('names the file after a chart called %s', async (title, name) => {
   capture.mockResolvedValue({})

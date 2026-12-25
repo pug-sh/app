@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { translatePage } from '@/test/page-translator'
+import { speak } from '@/test/speak'
 import { onPageTranslated, tolerateTranslatedText } from './translated-text'
 
 const { insertBefore, removeChild } = Node.prototype
@@ -49,9 +50,9 @@ it('leaves calls on real children alone', () => {
 })
 
 describe('onPageTranslated', () => {
-  const watch = () => {
+  const watch = (lang = 'en') => {
     document.body.innerHTML = ''
-    document.documentElement.lang = 'en'
+    document.documentElement.lang = lang
     const tell = vi.fn()
     onPageTranslated(tell)
     return tell
@@ -69,11 +70,29 @@ describe('onPageTranslated', () => {
     expect(tell).toHaveBeenCalledOnce()
   })
 
-  it("tells the browser's language where the translator names none", async () => {
-    vi.spyOn(navigator, 'language', 'get').mockReturnValue('pt-BR')
+  // The browser's own, but never the one the page was in.
+  it.each([
+    ['en', ['pt-BR', 'en'], 'pt'],
+    ['en', ['en-US', 'pt-BR'], 'pt'],
+    ['en', ['en-US', 'en'], 'unknown'],
+    ['ru', ['uz-UZ', 'ru'], 'uz'],
+  ] as const)(
+    'where the translator names none on a page in %s, and the browser speaks %s, tells %s',
+    async (page, own, told) => {
+      speak(page)
+      vi.spyOn(navigator, 'languages', 'get').mockReturnValue(own)
+      const tell = watch(page)
+      translatePage(document.body)
+      await vi.waitFor(() => expect(tell).toHaveBeenCalledExactlyOnceWith(told))
+    },
+  )
+
+  it('hears of a word changed in place too', async () => {
     const tell = watch()
-    translatePage(document.body)
-    await vi.waitFor(() => expect(tell).toHaveBeenCalledExactlyOnceWith('pt'))
+    document.documentElement.lang = 'es'
+    const [word] = document.body.lastElementChild?.childNodes ?? []
+    word.nodeValue = 'Resumen'
+    await vi.waitFor(() => expect(tell).toHaveBeenCalledExactlyOnceWith('es'))
   })
 
   it('keeps its word from people and their screen readers', () => {
@@ -81,5 +100,6 @@ describe('onPageTranslated', () => {
     const word = document.body.lastElementChild
     expect(word?.textContent).toBe('Overview')
     expect(word?.getAttribute('aria-hidden')).toBe('true')
+    expect(word?.className).toContain('[clip-path:inset(50%)]')
   })
 })

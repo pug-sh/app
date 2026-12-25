@@ -10,7 +10,7 @@ import { AreaChart } from './area-chart'
 import { BarChart } from './bar-chart'
 import { CHART_MARGIN, useVendoredChartPrep } from './common'
 import { ChartTooltip } from './date-labels'
-import { formatTooltipDate } from './helpers'
+import { formatTooltipDate, formatTooltipTitle } from './helpers'
 import { LineChart } from './line-chart'
 import type { ChartPoint } from './types'
 
@@ -125,16 +125,21 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
     ['MONTH', Granularity.MONTH],
   ] as const
 
-  it.each(GRANULARITIES.flatMap(([name, g]) => FIXTURES.map(([when, at]) => [`${name} in ${when}`, g, at] as const)))(
-    '%s renders at most two ticker columns',
-    (_name, granularity, at) => {
-      expect(formatTooltipDate(at, granularity, 'Asia/Kolkata').split(' ').length).toBeLessThanOrEqual(2)
-    },
-  )
+  it.each(
+    (['en', 'ru'] as const).flatMap(language =>
+      GRANULARITIES.flatMap(([name, g]) =>
+        FIXTURES.map(([when, at]) => [`${name} in ${when}`, language, g, at] as const),
+      ),
+    ),
+  )('%s renders at most two ticker columns in %s', (_name, language, granularity, at) => {
+    speak(language)
+    expect(formatTooltipDate(at, granularity, 'Asia/Kolkata').split(' ').length).toBeLessThanOrEqual(2)
+  })
 
-  it('starts a month with a capital in a language that writes months without one', () => {
+  it('starts a month and a weekday with a capital in a language that writes them without one', () => {
     speak('ru')
     expect(formatTooltipDate(AT, Granularity.MONTH, 'UTC')).toBe('Июнь')
+    expect(formatTooltipTitle(new Date('2026-12-20T12:00:00Z'), 'UTC')).toBe('Вс, 20 дек.')
   })
 
   it('keeps the year on a day label inside the ticker grammar', () => {

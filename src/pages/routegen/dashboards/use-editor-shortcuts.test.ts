@@ -2,9 +2,9 @@ import { fireEvent, renderHook } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { useEditorShortcuts } from './use-editor-shortcuts'
 
-const edit = () => {
+const edit = (active = true) => {
   const editor = {
-    active: true,
+    active,
     dirty: true,
     selected: true,
     onSave: vi.fn(),
@@ -17,17 +17,39 @@ const edit = () => {
     onNudge: vi.fn(),
     onResize: vi.fn(),
     onToggleShortcuts: vi.fn(),
+    onEdit: vi.fn(),
   }
   renderHook(() => useEditorShortcuts(editor))
   return editor
 }
 
-it('goes by where a key is on a layout with no Latin letters, such as the Russian one', () => {
-  const { onSave, onUndo } = edit()
-  fireEvent.keyDown(document.body, { key: 'ы', code: 'KeyS', ctrlKey: true })
-  fireEvent.keyDown(document.body, { key: 'я', code: 'KeyZ', ctrlKey: true })
-  expect(onSave).toHaveBeenCalledOnce()
-  expect(onUndo).toHaveBeenCalledOnce()
+it.each([
+  ['ы', 'KeyS', 'onSave'],
+  ['я', 'KeyZ', 'onUndo'],
+  ['Я', 'KeyZ', 'onRedo'],
+  ['н', 'KeyY', 'onRedo'],
+  ['л', 'KeyK', 'onAdd'],
+  ['в', 'KeyD', 'onDuplicate'],
+] as const)('takes Ctrl+%s on a Russian layout for the key at %s', (key, code, done) => {
+  const editor = edit()
+  fireEvent.keyDown(document.body, { key, code, ctrlKey: true, shiftKey: key === 'Я' })
+  expect(editor[done]).toHaveBeenCalledOnce()
+})
+
+it('starts editing with the key a Russian layout has in the place of E', () => {
+  const { onEdit } = edit(false)
+  fireEvent.keyDown(document.body, { key: 'у', code: 'KeyE' })
+  expect(onEdit).toHaveBeenCalledOnce()
+})
+
+// A Dvorak layout types these where an English one has E and Z.
+it('goes by the sign a key types too, wherever that is', () => {
+  const { onEdit } = edit(false)
+  fireEvent.keyDown(document.body, { key: '.', code: 'KeyE' })
+  expect(onEdit).not.toHaveBeenCalled()
+  const { onUndo } = edit()
+  fireEvent.keyDown(document.body, { key: ';', code: 'KeyZ', ctrlKey: true })
+  expect(onUndo).not.toHaveBeenCalled()
 })
 
 it('goes by the letter on a Latin layout, wherever that is', () => {

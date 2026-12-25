@@ -12,8 +12,11 @@ const ownsKeys = (target: EventTarget | null) =>
   )
 
 // A layout with letters of its own, such as Russian, sends я for the key a Latin one sends z for.
-const letterOf = ({ key, code }: KeyboardEvent) =>
-  (/^\p{Script=Latin}$/u.test(key) ? key : (/^Key([A-Z])$/.exec(code)?.[1] ?? key)).toLowerCase()
+const letterOf = ({ key, code }: KeyboardEvent) => {
+  const isOfAnotherScript = /^(?!\p{Script=Latin})[\p{L}\p{M}]$/u.test(key)
+  const place = isOfAnotherScript ? /^Key([A-Z])$/.exec(code)?.[1] : undefined
+  return (place ?? key).toLowerCase()
+}
 
 // Editor keyboard shortcuts and an unsaved-changes guard, in edit mode; E alone works outside it.
 // Esc only deselects: leaving edit mode stays explicit.

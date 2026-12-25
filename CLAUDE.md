@@ -15,7 +15,7 @@ bun run lint            # Biome (format, import order), then oxlint for unmarked
 bun run lint:ci         # The same, changing nothing
 bun run knip            # Unused files, exports and dependencies
 bun run text:extract    # Every language's file in src/locales, from the text in the code
-bun run text:check      # Fails when a language lacks a text
+bun run text:check      # Fails when src/locales is behind the code, or a language lacks a text
 bun run generate        # TypeScript clients in src/api/genproto, from the backend's protos
 bun run generate:themes # Pug's CSS, the theme fonts and the theme JSON Schema, from src/theme
 bun run check:air-gap   # Fails a dist that reaches a host Pug runs (a build with VITE_AIR_GAP=true)
@@ -114,7 +114,7 @@ Light and minimal, on purpose. Don't add visual or interaction weight.
 ## Text
 
 - **Mark every string a person reads**, or lint fails: `<Trans>`, `` t`...` `` or `plural()` from Lingui (`translation.md`). No file is exempt but vendored code.
-- **Then translate it**, or CI fails: `bun run text:extract`, and the `translate` skill.
+- **Then translate it**, or CI fails: `bun run text:extract`, and the `translate` skill. Moving or removing a text needs the first one too.
 - Never build a sentence from pieces: languages order words differently.
 - Customer data (event names, people, property values) gets `translate="no"`.
 - Emoji are drawn with `TwemojiImg`, `TwemojiText` or `TwemojiIcon`, never as native characters. Operator symbols such as `=` and the check mark are type, and stay text.

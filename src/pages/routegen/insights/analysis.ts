@@ -149,13 +149,12 @@ export const typedGoal = (value: number, format: ValueFormat | undefined) =>
   Number((value * goalScale(format)).toPrecision(12))
 
 // A comma groups thousands where the language's own numbers do, as the axis prints them, or else marks the decimals.
+// More than one always group.
 const GROUPED = /^[+-]?[1-9]\d{0,2}(,\d{3})+(?![\d,])/
-const commaGroups = () => formatCount(1000).includes(',')
+const commaGroups = (text: string) =>
+  GROUPED.test(text) && (formatCount(1000).includes(',') || text.indexOf(',') !== text.lastIndexOf(','))
 
 export const parseGoal = (typed: string, format: ValueFormat | undefined) => {
   const text = typed.replace(/\s/g, '')
-  return (
-    Number.parseFloat(commaGroups() && GROUPED.test(text) ? text.replaceAll(',', '') : text.replace(',', '.')) /
-    goalScale(format)
-  )
+  return Number.parseFloat(commaGroups(text) ? text.replaceAll(',', '') : text.replace(',', '.')) / goalScale(format)
 }

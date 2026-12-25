@@ -1,5 +1,5 @@
 import type { Messages } from '@lingui/core'
-import { onTestFinished } from 'vitest'
+import { onTestFinished, vi } from 'vitest'
 import { i18n } from '@/lib/language'
 import type { Language } from '@/lib/languages'
 
@@ -12,4 +12,13 @@ const load = (locale: Language) =>
 export const speak = (language: Language) => {
   load(language)
   onTestFinished(() => load('en'))
+}
+
+/** The same for modules imported after this, with the calendar's words too, which only a page load brings. */
+export const openIn = async (language: Language) => {
+  speak(language)
+  localStorage.setItem('pug:language', JSON.stringify(language))
+  vi.resetModules()
+  const { loadLanguage } = await import('@/lib/languages')
+  await loadLanguage()
 }

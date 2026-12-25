@@ -79,7 +79,7 @@ const AXIS_LABEL_MIN_GAP_PX = 16
 const byGlyph = (groups: readonly (readonly [px: number, glyphs: string])[]): Record<string, number> =>
   Object.fromEntries(groups.flatMap(([px, glyphs]) => [...glyphs].map(glyph => [glyph, px])))
 
-// Inter's advances at 12px, the larger of hinted and unhinted; unlisted glyphs get the widest digit's. An upper
+// Inter's advances at 12px, the larger of hinted and unhinted; unlisted ASCII gets the widest digit's. An upper
 // bound: the y label column is sized off it, and a label wider than its column is clipped. Re-measure on a face change.
 /* oxlint-disable lingui/no-unlocalized-strings -- lists of letters */
 const Y_LABEL_GLYPH_PX: Record<string, number> = {
@@ -150,7 +150,7 @@ const OTHER_FONTS_GLYPH_PX = byGlyph([
 ])
 /* oxlint-enable lingui/no-unlocalized-strings */
 
-// Any other glyph outside ASCII (an emoji, a CJK unit) can run to a full em.
+// Any other glyph outside ASCII (an emoji, a CJK unit) counts as 16px, which none reaches.
 export const yAxisLabelWidth = (label: string, font: TextFont = 'inter') => {
   const widths = font === 'inter' ? Y_LABEL_GLYPH_PX : OTHER_FONTS_GLYPH_PX
   return [...label].reduce((width, glyph) => width + (widths[glyph] ?? (glyph > '~' ? 16 : 8)), 0)
@@ -194,11 +194,11 @@ export const pickAxisTicks = (labels: readonly string[], xs: readonly number[], 
 }
 
 // The hover pill's ticker splits a label on spaces into a month column and a day column, and drops
-// any third token: "Jul 22, 02:00" renders as "Jul 22,". Joining everything after the month with
+// any third token: "Jul 22, 02:00" renders as "Jul 22,". Joining everything after the first with
 // NBSP keeps it one token; it renders identically.
 const asTickerLabel = (label: string) => {
-  const [month, ...rest] = label.split(' ')
-  return rest.length > 0 ? `${month} ${rest.join('\u00a0')}` : label
+  const [first, ...rest] = label.split(' ')
+  return rest.length > 0 ? `${first} ${rest.join('\u00a0')}` : label
 }
 
 // A range already names its own months, so letting the ticker hoist the first one into the month
@@ -221,7 +221,8 @@ export const formatTooltipDate = (d: Date, granularity: Granularity, timeZone?: 
 
   if (granularity === Granularity.MONTH) {
     const sameYear = yearIn(d, timeZone) === yearIn(new Date(), timeZone)
-    return capitalized(fmtInZone(d, timeZone, { month: 'long', ...(!sameYear && { year: 'numeric' }) }))
+    // Three tokens in Russian: «Декабрь 2025 г.».
+    return asTickerLabel(capitalized(fmtInZone(d, timeZone, { month: 'long', ...(!sameYear && { year: 'numeric' }) })))
   }
 
   // Wrapped too: fmtDay appends the year outside the current one, and "Dec 15, 2025" is three tokens.
