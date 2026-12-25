@@ -175,7 +175,11 @@ const AiConnections = () => {
             control={<OutLink href={listing.url}>{listing.label}</OutLink>}
           />
         ))}
-        <SettingRow label="Server URL" field control={<CopyValue label="Server URL" value={MCP_URL} />} />
+        <SettingRow
+          label="Server URL"
+          field
+          control={<CopyValue label="Server URL" trackAs="Server URL" value={MCP_URL} />}
+        />
       </section>
 
       <section>

@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Pencil } from 'lucide-react'
 import type { SSOConnection } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { connectionRedirectURI } from '@/auth/oidc'
@@ -22,35 +24,50 @@ export const ConnectionRow = ({
   onRemove: () => void
   onCancelRemove: () => void
 }) => {
-  const domains = connection.domains.map(d => d.domain).join(', ')
+  const { label } = connection
+  const domainList = <span translate="no">{connection.domains.map(d => d.domain).join(', ')}</span>
 
   return (
     <div className="group border-b border-border/50 py-3" onMouseLeave={onCancelRemove}>
       <div className="flex items-center gap-3">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{connection.label}</span>
+        <span translate="no" className="min-w-0 flex-1 truncate text-sm font-medium">
+          {label}
+        </span>
         <button
           type="button"
           onClick={onEdit}
           disabled={removing}
-          aria-label={`Edit ${connection.label}`}
+          aria-label={t`Edit ${label}`}
           className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
         >
           <Pencil className="size-3.5" />
         </button>
         <RemoveControl
-          name={connection.label}
+          name={label}
           confirming={confirmingRemove}
           removing={removing}
           onConfirm={onConfirmRemove}
           onRemove={onRemove}
         />
-        {connection.domains.length === 0 && <StatusLabel tone="caution">No domains</StatusLabel>}
+        {connection.domains.length === 0 && (
+          <StatusLabel tone="caution">
+            <Trans>No domains</Trans>
+          </StatusLabel>
+        )}
       </div>
       <div className="mt-2 pl-4">
-        {connection.domains.length > 0 && <p className="text-xs text-muted-foreground">{`Signs in ${domains}`}</p>}
-        <p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">{connection.issuerUrl}</p>
-        <p className="mt-2 mb-1 text-xs text-muted-foreground">Add this redirect URL in your identity provider.</p>
-        <CopyableCode label="Redirect URL" value={connectionRedirectURI(connection.id)} />
+        {connection.domains.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            <Trans>Signs in {domainList}</Trans>
+          </p>
+        )}
+        <p translate="no" className="mt-0.5 break-all font-mono text-xs text-muted-foreground">
+          {connection.issuerUrl}
+        </p>
+        <p className="mt-2 mb-1 text-xs text-muted-foreground">
+          <Trans>Add this redirect URL in your identity provider.</Trans>
+        </p>
+        <CopyableCode label={t`Redirect URL`} trackAs="Redirect URL" value={connectionRedirectURI(connection.id)} />
       </div>
     </div>
   )

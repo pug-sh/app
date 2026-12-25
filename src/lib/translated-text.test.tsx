@@ -1,22 +1,11 @@
 import { render } from '@testing-library/react'
 import { afterAll, beforeAll, expect, it } from 'vitest'
+import { translatePage } from '@/test/page-translator'
 import { tolerateTranslatedText } from './translated-text'
 
 const { insertBefore, removeChild } = Node.prototype
 beforeAll(tolerateTranslatedText)
 afterAll(() => Object.assign(Node.prototype, { insertBefore, removeChild }))
-
-// What a page translator does: each text node is swapped for a <font> holding the translation.
-const translate = (root: Element) => {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  const texts: Text[] = []
-  while (walker.nextNode()) texts.push(walker.currentNode as Text)
-  for (const text of texts) {
-    const font = document.createElement('font')
-    font.textContent = text.data
-    text.replaceWith(font)
-  }
-}
 
 it('mounts a spinner beside a translated label', () => {
   const Label = ({ loading }: { loading: boolean }) => (
@@ -26,7 +15,7 @@ it('mounts a spinner beside a translated label', () => {
     </button>
   )
   const { container, rerender } = render(<Label loading={false} />)
-  translate(container)
+  translatePage(container)
 
   rerender(<Label loading />)
 
@@ -41,7 +30,7 @@ it('removes text a translator has replaced', () => {
     </p>
   )
   const { container, rerender } = render(<Note saved />)
-  translate(container)
+  translatePage(container)
 
   rerender(<Note saved={false} />)
 

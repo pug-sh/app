@@ -1,4 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import BusyLabel from '@/components/busy-label'
@@ -11,7 +13,7 @@ import { Saved, useSaved } from './saved'
 // trim() before min(1), or a name of nothing but spaces is stored and every list shows it blank.
 export const nameSchema = (missing: string) =>
   z.object({
-    name: z.string().trim().min(1, missing).max(150, 'Name must be at most 150 characters'),
+    name: z.string().trim().min(1, missing).max(150, t`Name must be at most 150 characters`),
   })
 export type NameFormData = z.infer<ReturnType<typeof nameSchema>>
 
@@ -35,7 +37,7 @@ export const NameField = ({
     try {
       await onSave(name)
     } catch (err) {
-      toastRPCError(err, 'Failed to save the name')
+      toastRPCError(err, t`Failed to save the name`)
       return
     }
     form.reset({ name })
@@ -59,7 +61,9 @@ export const NameField = ({
           />
           {isDirty && (
             <Button type="submit" variant="outline" disabled={isSubmitting}>
-              <BusyLabel busy={isSubmitting}>Save</BusyLabel>
+              <BusyLabel busy={isSubmitting}>
+                <Trans>Save</Trans>
+              </BusyLabel>
             </Button>
           )}
           {!isDirty && saved && <Saved />}
