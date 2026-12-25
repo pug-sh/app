@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Globe } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { reportError } from '@/analytics/sentry'
@@ -9,9 +11,11 @@ import { cn } from '@/lib/utils'
 const MapLoadFailed = () => (
   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
     <Globe className="size-7 opacity-15" />
-    <p className="text-sm text-muted-foreground">Couldn't load the map</p>
+    <p className="text-sm text-muted-foreground">
+      <Trans>Couldn't load the map</Trans>
+    </p>
     <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-      Refresh page
+      <Trans>Refresh page</Trans>
     </Button>
   </div>
 )
@@ -47,7 +51,9 @@ type ActivityMapViewProps = {
 // The faint block a chart's place takes while it loads.
 const Pending = ({ className }: { className: string }) => (
   <Skeleton className={cn('bg-muted-foreground/8', className)}>
-    <span className="sr-only">Loading</span>
+    <span className="sr-only">
+      <Trans>Loading</Trans>
+    </span>
   </Skeleton>
 )
 
@@ -72,7 +78,7 @@ export const ActivityMapView = ({
         <Globe className="size-7 opacity-15" />
         <p className="text-sm text-muted-foreground">{error}</p>
         <Button variant="outline" size="sm" onClick={() => retry()}>
-          Retry
+          <Trans>Retry</Trans>
         </Button>
       </div>
     )
@@ -83,7 +89,7 @@ export const ActivityMapView = ({
       <div className={`${stateClass} flex flex-col items-center justify-center text-center`}>
         <Globe className="mb-2 size-7 opacity-15" />
         <p className="text-sm text-muted-foreground">
-          {['No location data in this period', emptyQualifier].filter(Boolean).join(' ')}
+          {[t`No location data in this period`, emptyQualifier].filter(Boolean).join(' ')}
         </p>
       </div>
     )

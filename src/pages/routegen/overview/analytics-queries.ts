@@ -1,4 +1,6 @@
 import { create } from '@bufbuild/protobuf'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import {
   AggregationType,
@@ -11,6 +13,7 @@ import {
   TopKQuery_Dimension,
   TopKQuerySchema,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { i18n } from '@/lib/language'
 import { INCLUDE_COOKIELESS } from './cookieless'
 
 // A KPI over a series that isn't a count is an average across buckets, never a sum (SERIES_COLLAPSE):
@@ -20,23 +23,34 @@ import { INCLUDE_COOKIELESS } from './cookieless'
 // Total over Granularity, like GRANULARITY_MAX_RANGE_MS and unlike GRANULARITY_MAX_RANGE_LABEL.
 // That one's Partial is fine because a miss degrades to a generic message, whereas a miss here would
 // assert a specific and false one.
-const GRANULARITY_ADVERB = {
+const ACTIVE_USERS_TITLES = {
   // Never reached: resolveTileGranularity hands down a concrete value or undefined, and the
   // undefined case resolves to DAY below.
-  [Granularity.UNSPECIFIED]: 'daily',
-  [Granularity.MINUTE]: 'per-minute',
-  [Granularity.HOUR]: 'hourly',
-  [Granularity.DAY]: 'daily',
-  [Granularity.WEEK]: 'weekly',
-  [Granularity.MONTH]: 'monthly',
-} as const satisfies Record<Granularity, string>
+  [Granularity.UNSPECIFIED]: msg`Avg daily active users`,
+  [Granularity.MINUTE]: msg`Avg per-minute active users`,
+  [Granularity.HOUR]: msg`Avg hourly active users`,
+  [Granularity.DAY]: msg`Avg daily active users`,
+  [Granularity.WEEK]: msg`Avg weekly active users`,
+  [Granularity.MONTH]: msg`Avg monthly active users`,
+} as const satisfies Record<Granularity, MessageDescriptor>
+
+const EVENTS_PER_USER_TITLES = {
+  [Granularity.UNSPECIFIED]: msg`Avg daily events per user`,
+  [Granularity.MINUTE]: msg`Avg per-minute events per user`,
+  [Granularity.HOUR]: msg`Avg hourly events per user`,
+  [Granularity.DAY]: msg`Avg daily events per user`,
+  [Granularity.WEEK]: msg`Avg weekly events per user`,
+  [Granularity.MONTH]: msg`Avg monthly events per user`,
+} as const satisfies Record<Granularity, MessageDescriptor>
 
 // `granularity` arrives already resolved (resolveTileGranularity, in index.page.tsx), and is
 // undefined only when the user has picked neither a range nor a granularity. The tiles then fall
 // back to getInitialGranularity, which answers DAY for a query carrying no granularity of its own
 // (these carry none), so DAY is the honest default here too.
-export const perBucketAdverb = (granularity: Granularity | undefined) =>
-  GRANULARITY_ADVERB[granularity ?? Granularity.DAY]
+export const activeUsersTitle = (granularity: Granularity = Granularity.DAY) => i18n._(ACTIVE_USERS_TITLES[granularity])
+
+export const eventsPerUserTitle = (granularity: Granularity = Granularity.DAY) =>
+  i18n._(EVENTS_PER_USER_TITLES[granularity])
 
 const BREAKDOWN_LIMIT = 50
 

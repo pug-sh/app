@@ -20,7 +20,7 @@
           "^M[\\d.]+,"
         ],
         // trackAs, trackEvent, trackFeature: our own analytics stay English, or our reports would split by language.
-        "ignoreNames": ["className", "trackAs"],
+        "ignoreNames": ["className", "contentClassName", "trackAs"],
         // describe: the JSON Schema editors read, which every author of a theme gets in English.
         "ignoreFunctions": ["cn", "console.*", "window.matchMedia", "trackEvent", "trackFeature", "*.describe"]
       }
@@ -51,7 +51,7 @@
         "src/{analytics,api,data,hooks,lib,network}/**",
         "src/components/*",
         "src/components/{emoji-picker,ui}/**",
-        "src/pages/routegen/{dashboards,insights,overview}/**"
+        "src/pages/routegen/{dashboards,insights}/**"
       ],
       "rules": {
         "lingui/no-unlocalized-strings": "off",

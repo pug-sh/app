@@ -28,9 +28,20 @@ const numberFormat = kept((locale, options: Intl.NumberFormatOptions) => new Int
 /** Writes a count in full, its digits grouped as the language groups them: `1,150`. */
 export const formatCount = (count: number) => numberFormat({}).format(count)
 
+/** Writes a number with at most this many decimals: `2.3`. */
+export const formatDecimal = (value: number, maximumFractionDigits: number) =>
+  numberFormat({ maximumFractionDigits }).format(value)
+
 /** Writes a length of time in one unit: `8 hours`. */
 export const formatSpan = (count: number, unit: string) =>
   numberFormat({ style: 'unit', unit, unitDisplay: 'long' }).format(count)
+
+const agoFormat = kept(
+  (locale, options: Intl.RelativeTimeFormatOptions) => new Intl.RelativeTimeFormat(locale, options),
+)
+
+/** Says how long ago: `4 weeks ago`. */
+export const formatAgo = (count: number, unit: Intl.RelativeTimeFormatUnit) => agoFormat({}).format(-count, unit)
 
 const listFormat = kept((locale, options: Intl.ListFormatOptions) => new Intl.ListFormat(locale, options))
 

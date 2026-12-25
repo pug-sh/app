@@ -3,7 +3,7 @@ paths:
   - "src/*.tsx"
   - "src/auth/**"
   - "src/pages/*.tsx"
-  - "src/pages/routegen/{events,live,members,profiles,settings}/**"
+  - "src/pages/routegen/{events,live,members,overview,profiles,settings}/**"
   - "src/pages/routegen/notes/**"
   - "src/components/{billing,changelog,event-cards,event-filters,layout,live-map}/**"
   - "src/theme/**"
