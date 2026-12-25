@@ -145,7 +145,7 @@ export const GoalRow = ({
         <td className="py-2.5 pr-4 text-sm">{event && <What event={event} />}</td>
         <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">{visitors}</td>
         <td className="py-2.5">
-          <div className="flex min-h-5.5 items-center justify-end gap-1">
+          <div className="flex min-h-5.5 items-center justify-end gap-1 max-sm:gap-0">
             <Can action="update" resource="goal">
               <button
                 ref={edit}
@@ -171,10 +171,11 @@ export const GoalRow = ({
                 onRemove={remove}
               />
             </Can>
-            {/* Keeps its room in a row that doesn't open, so the buttons stay in line. */}
+            {/* Keeps its room in a row that doesn't open, so the buttons line up. On a phone the question gets it. */}
             <Chevron
               className={cn(
                 'size-3.5 shrink-0 text-muted-foreground print:hidden',
+                confirming && 'max-sm:hidden',
                 !canOpen && 'invisible',
                 !isOpen &&
                   'opacity-0 transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100 any-pointer-coarse:opacity-100',

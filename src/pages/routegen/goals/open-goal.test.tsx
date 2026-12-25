@@ -100,6 +100,17 @@ describe('a goal', () => {
     expect(isOpen('Pricing')).toBe(false)
   })
 
+  // Beside the arrow, a question as long as the Russian one would stand over the count.
+  it('leaves the room of its arrow to the question on a phone', async () => {
+    have(PRICING)
+    await mount()
+    await screen.findByText('Pricing')
+    expect(arrowOf('Pricing').getAttribute('class')).not.toContain('max-sm:hidden')
+
+    await press(nameOf('Remove Pricing'))
+    expect(arrowOf('Pricing').getAttribute('class')).toContain('max-sm:hidden')
+  })
+
   it('stays closed as some of its row is selected, and opens by its name all the same', async () => {
     have(PRICING)
     await mount()
