@@ -18,8 +18,8 @@ import {
 } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { GetResponseSchema } from '@/api/genproto/shared/profiles/v1/profiles_pb'
-import { TIME_RANGE_PRESETS } from '@/components/date-range-picker'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
 import { opened } from '@/test/insights-address'
 
 const { get, getActivityFeed, getFilterSchema, getProfileStats, trackFeature } = vi.hoisted(() => ({
