@@ -598,8 +598,7 @@ const Profiles = () => {
             )}
           </div>
           <OnwardLink
-            // The chart counts every visitor, which isn't who a list about an event has.
-            href={entry ? undefined : peopleChartHref({ propFilters, projectEvents })}
+            href={peopleChartHref({ entry, range, propFilters, includeBots, projectEvents })}
             onClick={() =>
               trackFeature({ featureId: 'profiles.open_insights', featureName: 'Open profiles in Insights' })
             }

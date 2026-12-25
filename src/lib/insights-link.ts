@@ -168,7 +168,7 @@ export interface TileLinks {
   people?: ListTarget
 }
 
-const listTarget = (
+export const listTarget = (
   page: '/events' | '/profiles',
   state: { eventFilters: EventFilterEntry[]; propFilters: ActiveFilter[]; timeRange: { from: Date; to: Date } },
   includeBots: boolean | undefined,

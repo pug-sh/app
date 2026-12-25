@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampMs } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -47,6 +48,7 @@ vi.mock('@/analytics/pug', () => ({
 
 const Profiles = (await import('./index.page')).default
 
+const { SUM, UNIQUE_USERS } = AggregationType
 const schema = create(GetFilterSchemaResponseSchema, {
   events: [
     { name: 'purchase', count: 9n },
@@ -54,7 +56,8 @@ const schema = create(GetFilterSchemaResponseSchema, {
   ],
 })
 
-const ada = { profiles: [create(ProfileSchema, { id: 'ada' })], nextPageToken: '' }
+// Whoever did the event has their count, without which the page takes the server for one that can't list by event.
+const ada = { profiles: [create(ProfileSchema, { id: 'ada', eventSummary: { count: 2n } })], nextPageToken: '' }
 
 beforeEach(() => {
   list.mockReset().mockImplementation(async function* () {
@@ -65,6 +68,8 @@ beforeEach(() => {
 })
 
 const param = (key: string, value: unknown) => `${key}=${encodeURIComponent(JSON.stringify(value))}`
+const DATES = `tf=${Date.UTC(2026, 2, 4, 9)}&tt=${Date.UTC(2026, 2, 12, 21, 30)}`
+const over100 = createFilter('amount', PropertySource.CUSTOM, FilterOperator.GT, '100')
 const onPro = createFilter('plan', PropertySource.PROFILE, FilterOperator.EQUALS, 'pro')
 const notPro = createFilter('plan', PropertySource.PROFILE, FilterOperator.NOT_EQUALS, 'pro')
 const gptBot = createFilter('$bot_reason', PropertySource.AUTO, FilterOperator.EQUALS, 'GPTBot')
@@ -96,7 +101,7 @@ it.each(Object.keys(PROFILE_AUTO_PROPERTIES))("charts the visitors with the list
   const same = { property, source: PropertySource.AUTO, operator: FilterOperator.EQUALS, value }
   expect(asked().filterGroups).toMatchObject([{ filters: [same] }])
   expect(chart().spec).toMatchObject({
-    events: [{ event: { kind: 'page_view', filters: [] }, aggregation: AggregationType.UNIQUE_USERS }],
+    events: [{ event: { kind: 'page_view', filters: [] }, aggregation: UNIQUE_USERS }],
     filterGroups: [{ filters: [same] }],
   })
 })
@@ -112,20 +117,33 @@ it.each([
   expect(chart().spec.includeBots).toBe(charted)
 })
 
-it("isn't there for a list that takes in people without a profile", async () => {
-  await open([param('pf', [notPro])])
-  expect(list).toHaveBeenCalled()
-  expect(screen.queryByText('Open in Insights')).toBeNull()
+const purchases = { kind: 'purchase', filters: [over100], aggregation: SUM, aggregationProperty: 'amount' }
+it.each([
+  { name: 'with bots hidden', shown: false, filters: [over100], bots: false },
+  { name: 'with bots shown', shown: true, filters: [over100], bots: true },
+  // It lists bots by itself.
+  { name: 'by what only bots have', shown: false, filters: [gptBot], bots: true },
+])('charts the event that a list is about just as the list asks for it, $name', async ({ shown, filters, bots }) => {
+  await open([DATES, param('ef', [{ ...purchases, filters }]), param('pf', [onPro])], shown)
+
+  const { spec, timeRange } = chart()
+  const { eventCondition, filterGroups, includeBots } = asked()
+  expect(includeBots).toBe(bots)
+  expect(spec.includeBots).toBe(bots)
+  expect(spec.events).toMatchObject([
+    { event: eventCondition.event, aggregation: SUM, aggregationProperty: eventCondition.measure.property },
+  ])
+  expect(spec.filterGroups).toMatchObject(filterGroups)
+  expect(timeRange?.from.getTime()).toBe(timestampMs(eventCondition.timeRange.from))
+  expect(timeRange?.to.getTime()).toBe(timestampMs(eventCondition.timeRange.to))
 })
 
-// The chart would count every visitor, and not those who did the event.
-it("isn't there for a list about an event", async () => {
-  const buyer = create(ProfileSchema, { id: 'ada', eventSummary: { count: 2n } })
-  list.mockImplementation(async function* () {
-    yield { profiles: [buyer], nextPageToken: '' }
-  })
-  await open([param('ef', [{ kind: 'purchase', filters: [] }])])
-  expect(asked().eventCondition.event.kind).toBe('purchase')
+it.each([
+  { name: 'about any event', params: [param('ef', [{ kind: '', filters: [] }])] },
+  { name: 'that takes in people without a profile', params: [param('pf', [notPro])] },
+])("isn't there for a list $name", async ({ params }) => {
+  await open(params)
+  expect(list).toHaveBeenCalled()
   expect(screen.queryByText('Open in Insights')).toBeNull()
 })
 

@@ -10512,6 +10512,10 @@ msgstr "Con la unión automática activada, volverá a unirse cuando inicie o re
 msgid "While it ran"
 msgstr "Mientras duró"
 
+#: src/components/event-actions.tsx
+msgid "Who did this"
+msgstr "Quiénes hicieron esto"
+
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Who reads your site"

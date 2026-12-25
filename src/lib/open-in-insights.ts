@@ -6,21 +6,24 @@ import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genp
 import type { TimeRange } from '@/components/date-range-picker'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filter-proto'
-import type { EventFilterEntry } from '@/hooks/use-event-filters'
+import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
 import { botOf } from '@/lib/auto-properties'
 import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
 import { autoGranularity, MAX_SUPPORTED_RANGE_MS, rangeDurationMs } from '@/lib/granularity'
 import { namesOnePerson } from '@/lib/identity-traits'
-import { chartHref } from '@/lib/insights-link'
+import { chartHref, listTarget } from '@/lib/insights-link'
 import { listedEvent } from '@/lib/listed-event'
 import { PROPERTY_NAME } from '@/lib/query-limits'
 import { tsToDate } from '@/lib/timestamp'
+import { isIncompleteNumericAggregation } from '@/pages/routegen/insights/constants'
 import { pickBindings } from '@/pages/routegen/overview/tile-bindings'
 import { filterGroupFields } from '@/pages/routegen/overview/traffic-filters'
 import { resolveNavEvent } from '@/pages/routegen/overview/traffic-queries'
 
-type Counted = Pick<EventFilterEntry, 'kind' | 'filters' | 'aggregation'>
+const { UNIQUE_USERS } = AggregationType
+
+type Counted = Pick<EventFilterEntry, 'kind' | 'filters' | 'aggregation' | 'aggregationProperty'>
 
 const trendsHref = (
   events: readonly Counted[],
@@ -30,9 +33,10 @@ const trendsHref = (
 ) => {
   const spec = create(InsightQuerySpecSchema, {
     insightType: InsightType.TRENDS,
-    events: events.map(({ kind, filters, aggregation }) => ({
+    events: events.map(({ kind, filters, aggregation, aggregationProperty }) => ({
       event: { kind, filters: toProtoFilters(filters) },
       aggregation,
+      aggregationProperty,
     })),
     ...filterGroupFields(filters),
     ...include,
@@ -55,20 +59,22 @@ const countsHref = (
   return trendsHref(counted, filters, range, { includeBots, includeCookieless: true })
 }
 
+// What people did, by one measure. Without the cookieless visitors, who are never listed as people.
+const peopleHref = (event: Counted, filters: readonly ActiveFilter[], range: TimeRange, includeBots: boolean) =>
+  trendsHref([event], filters, range, { includeBots, includeCookieless: false })
+
 // The event that the Overview counts visitors by, or its main one in a project that sends no page views and no
 // screens. Never crawler requests: a list has those only once it shows bots.
 const mainEvent = (events: readonly EventNameMeta[]) =>
   resolveNavEvent(events)?.name ?? pickBindings(events.filter(({ name }) => name !== CRAWLER_REQUEST_EVENT))?.primary
 
 // The visitors that the Overview counts, over the last 30 days: no bots, though Insights adds them by itself where a
-// filter fits nobody else, and no cookieless visitors, who are never listed as people. Null while the project's events
-// aren't known yet.
+// filter fits nobody else. Null while the project's events aren't known yet.
 const visitorsHref = (filters: readonly ActiveFilter[], projectEvents: readonly EventNameMeta[] | null) => {
   if (!projectEvents) return null
   const kind = mainEvent(projectEvents)
   if (!kind) return undefined
-  const visitors = { kind, filters: [], aggregation: AggregationType.UNIQUE_USERS }
-  return trendsHref([visitors], filters, upToNow(defaultRange()), { includeBots: false, includeCookieless: false })
+  return peopleHref({ kind, filters: [], aggregation: UNIQUE_USERS }, filters, upToNow(defaultRange()), false)
 }
 
 const mostListed = (listed: readonly { kind: string }[]) => {
@@ -135,17 +141,33 @@ const datesWith = ({ occurTime }: ListedEvent, range: TimeRange | undefined) => 
   return rangeDurationMs(window) > MAX_SUPPORTED_RANGE_MS ? undefined : window
 }
 
-/**
- * The insights page counting one listed event for everybody: a page view by its page, a click by its button. None of
- * the page's filters come along. A bot's event shows bots, or it wouldn't be in its own chart. None for one on a page
- * without a bots switch, where nobody chose to count bots.
- */
-export const eventChartHref = (event: ListedEvent, { range, includeBots }: Page) => {
+// What each link of an opened event asks about: the event as what somebody did, a page view by its page and a click by
+// its button, for everybody. None of the page's filters come along. A bot's event shows bots, or it would be missing.
+// Nothing for one on a page without a bots switch, where nobody chose to count bots.
+const askedAbout = (event: ListedEvent, { range, includeBots }: Page) => {
   const isBots = botOf(event.autoProperties)
   const window = datesWith(event, range)
   if (!window || (isBots && includeBots === undefined)) return undefined
   const { kind, filters } = listedEvent(event)
-  return countsHref([{ kind, filters: filters.map(fromProtoFilter) }], [], window, includeBots || isBots)
+  const entry = createEntry(kind, { filters: filters.map(fromProtoFilter) })
+  return { entry, window, showBots: includeBots || isBots }
+}
+
+/** The insights page counting one listed event for everybody. */
+export const eventChartHref = (event: ListedEvent, page: Page) => {
+  const asked = askedAbout(event, page)
+  return asked && countsHref([asked.entry], [], asked.window, asked.showBots)
+}
+
+/**
+ * Profiles, with everybody who did what a listed event's chart counts, over the same dates. None for crawlers, who
+ * aren't people.
+ */
+export const whoDidLink = (event: ListedEvent, page: Page) => {
+  const asked = event.kind === CRAWLER_REQUEST_EVENT ? undefined : askedAbout(event, page)
+  if (!asked) return undefined
+  const state = { eventFilters: [asked.entry], propFilters: [], timeRange: asked.window }
+  return listTarget('/profiles', state, asked.showBots)
 }
 
 // Asked of a person's property, these fit whoever has no profile too. Profiles lists those people, and a chart leaves
@@ -158,20 +180,35 @@ const FITS_WITHOUT_PROFILE = new Set([
 ])
 
 /**
- * The insights page counting the people in a list, with its filters: the visitors that the Overview counts, over the
- * last 30 days, so without bots. None where a filter fits people that a chart leaves out. Null while the project's
- * events aren't known yet.
+ * The insights page counting the people in a list, with its filters. None where a filter fits people that a chart
+ * leaves out. A list about an event (`entry`) opens that event's chart, over the list's dates, with the measure it came
+ * with and with bots where the list shows them. Any other opens the visitors that the Overview counts, over the last 30
+ * days and so without bots, and is null while the project's events aren't known yet.
  */
 export const peopleChartHref = ({
+  entry,
+  range,
   propFilters,
+  includeBots,
   projectEvents,
 }: {
+  entry: EventFilterEntry | undefined
+  range: TimeRange
   propFilters: readonly ActiveFilter[]
+  includeBots: boolean
   projectEvents: readonly EventNameMeta[] | null
 }) => {
   const isProfiles = ({ source, operator }: ActiveFilter) =>
     source === PropertySource.PROFILE && FITS_WITHOUT_PROFILE.has(operator)
-  return propFilters.some(isProfiles) ? undefined : visitorsHref(propFilters, projectEvents)
+  if (propFilters.some(isProfiles)) return undefined
+  if (!entry) return visitorsHref(propFilters, projectEvents)
+
+  const window = upToNow(range)
+  if (rangeDurationMs(window) > MAX_SUPPORTED_RANGE_MS) return undefined
+  const { aggregation = UNIQUE_USERS, aggregationProperty } = entry
+  const isIncomplete = isIncompleteNumericAggregation(aggregation, aggregationProperty)
+  const event = { ...entry, aggregation: isIncomplete ? UNIQUE_USERS : aggregation }
+  return peopleHref(event, propFilters, window, includeBots)
 }
 
 /**

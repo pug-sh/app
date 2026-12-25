@@ -17,6 +17,7 @@ import {
 } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
 import { includeBotsAtom } from '@/data/bots.atoms'
+import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { opened } from '@/test/insights-address'
 import { filterSchemaAtom, filterSchemaProjectIdAtom } from './filter-schema.atoms'
 
@@ -264,7 +265,7 @@ it('counts its use, and says nothing of what is listed', async () => {
   expect(window.history.state).toEqual({ openedChart: expect.any(Number) })
 })
 
-describe('Chart it, in an opened row', () => {
+describe('an opened row', () => {
   const bought = create(ActivityEventSchema, {
     eventId: 'e1',
     kind: 'purchase',
@@ -279,7 +280,7 @@ describe('Chart it, in an opened row', () => {
     getEventExplorer.mockResolvedValue(create(GetEventExplorerResponseSchema, { events: [bought] }))
   })
 
-  it.each([false, true])("has the event for everybody, over the page's dates, with bots as listed: %s", async bots => {
+  it.each([false, true])("charts its event for everybody, over the page's dates and with its bots: %s", async bots => {
     getDefaultStore().set(includeBotsAtom, bots)
     await open(DATES, purchases, param('pf', [inIndia]))
     await openRow()
@@ -302,22 +303,41 @@ describe('Chart it, in an opened row', () => {
 
     expect(lastAsked().includeBots).toBe(true)
     expect(chart('Chart it').spec.includeBots).toBe(isBot)
+    fireEvent.click(link('Who did this') as HTMLAnchorElement)
+    expect(getDefaultStore().get(includeBotsAtom)).toBe(isBot)
   })
 
-  it("is there for one person's events too", async () => {
+  it.each([false, true])('leads to everybody who did it, over the same dates, with bots as listed: %s', async bots => {
+    getDefaultStore().set(includeBotsAtom, bots)
+    await open(DATES, purchases, param('pf', [inIndia]))
+    await openRow()
+
+    const { pathname, search } = new URL(link('Who did this')?.href ?? '')
+    expect(pathname).toBe('/p/p1/profiles')
+    const people = readFilterQueryParams(search)
+    expect(people.eventFilters).toMatchObject([{ kind: 'purchase', filters: [] }])
+    expect(people.propFilters).toEqual([])
+    expect(people.timeRange).toEqual(chart('Chart it').timeRange)
+    expect(readIncludeBotsParam(search)).toBe(bots)
+  })
+
+  it("charts one person's event for everybody too", async () => {
     await open()
     await onlyAda()
     await openRow()
     expect(chart('Chart it').spec.events).toMatchObject([{ event: { kind: 'purchase', filters: [] } }])
   })
 
-  it('counts its use, and leaves the row open', async () => {
+  it.each([
+    ['Chart it', { featureId: 'events.chart_event', featureName: 'Chart an event' }],
+    ['Who did this', { featureId: 'events.who_did', featureName: 'See who did an event' }],
+  ])('counts the use of %s, and stays open', async (name, feature) => {
     await open()
     await openRow()
-    fireEvent.click(link('Chart it') as HTMLAnchorElement)
+    fireEvent.click(link(name) as HTMLAnchorElement)
 
-    expect(trackFeature.mock.calls).toEqual([[{ featureId: 'events.chart_event', featureName: 'Chart an event' }]])
+    expect(trackFeature.mock.calls).toEqual([[feature]])
     expect(window.history.state).toEqual({ openedChart: expect.any(Number) })
-    expect(link('Chart it')).toBeTruthy()
+    expect(link(name)).toBeTruthy()
   })
 })

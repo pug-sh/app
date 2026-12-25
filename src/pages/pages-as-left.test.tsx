@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -35,12 +35,13 @@ vi.mock('@/api/rpc', async importOriginal => {
     insightsRPCAtom: atom({ query, getFilterSchema }),
     activityRPCAtom: atom({ getEventExplorer }),
     profilesRPCAtom: atom({ list }),
-    // What the sidebar and the notes ask for, which nothing here waits for.
+    // What the sidebar, the notes and an opened event ask for, which nothing here waits for.
     orgsRPCAtom: atom({ list: open }),
     billingRPCAtom: atom({ getBillingStatus: open }),
     usageRPCAtom: atom({ getUsage: open }),
     customersRPCAtom: atom({ getMe: open }),
     annotationsRPCAtom: atom({ list: open }),
+    goalsRPCAtom: atom({ list: open }),
   }
 })
 
@@ -346,6 +347,36 @@ describe('a link', () => {
     await go('Events')
     expect(userChip('u-1')).toBeNull()
     expect(await asked(getEventExplorer)).toMatchObject({ propertyFilters: [{ property: '$country' }] })
+  })
+
+  // Yesterday has the same address as that day, and is another day tomorrow.
+  it('from an opened event lists who did it on its own dates, not on those left on Profiles', async () => {
+    const day = { from: new Date(2026, 11, 2), to: new Date(2026, 11, 2, 23, 59, 59, 999) }
+    const purchase = create(ActivityEventSchema, {
+      eventId: 'e1',
+      kind: 'purchase',
+      occurTime: timestampFromDate(new Date(2026, 11, 2, 9)),
+      // A row opens for what it doesn't show.
+      autoProperties: { $browser: 'Firefox' },
+    })
+    getEventExplorer.mockResolvedValue(create(GetEventExplorerResponseSchema, { events: [purchase] }))
+    const seeWhoDidIt = async () => {
+      await click(await page().findByText('Firefox'))
+      await go('Who did this')
+    }
+
+    today(2026, 11, 3)
+    await open(`/p/p1/events?tf=${day.from.getTime()}&tt=${day.to.getTime()}`)
+    await seeWhoDidIt()
+    await pick('time', 'Yesterday')
+    await goAway()
+
+    today(2026, 11, 4)
+    await go('Events')
+    await seeWhoDidIt()
+    const { event, timeRange } = (await asked(list)).eventCondition
+    expect(event).toMatchObject({ kind: 'purchase' })
+    expect({ from: timestampDate(timeRange.from), to: timestampDate(timeRange.to) }).toEqual(day)
   })
 
   it('opens another chart on the page itself, and Back gives back the first as it was', async () => {

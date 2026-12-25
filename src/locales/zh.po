@@ -10512,6 +10512,10 @@ msgstr "自动加入开启期间，对方下次通过 SSO 登录或刷新登录�
 msgid "While it ran"
 msgstr "持续期间"
 
+#: src/components/event-actions.tsx
+msgid "Who did this"
+msgstr "所有这样做过的人"
+
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Who reads your site"
