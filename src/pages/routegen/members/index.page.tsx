@@ -22,6 +22,7 @@ import { activeOrgAtom } from '@/data/workspace.atoms'
 import { isComposing } from '@/lib/composing'
 import { EMAIL_PATTERN } from '@/lib/email'
 import { toastRPCError } from '@/lib/rpc-error'
+import { cn } from '@/lib/utils'
 
 const inviteEmail = z.string().trim().regex(EMAIL_PATTERN)
 
@@ -330,7 +331,7 @@ const Members = () => {
                         ) : (
                           <button
                             onClick={() => setConfirmingRemove(m.customerId)}
-                            className="p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/10 hover:text-negative text-muted-foreground"
+                            className="p-1 rounded-md opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden transition-opacity hover:bg-destructive/10 hover:text-negative text-muted-foreground"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -434,9 +435,10 @@ const Members = () => {
                       <button
                         onClick={() => handleResend(inv.id)}
                         disabled={resending === inv.id || revoking === inv.id}
-                        className={`p-1 rounded-md transition-opacity hover:bg-muted text-muted-foreground hover:text-foreground ${
-                          resending === inv.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                        }`}
+                        className={cn(
+                          'p-1 rounded-md opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden transition-opacity hover:bg-muted text-muted-foreground hover:text-foreground',
+                          resending === inv.id && 'opacity-100',
+                        )}
                         title={t`Resend invitation`}
                       >
                         {resending === inv.id ? (
@@ -461,7 +463,7 @@ const Members = () => {
                         <button
                           onClick={() => setConfirmingRevoke(inv.id)}
                           disabled={resending === inv.id}
-                          className="p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/10 hover:text-negative text-muted-foreground"
+                          className="p-1 rounded-md opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 print:hidden transition-opacity hover:bg-destructive/10 hover:text-negative text-muted-foreground"
                           title={t`Revoke invitation`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />

@@ -169,7 +169,7 @@ export const DashboardListRow = ({
         <span className="hidden lg:block">
           {showCreated ? <TimeStat label={t`Created`} ts={dashboard.createTime} /> : null}
         </span>
-        <span className="flex items-center justify-end gap-1">
+        <span className="ml-auto flex items-center justify-end gap-1">
           {canDuplicate || canDelete ? (
             // The row is a link, and the menu is inside it for React, though not on the page.
             <span
@@ -185,7 +185,7 @@ export const DashboardListRow = ({
                       variant="ghost"
                       size="icon-xs"
                       aria-label={t`Dashboard menu`}
-                      className="text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100"
+                      className="text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100 pointer-coarse:opacity-100 print:hidden"
                     />
                   }
                 >
