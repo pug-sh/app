@@ -625,6 +625,18 @@ describe('what was around that time', () => {
       await says(`May explain the rise: it went out ${ago} before.`)
     })
 
+    // An app names its versions itself, so one can have an emoji in it, or be as short as part of one of our words.
+    it.each<[string, string, string, number]>([
+      ['with its emoji drawn', `2.4 ${String.fromCodePoint(0x1f384)}`, '2.4 ', 1],
+      ["found where it is, and not in 'Version'", 's', 's', 0],
+    ])("leave a version's name to no page translator, %s", async (_name, named, text, pictures) => {
+      await showAround([version('18T01:00', { hostname: '', platform: 'ios', version: named })], [])
+      const names = [...panel().querySelectorAll('li [translate="no"]')]
+      expect(names.map(({ textContent }) => textContent)).toEqual([text])
+      expect(names[0].previousSibling?.textContent).toBe('Version ')
+      expect(names[0].querySelectorAll('img')).toHaveLength(pictures)
+    })
+
     it("are there where the finding doesn't list the note about them", async () => {
       await showAround([version('18T01:00', { annotationId: 'n9' })], [near('n0', '18T09:00')])
       expect(lines()).toEqual(starting('New version of shop.example.com', 'Note n0'))

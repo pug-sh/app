@@ -47,7 +47,7 @@ export function NoteRow({
           className="block cursor-pointer text-left text-sm outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
           onClick={event => open([note.id], event.currentTarget)}
         >
-          <span className="line-clamp-2 break-words">
+          <span className="line-clamp-2 wrap-anywhere">
             <TitleText note={note} />
           </span>
         </button>

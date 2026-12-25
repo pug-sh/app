@@ -131,12 +131,15 @@ export const NoteText = ({ text, className }: { text: string; className?: string
 export const TitleText = ({ note }: { note: Annotation }) => {
   const title = noteTitle(note)
   const name = pugTitleName(note)
-  const at = name ? title.indexOf(name) : -1
+  // From the end, where it is: a short id can be part of one of our words.
+  const at = name ? title.lastIndexOf(name) : -1
   if (!name || at === -1) return <TwemojiText>{title}</TwemojiText>
   return (
     <>
       {title.slice(0, at)}
-      <span translate="no">{name}</span>
+      <span translate="no">
+        <TwemojiText>{name}</TwemojiText>
+      </span>
       {title.slice(at + name.length)}
     </>
   )
