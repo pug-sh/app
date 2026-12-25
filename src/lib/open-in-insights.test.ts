@@ -1,0 +1,189 @@
+import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EventNameMetaSchema, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import { AggregationType, Granularity, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { createFilter } from '@/components/event-filters/filter-model'
+import { toProtoFilters } from '@/components/event-filters/filter-proto'
+import { createEntry } from '@/hooks/use-event-filters'
+import { CRAWLER_REQUEST_EVENT } from '@/lib/crawlers'
+import { TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { opened } from '@/test/insights-address'
+import { eventChartHref, eventListChartHref } from './open-in-insights'
+
+const NOW = new Date(2026, 4, 20, 15, 30)
+const DAY_MS = 86_400_000
+const MAY = { from: new Date(2026, 4, 1), to: new Date(2026, 4, 15, 23, 59, 59, 999) }
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+})
+afterEach(() => vi.useRealTimers())
+
+const preset = (label: string) => {
+  const found = TIME_RANGE_PRESETS.find(item => item.label === label)
+  if (!found) throw new Error(`no preset ${label}`)
+  return { ...found.resolve(), label }
+}
+
+const inIndia = createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, 'IN')
+const onPro = createFilter('plan', PropertySource.PROFILE, FilterOperator.EQUALS, 'pro')
+const over100 = createFilter('amount', PropertySource.CUSTOM, FilterOperator.GT, '100')
+
+const project = (counts: Record<string, number>) =>
+  Object.entries(counts).map(([name, count]) => create(EventNameMetaSchema, { name, count: BigInt(count) }))
+const rows = (...kinds: string[]) => kinds.map(kind => ({ kind }))
+
+const chartOf = (list: Partial<Parameters<typeof eventListChartHref>[0]> = {}) => {
+  const href = eventListChartHref({
+    entries: [],
+    propFilters: [],
+    range: MAY,
+    includeBots: false,
+    projectEvents: project({ page_view: 10 }),
+    listed: [],
+    ...list,
+  })
+  return href ? opened(href.replace('/insights?', '')) : undefined
+}
+const kindsOf = (chart: ReturnType<typeof chartOf>) => chart?.spec.events.map(({ event }) => event?.kind)
+
+describe('eventListChartHref', () => {
+  it("charts each chosen event, by how often it happened, with its own filters and the page's", () => {
+    const chart = chartOf({
+      entries: [createEntry('purchase', { filters: [over100] }), createEntry('signup')],
+      propFilters: [inIndia, onPro],
+    })
+
+    expect(chart?.spec).toMatchObject({
+      insightType: InsightType.TRENDS,
+      events: [
+        { event: { kind: 'purchase', filters: toProtoFilters([over100]) }, aggregation: AggregationType.TOTAL },
+        { event: { kind: 'signup', filters: [] }, aggregation: AggregationType.TOTAL },
+      ],
+      filterGroups: [{ filters: toProtoFilters([inIndia, onPro]) }],
+      // Their events are in the list.
+      includeCookieless: true,
+    })
+    expect(chart?.timeRange).toEqual(MAY)
+  })
+
+  it.each([true, false])('shows bots as the list does: %s', includeBots => {
+    expect(chartOf({ entries: [createEntry('signup')], includeBots })?.spec.includeBots).toBe(includeBots)
+  })
+
+  it('has the dates a preset stands for now, not when it was picked', () => {
+    const range = preset('Today')
+    vi.setSystemTime(new Date(2026, 4, 21, 9, 0))
+
+    expect(chartOf({ range })?.timeRange).toEqual({ from: new Date(2026, 4, 21), to: new Date(2026, 4, 21, 9, 0) })
+  })
+
+  it.each([
+    ['Today', Granularity.HOUR],
+    ['Last 30 days', Granularity.DAY],
+    ['Last 12 months', Granularity.WEEK],
+  ])('has the points that suit the dates: %s', (label, granularity) => {
+    expect(chartOf({ range: preset(label) })?.granularity).toBe(granularity)
+  })
+
+  it('is missing for dates that no chart can cover', () => {
+    expect(chartOf({ range: undefined })).toBeUndefined()
+    expect(chartOf({ range: { from: new Date(2014, 0, 1), to: NOW } })).toBeUndefined()
+  })
+
+  describe('with no event chosen', () => {
+    it.each([
+      ["a site's page views, however many clicks it has", { click: 500, page_view: 10 }, 'page_view'],
+      ["an app's screens", { page_view: 2, screen_view: 80 }, 'screen_view'],
+      ["page views by the project's own name for them", { signup: 50, pageview: 10 }, 'pageview'],
+      ['the main event of a project that has neither', { click: 90, signup: 5, order_created: 40 }, 'order_created'],
+    ])('charts what the Overview counts visitors by: %s', (_name, counts, kind) => {
+      expect(kindsOf(chartOf({ projectEvents: project(counts), propFilters: [inIndia] }))).toEqual([kind])
+    })
+
+    it('charts the event listed most where the filters leave none of that one', () => {
+      const projectEvents = project({ page_view: 500, purchase: 10, refund: 3 })
+      const listed = rows('refund', 'purchase', 'purchase')
+
+      const chart = chartOf({ projectEvents, propFilters: [over100], listed })
+      expect(kindsOf(chart)).toEqual(['purchase'])
+      expect(chart?.spec.filterGroups[0].filters).toMatchObject(toProtoFilters([over100]))
+
+      expect(kindsOf(chartOf({ projectEvents, propFilters: [over100], listed: rows('refund', 'page_view') }))).toEqual([
+        'page_view',
+      ])
+      // The newest events of a full list can all be of another kind.
+      expect(kindsOf(chartOf({ projectEvents, listed }))).toEqual(['page_view'])
+    })
+
+    it("is null until the project's events are known, and missing where there are none", () => {
+      const list = { entries: [], propFilters: [], range: MAY, includeBots: false, listed: [] }
+      expect(eventListChartHref({ ...list, projectEvents: null })).toBeNull()
+      expect(eventListChartHref({ ...list, projectEvents: [] })).toBeUndefined()
+
+      // Neither waits for them.
+      expect(kindsOf(chartOf({ projectEvents: null, entries: [createEntry('signup')] }))).toEqual(['signup'])
+      expect(eventListChartHref({ ...list, projectEvents: null, range: undefined })).toBeUndefined()
+    })
+
+    it('charts crawler requests where only crawlers came, once the list shows them', () => {
+      const projectEvents = project({ [CRAWLER_REQUEST_EVENT]: 10 })
+      expect(chartOf({ projectEvents })).toBeUndefined()
+
+      const chart = chartOf({ projectEvents, listed: rows(CRAWLER_REQUEST_EVENT), includeBots: true })
+      expect(kindsOf(chart)).toEqual([CRAWLER_REQUEST_EVENT])
+      expect(chart?.spec.includeBots).toBe(true)
+    })
+  })
+})
+
+describe('eventChartHref', () => {
+  const eventAt = (time: Date) => ({ kind: 'purchase', occurTime: timestampFromDate(time) })
+  const chartIt = (event: ReturnType<typeof eventAt>, page: Partial<Parameters<typeof eventChartHref>[1]> = {}) => {
+    const href = eventChartHref(event, { range: MAY, includeBots: false, ...page })
+    return href ? opened(href.replace('/insights?', '')) : undefined
+  }
+
+  it("charts how often the event happened to everybody, over the page's dates", () => {
+    const chart = chartIt(eventAt(new Date(2026, 4, 10)))
+
+    expect(chart?.spec).toMatchObject({
+      insightType: InsightType.TRENDS,
+      events: [{ event: { kind: 'purchase', filters: [] }, aggregation: AggregationType.TOTAL }],
+      filterGroups: [],
+      includeCookieless: true,
+    })
+    expect(chart?.timeRange).toEqual(MAY)
+    expect(chart?.granularity).toBe(Granularity.DAY)
+  })
+
+  it.each([true, false])('shows bots as the page does: %s', includeBots => {
+    expect(chartIt(eventAt(NOW), { includeBots })?.spec.includeBots).toBe(includeBots)
+  })
+
+  it('covers the last 30 days on a page without dates', () => {
+    const { from, to } = preset('Last 30 days')
+    expect(chartIt(eventAt(new Date(2026, 4, 19)), { range: undefined })?.timeRange).toEqual({ from, to })
+  })
+
+  it('goes back to the event where that is longer ago', () => {
+    const longAgo = new Date(2025, 7, 2, 11, 45)
+    expect(chartIt(eventAt(longAgo), { range: undefined })?.timeRange?.from).toEqual(longAgo)
+    expect(chartIt(eventAt(longAgo), { range: undefined })?.granularity).toBe(Granularity.WEEK)
+
+    // Listed when the page opened, and past its dates since.
+    const range = preset('Last 24 hours')
+    const listed = new Date(NOW.getTime() - DAY_MS / 2)
+    vi.setSystemTime(new Date(NOW.getTime() + DAY_MS))
+    expect(chartIt(eventAt(listed), { range })?.timeRange?.from).toEqual(listed)
+  })
+
+  it('goes back no further than a chart can', () => {
+    const chart = chartIt(eventAt(new Date(2010, 0, 1)), { range: undefined })
+    expect(chart?.timeRange?.from.getFullYear()).toBe(2016)
+    expect(chart?.granularity).toBe(Granularity.MONTH)
+  })
+})

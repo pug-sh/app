@@ -1,0 +1,248 @@
+import { create } from '@bufbuild/protobuf'
+import { timestampFromDate, timestampMs } from '@bufbuild/protobuf/wkt'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { getDefaultStore } from 'jotai'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  type GetFilterSchemaResponse,
+  GetFilterSchemaResponseSchema,
+  PropertySource,
+} from '@/api/genproto/common/v1/filter_schema_pb'
+import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
+import {
+  ActivityEventSchema,
+  type GetEventExplorerResponse,
+  GetEventExplorerResponseSchema,
+} from '@/api/genproto/shared/activity/v1/activity_pb'
+import { createFilter } from '@/components/event-filters/filter-model'
+import { includeBotsAtom } from '@/data/bots.atoms'
+import { opened } from '@/test/insights-address'
+
+const { getEventExplorer, getFilterSchema, trackFeature } = vi.hoisted(() => ({
+  getEventExplorer: vi.fn(),
+  getFilterSchema: vi.fn(),
+  trackFeature: vi.fn(),
+}))
+
+vi.mock('@/api/rpc', async () => {
+  const { atom } = await import('jotai')
+  return { activityRPCAtom: atom({ getEventExplorer }), insightsRPCAtom: atom({ getFilterSchema }) }
+})
+
+vi.mock('@/data/workspace.atoms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
+  const { atom } = await import('jotai')
+  return {
+    ...actual,
+    activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
+    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
+  }
+})
+
+vi.mock('@/analytics/pug', () => ({
+  trackEvent: vi.fn(),
+  trackFeature,
+  identifyCustomer: vi.fn(),
+  resetIdentity: vi.fn(),
+  initAnalytics: vi.fn(),
+  analyticsEnabled: false,
+}))
+
+const EventExplorer = (await import('./index.page')).default
+
+const schema = create(GetFilterSchemaResponseSchema, {
+  events: [
+    { name: 'purchase', count: 3n },
+    { name: 'page_view', count: 2n },
+  ],
+})
+const listing = (...kinds: string[]) =>
+  create(GetEventExplorerResponseSchema, {
+    events: kinds.map((kind, i) => create(ActivityEventSchema, { eventId: `e${i}`, kind, distinctId: 'ada' })),
+  })
+
+beforeEach(() => {
+  getEventExplorer.mockReset().mockResolvedValue(listing('page_view'))
+  getFilterSchema.mockReset().mockResolvedValue(schema)
+  trackFeature.mockReset()
+  getDefaultStore().set(includeBotsAtom, false)
+})
+
+const param = (key: string, value: unknown) => `${key}=${encodeURIComponent(JSON.stringify(value))}`
+const DATES = `tf=${Date.UTC(2026, 2, 4, 9)}&tt=${Date.UTC(2026, 2, 12, 21, 30)}`
+const over100 = createFilter('amount', PropertySource.CUSTOM, FilterOperator.GT, '100')
+const inIndia = createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, 'IN')
+
+const open = async (...params: string[]) => {
+  window.history.replaceState(null, '', `/events?${params.join('&')}`)
+  await act(async () => {
+    render(<EventExplorer />)
+  })
+}
+const link = (name = 'Open in Insights') => screen.queryByRole<HTMLAnchorElement>('link', { name })
+const chart = (name?: string) => {
+  const { pathname, search } = new URL(link(name)?.href ?? '')
+  expect(pathname).toBe('/p/p1/insights')
+  return opened(search.slice(1))
+}
+
+const purchases = param('ef', [
+  { kind: 'purchase', filters: [over100] },
+  { kind: 'refund', filters: [] },
+])
+it.each([
+  { name: 'with bots hidden', shown: false, sort: [], bots: false },
+  { name: 'with bots shown', shown: true, sort: [], bots: true },
+  // It shows bots by itself, and no filter says so.
+  {
+    name: 'sorted by what only bots have',
+    shown: false,
+    sort: [param('es', { property: '$bot_reason', dir: 'asc' })],
+    bots: true,
+  },
+])('asks for just what the list asked for, $name', async ({ shown, sort, bots }) => {
+  getDefaultStore().set(includeBotsAtom, shown)
+  await open(DATES, purchases, param('pf', [inIndia]), ...sort)
+
+  const { spec, timeRange } = chart()
+  const asked = getEventExplorer.mock.calls.at(-1)?.[0]
+  expect(asked.includeBots).toBe(bots)
+  expect(spec.events.map(({ event }) => event)).toMatchObject(asked.events)
+  expect(spec.filterGroups.flatMap(({ filters }) => filters)).toMatchObject(asked.propertyFilters)
+  expect(spec.includeBots).toBe(asked.includeBots)
+  expect(timeRange?.from.getTime()).toBe(timestampMs(asked.timeRange.from))
+  expect(timeRange?.to.getTime()).toBe(timestampMs(asked.timeRange.to))
+})
+
+it('charts page views where no event is chosen', async () => {
+  await open(param('pf', [inIndia]))
+  expect(chart().spec.events).toMatchObject([{ event: { kind: 'page_view' } }])
+})
+
+it('charts what is listed where a filter leaves no page views', async () => {
+  getEventExplorer.mockResolvedValue(listing('purchase'))
+  await open(param('pf', [over100]))
+  expect(chart().spec.events).toMatchObject([{ event: { kind: 'purchase' } }])
+})
+
+const onlyAda = async () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+  fireEvent.click(await screen.findByText('User ID'))
+  const input = screen.getByPlaceholderText('Type a value...')
+  fireEvent.change(input, { target: { value: 'ada' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await waitFor(() => expect(getEventExplorer.mock.calls.at(-1)?.[0].distinctId).toBe('ada'))
+}
+
+it("isn't there for one person's events", async () => {
+  await open()
+  await onlyAda()
+  expect(screen.queryByText('Open in Insights')).toBeNull()
+})
+
+it("isn't there for all time", async () => {
+  await open()
+  fireEvent.click(screen.getByRole('button', { name: /Last 30 days/ }))
+  fireEvent.click(await screen.findByText('All time'))
+
+  await waitFor(() => expect(getEventExplorer.mock.calls.at(-1)?.[0].timeRange).toBeUndefined())
+  expect(screen.queryByText('Open in Insights')).toBeNull()
+})
+
+it("keeps its room until the project's events are known", async () => {
+  let answer: (schema: GetFilterSchemaResponse) => void = () => {}
+  getFilterSchema.mockReturnValue(new Promise<GetFilterSchemaResponse>(resolve => (answer = resolve)))
+  await open()
+  expect(link()).toBeNull()
+  expect(screen.getByText('Open in Insights').closest('.invisible')).toBeTruthy()
+
+  await act(async () => answer(schema))
+  expect(chart().spec.events).toMatchObject([{ event: { kind: 'page_view' } }])
+  expect(screen.getByText('Open in Insights').closest('.invisible')).toBeNull()
+})
+
+it("isn't pushed onto a line of its own by the number of events, which has its room from the start", async () => {
+  let answer: (list: GetEventExplorerResponse) => void = () => {}
+  getEventExplorer.mockReturnValue(new Promise<GetEventExplorerResponse>(resolve => (answer = resolve)))
+  await open()
+  const count = () => screen.getByText(/^\d+ events?$/)
+  expect(count().closest('.invisible')).toBeTruthy()
+
+  await act(async () => answer(listing('page_view', 'purchase')))
+  expect(count().textContent).toBe('2 events')
+  expect(count().closest('.invisible')).toBeNull()
+})
+
+describe("where the project's events can't be read", () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    getFilterSchema.mockRejectedValue(new Error('offline'))
+  })
+
+  it('charts what is listed', async () => {
+    getEventExplorer.mockResolvedValue(listing('purchase'))
+    await open()
+    expect(chart().spec.events).toMatchObject([{ event: { kind: 'purchase' } }])
+  })
+
+  it('gives its room up where nothing is', async () => {
+    getEventExplorer.mockResolvedValue(listing())
+    await open()
+    expect(screen.queryByText('Open in Insights')).toBeNull()
+  })
+})
+
+it('counts its use, and says nothing of what is listed', async () => {
+  await open(purchases)
+  fireEvent.click(link() as HTMLAnchorElement)
+  expect(trackFeature.mock.calls).toEqual([
+    [{ featureId: 'events.open_insights', featureName: 'Open events in Insights' }],
+  ])
+  // Part of the entry, so that Insights starts anew from its address.
+  expect(window.history.state).toEqual({ openedChart: expect.any(Number) })
+})
+
+describe('Chart it, in an opened row', () => {
+  const bought = create(ActivityEventSchema, {
+    eventId: 'e1',
+    kind: 'purchase',
+    distinctId: 'ada',
+    occurTime: timestampFromDate(new Date(Date.UTC(2026, 2, 8, 10))),
+    // A row opens for what it doesn't show.
+    autoProperties: { $browser: 'Firefox' },
+  })
+  const openRow = async () => fireEvent.click(await screen.findByText('Firefox'))
+
+  beforeEach(() => {
+    getEventExplorer.mockResolvedValue(create(GetEventExplorerResponseSchema, { events: [bought] }))
+  })
+
+  it.each([false, true])("has the event for everybody, over the page's dates, with bots as listed: %s", async bots => {
+    getDefaultStore().set(includeBotsAtom, bots)
+    await open(DATES, purchases, param('pf', [inIndia]))
+    await openRow()
+
+    const { spec, timeRange } = chart('Chart it')
+    expect(spec.events).toMatchObject([{ event: { kind: 'purchase', filters: [] } }])
+    expect(spec.filterGroups).toEqual([])
+    expect(spec.includeBots).toBe(bots)
+    expect(timeRange).toEqual(chart().timeRange)
+  })
+
+  it("is there for one person's events too", async () => {
+    await open()
+    await onlyAda()
+    await openRow()
+    expect(chart('Chart it').spec.events).toMatchObject([{ event: { kind: 'purchase', filters: [] } }])
+  })
+
+  it('counts its use, and leaves the row open', async () => {
+    await open()
+    await openRow()
+    fireEvent.click(link('Chart it') as HTMLAnchorElement)
+
+    expect(trackFeature.mock.calls).toEqual([[{ featureId: 'events.chart_event', featureName: 'Chart an event' }]])
+    expect(window.history.state).toEqual({ openedChart: expect.any(Number) })
+    expect(link('Chart it')).toBeTruthy()
+  })
+})
