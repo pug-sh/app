@@ -67,7 +67,7 @@ const lineOf = ({ property, name, value, label, count, baseline = 0 }: Row) => {
 }
 
 // A note that keeps an answer: over the time it is about, with what moved most in its words. They begin with an empty
-// line, for the reason. Everything in them is also under "Why did this move?", which nobody can open later.
+// line, for the reason.
 export const explainNote = (
   finding: Finding,
   { spec, event, timeZone }: { spec: InsightQuerySpec; event: EventQuery; timeZone: string },

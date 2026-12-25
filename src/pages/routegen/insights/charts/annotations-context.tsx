@@ -72,8 +72,8 @@ export interface ChartAnnotations {
   canWrite: boolean
   // Narrows the page to a part of it, on a page that has a range to change.
   zoom?(range: { from: Date; to: Date }): void
-  // Open the drawer on notes, by id, or to write one, on this chart unless the draft has one. from is what was pressed for
-  // it, which gets the focus back.
+  // Open the drawer on notes, by id, or to write one, on this chart unless the draft names another. from is what was
+  // pressed for it, which gets the focus back.
   open(ids: string[], from: HTMLElement): void
   compose(draft: NoteDraft, from?: HTMLElement): void
   // Each write ends once the notes are read again, so whatever waits for one finds its change in them, or the change of
