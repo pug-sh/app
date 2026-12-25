@@ -133,6 +133,23 @@ describe('filterQuerySearch', () => {
   })
 })
 
+// Profiles alone can ask who did anything at all, and its box is the one that shows such an entry.
+describe('an event without a name in an address', () => {
+  const search = `?${new URLSearchParams({ ef: '[{"kind":"","filters":[],"aggregation":4,"aggregationProperty":"amount"}]' })}`
+
+  it('is read as any event where the page asks for it', () => {
+    const { eventFilters, parseWarning } = readFilterQueryParams(search, { anyEvent: true })
+    expect(eventFilters).toMatchObject([{ kind: '', filters: [], aggregation: 4, aggregationProperty: 'amount' }])
+    expect(parseWarning).toBeNull()
+  })
+
+  it('is lost, and said to be, everywhere else', () => {
+    const { eventFilters, parseWarning } = readFilterQueryParams(search)
+    expect(eventFilters).toEqual([])
+    expect(parseWarning).toBe('Could not restore event filters from URL')
+  })
+})
+
 describe('the dates in an address', () => {
   const rangeOf = (search: string) => readTimeGranularityQueryParams(search).timeRange
 
@@ -230,6 +247,25 @@ describe('profile sort param', () => {
     expect(sortInUrl()).toBe('{"property":"plan","source":3,"dir":"desc"}')
     writeFilterQueryParams([], [], { profileSort: column('lastSeen', 'desc') })
     expect(sortInUrl()).toBeNull()
+  })
+
+  // The server refuses that sort without an event, and a list by event leads with it.
+  it('reads a sort by the event only beside an event, and leaves the default of each list out', () => {
+    const purchase = [createEntry('purchase')]
+    const lowestFirst = '{"column":"event","dir":"asc"}'
+    expect(read(lowestFirst)).toMatchObject({
+      profileSort: undefined,
+      parseWarning: 'Could not restore sort from URL',
+    })
+
+    window.history.replaceState(null, '', '/profiles')
+    writeFilterQueryParams(purchase, [], { profileSort: column('event', 'desc') })
+    expect(sortInUrl()).toBeNull()
+    writeFilterQueryParams(purchase, [], { profileSort: column('lastSeen', 'desc') })
+    expect(sortInUrl()).toBe('{"column":"lastSeen","dir":"desc"}')
+    writeFilterQueryParams(purchase, [], { profileSort: column('event', 'asc') })
+    expect(sortInUrl()).toBe(lowestFirst)
+    expect(readFilterQueryParams()).toMatchObject({ profileSort: column('event', 'asc'), parseWarning: null })
   })
 
   it.each([

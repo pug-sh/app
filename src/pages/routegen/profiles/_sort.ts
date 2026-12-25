@@ -19,8 +19,9 @@ import { PROPERTY_NAME } from '@/lib/query-limits'
 // can't disagree. The server does the sorting: the list is paged on its sort key, so ordering the loaded
 // rows here would only reorder one page.
 
-// The table's activity columns, each a sort of its own on the server.
-export type ProfileSortColumn = 'lastSeen' | 'firstSeen' | 'views' | 'events' | 'sessions'
+// The table's activity columns, each a sort of its own on the server. 'event' is what each person did of the event the
+// list is about, so it sorts only while there is one.
+export type ProfileSortColumn = 'lastSeen' | 'firstSeen' | 'views' | 'events' | 'sessions' | 'event'
 
 export type ProfileSortKey =
   | { kind: 'column'; column: ProfileSortColumn }
@@ -50,6 +51,7 @@ const COLUMNS: Record<
   views: { label: msg`Views`, valueKind: 'number', sort: ProfileListSort.PAGEVIEWS },
   events: { label: msg`Events`, valueKind: 'number', sort: ProfileListSort.TOTAL_EVENTS },
   sessions: { label: msg`Sessions`, valueKind: 'number', sort: ProfileListSort.SESSIONS },
+  event: { label: msg`Event`, valueKind: 'number', sort: ProfileListSort.EVENT },
 }
 
 // In the order + Filter's Activity group lists them. Their labels also name a column sort in the chip.
@@ -65,6 +67,11 @@ export const profileSortColumns = () =>
 // Most recently active first. The server's own default, create time, can leave someone who was active a
 // minute ago several pages down.
 export const DEFAULT_PROFILE_SORT: ProfileSort = { key: { kind: 'column', column: 'lastSeen' }, direction: 'desc' }
+
+// A list about an event leads with who did it most.
+const EVENT_SORT: ProfileSort = { key: { kind: 'column', column: 'event' }, direction: 'desc' }
+
+export const defaultProfileSort = (byEvent: boolean) => (byEvent ? EVENT_SORT : DEFAULT_PROFILE_SORT)
 
 export const sameProfileSort = (a: ProfileSort, b: ProfileSort) => {
   if (a.direction !== b.direction) return false
@@ -159,8 +166,9 @@ const parseJSON = (raw: string): unknown => {
 }
 
 // A value the list can't sort by reads as no sort, so the caller can report the link's sort as lost. It goes
-// through toProfileSort, so a link can't carry a sort + Filter couldn't make.
-export const parseProfileSortParam = (raw: string) => {
+// through toProfileSort, so a link can't carry a sort + Filter couldn't make. byEvent says whether the link names an
+// event, since the server refuses a sort by one it wasn't given.
+export const parseProfileSortParam = (raw: string, byEvent: boolean) => {
   if (Object.hasOwn(LEGACY_PARAMS, raw)) {
     return toProfileSort({ kind: 'activity', id: LEGACY_PARAMS[raw] }, 'desc')
   }
@@ -168,14 +176,17 @@ export const parseProfileSortParam = (raw: string) => {
   const parsed = sortParamSchema.safeParse(parseJSON(raw))
   if (!parsed.success) return undefined
   const value = parsed.data
-  if ('column' in value) return toProfileSort({ kind: 'activity', id: value.column }, value.dir)
+  if ('column' in value) {
+    if (value.column === 'event' && !byEvent) return undefined
+    return toProfileSort({ kind: 'activity', id: value.column }, value.dir)
+  }
   return toProfileSort({ kind: 'property', property: value.property, source: value.source }, value.dir)
 }
 
 // Only a non-default sort is written, like the bots toggle's param, so a default-view link never accumulates
 // one. The page reads it once on mount: the URL is how a sort survives opening a profile and coming Back.
-export const profileSortParamValue = (sort: ProfileSort) => {
-  if (sameProfileSort(sort, DEFAULT_PROFILE_SORT)) return undefined
+export const profileSortParamValue = (sort: ProfileSort, byEvent: boolean) => {
+  if (sameProfileSort(sort, defaultProfileSort(byEvent))) return undefined
   const { key, direction } = sort
   if (key.kind === 'column') return JSON.stringify({ column: key.column, dir: direction })
   return JSON.stringify({ property: key.property, source: key.source, dir: direction })

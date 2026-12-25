@@ -146,12 +146,13 @@ const namesKind = (value: unknown) => {
   return typeof kind === 'string' && kind.trim() !== ''
 }
 
-const parseEventFilterEntry = (value: unknown): EventFilterEntry | null => {
+// Only the Profiles page can ask about any event, which is an entry without a kind.
+const parseEventFilterEntry = (value: unknown, anyEvent: boolean): EventFilterEntry | null => {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
   if (typeof v.kind !== 'string' || !Array.isArray(v.filters)) return null
   const kind = v.kind.trim()
-  if (!kind) return null
+  if (!kind && !anyEvent) return null
   const filters = v.filters.map(parseActiveFilter).filter(Boolean) as ActiveFilter[]
   const aggregation =
     typeof v.aggregation === 'number' && VALID_AGGREGATIONS.includes(v.aggregation as AggregationType)
@@ -246,7 +247,7 @@ export const writeTimeGranularityQueryParams = (opts?: { granularity?: Granulari
   replaceUrlIfChanged(url)
 }
 
-export const readFilterQueryParams = (search = window.location.search) => {
+export const readFilterQueryParams = (search = window.location.search, { anyEvent = false } = {}) => {
   const params = new URLSearchParams(search)
   const rawEventFilters = parseJSONParam(params.get(EVENT_FILTERS_PARAM))
   const rawPropFilters = parseJSONParam(params.get(PROP_FILTERS_PARAM))
@@ -262,7 +263,7 @@ export const readFilterQueryParams = (search = window.location.search) => {
 
   const rawBreakdowns = parseJSONParam(params.get(BREAKDOWNS_PARAM))
   const rawEvents: unknown[] = Array.isArray(rawEventFilters) ? rawEventFilters : []
-  const parsedEvents = rawEvents.map(parseEventFilterEntry)
+  const parsedEvents = rawEvents.map(event => parseEventFilterEntry(event, anyEvent))
   const eventFilters = parsedEvents.filter(Boolean) as EventFilterEntry[]
   // A formula's letters count the events with a kind, so one of those that fails to parse moves the later ones up.
   const droppedRows = parsedEvents
@@ -342,7 +343,7 @@ export const readFilterQueryParams = (search = window.location.search) => {
   // The profiles list's sort, same rule again: a value the list doesn't offer is reported, since the
   // page rewrites the param from what it restored.
   const rawProfileSort = params.get(PROFILE_SORT_PARAM)
-  const profileSort = rawProfileSort ? parseProfileSortParam(rawProfileSort) : undefined
+  const profileSort = rawProfileSort ? parseProfileSortParam(rawProfileSort, eventFilters.length > 0) : undefined
   if (rawProfileSort && profileSort === undefined) warnings.push(t`sort`)
   const rawEventSort = params.get(EVENT_SORT_PARAM)
   const eventSort = rawEventSort ? parseEventSortParam(rawEventSort) : undefined
@@ -421,7 +422,7 @@ export const filterQuerySearch = (
   // Opt-in only, same rule as `bots` below: absent and `cookieless=0` both mean excluded.
   setOrDelete(next, INCLUDE_COOKIELESS_PARAM, opts.includeCookieless ? '1' : undefined)
   const { profileSort, eventSort } = opts
-  setOrDelete(next, PROFILE_SORT_PARAM, profileSort === undefined ? undefined : profileSortParamValue(profileSort))
+  setOrDelete(next, PROFILE_SORT_PARAM, profileSort && profileSortParamValue(profileSort, eventFilters.length > 0))
   setOrDelete(next, EVENT_SORT_PARAM, eventSort === undefined ? undefined : eventSortParamValue(eventSort))
   setTimeGranularityParams(next, opts)
 
