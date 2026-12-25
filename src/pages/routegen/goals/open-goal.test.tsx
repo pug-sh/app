@@ -8,10 +8,11 @@ import { type Annotation, ListResponseSchema } from '@/api/genproto/dashboard/an
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { toProtoEventFilters } from '@/components/event-filters/filter-proto'
+import { annotationsRevisionAtom } from '@/data/annotations.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { rpc } from '@/test/annotations-rpc'
 import { plainEvent } from '@/test/goal-events'
-import { CALL, counts, goal, have, inAcme, mount, PAID, PRICING, suggest } from '@/test/goals'
+import { CALL, counts, goal, have, held, inAcme, mount, PAID, PRICING, suggest } from '@/test/goals'
 import { trackFeature } from '@/test/goals-rpc'
 import { asks, opened } from '@/test/insights-address'
 import { contentNote, goalSurgeNote } from '@/test/pug-notes'
@@ -307,6 +308,44 @@ describe('the way to the notes', () => {
       expect(options).toEqual({ headers: { 'x-project-id': 'p1' } })
     })
   })
+
+  // As one that is held would, once a note has changed.
+  it('does not read them again by itself', async () => {
+    have(PRICING)
+    const store = await mount()
+    await press(nameOf('Pricing'))
+    await waitFor(() => expect(rpc.list).toHaveBeenCalled())
+
+    await act(async () => store.set(annotationsRevisionAtom, revision => revision + 1))
+
+    expect(rpc.list).toHaveBeenCalledOnce()
+  })
+
+  describe('where they come in pages', () => {
+    const FIRST = create(ListResponseSchema, { nextPageToken: 'more' })
+
+    it('goes by all of them', async () => {
+      notes(surge(14))
+      rpc.list.mockResolvedValueOnce(FIRST)
+      await openOne()
+      expect(await screen.findByRole('link', { name: 'See notes' })).toBeTruthy()
+    })
+
+    it.each([
+      ['the goal is closed', () => press(nameOf('Pricing'))],
+      ['the page is left', async () => cleanup()],
+    ])('reads no more once %s', async (_, leave) => {
+      const first = held()
+      rpc.list.mockReturnValueOnce(first.call)
+      await openOne()
+      await waitFor(() => expect(rpc.list).toHaveBeenCalled())
+
+      await leave()
+      await first.land(FIRST)
+
+      expect(rpc.list).toHaveBeenCalledOnce()
+    })
+  })
 })
 
 // A goal never counts bots, and those pages show nothing else of such an event.
@@ -317,4 +356,7 @@ it('stays closed for what only bots do, whatever the address says', async () => 
   await press(screen.getByText('Crawled'))
   expect(screen.queryByRole('button', { name: 'Crawled' })).toBeNull()
   expect(screen.queryByRole('link')).toBeNull()
+  // Nor are the notes read for it, which would start a moment later.
+  await act(() => new Promise(done => setTimeout(done, 10)))
+  expect(rpc.list).not.toHaveBeenCalled()
 })

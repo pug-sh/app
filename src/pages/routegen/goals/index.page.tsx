@@ -18,6 +18,7 @@ import { i18n } from '@/lib/language'
 import { readOpenRows, toggleRow } from '@/lib/open-rows'
 import { ensureFilterSchemaAtom } from '@/pages/routegen/events/filter-schema.atoms'
 import { GoalForm } from './goal-form'
+import { hasLinks } from './goal-links'
 import { GoalRow } from './goal-row'
 import { goalsAtom, loadGoalsAtom, MAX_GOALS } from './goals.atoms'
 import { Suggestions } from './suggestions'
@@ -27,7 +28,7 @@ const SKELETON_BLOCKS = ['mr-4 h-3 w-full max-w-24', 'mr-4 h-5 w-14', 'mr-4 h-3 
 
 const GoalsTable = ({ goals, counting }: { goals: Goal[] | null; counting: boolean }) => {
   const open = readOpenRows(useSearch())
-  const isNoted = useNotedGoals(!!goals?.some(({ id }) => open.includes(id)))
+  const isNoted = useNotedGoals(!!goals?.some(({ id, event }) => open.includes(id) && event && hasLinks(event)))
 
   return (
     // A phone has no room for the type, and what visitors do tells the three apart.

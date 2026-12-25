@@ -18,13 +18,16 @@ export const useNotedGoals = (enabled: boolean) => {
   const projectId = useAtomValue(activeProjectAtom)?.id ?? ''
   const { data } = useDebouncedQuery(
     projectId,
-    async () => {
+    async signal => {
       const { from, to } = noteWindow(last3MonthsRange())
       const notesWindow = { projectId, fromMs: from.getTime(), toMs: to.getTime(), all: true }
       const read = annotationsAtom(notesWindow)
       // No chart here would drop it later, and it would answer with these notes for as long as the tab is open.
       annotationsAtom.remove(notesWindow)
-      const { notes } = await store.get(read)
+      // Held for as long as this waits for it, since it reads no further pages once it is let go.
+      const release = store.sub(read, () => {})
+      signal.addEventListener('abort', release)
+      const { notes } = await store.get(read).finally(release)
       const worked = [...surgesOf(notes).surges, ...launchesOf(notes).launches]
       return new Set(worked.flatMap(({ goals }) => goals.filter(({ did }) => did).map(versionOf)))
     },
