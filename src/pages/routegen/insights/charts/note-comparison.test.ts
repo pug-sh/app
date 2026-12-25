@@ -429,6 +429,7 @@ describe('comparisonWords', () => {
           [0, NO_DATA_YET],
         ],
       }),
+      said({ to: later(START, 37 * HOUR_MS), after: 112, weeks: QUIET }),
     ].flatMap(each => each.says)
     expect(says.join('\n')).not.toMatch(/[a-z]/i)
   })
