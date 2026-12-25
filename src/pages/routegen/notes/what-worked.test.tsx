@@ -96,6 +96,22 @@ describe('goals', () => {
     expect([contact, pricing].map(head => head.getAttribute('aria-sort'))).toEqual([null, 'descending'])
   })
 
+  // Its table's headings, which it has no room for, are what a wide page is sorted by.
+  it('order the sources of a narrow page, too', async () => {
+    await open([FORUM, BLOG])
+    const sort = (goal: string) =>
+      within(part().getByRole('group', { name: 'Sort by' })).getByRole('button', { name: goal })
+    const pressed = () => ['Contact', 'Pricing'].map(goal => sort(goal).getAttribute('aria-pressed'))
+    expect(pressed()).toEqual(['true', 'false'])
+
+    fireEvent.click(sort('Pricing'))
+
+    const sites = part().getAllByRole('listitem')
+    expect(sites.map(site => within(site).getByRole('button').textContent)).toEqual(['blog.example', 'forum.example'])
+    expect(pressed()).toEqual(['false', 'true'])
+    expect(sort('Pricing').textContent).toBe('Pricing↓')
+  })
+
   it('order the sources that are held back, too', async () => {
     const late = goalSurgeNote('late.example', 300, [
       { id: 'g1', name: 'Contact', did: 20 },
@@ -114,6 +130,7 @@ describe('goals', () => {
   it('have nothing to press where there is only one', async () => {
     await open([goalSurgeNote('forum.example', 200, [{ name: 'Contact', did: 14 }])])
     expect(within(heads()[3]).queryByRole('button')).toBeNull()
+    expect(part().queryByRole('group', { name: 'Sort by' })).toBeNull()
   })
 
   it('stand beside what older surges counted', async () => {
@@ -144,7 +161,8 @@ describe('goals', () => {
   // reached Contact.
   it('keep the name they were counted by', async () => {
     const start = '2026-10-20T00:00:00Z'
-    await open([FORUM, goalSurgeNote('early.example', 300, [{ id: 'g1', name: 'Demo', did: 24 }], { start })])
+    const early = goalSurgeNote('early.example', 300, [{ id: 'g1', name: 'Demo', etag: '0', did: 24 }], { start })
+    await open([FORUM, early])
     expect(texts(heads()).slice(3)).toEqual([expect.stringContaining('Contact'), 'Pricing'])
     expect(rows()).toEqual([
       ['early.example', '248%Demo', 'Not counted'],
@@ -152,6 +170,20 @@ describe('goals', () => {
     ])
     expect(part().getAllByRole('listitem')[0].textContent).toBe(
       'early.exampleOct 20Visitors300Demo24 (8%)PricingNot counted',
+    )
+  })
+
+  // Nothing else there would say that they counted another event.
+  it('say that they were counted before the goal changed, where its name is the same', async () => {
+    const start = '2026-10-20T00:00:00Z'
+    const early = goalSurgeNote('early.example', 300, [{ id: 'g1', name: 'Contact', etag: '0', did: 24 }], { start })
+    await open([FORUM, early])
+    expect(rows()).toEqual([
+      ['early.example', '248%Goal changed since', 'Not counted'],
+      ['forum.example', '147%', '21%'],
+    ])
+    expect(part().getAllByRole('listitem')[0].textContent).toBe(
+      'early.exampleOct 20Visitors300Contact24 (8%)Goal changed sincePricingNot counted',
     )
   })
 
@@ -233,10 +265,16 @@ describe('the way to pick goals', () => {
     expect(goalsRPC.list).toHaveBeenCalledOnce()
   })
 
-  it('is not asked for where the surges show some', async () => {
+  it('is offered where the surges show some that the project has no more', async () => {
     await open([FORUM])
-    expect(link()).toBeNull()
-    expect(goalsRPC.list).not.toHaveBeenCalled()
+    expect(link()).toBeTruthy()
+  })
+
+  // Held room would leave a gap on the page of every project with goals.
+  it('has no room beside the counts of goals', async () => {
+    hasGoals(1)
+    await open([FORUM])
+    expect(part().queryByText('Pick what counts')).toBeNull()
   })
 
   it("is not offered to someone who can't set one", async () => {

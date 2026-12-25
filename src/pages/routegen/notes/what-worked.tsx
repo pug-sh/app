@@ -14,7 +14,7 @@ import { fmtDay } from '../insights/charts/helpers'
 import { publicSite } from '../insights/charts/note-text'
 import { PickGoals } from '../settings/project/goals/pick-goals'
 import { firstRows, ShowMore } from './show-more'
-import { type Done, type Surge, type SurgeGoal, shareOf } from './surges'
+import { type Done, type GoalVersion, type Surge, type SurgeGoal, shareOf } from './surges'
 
 const HEAD = cn('py-2 text-xs font-medium text-muted-foreground uppercase tracking-wider')
 const ROW = cn(
@@ -59,8 +59,6 @@ const isSelectedIn = (row: Element) => {
   return selection?.isCollapsed === false && selection.getRangeAt(0).intersectsNode(row)
 }
 
-type Goal = Pick<SurgeGoal, 'id' | 'name'>
-
 // The sites that sent far more visitors than usual, by how many of those did what the project wants them to. A surge from
 // before it had goals says how many took a next step. Where pug never saw one, or never counted, nothing is said of it.
 export function WhatWorked({
@@ -75,7 +73,7 @@ export function WhatWorked({
 }: {
   annotations: ChartAnnotations
   surges: Surge[]
-  goals: Goal[]
+  goals: GoalVersion[]
   // The goal they are in the order of.
   by?: string
   onSort: (goal: string) => void
@@ -106,7 +104,8 @@ export function WhatWorked({
         title={t`What worked`}
         description={
           <>
-            {describe(hasGoals, steps)} {hasGoals ? null : <PickGoals />}
+            {/* The goals in the notes can be gone from the project by now. */}
+            {describe(hasGoals, steps)} <PickGoals holdsRoom={!hasGoals} />
           </>
         }
       />
@@ -148,17 +147,17 @@ export function WhatWorked({
                 <td className="py-2.5 pr-3 whitespace-nowrap text-muted-foreground">{daysOf(surge.note, timeZone)}</td>
                 <td className="py-2.5 text-right tabular-nums">{formatCount(surge.visitors)}</td>
                 {surge.goals.length > 0 ? (
-                  goals.map(({ id, name }) => {
-                    const done = goalOf(surge, id)
+                  goals.map(goal => {
+                    const done = goalOf(surge, goal.id)
                     return (
-                      <td key={id} className={COUNT}>
+                      <td key={goal.id} className={COUNT}>
                         <Reached done={done} />
-                        {/* The goal was edited since, so this may count something else than the others do. */}
-                        {done && done.name !== name ? (
+                        {done && done.name !== goal.name ? (
                           <p className={FAINT}>
                             <GoalName name={done.name} />
                           </p>
                         ) : null}
+                        <ChangedSince done={done} goal={goal} />
                       </td>
                     )
                   })
@@ -176,6 +175,31 @@ export function WhatWorked({
             ))}
           </tbody>
         </table>
+        {/* What a narrow page has for the headings that sort a wide one. */}
+        {goals.length > 1 ? (
+          <div
+            role="group"
+            aria-label={t`Sort by`}
+            className={cn('flex flex-wrap gap-x-4 border-b border-border', narrow)}
+          >
+            {goals.map(({ id, name }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={id === by}
+                onClick={() => onSort(id)}
+                className={cn(HEAD, 'cursor-pointer hover:text-foreground', id === by && 'text-foreground')}
+              >
+                <GoalName name={name} />
+                {id === by ? (
+                  <span aria-hidden className="ml-1">
+                    ↓
+                  </span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <ul data-note-buttons className={narrow}>
           {shown.map(surge => (
             <li key={surge.note.id} className={cn(ROW, 'py-2.5 text-sm')} onClick={openNote(surge)}>
@@ -183,18 +207,19 @@ export function WhatWorked({
               <dl className="mt-1.5 grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-0.5 pl-6 text-xs tabular-nums">
                 <Fact label={<Trans>Visitors</Trans>}>{formatCount(surge.visitors)}</Fact>
                 {surge.goals.length > 0
-                  ? goals.map(({ id, name }) => {
-                      const done = goalOf(surge, id)
+                  ? goals.map(goal => {
+                      const done = goalOf(surge, goal.id)
                       return (
                         <Fact
-                          key={id}
+                          key={goal.id}
                           label={
                             <span translate="no">
-                              <TwemojiText>{done?.name ?? name}</TwemojiText>
+                              <TwemojiText>{done?.name ?? goal.name}</TwemojiText>
                             </span>
                           }
                         >
                           <Reached done={done} inLine />
+                          <ChangedSince done={done} goal={goal} />
                         </Fact>
                       )
                     })
@@ -277,6 +302,17 @@ const Reached = ({ done, inLine }: { done?: SurgeGoal; inLine?: boolean }) => {
     <span className="text-muted-foreground">
       <Trans>Not seen</Trans>
     </span>
+  )
+}
+
+// An edited goal keeps its id, and a note whose days are over keeps its count, so a column can hold counts of two
+// different events. The old name tells them apart, and where the name is the same, this does.
+const ChangedSince = ({ done, goal }: { done?: SurgeGoal; goal: GoalVersion }) => {
+  if (!done || done.name !== goal.name || done.etag === goal.etag) return null
+  return (
+    <p className={FAINT}>
+      <Trans>Goal changed since</Trans>
+    </p>
   )
 }
 

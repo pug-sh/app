@@ -21,7 +21,11 @@ export interface Done {
 export interface SurgeGoal extends Done {
   id: string
   name: string
+  // Another once the goal has changed.
+  etag: string
 }
+
+export type GoalVersion = Pick<SurgeGoal, 'id' | 'name' | 'etag'>
 
 // A site that sent far more visitors than usual, and how many of them took a next step, from the note pug wrote.
 export interface Surge extends Done {
@@ -58,6 +62,7 @@ const goalsOf = (outcome?: TrafficSourceOutcome): SurgeGoal[] => {
   return outcome.goals.map(goal => ({
     id: goal.goalId,
     name: goal.displayName,
+    etag: goal.goalEtag,
     // Unset where pug can't tell, and nobody is something else.
     did: isFieldSet(goal, GoalOutcomeSchema.field.visitorCount) ? Number(goal.visitorCount) : undefined,
     counted: Number(outcome.visitorCount),
@@ -87,14 +92,14 @@ const sawSteps = (surges: Surge[]) => {
 
 const startOf = ({ note: { startTime } }: Surge) => (startTime ? timestampMs(startTime) : 0)
 
-// What the surges were counted by, each goal by its newest name. No more than a project has at a time, the newest
-// surge's first, or a project that changed its goals would get a column for every one it ever had.
+// What the surges were counted by, each goal as the newest of them has it. No more than a project has at a time, the
+// newest surge's first, or a project that changed its goals would get a column for every one it ever had.
 const goalsIn = (surges: Surge[]) => {
-  const names = new Map<string, string>()
+  const newest = new Map<string, GoalVersion>()
   for (const { goals } of surges.toSorted((a, b) => startOf(b) - startOf(a))) {
-    for (const { id, name } of goals) if (!names.has(id)) names.set(id, name)
+    for (const { id, name, etag } of goals) if (!newest.has(id)) newest.set(id, { id, name, etag })
   }
-  return Array.from(names, ([id, name]) => ({ id, name })).slice(0, MAX_GOALS)
+  return [...newest.values()].slice(0, MAX_GOALS)
 }
 
 // The one that brought the most people to the goal first. Not the highest share: a post that 900 people follow and 45 act

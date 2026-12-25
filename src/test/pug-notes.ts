@@ -60,6 +60,8 @@ export const surgeNote = (
 interface GoalCount {
   name: string
   id?: string
+  // Another once the goal has changed.
+  etag?: string
   did?: number
   pending?: number
 }
@@ -71,9 +73,9 @@ export const goalSurgeNote = (referrerDomain: string, visitors: number, goals: G
     details: {
       outcome: {
         visitorCount: BigInt(visitors),
-        goals: goals.map(({ name, id = name, did, pending = 0 }) => ({
+        goals: goals.map(({ name, id = name, etag = '1', did, pending = 0 }) => ({
           goalId: id,
-          goalEtag: '1',
+          goalEtag: etag,
           displayName: name,
           ...(did === undefined ? {} : { visitorCount: BigInt(did), pendingVisitorCount: BigInt(pending) }),
         })),

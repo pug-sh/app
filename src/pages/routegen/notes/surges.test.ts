@@ -89,12 +89,12 @@ describe('the goals', () => {
   it('are those the surges were counted by, each by its newest name', () => {
     const older = goalSurgeNote('one.example', 300, [{ id: 'g1', name: 'Contact', did: 4 }], autumn)
     const newer = goalSurgeNote('two.example', 300, [
-      { id: 'g1', name: 'Contact us', did: 9 },
+      { id: 'g1', name: 'Contact us', etag: '2', did: 9 },
       { id: 'g2', name: 'Pricing', did: 30 },
     ])
     expect(surgesOf([older, newer]).goals).toEqual([
-      { id: 'g1', name: 'Contact us' },
-      { id: 'g2', name: 'Pricing' },
+      { id: 'g1', name: 'Contact us', etag: '2' },
+      { id: 'g2', name: 'Pricing', etag: '1' },
     ])
   })
 
