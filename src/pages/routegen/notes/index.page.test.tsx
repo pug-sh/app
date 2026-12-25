@@ -16,7 +16,7 @@ import { rereadNotesAtom } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { rpc } from '@/test/annotations-rpc'
-import { personNote, pugNote, rangeNote, renderPage, serveNotes, trendsOf } from '@/test/note-charts'
+import { personNote, pugNote, rangeNote, renderPage, serveNotes, trendsOf, weekAfter } from '@/test/note-charts'
 import { appReleaseNote, dropNote, surgeNote } from '@/test/pug-notes'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
@@ -388,6 +388,20 @@ describe('a note', () => {
     press('New prices', part('All notes'))
     await waitFor(() => expect(rpc.compare).toHaveBeenCalled())
     expect(rpc.compare.mock.calls.map(([request]) => request)).toEqual([{ id: 'id-New prices', chartQuery }])
+  })
+
+  // As the page shows every note, whatever the charts leave out.
+  it('names every other note of its days, with notes turned off on the charts', async () => {
+    const prices = personNote('New prices', '2026-12-10T15:00:00Z', { chartQuery: trendsOf('signup') })
+    const { store, redraw } = await renderPage(OrgRole.MEMBER, [prices], <></>)
+    rpc.compare.mockResolvedValue(weekAfter(prices, [personNote('Checkout failed', '2026-12-12T14:10:00Z')]))
+    store.set(activeNotesPrefsAtom, { on: false })
+    await redraw(<NotesPage />)
+
+    press('New prices', part('All notes'))
+
+    const named = await screen.findByText(/^Also in these days/)
+    expect(named.textContent).toBe('Also in these days: Checkout failed (Dec 12).')
   })
 
   it.each([
