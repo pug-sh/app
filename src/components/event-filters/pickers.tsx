@@ -201,6 +201,7 @@ const EventPopoverList = ({
 
 export const EventChip = ({
   value,
+  anyLabel,
   onChange,
   events,
   eventsLoaded,
@@ -209,6 +210,8 @@ export const EventChip = ({
   getEventColor,
 }: {
   value: string
+  // What an empty value says where it means any event. Without it, an empty value is the control that adds one.
+  anyLabel?: string
   onChange: (v: string) => void
   events: EventNameMeta[]
   eventsLoaded: boolean
@@ -219,7 +222,7 @@ export const EventChip = ({
   const [open, setOpen] = useState(false)
   const colors = value ? getSeriesColor(value) : undefined
 
-  if (!value) {
+  if (!value && !anyLabel) {
     return (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
@@ -256,8 +259,14 @@ export const EventChip = ({
       </span>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger className="px-2 h-full flex items-center gap-1.5 hover:bg-muted/40 transition-colors">
-          <span className="w-1 h-1 rounded-full shrink-0" style={{ backgroundColor: color ?? colors?.dot }} />
-          <span translate="no">{value}</span>
+          {value ? (
+            <>
+              <span className="w-1 h-1 rounded-full shrink-0" style={{ backgroundColor: color ?? colors?.dot }} />
+              <span translate="no">{value}</span>
+            </>
+          ) : (
+            anyLabel
+          )}
         </PopoverTrigger>
         <PopoverContent align="start" className="w-64 p-0">
           <EventPopoverList
