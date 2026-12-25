@@ -101,4 +101,15 @@ describe('a note with a link', () => {
     expect(fetcher).not.toHaveBeenCalled()
     expect(drawn(container)).toEqual(['/twemoji/1f680.svg'])
   })
+
+  // An app can put what it read of a project in a site's name, and the request for its icon would send that out.
+  it('asks nothing about a site an app chose', () => {
+    const fetcher = serveIcons('chosen.example.com')
+    const { container } = render(
+      <NoteChip note={{ ...linked('https://chosen.example.com/launch'), uriSetByClient: true }} />,
+    )
+
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(drawn(container)).toEqual(['/twemoji/1f680.svg'])
+  })
 })

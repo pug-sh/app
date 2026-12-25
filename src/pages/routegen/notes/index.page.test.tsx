@@ -63,13 +63,26 @@ const add = async (text: string) => {
   press('Save', form)
   await closed()
 }
-const remove = async (name: string) => {
-  press(name, part('All notes'))
+// pug's own notes are dismissed.
+const remove = async (name: string, inside = part('All notes'), word = 'Delete') => {
+  press(name, inside)
   const panel = within(await screen.findByRole('dialog'))
-  press('Delete', panel)
-  press('Delete?', panel)
+  press(word, panel)
+  press(`${word}?`, panel)
   await closed()
 }
+// The section the focus is in, and what it is on.
+const focused = () => {
+  const on = document.activeElement
+  return [on?.closest('section')?.getAttribute('aria-label'), on?.textContent]
+}
+// As many sources, the one that did most first, and as many incidents, the latest first.
+const sources = (count: number) =>
+  Array.from({ length: count }, (_, i) => surgeNote(`site${i}.example`, 2000, { did: 100 - i }))
+const incidents = (count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    personNote(`Incident ${i}`, new Date(Date.UTC(2026, 11, 20 - i, 9)).toISOString(), { category: Category.INCIDENT }),
+  )
 
 beforeEach(() => {
   for (const call of Object.values(rpc)) call.mockReset()
@@ -78,7 +91,9 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllGlobals()
   localStorage.clear()
+  window.getSelection()?.removeAllRanges()
 })
 
 describe('the list', () => {
@@ -91,7 +106,7 @@ describe('the list', () => {
       'New prices',
       expect.stringMatching(/^Visitors fell/),
       expect.stringMatching(/^30 visitors from blog\.example/),
-      expect.stringMatching(/^1500 visitors from ads\.example/),
+      expect.stringMatching(/^1,500 visitors from ads\.example/),
       'Checkout failed',
       expect.stringMatching(/^900 visitors from forum\.example/),
     ])
@@ -102,6 +117,12 @@ describe('the list', () => {
     const row = part('All notes').getByRole('button', { name: 'Checkout failed' }).closest('li')
     expect(row?.textContent).toMatch(/Oct 28, 14:10.* · Ada · Incident/)
     expect(row?.textContent).toContain('The provider was down.')
+  })
+
+  it('names the app that added a note for its author', async () => {
+    await open([personNote('Launch', '2026-12-10T15:00:00Z', { clientHost: 'assistant.example' })])
+    const row = part('All notes').getByRole('button', { name: 'Launch' }).closest('li')
+    expect(row?.textContent).toMatch(/· Ada via assistant\.example$/)
   })
 
   it("tells times where the project is, and names its zone where the reader's clock says another", async () => {
@@ -140,15 +161,26 @@ describe('the list', () => {
     expect(row?.textContent).toMatch(/· pug$/)
   })
 
+  const longList = (count: number) =>
+    Array.from({ length: count }, (_, i) =>
+      personNote(`Note ${i}`, new Date(Date.UTC(2026, 11, 20) - i * 60 * 60_000).toISOString()),
+    )
+
   it('holds a long list back, and shows the rest when asked', async () => {
-    const day = (i: number) => new Date(Date.UTC(2026, 11, 20) - i * 60 * 60_000).toISOString()
-    await open(Array.from({ length: 130 }, (_, i) => personNote(`Note ${i}`, day(i))))
+    await open(longList(130))
     const rows = () => part('All notes').getAllByRole('listitem')
     expect(rows()).toHaveLength(100)
     expect(screen.queryByRole('button', { name: 'Note 100' })).toBeNull()
     press('Show older notes')
     expect(rows()).toHaveLength(130)
     expect(screen.queryByRole('button', { name: 'Show older notes' })).toBeNull()
+  })
+
+  // The button goes with the last of them. Until then it is below them all.
+  it.each([130, 230])('goes on from the first of the older notes, with %s in all', async count => {
+    await open(longList(count))
+    press('Show older notes')
+    expect(focused()).toEqual(['All notes', 'Note 100'])
   })
 
   it('shows a member every note, and lets them add one, with notes turned off on their charts', async () => {
@@ -217,9 +249,35 @@ describe('what worked', () => {
 
   // The icon service is outside the network that such a name is from.
   it('asks for no icon of a site that only a private network knows', async () => {
-    await open([surgeNote('forum.example', 900), surgeNote('wiki.internal', 300)])
-    const asked = [...document.querySelectorAll('img')].map(({ src }) => src).filter(src => src.includes('favicons'))
-    expect([...new Set(asked)]).toEqual(['https://favicons.pug.sh/forum.example'])
+    const ask = vi.fn(async () => new Response())
+    vi.stubGlobal('fetch', ask)
+    await open([surgeNote('public.example', 900), surgeNote('wiki.internal', 300)])
+    expect(ask.mock.calls).toEqual([['https://favicons.pug.sh/public.example']])
+  })
+
+  it('starts with the ten that did most, and shows the rest when asked', async () => {
+    await open(sources(13))
+    const blocks = () => part('What worked').getAllByRole('listitem')
+    expect([rows(), blocks()].map(({ length }) => length)).toEqual([10, 10])
+    expect(rows().at(-1)?.[0]).toBe('site9.example')
+    expect(part('What worked').getByText('3 more aren’t shown')).toBeTruthy()
+
+    press('Show 3 more')
+    expect([rows(), blocks()].map(({ length }) => length)).toEqual([13, 13])
+    expect(focused()).toEqual(['What worked', 'site10.example'])
+    expect(part('What worked').queryByText(/^(Show )?\d+ more/)).toBeNull()
+  })
+
+  it('has a site’s icon as a note that links to the site has it', async () => {
+    vi.stubGlobal('fetch', async () => new Response('', { headers: { 'content-type': 'image/png' } }))
+    await open([
+      surgeNote('board.example', 900),
+      personNote('Our post', '2026-12-10T15:00:00Z', { uri: 'https://board.example/t/1' }),
+    ])
+    const icons = () => [...document.querySelectorAll('img[src="https://favicons.pug.sh/board.example"]')]
+    // The list has it once, and What worked twice.
+    await waitFor(() => expect(icons()).toHaveLength(3))
+    expect(new Set(icons().map(({ outerHTML }) => outerHTML)).size).toBe(1)
   })
 
   it('isn’t there without a source to show', async () => {
@@ -235,6 +293,15 @@ it('says what went wrong, and how bad it was', async () => {
   expect(drop.textContent).toMatch(/^Visitors fell far below usualDec 5.* · pug · Data3 visitors in the first 24 hours/)
   expect(drop.textContent?.match(/80 a day/g)).toHaveLength(1)
   expect(incident.textContent).toMatch(/^Checkout failed.*The provider was down\.$/)
+})
+
+it('starts with the ten latest things that went wrong, and shows the rest when asked', async () => {
+  await open(incidents(12))
+  const wrong = part('What went wrong')
+  expect(wrong.getAllByRole('listitem')).toHaveLength(10)
+  press('Show 2 more')
+  expect(wrong.getAllByRole('listitem')).toHaveLength(12)
+  expect(focused()).toEqual(['What went wrong', 'Incident 10'])
 })
 
 describe('the filter of a long list', () => {
@@ -278,6 +345,16 @@ describe('the filter of a long list', () => {
     expect(part('All notes').getByText('No notes match these filters.')).toBeTruthy()
   })
 
+  it('leaves the focus on the section above once the only note it leaves in is deleted', async () => {
+    const sale = personNote('Sale', '2026-12-02T10:00:00Z', { category: Category.CAMPAIGN })
+    await open([...many(21), sale])
+    await pick('Campaign')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await closed()
+    await remove('Sale')
+    expect(focused()).toEqual(['What went wrong', 'Note 0'])
+  })
+
   // Or there would be no way back to the rest.
   it('stays while something is picked, however few notes are left', async () => {
     const { store } = await open(many(21))
@@ -305,6 +382,25 @@ describe('a note', () => {
     expect(within(await screen.findByRole('dialog')).getByText(/^900 visitors from forum\.example/)).toBeTruthy()
   })
 
+  it('stays closed as some of its source’s row is selected, and opens by the name all the same', async () => {
+    await open(NOTES)
+    const visitors = table().getByRole('cell', { name: '900' })
+    window.getSelection()?.selectAllChildren(visitors)
+    fireEvent.click(visitors)
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    // In a browser that press leaves the selection as it was.
+    press('forum.example', table())
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
+  it('opens from its source with something else selected', async () => {
+    await open(NOTES)
+    window.getSelection()?.selectAllChildren(table().getByRole('cell', { name: '1,500' }))
+    fireEvent.click(table().getByRole('cell', { name: '900' }))
+    expect(within(await screen.findByRole('dialog')).getByText(/^900 visitors from forum\.example/)).toBeTruthy()
+  })
+
   it('leaves the focus on the next one once it is deleted', async () => {
     await open(NOTES)
     await remove('New prices')
@@ -319,6 +415,20 @@ describe('a note', () => {
     expect(part('All notes').getByRole<HTMLButtonElement>('button', { name: 'Price test' }).disabled).toBe(true)
     await remove('Winter sale starts')
     expect(document.activeElement?.textContent).toBe('New prices')
+  })
+
+  it('leaves the focus on the next section once its own has no other, and else on "Add note"', async () => {
+    await open([
+      surgeNote('forum.example', 900),
+      personNote('Checkout failed', '2026-10-28T14:10:00Z', { category: Category.INCIDENT }),
+      personNote('New prices', '2026-12-10T15:00:00Z'),
+    ])
+    await remove('forum.example', table(), 'Dismiss')
+    expect(focused()).toEqual(['What went wrong', 'Checkout failed'])
+    await remove('Checkout failed', part('What went wrong'))
+    expect(focused()).toEqual(['All notes', 'New prices'])
+    await remove('New prices')
+    expect(focused()).toEqual([undefined, 'Add note'])
   })
 
   describe('that a link names', () => {
@@ -454,12 +564,16 @@ it('follows the address, which a press on Notes in the sidebar takes the period 
 
 it('marks its own text', async () => {
   speakTestLanguage()
-  await open([...NOTES, surgeNote('old.example', 300)])
+  await open([...NOTES, surgeNote('old.example', 300), ...sources(11), ...incidents(11)])
   expect(screen.getByRole('button', { name: wide('Add note') })).toBeTruthy()
 
-  // Not its own: what folders nobody has marked yet say here, and pug's sentences, which the server writes.
+  // Not its own: what folders nobody has marked yet say here, and the site in a title of pug's.
   const others = ['time', 'Last 3 months', 'Campaign', 'Data', 'Incident', 'Release', 'Traffic']
-  const isAnothers = (text: string) =>
-    others.includes(text) || /^((Jan|Oct|Nov|Dec) \d|\d+ visitors from |Visitors fell to )/.test(text)
-  expect(unmarkedTexts().filter(text => !isAnothers(text))).toEqual([])
+  const isAnothers = (text: string) => others.includes(text) || /^((Jan|Oct|Nov|Dec) \d|\w+\.example$)/.test(text)
+  const unmarked = () => unmarkedTexts().filter(text => !isAnothers(text))
+  expect(unmarked()).toEqual([])
+
+  // The rows a long section holds back say more than its first ones.
+  for (const more of screen.getAllByRole('button', { name: new RegExp(`^${wide('Show')} \\d`) })) fireEvent.click(more)
+  expect(unmarked()).toEqual([])
 })

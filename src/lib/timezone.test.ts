@@ -47,6 +47,17 @@ describe('a time the clocks skip', () => {
   })
 })
 
+// ClickHouse has a bucket for each of the two.
+it.each([
+  ['America/New_York', '2026-11-01T05:30:45.678Z', '2026-11-01T05:00:00Z'],
+  ['America/New_York', '2026-11-01T06:30:45.678Z', '2026-11-01T06:00:00Z'],
+  // Its hours start at half past by UTC.
+  ['Australia/Adelaide', '2026-04-04T15:45:00Z', '2026-04-04T15:30:00Z'],
+  ['Australia/Adelaide', '2026-04-04T16:45:00Z', '2026-04-04T16:30:00Z'],
+])('floors to the right one of two hours by one name in %s, at %s', (zone, instant, start) => {
+  expect(floorToZoneBucket(new Date(instant), Granularity.HOUR, zone)).toEqual(new Date(start))
+})
+
 describe('nextZoneBucket', () => {
   const utc = (y: number, mo: number, d: number, h = 0) => new Date(Date.UTC(y, mo, d, h))
 

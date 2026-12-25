@@ -14,19 +14,15 @@ export const setbacksOf = (notes: Annotation[]) =>
     )
     .sort(newestFirst)
 
-// The line under a note's title, as plain text. pug's notes have none: their title says it all.
+// The line under a note's title, as plain text. pug's notes have none: what they counted is in the opened note.
 export const nextLine = (note: Annotation) => (isPugOrigin(note.origin) ? '' : noteNextLine(note))
 
-// What the row of one says: how far visitors fell, or what someone wrote under the incident. A drop has a short title of
-// its own, since the server's sentence would give the same numbers above that line.
+// What the row of one says under its title: how far visitors fell, or what someone wrote under the incident.
 export const tellSetback = (note: Annotation) => {
-  if (note.details.case !== 'trafficGap') return { line: nextLine(note) }
+  if (note.details.case !== 'trafficGap') return nextLine(note)
   const { firstWindowVisitorCount, secondWindowVisitorCount, usualDailyVisitorCount } = note.details.value
   const first = Number(firstWindowVisitorCount)
   const second = Number(secondWindowVisitorCount)
   const usual = Number(usualDailyVisitorCount)
-  return {
-    title: t`Visitors fell far below usual`,
-    line: t`${plural(first, { 0: 'No visitors', one: '# visitor', other: '# visitors' })} in the first 24 hours and ${plural(second, { 0: 'none', other: '#' })} in the next, usually about ${plural(usual, { other: '#' })} a day`,
-  }
+  return t`${plural(first, { 0: 'No visitors', one: '# visitor', other: '# visitors' })} in the first 24 hours and ${plural(second, { 0: 'none', other: '#' })} in the next, usually about ${plural(usual, { other: '#' })} a day`
 }

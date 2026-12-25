@@ -119,6 +119,10 @@ export const pugNote = (
     ...fields,
   })
 
+// One that says how many visitors a new page had.
+export const pageNote = (text: string, start: string, path: string, visitorCount = 24n) =>
+  pugNote(text, start, Origin.PAGE_LAUNCH, { details: { case: 'pageLaunch', value: { path, visitorCount } } })
+
 const at = (time?: Timestamp) => (time ? timestampMs(time) : 0)
 // Whether a note was on at some time in a window. A person's range is over at its end, and a burst still on.
 const isDuring = (note: Annotation, { startTime, endTime }: ListRequest) => {
