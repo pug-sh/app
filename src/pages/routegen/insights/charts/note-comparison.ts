@@ -99,12 +99,18 @@ const sayVerdict = (
   [low, high]: string[],
 ) => {
   const alike = low === high
-  if (count === 1) return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}, going by that one week.`
-  if (ago && alike) return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the same days ${ago} weeks earlier had ${low} each.`
-  if (ago) return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the same days ${ago} weeks earlier had ${low} to ${high}.`
-  if (all && alike) return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${count} weeks before had ${low} each.`
-  if (all) return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${count} weeks before had ${low} to ${high}.`
-  if (alike) return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${count} weeks that count had ${low} each.`
+  if (count === 1)
+    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}, going by that one week.`
+  if (ago && alike)
+    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the same days ${ago} weeks earlier had ${low} each.`
+  if (ago)
+    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the same days ${ago} weeks earlier had ${low} to ${high}.`
+  if (all && alike)
+    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${count} weeks before had ${low} each.`
+  if (all)
+    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${count} weeks before had ${low} to ${high}.`
+  if (alike)
+    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${count} weeks that count had ${low} each.`
   return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${count} weeks that count had ${low} to ${high}.`
 }
 

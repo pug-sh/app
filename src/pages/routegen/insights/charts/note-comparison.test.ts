@@ -219,17 +219,41 @@ describe('comparisonWords', () => {
     ],
     [
       'a chart that is new',
-      { after: 51, weeks: [[3, NO_DATA_YET], [0, NO_DATA_YET], [0, NO_DATA_YET], [0, NO_DATA_YET]] },
+      {
+        after: 51,
+        weeks: [
+          [3, NO_DATA_YET],
+          [0, NO_DATA_YET],
+          [0, NO_DATA_YET],
+          [0, NO_DATA_YET],
+        ],
+      },
       ['7 days after: 51', 'Nothing to compare with yet: this chart has no data from the weeks before.'],
     ],
     [
       'notes on every week before',
-      { after: 51, weeks: [[60, NOTE], [70, NOTE], [80, NOTE], [90, NOTE]] },
+      {
+        after: 51,
+        weeks: [
+          [60, NOTE],
+          [70, NOTE],
+          [80, NOTE],
+          [90, NOTE],
+        ],
+      },
       ['7 days after: 51', 'Nothing to compare with: notes mark the weeks before as unusual.'],
     ],
     [
       'a new chart, and a note on its first weeks',
-      { after: 51, weeks: [[60, NOTE], [70, NOTE], [0, NO_DATA_YET], [0, NO_DATA_YET]] },
+      {
+        after: 51,
+        weeks: [
+          [60, NOTE],
+          [70, NOTE],
+          [0, NO_DATA_YET],
+          [0, NO_DATA_YET],
+        ],
+      },
       [
         '7 days after: 51',
         'Nothing to compare with: the weeks before have no data yet, or a note marks them as unusual.',
@@ -368,7 +392,15 @@ describe('comparisonWords', () => {
       said({ after: 90, weeks: QUIET, usual: false }),
       said({ after: 51, weeks: [[120, NOTE], 40, 40, 40], usual: true }),
       said({ after: 90, weeks: [[60, NOTE], [70, NOTE], [80, NOTE], 38], usual: false }),
-      said({ after: 51, weeks: [[60, NOTE], [70, NOTE], [0, NO_DATA_YET], [0, NO_DATA_YET]] }),
+      said({
+        after: 51,
+        weeks: [
+          [60, NOTE],
+          [70, NOTE],
+          [0, NO_DATA_YET],
+          [0, NO_DATA_YET],
+        ],
+      }),
     ].flatMap(each => each.says)
     expect(says.join('\n')).not.toMatch(/[a-z]/i)
   })
