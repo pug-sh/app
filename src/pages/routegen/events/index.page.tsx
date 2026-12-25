@@ -9,6 +9,7 @@ import type { ActivityEvent } from '@/api/genproto/shared/activity/v1/activity_p
 import { activityRPCAtom } from '@/api/rpc'
 import { LocationLabel } from '@/components/country-flag'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
+import { EventActions } from '@/components/event-actions'
 import { EventPeek } from '@/components/event-cards/peek'
 import { EventDetails } from '@/components/event-details'
 import { EventFilterBar, FilterBuilder, FilterChip } from '@/components/event-filters'
@@ -21,6 +22,7 @@ import Page from '@/components/layout/page'
 import { sectionDescription } from '@/components/layout/sections'
 import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
+import { OnwardLink } from '@/components/onward-link'
 import { PlatformLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
 import { SkeletonRows } from '@/components/skeleton-rows'
@@ -45,6 +47,7 @@ import { CRAWLER_REQUEST_EVENT, crawlerOf, isCrawlerId, readsBotOnlyData } from 
 import { defaultRange, refreshTimeRange } from '@/lib/date-presets'
 import { getSeriesColor, seriesInk } from '@/lib/event-colors'
 import { formatCount } from '@/lib/intl'
+import { eventListChartHref } from '@/lib/open-in-insights'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 import { structGet, structToEntries } from '@/lib/struct'
@@ -70,7 +73,12 @@ import {
   toEventSort,
 } from './_sort'
 import { CrawlerLabel } from './crawler-label'
-import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from './filter-schema.atoms'
+import {
+  fetchFilterSchemaAtom,
+  filterSchemaAtom,
+  filterSchemaErrorAtom,
+  projectEventsAtom,
+} from './filter-schema.atoms'
 
 // Event Row
 
@@ -98,16 +106,21 @@ const IdCell = ({
   </ProjectLink>
 )
 
-// sortedField is the sorted property when Location and Platform don't show it: the row adds a cell for it. Memoized, so
-// Load more's spinner doesn't redraw every row already listed; `now` redraws it on the page's clock.
+// sortedField is the sorted property when Location and Platform don't show it: the row adds a cell for it. The page's
+// dates and bots are for what an open row leads to. Memoized, so Load more's spinner doesn't redraw every row already
+// listed; `now` redraws it on the page's clock.
 export const EventRow = memo(function EventRow({
   event,
   sortedField,
   now,
+  range,
+  includeBots = false,
 }: {
   event: ActivityEvent
   sortedField?: { property: string; numeric: boolean }
   now?: number
+  range?: TimeRange
+  includeBots?: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
   // getSeriesColor reads the palette App swaps on a theme change, which no prop carries.
@@ -230,7 +243,10 @@ export const EventRow = memo(function EventRow({
       {expanded && (
         <tr>
           <td colSpan={sortedField ? 8 : 7} className="pb-3 pt-1">
-            <EventDetails event={event} />
+            <EventDetails
+              event={event}
+              actions={<EventActions event={event} range={range} includeBots={includeBots} place="events" />}
+            />
           </td>
         </tr>
       )}
@@ -255,6 +271,7 @@ const EventExplorer = () => {
   const activityRPC = useAtomValue(activityRPCAtom)
   const schema = useAtomValue(filterSchemaAtom)
   const schemaError = useAtomValue(filterSchemaErrorAtom)
+  const projectEvents = useAtomValue(projectEventsAtom)
   const fetchSchema = useSetAtom(fetchFilterSchemaAtom)
   const initialFilterState = useMemo(() => readFilterQueryParams(), [])
   useEffect(() => {
@@ -303,7 +320,7 @@ const EventExplorer = () => {
   )
   // A preset by its name, since its window moves with the clock.
   const query = stringifyQueryKey({ projectId: project?.id, range: timeRange?.label ?? timeRange, request })
-  const { rows: events, nextToken, lastUpdated, setAnswer } = useLastAnswer<ActivityEvent>('events', query)
+  const { rows: events, isCurrent, nextToken, lastUpdated, setAnswer } = useLastAnswer<ActivityEvent>('events', query)
   // How many of a sorted list's events show; Load more adds a page of them without asking again.
   const [shown, setShown] = useState(EVENT_PAGE_SIZE)
   const [loading, setLoading] = useState(true)
@@ -464,6 +481,18 @@ const EventExplorer = () => {
     [sortedColumn, sort.key, sortKind],
   )
 
+  // Insights can't ask for one person's events.
+  const chartLink = userFilter
+    ? undefined
+    : eventListChartHref({
+        entries: eventFilters.entries,
+        propFilters,
+        range: timeRange,
+        includeBots,
+        projectEvents,
+        listed: isCurrent ? events : null,
+      })
+
   const cap = formatCount(SORTED_EVENTS_LIMIT)
   if (!project) return <NoProject title={t`Events`} icon={List} />
 
@@ -567,11 +596,20 @@ const EventExplorer = () => {
             disabled={limitReached(propFilters.length, QUERY_LIMITS.explorerFilters, 'filters')}
           />
           <IncludeBotsToggle includeBots={includeBots} forced={botsForced} onChange={setIncludeBots} />
-          {visible.length > 0 && (
-            <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-              {plural(visible.length, { one: '# event', other: '# events' })}
+          <div className="ml-auto flex items-center gap-4">
+            {/* Holds its room before there are any, or on a phone the link would drop a line once they come. */}
+            <span className={cn('text-xs text-muted-foreground tabular-nums', visible.length === 0 && 'invisible')}>
+              {plural(visible.length || EVENT_PAGE_SIZE, { one: '# event', other: '# events' })}
             </span>
-          )}
+            <OnwardLink
+              href={chartLink}
+              onClick={() =>
+                trackFeature({ featureId: 'events.open_insights', featureName: 'Open events in Insights' })
+              }
+            >
+              <Trans>Open in Insights</Trans>
+            </OnwardLink>
+          </div>
         </div>
       </div>
 
@@ -629,7 +667,14 @@ const EventExplorer = () => {
               )}
               <tbody>
                 {visible.map(event => (
-                  <EventRow key={event.eventId} event={event} sortedField={sortedField} now={now} />
+                  <EventRow
+                    key={event.eventId}
+                    event={event}
+                    sortedField={sortedField}
+                    now={now}
+                    range={timeRange}
+                    includeBots={includeBots}
+                  />
                 ))}
               </tbody>
             </table>

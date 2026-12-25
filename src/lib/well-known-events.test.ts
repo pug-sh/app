@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { speak } from '@/test/speak'
 import { partitionEventProps, resolveInlineProps } from './well-known-events'
 
 // The SDKs send a well-known field under its camelCase JSON name (`screenName`) and ingest stores keys as sent, while
@@ -91,6 +92,12 @@ describe('partitionEventProps', () => {
 })
 
 describe('resolveInlineProps', () => {
+  it("writes a scroll's depth as its card does", () => {
+    expect(resolveInlineProps('scroll', { percent: 75 }).headline).toBe('75%')
+    speak('ru')
+    expect(resolveInlineProps('scroll', { percent: 75 }).headline).toBe('75\u00a0%')
+  })
+
   it("leads a screen share's or a recording's cell with its call", () => {
     const ids = { conversationId: 'conv-1', callId: 'call-1' }
     expect(resolveInlineProps('chat_call_screen_shared', ids).headline).toBe('call-1')

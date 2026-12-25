@@ -4,6 +4,7 @@ import { useAtomValue } from 'jotai'
 import { type CSSProperties, Fragment, memo, type ReactNode } from 'react'
 import { accessModeAtom, resolvedThemeAtom } from '@/data/theme.atoms'
 import { indexedColorIn, pugDataPalette, seriesColorIn } from '@/lib/event-colors'
+import { formatCount, formatPercent } from '@/lib/intl'
 import type { CompiledDataPalette } from '@/theme/data-palette'
 
 // Decorative stand-ins for real dashboard tiles, hand-drawn SVG, never the vendored charts:
@@ -49,7 +50,7 @@ const TrendCard = ({
   event: string
   label: string
   value: string
-  delta: string
+  delta: number
   points: number[]
 }) => {
   const c = seriesColorIn(palette, event)
@@ -63,7 +64,7 @@ const TrendCard = ({
       <div className="mt-1 flex items-baseline gap-2">
         <span className="text-lg tabular-nums">{value}</span>
         <span className="text-xs tabular-nums" style={{ color: c.line }}>
-          {delta}
+          +{formatPercent(delta, 1)}
         </span>
       </div>
       <svg viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} preserveAspectRatio="none" className="mt-2 h-8 w-full" aria-hidden>
@@ -86,7 +87,7 @@ const FunnelCard = ({ palette, label, steps }: { palette: CompiledDataPalette; l
         {steps.map((pct, i) => (
           <div key={`${i}-${pct}`} className="flex items-center gap-2">
             <div className="h-3 rounded-sm" style={{ width: `${pct}%`, backgroundColor: c.line, opacity: 0.75 }} />
-            <span className="text-xs text-muted-foreground tabular-nums">{pct}%</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{formatPercent(pct)}</span>
           </div>
         ))}
       </div>
@@ -140,7 +141,7 @@ const TopKCard = ({
             <span translate="no" className="relative text-xs text-foreground">
               {r.name}
             </span>
-            <span className="relative text-xs text-muted-foreground tabular-nums">{r.pct}%</span>
+            <span className="relative text-xs text-muted-foreground tabular-nums">{formatPercent(r.pct)}</span>
           </div>
         )
       })}
@@ -188,8 +189,8 @@ const buildDeck = (palette: CompiledDataPalette) => [
     key="t1"
     event="signup"
     label={t`Signups`}
-    value="1,284"
-    delta="+12.4%"
+    value={formatCount(1284)}
+    delta={12.4}
     points={[8, 11, 9, 14, 13, 18, 17, 23, 26]}
   />,
   // oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name
@@ -216,8 +217,8 @@ const buildDeck = (palette: CompiledDataPalette) => [
     key="t2"
     event="page_view"
     label={t`Active users`}
-    value="8,431"
-    delta="+3.1%"
+    value={formatCount(8431)}
+    delta={3.1}
     points={[14, 13, 16, 15, 19, 18, 22, 21, 24]}
   />,
   <EventCard palette={palette} key="e4" event="payment_failed" property="plan" value="pro" minutes={18} />,
@@ -226,8 +227,8 @@ const buildDeck = (palette: CompiledDataPalette) => [
     key="t3"
     event="checkout_completed"
     label={t`Revenue`}
-    value="$21.7k"
-    delta="+8.6%"
+    value={t`$21.7k`}
+    delta={8.6}
     points={[6, 9, 8, 12, 16, 15, 19, 24, 28]}
   />,
 ]

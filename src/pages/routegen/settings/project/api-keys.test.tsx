@@ -1,10 +1,12 @@
 import { create } from '@bufbuild/protobuf'
+import { Code } from '@connectrpc/connect'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { describe, expect, it, vi } from 'vitest'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ApiKeyKind, ApiKeySchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { COMPOSING } from '@/test/composing'
+import { refusedBecause } from '@/test/rpc-errors'
 import { tap } from '@/test/tap'
 
 const { createApiKey, listApiKeys } = vi.hoisted(() => ({ createApiKey: vi.fn(), listApiKeys: vi.fn() }))
@@ -44,6 +46,13 @@ it('never says there are no keys before the answer', async () => {
 
   await act(async () => land())
   expect(screen.getByText(NONE)).toBeTruthy()
+})
+
+it('says why the keys could not be loaded, on the page too', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  listApiKeys.mockRejectedValue(refusedBecause('ORG_ROLE_FORBIDDEN', Code.PermissionDenied))
+  render(<ApiKeys />)
+  expect(await screen.findByText("Your role doesn't allow this.")).toBeTruthy()
 })
 
 // It takes the place of a button that never prints.

@@ -190,6 +190,7 @@ describe('a person page while the person is looked up', () => {
 })
 
 describe('the overview while the person is looked up', () => {
+  const DOWN = "The server isn't available right now. Try again in a few minutes."
   it('shows the activity strip as soon as the stats land', async () => {
     await visit('user_42')
     await waitFor(() => expect(rpc.getProfileStats).toHaveBeenCalledOnce())
@@ -234,7 +235,7 @@ describe('the overview while the person is looked up', () => {
     await lookup.give(ada)
 
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
-    expect(screen.getByText('down')).toBeTruthy()
+    expect(screen.getByText(DOWN)).toBeTruthy()
   })
 
   it('keeps a failed activity strip, and its retry, to itself', async () => {
@@ -243,7 +244,7 @@ describe('the overview while the person is looked up', () => {
     await waitFor(() => expect(rpc.getProfileStats).toHaveBeenCalledOnce())
     await stats.fail(new ConnectError('down', Code.Unavailable))
     const retry = await screen.findByRole('button', { name: 'Retry' })
-    expect(screen.getByText('down')).toBeTruthy()
+    expect(screen.getByText(DOWN)).toBeTruthy()
     await lookup.give(ada)
     await events.give(feed('first_visit'))
     expect(await screen.findByText('first_visit')).toBeTruthy()

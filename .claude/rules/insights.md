@@ -22,7 +22,7 @@ paths:
 - Global filters offer the properties that every selected kind has, plus the profile's, or the base schema's with no kind selected. An event row's filters (`kindFilter`) offer that kind's only.
 - A value can always be typed. Suggestions are optional.
 - `in` and `not in` take many values. `contains` and `not contains` take one: the backend requires `value` there and forbids `values`. `is set` and `is not set` take none and commit at once.
-- **Coded values are stored as codes and shown as names** (`lib/property-values.ts`): `$country`, `$continent`, `$platform`, `$locale` and the two `$crawler_*` ones. The backend matches exactly, so typed text is resolved to its code. A value with no name is drawn in mono, so it never reads like a code that matched. The country list copies the backend's `geo.countryCodes`: change both together.
+- **Coded values are stored as codes and shown as names** (`lib/property-values.ts`): `$country`, `$continent`, `$platform`, `$locale` and the two `$crawler_*` ones. The backend matches exactly, so typed text is resolved to its code, whether the name is in the app's language or in English. Only `$locale` isn't, since its list is open: its name finds the suggestions, and a code has to be picked or typed. A value with no name is drawn in mono, so it never reads like a code that matched. The country list copies the backend's `geo.countryCodes`: change both together.
 - **A query that reads bot-only data is sent with `include_bots`** (`readsBotOnlyData`, `specReadsBotOnlyData`), since only bot-tagged rows carry `crawler_request`, `$bot`, `$bot_reason` and `$crawler_*`. Negations don't force it: they also match every row without the property, which is mostly people. Only the user's own choice is saved, never the forced one.
 
 ## Limits and granularity
@@ -66,3 +66,6 @@ A tile's `…` menu opens its chart in Insights, its events on Events, and its p
 - **Events reads its dates from the address once, as it mounts**, and writes back only dates without a preset's name.
 - **See events sets `includeBotsAtom` as it is clicked.** The atom reads the address once per store, so `bots=1` alone works only in a new tab.
 - **pug's notes are drawn from `details`**, as a title and rows. A kind this build doesn't know shows its `text`.
+- **A part of a chart leads to its events too**: what a click or a drag marks, a ranking's row, a country, and on the Insights page the whole chart. `partLinks` adds the part's value as a filter, which the server counts as the chart did, with the empty value as "is not set".
+- **What no list can ask for has no link**: what is outside the top values, a split of sessions, and funnels, retention and user flows, which follow people from event to event.
+- **Charts take these links from `PartLinksContext`**, which is empty on a shared dashboard and while a dashboard is being edited.

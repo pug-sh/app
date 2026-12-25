@@ -17,7 +17,8 @@ import { TooltipBox } from '@/components/charts/tooltip/tooltip-box'
 import { TooltipContent, TooltipHeader } from '@/components/charts/tooltip/tooltip-content'
 import { themeFontsAtom, themeRevisionAtom } from '@/data/theme.atoms'
 import { getSeriesColor } from '@/lib/event-colors'
-import { compactNumber } from '@/lib/format'
+import { compactNumber, countRead } from '@/lib/format'
+import { formatPercent } from '@/lib/intl'
 import type { TextFont } from '@/theme/fonts'
 import { stepName } from '../helpers'
 import type { SankeyChartData } from '../user-flow'
@@ -485,10 +486,11 @@ const Flow = memo(
 
 const LinkSummary = ({ sourceName, targetName, value }: LaidOutLink) => {
   const count = compactNumber(value)
+  const sessions = countRead(value, count)
   return (
     <Trans>
       <span translate="no">{sourceName}</span> to <span translate="no">{targetName}</span>:{' '}
-      <Plural value={value} other={`${count} sessions`} />
+      <Plural value={sessions} other={`${count} sessions`} />
     </Trans>
   )
 }
@@ -515,9 +517,11 @@ const NodeSummary = ({
 }) => {
   const bothSides = node.inflow > 0 && node.outflow > 0
   const ended = node.inflow - node.outflow
-  const share = node.inflow > 0 ? Math.round((node.outflow / node.inflow) * 100) : 0
+  const share = formatPercent(node.inflow > 0 ? (node.outflow / node.inflow) * 100 : 0)
   const wentOn = compactNumber(node.outflow)
   const left = compactNumber(ended)
+  const onward = countRead(node.outflow, wentOn)
+  const gone = countRead(ended, left)
 
   return (
     <>
@@ -539,8 +543,8 @@ const NodeSummary = ({
           ) : null}
           {bothSides && ended > 0 ? (
             <>
-              <p>{plural(node.outflow, { other: `${wentOn} continued (${share}%)` })}</p>
-              <p>{plural(ended, { other: `${left} ended` })}</p>
+              <p>{plural(onward, { other: `${wentOn} continued (${share})` })}</p>
+              <p>{plural(gone, { other: `${left} ended` })}</p>
             </>
           ) : null}
           {bothSides && ended === 0 ? (

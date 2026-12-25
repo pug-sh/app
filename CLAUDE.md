@@ -14,12 +14,14 @@ bun run test:watch      # Vitest, watching
 bun run lint            # Biome (format, import order), then oxlint for unmarked text. Fixes what is safe to fix
 bun run lint:ci         # The same, changing nothing
 bun run knip            # Unused files, exports and dependencies
+bun run text:extract    # Every language's file in src/locales, from the text in the code
+bun run text:check      # Fails when src/locales is behind the code, or a language lacks a text
 bun run generate        # TypeScript clients in src/api/genproto, from the backend's protos
 bun run generate:themes # Pug's CSS, the theme fonts and the theme JSON Schema, from src/theme
 bun run check:air-gap   # Fails a dist that reaches a host Pug runs (a build with VITE_AIR_GAP=true)
 ```
 
-CI runs `lint:ci`, `build`, `check:air-gap`, `knip` and `test`. `.env.example` explains the build settings.
+CI runs `lint:ci`, `text:check`, `build`, `check:air-gap`, `knip` and `test`. `.env.example` explains the build settings.
 
 `bun run generate` reads `proto/`, a gitignored symlink to the backend checkout: `ln -sfn "$(go env GOPATH)/src/github.com/pug-sh/pug/proto" proto`. Commit what it writes. A new event kind then fails `every-kind-draws.test.ts` until `event-cards/heroes.ts` draws it, and a new file of events until `event-cards/families.ts` lists it. A new error reason fails the typecheck until `lib/error-reasons.ts` has it (`network.md`).
 
@@ -46,7 +48,7 @@ What holds in one area only is in `.claude/rules/`. Claude Code loads a file the
 | `shell.md` | Tab title, printing, What's new |
 | `tests.md` | What a test here has to do, and what happy-dom can't |
 | `themes.md` | The theme engine: format, modes, validation, fonts, first paint |
-| `translation.md` | Marking text, page translators |
+| `translation.md` | Marking text, the languages, page translators |
 | `typography.md` | Fonts, weights, changing the face |
 
 When you add to these files:
@@ -112,6 +114,7 @@ Light and minimal, on purpose. Don't add visual or interaction weight.
 ## Text
 
 - **Mark every string a person reads**, or lint fails: `<Trans>`, `` t`...` `` or `plural()` from Lingui (`translation.md`). No file is exempt but vendored code.
+- **Then translate it**, or CI fails: `bun run text:extract`, and the `translate` skill. Moving or removing a text needs the first one too.
 - Never build a sentence from pieces: languages order words differently.
 - Customer data (event names, people, property values) gets `translate="no"`.
 - Emoji are drawn with `TwemojiImg`, `TwemojiText` or `TwemojiIcon`, never as native characters. Operator symbols such as `=` and the check mark are type, and stay text.

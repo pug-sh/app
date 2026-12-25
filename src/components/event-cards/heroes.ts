@@ -683,7 +683,7 @@ const NOTIFICATION_STATES = new Map<string, 'received' | 'clicked' | 'dismissed'
 
 const CHANNELS = new Map([
   ['push', msg`Push notification`],
-  ['email', msg`Email`],
+  ['email', msg({ message: 'Email', context: 'a message someone was sent' })],
   ['in_app', msg`In-app message`],
   ['sms', msg`Text message`],
 ])

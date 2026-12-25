@@ -53,6 +53,5 @@ it('marks its own text', () => {
   speakTestLanguage()
   render(<AuthWall />)
   expect(screen.getAllByText(wide('Weekly cohorts')).length).toBeGreaterThan(0)
-  // A made-up amount.
-  expect(unmarkedTexts()).toEqual(['$21.7k'])
+  expect(unmarkedTexts()).toEqual([])
 })

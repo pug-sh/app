@@ -11,12 +11,13 @@ import {
   type TopKRow,
   type UserFlowResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { ActivityMapView, type EmptyQualifier } from '@/components/activity-map-view'
+import type { EmptyQualifier } from '@/components/activity-map-view'
 import { CookielessNote } from '@/components/cookieless-note'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { getSeriesColor, type SeriesColor } from '@/lib/event-colors'
+import type { ChartPart } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
 import { type Analysis, analysisLabel } from './analysis'
 import {
@@ -38,6 +39,7 @@ import {
   TopKList,
 } from './charts'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
+import { CountryMap } from './country-map'
 import { cohortName } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
@@ -117,6 +119,7 @@ export const InsightsContent = memo(function InsightsContent({
   analysis,
   seriesNames,
   seriesColors,
+  seriesParts,
   seriesAggregations,
   seriesTotals,
   recorded,
@@ -177,6 +180,8 @@ export const InsightsContent = memo(function InsightsContent({
   analysis?: Analysis
   seriesNames: string[]
   seriesColors: SeriesColor[]
+  // What each series of a trends chart counts, for the links to it.
+  seriesParts?: readonly ChartPart[]
   seriesAggregations: AggregationType[]
   seriesTotals?: (number | undefined)[]
   // Whether the answer's rows have any value, hidden ones included (see drawTrends).
@@ -385,6 +390,7 @@ export const InsightsContent = memo(function InsightsContent({
           data={chartData}
           seriesNames={seriesNames}
           seriesColors={seriesColors}
+          seriesParts={seriesParts}
           granularity={granularity}
           valueFormat={valueFormat}
           timeZone={timeZone}
@@ -399,6 +405,7 @@ export const InsightsContent = memo(function InsightsContent({
           data={chartData}
           seriesNames={seriesNames}
           seriesColors={seriesColors}
+          seriesParts={seriesParts}
           granularity={granularity}
           valueFormat={valueFormat}
           timeZone={timeZone}
@@ -440,6 +447,7 @@ export const InsightsContent = memo(function InsightsContent({
         data={chartData}
         seriesNames={seriesNames}
         seriesColors={seriesColors}
+        seriesParts={seriesParts}
         granularity={granularity}
         timeZone={timeZone}
         stacked={viewMode === 'bar-stacked'}
@@ -555,7 +563,7 @@ export const InsightsContent = memo(function InsightsContent({
     }
     const countries = countryCountsFromTopKRows(topKRows)
     const map = (
-      <ActivityMapView
+      <CountryMap
         countries={countries}
         loading={stale || resultCase !== 'topK'}
         error={null}

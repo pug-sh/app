@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Granularity, RetentionCohortSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { RetentionCohort } from './retention-cohort'
@@ -33,4 +33,17 @@ describe('retention cohort labels', () => {
       'Nov 12, 2026',
     ])
   })
+})
+
+it('prints a share whole in its cell, and to a tenth in its title', () => {
+  const points = [{ value: 37.46 }]
+  render(
+    <RetentionCohort
+      cohorts={[create(RetentionCohortSchema, { cohort: '2026-11-11T00:00:00+05:30', cohortSize: 10, points })]}
+      granularity={Granularity.DAY}
+      timeZone="Asia/Kolkata"
+      seriesColors={[]}
+    />,
+  )
+  expect(screen.getByText('37%').title).toMatch(/ · 37\.5%$/)
 })

@@ -60,5 +60,5 @@ export const surgesOf = (notes: Annotation[], ...wanted: Wanted) => {
   const { goals, by } = goalsIn(surges, wanted)
   // Where pug never saw a next step, none of a surge's visitors taking one says nothing about it.
   const told = steps ? surges : surges.map(surge => ({ ...surge, did: undefined }))
-  return { surges: rankBy(told, by), goals, by, steps }
+  return { surges: rankBy(told, by), goals, by: by?.id, steps }
 }

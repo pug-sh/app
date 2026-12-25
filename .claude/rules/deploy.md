@@ -23,7 +23,7 @@ A deploy reaches Cloudflare's servers one by one, so for up to half a minute a p
 
 - **`public/assets/404.html` makes a missing file a 404 that no browser keeps.** Without it the server answers with `index.html` and a 200, and the browser keeps that as the script. Never add one at the top of `public/`: a page's address has no file either, so every page would become a 404.
 - **`reloadWhenFilesArrive` (`index.html`) gets the page going again**, eight reloads at most for the tab, then a message. It is inline because the app's own first script can be the missing one. A Content-Security-Policy can refuse it, so the app has to start without it.
-- **The app waits for its stylesheet** (`stylesheetReady`), or the reload would cut short what it had begun, such as a sign-in link that works once.
+- **The app waits for its stylesheet** (`stylesheetReady`), or the reload would cut short what it had begun, such as a sign-in link that works once. It waits for the chosen language's file too, but never reloads for that: it opens in English (`translation.md`).
 - A file that loads later reloads the tab only if nobody is using it (`lazyWithRetry`).
 - **Check a change here in real browsers, with each request landing on an old or a new build for some seconds.** happy-dom loads no files. Holding back one file isn't enough: that hid how a reload in Safari asks for every file again, which used up every reload.
 

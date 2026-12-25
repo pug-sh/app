@@ -17,7 +17,7 @@ import {
   CRAWLER_VERIFIED_PROPERTY,
   STATUS_CODE_PROPERTY,
 } from '@/lib/crawlers'
-import { compactNumber } from '@/lib/format'
+import { compactNumber, countRead } from '@/lib/format'
 import { propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
 import { Sparkline } from '../dashboards/kpi-tile'
@@ -42,8 +42,9 @@ const errorKind = (status: number) => {
   return status >= 500 ? 'server' : 'other'
 }
 
-const errorText = (kind: ReturnType<typeof errorKind>, total: number) => {
-  const count = compactNumber(total)
+const errorText = (kind: ReturnType<typeof errorKind>, answers: number) => {
+  const count = compactNumber(answers)
+  const total = countRead(answers, count)
   if (kind === 'refused') return t`${count} refused`
   if (kind === 'missing') return t`${count} not found`
   if (kind === 'limited') return t`${count} rate limited`

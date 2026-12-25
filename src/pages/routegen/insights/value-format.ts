@@ -5,8 +5,8 @@ import {
   VisualizationOptions_YAxisFormat,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
-import { compactNumber, shortenBy } from '@/lib/format'
-import { formatCount, formatDecimal, numberFormat } from '@/lib/intl'
+import { compactNumber } from '@/lib/format'
+import { formatCount, formatDecimal, formatShort, numberFormat } from '@/lib/intl'
 
 // Plain and money print the two differently: 27.4K where room is short (the axis, the legend, the pie's centre, the
 // map's key, a band's hover row), 27,412 in full.
@@ -51,20 +51,25 @@ const formatDuration = (ms: number) => {
   return print(formatCount(ms < 0 ? -whole : whole), next ? Math.round((rounded - whole * size) / next.size) : 0)
 }
 
-/* oxlint-disable pug/no-bare-text -- unit symbols */
 const BYTE_UNITS = [
-  [1e12, ' TB'],
-  [1e9, ' GB'],
-  [1e6, ' MB'],
-  [1e3, ' KB'],
-] as const
+  { size: 1e12, print: (size: string) => t`${size} TB` },
+  { size: 1e9, print: (size: string) => t`${size} GB` },
+  { size: 1e6, print: (size: string) => t`${size} MB` },
+  { size: 1e3, print: (size: string) => t`${size} KB` },
+]
 
-// Rounded to whole bytes first, so 999.6 carries into 1 KB.
+// Rounded to whole bytes first, so 999.6 carries into 1 KB. Rounding can fill the unit it was picked for too (999.96 KB
+// is 1 MB), so the unit is picked again after it.
 const formatBytes = (bytes: number) => {
   const whole = Math.round(bytes)
-  return shortenBy(whole, BYTE_UNITS) ?? `${whole} B`
+  const abs = Math.abs(whole)
+  const first = BYTE_UNITS.find(({ size }) => abs >= size)
+  if (!first) return t`${whole} B`
+  const step = first.size / 10
+  const rounded = Math.round(abs / step) * step
+  const { size, print } = BYTE_UNITS.find(({ size }) => rounded >= size) ?? first
+  return print(formatDecimal((Math.sign(whole) * rounded) / size, 1))
 }
-/* oxlint-enable pug/no-bare-text */
 
 // At the currency's own decimals in full. Where room is short a whole amount drops its .00, and one that rounds to
 // 1,000 or more shortens like Plain.
@@ -86,8 +91,7 @@ const printPlain = (value: number, room: Room) =>
 const PRINT: Record<VisualizationOptions_YAxisFormat, (value: number, room: Room) => string> = {
   [VisualizationOptions_YAxisFormat.UNSPECIFIED]: printPlain,
   [VisualizationOptions_YAxisFormat.NUMBER]: value => formatDecimal(value, 2),
-  [VisualizationOptions_YAxisFormat.COMPACT]: value =>
-    numberFormat({ notation: 'compact', maximumFractionDigits: 1 }).format(value),
+  [VisualizationOptions_YAxisFormat.COMPACT]: formatShort,
   [VisualizationOptions_YAxisFormat.PERCENT]: percent,
   [VisualizationOptions_YAxisFormat.PERCENT_OF_HUNDRED]: value => percent(value / 100),
   [VisualizationOptions_YAxisFormat.DURATION_MS]: value => formatDuration(value),

@@ -220,6 +220,7 @@ const DashboardInsightTile = ({
         refreshes={storedAnswers?.refreshes}
         onAnswerAge={storedAnswers ? setAge : undefined}
         onShown={onShown}
+        editing={editing}
         compact
       />
     </TileShell>
@@ -420,7 +421,7 @@ export const DashboardTileBody = ({
           {/* The tile is around the menu for React, and a press that reached it would select it. */}
           <DropdownMenuContent
             align="end"
-            className={copying ? 'w-72 p-0' : 'w-44'}
+            className={copying ? 'w-72 p-0' : 'w-auto min-w-44'}
             onMouseDown={event => event.stopPropagation()}
             {...(copying ? copyPopup() : {})}
           >

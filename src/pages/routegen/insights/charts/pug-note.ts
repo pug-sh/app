@@ -288,7 +288,7 @@ const contentLaunch = (launch: ContentLaunchDetails): PugNote | undefined => {
       { label: t`Visitors`, value: visitorsOn(fmtDay(timestampDate(peakDayStartTime), timeZone)) },
       { label: t`Share of app`, value: shareOfApp() },
       { label: t`Usual day`, value: launch.usualDailyVisitorCount > 0n ? t`about ${usual} in the app` : undefined },
-      { label: t`First seen`, value: moment(firstSeen, timeZone) },
+      { label: t({ message: 'First seen', context: 'a product or a video' }), value: moment(firstSeen, timeZone) },
       {
         label: t`Also new`,
         value: others
