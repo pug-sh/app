@@ -18,7 +18,7 @@ import { useChartHover, useChartPortalContainer, useChartStable } from '@/compon
 import { EventsLink } from '@/components/events-link'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { emptyNote } from '@/data/annotations.atoms'
+import { emptyNote, type NoteDraft } from '@/data/annotations.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
 import type { ChartPart, TileLinks } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
@@ -222,6 +222,15 @@ function DraggedRange({ annotations, names, colors, parts }: { annotations: Char
     },
     [annotations, bucketAt, chips, close, composedBarDataKeys, container, noteButtonAt, xScale],
   )
+  const saveNote = useCallback(
+    (note: NoteDraft) => {
+      trackFeature({ featureId: 'chart.save_as_note', featureName: 'Save as note' })
+      const from = explained && noteButtonAt(placeOf(explained).left)
+      close()
+      annotations.compose(note, from)
+    },
+    [annotations, close, explained, noteButtonAt, placeOf],
+  )
   // The drawer gives the focus back to what it was opened from, and this bar is gone by then.
   const addNote = ({ start, end }: Bucket) => {
     const note = emptyNote(start)
@@ -296,6 +305,7 @@ function DraggedRange({ annotations, names, colors, parts }: { annotations: Char
                 popup={panel}
                 returnFocus={returnFocus}
                 onOpenNote={openNote}
+                onSaveNote={canWrite ? saveNote : undefined}
                 onClose={close}
               />
             </div>,

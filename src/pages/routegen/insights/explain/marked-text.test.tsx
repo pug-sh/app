@@ -75,6 +75,7 @@ const open = (...kinds: string[]) => {
         popup={createRef()}
         returnFocus={() => undefined}
         onOpenNote={() => {}}
+        onSaveNote={() => {}}
         onClose={() => {}}
       />
     </Provider>,
@@ -106,6 +107,7 @@ it('marks the text of an answer, with what was around that time', async () => {
   open()
   await says('More than usual')
   await says('Around that time')
+  await says('Save as note')
   expect(unmarked()).toEqual([])
 })
 

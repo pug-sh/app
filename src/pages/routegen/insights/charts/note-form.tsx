@@ -69,6 +69,9 @@ export function NoteForm({
   const form = useRef<HTMLFormElement>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const problemId = useId()
+  // One made from an answer begins with an empty line, for what only a person can know.
+  const [asksWhy] = useState(!stored && text.startsWith('\n'))
+  const whyId = useId()
   // From the first save on: a link half typed isn't wrong yet.
   const [checked, setChecked] = useState(false)
   // Once someone writes the link, emptying it included, the text leaves it alone.
@@ -85,9 +88,10 @@ export function NoteForm({
   // The drawer only puts the focus in as it opens.
   useEffect(() => {
     const textarea = box.current
+    const caret = asksWhy ? 0 : (textarea?.value.length ?? 0)
     textarea?.focus({ preventScroll: true })
-    textarea?.setSelectionRange(textarea.value.length, textarea.value.length)
-  }, [])
+    textarea?.setSelectionRange(caret, caret)
+  }, [asksWhy])
   const trimmed = text.trim()
 
   const change = (changed: Partial<NoteDraft>) => {
@@ -133,6 +137,11 @@ export function NoteForm({
         <NoteDescription sheet={sheet}>{formatWhen({ start }, timeZone)}</NoteDescription>
       </div>
       {notice}
+      {asksWhy ? (
+        <p id={whyId} className="text-[13px] leading-5 text-muted-foreground">
+          <Trans>If you know why, write it in the first line. It becomes the title.</Trans>
+        </p>
+      ) : null}
       <div className="flex items-start gap-2">
         <EmojiButton
           value={emoji || !icon ? noteEmoji({ emoji, category, origin: Origin.PERSON }) : ''}
@@ -143,6 +152,7 @@ export function NoteForm({
         <ShortcodeTextarea
           ref={box}
           aria-label={t`Note`}
+          aria-describedby={asksWhy ? whyId : undefined}
           placeholder={t`What happened? Link the tweet, launch or campaign. Supports Markdown.`}
           rows={3}
           maxLength={MAX_NOTE_LENGTH}
