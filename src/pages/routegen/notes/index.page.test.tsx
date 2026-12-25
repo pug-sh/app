@@ -161,7 +161,7 @@ describe('the list', () => {
     expect(row?.textContent).toMatch(/· pug$/)
   })
 
-  it('keeps a page translator off the name of an app’s new version, and off nothing else', async () => {
+  it("keeps a page translator off the name of an app's new version, and off nothing else", async () => {
     await open([appReleaseNote('2.4.0', { android: [214, 1840] })])
     const row = part('All notes').getByRole('button', { name: 'Version 2.4.0 on Android' })
     expect(row.closest('[translate]')).toBeNull()
