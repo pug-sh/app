@@ -613,7 +613,7 @@ describe('the line about the weekly email', () => {
   it.each([
     ['a member', OrgRole.MEMBER],
     ['a viewer', OrgRole.VIEWER],
-  ])('leads %s who doesn’t get it to the switch', async (_, role) => {
+  ])("leads %s who doesn't get it to the switch", async (_, role) => {
     getSubscription.mockResolvedValue(weeklyEmail(false))
     await openSignedIn(NOTES, role)
     expect(line()?.getAttribute('href')).toBe('/p/p1/settings/notifications')
@@ -624,11 +624,11 @@ describe('the line about the weekly email', () => {
   })
   it.each([
     ['for someone who gets it', () => Promise.resolve(weeklyEmail(true))],
-    ['where the server doesn’t send it', () => Promise.resolve(weeklyEmail(false, false))],
+    ["where the server doesn't send it", () => Promise.resolve(weeklyEmail(false, false))],
     ['where the server is too old to', () => Promise.resolve(olderServer)],
     ['until the choice is read', () => new Promise(() => {})],
-    ['when the choice can’t be read', () => Promise.reject(new ConnectError('down', Code.Unavailable))],
-  ])('isn’t there %s', async (_, answer) => {
+    ["when the choice can't be read", () => Promise.reject(new ConnectError('down', Code.Unavailable))],
+  ])("isn't there %s", async (_, answer) => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     getSubscription.mockImplementation(answer)
     await openSignedIn(NOTES)
@@ -637,7 +637,7 @@ describe('the line about the weekly email', () => {
   })
 
   // It has no settings.
-  it('isn’t there in the demo', async () => {
+  it("isn't there in the demo", async () => {
     getSubscription.mockResolvedValue(weeklyEmail(false))
     await openSignedIn(NOTES, OrgRole.VIEWER, true)
     expect(part('All notes').getAllByRole('listitem')).toHaveLength(NOTES.length)
