@@ -383,6 +383,7 @@ export const createProjectAtom = atom(null, async (get, set, displayName: string
 // True when it deleted the active project; the caller then goes to '/'.
 export const deleteProjectAtom = atom(null, async (get, set, projectId: string) => {
   const org = get(activeOrgAtom)
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (!org) throw new Error('No organization selected')
   const projectsRPC = get(projectsRPCAtom)
   try {
@@ -500,7 +501,7 @@ export const saveProjectThemeAtom = atom(null, async (get, set, reference: strin
   const resp = await get(projectsRPCAtom).updateMeta({ defaultTheme: reference }, { headers })
   // A server that predates default_theme drops the field and answers with the project unchanged.
   if (resp.project && resp.project.defaultTheme !== reference) {
-    throw new ConnectError('This server can’t store a default theme yet.', Code.FailedPrecondition)
+    throw new ConnectError(t`This server can’t store a default theme yet.`, Code.FailedPrecondition)
   }
   set(keepProjectAtom, project.id, { defaultTheme: reference })
   const pinned = reference.includes('#')

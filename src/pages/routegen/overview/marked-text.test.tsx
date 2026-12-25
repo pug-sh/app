@@ -33,8 +33,6 @@ vi.mock('../dashboards/insight-tile-view', () => ({ InsightTileView: () => null 
 
 // What a small chart tells a screen reader, in the vendored charts.
 const SPARKLINE = '25 points, from 0 to 44'
-// Names of property values, from src/lib.
-const CRAWLERS = ['AI answers', 'Search', 'AI training', 'SEO tools', ': AI answers', 'Failed IP check']
 
 const Overview = (await import('./index.page')).default
 const { overviewModeAtom } = await import('./overview.atoms')
@@ -95,7 +93,7 @@ afterEach(() => {
 it('marks the text of traffic analytics', async () => {
   await open(['page_view', 'crawler_request'], 'Who reads your site')
   await screen.findByText('GPTBot')
-  expect(unmarkedTexts()).toEqual([SPARKLINE, ...CRAWLERS])
+  expect(unmarkedTexts()).toEqual([SPARKLINE])
 })
 
 it('marks the text of an app with no crawlers', async () => {

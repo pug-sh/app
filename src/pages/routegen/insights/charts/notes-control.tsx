@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch'
 import { notesLoadFailedAtom, rereadNotesAtom } from '@/data/annotations.atoms'
 import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
-import { NOTE_CATEGORIES } from '@/lib/note-categories'
+import { categoryLabel, NOTE_CATEGORIES } from '@/lib/note-categories'
 import { cn } from '@/lib/utils'
 import { LINK } from './annotation-note'
 import { CategoryDot } from './note-chip'
@@ -26,8 +26,8 @@ interface Option<T> {
 }
 
 export const categoryOptions = (): Option<Category>[] =>
-  [...NOTE_CATEGORIES, { label: t`No category`, category: Category.UNSPECIFIED }].map(({ label, category }) => ({
-    label,
+  [...NOTE_CATEGORIES.map(({ category }) => category), Category.UNSPECIFIED].map(category => ({
+    label: categoryLabel(category) ?? t`No category`,
     value: category,
     mark: <CategoryDot category={category} />,
   }))

@@ -1,5 +1,8 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { i18n } from '@/lib/language'
 import { floorToZoneBucket } from '@/lib/timezone'
 
 const HOUR_MS = 60 * 60 * 1000
@@ -24,15 +27,14 @@ export const GRANULARITY_MAX_RANGE_MS = {
   [Granularity.MONTH]: 3652 * DAY_MS,
 } as const satisfies Record<Granularity, number>
 
-// Human-friendly cap labels for the disabled-option hint. Partial by design: only the
-// user-selectable granularities need a friendly label; granularityDisabledReason falls back
-// to a generic message for anything else.
-const GRANULARITY_MAX_RANGE_LABEL: Partial<Record<Granularity, string>> = {
-  [Granularity.MINUTE]: '6 hours',
-  [Granularity.HOUR]: '14 days',
-  [Granularity.DAY]: '365 days',
-  [Granularity.WEEK]: '4 years',
-  [Granularity.MONTH]: '10 years',
+// The caps in words, for the hint on a disabled option. Whole sentences, since a language can decline the time in them.
+// Partial by design: granularityDisabledReason falls back to a generic message for anything else.
+const TOO_WIDE_REASONS: Partial<Record<Granularity, MessageDescriptor>> = {
+  [Granularity.MINUTE]: msg`Needs a time range of at most 6 hours`,
+  [Granularity.HOUR]: msg`Needs a time range of at most 14 days`,
+  [Granularity.DAY]: msg`Needs a time range of at most 365 days`,
+  [Granularity.WEEK]: msg`Needs a time range of at most 4 years`,
+  [Granularity.MONTH]: msg`Needs a time range of at most 10 years`,
 }
 
 // The widest span any granularity supports, the coarsest finite cap (MONTH). A range wider
@@ -58,8 +60,8 @@ export const isGranularityAllowed = (granularity: Granularity, range: TimeRange 
 // Disabled-reason for an OptionChip option, or null when the granularity is allowed.
 export const granularityDisabledReason = (granularity: Granularity, range: TimeRange | undefined): string | null => {
   if (isGranularityAllowed(granularity, range)) return null
-  const label = GRANULARITY_MAX_RANGE_LABEL[granularity]
-  return label ? `Needs a time range of at most ${label}` : 'Time range too wide for this granularity'
+  const reason = TOO_WIDE_REASONS[granularity]
+  return reason ? i18n._(reason) : t`Time range too wide for this granularity`
 }
 
 // Cap a selected range to the widest supported span (anchored on `to`, the most recent edge),

@@ -80,6 +80,7 @@ const LOAD_TIMEOUT_MS = 10_000
 export const loadCanvasFont = async (font: string, text: string) => {
   let timer: ReturnType<typeof setTimeout> | undefined
   const tooLong = new Promise<never>((_, reject) => {
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
     timer = setTimeout(() => reject(new Error(`Timed out: ${font}`)), LOAD_TIMEOUT_MS)
   })
   try {

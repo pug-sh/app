@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import {
   type EmojiData,
   type EmojiPickerListCategoryHeaderProps,
@@ -15,6 +18,7 @@ import { TwemojiImg } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { emojiPrefsAtom, withRecent } from '@/data/emoji-prefs.atoms'
+import { i18n } from '@/lib/language'
 import { twemojiStem } from '@/lib/twemoji'
 import { cn } from '@/lib/utils'
 import { resolvePugEmojiData, searchEmoji, toWords } from './emoji-data'
@@ -35,6 +39,7 @@ const COLUMNS = 8
 const SHORTLIST_CELL_CLASS =
   'hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset'
 const CELL_CLASS =
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   'flex h-8 shrink-0 basis-1/8 cursor-pointer items-center justify-center rounded-md outline-none aria-current:bg-primary/10 aria-current:ring-1 aria-current:ring-primary aria-current:ring-inset'
 
 // The file of the note's emoji now: the same emoji can be spelled in two ways.
@@ -68,7 +73,7 @@ const dataFor = (data: EmojiData, query: string): EmojiData => {
   const text = query.trim().toLowerCase()
   return {
     ...data,
-    categories: searching ? [{ index: 0, label: 'Results' }] : data.categories,
+    categories: searching ? [{ index: 0, label: t`Results` }] : data.categories,
     emojis: (searching ? searchEmoji(data.emojis, query) : data.emojis).map(emoji => ({
       ...emoji,
       category: searching ? 0 : emoji.category,
@@ -80,6 +85,7 @@ const dataFor = (data: EmojiData, query: string): EmojiData => {
 // Frimousse hears the arrow keys on the document, and a drawer around the picker stops those pressed in it. This ends
 // them for React alone, which asks before each component, so the drawer never gets to.
 const keepFromDrawer = (e: KeyboardEvent) => {
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- the names of keys
   if (e.key.startsWith('Arrow')) e.isPropagationStopped = () => true
 }
 
@@ -117,8 +123,8 @@ export default function EmojiPicker({ value, suggested = [], icon, onSelect }: E
               // Not a search box, which Esc empties and Chrome gives a clear button of its own.
               type="text"
               data-slot="input-group-control"
-              aria-label="Search emoji"
-              placeholder="Search emoji"
+              aria-label={t`Search emoji`}
+              placeholder={t`Search emoji`}
               className="w-full min-w-0 self-stretch bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground md:text-sm"
               onChange={e => setQuery(e.target.value)}
             />
@@ -130,12 +136,12 @@ export default function EmojiPicker({ value, suggested = [], icon, onSelect }: E
         </div>
         {toWords(query) === '' && (
           <>
-            <Shortlist label="Recent" emoji={recent} onPick={pick} />
-            <Shortlist label="Suggested" emoji={suggested} onPick={pick}>
+            <Shortlist label={t`Recent`} emoji={recent} onPick={pick} />
+            <Shortlist label={t`Suggested`} emoji={suggested} onPick={pick}>
               {icon ? (
                 <button
                   type="button"
-                  aria-label="The link's icon"
+                  aria-label={t`The link's icon`}
                   aria-current={value === '' || undefined}
                   className={cn(CELL_CLASS, SHORTLIST_CELL_CLASS)}
                   onClick={() => onSelect('')}
@@ -148,7 +154,7 @@ export default function EmojiPicker({ value, suggested = [], icon, onSelect }: E
         )}
         <Frimousse.Viewport className="min-h-0 flex-1 outline-none">
           <Frimousse.Empty className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">
-            No emoji found
+            <Trans>No emoji found</Trans>
           </Frimousse.Empty>
           <Frimousse.List components={LIST_PARTS} />
         </Frimousse.Viewport>
@@ -195,6 +201,15 @@ function Shortlist({
   )
 }
 
+const SKIN_TONE_LABELS: Record<SkinTone, MessageDescriptor> = {
+  none: msg`Skin tone: default`,
+  light: msg`Skin tone: light`,
+  'medium-light': msg`Skin tone: medium-light`,
+  medium: msg`Skin tone: medium`,
+  'medium-dark': msg`Skin tone: medium-dark`,
+  dark: msg`Skin tone: dark`,
+}
+
 // Frimousse's own button draws a native emoji. Each press goes on to the next tone.
 function SkinToneButton({ skinTone, onChange }: { skinTone: SkinTone; onChange: (tone: SkinTone) => void }) {
   const [, , hands] = useSkinTone()
@@ -204,7 +219,7 @@ function SkinToneButton({ skinTone, onChange }: { skinTone: SkinTone; onChange: 
       type="button"
       variant="ghost"
       size="icon"
-      aria-label={`Skin tone: ${skinTone === 'none' ? 'default' : skinTone}`}
+      aria-label={i18n._(SKIN_TONE_LABELS[skinTone])}
       onClick={() => onChange(hands[(at + 1) % hands.length].skinTone)}
     >
       <TwemojiImg emoji={hands[at].emoji} size={SIZE} />

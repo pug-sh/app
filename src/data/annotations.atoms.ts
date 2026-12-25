@@ -22,6 +22,7 @@ export interface AnnotationWindow {
 
 // Names a window: two are one when they read the same notes.
 export const windowKey = ({ projectId, fromMs, toMs, all }: AnnotationWindow) =>
+  // oxlint-disable-next-line pug/no-bare-text -- a key
   `${projectId} ${fromMs} ${toMs}${all ? ' all' : ''}`
 
 const sameAnnotationWindow = (a: AnnotationWindow, b: AnnotationWindow) => windowKey(a) === windowKey(b)
@@ -62,6 +63,7 @@ export const annotationsAtom = atomFamily((w: AnnotationWindow) => {
       for (let page = 0; w.all || page < MAX_NOTE_PAGES; page++) {
         // It would go round forever. The notes it never gets to are the newest, so the ones read can't stand for all.
         if (asked.has(pageToken)) {
+          // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
           const error = new Error('The server gave out a page of notes twice')
           reportError(error)
           throw error

@@ -78,7 +78,7 @@ const money = (currency: string) => (value: number, room: Room) => {
   return numberFormat({ ...inCurrency, notation: 'compact', maximumFractionDigits: 1 }).format(rounded)
 }
 
-// compactNumber prints anything nearer zero than 1,000 in the browser's locale, so it gets only what it shortens.
+// compactNumber prints anything nearer zero than 1,000 with a third decimal, so it gets only what it shortens.
 const printPlain = (value: number, room: Room) =>
   room === 'short' && Math.abs(value) >= 1000 ? compactNumber(value) : plain(value)
 
