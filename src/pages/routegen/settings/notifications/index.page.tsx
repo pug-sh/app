@@ -60,7 +60,7 @@ const Notifications = () => {
   }
 
   if (alerts?.emails?.length === 0) {
-    return <p className="text-sm text-muted-foreground">This Pug server doesn't send alert emails.</p>
+    return <p className="text-sm text-muted-foreground">There are no emails to turn on or off here.</p>
   }
 
   return (

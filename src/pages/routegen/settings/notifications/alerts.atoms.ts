@@ -21,7 +21,7 @@ type ProjectAlerts = { customerId: string; projectId: string }
 type AlertSubscription = ProjectAlerts & { emails: AlertEmail[] | null }
 
 const resultAtom = atom<AlertSubscription | null>(null)
-// Bumped by every load and save, so an answer asked for earlier can't land over a later one or over a save.
+// Bumped by every load, so an answer asked for earlier can't land over a later one. Every save ends with a load.
 const generationAtom = atom(0)
 // The choices the server hasn't answered yet. The switch can't hold its own, since it goes with its page: back on it, a
 // second choice could be made, and the first one's answer land last.
@@ -103,16 +103,16 @@ export const setAlertSubscriptionAtom = atom(null, async (get, set, kind: AlertE
     const answer = await get(alertsRPCAtom).updateSubscription(request, { headers: get(projectHeaderAtom) })
     trackFeature(FEATURES[kind][subscribed ? 'on' : 'off'])
 
-    // Another project or account may be open by now, with an answer of its own on screen or on its way.
-    if (!get(isOpenAtom)(choice)) return
     // Into the answer held now, since the other kind's save may have landed meanwhile. After a visit to another
-    // project, that one's answer is held, or this one's is on its way and may be from before the save: ask again.
+    // project, that one's can be held.
     const held = get(resultAtom)
-    if (!held?.emails || !get(isOpenAtom)(held)) return await set(loadAlertSubscriptionAtom)
-    set(generationAtom, n => n + 1)
-    const emails = held.emails.map(email => (email.kind === kind ? { kind, subscribed: answer.subscribed } : email))
-    set(resultAtom, { ...held, emails })
+    if (held?.emails && held.customerId === customerId && held.projectId === projectId) {
+      const emails = held.emails.map(email => (email.kind === kind ? { kind, subscribed: answer.subscribed } : email))
+      set(resultAtom, { ...held, emails })
+    }
   } finally {
     set(savingAtom, all => all.filter(c => c !== choice))
   }
+  // An answer on its way may be from before the save, but also the first to know what the link in an email changed.
+  if (get(isOpenAtom)(choice)) await set(loadAlertSubscriptionAtom)
 })

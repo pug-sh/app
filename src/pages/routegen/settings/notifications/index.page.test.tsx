@@ -8,6 +8,7 @@ import { Route, Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import {
   AlertKind,
+  type GetSubscriptionResponse,
   GetSubscriptionResponseSchema,
   UpdateSubscriptionResponseSchema,
 } from '@/api/genproto/dashboard/alerts/v1/alerts_pb'
@@ -53,6 +54,51 @@ const held = () => {
   return { call, land: (response: unknown) => act(async () => resolve(response)) }
 }
 
+type Call = { headers: { 'x-project-id': string } }
+type Save = { subscribed?: boolean; choice?: { kind: AlertKind; subscribed: boolean } }
+
+// A server that answers `first` for every project, until a save there changes it.
+const serve = (first: GetSubscriptionResponse) => {
+  const kept = new Map<string, GetSubscriptionResponse>()
+  const read = async (_: unknown, { headers }: Call) => kept.get(headers['x-project-id']) ?? first
+  const save = async ({ subscribed = false, choice }: Save, call: Call) => {
+    const saved = choice ?? { kind: AlertKind.TRAFFIC_GAP, subscribed }
+    const before = await read({}, call)
+    kept.set(call.headers['x-project-id'], {
+      ...before,
+      subscribed: saved.kind === AlertKind.TRAFFIC_GAP ? saved.subscribed : before.subscribed,
+      subscriptions: before.subscriptions.map(s =>
+        s.kind === saved.kind ? { ...s, subscribed: saved.subscribed } : s,
+      ),
+    })
+    return stored(saved.subscribed)
+  }
+  getSubscription.mockImplementation(read)
+  updateSubscription.mockImplementation(save)
+  return {
+    save,
+    // The next save is stored, and answered, when the test lands it.
+    holdSave: () => {
+      const { call, land } = held()
+      updateSubscription.mockImplementationOnce(async (...args: Parameters<typeof save>) => {
+        await call
+        return save(...args)
+      })
+      return () => land(null)
+    },
+    // The next load is answered when the test lands it, with what it found when it was asked.
+    holdLoad: () => {
+      const { call, land } = held()
+      getSubscription.mockImplementationOnce(async (...args: Parameters<typeof read>) => {
+        const found = await read(...args)
+        await call
+        return found
+      })
+      return () => land(null)
+    },
+  }
+}
+
 type Store = ReturnType<typeof createStore>
 
 const HERE = '/p/p1/settings/notifications'
@@ -87,10 +133,11 @@ const isOn = () => choice()?.getAttribute('aria-checked')
 const isHeld = () => choice()?.hasAttribute('data-disabled')
 const flip = () => act(async () => fireEvent.click(screen.getByRole('switch')))
 
+let server: ReturnType<typeof serve>
+
 beforeEach(() => {
   vi.resetAllMocks()
-  getSubscription.mockResolvedValue(answer(true))
-  updateSubscription.mockImplementation(async ({ subscribed }) => stored(subscribed))
+  server = serve(answer(true))
 })
 
 describe('the alert switch', () => {
@@ -106,9 +153,8 @@ describe('the alert switch', () => {
     [false, { featureId: 'alert_emails.off', featureName: 'Turn off alert emails' }],
     [true, { featureId: 'alert_emails.on', featureName: 'Turn on alert emails' }],
   ])('saves %s at once, and holds until the server has stored it', async (subscribed, feature) => {
-    getSubscription.mockResolvedValue(answer(!subscribed))
-    const save = held()
-    updateSubscription.mockReturnValue(save.call)
+    server = serve(answer(!subscribed))
+    const land = server.holdSave()
     await mount()
 
     await flip()
@@ -117,7 +163,10 @@ describe('the alert switch', () => {
     expect(isHeld()).toBe(true)
     expect(trackFeature).not.toHaveBeenCalled()
 
-    await save.land(stored(subscribed))
+    // It then asks for all of them again, which the switch doesn't wait for.
+    server.holdLoad()
+    await land()
+    expect(getSubscription).toHaveBeenCalledTimes(2)
     expect(isOn()).toBe(`${subscribed}`)
     expect(isHeld()).toBe(false)
     expect(trackFeature).toHaveBeenCalledExactlyOnceWith(feature)
@@ -139,13 +188,12 @@ describe('the alert switch', () => {
 
   // Asked for before the save, so it holds the choice the save replaced.
   it('keeps a saved choice when an earlier answer lands after it', async () => {
-    const earlier = held()
     const { store } = await mount()
-    getSubscription.mockReturnValueOnce(earlier.call)
+    const land = server.holdLoad()
     act(() => void store.set(loadAlertSubscriptionAtom))
 
     await flip()
-    await earlier.land(answer(true))
+    await land()
 
     expect(isOn()).toBe('false')
   })
@@ -154,8 +202,7 @@ describe('the alert switch', () => {
 // Leaving takes the switch down with its page, and the server hasn't answered yet.
 describe('a save still running when you leave the page', () => {
   it('is what you come back to, and takes no second choice before its answer', async () => {
-    const save = held()
-    updateSubscription.mockReturnValue(save.call)
+    const land = server.holdSave()
     const { visit } = await mount()
     await flip()
     await visit('/p/p1/overview')
@@ -167,7 +214,7 @@ describe('a save still running when you leave the page', () => {
     await flip()
     expect(updateSubscription).toHaveBeenCalledOnce()
 
-    await save.land(stored(false))
+    await land()
     expect(isOn()).toBe('false')
     expect(isHeld()).toBe(false)
   })
@@ -190,17 +237,15 @@ describe('a save still running when you leave the page', () => {
 
   // Another project's answer is the one held, so the save has nothing of its own project's to change.
   it('asks again when it ends as you come back from another project', async () => {
-    const save = held()
-    updateSubscription.mockReturnValue(save.call)
+    const landSave = server.holdSave()
     const { store } = await mount()
     await flip()
     await act(async () => store.set(activeProjectAtom, globex))
-    const early = held()
-    getSubscription.mockReturnValueOnce(early.call).mockResolvedValueOnce(answer(false))
+    const landEarly = server.holdLoad()
     await act(async () => store.set(activeProjectAtom, acme))
 
-    await save.land(stored(false))
-    await early.land(answer(true))
+    await landSave()
+    await landEarly()
 
     expect(isOn()).toBe('false')
     expect(isHeld()).toBe(false)
@@ -235,7 +280,7 @@ describe('the kinds of email', () => {
     listing(email(AlertKind.TRAFFIC_GAP, drop), email(AlertKind.TRAFFIC_SOURCE, surge))
 
   it('have a switch each', async () => {
-    getSubscription.mockResolvedValue(both(true, false))
+    serve(both(true, false))
     await mount()
 
     expect(switches()).toEqual([
@@ -257,16 +302,15 @@ describe('the kinds of email', () => {
     ],
     ['one this app has no words for', listing(email(AlertKind.TRAFFIC_GAP, true), email(99 as AlertKind, true)), DROP],
   ])('leave out %s where the server sends only the other', async (_, sent, shown) => {
-    getSubscription.mockResolvedValue(sent)
+    serve(sent)
     await mount()
 
     expect(switches()).toEqual([[shown, 'on']])
   })
 
   it('are chosen one at a time', async () => {
-    getSubscription.mockResolvedValue(both(true, true))
-    const save = held()
-    updateSubscription.mockReturnValue(save.call)
+    server = serve(both(true, true))
+    const land = server.holdSave()
     await mount()
 
     await flipOne(SURGE)
@@ -279,7 +323,7 @@ describe('the kinds of email', () => {
       [SURGE, 'off', 'held'],
     ])
 
-    await save.land(stored(false))
+    await land()
     expect(switches()).toEqual([
       [DROP, 'on'],
       [SURGE, 'off'],
@@ -291,20 +335,63 @@ describe('the kinds of email', () => {
   })
 
   it('both keep their choice when the answers cross', async () => {
-    getSubscription.mockResolvedValue(both(true, true))
-    const drop = held()
-    const surge = held()
-    updateSubscription.mockReturnValueOnce(drop.call).mockReturnValueOnce(surge.call)
+    server = serve(both(true, true))
+    const landDrop = server.holdSave()
+    const landSurge = server.holdSave()
     await mount()
     await flipOne(DROP)
     await flipOne(SURGE)
 
-    await surge.land(stored(false))
+    await landSurge()
     expect(switches()).toEqual([
       [DROP, 'off', 'held'],
       [SURGE, 'off'],
     ])
-    await drop.land(stored(false))
+    await landDrop()
+    expect(switches()).toEqual([
+      [DROP, 'off'],
+      [SURGE, 'off'],
+    ])
+  })
+
+  // The save of one ends the refresh under way, which is the first to know what the link changed.
+  it('keep what the link in an email changed when another is saved before the page has heard of it', async () => {
+    server = serve(both(true, true))
+    const { visit } = await mount()
+    await visit('/p/p1/overview')
+    await server.save({ subscribed: false }, { headers: { 'x-project-id': 'p1' } })
+    const land = server.holdLoad()
+    await visit(HERE)
+
+    await flipOne(SURGE)
+    await land()
+
+    expect(switches()).toEqual([
+      [DROP, 'off'],
+      [SURGE, 'off'],
+    ])
+  })
+
+  // The first project's answer is still held while the other's is on its way.
+  it('both keep their choice when one is saved while another project is open', async () => {
+    server = serve(both(true, true))
+    const landDrop = server.holdSave()
+    const landSurge = server.holdSave()
+    const { store } = await mount()
+    await flipOne(DROP)
+    await flipOne(SURGE)
+    server.holdLoad()
+    await act(async () => store.set(activeProjectAtom, globex))
+    await landDrop()
+    const landBack = server.holdLoad()
+    await act(async () => store.set(activeProjectAtom, acme))
+    expect(switches()).toEqual([
+      [DROP, 'off'],
+      [SURGE, 'off', 'held'],
+    ])
+
+    await landSurge()
+    await landBack()
     expect(switches()).toEqual([
       [DROP, 'off'],
       [SURGE, 'off'],
@@ -313,9 +400,7 @@ describe('the kinds of email', () => {
 
   // It lists no kinds, and refuses a choice about one.
   it('are the drop email alone on a server from before there were kinds', async () => {
-    getSubscription.mockResolvedValue(
-      create(GetSubscriptionResponseSchema, { subscribed: true, deliveryEnabled: true }),
-    )
+    serve(create(GetSubscriptionResponseSchema, { subscribed: true, deliveryEnabled: true }))
     await mount()
     expect(switches()).toEqual([[DROP, 'on']])
 
@@ -380,12 +465,13 @@ it("never shows the last account's choice to the next", async () => {
 
 it.each([
   ['the server sends none', () => Promise.resolve(answer(true, false))],
+  ['it sends only one this app has no words for', () => Promise.resolve(listing(email(99 as AlertKind, true)))],
   ['the server is too old to', () => Promise.reject(new ConnectError('unknown service', Code.Unimplemented))],
-])('says there are no alert emails where %s', async (_, reply) => {
+])('says there is nothing to turn on or off where %s', async (_, reply) => {
   getSubscription.mockImplementation(reply)
   await mount()
 
-  expect(screen.getByText("This Pug server doesn't send alert emails.")).toBeTruthy()
+  expect(screen.getByText('There are no emails to turn on or off here.')).toBeTruthy()
   expect(choice()).toBeNull()
 })
 
