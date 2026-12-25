@@ -221,7 +221,7 @@ describe('overview crawler section', () => {
       await waitFor(() => expect(within(tile(label)).getByText(value)).toBeTruthy())
     }
     expect(screen.getByRole('heading', { name: 'AI answers' })).toBeTruthy()
-    expect(screen.getByText(/^via crawler_request/)).toBeTruthy()
+    expect(screen.getByText('crawler_request').parentElement?.textContent).toMatch(/^via crawler_request/)
 
     fireEvent.click(tile('AI training'))
     expect(screen.getByRole('heading', { name: 'AI training' })).toBeTruthy()
@@ -229,7 +229,7 @@ describe('overview crawler section', () => {
 
     fireEvent.click(tile('Visits from AI'))
     expect(screen.getAllByRole('heading', { name: 'Visits from AI' })).toHaveLength(2)
-    expect(screen.getByText(/^via page_view/)).toBeTruthy()
+    expect(screen.getByText('page_view').parentElement?.textContent).toMatch(/^via page_view/)
   })
 
   it('charts the visits AI sent when their tile is picked', async () => {

@@ -1,5 +1,6 @@
 import { clone, create, equals, isFieldSet } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { t } from '@lingui/core/macro'
 import { atom } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import { trackEvent, trackFeature } from '@/analytics/pug'
@@ -74,7 +75,7 @@ export const fetchOrgsAtom = atom(null, async (get, set) => {
     set(projectsAtom, [])
     set(activeProjectAtom, null)
     set(projectsOrgIdAtom, null)
-    set(workspaceErrorAtom, 'Failed to load your workspace. Please check your connection and try again.')
+    set(workspaceErrorAtom, t`Failed to load your workspace. Please check your connection and try again.`)
     return null
   }
 })
@@ -174,7 +175,7 @@ export const fetchProjectsAtom = atom(null, async (get, set) => {
     set(activeProjectAtom, null)
     // The list is as resolved as it will get: a failure is a settled answer, not a pending one.
     set(projectsOrgIdAtom, org.id)
-    set(workspaceErrorAtom, 'Failed to load projects. Please check your connection and try again.')
+    set(workspaceErrorAtom, t`Failed to load projects. Please check your connection and try again.`)
     return []
   }
 })

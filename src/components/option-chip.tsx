@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -25,7 +26,7 @@ export const OptionChip = <T extends string | number>({
   const [open, setOpen] = useState(false)
   const current = options.find(o => o.value === value)
   // A value absent from options renders raw, so the stable width has to measure what is
-  // actually on screen — measuring only the option labels lets a longer fallback push the
+  // actually on screen: measuring only the option labels lets a longer fallback push the
   // chip past the width that was supposed to be stable.
   const displayLabel = current?.label ?? String(value)
   const widestLabel = Math.max(...options.map(option => option.label.length), displayLabel.length)
@@ -46,11 +47,11 @@ export const OptionChip = <T extends string | number>({
         <div className="flex flex-col gap-0.5">
           {options.map(opt => {
             const rawReason = isOptionDisabled?.(opt.value)
-            // A returned string means disabled, even a blank one — the tooltip is the explanation,
+            // A returned string means disabled, even a blank one: the tooltip is the explanation,
             // not the constraint, so a caller that fumbles its message must not thereby re-enable
             // an option it meant to block. Null is the only "enabled" answer.
             const disabled = rawReason != null
-            const disabledReason = rawReason?.trim() ? rawReason : 'Not available for the current selection'
+            const disabledReason = rawReason?.trim() ? rawReason : t`Not available for the current selection`
             let optionClassName = 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
             if (opt.value === value) {
               optionClassName = 'bg-muted text-foreground font-medium'

@@ -1,4 +1,6 @@
 import { create } from '@bufbuild/protobuf'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { TimeRangeSchema } from '@/api/genproto/common/v1/time_pb'
 import { ComparePeriod, DashboardTileViewMode } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import {
@@ -9,6 +11,8 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import { alignRangeStart } from '@/lib/granularity'
+import { formatAgo } from '@/lib/intl'
+import { i18n } from '@/lib/language'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { civilToInstant, type ZonedCivil, zonedCivil } from '@/lib/timezone'
 import { emptyReadsAsZero } from '../insights/helpers'
@@ -130,19 +134,22 @@ export const untilNow = (range: TimeRange, now: number) =>
   range.from.getTime() < now && now < range.to.getTime() ? { from: range.from, to: new Date(now) } : range
 
 // `days` is the most days the offset spans: a month back from Apr 1 is 31.
-const OFFSETS: Record<CompareOffset, { unit: CalendarUnit; steps: number; days: number; text: string }> = {
-  '1w': { unit: 'week', steps: 1, days: 7, text: '1 week' },
-  '4w': { unit: 'week', steps: 4, days: 28, text: '4 weeks' },
-  '1m': { unit: 'month', steps: 1, days: 31, text: '1 month' },
-  '1y': { unit: 'year', steps: 1, days: 366, text: '1 year' },
-  '52w': { unit: 'week', steps: 52, days: 364, text: '52 weeks' },
+const OFFSETS: Record<CompareOffset, { unit: CalendarUnit; steps: number; days: number }> = {
+  '1w': { unit: 'week', steps: 1, days: 7 },
+  '4w': { unit: 'week', steps: 4, days: 28 },
+  '1m': { unit: 'month', steps: 1, days: 31 },
+  '1y': { unit: 'year', steps: 1, days: 366 },
+  '52w': { unit: 'week', steps: 52, days: 364 },
 }
 
-export const compareOffsetText = (offset: CompareOffset) => OFFSETS[offset].text
+export const compareAgo = (offset: CompareOffset) => formatAgo(OFFSETS[offset].steps, OFFSETS[offset].unit)
 
 // Said where a comparison would show, when its window held no data.
-export const noDataText = (compareTo: Exclude<CompareTo, 'off'>) =>
-  compareTo === 'prior' ? 'no prior data' : `no data ${compareOffsetText(compareTo)} ago`
+export const noDataText = (compareTo: Exclude<CompareTo, 'off'>) => {
+  if (compareTo === 'prior') return t`no prior data`
+  const ago = compareAgo(compareTo)
+  return t`no data ${ago}`
+}
 
 // The most days a bucket spans, so 4 weeks is shorter than a month. Total over Granularity, so a new size
 // has to say how long it is.
@@ -173,15 +180,15 @@ export const drawsComparisonLine = (viewMode: DashboardTileViewMode | undefined)
 // With formulas, the one series is a formula over hidden events.
 export const compareBlockedReason = (viewMode: DashboardTileViewMode, spec: InsightQuerySpec | undefined) => {
   if (viewMode === DashboardTileViewMode.KPI) return null
-  if (!drawsComparisonLine(viewMode)) return 'Needs a line or area chart'
+  if (!drawsComparisonLine(viewMode)) return t`Needs a line or area chart`
   if (spec && spec.formulas.length > 0) {
     if (spec.formulas.length > 1 || spec.events.some(entry => !entry.hidden) || spec.breakdowns.length > 0) {
-      return 'Needs one formula, every event hidden and no breakdown'
+      return t`Needs one formula, every event hidden and no breakdown`
     }
   } else if (!spec || spec.events.length > 1 || spec.breakdowns.length > 0) {
-    return 'Needs one event and no breakdown'
+    return t`Needs one event and no breakdown`
   }
-  if (!emptyReadsAsZero(spec)) return 'Needs a count or a sum'
+  if (!emptyReadsAsZero(spec)) return t`Needs a count or a sum`
   return null
 }
 
@@ -230,27 +237,32 @@ export const buildComparisonQuery = (
   })
 }
 
-const PRIOR_UNIT_LABELS: Record<CalendarUnit, string> = {
-  day: 'vs prior day',
-  week: 'vs prior week',
-  month: 'vs prior month',
-  year: 'vs prior year',
+const PRIOR_UNIT_LABELS: Record<CalendarUnit, MessageDescriptor> = {
+  day: msg`vs prior day`,
+  week: msg`vs prior week`,
+  month: msg`vs prior month`,
+  year: msg`vs prior year`,
 }
 
 // Reads the unit off priorPeriodRange's own rule, so the badge can't name a period the query didn't use.
 export const formatComparePeriodLabel = (compareWindow: CompareWindow) => {
   const unit = priorUnit(compareWindow)
-  if (unit !== 'duration') return PRIOR_UNIT_LABELS[unit]
+  if (unit !== 'duration') return i18n._(PRIOR_UNIT_LABELS[unit])
 
   const { queried } = compareWindow
   // Floored so a window running to now counts whole days, with an hour's give for a day a clock change shortened.
   const days = Math.floor((Math.max(0, queried.to.getTime() - queried.from.getTime()) + HOUR_MS) / DAY_MS)
-  if (days <= 1) return 'vs prior 24h'
-  if (days < 14) return `vs prior ${days}d`
-  if (days < 60) return days % 7 === 0 ? `vs prior ${days / 7}w` : `vs prior ${days}d`
-  return `vs prior ${Math.round(days / 30)}mo`
+  if (days <= 1) return t`vs prior 24h`
+  const weeks = days / 7
+  if (days >= 14 && days < 60 && Number.isInteger(weeks)) return t`vs prior ${weeks}w`
+  if (days < 60) return t`vs prior ${days}d`
+  const months = Math.round(days / 30)
+  return t`vs prior ${months}mo`
 }
 
 // Names the window comparisonRange queries, so the label can't name a period the query didn't use.
-export const formatCompareLabel = (compareWindow: CompareWindow, compareTo: Exclude<CompareTo, 'off'>) =>
-  compareTo === 'prior' ? formatComparePeriodLabel(compareWindow) : `vs ${compareOffsetText(compareTo)} ago`
+export const formatCompareLabel = (compareWindow: CompareWindow, compareTo: Exclude<CompareTo, 'off'>) => {
+  if (compareTo === 'prior') return formatComparePeriodLabel(compareWindow)
+  const ago = compareAgo(compareTo)
+  return t`vs ${ago}`
+}

@@ -83,6 +83,7 @@ export const useActivityMapData = ({
   const { data, dataKey, error, retry } = useDebouncedQuery(
     queryKey,
     async signal => {
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       if (!effectiveQuery) throw new Error('Missing activity map query')
       const resp = await queryInsights(insightsRPC, effectiveQuery, headers, signal)
       return resp.result

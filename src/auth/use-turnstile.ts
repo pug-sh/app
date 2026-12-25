@@ -45,6 +45,7 @@ export const useTurnstile = (siteKey: string) => {
             'error-callback': fail,
             'unsupported-callback': fail,
           })
+          // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
           if (!id) throw new Error('Turnstile rendered no widget')
           state.widget = { turnstile, id }
         })

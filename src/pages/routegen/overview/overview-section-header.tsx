@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+
 const OverviewSectionHeader = ({
   title,
   description,
@@ -18,11 +20,11 @@ const OverviewSectionHeader = ({
 
 // Drawn before the data too, by the placeholder (overview-skeleton.tsx).
 export const ActivityHeader = () => (
-  <OverviewSectionHeader title="Activity" description="Who's showing up and how engaged they are." />
+  <OverviewSectionHeader title={t`Activity`} description={t`Who's showing up and how engaged they are.`} />
 )
 
 export const BreakdownsHeader = () => (
-  <OverviewSectionHeader title="Breakdowns" description="Click any value to filter the whole view." />
+  <OverviewSectionHeader title={t`Breakdowns`} description={t`Click any value to filter the whole view.`} />
 )
 
 export default OverviewSectionHeader

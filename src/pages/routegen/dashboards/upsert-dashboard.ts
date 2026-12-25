@@ -1,4 +1,5 @@
 import { clone, create } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import {
   type Dashboard,
   type DashboardsServiceUpsertRequest,
@@ -13,6 +14,7 @@ import { InsightQuerySpecSchema } from '@/api/genproto/shared/insights/v1/insigh
 import { limitViolation } from '@/lib/query-limits'
 import { isIncompleteNumericAggregation } from '../insights/constants'
 import { formulaError } from '../insights/formula-state'
+import { untitledTile } from './constants'
 import { tilePosition } from './draft-state'
 
 // Strip server-assigned fields and copy the rest into a DashboardTileInput.
@@ -70,15 +72,23 @@ export const tileOverQueryLimit = (draft: Pick<Dashboard, 'tiles'>) => {
 
 // The first tile the server would refuse, and what to say about it.
 export const unsavableTile = (draft: Pick<Dashboard, 'tiles'>) => {
-  const nameOf = (tile: DashboardTile) => tile.displayName.trim() || 'Untitled tile'
+  const nameOf = (tile: DashboardTile) => tile.displayName.trim() || untitledTile()
   const incomplete = tileMissingAggregationProperty(draft)
   if (incomplete) {
-    return { tile: incomplete, error: `Select a numeric property for the aggregation in ${nameOf(incomplete)}` }
+    const name = nameOf(incomplete)
+    return { tile: incomplete, error: t`Select a numeric property for the aggregation in ${name}` }
   }
   const broken = tileWithInvalidFormula(draft)
-  if (broken) return { tile: broken.tile, error: `Fix the formula in ${nameOf(broken.tile)}. ${broken.error}` }
+  if (broken) {
+    const { tile, error } = broken
+    const name = nameOf(tile)
+    return { tile, error: t`Fix the formula in ${name}. ${error}` }
+  }
   const over = tileOverQueryLimit(draft)
-  return over && { tile: over.tile, error: `Fix the query in ${nameOf(over.tile)}. ${over.reason}.` }
+  if (!over) return undefined
+  const { tile, reason } = over
+  const name = nameOf(tile)
+  return { tile, error: t`Fix the query in ${name}. ${reason}.` }
 }
 
 // `base` is the dashboard as the editor last read it: the server refuses the save if it has changed since. Without

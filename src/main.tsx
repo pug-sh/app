@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Component, type ReactNode, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
@@ -22,7 +24,7 @@ const checkBrowserStorage = () => {
   }
 }
 
-if (!checkBrowserStorage()) {
+const explainNoStorage = () => {
   const root = document.getElementById('root')!
   const container = document.createElement('div')
   container.style.cssText =
@@ -31,14 +33,18 @@ if (!checkBrowserStorage()) {
   inner.style.cssText = 'text-align:center;max-width:24rem'
   const title = document.createElement('p')
   title.style.cssText = 'font-size:14px;font-weight:500;margin-bottom:4px'
-  title.textContent = 'Unsupported browser environment'
+  title.textContent = t`Unsupported browser environment`
   const desc = document.createElement('p')
   desc.style.cssText = 'font-size:12px;color:#888'
-  desc.textContent =
-    'This app requires localStorage and sessionStorage. Please disable private browsing restrictions or try a different browser.'
+  desc.textContent = t`This app requires localStorage and sessionStorage. Please disable private browsing restrictions or try a different browser.`
   inner.append(title, desc)
   container.append(inner)
   root.append(container)
+}
+
+if (!checkBrowserStorage()) {
+  explainNoStorage()
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   throw new Error('Browser storage unavailable')
 }
 
@@ -58,12 +64,14 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
       return (
         <div className="flex min-h-screen items-center justify-center">
           <div className="text-center">
-            <p className="text-sm text-muted-foreground mb-4">Something went wrong.</p>
+            <p className="text-sm text-muted-foreground mb-4">
+              <Trans>Something went wrong.</Trans>
+            </p>
             <button
               className="text-sm text-link hover:underline underline-offset-4"
               onClick={() => window.location.reload()}
             >
-              Reload
+              <Trans>Reload</Trans>
             </button>
           </div>
         </div>
