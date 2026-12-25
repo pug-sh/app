@@ -39,8 +39,13 @@ const repeatedHour = newYork('2026-11-01T05:00:00Z', '2026-11-01T06:00:00Z')
 
 const zoneOf = ({ timeZone = 'Asia/Kolkata' }: Asked) => timeZone
 const titleOf = (asked: Asked) => spanTitle(asked, asked.granularity ?? HOUR, zoneOf(asked))
-const comparisonOf = (asked: Asked, weeks: FindingParts['weeks']) =>
-  comparison(findingOf({ ...asked, count: 1, weeks }), zoneOf(asked))
+const comparisonOf = (asked: Asked, weeks: FindingParts['weeks']) => {
+  const translate = vi.spyOn(i18n, '_')
+  const sentence = comparison(findingOf({ ...asked, count: 1, weeks }), zoneOf(asked))
+  // A noun's form goes by its number, in Polish 2 tygodnie but 5 tygodni, so each count needs a plural of its own.
+  expect(JSON.stringify(translate.mock.calls)).not.toMatch(/\} (days|weeks)/)
+  return sentence
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date('2026-12-25T00:00:00Z') })
@@ -154,6 +159,15 @@ describe('what it is compared with', () => {
 
   it('without the last week, says nothing of a note', () => {
     expect(comparisonOf(week, [byNote(90), 4, 4, 4])).toBe('3 of the 4 weeks before had 4 on average.')
+  })
+
+  // In Polish 2 i 4 tygodnie, but 2, 4 i 6 tygodni.
+  it('counts the weeks of a list by its last number', () => {
+    const pickForm = vi.spyOn(Intl.PluralRules.prototype, 'select')
+    expect(comparisonOf(tenDays, [9, 9, 9, byNote(90)])).toBe(
+      'The same 10 days 2, 4, and 6 weeks earlier had 9 on average.',
+    )
+    expect(pickForm).toHaveBeenCalledWith(6)
   })
 
   it.each([

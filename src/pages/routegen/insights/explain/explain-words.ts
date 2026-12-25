@@ -124,14 +124,16 @@ export const comparison = (finding: Finding, timeZone: string) => {
     // Those of the week after a surge end where that began, so that none has any of it.
     const isApart = span.from.getTime() - spanOf(finding.baselineWindows[0]).to.getTime() >= MINUTE_MS
     return isApart
-      ? t`${plural(without, { 0: `The ${weeks}`, other: `${count} of the ${weeks}` })} weeks before the note had ${plural(average, { 0: 'none', other: '# on average' })}.`
-      : t`${plural(without, { 0: `The ${weeks}`, other: `${count} of the ${weeks}` })} weeks before had ${plural(average, { 0: 'none', other: '# on average' })}.`
+      ? t`${plural(without, { 0: plural(weeks, { other: 'The # weeks' }), other: plural(weeks, { other: `${count} of the # weeks` }) })} before the note had ${plural(average, { 0: 'none', other: '# on average' })}.`
+      : t`${plural(without, { 0: plural(weeks, { other: 'The # weeks' }), other: plural(weeks, { other: `${count} of the # weeks` }) })} before had ${plural(average, { 0: 'none', other: '# on average' })}.`
   }
   const weeksAgo = (window: BaselineWindow) =>
     Math.round((span.from.getTime() - spanOf(window).from.getTime()) / (7 * DAY_MS))
   // A span of over a week is compared with ones further back, so that none overlap.
   const spread = weeksAgo(finding.baselineWindows[0]) > 1
   const ago = formatList(kept.map(window => formatCount(weeksAgo(window))))
+  // After that list, its last number picks the noun's form.
+  const last = weeksAgo(kept[count - 1])
   switch (shape) {
     case 'day':
       return t`${plural(without, { 0: `The ${weeks}`, other: `${count} of the ${weeks}` })} ${weekdays} before had ${plural(average, { 0: 'none', other: '# on average' })}.`
@@ -143,12 +145,12 @@ export const comparison = (finding: Finding, timeZone: string) => {
       return t`At ${start} on ${plural(without, { 0: `the ${weeks}`, other: `${count} of the ${weeks}` })} ${weekdays} before there ${plural(average, { 0: 'were none', one: 'was # on average', other: 'were # on average' })}.`
     case 'days':
       return spread
-        ? t`The same ${days} days ${ago} weeks earlier had ${plural(average, { 0: 'none', other: '# on average' })}.`
-        : t`The same days of ${plural(without, { 0: `the ${weeks}`, other: `${count} of the ${weeks}` })} weeks before had ${plural(average, { 0: 'none', other: '# on average' })}.`
+        ? t`The same ${plural(days, { other: '# days' })} ${ago} ${plural(last, { other: 'weeks' })} earlier had ${plural(average, { 0: 'none', other: '# on average' })}.`
+        : t`The same days of ${plural(without, { 0: plural(weeks, { other: 'the # weeks' }), other: plural(weeks, { other: `${count} of the # weeks` }) })} before had ${plural(average, { 0: 'none', other: '# on average' })}.`
     case 'across':
       return spread
-        ? t`In the same hours ${ago} weeks earlier there ${plural(average, { 0: 'were none', one: 'was # on average', other: 'were # on average' })}.`
-        : t`In the same hours of ${plural(without, { 0: `the ${weeks}`, other: `${count} of the ${weeks}` })} weeks before there ${plural(average, { 0: 'were none', one: 'was # on average', other: 'were # on average' })}.`
+        ? t`In the same hours ${ago} ${plural(last, { other: 'weeks' })} earlier there ${plural(average, { 0: 'were none', one: 'was # on average', other: 'were # on average' })}.`
+        : t`In the same hours of ${plural(without, { 0: plural(weeks, { other: 'the # weeks' }), other: plural(weeks, { other: `${count} of the # weeks` }) })} before there ${plural(average, { 0: 'were none', one: 'was # on average', other: 'were # on average' })}.`
   }
 }
 

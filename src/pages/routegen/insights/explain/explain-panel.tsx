@@ -1,4 +1,5 @@
 import { Popover } from '@base-ui/react/popover'
+import { plural } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { ArrowLeft, X } from 'lucide-react'
 import { type ComponentProps, memo, type RefObject, useState } from 'react'
@@ -146,7 +147,7 @@ function Explained({
           onClick={() => setPicked(undefined)}
         >
           <ArrowLeft aria-hidden />
-          <Trans>Back to {count} events</Trans>
+          <span>{plural(count, { other: 'Back to # events' })}</span>
         </Button>
       ) : null}
       <div className="pr-8">
