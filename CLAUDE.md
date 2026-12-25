@@ -41,6 +41,7 @@ What holds in one area only is in `.claude/rules/`. Claude Code loads a file the
 | `deploy.md` | Files missing during a deploy, source maps, the air gap, knip, Renovate |
 | `goals.md` | What a goal counts, where it leads, saving only what changed |
 | `icons.md` | Browser, OS and device marks, Twemoji |
+| `ideas.md` | Ideas: what the page says, and what it never does |
 | `insights.md` | Aggregations, filters, limits, granularity, number formats, analysis options, links out of a tile |
 | `loading.md` | Placeholders, lists asked again, opening on the last visit |
 | `network.md` | Transports, token refresh, validation, wording and reporting errors |

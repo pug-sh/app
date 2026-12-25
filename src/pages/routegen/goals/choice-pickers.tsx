@@ -6,12 +6,13 @@ import { type EventNameMeta, PropertySource } from '@/api/genproto/common/v1/fil
 import { FilterBuilder } from '@/components/event-filters/filter-builder'
 import { FilterChip } from '@/components/event-filters/filter-chip'
 import { useScopedSchema, useSuggestions } from '@/components/event-filters/hooks'
-import { EventChip } from '@/components/event-filters/pickers'
+import { EventChip, EventPopoverList } from '@/components/event-filters/pickers'
 import { ApplyFooter, SingleValueEditor } from '@/components/event-filters/value-editors'
 import { TwemojiText } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { createEntry, type EventFilterEntry } from '@/hooks/use-event-filters'
+import { getSeriesColor } from '@/lib/event-colors'
 import { i18n } from '@/lib/language'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { cn } from '@/lib/utils'
@@ -70,6 +71,13 @@ export const ChoiceTypes = ({
   </div>
 )
 
+export const PickerButton = ({ children }: { children: ReactNode }) => (
+  <PopoverTrigger render={<Button variant="outline" size="sm" className="max-w-full align-middle font-normal" />}>
+    {children}
+    <ChevronDown className="text-muted-foreground" />
+  </PopoverTrigger>
+)
+
 // A page or a button, picked from the ones the project has sent or typed.
 const SeenPicker = ({
   type,
@@ -106,10 +114,7 @@ const SeenPicker = ({
         else pickTyped()
       }}
     >
-      <PopoverTrigger render={<Button variant="outline" size="sm" className="max-w-full font-normal" />}>
-        {children}
-        <ChevronDown className="text-muted-foreground" />
-      </PopoverTrigger>
+      <PickerButton>{children}</PickerButton>
       <PopoverContent align="start" className="w-64 p-0">
         <SingleValueEditor
           property={property}
@@ -127,29 +132,79 @@ const SeenPicker = ({
   )
 }
 
-const EventPicker = ({ entry, onChange }: { entry: EventFilterEntry; onChange: (entry: EventFilterEntry) => void }) => {
+const EventPicker = ({
+  entry,
+  inSentence,
+  onChange,
+}: {
+  entry: EventFilterEntry
+  inSentence: boolean
+  onChange: (entry: EventFilterEntry) => void
+}) => {
   const { kind, filters } = entry
   const events = useAtomValue(filterSchemaAtom)?.events
-  const eventsError = useAtomValue(filterSchemaErrorAtom)
+  const schemaError = useAtomValue(filterSchemaErrorAtom)
   const ensureSchema = useSetAtom(ensureFilterSchemaAtom)
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     void ensureSchema()
   }, [ensureSchema])
 
+  // Another event may not have the properties these filters name.
+  const pick = (picked: string) => onChange({ ...entry, kind: picked, filters: picked === kind ? filters : [] })
+  if (!inSentence) {
+    return (
+      <EventChip
+        value={kind}
+        onChange={pick}
+        events={events ?? []}
+        eventsLoaded={events !== undefined}
+        schemaError={schemaError}
+      />
+    )
+  }
+
   return (
-    <EventChip
-      value={kind}
-      // Another event may not have the properties these filters name.
-      onChange={picked => onChange({ ...entry, kind: picked, filters: picked === kind ? filters : [] })}
-      events={events ?? []}
-      eventsLoaded={events !== undefined}
-      schemaError={eventsError}
-    />
+    <Popover open={open} onOpenChange={setOpen}>
+      <PickerButton>
+        {kind ? (
+          <>
+            <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: getSeriesColor(kind).dot }} />
+            <span translate="no" className="truncate">
+              {kind}
+            </span>
+          </>
+        ) : (
+          <Trans>Pick an event</Trans>
+        )}
+      </PickerButton>
+      <PopoverContent align="start" className="w-64 p-0">
+        <EventPopoverList
+          events={events ?? []}
+          value={kind}
+          loaded={events !== undefined}
+          schemaError={schemaError}
+          onSelect={picked => {
+            setOpen(false)
+            pick(picked)
+          }}
+        />
+      </PopoverContent>
+    </Popover>
   )
 }
 
-export const ChoicePicker = ({ choice, onPick }: { choice: GoalChoice; onPick: (choice: GoalChoice) => void }) => {
+export const ChoicePicker = ({
+  choice,
+  inSentence = false,
+  onPick,
+}: {
+  choice: GoalChoice
+  // Whether it stands among words, where an event's picker looks like the other two.
+  inSentence?: boolean
+  onPick: (choice: GoalChoice) => void
+}) => {
   switch (choice.type) {
     case 'page':
       return (
@@ -176,7 +231,13 @@ export const ChoicePicker = ({ choice, onPick }: { choice: GoalChoice; onPick: (
         </SeenPicker>
       )
     case 'event':
-      return <EventPicker entry={choice.entry} onChange={entry => onPick({ type: 'event', entry })} />
+      return (
+        <EventPicker
+          entry={choice.entry}
+          inSentence={inSentence}
+          onChange={entry => onPick({ type: 'event', entry })}
+        />
+      )
   }
 }
 

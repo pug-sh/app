@@ -185,7 +185,7 @@ describe('the menu', () => {
     const entries = groups.map(group => [...group.querySelectorAll('[data-slot="sidebar-group-label"], a')])
     expect(entries.map(group => group.map(entry => entry.textContent))).toEqual([
       ['Overview', 'Live', 'Dashboards', 'Notes'],
-      ['Research', 'Insights', 'Events', 'Profiles', 'Goals'],
+      ['Research', 'Insights', 'Events', 'Profiles', 'Ideas', 'Goals'],
       ['Workspace', 'Members', 'Settings'],
     ])
   })
@@ -200,8 +200,8 @@ describe('the menu', () => {
     expect(screen.getByRole('link', { name: 'Insights' }).classList).toContain('group/menu-button')
   })
 
-  // Its settings hold the account that every visitor shares, and it has no goals.
-  it('has neither settings nor goals in the demo', () => {
+  // Its settings hold the account that every visitor shares, and it has no ideas and no goals.
+  it('has no settings, ideas or goals in the demo', () => {
     expect(pages(true)).toEqual(
       ['overview', 'live', 'dashboards', 'notes', 'insights', 'events', 'profiles', 'members'].map(
         page => `/p/p1/${page}`,
