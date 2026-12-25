@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { memo, useDeferredValue, useMemo } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -23,7 +24,9 @@ export function NotesPrint() {
   if (notes.length === 0) return null
   return (
     <section className="mt-8 hidden print:block">
-      <h2 className="mb-3 break-after-avoid text-lg tracking-tight">Notes</h2>
+      <h2 className="mb-3 break-after-avoid text-lg tracking-tight">
+        <Trans>Notes</Trans>
+      </h2>
       <ol className="columns-2 gap-x-10 text-sm">
         {notes.map((note, i) => (
           <PrintedNote key={note.id} note={note} number={i + 1} timeZone={timeZone} />

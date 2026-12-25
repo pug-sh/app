@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { atom, useSetAtom, useStore } from 'jotai'
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
@@ -47,7 +48,7 @@ export const useNoteLink = (
     if (loaded.overflow || (failed.current && failed.current !== notesWindow)) return
     setMayHave(owners => owners.filter(other => other !== owner))
     if (store.get(mayHaveLinkedAtom).length > 0) return
-    toast('This note was deleted or moved.')
+    toast(t`This note was deleted or moved.`)
     dropNoteParam()
   }, [owner, loaded, notesWindow, store, setMayHave])
 }

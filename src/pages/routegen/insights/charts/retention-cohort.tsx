@@ -1,9 +1,13 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import {
   Granularity,
   type RetentionCohort as RetentionCohortProto,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
+import { formatCount } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
+import { cohortName } from '../helpers'
 import { fmtInZone, formatTooltipDate } from './helpers'
 
 type CohortRow = {
@@ -66,7 +70,7 @@ export const RetentionCohort = ({
   const ratioInput = rawMax <= 1
   const columnCount = Math.max(...cohorts.map(c => c.points.length), 0)
   const rows: CohortRow[] = cohorts.map((c, i) => ({
-    label: c.cohort || `Cohort ${i + 1}`,
+    label: c.cohort || cohortName(i + 1),
     size: Math.max(0, Math.round(c.cohortSize)),
     values: c.points.map(p => toPercent(Number(p.value) || 0, ratioInput)),
   }))
@@ -76,13 +80,19 @@ export const RetentionCohort = ({
       {/* Caption sits outside the scroll region so it stays put when the table is
           scrolled horizontally or vertically: only the table below scrolls. */}
       <div className="px-3 py-2 border-b border-border bg-muted/15 flex items-center justify-between gap-3 shrink-0">
-        <p className="text-xs text-muted-foreground">Retention by cohort</p>
+        <p className="text-xs text-muted-foreground">
+          <Trans>Retention by cohort</Trans>
+        </p>
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span>Low</span>
+          <span>
+            <Trans>Low</Trans>
+          </span>
           {[1, 2, 3, 4, 6].map(stop => (
             <span key={stop} className="w-4 h-2 rounded-xs" style={{ backgroundColor: `var(--heat-${stop})` }} />
           ))}
-          <span>High</span>
+          <span>
+            <Trans>High</Trans>
+          </span>
         </div>
       </div>
       <div className="overflow-auto min-h-0">
@@ -90,17 +100,17 @@ export const RetentionCohort = ({
           <thead>
             <tr className="border-b border-border bg-muted/20">
               <th className="sticky left-0 z-20 bg-background py-2 px-3 text-left text-xs uppercase tracking-wider text-muted-foreground font-medium min-w-55">
-                Cohort
+                <Trans>Cohort</Trans>
               </th>
               <th className="sticky left-55 z-20 bg-background py-2 px-2 text-left text-xs uppercase tracking-wider text-muted-foreground font-medium min-w-27.5 border-r border-border/60">
-                Total profiles
+                <Trans>Total profiles</Trans>
               </th>
               {Array.from({ length: columnCount }).map((_, col) => (
                 <th
                   key={col}
                   className="py-2 px-3 text-right text-xs uppercase tracking-wider text-muted-foreground font-medium"
                 >
-                  {col === 0 ? 'Start' : `+${col}`}
+                  {col === 0 ? t`Start` : `+${col}`}
                 </th>
               ))}
             </tr>
@@ -118,7 +128,7 @@ export const RetentionCohort = ({
                   </div>
                 </td>
                 <td className="sticky left-55 z-10 bg-background py-2 px-2 text-left text-xs tabular-nums text-muted-foreground min-w-27.5 border-r border-border/60">
-                  {row.size.toLocaleString()}
+                  {formatCount(row.size)}
                 </td>
                 {Array.from({ length: columnCount }).map((_, ci) => {
                   const value = row.values[ci]
@@ -126,7 +136,8 @@ export const RetentionCohort = ({
                   const cellDate = cohorts[ri]?.points[ci]?.time
                   const cellDateParsed = cellDate ? tsToDate(cellDate) : null
                   const dateLabel = cellDateParsed ? formatTooltipDate(cellDateParsed, granularity, timeZone) : '\u2013'
-                  const title = hasValue ? `${row.label} · ${dateLabel} · ${value.toFixed(1)}%` : `${row.label} · N/A`
+                  const { label } = row
+                  const title = hasValue ? `${label} · ${dateLabel} · ${value.toFixed(1)}%` : t`${label} · N/A`
                   return (
                     <td key={ci} className="py-1.5 px-1.5">
                       <div

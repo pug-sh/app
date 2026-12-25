@@ -92,10 +92,12 @@ describe('NoteHoverCard', () => {
       note('Audit', 3, { category: 99 }),
     ])
 
-    const [launch, sale, audit] = within(card).getAllByText(/UTC/)
-    expect(launch.textContent).toMatch(/UTC . Ada . Release$/)
-    expect(sale.textContent).toMatch(/UTC . Ada$/)
-    expect(audit.textContent).toMatch(/UTC . Ada$/)
+    const [launch, sale, audit] = within(card)
+      .getAllByText(/UTC/)
+      .map(when => when.parentElement)
+    expect(launch?.textContent).toMatch(/UTC . Ada . Release$/)
+    expect(sale?.textContent).toMatch(/UTC . Ada$/)
+    expect(audit?.textContent).toMatch(/UTC . Ada$/)
   })
 
   it('shows the top three of a stack, and counts the rest', async () => {

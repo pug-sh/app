@@ -1,14 +1,15 @@
+import { t } from '@lingui/core/macro'
 import { Check, ListOrdered, Ruler, Trophy } from 'lucide-react'
 import { useMemo } from 'react'
 import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
-import { TopKQuery_Dimension } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { AggregationType, TopKQuery_Dimension } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { OptionChip } from '@/components/option-chip'
 import { cn } from '@/lib/utils'
-import { AGGREGATIONS, NUMERIC_AGGREGATIONS } from './constants'
+import { aggregations, NUMERIC_AGGREGATIONS } from './constants'
 import { filterNumericSchema } from './controls'
-import { OTHERS_LABEL } from './helpers'
+import { othersLabel } from './helpers'
 import { InsightPropertyChip } from './property-chip'
-import { TOP_K_DIMENSIONS, TOP_K_USER_FORBIDDEN_METRICS, type TopKState, topKLimits } from './top-k'
+import { TOP_K_USER_FORBIDDEN_METRICS, type TopKState, topKDimensions, topKLimits } from './top-k'
 
 // A checkbox-style toggle chip, sized to match the OptionChip siblings. Used for
 // boolean options as a direct toggle (button state) rather than a popover, per the
@@ -60,39 +61,39 @@ export const TopKControls = ({
   schema: GetFilterSchemaResponse | null
   schemaError: string | null
 }) => {
-  const metricOptions = useMemo(() => {
-    if (topK.dimension !== TopKQuery_Dimension.USER) return AGGREGATIONS
-    return AGGREGATIONS.filter(option => !TOP_K_USER_FORBIDDEN_METRICS.has(option.value))
-  }, [topK.dimension])
+  const metricOptions = aggregations().filter(
+    ({ value }) => topK.dimension !== TopKQuery_Dimension.USER || !TOP_K_USER_FORBIDDEN_METRICS.has(value),
+  )
   const numericSchema = useMemo(() => filterNumericSchema(schema), [schema])
+  const others = othersLabel()
 
   const setDimension = (dimension: TopKQuery_Dimension) => {
     // Switching to USER can leave a forbidden metric selected, so reset it.
     const metricInvalid = dimension === TopKQuery_Dimension.USER && TOP_K_USER_FORBIDDEN_METRICS.has(topK.metric)
-    onChange({ ...topK, dimension, metric: metricInvalid ? AGGREGATIONS[0].value : topK.metric })
+    onChange({ ...topK, dimension, metric: metricInvalid ? AggregationType.TOTAL : topK.metric })
   }
 
   return (
     <>
       <OptionChip
-        label="rank"
+        label={t`rank`}
         icon={Trophy}
-        options={TOP_K_DIMENSIONS}
+        options={topKDimensions()}
         value={topK.dimension}
         onChange={setDimension}
       />
       {topK.dimension === TopKQuery_Dimension.PROPERTY && (
         <InsightPropertyChip
-          label="property"
+          label={t`property`}
           value={topK.property}
-          placeholder="Select property"
+          placeholder={t`Select property`}
           schema={schema}
           schemaError={schemaError}
           onSelect={property => onChange({ ...topK, property })}
         />
       )}
       <OptionChip
-        label="measure"
+        label={t`measure`}
         icon={Ruler}
         options={metricOptions}
         value={topK.metric}
@@ -100,25 +101,25 @@ export const TopKControls = ({
       />
       {NUMERIC_AGGREGATIONS.has(topK.metric) && (
         <InsightPropertyChip
-          label="property"
+          label={t`property`}
           value={topK.metricProperty}
-          placeholder="Select numeric property"
+          placeholder={t`Select numeric property`}
           schema={numericSchema}
           schemaError={schemaError}
           onSelect={metricProperty => onChange({ ...topK, metricProperty })}
         />
       )}
       <OptionChip
-        label="limit"
+        label={t`limit`}
         icon={ListOrdered}
         options={topKLimits(topK.limit)}
         value={topK.limit}
         onChange={limit => onChange({ ...topK, limit })}
       />
       <TopKToggleChip
-        label={`Omit ${OTHERS_LABEL}`}
+        label={t`Omit ${others}`}
         checked={topK.omitOthers}
-        title={`Drop the trailing ${OTHERS_LABEL} bucket and show only the top results`}
+        title={t`Drop the trailing ${others} bucket and show only the top results`}
         onChange={omitOthers => onChange({ ...topK, omitOthers })}
       />
     </>

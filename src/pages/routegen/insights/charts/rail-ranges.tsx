@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type CSSProperties, memo } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { TwemojiText } from '@/components/twemoji-img'
@@ -8,7 +10,7 @@ import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
 import { NoteIcon, useCategoryColor } from './note-chip'
 import { NoteHoverCard } from './note-hover-card'
 import { MAX_LANES } from './note-ranges'
-import { noteTitle } from './note-text'
+import { countNotes, noteTitle, translateOf } from './note-text'
 import {
   CHIP_ICON,
   chipWidth,
@@ -107,6 +109,7 @@ export function SharedLane({ spans }: { spans: RangeSpan[] }) {
   ) : null
 }
 
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
 const TAB_CLASS = 'pointer-events-none absolute flex items-center text-xs whitespace-nowrap text-muted-foreground'
 const TAB_GAP = 4
 const TAB_HEIGHT = 16
@@ -133,7 +136,8 @@ export function EdgeTabs({
   const ends = chips.map(({ left, notes }) => left + chipWidth(notes.length) + TAB_GAP)
   const startedFits = started && ends[0] + tabWidth(started) <= (second?.left ?? plotWidth)
   const taken = Math.max(0, ...ends, startedFits ? ends[0] + tabWidth(started) : 0)
-  const goesOn = tabWidth('continues')
+  const onward = t`continues`
+  const goesOn = tabWidth(onward)
   // At the plot's end, or before the "+" where too little room is left after that.
   const end = plus !== undefined && plus + MARKER_SIZE + goesOn > plotWidth ? plus : plotWidth
   const row = { top: TAB_TOP, height: TAB_HEIGHT }
@@ -146,7 +150,7 @@ export function EdgeTabs({
       ) : null}
       {continues && taken + goesOn <= end ? (
         <span aria-hidden className={TAB_CLASS} style={{ ...row, right: plotWidth - end }}>
-          continues
+          {onward}
         </span>
       ) : null}
     </>
@@ -182,7 +186,7 @@ export function WindowPill({
   const allMuted = muted.has(note.id)
   const color = useCategoryColor(note.category, allMuted)
   const alone = stack.length === 1
-  const several = `${stack.length} notes`
+  const what = alone ? noteTitle(note) : countNotes(stack.length)
   const numbersOf = useNoteNumbers()
   return (
     <NoteHoverCard notes={stack} timeZone={timeZone} side="top">
@@ -190,7 +194,7 @@ export function WindowPill({
         type="button"
         aria-haspopup="dialog"
         // Its parts would be read out as two.
-        aria-label={`${alone ? noteTitle(note) : several}: all of this window`}
+        aria-label={t`${what}: all of this window`}
         aria-disabled={stack.every(each => pending.includes(each)) || undefined}
         className={cn(
           'absolute flex cursor-pointer items-center rounded-full border bg-background pr-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-disabled:cursor-default dark:border-foreground/15',
@@ -204,8 +208,14 @@ export function WindowPill({
         onClick={e => onOpen(stack, e.currentTarget)}
       >
         {alone ? <NoteIcon note={note} size={CHIP_ICON} className={cn('mr-1', allMuted && 'opacity-60')} /> : null}
-        <span className="truncate">{alone ? <TwemojiText>{noteTitle(note)}</TwemojiText> : several}</span>
-        {maxWidth >= MIN_WORDED_PLOT ? <span className="shrink-0">: all of this window</span> : null}
+        <span translate={alone ? translateOf(note) : undefined} className="truncate">
+          <TwemojiText>{what}</TwemojiText>
+        </span>
+        {maxWidth >= MIN_WORDED_PLOT ? (
+          <span className="shrink-0">
+            <Trans>: all of this window</Trans>
+          </span>
+        ) : null}
       </button>
     </NoteHoverCard>
   )

@@ -64,6 +64,7 @@ function StillBands({ children }: { children: ReactNode }) {
 }
 
 // The shell goes by name: it draws a child with this one under the series, outside the reveal that wipes them in.
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- a component's name
 StillBands.displayName = 'Weekends'
 
 // Wraps the vendored chart (src/components/charts); never edit that directory.

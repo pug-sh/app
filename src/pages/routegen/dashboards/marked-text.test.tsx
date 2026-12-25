@@ -130,18 +130,8 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers())
 
-// What a chart draws, and its settings: Insights' folder, which nobody has marked yet.
-const CHARTS = ['4s', 'avg', 'peak', 'signup', 'Pie chart', 'signup: 4 (100.0%)', 'total']
-const QUERY = ['Trends', 'A', 'measure', 'Total events', 'Formula']
-const ANALYSIS = [
-  'Rolling average or running total',
-  'None',
-  '7-day average',
-  '14-day average',
-  '28-day average',
-  'Running total',
-  'Add target line',
-]
+// The event a pie draws, whose name is a customer's: a drawing can't say it isn't to be translated.
+const CHARTS = ['signup', 'signup: 4 (100.0%)']
 // The ranges a dashboard can open at, from src/lib.
 const RANGES = ['1 hour', '6 hours', '1 day', '1 week', '2 weeks', '1 month', '3 months', '6 months', '1 year']
 const unmarked = () => unmarkedTexts().sort()
@@ -176,11 +166,10 @@ it('marks the text of an empty list, and of a list that fails', async () => {
 
 it('marks the text of a dashboard, its menus and its sharing', async () => {
   await open('/dashboards/d1')
-  const shown = [...CHARTS, 'notes', 'On'].sort()
-  expect(unmarked()).toEqual(shown)
+  expect(unmarked()).toEqual(CHARTS)
   for (const button of ['Public', 'More actions', 'Tile menu']) {
     await press(button)
-    expect(unmarked()).toEqual(shown)
+    expect(unmarked()).toEqual(CHARTS)
     await press(button)
   }
 })
@@ -206,13 +195,14 @@ it('marks the text of editing', async () => {
   await press('Tile menu')
   await pick('Copy to dashboard')
   expect(screen.getByText(wide('Untitled dashboard'))).toBeTruthy()
-  expect(unmarked()).toEqual([...CHARTS].sort())
+  expect(unmarked()).toEqual(CHARTS)
 })
 
 it.each([
-  ['kpi', QUERY],
-  ['line', [...QUERY, ...ANALYSIS]],
-  ['pie', QUERY],
+  // The letter of its event.
+  ['kpi', ['A']],
+  ['line', ['A']],
+  ['pie', ['A']],
   ['note', ['Plain words']],
 ])('marks the text of the settings of a %s tile', async (tile, settings) => {
   await open('/dashboards/d1')
@@ -229,7 +219,7 @@ it('marks the text of the number format, and of leaving an edit', async () => {
   fireEvent.click(screen.getByText(wide('format')))
   await press('Percent')
   // The tile's own name, in the last change.
-  const shown = [...CHARTS.filter(text => text !== '4s'), ...QUERY, 'Tile kpi'].sort()
+  const shown = [...CHARTS, 'A', 'Tile kpi'].sort()
   expect(unmarked()).toEqual(shown)
   await press('Discard')
   // The test language counts as Japanese does, which has no form for one.
@@ -239,7 +229,7 @@ it('marks the text of the number format, and of leaving an edit', async () => {
   cleanup()
   await open('/dashboards/d1')
   expect(screen.getByText(wide('Unsaved edits'))).toBeTruthy()
-  expect(unmarked()).toEqual([...CHARTS, 'notes', 'On'].sort())
+  expect(unmarked()).toEqual(CHARTS)
 })
 
 it('marks the text of a new dashboard, and names what it starts from as the picker does', async () => {

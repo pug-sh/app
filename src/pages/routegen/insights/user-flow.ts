@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { plural, t } from '@lingui/core/macro'
 import { z } from 'zod'
 import { EventFilterSchema, type PropertyFilter } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -11,7 +12,7 @@ import {
 import { type ActiveFilter, activeFilterSchema } from '@/components/event-filters/filter-model'
 import { fromProtoFilter, toProtoFilters } from '@/components/event-filters/filter-proto'
 import { propertyValueLabel } from '@/lib/property-values'
-import { OTHERS_LABEL } from './helpers'
+import { othersLabel } from './helpers'
 
 export type UserFlowScope = {
   kind: string
@@ -34,10 +35,10 @@ export const DEFAULT_USER_FLOW_CONFIG: UserFlowConfig = {
   scope: DEFAULT_USER_FLOW_SCOPE,
 }
 
-export const USER_FLOW_NODE_KIND_OPTIONS = [
-  { label: 'Event kind', value: UserFlowQuery_NodeKind.EVENT_KIND },
-  { label: 'Property', value: UserFlowQuery_NodeKind.PROPERTY },
-] as const
+export const userFlowNodeKinds = () => [
+  { label: t`Event kind`, value: UserFlowQuery_NodeKind.EVENT_KIND },
+  { label: t`Property`, value: UserFlowQuery_NodeKind.PROPERTY },
+]
 
 const userFlowScopeSchema = z.object({
   kind: z.string(),
@@ -70,9 +71,9 @@ const NODE_PROPERTY_PATTERN = /^\$?[a-zA-Z0-9_.-]+$/
 export const userFlowIncompleteReason = (config: UserFlowConfig): string | null => {
   if (config.nodeKind !== UserFlowQuery_NodeKind.PROPERTY) return null
   const property = config.nodeProperty.trim()
-  if (!property) return 'Select a property to group the flow by'
+  if (!property) return t`Select a property to group the flow by`
   if (!NODE_PROPERTY_PATTERN.test(property)) {
-    return 'Property names may only contain letters, numbers, dot, dash and underscore'
+    return t`Property names may only contain letters, numbers, dot, dash and underscore`
   }
   return null
 }
@@ -132,7 +133,7 @@ export const isUserFlowConfigValid = (config: UserFlowConfig) => userFlowIncompl
 
 // The dashboard replay path, which holds a stored spec rather than editor state.
 export const userFlowSpecIncompleteReason = (spec?: { userFlow?: UserFlowQueryInit }) => {
-  if (!spec?.userFlow) return 'Configure the flow to start'
+  if (!spec?.userFlow) return t`Configure the flow to start`
   return userFlowIncompleteReason(parseUserFlowConfig(spec.userFlow))
 }
 
@@ -204,20 +205,33 @@ export type SankeyGraph = SankeyChartData & {
 // Why this graph cannot be trusted in full, or null when it can. The chart renders it as a caption
 // so the numbers are never read as exact.
 export const sankeyIncompleteReason = ({ droppedLinks, collapsedNodes }: SankeyGraph) => {
-  const parts = []
+  if (droppedLinks > 0 && collapsedNodes > 0) {
+    return t`${plural(droppedLinks, {
+      one: '# transition',
+      other: '# transitions',
+    })} could not be drawn and ${plural(collapsedNodes, {
+      one: '# duplicate step was',
+      other: '# duplicate steps were',
+    })} merged, so flow totals may be incomplete`
+  }
   if (droppedLinks > 0) {
-    parts.push(`${droppedLinks} ${droppedLinks === 1 ? 'transition' : 'transitions'} could not be drawn`)
+    return plural(droppedLinks, {
+      one: '# transition could not be drawn, so flow totals may be incomplete',
+      other: '# transitions could not be drawn, so flow totals may be incomplete',
+    })
   }
   if (collapsedNodes > 0) {
-    parts.push(`${collapsedNodes} duplicate ${collapsedNodes === 1 ? 'step was' : 'steps were'} merged`)
+    return plural(collapsedNodes, {
+      one: '# duplicate step was merged, so flow totals may be incomplete',
+      other: '# duplicate steps were merged, so flow totals may be incomplete',
+    })
   }
-  if (parts.length === 0) return null
-  return `${parts.join(' and ')}, so flow totals may be incomplete`
+  return null
 }
 
 // The overflow bucket is identified by is_others (never by id/label string).
 const nodeLabel = (node: UserFlowNode, property: string) =>
-  node.isOthers ? OTHERS_LABEL : propertyValueLabel(property, node.label) || node.id
+  node.isOthers ? othersLabel() : propertyValueLabel(property, node.label) || node.id
 
 // The layout draws every link left-to-right from its source column, so a link that does not
 // advance exactly one step has no sensible geometry: it would run backwards across the columns

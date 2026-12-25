@@ -35,6 +35,17 @@ export type CountryActivity = {
   count: number
 }
 
+// The filters a chart that found nothing was asked with: its dashboard's, or its own as well.
+export type EmptyQualifier = 'dashboard' | 'both'
+
+const noLocations = (qualifier: EmptyQualifier | undefined) => {
+  if (qualifier === 'both') {
+    return t`No location data in this period under both this tile's filters and the dashboard's`
+  }
+  if (qualifier === 'dashboard') return t`No location data in this period under the dashboard filters`
+  return t`No location data in this period`
+}
+
 type ActivityMapViewProps = {
   countries: readonly CountryActivity[]
   loading: boolean
@@ -43,7 +54,7 @@ type ActivityMapViewProps = {
   className?: string
   onCountrySelect?: (alpha2: string) => void
   selected?: readonly string[]
-  emptyQualifier?: string
+  emptyQualifier?: EmptyQualifier
   // How a country's value reads on hover. Counts of events unless the caller's values are something else.
   formatCount?: (count: number) => string
 }
@@ -89,9 +100,7 @@ export const ActivityMapView = ({
     return (
       <div className={`${stateClass} flex flex-col items-center justify-center text-center`}>
         <Globe className="mb-2 size-7 opacity-15" />
-        <p className="text-sm text-muted-foreground">
-          {[t`No location data in this period`, emptyQualifier].filter(Boolean).join(' ')}
-        </p>
+        <p className="text-sm text-muted-foreground">{noLocations(emptyQualifier)}</p>
       </div>
     )
   }

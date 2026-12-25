@@ -569,7 +569,7 @@ it('marks its own text', async () => {
 
   // Not its own: what folders nobody has marked yet say here, and the site in a title of pug's.
   const others = ['time', 'Last 3 months', 'Campaign', 'Data', 'Incident', 'Release', 'Traffic']
-  const isAnothers = (text: string) => others.includes(text) || /^((Jan|Oct|Nov|Dec) \d|\w+\.example$)/.test(text)
+  const isAnothers = (text: string) => others.includes(text) || /^\w+\.example$/.test(text)
   const unmarked = () => unmarkedTexts().filter(text => !isAnothers(text))
   expect(unmarked()).toEqual([])
 

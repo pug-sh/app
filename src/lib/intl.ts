@@ -23,7 +23,7 @@ export const dateFormat = kept(
 export const formatLocal = (d: Date, options: Intl.DateTimeFormatOptions) =>
   dateFormat({ ...options, timeZone: 'UTC' }).format(d.getTime() - d.getTimezoneOffset() * 60_000)
 
-const numberFormat = kept((locale, options: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, options))
+export const numberFormat = kept((locale, options: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, options))
 
 /** Writes a count in full, its digits grouped as the language groups them: `1,150`. */
 export const formatCount = (count: number) => numberFormat({}).format(count)
@@ -53,5 +53,8 @@ export const listParts = (names: string[]) => listFormat({}).formatToParts(names
 
 /** Joins names as a choice between them: `Google or Okta`. */
 export const formatChoice = (names: string[]) => listFormat({ type: 'disjunction' }).format(names)
+
+/** Joins the parts of one length of time: `6 days 9 hours`. */
+export const joinSpans = (parts: string[]) => listFormat({ type: 'unit', style: 'narrow' }).format(parts)
 
 export const displayNames = kept((locale, options: Intl.DisplayNamesOptions) => new Intl.DisplayNames(locale, options))

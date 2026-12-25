@@ -1,7 +1,10 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { Fragment } from 'react'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
+import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
@@ -10,14 +13,14 @@ import type { ChartPoint } from './types'
 type DetailStat = { label: string; value: string }
 
 // People counted per bucket can't be added up, so their headline is a typical bucket's and says which.
-const PER_BUCKET = {
-  [Granularity.UNSPECIFIED]: 'per day',
-  [Granularity.MINUTE]: 'per minute',
-  [Granularity.HOUR]: 'per hour',
-  [Granularity.DAY]: 'per day',
-  [Granularity.WEEK]: 'per week',
-  [Granularity.MONTH]: 'per month',
-} as const satisfies Record<Granularity, string>
+const PER_BUCKET: Record<Granularity, MessageDescriptor> = {
+  [Granularity.UNSPECIFIED]: msg`per day`,
+  [Granularity.MINUTE]: msg`per minute`,
+  [Granularity.HOUR]: msg`per hour`,
+  [Granularity.DAY]: msg`per day`,
+  [Granularity.WEEK]: msg`per week`,
+  [Granularity.MONTH]: msg`per month`,
+}
 
 export const SummaryStats = ({
   series,
@@ -63,7 +66,7 @@ export const SummaryStats = ({
   const headlines = columns.map((vals, si) =>
     collapses[si] === 'avg-count' ? format(Math.round(collapseValues(vals, 'avg-count'))) : aligned.shift(),
   )
-  const perBucket = PER_BUCKET[granularity ?? Granularity.DAY]
+  const perBucket = i18n._(PER_BUCKET[granularity ?? Granularity.DAY])
   return (
     <div
       className={cn(
@@ -95,23 +98,23 @@ export const SummaryStats = ({
         // people or averages of averages, so it stays a ladder. AVG is checked ahead of the
         // collapse it shares with the user counts.
         let stats: DetailStat[] = [
-          { label: 'avg', value: average },
-          { label: 'peak', value: format(max) },
+          { label: t`avg`, value: average },
+          { label: t`peak`, value: format(max) },
         ]
         if (aggregation === AggregationType.AVG) {
           stats = [
-            { label: 'min', value: format(min) },
-            { label: 'max', value: format(max) },
+            { label: t`min`, value: format(min) },
+            { label: t`max`, value: format(max) },
           ]
         } else if (aggregation === AggregationType.MAX) {
           stats = [
-            { label: 'avg', value: average },
-            { label: 'floor', value: format(min) },
+            { label: t`avg`, value: average },
+            { label: t`floor`, value: format(min) },
           ]
         } else if (collapse === 'avg' || collapse === 'avg-count') {
           stats = [
-            { label: 'peak', value: format(max) },
-            { label: 'floor', value: format(min) },
+            { label: t`peak`, value: format(max) },
+            { label: t`floor`, value: format(min) },
           ]
         }
 
@@ -125,7 +128,9 @@ export const SummaryStats = ({
               {collapse === 'avg-count' ? (
                 <span className="-ml-1 shrink-0 whitespace-nowrap text-xs text-muted-foreground">{perBucket}</span>
               ) : null}
-              <span className="truncate text-xs text-muted-foreground">{name}</span>
+              <span translate="no" className="truncate text-xs text-muted-foreground">
+                {name}
+              </span>
             </div>
           )
         }
@@ -135,7 +140,9 @@ export const SummaryStats = ({
             {!compact && (
               <div className="flex items-center gap-1.5">
                 <span className="size-2.5 shrink-0 rounded-full" style={{ background: seriesColors[si]?.dot }} />
-                <span className="truncate text-[12px] font-medium text-muted-foreground">{name}</span>
+                <span translate="no" className="truncate text-[12px] font-medium text-muted-foreground">
+                  {name}
+                </span>
               </div>
             )}
             <div className={cn('flex items-center', compact ? 'gap-2' : 'gap-0')}>

@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Check } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -80,42 +81,54 @@ const SingleFunnel = ({
 
   return (
     <div className={cn('relative', compact && 'h-full min-h-0')}>
-      <VendoredFunnel
-        className={cn('[&_.font-semibold]:font-medium', compact && 'h-full')}
-        color={color}
-        data={stages}
-        formatPercentage={formatPercentage}
-        formatValue={compactNumber}
-        grid={{ bands: false }}
-        hoveredIndex={hovered}
-        onHoverChange={setHovered}
-        showValues={!compact}
-        style={compact ? { aspectRatio: 'auto' } : undefined}
-      />
+      <div translate="no" className="contents">
+        <VendoredFunnel
+          className={cn('[&_.font-semibold]:font-medium', compact && 'h-full')}
+          color={color}
+          data={stages}
+          formatPercentage={formatPercentage}
+          formatValue={compactNumber}
+          grid={{ bands: false }}
+          hoveredIndex={hovered}
+          onHoverChange={setHovered}
+          showValues={!compact}
+          style={compact ? { aspectRatio: 'auto' } : undefined}
+        />
+      </div>
       {detail && (
         <div
           className="pointer-events-none absolute top-0 z-30 w-max min-w-[150px] rounded-lg border border-border bg-popover p-2.5 shadow-sm text-xs"
           style={{ left: `${anchor}%`, transform: `translateX(${anchorShift()})` }}
         >
-          <p className="font-medium text-foreground mb-1.5">{detail.step.name}</p>
+          <p translate="no" className="font-medium text-foreground mb-1.5">
+            {detail.step.name}
+          </p>
           <div className="space-y-0.5">
             <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Completed</span>
+              <span className="text-muted-foreground">
+                <Trans>Completed</Trans>
+              </span>
               <span className="tabular-nums">{compactNumber(detail.step.count)}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">From start</span>
+              <span className="text-muted-foreground">
+                <Trans>From start</Trans>
+              </span>
               <span className="tabular-nums">{detail.fromStart.toFixed(1)}%</span>
             </div>
             {detail.fromPrev !== null && (
               <div className="flex items-center justify-between gap-4">
-                <span className="text-muted-foreground">From previous</span>
+                <span className="text-muted-foreground">
+                  <Trans>From previous</Trans>
+                </span>
                 <span className="tabular-nums">{detail.fromPrev.toFixed(1)}%</span>
               </div>
             )}
             {detail.dropOff !== null && (
               <div className="flex items-center justify-between gap-4">
-                <span className="text-muted-foreground">Drop-off</span>
+                <span className="text-muted-foreground">
+                  <Trans>Drop-off</Trans>
+                </span>
                 <span className="tabular-nums">{compactNumber(detail.dropOff)}</span>
               </div>
             )}
@@ -161,7 +174,9 @@ export const FunnelChart = ({
         <div key={s.label} className="min-w-0">
           <div className="flex items-center gap-1.5 mb-1">
             <span className="w-2 h-2 rounded-full shrink-0" style={{ background: s.color }} />
-            <span className="text-xs font-medium truncate">{s.label}</span>
+            <span translate="no" className="text-xs font-medium truncate">
+              {s.label}
+            </span>
           </div>
           <SingleFunnel colorByStep={useStepColors} color={s.color} steps={s.steps} />
         </div>
@@ -214,13 +229,17 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
     <div className="mt-4 space-y-4">
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-0.5">
-          <p className="text-xs font-normal text-muted-foreground">Highest conversion rate</p>
+          <p className="text-xs font-normal text-muted-foreground">
+            <Trans>Highest conversion rate</Trans>
+          </p>
           <div className="flex items-baseline gap-2">
             {allRatesZero ? (
               <span className="text-lg font-medium tabular-nums text-muted-foreground">–</span>
             ) : (
               <>
-                <span className="text-sm font-medium">{highestConv?.label}</span>
+                <span translate="no" className="text-sm font-medium">
+                  {highestConv?.label}
+                </span>
                 <span className="text-lg font-medium tabular-nums text-foreground">
                   {highestConv?.rate.toFixed(1)}%
                 </span>
@@ -229,13 +248,17 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
           </div>
         </div>
         <div className="space-y-0.5">
-          <p className="text-xs font-normal text-muted-foreground">Most conversions</p>
+          <p className="text-xs font-normal text-muted-foreground">
+            <Trans>Most conversions</Trans>
+          </p>
           <div className="flex items-baseline gap-2">
             {allCompletedZero ? (
               <span className="text-lg font-medium tabular-nums text-muted-foreground">–</span>
             ) : (
               <>
-                <span className="text-sm font-medium">{mostCompleted?.label}</span>
+                <span translate="no" className="text-sm font-medium">
+                  {mostCompleted?.label}
+                </span>
                 <span className="text-lg font-medium tabular-nums text-foreground">
                   {compactNumber(mostCompleted?.completed ?? 0)}
                 </span>
@@ -262,10 +285,16 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
               >
                 {isVisible && <Check className="w-2.5 h-2.5 text-white dark:text-black" strokeWidth={3} />}
               </span>
-              <span className="text-sm flex-1 min-w-0 truncate">{s.label}</span>
-              <span className="text-xs text-muted-foreground">Conversion</span>
+              <span translate="no" className="text-sm flex-1 min-w-0 truncate">
+                {s.label}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                <Trans>Conversion</Trans>
+              </span>
               <span className="text-xs font-medium tabular-nums w-12 text-right">{s.rate.toFixed(1)}%</span>
-              <span className="text-xs text-muted-foreground ml-3">Completed</span>
+              <span className="text-xs text-muted-foreground ml-3">
+                <Trans>Completed</Trans>
+              </span>
               <span className="text-xs font-medium tabular-nums w-14 text-right">{compactNumber(s.completed)}</span>
             </div>
           )

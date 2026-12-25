@@ -99,7 +99,7 @@ it("passes the caller's empty-state condition through to an empty result", () =>
         spec={create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS })}
         result={{ case: 'trends', value: create(TrendsResultSchema) }}
         granularity={Granularity.DAY}
-        emptyQualifier="under the dashboard filters"
+        emptyQualifier="dashboard"
       />
     </Provider>,
   )
