@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { LastRelease } from '@/components/last-release'
 import { TwemojiText } from '@/components/twemoji-img'
 import { cn } from '@/lib/utils'
 import { pugBody } from './pug-note'
@@ -18,10 +19,20 @@ export function PugNoteRows({
   lines?: boolean
   className?: string
 }) {
-  const { rows = [], closing } = pugBody(note, timeZone) ?? {}
+  const { rows = [], closing, lastRelease } = pugBody(note, timeZone) ?? {}
   if (rows.length === 0 && !closing) return null
 
-  const end = closing ? <p>{closing}</p> : null
+  const end = closing ? (
+    <p className="wrap-anywhere">
+      {closing}
+      {lastRelease ? (
+        <>
+          {' '}
+          <LastRelease release={lastRelease} timeZone={timeZone} />
+        </>
+      ) : null}
+    </p>
+  ) : null
   if (lines) {
     return (
       <div className={cn('wrap-anywhere', className)}>
