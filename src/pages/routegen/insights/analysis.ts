@@ -7,6 +7,7 @@ import {
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity, type InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { formatCount } from '@/lib/intl'
 import { nextZoneBucket } from '@/lib/timezone'
 import type { ChartPoint } from './charts/types'
 import type { ViewMode } from './constants'
@@ -130,9 +131,9 @@ const F = VisualizationOptions_YAxisFormat
 const goalUnits = (): Partial<Record<VisualizationOptions_YAxisFormat, string>> => ({
   [F.PERCENT]: '%',
   [F.PERCENT_OF_HUNDRED]: '%',
-  [F.DURATION_MS]: 'ms',
+  [F.DURATION_MS]: t`ms`,
   [F.DURATION_SECONDS]: t`sec`,
-  [F.DURATION_MINUTES]: t`min`,
+  [F.DURATION_MINUTES]: t({ message: 'min', context: 'minutes' }),
   [F.DURATION_HOURS]: t`hours`,
   [F.SIZE_BYTES]: t`bytes`,
   ...CURRENCIES,
@@ -147,10 +148,13 @@ const goalScale = (format: ValueFormat | undefined) => (format?.kind === F.PERCE
 export const typedGoal = (value: number, format: ValueFormat | undefined) =>
   Number((value * goalScale(format)).toPrecision(12))
 
-// A comma groups thousands, as the axis prints them, or else marks the decimals.
+// A comma groups thousands where the language's own numbers do, as the axis prints them, or else marks the decimals.
+// More than one always group.
 const GROUPED = /^[+-]?[1-9]\d{0,2}(,\d{3})+(?![\d,])/
+const commaGroups = (text: string) =>
+  GROUPED.test(text) && (formatCount(1000).includes(',') || text.indexOf(',') !== text.lastIndexOf(','))
 
 export const parseGoal = (typed: string, format: ValueFormat | undefined) => {
   const text = typed.replace(/\s/g, '')
-  return Number.parseFloat(GROUPED.test(text) ? text.replaceAll(',', '') : text.replace(',', '.')) / goalScale(format)
+  return Number.parseFloat(commaGroups(text) ? text.replaceAll(',', '') : text.replace(',', '.')) / goalScale(format)
 }

@@ -335,7 +335,7 @@ describe("the chart's links", () => {
     // The pointer anywhere on the tile shows it. A touch screen has none, and paper has no use for a menu.
     expect(button.closest('.group\\/tile')).toBeTruthy()
     expect([...button.classList]).toEqual(
-      expect.arrayContaining(['group-hover/tile:opacity-100', 'pointer-coarse:opacity-100', 'print:hidden']),
+      expect.arrayContaining(['group-hover/tile:opacity-100', 'any-pointer-coarse:opacity-100', 'print:hidden']),
     )
 
     fireEvent.click(button)

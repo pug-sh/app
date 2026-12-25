@@ -98,14 +98,15 @@ describe('applyCompiledTheme', () => {
   })
 
   it('names the fonts a theme sets that aren’t Pug’s, and takes them off for the next theme', () => {
-    const file = { version: 1, name: 'Loud', fonts: { title: 'rubik', titleWeight: 600 }, variants: { light: {} } }
+    const fonts = { title: 'rubik', titleWeight: 600, nav: 'figtree', navWeight: 300 }
+    const file = { version: 1, name: 'Loud', fonts, variants: { light: {} } }
     const parsed = parseThemeObject(file)
     if (!parsed.ok) throw new Error('loud did not parse')
     applyCompiledTheme(compileVariant({ id: 'loud', builtin: false, family: parsed.family, polarity: 'light' }))
     const named = () => FONT_ATTRIBUTES.map(name => root.getAttribute(name))
-    expect(named()).toEqual([null, 'rubik', '600', null])
+    expect(named()).toEqual([null, 'rubik', '600', 'figtree', '300', null])
     applyCompiledTheme(compileVariant({ id: 'pug', builtin: true, family: BUILTINS.pug, polarity: 'light' }))
-    expect(named()).toEqual([null, null, null, null])
+    expect(named()).toEqual([null, null, null, null, null, null])
   })
 
   it('leaves no attribute on Pug at standard, once a mode is switched off', () => {

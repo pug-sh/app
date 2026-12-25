@@ -36,7 +36,7 @@ import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { compactNumber } from '@/lib/format'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
-import { toastRPCError } from '@/lib/rpc-error'
+import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
 import { ProfileAvatar } from './_avatar'
@@ -351,7 +351,7 @@ const Profiles = () => {
           return
         }
         const fallback = pageToken ? t`Failed to load more profiles` : t`Failed to load profiles`
-        setError({ message: fallback, pageToken })
+        setError({ message: rpcErrorMessage(err, fallback), pageToken })
         toastRPCError(err, fallback)
       } finally {
         if (requestId === latestProfilesRequestRef.current) {

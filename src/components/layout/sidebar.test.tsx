@@ -1,6 +1,8 @@
 import { create } from '@bufbuild/protobuf'
+import { Code } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
@@ -10,6 +12,7 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetUsageResponseSchema } from '@/api/genproto/dashboard/usage/v1/usage_pb'
 import { COMPOSING } from '@/test/composing'
 import { jwtFor } from '@/test/jwt'
+import { refusedBecause } from '@/test/rpc-errors'
 import { serveByUrl } from '@/test/serve'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
@@ -151,8 +154,9 @@ it('marks its own text', async () => {
   const opens = async (button: HTMLElement, text: string) => {
     fireEvent.click(button)
     await screen.findByText(wide(text))
-    // The names in its labels, and components/ui's own words.
+    // The names in its labels, and components/ui's own words, which a label of ours stands in for.
     expect(unmarkedTexts()).toEqual(['Org A', ', ana@example.com', 'Toggle Sidebar'])
+    expect(screen.queryByRole('button', { name: 'Toggle Sidebar' })).toBeNull()
   }
   await opens(await screen.findByRole('button', { name: new RegExp(wide("What's new")) }), 'Full changelog')
   await opens(screen.getByRole('button', { name: /^Org A/ }), 'Organizations')
@@ -179,6 +183,16 @@ describe('the menu', () => {
     const found = pages(false)
     expect(found[found.indexOf('/p/p1/notes') + 1]).toBe('/p/p1/goals')
     expect(screen.getByRole('link', { name: 'Goals' })).toBeTruthy()
+  })
+
+  it('draws the names of its pages as the theme says, the open one a step bolder', () => {
+    pages(false)
+    const { classList } = screen.getByText('Insights')
+    expect(classList).toContain('font-(family-name:--nav-font)')
+    expect(classList).toContain('font-(--nav-weight)')
+    expect(classList).toContain('group-data-active/menu-button:font-[calc(var(--nav-weight)+100)]')
+    // The link has to be that group, or no name is ever the bolder one.
+    expect(screen.getByRole('link', { name: 'Insights' }).classList).toContain('group/menu-button')
   })
 
   // Its settings hold the account that every visitor shares, and it has no goals.
@@ -256,6 +270,26 @@ describe('the sidebar on mobile', () => {
 
     await waitFor(() => expect(document.body.contains(nav)).toBe(false))
     expect(history).toContain('/p/p3/overview')
+  })
+
+  it.each([
+    ['PROJECT_NAME_TAKEN', Code.AlreadyExists, 'A project with this name already exists.'],
+    ['INTERNAL', Code.Internal, 'Failed to create project'],
+  ])('says why a project could not be created, for %s', async (reason, code, words) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const toastError = vi.spyOn(toast, 'error')
+    projectCreate.mockReset().mockRejectedValue(refusedBecause(reason, code))
+    await mount('/p/p1/overview')
+
+    fireEvent.click(screen.getByRole('button', { name: /Org A/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New project' }))
+    const name = screen.getByPlaceholderText<HTMLInputElement>('Project name')
+    fireEvent.change(name, { target: { value: 'First' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create' })))
+
+    expect(toastError.mock.calls.map(([message]) => message)).toEqual([words])
+    // Still there to change.
+    expect(name.isConnected && name.value).toBe('First')
   })
 
   // An input method takes the Enter that picks a word, and the Escape that drops one.

@@ -15,6 +15,7 @@ There is one list of themes, and **every click shows**: a theme's main button ch
 - The panel comes straight after its tile in the DOM, in a `grid-flow-row-dense` grid, which keeps it next in tab order at any column count.
 - **An admin sets the project default here and nowhere else**, never to an installed theme, which lives in one browser. Each change saves at once, and while one saves, every control that writes the default is disabled.
 - `selection` stays `{ light, dark }`: one choice writes the same id to both.
+- Language is the one row here that reloads the page (`translation.md`).
 - `ThemePreview` uses SVG attributes because happy-dom drops `oklch()` from inline styles.
 
 ## Following an official theme

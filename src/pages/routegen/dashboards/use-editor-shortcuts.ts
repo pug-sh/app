@@ -11,6 +11,13 @@ const ownsKeys = (target: EventTarget | null) =>
     'input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], [role="dialog"], [role="slider"]',
   )
 
+// A layout with letters of its own, such as Russian, sends я for the key a Latin one sends z for.
+const letterOf = ({ key, code }: KeyboardEvent) => {
+  const isOfAnotherScript = /^(?!\p{Script=Latin})[\p{L}\p{M}]$/u.test(key)
+  const place = isOfAnotherScript ? /^Key([A-Z])$/.exec(code)?.[1] : undefined
+  return (place ?? key).toLowerCase()
+}
+
 // Editor keyboard shortcuts and an unsaved-changes guard, in edit mode; E alone works outside it.
 // Esc only deselects: leaving edit mode stays explicit.
 export const useEditorShortcuts = ({
@@ -48,7 +55,7 @@ export const useEditorShortcuts = ({
   useEffect(() => {
     if (active || !onEdit) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'e' || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+      if (letterOf(event) !== 'e' || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
       if (ownsKeys(event.target)) return
       event.preventDefault()
       onEdit()
@@ -64,22 +71,22 @@ export const useEditorShortcuts = ({
       // Undo (mod+Z) / redo (mod+Shift+Z, or mod+Y on Windows). While a text field is
       // focused, defer to the browser's native text undo so editing a tile title with
       // Ctrl+Z reverts the typing, not a tile move.
-      if (mod && (event.key.toLowerCase() === 'z' || (event.key.toLowerCase() === 'y' && !event.shiftKey))) {
+      if (mod && (letterOf(event) === 'z' || (letterOf(event) === 'y' && !event.shiftKey))) {
         const target = event.target as HTMLElement | null
         // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
         if (target?.closest('input, textarea, [contenteditable="true"]')) return
         event.preventDefault()
-        if (event.key.toLowerCase() === 'y' || event.shiftKey) onRedo()
+        if (letterOf(event) === 'y' || event.shiftKey) onRedo()
         else onUndo()
         return
       }
-      if (mod && event.key.toLowerCase() === 's') {
+      if (mod && letterOf(event) === 's') {
         if (!dirty) return // nothing to save: leave the browser's default alone
         event.preventDefault() // beat the browser's native "save page" dialog
         onSave()
         return
       }
-      if (mod && event.key.toLowerCase() === 'k') {
+      if (mod && letterOf(event) === 'k') {
         event.preventDefault()
         onAdd()
         return
@@ -96,7 +103,7 @@ export const useEditorShortcuts = ({
       }
       // The rest act on the selected tile; without one the keys keep their own meaning, the page's scroll included.
       if (!selected) return
-      if (mod && !event.shiftKey && event.key.toLowerCase() === 'd') {
+      if (mod && !event.shiftKey && letterOf(event) === 'd') {
         event.preventDefault()
         onDuplicate()
         return

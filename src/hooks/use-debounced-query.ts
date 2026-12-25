@@ -2,22 +2,20 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { t } from '@lingui/core/macro'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { reasonMessage } from '@/lib/error-reasons'
-import { errorReason } from '@/lib/rpc-error'
+import { errorReason, rpcErrorMessage } from '@/lib/rpc-error'
 
 // Build a stable string key from an arbitrary query-input object. Proto fields are
 // often bigint, which JSON.stringify rejects, so coerce those to strings.
 export const stringifyQueryKey = (value: unknown) =>
   JSON.stringify(value, (_key, nextValue) => (typeof nextValue === 'bigint' ? nextValue.toString() : nextValue))
 
-// Our own words come first. A refusal without them says what to change, so it shows as the server wrote it. Any other
-// failure keeps its code, which tells an outage from a bug, and so does a refusal that says nothing: every consumer
-// reads an empty error as none.
 const failureMessage = (err: unknown) => {
   if (err instanceof ConnectError) {
-    const message = reasonMessage(errorReason(err))
-    if (message) return message
-    if (err.code === Code.InvalidArgument && err.rawMessage) return err.rawMessage
-    return err.message
+    // Fetch's own error, for a request that got no answer.
+    if (err.cause instanceof TypeError) return t`Couldn't reach the server. Check your connection and try again.`
+    // A refusal says what to change, so where we have no words for it, it shows as the server wrote it.
+    if (err.code === Code.InvalidArgument && err.rawMessage) return reasonMessage(errorReason(err)) ?? err.rawMessage
+    return rpcErrorMessage(err, t`Something went wrong. Please try again.`)
   }
   if (err instanceof Error) {
     const { message } = err

@@ -14,6 +14,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { showEverything } from '@/test/on-screen'
+import { speak } from '@/test/speak'
 import { wearTheme } from '@/test/wear-theme'
 
 const { query, trackFeature } = vi.hoisted(() => ({ query: vi.fn(), trackFeature: vi.fn() }))
@@ -290,6 +291,17 @@ describe('overview crawler section', () => {
     expect(errors.map(request => scopeFilter(request, '$status_code'))).toMatchObject([
       { operator: FilterOperator.GTE, value: '400' },
     ])
+  })
+
+  it('takes the plural of a crawler’s errors as they are printed', async () => {
+    speak('ru')
+    query.mockImplementation(async (request: QueryRequest) =>
+      breakdownsOf(request).join(',') === '$bot_reason,$status_code'
+        ? trends([series({ $bot_reason: 'GPTBot', $status_code: '500' }, 12_341)])
+        : respond(request),
+    )
+    renderSection()
+    expect(await screen.findByText('12,3 тыс. ошибок сервера')).toBeTruthy()
   })
 
   it('leaves errors unknown when no status codes are reported', async () => {

@@ -5,7 +5,7 @@ import {
   type RetentionCohort as RetentionCohortProto,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
-import { formatCount } from '@/lib/intl'
+import { formatCount, formatPercent } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
 import { cohortName } from '../helpers'
 import { fmtInZone, formatTooltipDate } from './helpers'
@@ -137,7 +137,7 @@ export const RetentionCohort = ({
                   const cellDateParsed = cellDate ? tsToDate(cellDate) : null
                   const dateLabel = cellDateParsed ? formatTooltipDate(cellDateParsed, granularity, timeZone) : '\u2013'
                   const { label } = row
-                  const title = hasValue ? `${label} · ${dateLabel} · ${value.toFixed(1)}%` : t`${label} · N/A`
+                  const title = hasValue ? `${label} · ${dateLabel} · ${formatPercent(value, 1)}` : t`${label} · N/A`
                   return (
                     <td key={ci} className="py-1.5 px-1.5">
                       <div
@@ -145,7 +145,7 @@ export const RetentionCohort = ({
                         style={hasValue ? heatStyle(value) : EMPTY_CELL_STYLE}
                         title={title}
                       >
-                        {hasValue ? `${Math.round(value)}%` : '–'}
+                        {hasValue ? formatPercent(value) : '–'}
                       </div>
                     </td>
                   )

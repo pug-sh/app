@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { Code } from '@connectrpc/connect'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -7,6 +8,7 @@ import {
   GetEventExplorerResponseSchema,
 } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { LIVE_POLL_MS } from '@/components/live-map/live-visitors'
+import { refusedBecause } from '@/test/rpc-errors'
 
 const { getEventExplorer } = vi.hoisted(() => ({ getEventExplorer: vi.fn() }))
 
@@ -69,6 +71,13 @@ describe('live polling', () => {
     await advance(LIVE_POLL_MS)
 
     expect(getEventExplorer).toHaveBeenCalledTimes(2)
+  })
+
+  it('says why a poll failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    getEventExplorer.mockRejectedValue(refusedBecause('TOO_MANY_QUERIES', Code.ResourceExhausted))
+    const { result } = await mount()
+    expect(result.current.error).toBe('This project has too many queries running. Try again in a moment.')
   })
 
   // A backgrounded tab is throttled by the browser, never stopped, so the interval has to be the

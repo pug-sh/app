@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
-import { type ReactNode, useMemo } from 'react'
+import { type CSSProperties, type ReactNode, useMemo } from 'react'
 import {
   type DataPoint,
   type Granularity,
@@ -19,7 +19,7 @@ import { statTileFill, TILE_SURFACE } from '@/lib/tile-surface'
 import { cn } from '@/lib/utils'
 import { statTileAt, TODAYS_LINE } from '@/theme/style'
 import { type CompareTo, compareAgo } from '../dashboards/compare-query'
-import { DeltaBadge, formatDelta, Sparkline } from '../dashboards/kpi-tile'
+import { DeltaBadge, figureEms, formatDelta, Sparkline } from '../dashboards/kpi-tile'
 import { formatTooltipDate } from '../insights/charts/helpers'
 import { buildChartData, emptyReadsAsZero } from '../insights/helpers'
 import { useComparison } from './use-comparison'
@@ -129,11 +129,17 @@ export const StatTile = ({
   )
 }
 
-// One line, as large as the tile allows. The widest figure, "23h 59m", is 4.16em in Inter, so a size of 24% of the
+// One line, as large as the tile allows. English's widest figure, "23h 59m", is 4.16em in Inter, so a size of 24% of the
 // tile's inner width just fits it. The other fonts a theme can name reach 4.26em, which its padding takes. The tile has
 // to be the @container, or cqi is a share of the window.
 export const STAT_FIGURE =
-  'mt-1 font-title text-[min(2.25rem,24cqi)] leading-10 tracking-tight whitespace-nowrap tabular-nums'
+  'mt-1 font-title text-[min(2.25rem,var(--fit,24cqi))] leading-10 tracking-tight whitespace-nowrap tabular-nums'
+
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- measured, never shown
+const FITS_AT_24 = figureEms('23h 59m')
+
+/** The share of the tile's inner width a figure's size takes: less than 24 for a wider one, such as `127,4 тыс.`. */
+export const statFigureShare = (figure: string) => 24 * Math.min(1, FITS_AT_24 / figureEms(figure))
 
 // A stat tile as drawn, from figures fetched elsewhere: StatTile's three queries, or the one SESSION_STATS
 // answer the session tiles share.
@@ -208,8 +214,14 @@ export const StatTileView = ({
   const hovered = hover.index !== null ? spark[hover.index] : undefined
   const shown = hovered?.values[0] ?? value
   let figure: ReactNode = '–'
-  if (shown !== undefined) figure = formatValue(shown)
-  else if (pending) figure = <PendingFigure />
+  let fit: CSSProperties | undefined
+  if (shown !== undefined) {
+    const text = formatValue(shown)
+    figure = text
+    // A hovered bucket's figure keeps the size of the whole window's, unless it needs a smaller one.
+    const share = Math.min(statFigureShare(text), statFigureShare(formatValue(value ?? shown)))
+    if (share < 24) fit = { '--fit': `${share.toFixed(1)}cqi` } as CSSProperties
+  } else if (pending) figure = <PendingFigure />
 
   let caption: ReactNode = null
   if (hovered) {
@@ -252,7 +264,9 @@ export const StatTileView = ({
       style={statTileFill(colors, selected) ?? outline}
     >
       <span className="truncate text-sm font-medium text-muted-foreground">{label}</span>
-      <span className={STAT_FIGURE}>{figure}</span>
+      <span className={STAT_FIGURE} style={fit}>
+        {figure}
+      </span>
       <div className="mt-1 flex h-5 items-center">{caption}</div>
 
       {/* Fixed shallow band pinned to the bottom edge: given the full leftover height the vertical stretch

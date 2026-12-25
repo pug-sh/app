@@ -6,6 +6,7 @@ import { FocusableDayButton } from '@/components/focusable-day-button'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { fmtChipRange, fmtDate, presetName, TIME_RANGE_PRESETS } from '@/lib/date-presets'
+import { calendarWords } from '@/lib/languages'
 import { cn } from '@/lib/utils'
 
 const CALENDAR_PARTS = { DayButton: FocusableDayButton }
@@ -114,7 +115,7 @@ export function DateRangePicker({
           </button>
         </div>
         <div className="flex">
-          <div className="border-r border-border/50 py-1.5 px-1 w-[260px] flex flex-col gap-0.5">
+          <div className="border-r border-border/50 py-1.5 px-1 min-w-[260px] flex flex-col gap-0.5">
             {presets.map(preset => {
               const display = preset.resolve()
               return (
@@ -154,6 +155,7 @@ export function DateRangePicker({
             disabled={{ after: new Date() }}
             numberOfMonths={2}
             components={CALENDAR_PARTS}
+            {...calendarWords()}
             className="font-[inherit]"
           />
         </div>

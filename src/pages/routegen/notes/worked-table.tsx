@@ -157,7 +157,7 @@ export function WorkedTable({
         {goals.length > 1 ? (
           <div
             role="group"
-            aria-label={t`Sort by`}
+            aria-label={t({ message: 'Sort by', context: 'a group of buttons' })}
             className={cn('flex flex-wrap gap-x-4 border-b border-border', narrow)}
           >
             {goals.map(({ id, name }) => (

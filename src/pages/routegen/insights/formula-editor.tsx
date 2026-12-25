@@ -3,7 +3,7 @@ import { Trans } from '@lingui/react/macro'
 import { Eye, EyeOff, Plus, X } from 'lucide-react'
 import { getIndexedColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
-import { MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, parseFormula } from './formula'
+import { cleanExpression, MAX_EXPRESSION_LENGTH, MAX_FORMULAS, MAX_NAME_LENGTH, parseFormula } from './formula'
 import type { FormulaEntry, FormulasController } from './formula-state'
 
 export const AddFormulaButton = ({ formulas }: { formulas: FormulasController }) =>
@@ -67,7 +67,16 @@ const FormulaRow = ({
           />
           <input
             value={formula.expression}
-            onChange={event => onUpdate(formula.id, { expression: event.target.value.replace(/\s/g, ' ') })}
+            onChange={({ target }) => {
+              const expression = cleanExpression(target.value)
+              if (expression !== target.value) {
+                // Set by React instead, it would leave the caret at the end, and the next letter typed would go there.
+                const caret = target.selectionStart
+                target.value = expression
+                target.setSelectionRange(caret, caret)
+              }
+              onUpdate(formula.id, { expression })
+            }}
             // oxlint-disable-next-line lingui/no-unlocalized-strings -- an example formula
             placeholder="B / A"
             maxLength={MAX_EXPRESSION_LENGTH}
@@ -84,7 +93,7 @@ const FormulaRow = ({
           aria-label={t`Remove formula`}
           className={cn(
             'self-center rounded p-1 text-faint transition-colors hover:bg-muted/50 hover:text-foreground',
-            'opacity-0 focus-visible:opacity-100 group-hover:opacity-100',
+            'opacity-0 focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden',
           )}
         >
           <X className="h-3 w-3" />

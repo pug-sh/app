@@ -37,7 +37,7 @@ export const MapKey = ({
   return (
     <aside
       aria-label={t`Top countries`}
-      className="hidden w-44 shrink-0 flex-col justify-center gap-4 @min-[36rem]:flex"
+      className="hidden min-w-44 max-w-56 shrink-0 flex-col justify-center gap-4 @min-[36rem]:flex"
     >
       <ol className="space-y-1.5">
         {top.map(({ iso }, index) => {
