@@ -769,6 +769,9 @@ describe('partLinks', () => {
   })
 
   it.each<[string, InsightQuerySpec, ChartPart]>([
+    ['a funnel', STEPS, {}],
+    ['a retention', RETURNING, {}],
+    ['a user flow', PATHS, {}],
     [
       'what is outside the top values',
       spec({ insightType: TRENDS, events: [signups], ...splitBy('$os', 'plan') }),

@@ -59,6 +59,7 @@ import { fetchFilterSchemaAtom, filterSchemaAtom, filterSchemaErrorAtom } from '
 import { AddToDashboardButton } from './add-to-dashboard-button'
 import { tileAnalysis } from './analysis'
 import { AnalysisMenu } from './analysis-controls'
+import { ChartMenu } from './chart-menu'
 import { AnnotationsProvider } from './charts/annotations-context'
 import { NotesControl } from './charts/notes-control'
 import { NotesPrint } from './charts/notes-print'
@@ -642,6 +643,7 @@ const Insights = () => {
               range={timeRange}
             />
           ) : null}
+          {isTrends || isTopK || isMap ? <ChartMenu spec={noteChart} range={queried?.range} /> : null}
         </>
       }
     >

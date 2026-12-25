@@ -196,15 +196,18 @@ const eventsLink = (spec: InsightQuerySpec, range: { from: Date; to: Date }): Ti
   return { href: `/events?${params}`, includeBots }
 }
 
+// Whether a chart follows people from event to event, so that no list of events or people is what it counts.
+const followsPeople = ({ insightType }: InsightQuerySpec) => [FUNNEL, RETENTION, USER_FLOW].includes(insightType)
+
 // The most people a ranking takes.
 const PEOPLE = 100
 
 // The insights page ranking the people behind a tile, by its own measure where people can be ranked by it, or else by
 // how often they did its event. None for a chart that follows people from event to event, or counts several.
 const peopleHref = (spec: InsightQuerySpec, range: { from: Date; to: Date }, granularity: Granularity) => {
-  const { insightType, topK, map, events, filterGroups, filterGroupsOperator, includeBots } = spec
+  const { topK, map, events, filterGroups, filterGroupsOperator, includeBots } = spec
   const [subject, ...others] = subjectsOf(spec)
-  if (!subject || others.length > 0 || [FUNNEL, RETENTION, USER_FLOW].includes(insightType)) return undefined
+  if (!subject || others.length > 0 || followsPeople(spec)) return undefined
   if (topK?.dimension === TopKQuery_Dimension.USER) return undefined
   // Only bots have these.
   if (readsBotOnlyData([subject.kind], [...subject.filters, ...parseSpecPropFilters(spec)])) return undefined
@@ -275,7 +278,8 @@ export const partLinks = (
   part: ChartPart = {},
 ): Pick<TileLinks, 'events'> => {
   const { values = {} } = part
-  if (takesEither(spec) || isOthersBreakdown(values) || (spec.session && hasBreakdown(values))) return {}
+  if (followsPeople(spec) || takesEither(spec)) return {}
+  if (isOthersBreakdown(values) || (spec.session && hasBreakdown(values))) return {}
   return { events: eventsLink(narrowedTo(part, spec), range) }
 }
 

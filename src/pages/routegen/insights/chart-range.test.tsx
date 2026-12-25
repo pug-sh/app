@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { navigate } from 'wouter/use-browser-location'
+import { trackFeature } from '@/analytics/pug'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { AggregationType, Granularity, QueryResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -242,6 +243,40 @@ it('leads from a day of its chart to the events of that day', async () => {
     filters: [],
     range: { from: jan(4), to: new Date(jan(5).getTime() - 1) },
   })
+})
+
+// It stays up while the page's next query runs, and leads to what it shows.
+it('leads from all of its chart to its events, over the dates it was counted for', async () => {
+  query.mockReset().mockReturnValue(new Promise(() => {}))
+  query.mockResolvedValueOnce(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  const menu = () => screen.queryByRole('button', { name: 'More actions' })
+  expect(menu()).toBeNull()
+  await waitFor(() => expect(menu()).not.toBeNull())
+  expect(menu()?.closest('.print\\:hidden')).not.toBeNull()
+  fireEvent.click(screen.getByText('time'))
+  fireEvent.click(screen.getByText('Last 30 days'))
+  await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  const events = await screen.findByRole<HTMLAnchorElement>('menuitem', { name: 'See events' })
+  expect(eventsAsked(events)).toEqual({ events: ['page_view'], filters: [], range: { from: jan(1), to: jan(8) } })
+  vi.mocked(trackFeature).mockClear()
+  fireEvent.click(events)
+  expect(vi.mocked(trackFeature).mock.calls).toEqual([
+    [{ featureId: 'chart.see_events', featureName: 'See events' }, { openedFrom: 'chart' }],
+  ])
+})
+
+// "Everyone who did step 2" is not what a funnel counts.
+it('leads nowhere from a chart that follows people from event to event', async () => {
+  query.mockResolvedValue(result('page_view', [[jan(4), 5]]))
+  open({ kind: 'page_view' })
+  const menu = () => screen.queryByRole('button', { name: 'More actions' })
+  await waitFor(() => expect(menu()).not.toBeNull())
+  fireEvent.click(screen.getByText('insight'))
+  fireEvent.click(screen.getByRole('button', { name: 'Funnel' }))
+  expect(menu()).toBeNull()
 })
 
 // The chart stays up while the page's next query runs, and a note is about what its writer sees.
