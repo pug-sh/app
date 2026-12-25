@@ -306,6 +306,7 @@ describe('comparisonWords', () => {
       return { ...given, note: noted(PERSON, START, to), to }
     }
     const sale = { after: 214, weeks: [121, 98, 130, 110], usual: false }
+    const apart = { ...sale, back: [14, 28, 42, 56] }
 
     it.each<[string, Case, string[]]>([
       [
@@ -325,7 +326,7 @@ describe('comparisonWords', () => {
       ],
       [
         'of ten days, against ones further back',
-        ran(10, { ...sale, back: [14, 28, 42, 56] }),
+        ran(10, apart),
         [
           'While it ran: 214',
           'Same days 2 weeks before: 121',
@@ -334,12 +335,37 @@ describe('comparisonWords', () => {
       ],
       [
         'of ten days, without the second',
-        ran(10, { ...sale, back: [14, 28, 42, 56], weeks: [121, [500, NOTE], 130, 98] }),
+        ran(10, { ...apart, weeks: [121, [500, NOTE], 130, 98] }),
         [
           'While it ran: 214',
           'Same days 2 weeks before: 121',
           'More than usual: the same days 2, 6, and 8 weeks earlier had 98 to 130.',
         ],
+      ],
+      [
+        'of ten days, after ones that a note marks',
+        ran(10, { ...apart, weeks: [[500, NOTE], 121, 130, 98] }),
+        [
+          'While it ran: 214',
+          'Same days 4 weeks before: 121',
+          'More than usual: the same days 4, 6, and 8 weeks earlier had 98 to 130.',
+          'The same days 2 weeks earlier are left out: a note marks them as unusual.',
+        ],
+      ],
+      [
+        'of ten days, after ones far off the others',
+        ran(10, { ...apart, weeks: [[500, UNUSUAL], 121, 130, 98] }),
+        [
+          'While it ran: 214',
+          'Same days 4 weeks before: 121',
+          'More than usual: the same days 4, 6, and 8 weeks earlier had 98 to 130.',
+          'The same days 2 weeks earlier are left out: they were far off the others.',
+        ],
+      ],
+      [
+        'of ten days, with only one stretch like it',
+        ran(10, { ...apart, weeks: [121, [0, NO_DATA_YET], [0, NO_DATA_YET], [0, NO_DATA_YET]] }),
+        ['While it ran: 214', 'Same days 2 weeks before: 121', 'More than usual, going by those days alone.'],
       ],
       [
         'of three hours',

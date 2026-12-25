@@ -99,6 +99,8 @@ const sayVerdict = (
   [low, high]: string[],
 ) => {
   const alike = low === high
+  if (count === 1 && ago)
+    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}, going by those days alone.`
   if (count === 1)
     return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}, going by that one week.`
   if (ago && alike)
@@ -122,8 +124,12 @@ const sayNothingToCompare = (weeks: ComparedWindow[]) => {
   return t`Nothing to compare with: the weeks before have no data yet, or a note marks them as unusual.`
 }
 
-const sayLeftOut = ({ exclusion }: ComparedWindow) => {
-  if (exclusion === Exclusion.NOTE) return t`The nearest week is left out: a note marks it as unusual.`
+// What is left out is the nearest week or, for a range longer than that, the same days that many weeks earlier.
+const sayLeftOut = ({ exclusion }: ComparedWindow, weeks?: number) => {
+  const isMarked = exclusion === Exclusion.NOTE
+  if (weeks && isMarked) return t`The same days ${weeks} weeks earlier are left out: a note marks them as unusual.`
+  if (weeks) return t`The same days ${weeks} weeks earlier are left out: they were far off the others.`
+  if (isMarked) return t`The nearest week is left out: a note marks it as unusual.`
   return t`The nearest week is left out: it was far off the others.`
 }
 
@@ -164,17 +170,17 @@ export const comparisonWords = (
 
   const [nearest] = kept
   const place = earlier.indexOf(nearest)
+  const isApart = shape === 'days' && weeksBack(earlier[0]) > 1
   const [value, before] = formatValues([figureOf(after), figureOf(nearest)], format, 'full')
   const closing: string[] = []
   if (isFieldSet(comparison, ComparisonSchema.field.usual)) {
     const counts = kept.map(figureOf)
     const range = [Math.min(...counts), Math.max(...counts)].map(count => formatValue(count, format, 'full'))
     const ago = listFormat({}).format(kept.map(window => i18n.number(weeksBack(window))))
-    const isApart = shape === 'days' && weeksBack(earlier[0]) > 1
     const weeks = { count: kept.length, all: kept.length === earlier.length, ago: isApart ? ago : undefined }
     closing.push(sayVerdict(judge(after.value, counts, usual), weeks, range))
   }
-  if (place > 0) closing.push(sayLeftOut(earlier[0]))
+  if (place > 0) closing.push(sayLeftOut(earlier[0], isApart ? weeksBack(earlier[0]) : undefined))
   return {
     soFar: shape === 'part',
     rows: [
