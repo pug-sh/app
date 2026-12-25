@@ -9,7 +9,7 @@ import {
 import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { tileOptionApplicability } from './panels/option-applicability'
 import {
-  DASHBOARD_TILE_VIEW_MODES,
+  dashboardTileViewModes,
   dashboardTileViewModeToViewMode,
   getInitialDashboardTileViewMode,
   resolveDashboardLegendPosition,
@@ -46,7 +46,7 @@ describe('dashboard sankey view mode', () => {
     // members it holds, which makes a direct comparison against SANKEY a provably-false TS2367. That
     // compile error is the real guarantee; this assertion is what survives the list losing `as
     // const`, which would take the compile-time proof with it.
-    const options: readonly { value: DashboardTileViewMode }[] = DASHBOARD_TILE_VIEW_MODES
+    const options: readonly { value: DashboardTileViewMode }[] = dashboardTileViewModes()
     expect(options.some(option => option.value === DashboardTileViewMode.SANKEY)).toBe(false)
     expect(getInitialDashboardTileViewMode(DashboardTileViewMode.SANKEY)).toBe(DashboardTileViewMode.SANKEY)
     // Degrades to a line chart rather than falling through the chart switch into grouped bars,
@@ -59,7 +59,7 @@ describe('dashboard sankey view mode', () => {
 // and no other insight type can draw it.
 describe('dashboard map view mode', () => {
   it('is preserved on read but never selects a chart of its own', () => {
-    const options: readonly { value: DashboardTileViewMode }[] = DASHBOARD_TILE_VIEW_MODES
+    const options: readonly { value: DashboardTileViewMode }[] = dashboardTileViewModes()
     expect(options.some(option => option.value === DashboardTileViewMode.MAP)).toBe(false)
     expect(getInitialDashboardTileViewMode(DashboardTileViewMode.MAP)).toBe(DashboardTileViewMode.MAP)
     expect(dashboardTileViewModeToViewMode(DashboardTileViewMode.MAP)).toBe('line')
@@ -90,7 +90,7 @@ describe('dashboard map view mode', () => {
 
 describe('dashboard pie view mode', () => {
   it('is selectable, preserved, and mapped to the pie renderer', () => {
-    expect(DASHBOARD_TILE_VIEW_MODES).toContainEqual({ label: 'Pie', value: DashboardTileViewMode.PIE })
+    expect(dashboardTileViewModes()).toContainEqual({ label: 'Pie', value: DashboardTileViewMode.PIE })
     expect(getInitialDashboardTileViewMode(DashboardTileViewMode.PIE)).toBe(DashboardTileViewMode.PIE)
     expect(dashboardTileViewModeToViewMode(DashboardTileViewMode.PIE)).toBe('pie')
   })

@@ -1,10 +1,13 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Clock, HistoryIcon, LayoutDashboard } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import Page from '@/components/layout/page'
-import { sectionDescription } from '@/components/layout/sections'
+import { SECTION_LABELS, sectionDescription } from '@/components/layout/sections'
 import NoProject from '@/components/no-project'
 import { OptionChip } from '@/components/option-chip'
 import ProjectLink from '@/components/project-link'
@@ -12,11 +15,12 @@ import { Button } from '@/components/ui/button'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readTimeGranularityQueryParams, writeTimeGranularityQueryParams } from '@/hooks/use-filter-query-params'
 import { clampGranularity, clampRange, granularityDisabledReason, resolveTileGranularity } from '@/lib/granularity'
-import type { CompareTo } from '../dashboards/compare-query'
+import { i18n } from '@/lib/language'
+import { COMPARE_TO, type CompareTo, compareAgo } from '../dashboards/compare-query'
 import { PageZoomContext } from '../dashboards/insight-tile-content'
 import { NotesControl } from '../insights/charts/notes-control'
 import { NotesPrint } from '../insights/charts/notes-print'
-import { GRANULARITIES } from '../insights/constants'
+import { granularities } from '../insights/constants'
 import AnalyticsMode from './analytics-mode'
 import {
   fetchOverviewSchemaAtom,
@@ -36,21 +40,16 @@ import {
   writeTrafficStatParam,
 } from './url-state'
 
-const GLOBAL_GRANULARITIES = [{ label: 'Auto', value: Granularity.UNSPECIFIED }, ...GRANULARITIES] as const
-
 const MODE_OPTIONS = [
-  { label: 'Traffic analytics', value: 'traffic' },
-  { label: 'Product analytics', value: 'product' },
-] as const satisfies readonly { label: string; value: OverviewMode }[]
+  { label: msg`Traffic analytics`, value: 'traffic' },
+  { label: msg`Product analytics`, value: 'product' },
+] as const satisfies readonly { label: MessageDescriptor; value: OverviewMode }[]
 
-const COMPARE_OPTIONS = [
-  { label: 'Previous period', value: 'prior' },
-  { label: '1 week ago', value: '1w' },
-  { label: '4 weeks ago', value: '4w' },
-  { label: '1 month ago', value: '1m' },
-  { label: '1 year ago', value: '1y' },
-  { label: 'Off', value: 'off' },
-] as const satisfies readonly { label: string; value: CompareTo }[]
+const compareLabel = (compareTo: CompareTo) => {
+  if (compareTo === 'prior') return t`Previous period`
+  if (compareTo === 'off') return t`Off`
+  return compareAgo(compareTo)
+}
 
 const Overview = () => {
   const project = useAtomValue(activeProjectAtom)
@@ -125,7 +124,7 @@ const Overview = () => {
   // rather than in each panel, so the panels and the notes on them read one window.
   const trafficRange = useMemo(() => globalTimeRange ?? resolveOverviewDefaultRange(), [globalTimeRange])
 
-  if (!project) return <NoProject title="Overview" icon={LayoutDashboard} />
+  if (!project) return <NoProject title={i18n._(SECTION_LABELS.overview)} icon={LayoutDashboard} />
 
   const hasEvents = (schema?.events.length ?? 0) > 0
   const tileGranularityOverride = resolveTileGranularity(globalGranularity, globalTimeRange)
@@ -152,33 +151,36 @@ const Overview = () => {
     )
 
   const showsActions = !error && (!schema || hasEvents)
+  const modes = MODE_OPTIONS.map(({ label, value }) => ({ label: i18n._(label), value }))
+  const granularityOptions = [{ label: t`Auto`, value: Granularity.UNSPECIFIED }, ...granularities()]
+  const comparisons = COMPARE_TO.map(value => ({ label: compareLabel(value), value }))
   const pageActions = showsActions ? (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      <OptionChip label="view" options={MODE_OPTIONS} value={mode} onChange={handleModeChange} />
+      <OptionChip label={t`view`} options={modes} value={mode} onChange={handleModeChange} />
       <DateRangePicker
         value={globalTimeRange}
         onChange={handleGlobalTimeRangeChange}
         allowUnset
-        unsetLabel="Default range"
+        unsetLabel={t`Default range`}
       />
       <OptionChip
-        label="granularity"
+        label={t`granularity`}
         icon={Clock}
-        options={GLOBAL_GRANULARITIES}
+        options={granularityOptions}
         value={globalGranularity}
         onChange={setGlobalGranularity}
         isOptionDisabled={v => granularityDisabledReason(v, globalTimeRange)}
       />
       <OptionChip
-        label="compare"
+        label={t`compare`}
         icon={HistoryIcon}
-        options={COMPARE_OPTIONS}
+        options={comparisons}
         value={compareTo}
         onChange={setCompareTo}
       />
       <NotesControl />
       <ProjectLink href="/dashboards" className="ml-1 text-xs text-link hover:underline underline-offset-4">
-        Build your own →
+        <Trans>Build your own →</Trans>
       </ProjectLink>
     </div>
   ) : null
@@ -186,13 +188,13 @@ const Overview = () => {
   // A null schema means there is none to draw yet, the last visit's or the server's. Don't reintroduce an in-flight
   // flag, which reads false on the first commit and flashes the setup screen over a project that has events.
   return (
-    <Page title="Overview" description={sectionDescription('overview')} actions={pageActions}>
+    <Page title={i18n._(SECTION_LABELS.overview)} description={sectionDescription('overview')} actions={pageActions}>
       {error ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <LayoutDashboard className="mb-4 size-10 opacity-15" />
           <p className="mb-1 text-sm font-medium">{error}</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => fetchSchema()}>
-            Retry
+            <Trans>Retry</Trans>
           </Button>
         </div>
       ) : !schema ? (

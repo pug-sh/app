@@ -4,7 +4,15 @@
   "categories": { "correctness": "off" },
   "jsPlugins": ["eslint-plugin-lingui", "./tools/lint/pug.ts"],
   "options": { "reportUnusedDisableDirectives": "error" },
-  "ignorePatterns": ["**/*.test.*", "src/test/**", "src/api/genproto/**", "src/components/charts/**"],
+  "ignorePatterns": [
+    "**/*.test.*",
+    "src/test/**",
+    "src/api/genproto/**",
+    // Vendored.
+    "src/components/charts/**",
+    "src/components/ui/**",
+    "src/components/shimmering-text.tsx"
+  ],
   "rules": {
     "lingui/no-unlocalized-strings": [
       "error",
@@ -20,9 +28,19 @@
           "^M[\\d.]+,"
         ],
         // trackAs, trackEvent, trackFeature: our own analytics stay English, or our reports would split by language.
-        "ignoreNames": ["className", "trackAs"],
+        "ignoreNames": ["className", "contentClassName", "trackAs"],
         // describe: the JSON Schema editors read, which every author of a theme gets in English.
-        "ignoreFunctions": ["cn", "console.*", "window.matchMedia", "trackEvent", "trackFeature", "*.describe"]
+        // matchToken: what browsers and systems call themselves.
+        "ignoreFunctions": [
+          "cn",
+          "console.*",
+          "window.matchMedia",
+          "mediaAtom",
+          "matchToken",
+          "trackEvent",
+          "trackFeature",
+          "*.describe"
+        ]
       }
     ],
     "lingui/no-expression-in-message": "error",
@@ -45,19 +63,9 @@
   },
   "overrides": [
     {
-      // Folders with text nobody has marked yet. A folder leaves this list in the pull request that marks its text, and
-      // a new folder never joins it.
-      "files": [
-        "src/{analytics,api,data,hooks,lib,network}/**",
-        "src/components/*",
-        "src/components/{emoji-picker,ui}/**",
-        "src/pages/routegen/{dashboards,insights,overview}/**"
-      ],
-      "rules": {
-        "lingui/no-unlocalized-strings": "off",
-        "pug/no-bare-text": "off",
-        "pug/format-in-one-place": "off"
-      }
+      // The one place.
+      "files": ["src/lib/intl.ts"],
+      "rules": { "pug/format-in-one-place": "off" }
     }
   ]
 }

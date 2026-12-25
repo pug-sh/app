@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+
 // Keep in step with the server's parser (internal/core/insights/formula): formula-cases.json copies its testdata/cases.json.
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
@@ -28,10 +30,11 @@ const isLetter = (c: string) => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
 
 const checkRow = (letter: string, rows: number) => {
   if (LETTERS.indexOf(letter) < rows) return
-  if (rows === 0) fail(`There's no row ${letter}. This chart has no rows yet.`)
-  if (rows === 1) fail(`There's no row ${letter}. This chart has only row A.`)
-  if (rows === 2) fail(`There's no row ${letter}. This chart has rows A and B.`)
-  fail(`There's no row ${letter}. This chart has rows A to ${LETTERS[rows - 1]}.`)
+  if (rows === 0) fail(t`There's no row ${letter}. This chart has no rows yet.`)
+  if (rows === 1) fail(t`There's no row ${letter}. This chart has only row A.`)
+  if (rows === 2) fail(t`There's no row ${letter}. This chart has rows A and B.`)
+  const last = LETTERS[rows - 1]
+  fail(t`There's no row ${letter}. This chart has rows A to ${last}.`)
 }
 
 const tokenize = (expression: string, rows: number) => {
@@ -45,7 +48,7 @@ const tokenize = (expression: string, rows: number) => {
       let j = i
       while (j < expression.length && (isDigit(expression[j]) || expression[j] === '.')) j++
       const text = expression.slice(i, j)
-      if (text === '.' || text.split('.').length > 2) fail(`"${text}" isn't a number.`)
+      if (text === '.' || text.split('.').length > 2) fail(t`"${text}" isn't a number.`)
       tokens.push({ kind: 'number', text })
       i = j
     } else if (isLetter(c)) {
@@ -53,7 +56,7 @@ const tokenize = (expression: string, rows: number) => {
       while (j < expression.length && isLetter(expression[j])) j++
       if (j - i > 1) {
         fail(
-          'Formulas only do arithmetic between rows, like (A + B) / 2. To total or average a row, change its aggregation.',
+          t`Formulas only do arithmetic between rows, like (A + B) / 2. To total or average a row, change its aggregation.`,
         )
       }
       const letter = c.toUpperCase()
@@ -71,9 +74,9 @@ const tokenize = (expression: string, rows: number) => {
       i++
     } else {
       const char = String.fromCodePoint(expression.codePointAt(i) ?? 0)
-      if (char === '^') fail('Formulas can\'t use "^". For a power, write **, like A ** 2.')
-      if (char === '?') fail('Replace the ? with a row. The row it stood for was removed.')
-      fail(`Formulas can't use "${char}". They take rows, numbers, + - * / % ** and parentheses.`)
+      if (char === '^') fail(t`Formulas can't use "^". For a power, write **, like A ** 2.`)
+      if (char === '?') fail(t`Replace the ? with a row. The row it stood for was removed.`)
+      fail(t`Formulas can't use "${char}". They take rows, numbers, + - * / % ** and parentheses.`)
     }
   }
   return tokens
@@ -86,7 +89,15 @@ const parseTokens = (tokens: Token[]) => {
   let depth = 0
   const at = (...operators: string[]) =>
     pos < tokens.length && tokens[pos].kind === 'operator' && operators.includes(tokens[pos].text)
-  const missingOperator = () => fail(`Put an operator between ${show(tokens[pos - 1])} and ${show(tokens[pos])}.`)
+  const missingOperator = () => {
+    const before = show(tokens[pos - 1])
+    const after = show(tokens[pos])
+    return fail(t`Put an operator between ${before} and ${after}.`)
+  }
+  const missingOperand = () => {
+    const before = show(tokens[pos - 1])
+    return fail(t`Add a row or a number after ${before}.`)
+  }
 
   const sum = (): FormulaNode => {
     let left = product()
@@ -115,7 +126,7 @@ const parseTokens = (tokens: Token[]) => {
     return { kind: 'binary', operator: '**', left: base, right: unary() }
   }
   const atom = (): FormulaNode => {
-    if (pos === tokens.length) return fail(`Add a row or a number after ${show(tokens[pos - 1])}.`)
+    if (pos === tokens.length) return missingOperand()
     const token = tokens[pos]
     if (token.kind === 'number') {
       pos++
@@ -129,24 +140,25 @@ const parseTokens = (tokens: Token[]) => {
       pos++
       depth++
       const inner = sum()
-      if (pos === tokens.length) fail('Close every "(" with a ")".')
+      if (pos === tokens.length) fail(t`Close every "(" with a ")".`)
       if (tokens[pos].kind !== 'close') missingOperator()
       pos++
       depth--
       return inner
     }
     if (token.kind === 'close') {
-      if (depth === 0) fail('There\'s a ")" with no "(" before it.')
-      if (tokens[pos - 1].kind === 'open') fail('Put a row or a number inside the parentheses.')
+      if (depth === 0) fail(t`There's a ")" with no "(" before it.`)
+      if (tokens[pos - 1].kind === 'open') fail(t`Put a row or a number inside the parentheses.`)
     } else if (pos === 0) {
-      fail(`Start with a row or a number, not ${show(token)}.`)
+      const first = show(token)
+      fail(t`Start with a row or a number, not ${first}.`)
     }
-    return fail(`Add a row or a number after ${show(tokens[pos - 1])}.`)
+    return missingOperand()
   }
 
   const node = sum()
   if (pos < tokens.length) {
-    if (tokens[pos].kind === 'close') fail('There\'s a ")" with no "(" before it.')
+    if (tokens[pos].kind === 'close') fail(t`There's a ")" with no "(" before it.`)
     missingOperator()
   }
   return node
@@ -155,7 +167,7 @@ const parseTokens = (tokens: Token[]) => {
 export const parseFormula = (expression: string, rows: number): { node: FormulaNode } | { error: string } => {
   try {
     const tokens = tokenize(expression, rows)
-    if (tokens.length === 0) return { error: 'Write a formula, like B / A.' }
+    if (tokens.length === 0) return { error: t`Write a formula, like B / A.` }
     return { node: parseTokens(tokens) }
   } catch (err) {
     if (err instanceof FormulaError) return { error: err.message }

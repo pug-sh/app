@@ -3,11 +3,10 @@ paths:
   - "src/*.tsx"
   - "src/auth/**"
   - "src/pages/*.tsx"
-  - "src/pages/routegen/{events,live,members,profiles,settings}/**"
-  - "src/pages/routegen/notes/**"
-  - "src/components/{billing,changelog,event-cards,event-filters,layout,live-map}/**"
-  - "src/theme/**"
-  - "src/lib/{error-reasons,intl,language,trans,translated-text}*"
+  - "src/pages/routegen/**"
+  - "src/components/*.tsx"
+  - "src/components/{billing,changelog,emoji-picker,event-cards,event-filters,layout,live-map}/**"
+  - "src/{data,hooks,lib,network,theme}/**"
   - "src/test/{sentence,test-language}.ts"
   - "tools/lint/**"
   - "scripts/lingui-macros.ts"
@@ -17,16 +16,16 @@ paths:
 
 # Text and translation
 
-The app is only in English so far. Its text is being marked with Lingui, one folder at a time. `overrides` in `.oxlintrc.jsonc` lists the folders with text nobody has marked yet. Anywhere else, unmarked text fails `bun run lint`.
+The app is only in English so far, with all its text marked for Lingui. Unmarked text fails `bun run lint`, and so CI, in a new file too. Only vendored code is ignored.
 
 - In JSX: `<Trans>Save note</Trans>`. A string: ``t`Save note` ``. A count: `plural(count, { one: '# event', other: '# events' })`. A constant outside a function: ``msg`Usage` ``, shown with `i18n._(TAB.label)`, where `i18n` comes from `@/lib/language`.
 - **Import the macros straight from `@lingui/react/macro` and `@lingui/core/macro`.** One re-exported by a file of ours blanks the app.
 - No provider is needed, so tests render components bare. `useLingui()` needs one, and crashes.
 - **Never build a sentence from pieces.** Languages order words differently, so mark the whole sentence, once for each way it can read.
 - Put a value in a variable first: ``t`Updated ${updatedAgo}` `` shows a translator `{updatedAgo}`, and a call inside the text shows `{0}`.
+- **An error only we see stays in English**, so that Sentry's reports don't split by language. What the person reads instead is a text of its own, as `ExportRefused` keeps apart in `lib/capture-chart.ts`.
 - **Format a date or a country's name with `lib/intl.ts`**, which follows the app's language. `Intl` or `toLocaleString` written in place doesn't, so lint reports it (`pug/format-in-one-place`).
 - Customer data gets `translate="no"`: event names, people, property values. A sentence around such a name is in several text nodes, so a test finds it with `sentence` (`src/test/sentence.ts`), and a flex container needs a `<span>` around it, or its gap parts the words.
-- **A folder leaves `overrides` in the pull request that marks its text**, and a new folder never joins it. Add the folder to this file's `paths` then.
 - A string lint wrongly takes for text gets an excuse with a reason: `// oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name`. Name the rule lint reported, which for a word like `npm` is `pug/no-bare-text`.
 - **Bun can't read the macros by itself.** `generate:themes` and `build:theme-kit` run `src/theme` through Bun with the plugin in `scripts/lingui-macros.ts`. Without it both stop, asking for `babel-plugin-macros`.
 - A date range's `label` is its preset's id in query keys, so it stays in English. Show it with `presetName`.

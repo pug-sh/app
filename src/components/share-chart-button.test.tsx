@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useRef } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const { reportError, toastError, capture, compose } = vi.hoisted(() => ({
   reportError: vi.fn(),
@@ -57,10 +58,24 @@ it('shows a card too large to draw without reporting it', async () => {
   expect(reportError).not.toHaveBeenCalled()
 })
 
-it('reports any other failure', async () => {
+it('reports any other failure, and says so in words of its own', async () => {
   const failure = new Error('canvas tainted')
   capture.mockRejectedValue(failure)
   share()
 
   await waitFor(() => expect(reportError).toHaveBeenCalledWith(failure))
+  expect(toastError).toHaveBeenCalledWith('Could not capture chart image')
+})
+
+it('marks its text', async () => {
+  speakTestLanguage()
+  capture.mockResolvedValue({})
+  compose.mockResolvedValue(new Blob())
+  render(<Chart />)
+  fireEvent.click(screen.getByRole('button', { name: wide('Share') }))
+
+  expect(await screen.findByAltText(wide('Share card preview'))).toBeTruthy()
+  // The chart's own.
+  expect(unmarkedTexts()).toEqual(['chart'])
+  expect(compose.mock.lastCall?.[0].brandPrefix).toBe(wide('Powered by'))
 })

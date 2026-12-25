@@ -64,6 +64,7 @@ export const InlineEditableText = ({
       ) : null}
       <div
         ref={ref}
+        translate="no"
         contentEditable={!disabled}
         suppressContentEditableWarning
         onInput={event => {

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { Cookie } from 'lucide-react'
 import { chipActiveClass, chipIdleClass, chipTriggerClass } from '@/lib/chip-styles'
 import { cn } from '@/lib/utils'
@@ -16,18 +17,18 @@ const IncludeCookielessToggle = ({
   className?: string
 }) => {
   const countedTitle = personBased
-    ? 'Counting visitors who declined cookies. Their id never recurs after the day it was issued, so they can only read as drop-off — retention and funnel rates fall.'
-    : 'Counting visitors who declined cookies. Their id rotates daily, so one person counts once per day.'
+    ? t`Counting visitors who declined cookies. Their id never recurs after the day it was issued, so they can only read as drop-off: retention and funnel rates fall.`
+    : t`Counting visitors who declined cookies. Their id rotates daily, so one person counts once per day.`
   return (
     <button
       type="button"
       onClick={() => onChange(!includeCookieless)}
       aria-pressed={includeCookieless}
-      title={includeCookieless ? countedTitle : 'Visitors who declined cookies are excluded from user counts'}
+      title={includeCookieless ? countedTitle : t`Visitors who declined cookies are excluded from user counts`}
       className={cn(chipTriggerClass, includeCookieless ? chipActiveClass : chipIdleClass, className)}
     >
       <Cookie className="size-3" />
-      {includeCookieless ? 'Cookieless counted' : 'Cookieless excluded'}
+      <span>{includeCookieless ? t`Cookieless counted` : t`Cookieless excluded`}</span>
     </button>
   )
 }

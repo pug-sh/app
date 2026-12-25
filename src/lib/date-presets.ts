@@ -32,6 +32,7 @@ const lastNHours = (n: number, now = presetNow()): TimeRange => {
   return { from: new Date(now.getTime() - n * 60 * 60 * 1000), to: now }
 }
 
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- an id, which presetName words
 const LAST_24_HOURS_PRESET: DatePreset = { label: 'Last 24 hours', resolve: now => lastNHours(24, now) }
 
 // Shared with the Overview default so the two never drift.
@@ -97,6 +98,7 @@ const thisYear = (now = presetNow()): TimeRange => {
   return { from, to: endingNow(from, now) }
 }
 
+/* oxlint-disable lingui/no-unlocalized-strings -- ids, which presetName words */
 const LAST_30_DAYS_PRESET: DatePreset = { label: 'Last 30 days', resolve: now => lastNDays(30, now) }
 const LAST_3_MONTHS_PRESET: DatePreset = { label: 'Last 3 months', resolve: now => lastNMonths(3, now) }
 
@@ -120,6 +122,7 @@ export const TIME_RANGE_PRESETS: DatePreset[] = [
   { label: 'Last month', resolve: lastMonth },
   { label: 'This year', resolve: thisYear },
 ]
+/* oxlint-enable lingui/no-unlocalized-strings */
 
 // A stored preset is stale by the next query, so re-resolve it by label; anything else passes through. exactEnd resolves
 // it from the exact time, not the minute's start: the events lists read the activity API, whose queries skip the query
@@ -141,17 +144,19 @@ export const DEFAULT_DASHBOARD_TIME_RANGE_PRESET = TimeRangePreset.LAST_7_DAYS
 // project's zone, need not share.
 const named = (range: TimeRange, label: string): TimeRange => ({ ...range, label })
 
+/* oxlint-disable lingui/no-unlocalized-strings -- ids, which presetName words */
 export const DASHBOARD_TIME_RANGE_PRESETS = [
-  { label: '1 hour', value: TimeRangePreset.LAST_1_HOUR, resolve: () => named(lastNHours(1), 'Last hour') },
-  { label: '6 hours', value: TimeRangePreset.LAST_6_HOURS, resolve: () => named(lastNHours(6), 'Last 6 hours') },
-  { label: '1 day', value: TimeRangePreset.LAST_24_HOURS, resolve: () => named(lastNHours(24), 'Last 24 hours') },
-  { label: '1 week', value: TimeRangePreset.LAST_7_DAYS, resolve: () => named(lastNDays(7), 'Last 7 days') },
-  { label: '2 weeks', value: TimeRangePreset.LAST_14_DAYS, resolve: () => named(lastNDays(14), 'Last 14 days') },
-  { label: '1 month', value: TimeRangePreset.LAST_30_DAYS, resolve: () => named(lastNDays(30), 'Last 30 days') },
-  { label: '3 months', value: TimeRangePreset.LAST_90_DAYS, resolve: () => named(lastNDays(90), 'Last 90 days') },
-  { label: '6 months', value: TimeRangePreset.LAST_180_DAYS, resolve: () => named(lastNDays(180), 'Last 180 days') },
-  { label: '1 year', value: TimeRangePreset.LAST_365_DAYS, resolve: () => named(lastNDays(365), 'Last 365 days') },
+  { label: msg`1 hour`, value: TimeRangePreset.LAST_1_HOUR, resolve: () => named(lastNHours(1), 'Last hour') },
+  { label: msg`6 hours`, value: TimeRangePreset.LAST_6_HOURS, resolve: () => named(lastNHours(6), 'Last 6 hours') },
+  { label: msg`1 day`, value: TimeRangePreset.LAST_24_HOURS, resolve: () => named(lastNHours(24), 'Last 24 hours') },
+  { label: msg`1 week`, value: TimeRangePreset.LAST_7_DAYS, resolve: () => named(lastNDays(7), 'Last 7 days') },
+  { label: msg`2 weeks`, value: TimeRangePreset.LAST_14_DAYS, resolve: () => named(lastNDays(14), 'Last 14 days') },
+  { label: msg`1 month`, value: TimeRangePreset.LAST_30_DAYS, resolve: () => named(lastNDays(30), 'Last 30 days') },
+  { label: msg`3 months`, value: TimeRangePreset.LAST_90_DAYS, resolve: () => named(lastNDays(90), 'Last 90 days') },
+  { label: msg`6 months`, value: TimeRangePreset.LAST_180_DAYS, resolve: () => named(lastNDays(180), 'Last 180 days') },
+  { label: msg`1 year`, value: TimeRangePreset.LAST_365_DAYS, resolve: () => named(lastNDays(365), 'Last 365 days') },
 ] as const
+/* oxlint-enable lingui/no-unlocalized-strings */
 
 // A range's label is also its id: query keys hold it, and refreshTimeRange finds a picker's preset by it. So it stays in
 // English until shown. The dashboard list's own labels (`1 week`) are only text.

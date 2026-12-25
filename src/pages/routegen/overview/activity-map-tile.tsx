@@ -1,7 +1,9 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ActivityMapView } from '@/components/activity-map-view'
 import type { TimeRange } from '@/components/date-range-picker'
-import { activityMapFooter, buildCountryMapQuery } from '../dashboards/activity-map'
+import { buildCountryMapQuery } from '../dashboards/activity-map'
 import { useActivityMapData } from '../dashboards/activity-map-content'
 import { OverviewTileShell } from './overview-tile-shell'
 import { OverviewTileMenu } from './tile-menu'
@@ -22,18 +24,20 @@ export function ActivityMapTile({ primary, range, granularity }: Props) {
     queryKeyPrefix: 'overview-activity-map',
   })
 
+  const title = t`Activity by country`
+  const event = <span translate="no">{primary}</span>
   return (
     <OverviewTileShell
-      title="Activity by country"
-      footer={activityMapFooter(query)}
+      title={title}
+      footer={<Trans>via {event}, by country</Trans>}
       meta={
         countries.length > 0 ? (
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {countries.length} {countries.length === 1 ? 'country' : 'countries'}
+            {plural(countries.length, { one: '# country', other: '# countries' })}
           </span>
         ) : null
       }
-      menu={<OverviewTileMenu title="Activity by country" query={query} range={range} granularity={granularity} />}
+      menu={<OverviewTileMenu title={title} query={query} range={range} granularity={granularity} />}
       className="h-full"
     >
       <ActivityMapView countries={countries} {...viewState} className="absolute inset-0 min-h-0 overflow-hidden" />

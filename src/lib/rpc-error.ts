@@ -75,6 +75,7 @@ const extractRPCErrorMessage = (err: ConnectError) => {
 export const rpcErrorMessage = (err: unknown, fallback: string) => {
   if (!(err instanceof ConnectError) || err.code === Code.Unknown || err.code === Code.Internal) return fallback
   // The server's proto check, which names proto fields and patterns.
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- how the server's message starts
   if (err.rawMessage.startsWith('validation error')) return fallback
   return reasonMessage(errorReason(err)) ?? extractRPCErrorMessage(err)
 }

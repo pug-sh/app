@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useMemo } from 'react'
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { ActivityMapView } from '@/components/activity-map-view'
@@ -40,14 +41,15 @@ export const TrafficMapPanel = ({
     queryKeyPrefix,
   })
 
+  const title = t`Map`
   return (
     // Height follows width so the ~1.41:1 world frame fills the tile at any viewport; capped so
     // ultrawide gets margins rather than a 900px-tall tile.
     <OverviewTileShell
-      title="Map"
+      title={title}
       footer={footer}
       menu={
-        <OverviewTileMenu title="Map" query={query} pageQuery={pageQuery} range={range} granularity={granularity} />
+        <OverviewTileMenu title={title} query={query} pageQuery={pageQuery} range={range} granularity={granularity} />
       }
       className="h-auto w-full aspect-[1.2] max-h-[720px] min-h-[420px]"
     >

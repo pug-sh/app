@@ -43,7 +43,7 @@ Every value a trends tile prints goes through `formatValue(value, format, room)`
 - A small value never reads 0, and ticks close together never print alike.
 - Decimals, prefix and suffix are read together (`tileValueFormat`). Unset decimals mean Auto, which isn't 0, so read them by presence (`tileDecimals`).
 - Values side by side (a legend row, a table's column, a list) go through `formatValues`, which gives them one precision.
-- Formats print in `en-US`, whatever the browser's locale.
+- Formats print in the app's language, never the browser's locale.
 - The KPI's delta stays a percent change. Funnel, retention and user flow keep formats of their own.
 - A duration axis steps in round numbers of its values' unit, so milliseconds read `2h 47m`, `5h 33m`. The vendored scale takes no tick values, so rounder steps need a transform in the wrapper.
 

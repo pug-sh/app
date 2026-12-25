@@ -1,5 +1,5 @@
 import type { TopKRow, TrendSeries } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { breakdownLabel, collapseValues, isOthersBreakdown, OTHERS_LABEL } from '../insights/helpers'
+import { breakdownLabel, collapseValues, isOthersBreakdown, othersLabel } from '../insights/helpers'
 
 // One row of a traffic breakdown list, already resolved to a display label and a single value.
 // Produced from either a top-K result (event-grain) or a collapsed session breakdown (Referrer,
@@ -18,7 +18,7 @@ export type RankedRow = {
 // row to resolve: dimensionValue is the label. Rows don't name their property, so the caller labels the empty one.
 export const topKToRankedRows = (rows: readonly TopKRow[], emptyLabel: string) =>
   rows.map((row, index) => {
-    if (row.isOthers) return { key: '$__others', label: OTHERS_LABEL, value: row.value, muted: true }
+    if (row.isOthers) return { key: '$__others', label: othersLabel(), value: row.value, muted: true }
     if (!row.dimensionValue) return { key: `empty-${index}`, label: emptyLabel, value: row.value, muted: true }
     return { key: `${index}-${row.dimensionValue}`, label: row.dimensionValue, value: row.value, muted: false }
   })

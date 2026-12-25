@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { arc as d3Arc, pie as d3Pie, type PieArcDatum } from 'd3-shape'
 import { useEffect, useState } from 'react'
 import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -92,7 +94,7 @@ export const PieChart = ({
   if (hasNegativeValue) {
     return (
       <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
-        Pie charts require non-negative values
+        <Trans>Pie charts require non-negative values</Trans>
       </div>
     )
   }
@@ -115,7 +117,7 @@ export const PieChart = ({
         preserveAspectRatio="xMidYMid meet"
         className={cn('block aspect-square w-full max-w-72', compact && 'h-full min-h-0 max-h-full max-w-full')}
         role="group"
-        aria-label="Pie chart"
+        aria-label={t`Pie chart`}
       >
         {pie(slices).map((arc, index) => {
           const [labelX, labelY] = path.centroid(arc)
@@ -166,7 +168,7 @@ export const PieChart = ({
           {active ? labelName(active.name, 18) : formatValue(total, valueFormat, 'short')}
         </text>
         <text textAnchor="middle" y="18" className="fill-muted-foreground text-xs">
-          {active ? `${formatValue(active.value, valueFormat, 'short')} · ${percent(active.value, total)}` : 'total'}
+          {active ? `${formatValue(active.value, valueFormat, 'short')} · ${percent(active.value, total)}` : t`total`}
         </text>
       </svg>
     </div>

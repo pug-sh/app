@@ -567,10 +567,8 @@ it('marks its own text', async () => {
   await open([...NOTES, surgeNote('old.example', 300), ...sources(11), ...incidents(11)])
   expect(screen.getByRole('button', { name: wide('Add note') })).toBeTruthy()
 
-  // Not its own: what folders nobody has marked yet say here, and the site in a title of pug's.
-  const others = ['time', 'Last 3 months', 'Campaign', 'Data', 'Incident', 'Release', 'Traffic']
-  const isAnothers = (text: string) => others.includes(text) || /^((Jan|Oct|Nov|Dec) \d|\w+\.example$)/.test(text)
-  const unmarked = () => unmarkedTexts().filter(text => !isAnothers(text))
+  // The site in a title of pug's.
+  const unmarked = () => unmarkedTexts().filter(text => !/^\w+\.example$/.test(text))
   expect(unmarked()).toEqual([])
 
   // The rows a long section holds back say more than its first ones.

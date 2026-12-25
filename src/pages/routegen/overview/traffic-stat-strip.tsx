@@ -22,6 +22,7 @@ import {
   type NavEvent,
   TRAFFIC_STATS,
   type TrafficStatId,
+  trafficStatLabel,
 } from './traffic-queries'
 import { TrafficStatTile } from './traffic-stat-tile'
 
@@ -144,7 +145,7 @@ export const TrafficStatStrip = ({
           <StatTileView
             key={stat.id}
             index={index}
-            label={stat.label[nav.kind]}
+            label={trafficStatLabel(stat.id, nav.kind)}
             formatValue={value => formatTrafficStatValue(stat.id, value)}
             lowerIsBetter={stat.lowerIsBetter}
             selected={stat.id === selectedStat}

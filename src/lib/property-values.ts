@@ -1,10 +1,16 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { formatOsName } from './brand-icons'
 import { CRAWLER_CATEGORY_PROPERTY, CRAWLER_VERIFIED_PROPERTY } from './crawlers'
+import { displayNames } from './intl'
+import { i18n } from './language'
 import { formatCountryName } from './location'
 
 export const COUNTRY_PROPERTY = '$country'
 
 // The backend's ISO 3166-1 alpha-2 set (geo.countryCodes): the 249 assigned codes plus XK, which
 // Cloudflare returns for Kosovo. A $country outside it was sent by a caller and is shown as sent.
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- codes
 const COUNTRY_CODES = `
   AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ
   BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR
@@ -23,6 +29,7 @@ const COUNTRY_CODES = `
 const KNOWN_COUNTRIES = new Set(COUNTRY_CODES)
 
 // Names people use that the CLDR name doesn't contain.
+/* oxlint-disable lingui/no-unlocalized-strings -- matched with what someone types */
 const COUNTRY_ALIASES = new Map([
   ['AE', ['UAE']],
   ['BA', ['Bosnia']],
@@ -45,51 +52,50 @@ const COUNTRY_ALIASES = new Map([
   ['US', ['USA', 'America', 'United States of America']],
   ['VA', ['Vatican']],
 ])
+/* oxlint-enable lingui/no-unlocalized-strings */
 
 // Cloudflare's CF-IPContinent codes.
 const CONTINENTS = new Map([
-  ['AF', 'Africa'],
-  ['AN', 'Antarctica'],
-  ['AS', 'Asia'],
-  ['EU', 'Europe'],
-  ['NA', 'North America'],
-  ['OC', 'Oceania'],
-  ['SA', 'South America'],
-  ['T1', 'Tor network'],
+  ['AF', msg`Africa`],
+  ['AN', msg`Antarctica`],
+  ['AS', msg`Asia`],
+  ['EU', msg`Europe`],
+  ['NA', msg`North America`],
+  ['OC', msg`Oceania`],
+  ['SA', msg`South America`],
+  ['T1', msg`Tor network`],
 ])
 
 const CRAWLER_CATEGORIES = new Map([
-  ['answers', 'AI answers'],
-  ['search', 'Search'],
-  ['training', 'AI training'],
-  ['seo', 'SEO tools'],
-  ['other', 'Other'],
+  ['answers', msg`AI answers`],
+  ['search', msg`Search`],
+  ['training', msg`AI training`],
+  ['seo', msg`SEO tools`],
+  ['other', msg`Other`],
 ])
 
 // What the SDKs send as $platform.
-const PLATFORMS = new Map([
-  ['web', 'Web'],
-  ['ios', 'iOS'],
-  ['android', 'Android'],
-  ['server', 'Server'],
-  ['macos', 'macOS'],
-  ['windows', 'Windows'],
-  ['linux', 'Linux'],
-])
+const PLATFORMS = ['web', 'ios', 'android', 'server', 'macos', 'windows', 'linux']
+
+const platformLabel = (value: string) => {
+  if (value === 'web') return t`Web`
+  if (value === 'server') return t`Server`
+  return PLATFORMS.includes(value) ? (formatOsName(value) ?? value) : value
+}
 
 // Whether the request came from the operator's published IP ranges.
 const CRAWLER_VERDICTS = new Map([
-  ['verified', 'Verified'],
-  ['failed', 'Failed IP check'],
-  ['unchecked', 'Not checked'],
+  ['verified', msg`Verified`],
+  ['failed', msg`Failed IP check`],
+  ['unchecked', msg`Not checked`],
 ])
-
-const languageNames = new Intl.DisplayNames(['en'], { type: 'language', languageDisplay: 'standard', fallback: 'none' })
 
 // Ingest canonicalizes tags, so any other spelling matches nothing and is shown as sent.
 const localeLabel = (value: string) => {
   try {
-    return Intl.getCanonicalLocales(value)[0] === value ? (languageNames.of(value) ?? value) : value
+    if (Intl.getCanonicalLocales(value)[0] !== value) return value
+    const names = displayNames({ type: 'language', languageDisplay: 'standard', fallback: 'none' })
+    return names.of(value) ?? value
   } catch {
     return value
   }
@@ -102,8 +108,11 @@ type ValueDomain = {
   aliases?: ReadonlyMap<string, readonly string[]>
 }
 
-const namedDomain = (names: ReadonlyMap<string, string>) => ({
-  label: (value: string) => names.get(value) ?? value,
+const namedDomain = (names: ReadonlyMap<string, MessageDescriptor>) => ({
+  label: (value: string) => {
+    const name = names.get(value)
+    return name ? i18n._(name) : value
+  },
   values: [...names.keys()],
 })
 
@@ -117,7 +126,7 @@ const DOMAINS = new Map<string, ValueDomain>([
     },
   ],
   ['$continent', namedDomain(CONTINENTS)],
-  ['$platform', namedDomain(PLATFORMS)],
+  ['$platform', { label: platformLabel, values: PLATFORMS }],
   ['$locale', { label: localeLabel }],
   [CRAWLER_CATEGORY_PROPERTY, namedDomain(CRAWLER_CATEGORIES)],
   [CRAWLER_VERIFIED_PROPERTY, namedDomain(CRAWLER_VERDICTS)],
@@ -139,11 +148,11 @@ export const propertyValueLabel = (property: string, value: string) => DOMAINS.g
 // Not "(direct)": ingest books a tagged link that sends no referrer under its UTM's channel, and an event with no
 // $url gets no channel at all.
 const EMPTY_VALUE_LABELS = new Map([
-  ['$referrerDomain', '(no referrer)'],
-  ['$referrer', '(no referrer)'],
+  ['$referrerDomain', msg`(no referrer)`],
+  ['$referrer', msg`(no referrer)`],
 ])
 
-export const emptyValueLabel = (property: string) => EMPTY_VALUE_LABELS.get(property) ?? '(not set)'
+export const emptyValueLabel = (property: string) => i18n._(EMPTY_VALUE_LABELS.get(property) ?? msg`(not set)`)
 
 export const knownPropertyValues = (property: string) => DOMAINS.get(property)?.values ?? []
 
@@ -154,15 +163,18 @@ export const propertyValueKeywords = (property: string, value: string) => {
   if (!domain) return []
   const label = domain.label(value)
   const spelled = withoutAccents(label)
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- matched with what someone types
     .replace(/^St\. /, 'Saint ')
     .replaceAll(' & ', ' and ')
   return [...new Set([label, spelled, ...(domain.aliases?.get(value) ?? [])])]
 }
 
+// By language too, since what a value is called depends on it.
 const resolvers = new Map<string, Map<string, string>>()
 
 const resolverFor = (property: string, values: readonly string[]) => {
-  const cached = resolvers.get(property)
+  const cacheKey = `${i18n.locale}:${property}`
+  const cached = resolvers.get(cacheKey)
   if (cached) return cached
   const byKey = new Map(values.map(value => [matchKey(value), value]))
   for (const value of values) {
@@ -171,7 +183,7 @@ const resolverFor = (property: string, values: readonly string[]) => {
       if (!byKey.has(key)) byKey.set(key, value)
     }
   }
-  resolvers.set(property, byKey)
+  resolvers.set(cacheKey, byKey)
   return byKey
 }
 

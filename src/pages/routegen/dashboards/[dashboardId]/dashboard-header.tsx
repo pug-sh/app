@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { type Atom, useAtomValue } from 'jotai'
 import { CalendarRange, Clock, Copy, Edit3, MoreHorizontal, RefreshCw, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -13,15 +15,15 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { granularityDisabledReason } from '@/lib/granularity'
 import { NotesControl } from '../../insights/charts/notes-control'
 import { BoardAnswerTime } from '../answer-age'
-import { UNTITLED_DASHBOARD_NAME } from '../constants'
+import { untitledDashboard } from '../constants'
 import type { DashboardMetaPatch } from '../draft-state'
 import { InlineEditableText } from '../editor-shared'
 import { tileDrawsNotes } from '../tile-settings'
 import {
-  DASHBOARD_DEFAULT_GRANULARITIES,
-  DASHBOARD_DEFAULT_RANGE_OPTIONS,
   dashboardDefaultRangePreview,
-  GLOBAL_DASHBOARD_GRANULARITIES,
+  defaultGranularities,
+  defaultRangeOptions,
+  globalGranularities,
 } from './controls-helpers'
 import { ShareControl } from './share-popover'
 
@@ -41,20 +43,20 @@ const DashboardMenu = ({
   if (!canDuplicate && !canDelete) return null
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label="More actions" />}>
+      <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t`More actions`} />}>
         <MoreHorizontal className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         {canDuplicate ? (
           <DropdownMenuItem onClick={onDuplicate}>
             <Copy className="size-4" />
-            Duplicate dashboard
+            <Trans>Duplicate dashboard</Trans>
           </DropdownMenuItem>
         ) : null}
         {canDelete ? (
           <DropdownMenuItem variant="destructive" onClick={onRequestDelete} disabled={deleting}>
             <Trash2 className="size-4" />
-            Delete dashboard
+            <Trans>Delete dashboard</Trans>
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>
@@ -117,12 +119,14 @@ export const DashboardHeader = ({
           <InlineEditableText
             value={meta?.displayName ?? ''}
             onChange={next => onPatchMeta({ displayName: next })}
-            placeholder={UNTITLED_DASHBOARD_NAME}
+            placeholder={untitledDashboard()}
             autoFocus={autoFocusName}
             className="min-h-12 flex-1 text-3xl tracking-tight outline-hidden"
           />
         ) : (
-          <h1 className="min-h-12 text-3xl tracking-tight">{dashboard.displayName || UNTITLED_DASHBOARD_NAME}</h1>
+          <h1 translate={dashboard.displayName ? 'no' : undefined} className="min-h-12 text-3xl tracking-tight">
+            {dashboard.displayName || untitledDashboard()}
+          </h1>
         )}
       </div>
       {/* Beside the name, the actions wrap where they would leave it less than 14.25rem. */}
@@ -138,7 +142,7 @@ export const DashboardHeader = ({
                   variant="ghost"
                   size="icon-sm"
                   onClick={onRefresh}
-                  aria-label="Refresh dashboard"
+                  aria-label={t`Refresh dashboard`}
                   className="text-muted-foreground"
                 >
                   <RefreshCw className="size-4" />
@@ -151,7 +155,7 @@ export const DashboardHeader = ({
               {canEdit ? (
                 <Button size="sm" variant="outline" onClick={onEdit}>
                   <Edit3 className="size-3" />
-                  Edit
+                  <Trans>Edit</Trans>
                 </Button>
               ) : null}
             </>
@@ -170,12 +174,14 @@ export const DashboardHeader = ({
       <InlineEditableText
         value={meta?.description ?? ''}
         onChange={next => onPatchMeta({ description: next })}
-        placeholder="Add a short description for what this dashboard tracks"
+        placeholder={t`Add a short description for what this dashboard tracks`}
         multiline
         className="-mt-2 min-h-6 max-w-5xl break-words text-sm text-muted-foreground outline-hidden"
       />
     ) : dashboard.description ? (
-      <p className="-mt-2 max-w-5xl break-words text-sm text-muted-foreground">{dashboard.description}</p>
+      <p translate="no" className="-mt-2 max-w-5xl break-words text-sm text-muted-foreground">
+        {dashboard.description}
+      </p>
     ) : null}
     <div className="flex flex-wrap items-center gap-2">
       {editing ? (
@@ -183,17 +189,17 @@ export const DashboardHeader = ({
         // granularity it opens at) rather than the ephemeral per-view override.
         <>
           <OptionChip
-            label="default range"
+            label={t`default range`}
             icon={CalendarRange}
-            options={DASHBOARD_DEFAULT_RANGE_OPTIONS}
+            options={defaultRangeOptions()}
             value={meta?.defaultTimeRange ?? TimeRangePreset.UNSPECIFIED}
             onChange={value => onPatchMeta({ defaultTimeRange: value })}
             stableWidth
           />
           <OptionChip
-            label="default granularity"
+            label={t`default granularity`}
             icon={Clock}
-            options={DASHBOARD_DEFAULT_GRANULARITIES}
+            options={defaultGranularities()}
             value={meta?.defaultGranularity ?? Granularity.UNSPECIFIED}
             onChange={value => onPatchMeta({ defaultGranularity: value })}
             isOptionDisabled={value =>
@@ -204,11 +210,16 @@ export const DashboardHeader = ({
         </>
       ) : (
         <>
-          <DateRangePicker value={globalTimeRange} onChange={onTimeRangeChange} allowUnset unsetLabel="Default range" />
+          <DateRangePicker
+            value={globalTimeRange}
+            onChange={onTimeRangeChange}
+            allowUnset
+            unsetLabel={t`Default range`}
+          />
           <OptionChip
-            label="granularity"
+            label={t`granularity`}
             icon={Clock}
-            options={GLOBAL_DASHBOARD_GRANULARITIES}
+            options={globalGranularities()}
             value={globalGranularity}
             onChange={onGranularityChange}
             isOptionDisabled={v => granularityDisabledReason(v, globalTimeRange)}

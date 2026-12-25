@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Globe } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import { reportError } from '@/analytics/sentry'
@@ -9,9 +11,11 @@ import { cn } from '@/lib/utils'
 const MapLoadFailed = () => (
   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
     <Globe className="size-7 opacity-15" />
-    <p className="text-sm text-muted-foreground">Couldn't load the map</p>
+    <p className="text-sm text-muted-foreground">
+      <Trans>Couldn't load the map</Trans>
+    </p>
     <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-      Refresh page
+      <Trans>Refresh page</Trans>
     </Button>
   </div>
 )
@@ -31,6 +35,17 @@ export type CountryActivity = {
   count: number
 }
 
+// The filters a chart that found nothing was asked with: its dashboard's, or its own as well.
+export type EmptyQualifier = 'dashboard' | 'both'
+
+const noLocations = (qualifier: EmptyQualifier | undefined) => {
+  if (qualifier === 'both') {
+    return t`No location data in this period under both this tile's filters and the dashboard's`
+  }
+  if (qualifier === 'dashboard') return t`No location data in this period under the dashboard filters`
+  return t`No location data in this period`
+}
+
 type ActivityMapViewProps = {
   countries: readonly CountryActivity[]
   loading: boolean
@@ -39,7 +54,7 @@ type ActivityMapViewProps = {
   className?: string
   onCountrySelect?: (alpha2: string) => void
   selected?: readonly string[]
-  emptyQualifier?: string
+  emptyQualifier?: EmptyQualifier
   // How a country's value reads on hover. Counts of events unless the caller's values are something else.
   formatCount?: (count: number) => string
 }
@@ -47,7 +62,9 @@ type ActivityMapViewProps = {
 // The faint block a chart's place takes while it loads.
 const Pending = ({ className }: { className: string }) => (
   <Skeleton className={cn('bg-muted-foreground/8', className)}>
-    <span className="sr-only">Loading</span>
+    <span className="sr-only">
+      <Trans>Loading</Trans>
+    </span>
   </Skeleton>
 )
 
@@ -62,6 +79,7 @@ export const ActivityMapView = ({
   emptyQualifier,
   formatCount,
 }: ActivityMapViewProps) => {
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   const stateClass = className ?? 'absolute inset-0'
 
   if (loading && countries.length === 0) return <Pending className={stateClass} />
@@ -72,7 +90,7 @@ export const ActivityMapView = ({
         <Globe className="size-7 opacity-15" />
         <p className="text-sm text-muted-foreground">{error}</p>
         <Button variant="outline" size="sm" onClick={() => retry()}>
-          Retry
+          <Trans>Retry</Trans>
         </Button>
       </div>
     )
@@ -82,9 +100,7 @@ export const ActivityMapView = ({
     return (
       <div className={`${stateClass} flex flex-col items-center justify-center text-center`}>
         <Globe className="mb-2 size-7 opacity-15" />
-        <p className="text-sm text-muted-foreground">
-          {['No location data in this period', emptyQualifier].filter(Boolean).join(' ')}
-        </p>
+        <p className="text-sm text-muted-foreground">{noLocations(emptyQualifier)}</p>
       </div>
     )
   }

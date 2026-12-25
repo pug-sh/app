@@ -15,6 +15,7 @@ import {
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { queryInsights } from '@/api/insights-query'
 import { insightsRPCAtom } from '@/api/rpc'
+import type { EmptyQualifier } from '@/components/activity-map-view'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
@@ -139,7 +140,7 @@ export const DashboardInsightContent = ({
   // Gets `usual` while the chart shows the answer it goes with, and undefined under any other or a failure. Needs a
   // stable identity too.
   onUsualMatch?: (usual: UsualBand | undefined) => void
-  emptyQualifier?: string
+  emptyQualifier?: EmptyQualifier
   // Set on a board, which takes stored answers. Its Refresh, or the tile's own, bumps it to run the tile again. The
   // Overview stays live.
   refreshes?: number
@@ -245,6 +246,7 @@ export const DashboardInsightContent = ({
   const { data, dataKey, error, retry, loading } = useDebouncedQuery<TileAnswer>(
     queryKey,
     async (signal, show) => {
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       if (!effectiveQuery) throw new Error('Missing tile query')
       const tag = (shown: TileAnswer) => ({ ...shown, picked: effectiveTimeRange, filters })
       return tag(await answer(effectiveQuery, mainRefreshes, signal, early => show(tag(early))))
@@ -275,6 +277,7 @@ export const DashboardInsightContent = ({
   } = useDebouncedQuery<TileAnswer>(
     comparisonQueryKey,
     async (signal, show) => {
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       if (!comparisonQuery) throw new Error('Missing comparison query')
       return answer(comparisonQuery, comparisonRefreshes, signal, show)
     },

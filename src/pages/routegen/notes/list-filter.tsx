@@ -4,7 +4,7 @@ import { StickyNote } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { NotesPrefs } from '@/data/notes-prefs.atoms'
-import { CATEGORIES, NotesFilter, ORIGINS } from '../insights/charts/notes-control'
+import { categoryOptions, NotesFilter, originOptions } from '../insights/charts/notes-control'
 import { useKeptFocus } from '../insights/charts/use-kept-focus'
 
 type Picked = Pick<NotesPrefs, 'categories' | 'origins'>
@@ -17,9 +17,11 @@ export function NoteListFilter({ picked, onChange }: { picked: Picked; onChange:
   const [open, setOpen] = useState(false)
   const popup = useRef<HTMLDivElement>(null)
   const onFocus = useKeptFocus(popup, open)
+  const allCategories = categoryOptions()
+  const allOrigins = originOptions()
   const labels = [
-    ...CATEGORIES.filter(({ value }) => categories.includes(value)),
-    ...ORIGINS.filter(({ value }) => origins.includes(value)),
+    ...allCategories.filter(({ value }) => categories.includes(value)),
+    ...allOrigins.filter(({ value }) => origins.includes(value)),
   ].map(({ label }) => label)
   const count = labels.length
   const shown = () => {
@@ -45,13 +47,13 @@ export function NoteListFilter({ picked, onChange }: { picked: Picked; onChange:
       >
         <NotesFilter
           name={t`Categories`}
-          options={CATEGORIES}
+          options={allCategories}
           picked={categories}
           onChange={next => onChange({ ...picked, categories: next })}
         />
         <NotesFilter
           name={t`Written by`}
-          options={ORIGINS}
+          options={allOrigins}
           picked={origins}
           onChange={next => onChange({ ...picked, origins: next })}
         />

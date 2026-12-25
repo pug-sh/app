@@ -1,10 +1,10 @@
+import { formatCount, numberFormat } from './intl'
+
 export const isMobileOS = (os: string | undefined) => {
   if (!os) return false
   const lower = os.toLowerCase()
   return lower.includes('android') || lower.includes('ios')
 }
-
-const plainNumber = new Intl.NumberFormat()
 
 // Rounding can fill the unit it was picked for (999.96K is 1M), so the unit is picked again after it. Null below the
 // smallest unit.
@@ -26,17 +26,17 @@ const COMPACT_UNITS = [
 
 export const compactNumber = (n: number | bigint) => {
   const v = Number(n)
-  return shortenBy(v, COMPACT_UNITS) ?? plainNumber.format(v)
+  return shortenBy(v, COMPACT_UNITS) ?? formatCount(v)
 }
 
-// Money in its currency's own sign (`$49.99`, `€74.00`), read in en-US as the dashboard's other figures are. A
-// currency Intl can't format (it takes three-letter codes only) is printed beside the number instead.
+// Money in its currency's own sign (`$49.99`, `€74.00`). A currency Intl can't format (it takes three-letter codes only)
+// is printed beside the number instead.
 export const formatMoney = (amount: number, currency: string | undefined) => {
-  if (!currency) return amount.toLocaleString('en-US')
+  if (!currency) return formatCount(amount)
   try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount)
+    return numberFormat({ style: 'currency', currency }).format(amount)
   } catch {
-    return `${amount.toLocaleString('en-US')} ${currency}`
+    return `${formatCount(amount)} ${currency}`
   }
 }
 

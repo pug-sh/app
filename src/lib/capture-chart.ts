@@ -7,6 +7,7 @@
 // resolution. The SVG loads in an isolated document that cannot see the page's
 // @font-face faces, so the ones its text is drawn in go in with it (font-faces.ts).
 
+import { t } from '@lingui/core/macro'
 import { snapshotCanvas } from '@/lib/canvas-snapshot'
 import { fetchDataUrl } from '@/lib/data-url'
 import { fontFacesFor, loadCanvasFont } from '@/lib/font-faces'
@@ -62,6 +63,7 @@ const LOAD_TIMEOUT_MS = 10_000
 const loadImage = (src: string, width: number, height: number) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image(width, height)
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
     const timer = setTimeout(() => reject(new Error('Snapshot render timed out')), LOAD_TIMEOUT_MS)
     img.onload = () => {
       clearTimeout(timer)
@@ -69,6 +71,7 @@ const loadImage = (src: string, width: number, height: number) =>
     }
     img.onerror = () => {
       clearTimeout(timer)
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       reject(new Error('Failed to render snapshot'))
     }
     img.src = src
@@ -98,6 +101,7 @@ const resolveCardStyle = (node: HTMLElement) => {
   probe.style.position = 'absolute'
   probe.style.visibility = 'hidden'
   probe.style.pointerEvents = 'none'
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS
   probe.style.borderTop = '1px solid var(--border)'
   probe.style.backgroundColor = 'var(--background)'
   probe.style.color = 'var(--foreground)'
@@ -216,7 +220,7 @@ const embedImages = async (clone: HTMLElement) => {
 // around it, so a year of daily retention cohorts (~133k cells) freezes the tab. 25k clears 90 days.
 const MAX_CAPTURE_ELEMENTS = 25_000
 
-// A limit the user can act on, so it is shown and never reported.
+// A limit the user can act on. Its message is the only one shown, and it is never reported.
 export class ExportRefused extends Error {}
 
 // Rasterize a DOM node (the chart region, current theme, as-is) into a vector SVG
@@ -224,7 +228,7 @@ export class ExportRefused extends Error {}
 // itself is never re-themed.
 export const captureElementToImage = async (node: HTMLElement): Promise<CapturedChart> => {
   if (node.querySelectorAll('*').length > MAX_CAPTURE_ELEMENTS) {
-    throw new ExportRefused('This view is too detailed to export. Narrow the date range or use a coarser granularity.')
+    throw new ExportRefused(t`This view is too detailed to export. Narrow the date range or use a coarser granularity.`)
   }
 
   // Scrollable tiles (retention heatmaps, data tables) clip their content to the
@@ -232,6 +236,7 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
   // the snapshot lays the full content out instead of exporting the scrolled slice.
   const unclip = expandToRoot(findScrollClippers(node), node)
   const { width, height } = measureFullSize(node, unclip)
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (width === 0 || height === 0) throw new Error('Nothing to capture')
 
   const style = resolveCardStyle(node)
@@ -270,11 +275,13 @@ export const captureElementToImage = async (node: HTMLElement): Promise<Captured
   const serialized = new XMLSerializer().serializeToString(clone)
   // base64 src is XML-safe ([A-Za-z0-9+/=]), so the @font-face needs no CDATA wrap.
   const fontStyle = fontFaces ? `<style>${fontFaces}</style>` : ''
+  /* oxlint-disable lingui/no-unlocalized-strings -- markup */
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">` +
     fontStyle +
     `<foreignObject x="0" y="0" width="${width}" height="${height}">${serialized}</foreignObject>` +
     '</svg>'
+  /* oxlint-enable lingui/no-unlocalized-strings */
 
   // Must be a data: URL, never a Blob URL: Chrome drops the canvas origin-clean flag for an
   // <img>-loaded SVG holding a <foreignObject> sourced from blob: (an empty one is enough), so
@@ -309,10 +316,12 @@ export const loadBrandLogo = (theme: 'light' | 'dark') => {
   if (cached) return cached
 
   const promise = fetch('/logo.svg')
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
     .then(response => (response.ok ? response.text() : Promise.reject(new Error('logo missing'))))
     .then(markup => {
       const plated = theme === 'dark' ? markup : stripBadgePlate(markup)
       const sized = plated.replace(/<svg\b[^>]*>/, tag =>
+        // oxlint-disable-next-line lingui/no-unlocalized-strings -- markup
         tag.replace(/\s(width|height)="[^"]*"/g, '').replace('<svg', '<svg width="64" height="64"'),
       )
       const url = URL.createObjectURL(new Blob([sized], { type: 'image/svg+xml' }))
@@ -408,12 +417,14 @@ export const composeShareCard = async ({
   // the canvas silently encode blank, fail with a message the caller can surface so
   // the user knows to narrow the range instead of downloading a broken image.
   if (pxW > MAX_CANVAS_DIM || pxH > MAX_CANVAS_DIM || pxW * pxH > MAX_CANVAS_AREA) {
-    throw new ExportRefused('Chart is too large to export. Narrow the date range or remove a breakdown.')
+    throw new ExportRefused(t`Chart is too large to export. Narrow the date range or remove a breakdown.`)
   }
 
+  /* oxlint-disable lingui/no-unlocalized-strings, pug/no-bare-text -- CSS fonts */
   const titleFont = `${card.titleWeight} ${TITLE_SIZE}px ${card.titleFont}`
   const metaFont = `500 ${META_SIZE}px ${card.textFont}`
   const brandFont = `500 ${BRAND_TEXT_SIZE}px ${card.textFont}`
+  /* oxlint-enable lingui/no-unlocalized-strings, pug/no-bare-text */
   await Promise.all([
     loadCanvasFont(titleFont, trimmedTitle),
     loadCanvasFont(metaFont, meta),
@@ -424,6 +435,7 @@ export const composeShareCard = async ({
   canvas.width = pxW
   canvas.height = pxH
   const ctx = canvas.getContext('2d')
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
   if (!ctx) throw new Error('Canvas 2D context unavailable')
   ctx.scale(safeScale, safeScale)
 
@@ -488,6 +500,7 @@ export const composeShareCard = async ({
   }
 
   return await new Promise<Blob>((resolve, reject) => {
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
     canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('Failed to encode PNG'))), 'image/png')
   })
 }

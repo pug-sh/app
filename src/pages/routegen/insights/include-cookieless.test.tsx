@@ -141,7 +141,7 @@ describe('insights cookieless visibility', () => {
   // a different consequence than the user-count copy names.
   it('names the drop-off consequence on a person-based insight', async () => {
     open(`it=${InsightType.RETENTION}&cookieless=1`)
-    const chip = await screen.findByText('Cookieless counted')
+    const chip = await screen.findByRole('button', { name: 'Cookieless counted' })
     expect(chip.getAttribute('title')).toContain('drop-off')
   })
 

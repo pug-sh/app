@@ -17,6 +17,7 @@ const isSafeURL = (url: string) => {
 // snarkdown doesn't sanitize URLs. Checked on the parsed DOM, so text that imitates an attribute can't hide one.
 const sanitizeMarkdownHTML = (markup: string, newTab: boolean) => {
   const doc = new DOMParser().parseFromString(markup, 'text/html')
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
   for (const el of doc.querySelectorAll('[href], [src]')) {
     for (const name of ['href', 'src']) {
       const url = el.getAttribute(name)

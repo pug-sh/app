@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import type { EmojiData } from 'frimousse'
 import { useAtomValue } from 'jotai'
 import { type ComponentProps, type KeyboardEvent, type RefObject, useEffect, useId, useState } from 'react'
@@ -119,7 +120,7 @@ export function ShortcodeTextarea({
         <div
           role="listbox"
           id={listId}
-          aria-label="Emoji"
+          aria-label={t`Emoji`}
           className="absolute inset-x-0 top-full z-10 mt-1 rounded-lg bg-popover p-1 shadow-md ring-1 ring-foreground/10"
         >
           {matches.map((match, i) => (

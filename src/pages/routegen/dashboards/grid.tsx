@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { Plus } from 'lucide-react'
 import {
   type ComponentProps,
@@ -18,6 +20,7 @@ import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { i18n } from '@/lib/language'
 import { BREAKPOINTS } from './constants'
 import { tilePosition } from './draft-state'
 import { DISPLAY_GRID_COLUMNS, displayPositionToStored, getTileMinHeight, layoutForTiles } from './grid-layout'
@@ -89,13 +92,13 @@ export const rowCuts = (items: readonly LayoutItem[]) => {
   return [...cuts].sort((a, b) => a - b)
 }
 
-const WIDTH_NAMES: Record<number, string> = {
-  3: '¼ width',
-  4: '⅓ width',
-  6: '½ width',
-  8: '⅔ width',
-  9: '¾ width',
-  12: 'Full width',
+const WIDTH_NAMES: Record<number, MessageDescriptor> = {
+  3: msg`¼ width`,
+  4: msg`⅓ width`,
+  6: msg`½ width`,
+  8: msg`⅔ width`,
+  9: msg`¾ width`,
+  12: msg`Full width`,
 }
 
 const ResizeLabel = ({ w }: { w: number }) => {
@@ -107,7 +110,7 @@ const ResizeLabel = ({ w }: { w: number }) => {
         name ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background',
       ].join(' ')}
     >
-      {name ?? `${w} of ${DISPLAY_GRID_COLUMNS} columns`}
+      {name ? i18n._(name) : t`${w} of ${DISPLAY_GRID_COLUMNS} columns`}
     </span>
   )
 }
@@ -120,8 +123,8 @@ const GapInsert = ({ at, onInsert }: { at: number; onInsert: () => void }) => (
     <div className="h-px flex-1 bg-primary/40 opacity-0 transition-opacity group-focus-within/gap:opacity-100 group-hover/gap:opacity-100" />
     <button
       type="button"
-      aria-label="Add a tile here"
-      title="Add a tile here"
+      aria-label={t`Add a tile here`}
+      title={t`Add a tile here`}
       onClick={onInsert}
       className="mx-2 flex size-6 items-center justify-center rounded-full border border-primary/40 bg-background text-link opacity-0 shadow-xs transition-opacity hover:bg-accent focus-visible:opacity-100 group-hover/gap:opacity-100"
     >
@@ -316,6 +319,7 @@ export const DashboardGrid = ({
     // Don't steal presses on the grip, the resize handle or controls. A press on the title selects the tile and still
     // edits the title.
     if (
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
       target?.closest('.tile-drag-handle, .react-resizable-handle, button, a, input, textarea, [data-no-drag="true"]')
     )
       return
@@ -421,6 +425,7 @@ export const DashboardGrid = ({
           enabled: editable,
           handle: '.tile-drag-handle',
           cancel:
+            // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
             "button, a, input, textarea, [contenteditable='true'], [data-no-drag='true'], .react-resizable-handle",
         }}
         resizeConfig={{ enabled: editable }}
