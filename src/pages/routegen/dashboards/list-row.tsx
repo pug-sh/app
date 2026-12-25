@@ -1,4 +1,6 @@
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { ArrowRight, Copy, Globe, MoreHorizontal, Trash2 } from 'lucide-react'
 import type { Dashboard } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
@@ -10,15 +12,16 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatRelative } from '@/hooks/use-relative-time'
+import { formatLocal } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
-import { UNTITLED_DASHBOARD_NAME } from './constants'
+import { untitledDashboard } from './constants'
 import { DashboardDeleteConfirmation } from './delete-confirmation'
 import { tilePosition } from './draft-state'
 import { STORED_GRID_COLUMNS } from './grid-layout'
 
 // 2-digit day keeps every row's absolute time one width, so the labels line up.
 const formatDashboardTime = (date: Date) =>
-  date.toLocaleString('en-US', {
+  formatLocal(date, {
     month: 'short',
     day: '2-digit',
     year: 'numeric',
@@ -27,7 +30,7 @@ const formatDashboardTime = (date: Date) =>
     hour12: false,
   })
 
-const formatTileCount = (count: number) => `${count} ${count === 1 ? 'tile' : 'tiles'}`
+const formatTileCount = (count: number) => plural(count, { one: '# tile', other: '# tiles' })
 
 // Relative time by default, absolute on hover (per the time-display convention).
 const TimeStat = ({ label, ts }: { label: string; ts: Timestamp | undefined }) => {
@@ -139,26 +142,32 @@ export const DashboardListRow = ({
         <LayoutOutline dashboard={dashboard} />
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
-            <p className="truncate text-sm font-medium text-foreground">
-              {dashboard.displayName || UNTITLED_DASHBOARD_NAME}
+            <p
+              translate={dashboard.displayName ? 'no' : undefined}
+              className="truncate text-sm font-medium text-foreground"
+            >
+              {dashboard.displayName || untitledDashboard()}
             </p>
             {dashboard.shareId ? (
               <Badge variant="secondary" className="shrink-0">
                 <Globe />
-                Public
+                <Trans>Public</Trans>
               </Badge>
             ) : null}
           </div>
-          <p className="mt-1 max-w-2xl truncate text-xs text-muted-foreground">
-            {dashboard.description || 'No description yet'}
+          <p
+            translate={dashboard.description ? 'no' : undefined}
+            className="mt-1 max-w-2xl truncate text-xs text-muted-foreground"
+          >
+            {dashboard.description || t`No description yet`}
           </p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-muted-foreground text-xs md:contents">
         <span className="tabular-nums md:text-right">{formatTileCount(dashboard.tiles.length)}</span>
-        <TimeStat label="Updated" ts={dashboard.updateTime} />
+        <TimeStat label={t`Updated`} ts={dashboard.updateTime} />
         <span className="hidden lg:block">
-          {showCreated ? <TimeStat label="Created" ts={dashboard.createTime} /> : null}
+          {showCreated ? <TimeStat label={t`Created`} ts={dashboard.createTime} /> : null}
         </span>
         <span className="flex items-center justify-end gap-1">
           {canDuplicate || canDelete ? (
@@ -175,7 +184,7 @@ export const DashboardListRow = ({
                     <Button
                       variant="ghost"
                       size="icon-xs"
-                      aria-label="Dashboard menu"
+                      aria-label={t`Dashboard menu`}
                       className="text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 data-[popup-open]:opacity-100"
                     />
                   }
@@ -186,13 +195,13 @@ export const DashboardListRow = ({
                   {canDuplicate ? (
                     <DropdownMenuItem onClick={onDuplicate}>
                       <Copy className="size-4" />
-                      Duplicate
+                      <Trans>Duplicate</Trans>
                     </DropdownMenuItem>
                   ) : null}
                   {canDelete ? (
                     <DropdownMenuItem variant="destructive" onClick={onRequestDelete}>
                       <Trash2 className="size-4" />
-                      Delete
+                      <Trans>Delete</Trans>
                     </DropdownMenuItem>
                   ) : null}
                 </DropdownMenuContent>

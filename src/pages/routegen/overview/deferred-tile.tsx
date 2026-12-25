@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import { type ReactNode, useCallback, useState } from 'react'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
@@ -31,6 +32,7 @@ export const DeferredTile = ({
         entries => {
           if (entries.some(entry => entry.isIntersecting)) setNear(true)
         },
+        // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS
         { root: isMobile ? null : scrollerOf(box), rootMargin: '300px 0px' },
       )
       observer.observe(box)
@@ -56,7 +58,7 @@ export const DeferredTile = ({
       className={cn(className, 'print:aspect-auto print:h-auto print:min-h-0')}
     >
       <p className="hidden text-xs text-muted-foreground print:block">
-        Not loaded yet. Scroll to it, then print again.
+        <Trans>Not loaded yet. Scroll to it, then print again.</Trans>
       </p>
     </OverviewTileShell>
   )

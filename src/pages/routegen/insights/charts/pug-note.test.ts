@@ -278,9 +278,66 @@ describe('a traffic source', () => {
     expect(read(source({ outcome: older })).rows).toContain('Next step: 12 of 60 (20%)')
   })
 
-  // A project's goals take the place of the next step, and this build has no words for them.
-  it('keeps its text when it counted something other than a next step', () =>
+  // As a newer server may. This build has no words for it.
+  it('keeps its text when it counted something other than a next step or goals', () =>
     expect(read(source({ outcome: { visitorCount: 60n } }))).toEqual(STORED_TEXT))
+
+  describe('that counted goals', () => {
+    const CONTACT = { goalId: 'g1', displayName: 'Contact', visitorCount: 12n, usualVisitorsInSpan: 4.6 }
+    const PRICING = { goalId: 'g2', displayName: 'Pricing', visitorCount: 7n, usualVisitorsInSpan: 3.2 }
+    const counted = (...goals: object[]) => source({ outcome: { visitorCount: 60n, goals } })
+
+    it('has a row for each, in place of the next step', () =>
+      expect(read(counted(CONTACT, PRICING))).toEqual({
+        title: '60 visitors from news.example.com',
+        rows: [
+          'Usual: about 1 a day',
+          'Contact: 12 of 60 (20%), usually 5 in that time',
+          'Pricing: 7 of 60 (12%), usually 3',
+          'Landing page: /blog/launch',
+          'Campaign: spring (newsletter, email)',
+        ],
+        closing: undefined,
+      }))
+
+    // As goalSentences words them, in the server's notes/text.go.
+    it.each([
+      ['while some still can', { pendingVisitorCount: 3n }, 'Contact: 12 of 60 (20%) so far, usually 5 in that time'],
+      [
+        'where usually hardly anyone does',
+        { usualVisitorsInSpan: 0.4 },
+        'Contact: 12 of 60 (20%), usually none in that time',
+      ],
+      ['without a usual number', { usualVisitorsInSpan: undefined }, 'Contact: 12 of 60 (20%)'],
+      ['where none did', { visitorCount: 0n }, 'Contact: none of 60'],
+      ["where pug can't tell", { visitorCount: undefined }, 'Landing page: /blog/launch'],
+    ])('counts one %s', (_, fields, row) => expect(read(counted({ ...CONTACT, ...fields })).rows?.[1]).toBe(row))
+
+    it('says over how many days', () => {
+      const outcome = { visitorCount: 60n, goals: [CONTACT, PRICING] }
+      expect(read(source({ dayCount: 3, outcome })).rows?.slice(2, 4)).toEqual([
+        'Contact: 12 of 60 (20%), usually 5 over those days',
+        'Pricing: 7 of 60 (12%), usually 3',
+      ])
+    })
+
+    it('says so with the first usual number there is', () => {
+      const nobody = { ...CONTACT, visitorCount: 0n }
+      const rarely = { ...CONTACT, usualVisitorsInSpan: 0.4 }
+      expect(read(counted(nobody, PRICING, rarely)).rows?.slice(1, 4)).toEqual([
+        'Contact: none of 60',
+        'Pricing: 7 of 60 (12%), usually 3 in that time',
+        'Contact: 12 of 60 (20%), usually none',
+      ])
+    })
+
+    it('has none of them where counting it failed', () =>
+      expect(read(source({ outcome: { visitorCount: 0n, goals: [{ ...CONTACT, visitorCount: 0n }] } })).rows).toEqual([
+        'Usual: about 1 a day',
+        'Landing page: /blog/launch',
+        'Campaign: spring (newsletter, email)',
+      ]))
+  })
 })
 
 describe('a burst', () => {

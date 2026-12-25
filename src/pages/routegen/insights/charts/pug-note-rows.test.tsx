@@ -1,10 +1,43 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { render } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import type { ReleaseSchema } from '@/api/genproto/common/releases/v1/releases_pb'
 import { AnnotationSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import { goalSurgeNote } from '@/test/pug-notes'
 import { PugNoteRows } from './pug-note-rows'
+
+// A goal can have the name of another row, here the campaign's.
+const NOTE = goalSurgeNote(
+  'forum.example',
+  60,
+  [
+    { id: 'g1', name: 'Campaign', did: 12 },
+    { id: 'g2', name: `${String.fromCodePoint(0x1f680)} Start`, did: 7 },
+  ],
+  { details: { campaign: { utmCampaign: 'spring' } } },
+)
+
+describe.each([
+  ['a list', false],
+  ['lines', true],
+])("a goal's row, as %s", (_name, lines) => {
+  it('stands beside a row of the same name', () => {
+    // React does, over two rows with one key.
+    const complain = vi.spyOn(console, 'error')
+    render(<PugNoteRows note={NOTE} timeZone="UTC" lines={lines} />)
+    const rows = screen.getAllByText(/^Campaign/).map(label => label.nextElementSibling?.textContent)
+    expect(rows).toEqual(['12 of 60 (20%)', 'spring'])
+    expect(complain).not.toHaveBeenCalled()
+  })
+
+  it('has the name the project gave it, which no page translator should change', () => {
+    render(<PugNoteRows note={NOTE} timeZone="UTC" lines={lines} />)
+    const labels = [...screen.getAllByText(/^Campaign/), screen.getByText(/^Start/)]
+    expect(labels.map(label => label.getAttribute('translate'))).toEqual(['no', null, 'no'])
+    expect(labels[2].querySelector('img')?.getAttribute('src')).toBe('/twemoji/1f680.svg')
+  })
+})
 
 type Release = MessageInitShape<typeof ReleaseSchema>
 type Details = MessageInitShape<typeof AnnotationSchema>['details']

@@ -31,6 +31,11 @@ describe('rpcErrorMessage', () => {
     ['ANNOTATION_NOT_FOUND', 'This note was deleted.'],
     ['ANNOTATION_RANGE_INVALID', 'The end must be 1 minute to 400 days after the start.'],
     ['CANNOT_DEMOTE_LAST_ADMIN', "You can't demote the last admin."],
+    // The server's own words for these speak to an assistant: "Call list_goals for the current ones."
+    ['GOAL_CHANGED', 'This goal changed since you opened it.'],
+    ['GOAL_LIMIT_REACHED', 'A project can have at most 3 goals.'],
+    ['GOAL_NAME_TAKEN', 'A goal with this name already exists.'],
+    ['GOAL_NOT_FOUND', 'This goal was removed.'],
   ])('has words of its own for %s', (reason, message) => {
     expect(rpcErrorMessage(refusedBecause(reason), "Couldn't save the note.")).toBe(message)
   })
@@ -46,6 +51,7 @@ describe('rpcErrorMessage', () => {
   it.each([
     ['names something only the server knows', 'SSO_CONNECTION_IN_USE'],
     ['names the domain that failed', 'DOMAIN_VERIFICATION_FAILED'],
+    ["says what is wrong with a goal's event", 'GOAL_EVENT_INVALID'],
     ["this build doesn't know", 'ADDED_TOMORROW'],
   ])("shows the server's words for a reason that %s", (_, reason) => {
     expect(rpcErrorMessage(refusedBecause(reason), 'Failed to remove domain')).toBe('refused')

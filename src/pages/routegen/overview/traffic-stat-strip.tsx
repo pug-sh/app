@@ -9,9 +9,8 @@ import type { TimeRange } from '@/components/date-range-picker'
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { activeProjectTimezoneAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
-import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange } from '@/lib/timestamp'
-import { type CompareTo, comparisonRange } from '../dashboards/compare-query'
+import type { CompareTo } from '../dashboards/compare-query'
 import { sessionMetricReadsAsZero } from '../insights/helpers'
 import { sessionStatsRefusedAtom } from './overview.atoms'
 import { comparisonFits, refusesInsightType } from './session-stats'
@@ -22,8 +21,10 @@ import {
   type NavEvent,
   TRAFFIC_STATS,
   type TrafficStatId,
+  trafficStatLabel,
 } from './traffic-queries'
 import { TrafficStatTile } from './traffic-stat-tile'
+import { useComparison } from './use-comparison'
 
 // The strip's six tiles, or the skeleton's. Six across goes by the strip's own width, since the sidebar takes its share
 // of the window's: under 51rem even "Visit duration" would be cut.
@@ -58,15 +59,16 @@ export const TrafficStatStrip = ({
   const refused = useAtomValue(sessionStatsRefusedAtom)
   const setRefused = useSetAtom(sessionStatsRefusedAtom)
 
-  // The window and the comparison a tile of its own would ask about (StatTile). Off compares with nothing.
-  const queried = useMemo(
-    () => ({ from: alignRangeStart(range, granularity, timeZone), to: range.to }),
-    [range, granularity, timeZone],
+  const projectId = headers?.['x-project-id'] ?? ''
+  const stats = useMemo(() => buildSessionStatsQuery(nav.name, filters), [nav.name, filters])
+  // The windows a tile of its own would ask about (StatTile). One request has both figures, so another comparison
+  // renews both.
+  const { queried, comparison, renew } = useComparison(
+    range,
+    granularity,
+    compareTo,
+    stringifyQueryKey({ projectId, stats, range, granularity, timeZone, compareTo }),
   )
-  const comparison = useMemo(() => {
-    if (compareTo === 'off') return undefined
-    return comparisonRange({ queried, selected: range, granularity, timeZone }, compareTo)
-  }, [queried, range, granularity, timeZone, compareTo])
   // The server refuses a comparison that overlaps the window (comparison_before_window), as a week back does on a
   // month, or that starts more than 370 days before it (comparison_within_a_year), as the prior period of a longer
   // window does. Such a comparison asks per tile, as before: the limits are the server's rules, not ours.
@@ -75,14 +77,13 @@ export const TrafficStatStrip = ({
   const query = useMemo(
     () =>
       create(QueryRequestSchema, {
-        ...buildSessionStatsQuery(nav.name, filters),
+        ...stats,
         granularity,
         timeRange: create(TimeRangeSchema, toProtoTimeRange(queried)),
         comparisonTimeRange: comparison ? create(TimeRangeSchema, toProtoTimeRange(comparison)) : undefined,
       }),
-    [nav.name, filters, granularity, queried, comparison],
+    [stats, granularity, queried, comparison],
   )
-  const projectId = headers?.['x-project-id'] ?? ''
   const queryKey = useMemo(
     () => stringifyQueryKey({ prefix: 'overview-traffic-session-stats', projectId, query }),
     [projectId, query],
@@ -144,7 +145,7 @@ export const TrafficStatStrip = ({
           <StatTileView
             key={stat.id}
             index={index}
-            label={stat.label[nav.kind]}
+            label={trafficStatLabel(stat.id, nav.kind)}
             formatValue={value => formatTrafficStatValue(stat.id, value)}
             lowerIsBetter={stat.lowerIsBetter}
             selected={stat.id === selectedStat}
@@ -160,7 +161,10 @@ export const TrafficStatStrip = ({
             spark={sparks.get(metric) ?? []}
             sparkGranularity={data?.granularity ?? granularity}
             failed={error}
-            onRetry={retry}
+            onRetry={() => {
+              renew()
+              retry()
+            }}
           />
         )
       })}

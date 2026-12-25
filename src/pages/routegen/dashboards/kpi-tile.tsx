@@ -1,4 +1,5 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { type CSSProperties, type ReactNode, useEffect, useMemo } from 'react'
@@ -112,7 +113,9 @@ export const DeltaBadge = ({
 
 export const KpiAwaitingEvent = () => (
   <div className="flex h-full min-h-0 flex-col">
-    <p className="text-muted-foreground text-sm">Pick an event to start</p>
+    <p className="text-muted-foreground text-sm">
+      <Trans>Pick an event to start</Trans>
+    </p>
     <svg aria-hidden viewBox="0 0 100 24" preserveAspectRatio="none" className="mt-3 min-h-0 w-full flex-1 text-faint">
       <path
         d="M0 18 C 12 17, 18 9, 30 11 S 48 19, 60 13 S 82 5, 100 7"

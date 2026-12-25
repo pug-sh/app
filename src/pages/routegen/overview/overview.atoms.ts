@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { atom, type Getter, type Setter } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import { atomFamily } from 'jotai-family'
@@ -134,7 +135,7 @@ export const fetchOverviewSchemaAtom = atom(null, async (get, set) => {
       return
     }
     // No toast: a reason's words can advise a shorter time range, which this request doesn't have.
-    set(overviewSchemaStateAtom, { projectId, schema: null, error: 'Failed to load project overview' })
+    set(overviewSchemaStateAtom, { projectId, schema: null, error: t`Failed to load project overview` })
     console.error('overview schema load failed', err)
     reportError(err)
   }

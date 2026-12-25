@@ -1,4 +1,6 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import type { EventNameMeta } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -17,6 +19,8 @@ import {
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { resolveKind } from '@/lib/event-aliases'
 import { compactNumber } from '@/lib/format'
+import { formatDecimal } from '@/lib/intl'
+import { i18n } from '@/lib/language'
 import { INCLUDE_COOKIELESS } from './cookieless'
 import { filterGroupFields } from './traffic-filters'
 
@@ -59,7 +63,7 @@ type TrafficStat = {
   readonly id: TrafficStatId
   // Total over NavKind so a new navigation event can't ship with a page's vocabulary. Also the
   // view's whole vocabulary: the breakdown panels' metric picker reads it too.
-  readonly label: Record<NavKind, string>
+  readonly label: Record<NavKind, MessageDescriptor>
   readonly format: StatFormat
   readonly measure: StatMeasure
   // Bounce rate is the only stat that improves by falling; the delta badge colors on this.
@@ -70,27 +74,27 @@ type TrafficStat = {
 // compile error, not a tile rendering Visitors' numbers under the new label.
 const TRAFFIC_STAT_BY_ID = {
   users: {
-    label: { page_view: 'Visitors', screen_view: 'Users' },
+    label: { page_view: msg`Visitors`, screen_view: msg`Users` },
     format: 'count',
     measure: { source: 'event', aggregation: AggregationType.UNIQUE_USERS },
   },
   sessions: {
-    label: { page_view: 'Sessions', screen_view: 'Sessions' },
+    label: { page_view: msg`Sessions`, screen_view: msg`Sessions` },
     format: 'count',
     measure: { source: 'session', metric: SessionMetric.SESSIONS },
   },
   pageviews: {
-    label: { page_view: 'Pageviews', screen_view: 'Screen views' },
+    label: { page_view: msg`Pageviews`, screen_view: msg`Screen views` },
     format: 'count',
     measure: { source: 'event', aggregation: AggregationType.TOTAL },
   },
   pagesPerSession: {
-    label: { page_view: 'Pages / session', screen_view: 'Screens / session' },
+    label: { page_view: msg`Pages / session`, screen_view: msg`Screens / session` },
     format: 'decimal',
     measure: { source: 'session', metric: SessionMetric.AVG_EVENTS_PER_SESSION },
   },
   bounceRate: {
-    label: { page_view: 'Bounce rate', screen_view: 'Bounce rate' },
+    label: { page_view: msg`Bounce rate`, screen_view: msg`Bounce rate` },
     format: 'percent',
     measure: { source: 'session', metric: SessionMetric.BOUNCE_RATE },
     lowerIsBetter: true,
@@ -98,7 +102,7 @@ const TRAFFIC_STAT_BY_ID = {
   avgDuration: {
     // Both read "visit", not "session": AVG_DURATION spans the first to the last *navigation*, so a
     // session that opens one screen and sits there measures 0 no matter how long it lasted.
-    label: { page_view: 'Visit duration', screen_view: 'Visit duration' },
+    label: { page_view: msg`Visit duration`, screen_view: msg`Visit duration` },
     format: 'duration',
     measure: { source: 'session', metric: SessionMetric.AVG_DURATION },
   },
@@ -116,6 +120,8 @@ export const trafficStatIndex = (id: TrafficStatId) => TRAFFIC_STATS.findIndex(s
 // Annotated because the inferred type is a union of the six literal entries, and only one declares
 // `lowerIsBetter`, so reading it off the union is a type error at the call site.
 export const getTrafficStat = (id: TrafficStatId): Omit<TrafficStat, 'id'> => TRAFFIC_STAT_BY_ID[id]
+
+export const trafficStatLabel = (id: TrafficStatId, kind: NavKind) => i18n._(getTrafficStat(id).label[kind])
 
 // hasOwn, not `in`: `in` walks the prototype, so `?stat=toString` would pass and then index to a
 // function with no label.
@@ -236,16 +242,16 @@ export const buildCountryMapQuery = (navEvent: string, filters: readonly ActiveF
 
 const formatDuration = (seconds: number) => {
   const total = Math.max(0, Math.round(seconds))
-  if (total < 60) return `${total}s`
+  if (total < 60) return t`${total}s`
   const minutes = Math.floor(total / 60)
   const remSeconds = total % 60
-  if (minutes < 60) return remSeconds ? `${minutes}m ${remSeconds}s` : `${minutes}m`
+  if (minutes < 60) return remSeconds ? t`${minutes}m ${remSeconds}s` : t`${minutes}m`
   const hours = Math.floor(minutes / 60)
   const remMinutes = minutes % 60
-  if (hours < 24) return remMinutes ? `${hours}h ${remMinutes}m` : `${hours}h`
+  if (hours < 24) return remMinutes ? t`${hours}h ${remMinutes}m` : t`${hours}h`
   const days = Math.floor(hours / 24)
   const remHours = hours % 24
-  return remHours ? `${days}d ${remHours}h` : `${days}d`
+  return remHours ? t`${days}d ${remHours}h` : t`${days}d`
 }
 
 // Format a stat value for display. Bounce rate arrives from 0 to 100 (the backend has multiplied it by 100),
@@ -254,7 +260,7 @@ export const formatTrafficStatValue = (id: TrafficStatId, value: number) => {
   const format = getTrafficStat(id).format
   if (format === 'percent') return `${value.toFixed(1)}%`
   if (format === 'duration') return formatDuration(value)
-  if (format === 'decimal') return value.toLocaleString('en-US', { maximumFractionDigits: 1 })
+  if (format === 'decimal') return formatDecimal(value, 1)
   // A headline count keeps every digit until it's too long to read at a glance.
-  return Math.abs(value) < 10_000 ? value.toLocaleString('en-US', { maximumFractionDigits: 0 }) : compactNumber(value)
+  return Math.abs(value) < 10_000 ? formatDecimal(value, 0) : compactNumber(value)
 }

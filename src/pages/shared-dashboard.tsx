@@ -21,7 +21,7 @@ import { alignRangeStart, clampGranularity, clampRange, granularityDisabledReaso
 import { useRouteParams } from '@/lib/route-params'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { floorToZoneBucket } from '@/lib/timezone'
-import { GLOBAL_DASHBOARD_GRANULARITIES } from './routegen/dashboards/[dashboardId]/controls-helpers'
+import { globalGranularities } from './routegen/dashboards/[dashboardId]/controls-helpers'
 import { AnswerTime } from './routegen/dashboards/answer-age'
 import { DashboardGrid } from './routegen/dashboards/grid'
 import { SharedTileBody } from './routegen/dashboards/shared-tile-body'
@@ -221,7 +221,7 @@ const SharedDashboard = () => {
           <OptionChip
             label={t`granularity`}
             icon={Clock}
-            options={GLOBAL_DASHBOARD_GRANULARITIES}
+            options={globalGranularities()}
             value={granularity}
             onChange={setGranularity}
             isOptionDisabled={v => granularityDisabledReason(v, timeRange ?? savedRange)}
