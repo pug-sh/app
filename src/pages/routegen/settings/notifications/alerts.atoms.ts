@@ -78,15 +78,9 @@ export const loadAlertSubscriptionAtom = atom(null, async (get, set) => {
   if (get(generationAtom) === generation) set(resultAtom, { customerId, projectId, emails })
 })
 
-const FEATURES = {
-  [AlertKind.TRAFFIC_GAP]: {
-    on: { featureId: 'alert_emails.on', featureName: 'Turn on alert emails' },
-    off: { featureId: 'alert_emails.off', featureName: 'Turn off alert emails' },
-  },
-  [AlertKind.TRAFFIC_SOURCE]: {
-    on: { featureId: 'surge_emails.on', featureName: 'Turn on surge emails' },
-    off: { featureId: 'surge_emails.off', featureName: 'Turn off surge emails' },
-  },
+const FEATURES: Record<AlertEmailKind, { id: string; trackAs: string }> = {
+  [AlertKind.TRAFFIC_GAP]: { id: 'alert_emails', trackAs: 'alert emails' },
+  [AlertKind.TRAFFIC_SOURCE]: { id: 'surge_emails', trackAs: 'surge emails' },
 }
 
 // Throws what the server refused with.
@@ -101,7 +95,9 @@ export const setAlertSubscriptionAtom = atom(null, async (get, set, kind: AlertE
     // A server from before there were kinds refuses a `choice`. For the drop email every server takes `subscribed`.
     const request = kind === AlertKind.TRAFFIC_GAP ? { subscribed } : { choice: { kind, subscribed } }
     const answer = await get(alertsRPCAtom).updateSubscription(request, { headers: get(projectHeaderAtom) })
-    trackFeature(FEATURES[kind][subscribed ? 'on' : 'off'])
+    const { id, trackAs } = FEATURES[kind]
+    const turned = subscribed ? 'on' : 'off'
+    trackFeature({ featureId: `${id}.${turned}`, featureName: `Turn ${turned} ${trackAs}` })
 
     // Into the answer held now, since the other kind's save may have landed meanwhile. After a visit to another
     // project, that one's can be held.
