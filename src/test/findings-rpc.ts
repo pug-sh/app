@@ -28,6 +28,8 @@ export interface FindingParts {
   aggregation?: AggregationType
   // How many days apart the windows are.
   step?: number
+  // How many days are between the nearest of them and the finding's own, as after a surge.
+  gap?: number
   usual?: boolean
   // Each property's values, with how many the window has and how many the weeks before had on average.
   dimensions?: Record<string, Record<string, readonly [count: number, baseline: number]>>
@@ -51,6 +53,7 @@ export const findingOf = ({
   kind = 'page_view',
   aggregation = AggregationType.UNIQUE_USERS,
   step = 7,
+  gap = 0,
   usual = false,
   dimensions = {},
   lead,
@@ -66,7 +69,7 @@ export const findingOf = ({
   })
   const earlier = (time: Date, week: number) => {
     const civil = zonedCivil(time, timeZone)
-    return civilToInstant({ ...civil, day: civil.day - step * week }, timeZone)
+    return civilToInstant({ ...civil, day: civil.day - gap - step * week }, timeZone)
   }
   const kept = weeks.filter(week => typeof week === 'number')
   const baseline = kept.length === 0 ? 0 : kept.reduce((sum, n) => sum + n, 0) / kept.length

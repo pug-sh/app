@@ -119,4 +119,15 @@ describe('the request', () => {
     // The chart goes on drawing with its own.
     expect(chart.breakdowns).toHaveLength(1)
   })
+
+  // The server picks a note's days and counts them by the day, so it takes neither with one.
+  it('is about the days after a note where it has one', () => {
+    const chart = spec({ ...counting(UNIQUE_USERS), breakdowns: [{ property: '$os' }], breakdownLimit: 25 })
+    const request = explainRequest(chart, chart.events[0], DAY, lasting(7 * 24), 'd0v0k0qg0000000000a0')
+
+    expect(request).toEqual(
+      create(ExplainRequestSchema, { spec: spec(counting(UNIQUE_USERS)), annotationId: 'd0v0k0qg0000000000a0' }),
+    )
+    expect(validator.validate(ExplainRequestSchema, request).kind).toBe('valid')
+  })
 })

@@ -7,7 +7,7 @@ import { i18n } from '@/lib/language'
 import { tsToDate } from '@/lib/timestamp'
 import { zonedCivil } from '@/lib/timezone'
 import { fmtDay, fmtInZone } from '../charts/helpers'
-import { DAY_MS, floorToMinute, MINUTE_MS, startsDay } from '../charts/note-ranges'
+import { DAY_MS, floorToMinute, MINUTE_MS, rangeMs, startsDay } from '../charts/note-ranges'
 import type { Span } from './explain-request'
 
 const WEEKDAYS = [
@@ -56,6 +56,8 @@ const readSpan = ({ from, to }: Span, granularity: Granularity, timeZone: string
     weekday: fmtInZone(from, timeZone, { weekday: 'long' }),
     weekdays: i18n._(WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]),
     days: Math.round((end.getTime() - from.getTime()) / DAY_MS),
+    // From whatever hour: it has every weekday whole.
+    isWeek: rangeMs(from, end, timeZone) === 7 * DAY_MS,
   }
 }
 
@@ -78,7 +80,7 @@ export const spanTitle = (span: Span, granularity: Granularity, timeZone: string
   }
 }
 
-const spanOf = ({ timeRange }: Pick<Finding, 'timeRange'>): Span => ({
+export const spanOf = ({ timeRange }: Pick<Finding, 'timeRange'>): Span => ({
   from: tsToDate(timeRange?.from) ?? new Date(0),
   to: tsToDate(timeRange?.to) ?? new Date(0),
 })
@@ -97,8 +99,8 @@ export const weeksThatCount = ({ baselineWindows }: Finding) =>
 
 // How many lines of the panel the comparison takes: one by the clock says more, and so does one with longer spans.
 export const comparisonLines = (span: Span, granularity: Granularity, timeZone: string) => {
-  const { shape, days } = readSpan(span, granularity, timeZone)
-  return shape === 'day' || (shape === 'days' && days <= 7) ? 1 : 2
+  const { shape, days, isWeek } = readSpan(span, granularity, timeZone)
+  return shape === 'day' || isWeek || (shape === 'days' && days <= 7) ? 1 : 2
 }
 
 // What the weeks before had, or nothing where none of them counts.
@@ -114,10 +116,17 @@ export const comparison = (finding: Finding, timeZone: string) => {
   }
 
   const span = spanOf(finding)
-  const { shape, weekdays, start, end, days } = readSpan(span, granularity, timeZone)
+  const { shape, weekdays, start, end, days, isWeek } = readSpan(span, granularity, timeZone)
   const weeks = finding.baselineWindows.length
   const count = kept.length
   const without = weeks - count
+  if (isWeek) {
+    // Those of the week after a surge end where that began, so that none has any of it.
+    const isApart = span.from.getTime() - spanOf(finding.baselineWindows[0]).to.getTime() >= MINUTE_MS
+    return isApart
+      ? t`${plural(without, { 0: `The ${weeks}`, other: `${count} of the ${weeks}` })} weeks before the note had ${plural(average, { 0: 'none', other: '# on average' })}.`
+      : t`${plural(without, { 0: `The ${weeks}`, other: `${count} of the ${weeks}` })} weeks before had ${plural(average, { 0: 'none', other: '# on average' })}.`
+  }
   const weeksAgo = (window: BaselineWindow) =>
     Math.round((span.from.getTime() - spanOf(window).from.getTime()) / (7 * DAY_MS))
   // A span of over a week is compared with ones further back, so that none overlap.
@@ -172,15 +181,15 @@ const isOneDay = (shape: Shape) => shape !== 'days' && shape !== 'across'
 // What heads the column of a finding's own numbers, and that of the weeks before unless none counts.
 export const columnHeads = (finding: Finding, timeZone: string) => {
   const { granularity } = finding
-  const { shape, day, start, end, weekdays } = readSpan(spanOf(finding), granularity, timeZone)
+  const { shape, day, start, end, weekdays, isWeek } = readSpan(spanOf(finding), granularity, timeZone)
   const own = {
     day,
     until: t`Until ${end}`,
     clock: t`${start} to ${end}`,
     minute: start,
     days: spanTitle(spanOf(finding), granularity, timeZone),
-    // The panel's title has them, and they would take four lines here.
-    across: t`These hours`,
+    // The title over them has the hours, which would take four lines here.
+    across: isWeek ? t`These days` : t`These hours`,
   }[shape]
   const kept = weeksThatCount(finding)
   if (kept.length === 0) return [own]
@@ -188,9 +197,10 @@ export const columnHeads = (finding: Finding, timeZone: string) => {
   return [own, isOneDay(shape) ? t`${weekdays} before` : t`Weeks before`]
 }
 
-// An earlier week by its day, or by its days for a longer span.
+// An earlier week by its day, or by its days for a longer span. Any hours are those of the span explained.
 const dayOf = (window: BaselineWindow, { granularity }: Finding, timeZone: string) => {
-  const { shape, day } = readSpan(spanOf(window), granularity, timeZone)
+  const { shape, day, endDay } = readSpan(spanOf(window), granularity, timeZone)
+  if (shape === 'across') return t`${day} to ${endDay}`
   return isOneDay(shape) ? day : spanTitle(spanOf(window), granularity, timeZone)
 }
 

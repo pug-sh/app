@@ -54,9 +54,17 @@ export const explainBlocked = (
   return ms > 35 * DAY_MS + HOUR_MS ? t`Pick at most 35 days` : undefined
 }
 
-// Asks about one event of a chart, all of its breakdown's values together: the answer has what each one did.
-export const explainRequest = (spec: InsightQuerySpec, event: EventQuery, granularity: Granularity, span: Span) => {
+// Asks about one event of a chart, all of its breakdown's values together: the answer has what each one did. With a note
+// it is about the days that the server picks for that one, and counts by the day.
+export const explainRequest = (
+  spec: InsightQuerySpec,
+  event: EventQuery,
+  granularity: Granularity,
+  span: Span,
+  annotationId?: string,
+) => {
   const asked = { ...spec, events: [event], breakdowns: [], formulas: [] }
   clearField(asked, InsightQuerySpecSchema.field.breakdownLimit)
-  return create(ExplainRequestSchema, { spec: asked, granularity, timeRange: toProtoTimeRange(span) })
+  const when = annotationId ? { annotationId } : { granularity, timeRange: toProtoTimeRange(span) }
+  return create(ExplainRequestSchema, { spec: asked, ...when })
 }

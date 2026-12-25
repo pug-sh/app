@@ -10,7 +10,7 @@ const { byNote, unusual, noDataYet } = leftOut
 // Wednesday, November 18, 2026 and the days around it, in Kolkata, and the day New York's clocks go back.
 const ist = (time: string) => new Date(`2026-11-${time}+05:30`)
 const four = (n: number) => [n, n, n, n]
-type Asked = Pick<FindingParts, 'from' | 'to' | 'granularity' | 'step' | 'timeZone'>
+type Asked = Pick<FindingParts, 'from' | 'to' | 'granularity' | 'step' | 'gap' | 'timeZone'>
 const hour: Asked = { from: ist('18T16:00'), to: ist('18T17:00') }
 const openHour: Asked = { from: ist('18T16:00'), to: ist('18T16:25:40.123') }
 const minute: Asked = { from: ist('18T16:05'), to: ist('18T16:06'), granularity: MINUTE }
@@ -21,6 +21,11 @@ const threeDays: Asked = { from: ist('16T00:00'), to: ist('19T00:00'), granulari
 const threeDaysSoFar: Asked = { from: ist('16T00:00'), to: ist('18T15:00'), granularity: DAY }
 const tenDays: Asked = { from: ist('09T00:00'), to: ist('19T00:00'), granularity: DAY, step: 14 }
 const tenDaysSoFar: Asked = { ...tenDays, to: ist('18T15:00') }
+const week: Asked = { from: ist('10T00:00'), to: ist('17T00:00'), granularity: DAY }
+const weekAfterSurge: Asked = { ...week, gap: 1 }
+// As after a note at 15:00.
+const weekFromThree: Asked = { from: ist('10T15:00'), to: ist('17T15:00'), granularity: DAY }
+const weekSoFar: Asked = { ...weekFromThree, to: ist('17T11:00') }
 const month: Asked = { from: ist('01T00:00'), to: ist('30T23:59:59.999'), granularity: MONTH, step: 35 }
 const newYork = (from: string, to: string): Asked => ({
   from: new Date(from),
@@ -28,6 +33,7 @@ const newYork = (from: string, to: string): Asked => ({
   timeZone: 'America/New_York',
 })
 const longDay: Asked = { ...newYork('2026-11-01T04:00:00Z', '2026-11-02T05:00:00Z'), granularity: DAY }
+const longWeek: Asked = { ...newYork('2026-10-28T19:00:00Z', '2026-11-04T20:00:00Z'), granularity: DAY }
 const repeatedHour = newYork('2026-11-01T05:00:00Z', '2026-11-01T06:00:00Z')
 
 const zoneOf = ({ timeZone = 'Asia/Kolkata' }: Asked) => timeZone
@@ -57,6 +63,7 @@ describe('the title', () => {
     ['today', today, 'Wednesday, Nov 18, until 15:00'],
     ['three days', threeDays, 'Nov 16 to Nov 18'],
     ['three days so far', threeDaysSoFar, 'Nov 16, 00:00 to Nov 18, 15:00'],
+    ['a week from the middle of a day', weekFromThree, 'Nov 10, 15:00 to Nov 17, 15:00'],
     ['a month', month, 'Nov 1 to Nov 30'],
     ['the day the clocks go back', longDay, 'Sunday, Nov 1'],
     ['the hour before they do', repeatedHour, 'Sunday, Nov 1, 01:00 to 02:00'],
@@ -91,6 +98,15 @@ describe('what it is compared with', () => {
       four(150),
       'In the same hours of the 4 weeks before there were 150 on average.',
     ],
+    ['a week', week, four(277), 'The 4 weeks before had 277 on average.'],
+    ['a week to 23:59', { ...week, to: ist('16T23:59:59.999') }, four(277), 'The 4 weeks before had 277 on average.'],
+    ['a week from the middle of a day', weekFromThree, four(277), 'The 4 weeks before had 277 on average.'],
+    ['a week as the clocks go back', longWeek, four(277), 'The 4 weeks before had 277 on average.'],
+    ['a quiet week', weekFromThree, four(0), 'The 4 weeks before had none.'],
+    ['a week so far', weekSoFar, four(250), 'In the same hours of the 4 weeks before there were 250 on average.'],
+    // Its weeks end where the surge began, so that none has any of it.
+    ['the week after a surge', weekAfterSurge, four(277), 'The 4 weeks before the note had 277 on average.'],
+    ['the week after a long one', { ...week, gap: 4 }, four(277), 'The 4 weeks before the note had 277 on average.'],
     ['ten days', tenDays, four(540), 'The same 10 days 2, 4, 6, and 8 weeks earlier had 540 on average.'],
     [
       'ten days so far',
@@ -127,10 +143,16 @@ describe('what it is compared with', () => {
     ['a day', day, '3 of the 4 Wednesdays before had 4 on average.'],
     ['today', today, 'Until 15:00 on 3 of the 4 Wednesdays before there were 4 on average.'],
     ['three days', threeDays, 'The same days of 3 of the 4 weeks before had 4 on average.'],
+    ['a week', week, '3 of the 4 weeks before had 4 on average.'],
+    ['the week after a surge', weekAfterSurge, '3 of the 4 weeks before the note had 4 on average.'],
     ['ten days', tenDays, 'The same 10 days 2, 6, and 8 weeks earlier had 4 on average.'],
     ['ten days so far', tenDaysSoFar, 'In the same hours 2, 6, and 8 weeks earlier there were 4 on average.'],
   ] satisfies [string, Asked, string][])('without the second week: %s', (_name, asked, sentence) => {
     expect(comparisonOf(asked, [4, byNote(90), 4, 4])).toBe(sentence)
+  })
+
+  it('without the last week, says nothing of a note', () => {
+    expect(comparisonOf(week, [byNote(90), 4, 4, 4])).toBe('3 of the 4 weeks before had 4 on average.')
   })
 
   it.each([
@@ -138,6 +160,7 @@ describe('what it is compared with', () => {
     ['a day', day, 54, 'Wednesday, Nov 11 had 54.'],
     ['three days', threeDays, 160, 'Nov 9 to Nov 11 had 160.'],
     ['ten days', tenDays, 540, 'Oct 26 to Nov 4 had 540.'],
+    ['a week from the middle of a day', weekFromThree, 277, 'Nov 3, 15:00 to Nov 10, 15:00 had 277.'],
     ['none', day, 0, 'Wednesday, Nov 11 had none.'],
   ] satisfies [string, Asked, number, string][])('with the last week alone: %s', (_name, asked, count, sentence) => {
     expect(comparisonOf(asked, [count, noDataYet, noDataYet, noDataYet])).toBe(sentence)
@@ -150,6 +173,8 @@ describe('what it is compared with', () => {
     ['an hour', hour, 2],
     ['today', today, 2],
     ['hours over midnight', overnight, 2],
+    ['a week from the middle of a day', weekFromThree, 1],
+    ['a week so far', weekSoFar, 2],
     ['ten days', tenDays, 2],
   ] satisfies [string, Asked, number][])('takes its lines for %s', (_name, asked, lines) => {
     expect(comparisonLines(asked, asked.granularity ?? HOUR, zoneOf(asked))).toBe(lines)
@@ -198,9 +223,14 @@ describe('the two columns', () => {
     ['today', today, four(4), ['Until 15:00', 'Wednesdays before']],
     ['three days', threeDays, four(4), ['Nov 16 to Nov 18', 'Weeks before']],
     ['hours over midnight', overnight, four(4), ['These hours', 'Weeks before']],
+    ['a week', week, four(4), ['Nov 10 to Nov 16', 'Weeks before']],
+    ['a week from the middle of a day', weekFromThree, four(4), ['These days', 'Weeks before']],
+    ['a week so far', weekSoFar, four(4), ['These hours', 'Weeks before']],
     ['a day and one week', day, [4, noDataYet], ['Nov 18', 'Nov 11']],
     ['an hour and one week', hour, [4, noDataYet], ['16:00 to 17:00', 'Nov 11']],
     ['three days and one week', threeDays, [4, noDataYet], ['Nov 16 to Nov 18', 'Nov 9 to Nov 11']],
+    ['a week from the middle of a day and one week', weekFromThree, [4, noDataYet], ['These days', 'Nov 3 to Nov 10']],
+    ['hours over midnight and one week', overnight, [4, noDataYet], ['These hours', 'Nov 11 to Nov 12']],
     ['a day and no week', day, [noDataYet], ['Nov 18']],
   ] satisfies [string, Asked, FindingParts['weeks'], string[]][])('%s', (_name, asked, weeks, heads) => {
     expect(columnHeads(findingOf({ ...asked, count: 1, weeks }), zoneOf(asked))).toEqual(heads)
@@ -218,8 +248,11 @@ describe('the weeks left out', () => {
     ])
   })
 
-  it('has the days of a longer span', () => {
-    expect(said(threeDays, [byNote(9), 4]).map(({ when }) => when)).toEqual(['Nov 9 to Nov 11'])
+  it.each([
+    ['of a longer span', threeDays, 'Nov 9 to Nov 11'],
+    ['alone of one with hours', weekFromThree, 'Nov 3 to Nov 10'],
+  ] satisfies [string, Asked, string][])('has the days %s', (_name, asked, days) => {
+    expect(said(asked, [byNote(9), 4]).map(({ when }) => when)).toEqual([days])
   })
 
   // The event has a first day, so all before it are left out for the same reason.
