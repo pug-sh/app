@@ -68,6 +68,7 @@ export const ActivityMapView = ({
   emptyQualifier,
   formatCount,
 }: ActivityMapViewProps) => {
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
   const stateClass = className ?? 'absolute inset-0'
 
   if (loading && countries.length === 0) return <Pending className={stateClass} />
