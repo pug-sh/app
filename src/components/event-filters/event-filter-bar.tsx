@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import type { PrimitiveAtom } from 'jotai'
 import { useAtom } from 'jotai'
 import { type ReactNode, useCallback } from 'react'
@@ -72,7 +73,7 @@ export const EventFilterBar = ({
       />
     )
   } else if (capReason) {
-    addControl = <DisabledAddChip label="Event" reason={capReason} />
+    addControl = <DisabledAddChip label={t`Event`} reason={capReason} />
   }
 
   return (

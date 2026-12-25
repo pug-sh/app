@@ -1,9 +1,11 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import SectionHeader from '@/components/section-header'
 import { SkeletonRows } from '@/components/skeleton-rows'
 import { formatEvents } from '@/lib/billing'
 import type { SeriesColor } from '@/lib/event-colors'
 import { cn } from '@/lib/utils'
-import { OTHERS_LABEL, type ProjectTotal } from './usage-helpers'
+import { othersLabel, type ProjectTotal } from './usage-helpers'
 
 const SKELETON_BLOCKS = ['h-3 w-28', 'ml-auto h-3 w-14', 'ml-auto h-3 w-10']
 
@@ -21,12 +23,12 @@ const ProjectBreakdown = ({
   if (projectTotals?.length === 0) return null
 
   const folded = projectTotals?.filter(p => p.seriesIndex === null).length ?? 0
-  let description = 'Over the selected window.'
-  if (folded === 1) {
-    description = `Over the selected window. The smallest is charted inside “${OTHERS_LABEL}”.`
-  } else if (folded > 1) {
-    description = `Over the selected window. The smallest ${folded} are charted together as “${OTHERS_LABEL}”.`
-  }
+  const others = othersLabel()
+  const description = plural(folded, {
+    0: 'Over the selected window.',
+    1: `Over the selected window. The smallest is charted inside “${others}”.`,
+    other: `Over the selected window. The smallest # are charted together as “${others}”.`,
+  })
 
   // A project with events should never read as a share indistinguishable from none, and toFixed(1)
   // rounds anything under 0.05% to "0.0%".
@@ -39,7 +41,7 @@ const ProjectBreakdown = ({
 
   return (
     <section>
-      <SectionHeader title="By project" count={projectTotals?.length} description={description} />
+      <SectionHeader title={t`By project`} count={projectTotals?.length} description={description} />
       <table className="w-full text-sm">
         {/* Set, so the columns stay put when the totals land. */}
         <colgroup>
@@ -49,9 +51,15 @@ const ProjectBreakdown = ({
         </colgroup>
         <thead>
           <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            <th className="pb-2 text-left font-medium">Project</th>
-            <th className="pb-2 text-right font-medium">Events</th>
-            <th className="pb-2 text-right font-medium">Share</th>
+            <th className="pb-2 text-left font-medium">
+              <Trans>Project</Trans>
+            </th>
+            <th className="pb-2 text-right font-medium">
+              <Trans>Events</Trans>
+            </th>
+            <th className="pb-2 text-right font-medium">
+              <Trans>Share</Trans>
+            </th>
           </tr>
         </thead>
         {!projectTotals && <SkeletonRows className="h-9.25" blocks={SKELETON_BLOCKS} rows={pendingRows} />}
@@ -70,7 +78,9 @@ const ProjectBreakdown = ({
                       className={cn('size-2 shrink-0 rounded-full', !color && 'bg-faint')}
                       style={color && { backgroundColor: color.line }}
                     />
-                    <span className="truncate">{project.name}</span>
+                    <span translate="no" className="truncate">
+                      {project.name}
+                    </span>
                   </span>
                 </td>
                 <td className="py-2 text-right tabular-nums">{formatEvents(project.total)}</td>

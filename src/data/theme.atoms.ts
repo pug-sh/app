@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { atom, type Getter, type Setter } from 'jotai'
 import { atomWithStorage } from 'jotai/utils'
 import { trackEvent } from '@/analytics/pug'
@@ -29,7 +30,7 @@ export type ThemeMode = 'light' | 'dark' | 'system'
 type StoredAtom = ReturnType<typeof atomWithStorage<unknown>>
 
 /** What to tell someone whose browser refused to save a theme setting. */
-export const STORAGE_REFUSED = 'Couldn’t save that in this browser. Storage is full or blocked.'
+export const storageRefused = () => t`Couldn’t save that in this browser. Storage is full or blocked.`
 
 // A full quota, a blocked profile or a full disk refuses a write by throwing, after atomWithStorage
 // has already moved memory, so the session would show what the next load won't have. Every theme

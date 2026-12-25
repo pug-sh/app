@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { atom, useAtomValue, useSetAtom } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { Bot, Copy, UserX } from 'lucide-react'
@@ -15,6 +18,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatRelative, useRelativeTime } from '@/hooks/use-relative-time'
 import { isCookielessId } from '@/lib/cookieless'
 import { CRAWLER_CATEGORY_PROPERTY, isCrawlerId } from '@/lib/crawlers'
+import { formatCount } from '@/lib/intl'
+import { i18n } from '@/lib/language'
 import { useProjectPrefix } from '@/lib/project-path'
 import { propertyValueLabel } from '@/lib/property-values'
 import { useRouteParams } from '@/lib/route-params'
@@ -29,19 +34,19 @@ import { crawlerFamilyAtom, profileFamilyAtom, visitorFamilyAtom } from './_data
 // If it fails to download, the grey block stays.
 const avatarAtom = unwrap(atom(() => import('../_avatar').then(module => module.ProfileAvatar).catch(reportError)))
 
-type Tab = { suffix: string; label: string }
+type Tab = { suffix: string; label: MessageDescriptor }
 
 const TABS = [
-  { suffix: '', label: 'Overview' },
-  { suffix: '/events', label: 'Events' },
-  { suffix: '/sessions', label: 'Sessions' },
-  { suffix: '/properties', label: 'Properties' },
+  { suffix: '', label: msg`Overview` },
+  { suffix: '/events', label: msg`Events` },
+  { suffix: '/sessions', label: msg`Sessions` },
+  { suffix: '/properties', label: msg`Properties` },
 ]
 
 // Overview and Properties read the profile, which a visitor or a crawler doesn't have.
 const VISITOR_TABS = [
-  { suffix: '/events', label: 'Events' },
-  { suffix: '/sessions', label: 'Sessions' },
+  { suffix: '/events', label: msg`Events` },
+  { suffix: '/sessions', label: msg`Sessions` },
 ]
 
 // The URL after `base`: '' for overview, '/events' / '/sessions/:sessionId' for sub-tabs.
@@ -66,7 +71,7 @@ const ShellTabs = ({ tabs, base }: { tabs: Tab[]; base: string }) => {
           const isActive = tab.suffix === activeTab.suffix
           return (
             <ProjectLink
-              key={tab.label}
+              key={tab.suffix}
               href={base + tab.suffix}
               className={cn(
                 'border-b-2 pb-2 text-sm font-medium transition-colors',
@@ -75,7 +80,7 @@ const ShellTabs = ({ tabs, base }: { tabs: Tab[]; base: string }) => {
                   : 'border-transparent text-muted-foreground hover:text-foreground',
               )}
             >
-              {tab.label}
+              {i18n._(tab.label)}
             </ProjectLink>
           )
         })}
@@ -89,7 +94,7 @@ const CopyButton = ({ value }: { value: string }) => (
     type="button"
     onClick={() => navigator.clipboard.writeText(value)}
     className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 text-muted-foreground hover:text-foreground"
-    aria-label="Copy"
+    aria-label={t`Copy`}
   >
     <Copy className="w-3 h-3" />
   </button>
@@ -97,7 +102,7 @@ const CopyButton = ({ value }: { value: string }) => (
 
 const Stat = ({ label, value }: { label: string; value: number }) => (
   <div>
-    <p className="text-2xl tabular-nums">{value.toLocaleString()}</p>
+    <p className="text-2xl tabular-nums">{formatCount(value)}</p>
     <p className="text-xs text-muted-foreground uppercase tracking-wider">{label}</p>
   </div>
 )
@@ -112,7 +117,7 @@ const Meta = ({ label, children }: { label?: string; children: ReactNode }) => (
 const IdChip = ({ label, value, children }: { label?: string; value: string; children?: ReactNode }) => (
   <span className="group flex min-w-0 items-center gap-1.5">
     {label && <span className="shrink-0 text-faint">{label}</span>}
-    <span className="min-w-0 truncate font-mono" title={value}>
+    <span translate="no" className="min-w-0 truncate font-mono" title={value}>
       {children ?? value}
     </span>
     <CopyButton value={value} />
@@ -173,21 +178,21 @@ const ActivityMeta = ({
       {activity.bot && (
         <Meta>
           <Bot className="size-3.5" aria-hidden />
-          Automated traffic
+          <Trans>Automated traffic</Trans>
         </Meta>
       )}
       {created && (
-        <Meta label="Created">
+        <Meta label={t`Created`}>
           <HoverSwap primary={formatDateTime(created)} secondary={formatRelative(created)} />
         </Meta>
       )}
       {activity.firstSeen && (
-        <Meta label="First seen">
+        <Meta label={t`First seen`}>
           <HoverSwap primary={formatRelative(activity.firstSeen)} secondary={formatDateTime(activity.firstSeen)} />
         </Meta>
       )}
       {activity.lastSeen && (
-        <Meta label="Last seen">
+        <Meta label={t`Last seen`}>
           <HoverSwap primary={lastSeenLive} secondary={formatDateTime(activity.lastSeen)} />
         </Meta>
       )}
@@ -216,7 +221,9 @@ const EmptyShell = ({ title, id, message }: { title: string; id: string; message
     <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
       <UserX className="w-8 h-8 mb-3 opacity-20" />
       <p className="text-sm">{message}</p>
-      <p className="mt-1 font-mono text-xs">{id}</p>
+      <p translate="no" className="mt-1 font-mono text-xs">
+        {id}
+      </p>
     </div>
   </Page>
 )
@@ -234,13 +241,15 @@ const PersonHeader = ({ profile }: { profile: Profile }) => {
             <StatusDot lastSeen={lastSeen} />
           </HeaderAvatar>
           <div className="min-w-0 space-y-1">
-            <span className={cn('block truncate text-xl', identity.isFallback && 'font-mono')}>{identity.name}</span>
+            <span translate="no" className={cn('block truncate text-xl', identity.isFallback && 'font-mono')}>
+              {identity.name}
+            </span>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               {profile.externalId && profile.externalId !== identity.name && (
-                <IdChip label="ext" value={profile.externalId} />
+                <IdChip label={t`ext`} value={profile.externalId} />
               )}
               {profile.id && profile.id !== identity.name && (
-                <IdChip label="distinct" value={profile.id}>
+                <IdChip label={t`distinct`} value={profile.id}>
                   {profile.id.slice(0, 12)}…
                 </IdChip>
               )}
@@ -248,9 +257,9 @@ const PersonHeader = ({ profile }: { profile: Profile }) => {
           </div>
         </div>
         <div className="flex shrink-0 gap-8 text-right">
-          <Stat label="events" value={Number(profile.activity?.totalEvents ?? 0n)} />
-          <Stat label="sessions" value={Number(profile.activity?.sessions ?? 0n)} />
-          <Stat label="pageviews" value={Number(profile.activity?.pageviews ?? 0n)} />
+          <Stat label={t`events`} value={Number(profile.activity?.totalEvents ?? 0n)} />
+          <Stat label={t`sessions`} value={Number(profile.activity?.sessions ?? 0n)} />
+          <Stat label={t`pageviews`} value={Number(profile.activity?.pageviews ?? 0n)} />
         </div>
       </div>
       <ActivityMeta activity={{ ...profile.activity, firstSeen, lastSeen }} created={tsToDate(profile.createTime)} />
@@ -267,7 +276,7 @@ const TextPlaceholder = ({ line = 'h-4', block }: { line?: string; block: string
 
 // Sized and wrapped like a typical PersonHeader, so the tabs don't move when the person lands.
 const PersonHeaderPlaceholder = () => (
-  <div role="status" aria-label="Loading profile" className="space-y-3">
+  <div role="status" aria-label={t`Loading profile`} className="space-y-3">
     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
       <div className="flex min-w-0 grow basis-[15rem] items-start gap-3">
         <HeaderAvatar />
@@ -280,7 +289,7 @@ const PersonHeaderPlaceholder = () => (
         </div>
       </div>
       <div className="flex shrink-0 gap-8">
-        {['events', 'sessions', 'pageviews'].map(stat => (
+        {[t`events`, t`sessions`, t`pageviews`].map(stat => (
           <div key={stat} className="flex flex-col items-end">
             <TextPlaceholder line="h-8" block="h-6 w-12" />
             <p className="text-xs text-muted-foreground uppercase tracking-wider">{stat}</p>
@@ -301,26 +310,24 @@ const PersonHeaderPlaceholder = () => (
 const PersonShell = ({ profileId, base, children }: { profileId: string; base: string; children: ReactNode }) => {
   // Unwrapped, not suspended on: the tabs load by the id alone, and suspending here would hold them back.
   const profile = useAtomValue(unwrap(profileFamilyAtom(profileId)))
-  if (profile === null) return <EmptyShell title="Profile" id={profileId} message="No profile found" />
+  if (profile === null) return <EmptyShell title={t`Profile`} id={profileId} message={t`No profile found`} />
 
   return (
-    <Page header={profile ? <PersonHeader profile={profile} /> : <PersonHeaderPlaceholder />} title="Profile">
+    <Page header={profile ? <PersonHeader profile={profile} /> : <PersonHeaderPlaceholder />} title={t`Profile`}>
       <ShellTabs tabs={TABS} base={base} />
       {children}
     </Page>
   )
 }
 
-const VISITOR_NAME = 'Cookieless visitor'
-
 const VisitorShell = ({ visitorId, base, children }: { visitorId: string; base: string; children: ReactNode }) => {
   const { visitor, failed } = useAtomValue(visitorFamilyAtom(visitorId))
   const refresh = useSetAtom(visitorFamilyAtom(visitorId))
 
-  if (!visitor && !failed)
-    return <EmptyShell title={VISITOR_NAME} id={visitorId} message="No events for this visitor" />
+  const name = t`Cookieless visitor`
+  if (!visitor && !failed) return <EmptyShell title={name} id={visitorId} message={t`No events for this visitor`} />
 
-  const identity = { name: VISITOR_NAME, isFallback: false, avatarSeed: visitorId, avatarUrl: visitor?.avatarUrl }
+  const identity = { name, isFallback: false, avatarSeed: visitorId, avatarUrl: visitor?.avatarUrl }
 
   const header = (
     <div className="space-y-3">
@@ -330,7 +337,7 @@ const VisitorShell = ({ visitorId, base, children }: { visitorId: string; base: 
             {visitor && <StatusDot lastSeen={visitor.lastSeen} />}
           </HeaderAvatar>
           <div className="min-w-0 space-y-1">
-            <span className="block truncate text-xl">{VISITOR_NAME}</span>
+            <span className="block truncate text-xl">{name}</span>
             <div className="flex text-xs text-muted-foreground">
               <IdChip value={visitorId} />
             </div>
@@ -338,28 +345,28 @@ const VisitorShell = ({ visitorId, base, children }: { visitorId: string; base: 
         </div>
         {visitor && (
           <div className="flex shrink-0 gap-8 text-right">
-            <Stat label="events" value={Number(visitor.totalEvents)} />
-            <Stat label="sessions" value={visitor.sessions} />
+            <Stat label={t`events`} value={Number(visitor.totalEvents)} />
+            <Stat label={t`sessions`} value={visitor.sessions} />
           </div>
         )}
       </div>
       {failed && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          Couldn't load this visitor's summary.
+          <Trans>Couldn't load this visitor's summary.</Trans>
           <Button variant="outline" size="sm" className="h-6 text-xs" onClick={() => refresh()}>
-            Retry
+            <Trans>Retry</Trans>
           </Button>
         </div>
       )}
       {visitor && <ActivityMeta activity={visitor} />}
       <p className="text-xs text-muted-foreground">
-        One browser on one network, for one UTC day. May be more than one person.
+        <Trans>One browser on one network, for one UTC day. May be more than one person.</Trans>
       </p>
     </div>
   )
 
   return (
-    <Page header={header} title={VISITOR_NAME}>
+    <Page header={header} title={name}>
       <ShellTabs tabs={VISITOR_TABS} base={base} />
       {children}
     </Page>
@@ -370,9 +377,11 @@ const CrawlerShell = ({ crawlerId, base, children }: { crawlerId: string; base: 
   const { crawler, failed } = useAtomValue(crawlerFamilyAtom(crawlerId))
   const refresh = useSetAtom(crawlerFamilyAtom(crawlerId))
 
-  if (!crawler && !failed) return <EmptyShell title="Crawler" id={crawlerId} message="No requests from this crawler" />
+  if (!crawler && !failed) {
+    return <EmptyShell title={t`Crawler`} id={crawlerId} message={t`No requests from this crawler`} />
+  }
 
-  const name = crawler?.name ?? 'Crawler'
+  const name = crawler?.name ?? t`Crawler`
   const identity = { name, isFallback: false, avatarSeed: crawlerId }
 
   const header = (
@@ -381,7 +390,9 @@ const CrawlerShell = ({ crawlerId, base, children }: { crawlerId: string; base: 
         <div className="flex min-w-0 grow basis-[15rem] items-start gap-3">
           <HeaderAvatar identity={identity} bot />
           <div className="min-w-0 space-y-1">
-            <span className="block truncate text-xl">{name}</span>
+            <span translate="no" className="block truncate text-xl">
+              {name}
+            </span>
             <div className="flex text-xs text-muted-foreground">
               <IdChip value={crawlerId} />
             </div>
@@ -389,28 +400,32 @@ const CrawlerShell = ({ crawlerId, base, children }: { crawlerId: string; base: 
         </div>
         {crawler && (
           <div className="flex shrink-0 gap-8 text-right">
-            <Stat label="requests" value={Number(crawler.requests)} />
+            <Stat label={t`requests`} value={Number(crawler.requests)} />
           </div>
         )}
       </div>
       {failed && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          Couldn't load this crawler's summary.
+          <Trans>Couldn't load this crawler's summary.</Trans>
           <Button variant="outline" size="sm" className="h-6 text-xs" onClick={() => refresh()}>
-            Retry
+            <Trans>Retry</Trans>
           </Button>
         </div>
       )}
       {crawler && (
         <ActivityMeta activity={crawler}>
-          {crawler.company && <Meta label="Company">{crawler.company}</Meta>}
+          {crawler.company && (
+            <Meta label={t`Company`}>
+              <span translate="no">{crawler.company}</span>
+            </Meta>
+          )}
           {crawler.category && (
-            <Meta label="Category">{propertyValueLabel(CRAWLER_CATEGORY_PROPERTY, crawler.category)}</Meta>
+            <Meta label={t`Category`}>{propertyValueLabel(CRAWLER_CATEGORY_PROPERTY, crawler.category)}</Meta>
           )}
         </ActivityMeta>
       )}
       <p className="text-xs text-muted-foreground">
-        Requests your site's server reported for this crawler, one session per UTC day.
+        <Trans>Requests your site's server reported for this crawler, one session per UTC day.</Trans>
       </p>
     </div>
   )

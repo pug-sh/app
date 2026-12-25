@@ -2,7 +2,7 @@ import { msg, plural, select, t } from '@lingui/core/macro'
 import { type BaselineWindow, Exclusion, type Finding } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { resolveKind } from '@/lib/event-aliases'
-import { formatCount, listFormat } from '@/lib/intl'
+import { formatCount, formatList } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { tsToDate } from '@/lib/timestamp'
 import { zonedCivil } from '@/lib/timezone'
@@ -131,7 +131,7 @@ export const comparison = (finding: Finding, timeZone: string) => {
     Math.round((span.from.getTime() - spanOf(window).from.getTime()) / (7 * DAY_MS))
   // A span of over a week is compared with ones further back, so that none overlap.
   const spread = weeksAgo(finding.baselineWindows[0]) > 1
-  const ago = listFormat({}).format(kept.map(window => formatCount(weeksAgo(window))))
+  const ago = formatList(kept.map(window => formatCount(weeksAgo(window))))
   switch (shape) {
     case 'day':
       return t`${plural(without, { 0: `The ${weeks}`, other: `${count} of the ${weeks}` })} ${weekdays} before had ${plural(average, { 0: 'none', other: '# on average' })}.`

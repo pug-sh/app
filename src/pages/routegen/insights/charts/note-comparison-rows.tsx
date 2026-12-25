@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { stringifyQueryKey, useDebouncedQuery } from '@/hooks/use-debounced-query'
-import { listFormat } from '@/lib/intl'
+import { formatList } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { explainableEvents } from '../explain/explain-request'
 import { spanOf } from '../explain/explain-words'
@@ -163,7 +163,7 @@ function OtherNotes({ notes, timeZone }: { notes: Annotation[]; timeZone: string
     return t`${title} (${day})`
   })
   const more = notes.length - named.length
-  const list = listFormat({}).format(more > 0 ? [...named, plural(more, { one: '# more', other: '# more' })] : named)
+  const list = formatList(more > 0 ? [...named, plural(more, { one: '# more', other: '# more' })] : named)
   return (
     <p className="line-clamp-3 text-muted-foreground">
       <Trans>
