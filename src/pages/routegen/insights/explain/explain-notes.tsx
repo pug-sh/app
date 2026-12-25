@@ -83,15 +83,19 @@ export function NearbyNotes({
     if (!showsNote(note, prefs)) return []
     const when = versionTimes(versions, timeZone)
     const nearest = Math.min(...versions.map(({ latestTime }) => away(latestTime)))
-    return [{ key: `${noteTitle(note)} ${when}`, note, when, away: nearest }]
+    const ids = versions.map(({ annotationId }) => annotationId).filter(Boolean)
+    const guess = hypotheses.find(({ annotationId }) => ids.includes(annotationId))
+    return [{ key: `${noteTitle(note)} ${when}`, note, when, away: nearest, guess }]
   })
 
   const rows = [...noteRows, ...versionRows].sort((a, b) => Number(!a.guess) - Number(!b.guess) || a.away - b.away)
   // A long window can have more notes around it than a finding lists, and of those it has only a sentence with the title.
-  const unlisted = hypotheses.filter(
-    ({ annotationId }) =>
-      !isListed(annotationId) && (annotationId === askedOn || showsNote(heldNote(annotationId) ?? {}, prefs)),
-  )
+  // One about new versions has their row.
+  const unlisted = hypotheses.filter(hypothesis => {
+    const { annotationId: id } = hypothesis
+    if (isListed(id) || versionRows.some(({ guess }) => guess === hypothesis)) return false
+    return id === askedOn || showsNote(heldNote(id) ?? {}, prefs)
+  })
   if (rows.length === 0 && unlisted.length === 0) return null
 
   return (

@@ -642,6 +642,19 @@ describe('what was around that time', () => {
       expect(lines()).toEqual(starting('New version of shop.example.com', 'Note n0'))
     })
 
+    // The guess is about that note, which they stand for.
+    it.each<[string, Guess, Partial<NotesPrefs>, string]>([
+      ['by a value', { property: '$referrerDomain', value: 't.co' }, {}, 't.co accounts for 110 of the 120 more.'],
+      ["in the server's words", { text: 'It may explain the rise.' }, {}, 'It may explain the rise.'],
+      ['with releases picked', { text: 'It may.' }, { categories: [Category.RELEASE] }, 'It may.'],
+    ])('say how such a note may explain it, and come first: %s', async (_name, guess, prefs, sentence) => {
+      const releases = [version('18T20:00', { annotationId: 'n9' })]
+      const chart = { ...CHART, prefs: { ...CHART.prefs, ...prefs } }
+      await showAround(releases, [near('n0', '18T01:00')], [{ annotationId: 'n9', ...guess }], { chart })
+      expect(lines()).toEqual(starting('New version of shop.example.com', 'Note n0'))
+      expect(lines()[0]).toContain(sentence)
+    })
+
     it.each<[string, Partial<NotesPrefs>, boolean]>([
       ['notes turned off', { on: false }, false],
       ['another category picked', { categories: [Category.INCIDENT] }, false],
