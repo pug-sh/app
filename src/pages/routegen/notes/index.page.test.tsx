@@ -17,7 +17,7 @@ import { activeNotesPrefsAtom } from '@/data/notes-prefs.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { rpc } from '@/test/annotations-rpc'
 import { personNote, pugNote, rangeNote, renderPage, serveNotes } from '@/test/note-charts'
-import { dropNote, surgeNote } from '@/test/pug-notes'
+import { contentNote, dropNote, surgeNote } from '@/test/pug-notes'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
 import NotesPage from './index.page'
@@ -159,6 +159,14 @@ describe('the list', () => {
       .getByRole('button', { name: /^Something new/ })
       .closest('li')
     expect(row?.textContent).toMatch(/· pug$/)
+  })
+
+  it('keeps a page translator off the name of new content, and off nothing else', async () => {
+    await open([contentNote('Harbour Lights', 1200)])
+    const row = part('All notes').getByRole('button', { name: 'New content “Harbour Lights”' })
+    expect(row.closest('[translate]')).toBeNull()
+    expect(texts([...row.querySelectorAll<HTMLElement>('[translate="no"]')])).toEqual(['“Harbour Lights”'])
+    expect(row.closest('li')?.textContent).toMatch(/· pug · Traffic$/)
   })
 
   const longList = (count: number) =>

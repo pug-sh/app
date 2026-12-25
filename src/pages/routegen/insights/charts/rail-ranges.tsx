@@ -1,8 +1,8 @@
 import { type CSSProperties, memo } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { TwemojiText } from '@/components/twemoji-img'
 import { isPugOrigin } from '@/lib/note-origin'
 import { cn } from '@/lib/utils'
+import { TitleText } from './annotation-note'
 import { type RangeSpan, useNoteNumbers } from './chart-notes'
 import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
 import { NoteIcon, useCategoryColor } from './note-chip'
@@ -204,7 +204,7 @@ export function WindowPill({
         onClick={e => onOpen(stack, e.currentTarget)}
       >
         {alone ? <NoteIcon note={note} size={CHIP_ICON} className={cn('mr-1', allMuted && 'opacity-60')} /> : null}
-        <span className="truncate">{alone ? <TwemojiText>{noteTitle(note)}</TwemojiText> : several}</span>
+        <span className="truncate">{alone ? <TitleText note={note} /> : several}</span>
         {maxWidth >= MIN_WORDED_PLOT ? <span className="shrink-0">: all of this window</span> : null}
       </button>
     </NoteHoverCard>

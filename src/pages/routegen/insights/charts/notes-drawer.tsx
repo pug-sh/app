@@ -10,7 +10,6 @@ import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1
 import type { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { EventsLink } from '@/components/events-link'
 import ProjectLink from '@/components/project-link'
-import { TwemojiText } from '@/components/twemoji-img'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
@@ -24,7 +23,7 @@ import { isPugOrigin, noteKind } from '@/lib/note-origin'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
 import { PickGoals } from '../../settings/project/goals/pick-goals'
-import { LINK, markUp, NoteText } from './annotation-note'
+import { LINK, markUp, NoteText, TitleText } from './annotation-note'
 import type { ChartAnnotations, Unseen } from './annotations-context'
 import { fmtDay } from './helpers'
 import { CategoryName, NoteChip } from './note-chip'
@@ -610,7 +609,7 @@ function NoteView({
         <div className="flex min-w-0 flex-1 flex-col gap-3 pt-0.5 text-[13px]">
           <div>
             <NoteTitle sheet={sheet} className="pr-8 font-normal break-words">
-              {counted ? <TwemojiText>{counted}</TwemojiText> : markUp(title)}
+              {counted ? <TitleText note={note} /> : markUp(title)}
             </NoteTitle>
             <NoteDescription sheet={sheet}>{formatNoteWhen(note, timeZone, now)}</NoteDescription>
           </div>

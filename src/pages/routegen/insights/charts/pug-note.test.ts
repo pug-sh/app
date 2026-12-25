@@ -1,9 +1,13 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { type Timestamp, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
-import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
+import {
+  AnnotationSchema,
+  ContentLaunchDetailsSchema,
+  Origin,
+} from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { speakTestLanguage } from '@/test/test-language'
-import { pugBody, pugTitle } from './pug-note'
+import { contentName, pugBody, pugTitle, pugTitleName } from './pug-note'
 
 const YEAR = new Date().getUTCFullYear()
 const at = (month: number, day: number, hour = 0, minute = 0) =>
@@ -106,6 +110,24 @@ const LAUNCH = {
 }
 const launch = (fields = {}): Details => ({ case: 'pageLaunch', value: { ...LAUNCH, ...fields } })
 
+const CONTENT = {
+  idProperty: 'content_id',
+  contentId: '73104',
+  displayName: 'Harbour Lights',
+  firstEventTime: at(3, 4, 8, 42),
+  peakDayVisitorCount: 1200n,
+  peakDayStartTime: at(3, 4),
+  peakDayAppVisitorCount: 3870n,
+  usualDailyVisitorCount: 3650n,
+  peakDayOtherLaunchCount: 12n,
+  goals: [
+    { goalId: 'g1', displayName: 'Played a film', visitorCount: 1044n },
+    { goalId: 'g2', displayName: 'Signed up', visitorCount: 36n },
+  ],
+}
+const content = (fields = {}): Details => ({ case: 'contentLaunch', value: { ...CONTENT, ...fields } })
+const UUID = 'c0a8f3d2-5b0a-4c38-9d52-104477310926'
+
 const KINDS: [string, Details, Timestamp | undefined, ReturnType<typeof read>][] = [
   [
     'a traffic source',
@@ -146,6 +168,24 @@ const KINDS: [string, Details, Timestamp | undefined, ReturnType<typeof read>][]
       title: 'New page /pricing',
       rows: ['Visitors: 1,234', 'Busiest day: Mar 4, 820 visitors', 'First view: Mar 3, around 14:30'],
       closing: undefined,
+    },
+  ],
+  [
+    'new content',
+    content(),
+    undefined,
+    {
+      title: 'New content “Harbour Lights”',
+      rows: [
+        'Visitors: 1,200 on Mar 4',
+        'Share of app: 31% of 3,870 visitors',
+        'Usual day: about 3,650 in the app',
+        'First seen: Mar 4, around 08:30',
+        'Also new: 12 others with 15+ visitors',
+        'Played a film: 1,044 of 1,200 (87%)',
+        'Signed up: 36 of 1,200 (3%)',
+      ],
+      closing: 'Goals are counted within a day of first opening it.',
     },
   ],
   [
@@ -403,6 +443,99 @@ describe('a cookieless shift', () => {
   })
 })
 
+describe('new content', () => {
+  it.each([
+    ['content_id', 'New content'],
+    ['contentId', 'New content'],
+    ['product_id', 'New product'],
+    ['productId', 'New product'],
+    ['video_id', 'New video'],
+    ['videoId', 'New video'],
+    ['audio_id', 'New audio'],
+    ['audioId', 'New audio'],
+    ['item_id', 'New item'],
+    ['itemId', 'New item'],
+    // As a newer server may send.
+    ['article_id', 'New content'],
+  ])('is what its property says, by name, by id or alone: %s', (idProperty, title) => {
+    const titles = [{}, { displayName: '' }, { displayName: '', contentId: UUID }].map(
+      fields => read(content({ idProperty, ...fields })).title,
+    )
+    expect(titles).toEqual([`${title} “Harbour Lights”`, `${title} 73104`, title])
+  })
+
+  // The server's own text goes by the same rule.
+  it.each([
+    ['a short number', '71288', true],
+    ['words', 'harbour-lights', true],
+    ['a long number', '202612250900', true],
+    ['a long word', 'WINTERCOLLECTION', true],
+    ['eleven letters and digits', 'a1b2c3d4e5f', true],
+    ['twelve letters and digits', 'a1b2c3d4e5f6', false],
+    ['as many after a word', 'film-A1B2C3D4E5F6', false],
+    ['as many in another alphabet', 'зима2026вечер', false],
+    ['a UUID', UUID, false],
+    ['a UUID in capitals', UUID.toUpperCase(), false],
+  ])('has an id for a name only where a person can read it: %s', (_, contentId, isReadable) => {
+    const { title, rows } = read(content({ displayName: '', contentId }))
+    expect(title).toBe(isReadable ? `New content ${contentId}` : 'New content')
+    expect(rows?.[0]).toBe(isReadable ? 'Visitors: 1,200 on Mar 4' : `ID: ${contentId}`)
+    const launch = create(ContentLaunchDetailsSchema, { contentId })
+    expect(contentName(launch)).toBe(isReadable ? contentId : undefined)
+  })
+
+  it('has no row for its id beside its name', () =>
+    expect(read(content({ contentId: UUID })).rows?.[0]).toBe('Visitors: 1,200 on Mar 4'))
+
+  it('says so far while its day still runs', () => {
+    const { peakDayOtherLaunchCount: _, ...running } = CONTENT
+    expect(read({ case: 'contentLaunch', value: running }).rows?.slice(0, 5)).toEqual([
+      'Visitors: 1,200 on Mar 4 so far',
+      'Share of app: 31% of 3,870 so far',
+      'Usual day: about 3,650 in the app',
+      'First seen: Mar 4, around 08:30',
+      'Played a film: 1,044 of 1,200 (87%)',
+    ])
+  })
+
+  it("has its days in the project's time zone", () => {
+    // Half past five in the morning in Kolkata, a day later there.
+    const note = noted(content({ peakDayStartTime: at(3, 3, 18, 30), firstEventTime: at(3, 4, 0, 15) }))
+    const values = pugBody(note, 'Asia/Kolkata')?.rows.map(({ value }) => value)
+    expect([values?.[0], values?.[3]]).toEqual(['1,200 on Mar 4', 'Mar 4, around 05:30'])
+  })
+
+  it.each([
+    ['one other', { peakDayOtherLaunchCount: 1n }, ['Also new: 1 other with 15+ visitors']],
+    ['no other', { peakDayOtherLaunchCount: 0n }, []],
+  ])('has a row for others only where there were some: %s', (_, fields, row) =>
+    expect(read(content(fields)).rows?.filter(each => each.startsWith('Also new'))).toEqual(row),
+  )
+
+  describe('and a goal', () => {
+    const PLAYED = { goalId: 'g1', displayName: 'Played a film' }
+    const goals = (...counts: object[]) => {
+      const { rows, closing } = read(content({ goals: counts.map(count => ({ ...PLAYED, ...count })) }))
+      return { rows: rows?.slice(5), closing }
+    }
+
+    // Nobody reached it, or pug couldn't have seen it, and it can't tell the two apart.
+    it('without a count has no row, and no word on how goals are counted', () =>
+      expect(goals({})).toEqual({ rows: [], closing: undefined }))
+
+    it('beside one with a count leaves that its row', () =>
+      expect(goals({}, { displayName: 'Signed up', visitorCount: 36n })).toEqual({
+        rows: ['Signed up: 36 of 1,200 (3%)'],
+        closing: 'Goals are counted within a day of first opening it.',
+      }))
+
+    it('that some can still reach says so far', () =>
+      expect(goals({ visitorCount: 1044n, pendingVisitorCount: 3n }).rows).toEqual([
+        'Played a film: 1,044 of 1,200 (87%) so far',
+      ]))
+  })
+})
+
 describe('what pug never sent', () => {
   it.each<[string, Details, string[]]>([
     [
@@ -414,6 +547,11 @@ describe('what pug never sent', () => {
       'a new page',
       { case: 'pageLaunch', value: { path: '/a', visitorCount: 20n, peakDayStartTime: at(3, 4) } },
       ['Visitors: 20'],
+    ],
+    [
+      'new content',
+      { case: 'contentLaunch', value: { contentId: '71288', peakDayVisitorCount: 20n, peakDayStartTime: at(3, 4) } },
+      ['Visitors: 20 on Mar 4 so far'],
     ],
     ['a burst', { case: 'burst', value: { newVisitorCount: 20n } }, []],
     ['a traffic gap', { case: 'trafficGap', value: { usualDailyVisitorCount: 20n } }, ['Usual: about 20 a day']],
@@ -430,6 +568,9 @@ describe('what pug never sent', () => {
     ['a traffic source without its count', { case: 'trafficSource', value: { referrerDomain: 'x.dev' } }],
     ['a page without its path', { case: 'pageLaunch', value: { visitorCount: 20n } }],
     ['a page without its visitors', { case: 'pageLaunch', value: { path: '/a' } }],
+    ['content without its id', content({ contentId: '' })],
+    ['content without its visitors', content({ peakDayVisitorCount: 0n })],
+    ['content without its day', content({ peakDayStartTime: undefined })],
     ['a shift without its days', shift({ previousDayCount: 0 })],
     ['a shift without its visitors', shift({ previousVisitorCount: 0n })],
   ])('leaves the text to a note from %s', (_, details) => expect(read(details)).toEqual(STORED_TEXT))
@@ -441,16 +582,29 @@ describe('for translation', () => {
       .filter(row => row.translate === 'no')
       .map(row => row.label)
     expect(theirs).toEqual(['Landing page', 'Campaign', 'Setup', 'Site'])
+    const [id] = pugBody(noted(content({ displayName: '', contentId: UUID })), 'UTC')?.rows ?? []
+    expect(id).toEqual({ label: 'ID', value: UUID, translate: 'no' })
   })
 
-  // A path, a domain and a day are nobody's to mark.
+  it.each<[string, Details, string | undefined]>([
+    ['new content', content(), '“Harbour Lights”'],
+    ['new content without a name', content({ displayName: '' }), '73104'],
+    ['new content whose id nobody can read', content({ displayName: '', contentId: UUID }), undefined],
+    ['a best day', best(), undefined],
+  ])('knows the name in the title of %s', (_, details, name) => expect(pugTitleName(noted(details))).toBe(name))
+
+  // A path, a domain, a day, and the name of new content or a goal are nobody's to mark.
   const plainWords = (text = '') => text.replace(/\S*[./]\S+|[A-Z][a-z]{2} \d+/g, '').match(/[a-z]+/gi)
   it.each(KINDS)('has every word of ours marked on %s', (_, details, end) => {
     speakTestLanguage()
     const note = noted(details, end)
     const { rows = [], closing } = pugBody(note, 'UTC') ?? {}
-    const ours = rows.flatMap(row => (row.translate === 'no' ? [row.label] : [row.label, row.value]))
-    expect([pugTitle(note), ...ours, closing].flatMap(text => plainWords(text) ?? [])).toEqual([])
+    const ours = rows.flatMap(({ label, value, translate, goal }) => [
+      goal ? undefined : label,
+      translate === 'no' ? undefined : value,
+    ])
+    const title = pugTitle(note)?.replace(pugTitleName(note) ?? '', '')
+    expect([title, ...ours, closing].flatMap(text => plainWords(text) ?? [])).toEqual([])
     expect(rows.length).toBeGreaterThan(0)
   })
 })

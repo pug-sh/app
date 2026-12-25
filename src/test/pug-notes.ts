@@ -3,6 +3,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import {
   AnnotationSchema,
+  ContentLaunchDetailsSchema,
   Origin,
   TrafficGapDetailsSchema,
   TrafficSourceDetailsSchema,
@@ -10,7 +11,8 @@ import {
 
 // Notes of the kinds pug writes, as the server sends them. Every site and count a test gives them is made up.
 
-const DAY_MS = 24 * 60 * 60_000
+const HOUR_MS = 60 * 60_000
+const DAY_MS = 24 * HOUR_MS
 const at = (time: string, afterMs = 0) => timestampFromDate(new Date(new Date(time).getTime() + afterMs))
 
 // What a surge's visitors did next, as pug counted it: did of them took a next step, and pending still have time to.
@@ -66,28 +68,65 @@ interface GoalCount {
   pending?: number
 }
 
+const outcomes = (goals: GoalCount[]) =>
+  goals.map(({ name, id = name, etag = '1', did, pending = 0 }) => ({
+    goalId: id,
+    goalEtag: etag,
+    displayName: name,
+    ...(did === undefined ? {} : { visitorCount: BigInt(did), pendingVisitorCount: BigInt(pending) }),
+  }))
+
 // A surge from after the project set goals, which take the place of a next step.
 export const goalSurgeNote = (referrerDomain: string, visitors: number, goals: GoalCount[], rest: SurgeRest = {}) =>
   surgeNote(referrerDomain, visitors, undefined, {
     ...rest,
     details: {
-      outcome: {
-        visitorCount: BigInt(visitors),
-        goals: goals.map(({ name, id = name, etag = '1', did, pending = 0 }) => ({
-          goalId: id,
-          goalEtag: etag,
-          displayName: name,
-          ...(did === undefined ? {} : { visitorCount: BigInt(did), pendingVisitorCount: BigInt(pending) }),
-        })),
-      },
+      outcome: { visitorCount: BigInt(visitors), goals: outcomes(goals) },
       ...rest.details,
     },
+  })
+
+// Content that was new in an app, first opened at 08:42 of the day it drew the most visitors. That day starts at start
+// and is over, unless fields say otherwise.
+export const contentNote = (
+  displayName: string,
+  visitors: number,
+  goals: GoalCount[] = [],
+  { start = '2026-12-16T00:00:00Z', details, ...fields }: ContentRest = {},
+) =>
+  create(AnnotationSchema, {
+    id: `id-${displayName}`,
+    text: `New content "${displayName}" drew ${visitors} visitors.`,
+    origin: Origin.CONTENT_LAUNCH,
+    category: Category.TRAFFIC,
+    emoji: String.fromCodePoint(0x1f680),
+    startTime: at(start, 8.5 * HOUR_MS),
+    endTime: at(start, DAY_MS),
+    details: {
+      case: 'contentLaunch',
+      value: create(ContentLaunchDetailsSchema, {
+        idProperty: 'content_id',
+        contentId: '73104',
+        displayName,
+        firstEventTime: at(start, 8.7 * HOUR_MS),
+        peakDayVisitorCount: BigInt(visitors),
+        peakDayStartTime: at(start),
+        peakDayAppVisitorCount: 3870n,
+        usualDailyVisitorCount: 3650n,
+        peakDayOtherLaunchCount: 0n,
+        goals: outcomes(goals),
+        ...details,
+      }),
+    },
+    ...fields,
   })
 
 // Omit makes one shape of the two that create takes, and only a message has a $typeName.
 type Fields = Omit<MessageInitShape<typeof AnnotationSchema>, 'details' | '$typeName'>
 type SurgeDetails = Omit<MessageInitShape<typeof TrafficSourceDetailsSchema>, '$typeName'>
 type SurgeRest = Fields & { start?: string; details?: SurgeDetails }
+type ContentDetails = Omit<MessageInitShape<typeof ContentLaunchDetailsSchema>, '$typeName'>
+type ContentRest = Fields & { start?: string; details?: ContentDetails }
 
 // Visitors who fell far below the usual number a day: first in the first 24 hours, second in the next.
 export const dropNote = (first: number, second: number, usual: number, start = '2026-12-01T00:00:00Z') =>

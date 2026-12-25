@@ -1,11 +1,13 @@
 import { type DescMessage, isFieldSet, type MessageShape } from '@bufbuild/protobuf'
-import { type Timestamp, timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
+import { type Timestamp, timestampDate, timestampFromMs, timestampMs } from '@bufbuild/protobuf/wkt'
 import { plural, t } from '@lingui/core/macro'
 import {
   type Annotation,
   type BestDay,
   type BurstDetails,
   BurstDetailsSchema,
+  type ContentLaunchDetails,
+  ContentLaunchDetailsSchema,
   type CookielessShiftDetails,
   GoalOutcomeSchema,
   type PageLaunchDetails,
@@ -31,6 +33,8 @@ export interface PugRow {
 
 interface PugNote {
   title: string
+  // A name of the customer's in the title, which no page translator should change.
+  name?: string
   rows: (timeZone: string) => (Omit<PugRow, 'value'> & { value?: string })[]
   closing?: string
 }
@@ -104,7 +108,7 @@ const nextStep = (outcome: TrafficSourceOutcome | undefined, days: number) => {
   return onTopOf(took, sent(TrafficSourceOutcomeSchema, outcome, 'usualNextStepVisitorsInSpan'), days)
 }
 
-const goalRows = ({ goals, visitorCount }: TrafficSourceOutcome, days: number) => {
+const goalRows = ({ goals, visitorCount }: Pick<TrafficSourceOutcome, 'goals' | 'visitorCount'>, days: number) => {
   const usual = goals.map(goal =>
     goal.visitorCount > 0n ? sent(GoalOutcomeSchema, goal, 'usualVisitorsInSpan') : undefined,
   )
@@ -210,6 +214,73 @@ const pageLaunch = (launch: PageLaunchDetails): PugNote | undefined => {
   }
 }
 
+// The server's own text goes by the same rule: nobody can read a UUID, or 12 or more letters and digits in a row with
+// both among them.
+const UUID = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i
+const isReadable = (id: string) =>
+  !UUID.test(id) && !id.match(/[\p{L}\p{Nd}]{12,}/gu)?.some(run => /\p{Nd}/u.test(run) && /\p{L}/u.test(run))
+
+// What to call new content: its name, or else its id where a person can read that.
+export const contentName = ({ displayName, contentId }: ContentLaunchDetails) =>
+  displayName || (isReadable(contentId) ? contentId : undefined)
+
+// By the property that holds its id, which an app spells product_id or productId.
+const newContent = (idProperty: string, name: string | undefined) => {
+  const kind = idProperty.replace(/_?id$/i, '')
+  if (kind === 'product') return name ? t`New product ${name}` : t`New product`
+  if (kind === 'video') return name ? t`New video ${name}` : t`New video`
+  if (kind === 'audio') return name ? t`New audio ${name}` : t`New audio`
+  if (kind === 'item') return name ? t`New item ${name}` : t`New item`
+  return name ? t`New content ${name}` : t`New content`
+}
+
+const HALF_HOUR_MS = 30 * 60_000
+
+const contentLaunch = (launch: ContentLaunchDetails): PugNote | undefined => {
+  const { contentId, displayName, firstEventTime, peakDayStartTime, peakDayVisitorCount, goals } = launch
+  if (!contentId || !peakDayStartTime || peakDayVisitorCount === 0n) return undefined
+
+  const name = displayName ? t`“${displayName}”` : contentName(launch)
+  // Counted once the day is over. Until then its other numbers still grow, beside a whole usual day.
+  const others = sent(ContentLaunchDetailsSchema, launch, 'peakDayOtherLaunchCount')
+  const visitorsOn = (day: string) => {
+    const count = number(peakDayVisitorCount)
+    return others === undefined ? t`${count} on ${day} so far` : t`${count} on ${day}`
+  }
+  const shareOfApp = () => {
+    const all = Number(launch.peakDayAppVisitorCount)
+    if (all === 0) return undefined
+    const [share, total] = [percent(Number(peakDayVisitorCount), all), number(all)]
+    if (others === undefined) return t`${share} of ${total} so far`
+    return plural(all, { one: `${share} of # visitor`, other: `${share} of # visitors` })
+  }
+  const usual = number(launch.usualDailyVisitorCount)
+  // The half hour it was in, where the note starts too.
+  const firstSeen =
+    firstEventTime && timestampFromMs(Math.floor(timestampMs(firstEventTime) / HALF_HOUR_MS) * HALF_HOUR_MS)
+  // One without a count may have been reached all the same, where pug can't see it.
+  const isCounted = goals.some(goal => isFieldSet(goal, GoalOutcomeSchema.field.visitorCount))
+  return {
+    title: newContent(launch.idProperty, name),
+    name,
+    rows: timeZone => [
+      { label: t`ID`, value: name ? undefined : contentId, translate: 'no' },
+      { label: t`Visitors`, value: visitorsOn(fmtDay(timestampDate(peakDayStartTime), timeZone)) },
+      { label: t`Share of app`, value: shareOfApp() },
+      { label: t`Usual day`, value: launch.usualDailyVisitorCount > 0n ? t`about ${usual} in the app` : undefined },
+      { label: t`First seen`, value: moment(firstSeen, timeZone) },
+      {
+        label: t`Also new`,
+        value: others
+          ? plural(others, { one: '# other with 15+ visitors', other: '# others with 15+ visitors' })
+          : undefined,
+      },
+      ...goalRows({ goals, visitorCount: peakDayVisitorCount }, 1),
+    ],
+    closing: isCounted ? t`Goals are counted within a day of first opening it.` : undefined,
+  }
+}
+
 const bestDay = (best: BestDay): PugNote | undefined => {
   if (best.peakDayVisitorCount === 0n) return undefined
 
@@ -310,6 +381,7 @@ const readNote = ({ details, startTime, endTime }: Annotation): PugNote | undefi
   if (details.case === 'trafficSource') return trafficSource(details.value)
   if (details.case === 'burst') return burst(details.value)
   if (details.case === 'pageLaunch') return pageLaunch(details.value)
+  if (details.case === 'contentLaunch') return contentLaunch(details.value)
   if (details.case === 'cookielessShift') return cookielessShift(details.value)
   if (details.case === 'trafficGap') {
     const ms = startTime && endTime ? timestampMs(endTime) - timestampMs(startTime) : 0
@@ -321,9 +393,10 @@ const readNote = ({ details, startTime, endTime }: Annotation): PugNote | undefi
   return milestone.case === 'firstAiVisit' ? firstAiVisit(milestone.value.visitorCount) : undefined
 }
 
-// Both read pug's note from the numbers in its details, since its text is one long sentence, written for an email.
+// These read pug's note from the numbers in its details, since its text is one long sentence, written for an email.
 // They have nothing for a person's note, or for one this build can't word, whose text stands.
 export const pugTitle = (note: Annotation) => readNote(note)?.title
+export const pugTitleName = (note: Annotation) => readNote(note)?.name
 
 export const pugBody = (note: Annotation, timeZone: string) => {
   const read = readNote(note)
