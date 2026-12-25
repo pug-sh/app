@@ -647,6 +647,15 @@ describe('noteLinks', () => {
   const fromSite = (start?: string, end?: string, referrerDomain = 'x.dev') =>
     wrote({ case: 'trafficSource', value: { referrerDomain, visitorCount: 9n } }, start, end)
   const pageOf = (path: string) => wrote({ case: 'pageLaunch', value: { path, visitorCount: 9n } })
+  const FILM = {
+    idProperty: 'content_id',
+    contentId: '73104',
+    peakDayVisitorCount: 9n,
+    peakDayStartTime: timestampFromDate(new Date('2026-03-04T00:00:00Z')),
+  }
+  // First opened that morning, and last a day later.
+  const film = (fields: object = {}) =>
+    wrote({ case: 'contentLaunch', value: { ...FILM, ...fields } }, '2026-03-04T08:30:00Z', '2026-03-05T21:30:00Z')
   const milestone = (of: 'bestDay' | 'firstAiVisit') => {
     const best = { case: 'bestDay' as const, value: { peakDayVisitorCount: 9n } }
     const first = { case: 'firstAiVisit' as const, value: { visitorCount: 9n } }
@@ -718,6 +727,12 @@ describe('noteLinks', () => {
     expect(windowOf(insights)).toEqual(['2026-02-25T09:00:00.000Z', '2026-03-05T21:59:59.999Z'])
   })
 
+  // Any other note ends as the time after it begins, so one that ends at midnight is over a moment before.
+  it('counts a burst up to its last arrival, at midnight too', () => {
+    const { events } = noteLinks(burst(SETUP, '2026-03-04T23:10:00Z', '2026-03-05T00:00:00Z'), 'UTC')
+    expect(windowOf(events?.href)).toEqual(['2026-03-04T23:10:00.000Z', '2026-03-05T00:30:00.000Z'])
+  })
+
   // New York's clocks go back at 06:00 UTC that day: it is half past one there at 05:30, and again at 06:30.
   it('charts a burst in the hour that comes twice', () => {
     vi.setSystemTime(new Date('2026-11-01T06:30:00Z'))
@@ -731,6 +746,50 @@ describe('noteLinks', () => {
     expect(windowOf(events?.href)).toEqual(['2026-03-04T09:00:00.000Z', '2026-03-04T21:30:00.000Z'])
     expect(asked(insights).granularity).toBe(Granularity.DAY)
     expect(windowOf(insights)).toEqual(['2026-02-04T00:00:00.000Z', '2026-03-25T23:59:59.999Z'])
+  })
+
+  describe('to new content', () => {
+    // The app's own events name it, each app's by names of its own.
+    it('both ask for every event with its id that an app sent', () => {
+      const { events, insights } = noteLinks(film(), 'UTC')
+      for (const href of [events?.href, insights]) {
+        const { eventFilters, propFilters } = asked(href)
+        expect(eventFilters).toEqual([])
+        expect(propFilters).toMatchObject([
+          { property: 'content_id', source: PropertySource.CUSTOM, operator: EQUALS, value: '73104' },
+          {
+            property: '$platform',
+            source: PropertySource.AUTO,
+            operator: IN,
+            values: ['android', 'fuchsia', 'ios', 'linux', 'macos', 'windows'],
+          },
+        ])
+      }
+      expect(events?.includeBots).toBe(false)
+    })
+
+    it('rank those events by the visitors of its busiest day, and list all of its own time', () => {
+      const { events, insights } = noteLinks(film(), 'UTC')
+      const { insightType, topK, includeCookieless } = asked(insights)
+      expect(insightType).toBe(TOP_K)
+      expect(topK).toMatchObject({ dimension: TopKQuery_Dimension.EVENT_KIND, metric: AggregationType.UNIQUE_USERS })
+      // As pug counts them.
+      expect(includeCookieless).toBe(true)
+      expect(windowOf(insights)).toEqual(['2026-03-04T00:00:00.000Z', '2026-03-04T23:59:59.999Z'])
+      expect(windowOf(events?.href)).toEqual(['2026-03-04T08:30:00.000Z', '2026-03-05T21:30:00.000Z'])
+    })
+
+    // New York's clocks go forward on March 8, a day of 23 hours.
+    it("have that day on the project's calendar", () => {
+      const day = film({ peakDayStartTime: timestampFromDate(new Date('2026-03-08T05:00:00Z')) })
+      const { insights } = noteLinks(day, 'America/New_York')
+      expect(windowOf(insights)).toEqual(['2026-03-08T05:00:00.000Z', '2026-03-09T03:59:59.999Z'])
+    })
+
+    it('go by an id of any length that the server never cuts', () => {
+      const { insights } = noteLinks(film({ contentId: 'a'.repeat(99) }), 'UTC')
+      expect(asked(insights).propFilters).toMatchObject([{ value: 'a'.repeat(99) }, {}])
+    })
   })
 
   it("lists a new page's views from the first, which can be days before the note starts", () => {
@@ -758,6 +817,10 @@ describe('noteLinks', () => {
     ['a path the server may have cut', pageOf(`/${'a'.repeat(99)}`)],
     ['a site it has no name for', fromSite(undefined, undefined, '')],
     ['a burst on a site whose name the server refused', burst({ ...SETUP, hostname: undefined })],
+    ['new content whose id the server may have cut', film({ contentId: 'a'.repeat(100) })],
+    ['new content without its id', film({ contentId: '' })],
+    ['new content without the property of its id', film({ idProperty: '' })],
+    ['new content without its day', film({ peakDayStartTime: undefined })],
     ['a best day', milestone('bestDay')],
     ['a drop', wrote({ case: 'trafficGap', value: { usualDailyVisitorCount: 9n } })],
     ['a cookieless shift', wrote({ case: 'cookielessShift', value: { visitorCount: 9n } })],
