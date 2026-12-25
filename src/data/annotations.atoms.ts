@@ -2,6 +2,7 @@ import { timestampFromDate, timestampFromMs, timestampMs } from '@bufbuild/proto
 import { atom, type Setter } from 'jotai'
 import { atomFamily } from 'jotai-family'
 import { trackFeature } from '@/analytics/pug'
+import { reportError } from '@/analytics/sentry'
 import { Category } from '@/api/genproto/common/annotations/v1/annotations_pb'
 import { type Annotation, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
@@ -56,8 +57,16 @@ export const annotationsAtom = atomFamily((w: AnnotationWindow) => {
       const startTime = timestampFromMs(w.fromMs)
       const endTime = timestampFromMs(w.toMs)
       const notes: Annotation[] = []
+      const asked = new Set<string>()
       let pageToken = ''
       for (let page = 0; w.all || page < MAX_NOTE_PAGES; page++) {
+        // It would go round forever. The notes it never gets to are the newest, so the ones read can't stand for all.
+        if (asked.has(pageToken)) {
+          const error = new Error('The server gave out a page of notes twice')
+          reportError(error)
+          throw error
+        }
+        asked.add(pageToken)
         const resp = await rpc.list({ startTime, endTime, pageSize: PAGE_SIZE, pageToken }, { headers })
         notes.push(...resp.annotations)
         pageToken = resp.nextPageToken

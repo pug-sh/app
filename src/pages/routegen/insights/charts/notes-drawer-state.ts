@@ -35,17 +35,26 @@ export const openNotesAtom = atom<OpenNotes | null>(null)
 export const noteButtons = (notes: Element | null) =>
   [...(notes?.querySelectorAll('button') ?? [])].filter(button => button.isConnected)
 
+// Not a row that is still being saved, which is disabled, nor one that isn't shown: What worked has its rows as a table
+// and as blocks, and hides one of the two.
+const takesFocus = (button: HTMLButtonElement) => !button.disabled && button.checkVisibility?.() !== false
+
 // The button among a chart's notes that is nearest a place along its rail, in px. The rows of a list are all as far
-// along, so there it is the one now at index, or else the last before it. A row that is still being saved is disabled,
-// and can't take the focus.
+// along, so there it is the one now at index, or else the last before it.
 export const nearestNoteButton = (notes: Element | null, left: number, index = 0) => {
   const distance = (button: HTMLElement) => Math.abs(button.offsetLeft - left)
   const buttons = noteButtons(notes)
   const inTurn = [...buttons.slice(index), ...buttons.slice(0, index).reverse()]
-  return inTurn
-    .filter(button => !button.disabled)
-    .sort((a, b) => distance(a) - distance(b))
-    .at(0)
+  return inTurn.sort((a, b) => distance(a) - distance(b)).find(takesFocus)
+}
+
+// For one of a page's lists with no other note: the first button of the lists after it, or else the last of those
+// before it.
+export const nextListButton = (lists: Element[], list: Element | null) => {
+  const at = lists.findIndex(each => each === list)
+  if (at === -1) return undefined
+  const buttonsOf = (some: Element[]) => some.flatMap(each => noteButtons(each))
+  return buttonsOf(lists.slice(at + 1)).find(takesFocus) ?? buttonsOf(lists.slice(0, at)).findLast(takesFocus)
 }
 
 // For when the reader is done with it: the note the page's URL links to goes from there too, or a reload would open it

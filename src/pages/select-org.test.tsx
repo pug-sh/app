@@ -51,6 +51,19 @@ describe('org creation from the picker', () => {
   })
 })
 
+// The page stands outside <main>, out of reach of its marker.
+it("keeps the organizations' names out of click capture", () => {
+  const store = createStore()
+  store.set(orgsAtom, [create(OrgSchema, { id: 'org-a', displayName: 'Acme', role: OrgRole.ADMIN })])
+  render(
+    <Provider store={store}>
+      <SelectOrg />
+    </Provider>,
+  )
+
+  expect(screen.getByText('Acme').closest('[data-pug-no-capture]')).not.toBeNull()
+})
+
 describe('an account with no orgs', () => {
   const mount = (canCreate: boolean) => {
     const store = createStore()

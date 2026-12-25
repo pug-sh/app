@@ -146,6 +146,8 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   INVALID_EMAIL_PROVIDER_CONFIG: null,
   EMAIL_TEST_SEND_UNAVAILABLE: null,
   EMAIL_TEST_RECIPIENT_MISMATCH: null,
+  PERSON_REQUIRED: null,
+  MCP_APPROVAL_OUTDATED: null,
 } satisfies Record<keyof typeof ErrorReason, MessageDescriptor | null>
 
 export const reasonMessage = (reason = '') => {

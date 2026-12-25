@@ -3,17 +3,22 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import type { MouseEvent } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
-import { DomainFavicon, NoFavicon } from '@/components/domain-favicon'
+import { FaviconImg, NoFavicon, useFavicon } from '@/components/domain-favicon'
 import SectionHeader from '@/components/section-header'
 import { formatCount } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import type { ChartAnnotations } from '../insights/charts/annotations-context'
 import { fmtDay } from '../insights/charts/helpers'
 import { publicSite } from '../insights/charts/note-text'
+import { firstRows, ShowMore } from './show-more'
 import { type Surge, shareOf } from './surges'
 
 const HEAD = cn('py-2 text-xs font-medium text-muted-foreground uppercase tracking-wider')
-const ROW = 'cursor-pointer border-b border-border/50 transition-colors hover:bg-muted/40'
+const ROW = cn(
+  'cursor-pointer border-b border-border/50 transition-colors hover:bg-muted/40',
+  // The keyboard's focus is on the name, and shows around all that a press opens. No ring: a table row can't have one.
+  'has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring/50',
+)
 const FAINT = 'text-xs text-muted-foreground'
 
 // The days a surge ran on. Its end is the first moment after it.
@@ -42,25 +47,39 @@ const describe = (steps: boolean | undefined) => {
   return t`Sources that sent far more visitors than usual.`
 }
 
+const isSelectedIn = (row: Element) => {
+  const selection = window.getSelection()
+  return selection?.isCollapsed === false && selection.getRangeAt(0).intersectsNode(row)
+}
+
 // The sites that sent far more visitors than usual, by how many of those did something next. Where pug never saw a next
 // step, or never counted, nothing is said of one.
 export function WhatWorked({
   annotations,
   surges,
   steps,
+  whole,
+  onShowAll,
 }: {
   annotations: ChartAnnotations
   surges: Surge[]
   steps?: boolean
+  // Whether it shows every source, and not only the first.
+  whole: boolean
+  onShowAll: () => void
 }) {
   // A press anywhere in a source's row opens its note, as one on the button for the keyboard does, which ends up here.
+  // One that selected some of the row's text doesn't. A press on the button can't select any, and leaves what was
+  // selected before.
   const openNote =
     ({ note }: Surge) =>
-    ({ currentTarget }: MouseEvent<HTMLElement>) => {
+    ({ currentTarget, target }: MouseEvent<HTMLElement>) => {
       const button = currentTarget.querySelector('button')
-      if (button) annotations.open([note.id], button)
+      if (!button || (!button.contains(target as Node) && isSelectedIn(currentTarget))) return
+      annotations.open([note.id], button)
     }
   const { timeZone } = annotations
+  const shown = firstRows(surges, whole)
   return (
     <section aria-label={t`What worked`}>
       <SectionHeader title={t`What worked`} description={describe(steps)} />
@@ -85,8 +104,8 @@ export function WhatWorked({
               ) : null}
             </tr>
           </thead>
-          <tbody data-chart-notes>
-            {surges.map(surge => (
+          <tbody data-note-buttons>
+            {shown.map(surge => (
               <tr key={surge.note.id} className={cn(ROW, 'align-top')} onClick={openNote(surge)}>
                 <td className="py-2.5 pr-3">
                   <Source surge={surge} />
@@ -109,8 +128,8 @@ export function WhatWorked({
             ))}
           </tbody>
         </table>
-        <ul data-chart-notes className="@xl:hidden">
-          {surges.map(surge => (
+        <ul data-note-buttons className="@xl:hidden">
+          {shown.map(surge => (
             <li key={surge.note.id} className={cn(ROW, 'py-2.5 text-sm')} onClick={openNote(surge)}>
               <Source surge={surge} days={daysOf(surge.note, timeZone)} />
               <dl className="mt-1.5 grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-0.5 pl-6 text-xs tabular-nums">
@@ -140,7 +159,8 @@ export function WhatWorked({
           ))}
         </ul>
       </div>
-      {steps && surges.some(surge => shareOf(surge) === 'few') ? (
+      <ShowMore hidden={surges.length - shown.length} onShow={onShowAll} />
+      {steps && shown.some(surge => shareOf(surge) === 'few') ? (
         <p className={cn(FAINT, 'mt-2')}>
           <Trans>Too few: under 100 visitors, and under 10 who did it. The share could be chance.</Trans>
         </p>
@@ -149,17 +169,19 @@ export function WhatWorked({
   )
 }
 
+// As a note that links to the site has it.
+const SiteIcon = ({ site }: { site: string }) => {
+  const icon = useFavicon(publicSite(site) ? site : undefined)
+  return icon ? <FaviconImg src={icon} size={16} /> : <NoFavicon size={16} />
+}
+
 const Source = ({ surge: { site, about }, days }: { surge: Surge; days?: string }) => (
   <div className="flex gap-2">
     <span className="mt-0.5 flex shrink-0 self-start">
-      {publicSite(site) ? <DomainFavicon domain={site} size={16} /> : <NoFavicon size={16} />}
+      <SiteIcon site={site} />
     </span>
     <div className="min-w-0">
-      <button
-        type="button"
-        translate="no"
-        className="cursor-pointer rounded-sm text-left wrap-anywhere outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-      >
+      <button type="button" translate="no" className="cursor-pointer text-left wrap-anywhere outline-none">
         {site}
       </button>
       {days ? <p className={FAINT}>{days}</p> : null}
