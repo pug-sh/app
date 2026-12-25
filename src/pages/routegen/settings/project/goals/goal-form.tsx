@@ -241,8 +241,8 @@ export const GoalForm = ({
         void save()
       }}
       onKeyDown={e => {
-        // React also sends up the keys pressed in the menus, which are elsewhere on the page.
-        if (e.key === 'Escape' && !saving && e.currentTarget.contains(e.target as Node)) onClose()
+        // An input method has an Escape of its own, which only drops what it was composing.
+        if (e.key === 'Escape' && !saving && !e.nativeEvent.isComposing) onClose()
       }}
       className="space-y-2 py-3"
     >

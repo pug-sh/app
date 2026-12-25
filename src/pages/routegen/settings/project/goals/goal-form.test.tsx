@@ -628,7 +628,27 @@ describe('leaving the form', () => {
     expect(document.activeElement).toBe(button('New goal'))
   })
 
-  // React sends the menu's keys up to the form as well, though the menu is elsewhere on the page.
+  // An input method has an Escape of its own, which only drops what it was composing.
+  it.each([
+    ['the name', async () => nameField()],
+    [
+      'a menu',
+      async () => {
+        await press('Pick a page')
+        return screen.findByPlaceholderText('Type a value...')
+      },
+    ],
+  ])('takes more than the Escape that ends composing in %s', async (_, field) => {
+    await mount()
+    await openNew()
+    const input = await field()
+
+    await act(async () => fireEvent.keyDown(input, { key: 'Escape', isComposing: true }))
+
+    expect(form()).toBeTruthy()
+  })
+
+  // The first closes the menu and goes no further, though React would send it up to the form.
   it('takes two presses of Escape from an open menu', async () => {
     await mount()
     await openNew()
