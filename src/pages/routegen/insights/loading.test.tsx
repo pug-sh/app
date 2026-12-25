@@ -129,7 +129,7 @@ it.each<[string, (() => HTMLElement)?]>([
   expect(chrome.textContent).toBe(drawn)
   fireEvent.click(chrome)
   const link = screen.getByRole<HTMLAnchorElement>('menuitem', { name: 'See events' })
-  expect(eventsAsked(link)).toMatchObject({ events: [], filters: [['$browser', 'Chrome']] })
+  expect(eventsAsked(link)).toMatchObject({ events: ['page_view'], filters: [['$browser', 'Chrome']] })
 })
 
 it('still asks for an event when none is picked', async () => {
