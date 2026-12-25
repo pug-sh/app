@@ -2,7 +2,7 @@ import type { MessageInitShape } from '@bufbuild/protobuf'
 import { ConnectError } from '@connectrpc/connect'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { AlertCircle, Loader2, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearch } from 'wouter'
@@ -15,7 +15,9 @@ import {
 import { mcpGrantsRPCAtom } from '@/api/rpc'
 import { fetchMeAtom, meAtom, meStatusAtom, signOutAtom } from '@/auth/auth.atoms'
 import { AuthPending, AuthStatus } from '@/auth/auth-status'
+import { customerIdAtom } from '@/auth/jwt.atoms'
 import { Button } from '@/components/ui/button'
+import { usePageHeld } from '@/hooks/use-page-held'
 import { errorReason } from '@/lib/rpc-error'
 
 type AuthorizationQuery = MessageInitShape<typeof AuthorizationRequestSchema>
@@ -178,9 +180,13 @@ const ConsentForm = ({
 }) => {
   const mcpGrantsRPC = useAtomValue(mcpGrantsRPCAtom)
   const signOut = useSetAtom(signOutAtom)
+  const store = useStore()
+  const customerId = useAtomValue(customerIdAtom)
   const [pending, setPending] = useState<'allow' | 'switch' | null>(null)
   const [problem, setProblem] = useState('')
   const [noOrg, setNoOrg] = useState(false)
+  // A site can bring this page up between the two clicks of a double-click, so that the second one lands on Allow.
+  const held = usePageHeld(1000)
 
   const cancelUrl = followable(consent.cancelUri)
   const nothingToRead = noOrg || consent.projects.length === 0
@@ -189,7 +195,10 @@ const ConsentForm = ({
     setPending('allow')
     setProblem('')
     try {
-      const { redirectUri } = await mcpGrantsRPC.approveAuthorization({ request: query })
+      const { redirectUri } = await mcpGrantsRPC.approveAuthorization({ request: query, fullAccess: true })
+      // Another tab changed the account meanwhile, and this code is for the old one. The store knows before React has
+      // drawn the new one's form.
+      if (store.get(customerIdAtom) !== customerId) return
       const url = followable(redirectUri)
       if (url) {
         onLeave(url)
@@ -223,7 +232,7 @@ const ConsentForm = ({
   return (
     <>
       <h1 className="text-center text-2xl tracking-tight text-balance wrap-break-word">
-        <Trans>{app} wants to read your data and edit dashboards in Pug</Trans>
+        <Trans>{app} wants to use Pug as you</Trans>
       </h1>
       {consent.clientName && (
         <p className="mt-2 text-center text-xs text-muted-foreground wrap-break-word">
@@ -238,7 +247,7 @@ const ConsentForm = ({
       ) : (
         <div className="mt-6 space-y-2">
           <p className="text-sm font-medium">
-            <Trans>It can read every project in your orgs</Trans>
+            <Trans>It can work in every project in your orgs</Trans>
           </p>
           <ul className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-border px-3 py-2 text-sm">
             {byOrg(consent.projects).map(([orgId, group]) => (
@@ -250,11 +259,13 @@ const ConsentForm = ({
               </li>
             ))}
           </ul>
+          {/* allow() sends fullAccess because this says all of it. The server lets the app do what it covers. */}
           <p className="text-sm text-muted-foreground">
             <Trans>
-              It can run insights, browse events and look up user profiles in these projects, and in projects added to
-              your orgs later. Where your role allows, it can also create dashboards in them and edit existing ones,
-              including removing tiles. It can't delete or share a dashboard, or change anything else.
+              It can do what you can in these projects, and in projects added to your orgs later: read your data and
+              your users' profiles, and add, change and delete things such as dashboards and chart notes. That includes
+              what Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API
+              keys or your account.
             </Trans>
           </p>
         </div>
@@ -285,7 +296,7 @@ const ConsentForm = ({
         >
           <Trans>Cancel</Trans>
         </Button>
-        <Button className="h-10" disabled={nothingToRead || pending !== null} onClick={allow}>
+        <Button className="h-10" disabled={!held || nothingToRead || pending !== null} onClick={allow}>
           {pending === 'allow' && <Loader2 className="animate-spin" />}
           <Trans>Allow</Trans>
         </Button>
@@ -305,7 +316,7 @@ const framedRefusal = (): Refusal => ({
   description: t`Pug doesn't show this page inside another site, so no site can trick you into approving.`,
 })
 
-const OAuthAuthorize = () => {
+const Authorization = () => {
   const search = useSearch()
   const query = useMemo(() => queryFrom(search), [search])
   const mcpGrantsRPC = useAtomValue(mcpGrantsRPCAtom)
@@ -382,5 +393,9 @@ const OAuthAuthorize = () => {
   // The page names the person, their orgs and projects, and this canvas is outside <main>'s capture marker.
   return <div data-pug-no-capture>{content()}</div>
 }
+
+// Another tab can change the account without signing out first, and Allow then answers for the new one. The page starts
+// over, so that the form shows that account's projects.
+const OAuthAuthorize = () => <Authorization key={useAtomValue(customerIdAtom)} />
 
 export default OAuthAuthorize
