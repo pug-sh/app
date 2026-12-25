@@ -12,6 +12,7 @@ import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetAuthConfigResponseSchema } from '@/api/genproto/public/auth/v1/auth_pb'
 import { routes } from '@/pages/routes'
 import { jwtFor } from '@/test/jwt'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const {
   batchGet,
@@ -79,6 +80,7 @@ const {
   joinedOrgIdsAtom,
   lastOrgIdAtom,
   openJoinedOrgsAtom,
+  orgsAtom,
   lastProjectByOrgAtom,
   PREFETCH_DEADLINE_MS,
   projectsAtom,
@@ -643,6 +645,25 @@ describe('signing in to an org the sign-in joined', () => {
     expect(store.get(activeOrgAtom)).toBeNull()
     await act(async () => store.set(selectOrgAtom, orgA))
     await waitFor(() => expect(success).toHaveBeenCalledWith('You joined Acme.'))
+  })
+
+  it.each([
+    [['org-acme', 'org-b'], 'You joined Acme and 1 more organization.'],
+    [['org-acme', 'org-b', 'org-c'], 'You joined Acme and 2 more organizations.'],
+    [['org-gone'], 'You joined a new organization.'],
+    [['org-gone', 'org-b'], 'You joined a new organization and 1 more organization.'],
+    [['org-gone', 'org-b', 'org-c'], 'You joined a new organization and 2 more organizations.'],
+  ])('says it joined %j', async (joined, message) => {
+    const success = vi.spyOn(toast, 'success').mockImplementation(() => '')
+    const store = mount({ path: '/' })
+    await waitFor(() => expect(store.get(activeProjectAtom)?.id).toBe('p1'))
+
+    await act(async () => {
+      store.set(orgsAtom, [create(OrgSchema, { id: 'org-acme', displayName: 'Acme' })])
+      store.set(joinedOrgIdsAtom, joined)
+    })
+
+    expect(success).toHaveBeenCalledExactlyOnceWith(message)
   })
 
   it("returns to the joined org's last project, not the one it left", async () => {
@@ -1672,4 +1693,15 @@ describe("an MCP client's consent page", () => {
     expect(await screen.findByRole('heading', { name: heading }, { timeout: 5000 })).toBeTruthy()
     expect(history).toEqual([consentPage])
   })
+})
+
+it('marks its own text when the workspace could not be loaded', async () => {
+  speakTestLanguage()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  orgsGet.mockRejectedValue(new Error('down'))
+  orgsList.mockRejectedValue(new Error('down'))
+  mountApp('/')
+  expect(await screen.findByText(wide('Unable to load workspace'))).toBeTruthy()
+  // A made-up amount on the wall, and the key that opens the notifications.
+  await waitFor(() => expect(unmarkedTexts()).toEqual(['Pug', '$21.7k', 'alt+T']))
 })

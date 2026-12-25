@@ -333,11 +333,10 @@ describe('in another language', () => {
     ev(90, 'page_view', { $url: 'https://pug.sh/docs' }),
   )
 
-  // The city, and what the drawings of the events read.
-  const drawn = ['Pricing', 'https://', 'pug.sh', 'pricing', 'newsletter', 'Go', 'pug.', 'sh', 'docs']
+  // The city, and the source the visit came from.
   it.each([
     ['Timeline', '', ['Pune']],
-    ['Journey', '/journey', ['Pune', ...drawn]],
+    ['Journey', '/journey', ['Pune', 'newsletter']],
   ])('marks its own text on the %s', async (_, address, values) => {
     speakTestLanguage()
     respond(visit)

@@ -1,5 +1,7 @@
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { ConnectError } from '@connectrpc/connect'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { AlertCircle, Loader2, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -59,24 +61,24 @@ const requestRefusal = (err: unknown): Refusal | null => {
   const authorizationError = err instanceof ConnectError ? err.findDetails(AuthorizationErrorSchema)[0] : undefined
   if (authorizationError) {
     return {
-      title: "Can't connect this app",
-      description: "The app sent a request Pug can't accept.",
+      title: t`Can't connect this app`,
+      description: t`The app sent a request Pug can't accept.`,
       back: followable(authorizationError.redirectUri) ?? undefined,
     }
   }
   switch (errorReason(err)) {
     case 'MCP_CLIENT_INVALID':
       return {
-        title: "Can't connect this app",
-        description: "Pug couldn't confirm who this app is: its details are missing or invalid.",
+        title: t`Can't connect this app`,
+        description: t`Pug couldn't confirm who this app is: its details are missing or invalid.`,
       }
     case 'MCP_REDIRECT_NOT_LISTED':
       return {
-        title: "Can't connect this app",
-        description: "The app asked to send you somewhere its own details don't list.",
+        title: t`Can't connect this app`,
+        description: t`The app asked to send you somewhere its own details don't list.`,
       }
     case 'MCP_OAUTH_DISABLED':
-      return { title: 'App connections are off', description: "This Pug server doesn't let apps connect." }
+      return { title: t`App connections are off`, description: t`This Pug server doesn't let apps connect.` }
   }
   return null
 }
@@ -86,12 +88,12 @@ const loadRefusal = (err: unknown): Refusal => {
   if (refusal) return refusal
   if (errorReason(err) === 'MCP_CLIENT_UNAVAILABLE') {
     return {
-      title: "Couldn't check this app",
-      description: "Pug couldn't load the app's details to confirm who it is. Try again in a moment.",
+      title: t`Couldn't check this app`,
+      description: t`Pug couldn't load the app's details to confirm who it is. Try again in a moment.`,
       retry: true,
     }
   }
-  return { title: "Couldn't load this request", description: 'Something went wrong. Try again.', retry: true }
+  return { title: t`Couldn't load this request`, description: t`Something went wrong. Try again.`, retry: true }
 }
 
 // What a failed Allow says under the form, which stays for another try. UNAUTHENTICATED and SSO_REQUIRED
@@ -99,13 +101,13 @@ const loadRefusal = (err: unknown): Refusal => {
 const approvalProblem = (err: unknown) => {
   switch (errorReason(err)) {
     case 'ORG_ROLE_FORBIDDEN':
-      return "This account is read-only, so it can't connect apps."
+      return t`This account is read-only, so it can't connect apps.`
     case 'MCP_NO_ORG':
-      return "You aren't in any org anymore."
+      return t`You aren't in any org anymore.`
     case 'MCP_CLIENT_UNAVAILABLE':
-      return "Pug couldn't load the app's details to confirm who it is. Try again."
+      return t`Pug couldn't load the app's details to confirm who it is. Try again.`
   }
-  return "Couldn't connect the app. Try again."
+  return t`Couldn't connect the app. Try again.`
 }
 
 const LINK_BUTTON = 'font-medium text-link underline-offset-4 hover:underline disabled:opacity-50'
@@ -131,29 +133,38 @@ const AccountLine = ({ disabled, onSwitch }: { disabled: boolean; onSwitch: () =
 
   const switchAccount = (
     <button type="button" onClick={onSwitch} disabled={disabled} className={LINK_BUTTON}>
-      Switch account
+      <Trans>Switch account</Trans>
     </button>
   )
   if (email) {
+    const account = (
+      <span translate="no" className="font-medium text-foreground">
+        {email}
+      </span>
+    )
     return (
       <p className="wrap-break-word">
-        Signed in as <span className="font-medium text-foreground">{email}</span>. {switchAccount}
+        <Trans>Signed in as {account}.</Trans> {switchAccount}
       </p>
     )
   }
   if (meStatus === 'error') {
     const retry = (
       <button type="button" onClick={() => fetchMe()} className={LINK_BUTTON}>
-        Try again
+        <Trans>Try again</Trans>
       </button>
     )
     return (
       <p className="wrap-break-word">
-        Couldn't load your email. {retry} <span aria-hidden>·</span> {switchAccount}
+        <Trans>Couldn't load your email.</Trans> {retry} <span aria-hidden>·</span> {switchAccount}
       </p>
     )
   }
-  return <p className="wrap-break-word">Signed in. {switchAccount}</p>
+  return (
+    <p className="wrap-break-word">
+      <Trans>Signed in.</Trans> {switchAccount}
+    </p>
+  )
 }
 
 const ConsentForm = ({
@@ -199,7 +210,7 @@ const ConsentForm = ({
         return
       }
       console.error('ApproveAuthorization returned a redirect that is not safe to follow', redirectUri)
-      onRefused({ title: "Can't return to the app", description: "The address to go back to isn't one Pug opens." })
+      onRefused({ title: t`Can't return to the app`, description: t`The address to go back to isn't one Pug opens.` })
     } catch (err) {
       console.error('ApproveAuthorization failed', err)
       const refusal = requestRefusal(err)
@@ -219,27 +230,33 @@ const ConsentForm = ({
     await signOut()
   }
 
+  const app = <span translate="no">{consent.clientHost}</span>
+  const appName = <span translate="no">{consent.clientName}</span>
+  const returnHost = <span translate="no">{consent.redirectHost}</span>
+
   return (
     <>
       <h1 className="text-center text-2xl tracking-tight text-balance wrap-break-word">
-        {consent.clientHost} wants to use Pug as you
+        <Trans>{app} wants to use Pug as you</Trans>
       </h1>
       {consent.clientName && (
         <p className="mt-2 text-center text-xs text-muted-foreground wrap-break-word">
-          It calls itself “{consent.clientName}”.
+          <Trans>It calls itself “{appName}”.</Trans>
         </p>
       )}
 
       {nothingToRead ? (
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          You have no projects in Pug, so there is nothing to connect.
+          <Trans>You have no projects in Pug, so there is nothing to connect.</Trans>
         </p>
       ) : (
         <div className="mt-6 space-y-2">
-          <p className="text-sm font-medium">It can work in every project in your orgs</p>
+          <p className="text-sm font-medium">
+            <Trans>It can work in every project in your orgs</Trans>
+          </p>
           <ul className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-border px-3 py-2 text-sm">
             {byOrg(consent.projects).map(([orgId, group]) => (
-              <li key={orgId} className="wrap-break-word">
+              <li key={orgId} translate="no" className="wrap-break-word">
                 <div className="font-medium">{group.name}</div>
                 <div className="text-muted-foreground">
                   {group.projects.map(project => project.displayName).join(', ')}
@@ -249,10 +266,12 @@ const ConsentForm = ({
           </ul>
           {/* allow() sends fullAccess because this says all of it. The server lets the app do what it covers. */}
           <p className="text-sm text-muted-foreground">
-            It can do what you can in these projects, and in projects added to your orgs later: read your data and your
-            users' profiles, and add, change and delete things such as dashboards and chart notes. That includes what
-            Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API keys or
-            your account.
+            <Trans>
+              It can do what you can in these projects, and in projects added to your orgs later: read your data and
+              your users' profiles, and add, change and delete things such as dashboards and chart notes. That includes
+              what Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API
+              keys or your account.
+            </Trans>
           </p>
         </div>
       )}
@@ -260,13 +279,15 @@ const ConsentForm = ({
       {consent.loopbackRedirect && (
         <p className="mt-4 flex gap-2 rounded-lg border border-warning/25 bg-warning/10 px-3 py-2 text-sm text-caution">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          This app runs on your computer. Allow it only if you just started connecting it yourself.
+          <Trans>This app runs on your computer. Allow it only if you just started connecting it yourself.</Trans>
         </p>
       )}
 
       <div className="mt-6 space-y-1 text-center text-xs text-muted-foreground">
         <AccountLine disabled={pending !== null} onSwitch={switchAccount} />
-        <p className="wrap-break-word">After this you go back to {consent.redirectHost}.</p>
+        <p className="wrap-break-word">
+          <Trans>After this you go back to {returnHost}.</Trans>
+        </p>
       </div>
 
       {problem && <p className="mt-4 rounded-md bg-destructive/5 px-3 py-2 text-sm text-negative">{problem}</p>}
@@ -278,11 +299,11 @@ const ConsentForm = ({
           disabled={!cancelUrl || pending !== null}
           onClick={() => cancelUrl && onLeave(cancelUrl)}
         >
-          Cancel
+          <Trans>Cancel</Trans>
         </Button>
         <Button className="h-10" disabled={!held || nothingToRead || pending !== null} onClick={allow}>
           {pending === 'allow' && <Loader2 className="animate-spin" />}
-          Allow
+          <Trans>Allow</Trans>
         </Button>
       </div>
     </>
@@ -295,10 +316,10 @@ type View =
   | { kind: 'refused'; refusal: Refusal }
   | { kind: 'leaving'; host: string }
 
-const FRAMED_REFUSAL: Refusal = {
-  title: 'Open this in its own tab',
-  description: "Pug doesn't show this page inside another site, so no site can trick you into approving.",
-}
+const framedRefusal = (): Refusal => ({
+  title: t`Open this in its own tab`,
+  description: t`Pug doesn't show this page inside another site, so no site can trick you into approving.`,
+})
 
 const Authorization = () => {
   const search = useSearch()
@@ -306,7 +327,7 @@ const Authorization = () => {
   const mcpGrantsRPC = useAtomValue(mcpGrantsRPCAtom)
   // Backs up the frame headers, which a self-hosted deployment's web server may not send.
   const [view, setView] = useState<View>(() =>
-    window.self === window.top ? { kind: 'loading' } : { kind: 'refused', refusal: FRAMED_REFUSAL },
+    window.self === window.top ? { kind: 'loading' } : { kind: 'refused', refusal: framedRefusal() },
   )
 
   useEffect(() => {
@@ -336,9 +357,11 @@ const Authorization = () => {
   const content = () => {
     switch (view.kind) {
       case 'loading':
-        return <AuthPending label="Checking the app's request…" />
-      case 'leaving':
-        return <AuthPending label={`Returning you to ${view.host}…`} />
+        return <AuthPending label={t`Checking the app's request…`} />
+      case 'leaving': {
+        const host = <span translate="no">{view.host}</span>
+        return <AuthPending label={<Trans>Returning you to {host}…</Trans>} />
+      }
       // The query it described, not the address's, so Allow approves what was shown.
       case 'consent':
         return (
@@ -351,16 +374,19 @@ const Authorization = () => {
         )
       case 'refused': {
         const { title, description, back, retry } = view.refusal
+        const backHost = <span translate="no">{back?.host}</span>
         return (
           <AuthStatus icon={AlertCircle} tone="negative" title={title} description={description}>
             {retry && (
               <Button variant="outline" className="mt-6 h-10" onClick={() => setView({ kind: 'loading' })}>
-                Try again
+                <Trans>Try again</Trans>
               </Button>
             )}
             {back && (
               <Button variant="outline" className="mt-6 h-10" onClick={() => leave(back)}>
-                Back to {back.host}
+                <span>
+                  <Trans>Back to {backHost}</Trans>
+                </span>
               </Button>
             )}
           </AuthStatus>

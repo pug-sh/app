@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { Check, History, Loader2, Plus, Trash2, Users, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -30,8 +32,17 @@ const omitKey = <T,>(obj: Record<string, T>, key: string): Record<string, T> => 
 // Still listed once it lapses, though accepting it is refused until a resend renews it.
 const InvitationState = ({ expiresAt }: { expiresAt: string }) => {
   const at = Date.parse(expiresAt)
-  if (Number.isFinite(at) && at <= Date.now()) return <StatusLabel tone="caution">Expired</StatusLabel>
-  return <StatusLabel tone="neutral">Pending</StatusLabel>
+  if (Number.isFinite(at) && at <= Date.now())
+    return (
+      <StatusLabel tone="caution">
+        <Trans>Expired</Trans>
+      </StatusLabel>
+    )
+  return (
+    <StatusLabel tone="neutral">
+      <Trans>Pending</Trans>
+    </StatusLabel>
+  )
 }
 
 const initials = (name: string) =>
@@ -95,11 +106,11 @@ const Members = () => {
       console.error('Failed to load invitations:', invitesResult.reason)
     }
     if (membersResult.status === 'rejected' && invitesResult.status === 'rejected') {
-      setError('Failed to load members')
+      setError(t`Failed to load members`)
     } else if (membersResult.status === 'rejected') {
-      setError('Failed to load members list')
+      setError(t`Failed to load members list`)
     } else if (invitesResult.status === 'rejected') {
-      toast.error('Failed to load invitations')
+      toast.error(t`Failed to load invitations`)
     }
   }, [org, orgsRPC, can])
 
@@ -119,11 +130,11 @@ const Members = () => {
     if (!org || !email.trim()) return
     const parsed = inviteEmail.safeParse(email)
     if (!parsed.success) {
-      toast.error('Enter a valid email address')
+      toast.error(t`Enter a valid email address`)
       return
     }
     if (pendingInvitations.some(inv => inv.email.toLowerCase() === parsed.data.toLowerCase())) {
-      toast.error('This address already has an invitation. Resend it from the list below.')
+      toast.error(t`This address already has an invitation. Resend it from the list below.`)
       return
     }
     setInviting(true)
@@ -136,11 +147,11 @@ const Members = () => {
       if (!invitations) {
         orgsRPC.listInvitations({ orgId: org.id }).then(
           resp => setInvitations(resp.invitations),
-          err => toastRPCError(err, 'Failed to load invitations'),
+          err => toastRPCError(err, t`Failed to load invitations`),
         )
       }
     } catch (err) {
-      toastRPCError(err, 'Failed to send invitation')
+      toastRPCError(err, t`Failed to send invitation`)
     } finally {
       setInviting(false)
     }
@@ -162,7 +173,7 @@ const Members = () => {
     } catch (err) {
       show(member.role)
       setRoleStatus(s => omitKey(s, customerId))
-      toastRPCError(err, 'Failed to update role')
+      toastRPCError(err, t`Failed to update role`)
     }
   }
 
@@ -173,9 +184,9 @@ const Members = () => {
       const { invitation } = await orgsRPC.resendInvite({ orgId: org.id, invitationId })
       // A resend renews the expiry, so an expired row reads pending again.
       if (invitation) setInvitations(list => list && list.map(inv => (inv.id === invitation.id ? invitation : inv)))
-      toast.success('Invitation resent')
+      toast.success(t`Invitation resent`)
     } catch (err) {
-      toastRPCError(err, 'Failed to resend invitation')
+      toastRPCError(err, t`Failed to resend invitation`)
     } finally {
       setResending(null)
     }
@@ -189,9 +200,9 @@ const Members = () => {
       // A failed revoke leaves the confirm armed to retry.
       setConfirmingRevoke(null)
       setInvitations(list => list && list.filter(inv => inv.id !== invitationId))
-      toast.success('Invitation revoked')
+      toast.success(t`Invitation revoked`)
     } catch (err) {
-      toastRPCError(err, 'Failed to revoke invitation')
+      toastRPCError(err, t`Failed to revoke invitation`)
     } finally {
       setRevoking(null)
     }
@@ -203,34 +214,37 @@ const Members = () => {
       await orgsRPC.removeMember({ orgId: org.id, customerId })
       setMembers(ms => ms && ms.filter(m => m.customerId !== customerId))
     } catch (err) {
-      toastRPCError(err, 'Failed to remove member')
+      toastRPCError(err, t`Failed to remove member`)
     }
   }
 
   if (!org) {
     return (
-      <Page title="Members">
+      <Page title={t`Members`}>
         <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
           <Users className="w-8 h-8 mb-3 opacity-20" />
-          <p className="text-sm">Select an organization first</p>
+          <p className="text-sm">
+            <Trans>Select an organization first</Trans>
+          </p>
         </div>
       </Page>
     )
   }
 
+  const orgName = org.displayName
   return (
-    <Page title="Members" description={`Manage members of ${org.displayName}`}>
+    <Page title={t`Members`} description={t`Manage members of ${orgName}`}>
       {error ? (
         <div className="flex flex-col items-center justify-center py-16">
           <Users className="w-10 h-10 mb-4 opacity-15" />
           <p className="text-sm font-medium mb-1">{error}</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => fetchData()}>
-            Retry
+            <Trans>Retry</Trans>
           </Button>
         </div>
       ) : !members ? (
-        <section role="status" aria-label="Loading members">
-          <SectionHeader title="Members" />
+        <section role="status" aria-label={t`Loading members`}>
+          <SectionHeader title={t`Members`} />
           <div className="space-y-0.5">
             <SkeletonMember />
             <SkeletonMember />
@@ -241,12 +255,13 @@ const Members = () => {
         <div className="space-y-8">
           {/* Members */}
           <section>
-            <SectionHeader title="Members" count={members.length} />
+            <SectionHeader title={t`Members`} count={members.length} />
 
             {members.length > 0 && (
               <div className="space-y-0.5">
                 {members.map(m => {
                   const name = m.displayName || m.email.split('@')[0]
+                  const joinedVia = <span translate="no">{m.joinedViaDomain}</span>
                   return (
                     <div
                       key={m.customerId}
@@ -254,15 +269,19 @@ const Members = () => {
                       onMouseLeave={() => setConfirmingRemove(null)}
                     >
                       <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center shrink-0">
-                        <span className="text-xs font-medium text-muted-foreground">{initials(name)}</span>
+                        <span translate="no" className="text-xs font-medium text-muted-foreground">
+                          {initials(name)}
+                        </span>
                       </div>
-                      <div className="grow basis-32 min-w-0">
+                      <div translate="no" className="grow basis-32 min-w-0">
                         <p className="text-sm font-medium truncate">{name}</p>
                         <p className="text-xs text-muted-foreground font-mono truncate">{m.email}</p>
                       </div>
                       {m.joinedViaDomain && (
                         <Badge variant="outline" className="text-xs shrink-0 text-muted-foreground">
-                          via {m.joinedViaDomain}
+                          <span>
+                            <Trans>via {joinedVia}</Trans>
+                          </span>
                         </Badge>
                       )}
                       {canEditRole && m.customerId !== myCustomerId ? (
@@ -271,9 +290,9 @@ const Members = () => {
                             <SelectValue>{v => roleLabel(v ?? m.role)}</SelectValue>
                           </SelectTrigger>
                           <SelectContent align="start" alignItemWithTrigger={false} className="w-auto min-w-0 p-1">
-                            <SelectItem value={OrgRole.VIEWER}>Viewer</SelectItem>
-                            <SelectItem value={OrgRole.MEMBER}>Member</SelectItem>
-                            <SelectItem value={OrgRole.ADMIN}>Admin</SelectItem>
+                            <SelectItem value={OrgRole.VIEWER}>{roleLabel(OrgRole.VIEWER)}</SelectItem>
+                            <SelectItem value={OrgRole.MEMBER}>{roleLabel(OrgRole.MEMBER)}</SelectItem>
+                            <SelectItem value={OrgRole.ADMIN}>{roleLabel(OrgRole.ADMIN)}</SelectItem>
                           </SelectContent>
                         </Select>
                       ) : (
@@ -295,14 +314,16 @@ const Members = () => {
                           <span className="flex min-w-0 items-center gap-2">
                             {m.joinedViaDomain && (
                               <span className="min-w-0 truncate text-xs text-muted-foreground">
-                                While auto-join is on, they rejoin at their next SSO sign-in or SSO session refresh.
+                                <Trans>
+                                  While auto-join is on, they rejoin at their next SSO sign-in or SSO session refresh.
+                                </Trans>
                               </span>
                             )}
                             <button
                               onClick={() => handleRemove(m.customerId)}
                               className="shrink-0 text-xs font-medium text-negative hover:underline underline-offset-2"
                             >
-                              Remove?
+                              <Trans>Remove?</Trans>
                             </button>
                           </span>
                         ) : (
@@ -330,7 +351,9 @@ const Members = () => {
                   <Input
                     ref={inputRef}
                     type="email"
+                    // oxlint-disable-next-line pug/no-bare-text -- an example address
                     placeholder="colleague@company.com"
+                    translate="no"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     onKeyDown={e => {
@@ -349,9 +372,9 @@ const Members = () => {
                       <SelectValue>{v => roleLabel(v ?? OrgRole.MEMBER)}</SelectValue>
                     </SelectTrigger>
                     <SelectContent align="start" alignItemWithTrigger={false} className="w-auto min-w-0 p-1">
-                      <SelectItem value={OrgRole.VIEWER}>Viewer</SelectItem>
-                      <SelectItem value={OrgRole.MEMBER}>Member</SelectItem>
-                      <SelectItem value={OrgRole.ADMIN}>Admin</SelectItem>
+                      <SelectItem value={OrgRole.VIEWER}>{roleLabel(OrgRole.VIEWER)}</SelectItem>
+                      <SelectItem value={OrgRole.MEMBER}>{roleLabel(OrgRole.MEMBER)}</SelectItem>
+                      <SelectItem value={OrgRole.ADMIN}>{roleLabel(OrgRole.ADMIN)}</SelectItem>
                     </SelectContent>
                   </Select>
                   <button
@@ -376,7 +399,7 @@ const Members = () => {
                   <div className="w-7 h-7 rounded-full border border-dashed border-border flex items-center justify-center shrink-0">
                     <Plus className="w-3 h-3" />
                   </div>
-                  Invite member
+                  <Trans>Invite member</Trans>
                 </button>
               )}
             </Can>
@@ -385,7 +408,7 @@ const Members = () => {
           {/* Invitations */}
           {pendingInvitations.length > 0 && (
             <section>
-              <SectionHeader title="Invitations" count={pendingInvitations.length} />
+              <SectionHeader title={t`Invitations`} count={pendingInvitations.length} />
               <div className="space-y-0.5">
                 {pendingInvitations.map(inv => (
                   <div
@@ -394,9 +417,13 @@ const Members = () => {
                     onMouseLeave={() => setConfirmingRevoke(null)}
                   >
                     <div className="w-7 h-7 rounded-full bg-muted/50 flex items-center justify-center shrink-0">
-                      <span className="text-xs font-medium text-muted-foreground">{initials(inv.email)}</span>
+                      <span translate="no" className="text-xs font-medium text-muted-foreground">
+                        {initials(inv.email)}
+                      </span>
                     </div>
-                    <p className="flex-1 text-sm font-mono text-muted-foreground truncate">{inv.email}</p>
+                    <p translate="no" className="flex-1 text-sm font-mono text-muted-foreground truncate">
+                      {inv.email}
+                    </p>
                     <Badge variant="secondary" className="text-xs shrink-0">
                       {roleLabel(inv.role)}
                     </Badge>
@@ -408,7 +435,7 @@ const Members = () => {
                         className={`p-1 rounded-md transition-opacity hover:bg-muted text-muted-foreground hover:text-foreground ${
                           resending === inv.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                         }`}
-                        title="Resend invitation"
+                        title={t`Resend invitation`}
                       >
                         {resending === inv.id ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -426,14 +453,14 @@ const Members = () => {
                           disabled={resending === inv.id}
                           className="text-xs font-medium text-negative hover:underline underline-offset-2"
                         >
-                          Revoke?
+                          <Trans>Revoke?</Trans>
                         </button>
                       ) : (
                         <button
                           onClick={() => setConfirmingRevoke(inv.id)}
                           disabled={resending === inv.id}
                           className="p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/10 hover:text-negative text-muted-foreground"
-                          title="Revoke invitation"
+                          title={t`Revoke invitation`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

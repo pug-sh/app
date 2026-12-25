@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useSetAtom } from 'jotai'
 import { AlertCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -35,7 +37,7 @@ const MagicLink = () => {
       onClick={() => navigate('/')}
       className="mt-6 text-sm font-medium text-link underline-offset-4 hover:underline"
     >
-      Back to sign in
+      <Trans>Back to sign in</Trans>
     </button>
   )
 
@@ -44,8 +46,8 @@ const MagicLink = () => {
       <AuthStatus
         icon={AlertCircle}
         tone="negative"
-        title="Invalid link"
-        description="This link is missing its token. Request a new one."
+        title={t`Invalid link`}
+        description={t`This link is missing its token. Request a new one.`}
       >
         {backToSignIn}
       </AuthStatus>
@@ -54,8 +56,9 @@ const MagicLink = () => {
 
   // The server left the link unused, so an invite is accepted by the SSO sign-in instead.
   if (ssoRequired) {
-    let description = `Email links are turned off for ${ssoRequired.domain}.`
-    if (ssoRequired.invite) description = 'Sign in to accept your invite.'
+    const domain = <span translate="no">{ssoRequired.domain}</span>
+    let description = <Trans>Email links are turned off for {domain}.</Trans>
+    if (ssoRequired.invite) description = <Trans>Sign in to accept your invite.</Trans>
     return (
       <SSORequiredScreen
         detail={ssoRequired}
@@ -68,13 +71,13 @@ const MagicLink = () => {
 
   if (error) {
     return (
-      <AuthStatus icon={AlertCircle} tone="negative" title="Couldn't sign you in" description={error}>
+      <AuthStatus icon={AlertCircle} tone="negative" title={t`Couldn't sign you in`} description={error}>
         {backToSignIn}
       </AuthStatus>
     )
   }
 
-  return <AuthPending label="Signing you in…" />
+  return <AuthPending label={t`Signing you in…`} />
 }
 
 export default MagicLink

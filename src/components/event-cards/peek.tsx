@@ -34,15 +34,18 @@ const Remainder = ({ hidden, onExpand }: { hidden: number; onExpand?: () => void
 }
 
 // One of an event row's cards: a hero when the event has one, then key/value rows in one grid, so values line up
-// across sections. `accent` is the event's own colour, the badge's, which the heroes draw in.
+// across sections. `accent` is the event's own colour, the badge's, which the heroes draw in. `labelled` says the keys
+// are Pug's labels, not the customer's own property names.
 export const RowCard = ({
   card,
   onExpand,
   accent = 'var(--link)',
+  labelled,
 }: {
   card: Card
   onExpand?: () => void
   accent?: string
+  labelled?: boolean
 }) => (
   // The card is portaled, but React still bubbles its clicks to the row, which would open or close it.
   <div className="min-w-[10rem] max-w-[18rem] p-3" onClick={e => e.stopPropagation()}>
@@ -55,8 +58,12 @@ export const RowCard = ({
             {title ? <SectionTitle title={title} first={i === 0} /> : i > 0 && <div className="col-span-2 h-1" />}
             {rows.map(([key, value]) => (
               <Fragment key={key}>
-                <span className="max-w-[9rem] truncate text-muted-foreground">{key}</span>
-                <span className="truncate text-foreground">{value}</span>
+                <span translate={labelled ? undefined : 'no'} className="max-w-[9rem] truncate text-muted-foreground">
+                  {key}
+                </span>
+                <span translate="no" className="truncate text-foreground">
+                  {value}
+                </span>
               </Fragment>
             ))}
           </Fragment>
@@ -115,7 +122,7 @@ export const RowPeek = ({
       >
         <div className="flex items-stretch divide-x divide-border/60">
           {showProperties && <RowCard card={properties} onExpand={onExpand} accent={accent} />}
-          {showFrom && <RowCard card={from} onExpand={onExpand} />}
+          {showFrom && <RowCard card={from} onExpand={onExpand} labelled />}
         </div>
       </TooltipContent>
     </Tooltip>
