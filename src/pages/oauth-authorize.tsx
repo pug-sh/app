@@ -13,6 +13,7 @@ import {
 import { mcpGrantsRPCAtom } from '@/api/rpc'
 import { fetchMeAtom, meAtom, meStatusAtom, signOutAtom } from '@/auth/auth.atoms'
 import { AuthPending, AuthStatus } from '@/auth/auth-status'
+import { customerIdAtom } from '@/auth/jwt.atoms'
 import { Button } from '@/components/ui/button'
 import { usePageHeld } from '@/hooks/use-page-held'
 import { errorReason } from '@/lib/rpc-error'
@@ -289,7 +290,7 @@ const FRAMED_REFUSAL: Refusal = {
   description: "Pug doesn't show this page inside another site, so no site can trick you into approving.",
 }
 
-const OAuthAuthorize = () => {
+const Authorization = () => {
   const search = useSearch()
   const query = useMemo(() => queryFrom(search), [search])
   const mcpGrantsRPC = useAtomValue(mcpGrantsRPCAtom)
@@ -361,5 +362,9 @@ const OAuthAuthorize = () => {
   // The page names the person, their orgs and projects, and this canvas is outside <main>'s capture marker.
   return <div data-pug-no-capture>{content()}</div>
 }
+
+// Another tab can change the account without signing out first, and Allow then answers for the new one. The page starts
+// over, so that the form shows that account's projects.
+const OAuthAuthorize = () => <Authorization key={useAtomValue(customerIdAtom)} />
 
 export default OAuthAuthorize

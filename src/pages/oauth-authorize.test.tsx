@@ -34,7 +34,7 @@ vi.mock('@/api/rpc', async () => {
 vi.mock('@/analytics/pug', () => ({ trackEvent: vi.fn() }))
 
 const OAuthAuthorize = (await import('./oauth-authorize')).default
-const { jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
+const { JWT_KEY, jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 
 const clientId = 'https://claude.ai/oauth/mcp-oauth-client-metadata'
 const redirectUri = 'https://claude.ai/api/mcp/auth_callback'
@@ -129,6 +129,14 @@ const mount = (search = query) => {
 
 const leaving = () => vi.spyOn(window.location, 'replace').mockImplementation(() => {})
 
+// What this tab sees when another one signs in or renews the session.
+const savedByAnotherTab = (jwt: string) =>
+  act(() =>
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: JWT_KEY, newValue: JSON.stringify(jwt), storageArea: localStorage }),
+    ),
+  )
+
 // Allow is off for the form's first second, which starts only once React has run the form's effects.
 const pressAllow = async () => {
   const allow = await screen.findByRole('button', { name: 'Allow' })
@@ -218,6 +226,30 @@ describe('the consent page', () => {
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith(codeUri))
     expect(rpc.approveAuthorization).toHaveBeenCalledWith({ request, fullAccess: true })
+  })
+
+  // An email link opened in another tab does this without a sign-out, and Allow then answers for the new account.
+  it("starts over with the new account's projects when another tab changes the account", async () => {
+    mount()
+    await screen.findByText('Production, Staging')
+
+    rpc.describeAuthorization.mockResolvedValue(consent({ projects: [side] }))
+    savedByAnotherTab(jwtFor('cust-2'))
+
+    expect(await screen.findByText('Side project')).toBeTruthy()
+    expect(screen.queryByText('Production, Staging')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    expect(rpc.approveAuthorization).not.toHaveBeenCalled()
+  })
+
+  it('keeps the form when only the session is renewed', async () => {
+    mount()
+    await screen.findByText('Production, Staging')
+
+    savedByAnotherTab(jwtFor('cust-1', 9e9 + 1))
+
+    expect(screen.getByText('Production, Staging')).toBeTruthy()
+    expect(rpc.describeAuthorization).toHaveBeenCalledTimes(1)
   })
 
   it('sends one approval however often Allow is pressed, and holds Cancel meanwhile', async () => {
