@@ -1,4 +1,4 @@
-import { msg, plural, t } from '@lingui/core/macro'
+import { msg, plural, select, t } from '@lingui/core/macro'
 import { type BaselineWindow, Exclusion, type Finding } from '@/api/genproto/shared/findings/v1/findings_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { resolveKind } from '@/lib/event-aliases'
@@ -143,28 +143,40 @@ export const comparison = (finding: Finding, timeZone: string) => {
   }
 }
 
-// What a finding counts, in the words the Overview has for page and screen views.
-const counted = ({ spec, observed }: Finding) => {
+// What a finding counts.
+const unitOf = ({ spec }: Finding) => {
   const asked = spec?.events[0]
   const kind = resolveKind(asked?.event?.kind ?? '')
-  const count = observed ? countOf(observed) : 0
-  if (asked?.aggregation === AggregationType.UNIQUE_USERS) {
-    return kind === 'page_view'
-      ? plural(count, { 0: 'no visitors', one: '# visitor', other: '# visitors' })
-      : plural(count, { 0: 'no users', one: '# user', other: '# users' })
-  }
-  if (kind === 'page_view') return plural(count, { 0: 'no pageviews', one: '# pageview', other: '# pageviews' })
-  if (kind === 'screen_view') {
-    return plural(count, { 0: 'no screen views', one: '# screen view', other: '# screen views' })
-  }
-  return plural(count, { 0: 'no events', one: '# event', other: '# events' })
+  if (asked?.aggregation === AggregationType.UNIQUE_USERS) return kind === 'page_view' ? 'visitors' : 'users'
+  if (kind === 'page_view') return 'pageviews'
+  return kind === 'screen_view' ? 'screenViews' : 'events'
 }
 
+// How its count is beside the weeks before.
+const standingOf = (finding: Finding) => {
+  if (weeksThatCount(finding).length === 0) return 'alone'
+  if (finding.observed?.usual) return 'usual'
+  return (finding.observed?.change ?? 0) < 0 ? 'fewer' : 'more'
+}
+
+// One message with all of its words, which another language may order its own way. Page and screen views are called what
+// the Overview calls them.
 export const headline = (finding: Finding) => {
-  const howMany = counted(finding)
-  if (weeksThatCount(finding).length === 0) return t`Nothing to compare with: ${howMany}.`
-  if (finding.observed?.usual) return t`Nothing unusual: ${howMany}.`
-  return (finding.observed?.change ?? 0) < 0 ? t`Fewer than usual: ${howMany}.` : t`More than usual: ${howMany}.`
+  const standing = standingOf(finding)
+  const unit = unitOf(finding)
+  const count = finding.observed ? countOf(finding.observed) : 0
+  return t`${select(standing, {
+    alone: 'Nothing to compare with',
+    usual: 'Nothing unusual',
+    fewer: 'Fewer than usual',
+    other: 'More than usual',
+  })}: ${select(unit, {
+    visitors: plural(count, { 0: 'no visitors', one: '# visitor', other: '# visitors' }),
+    users: plural(count, { 0: 'no users', one: '# user', other: '# users' }),
+    pageviews: plural(count, { 0: 'no pageviews', one: '# pageview', other: '# pageviews' }),
+    screenViews: plural(count, { 0: 'no screen views', one: '# screen view', other: '# screen views' }),
+    other: plural(count, { 0: 'no events', one: '# event', other: '# events' }),
+  })}.`
 }
 
 const isOneDay = (shape: Shape) => shape !== 'days' && shape !== 'across'
