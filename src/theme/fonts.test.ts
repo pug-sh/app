@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { Font } from 'fontkit'
 import { describe, expect, it } from 'vitest'
 import { fontAt, fontStylesheet, fromFontPackage } from '../test/font-file'
-import { CODE_FONTS, compileFonts, fontAttributes, fontMarks, TEXT_FONTS, TITLE_WEIGHTS } from './fonts'
+import { CODE_FONTS, compileFonts, fontAttributes, fontMarks, NAV_WEIGHTS, TEXT_FONTS, TITLE_WEIGHTS } from './fonts'
 
 // The layout is drawn to Inter's widths, and a routine update of a font package can change that font's, so every font a
 // theme can name is measured from the file it ships as. label-fonts.test.ts holds the charts' labels to the same.
@@ -39,6 +39,12 @@ describe.each(listed)('%s', (id, family) => {
   })
 })
 
+// The open page's name is 100 bolder than the rest, and a font without that weight would draw them all alike.
+it.each(Object.keys(TEXT_FONTS))('%s has a bolder step above every weight a page name can have', id => {
+  const boldest = Array.from(fontStylesheet(id).matchAll(/font-weight: \d+ (\d+)/g), ([, most]) => Number(most))
+  expect(Math.min(...boldest)).toBeGreaterThanOrEqual(NAV_WEIGHTS[NAV_WEIGHTS.length - 1] + 100)
+})
+
 describe.each(Object.keys(TEXT_FONTS))('%s as the title font', id => {
   it.each(TITLE_WEIGHTS)('keeps every digit one width at %d, and no wider than a KPI’s figure allows', weight => {
     const font = fontAt(id, { wght: weight })
@@ -63,21 +69,34 @@ it('draws Source Serif’s large figures finer than its small ones', () => {
 
 describe('compileFonts', () => {
   it('is Pug’s own for a theme that names none', () => {
-    expect(compileFonts()).toEqual({ text: 'inter', title: 'inter', titleWeight: 400, code: 'geist-mono' })
+    expect(compileFonts()).toEqual({
+      text: 'inter',
+      title: 'inter',
+      titleWeight: 400,
+      nav: 'inter',
+      navWeight: 400,
+      code: 'geist-mono',
+    })
   })
 
-  it('draws titles in the text font until a theme names one for them', () => {
-    expect(compileFonts({ text: 'figtree' }).title).toBe('figtree')
-    expect(compileFonts({ text: 'figtree', title: 'inter' }).title).toBe('inter')
+  it.each(['title', 'nav'] as const)('draws the %s in the text font until a theme names one for it', key => {
+    expect(compileFonts({ text: 'figtree' })[key]).toBe('figtree')
+    expect(compileFonts({ text: 'figtree', [key]: 'inter' })[key]).toBe('inter')
+  })
+
+  it('leaves the nav out of a title font', () => {
+    expect(compileFonts({ title: 'rubik', titleWeight: 700 })).toMatchObject({ nav: 'inter', navWeight: 400 })
   })
 })
 
 describe('the attributes', () => {
-  it('say all four, for a preview that must not take the page’s', () => {
+  it('say every one, for a preview that must not take the page’s', () => {
     expect(fontAttributes(compileFonts({ title: 'rubik', titleWeight: 600 }))).toEqual({
       'data-text-font': 'inter',
       'data-title-font': 'rubik',
       'data-title-weight': '600',
+      'data-nav-font': 'inter',
+      'data-nav-weight': '400',
       'data-code-font': 'geist-mono',
     })
   })
@@ -90,6 +109,18 @@ describe('the attributes', () => {
       'data-title-font': 'figtree',
       'data-title-weight': '700',
       'data-code-font': 'jetbrains-mono',
+    })
+  })
+
+  // Unmarked, the nav is drawn in the text font and not in Pug's, so there it's Inter that needs saying.
+  it('mark the nav only where it isn’t in the text font', () => {
+    expect(fontMarks(compileFonts({ nav: 'figtree', navWeight: 300 }))).toEqual({
+      'data-nav-font': 'figtree',
+      'data-nav-weight': '300',
+    })
+    expect(fontMarks(compileFonts({ text: 'figtree', title: 'inter', nav: 'inter' }))).toEqual({
+      'data-text-font': 'figtree',
+      'data-nav-font': 'inter',
     })
   })
 })
