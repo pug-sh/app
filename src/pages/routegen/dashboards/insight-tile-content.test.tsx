@@ -360,7 +360,7 @@ describe('a tile whose data lands in one hour', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Launch/ }, { timeout: 5000 }))
 
     const opened = within(await screen.findByRole('dialog'))
-    expect(await opened.findByText('$51')).toBeTruthy()
+    expect(await opened.findByText('$51.00')).toBeTruthy()
     expect(opened.getByText('Revenue')).toBeTruthy()
     expect(compare.mock.calls.map(([request]) => request)).toEqual([{ id: launch.id, chartQuery: QUERY.spec }])
   })

@@ -194,7 +194,9 @@ describe('NoteComparisonRows', () => {
   })
 
   it('asks about a note that was ongoing once it is over', async () => {
-    const sale = (fields: Parameters<typeof personNote>[2]) => personNote('Sale', LAUNCHED.toISOString(), fields)
+    const from = at(6, 18)
+    rpc.compare.mockResolvedValue(answerOf({}, NOW.getTime() - from.getTime(), from))
+    const sale = (fields: Parameters<typeof personNote>[2]) => personNote('Sale', from.toISOString(), fields)
     const { change, container } = show({ note: sale({ ongoing: true }) })
     await act(async () => {})
     expect(container.innerHTML).toBe('')
