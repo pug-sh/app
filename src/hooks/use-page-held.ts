@@ -14,11 +14,14 @@ export const usePageHeld = (ms: number) => {
     }
     restart()
     document.addEventListener('visibilitychange', restart)
-    // Gaining focus is how a page learns that the window over it closed. Nothing sits over a page on a phone, where
-    // some browsers give it focus only at the first tap (WebKit bug 226025), and that tap would be lost. No hover query
-    // tells a phone from a tablet: Chrome says nothing hovers on a Windows tablet, even one with a mouse.
+    // Gaining focus is how a page learns that the window over it closed. On a phone or an iPad a site's new window is a
+    // tab, which hides the page instead, and some browsers there give it focus only at the first tap (WebKit bug
+    // 226025), so that tap would be lost. No hover query tells a phone from a tablet: Chrome says nothing hovers on a
+    // Windows tablet, even one with a mouse.
     const onPhone = /Mobi/.test(navigator.userAgent)
-    if (!onPhone) {
+    // An iPad calls itself a Mac, but a Mac's main input always hovers, even next to a touch screen.
+    const onIpad = /Macintosh/.test(navigator.userAgent) && window.matchMedia('(hover: none)').matches
+    if (!onPhone && !onIpad) {
       window.addEventListener('focus', restart)
       window.addEventListener('blur', restart)
     }

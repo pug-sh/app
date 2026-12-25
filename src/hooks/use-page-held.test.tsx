@@ -61,6 +61,7 @@ it.each([
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
   ],
   ['an Android phone', 'Mozilla/5.0 (Android 16; Mobile; rv:147.0) Gecko/147.0 Firefox/147.0'],
+  ['an iPad', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)'],
 ])('keeps its hold through the first tap on %s', (_device, userAgent) => {
   onTouchDevice(userAgent)
   const held = open()
@@ -82,6 +83,26 @@ it.each([
   ],
 ])('starts over on %s, too', (_device, userAgent) => {
   onTouchDevice(userAgent)
+  const held = open()
+  wait(1000)
+
+  fire('focus')
+  expect(held()).toBe(false)
+})
+
+// An iPad calls itself a Mac as well, and touch points don't tell them apart: a MacBook can have a touch screen.
+it.each([
+  ['a Mac', 0],
+  ['a MacBook with a touch screen', 5],
+])('starts over on %s', (_device, touchPoints) => {
+  vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(touchPoints)
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:147.0) Gecko/20100101 Firefox/147.0',
+  )
+  // The trackpad hovers. happy-dom would say that nothing does next to a touch screen.
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    query => ({ matches: query.includes('hover: hover') }) as MediaQueryList,
+  )
   const held = open()
   wait(1000)
 
