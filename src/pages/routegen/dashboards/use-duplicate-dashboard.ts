@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useSetAtom } from 'jotai'
 import { useRef } from 'react'
 import { toast } from 'sonner'
@@ -13,17 +14,18 @@ export const useDuplicateDashboard = () => {
   return async (source: Dashboard) => {
     if (running.current.has(source.id)) return
     running.current.add(source.id)
-    const id = toast.loading('Duplicating the dashboard')
+    const id = toast.loading(t`Duplicating the dashboard`)
     try {
       const copy = await duplicateDashboard(source.id)
-      toast.success(`Created ${copy.displayName}`, {
+      const name = copy.displayName
+      toast.success(t`Created ${name}`, {
         id,
-        description: source.shareId ? "The copy isn't public." : undefined,
-        action: { label: 'Open', onClick: () => navigate(`/dashboards/${copy.id}`) },
+        description: source.shareId ? t`The copy isn't public.` : undefined,
+        action: { label: t`Open`, onClick: () => navigate(`/dashboards/${copy.id}`) },
       })
     } catch (err) {
       if (err instanceof DuplicateRefused) toast.error(err.message, { id })
-      else toastRPCError(err, 'Failed to duplicate dashboard', { id })
+      else toastRPCError(err, t`Failed to duplicate dashboard`, { id })
     } finally {
       running.current.delete(source.id)
     }

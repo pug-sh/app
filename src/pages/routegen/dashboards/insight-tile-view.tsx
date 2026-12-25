@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { useMemo } from 'react'
 import {
@@ -41,6 +43,8 @@ import { specHasNoSubject } from './query'
 import { dashboardTileViewModeToViewMode, resolveDashboardLegendPosition } from './tile-settings'
 
 const noop = () => {}
+const seriesName = (number: number) => t`Series ${number}`
+const cohortName = (number: number) => t`Cohort ${number}`
 
 // Presentational core of an insight tile: given an already-resolved query result
 // (from a live fetch OR a server-pre-rendered RenderedTile) plus the tile's spec,
@@ -164,7 +168,7 @@ export const InsightTileView = ({
   const breakdowns = useMemo(() => (spec?.breakdowns ?? []).map(item => item.property), [spec?.breakdowns])
   const funnelSeriesData = useMemo(() => {
     const labels = disambiguateLabels(
-      funnelSeriesList.map((series, index) => breakdownLabel(series.breakdown, `Series ${index + 1}`)),
+      funnelSeriesList.map((series, index) => breakdownLabel(series.breakdown, seriesName(index + 1))),
     )
     return funnelSeriesList.map((series, index) => ({
       label: labels[index],
@@ -176,7 +180,7 @@ export const InsightTileView = ({
   const retentionLabels = useMemo(
     () =>
       disambiguateLabels(
-        retentionSeriesList.map((series, index) => breakdownLabel(series.breakdown, `Series ${index + 1}`)),
+        retentionSeriesList.map((series, index) => breakdownLabel(series.breakdown, seriesName(index + 1))),
       ),
     [retentionSeriesList],
   )
@@ -191,7 +195,7 @@ export const InsightTileView = ({
   const userFlowIncompleteReason = isUserFlow ? userFlowSpecIncompleteReason(spec) : null
   const seriesNames = useMemo(() => {
     if (result.case === 'retention') {
-      return retentionCohorts.map((cohort, index) => cohort.cohort || `Cohort ${index + 1}`)
+      return retentionCohorts.map((cohort, index) => cohort.cohort || cohortName(index + 1))
     }
 
     if (seriesLabel && drawing.names.length === 1) return [seriesLabel]
@@ -244,7 +248,7 @@ export const InsightTileView = ({
   const band = useMemo<ChartBand | undefined>(() => {
     if (!usualHours || granularity !== Granularity.HOUR) return undefined
     const ranges = bandOver(chartData, usualHours)
-    return ranges && { label: 'Usual', ranges }
+    return ranges && { label: t`Usual`, ranges }
   }, [usualHours, granularity, chartData])
   // A KPI shows its first formula over every breakdown value, in both windows, and nothing without an answer.
   const kpiFormula = useMemo(() => {
@@ -280,7 +284,7 @@ export const InsightTileView = ({
             <p className="line-clamp-2 text-sm font-medium">{error}</p>
             {onRetry ? (
               <Button variant="outline" size="xs" onClick={onRetry} data-retry>
-                Retry
+                <Trans>Retry</Trans>
               </Button>
             ) : null}
           </div>

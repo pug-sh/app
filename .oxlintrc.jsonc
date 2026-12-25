@@ -51,7 +51,7 @@
         "src/{analytics,api,data,hooks,lib,network}/**",
         "src/components/*",
         "src/components/{emoji-picker,ui}/**",
-        "src/pages/routegen/{dashboards,insights}/**"
+        "src/pages/routegen/insights/**"
       ],
       "rules": {
         "lingui/no-unlocalized-strings": "off",

@@ -245,6 +245,7 @@ export const DashboardInsightContent = ({
   const { data, dataKey, error, retry, loading } = useDebouncedQuery<TileAnswer>(
     queryKey,
     async (signal, show) => {
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       if (!effectiveQuery) throw new Error('Missing tile query')
       const tag = (shown: TileAnswer) => ({ ...shown, picked: effectiveTimeRange, filters })
       return tag(await answer(effectiveQuery, mainRefreshes, signal, early => show(tag(early))))
@@ -275,6 +276,7 @@ export const DashboardInsightContent = ({
   } = useDebouncedQuery<TileAnswer>(
     comparisonQueryKey,
     async (signal, show) => {
+      // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
       if (!comparisonQuery) throw new Error('Missing comparison query')
       return answer(comparisonQuery, comparisonRefreshes, signal, show)
     },

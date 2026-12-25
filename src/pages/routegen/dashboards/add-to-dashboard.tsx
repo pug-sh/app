@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Globe, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -6,14 +8,21 @@ import { TimeRangePreset } from '@/api/genproto/common/v1/time_pb'
 import type { DashboardTileInput } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { canAtom } from '@/auth/permissions'
 import type { TimeRange } from '@/components/date-range-picker'
+import { SECTION_LABELS } from '@/components/layout/sections'
 import { Button } from '@/components/ui/button'
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Skeleton } from '@/components/ui/skeleton'
-import { DASHBOARD_TIME_RANGE_PRESETS, fmtDateRange, resolveDashboardTimeRangePreset } from '@/lib/date-presets'
+import {
+  DASHBOARD_TIME_RANGE_PRESETS,
+  fmtDateRange,
+  resolveDashboardTimeRangePreset,
+  todayRange,
+} from '@/lib/date-presets'
+import { i18n } from '@/lib/language'
 import { useProjectNavigate } from '@/lib/project-path'
 import { errorReason, toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
-import { UNTITLED_DASHBOARD_NAME } from './constants'
+import { untitledDashboard } from './constants'
 import {
   type AddTarget,
   addToDashboardAtom,
@@ -23,6 +32,7 @@ import {
 } from './dashboard.atoms'
 
 const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
 
 // By name where both have one. Else by the days, and the hour they start at: a page left open keeps the end it had.
 const sameRange = (a: TimeRange, b: TimeRange) => {
@@ -38,7 +48,19 @@ const presetOf = (range: TimeRange | undefined) =>
 const rangeNote = (shown: TimeRange | undefined, preset: TimeRangePreset) => {
   const range = resolveDashboardTimeRangePreset(preset)
   if (!shown || sameRange(shown, range)) return undefined
-  return `It shows the ${range.label?.toLowerCase()} there, as the rest of the dashboard does.`
+  const { from, to } = range
+  const hours = Math.round((to.getTime() - from.getTime()) / HOUR_MS)
+  if (hours <= 24) {
+    return plural(hours, {
+      one: 'It shows the last hour there, as the rest of the dashboard does.',
+      other: 'It shows the last # hours there, as the rest of the dashboard does.',
+    })
+  }
+  const days = Math.round((todayRange(to).from.getTime() - from.getTime()) / DAY_MS)
+  return plural(days, {
+    one: 'It shows the last # day there, as the rest of the dashboard does.',
+    other: 'It shows the last # days there, as the rest of the dashboard does.',
+  })
 }
 
 type AddToDashboardProps = {
@@ -73,11 +95,12 @@ export const AddToDashboard = ({ tile, range, feature, excludeId, onClose }: Add
 
   const add = async (target: AddTarget) => {
     onClose()
-    const id = toast.loading('Adding to the dashboard')
-    const open = (dashboardId: string) => ({ label: 'Open', onClick: () => navigate(`/dashboards/${dashboardId}`) })
+    const id = toast.loading(t`Adding to the dashboard`)
+    const open = (dashboardId: string) => ({ label: t`Open`, onClick: () => navigate(`/dashboards/${dashboardId}`) })
     try {
       const { id: dashboardId, displayName } = await addToDashboard({ target, tile, feature })
-      toast.success(`Added to ${displayName || UNTITLED_DASHBOARD_NAME}`, {
+      const name = displayName || untitledDashboard()
+      toast.success(t`Added to ${name}`, {
         id,
         description: rangeNote(range, target.defaultTimeRange),
         action: open(dashboardId),
@@ -85,10 +108,10 @@ export const AddToDashboard = ({ tile, range, feature, excludeId, onClose }: Add
     } catch (err) {
       // The server gives a reason when it refuses. Without one the answer may be what was lost, not the tile.
       const unsure = !('newName' in target) && !errorReason(err)
-      toastRPCError(err, 'Failed to add to the dashboard', {
+      toastRPCError(err, t`Failed to add to the dashboard`, {
         id,
         ...(unsure && {
-          description: 'The tile may be there anyway. Check before you add it again.',
+          description: t`The tile may be there anyway. Check before you add it again.`,
           action: open(target.id),
         }),
       })
@@ -100,19 +123,19 @@ export const AddToDashboard = ({ tile, range, feature, excludeId, onClose }: Add
       <div className="flex items-center justify-between gap-2 p-2.5 text-muted-foreground text-sm">
         {error}
         <Button size="sm" variant="outline" onClick={() => fetchDashboards()}>
-          Retry
+          <Trans>Retry</Trans>
         </Button>
       </div>
     )
   }
 
-  const search = <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder="Search dashboards" />
+  const search = <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder={t`Search dashboards`} />
   // Without New dashboard, which an early Enter would pick.
   if (!dashboards) {
     return (
-      <Command shouldFilter={false} label="Dashboards">
+      <Command shouldFilter={false} label={i18n._(SECTION_LABELS.dashboards)}>
         {search}
-        <div role="status" aria-label="Loading dashboards" className="p-1">
+        <div role="status" aria-label={t`Loading dashboards`} className="p-1">
           <DashboardNameSkeleton className="w-36" />
           <DashboardNameSkeleton className="w-24" />
           <DashboardNameSkeleton className="w-44" />
@@ -124,24 +147,26 @@ export const AddToDashboard = ({ tile, range, feature, excludeId, onClose }: Add
   const typed = query.trim()
   const others = dashboards.filter(dashboard => dashboard.id !== excludeId)
   const matches = others.filter(dashboard => dashboard.displayName.toLowerCase().includes(typed.toLowerCase()))
-  const noneYet = excludeId ? 'No other dashboards yet' : 'No dashboards yet'
+  const noneYet = excludeId ? t`No other dashboards yet` : t`No dashboards yet`
 
   return (
-    <Command shouldFilter={false} label="Dashboards">
+    <Command shouldFilter={false} label={i18n._(SECTION_LABELS.dashboards)}>
       {search}
-      <CommandList className="max-h-none">
+      <CommandList label={t`Suggestions`} className="max-h-none">
         {matches.length > 0 ? (
           <CommandGroup className="max-h-60 overflow-y-auto">
             {matches.map(dashboard => (
               <CommandItem key={dashboard.id} value={dashboard.id} onSelect={() => add(dashboard)}>
-                <span className="truncate">{dashboard.displayName || UNTITLED_DASHBOARD_NAME}</span>
+                <span translate={dashboard.displayName ? 'no' : undefined} className="truncate">
+                  {dashboard.displayName || untitledDashboard()}
+                </span>
                 {dashboard.shareId ? (
                   <span
                     data-slot="command-shortcut"
                     className="ml-auto flex shrink-0 items-center gap-1 text-muted-foreground text-xs"
                   >
                     <Globe className="size-3" />
-                    Public
+                    <Trans>Public</Trans>
                   </span>
                 ) : null}
               </CommandItem>
@@ -149,17 +174,17 @@ export const AddToDashboard = ({ tile, range, feature, excludeId, onClose }: Add
           </CommandGroup>
         ) : (
           <p className="px-3 py-2 text-muted-foreground text-xs">
-            {others.length > 0 ? 'No dashboards found' : noneYet}
+            {others.length > 0 ? t`No dashboards found` : noneYet}
           </p>
         )}
         {canCreate ? (
           <CommandGroup className="border-border/60 border-t">
             <CommandItem
               value="new"
-              onSelect={() => add({ newName: typed || UNTITLED_DASHBOARD_NAME, defaultTimeRange: presetOf(range) })}
+              onSelect={() => add({ newName: typed || untitledDashboard(), defaultTimeRange: presetOf(range) })}
             >
               <Plus />
-              <span className="truncate">{typed ? `New dashboard “${typed}”` : 'New dashboard'}</span>
+              <span className="truncate">{typed ? t`New dashboard “${typed}”` : t`New dashboard`}</span>
             </CommandItem>
           </CommandGroup>
         ) : null}
