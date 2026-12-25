@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ApiKeyKind, ApiKeySchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { COMPOSING } from '@/test/composing'
+import { tap } from '@/test/tap'
 
 const { createApiKey, listApiKeys } = vi.hoisted(() => ({ createApiKey: vi.fn(), listApiKeys: vi.fn() }))
 vi.mock('@/api/rpc', async () => {
@@ -25,6 +26,16 @@ const { activeOrgAtom } = await import('@/data/workspace.atoms')
 const ApiKeys = (await import('./api-keys')).default
 const NONE = 'This project has no API keys.'
 
+const mountAsAdmin = () => {
+  const store = createStore()
+  store.set(activeOrgAtom, create(OrgSchema, { role: OrgRole.ADMIN }))
+  render(
+    <Provider store={store}>
+      <ApiKeys />
+    </Provider>,
+  )
+}
+
 it('never says there are no keys before the answer', async () => {
   let land = () => {}
   listApiKeys.mockReturnValue(new Promise(resolve => (land = () => resolve({ apiKeys: [] }))))
@@ -38,15 +49,21 @@ it('never says there are no keys before the answer', async () => {
 // It takes the place of a button that never prints.
 it('keeps the question before revoking a key off paper', async () => {
   listApiKeys.mockResolvedValue({ apiKeys: [create(ApiKeySchema, { id: 'k1', displayName: 'Server' })] })
-  const store = createStore()
-  store.set(activeOrgAtom, create(OrgSchema, { role: OrgRole.ADMIN }))
-  render(
-    <Provider store={store}>
-      <ApiKeys />
-    </Provider>,
-  )
+  mountAsAdmin()
   fireEvent.click(await screen.findByRole('button', { name: /^Revoke/ }))
   expect([...screen.getByRole('button', { name: 'Revoke?' }).classList]).toContain('print:hidden')
+})
+
+it('asks before it revokes a key, until something else is tapped', async () => {
+  const key = { id: 'k1', kind: ApiKeyKind.PUBLIC, key: 'pub_1', displayName: 'Web' }
+  listApiKeys.mockResolvedValue({ apiKeys: [create(ApiKeySchema, key)] })
+  mountAsAdmin()
+  fireEvent.click(await screen.findByRole('button', { name: 'Revoke Web key' }))
+  expect(screen.getByText('Revoke?')).toBeTruthy()
+
+  tap(screen.getByText('Web'))
+
+  expect(screen.queryByText('Revoke?')).toBeNull()
 })
 
 // An input method takes the Enter that picks a word, and the Escape that drops one.
@@ -54,13 +71,7 @@ describe.each(COMPOSING)('naming a new key, while %s', (_, composing) => {
   const typeName = async () => {
     listApiKeys.mockResolvedValue({ apiKeys: [] })
     createApiKey.mockReset().mockReturnValue(new Promise(() => {}))
-    const store = createStore()
-    store.set(activeOrgAtom, create(OrgSchema, { role: OrgRole.ADMIN }))
-    render(
-      <Provider store={store}>
-        <ApiKeys />
-      </Provider>,
-    )
+    mountAsAdmin()
     await screen.findByText(NONE)
     fireEvent.click(screen.getByRole('button', { name: 'New key' }))
     const name = screen.getByPlaceholderText<HTMLInputElement>('Key name (optional)')

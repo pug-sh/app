@@ -125,6 +125,7 @@ export const GoalRow = ({ goal, counting }: { goal: Goal; counting: boolean }) =
                 removing={removing}
                 onConfirm={() => setConfirming(true)}
                 onRemove={remove}
+                onCancel={() => setConfirming(false)}
               />
             </Can>
           </div>

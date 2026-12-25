@@ -48,6 +48,7 @@ export const ConnectionRow = ({
           removing={removing}
           onConfirm={onConfirmRemove}
           onRemove={onRemove}
+          onCancel={onCancelRemove}
         />
         {connection.domains.length === 0 && (
           <StatusLabel tone="caution">
