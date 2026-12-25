@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { goalSurgeNote, surgeNote } from '@/test/pug-notes'
@@ -96,6 +97,16 @@ describe('the goals', () => {
       { id: 'g1', name: 'Contact us', etag: '2' },
       { id: 'g2', name: 'Pricing', etag: '1' },
     ])
+  })
+
+  // Pug counts a surge again for as long as it goes on, so a long one can know a goal's change that a later one missed.
+  it('are as the surge that ended last has them', () => {
+    const short = goalSurgeNote('short.example', 300, [{ id: 'g1', name: 'Contact', did: 4 }])
+    const long = goalSurgeNote('long.example', 300, [{ id: 'g1', name: 'Contact us', etag: '2', did: 9 }], {
+      start: '2026-11-01T00:00:00Z',
+      endTime: timestampFromDate(new Date('2026-11-11T00:00:00Z')),
+    })
+    expect(surgesOf([short, long]).goals).toEqual([{ id: 'g1', name: 'Contact us', etag: '2' }])
   })
 
   it("are three at most, the newest surge's first", () => {

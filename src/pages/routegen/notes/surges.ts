@@ -90,13 +90,14 @@ const sawSteps = (surges: Surge[]) => {
   return surges.some(({ did }) => did !== undefined) ? false : undefined
 }
 
-const startOf = ({ note: { startTime } }: Surge) => (startTime ? timestampMs(startTime) : 0)
+// Pug counts a surge again for as long as it goes on, so its end tells how new its count is.
+const endOf = ({ note: { endTime } }: Surge) => (endTime ? timestampMs(endTime) : 0)
 
-// What the surges were counted by, each goal as the newest of them has it. No more than a project has at a time, the
-// newest surge's first, or a project that changed its goals would get a column for every one it ever had.
+// What the surges were counted by, each goal as the newest count has it. No more than a project has at a time, those of
+// the newest count first, or a project that changed its goals would get a column for every one it ever had.
 const goalsIn = (surges: Surge[]) => {
   const newest = new Map<string, GoalVersion>()
-  for (const { goals } of surges.toSorted((a, b) => startOf(b) - startOf(a))) {
+  for (const { goals } of surges.toSorted((a, b) => endOf(b) - endOf(a))) {
     for (const { id, name, etag } of goals) if (!newest.has(id)) newest.set(id, { id, name, etag })
   }
   return [...newest.values()].slice(0, MAX_GOALS)
