@@ -133,10 +133,8 @@ const leaving = () => vi.spyOn(window.location, 'replace').mockImplementation(()
 
 // What this tab sees when another one signs in or renews the session.
 const savedByAnotherTab = (jwt: string) =>
-  act(() =>
-    window.dispatchEvent(
-      new StorageEvent('storage', { key: JWT_KEY, newValue: JSON.stringify(jwt), storageArea: localStorage }),
-    ),
+  window.dispatchEvent(
+    new StorageEvent('storage', { key: JWT_KEY, newValue: JSON.stringify(jwt), storageArea: localStorage }),
   )
 
 // Allow is off for the form's first second, which starts only once React has run the form's effects.
@@ -236,7 +234,7 @@ describe('the consent page', () => {
     await screen.findByText('Production, Staging')
 
     rpc.describeAuthorization.mockResolvedValue(consent({ projects: [side] }))
-    savedByAnotherTab(jwtFor('cust-2'))
+    act(() => savedByAnotherTab(jwtFor('cust-2')))
 
     expect(await screen.findByText('Side project')).toBeTruthy()
     expect(screen.queryByText('Production, Staging')).toBeNull()
@@ -253,7 +251,7 @@ describe('the consent page', () => {
     await pressAllow()
 
     rpc.describeAuthorization.mockResolvedValue(consent({ projects: [side] }))
-    savedByAnotherTab(jwtFor('cust-2'))
+    act(() => savedByAnotherTab(jwtFor('cust-2')))
     await screen.findByText('Side project')
     await act(async () => answer({ redirectUri: codeUri }))
 
@@ -262,11 +260,29 @@ describe('the consent page', () => {
     expect(screen.queryByText('Production, Staging')).toBeNull()
   })
 
+  // React takes the old form away a moment after the account changes, and act() would leave no such moment.
+  it('ignores that answer while the old form is still up', async () => {
+    const replace = leaving()
+    let answer = (_: { redirectUri: string }) => {}
+    rpc.approveAuthorization.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    mount()
+    await pressAllow()
+
+    rpc.describeAuthorization.mockResolvedValue(consent({ projects: [side] }))
+    savedByAnotherTab(jwtFor('cust-2'))
+    answer({ redirectUri: codeUri })
+    await Promise.resolve()
+    expect(screen.getByText('Production, Staging')).toBeTruthy()
+
+    expect(await screen.findByText('Side project')).toBeTruthy()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
   it('keeps the form when only the session is renewed', async () => {
     mount()
     await screen.findByText('Production, Staging')
 
-    savedByAnotherTab(jwtFor('cust-1', 9e9 + 1))
+    act(() => savedByAnotherTab(jwtFor('cust-1', 9e9 + 1)))
 
     expect(screen.getByText('Production, Staging')).toBeTruthy()
     expect(rpc.describeAuthorization).toHaveBeenCalledTimes(1)

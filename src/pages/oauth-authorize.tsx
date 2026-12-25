@@ -2,9 +2,9 @@ import type { MessageInitShape } from '@bufbuild/protobuf'
 import { ConnectError } from '@connectrpc/connect'
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { AlertCircle, Loader2, TriangleAlert } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearch } from 'wouter'
 import {
   AuthorizationErrorSchema,
@@ -180,19 +180,13 @@ const ConsentForm = ({
 }) => {
   const mcpGrantsRPC = useAtomValue(mcpGrantsRPCAtom)
   const signOut = useSetAtom(signOutAtom)
+  const store = useStore()
+  const customerId = useAtomValue(customerIdAtom)
   const [pending, setPending] = useState<'allow' | 'switch' | null>(null)
   const [problem, setProblem] = useState('')
   const [noOrg, setNoOrg] = useState(false)
   // A site can bring this page up between the two clicks of a double-click, so that the second one lands on Allow.
   const held = usePageHeld(1000)
-
-  const mounted = useRef(false)
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
 
   const cancelUrl = followable(consent.cancelUri)
   const nothingToRead = noOrg || consent.projects.length === 0
@@ -202,8 +196,9 @@ const ConsentForm = ({
     setProblem('')
     try {
       const { redirectUri } = await mcpGrantsRPC.approveAuthorization({ request: query, fullAccess: true })
-      // Another tab changed the account meanwhile, and the page shows that one's form.
-      if (!mounted.current) return
+      // Another tab changed the account meanwhile, and this code is for the old one. The store knows before React has
+      // drawn the new one's form.
+      if (store.get(customerIdAtom) !== customerId) return
       const url = followable(redirectUri)
       if (url) {
         onLeave(url)
