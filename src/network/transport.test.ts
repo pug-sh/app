@@ -418,6 +418,7 @@ describe('the request check', () => {
       auth.demoSignIn,
       auth.discoverSignIn,
       MCPGrantsService.method.describeAuthorization,
+      AnnotationsService.method.compare,
       ProjectsService.method.batchGet,
     ]
     const names = (methods: { name: string }[]) => methods.map(({ name }) => name)
