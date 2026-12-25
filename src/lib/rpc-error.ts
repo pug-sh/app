@@ -2,6 +2,7 @@ import { BinaryReader, WireType } from '@bufbuild/protobuf/wire'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { type ExternalToast, toast } from 'sonner'
 import { reportError } from '@/analytics/sentry'
+import type { ErrorReason } from '@/api/genproto/common/errors/v1/errors_pb'
 import { REFRESH_KEY, readStored } from '@/auth/jwt.atoms'
 import { reasonMessage } from './error-reasons'
 
@@ -70,14 +71,21 @@ const extractRPCErrorMessage = (err: ConnectError) => {
   return raw.replace(/^\[[^\]]+\]\s*/, '').trim() || err.message
 }
 
+// Connect ends a slow request in the browser, and a proxy answers for a server that is down. Neither gives a reason.
+const REASON_OF_CODE: Partial<Record<Code, keyof typeof ErrorReason>> = {
+  [Code.DeadlineExceeded]: 'DEADLINE_EXCEEDED',
+  [Code.Unavailable]: 'UNAVAILABLE',
+}
+
 // Unknown is how a dropped connection or a client-side proto check arrives, and Internal is the
 // server's "internal error": neither says anything the caller's wording doesn't say better.
 export const rpcErrorMessage = (err: unknown, fallback: string) => {
   if (!(err instanceof ConnectError) || err.code === Code.Unknown || err.code === Code.Internal) return fallback
-  // The server's proto check, which names proto fields and patterns.
-  // oxlint-disable-next-line lingui/no-unlocalized-strings -- how the server's message starts
-  if (err.rawMessage.startsWith('validation error')) return fallback
-  return reasonMessage(errorReason(err)) ?? extractRPCErrorMessage(err)
+  const message = reasonMessage(errorReason(err) ?? REASON_OF_CODE[err.code])
+  if (message) return message
+  // The server's proto check, which names proto fields and patterns, or a proxy's answer.
+  if (!err.rawMessage || /^(validation error|HTTP \d)/.test(err.rawMessage)) return fallback
+  return extractRPCErrorMessage(err)
 }
 
 export const toastRPCError = (err: unknown, fallback: string, ...options: [ExternalToast?]) => {

@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { Code } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { type ReactNode, useLayoutEffect } from 'react'
 import { renderToString } from 'react-dom/server'
@@ -6,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type ActivityEvent, GetActivityFeedResponseSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { translatePage } from '@/test/page-translator'
+import { refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { ev, feed } from './test-events'
 
@@ -149,6 +151,12 @@ describe('session view', () => {
       includeBots: true,
     })
     expect(screen.getByText('Pricing')).toBeTruthy()
+  })
+
+  it('says why the session could not be loaded', async () => {
+    getActivityFeed.mockRejectedValueOnce(refusedBecause('QUERY_OUT_OF_TIME', Code.DeadlineExceeded))
+    open()
+    expect(await screen.findByText("This query didn't finish in time. Try again in a moment.")).toBeTruthy()
   })
 
   it('shows the error when a later page fails, and Retry starts over', async () => {

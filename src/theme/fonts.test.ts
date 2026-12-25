@@ -55,7 +55,8 @@ describe.each(Object.keys(TEXT_FONTS))('%s as the title font', id => {
     expect(Math.max(...widths)).toBeLessThanOrEqual(8 / 12)
   })
 
-  // STAT_FIGURE is 24% of its tile's inner width, tracked in by 0.025em. Past that it takes from the tile's own padding.
+  // STAT_FIGURE is at most 24% of its tile's inner width, tracked in by 0.025em. Past that it takes from the tile's own
+  // padding.
   it.each(TITLE_WEIGHTS)('fits the widest stat figure in its tile at %d', weight => {
     const figure = '23h 59m'
     expect((width(fontAt(id, { wght: weight }), figure) - 0.025 * figure.length) * 0.24).toBeLessThan(1.03)

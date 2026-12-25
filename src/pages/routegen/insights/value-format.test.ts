@@ -4,6 +4,7 @@ import {
   VisualizationOptions_YAxisFormat as Format,
   VisualizationOptionsSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
+import { speak } from '@/test/speak'
 import { formatValue, formatValues, tileValueFormat } from './value-format'
 
 describe('formatValue', () => {
@@ -183,6 +184,18 @@ describe('a size', () => {
   ])('of %s bytes carries into %s', (bytes, text) => {
     expect(formatValue(bytes, { kind: Format.SIZE_BYTES }, 'short')).toBe(text)
   })
+})
+
+it.each([
+  [Format.UNSPECIFIED, 27_412, '27,4\u00a0тыс.'],
+  [Format.NUMBER, 27_412.5, '27\u00a0412,5'],
+  [Format.PERCENT_OF_HUNDRED, 12.5, '12,5\u00a0%'],
+  [Format.CURRENCY_USD, 1234, '1,2\u00a0тыс.\u00a0$'],
+  [Format.SIZE_BYTES, 1500, '1,5\u00a0КБ'],
+  [Format.DURATION_MS, 5_400_000, '1\u00a0ч 30\u00a0мин'],
+])('prints format %i in Russian as Russian writes it', (kind, value, text) => {
+  speak('ru')
+  expect(formatValue(value, { kind }, 'short')).toBe(text)
 })
 
 describe('formatValues', () => {

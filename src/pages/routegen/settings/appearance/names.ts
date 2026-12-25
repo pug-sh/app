@@ -11,7 +11,7 @@ import type { Polarity } from '@/theme/tokens'
 export const sourceOf = (target: string, repository: RemoteId | undefined, copy: LibraryEntry | undefined) => {
   if (repository) return repositoryLabel(repository)
   if (copy?.builtin) return t`Built in`
-  return isRemoteId(target) ? new URL(target).host : t`Installed`
+  return isRemoteId(target) ? new URL(target).host : t({ message: 'Installed', context: 'a theme' })
 }
 
 /** A reference by name. Pug when it can't be read, since that's what paints. */

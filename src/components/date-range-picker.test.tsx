@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { openIn } from '@/test/speak'
 import { speakTestLanguage, wide } from '@/test/test-language'
 import { DateRangePicker } from './date-range-picker'
 
@@ -70,4 +71,13 @@ it('hands back a preset by its English name in any language', () => {
   fireEvent.click(screen.getByText(wide('All time')))
   fireEvent.click(screen.getByText(wide('Last 7 days')))
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ label: 'Last 7 days' }))
+})
+
+it('has its calendar in the language chosen', async () => {
+  await openIn('ru')
+  const { DateRangePicker: Picker } = await import('./date-range-picker')
+  render(<Picker value={undefined} onChange={vi.fn()} allowUnset />)
+  fireEvent.click(screen.getByRole('button', { name: /За всё время/ }))
+  expect(screen.getByText('Ноябрь 2026 г.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: /среда, 4 ноября/ })).toBeTruthy()
 })

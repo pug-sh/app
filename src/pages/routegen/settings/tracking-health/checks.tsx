@@ -42,7 +42,11 @@ const TITLES: Partial<Record<TrackingCheckKind, MessageDescriptor>> = {
 const MARKS: Record<Mark, { icon: LucideIcon; color: string; word: MessageDescriptor }> = {
   warn: { icon: TriangleAlert, color: 'text-caution', word: msg`To fix` },
   look: { icon: Info, color: 'text-muted-foreground', word: msg`To look at` },
-  note: { icon: Info, color: 'text-muted-foreground', word: msg`Note` },
+  note: {
+    icon: Info,
+    color: 'text-muted-foreground',
+    word: msg({ message: 'Note', context: 'a finding that needs nothing done' }),
+  },
   fine: { icon: CircleCheck, color: 'text-positive', word: msg`Fine` },
   unsure: { icon: CircleHelp, color: 'text-muted-foreground', word: msg`Can't tell yet` },
   unknown: { icon: CircleHelp, color: 'text-muted-foreground', word: msg`Couldn't check` },
@@ -123,7 +127,7 @@ const Places = ({ places, now }: { places: Place[]; now: number }) => {
             </th>
             {dated && (
               <th className="whitespace-nowrap py-2 text-right font-medium">
-                <Trans>Last seen</Trans>
+                <Trans context="an event or an address">Last seen</Trans>
               </th>
             )}
           </tr>
@@ -177,7 +181,7 @@ const Stopped = ({ events, more, now }: { events: StoppedEvent[]; more: boolean;
               <Trans>People in the 4 weeks before</Trans>
             </th>
             <th className="whitespace-nowrap py-2 text-right font-medium">
-              <Trans>Last seen</Trans>
+              <Trans context="an event or an address">Last seen</Trans>
             </th>
           </tr>
         </thead>

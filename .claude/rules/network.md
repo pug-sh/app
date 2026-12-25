@@ -34,7 +34,8 @@ paths:
 ## Wording an error
 
 - **The app words the server's reasons itself** (`lib/error-reasons.ts`). The server writes in English, for whoever calls the API. A reason without words shows the server's text, except that `rpcErrorMessage` gives Internal, Unknown and `validation error` the caller's wording.
-- A timeout has no reason: Connect gives up in the browser and words it itself. The server stops a query sooner and answers `QUERY_OUT_OF_TIME`.
+- **A timeout and a proxy's 502 or 503 have no reason**, so `rpcErrorMessage` words them by their code. Connect gives up in the browser, and the server stops a query sooner, with `QUERY_OUT_OF_TIME`. A proxy's other answers get the caller's wording.
+- A chart has no wording of its own to fall back on, so `useDebouncedQuery` says that the server couldn't be reached, or that something went wrong. The code is in the console.
 - `DOMAIN_VERIFICATION_FAILED`, `SSO_CONNECTION_IN_USE` and `INVALID_INSIGHT_QUERY` have no words on purpose: the server's text names the domain, or what is wrong with the query. To word one, the app needs that value as a field. `DOMAIN_VERIFICATION_FAILED` has it, in a `PreconditionFailure` detail, and must name the domain: a switch under "People on your domains" checks every verified one.
 - One reason can cover two situations: `CANNOT_REMOVE_LAST_ADMIN` answers a removal and someone leaving. Read each place the backend raises it before changing its words.
 - A failed request for the event or property list (a filter picker's, the Overview's) says only that it failed. The words for `QUERY_TOO_MUCH_MEMORY` advise a shorter time range, which that request doesn't have.

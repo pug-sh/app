@@ -8,7 +8,7 @@ import { barInks } from '@/lib/bar-inks'
 import { getIndexedColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import { chartEntry } from '@/lib/insights-link'
-import { formatDecimal } from '@/lib/intl'
+import { formatDecimal, formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import type { RankedRow } from './traffic-breakdown'
 
@@ -133,7 +133,7 @@ export const TrafficRankedList = <Row extends RankedRow>({
             </span>
             {showShare && (
               <span className="relative w-11 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                {total > 0 ? `${((row.value / total) * 100).toFixed(1)}%` : '–'}
+                {total > 0 ? formatPercent((row.value / total) * 100, 1) : '–'}
               </span>
             )}
           </>

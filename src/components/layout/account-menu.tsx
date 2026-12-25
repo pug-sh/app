@@ -3,8 +3,10 @@ import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { ChevronsUpDown, LogOut } from 'lucide-react'
 import { useEffect } from 'react'
+import { toast } from 'sonner'
 import { fetchMeAtom, meAtom, meStatusAtom, signOutAtom } from '@/auth/auth.atoms'
 import { isDemoHost, isDemoSessionAtom } from '@/auth/demo'
+import { CountryFlag } from '@/components/country-flag'
 import { NameChip } from '@/components/name-chip'
 import { SOCIAL_LINKS } from '@/components/social-links'
 import {
@@ -16,6 +18,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
+import { storageRefused } from '@/data/theme.atoms'
+import { i18n } from '@/lib/language'
+import { chooseLanguage, LANGUAGE_FLAGS, LANGUAGES, type Language } from '@/lib/languages'
 
 export const AccountMenu = () => {
   const email = useAtomValue(meAtom)?.email
@@ -24,6 +29,7 @@ export const AccountMenu = () => {
   const signOut = useSetAtom(signOutAtom)
   const isDemo = useAtomValue(isDemoSessionAtom)
   const label = email ?? (meStatus === 'error' ? t`Account` : null)
+  const otherLanguages = (Object.keys(LANGUAGES) as Language[]).filter(id => id !== i18n.locale)
 
   useEffect(() => {
     if (meStatus === 'idle') fetchMe()
@@ -69,17 +75,28 @@ export const AccountMenu = () => {
                 {label}
               </DropdownMenuItem>
             ))}
+            <DropdownMenuSeparator />
+            {otherLanguages.map(id => (
+              <DropdownMenuItem
+                key={id}
+                lang={id}
+                translate="no"
+                onClick={() => {
+                  if (!chooseLanguage(id)) toast.error(storageRefused())
+                }}
+              >
+                <CountryFlag code={LANGUAGE_FLAGS[id]} />
+                {LANGUAGES[id]}
+              </DropdownMenuItem>
+            ))}
             {/* Signing the demo viewer out on its own origin would only start the demo again. */}
             {!(isDemoHost() && isDemo) && (
-              <>
-                <DropdownMenuSeparator />
-                {/* Dropping the /p/:projectId URL is App's job, not this item's: it has to happen for a
-                    session that expires too, which has no button to hang off. See App.tsx. */}
-                <DropdownMenuItem onClick={() => signOut()}>
-                  <LogOut />
-                  <Trans>Sign out</Trans>
-                </DropdownMenuItem>
-              </>
+              // Dropping the /p/:projectId URL is App's job, not this item's: it has to happen for a
+              // session that expires too, which has no button to hang off. See App.tsx.
+              <DropdownMenuItem onClick={() => signOut()}>
+                <LogOut />
+                <Trans>Sign out</Trans>
+              </DropdownMenuItem>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
