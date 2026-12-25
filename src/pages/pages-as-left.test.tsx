@@ -213,6 +213,24 @@ describe('an entry of the sidebar opens a page as it was left', () => {
     })
   })
 
+  // Events, Live and Profiles share one choice to show bots. Insights has its own, in its address.
+  it("Insights, with its own choice about bots, not Events'", async () => {
+    await open(`/p/p1/insights?${PAGE_VIEWS}`)
+    await click(page().getByText('Bots hidden'))
+    await go('Events')
+    expect(page().getByText('Bots hidden')).toBeTruthy()
+    await goAway()
+    await go('Insights')
+    expect((await asked(query)).spec.includeBots).toBe(true)
+
+    await click(page().getByText('Bots shown'))
+    await go('Events')
+    await click(page().getByText('Bots hidden'))
+    await goAway()
+    await go('Insights')
+    expect((await asked(query)).spec.includeBots).toBe(false)
+  })
+
   it('Profiles, with their filters and their sort, from the page of a person too', async () => {
     await open(`/p/p1/profiles?${FROM_INDIA}`)
     await sortBy('Views')
