@@ -28,10 +28,10 @@ vi.mock('@/api/rpc', async () => {
   }
 })
 
+const { alertSubscriptionAtom } = await import('@/data/alerts.atoms')
 const { billingAtom } = await import('@/data/billing.atoms')
 const { activeOrgAtom, activeProjectAtom } = await import('@/data/workspace.atoms')
 const { jwtAtom } = await import('@/auth/jwt.atoms')
-const { alertSubscriptionAtom } = await import('./notifications/alerts.atoms')
 const SettingsLayout = (await import('./settings-layout')).default
 
 const mount = (tab: string, role = OrgRole.ADMIN, store = createStore()) => {

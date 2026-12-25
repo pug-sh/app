@@ -6,11 +6,11 @@ import { useCan } from '@/auth/can'
 import { isDemoSessionAtom } from '@/auth/demo'
 import Page from '@/components/layout/page'
 import ProjectLink from '@/components/project-link'
+import { alertSubscriptionAtom, loadAlertSubscriptionAtom } from '@/data/alerts.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { useBilling } from '@/hooks/use-billing'
 import { useRouteParams } from '@/lib/route-params'
 import { cn } from '@/lib/utils'
-import { alertSubscriptionAtom, loadAlertSubscriptionAtom } from './notifications/alerts.atoms'
 
 // A phone shows about three of the tabs, so the open one can be past the edge.
 const intoView = (tab: HTMLAnchorElement | null) => tab?.scrollIntoView({ block: 'nearest', inline: 'center' })

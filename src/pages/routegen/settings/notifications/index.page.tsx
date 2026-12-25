@@ -7,16 +7,16 @@ import { AlertKind } from '@/api/genproto/dashboard/alerts/v1/alerts_pb'
 import LoadError from '@/components/load-error'
 import SectionHeader from '@/components/section-header'
 import { Switch } from '@/components/ui/switch'
-import { i18n } from '@/lib/language'
-import { toastRPCError } from '@/lib/rpc-error'
-import { PendingSwitch } from '../pending-switch'
-import SettingRow from '../setting-row'
 import {
   type AlertEmailKind,
   alertSubscriptionAtom,
   loadAlertSubscriptionAtom,
   setAlertSubscriptionAtom,
-} from './alerts.atoms'
+} from '@/data/alerts.atoms'
+import { i18n } from '@/lib/language'
+import { toastRPCError } from '@/lib/rpc-error'
+import { PendingSwitch } from '../pending-switch'
+import SettingRow from '../setting-row'
 
 const ROWS: Record<AlertEmailKind, { label: MessageDescriptor; description: MessageDescriptor }> = {
   [AlertKind.TRAFFIC_GAP]: {

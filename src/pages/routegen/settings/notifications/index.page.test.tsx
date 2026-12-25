@@ -32,8 +32,8 @@ vi.mock('@/analytics/pug', async importOriginal => ({
 }))
 
 const { jwtAtom } = await import('@/auth/jwt.atoms')
+const { loadAlertSubscriptionAtom } = await import('@/data/alerts.atoms')
 const { activeProjectAtom } = await import('@/data/workspace.atoms')
-const { loadAlertSubscriptionAtom } = await import('./alerts.atoms')
 const SettingsLayout = (await import('../settings-layout')).default
 const Notifications = (await import('./index.page')).default
 

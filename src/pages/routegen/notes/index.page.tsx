@@ -4,6 +4,7 @@ import { useAtomValue, useSetAtom } from 'jotai'
 import { Loader2, Plus, StickyNote } from 'lucide-react'
 import { use, useMemo, useState } from 'react'
 import { useSearch } from 'wouter'
+import { isDemoSessionAtom } from '@/auth/demo'
 import { DateRangePicker, type TimeRange } from '@/components/date-range-picker'
 import Page from '@/components/layout/page'
 import { SECTION_LABELS, sectionDescription } from '@/components/layout/sections'
@@ -28,6 +29,7 @@ import { noteWindow, periodKey, readPeriod, writePeriod } from './period'
 import { nextLine, setbacksOf, tellSetback } from './setbacks'
 import { firstRows, ShowMore, showMore } from './show-more'
 import { surgesOf } from './surges'
+import { WeeklyEmailLink } from './weekly-email-link'
 import { WhatWorked } from './what-worked'
 
 // How many notes the list starts with, and adds at a time.
@@ -62,6 +64,7 @@ const NotesPage = () => {
 function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (period: TimeRange | undefined) => void }) {
   const annotations = use(ChartAnnotationsContext)
   const reread = useSetAtom(rereadNotesAtom)
+  const isDemo = useAtomValue(isDemoSessionAtom)
   const [shown, setShown] = useState(BATCH)
   const [allSurges, setAllSurges] = useState(false)
   const [allSetbacks, setAllSetbacks] = useState(false)
@@ -104,9 +107,16 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
         ) : null
       }
     >
-      <div className="-mt-4 mb-6 flex items-center gap-2">
+      <div className="-mt-4 mb-6 flex flex-wrap items-center gap-2">
         <DateRangePicker value={period} onChange={onPick} allowUnset />
         {loading && !unread ? <Rereading /> : null}
+        {/* The demo has no settings to lead to. On a phone the link has a row of its own, kept free until it comes, or
+            the page would jump. */}
+        {isDemo ? null : (
+          <div className="min-h-5 w-full text-sm sm:ml-auto sm:w-auto print:hidden">
+            <WeeklyEmailLink />
+          </div>
+        )}
       </div>
       {failed ? (
         <LoadError
