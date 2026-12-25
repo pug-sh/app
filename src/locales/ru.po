@@ -3509,7 +3509,6 @@ msgstr "пунктир: предыдущий период"
 msgid "Dashed line is the previous period"
 msgstr "Пунктир показывает предыдущий период"
 
-#: src/components/layout/sidebar-nav.tsx
 #: src/lib/note-categories.ts
 #: src/pages/routegen/dashboards/tile-config-panel.tsx
 msgid "Data"
@@ -7444,6 +7443,10 @@ msgstr "Требовать SSO для {domainName}"
 #: src/pages/select-org.tsx
 msgid "Required"
 msgstr "Обязательное поле"
+
+#: src/components/layout/sidebar-nav.tsx
+msgid "Research"
+msgstr "Исследования"
 
 #: src/pages/routegen/members/index.page.tsx
 msgid "Resend invitation"

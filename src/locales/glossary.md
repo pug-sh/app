@@ -39,6 +39,7 @@ Read this before translating anything. It keeps one word for one idea, whoever t
 | Live | Сейчас | the page |
 | Insights | Аналитика | the page: «Открыть в Аналитике» |
 | insight | отчёт | one chart with its query |
+| Research | Исследования | the sidebar's group of Insights, Events, Profiles and Goals |
 | dashboard | дашборд | |
 | tile | виджет | |
 | Profiles, profile | Профили, профиль | |
