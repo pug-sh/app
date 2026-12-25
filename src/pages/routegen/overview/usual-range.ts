@@ -20,7 +20,7 @@ import { formatTrafficStatValue, type NavKind, type TrafficStatId } from './traf
 // The server's rule. Last 24 hours starts on a whole hour, so it can take 25.
 export const USUAL_MAX_MS = 25 * 3_600_000
 
-export const USUAL_EXPLAINED = msg`Usual compares the same hours on similar days of the last 4 weeks: weekdays with weekdays, weekends with weekends. The number is the middle one. The band runs from the lowest to the highest, hour by hour.`
+export const USUAL_EXPLAINED = msg`Usual compares the same hours on similar days of the last 4 weeks: weekdays with weekdays, weekends with weekends. The number is the middle one. The band runs from the lowest to the highest, hour by hour. Where it can, it leaves out hours that were far busier or quieter than usual.`
 
 // The chart's window, as far as now: a day picked in the calendar ends at 23:59:59.999, and sent as it is, it would
 // compare today so far with whole days.
