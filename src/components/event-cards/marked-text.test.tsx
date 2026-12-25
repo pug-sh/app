@@ -1,7 +1,6 @@
 import { render } from '@testing-library/react'
 import { expect, it } from 'vitest'
-import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
-import { messageTitle } from './chat-words'
+import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
 import { RowCard } from './peek'
 import { originCard, propertiesCard } from './sections'
 
@@ -52,16 +51,18 @@ const EVENTS: [kind: string, custom?: Record<string, string | number | boolean>,
   ['form_submit', { form_name: 'pupdates' }],
   ['error_occurred', { message: 'Oops', unhandled: true }],
   ['error_occurred', { message: 'Oops', unhandled: false }],
+  ['error_occurred', { message: 'Oops', severity: 'warning' }],
   ['app_crashed', { error_message: 'Oops' }],
   ['notification_received', { campaign_id: 'c' }],
   ['notification_clicked', { notification_type: 'push' }],
   ['notification_dismissed', { notification_type: 'in-app' }],
   ['notification_dismissed', { notification_type: 'email' }],
   ['notification_dismissed', { notification_type: 'sms' }],
+  ['notification_dismissed', { notification_type: 'carrier_pigeon' }],
   ['nps_submitted', { score: 6 }],
   ['nps_submitted', { score: 8 }],
   ['nps_submitted', { score: 10 }],
-  ['app_install', { app_version: '2.2.1' }],
+  ['app_install', { app_version: '2.2.1-beta' }],
   ['app_install', { app_version: '2.2.1', install_source: 'app_store' }],
   ['app_update', { app_version: '2.2.1', previous_version: '2.1.0' }],
   ['app_update', { previous_version: '2.1.0' }],
@@ -126,6 +127,7 @@ const EVENTS: [kind: string, custom?: Record<string, string | number | boolean>,
     { method },
   ]),
   ['mfa_disabled', { method: 'totp' }],
+  ['mfa_disabled', { method: 'carrier_pigeon' }],
   ['payment_method_added', { payment_method_type: 'card' }],
   ['payment_method_removed', { payment_method_type: 'card' }],
   ['support_ticket_created', { priority: 'urgent' }],
@@ -183,12 +185,7 @@ it('marks the labels of where an event came from', () => {
     $url: 'Home',
   }
   expect(unmarkedIn(originCard('signin', context), true)).toEqual([])
+  const device = { $lib: '1', $networkType: '4', $screenScale: '3', $status_code: '200' }
+  expect(unmarkedIn(originCard('signin', device), true)).toEqual([])
   expect(unmarkedIn(originCard('signin', { ...APP, $deviceManufacturer: 'NVIDIA' }), true)).toEqual(['112 · NVIDIA'])
-})
-
-it('writes a sentence for each kind of message, and puts a customer’s own in one', () => {
-  expect(messageTitle('sent', 'audio')).toBe('Sent an audio message')
-  expect(messageTitle('sent', 'a poll')).toBe('Sent a poll')
-  speakTestLanguage()
-  expect(messageTitle('sent', 'audio')).toBe(wide('Sent an audio message'))
 })

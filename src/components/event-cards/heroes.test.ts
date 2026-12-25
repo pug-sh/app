@@ -491,6 +491,7 @@ describe('propertyHero: errors', () => {
         type: 'error',
         tone: 'negative',
         label: 'Error',
+        sent: true,
         handled: false,
         code: 'inventory_sync_timeout',
         message: 'Sync timed out',
@@ -503,7 +504,7 @@ describe('propertyHero: errors', () => {
   it('tones a warning down, and marks a caught one', () => {
     expect(
       draw('error_occurred', { error_code: 'search_timeout', severity: 'warning', unhandled: false })?.hero,
-    ).toEqual({ type: 'error', tone: 'caution', label: 'Warning', handled: true, code: 'search_timeout' })
+    ).toEqual({ type: 'error', tone: 'caution', label: 'Warning', sent: true, handled: true, code: 'search_timeout' })
   })
 
   it("splits a crash's message into the exception and what it says", () => {
@@ -691,7 +692,7 @@ describe('propertyHero: chat', () => {
 
   it("shows a member's role, a role change, and how long a mute lasts", () => {
     expect(draw('chat_member_added', { conversation_id: 'c', member_id: 'mem-1', role: 'admin' })).toEqual({
-      hero: { type: 'member', change: 'added', scope: 'chat', role: 'Admin' },
+      hero: { type: 'member', change: 'added', role: 'Admin' },
       keys: ['role'],
     })
     const changed = { workspace_id: 'w', member_id: 'mem-1', previous_role: 'viewer', new_role: 'editor' }
@@ -705,14 +706,12 @@ describe('propertyHero: chat', () => {
     expect(draw('chat_member_muted', { member_id: 'mem-1', mute_duration: '28800s' })?.hero).toEqual({
       type: 'member',
       change: 'muted',
-      scope: 'chat',
       until: '8 hours',
     })
     // The schema leaves the duration out of a mute that lasts until someone lifts it.
     expect(draw('chat_member_muted', { member_id: 'mem-1' })?.hero).toEqual({
       type: 'member',
       change: 'muted',
-      scope: 'chat',
     })
     expect(draw('chat_member_added', { conversation_id: 'c', member_id: 'mem-1' })).toBeUndefined()
   })
@@ -909,6 +908,7 @@ describe('propertyHero: workspaces and access', () => {
       type: 'mfa',
       enabled: false,
       method: 'Carrier pigeon',
+      sent: true,
     })
   })
 

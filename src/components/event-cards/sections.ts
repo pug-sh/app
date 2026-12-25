@@ -139,8 +139,8 @@ const DERIVED_FROM: Record<string, string> = {
 // marks as automated, and on any other it raises a question the card can't answer.
 const BOT_SCORE = '$bot_score'
 
-// What Pug calls the System properties its SDKs and ingest send. A `$url` is a row only when it is an app's screen; a web
-// one leads the card.
+// What Pug calls the System properties its SDKs and ingest send. Add a new one here, since lint can't tell that a label
+// built from its key is unmarked. A `$url` is a row only when it is an app's screen; a web one leads the card.
 const SYSTEM_LABELS: Record<string, MessageDescriptor> = {
   $appBuild: msg`App build`,
   $appName: msg`App name`,
@@ -153,15 +153,19 @@ const SYSTEM_LABELS: Record<string, MessageDescriptor> = {
   $deviceManufacturer: msg`Device manufacturer`,
   $deviceType: msg`Device type`,
   $hostname: msg`Hostname`,
+  $lib: msg`Lib`,
   $locale: msg`Language`,
+  $networkType: msg`Network type`,
   $pageTitle: msg`Page title`,
   $pathname: msg`Pathname`,
   $referrer: msg`Referrer`,
   $referrerDomain: msg`Referrer domain`,
   $screenHeight: msg`Screen height`,
+  $screenScale: msg`Screen scale`,
   $screenSize: msg`Screen`,
   $screenWidth: msg`Screen width`,
   $sdkVersion: msg`SDK version`,
+  $status_code: msg`Status code`,
   $timezone: msg`Time zone`,
   $url: msg`Current screen`,
   $utmCampaign: msg`UTM campaign`,
@@ -173,7 +177,7 @@ const SYSTEM_LABELS: Record<string, MessageDescriptor> = {
 }
 const ACRONYMS = new Set(['id', 'ip', 'os', 'sdk', 'url', 'utm'])
 
-// Any other key reads as plain words once split: `$networkType` as Network type.
+// Any other key reads as plain words once split: `$planTier` as Plan tier.
 const systemLabel = (key: string) => {
   const label = Object.hasOwn(SYSTEM_LABELS, key) ? SYSTEM_LABELS[key] : undefined
   if (label) return i18n._(label)

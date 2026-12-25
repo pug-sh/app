@@ -89,16 +89,24 @@ export type CardHero =
   | { type: 'depth'; percent: number; pixels?: string }
   | { type: 'click'; variant: 'click' | 'rage' | 'dead'; spot?: Spot; text?: string; selector?: string; count?: number }
   | { type: 'form'; stage: 'start' | 'submit'; name: string; action?: string }
+  // `sent` marks a label Pug has no word for, shown as the event sent it.
   | {
       type: 'error'
       tone: Tone
       label: string
+      sent?: boolean
       handled?: boolean
       code?: string
       message?: string
       frame?: string
     }
-  | { type: 'notification'; state: 'received' | 'clicked' | 'dismissed'; channel?: string; campaign?: string }
+  | {
+      type: 'notification'
+      state: 'received' | 'clicked' | 'dismissed'
+      channel?: string
+      sent?: boolean
+      campaign?: string
+    }
   | { type: 'nps'; score: number; comment?: string }
   | { type: 'feedback'; comment: string; detail?: string }
   | { type: 'release'; version?: string; previous?: string; source?: string }
@@ -127,15 +135,10 @@ export type CardHero =
   | { type: 'reaction'; removed: boolean; reaction: string }
   | { type: 'typing'; stopped: boolean; place: string }
   | { type: 'conversation'; action: ConversationAction; place?: string; people?: number; reason?: string }
-  | {
-      type: 'member'
-      change: 'added' | 'removed' | 'role' | 'muted'
-      scope: 'chat' | 'workspace'
-      role?: string
-      previous?: string
-      reason?: string
-      until?: string
-    }
+  | { type: 'member'; change: 'added'; role: string }
+  | { type: 'member'; change: 'removed'; reason: string }
+  | { type: 'member'; change: 'role'; scope: 'chat' | 'workspace'; previous?: string; role: string }
+  | { type: 'member'; change: 'muted'; until?: string }
   | {
       type: 'call'
       action: 'started' | 'joined' | 'left'
@@ -162,7 +165,7 @@ export type CardHero =
   | { type: 'invite'; accepted: boolean; email?: string; role?: string }
   | { type: 'integration'; connected: boolean; name: string; reason?: string }
   | { type: 'api-key'; revoked: boolean; name?: string; scope?: string; reason?: string }
-  | { type: 'mfa'; enabled: boolean; method: string }
+  | { type: 'mfa'; enabled: boolean; method: string; sent?: boolean }
   | { type: 'payment-method'; removed: boolean; method: string }
   | {
       type: 'ticket'
@@ -245,10 +248,10 @@ const humanize = (value: string) => {
 
 const withArticle = (words: string) => (/^[aeiou]/i.test(words) ? t`an ${words}` : t`a ${words}`)
 
-// A code Pug has a word for, else the code itself as words.
+// Pug's word for a code, else `value`, what the event sent, as words.
 const wordFor = (names: ReadonlyMap<string, MessageDescriptor>, code: string, value = code) => {
   const name = names.get(code.toLowerCase())
-  return name ? i18n._(name) : humanize(value)
+  return name ? { word: i18n._(name) } : { word: humanize(value), sent: true }
 }
 
 const BYTE_UNITS = [
@@ -652,7 +655,7 @@ const errorHero = (r: Reader) => {
   return {
     type: 'error' as const,
     tone: severity ? (SEVERITY_TONES.get(severity.toLowerCase()) ?? 'neutral') : 'negative',
-    label: severity ? humanize(severity) : t`Error`,
+    ...(severity ? { label: humanize(severity), sent: true } : { label: t`Error` }),
     handled,
     code,
     message,
@@ -689,8 +692,8 @@ const notificationHero = (r: Reader, state: 'received' | 'clicked' | 'dismissed'
   const type = r.take('notification_type')
   const campaign = r.take('campaign_id')
   if (!type && !campaign) return undefined
-  const channel = type && wordFor(CHANNELS, type.replace(/[-\s]/g, '_'), type)
-  return { type: 'notification' as const, state, channel, campaign }
+  const channel = type ? wordFor(CHANNELS, type.replace(/[-\s]/g, '_'), type) : undefined
+  return { type: 'notification' as const, state, channel: channel?.word, sent: channel?.sent, campaign }
 }
 
 const npsHero = (r: Reader) => {
@@ -893,14 +896,12 @@ const roleOf = (r: Reader, key: string) => {
 
 const memberAddedHero = (r: Reader) => {
   const role = roleOf(r, 'role')
-  return role ? { type: 'member' as const, change: 'added' as const, scope: 'chat' as const, role } : undefined
+  return role ? { type: 'member' as const, change: 'added' as const, role } : undefined
 }
 
 const memberRemovedHero = (r: Reader) => {
   const reason = r.take('reason')
-  return reason
-    ? { type: 'member' as const, change: 'removed' as const, scope: 'chat' as const, reason: humanize(reason) }
-    : undefined
+  return reason ? { type: 'member' as const, change: 'removed' as const, reason: humanize(reason) } : undefined
 }
 
 const roleChangedHero = (r: Reader, scope: 'chat' | 'workspace') => {
@@ -914,7 +915,7 @@ const mutedHero = (r: Reader) => {
   const seconds = secondsOf(r.fields.get('mute_duration'))
   if (seconds !== undefined) r.take('mute_duration')
   const until = seconds === undefined ? undefined : lengthOf(seconds)
-  return { type: 'member' as const, change: 'muted' as const, scope: 'chat' as const, until }
+  return { type: 'member' as const, change: 'muted' as const, until }
 }
 
 const callHero = (r: Reader, action: 'started' | 'joined' | 'left') => {
@@ -1098,7 +1099,8 @@ const apiKeyHero = (r: Reader, revoked: boolean) => {
 const mfaHero = (r: Reader, enabled: boolean) => {
   const method = r.take('method')
   if (!method) return undefined
-  return { type: 'mfa' as const, enabled, method: wordFor(MFA_METHODS, method) }
+  const { word, sent } = wordFor(MFA_METHODS, method)
+  return { type: 'mfa' as const, enabled, method: word, sent }
 }
 
 const paymentMethodHero = (r: Reader, removed: boolean) => {

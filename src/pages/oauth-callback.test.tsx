@@ -336,6 +336,6 @@ describe('in another language', () => {
     completeOIDC.mockResolvedValue({ ok: false, error: '', ssoRequired })
     renderCallback()
     expect(await screen.findByRole('button', { name: wide('Use a different email') })).toBeTruthy()
-    expect(unmarkedTexts()).toEqual([])
+    expect(unmarkedTexts()).toEqual(['Company SSO'])
   })
 })

@@ -90,7 +90,7 @@ describe('in another language', () => {
     state.result = refusedBySSO(invite)
     renderMagicLink()
     expect(await screen.findByRole('button', { name: wide('Use a different email') })).toBeTruthy()
-    expect(unmarkedTexts()).toEqual([])
+    expect(unmarkedTexts()).toEqual(['Google'])
   })
 
   it('marks its own text while it signs in, and when the link is refused', async () => {

@@ -1183,7 +1183,9 @@ const ErrorHero = ({ hero }: Drawn<'error'>) => (
     <span className="w-0.5 shrink-0 rounded-full" style={{ background: TONE_COLOR[hero.tone] }} />
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex items-center gap-2 text-xs">
-        <span className={cn('font-medium', TONE_TEXT[hero.tone])}>{hero.label}</span>
+        <span translate={hero.sent ? 'no' : undefined} className={cn('font-medium', TONE_TEXT[hero.tone])}>
+          {hero.label}
+        </span>
         {hero.handled !== undefined && (
           <Badge variant="outline" className="text-muted-foreground">
             {hero.handled ? t`Caught` : t`Uncaught`}
@@ -1246,7 +1248,7 @@ const notificationLine = (state: HeroOf<'notification'>['state']) =>
 
 const NotificationHero = ({ hero, accent }: Drawn<'notification'>) => (
   <Beside glyph={<Banner state={hero.state} accent={accent} />}>
-    <Title>{hero.channel ?? t`Notification`}</Title>
+    <Title sent={hero.sent}>{hero.channel ?? t`Notification`}</Title>
     <Note>{notificationLine(hero.state)}</Note>
     {hero.campaign && <Code>{hero.campaign}</Code>}
   </Beside>
@@ -1475,13 +1477,14 @@ const AppHero = ({ hero }: Drawn<'app'>) => {
 }
 
 const ReleaseHero = ({ hero, accent }: Drawn<'release'>) => {
-  const { version, previous } = hero
+  const { previous } = hero
+  const version = hero.version && <Sent>{hero.version}</Sent>
   const store = hero.source && <Sent>{hero.source}</Sent>
   const change = previous ? t`Updated` : t`Installed`
   return (
     <Beside glyph={<IconTile icon={previous ? RefreshCw : Download} color={accent} />}>
       {previous ? (
-        <Change from={previous} to={version ? <Sent>{version}</Sent> : t`new`} className="tabular-nums" />
+        <Change from={previous} to={version || t`new`} className="tabular-nums" />
       ) : (
         <Title className="tabular-nums">
           <Trans>Version {version}</Trans>
@@ -1806,45 +1809,45 @@ const MEMBER_MARKS = { added: Plus, removed: Minus, role: Shield, muted: BellOff
 
 // What happened to a member, in words: the role change is drawn as one.
 const MemberWords = ({ hero }: { hero: HeroOf<'member'> }) => {
-  const chat = hero.scope === 'chat'
-  const where = chat ? t`In the chat` : t`In the workspace`
-  const role = <Sent>{hero.role}</Sent>
-  const { until } = hero
   switch (hero.change) {
     case 'added':
       return (
         <>
-          <Title>{chat ? t`Added to the chat` : t`Added to the workspace`}</Title>
-          {hero.role && <RoleNote role={hero.role} />}
+          <Title>{t`Added to the chat`}</Title>
+          <RoleNote role={hero.role} />
         </>
       )
     case 'removed':
       return (
         <>
-          <Title>{chat ? t`Removed from the chat` : t`Removed from the workspace`}</Title>
-          {hero.reason && <Note sent>{hero.reason}</Note>}
+          <Title>{t`Removed from the chat`}</Title>
+          <Note sent>{hero.reason}</Note>
         </>
       )
-    case 'role':
+    case 'role': {
+      const role = <Sent>{hero.role}</Sent>
       return (
         <>
-          {hero.previous && hero.role ? (
+          {hero.previous ? (
             <Change from={hero.previous} to={role} />
           ) : (
             <Title>
               <Trans>Now {role}</Trans>
             </Title>
           )}
-          <Note>{where}</Note>
+          <Note>{hero.scope === 'chat' ? t`In the chat` : t`In the workspace`}</Note>
         </>
       )
-    case 'muted':
+    }
+    case 'muted': {
+      const { until } = hero
       return (
         <>
           <Title>{until ? t`Muted for ${until}` : t`Muted indefinitely`}</Title>
-          <Note>{where}</Note>
+          <Note>{t`In the chat`}</Note>
         </>
       )
+    }
   }
 }
 
@@ -2307,7 +2310,7 @@ const ShieldGlyph = ({ on, accent }: { on: boolean; accent: string }) => (
 
 const MfaHero = ({ hero, accent }: Drawn<'mfa'>) => (
   <Beside glyph={<ShieldGlyph on={hero.enabled} accent={accent} />}>
-    <Title>{hero.method}</Title>
+    <Title sent={hero.sent}>{hero.method}</Title>
     <Note className={hero.enabled ? undefined : 'text-caution'}>
       {hero.enabled ? t`Two-step sign-in turned on` : t`Two-step sign-in turned off`}
     </Note>
