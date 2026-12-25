@@ -51,6 +51,12 @@ describe('NoteHoverCard', () => {
     expect(card.textContent).not.toContain(party)
   })
 
+  it('names the app that added a note', async () => {
+    const card = await openCard([note('Launch', 1, { clientHost: 'assistant.example' })])
+
+    expect(card.textContent).toMatch(/UTC . Ada via assistant\.example$/)
+  })
+
   it('names pug for its own', async () => {
     const card = await openCard([note('Likely automated traffic', 1, { origin: Origin.BURST, authorDisplayName: '' })])
 
