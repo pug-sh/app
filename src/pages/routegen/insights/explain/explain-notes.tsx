@@ -32,7 +32,8 @@ export function NearbyNotes({
   prefs: NotesPrefs
   all: boolean
   timeZone: string
-  // The note whose days these are, if they are one's. It is a note nearby only where it may explain them.
+  // The note whose days these are, if they are one's. It is a note nearby only where it may explain them, and then
+  // whatever prefs hide, as it is open.
   askedOn?: string
   onOpen: (id: string) => void
 }) {
@@ -42,14 +43,14 @@ export function NearbyNotes({
   // One that the chart doesn't have, as from before its first day, comes without who wrote it.
   const nearby = finding.nearby.filter(near => {
     const { annotationId, category } = near
-    if (annotationId === askedOn && !guessOf(near)) return false
-    return showsNote(heldNote(annotationId) ?? { category }, prefs)
+    return annotationId === askedOn ? guessOf(near) : showsNote(heldNote(annotationId) ?? { category }, prefs)
   })
   const sorted = [...nearby].sort((a, b) => Number(!guessOf(a)) - Number(!guessOf(b)))
   // A long window can have more notes around it than a finding lists, and of those it has only a sentence with the title.
   const unlisted = hypotheses.filter(
     ({ annotationId }) =>
-      !finding.nearby.some(near => near.annotationId === annotationId) && showsNote(heldNote(annotationId) ?? {}, prefs),
+      !finding.nearby.some(near => near.annotationId === annotationId) &&
+      (annotationId === askedOn || showsNote(heldNote(annotationId) ?? {}, prefs)),
   )
   if (nearby.length === 0 && unlisted.length === 0) return null
 

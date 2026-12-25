@@ -21,6 +21,7 @@ import {
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { annotationsRevisionAtom } from '@/data/annotations.atoms'
+import { activeNotesPrefsAtom, type NotesPrefs } from '@/data/notes-prefs.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import NotesPage from '@/pages/routegen/notes/index.page'
@@ -118,6 +119,16 @@ const open = async ({ notes = [LAUNCH, SALE], chartQuery = SIGN_UPS, numbers, ma
   const view = await renderPage(OrgRole.VIEWER, undefined, chart)
   await openNotes(marker)
   return view
+}
+
+// Opens the launch on the Notes page, which has no chart.
+const openOnNotesPage = async (prefs: Partial<NotesPrefs> = {}) => {
+  serveNotes([personNote('Launch', '2026-05-02T09:00:00Z', { chartQuery: SIGN_UPS }), SALE])
+  rpc.compare.mockResolvedValue(compared())
+  window.history.replaceState(null, '', '/p/p1/notes')
+  const { store } = await renderPage(OrgRole.VIEWER, undefined, <NotesPage />)
+  act(() => store.set(activeNotesPrefsAtom, prefs))
+  await openNotes(/^Launch/)
 }
 
 const drawer = () => screen.getByRole('dialog')
@@ -248,19 +259,10 @@ describe('the answer about the days after a note', () => {
     expect(counted).toEqual([[{ featureId: 'chart.explain', featureName: WHY }, { openedFrom: 'note' }]])
   })
 
-  // The Notes page has no chart, and the one here ends before the note's days do.
+  // The chart here ends before the note's days do.
   it.each<[string, () => Promise<unknown>]>([
     ['on a chart', () => open()],
-    [
-      'on the Notes page',
-      async () => {
-        serveNotes([personNote('Launch', '2026-05-02T09:00:00Z', { chartQuery: SIGN_UPS })])
-        rpc.compare.mockResolvedValue(compared())
-        window.history.replaceState(null, '', '/p/p1/notes')
-        await renderPage(OrgRole.VIEWER, undefined, <NotesPage />)
-        await openNotes(/^Launch/)
-      },
-    ],
+    ['on the Notes page', () => openOnNotesPage()],
   ])('has a value open Insights with the week before those days too, %s', async (_name, openNote) => {
     await openNote()
     await ask()
@@ -339,20 +341,59 @@ describe('the notes near the days after one', () => {
     expect(rpc.compare).toHaveBeenCalledOnce()
   })
 
-  it("take the first note's link out of the page's URL when one opens", async () => {
-    const linked = { ...LAUNCH, id: 'a'.repeat(20) }
-    window.history.replaceState(null, '', `/p/p1/overview?gr=2&note=${linked.id}`)
-    answer({ more: { nearby } })
-    serveNotes([linked, SALE])
+  // Opens a note by its link, which does so whatever the person's charts leave out.
+  const LINKED = { ...LAUNCH, id: 'a'.repeat(20) }
+  const askByLink = async (prefs: Partial<NotesPrefs> = {}) => {
+    window.history.replaceState(null, '', `/p/p1/overview?gr=2&note=${LINKED.id}`)
+    serveNotes([LINKED, SALE])
     rpc.compare.mockResolvedValue(compared())
     const chart = withNotes(lineChart(RISING), may(1, 4), { chartQuery: SIGN_UPS })
-    await renderPage(OrgRole.VIEWER, undefined, chart)
+    const { store } = await renderPage(OrgRole.VIEWER, undefined, chart)
+    act(() => store.set(activeNotesPrefsAtom, prefs))
     await screen.findByRole('dialog', { name: 'Launch' })
     await ask()
     await answered()
-    expect(window.location.search).toContain(linked.id)
+  }
+
+  it("take the first note's link out of the page's URL when one opens", async () => {
+    answer({ more: { nearby } })
+    await askByLink()
+    expect(window.location.search).toContain(LINKED.id)
 
     press(/Sale/)
     expect(window.location.search).toBe('?gr=2')
+  })
+
+  it('are the note itself alone, where the charts leave out the others', async () => {
+    answer({
+      weeks: [leftOut.byNote(90, SALE.id), ...WEEKS.slice(1)],
+      more: { nearby: [near(LINKED), near(SALE)], hypotheses: [{ annotationId: LINKED.id, text: 'May explain it.' }] },
+    })
+    await askByLink({ on: false })
+    expect(listed()).toEqual(['Launch'])
+    expect(within(drawer()).getByText('May explain it.')).toBeTruthy()
+    // Nor does it name one that rules a week out.
+    expect(within(drawer()).getByText(/: a note marks it as unusual\.$/)).toBeTruthy()
+    expect(drawer().textContent).not.toContain('Sale')
+  })
+
+  // Past the notes that a finding lists, it has a sentence alone.
+  it('are the note itself in a sentence, where it is not among those listed', async () => {
+    answer({
+      more: {
+        hypotheses: [LINKED, SALE].map(({ id, text }) => ({ annotationId: id, text: `${text} may explain it.` })),
+      },
+    })
+    await askByLink({ on: false })
+    expect(within(drawer()).getByText('Launch may explain it.')).toBeTruthy()
+    expect(within(drawer()).queryByText('Sale may explain it.')).toBeNull()
+  })
+
+  it('are all of them on the Notes page, whatever the charts leave out', async () => {
+    answer({ more: { nearby } })
+    await openOnNotesPage({ on: false })
+    await ask()
+    await answered()
+    expect(listed()).toEqual(['Sale'])
   })
 })

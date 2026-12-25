@@ -2,6 +2,7 @@ import { Trans } from '@lingui/react/macro'
 import { ArrowLeft } from 'lucide-react'
 import { Granularity, type InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { Button } from '@/components/ui/button'
+import { showsNote } from '@/data/notes-prefs.atoms'
 import { withWeekBefore } from '@/lib/insights-link'
 import type { ChartAnnotations } from '../charts/annotations-context'
 import { chartFigure } from '../charts/chart-figure'
@@ -27,6 +28,8 @@ export function NoteAnswer({
   onOpenNote: (id: string) => void
 }) {
   const { name, translate } = chartFigure(chart, figure)
+  // The drawer has every note, those that the charts leave out too. A link can open one of these, whose answer is about it.
+  const shown = notes.filter(note => note.id === annotationId || showsNote(note, prefs))
   return (
     <>
       <Button
@@ -50,7 +53,7 @@ export function NoteAnswer({
         granularity={Granularity.DAY}
         span={span}
         annotationId={annotationId}
-        chart={{ timeZone, notes, prefs, range: withWeekBefore(span, timeZone) }}
+        chart={{ timeZone, notes: shown, prefs, range: withWeekBefore(span, timeZone) }}
         onOpenNote={onOpenNote}
       />
     </>
