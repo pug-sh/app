@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { Check, ChevronsUpDown, Loader2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -7,7 +9,7 @@ import { supportedTimezones } from '@/lib/timezone'
 import { cn } from '@/lib/utils'
 
 // The picker's UTC is `''`, which the server stores as Etc/UTC; show it as "UTC".
-const labelFor = (value: string) => value || 'UTC'
+export const zoneLabel = (value: string) => value || 'UTC'
 
 export const TimezonePicker = ({
   id,
@@ -38,7 +40,8 @@ export const TimezonePicker = ({
         onKeyDown={e => {
           if (e.key === 'Enter') e.currentTarget.blur()
         }}
-        placeholder="UTC"
+        placeholder={zoneLabel('')}
+        translate="no"
         readOnly={saving}
         aria-invalid={invalid}
         className="font-mono"
@@ -62,7 +65,9 @@ export const TimezonePicker = ({
         disabled={saving}
         aria-invalid={invalid}
       >
-        <span className="truncate font-mono">{labelFor(value)}</span>
+        <span translate="no" className="truncate font-mono">
+          {zoneLabel(value)}
+        </span>
         {saving ? (
           <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
         ) : (
@@ -71,33 +76,41 @@ export const TimezonePicker = ({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-(--anchor-width) min-w-72 p-0">
         <Command>
-          <CommandInput placeholder="Search timezones..." className="text-xs" />
-          <CommandList>
-            <CommandEmpty className="py-4 text-xs">No timezone found</CommandEmpty>
-            <CommandGroup heading="Common">
+          <CommandInput placeholder={t`Search timezones...`} className="text-xs" />
+          <CommandList label={t`Suggestions`}>
+            <CommandEmpty className="py-4 text-xs">
+              <Trans>No timezone found</Trans>
+            </CommandEmpty>
+            <CommandGroup heading={t`Common`}>
               <CommandItem value="UTC" onSelect={() => select('')} className="text-xs py-1.5">
                 <Check className={cn('w-3 h-3 shrink-0', value === '' ? 'opacity-100' : 'opacity-0')} />
-                <span className="font-mono">UTC</span>
+                <span translate="no" className="font-mono">
+                  {zoneLabel('')}
+                </span>
               </CommandItem>
               {detected && detected !== 'UTC' && (
                 <CommandItem
-                  value={`detected ${detected}`}
+                  value={t`detected ${detected}`}
                   onSelect={() => select(detected)}
                   className="text-xs py-1.5"
                 >
                   <Check className={cn('w-3 h-3 shrink-0', value === detected ? 'opacity-100' : 'opacity-0')} />
-                  <span className="font-mono">{detected}</span>
+                  <span translate="no" className="font-mono">
+                    {detected}
+                  </span>
                   <span data-slot="command-shortcut" className="ml-auto text-xs text-faint shrink-0">
-                    detected
+                    <Trans>detected</Trans>
                   </span>
                 </CommandItem>
               )}
             </CommandGroup>
-            <CommandGroup heading="All timezones">
+            <CommandGroup heading={t`All timezones`}>
               {zones.map(zone => (
                 <CommandItem key={zone} value={zone} onSelect={() => select(zone)} className="text-xs py-1.5">
                   <Check className={cn('w-3 h-3 shrink-0', value === zone ? 'opacity-100' : 'opacity-0')} />
-                  <span className="font-mono truncate">{zone}</span>
+                  <span translate="no" className="font-mono truncate">
+                    {zone}
+                  </span>
                 </CommandItem>
               ))}
             </CommandGroup>

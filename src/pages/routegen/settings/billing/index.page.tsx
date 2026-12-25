@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { ExternalLink } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -49,14 +50,12 @@ const PortalButton = ({ label, busy, onClick }: { label: string; busy: boolean; 
 const FAILED_CHECKOUT_STATUSES = new Set(['failed', 'cancelled', 'canceled', 'expired'])
 
 // No rate reaches this page: they live on the provider's product, which the checkout shows. The note
-// is for an org with no subscription, which nothing bills, so it says what a plan would do.
-const PLANS_NOTE = 'With a plan, usage past the free allowance is billed by tier. Rates are shown at checkout.'
-
-// A subscriber's way to change plan is said in the Plan section.
+// is for an org with no subscription, which nothing bills, so it says what a plan would do. A subscriber's
+// way to change plan is said in the Plan section.
 const plansNote = (subscribed: boolean, canBuy: boolean) => {
   if (subscribed) return undefined
-  if (canBuy) return PLANS_NOTE
-  return `${PLANS_NOTE} Only an admin can subscribe.`
+  if (canBuy) return t`With a plan, usage past the free allowance is billed by tier. Rates are shown at checkout.`
+  return t`With a plan, usage past the free allowance is billed by tier. Rates are shown at checkout. Only an admin can subscribe.`
 }
 
 const Billing = () => {
@@ -104,7 +103,7 @@ const Billing = () => {
         if (!cancelled) setPlans({ items: resp.plans, error: null })
       } catch (err) {
         console.error('listPlans failed:', err)
-        if (!cancelled) setPlans({ items: [], error: 'Failed to load plans' })
+        if (!cancelled) setPlans({ items: [], error: t`Failed to load plans` })
       }
     })()
     return () => {
@@ -118,11 +117,11 @@ const Billing = () => {
         if (await confirmWithProvider(sessionId)) return
       } catch (err) {
         // Paid and unplaceable without a person, so "updating shortly" would be false.
-        toastRPCError(err, "We couldn't confirm your payment. Please contact support.")
+        toastRPCError(err, t`We couldn't confirm your payment. Please contact support.`)
         return
       }
       if (!(await pollAfterCheckout({ orgId: org, before })))
-        toast.info('Still confirming your payment. This page will update shortly.')
+        toast.info(t`Still confirming your payment. This page will update shortly.`)
     },
     [confirmWithProvider, pollAfterCheckout],
   )
@@ -142,7 +141,7 @@ const Billing = () => {
     }
     const outcome = new URLSearchParams(search).get('status')?.toLowerCase()
     if (outcome && FAILED_CHECKOUT_STATUSES.has(outcome)) {
-      toast.error('Your payment did not go through. Your plan is unchanged.')
+      toast.error(t`Your payment did not go through. Your plan is unchanged.`)
       return
     }
     confirmCheckout(orgId, pending.signature, pending.sessionId)
@@ -171,7 +170,7 @@ const Billing = () => {
         try {
           await confirmWithProvider(resp.sessionId)
         } catch (err) {
-          toastRPCError(err, "We couldn't confirm your payment. Please contact support.")
+          toastRPCError(err, t`We couldn't confirm your payment. Please contact support.`)
         }
         clearCheckoutPending()
       } else if (outcome.status === 'redirect') {
@@ -182,7 +181,7 @@ const Billing = () => {
       }
     } catch (err) {
       clearCheckoutPending()
-      toastRPCError(err, 'Failed to start checkout')
+      toastRPCError(err, t`Failed to start checkout`)
     } finally {
       setCheckingOut(null)
     }
@@ -202,7 +201,7 @@ const Billing = () => {
       if (tab) tab.opener = null
       else window.location.href = resp.portalUrl
     } catch (err) {
-      toastRPCError(err, 'Failed to open the billing portal')
+      toastRPCError(err, t`Failed to open the billing portal`)
     } finally {
       setOpeningPortal(false)
     }
@@ -216,11 +215,11 @@ const Billing = () => {
   const failed = !!error && !unsupported
   const planSection = (!loaded || failed || enabled) && (
     <section>
-      <SectionHeader title="Plan" />
+      <SectionHeader title={t`Plan`} />
       {!loaded && <CurrentPlanSkeleton />}
       {failed && (
         <LoadError
-          message="Couldn't load your plan"
+          message={t`Couldn't load your plan`}
           retry={() => void reloadBilling({ force: true })}
           className={enabled ? 'mb-3' : undefined}
         />
@@ -232,7 +231,7 @@ const Billing = () => {
           portal={
             status.manageable && (
               <PortalButton
-                label={isPastDue(status) ? 'Update payment method' : 'Billing portal'}
+                label={isPastDue(status) ? t`Update payment method` : t`Billing portal`}
                 busy={openingPortal}
                 onClick={handleOpenPortal}
               />
@@ -246,7 +245,7 @@ const Billing = () => {
   const planList = () => {
     if (plans === null) {
       return (
-        <div role="status" aria-label="Loading plans" className="py-3">
+        <div role="status" aria-label={t`Loading plans`} className="py-3">
           <Skeleton className="mt-1 h-3 w-20 bg-muted-foreground/15" />
           <Skeleton className="mt-1.5 mb-0.5 h-3 w-64 bg-muted-foreground/15" />
         </div>
@@ -273,7 +272,7 @@ const Billing = () => {
           onSelect={handleSelectPlan}
         />
         {subscribed && status.manageable && (
-          <PortalButton label="Change plan in the billing portal" busy={openingPortal} onClick={handleOpenPortal} />
+          <PortalButton label={t`Change plan in the billing portal`} busy={openingPortal} onClick={handleOpenPortal} />
         )}
       </>
     )
@@ -287,7 +286,7 @@ const Billing = () => {
   const unread = plans ? !!plans.error : planAttempt > 0
   const plansSection = canBrowsePlans && (!subscribed || another || unread) && (
     <section>
-      <SectionHeader title="Plans" description={plansNote(subscribed, canBuy)} />
+      <SectionHeader title={t`Plans`} description={plansNote(subscribed, canBuy)} />
       {planList()}
     </section>
   )

@@ -24,8 +24,11 @@ import {
   manyAhead,
   NOW,
   noEvents,
+  noneToJudge,
   oldSdk,
   oneEmail,
+  stopped,
+  stoppedCheck,
 } from '@/test/tracking-health'
 
 const { getTrackingHealth, trackFeature, reportError } = vi.hoisted(() => ({
@@ -53,8 +56,9 @@ const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 const SDK = 'Browser SDK version'
 const EMAILS = 'Email addresses in events'
 const TIMES = 'Event times'
+const STOPPED = 'Events that stopped'
 const BEFORE = 'Events from before this project'
-const TITLES = [SDK, EMAILS, TIMES, BEFORE]
+const TITLES = [SDK, EMAILS, TIMES, STOPPED, BEFORE]
 
 const FAILED = "Couldn't check this project's events."
 const FAILED_AGAIN = "Couldn't check again, so these are the last results."
@@ -96,6 +100,15 @@ const said = () => screen.getByRole('status').textContent
 const again = () => screen.getByRole('button', { name: 'Check again' })
 const held = (button: HTMLElement) => button.getAttribute('aria-disabled') === 'true'
 
+const cells = (tr: HTMLElement, cell: string) => [...tr.querySelectorAll(cell)]
+const heads = (title: string) => cells(within(row(title)).getAllByRole('row')[0], 'th').map(th => th.textContent)
+// Without the full time that a hover shows.
+const lines = (title: string) =>
+  within(row(title))
+    .getAllByRole('row')
+    .slice(1)
+    .map(tr => cells(tr, 'td').map(td => (td.querySelector('.inline-grid > span') ?? td).textContent))
+
 const expectDocs = (title: string, name: string, href: string) => {
   const link = within(row(title)).getByRole('link', { name })
   expect(link.getAttribute('href')).toBe(href)
@@ -125,7 +138,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('Tracking health: asking', () => {
-  // The server runs its checks in turn, 15 seconds each at most, and the transport gives up after a minute.
+  // The server runs its checks in turn, 12 seconds each at most, and the transport gives up after a minute.
   it('asks once when it opens, for the project on screen, and waits longer than the server may take', () => {
     mount()
 
@@ -135,7 +148,7 @@ describe('Tracking health: asking', () => {
     )
   })
 
-  it('names the four checks while the first one runs', () => {
+  it('names the checks while the first one runs', () => {
     mount()
 
     expect(top()).toBe('Checking your events')
@@ -335,7 +348,7 @@ describe('Tracking health: asking', () => {
 })
 
 describe('Tracking health: what it found', () => {
-  it('draws the top line and the four rows', async () => {
+  it('draws the top line and the rows', async () => {
     await open(oldSdk, emails, fewAhead)
 
     expect(top()).toBe('2 things to fix')
@@ -360,6 +373,8 @@ describe('Tracking health: what it found', () => {
     [SDK, 'To fix', oldSdk],
     [EMAILS, 'To look at', oneEmail],
     [TIMES, 'Note', fewAhead],
+    [STOPPED, 'To look at', stopped],
+    [STOPPED, "Can't tell yet", noneToJudge],
     [BEFORE, 'Fine'],
     [BEFORE, "Couldn't check", failed(TrackingCheckKind.BEFORE_PROJECT)],
   ])('says in words what the icon of %s means: %s', async (title, word, check) => {
@@ -422,21 +437,14 @@ describe('Tracking health: email addresses', () => {
   const ago = { newestExternalAddressTime: at('2026-12-22T13:10:00Z') }
   const two = { addressCount: 2n, externalAddressCount: 2n, ...ago }
 
-  const cells = (tr: HTMLElement, cell: string) => [...tr.querySelectorAll(cell)]
-  const table = () => within(row(EMAILS)).getAllByRole('row')
-  const heads = () => cells(table()[0], 'th').map(th => th.textContent)
-  // Without the full time that a hover shows.
-  const places = () =>
-    table()
-      .slice(1)
-      .map(tr => cells(tr, 'td').map(td => (td.querySelector('.inline-grid > span') ?? td).textContent))
+  const places = () => lines(EMAILS)
   const advice = () => Object.values(ADVICE).filter(text => row(EMAILS).textContent?.includes(text))
   const expectHowTo = () => expectDocs(EMAILS, 'How to keep them out', 'https://docs.pug.sh/sdks/web/#redacting-pii')
 
   it('lists where they were', async () => {
     await open(emails)
 
-    expect(heads()).toEqual(['Where', 'Addresses', 'Last seen'])
+    expect(heads(EMAILS)).toEqual(['Where', 'Addresses', 'Last seen'])
     expect(places()).toEqual([
       ['email property', '38', '3h ago'],
       ['Clicked text', "6, plus 14 at the site's own domain", '2d ago'],
@@ -447,7 +455,7 @@ describe('Tracking health: email addresses', () => {
   it("has no Last seen column when every address is the site's own", async () => {
     await open(emailCheck(INFO, { kind: CLICK_TEXT, addressCount: 2n }))
 
-    expect(heads()).toEqual(['Where', 'Addresses'])
+    expect(heads(EMAILS)).toEqual(['Where', 'Addresses'])
     expect(places()).toEqual([['Clicked text', "2 at the site's own domain"]])
   })
 
@@ -507,5 +515,74 @@ describe('Tracking health: email addresses', () => {
 
     expect(places()).toHaveLength(count)
     expect(!!screen.queryByText(MORE)).toBe(more)
+  })
+})
+
+describe('Tracking health: events that stopped', () => {
+  const event = (eventKind: string, autoCaptured = false) => ({
+    eventKind,
+    visitorCount: 60n,
+    lastEventTime: at('2026-12-15T10:00:00Z'),
+    autoCaptured,
+  })
+  const text = () => row(STOPPED).textContent
+  const GONE = 'If you removed one on purpose, it leaves this list 90 days after it was last seen.'
+
+  it('lists them, and says when one leaves the list', async () => {
+    await open(stopped)
+
+    expect(heads(STOPPED)).toEqual(['Event', 'People in the 4 weeks before', 'Last seen'])
+    expect(lines(STOPPED)).toEqual([
+      ['scroll', '5,000', '7d ago'],
+      ['Sign up', '60', '3d ago'],
+      ['form_start', '20', '7d ago'],
+    ])
+    expect(text()).toContain(GONE)
+    expect(text()).not.toContain('These are the')
+  })
+
+  it("keeps an event's name out of a page translator's reach", async () => {
+    await open(stopped)
+
+    const names = [...row(STOPPED).querySelectorAll('[translate="no"]')].map(name => name.textContent)
+    expect(names).toEqual(['scroll', 'Sign up', 'form_start', 'scroll', 'form_start'])
+  })
+
+  it('says how many it lists when there are more', async () => {
+    const names = Array.from({ length: 20 }, (_, i) => event(`event_${i}`))
+    await open(stoppedCheck(names, 21n))
+
+    expect(lines(STOPPED)).toHaveLength(20)
+    expect(text()).toContain('21 events stopped')
+    expect(text()).toContain('These are the 20 sent by the most people.')
+  })
+
+  it.each<[names: string[], sent: string]>([
+    [['scroll'], 'scroll'],
+    [['scroll', 'form_start'], 'scroll and form_start'],
+    [['scroll', 'form_start', 'click'], 'scroll, form_start, and click'],
+  ])('says the browser SDK sends %s by itself, with the docs on choosing', async (names, sent) => {
+    await open(stoppedCheck([event('Sign up'), ...names.map(name => event(name, true))]))
+
+    expect(text()).toContain(`The browser SDK sends ${sent} by itself, unless its settings say otherwise.`)
+    expectDocs(STOPPED, 'Auto-tracking', 'https://docs.pug.sh/sdks/web/#auto-tracking')
+  })
+
+  it('says nothing of the browser SDK when it sends none of them by itself', async () => {
+    await open(stoppedCheck([event('Sign up')]))
+
+    expect(text()).not.toContain('SDK')
+    expect(within(row(STOPPED)).queryByRole('link')).toBeNull()
+  })
+
+  it('has no table when none stopped, or none can be judged', async () => {
+    const { unmount } = await open()
+    expect(within(row(STOPPED)).queryByRole('table')).toBeNull()
+    unmount()
+
+    requests = []
+    await open(noneToJudge)
+    expect(within(row(STOPPED)).queryByRole('table')).toBeNull()
+    expect(text()).not.toContain(GONE)
   })
 })
