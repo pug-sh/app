@@ -4,6 +4,7 @@ import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import { SortHeader } from '@/components/sort-controls'
 import { TwemojiText } from '@/components/twemoji-img'
 import { formatCount } from '@/lib/intl'
+import { isSelectedIn } from '@/lib/selection'
 import { cn } from '@/lib/utils'
 import type { ChartAnnotations } from '../insights/charts/annotations-context'
 import { firstRows, ShowMore } from './show-more'
@@ -28,11 +29,6 @@ const shareText = (done: Done) => {
   const share = shareOf(done)
   if (share === 'few') return done.running ? t`too few so far` : t`too few`
   return share && done.running ? t`${share} so far` : share
-}
-
-const isSelectedIn = (row: Element) => {
-  const selection = window.getSelection()
-  return selection?.isCollapsed === false && selection.getRangeAt(0).intersectsNode(row)
 }
 
 export interface WorkedRow extends Worked {

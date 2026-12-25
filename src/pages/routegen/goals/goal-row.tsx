@@ -1,8 +1,8 @@
 import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useSetAtom } from 'jotai'
-import { Pencil } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { ChevronDown, ChevronRight, Pencil } from 'lucide-react'
+import { type MouseEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
@@ -14,11 +14,13 @@ import { filterLabel } from '@/lib/chart-query-label'
 import { getSeriesColor } from '@/lib/event-colors'
 import { i18n } from '@/lib/language'
 import { toastRPCError } from '@/lib/rpc-error'
+import { isSelectedIn } from '@/lib/selection'
 import { cn } from '@/lib/utils'
 import { RemoveControl } from '@/pages/routegen/settings/organization/domain-row'
 import { uncountable, visitorsOf } from './goal-count'
 import { choiceOf, pagePath, TYPE_LABELS } from './goal-event'
 import { GoalForm } from './goal-form'
+import { GoalLinks, hasLinks } from './goal-links'
 import { deleteGoalAtom } from './goals.atoms'
 
 // What visitors do to reach a goal, whole in its title: an assistant can set one with many filters.
@@ -43,15 +45,38 @@ const What = ({ event }: { event: EventFilter }) => {
   )
 }
 
-// A body of its own for each goal, since what is wrong with its count takes a line below.
-export const GoalRow = ({ goal, counting }: { goal: Goal; counting: boolean }) => {
+// A body of its own for each goal, since what is wrong with its count takes a line below, as does where it leads.
+export const GoalRow = ({
+  goal,
+  counting,
+  open,
+  onToggle,
+  noted,
+}: {
+  goal: Goal
+  counting: boolean
+  open: boolean
+  onToggle: () => void
+  // Whether notes brought people to it.
+  noted: boolean
+}) => {
   const { displayName, event, counts } = goal
   const removeGoal = useSetAtom(deleteGoalAtom)
   const [editing, setEditing] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [removing, setRemoving] = useState(false)
   const edit = useRef<HTMLButtonElement>(null)
+  const name = useRef<HTMLButtonElement>(null)
   const problem = counts && event && uncountable(counts, event.kind)
+  const canOpen = !!event && hasLinks(event)
+
+  // A press anywhere in the row opens and closes it, as one on its name does, which ends up here. One on another button
+  // doesn't, nor one that selected some of the row's text.
+  const toggle = ({ currentTarget, target }: MouseEvent<HTMLElement>) => {
+    const button = (target as Element).closest('button')
+    if (button ? button !== name.current : isSelectedIn(currentTarget)) return
+    onToggle()
+  }
 
   const closeForm = () => {
     flushSync(() => setEditing(false))
@@ -74,6 +99,10 @@ export const GoalRow = ({ goal, counting }: { goal: Goal; counting: boolean }) =
   if (counts) visitors = <>{problem ? '–' : visitorsOf(counts)}</>
   else if (counting) visitors = <Skeleton className="h-3 w-16 bg-muted-foreground/15" />
 
+  const isOpen = open && canOpen
+  const Chevron = isOpen ? ChevronDown : ChevronRight
+  const row = canOpen ? { className: 'cursor-pointer', onClick: toggle } : {}
+
   if (editing) {
     return (
       <tbody className="border-b border-border/50">
@@ -91,9 +120,20 @@ export const GoalRow = ({ goal, counting }: { goal: Goal; counting: boolean }) =
       className="group border-b border-border/50 transition-colors hover:bg-muted/40"
       onMouseLeave={() => setConfirming(false)}
     >
-      <tr>
+      <tr {...row}>
         <td translate="no" className="wrap-anywhere py-2.5 pr-4 text-sm">
-          <TwemojiText>{displayName}</TwemojiText>
+          {canOpen ? (
+            <button
+              ref={name}
+              type="button"
+              aria-expanded={isOpen}
+              className="cursor-pointer rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <TwemojiText>{displayName}</TwemojiText>
+            </button>
+          ) : (
+            <TwemojiText>{displayName}</TwemojiText>
+          )}
         </td>
         <td className="py-2.5 pr-4">
           {event && (
@@ -105,7 +145,7 @@ export const GoalRow = ({ goal, counting }: { goal: Goal; counting: boolean }) =
         <td className="py-2.5 pr-4 text-sm">{event && <What event={event} />}</td>
         <td className="py-2.5 pr-4 text-xs text-muted-foreground tabular-nums">{visitors}</td>
         <td className="py-2.5">
-          <div className="flex items-center justify-end gap-1">
+          <div className="flex min-h-5.5 items-center justify-end gap-1">
             <Can action="update" resource="goal">
               <button
                 ref={edit}
@@ -113,7 +153,11 @@ export const GoalRow = ({ goal, counting }: { goal: Goal; counting: boolean }) =
                 onClick={() => setEditing(true)}
                 disabled={removing}
                 aria-label={t`Edit ${displayName}`}
-                className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+                className={cn(
+                  'shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100',
+                  // A narrow window has room for one of the two.
+                  confirming && 'max-lg:hidden',
+                )}
               >
                 <Pencil className="size-3.5" />
               </button>
@@ -127,13 +171,29 @@ export const GoalRow = ({ goal, counting }: { goal: Goal; counting: boolean }) =
                 onRemove={remove}
               />
             </Can>
+            {/* Keeps its room in a row that doesn't open, so the buttons stay in line. */}
+            <Chevron
+              className={cn(
+                'size-3.5 shrink-0 text-muted-foreground print:hidden',
+                !canOpen && 'invisible',
+                !isOpen &&
+                  'opacity-0 transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100 pointer-coarse:opacity-100',
+              )}
+            />
           </div>
         </td>
       </tr>
       {problem && (
-        <tr>
+        <tr {...row}>
           <td colSpan={5} className="pb-2.5 text-xs text-muted-foreground">
             {problem}
+          </td>
+        </tr>
+      )}
+      {isOpen && (
+        <tr className="print:hidden">
+          <td colSpan={5} className="pb-3">
+            <GoalLinks id={goal.id} event={event} noted={noted} explained={!!problem} />
           </td>
         </tr>
       )}

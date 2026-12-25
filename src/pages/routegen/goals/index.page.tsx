@@ -4,6 +4,7 @@ import { useAtomValue, useSetAtom } from 'jotai'
 import { Flag, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { useSearch } from 'wouter'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { useCan } from '@/auth/can'
 import Page from '@/components/layout/page'
@@ -14,49 +15,65 @@ import { SkeletonRows } from '@/components/skeleton-rows'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom } from '@/data/workspace.atoms'
 import { i18n } from '@/lib/language'
+import { readOpenRows, toggleRow } from '@/lib/open-rows'
 import { ensureFilterSchemaAtom } from '@/pages/routegen/events/filter-schema.atoms'
 import { GoalForm } from './goal-form'
 import { GoalRow } from './goal-row'
 import { goalsAtom, loadGoalsAtom, MAX_GOALS } from './goals.atoms'
 import { Suggestions } from './suggestions'
+import { useNotedGoals } from './use-noted-goals'
 
 const SKELETON_BLOCKS = ['mr-4 h-3 w-full max-w-24', 'mr-4 h-5 w-14', 'mr-4 h-3 w-full max-w-36', 'mr-4 h-3 w-16', []]
 
-const GoalsTable = ({ goals, counting }: { goals: Goal[] | null; counting: boolean }) => (
-  // A phone has no room for the type, and what visitors do tells the three apart.
-  <table className="w-full table-fixed max-sm:[&_tr>:nth-child(2)]:hidden">
-    {/* Set, so the columns stay put when the goals and their counts land, and when a row turns into the form. */}
-    <colgroup>
-      <col className="w-[25%] max-sm:w-[28%]" />
-      <col className="w-[13%] max-sm:hidden" />
-      <col className="w-[30%] max-sm:w-[35%]" />
-      <col className="w-[22%] max-sm:w-[23%]" />
-      <col className="w-[10%] max-sm:w-[14%]" />
-    </colgroup>
-    <thead>
-      <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-        <th className="py-2 pr-4 text-left font-medium">
-          <Trans>Name</Trans>
-        </th>
-        <th className="py-2 pr-4 text-left font-medium">
-          <Trans>Type</Trans>
-        </th>
-        <th className="py-2 pr-4 text-left font-medium">
-          <Trans>What visitors do</Trans>
-        </th>
-        <th className="py-2 pr-4 text-left font-medium">
-          <Trans>Last 30 days</Trans>
-        </th>
-        <th />
-      </tr>
-    </thead>
-    {goals ? (
-      goals.map(goal => <GoalRow key={goal.id} goal={goal} counting={counting} />)
-    ) : (
-      <SkeletonRows className="h-10.75" blocks={SKELETON_BLOCKS} rows={2} />
-    )}
-  </table>
-)
+const GoalsTable = ({ goals, counting }: { goals: Goal[] | null; counting: boolean }) => {
+  const open = readOpenRows(useSearch())
+  const isNoted = useNotedGoals(!!goals?.some(({ id }) => open.includes(id)))
+
+  return (
+    // A phone has no room for the type, and what visitors do tells the three apart.
+    <table className="w-full table-fixed max-sm:[&_tr>:nth-child(2)]:hidden max-sm:[&_tr>:not(:last-child)]:pr-2">
+      {/* Set, so the columns stay put when the goals and their counts land, and when a row turns into the form. */}
+      <colgroup>
+        <col className="w-[25%] max-sm:w-[26%]" />
+        <col className="w-[13%] max-sm:hidden" />
+        <col className="w-[28%] max-sm:w-[33%]" />
+        <col className="w-[22%]" />
+        <col className="w-[12%] max-sm:w-[19%]" />
+      </colgroup>
+      <thead>
+        <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <th className="py-2 pr-4 text-left font-medium">
+            <Trans>Name</Trans>
+          </th>
+          <th className="py-2 pr-4 text-left font-medium">
+            <Trans>Type</Trans>
+          </th>
+          <th className="py-2 pr-4 text-left font-medium">
+            <Trans>What visitors do</Trans>
+          </th>
+          <th className="py-2 pr-4 text-left font-medium">
+            <Trans>Last 30 days</Trans>
+          </th>
+          <th />
+        </tr>
+      </thead>
+      {goals ? (
+        goals.map(goal => (
+          <GoalRow
+            key={goal.id}
+            goal={goal}
+            counting={counting}
+            open={open.includes(goal.id)}
+            onToggle={() => toggleRow(goal.id)}
+            noted={isNoted(goal)}
+          />
+        ))
+      ) : (
+        <SkeletonRows className="h-10.75" blocks={SKELETON_BLOCKS} rows={2} />
+      )}
+    </table>
+  )
+}
 
 const ProjectGoals = () => {
   const found = useAtomValue(goalsAtom)

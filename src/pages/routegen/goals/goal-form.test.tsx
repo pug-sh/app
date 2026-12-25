@@ -772,6 +772,17 @@ describe('removing a goal', () => {
     expect(trackFeature).toHaveBeenCalledExactlyOnceWith({ featureId: 'goals.remove', featureName: 'Remove a goal' })
   })
 
+  // Both beside each other would stand over the count.
+  it('takes the room of the pencil in a narrow window as it asks', async () => {
+    have(PRICING)
+    await mount()
+    await screen.findByText('Pricing')
+    expect(button('Edit Pricing').className).not.toContain('max-lg:hidden')
+
+    await press('Remove Pricing')
+    expect(button('Edit Pricing').className).toContain('max-lg:hidden')
+  })
+
   it('stops asking once the pointer leaves the row', async () => {
     have(PRICING)
     await mount()
