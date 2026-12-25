@@ -41,7 +41,7 @@ export const Suggestions = ({ goals }: { goals: Goal[] | null }) => {
 
   const add = async (suggestion: GoalSuggestion) => {
     const { displayName, event } = suggestion
-    if (saving || !event) return
+    if (!event) return
     setSaving(suggestion)
     try {
       await addGoal({ displayName, event }, true)

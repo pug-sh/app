@@ -69,7 +69,10 @@ beforeEach(() => {
   insightsRPC.getPropertyValues.mockResolvedValue(create(GetPropertyValuesResponseSchema, { values: [] }))
   insightsRPC.getFilterSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) =>
     create(GetFilterSchemaResponseSchema, {
-      events: [{ name: 'signup', count: 41n }],
+      events: [
+        { name: 'signup', count: 41n },
+        { name: 'checkout', count: 9n },
+      ],
       customPropertyKeys: eventKind ? [{ name: 'plan' }] : [],
       profilePropertyKeys: [{ name: 'company' }],
     }),
@@ -458,6 +461,9 @@ describe('changing a goal', () => {
     await screen.findByText('33 visitors')
     await openEdit('Pricing')
     expect(screen.getByText('33 visitors did this after arriving, in the last 30 days.')).toBeTruthy()
+    // Longer than the form waits before it asks.
+    await act(() => new Promise(done => setTimeout(done, 500)))
+    expect(goalsRPC.preview).not.toHaveBeenCalled()
 
     goalsRPC.preview.mockResolvedValue(previewOf(7n))
     await type('/pricing', '/plans')
@@ -495,6 +501,19 @@ describe('changing a goal', () => {
   })
 
   // The server leaves out the empty value that the app writes beside a list, and it is the same event.
+  // Another event may not have the properties they name.
+  it('drops the filters along with the event they were for', async () => {
+    have(PAID)
+    await mount()
+    await openEdit('Paid')
+    await press('signup')
+    await act(async () => fireEvent.click(await screen.findByRole('option', { name: /checkout/ })))
+
+    await press('Save')
+
+    expect(eventSentBy(goalsRPC.update)).toEqual({ kind: 'checkout', filters: [] })
+  })
+
   it('sends nothing when the same event is picked again', async () => {
     have(PAID)
     await mount()
@@ -671,6 +690,18 @@ describe('leaving the form', () => {
     expect(await screen.findByText(/No goals yet/)).toBeTruthy()
     expect(form()).toBeNull()
   })
+})
+
+it.each([
+  ['Page', 'Pick a page', '/pricing'],
+  ['Button', 'Pick a button', 'Book a call'],
+])('keeps the %s picked as it is for a page translator', async (kind, opener, picked) => {
+  await mount()
+  await openNew()
+  await press(kind)
+  await type(opener, picked)
+
+  expect(button(picked).querySelector('[translate="no"]')?.textContent).toBe(picked)
 })
 
 // Its menu is drawn outside <main>, whose mark keeps what people click there out of Pug's own analytics.

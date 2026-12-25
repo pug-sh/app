@@ -122,6 +122,8 @@ describe('goals', () => {
       ['forum.example', '147%', '21%'],
       ['before.example', '92%Took a next step'],
     ])
+    // Its row says what it counted, so that needs no column.
+    expect(heads()).toHaveLength(5)
     expect(table().getAllByRole('cell').at(-1)?.getAttribute('colspan')).toBe('2')
   })
 
@@ -239,7 +241,7 @@ describe('the way to pick goals', () => {
 
   it("is not offered to someone who can't set one", async () => {
     await open([BEFORE], OrgRole.VIEWER)
-    expect(link()).toBeNull()
+    expect(part().queryByText('Pick what counts')).toBeNull()
     expect(goalsRPC.list).not.toHaveBeenCalled()
   })
 

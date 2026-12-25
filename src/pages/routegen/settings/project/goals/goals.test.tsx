@@ -72,6 +72,17 @@ describe('the list', () => {
     expect(beside.map(text => text?.textContent?.trim()).toSorted()).toEqual(['Call us', 'Call us', 'Start free'])
   })
 
+  // A page translator would make them words that nobody here has seen.
+  it("keeps the project's own words as they are", async () => {
+    have(PRICING)
+    suggest({ displayName: 'Book a call', event: CALL.event })
+    await mount()
+
+    for (const words of ['Pricing', '/pricing', 'Book a call']) {
+      expect((await screen.findByText(words)).closest('[translate="no"]')).toBeTruthy()
+    }
+  })
+
   it('never says there are none before the answer', async () => {
     const list = held()
     goalsRPC.list.mockReturnValue(list.call)
@@ -183,6 +194,9 @@ describe('goals that could not be read', () => {
     await mount()
     expect(screen.getByText("Couldn't load the goals")).toBeTruthy()
     expect(screen.queryByText(/No goals yet/)).toBeNull()
+    // Nor anything that looks as if they were still on their way.
+    expect(document.querySelector('[data-slot="skeleton"]')).toBeNull()
+    expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['Retry'])
 
     have(PRICING)
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retry' })))

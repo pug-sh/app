@@ -85,6 +85,8 @@ it('holds their room from the start', async () => {
   goalsRPC.suggest.mockReturnValue(held().call)
   await mount()
   expect(screen.getByText(HEADING)).toBeTruthy()
+  // They would be asked for on the next turn.
+  await act(() => new Promise(done => setTimeout(done)))
   expect(goalsRPC.suggest).not.toHaveBeenCalled()
 
   await goals.land(uncounted([PRICING]))
