@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { AnimatePresence, motion } from 'motion/react'
 import {
@@ -17,6 +19,7 @@ import { themeFontsAtom, themeRevisionAtom } from '@/data/theme.atoms'
 import { getSeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
 import type { TextFont } from '@/theme/fonts'
+import { stepName } from '../helpers'
 import type { SankeyChartData } from '../user-flow'
 import { AXIS_LABEL_PX_PER_CHAR, yAxisLabelWidth } from './helpers'
 import {
@@ -67,8 +70,6 @@ const MIN_COLUMN_WIDTH = 170
 // How far the cut-off edge fades. Long enough to read as "this continues", short enough not
 // to dim a row that is fully in view.
 const FADE_PX = 28
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 const truncateLabel = (text: string, maxPx: number, font: TextFont) => {
   // The epsilon is insurance, not a fix for an observed failure: a gutter is a name's width plus the
@@ -216,9 +217,11 @@ export const SankeyChart = ({
   // canvas. Only the edges that actually have content past them fade.
   const maskImage = useMemo(() => {
     if (!edges.above && !edges.below) return undefined
+    /* oxlint-disable lingui/no-unlocalized-strings -- CSS */
     const from = edges.above ? `transparent 0, #000 ${FADE_PX}px` : '#000 0'
     const to = edges.below ? `#000 calc(100% - ${FADE_PX}px), transparent 100%` : '#000 100%'
     return `linear-gradient(to bottom, ${from}, ${to})`
+    /* oxlint-enable lingui/no-unlocalized-strings */
   }, [edges])
 
   const layout = useMemo(
@@ -249,7 +252,8 @@ export const SankeyChart = ({
   }, [syncEdges, drawnHeight, size.height])
 
   const nodeColors = useMemo(
-    () => layout.nodes.map(node => getSeriesColor(node.name).line),
+    // By its English name, the overflow keeps its colour in every language.
+    () => layout.nodes.map(node => getSeriesColor(node.isOthers ? '(others)' : node.name).line),
     [layout.nodes, themeRevision],
   )
   const steps = useMemo(() => stepRange(layout.nodes), [layout.nodes])
@@ -293,7 +297,7 @@ export const SankeyChart = ({
             width={canvas.width}
             height={drawnHeight}
             role="img"
-            aria-label={`User flow: ${plural(layout.links.length, 'transition')} across ${plural(steps.count, 'step')}`}
+            aria-label={t`User flow: ${plural(layout.links.length, { one: '# transition', other: '# transitions' })} across ${plural(steps.count, { one: '# step', other: '# steps' })}`}
             onMouseMove={track}
             onMouseLeave={() => setHover(null)}
           >
@@ -330,7 +334,7 @@ export const SankeyChart = ({
           .sort((a, b) => b.value - a.value)
           .map((link, index) => (
             <li key={`flow-${link.source}-${link.target}-${index}`}>
-              {link.sourceName} to {link.targetName}: {compactNumber(link.value)} sessions
+              <LinkSummary {...link} />
             </li>
           ))}
       </ul>
@@ -350,7 +354,7 @@ export const SankeyChart = ({
           <TooltipContent
             title={`${hoveredLink.sourceName} → ${hoveredLink.targetName}`}
             rows={[
-              { color: nodeColors[hoveredLink.source], label: 'Sessions', value: compactNumber(hoveredLink.value) },
+              { color: nodeColors[hoveredLink.source], label: t`Sessions`, value: compactNumber(hoveredLink.value) },
             ]}
           />
         ) : null}
@@ -479,6 +483,16 @@ const Flow = memo(
   },
 )
 
+const LinkSummary = ({ sourceName, targetName, value }: LaidOutLink) => {
+  const count = compactNumber(value)
+  return (
+    <Trans>
+      <span translate="no">{sourceName}</span> to <span translate="no">{targetName}</span>:{' '}
+      <Plural value={value} other={`${count} sessions`} />
+    </Trans>
+  )
+}
+
 // Entry and terminal nodes have only one side, so each gets the sentence that is true for it
 // rather than a "0 continued" that reads like a bug.
 //
@@ -502,26 +516,38 @@ const NodeSummary = ({
   const bothSides = node.inflow > 0 && node.outflow > 0
   const ended = node.inflow - node.outflow
   const share = node.inflow > 0 ? Math.round((node.outflow / node.inflow) * 100) : 0
+  const wentOn = compactNumber(node.outflow)
+  const left = compactNumber(ended)
 
   return (
     <>
       <TooltipHeader>
-        {node.name}
-        <p className="mt-0.5 font-normal text-chart-tooltip-muted text-xs">Step {node.stepDepth + 1}</p>
+        <span translate="no">{node.name}</span>
+        <p className="mt-0.5 font-normal text-chart-tooltip-muted text-xs">{stepName(node.stepDepth + 1)}</p>
       </TooltipHeader>
-      <TooltipContent rows={[{ color, label: 'Sessions', value: compactNumber(node.value) }]}>
+      <TooltipContent rows={[{ color, label: t`Sessions`, value: compactNumber(node.value) }]}>
         <div className="text-chart-tooltip-muted text-xs tabular-nums">
-          {isEntryColumn && node.inflow === 0 ? <p>Entry point</p> : null}
-          {isTerminalColumn && node.inflow > 0 && node.outflow === 0 ? <p>Flow ends here</p> : null}
+          {isEntryColumn && node.inflow === 0 ? (
+            <p>
+              <Trans>Entry point</Trans>
+            </p>
+          ) : null}
+          {isTerminalColumn && node.inflow > 0 && node.outflow === 0 ? (
+            <p>
+              <Trans>Flow ends here</Trans>
+            </p>
+          ) : null}
           {bothSides && ended > 0 ? (
             <>
-              <p>
-                {compactNumber(node.outflow)} continued ({share}%)
-              </p>
-              <p>{compactNumber(ended)} ended</p>
+              <p>{plural(node.outflow, { other: `${wentOn} continued (${share}%)` })}</p>
+              <p>{plural(ended, { other: `${left} ended` })}</p>
             </>
           ) : null}
-          {bothSides && ended === 0 ? <p>All continued</p> : null}
+          {bothSides && ended === 0 ? (
+            <p>
+              <Trans>All continued</Trans>
+            </p>
+          ) : null}
         </div>
       </TooltipContent>
     </>

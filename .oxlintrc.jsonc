@@ -92,10 +92,8 @@
         "src/lib/twemoji-text.ts",
         "src/lib/well-known-events.ts",
         "src/lib/world-countries.ts",
-        "src/network/transport.ts",
-        "src/pages/routegen/insights/**"
+        "src/network/transport.ts"
       ],
-      "excludeFiles": ["src/pages/routegen/insights/charts/pug-note.ts"],
       "rules": {
         "lingui/no-unlocalized-strings": "off",
         "pug/no-bare-text": "off",

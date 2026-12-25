@@ -1,5 +1,7 @@
 import { Popover } from '@base-ui/react/popover'
 import { timestampDate, timestampMs } from '@bufbuild/protobuf/wkt'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ArrowLeft, Plus, X } from 'lucide-react'
@@ -19,6 +21,7 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { chartQueryLabel } from '@/lib/chart-query-label'
 import { chartEntry, noteChartHref, noteLinks } from '@/lib/insights-link'
+import { i18n } from '@/lib/language'
 import { noteLinkHref } from '@/lib/note-link'
 import { isPugOrigin, noteKind } from '@/lib/note-origin'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
@@ -31,7 +34,16 @@ import { NoteForm } from './note-form'
 import { NoteDescription, NoteTitle } from './note-heading'
 import { floorToMinute, MINUTE_MS, rangeError, STILL_RUNNING_AFTER_MS } from './note-ranges'
 import { NoteSite, NoteSummary } from './note-summary'
-import { firstHttpsUrl, formatNoteWhen, formatWhen, noteAuthor, noteByline, splitNote } from './note-text'
+import {
+  countNotes,
+  firstHttpsUrl,
+  formatNoteWhen,
+  formatWhen,
+  noteAuthor,
+  noteByline,
+  splitNote,
+  translateOf,
+} from './note-text'
 import {
   closeNotesAtom,
   formOf,
@@ -49,11 +61,11 @@ import { PugNoteRows } from './pug-note-rows'
 import { stackOrder } from './rail-layout'
 import { useKeptFocus } from './use-kept-focus'
 
-const SAVE_FAILED = "Couldn't save the note."
-const SAVED_UNSEEN: Record<Unseen, string> = {
-  unread: "Note saved, but the notes couldn't be loaded.",
-  elsewhere: "Note saved, at a time that isn't shown here.",
-  hidden: 'Note saved, but your notes settings hide it.',
+const saveFailed = () => t`Couldn't save the note.`
+const SAVED_UNSEEN: Record<Unseen, MessageDescriptor> = {
+  unread: msg`Note saved, but the notes couldn't be loaded.`,
+  elsewhere: msg`Note saved, at a time that isn't shown here.`,
+  hidden: msg`Note saved, but your notes settings hide it.`,
 }
 
 // Loaded with the first note opened: its artwork is larger than the rest of this. Without it a note has only its
@@ -86,7 +98,10 @@ const differs = (draft: NoteDraft, from: NoteDraft) =>
 // Not ghost's own hover, which is the popover's tone in dark.
 const QUIET = 'text-muted-foreground hover:bg-foreground/5 dark:hover:bg-foreground/5'
 // What removing a note is called: pug's own is only dismissed.
-const removal = ({ origin }: Annotation) => (isPugOrigin(origin) ? 'Dismiss' : 'Delete')
+const removal = ({ origin }: Annotation) =>
+  isPugOrigin(origin)
+    ? { name: t`Dismiss`, sure: t`Dismiss?`, failed: t`Couldn't dismiss the note.` }
+    : { name: t`Delete`, sure: t`Delete?`, failed: t`Couldn't delete the note.` }
 
 // What a click on the rail opens, for the charts of one AnnotationsProvider: a note, a stack's notes, or a form to
 // write one. Rendered while closed too, or it would open without its transition.
@@ -154,7 +169,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
   const [saves, setSaves] = useState(0)
   const tellSaved = (unseen?: Unseen) => {
     if (!mounted.current) return
-    if (unseen) toast.success(SAVED_UNSEEN[unseen])
+    if (unseen) toast.success(i18n._(SAVED_UNSEEN[unseen]))
     else setSaves(count => count + 1)
   }
 
@@ -170,7 +185,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
       tellSaved(await annotations.create(written))
     } catch (err) {
       // It comes back as written, unless another has opened since or its charts are gone.
-      if (mounted.current && !movedOn) setOpen({ ...open, error: rpcErrorMessage(err, SAVE_FAILED) })
+      if (mounted.current && !movedOn) setOpen({ ...open, error: rpcErrorMessage(err, saveFailed()) })
       else handBack(err, written, timeZone)
     } finally {
       unsubscribe()
@@ -187,7 +202,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     } catch (err) {
       if (store.get(openNotesAtom) !== editing) handBack(err, written, timeZone)
       else if (errorReason(err) === 'ANNOTATION_CHANGED') setOpen({ ...editing, changed: true })
-      else setOpen({ ...editing, error: rpcErrorMessage(err, SAVE_FAILED) })
+      else setOpen({ ...editing, error: rpcErrorMessage(err, saveFailed()) })
     }
   }
 
@@ -211,7 +226,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
 
   const drawForm = (written: NoteDraft) => (
     <NoteForm
-      title={original ? 'Edit note' : 'Add note'}
+      title={original ? t`Edit note` : t`Add note`}
       sheet={mobile}
       // Anew for each change, or a screen reader would say the first alone.
       notice={
@@ -248,7 +263,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         }}
       >
         <Plus aria-hidden />
-        Add note
+        <Trans>Add note</Trans>
       </Button>
     ) : null
     if (!note) {
@@ -266,16 +281,16 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
         timeZone={timeZone}
         kept={kept.get(note.id)}
         error={view?.error}
-        back={stack.length > 1 ? { to: `${stack.length} notes`, onClick: () => show({ note: undefined }) } : undefined}
+        back={stack.length > 1 ? { count: stack.length, onClick: () => show({ note: undefined }) } : undefined}
         onEdit={() => show({ note, ...formOf('edit', draftOf(note)) })}
         onKeep={() => keep(note)}
         onEnd={at =>
           write(async () => {
             await annotations.end(note, at)
             tellSaved()
-          }, "Couldn't end the note.")
+          }, t`Couldn't end the note.`)
         }
-        onRemove={() => write(() => annotations.remove(note), `Couldn't ${removal(note).toLowerCase()} the note.`)}
+        onRemove={() => write(() => annotations.remove(note), removal(note).failed)}
         canWrite={canWrite}
       >
         {add}
@@ -306,7 +321,11 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
     <div className="contents" onMouseDown={e => e.stopPropagation()}>
       <p aria-live="polite" className="sr-only print:hidden">
         {/* Anew for each, since the same words put back would not be read again. */}
-        {saves > 0 ? <span key={saves}>Note saved</span> : null}
+        {saves > 0 ? (
+          <span key={saves}>
+            <Trans>Note saved</Trans>
+          </span>
+        ) : null}
       </p>
       {mobile ? (
         <Sheet open={open !== null} onOpenChange={(_open, { reason }) => onOpenChange(reason)}>
@@ -350,7 +369,9 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
                     }
                   >
                     <X aria-hidden />
-                    <span className="sr-only">Close</span>
+                    <span className="sr-only">
+                      <Trans>Close</Trans>
+                    </span>
                   </Popover.Close>
                 </Popover.Popup>
               </Popover.Positioner>
@@ -400,7 +421,7 @@ const handBack = (err: unknown, draft: NoteDraft, timeZone: string) => {
       {[text, ...link, formatWhen(draft, timeZone)].join('\n')}
     </span>
   )
-  toastRPCError(err, SAVE_FAILED, { description, duration: 15_000 })
+  toastRPCError(err, saveFailed(), { description, duration: 15_000 })
 }
 
 // Where what was pressed is now, which stays put in its chart, scrolled with it, once it's gone. A note a link opened
@@ -438,8 +459,8 @@ function ChangedNote({ note, failed, timeZone }: { note?: Annotation; failed: bo
     <div ref={intoView} className="flex scroll-mt-20 flex-col gap-2 rounded-lg border p-2.5">
       <FieldError>
         {failed
-          ? "This note changed since you opened it, but the change couldn't be loaded. Your edit is below: save again to retry."
-          : 'This note changed since you opened it. Your edit is below: save again to replace it.'}
+          ? t`This note changed since you opened it, but the change couldn't be loaded. Your edit is below: save again to retry.`
+          : t`This note changed since you opened it. Your edit is below: save again to replace it.`}
       </FieldError>
       {note ? <NoteSummary note={note} timeZone={timeZone} /> : null}
       {body ? <NoteText text={body} /> : null}
@@ -463,14 +484,15 @@ function NoteList({
   children: ReactNode
 }) {
   const starts = notes.map(startOf).sort((a, b) => a.getTime() - b.getTime())
-  const days = new Set([starts[0], starts[starts.length - 1]].map(start => fmtDay(start, timeZone)))
+  const first = fmtDay(starts[0], timeZone)
+  const last = fmtDay(starts[starts.length - 1], timeZone)
   return (
     <>
       <div className="pr-8">
         <NoteTitle sheet={sheet} className="font-normal">
-          {notes.length} notes
+          {countNotes(notes.length)}
         </NoteTitle>
-        <NoteDescription sheet={sheet}>{[...days].join(' to ')}</NoteDescription>
+        <NoteDescription sheet={sheet}>{first === last ? first : t`${first} to ${last}`}</NoteDescription>
       </div>
       <ul className="-mx-2 flex flex-col gap-1">
         {notes.map(note => (
@@ -558,7 +580,7 @@ function NoteView({
   kept?: number
   error?: string
   // To the stack it was opened from.
-  back?: { to: string; onClick: () => void }
+  back?: { count: number; onClick: () => void }
   onEdit: () => void
   onKeep: () => void
   onEnd: (at: Date) => Promise<void>
@@ -595,19 +617,21 @@ function NoteView({
   const first = note.origin === Origin.PAGE_LAUNCH ? /^(.+)\.$/ : /^(.+?)\.(?: |$)/
   const { title, body } = splitNote(pugWrote ? note.text.replace(first, '$1\n') : note.text)
   const chartHref = noteChartHref(note, timeZone)
+  const writtenOn = note.chartQuery && chartQueryLabel(note.chartQuery)
+  const { name: remove, sure } = removal(note)
   return (
     <>
       {back ? (
         <Button variant="ghost" size="xs" className={cn(QUIET, '-ml-2 self-start')} onClick={back.onClick}>
           <ArrowLeft aria-hidden />
-          Back to {back.to}
+          <span>{plural(back.count, { other: 'Back to # notes' })}</span>
         </Button>
       ) : null}
       <div className="flex gap-2">
         <NoteChip note={note} />
         <div className="flex min-w-0 flex-1 flex-col gap-3 pt-0.5 text-[13px]">
           <div>
-            <NoteTitle sheet={sheet} className="pr-8 font-normal break-words">
+            <NoteTitle sheet={sheet} translate={translateOf(note)} className="pr-8 font-normal break-words">
               {counted ? <TwemojiText>{counted}</TwemojiText> : markUp(title)}
             </NoteTitle>
             <NoteDescription sheet={sheet}>{formatNoteWhen(note, timeZone, now)}</NoteDescription>
@@ -624,24 +648,34 @@ function NoteView({
                   <IdentityAvatar id={noteAuthor(note)} className="size-4 rounded-full" />
                 </Suspense>
               )}
-              <span className="truncate">{noteByline(note)}</span>
+              <span translate="no" className="truncate">
+                {noteByline(note)}
+              </span>
             </span>
             <CategoryName category={note.category} />
             <NoteSite uri={note.uri} uriSetByClient={note.uriSetByClient} />
           </div>
-          {note.chartQuery ? (
+          {writtenOn ? (
             <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
-              <p className="min-w-0 break-words">Written on: {chartQueryLabel(note.chartQuery)}</p>
+              <p className="min-w-0 break-words">
+                <Trans>
+                  Written on: <span translate="no">{writtenOn}</span>
+                </Trans>
+              </p>
               {chartHref ? (
                 <ProjectLink href={chartHref} state={chartEntry()} className={cn(LINK, 'flex h-6 items-center')}>
-                  Open chart
+                  <Trans>Open chart</Trans>
                 </ProjectLink>
               ) : null}
             </div>
           ) : null}
           {mayEnd ? (
             <div className="flex flex-wrap items-center gap-2">
-              {asks ? <p className="mr-auto">Still running?</p> : null}
+              {asks ? (
+                <p className="mr-auto">
+                  <Trans>Still running?</Trans>
+                </p>
+              ) : null}
               <Button
                 variant="outline"
                 size="sm"
@@ -654,11 +688,11 @@ function NoteView({
                   else void run(() => onEnd(at))
                 }}
               >
-                End now
+                <Trans>End now</Trans>
               </Button>
               {asks ? (
                 <Button variant="ghost" size="sm" className="dark:hover:bg-foreground/5" onClick={onKeep}>
-                  Keep going
+                  <Trans>Keep going</Trans>
                 </Button>
               ) : null}
             </div>
@@ -669,7 +703,7 @@ function NoteView({
       <div className="-mx-4 -mb-4 flex flex-wrap items-center gap-1 border-t px-2 py-2">
         {canWrite && !pugWrote ? (
           <Button variant="ghost" size="sm" {...waits} className={cn(QUIET, waits.className)} onClick={onEdit}>
-            Edit
+            <Trans>Edit</Trans>
           </Button>
         ) : null}
         <Button
@@ -678,7 +712,7 @@ function NoteView({
           className={QUIET}
           onClick={() => copy(noteLinkHref(window.location.href, note.id, chart))}
         >
-          {copied ? 'Copied' : 'Copy link'}
+          {copied ? t`Copied` : t`Copy link`}
         </Button>
         {canWrite ? (
           <Button
@@ -693,7 +727,7 @@ function NoteView({
             onBlur={() => setArmed(false)}
             onMouseLeave={() => setArmed(false)}
           >
-            {armed ? `${removal(note)}?` : removal(note)}
+            {armed ? sure : remove}
           </Button>
         ) : null}
         {children ? <div className="ml-auto">{children}</div> : null}

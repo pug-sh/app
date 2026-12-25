@@ -15,7 +15,7 @@ import { i18n } from '@/lib/language'
 import { emptyValueLabel, propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
 import type { CompareTo } from '../dashboards/compare-query'
-import { isOthersBreakdown, OTHERS_LABEL } from '../insights/helpers'
+import { isOthersBreakdown, othersLabel } from '../insights/helpers'
 import {
   buildAiVisitsBreakdownQuery,
   buildAiVisitsQuery,
@@ -190,7 +190,7 @@ const CrawlerPagesPanel = ({
         const status = series.breakdown[STATUS_CODE_PROPERTY] ?? ''
         const value = series.points.reduce((sum, point) => sum + point.value, 0)
         const others = isOthersBreakdown(series.breakdown)
-        const label = others ? OTHERS_LABEL : path || emptyLabel
+        const label = others ? othersLabel() : path || emptyLabel
         return { key: `${path}\u0000${status}`, label, value, muted: others || !path, status }
       })
       .sort((a, b) => b.value - a.value)

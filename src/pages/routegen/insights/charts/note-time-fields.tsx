@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { CalendarDays, Plus, X } from 'lucide-react'
 import { type RefObject, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { RootProps } from 'react-day-picker'
@@ -10,21 +13,23 @@ import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { NoteDraft } from '@/data/annotations.atoms'
+import { i18n } from '@/lib/language'
 import { civilToInstant, floorToZoneBucket, nextZoneBucket, type ZonedCivil, zonedCivil } from '@/lib/timezone'
 import { fmtDay } from './helpers'
 import { type EndPreset, endPreset, formatSpan, rangeError, rangeMs, startsDay } from './note-ranges'
 import { formatWhen } from './note-text'
 
-const PRESETS: { preset: EndPreset; name: string }[] = [
-  { preset: 'hour', name: '1 hour' },
-  { preset: 'day', name: '1 day' },
-  { preset: 'week', name: '1 week' },
-  { preset: 'now', name: 'until now' },
-  { preset: 'ongoing', name: 'still going' },
+const PRESETS: { preset: EndPreset; name: MessageDescriptor }[] = [
+  { preset: 'hour', name: msg`1 hour` },
+  { preset: 'day', name: msg`1 day` },
+  { preset: 'week', name: msg`1 week` },
+  { preset: 'now', name: msg`until now` },
+  { preset: 'ongoing', name: msg`still going` },
 ]
 
 // Beside the first line of its row, which a narrow phone may wrap.
 const LABEL_CLASS = 'w-8 shrink-0 leading-8 text-muted-foreground'
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- CSS classes
 const ROW_CLASS = 'flex min-h-8 min-w-0 flex-wrap items-center gap-2'
 
 const twoDigits = (n: number) => String(n).padStart(2, '0')
@@ -32,9 +37,10 @@ const twoDigits = (n: number) => String(n).padStart(2, '0')
 type Span = Pick<NoteDraft, 'start' | 'end' | 'ongoing'>
 
 const lengthOf = ({ start, end, ongoing }: Span, timeZone: string) => {
+  if (!ongoing) return end ? formatSpan(rangeMs(start, end, timeZone)) : ''
   const now = new Date()
-  if (ongoing) return start < now ? `${formatSpan(rangeMs(start, now, timeZone))} so far` : ''
-  return end ? formatSpan(rangeMs(start, end, timeZone)) : ''
+  const length = formatSpan(rangeMs(start, now, timeZone))
+  return start < now ? t`${length} so far` : ''
 }
 
 // The app's Calendar makes its root and its days anew each time it is drawn, which takes the one with the focus away.
@@ -44,8 +50,8 @@ const CALENDAR_PARTS = {
 }
 
 // A day of the project's calendar and, when timed, a time on its clock. Without one it gives the day's start.
-export function NoteTimeField({
-  label,
+function NoteTimeField({
+  isEnd = false,
   value,
   timeZone,
   timed,
@@ -56,7 +62,8 @@ export function NoteTimeField({
   clockRef,
   onChange,
 }: {
-  label: string
+  // Whether it is the note's end, and not its start.
+  isEnd?: boolean
   value: Date
   timeZone: string
   timed: boolean
@@ -98,21 +105,22 @@ export function NoteTimeField({
               variant="outline"
               // As the field it is, like the time beside it.
               className="bg-transparent font-normal"
-              aria-label={`${label} date: ${shownDay}`}
+              aria-label={isEnd ? t`End date: ${shownDay}` : t`Start date: ${shownDay}`}
               {...invalid}
             />
           }
         >
           <CalendarDays aria-hidden className="text-muted-foreground" />
-          {shownDay}
+          <span>{shownDay}</span>
         </PopoverTrigger>
         <PopoverContent
           ref={popup}
           align="start"
-          aria-label={`${label} date`}
+          aria-label={isEnd ? t`End date` : t`Start date`}
           className="w-auto p-0"
           data-pug-no-capture
           // The day the arrow keys start from, which is the one it has.
+          // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS selector
           initialFocus={() => popup.current?.querySelector<HTMLElement>('[role="gridcell"] [tabindex="0"]') ?? null}
         >
           <Calendar
@@ -140,7 +148,7 @@ export function NoteTimeField({
           step={60}
           // Firefox offers to clear one that isn't.
           required
-          aria-label={`${label} time`}
+          aria-label={isEnd ? t`End time` : t`Start time`}
           {...invalid}
           // As wide as the person's own clock needs, which may have an AM and a PM.
           className="w-auto dark:scheme-dark"
@@ -210,10 +218,11 @@ export function NoteTimeFields({
   return (
     <div className="flex flex-col gap-2" onBlur={() => setTyping(false)}>
       <div className="flex gap-2">
-        <span className={LABEL_CLASS}>Start</span>
+        <span className={LABEL_CLASS}>
+          <Trans>Start</Trans>
+        </span>
         <div className={ROW_CLASS}>
           <NoteTimeField
-            label="Start"
             value={start}
             timeZone={timeZone}
             timed={timed}
@@ -231,20 +240,22 @@ export function NoteTimeFields({
               onClick={() => goOnTo(startClock, () => setWantsTimes(true))}
             >
               <Plus aria-hidden />
-              Add a time
+              <Trans>Add a time</Trans>
             </Button>
           )}
         </div>
       </div>
       {end || ongoing ? (
-        <div role="group" aria-label="End" className="flex gap-2">
-          <span className={LABEL_CLASS}>End</span>
+        <div role="group" aria-label={t`End`} className="flex gap-2">
+          <span className={LABEL_CLASS}>
+            <Trans>End</Trans>
+          </span>
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex gap-2">
               <div className={ROW_CLASS}>
                 {shownEnd ? (
                   <NoteTimeField
-                    label="End"
+                    isEnd
                     value={shownEnd}
                     timeZone={timeZone}
                     timed={timed}
@@ -261,14 +272,16 @@ export function NoteTimeFields({
                     }
                   />
                 ) : (
-                  <span>Still going</span>
+                  <span>
+                    <Trans>Still going</Trans>
+                  </span>
                 )}
               </div>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Remove end"
+                aria-label={t`Remove end`}
                 onClick={() => goOnTo(addEnd, () => change({ end: undefined, ongoing: false }))}
               >
                 <X aria-hidden />
@@ -285,7 +298,7 @@ export function NoteTimeFields({
                   className="px-1.5"
                   onClick={() => endBy(preset)}
                 >
-                  {name}
+                  {i18n._(name)}
                 </Button>
               ))}
             </div>
@@ -314,7 +327,7 @@ export function NoteTimeFields({
           onClick={() => goOnTo(endDay, () => endBy(timed ? 'hour' : 'day'))}
         >
           <Plus aria-hidden />
-          Add an end
+          <Trans>Add an end</Trans>
         </Button>
       )}
     </div>

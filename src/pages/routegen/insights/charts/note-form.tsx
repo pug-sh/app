@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { LinkIcon, X } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -140,8 +142,8 @@ export function NoteForm({
         />
         <ShortcodeTextarea
           ref={box}
-          aria-label="Note"
-          placeholder="What happened? Link the tweet, launch or campaign. Supports Markdown."
+          aria-label={t`Note`}
+          placeholder={t`What happened? Link the tweet, launch or campaign. Supports Markdown.`}
           rows={3}
           maxLength={MAX_NOTE_LENGTH}
           readOnly={busy}
@@ -154,7 +156,7 @@ export function NoteForm({
           }}
         />
       </div>
-      <div role="group" aria-label="Category" className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label={t`Category`} className="flex flex-wrap gap-1.5">
         {NOTE_CATEGORIES.map(each => (
           <CategoryToggle
             key={each.category}
@@ -184,10 +186,11 @@ export function NoteForm({
         <InputGroup>
           <InputGroupInput
             type="url"
-            aria-label="Link"
+            aria-label={t`Link`}
             aria-invalid={problem !== ''}
             aria-describedby={problem ? problemId : undefined}
             autoComplete="off"
+            // oxlint-disable-next-line pug/no-bare-text -- how every link starts
             placeholder="https://"
             readOnly={busy}
             value={uri}
@@ -205,7 +208,7 @@ export function NoteForm({
       {chart ? (
         <button
           type="button"
-          aria-label={`On: ${chart}, remove`}
+          aria-label={t`On: ${chart}, remove`}
           title={chart}
           className="group inline-flex h-7 max-w-full cursor-pointer items-center gap-1.5 self-start rounded-full border pr-2 pl-2.5 text-xs transition-colors outline-none hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50"
           onClick={e => {
@@ -214,7 +217,11 @@ export function NoteForm({
             if ((e.nativeEvent as PointerEvent).pointerType !== 'touch') box.current?.focus({ preventScroll: true })
           }}
         >
-          <span className="truncate">On: {chart}</span>
+          <span className="truncate">
+            <Trans>
+              On: <span translate="no">{chart}</span>
+            </Trans>
+          </span>
           <X aria-hidden className="size-3 shrink-0 text-muted-foreground group-hover:text-foreground" />
         </button>
       ) : null}
@@ -228,7 +235,7 @@ export function NoteForm({
           disabled={busy}
           onClick={onCancel}
         >
-          Cancel
+          <Trans>Cancel</Trans>
         </Button>
         <Button
           type="submit"
@@ -237,7 +244,7 @@ export function NoteForm({
           focusableWhenDisabled
           className="aria-disabled:opacity-50"
         >
-          Save
+          <Trans>Save</Trans>
         </Button>
       </div>
     </form>

@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
+import { t } from '@lingui/core/macro'
 import { type Atom, atom, useAtomValue, useSetAtom, useStore, type WritableAtom } from 'jotai'
 import { unwrap } from 'jotai/utils'
 import { createContext, type ReactNode, useId, useMemo, useState } from 'react'
@@ -110,7 +111,7 @@ const writtenNote = (key: string, draft: NoteDraft) =>
     ...draftFields(draft),
     id: key,
     origin: Origin.PERSON,
-    authorDisplayName: 'You',
+    authorDisplayName: t`You`,
     createTime: timestampFromDate(new Date()),
   })
 
@@ -302,6 +303,7 @@ export function AnnotationsProvider({
             compose: (draft, from) =>
               setOpenNotes({ owner, ids: [], ...formOf('compose', { ...draft, chartQuery }), from }),
             create: async draft => {
+              // oxlint-disable-next-line pug/no-bare-text -- a key
               const key = `saved ${++saves}`
               setSaved(list => [...list, { key, projectId, note: writtenNote(key, draft) }])
               try {

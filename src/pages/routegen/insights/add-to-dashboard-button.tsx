@@ -1,4 +1,6 @@
 import { create } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { PanelsTopLeft } from 'lucide-react'
 import { useState } from 'react'
 import {
@@ -16,6 +18,7 @@ import { tileViewModeFor } from '../dashboards/tile-settings'
 import type { ViewMode } from './constants'
 import { formulaError } from './formula-state'
 
+// oxlint-disable-next-line lingui/no-unlocalized-strings -- our analytics stay English
 const FEATURE = { featureId: 'insights.add_to_dashboard', featureName: 'Add to dashboard' }
 
 export const AddToDashboardButton = ({
@@ -37,16 +40,16 @@ export const AddToDashboardButton = ({
   const [open, setOpen] = useState(false)
   const error = formulaError(spec)
   let blocked: string | undefined
-  if (error) blocked = `Fix the formula first. ${error}`
-  else if (limitReason) blocked = `Fix the query first. ${limitReason}`
+  if (error) blocked = t`Fix the formula first. ${error}`
+  else if (limitReason) blocked = t`Fix the query first. ${limitReason}`
   return (
     <Can action="update" resource="dashboard">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger render={<Button variant="outline" size="sm" disabled={!!blocked} title={blocked} />}>
           <PanelsTopLeft className="size-4" />
-          Add to dashboard
+          <Trans>Add to dashboard</Trans>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-72 p-0" aria-label="Add to dashboard" data-pug-no-capture>
+        <PopoverContent align="end" className="w-72 p-0" aria-label={t`Add to dashboard`} data-pug-no-capture>
           <AddToDashboard
             tile={create(DashboardTileInputSchema, {
               displayName: dashboardName(title),

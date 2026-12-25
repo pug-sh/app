@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { TrendingUp } from 'lucide-react'
 import { memo, useEffect, useMemo } from 'react'
@@ -9,7 +11,7 @@ import {
   type TopKRow,
   type UserFlowResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { ActivityMapView } from '@/components/activity-map-view'
+import { ActivityMapView, type EmptyQualifier } from '@/components/activity-map-view'
 import { CookielessNote } from '@/components/cookieless-note'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -36,19 +38,16 @@ import {
   TopKList,
 } from './charts'
 import { EMPTY_ARRAY, type ViewMode } from './constants'
+import { cohortName } from './helpers'
 import { countryCountsFromTopKRows } from './map'
 import { MapKey } from './map-key'
 import { buildSankeyData, sankeyIncompleteReason } from './user-flow'
 import { formatValue, type ValueFormat } from './value-format'
 
-// Rendered standalone here, or lowercased into a tile shell's footer by a hoisting caller:
-// one literal each so the two can't drift apart.
-export const COMPARE_CAPTIONS = {
-  line: 'Dashed line is the previous period',
-  empty: 'No data in the previous period',
-} as const
+export type CompareCaption = 'line' | 'empty'
 
-export type CompareCaption = keyof typeof COMPARE_CAPTIONS
+const compareText = (caption: CompareCaption) =>
+  caption === 'empty' ? t`No data in the previous period` : t`Dashed line is the previous period`
 
 // Reports from the caption's own slot rather than the top of InsightsContent, so the early returns
 // above it unmount this and tell the caller for free; a boolean computed up there has to mirror
@@ -68,7 +67,7 @@ const Captions = ({
     report?.(comparison)
     return () => report?.(undefined)
   }, [report, comparison])
-  const text = [analysis, comparison && !report && COMPARE_CAPTIONS[comparison]].filter(Boolean).join(' · ')
+  const text = [analysis, comparison && !report && compareText(comparison)].filter(Boolean).join(' · ')
   return text ? <p className="shrink-0 text-xs text-faint">{text}</p> : null
 }
 
@@ -83,12 +82,12 @@ const BandReport = ({ report }: { report: (drawn: boolean) => void }) => {
 
 export const CompareUnavailable = ({ label, retry }: { label: string; retry?: () => void }) => (
   <>
-    Compare unavailable · {label}
+    <span>{t`Compare unavailable · ${label}`}</span>
     {retry ? (
       <>
         {' · '}
         <button type="button" className="text-link underline-offset-4 hover:underline" onClick={retry} data-retry>
-          Retry
+          <Trans>Retry</Trans>
         </button>
       </>
     ) : null}
@@ -233,7 +232,7 @@ export const InsightsContent = memo(function InsightsContent({
   userFlowIncompleteReason?: string | null
   compact?: boolean
   lightNumbers?: boolean
-  emptyQualifier?: string
+  emptyQualifier?: EmptyQualifier
   // A tile with no event never sends a request, so it must not claim to be loading.
   awaitingEvent?: boolean
   // No answer for this chart yet, and "No data yet" would read as one.
@@ -290,10 +289,10 @@ export const InsightsContent = memo(function InsightsContent({
   const emptyStateHint = () => {
     // A dashboard tile has no query above it, which is the whole reason userFlowIncompleteReason
     // exists, so the loading branch must not reintroduce the sentence that fix removed.
-    if (showUserFlow) return compact ? 'Loading flow' : 'Adjust the query above to explore transitions'
-    if (isTopK) return 'Loading ranking'
-    if (!compact) return 'Pick an event above to start'
-    return awaitingEvent ? 'Pick an event to start' : 'Loading chart'
+    if (showUserFlow) return compact ? t`Loading flow` : t`Adjust the query above to explore transitions`
+    if (isTopK) return t`Loading ranking`
+    if (!compact) return t`Pick an event above to start`
+    return awaitingEvent ? t`Pick an event to start` : t`Loading chart`
   }
 
   const renderLoadingEmptyState = () => (
@@ -305,7 +304,9 @@ export const InsightsContent = memo(function InsightsContent({
       }
     >
       <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-      <p className="text-sm font-medium mb-1">No data yet</p>
+      <p className="text-sm font-medium mb-1">
+        <Trans>No data yet</Trans>
+      </p>
       <p className="text-xs">{emptyStateHint()}</p>
     </div>
   )
@@ -323,7 +324,9 @@ export const InsightsContent = memo(function InsightsContent({
     if (!compact) size = isMap ? PAGE_MAP_FRAME : 'h-88.75'
     return (
       <Skeleton className={cn('bg-muted-foreground/8', size)}>
-        <span className="sr-only">Loading</span>
+        <span className="sr-only">
+          <Trans>Loading</Trans>
+        </span>
       </Skeleton>
     )
   }
@@ -333,9 +336,18 @@ export const InsightsContent = memo(function InsightsContent({
   const listsPeople = isTopK && topKDimension === TopKQuery_Dimension.USER && !compact
 
   const emptyMessage = () => {
-    if (showUserFlow) return 'No transitions recorded in this period'
-    if (listsPeople) return 'No people recorded in this period'
-    return 'No events recorded in this period'
+    if (listsPeople) return t`No people recorded in this period`
+    if (emptyQualifier === 'both') {
+      return showUserFlow
+        ? t`No transitions recorded in this period under both this tile's filters and the dashboard's`
+        : t`No events recorded in this period under both this tile's filters and the dashboard's`
+    }
+    if (emptyQualifier === 'dashboard') {
+      return showUserFlow
+        ? t`No transitions recorded in this period under the dashboard filters`
+        : t`No events recorded in this period under the dashboard filters`
+    }
+    return showUserFlow ? t`No transitions recorded in this period` : t`No events recorded in this period`
   }
 
   // An empty period is where the previous one matters most, so a failed one is said here too.
@@ -349,7 +361,7 @@ export const InsightsContent = memo(function InsightsContent({
             : 'flex h-48 flex-col items-center justify-center gap-1 text-muted-foreground'
         }
       >
-        <p className="text-center text-sm">{[emptyMessage(), emptyQualifier].filter(Boolean).join(' ')}</p>
+        <p className="text-center text-sm">{emptyMessage()}</p>
         {listsPeople && <CookielessNote className="text-center" />}
         {compareFailedRow}
       </div>
@@ -360,7 +372,7 @@ export const InsightsContent = memo(function InsightsContent({
     if (breakdowns.length === 0 || count < breakdownResponseLimit) return null
     return (
       <p className="text-xs text-muted-foreground mt-2">
-        Showing top {breakdownResponseLimit}. Additional breakdown values may be hidden.
+        {t`Showing top ${breakdownResponseLimit}. Additional breakdown values may be hidden.`}
       </p>
     )
   }
@@ -491,7 +503,7 @@ export const InsightsContent = memo(function InsightsContent({
               : 'flex h-48 items-center justify-center text-muted-foreground'
           }
         >
-          <p className="max-w-xs text-center text-sm">This flow could not be drawn: {degraded}</p>
+          <p className="max-w-xs text-center text-sm">{t`This flow could not be drawn: ${degraded}`}</p>
         </div>
       )
     }
@@ -568,7 +580,7 @@ export const InsightsContent = memo(function InsightsContent({
       return (
         <div className="space-y-6 mt-2">
           {retentionSeriesList.map((series, si) => {
-            const cohortColors = series.cohorts.map((c, ci) => getSeriesColor(c.cohort || `Cohort ${ci + 1}`, ci))
+            const cohortColors = series.cohorts.map((c, ci) => getSeriesColor(c.cohort || cohortName(ci + 1), ci))
             return (
               <div key={retentionLabels[si] ?? si}>
                 <div className="flex items-center gap-2 mb-2">
@@ -626,7 +638,7 @@ export const InsightsContent = memo(function InsightsContent({
         <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
         <p className="text-sm font-medium mb-1">{error}</p>
         <Button variant="outline" size="sm" className="mt-2" onClick={retry} data-retry>
-          Retry
+          <Trans>Retry</Trans>
         </Button>
       </div>
     )
@@ -636,7 +648,9 @@ export const InsightsContent = memo(function InsightsContent({
     return (
       <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
         <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-        <p className="text-sm">Unsupported result type</p>
+        <p className="text-sm">
+          <Trans>Unsupported result type</Trans>
+        </p>
       </div>
     )
   }
@@ -652,7 +666,9 @@ export const InsightsContent = memo(function InsightsContent({
     return (
       <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
         <TrendingUp className="w-10 h-10 mb-4 opacity-15" />
-        <p className="text-sm">Select a numeric property to run this aggregation</p>
+        <p className="text-sm">
+          <Trans>Select a numeric property to run this aggregation</Trans>
+        </p>
       </div>
     )
   }

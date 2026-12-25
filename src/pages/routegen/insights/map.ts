@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf'
+import { t } from '@lingui/core/macro'
 import {
   AggregationType,
   type InsightQuerySpec,
@@ -9,9 +10,9 @@ import {
 import type { CountryActivity } from '@/components/activity-map-view'
 import { toProtoFilters } from '@/components/event-filters/filter-proto'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
-import { AGGREGATIONS, NUMERIC_AGGREGATIONS } from './constants'
+import { AGGREGATION_VALUES, NUMERIC_AGGREGATIONS } from './constants'
 
-const VALID_METRICS = new Set<AggregationType>(AGGREGATIONS.map(a => a.value))
+const VALID_METRICS = new Set(AGGREGATION_VALUES)
 
 // Editor state for a map insight. There is no dimension to pick — the country is what makes this
 // insight type a map — and no limit, since the country set is closed. Like top-k, the optional
@@ -29,14 +30,14 @@ export const DEFAULT_MAP: MapState = {
 // Works for both MapState and the MapQuery proto message (same field names).
 export const mapIncompleteReason = (map: Pick<MapState, 'metric' | 'metricProperty'>) => {
   if (NUMERIC_AGGREGATIONS.has(map.metric) && !map.metricProperty.trim()) {
-    return 'Select a numeric property for this measure'
+    return t`Select a numeric property for this measure`
   }
   return null
 }
 
 // Null when the spec is a runnable map query; otherwise the reason it isn't.
 export const mapSpecIncompleteReason = (spec?: InsightQuerySpec) => {
-  if (!spec?.map) return 'Configure the map to start'
+  if (!spec?.map) return t`Configure the map to start`
   return mapIncompleteReason(spec.map)
 }
 

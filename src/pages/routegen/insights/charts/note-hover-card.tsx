@@ -1,3 +1,4 @@
+import { plural } from '@lingui/core/macro'
 import { type ReactElement, useRef } from 'react'
 import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -51,7 +52,7 @@ export function NoteHoverCard({
           />
         ))}
         {notes.length === 1 ? <PugNoteRows note={notes[0]} timeZone={timeZone} className="pl-8" /> : null}
-        {more > 0 ? <p className="text-muted-foreground">and {more} more</p> : null}
+        {more > 0 ? <p className="text-muted-foreground">{plural(more, { other: 'and # more' })}</p> : null}
       </TooltipContent>
     </Tooltip>
   )

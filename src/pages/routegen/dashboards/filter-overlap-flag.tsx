@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { Funnel } from 'lucide-react'
 import type { PropertyFilter } from '@/api/genproto/common/v1/filters_pb'
+import type { EmptyQualifier } from '@/components/activity-map-view'
 import { FILTER_OPERATORS, filterValueLabel } from '@/components/event-filters/filter-model'
 import { fromProtoFilter } from '@/components/event-filters/filter-proto'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -9,12 +10,9 @@ import type { dashboardFilterOverlap } from './dashboard-filters'
 
 type Overlap = ReturnType<typeof dashboardFilterOverlap>
 
-export const filteredEmptyQualifier = (overlap: Overlap, filtered: boolean) => {
-  /* oxlint-disable lingui/no-unlocalized-strings -- the end of a sentence Insights has yet to mark, in content.tsx */
-  if (overlap.filters.length > 0) return "under both this tile's filters and the dashboard's"
-  if (filtered) return 'under the dashboard filters'
-  /* oxlint-enable lingui/no-unlocalized-strings */
-  return undefined
+export const filteredEmptyQualifier = (overlap: Overlap, filtered: boolean): EmptyQualifier | undefined => {
+  if (overlap.filters.length > 0) return 'both'
+  return filtered ? 'dashboard' : undefined
 }
 
 const Name = ({ children }: { children: string }) => (

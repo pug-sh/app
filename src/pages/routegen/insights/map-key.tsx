@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import type { CountryActivity } from '@/components/activity-map-view'
 import { CountryFlag } from '@/components/country-flag'
 import { formatCountryName } from '@/lib/location'
@@ -8,6 +9,7 @@ const TOP = 5
 // The map paints from 16% to 90% of the data hue on a square-root scale between its lowest and highest country
 // (opacityForValue in activity-heatmap-map.tsx), so the key steps through the same curve.
 const SCALE = `linear-gradient(to right, ${[0, 0.1, 0.25, 0.5, 0.75, 1]
+  // oxlint-disable-next-line lingui/no-unlocalized-strings -- a CSS gradient
   .map(at => `color-mix(in srgb, var(--chart-1) ${Math.round(16 + 74 * Math.sqrt(at))}%, transparent) ${at * 100}%`)
   .join(', ')})`
 
@@ -28,7 +30,10 @@ export const MapKey = ({
     'short',
   )
   return (
-    <aside aria-label="Top countries" className="hidden w-44 shrink-0 flex-col justify-center gap-4 @min-[36rem]:flex">
+    <aside
+      aria-label={t`Top countries`}
+      className="hidden w-44 shrink-0 flex-col justify-center gap-4 @min-[36rem]:flex"
+    >
       <ol className="space-y-1.5">
         {top.map((country, index) => (
           <li key={country.iso} className="flex items-center gap-2 text-xs">
