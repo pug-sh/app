@@ -90,9 +90,11 @@ describe('the share who took a next step', () => {
   })
 })
 
+const autumn = { start: '2026-10-20T00:00:00Z' }
+const winter = { start: '2026-12-02T00:00:00Z' }
+
 describe('the goals', () => {
-  const autumn = { start: '2026-10-20T00:00:00Z' }
-  const winter = { start: '2026-12-02T00:00:00Z' }
+  const names = (...all: string[]) => all.map(name => ({ name, did: 1 }))
 
   it('are those the surges were counted by, each by its newest name', () => {
     const older = goalSurgeNote('one.example', 300, [{ id: 'g1', name: 'Contact', did: 4 }], autumn)
@@ -117,10 +119,18 @@ describe('the goals', () => {
   })
 
   it("are three at most, the newest surge's first", () => {
-    const names = (...all: string[]) => all.map(name => ({ name, did: 1 }))
     const older = goalSurgeNote('one.example', 300, names('Contact', 'Demo', 'Docs'), autumn)
     const newer = goalSurgeNote('two.example', 300, names('Signup', 'Pricing'), winter)
     expect(surgesOf([older, newer]).goals.map(({ name }) => name)).toEqual(['Signup', 'Pricing', 'Contact'])
+  })
+
+  // The address can ask for any goal, however many were counted since.
+  it('have the one asked for among them, in place of the last', () => {
+    const older = goalSurgeNote('one.example', 300, names('Contact', 'Demo'), autumn)
+    const newer = goalSurgeNote('two.example', 300, names('Signup', 'Pricing', 'Docs'), winter)
+    const { goals, by } = surgesOf([older, newer], 'Demo')
+    expect(goals.map(({ name }) => name)).toEqual(['Signup', 'Pricing', 'Demo'])
+    expect(by).toBe('Demo')
   })
 
   // Pug leaves the count out where it can't tell, and a 0 there would say that nobody did.
@@ -155,6 +165,20 @@ describe('the order', () => {
   it('goes by one goal, with the surges counted by next steps after it, and last those without a count', () => {
     expect(sites(notes, 'Contact')).toEqual(['contacts.example', 'steps.example', 'prices.example'])
     expect(sites(notes, 'Pricing')).toEqual(['prices.example', 'contacts.example', 'steps.example'])
+  })
+
+  // A goal keeps its id, and 30 who did one thing are no more than 14 who did another.
+  it('has those that counted the goal before it changed after the ones that count it as it is now', () => {
+    const contact = (site: string, did: number, etag: string, when = winter) =>
+      goalSurgeNote(site, 300, [{ name: 'Contact', did, etag }], when)
+    const changed = [
+      surgeNote('steps.example', 250, { did: 34 }, autumn),
+      contact('before.example', 24, '1', autumn),
+      contact('most.example', 30, '1', autumn),
+      contact('nobody.example', 0, '2'),
+      contact('now.example', 14, '2'),
+    ]
+    expect(sites(changed)).toEqual(['now.example', 'nobody.example', 'most.example', 'before.example', 'steps.example'])
   })
 
   it('goes by the first goal until one is picked, and again once that one is gone', () => {
