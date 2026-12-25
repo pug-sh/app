@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import type { PrimitiveAtom } from 'jotai'
 import { useSetAtom } from 'jotai'
 import { X } from 'lucide-react'
@@ -137,7 +138,7 @@ export const EventQueryRow = memo(
                   title={scopedSchemaError}
                   className="text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  retry schema
+                  <Trans>retry schema</Trans>
                 </button>
               )}
               {renderExtra?.(entry, resolvedSchema, resolvedSchemaError)}

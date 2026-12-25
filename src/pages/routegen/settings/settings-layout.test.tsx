@@ -11,6 +11,7 @@ import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetUsageResponseSchema } from '@/api/genproto/dashboard/usage/v1/usage_pb'
 import { jwtFor } from '@/test/jwt'
+import { speakTestLanguage, unmarkedTexts } from '@/test/test-language'
 
 const { getBillingStatus, getSubscription, getUsage } = vi.hoisted(() => ({
   getBillingStatus: vi.fn(),
@@ -83,6 +84,14 @@ describe('the tabs', () => {
   it('say what the one being viewed is for', async () => {
     await settled(mount('tracking-health'))
     expect(screen.getByText('Problems in the events this project sends')).toBeTruthy()
+  })
+
+  it('mark their own text', async () => {
+    speakTestLanguage()
+    await settled(mount('notifications'))
+    expect(tabs()).toHaveLength(7)
+    // The page inside them.
+    expect(unmarkedTexts()).toEqual(['body'])
   })
 
   // They run past a phone's edge, and a tab opened from a link can be the one that does.

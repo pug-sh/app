@@ -1,14 +1,30 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 // The kit names the commit it came from, so the script has to refuse whenever that name could be wrong. Each
-// case runs the real script with Bun in a throwaway repository whose kit is a one-line stand-in.
+// case runs the real script with Bun in a throwaway repository whose kit is a tiny stand-in.
 
-const SCRIPT = join(process.cwd(), 'scripts/build-theme-kit.ts')
+// The script, and what it takes to bundle a text marked for translation.
+const COPIED = [
+  'scripts/build-theme-kit.ts',
+  'scripts/lingui-macros.ts',
+  'lingui.config.ts',
+  'src/lib/language.ts',
+  'tsconfig.json',
+]
 
 // Isolated from this machine's git config, which may sign commits or run hooks.
 const env = {
@@ -37,15 +53,20 @@ const repository = () => {
   const root = mkdtempSync(join(tmpdir(), 'theme-kit-'))
   dirs.push(root)
   const files: Record<string, string> = {
-    'src/theme/kit.ts': "export const kit = 'stand-in'\n",
+    'src/theme/kit.ts':
+      "import { t } from '@lingui/core/macro'\nexport const ask = (name: string) => t`Is ${name} it?`\n",
+    '.gitignore': 'node_modules\n',
     'schemas/theme/v1.json': '{}\n',
   }
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, file)), { recursive: true })
     writeFileSync(join(root, file), text)
   }
-  mkdirSync(join(root, 'scripts'))
-  copyFileSync(SCRIPT, join(root, 'scripts/build-theme-kit.ts'))
+  for (const file of COPIED) {
+    mkdirSync(dirname(join(root, file)), { recursive: true })
+    copyFileSync(join(process.cwd(), file), join(root, file))
+  }
+  symlinkSync(join(process.cwd(), 'node_modules'), join(root, 'node_modules'))
   git(root, 'init', '-q', '-b', 'main')
   return root
 }
@@ -61,7 +82,7 @@ const build = (root: string) => {
   const out = join(root, 'out')
   const script = join(root, 'scripts/build-theme-kit.ts')
   const result = spawnSync('bun', [script, out], { cwd: root, env, encoding: 'utf8' })
-  return { status: result.status, stderr: result.stderr, source: join(out, 'SOURCE') }
+  return { status: result.status, stderr: result.stderr, source: join(out, 'SOURCE'), kit: join(out, 'theme-kit.js') }
 }
 
 describe('build:theme-kit', () => {
@@ -70,6 +91,12 @@ describe('build:theme-kit', () => {
     const { status, source } = build(root)
     expect(status).toBe(0)
     expect(readFileSync(source, 'utf8')).toBe(`${git(root, 'rev-parse', 'HEAD')}\n`)
+  })
+
+  it('writes a text marked for translation in English', () => {
+    const { kit } = build(committed())
+    const ask = `console.log((await import(${JSON.stringify(kit)})).ask('Clay'))`
+    expect(spawnSync('bun', ['-e', ask], { env, encoding: 'utf8' }).stdout).toBe('Is Clay it?\n')
   })
 
   it('refuses a tree with an untracked file, which the bundler could read but SOURCE would not name', () => {

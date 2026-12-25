@@ -1,3 +1,5 @@
+import { msg, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { ExternalLink, Loader2, Unplug } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -7,6 +9,7 @@ import LoadError from '@/components/load-error'
 import SectionHeader from '@/components/section-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatRelative } from '@/hooks/use-relative-time'
+import { i18n } from '@/lib/language'
 import { toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate, validDate } from '@/lib/timestamp'
 import CopyValue from '../copy-value'
@@ -20,10 +23,16 @@ const MCP_URL = `${SERVER_URL}/mcp`
 // Both listings connect to Pug Cloud's /mcp, so only Pug Cloud links to them.
 const LISTINGS = IS_PUG_CLOUD
   ? [
-      { app: 'Claude', label: "Pug in Claude's directory", url: 'https://claude.ai/directory/pug' },
       {
+        // oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name
+        app: 'Claude',
+        label: msg`Pug in Claude's directory`,
+        url: 'https://claude.ai/directory/pug',
+      },
+      {
+        // oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name
         app: 'ChatGPT',
-        label: "Pug in ChatGPT's plugins",
+        label: msg`Pug in ChatGPT's plugins`,
         url: 'https://chatgpt.com/plugins/plugin_asdk_app_6af72bdabb608191b3fcd1b20baa12bc',
       },
     ]
@@ -31,10 +40,12 @@ const LISTINGS = IS_PUG_CLOUD
 
 const connectHint = () => {
   if (LISTINGS.length > 0) {
-    return 'Connect Claude or ChatGPT from its listing, or add the server URL to another MCP client that can sign in, then click Allow when Pug asks.'
+    return t`Connect Claude or ChatGPT from its listing, or add the server URL to another MCP client that can sign in, then click Allow when Pug asks.`
   }
-  return 'Add the server URL to Claude or another MCP client that can sign in, then click Allow when Pug asks.'
+  return t`Add the server URL to Claude or another MCP client that can sign in, then click Allow when Pug asks.`
 }
+
+const disconnectLabel = (host: string) => t`Disconnect ${host}`
 
 const OutLink = ({ href, children }: { href: string; children: string }) => (
   <a
@@ -71,7 +82,8 @@ const AiConnections = () => {
       await revoke(grant.id)
       setConfirming(null)
     } catch (err) {
-      toastRPCError(err, `Couldn't disconnect ${grant.clientHost}`)
+      const host = grant.clientHost
+      toastRPCError(err, t`Couldn't disconnect ${host}`)
     } finally {
       setRevoking(null)
     }
@@ -82,24 +94,36 @@ const AiConnections = () => {
   const connected = () => {
     if (!result) {
       return (
-        <div role="status" aria-label="Loading connected apps" className="py-1">
+        <div role="status" aria-label={t`Loading connected apps`} className="py-1">
           <Skeleton className="h-3 w-40 bg-muted-foreground/15" />
         </div>
       )
     }
-    if (result.enabled === null) return <LoadError message="Couldn't load your connected apps" retry={load} />
+    if (result.enabled === null) return <LoadError message={t`Couldn't load your connected apps`} retry={load} />
     if (result.grants.length === 0) {
-      return <p className="text-sm text-muted-foreground">No apps are connected.</p>
+      return (
+        <p className="text-sm text-muted-foreground">
+          <Trans>No apps are connected.</Trans>
+        </p>
+      )
     }
     return (
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead>
             <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-              <th className="py-2 pr-4 text-left font-medium">App</th>
-              <th className="py-2 pr-4 text-left font-medium">Orgs</th>
-              <th className="py-2 pr-4 text-left font-medium">Connected</th>
-              <th className="py-2 pr-4 text-left font-medium">Last used</th>
+              <th className="py-2 pr-4 text-left font-medium">
+                <Trans>App</Trans>
+              </th>
+              <th className="py-2 pr-4 text-left font-medium">
+                <Trans>Orgs</Trans>
+              </th>
+              <th className="py-2 pr-4 text-left font-medium">
+                <Trans>Connected</Trans>
+              </th>
+              <th className="py-2 pr-4 text-left font-medium">
+                <Trans>Last used</Trans>
+              </th>
               <th className="w-8" />
             </tr>
           </thead>
@@ -111,11 +135,17 @@ const AiConnections = () => {
                 onMouseLeave={() => setConfirming(null)}
               >
                 <td className="py-2.5 pr-4">
-                  <div className="text-sm">{grant.clientHost}</div>
+                  <div translate="no" className="text-sm">
+                    {grant.clientHost}
+                  </div>
                   {/* Anyone can write any name into their app's details, so the host names the app. */}
-                  {grant.clientName && <div className="text-xs text-muted-foreground">{grant.clientName}</div>}
+                  {grant.clientName && (
+                    <div translate="no" className="text-xs text-muted-foreground">
+                      {grant.clientName}
+                    </div>
+                  )}
                 </td>
-                <td className="py-2.5 pr-4 text-sm">
+                <td translate="no" className="py-2.5 pr-4 text-sm">
                   {grant.orgs.length > 0 ? grant.orgs.map(org => org.displayName).join(', ') : '–'}
                 </td>
                 <td className="whitespace-nowrap py-2.5 pr-4 text-xs text-muted-foreground">
@@ -133,13 +163,13 @@ const AiConnections = () => {
                       onClick={() => disconnect(grant)}
                       className="whitespace-nowrap text-xs font-medium text-negative underline-offset-2 hover:underline"
                     >
-                      Disconnect?
+                      <Trans>Disconnect?</Trans>
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={() => setConfirming(grant.id)}
-                      aria-label={`Disconnect ${grant.clientHost}`}
+                      aria-label={disconnectLabel(grant.clientHost)}
                       className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-negative focus-visible:opacity-100"
                     >
                       <Unplug className="size-3.5" />
@@ -159,11 +189,11 @@ const AiConnections = () => {
     <>
       <section>
         <SectionHeader
-          title="AI connections"
+          title={t`AI connections`}
           description={
             <>
-              Let an AI app read your projects and edit dashboards as you. {connectHint()}{' '}
-              <OutLink href={MCP_DOCS_URL}>Setup guide</OutLink>
+              <Trans>Let an AI app read your projects and edit dashboards as you.</Trans> {connectHint()}{' '}
+              <OutLink href={MCP_DOCS_URL}>{t`Setup guide`}</OutLink>
             </>
           }
         />
@@ -172,17 +202,21 @@ const AiConnections = () => {
             key={listing.app}
             label={listing.app}
             field
-            control={<OutLink href={listing.url}>{listing.label}</OutLink>}
+            control={<OutLink href={listing.url}>{i18n._(listing.label)}</OutLink>}
           />
         ))}
-        <SettingRow label="Server URL" field control={<CopyValue label="Server URL" value={MCP_URL} />} />
+        <SettingRow
+          label={t`Server URL`}
+          field
+          control={<CopyValue label={t`Server URL`} trackAs="Server URL" value={MCP_URL} />}
+        />
       </section>
 
       <section>
         <SectionHeader
-          title="Connected apps"
+          title={t`Connected apps`}
           count={result?.enabled ? result.grants.length : undefined}
-          description="Each reads every project in the orgs you were in when you connected it. Disconnect one and its next request fails."
+          description={t`Each reads every project in the orgs you were in when you connected it. Disconnect one and its next request fails.`}
         />
         {connected()}
       </section>

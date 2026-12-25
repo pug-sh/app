@@ -1,3 +1,5 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { z } from 'zod'
 import { type GetFilterSchemaResponse, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { ProfileListSort, ProfileListSortDirection } from '@/api/genproto/shared/profiles/v1/profiles_pb'
@@ -10,6 +12,7 @@ import {
   sortDirections,
   sortValueKind,
 } from '@/components/event-filters/sort-options'
+import { i18n } from '@/lib/language'
 import { PROPERTY_NAME } from '@/lib/query-limits'
 
 // The page's one sort. The headers, the chip, + Filter and the URL all read and change this value, so they
@@ -38,22 +41,26 @@ export const PROFILE_AUTO_PROPERTIES: Readonly<Record<string, 'country' | 'platf
   $city: 'country',
 }
 
-const COLUMNS: Record<ProfileSortColumn, { label: string; valueKind: SortValueKind; sort: ProfileListSort }> = {
-  lastSeen: { label: 'Last seen', valueKind: 'date', sort: ProfileListSort.LAST_SEEN },
-  firstSeen: { label: 'First seen', valueKind: 'date', sort: ProfileListSort.FIRST_SEEN },
-  views: { label: 'Views', valueKind: 'number', sort: ProfileListSort.PAGEVIEWS },
-  events: { label: 'Events', valueKind: 'number', sort: ProfileListSort.TOTAL_EVENTS },
-  sessions: { label: 'Sessions', valueKind: 'number', sort: ProfileListSort.SESSIONS },
+const COLUMNS: Record<
+  ProfileSortColumn,
+  { label: MessageDescriptor; valueKind: SortValueKind; sort: ProfileListSort }
+> = {
+  lastSeen: { label: msg`Last seen`, valueKind: 'date', sort: ProfileListSort.LAST_SEEN },
+  firstSeen: { label: msg`First seen`, valueKind: 'date', sort: ProfileListSort.FIRST_SEEN },
+  views: { label: msg`Views`, valueKind: 'number', sort: ProfileListSort.PAGEVIEWS },
+  events: { label: msg`Events`, valueKind: 'number', sort: ProfileListSort.TOTAL_EVENTS },
+  sessions: { label: msg`Sessions`, valueKind: 'number', sort: ProfileListSort.SESSIONS },
 }
 
 // In the order + Filter's Activity group lists them. Their labels also name a column sort in the chip.
-export const PROFILE_SORT_COLUMNS = (['lastSeen', 'firstSeen', 'views', 'events', 'sessions'] as const).map(
-  (id): SortActivityOption & { id: ProfileSortColumn } => ({
-    id,
-    label: COLUMNS[id].label,
-    valueKind: COLUMNS[id].valueKind,
-  }),
-)
+export const profileSortColumns = () =>
+  (['lastSeen', 'firstSeen', 'views', 'events', 'sessions'] as const).map(
+    (id): SortActivityOption & { id: ProfileSortColumn } => ({
+      id,
+      label: i18n._(COLUMNS[id].label),
+      valueKind: COLUMNS[id].valueKind,
+    }),
+  )
 
 // Most recently active first. The server's own default, create time, can leave someone who was active a
 // minute ago several pages down.
@@ -75,7 +82,7 @@ export const flipProfileSort = (sort: ProfileSort): ProfileSort => ({
 
 // What the sort chip names: a column by its label, a property by its own name.
 export const profileSortLabel = ({ key }: ProfileSort) =>
-  key.kind === 'column' ? COLUMNS[key.column].label : key.property
+  key.kind === 'column' ? i18n._(COLUMNS[key.column].label) : key.property
 
 // A header click: the column in force flips, any other starts where its kind of value reads best.
 export const columnHeaderSort = (sort: ProfileSort, column: ProfileSortColumn): ProfileSort => {

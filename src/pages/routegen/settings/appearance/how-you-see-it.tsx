@@ -1,26 +1,29 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
 import { useAtom, useAtomValue } from 'jotai'
 import { type LucideIcon, Monitor, Moon, Sun } from 'lucide-react'
 import { toast } from 'sonner'
 import SectionHeader from '@/components/section-header'
-import { STORAGE_REFUSED, themeChoiceAtom, themeContrastAtom, themeModeAtom, themeVisionAtom } from '@/data/theme.atoms'
+import { storageRefused, themeChoiceAtom, themeContrastAtom, themeModeAtom, themeVisionAtom } from '@/data/theme.atoms'
+import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
 import SettingRow from '../setting-row'
 
 const MODES = [
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-  { value: 'system', label: 'System', icon: Monitor },
+  { value: 'light', label: msg`Light`, icon: Sun },
+  { value: 'dark', label: msg`Dark`, icon: Moon },
+  { value: 'system', label: msg`System`, icon: Monitor },
 ] as const
 
 const CONTRASTS = [
-  { value: 'standard', label: 'Standard' },
-  { value: 'high', label: 'High' },
-  { value: 'system', label: 'Match system' },
+  { value: 'standard', label: msg`Standard` },
+  { value: 'high', label: msg`High` },
+  { value: 'system', label: msg`Match system` },
 ] as const
 
 const VISIONS = [
-  { value: 'standard', label: 'Standard' },
-  { value: 'colourblind', label: 'Colourblind-safe' },
+  { value: 'standard', label: msg`Standard` },
+  { value: 'colourblind', label: msg`Colourblind-safe` },
 ] as const
 
 // Labelled as groups, since "Standard" means something different in two of them.
@@ -33,7 +36,7 @@ const Segments = <T extends string>({
 }: {
   label: string
   description?: string
-  options: readonly { value: T; label: string; icon?: LucideIcon }[]
+  options: readonly { value: T; label: MessageDescriptor; icon?: LucideIcon }[]
   value: T
   onChange: (value: T) => void
 }) => (
@@ -56,7 +59,7 @@ const Segments = <T extends string>({
           >
             {Icon && <Icon className="size-3.5" />}
             {/* The row lines up with the first baseline, which would be the icon's. */}
-            <span className="self-baseline">{text}</span>
+            <span className="self-baseline">{i18n._(text)}</span>
           </button>
         ))}
       </div>
@@ -71,23 +74,26 @@ const HowYouSeeIt = () => {
   const [vision, setVision] = useAtom(themeVisionAtom)
   const choice = useAtomValue(themeChoiceAtom)
 
+  let pinned: string | undefined
+  if (choice.pin) pinned = choice.pin === 'light' ? t`This project is always light.` : t`This project is always dark.`
+
   // A write the browser refused changed nothing: say so, or the click looks like it did nothing.
   const saved = (ok: boolean) => {
-    if (!ok) toast.error(STORAGE_REFUSED)
+    if (!ok) toast.error(storageRefused())
   }
 
   return (
     <section>
-      <SectionHeader title="How you see it" />
+      <SectionHeader title={t`How you see it`} />
       <Segments
-        label="Mode"
-        description={choice.pin ? `This project is always ${choice.pin}.` : undefined}
+        label={t`Mode`}
+        description={pinned}
         options={MODES}
         value={mode}
         onChange={next => saved(setMode(next))}
       />
-      <Segments label="Contrast" options={CONTRASTS} value={contrast} onChange={next => saved(setContrast(next))} />
-      <Segments label="Colour vision" options={VISIONS} value={vision} onChange={next => saved(setVision(next))} />
+      <Segments label={t`Contrast`} options={CONTRASTS} value={contrast} onChange={next => saved(setContrast(next))} />
+      <Segments label={t`Colour vision`} options={VISIONS} value={vision} onChange={next => saved(setVision(next))} />
     </section>
   )
 }

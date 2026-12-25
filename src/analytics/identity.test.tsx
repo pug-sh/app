@@ -5,11 +5,12 @@ import { createStore, Provider } from 'jotai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
-import { OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 // Type-only, so it is erased and cannot run before the vi.mock factories below.
 import type { Me } from '@/auth/auth.atoms'
 import { jwtFor } from '@/test/jwt'
+import { speakTestLanguage } from '@/test/test-language'
 
 const { batchGet, orgsList, orgsGet, getMe, demoSignIn, completeMagicLink, identifyCustomer, resetIdentity } =
   vi.hoisted(() => ({
@@ -137,6 +138,20 @@ describe('analytics identity', () => {
     // Without the error escape the gate never opens and the session stays anonymous for good.
     await waitFor(() => expect(identifyCustomer).toHaveBeenCalledTimes(1))
     expect(identifyCustomer).toHaveBeenCalledWith('cust-1', expect.not.objectContaining({ email: expect.anything() }))
+  })
+
+  it('states the role in English whatever language the app is in', async () => {
+    speakTestLanguage()
+    getMe.mockResolvedValue(ada)
+    const store = mount()
+    await settledWorkspace(store)
+    act(() => {
+      store.set(activeOrgAtom, create(OrgSchema, { id: 'org-a', displayName: 'Org A', role: OrgRole.ADMIN }))
+    })
+
+    await waitFor(() =>
+      expect(identifyCustomer).toHaveBeenCalledWith('cust-1', expect.objectContaining({ role: 'Admin' })),
+    )
   })
 
   it('never carries one account’s email onto the next', async () => {

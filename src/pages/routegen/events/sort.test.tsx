@@ -63,7 +63,7 @@ const many = (n: number) => Array.from({ length: n }, (_, i) => eventOf(`e${i}`)
 const openWith = (sort: object) =>
   window.history.replaceState(null, '', `/events?${new URLSearchParams({ es: JSON.stringify(sort) })}`)
 const esParam = () => new URLSearchParams(window.location.search).get('es')
-const count = (n: number) => screen.findByText(`${n} events`)
+const count = (n: number) => screen.findByText(n === 1 ? '1 event' : `${n} events`)
 const loadMore = () => fireEvent.click(screen.getByRole('button', { name: 'Load more events' }))
 const END_LINE = 'Sorted lists stop at 200 events. Narrow the filters or the time range to see the rest.'
 
@@ -372,7 +372,7 @@ describe('sorting from the page', () => {
 
     land(respond(many(100)))
     await new Promise(resolve => setTimeout(resolve, 20))
-    expect(screen.getByText('1 events')).toBeTruthy()
+    expect(screen.getByText('1 event')).toBeTruthy()
   })
 })
 

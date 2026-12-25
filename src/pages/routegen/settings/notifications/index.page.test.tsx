@@ -14,6 +14,7 @@ import {
 } from '@/api/genproto/dashboard/alerts/v1/alerts_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { jwtFor } from '@/test/jwt'
+import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const { getSubscription, trackFeature, updateSubscription } = vi.hoisted(() => ({
   getSubscription: vi.fn(),
@@ -473,6 +474,24 @@ it.each([
 
   expect(screen.getByText('There are no emails to turn on or off here.')).toBeTruthy()
   expect(choice()).toBeNull()
+})
+
+it.each([
+  [
+    'a switch for each kind',
+    () => Promise.resolve(listing(email(AlertKind.TRAFFIC_GAP, true), email(AlertKind.TRAFFIC_SOURCE, true))),
+    'Emails',
+  ],
+  ['no switch', () => Promise.resolve(answer(true, false)), 'There are no emails to turn on or off here.'],
+  ['an error', () => Promise.reject(new ConnectError('down', Code.Unavailable)), "Couldn't load your choice"],
+])('marks its own text, with %s', async (_, reply, text) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  speakTestLanguage()
+  getSubscription.mockImplementation(reply)
+  await mount()
+
+  expect(screen.getByText(wide(text))).toBeTruthy()
+  expect(unmarkedTexts()).toEqual([])
 })
 
 describe('a choice that could not be read', () => {

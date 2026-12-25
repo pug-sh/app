@@ -78,7 +78,7 @@ export const InlineEventProps = ({
   if (items.length === 0) return null
 
   return (
-    <div ref={containerRef} className="flex items-center gap-2 overflow-hidden">
+    <div ref={containerRef} translate="no" className="flex items-center gap-2 overflow-hidden">
       {items.map((item, i) => (
         <span key={item.key} className={cn('shrink-0', i >= visibleCount && 'invisible')}>
           {item.element}

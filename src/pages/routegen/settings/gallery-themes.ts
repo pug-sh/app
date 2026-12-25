@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { shownPolarity } from '@/pages/routegen/settings/theme-target'
 import type { CatalogTheme } from '@/theme/catalog'
 import { compileOnce } from '@/theme/compile'
@@ -112,15 +113,15 @@ export const tunedIn = (family: ThemeFamily, polarity: Polarity, { contrast, vis
 }
 
 export const modeNote = (family: ThemeFamily | null) => {
-  if (!family) return 'Can’t be used'
-  if (!family.variants.dark) return 'Light only'
-  if (!family.variants.light) return 'Dark only'
+  if (!family) return t`Can’t be used`
+  if (!family.variants.dark) return t`Light only`
+  if (!family.variants.light) return t`Dark only`
   return null
 }
 
 export const sourceLabel = (source: ThemeSource) => {
-  if (source === 'builtin') return 'Built in'
-  if (source === 'installed') return 'Installed'
+  if (source === 'builtin') return t`Built in`
+  if (source === 'installed') return t`Installed`
   return repositoryLabel(source)
 }
 

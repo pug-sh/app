@@ -1,3 +1,5 @@
+import { plural, t } from '@lingui/core/macro'
+import { Trans } from '@lingui/react/macro'
 import { useAtomValue } from 'jotai'
 import { CalendarRange, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -40,14 +42,13 @@ import {
 type Loaded = ReturnType<typeof resolveUsageWindow> & { usage: GetUsageResponse }
 
 const NO_RANGE = { from: new Date(0), to: new Date(0) }
-const LOAD_FAILED = 'Failed to load usage'
 
 // Connect applies no deadline of its own, so a stalled socket would leave the page loading.
 const LOAD_TIMEOUT_MS = 20_000
 
 const BILLING_WAIT_MS = 3_000
 
-const EMPTY_STATE_CLASS = 'flex flex-col items-center justify-center py-16 text-muted-foreground'
+const EMPTY_STATE_CLASS = cn('flex flex-col items-center justify-center py-16 text-muted-foreground')
 
 const WindowTotal = ({
   state,
@@ -61,40 +62,39 @@ const WindowTotal = ({
   if (state.kind === 'metered') {
     return (
       <span className="text-2xl tabular-nums">
-        {formatEvents(total)}
+        <span>{formatEvents(total)}</span>
         {allowance && (
           <>
             <span className="text-muted-foreground"> / {formatEvents(allowance.included)}</span>
-            <span className="ml-2 text-sm text-muted-foreground">free events</span>
+            <span className="ml-2 text-sm text-muted-foreground">
+              {plural(allowance.included, { one: 'free event', other: 'free events' })}
+            </span>
           </>
         )}
       </span>
     )
   }
-  if (state.kind === 'pending') return <span className="text-2xl text-muted-foreground">Not counted yet</span>
-  return <span className="text-2xl text-muted-foreground">Unknown</span>
+  return (
+    <span className="text-2xl text-muted-foreground">{state.kind === 'pending' ? t`Not counted yet` : t`Unknown`}</span>
+  )
 }
 
-const WindowNote = ({ state }: { state: WindowState }) => {
+const windowNote = (state: WindowState) => {
   if (state.kind === 'never') {
-    return <>Usage has never been metered for this organization, so there is no count to show, not a zero.</>
+    return t`Usage has never been metered for this organization, so there is no count to show, not a zero.`
   }
+  const meteredAt = formatUtcStamp(state.meteredAt)
   if (state.kind === 'pending') {
-    return (
-      <>
-        The meter has not reached this window yet, so there is no total for it, not a zero. Last metered{' '}
-        {formatUtcStamp(state.meteredAt)}.
-      </>
-    )
+    return t`The meter has not reached this window yet, so there is no total for it, not a zero. Last metered ${meteredAt}.`
   }
-  return <>Last metered {formatUtcStamp(state.meteredAt)}</>
+  return t`Last metered ${meteredAt}`
 }
 
 const AllowanceBar = ({ allowance }: { allowance: Allowance }) => (
   <div
     className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted"
     role="progressbar"
-    aria-label="Free events used this period"
+    aria-label={t`Free events used this period`}
     aria-valuenow={allowance.percent}
     aria-valuemin={0}
     aria-valuemax={100}
@@ -107,17 +107,28 @@ const EmptyWindow = ({ unusable, metered }: { unusable: number; metered: boolean
   if (unusable > 0) {
     return (
       <div className={EMPTY_STATE_CLASS}>
-        <p className="text-sm font-medium mb-1">Usage could not be read for this window</p>
+        <p className="text-sm font-medium mb-1">
+          <Trans>Usage could not be read for this window</Trans>
+        </p>
         <p className="text-xs">
-          {unusable === 1 ? '1 row was' : `${unusable} rows were`} unusable, so there is no total to show, not a zero.
+          {plural(unusable, {
+            one: '# row was unusable, so there is no total to show, not a zero.',
+            other: '# rows were unusable, so there is no total to show, not a zero.',
+          })}
         </p>
       </div>
     )
   }
   return (
     <div className={EMPTY_STATE_CLASS}>
-      <p className="text-sm font-medium mb-1">No metered events in this window</p>
-      {metered && <p className="text-xs">A day with no events is stored as no row at all.</p>}
+      <p className="text-sm font-medium mb-1">
+        <Trans>No metered events in this window</Trans>
+      </p>
+      {metered && (
+        <p className="text-xs">
+          <Trans>A day with no events is stored as no row at all.</Trans>
+        </p>
+      )}
     </div>
   )
 }
@@ -154,7 +165,7 @@ const Usage = () => {
   const load = useCallback(async () => {
     const requestId = ++latestRequestRef.current
     if (!org?.id) {
-      setError('No organization selected')
+      setError(t`No organization selected`)
       // The bump above keeps an in-flight response from painting over this, and orphans its `finally`.
       setFetching(false)
       return
@@ -171,8 +182,9 @@ const Usage = () => {
     } catch (err) {
       if (requestId !== latestRequestRef.current) return
       // Keeps `loaded`, so a flaky refresh leaves the data on screen.
-      setError(rpcErrorMessage(err, LOAD_FAILED))
-      toastRPCError(err, LOAD_FAILED)
+      const fallback = t`Failed to load usage`
+      setError(rpcErrorMessage(err, fallback))
+      toastRPCError(err, fallback)
       return
     } finally {
       if (requestId === latestRequestRef.current) setFetching(false)
@@ -205,8 +217,9 @@ const Usage = () => {
     (id: string) => {
       const known = projects.find(p => p.id === id)?.displayName
       if (known) return known
-      if (!projectsLoaded) return `Project ${id.slice(0, 8)}…`
-      return `Unknown project (${id.slice(0, 8)}…)`
+      const shortId = id.slice(0, 8)
+      if (!projectsLoaded) return t`Project ${shortId}…`
+      return t`Unknown project (${shortId}…)`
     },
     [projects, projectsLoaded],
   )
@@ -256,7 +269,7 @@ const Usage = () => {
     }
     if (error) return <LoadError message={error} retry={load} />
     return (
-      <div role="status" aria-label="Loading usage" className="text-2xl">
+      <div role="status" aria-label={t`Loading usage`} className="text-2xl">
         <PendingFigure />
       </div>
     )
@@ -278,34 +291,41 @@ const Usage = () => {
         {allowance && <AllowanceBar allowance={allowance} />}
         {error && (
           <p className="mt-2 text-xs text-negative first-letter:uppercase">
-            {error}. Showing the last data that loaded.
+            {t`${error}. Showing the last data that loaded.`}
           </p>
         )}
         {allowance?.tone === 'over' && (
           <p className="mt-2 text-xs text-negative">
-            You're past this period's free allowance. Nothing is being dropped: every event is still collected.
+            <Trans>
+              You're past this period's free allowance. Nothing is being dropped: every event is still collected.
+            </Trans>
           </p>
         )}
-        <p className="mt-2 text-xs text-muted-foreground">
-          <WindowNote state={state} />
-        </p>
+        <p className="mt-2 text-xs text-muted-foreground">{windowNote(state)}</p>
         {metered && (
           <>
             {series.outOfWindow > 0 && (
               <p className="mt-2 text-xs text-caution">
-                {series.outOfWindow === 1 ? '1 usage row' : `${series.outOfWindow} usage rows`} fell outside the
-                requested window and {series.outOfWindow === 1 ? 'is' : 'are'} missing from these totals.
+                {plural(series.outOfWindow, {
+                  one: '# usage row fell outside the requested window and is missing from these totals.',
+                  other: '# usage rows fell outside the requested window and are missing from these totals.',
+                })}
               </p>
             )}
             {unmeteredDays > 0 && (
               <p className="mt-2 text-xs text-caution">
-                {unmeteredDays === 1 ? 'Today is' : `The ${unmeteredDays} days through today are`} unmetered, not zero.
+                {plural(unmeteredDays, {
+                  1: 'Today is unmetered, not zero.',
+                  other: 'The # days through today are unmetered, not zero.',
+                })}
               </p>
             )}
             {loaded.usage.daily.length >= DAILY_ROW_CAP && (
               <p className="mt-2 text-xs text-caution">
-                This window hit the row limit for one request, so its latest days may be missing from these totals. Pick
-                a shorter window.
+                <Trans>
+                  This window hit the row limit for one request, so its latest days may be missing from these totals.
+                  Pick a shorter window.
+                </Trans>
               </p>
             )}
           </>
@@ -332,15 +352,15 @@ const Usage = () => {
     <>
       <section>
         <SectionHeader
-          title="Events"
-          description="Distinct events recorded across every project in this organization. Counted in UTC, so days and periods here won't line up with a project reporting in another timezone."
+          title={t`Events`}
+          description={t`Distinct events recorded across every project in this organization. Counted in UTC, so days and periods here won't line up with a project reporting in another timezone.`}
         />
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           {figure()}
           {/* First on a phone, where it takes a line of its own, so the bar stays under its figure. */}
           <div className="flex shrink-0 items-center gap-2 max-sm:order-first max-sm:w-full">
             <OptionChip
-              label="range"
+              label={t`range`}
               icon={CalendarRange}
               options={rangeOptions(shown.periodLabel ?? currentPeriod?.label)}
               value={shown.key}
@@ -351,7 +371,7 @@ const Usage = () => {
                 trackFeature({ featureId: 'usage.range', featureName: 'Usage range' })
               }}
             />
-            <Button variant="ghost" size="sm" onClick={refresh} disabled={fetching} aria-label="Refresh usage">
+            <Button variant="ghost" size="sm" onClick={refresh} disabled={fetching} aria-label={t`Refresh usage`}>
               <RefreshCw className={fetching && loaded ? 'size-3.5 animate-spin' : 'size-3.5'} />
             </Button>
           </div>

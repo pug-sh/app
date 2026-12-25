@@ -17,6 +17,7 @@ export const RESOLUTION_ORDER = (() => {
   const state = new Map<TokenName, 'visiting' | 'done'>()
   const visit = (token: TokenName, path: TokenName[]) => {
     if (state.get(token) === 'done') return
+    // oxlint-disable-next-line lingui/no-unlocalized-strings -- an error only we see
     if (state.get(token) === 'visiting') throw new Error(`registry cycle: ${[...path, token].join(' → ')}`)
     state.set(token, 'visiting')
     for (const dep of dependenciesOf(token)) visit(dep, [...path, token])
