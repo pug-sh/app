@@ -55,6 +55,10 @@ export const FILTER_OPERATORS: readonly {
   { value: FilterOperator.NOT_BETWEEN, label: msg`not between`, symbol: '↮', arity: 'range' },
 ]
 
+// Where an event's property comes from, by its name: pug's own begin with a "$".
+export const propertySource = (property: string) =>
+  property.startsWith('$') ? PropertySource.AUTO : PropertySource.CUSTOM
+
 export const createFilter = (
   property: string,
   source: PropertySource,

@@ -29,6 +29,7 @@ import { NoteRow } from './note-row'
 import { noteWindow, periodKey, readPeriod, writePeriod } from './period'
 import { nextLine, setbacksOf, tellSetback } from './setbacks'
 import { firstRows, ShowMore, showMore } from './show-more'
+import { readSortGoal, writeSortGoal } from './sort-goal'
 import { surgesOf } from './surges'
 import { WeeklyEmailLink } from './weekly-email-link'
 import { WhatWorked } from './what-worked'
@@ -70,7 +71,7 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
   const [shown, setShown] = useState(BATCH)
   const [allSources, setAllSources] = useState(false)
   const [allContent, setAllContent] = useState(false)
-  const [sortGoal, setSortGoal] = useState<string>()
+  const sortGoal = readSortGoal(useSearch())
   const [allSetbacks, setAllSetbacks] = useState(false)
   const [picked, setPicked] = useState(NONE_PICKED)
 
@@ -144,7 +145,7 @@ function Notes({ period, onPick }: { period: TimeRange | undefined; onPick: (per
               annotations={annotations}
               sources={{ ...sources, whole: allSources, onShowAll: () => setAllSources(true) }}
               content={{ ...content, whole: allContent, onShowAll: () => setAllContent(true) }}
-              onSort={setSortGoal}
+              onSort={writeSortGoal}
             />
           ) : null}
           {setbacks.length > 0 ? (

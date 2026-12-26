@@ -220,6 +220,7 @@ const DashboardInsightTile = ({
         refreshes={storedAnswers?.refreshes}
         onAnswerAge={storedAnswers ? setAge : undefined}
         onShown={onShown}
+        editing={editing}
         compact
       />
     </TileShell>
