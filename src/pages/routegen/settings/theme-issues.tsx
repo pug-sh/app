@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro'
+import { sentenceGap } from '@/lib/intl'
 import type { Issue } from '@/theme/format'
 
 // What a file's warnings are about. An ignored key is not a contrast problem: telling someone a
@@ -9,7 +10,7 @@ export const warningSummary = (issues: Issue[]) => {
     lines.push(t`This theme has warnings. It still works, but some colours may be hard to read.`)
   }
   if (issues.some(issue => issue.rule === 'V12')) lines.push(t`Parts of this file were ignored. They’re listed below.`)
-  return lines.join(' ')
+  return lines.join(sentenceGap())
 }
 
 export const IssueList = ({ issues }: { issues: Issue[] }) => (

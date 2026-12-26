@@ -23,6 +23,9 @@ export const dateFormat = kept(
 export const formatLocal = (d: Date, options: Intl.DateTimeFormatOptions) =>
   dateFormat({ ...options, timeZone: 'UTC' }).format(d.getTime() - d.getTimezoneOffset() * 60_000)
 
+/** Gives a date that stands alone its capital, since some languages write months and weekdays without one. */
+export const capitalized = (date: string) => date.charAt(0).toLocaleUpperCase(i18n.locale) + date.slice(1)
+
 export const numberFormat = kept((locale, options: Intl.NumberFormatOptions) => new Intl.NumberFormat(locale, options))
 
 /** Writes a count in full, its digits grouped as the language groups them: `1,150`. */
@@ -31,6 +34,18 @@ export const formatCount = (count: number) => numberFormat({}).format(count)
 /** Writes a number with at most this many decimals: `2.3`. */
 export const formatDecimal = (value: number, maximumFractionDigits: number) =>
   numberFormat({ maximumFractionDigits }).format(value)
+
+/** Writes a number shortened to one decimal: `27.4K`. */
+export const formatShort = (value: number) =>
+  numberFormat({ notation: 'compact', maximumFractionDigits: 1 }).format(value)
+
+/** Writes a share of a hundred: `12.5%`. */
+export const formatPercent = (share: number, digits = 0) => {
+  // Rounded first: divided by 100, 1.15 (just under halfway) would print as 1.2%.
+  const rounded = Number(share.toFixed(digits)) / 100
+  const options = { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }
+  return numberFormat({ style: 'percent', ...options }).format(rounded)
+}
 
 /** Writes a length of time in one unit: `8 hours`. */
 export const formatSpan = (count: number, unit: string) =>
@@ -51,6 +66,12 @@ export const formatList = (names: string[]) => listFormat({}).format(names)
 /** The same list in parts, to draw each name in an element of its own. */
 export const listParts = (names: string[]) => listFormat({}).formatToParts(names)
 
+/** What follows a full stop or a colon in a line: a space, or nothing in Chinese, whose own are as wide as a letter. */
+export const sentenceGap = () => (i18n.locale === 'zh' ? '' : ' ')
+
+/** What stands between two names: `, `, or `、` in Chinese. */
+export const nameComma = () => (i18n.locale === 'zh' ? '、' : ', ')
+
 /** Joins names as a choice between them: `Google or Okta`. */
 export const formatChoice = (names: string[]) => listFormat({ type: 'disjunction' }).format(names)
 
@@ -58,3 +79,6 @@ export const formatChoice = (names: string[]) => listFormat({ type: 'disjunction
 export const joinSpans = (parts: string[]) => listFormat({ type: 'unit', style: 'narrow' }).format(parts)
 
 export const displayNames = kept((locale, options: Intl.DisplayNamesOptions) => new Intl.DisplayNames(locale, options))
+
+/** The same names in English, which people type whatever language the app is in. */
+export const englishNames = kept((_, options: Intl.DisplayNamesOptions) => new Intl.DisplayNames('en', options))

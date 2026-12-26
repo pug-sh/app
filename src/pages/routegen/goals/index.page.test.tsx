@@ -21,7 +21,7 @@ import {
   suggest,
   uncounted,
 } from '@/test/goals'
-import { goalsRPC } from '@/test/goals-rpc'
+import { goalsRPC, insightsRPC } from '@/test/goals-rpc'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { loadGoalNamesAtom, loadGoalsAtom } from './goals.atoms'
 
@@ -83,14 +83,14 @@ describe('the list', () => {
     }
   })
 
-  // An app gets no note about a surge.
-  it('promises notes for a site alone', async () => {
-    have(PRICING)
+  it('says from the start what goals are, and which notes count them', async () => {
+    goalsRPC.list.mockReturnValue(held().call)
     await mount()
 
+    expect(screen.getByRole('heading', { name: 'Goals' })).toBeTruthy()
     expect(
       screen.getByText(
-        'What you want visitors to do after they arrive. Notes about a surge on your site say how many of them did it.',
+        'What you want visitors to do after they arrive. Notes about a surge on your site or new content in your app say how many of them did it.',
       ),
     ).toBeTruthy()
   })
@@ -130,7 +130,8 @@ describe('the list', () => {
     have()
     await mount()
 
-    expect(await screen.findByText(/No goals yet/)).toBeTruthy()
+    const none = "No goals yet. Until there is one, notes about a surge go by Pug's own guess at what a next step is."
+    expect(await screen.findByText(none)).toBeTruthy()
     expect(goalsRPC.list).toHaveBeenCalledExactlyOnceWith({ view: GoalView.BASIC }, HEADERS)
   })
 
@@ -162,12 +163,12 @@ describe('a goal that people did, and nobody after they arrived', () => {
     [
       39n,
       PAID,
-      "39 people did this, but Pug saw none of them arrive in the day before, so notes can't count it. Pick the page, screen or button before it.",
+      "39 people did this, but Pug saw none of them arrive in the day before, so notes about a surge can't count it. Pick the page, screen or button before it.",
     ],
     [
       1n,
       CALL,
-      "1 person did this, but Pug didn't see them arrive in the day before, so notes can't count it. Pick the page, screen or button before it.",
+      "1 person did this, but Pug didn't see them arrive in the day before, so notes about a surge can't count it. Pick the page, screen or button before it.",
     ],
     [
       50n,
@@ -186,7 +187,7 @@ describe('a goal that people did, and nobody after they arrived', () => {
       '20 people opened this screen, but all of them landed on it. Only people who get there from another screen count.',
     ],
     [1n, HOME, '1 person opened this screen, but landed on it. Only people who get there from another screen count.'],
-  ])('says why notes leave out %s of them', async (did, each, sentence) => {
+  ])('says why %s of them count as nobody', async (did, each, sentence) => {
     have(goal({ ...each, counts: counts(did, 0n) }))
     await mount()
 
@@ -195,14 +196,16 @@ describe('a goal that people did, and nobody after they arrived', () => {
   })
 })
 
-describe('a server without goals', () => {
-  it('draws no section', async () => {
-    goalsRPC.list.mockRejectedValue(new ConnectError('unknown service', Code.Unimplemented))
-    await mount()
+// The menu leads here whatever the server knows, so the page never stays blank.
+it('says so on a server without goals, and offers nothing to press', async () => {
+  goalsRPC.list.mockRejectedValue(new ConnectError('unknown service', Code.Unimplemented))
+  await mount()
 
-    expect(document.body.textContent).toBe('')
-    expect(goalsRPC.suggest).not.toHaveBeenCalled()
-  })
+  expect(screen.getByRole('heading', { name: 'Goals' })).toBeTruthy()
+  expect(screen.getByText("This Pug server doesn't have goals yet.")).toBeTruthy()
+  expect(screen.queryByRole('table')).toBeNull()
+  expect(screen.queryAllByRole('button')).toEqual([])
+  expect(goalsRPC.suggest).not.toHaveBeenCalled()
 })
 
 describe('goals that could not be read', () => {
@@ -336,8 +339,23 @@ it('is read, not changed, by a viewer', async () => {
   await mount(inAcme(OrgRole.VIEWER))
 
   expect(await screen.findByText('33 visitors')).toBeTruthy()
-  expect(screen.queryAllByRole('button')).toEqual([])
+  // Its name opens it.
+  expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['Pricing'])
+  // How many there may be only matters to who can add one.
+  expect(screen.queryByText('1 of 3')).toBeNull()
   expect(goalsRPC.suggest).not.toHaveBeenCalled()
+  expect(insightsRPC.getFilterSchema).not.toHaveBeenCalled()
+})
+
+// On paper there is nothing to press.
+it('prints the goals without what sets one', async () => {
+  have(PRICING)
+  suggest({ displayName: 'Book a call', event: CALL.event })
+  await mount()
+
+  for (const name of ['New goal', /^Add Book a call/]) {
+    expect((await screen.findByRole('button', { name })).closest('[class*="print:hidden"]')).toBeTruthy()
+  }
 })
 
 it('marks its own text', async () => {

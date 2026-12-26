@@ -8,6 +8,7 @@ import { type PickerEmoji, resolvePugEmojiData } from '@/components/emoji-picker
 import { TwemojiImg } from '@/components/twemoji-img'
 import { Textarea } from '@/components/ui/textarea'
 import { emojiPrefsAtom } from '@/data/emoji-prefs.atoms'
+import { isComposing } from '@/lib/composing'
 import { NOTE_CATEGORIES } from '@/lib/note-categories'
 import { twemojiStem } from '@/lib/twemoji'
 
@@ -79,7 +80,7 @@ export function ShortcodeTextarea({
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!isOpen || e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey) return
+    if (!isOpen || isComposing(e) || e.metaKey || e.ctrlKey || e.altKey) return
     // A colon can take Shift.
     const key = e.shiftKey && e.key !== ':' ? '' : e.key
     const whole = matches.find(({ tags }) => tags.includes(`:${query}:`))

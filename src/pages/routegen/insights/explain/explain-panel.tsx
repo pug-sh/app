@@ -1,9 +1,10 @@
 import { Popover } from '@base-ui/react/popover'
+import { plural } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { ArrowLeft, X } from 'lucide-react'
 import { type ComponentProps, memo, type RefObject, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent } from '@/components/ui/sheet'
+import { Sheet, SheetClose, SheetContent } from '@/components/ui/sheet'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { type Bucket, cutToChart } from '../charts/annotation-buckets'
 import type { ChartAnnotations } from '../charts/annotations-context'
@@ -71,9 +72,17 @@ export const ExplainPanel = memo(function ExplainPanel({
           // As tall as it gets from the start, so that it stays put as the answer lands. The two tokens are the notes
           // drawer's: a page's are fainter on a sheet than its own.
           className="outline-none data-[side=bottom]:h-[85dvh] [--foreground:var(--popover-foreground)] [--input:var(--border)]"
+          // Its own says "Close" in every language.
+          showCloseButton={false}
           {...popupProps}
         >
           {body}
+          <SheetClose render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}>
+            <X aria-hidden />
+            <span className="sr-only">
+              <Trans>Close</Trans>
+            </span>
+          </SheetClose>
         </SheetContent>
       </Sheet>
     )
@@ -146,7 +155,7 @@ function Explained({
           onClick={() => setPicked(undefined)}
         >
           <ArrowLeft aria-hidden />
-          <Trans>Back to {count} events</Trans>
+          <span>{plural(count, { other: 'Back to # events' })}</span>
         </Button>
       ) : null}
       <div className="pr-8">

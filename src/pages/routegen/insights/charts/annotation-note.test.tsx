@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { hoverNoteLines, NoteText } from './annotation-note'
+import { contentNote } from '@/test/pug-notes'
+import { hoverNoteLines, NoteText, TitleText } from './annotation-note'
 
 const draw = (text: string) => {
   const { container } = render(<NoteText text={text} />)
@@ -137,4 +138,27 @@ it.each([
   [120, 1, 0],
 ])('a %s px chart with %s values has room for %s lines of notes', (height, values, lines) => {
   expect(hoverNoteLines(height, values)).toBe(lines)
+})
+
+describe('TitleText', () => {
+  // One of our words is a name here, and an emoji is a picture.
+  it("keeps a page translator off new content's name, and off nothing else", () => {
+    const { container } = render(<TitleText note={contentNote(`New ${String.fromCodePoint(0x1f384)}`, 1200)} />)
+    expect(container.textContent).toBe('New content “New ”')
+    const [name, ...others] = container.querySelectorAll('[translate="no"]')
+    expect([name?.textContent, others]).toEqual(['“New ”', []])
+    expect(name.querySelector('img')?.getAttribute('src')).toBe('/twemoji/1f384.svg')
+  })
+
+  it('marks an id, not the same letters in a word of ours', () => {
+    const { container } = render(<TitleText note={contentNote('', 1200, [], { details: { contentId: 'en' } })} />)
+    const name = container.querySelector('[translate="no"]')
+    expect([name?.previousSibling?.textContent, name?.textContent]).toEqual(['New content ', 'en'])
+  })
+
+  it('leaves all of a title without a name to it', () => {
+    const contentId = 'c0a8f3d2-5b0a-4c38-9d52-104477310926'
+    const { container } = render(<TitleText note={contentNote('', 1200, [], { details: { contentId } })} />)
+    expect([container.textContent, container.querySelector('[translate]')]).toEqual(['New content', null])
+  })
 })

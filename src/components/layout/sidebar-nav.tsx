@@ -3,6 +3,7 @@ import { useAtomValue } from 'jotai'
 import {
   BookOpen,
   ContactRound,
+  Flag,
   LayoutDashboard,
   PanelsTopLeft,
   Radio,
@@ -39,6 +40,7 @@ const navGroups = [
       { path: 'dashboards', label: SECTION_LABELS.dashboards, icon: PanelsTopLeft },
       { path: 'insights', label: SECTION_LABELS.insights, icon: TrendingUp },
       { path: 'notes', label: SECTION_LABELS.notes, icon: StickyNote },
+      { path: 'goals', label: SECTION_LABELS.goals, icon: Flag },
     ],
   },
   {
@@ -58,8 +60,9 @@ const navGroups = [
 ]
 
 // Nav paths hidden during the read-only demo. Settings exposes the shared demo account's
-// email/password + org config; its /settings route is guarded in SettingsLayout as well.
-const DEMO_HIDDEN_PATHS = ['settings']
+// email/password + org config; its /settings route is guarded in SettingsLayout as well. The demo
+// has no goals, and nobody in it can set one.
+const DEMO_HIDDEN_PATHS = ['goals', 'settings']
 
 export const SidebarNav = () => {
   const [location] = useLocation()
@@ -98,7 +101,10 @@ export const SidebarNav = () => {
                       className="data-active:shadow-[0_0_0_1px_var(--sidebar-border),0_1px_2px_0_rgb(0_0_0/0.05)]"
                     >
                       <item.icon />
-                      <span>{label}</span>
+                      {/* The theme's font and weight, the open page a step bolder: in Pug, 500 over 400. */}
+                      <span className="font-(family-name:--nav-font) font-(--nav-weight) group-data-active/menu-button:font-[calc(var(--nav-weight)+100)]">
+                        {label}
+                      </span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 )

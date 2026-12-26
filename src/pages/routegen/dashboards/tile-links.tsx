@@ -4,7 +4,15 @@ import { trackFeature } from '@/analytics/pug'
 import { ListLink } from '@/components/list-link'
 import ProjectLink from '@/components/project-link'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { chartEntry, type TileLinks } from '@/lib/insights-link'
+import { chartEntry, type ListTarget, type TileLinks } from '@/lib/insights-link'
+
+// The item hears of every click, and the link only of one that stays in this tab.
+export const SeeEventsItem = ({ to, onClick }: { to: ListTarget; onClick: () => void }) => (
+  <DropdownMenuItem render={<ListLink to={to} />} onClick={onClick}>
+    <BookOpen className="size-4" />
+    <Trans>See events</Trans>
+  </DropdownMenuItem>
+)
 
 /** What a tile's menu opens: an item for each page that can ask for what the tile counts. */
 export const TileLinkItems = ({
@@ -25,13 +33,10 @@ export const TileLinkItems = ({
       </DropdownMenuItem>
     ) : null}
     {events ? (
-      <DropdownMenuItem
-        render={<ListLink to={events} />}
+      <SeeEventsItem
+        to={events}
         onClick={() => trackFeature({ featureId: `${place}.tile_see_events`, featureName: 'See tile events' })}
-      >
-        <BookOpen className="size-4" />
-        <Trans>See events</Trans>
-      </DropdownMenuItem>
+      />
     ) : null}
     {people ? (
       <DropdownMenuItem

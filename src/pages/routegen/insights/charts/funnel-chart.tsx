@@ -6,6 +6,7 @@ import { FunnelChart as VendoredFunnel } from '@/components/charts/funnel-chart'
 import { themeRevisionAtom } from '@/data/theme.atoms'
 import { getSeriesColor } from '@/lib/event-colors'
 import { compactNumber } from '@/lib/format'
+import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 
 export interface FunnelSeriesData {
@@ -15,8 +16,6 @@ export interface FunnelSeriesData {
 }
 
 // ── Single funnel ───────────────────────────────────────────────────────────
-
-const formatPercentage = (pct: number) => `${Math.round(pct)}%`
 
 // Step names repeat whenever a funnel revisits an event (page_view → signup →
 // page_view). The vendored chart keys its segments by label, so make them unique.
@@ -86,7 +85,7 @@ const SingleFunnel = ({
           className={cn('[&_.font-semibold]:font-medium', compact && 'h-full')}
           color={color}
           data={stages}
-          formatPercentage={formatPercentage}
+          formatPercentage={pct => formatPercent(pct)}
           formatValue={compactNumber}
           grid={{ bands: false }}
           hoveredIndex={hovered}
@@ -106,7 +105,7 @@ const SingleFunnel = ({
           <div className="space-y-0.5">
             <div className="flex items-center justify-between gap-4">
               <span className="text-muted-foreground">
-                <Trans>Completed</Trans>
+                <Trans context="how many got through a funnel">Completed</Trans>
               </span>
               <span className="tabular-nums">{compactNumber(detail.step.count)}</span>
             </div>
@@ -114,14 +113,14 @@ const SingleFunnel = ({
               <span className="text-muted-foreground">
                 <Trans>From start</Trans>
               </span>
-              <span className="tabular-nums">{detail.fromStart.toFixed(1)}%</span>
+              <span className="tabular-nums">{formatPercent(detail.fromStart, 1)}</span>
             </div>
             {detail.fromPrev !== null && (
               <div className="flex items-center justify-between gap-4">
                 <span className="text-muted-foreground">
                   <Trans>From previous</Trans>
                 </span>
-                <span className="tabular-nums">{detail.fromPrev.toFixed(1)}%</span>
+                <span className="tabular-nums">{formatPercent(detail.fromPrev, 1)}</span>
               </div>
             )}
             {detail.dropOff !== null && (
@@ -241,7 +240,7 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
                   {highestConv?.label}
                 </span>
                 <span className="text-lg font-medium tabular-nums text-foreground">
-                  {highestConv?.rate.toFixed(1)}%
+                  {formatPercent(highestConv?.rate ?? 0, 1)}
                 </span>
               </>
             )}
@@ -289,11 +288,11 @@ export const FunnelBreakdownView = ({ series }: { series: FunnelSeriesData[] }) 
                 {s.label}
               </span>
               <span className="text-xs text-muted-foreground">
-                <Trans>Conversion</Trans>
+                <Trans context="a funnel's rate">Conversion</Trans>
               </span>
-              <span className="text-xs font-medium tabular-nums w-12 text-right">{s.rate.toFixed(1)}%</span>
+              <span className="text-xs font-medium tabular-nums w-12 text-right">{formatPercent(s.rate, 1)}</span>
               <span className="text-xs text-muted-foreground ml-3">
-                <Trans>Completed</Trans>
+                <Trans context="how many got through a funnel">Completed</Trans>
               </span>
               <span className="text-xs font-medium tabular-nums w-14 text-right">{compactNumber(s.completed)}</span>
             </div>

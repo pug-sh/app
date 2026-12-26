@@ -121,7 +121,14 @@ export const modeNote = (family: ThemeFamily | null) => {
 
 export const sourceLabel = (source: ThemeSource) => {
   if (source === 'builtin') return t`Built in`
-  if (source === 'installed') return t`Installed`
+  if (source === 'installed') return t({ message: 'Installed', context: 'a theme' })
+  return repositoryLabel(source)
+}
+
+/** The same for all the themes of a source. */
+export const sourceGroupLabel = (source: ThemeSource) => {
+  if (source === 'builtin') return t({ message: 'Built in', context: 'several themes' })
+  if (source === 'installed') return t({ message: 'Installed', context: 'several themes' })
   return repositoryLabel(source)
 }
 

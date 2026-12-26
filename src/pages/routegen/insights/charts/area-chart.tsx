@@ -9,6 +9,7 @@ import { DEFAULT_Y_DOMAIN_TWEEN_MS } from '@/components/charts/chart-phase'
 import { Line } from '@/components/charts/line'
 import { accessModeAtom, resolvedThemeAtom, themeStyleAtom } from '@/data/theme.atoms'
 import type { SeriesColor } from '@/lib/event-colors'
+import type { ChartPart } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
 import type { Goal } from '../analysis'
 import { type ValueFormat } from '../value-format'
@@ -74,6 +75,7 @@ export const AreaChart = memo(function AreaChart({
   data,
   seriesNames,
   seriesColors,
+  seriesParts,
   granularity,
   valueFormat,
   timeZone,
@@ -86,6 +88,8 @@ export const AreaChart = memo(function AreaChart({
   data: ChartPoint[]
   seriesNames: string[]
   seriesColors: SeriesColor[]
+  // What each series counts, for the links to it.
+  seriesParts?: readonly ChartPart[]
   granularity: Granularity
   valueFormat?: ValueFormat
   timeZone: string
@@ -195,7 +199,7 @@ export const AreaChart = memo(function AreaChart({
           {/* Last, to match the row order in the prep. */}
           {comparison ? <Line {...compareLineProps(comparison.color.line, style.line)} /> : null}
           <AnnotationLayer />
-          <DragRangeBar />
+          <DragRangeBar names={seriesNames} colors={seriesColors} parts={seriesParts} />
           <ChartTooltip rows={tooltipRows} />
         </VendoredAreaChart>
       </ChartNotesProvider>

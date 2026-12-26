@@ -1,3 +1,5 @@
+import { i18n } from '@/lib/language'
+
 type ChatwootUser = { email?: string; name?: string; company_name?: string }
 
 declare global {
@@ -34,7 +36,14 @@ export const subscribeChatUnread = (listener: () => void) => {
 
 export const initChat = () => {
   if (!chatEnabled || window.chatwootSDK) return
-  window.chatwootSettings = { hideMessageBubble: true, position: 'right', type: 'standard', darkMode: 'auto' }
+  window.chatwootSettings = {
+    hideMessageBubble: true,
+    position: 'right',
+    type: 'standard',
+    darkMode: 'auto',
+    // In English it stays in the language our Chatwoot account is set to.
+    ...(i18n.locale !== 'en' && { locale: i18n.locale === 'zh' ? 'zh_CN' : i18n.locale }),
+  }
   window.addEventListener('chatwoot:on-message', () => setUnread(true))
   const script = document.createElement('script')
   script.src = `${BASE_URL}/packs/js/sdk.js`

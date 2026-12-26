@@ -4,7 +4,7 @@ import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ChevronDown } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
-import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import { type EventNameMeta, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import type { Goal, GoalCounts } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { goalsRPCAtom } from '@/api/rpc'
@@ -62,6 +62,10 @@ const PICKS = {
   page: { property: '$pathname', source: PropertySource.AUTO, kind: 'page_view' },
   button: { property: 'text', source: PropertySource.CUSTOM, kind: 'click' },
 }
+
+// A new goal starts as a page, or as an event in a project that has sent no page views, such as an app's.
+const startType = (events: EventNameMeta[] = []): GoalType =>
+  events.length > 0 && !events.some(({ name }) => name === PICKS.page.kind) ? 'event' : 'page'
 
 // A page or a button, picked from the ones the project has sent or typed.
 const SeenPicker = ({
@@ -192,6 +196,8 @@ export const GoalForm = ({
   const [opened, setOpened] = useState(goal)
   // Its count can come after it was opened, and isn't a change.
   const known = goal?.etag === opened?.etag ? goal : opened
+  // By the events there are as the form opens. Ones that come in later would change it under someone's hands.
+  const [blank] = useState(() => nothingOf(startType(store.get(filterSchemaAtom)?.events)))
   // Null until used. What nobody touched is never sent, or a save would undo what somebody else has changed.
   const [picked, setPicked] = useState<GoalChoice | null>(null)
   const [typed, setTyped] = useState<string | null>(null)
@@ -201,7 +207,7 @@ export const GoalForm = ({
 
   const stored = known?.event
   const storedChoice = useMemo(() => stored && choiceOf(stored), [stored])
-  const choice = picked ?? storedChoice ?? nothingOf('page')
+  const choice = picked ?? storedChoice ?? blank
   const event = create(EventFilterSchema, eventOf(choice))
   const repicked = picked !== null && !sameEvent(stored, event)
   const name = typed ?? known?.displayName ?? goalName(choice)

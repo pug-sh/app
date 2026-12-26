@@ -24,6 +24,8 @@ bun run build     # Type-check + production build
 bun run generate  # Regenerate TypeScript proto types from backend protos
 bun run format    # Biome formatter (format only)
 bun run lint      # Biome check: format + import organization (safe fixes), then oxlint for unmarked text
+bun run text:extract  # Put the text in the code into the language files, to translate
+bun run text:check    # Fail when those files are behind the code, or lack a translation
 ```
 
 ## License

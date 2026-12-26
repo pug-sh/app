@@ -18,7 +18,7 @@ type ProjectGoals = {
   // Whether the server knows goals. One of another origin that doesn't fails the CORS preflight, and reads as failed.
   available: boolean
   // Whether a goal without a count may still get one. If not, it couldn't be counted. After a read of the names alone it
-  // may, since Settings asks for the counts itself.
+  // may, since the goals' own page asks for the counts itself.
   counting: boolean
   // Whether the last request for them failed. The ones from before it stay.
   failed: boolean
@@ -69,7 +69,7 @@ const readGoalsAtom = atom(null, async (get, set, counted: boolean) => {
   } catch (err) {
     const available = !(err instanceof ConnectError && err.code === Code.Unimplemented)
     if (available) console.error('Loading the goals failed', err)
-    // A page that only asks for the names doesn't show a failure, so it leaves none for Settings to open with.
+    // A page that only asks for the names doesn't show a failure, so it leaves none for the goals' own page to open with.
     if (!isLatest() || !counted) return
     const goals = get(goalsAtom)?.goals ?? null
     set(resultAtom, { projectId, goals, available, counting: false, failed: available })

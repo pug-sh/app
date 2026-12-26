@@ -1,7 +1,7 @@
 import { create } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { createRef } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -131,8 +131,14 @@ it.each([
   expect(unmarked()).toEqual([])
 })
 
-it('marks the text that asks which event is meant', async () => {
+it('marks the text that asks which event is meant, and of the way back to it', async () => {
+  answer()
   open('purchase')
   await says('Which one?')
+  expect(unmarked()).toEqual([])
+
+  fireEvent.click(screen.getByRole('button', { name: 'signup' }))
+  await says('Back to 2 events')
+  await says('More than usual')
   expect(unmarked()).toEqual([])
 })

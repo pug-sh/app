@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { evaluateFormula, parseFormula, withoutRows } from './formula'
+import { speak } from '@/test/speak'
+import { cleanExpression, evaluateFormula, parseFormula, withoutRows } from './formula'
 import cases from './formula-cases.json'
 
 // A copy of the server's internal/core/insights/formula/testdata/cases.json, so the two parsers agree.
@@ -8,6 +9,19 @@ describe('parseFormula', () => {
     const parsed = parseFormula(expression, rows)
     expect('error' in parsed ? parsed.error : undefined).toBe(error)
   })
+
+  it('quotes a sign as the language quotes', () => {
+    speak('ru')
+    expect(parseFormula('A + *', 1)).toEqual({ error: expect.stringContaining('«+»') })
+  })
+})
+
+it('takes each Cyrillic letter for the row it is drawn like', () => {
+  expect(cleanExpression('АВСЕНКМОРТХ авсенкмортх')).toBe('ABCEHKMOPTX abcehkmoptx')
+})
+
+it('takes the wide signs an input method types', () => {
+  expect(cleanExpression('（Ａ＋ｂ）／１０．５　＊　１００％２')).toBe('(A+b)/10.5 * 100%2')
 })
 
 describe('evaluateFormula', () => {

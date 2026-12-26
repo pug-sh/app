@@ -1,11 +1,12 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
-import { Fragment } from 'react'
+import { type CSSProperties, Fragment } from 'react'
 import { VisualizationOptions_YAxisFormat } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { SeriesColor } from '@/lib/event-colors'
 import { i18n } from '@/lib/language'
 import { cn } from '@/lib/utils'
+import { roomInCh } from '@/lib/wide-letters'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
 import type { ChartPoint } from './types'
@@ -67,8 +68,11 @@ export const SummaryStats = ({
     collapses[si] === 'avg-count' ? format(Math.round(collapseValues(vals, 'avg-count'))) : aligned.shift(),
   )
   const perBucket = i18n._(PER_BUCKET[granularity ?? Granularity.DAY])
+  // A name gets what its value leaves of the track, so a longer value, such as «49,7 тыс. $», widens the track.
+  const namedTrack = `${8 + Math.max(0, ...headlines.map(text => roomInCh(text ?? '') - 8)) / 2}rem`
   return (
     <div
+      style={{ '--named-track': namedTrack } as CSSProperties}
       className={cn(
         // Width-driven columns: tiles and the insights panel size independently of the
         // viewport, so fit as many fixed-width tracks as the container allows rather than
@@ -76,7 +80,7 @@ export const SummaryStats = ({
         // overflowing a very narrow tile.
         'grid',
         compact && showSeriesNames
-          ? 'mb-0 grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))] gap-x-4 gap-y-2'
+          ? 'mb-0 grid-cols-[repeat(auto-fill,minmax(min(100%,var(--named-track)),1fr))] gap-x-4 gap-y-2'
           : compact
             ? 'mb-0 grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-x-5 gap-y-4'
             : 'mb-1 grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-4',

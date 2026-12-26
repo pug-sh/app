@@ -19,6 +19,8 @@ import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { useApiKeys } from '@/hooks/use-api-keys'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatRelative } from '@/hooks/use-relative-time'
+import { isComposing } from '@/lib/composing'
+import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
@@ -35,7 +37,7 @@ const KIND_LABEL: Record<ApiKeyKind, MessageDescriptor | null> = {
 }
 
 // proto3 enums are open: a kind off the wire may not be a declared key (e.g. shipped
-// backend-first). Unknown kind → no label, mirroring roleLabel.
+// backend-first). An unknown one has no label, as in roleLabel.
 const kindLabel = (kind: ApiKeyKind) => {
   const label = KIND_LABEL[kind]
   return label ? i18n._(label) : ''
@@ -77,7 +79,7 @@ const KeyValue = ({ apiKey }: { apiKey: ApiKey }) => {
       {copied ? (
         <Check className="size-3 shrink-0 text-positive" />
       ) : (
-        <Copy className="size-3 shrink-0 opacity-0 transition-opacity group-hover/copy:opacity-100" />
+        <Copy className="size-3 shrink-0 opacity-0 transition-opacity group-hover/copy:opacity-100 any-pointer-coarse:opacity-100 print:hidden" />
       )}
     </button>
   )
@@ -188,7 +190,8 @@ const ApiKeys = () => {
               <Trans>Public keys ship in your app and send events.</Trans>
             </span>
             <span className="block">
-              <Trans>Private keys authenticate server-side callers and are shown once, when created.</Trans>{' '}
+              <Trans>Private keys authenticate server-side callers and are shown once, when created.</Trans>
+              {sentenceGap()}
               <a
                 href={AUTH_DOCS_URL}
                 target="_blank"
@@ -215,89 +218,91 @@ const ApiKeys = () => {
       ) : (
         <>
           {loading || keys.length > 0 ? (
-            <table className="w-full">
-              {/* Set, so the columns stay put when the keys land. */}
-              <colgroup>
-                <col className="w-[32%]" />
-                <col className="w-[13%]" />
-                <col className="w-[33%]" />
-                <col className="w-[17%]" />
-                <col className="w-[5%]" />
-              </colgroup>
-              <thead>
-                <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  <th className="py-2 pr-4 text-left font-medium">
-                    <Trans>Name</Trans>
-                  </th>
-                  <th className="py-2 pr-4 text-left font-medium">
-                    <Trans>Type</Trans>
-                  </th>
-                  <th className="py-2 pr-4 text-left font-medium">
-                    <Trans>Key</Trans>
-                  </th>
-                  <th className="py-2 pr-4 text-left font-medium">
-                    <Trans>Created</Trans>
-                  </th>
-                  <th className="w-8" />
-                </tr>
-              </thead>
-              {loading && <SkeletonRows className="h-10.75" blocks={SKELETON_BLOCKS} rows={2} />}
-              <tbody>
-                {keys.map(k => {
-                  const created = tsToDate(k.createTime)
-                  return (
-                    <tr
-                      key={k.id}
-                      className="group border-b border-border/50 transition-colors hover:bg-muted/40"
-                      onMouseLeave={() => setConfirmingRevoke(null)}
-                    >
-                      <td translate="no" className="py-2.5 pr-4 text-sm">
-                        {k.displayName || <span className="text-muted-foreground">–</span>}
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        <Badge variant="secondary" className="text-xs">
-                          {kindLabel(k.kind)}
-                        </Badge>
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        <KeyValue apiKey={k} />
-                      </td>
-                      <td className="whitespace-nowrap py-2.5 pr-4 text-xs text-muted-foreground">
-                        {created ? (
-                          <HoverSwap primary={formatRelative(created)} secondary={formatDateTime(created)} />
-                        ) : (
-                          '–'
-                        )}
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <Can action="delete" resource="api_key">
-                          {revoking === k.id ? (
-                            <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
-                          ) : confirmingRevoke === k.id ? (
-                            <button
-                              type="button"
-                              onClick={() => handleRevoke(k.id)}
-                              className="whitespace-nowrap text-xs font-medium text-negative underline-offset-2 hover:underline"
-                            >
-                              <Trans>Revoke?</Trans>
-                            </button>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                {/* Set, so the columns stay put when the keys land. */}
+                <colgroup>
+                  <col className="w-[32%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[33%]" />
+                  <col className="w-[17%]" />
+                  <col className="w-[5%]" />
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-border text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <th className="py-2 pr-4 text-left font-medium">
+                      <Trans>Name</Trans>
+                    </th>
+                    <th className="py-2 pr-4 text-left font-medium">
+                      <Trans>Type</Trans>
+                    </th>
+                    <th className="py-2 pr-4 text-left font-medium">
+                      <Trans>Key</Trans>
+                    </th>
+                    <th className="py-2 pr-4 text-left font-medium">
+                      <Trans>Created</Trans>
+                    </th>
+                    <th className="w-8" />
+                  </tr>
+                </thead>
+                {loading && <SkeletonRows className="h-10.75" blocks={SKELETON_BLOCKS} rows={2} />}
+                <tbody>
+                  {keys.map(k => {
+                    const created = tsToDate(k.createTime)
+                    return (
+                      <tr
+                        key={k.id}
+                        className="group border-b border-border/50 transition-colors hover:bg-muted/40"
+                        onMouseLeave={() => setConfirmingRevoke(null)}
+                      >
+                        <td translate="no" className="py-2.5 pr-4 text-sm">
+                          {k.displayName || <span className="text-muted-foreground">–</span>}
+                        </td>
+                        <td className="py-2.5 pr-4">
+                          <Badge variant="secondary" className="text-xs">
+                            {kindLabel(k.kind)}
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 pr-4">
+                          <KeyValue apiKey={k} />
+                        </td>
+                        <td className="whitespace-nowrap py-2.5 pr-4 text-xs text-muted-foreground">
+                          {created ? (
+                            <HoverSwap primary={formatRelative(created)} secondary={formatDateTime(created)} />
                           ) : (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmingRevoke(k.id)}
-                              aria-label={revokeLabel(k)}
-                              className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-negative focus-visible:opacity-100 group-hover:opacity-100"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
+                            '–'
                           )}
-                        </Can>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                        </td>
+                        <td className="py-2.5 text-right">
+                          <Can action="delete" resource="api_key">
+                            {revoking === k.id ? (
+                              <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+                            ) : confirmingRevoke === k.id ? (
+                              <button
+                                type="button"
+                                onClick={() => handleRevoke(k.id)}
+                                className="whitespace-nowrap text-xs font-medium text-negative underline-offset-2 hover:underline print:hidden"
+                              >
+                                <Trans>Revoke?</Trans>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmingRevoke(k.id)}
+                                aria-label={revokeLabel(k)}
+                                className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-negative focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            )}
+                          </Can>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <p className="text-sm text-muted-foreground">
               <Trans>This project has no API keys.</Trans>
@@ -314,6 +319,7 @@ const ApiKeys = () => {
                   value={name}
                   onChange={e => setName(e.target.value)}
                   onKeyDown={e => {
+                    if (isComposing(e)) return
                     if (e.key === 'Enter') handleCreate()
                     if (e.key === 'Escape') closeCreate()
                   }}

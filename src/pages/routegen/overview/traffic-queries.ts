@@ -19,7 +19,7 @@ import {
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { resolveKind } from '@/lib/event-aliases'
 import { compactNumber } from '@/lib/format'
-import { formatDecimal } from '@/lib/intl'
+import { formatDecimal, formatPercent } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { INCLUDE_COOKIELESS } from './cookieless'
 import { filterGroupFields } from './traffic-filters'
@@ -242,23 +242,30 @@ export const buildCountryMapQuery = (navEvent: string, filters: readonly ActiveF
 
 const formatDuration = (seconds: number) => {
   const total = Math.max(0, Math.round(seconds))
-  if (total < 60) return t`${total}s`
+  if (total < 60) return t({ message: `${total}s`, context: 'where there is little room' })
   const minutes = Math.floor(total / 60)
   const remSeconds = total % 60
-  if (minutes < 60) return remSeconds ? t`${minutes}m ${remSeconds}s` : t`${minutes}m`
+  if (minutes < 60) {
+    if (!remSeconds) return t({ message: `${minutes}m`, context: 'where there is little room' })
+    return t({ message: `${minutes}m ${remSeconds}s`, context: 'where there is little room' })
+  }
   const hours = Math.floor(minutes / 60)
   const remMinutes = minutes % 60
-  if (hours < 24) return remMinutes ? t`${hours}h ${remMinutes}m` : t`${hours}h`
+  if (hours < 24) {
+    if (!remMinutes) return t({ message: `${hours}h`, context: 'where there is little room' })
+    return t({ message: `${hours}h ${remMinutes}m`, context: 'where there is little room' })
+  }
   const days = Math.floor(hours / 24)
   const remHours = hours % 24
-  return remHours ? t`${days}d ${remHours}h` : t`${days}d`
+  if (!remHours) return t({ message: `${days}d`, context: 'where there is little room' })
+  return t({ message: `${days}d ${remHours}h`, context: 'where there is little room' })
 }
 
 // Format a stat value for display. Bounce rate arrives from 0 to 100 (the backend has multiplied it by 100),
 // duration in seconds, pages/session as a fractional average.
 export const formatTrafficStatValue = (id: TrafficStatId, value: number) => {
   const format = getTrafficStat(id).format
-  if (format === 'percent') return `${value.toFixed(1)}%`
+  if (format === 'percent') return formatPercent(value, 1)
   if (format === 'duration') return formatDuration(value)
   if (format === 'decimal') return formatDecimal(value, 1)
   // A headline count keeps every digit until it's too long to read at a glance.

@@ -7,6 +7,9 @@ import { badRequest, refusedBecause } from '@/test/rpc-errors'
 import { speakTestLanguage, wide } from '@/test/test-language'
 import { errorReason, rpcErrorMessage, toastRPCError, violatedFields } from './rpc-error'
 
+const SLOW = 'The server took too long to answer. Try again in a moment.'
+const DOWN = "The server isn't available right now. Try again in a few minutes."
+
 describe('rpcErrorMessage', () => {
   it("shows the server's reason", () => {
     const err = new ConnectError('an org can add at most 10 domains', Code.FailedPrecondition)
@@ -23,6 +26,17 @@ describe('rpcErrorMessage', () => {
     ],
   ])("uses the caller's words for %s", (_, err) => {
     expect(rpcErrorMessage(err, 'Failed to add domain')).toBe('Failed to add domain')
+  })
+
+  it.each([
+    ['a timeout, which Connect words itself', new ConnectError('the operation timed out', Code.DeadlineExceeded), SLOW],
+    ["the server's own timeout", refusedBecause('DEADLINE_EXCEEDED', Code.DeadlineExceeded), SLOW],
+    ["a proxy's 503", new ConnectError('HTTP 503', Code.Unavailable), DOWN],
+    ['a server that is down', refusedBecause('UNAVAILABLE', Code.Unavailable), DOWN],
+    ["a proxy's 403", new ConnectError('HTTP 403', Code.PermissionDenied), 'Failed to add domain'],
+    ['a refusal that says nothing', new ConnectError('', Code.FailedPrecondition), 'Failed to add domain'],
+  ])('has words for %s', (_, err, message) => {
+    expect(rpcErrorMessage(err, 'Failed to add domain')).toBe(message)
   })
 
   it.each([

@@ -16,6 +16,15 @@
       // cache are read apart, so a bad value in one can't stop the other from painting.
       try {
         const root = document.documentElement
+        // The language the app will open in (lib/languages.ts), so that no browser takes the page for English.
+        let language = null
+        try {
+          language = JSON.parse(localStorage.getItem('pug:language'))
+        } catch {}
+        const tags = navigator.languages
+        const traditional = tag => /\bzh-(Hant|TW|HK|MO)\b/.test(tag === 'zh' ? tags.join() : tag)
+        const languages = [language, ...tags.map(tag => (traditional(tag) ? 'zh-Hant' : tag.split('-')[0]))]
+        root.lang = languages.find(id => ['en', 'ru', 'zh'].includes(id)) || 'en'
         // Read the way themeModeAtom reads it: anything but light or dark follows the OS.
         let mode = 'system'
         try {
@@ -66,7 +75,15 @@
           }
           if (paint.page === 'inset') root.setAttribute('data-page', 'inset')
           if (paint.tiles === 'card') root.setAttribute('data-tiles', 'card')
-          for (const key of ['data-text-font', 'data-title-font', 'data-title-weight', 'data-code-font']) {
+          const fonts = [
+            'data-text-font',
+            'data-title-font',
+            'data-title-weight',
+            'data-nav-font',
+            'data-nav-weight',
+            'data-code-font',
+          ]
+          for (const key of fonts) {
             const font = paint.fonts?.[key]
             if (typeof font === 'string' && /^[a-z0-9-]+$/.test(font)) root.setAttribute(key, font)
           }
@@ -138,6 +155,18 @@
           await new Promise(() => {})
         }
 
+        // Here in each language, since the app's own files can be what is missing.
+        const FAILED = {
+          ru: ['Не удалось загрузить страницу. Обновите её.', 'Обновить'],
+          zh: ['无法加载页面。请刷新。', '刷新'],
+        }
+        const showFailed = () => {
+          const message = document.getElementById('startup-failed')
+          const words = FAILED[document.documentElement.lang]
+          if (words) message.querySelectorAll('p, a').forEach((element, i) => (element.textContent = words[i]))
+          message.removeAttribute('hidden')
+        }
+
         // None of the app runs without its first script, so nothing else could recover from that, or say that it
         // failed. It runs without its stylesheet, but waits for this first (main.tsx): the reload would cut short what
         // it had begun, such as a sign-in link that works once.
@@ -154,7 +183,7 @@
               if (!target.matches?.(NEEDED)) return
               failed = true
               // Most pages are back before anyone could read it.
-              setTimeout(() => document.getElementById('startup-failed').removeAttribute('hidden'), 2000)
+              setTimeout(showFailed, 2000)
               // Offline it would leave the browser's own error page.
               await window.reloadWhenFilesArrive(() => navigator.onLine)
               resolve()

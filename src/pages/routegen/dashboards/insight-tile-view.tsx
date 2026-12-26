@@ -334,6 +334,7 @@ export const InsightTileView = ({
         analysis={analysis}
         seriesNames={seriesNames}
         seriesColors={seriesColors}
+        seriesParts={drawing.parts}
         seriesAggregations={drawing.aggregations}
         seriesTotals={drawing.totals}
         recorded={drawing.recorded}

@@ -105,14 +105,21 @@ export const useChartNotes = (
   return placed
 }
 
+// With one of several series clicked, that one too: its name and what it counts, since another answer can have it in
+// another place, or not at all.
+type PickedRange = Bucket & { series?: string }
+
 const ChartNotesContext = createContext(NO_NOTES)
 const HoveredNoteContext = createContext<[string | undefined, (id?: string) => void]>([undefined, () => {}])
-const PickedRangeContext = createContext<[Bucket | undefined, (range?: Bucket) => void]>([undefined, () => {}])
+const PickedRangeContext = createContext<[PickedRange | undefined, (range?: PickedRange) => void]>([
+  undefined,
+  () => {},
+])
 
 // Hands a chart's notes to what draws them, with the one pointed at in its rail and the buckets dragged across.
 export function ChartNotesProvider({ value, children }: { value: ChartNotes; children: ReactNode }) {
   const hovered = useState<string>()
-  const picked = useState<Bucket>()
+  const picked = useState<PickedRange>()
   const [range, setRange] = picked
   const isEdge = (side: 'start' | 'end') => value.buckets.some(each => each[side].getTime() === range?.[side].getTime())
   if (range && !(isEdge('start') && isEdge('end'))) setRange(undefined)

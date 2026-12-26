@@ -2,8 +2,8 @@ import { clone, create } from '@bufbuild/protobuf'
 import { durationMs, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactElement, ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import { ListResponseSchema } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
@@ -21,10 +21,12 @@ import {
   type QueryRequest,
   QueryRequestSchema,
   QueryResponseSchema,
+  TopKQuery_Dimension,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { StaticChartPreviewProvider } from '@/components/charts/static-chart-preview-context'
 import { type ActiveFilter, createFilter } from '@/components/event-filters/filter-model'
-import { markerOf, personNote, trendsOf, weekAfter } from '@/test/note-charts'
+import { eventsAsked } from '@/test/events-asked'
+import { markerOf, middleOf, personNote, plotOf, trendsOf, weekAfter } from '@/test/note-charts'
 
 const { query, list, compare } = vi.hoisted(() => ({ query: vi.fn(), list: vi.fn(), compare: vi.fn() }))
 
@@ -410,6 +412,113 @@ describe('a tile whose data lands in one hour', () => {
 })
 
 // The Overview draws with this component too, and stays live: only a board asks for stored answers.
+describe('the events behind a part of the chart', () => {
+  const spec = create(InsightQuerySpecSchema, {
+    insightType: InsightType.TOP_K,
+    topK: {
+      dimension: TopKQuery_Dimension.PROPERTY,
+      property: '$os',
+      metric: AggregationType.TOTAL,
+      limit: 10,
+      scope: { kind: 'signup' },
+    },
+  })
+  const ranking = (country: string, editing = false) => {
+    const filter = createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, country)
+    return (
+      <DashboardInsightContent
+        query={create(QueryRequestSchema, { spec: applyDashboardFilters(spec, [filter]) })}
+        defaultTimeRange={undefined}
+        timeRangeOverride={ROLLING}
+        granularityOverride={Granularity.HOUR}
+        queryKeyPrefix="ranking"
+        editing={editing}
+        compact
+      />
+    )
+  }
+
+  beforeEach(() => {
+    const rows = [{ dimensionValue: 'iOS', value: 3 }]
+    query.mockReset().mockResolvedValue(create(QueryResponseSchema, { result: { case: 'topK', value: { rows } } }))
+    list.mockReset().mockResolvedValue(create(ListResponseSchema))
+  })
+
+  it('are those of the answer on screen, not of the one still loading', async () => {
+    const { rerender } = render(ranking('IN'))
+    const ios = await screen.findByRole('button', { name: /iOS/ })
+    query.mockImplementation(() => new Promise(() => {}))
+    rerender(ranking('FR'))
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2))
+    fireEvent.click(ios)
+    expect(eventsAsked(screen.getByRole('menuitem', { name: 'See events' }))).toEqual({
+      events: ['signup'],
+      filters: [
+        ['$country', 'IN'],
+        ['$os', 'iOS'],
+      ],
+      // Its first hour is a whole one.
+      range: { from: new Date('2026-01-01T00:00:00Z'), to: ROLLING.to },
+    })
+  })
+
+  it("are no way out of a board that's being edited", async () => {
+    render(ranking('IN', true))
+    expect(await screen.findByText('iOS')).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  const SEVEN = { from: new Date('2026-01-01T07:00:00Z'), to: new Date('2026-01-01T07:59:59.999Z') }
+  // Clicks one of a tile's bars, of as many as have a height, and gives what its link then asks for.
+  const clickBar = async (drawn: ReactElement, index: number, count: number) => {
+    // Drawn at once, since a bar that is still growing has no middle yet.
+    const { container } = render(<StaticChartPreviewProvider>{drawn}</StaticChartPreviewProvider>)
+    const bars = () =>
+      [...container.querySelectorAll('g.series-bar rect')].filter(
+        bar => Number.parseFloat(bar.getAttribute('height') ?? '') > 0,
+      )
+    await waitFor(() => expect(bars()).toHaveLength(count))
+    // The chart hears no click until its effects have run, a moment after its bars are in the page.
+    await act(async () => {})
+    fireEvent.click(plotOf(container), middleOf(container, bars()[index]))
+    return eventsAsked(screen.getByRole('link', { name: 'See events' }))
+  }
+
+  it('are those of the one piece of a bar that was clicked', async () => {
+    query.mockResolvedValue(requestsAt('2026-01-01T07:00:00Z'))
+    expect(await clickBar(tile(DAY), 1, 2)).toEqual({
+      events: ['crawler_request'],
+      filters: [['$crawler_category', 'search']],
+      range: SEVEN,
+    })
+    expect(screen.getByRole('group', { name: 'Search' })).toBeTruthy()
+  })
+
+  // Its bar at seven holds what came before as well, while the link is for the hour that the click names.
+  it('are those of the clicked hour alone on a running total', async () => {
+    const points = [5, 6, 7].map(hour => ({ time: timestampFromDate(new Date(Date.UTC(2026, 0, 1, hour))), value: 5 }))
+    const series = [{ eventKind: 'signup', points }]
+    query.mockResolvedValue(create(QueryResponseSchema, { result: { case: 'trends', value: { series } } }))
+    const events = [{ event: { kind: 'signup' }, aggregation: AggregationType.TOTAL }]
+    const total = (
+      <DashboardInsightContent
+        tile={create(DashboardTileSchema, {
+          viewMode: DashboardTileViewMode.BAR_GROUPED,
+          visualization: { runningTotal: true },
+        })}
+        query={create(QueryRequestSchema, { spec: { insightType: InsightType.TRENDS, events } })}
+        defaultTimeRange={undefined}
+        timeRangeOverride={DAY}
+        granularityOverride={Granularity.HOUR}
+        queryKeyPrefix="test-running-total"
+        compact
+      />
+    )
+    // It has a bar for every hour from five to the end of the day.
+    expect(await clickBar(total, 2, 19)).toEqual({ events: ['signup'], filters: [], range: SEVEN })
+  })
+})
+
 it('asks for no stored answer outside a board', async () => {
   query.mockReset().mockImplementation(async () => requestsAt('2026-01-01T07:00:00Z'))
   render(tile(DAY))
@@ -454,16 +563,12 @@ describe('a KPI tile', () => {
       },
     })
   const priorDay = (request: QueryRequest) => request.timeRange!.from!.seconds < BigInt(DAY.from.getTime() / 1000)
-  const kpi = (refreshes: number) => (
+  const kpi = (refreshes: number, range = DAY, viewMode = DashboardTileViewMode.KPI) => (
     <DashboardInsightContent
-      tile={create(DashboardTileSchema, {
-        id: 'kpi',
-        viewMode: DashboardTileViewMode.KPI,
-        compare: ComparePeriod.PRIOR,
-      })}
+      tile={create(DashboardTileSchema, { id: 'kpi', viewMode, compare: ComparePeriod.PRIOR })}
       query={COUNT}
       defaultTimeRange={undefined}
-      timeRangeOverride={DAY}
+      timeRangeOverride={range}
       granularityOverride={Granularity.DAY}
       queryKeyPrefix="test-kpi"
       refreshes={refreshes}
@@ -534,6 +639,106 @@ describe('a KPI tile', () => {
     render(kpi(0))
     fireEvent.click(await screen.findByText('Retry'))
     expect(await screen.findByText('100.0%')).toBeTruthy()
+  })
+
+  // The calendar ends a range with its last day. Compared whole, today so far would read as a fall until midnight.
+  describe('over days picked up to today', () => {
+    const MONDAY_ON = { from: new Date('2026-01-12T00:00:00Z'), to: new Date('2026-01-15T23:59:59.999Z') }
+    const thursday = (time: string) => new Date(`2026-01-15T${time}Z`)
+    const weekBefore = (time: string) => ({
+      from: new Date('2026-01-05T00:00:00Z'),
+      to: new Date(`2026-01-08T${time}Z`),
+    })
+
+    const answerFrom = (time: string) =>
+      query
+        .mockReset()
+        .mockImplementation(async () => ({ ...counted(100), computedAt: timestampFromDate(thursday(time)) }))
+    const asked = () =>
+      query.mock.calls.map(([{ timeRange }]) => ({
+        from: timestampDate(timeRange.from),
+        to: timestampDate(timeRange.to),
+      }))
+    const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 0)))
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(thursday('09:17:00'))
+      list.mockReset().mockResolvedValue(create(ListResponseSchema))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    // The answer was stored 37 minutes ago, and is new enough to stay.
+    it('compares only as much as its figure counts', async () => {
+      answerFrom('08:40:00')
+      render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toEqual([MONDAY_ON, weekBefore('08:40:00')]))
+    })
+
+    it('compares as much as the new figure counts after a Refresh', async () => {
+      answerFrom('08:40:00')
+      const { rerender } = render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toHaveLength(2))
+
+      vi.setSystemTime(thursday('11:40:00'))
+      answerFrom('11:40:00')
+      rerender(kpi(1, MONDAY_ON))
+      await waitFor(() => expect(asked()).toEqual([MONDAY_ON, weekBefore('11:40:00')]))
+    })
+
+    // Its figure still counts up to Thursday morning.
+    it('asks for nothing more when the day ends on an open page', async () => {
+      answerFrom('08:40:00')
+      const { rerender } = render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toHaveLength(2))
+
+      vi.setSystemTime(new Date('2026-01-16T00:30:00Z'))
+      rerender(kpi(0, { ...MONDAY_ON }))
+      await settle()
+      expect(asked()).toHaveLength(2)
+    })
+
+    it('keeps room for the comparison, which waits for the figure', async () => {
+      query.mockReset().mockImplementation(() => new Promise(() => {}))
+      render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toEqual([MONDAY_ON]))
+      expect(screen.getByText('vs prior week')).toBeTruthy()
+    })
+
+    it("doesn't wait once the days are over", async () => {
+      vi.setSystemTime(new Date('2026-01-16T09:17:00Z'))
+      query.mockReset().mockImplementation(() => new Promise(() => {}))
+      render(kpi(0, MONDAY_ON))
+      await waitFor(() => expect(asked()).toEqual([MONDAY_ON, weekBefore('23:59:59.999')]))
+    })
+
+    // The server keeps the days before a board's own range ready, and knows them by their length.
+    it('leaves the comparison of a range that runs to now as long as the range', async () => {
+      const last7 = { from: new Date('2026-01-08T00:00:00Z'), to: thursday('09:17:00') }
+      vi.setSystemTime(thursday('09:17:30'))
+      answerFrom('08:40:00')
+      render(kpi(0, last7))
+      await screen.findByText('100')
+      await settle()
+      expect(asked()).toEqual([last7, { from: new Date('2025-12-31T14:43:00Z'), to: last7.from }])
+    })
+
+    it('names the days that were picked, today among them', async () => {
+      answerFrom('09:17:00')
+      render(kpi(0, { from: new Date('2026-01-13T00:00:00Z'), to: MONDAY_ON.to }))
+      await waitFor(() => expect(asked()).toHaveLength(2))
+      await settle()
+      expect(screen.getByText('vs prior 3d')).toBeTruthy()
+    })
+
+    // Its dashed line goes as far as the axis does.
+    it('leaves the comparison of a chart whole', async () => {
+      answerFrom('08:40:00')
+      render(kpi(0, MONDAY_ON, DashboardTileViewMode.LINE))
+      await waitFor(() => expect(asked()).toHaveLength(2))
+      await settle()
+      expect(asked()).toEqual([MONDAY_ON, weekBefore('23:59:59.999')])
+    })
   })
 })
 

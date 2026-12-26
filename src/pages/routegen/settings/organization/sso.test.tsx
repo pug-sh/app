@@ -18,6 +18,7 @@ import {
   type SSOConnection,
   SSOConnectionSchema,
 } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
+import { COMPOSING } from '@/test/composing'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const {
@@ -294,6 +295,14 @@ describe('domains', () => {
     expect(screen.getByRole('button', { name: 'Add domain' })).toBeTruthy()
   })
 
+  // It takes the place of a button that never prints. A goal's row asks with the same control.
+  it('keeps the question before removing a domain off paper', async () => {
+    listDomains.mockResolvedValue(listing([pending]))
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove acme.io' }))
+    expect([...screen.getByRole('button', { name: 'Remove?' }).classList]).toContain('print:hidden')
+  })
+
   it('keeps a domain removed during its verify from coming back', async () => {
     let landVerify: (value: unknown) => void = () => {}
     listDomains
@@ -426,6 +435,15 @@ describe('domains', () => {
     await typeDomain('acme.io')
 
     await waitFor(() => expect(error).toHaveBeenCalledWith('an org can add at most 10 domains'))
+    expect(screen.getByPlaceholderText('acme.com')).toBeTruthy()
+  })
+
+  // An input method has an Escape of its own, which only drops what it was composing.
+  it.each(COMPOSING)('goes on with a domain after the Escape pressed while %s', async (_, composing) => {
+    listDomains.mockResolvedValue(listing([]))
+    mount()
+    await press('Add domain')
+    fireEvent.keyDown(screen.getByPlaceholderText('acme.com'), { key: 'Escape', ...composing })
     expect(screen.getByPlaceholderText('acme.com')).toBeTruthy()
   })
 
@@ -642,6 +660,14 @@ describe('SSO connections', () => {
     })
     expectValidRequest(request)
     expect(await screen.findByText(`${window.location.origin}/oauth/callback/${acmeSSO.id}`)).toBeTruthy()
+  })
+
+  it.each(COMPOSING)('goes on with a connection after the Escape pressed while %s', async (_, composing) => {
+    listDomains.mockResolvedValue(listing([verified]))
+    mount()
+    await press('Add connection')
+    fireEvent.keyDown(screen.getByLabelText('Button label'), { key: 'Escape', ...composing })
+    expect(screen.getByLabelText('Button label')).toBeTruthy()
   })
 
   it('ticks the one free domain, not one another connection signs in', async () => {

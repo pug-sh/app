@@ -16,11 +16,11 @@ import {
 } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { activeOrgAtom, activeProjectAtom } from '@/data/workspace.atoms'
-import Goals from '@/pages/routegen/settings/project/goals/goals'
+import GoalsPage from '@/pages/routegen/goals/index.page'
 import { buttonEvent, pageEvent } from './goal-events'
 import { goalsRPC } from './goals-rpc'
 
-// Draws a project's goals, for the tests of the section. Each test file mocks '@/api/rpc' and '@/analytics/pug' with
+// Draws a project's goals, for the tests of the page. Each test file mocks '@/api/rpc' and '@/analytics/pug' with
 // goals-rpc.ts, since vi.mock only works from a test file.
 
 // How many did it, and how many of them after arriving.
@@ -100,7 +100,7 @@ export const mount = async (store = inAcme()) => {
     render(
       <Provider store={store}>
         <TooltipProvider>
-          <Goals />
+          <GoalsPage />
         </TooltipProvider>
       </Provider>,
     ),

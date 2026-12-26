@@ -186,7 +186,9 @@ export const MultiValueEditor = ({
   }
 
   const addInput = () => {
-    const added = splitValues(multiInput).map(value => resolvePropertyValue(property, value))
+    const added = splitValues(multiInput, labelsPropertyValues(property)).map(value =>
+      resolvePropertyValue(property, value),
+    )
     if (refused(added)) return
     onAdd(added)
     setMultiInput('')
@@ -378,7 +380,7 @@ export const BetweenValueEditor = ({
             value={min}
             onChange={e => onMinChange(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Enter') maxRef.current?.focus()
+              if (e.key === 'Enter' && !isComposing(e)) maxRef.current?.focus()
             }}
             aria-invalid={invalid?.min}
             aria-describedby={hint ? hintId : undefined}
@@ -392,7 +394,7 @@ export const BetweenValueEditor = ({
             value={max}
             onChange={e => onMaxChange(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Enter') onCommit()
+              if (e.key === 'Enter' && !isComposing(e)) onCommit()
             }}
             aria-invalid={invalid?.max}
             aria-describedby={hint ? hintId : undefined}

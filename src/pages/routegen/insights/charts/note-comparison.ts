@@ -1,6 +1,6 @@
 import { isFieldSet } from '@bufbuild/protobuf'
 import { timestampMs } from '@bufbuild/protobuf/wkt'
-import { select, t } from '@lingui/core/macro'
+import { plural, select, t } from '@lingui/core/macro'
 import {
   type Annotation,
   type ComparedWindow,
@@ -75,14 +75,16 @@ const labelBefore = (shape: Shape, place: number, weeks: number, ofSurge: boolea
     case 'week': {
       if (place === 0) return ofSurge ? t`7 days before it` : t`7 days before`
       const [first, last] = [7 * place + 1, 7 * place + 7]
-      return ofSurge ? t`${first} to ${last} days before it` : t`${first} to ${last} days before`
+      return ofSurge
+        ? plural(last, { other: `${first} to # days before it` })
+        : plural(last, { other: `${first} to # days before` })
     }
     case 'part':
-      return weeks === 1 ? t`Same hours last week` : t`Same hours ${weeks} weeks earlier`
+      return plural(weeks, { 1: 'Same hours last week', other: 'Same hours # weeks earlier' })
     case 'days':
-      return weeks === 1 ? t`Same days before` : t`Same days ${weeks} weeks before`
+      return plural(weeks, { 1: 'Same days before', other: 'Same days # weeks before' })
     case 'hours':
-      return weeks === 1 ? t`Same hours a week before` : t`Same hours ${weeks} weeks before`
+      return plural(weeks, { 1: 'Same hours a week before', other: 'Same hours # weeks before' })
   }
 }
 
@@ -93,10 +95,11 @@ const judge = (figure: number, kept: number[], usual: boolean) => {
 }
 
 // weeks are those that count: how many, whether that is all of them, and how long ago each was where they lie apart. A
-// range of over a week is compared with ones further back, so that none overlap.
+// range of over a week is compared with ones further back, so that none overlap. After that list, its last number picks
+// the noun's form.
 const sayVerdict = (
   verdict: ReturnType<typeof judge>,
-  { count, all, ago }: { count: number; all: boolean; ago?: string },
+  { count, all, ago, last }: { count: number; all: boolean; ago?: string; last: number },
   [low, high]: string[],
 ) => {
   const alike = low === high
@@ -105,16 +108,16 @@ const sayVerdict = (
   if (count === 1)
     return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}, going by that one week.`
   if (ago && alike)
-    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the same days ${ago} weeks earlier had ${low} each.`
+    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the same days ${ago} ${plural(last, { other: 'weeks' })} earlier had ${low} each.`
   if (ago)
-    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the same days ${ago} weeks earlier had ${low} to ${high}.`
+    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the same days ${ago} ${plural(last, { other: 'weeks' })} earlier had ${low} to ${high}.`
   if (all && alike)
-    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${count} weeks before had ${low} each.`
+    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${plural(count, { other: '# weeks' })} before had ${low} each.`
   if (all)
-    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${count} weeks before had ${low} to ${high}.`
+    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${plural(count, { other: '# weeks' })} before had ${low} to ${high}.`
   if (alike)
-    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${count} weeks that count had ${low} each.`
-  return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${count} weeks that count had ${low} to ${high}.`
+    return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${plural(count, { other: '# weeks' })} that count had ${low} each.`
+  return t`${select(verdict, { usual: 'Nothing unusual', more: 'More than usual', other: 'Fewer than usual' })}: the ${plural(count, { other: '# weeks' })} that count had ${low} to ${high}.`
 }
 
 const sayNothingToCompare = (weeks: ComparedWindow[]) => {
@@ -128,8 +131,10 @@ const sayNothingToCompare = (weeks: ComparedWindow[]) => {
 // What is left out is the nearest week or, for a range longer than that, the same days that many weeks earlier.
 const sayLeftOut = ({ exclusion }: ComparedWindow, weeks?: number) => {
   const isMarked = exclusion === Exclusion.NOTE
-  if (weeks && isMarked) return t`The same days ${weeks} weeks earlier are left out: a note marks them as unusual.`
-  if (weeks) return t`The same days ${weeks} weeks earlier are left out: they were far off the others.`
+  if (weeks && isMarked)
+    return plural(weeks, { other: 'The same days # weeks earlier are left out: a note marks them as unusual.' })
+  if (weeks)
+    return plural(weeks, { other: 'The same days # weeks earlier are left out: they were far off the others.' })
   if (isMarked) return t`The nearest week is left out: a note marks it as unusual.`
   return t`The nearest week is left out: it was far off the others.`
 }
@@ -178,7 +183,8 @@ export const comparisonWords = (
     const counts = kept.map(figureOf)
     const range = [Math.min(...counts), Math.max(...counts)].map(count => formatValue(count, format, 'full'))
     const ago = formatList(kept.map(window => i18n.number(weeksBack(window))))
-    const weeks = { count: kept.length, all: kept.length === earlier.length, ago: isApart ? ago : undefined }
+    const last = weeksBack(kept[kept.length - 1])
+    const weeks = { count: kept.length, all: kept.length === earlier.length, ago: isApart ? ago : undefined, last }
     closing.push(sayVerdict(judge(after.value, counts, usual), weeks, range))
   }
   if (place > 0) closing.push(sayLeftOut(earlier[0], isApart ? weeksBack(earlier[0]) : undefined))

@@ -3,6 +3,7 @@ import { msg, t } from '@lingui/core/macro'
 import { useAtom, useAtomValue } from 'jotai'
 import { type LucideIcon, Monitor, Moon, Sun } from 'lucide-react'
 import { toast } from 'sonner'
+import { LanguageSelect } from '@/components/language-select'
 import SectionHeader from '@/components/section-header'
 import { storageRefused, themeChoiceAtom, themeContrastAtom, themeModeAtom, themeVisionAtom } from '@/data/theme.atoms'
 import { i18n } from '@/lib/language'
@@ -12,17 +13,17 @@ import SettingRow from '../setting-row'
 const MODES = [
   { value: 'light', label: msg`Light`, icon: Sun },
   { value: 'dark', label: msg`Dark`, icon: Moon },
-  { value: 'system', label: msg`System`, icon: Monitor },
+  { value: 'system', label: msg({ message: 'System', context: 'light or dark' }), icon: Monitor },
 ] as const
 
 const CONTRASTS = [
-  { value: 'standard', label: msg`Standard` },
-  { value: 'high', label: msg`High` },
+  { value: 'standard', label: msg({ message: 'Standard', context: 'contrast' }) },
+  { value: 'high', label: msg({ message: 'High', context: 'contrast' }) },
   { value: 'system', label: msg`Match system` },
 ] as const
 
 const VISIONS = [
-  { value: 'standard', label: msg`Standard` },
+  { value: 'standard', label: msg({ message: 'Standard', context: 'colour vision' }) },
   { value: 'colourblind', label: msg`Colourblind-safe` },
 ] as const
 
@@ -94,6 +95,12 @@ const HowYouSeeIt = () => {
       />
       <Segments label={t`Contrast`} options={CONTRASTS} value={contrast} onChange={next => saved(setContrast(next))} />
       <Segments label={t`Colour vision`} options={VISIONS} value={vision} onChange={next => saved(setVision(next))} />
+      <SettingRow
+        label={t`Language`}
+        description={t`Your data, the docs, support and alert emails stay as they are.`}
+        field
+        control={<LanguageSelect />}
+      />
     </section>
   )
 }

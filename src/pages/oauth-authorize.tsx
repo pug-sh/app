@@ -18,6 +18,7 @@ import { AuthPending, AuthStatus } from '@/auth/auth-status'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { Button } from '@/components/ui/button'
 import { usePageHeld } from '@/hooks/use-page-held'
+import { nameComma, sentenceGap } from '@/lib/intl'
 import { errorReason } from '@/lib/rpc-error'
 
 type AuthorizationQuery = MessageInitShape<typeof AuthorizationRequestSchema>
@@ -144,7 +145,9 @@ const AccountLine = ({ disabled, onSwitch }: { disabled: boolean; onSwitch: () =
     )
     return (
       <p className="wrap-break-word">
-        <Trans>Signed in as {account}.</Trans> {switchAccount}
+        <Trans>Signed in as {account}.</Trans>
+        {sentenceGap()}
+        {switchAccount}
       </p>
     )
   }
@@ -156,13 +159,17 @@ const AccountLine = ({ disabled, onSwitch }: { disabled: boolean; onSwitch: () =
     )
     return (
       <p className="wrap-break-word">
-        <Trans>Couldn't load your email.</Trans> {retry} <span aria-hidden>·</span> {switchAccount}
+        <Trans>Couldn't load your email.</Trans>
+        {sentenceGap()}
+        {retry} <span aria-hidden>·</span> {switchAccount}
       </p>
     )
   }
   return (
     <p className="wrap-break-word">
-      <Trans>Signed in.</Trans> {switchAccount}
+      <Trans>Signed in.</Trans>
+      {sentenceGap()}
+      {switchAccount}
     </p>
   )
 }
@@ -254,7 +261,7 @@ const ConsentForm = ({
               <li key={orgId} translate="no" className="wrap-break-word">
                 <div className="font-medium">{group.name}</div>
                 <div className="text-muted-foreground">
-                  {group.projects.map(project => project.displayName).join(', ')}
+                  {group.projects.map(project => project.displayName).join(nameComma())}
                 </div>
               </li>
             ))}
@@ -262,10 +269,10 @@ const ConsentForm = ({
           {/* allow() sends fullAccess because this says all of it. The server lets the app do what it covers. */}
           <p className="text-sm text-muted-foreground">
             <Trans>
-              It can do what you can in these projects, and in projects added to your orgs later: read your data and
-              your users' profiles, and add, change and delete things such as dashboards and chart notes. That includes
-              what Pug adds later. It can't delete a project, erase a person's data, or manage members, billing, API
-              keys or your account.
+              You allow it to do what you can in these projects, and in projects added to your orgs later: read your
+              data and your users' profiles, add, change and delete things such as dashboards and chart notes, and
+              choose which emails you get about a project. That includes what Pug adds later. It can't delete a project,
+              erase a person's data, or manage members, billing, API keys or your account.
             </Trans>
           </p>
         </div>

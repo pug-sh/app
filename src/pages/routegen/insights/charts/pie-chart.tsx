@@ -6,7 +6,9 @@ import { AggregationType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { contrast } from '@/lib/color/contrast'
 import { fromHex } from '@/lib/color/oklch'
 import type { SeriesColor } from '@/lib/event-colors'
+import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
+import { roomInCh } from '@/lib/wide-letters'
 import { collapseValues, SERIES_COLLAPSE } from '../helpers'
 import { formatValue, type ValueFormat } from '../value-format'
 import type { ChartPoint } from './types'
@@ -45,9 +47,13 @@ const sliceInk = (fill: string) => {
   return contrast(WHITE, ground) >= contrast(NEAR_BLACK, ground) ? 'fill-white' : 'fill-[#171717]'
 }
 
-const percent = (value: number, total: number) => `${((value / total) * 100).toFixed(1)}%`
-const labelName = (name: string, maxLength = 16) =>
-  name.length > maxLength ? `${name.slice(0, maxLength - 1)}…` : name
+const percent = (value: number, total: number) => formatPercent((value / total) * 100, 1)
+const labelName = (name: string, room = 16) => {
+  if (roomInCh(name) <= room) return name
+  let cut = name
+  while (roomInCh(cut) > room - 1) cut = cut.slice(0, -1)
+  return `${cut}…`
+}
 
 // Labels on very small arcs collide more than they help. Those slices remain
 // named in the legend, through keyboard focus, and in the donut centre.

@@ -1,7 +1,8 @@
 import { t } from '@lingui/core/macro'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { dateFormat, formatLocal } from '@/lib/intl'
+import { capitalized, dateFormat, formatLocal } from '@/lib/intl'
 import { zonedCivil } from '@/lib/timezone'
+import { wideLetters } from '@/lib/wide-letters'
 import type { TextFont } from '@/theme/fonts'
 
 // Bucket boundaries are computed server-side in the project's reporting timezone, so
@@ -35,7 +36,7 @@ const fmtDayAfter = (d: Date, days: number, timeZone: string | undefined): strin
     const zone = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone
     const c = zonedCivil(d, zone)
     const cal = new Date(Date.UTC(c.year, c.month - 1, c.day + days))
-    const sameYear = String(cal.getUTCFullYear()) === yearIn(new Date(), zone)
+    const sameYear = yearIn(cal, 'UTC') === yearIn(new Date(), zone)
     return fmtInZone(cal, 'UTC', { month: 'short', day: 'numeric', ...(!sameYear && { year: 'numeric' }) })
   } catch {
     const shifted = new Date(d)
@@ -70,14 +71,22 @@ export const formatAxisDate = (d: Date, granularity: Granularity, timeZone?: str
 // ("May 22") 7.1, well above the 5 to 6 of a label with spaces. Fitting to the average overprints exactly
 // the labels that are hardest to read, so this tracks the widest; the 16px gap absorbs the date's extra
 // tenth, and the little more a date takes in another font a theme can name (label-fonts.test.ts). Re-measure on a
-// face change.
-// Exported because the Sankey sizes its label gutters off the same figure: every face needs it measured again
-// (.claude/rules/typography.md), and two private copies is one of them silently keeping the old value.
-export const AXIS_LABEL_PX_PER_CHAR = 7.0
+// face change (.claude/rules/typography.md).
+const AXIS_LABEL_PX_PER_CHAR = 7.0
+// All of text-xs.
+const WIDE_LETTER_PX = 12
 const AXIS_LABEL_MIN_GAP_PX = 16
 
-// Inter's advances at 12px, the larger of hinted and unhinted; unlisted glyphs get the widest digit's. An upper
+/** How wide a label at text-xs is, counted by its letters. */
+export const axisLabelWidth = (label: string) =>
+  label.length * AXIS_LABEL_PX_PER_CHAR + wideLetters(label) * (WIDE_LETTER_PX - AXIS_LABEL_PX_PER_CHAR)
+
+const byGlyph = (groups: readonly (readonly [px: number, glyphs: string])[]): Record<string, number> =>
+  Object.fromEntries(groups.flatMap(([px, glyphs]) => [...glyphs].map(glyph => [glyph, px])))
+
+// Inter's advances at 12px, the larger of hinted and unhinted; unlisted ASCII gets the widest digit's. An upper
 // bound: the y label column is sized off it, and a label wider than its column is clipped. Re-measure on a face change.
+/* oxlint-disable lingui/no-unlocalized-strings -- lists of letters */
 const Y_LABEL_GLYPH_PX: Record<string, number> = {
   ' ': 3.5,
   '1': 5,
@@ -102,41 +111,59 @@ const Y_LABEL_GLYPH_PX: Record<string, number> = {
   Y: 8.5,
   m: 11,
   w: 10,
+  ...byGlyph([
+    [3.5, '\u00a0'],
+    [5.5, 'г'],
+    [6, 'зт–'],
+    [7, 'авеёклсухчьэяГ«»'],
+    [7.5, 'бдийнопрцЕЁЗ'],
+    [8, 'ъБВРТУЬЯ'],
+    [8.5, 'фАКХЧ'],
+    [9, 'ыЛНПСЦЭ'],
+    [9.5, 'мИЙО'],
+    [10, 'жшДФЪ'],
+    [10.5, 'щю'],
+    [11, 'МЫ'],
+    [11.5, 'Ш'],
+    [12, 'ЖЩ'],
+    [12.5, 'Ю'],
+  ]),
 }
 
 // The same bound for every other font a theme can name: the widest any of them draws each, and one width for every
 // digit. label-fonts.test.ts holds them all to it.
-/* oxlint-disable lingui/no-unlocalized-strings -- lists of letters */
-const OTHER_FONTS_GLYPH_PX: Record<string, number> = Object.fromEntries(
-  (
-    [
-      [3.5, " '|"],
-      [4, '!,.:;j'],
-      [4.5, 'il'],
-      [5, 'I[]'],
-      [5.5, '"()f{}'],
-      [6, '-/\\`rt'],
-      [6.5, '*sz'],
-      [7, '?a'],
-      [7.5, '$+<>Fcekovxy'],
-      [8, '0123456789EJLPSTZbdghnpqu~'],
-      [8.5, 'BRXY^'],
-      [9, '=ACDKV_'],
-      [9.5, '&GNOQU'],
-      [10, 'H'],
-      [10.5, 'w'],
-      [11.5, '#%M'],
-      [12, 'm'],
-      [12.5, '@W…'],
-    ] as const
-  ).flatMap(([px, glyphs]) => [...glyphs].map(glyph => [glyph, px])),
-)
+const OTHER_FONTS_GLYPH_PX = byGlyph([
+  [3.5, " '|\u00a0"],
+  [4, '!,.:;j'],
+  [4.5, 'il'],
+  [5, 'I[]'],
+  [5.5, '"()f{}'],
+  [6, '-/\\`rtг'],
+  [6.5, '*szз'],
+  [7, '?aавстхьэГ'],
+  [7.5, '$+<>Fcekovxyбдеёклоучя–З'],
+  [8, '0123456789EJLPSTZbdghnpqu~рцъБЕЁРТЬ'],
+  [8.5, 'BRXY^ийнпВКХЯ«»'],
+  [9, '=ACDKV_АЛСУЧЭ'],
+  [9.5, '&GNOQUОПЦ'],
+  [10, 'HмыДИЙНЪ'],
+  [10.5, 'wжфюФ'],
+  [11.5, '#%MшщМЫ'],
+  [12, 'mЖ'],
+  [12.5, '@W…Ю'],
+  [13.5, 'ШЩ'],
+])
 /* oxlint-enable lingui/no-unlocalized-strings */
 
-// A glyph outside ASCII (an emoji, a CJK unit) can run to a full em.
+const unlistedGlyphPx = (glyph: string) => {
+  if (glyph <= '~') return 8
+  // The rest is mostly emoji, drawn about 15px wide.
+  return wideLetters(glyph) > 0 ? WIDE_LETTER_PX : 16
+}
+
 export const yAxisLabelWidth = (label: string, font: TextFont = 'inter') => {
   const widths = font === 'inter' ? Y_LABEL_GLYPH_PX : OTHER_FONTS_GLYPH_PX
-  return [...label].reduce((width, glyph) => width + (widths[glyph] ?? (glyph > '~' ? 16 : 8)), 0)
+  return [...label].reduce((width, glyph) => width + (widths[glyph] ?? unlistedGlyphPx(glyph)), 0)
 }
 
 // A label's width is worked out at 12px, but text-xs is rem, so the browser's font size setting scales it.
@@ -165,7 +192,7 @@ export const pickAxisTicks = (labels: readonly string[], xs: readonly number[], 
     picked.every((index, k) => {
       if (k === 0) return true
       const prev = picked[k - 1]
-      const room = ((labels[prev].length + labels[index].length) / 2) * AXIS_LABEL_PX_PER_CHAR + AXIS_LABEL_MIN_GAP_PX
+      const room = (axisLabelWidth(labels[prev]) + axisLabelWidth(labels[index])) / 2 + AXIS_LABEL_MIN_GAP_PX
       return xs[index] - xs[prev] >= room
     })
 
@@ -177,11 +204,11 @@ export const pickAxisTicks = (labels: readonly string[], xs: readonly number[], 
 }
 
 // The hover pill's ticker splits a label on spaces into a month column and a day column, and drops
-// any third token: "Jul 22, 02:00" renders as "Jul 22,". Joining everything after the month with
+// any third token: "Jul 22, 02:00" renders as "Jul 22,". Joining everything after the first with
 // NBSP keeps it one token; it renders identically.
 const asTickerLabel = (label: string) => {
-  const [month, ...rest] = label.split(' ')
-  return rest.length > 0 ? `${month} ${rest.join('\u00a0')}` : label
+  const [first, ...rest] = label.split(' ')
+  return rest.length > 0 ? `${first} ${rest.join('\u00a0')}` : label
 }
 
 // A range already names its own months, so letting the ticker hoist the first one into the month
@@ -204,7 +231,8 @@ export const formatTooltipDate = (d: Date, granularity: Granularity, timeZone?: 
 
   if (granularity === Granularity.MONTH) {
     const sameYear = yearIn(d, timeZone) === yearIn(new Date(), timeZone)
-    return fmtInZone(d, timeZone, { month: 'long', ...(!sameYear && { year: 'numeric' }) })
+    // Three tokens in Russian: «Декабрь 2025 г.».
+    return asTickerLabel(capitalized(fmtInZone(d, timeZone, { month: 'long', ...(!sameYear && { year: 'numeric' }) })))
   }
 
   // Wrapped too: fmtDay appends the year outside the current one, and "Dec 15, 2025" is three tokens.
@@ -220,4 +248,4 @@ export const formatWithinBucket = (d: Date, start: Date, granularity: Granularit
 }
 
 export const formatTooltipTitle = (d: Date, timeZone?: string) =>
-  fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric' })
+  capitalized(fmtInZone(d, timeZone, { weekday: 'short', month: 'short', day: 'numeric' }))

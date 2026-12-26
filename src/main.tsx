@@ -8,6 +8,8 @@ import { initAnalytics } from './analytics/pug'
 import { initSentry } from './analytics/sentry'
 import { demoHandoffUrl } from './auth/demo'
 import { TooltipProvider } from './components/ui/tooltip'
+import { i18n } from './lib/language'
+import { loadLanguage } from './lib/languages'
 import { tolerateTranslatedText } from './lib/translated-text'
 import './index.css'
 
@@ -87,6 +89,7 @@ const rootOptions = initSentry()
 const demoHandoff = window.location.pathname === '/demo' ? demoHandoffUrl() : null
 
 const start = () => {
+  document.documentElement.lang = i18n.locale
   // Outside React on purpose. init() fires the first page_view, so it wants one run in a fixed order:
   // after the storage guard above (the SDK persists identity in localStorage), and before render so
   // that page_view carries the entry URL. init() is idempotent (it no-ops on a second call), so this
@@ -113,7 +116,7 @@ const start = () => {
   )
 }
 
-// While the stylesheet is missing the page still reloads (index.html), and nothing may be under way then. The way to the
-// demo needs no styles.
+// While the stylesheet is missing the page still reloads (index.html), and nothing may be under way then. Nor is
+// anything drawn before its language is here. The way to the demo needs neither.
 if (demoHandoff) start()
-else void Promise.resolve(window.stylesheetReady).then(start)
+else void Promise.all([window.stylesheetReady, loadLanguage()]).then(start)

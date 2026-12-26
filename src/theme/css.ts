@@ -1,7 +1,7 @@
-// oxlint-disable lingui/no-unlocalized-strings, pug/no-bare-text -- CSS
+// oxlint-disable lingui/no-unlocalized-strings -- CSS
 import { BUILTINS, paintKey } from './builtin'
 import { compileVariant } from './compile'
-import { CODE_FONTS, PUG_FONTS, TEXT_FONTS, TITLE_WEIGHTS } from './fonts'
+import { CODE_FONTS, NAV_WEIGHTS, PUG_FONTS, TEXT_FONTS, TITLE_WEIGHTS } from './fonts'
 import { ACCESS_MODES, POLARITIES, type Polarity } from './tokens'
 
 // Pug in each of its modes as CSS, written to src/theme/generated/builtin-themes.css by
@@ -74,9 +74,9 @@ const FONT_FILES: Partial<Record<keyof typeof TEXT_FONTS | keyof typeof CODE_FON
 const CODE_FEATURES: Partial<Record<keyof typeof CODE_FONTS, string>> = { 'jetbrains-mono': '"calt" 0, "liga" 0' }
 
 /**
- * The fonts a theme can name, written to src/theme/generated/theme-fonts.css: each package's faces, and what each of
- * the four attributes draws (fontAttributes). A browser downloads a face once something is drawn in it, so a font no
- * theme uses costs nobody anything. Pug's own have a block too, for a preview of Pug inside a page in another theme.
+ * The fonts a theme can name, written to src/theme/generated/theme-fonts.css: each package's faces, and what each
+ * attribute draws (fontAttributes). A browser downloads a face once something is drawn in it, so a font no theme uses
+ * costs nobody anything. Pug's own have a block too, for a preview of Pug inside a page in another theme.
  */
 export const themeFontsCss = () => {
   const pugFirst = <Id extends string | number>(ids: Id[], pugs: Id) => [pugs, ...ids.filter(id => id !== pugs)]
@@ -85,9 +85,10 @@ export const themeFontsCss = () => {
   const textStack = (id: keyof typeof TEXT_FONTS) =>
     stackOf(TEXT_FONTS[id], TEXT_FONTS[PUG_FONTS.text], 'system-ui', 'sans-serif')
 
+  const rule = (selector: string, draws: Record<string, string>) => `${selector} {\n${declarations(draws)}\n}`
   // Pug's come first and hold for a page with no attribute, so any other's block, as specific, wins over them.
   const blocks = <Id extends string | number>(name: string, ids: Id[], draws: (id: Id) => Record<string, string>) =>
-    ids.map((id, at) => `${at === 0 ? ':root,\n' : ''}[data-${name}="${id}"] {\n${declarations(draws(id))}\n}`)
+    ids.map((id, at) => rule(`${at === 0 ? ':root,\n' : ''}[data-${name}="${id}"]`, draws(id)))
   const code = (id: keyof typeof CODE_FONTS) => ({
     '--code-font': stackOf(CODE_FONTS[id], CODE_FONTS[PUG_FONTS.code], 'ui-monospace', 'monospace'),
     '--code-font-features': CODE_FEATURES[id] ?? 'normal',
@@ -98,6 +99,8 @@ export const themeFontsCss = () => {
     '--text-font': textStack(PUG_FONTS.text),
     '--title-font': textStack(PUG_FONTS.title),
     '--title-weight': String(PUG_FONTS.titleWeight),
+    '--nav-font': textStack(PUG_FONTS.nav),
+    '--nav-weight': String(PUG_FONTS.navWeight),
     ...code(PUG_FONTS.code),
     'font-family': 'var(--text-font)',
   }
@@ -113,7 +116,14 @@ export const themeFontsCss = () => {
     ...blocks('title-weight', pugFirst([...TITLE_WEIGHTS], PUG_FONTS.titleWeight), weight => ({
       '--title-weight': String(weight),
     })),
+    // With no attribute the nav takes the text font, whichever it is: a first paint stored by an older build names no
+    // font for it.
+    rule(':root', { '--nav-font': 'var(--text-font)' }),
+    ...texts.map(id => rule(`[data-nav-font="${id}"]`, { '--nav-font': textStack(id) })),
+    ...blocks('nav-weight', pugFirst([...NAV_WEIGHTS], PUG_FONTS.navWeight), weight => ({
+      '--nav-weight': String(weight),
+    })),
     ...blocks('code-font', codes, code),
-    `.auth-surface {\n${declarations(surface)}\n}`,
+    rule('.auth-surface', surface),
   ].join('\n\n')}\n`
 }

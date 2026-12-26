@@ -34,6 +34,7 @@ const { answer, trackFeature } = vi.hoisted(() => ({
     timeRange: undefined as TimeRange | undefined,
     granularity: undefined as Granularity | undefined,
     shown: undefined as ShownAnswer | undefined,
+    editing: undefined as boolean | undefined,
     shareMeta: undefined as string | undefined,
   },
 }))
@@ -56,16 +57,19 @@ vi.mock('./insight-tile-content', async () => {
       refreshes,
       timeRangeOverride,
       granularityOverride,
+      editing,
     }: {
       onAnswerAge?: (age: AnswerAge) => void
       onShown?: (shown: ShownAnswer) => void
       refreshes?: number
       timeRangeOverride?: TimeRange
       granularityOverride?: Granularity
+      editing?: boolean
     }) => {
       answer.refreshes = refreshes
       answer.timeRange = timeRangeOverride
       answer.granularity = granularityOverride
+      answer.editing = editing
       useEffect(() => {
         if (answer.age) onAnswerAge?.(answer.age)
         if (answer.shown) onShown?.(answer.shown)
@@ -370,16 +374,27 @@ describe("a viewed tile's links to its events and people", () => {
   })
 })
 
-// A touch screen has no hover to show it, and paper no use for it.
-it("a tile's menu button shows on a touch screen, and never prints", () => {
+it("a tile's chart hears that its board is being edited", async () => {
+  await openMenu(DashboardTileViewMode.LINE)
+  expect(answer.editing).toBe(true)
+})
+
+// A touch screen has no hover to show them, and paper no use for them.
+it("a tile's buttons show on a touch screen, and never print", () => {
   render(
     <Provider store={createStore()}>
       <DashboardTileBody tile={signups(DashboardTileViewMode.LINE)} />
     </Provider>,
   )
-  const classes = (name: string) => [...screen.getByRole('button', { name }).classList]
-  expect(classes('Tile menu')).toEqual(expect.arrayContaining(['pointer-coarse:opacity-100', 'print:hidden']))
-  expect(classes('Share chart')).not.toContain('pointer-coarse:opacity-100')
+  const button = (name: string) => screen.getByRole('button', { name })
+  for (const name of ['Tile menu', 'Share chart']) {
+    expect([...button(name).classList]).toEqual(
+      expect.arrayContaining(['any-pointer-coarse:opacity-100', 'print:hidden']),
+    )
+  }
+  // Only the menu fits beside a narrow tile's title. The width is the tile's own, so the tile is the container.
+  expect([...button('Share chart').classList]).toContain('any-pointer-coarse:@max-[11rem]:hidden')
+  expect(button('Share chart').closest('[class*="@container"]')).toBe(button('Share chart').parentElement)
 })
 
 const loaded = { from: new Date(2026, 11, 20, 9), to: new Date(2026, 11, 21, 9), label: 'Last 24 hours' }

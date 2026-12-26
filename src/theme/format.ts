@@ -3,7 +3,17 @@ import { z } from 'zod'
 import type { Oklch } from '../lib/color/oklch'
 import { MAX_COLOR_LENGTH, parseColor } from '../lib/color/parse'
 import { resolveKind } from '../lib/event-aliases'
-import { CODE_FONTS, type CodeFont, type FontSpec, PUG_FONTS, TEXT_FONTS, type TextFont, TITLE_WEIGHTS } from './fonts'
+import { nameComma } from '../lib/intl'
+import {
+  CODE_FONTS,
+  type CodeFont,
+  type FontSpec,
+  NAV_WEIGHTS,
+  PUG_FONTS,
+  TEXT_FONTS,
+  type TextFont,
+  TITLE_WEIGHTS,
+} from './fonts'
 import { CALENDAR_DAY_PATTERN, isCalendarDay } from './metadata'
 import { MAX_RELEASE_LENGTH, parseRelease, RELEASE_PATTERN } from './release'
 import { keptInHighContrast, STYLE_CHOICES, STYLE_RANGES, type StyleSpec } from './style'
@@ -232,6 +242,8 @@ export const authoringSchema = (() => {
     text: z.enum(TEXT_FONT_IDS).describe('Everything that isn’t a title or code').optional(),
     title: z.enum(TEXT_FONT_IDS).describe('Titles and big figures. Left out, they take the text font').optional(),
     titleWeight: z.literal(TITLE_WEIGHTS).describe('How bold titles and big figures are').optional(),
+    nav: z.enum(TEXT_FONT_IDS).describe('Page names in the sidebar. Left out, they take the text font').optional(),
+    navWeight: z.literal(NAV_WEIGHTS).describe('How bold those names are. The open page’s is 100 bolder').optional(),
     code: z.enum(CODE_FONT_IDS).describe('IDs, keys and JSON').optional(),
   })
   return z.strictObject(
@@ -529,7 +541,7 @@ const readBright = (input: unknown, categorical: Oklch[] | undefined, path: stri
 
 const mustBeObject = (name: string) => t`"${name}" must be an object, so it was ignored`
 const mustBeOneOf = (key: string, values: readonly unknown[]) => {
-  const [others, last] = [values.slice(0, -1).join(', '), `${values.at(-1)}`]
+  const [others, last] = [values.slice(0, -1).join(nameComma()), `${values.at(-1)}`]
   return t`"${key}" must be ${others} or ${last}, so it was ignored`
 }
 
@@ -576,6 +588,8 @@ const readFonts = (input: unknown, issues: Issue[]) => {
     ...settings.oneOf('text', TEXT_FONT_IDS),
     ...settings.oneOf('title', TEXT_FONT_IDS),
     ...settings.oneOf('titleWeight', TITLE_WEIGHTS),
+    ...settings.oneOf('nav', TEXT_FONT_IDS),
+    ...settings.oneOf('navWeight', NAV_WEIGHTS),
     ...settings.oneOf('code', CODE_FONT_IDS),
   }
   return orNull(fonts)

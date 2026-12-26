@@ -13,6 +13,7 @@ import {
 } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { GetPropertyValuesResponseSchema } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { COMPOSING } from '@/test/composing'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
 import {
   answer,
@@ -85,6 +86,7 @@ beforeEach(() => {
   insightsRPC.getFilterSchema.mockImplementation(async ({ eventKind }: { eventKind: string }) =>
     create(GetFilterSchemaResponseSchema, {
       events: [
+        { name: 'page_view', count: 320n },
         { name: 'signup', count: 41n },
         { name: 'checkout', count: 9n },
       ],
@@ -315,6 +317,58 @@ describe('a new goal', () => {
     expect(form()).toBeTruthy()
     await save.land(create(CreateResponseSchema, {}))
     expect(form()).toBeNull()
+  })
+})
+
+describe('the kind that a new goal starts as', () => {
+  const sent = (...names: string[]) =>
+    create(GetFilterSchemaResponseSchema, { events: names.map(name => ({ name, count: 5n })) })
+  const kind = () => within(form() as HTMLElement).getByRole('button', { pressed: true })
+
+  it.each([
+    ['an event in an app, which has no pages', ['screen_view', 'signup'], 'Event'],
+    ['a page where there are some', ['signup', 'page_view'], 'Page'],
+    ['a page before anything was sent', [], 'Page'],
+  ])('is %s', async (_which, names, label) => {
+    insightsRPC.getFilterSchema.mockResolvedValue(sent(...names))
+    await mount()
+    await openNew()
+
+    expect(kind().textContent).toBe(label)
+    expect(document.activeElement).toBe(kind())
+    expect(canSave()).toBe(false)
+  })
+
+  it('is a page where the events failed to load', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    insightsRPC.getFilterSchema.mockRejectedValue(new ConnectError('down', Code.Unavailable))
+    await mount()
+    await openNew()
+    expect(kind().textContent).toBe('Page')
+  })
+
+  // It would change under the hands of whoever has begun to fill it in.
+  it('stays what it was when the events come in after it opened', async () => {
+    const events = held()
+    insightsRPC.getFilterSchema.mockReturnValue(events.call)
+    await mount()
+    await openNew()
+
+    await events.land(sent('screen_view'))
+    expect(kind().textContent).toBe('Page')
+
+    await press('Cancel')
+    await press('New goal')
+    expect(kind().textContent).toBe('Event')
+  })
+
+  it("is a goal's own once there is one", async () => {
+    insightsRPC.getFilterSchema.mockResolvedValue(sent('screen_view'))
+    have(PRICING)
+    await mount()
+    await screen.findByText('33 visitors')
+    await press('Edit Pricing')
+    expect(kind().textContent).toBe('Page')
   })
 })
 
@@ -718,6 +772,17 @@ describe('removing a goal', () => {
     expect(trackFeature).toHaveBeenCalledExactlyOnceWith({ featureId: 'goals.remove', featureName: 'Remove a goal' })
   })
 
+  // Both beside each other would stand over the count.
+  it('takes the room of the pencil in a narrow window as it asks', async () => {
+    have(PRICING)
+    await mount()
+    await screen.findByText('Pricing')
+    expect(button('Edit Pricing').className).not.toContain('max-lg:hidden')
+
+    await press('Remove Pricing')
+    expect(button('Edit Pricing').className).toContain('max-lg:hidden')
+  })
+
   it('stops asking once the pointer leaves the row', async () => {
     have(PRICING)
     await mount()
@@ -728,6 +793,19 @@ describe('removing a goal', () => {
 
     expect(screen.queryByRole('button', { name: 'Remove?' })).toBeNull()
     expect(button('Remove Pricing')).toBeTruthy()
+  })
+
+  // The pencil is back by the time the focus moves, so Shift and Tab lead to it.
+  it.each(['Escape', 'Tab'])('stops asking on %s, too', async key => {
+    have(PRICING)
+    await mount()
+    await screen.findByText('Pricing')
+    await press('Remove Pricing')
+
+    fireEvent.keyDown(button('Remove?'), { key })
+
+    expect(button('Remove Pricing')).toBeTruthy()
+    expect(button('Edit Pricing').className).not.toContain('max-lg:hidden')
   })
 
   it('says why it was refused, and shows the goal as it is now', async () => {
@@ -765,11 +843,8 @@ describe('leaving the form', () => {
     expect(document.activeElement).toBe(button('New goal'))
   })
 
-  // An input method has an Escape of its own, which only drops what it was composing. Safari has ended that by then.
-  describe.each([
-    ['composing', { isComposing: true }],
-    ['composing in Safari', { keyCode: 229 }],
-  ])('takes more than the Escape that ends %s', (_, composing) => {
+  // An input method has an Escape of its own, which only drops what it was composing.
+  describe.each(COMPOSING)('takes more than the Escape that ends %s', (_, composing) => {
     it('in the name', async () => {
       await mount()
       await openNew()

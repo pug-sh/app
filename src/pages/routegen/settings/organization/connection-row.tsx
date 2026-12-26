@@ -5,6 +5,7 @@ import type { SSOConnection } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { connectionRedirectURI } from '@/auth/oidc'
 import CopyableCode from '@/components/copyable-code'
 import StatusLabel from '@/components/status-label'
+import { nameComma } from '@/lib/intl'
 import { RemoveControl } from './domain-row'
 
 export const ConnectionRow = ({
@@ -25,7 +26,7 @@ export const ConnectionRow = ({
   onCancelRemove: () => void
 }) => {
   const { label } = connection
-  const domainList = <span translate="no">{connection.domains.map(d => d.domain).join(', ')}</span>
+  const domainList = <span translate="no">{connection.domains.map(d => d.domain).join(nameComma())}</span>
 
   return (
     <div className="group border-b border-border/50 py-3" onMouseLeave={onCancelRemove}>
@@ -38,7 +39,7 @@ export const ConnectionRow = ({
           onClick={onEdit}
           disabled={removing}
           aria-label={t`Edit ${label}`}
-          className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+          className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
         >
           <Pencil className="size-3.5" />
         </button>

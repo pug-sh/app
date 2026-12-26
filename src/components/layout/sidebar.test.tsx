@@ -1,6 +1,8 @@
 import { create } from '@bufbuild/protobuf'
+import { Code } from '@connectrpc/connect'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
@@ -8,7 +10,9 @@ import { BillingStatus, GetBillingStatusResponseSchema } from '@/api/genproto/da
 import { OrgRole, OrgSchema } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { ProjectSchema } from '@/api/genproto/dashboard/projects/v1/projects_pb'
 import { GetUsageResponseSchema } from '@/api/genproto/dashboard/usage/v1/usage_pb'
+import { COMPOSING } from '@/test/composing'
 import { jwtFor } from '@/test/jwt'
+import { refusedBecause } from '@/test/rpc-errors'
 import { serveByUrl } from '@/test/serve'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
@@ -48,6 +52,8 @@ vi.mock('@/analytics/pug', () => ({
 
 const { SidebarProvider, SidebarTrigger } = await import('@/components/ui/sidebar')
 const AppSidebar = (await import('@/components/layout/sidebar')).default
+const { SidebarSkeleton } = await import('@/components/layout/sidebar-nav')
+const { isDemoSessionAtom } = await import('@/auth/demo')
 const { activeOrgAtom, activeProjectAtom, commitProjectsAtom, projectsAtom } = await import('@/data/workspace.atoms')
 const { jwtAtom, refreshTokenAtom } = await import('@/auth/jwt.atoms')
 const { themeModeAtom } = await import('@/data/theme.atoms')
@@ -148,13 +154,55 @@ it('marks its own text', async () => {
   const opens = async (button: HTMLElement, text: string) => {
     fireEvent.click(button)
     await screen.findByText(wide(text))
-    // The names in its labels, and components/ui's own words.
+    // The names in its labels, and components/ui's own words, which a label of ours stands in for.
     expect(unmarkedTexts()).toEqual(['Org A', ', ana@example.com', 'Toggle Sidebar'])
+    expect(screen.queryByRole('button', { name: 'Toggle Sidebar' })).toBeNull()
   }
   await opens(await screen.findByRole('button', { name: new RegExp(wide("What's new")) }), 'Full changelog')
   await opens(screen.getByRole('button', { name: /^Org A/ }), 'Organizations')
   await opens(screen.getByText(wide('New project')), 'Create')
   await opens(await screen.findByRole('button', { name: /ana@example.com/ }), 'Sign out')
+})
+
+describe('the menu', () => {
+  const pages = (isDemo: boolean) => {
+    const store = createStore()
+    store.set(activeProjectAtom, projects[0])
+    store.set(isDemoSessionAtom, isDemo)
+    render(
+      <Provider store={store}>
+        <SidebarProvider>
+          <SidebarSkeleton />
+        </SidebarProvider>
+      </Provider>,
+    )
+    return screen.getAllByRole('link').map(link => link.getAttribute('href'))
+  }
+
+  it('leads to the goals right after the notes', () => {
+    const found = pages(false)
+    expect(found[found.indexOf('/p/p1/notes') + 1]).toBe('/p/p1/goals')
+    expect(screen.getByRole('link', { name: 'Goals' })).toBeTruthy()
+  })
+
+  it('draws the names of its pages as the theme says, the open one a step bolder', () => {
+    pages(false)
+    const { classList } = screen.getByText('Insights')
+    expect(classList).toContain('font-(family-name:--nav-font)')
+    expect(classList).toContain('font-(--nav-weight)')
+    expect(classList).toContain('group-data-active/menu-button:font-[calc(var(--nav-weight)+100)]')
+    // The link has to be that group, or no name is ever the bolder one.
+    expect(screen.getByRole('link', { name: 'Insights' }).classList).toContain('group/menu-button')
+  })
+
+  // Its settings hold the account that every visitor shares, and it has no goals.
+  it('has neither settings nor goals in the demo', () => {
+    expect(pages(true)).toEqual(
+      ['overview', 'live', 'dashboards', 'insights', 'notes', 'profiles', 'events', 'members'].map(
+        page => `/p/p1/${page}`,
+      ),
+    )
+  })
 })
 
 describe('the sidebar on mobile', () => {
@@ -222,6 +270,60 @@ describe('the sidebar on mobile', () => {
 
     await waitFor(() => expect(document.body.contains(nav)).toBe(false))
     expect(history).toContain('/p/p3/overview')
+  })
+
+  it.each([
+    ['PROJECT_NAME_TAKEN', Code.AlreadyExists, 'A project with this name already exists.'],
+    ['INTERNAL', Code.Internal, 'Failed to create project'],
+  ])('says why a project could not be created, for %s', async (reason, code, words) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const toastError = vi.spyOn(toast, 'error')
+    projectCreate.mockReset().mockRejectedValue(refusedBecause(reason, code))
+    await mount('/p/p1/overview')
+
+    fireEvent.click(screen.getByRole('button', { name: /Org A/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New project' }))
+    const name = screen.getByPlaceholderText<HTMLInputElement>('Project name')
+    fireEvent.change(name, { target: { value: 'First' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Create' })))
+
+    expect(toastError.mock.calls.map(([message]) => message)).toEqual([words])
+    // Still there to change.
+    expect(name.isConnected && name.value).toBe('First')
+  })
+
+  // An input method takes the Enter that picks a word, and the Escape that drops one.
+  describe.each(COMPOSING)('naming a new project, while %s', (_, composing) => {
+    const typeName = async () => {
+      projectCreate.mockReset().mockResolvedValue({})
+      await mount('/p/p1/overview')
+      fireEvent.click(screen.getByRole('button', { name: /Org A/ }))
+      fireEvent.click(await screen.findByRole('button', { name: 'New project' }))
+      const name = screen.getByPlaceholderText<HTMLInputElement>('Project name')
+      fireEvent.change(name, { target: { value: '予約' } })
+      // From this the popover knows that an Escape isn't meant for it either.
+      fireEvent.compositionStart(name)
+      return name
+    }
+
+    it('creates it on the next Enter, not on this one', async () => {
+      const name = await typeName()
+
+      fireEvent.keyDown(name, { key: 'Enter', ...composing })
+      expect(projectCreate).not.toHaveBeenCalled()
+
+      await act(async () => fireEvent.keyDown(name, { key: 'Enter' }))
+      expect(projectCreate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ displayName: '予約' }))
+    })
+
+    it('keeps the name on Escape', async () => {
+      const name = await typeName()
+
+      fireEvent.keyDown(name, { key: 'Escape', ...composing })
+
+      expect(name.isConnected).toBe(true)
+      expect(name.value).toBe('予約')
+    })
   })
 
   it('stays open when the theme is changed', async () => {

@@ -2,7 +2,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { knownPropertyValues } from '@/lib/property-values'
-import { MultiValueEditor, SingleValueEditor } from './value-editors'
+import { COMPOSING } from '@/test/composing'
+import { BetweenValueEditor, MultiValueEditor, SingleValueEditor } from './value-editors'
 
 const optionTexts = (container: HTMLElement = document.body) =>
   within(container)
@@ -88,6 +89,14 @@ describe('MultiValueEditor on $country', () => {
     expect(onAdd).toHaveBeenCalledWith(['DE', 'GB', 'Atlantis'])
   })
 
+  it.each(['germany，uk', 'germany、uk'])('takes %s apart at its Chinese commas', typed => {
+    const { onAdd } = multi()
+    const input = screen.getByPlaceholderText('Type value, Enter/comma to add')
+    fireEvent.change(input, { target: { value: typed } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onAdd).toHaveBeenCalledWith(['DE', 'GB'])
+  })
+
   it('adds names from the Add button too, skipping empty entries', () => {
     const { onAdd } = multi()
     fireEvent.change(screen.getByPlaceholderText('Type value, Enter/comma to add'), {
@@ -120,6 +129,14 @@ describe('MultiValueEditor on an unlabelled property', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onAdd).toHaveBeenCalledWith(['chrome'])
   })
+})
+
+it('keeps a Chinese comma in text of any kind, such as a page title', () => {
+  const { onAdd } = multi({ property: '$title', suggestions: [] })
+  const input = screen.getByPlaceholderText('Type value, Enter/comma to add')
+  fireEvent.change(input, { target: { value: '你好，世界' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(onAdd).toHaveBeenCalledWith(['你好，世界'])
 })
 
 describe('MultiValueEditor at the limits of a filter', () => {
@@ -213,10 +230,7 @@ describe('MultiValueEditor with more values than its list shows', () => {
 })
 
 // An input method takes the Enter that picks a word.
-describe.each([
-  ['composing', { isComposing: true }],
-  ['composing in Safari, which has ended it by then', { keyCode: 229 }],
-])('Enter while %s', (_, composing) => {
+describe.each(COMPOSING)('Enter while %s', (_, composing) => {
   it('commits no value, and the next one does', () => {
     const onCommit = vi.fn()
     const nothing = { onChange: () => {}, suggestions: [], loaded: true, error: false }
@@ -239,6 +253,32 @@ describe.each([
 
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onAdd).toHaveBeenCalledExactlyOnceWith(['予約'])
+  })
+
+  const range = (onCommit = () => {}) => {
+    render(<BetweenValueEditor min="1" max="5" onMinChange={() => {}} onMaxChange={() => {}} onCommit={onCommit} />)
+    return { min: screen.getByPlaceholderText('Min'), max: screen.getByPlaceholderText('Max') }
+  }
+
+  it('stays in Min, and the next one goes on to Max', () => {
+    const { min, max } = range()
+
+    fireEvent.keyDown(min, { key: 'Enter', ...composing })
+    expect(document.activeElement).toBe(min)
+
+    fireEvent.keyDown(min, { key: 'Enter' })
+    expect(document.activeElement).toBe(max)
+  })
+
+  it('commits no range from Max, and the next one does', () => {
+    const onCommit = vi.fn()
+    const { max } = range(onCommit)
+
+    fireEvent.keyDown(max, { key: 'Enter', ...composing })
+    expect(onCommit).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(max, { key: 'Enter' })
+    expect(onCommit).toHaveBeenCalledOnce()
   })
 })
 

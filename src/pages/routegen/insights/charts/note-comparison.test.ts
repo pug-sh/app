@@ -1,6 +1,6 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   type Annotation,
   AnnotationSchema,
@@ -17,6 +17,7 @@ import {
   InsightType,
   SessionMetric,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { i18n } from '@/lib/language'
 import { validator } from '@/network/validator'
 import { speakTestLanguage } from '@/test/test-language'
 import { comparisonWords, hasOneFigure, isCount, mayCompare } from './note-comparison'
@@ -148,12 +149,15 @@ const compared = ({ from = START, to = later(from, 7 * DAY_MS), back = [7, 14, 2
   })
 
 const said = (given: Case, timeZone = 'UTC', format?: Parameters<typeof comparisonWords>[3]) => {
+  const translate = vi.spyOn(i18n, '_')
   const { soFar, rows, closing } = comparisonWords(
     compared(given),
     given.note ?? noted(PERSON, START),
     timeZone,
     format,
   )
+  // A noun's form goes by its number, in Polish 2 tygodnie but 5 tygodni, so each count needs a plural of its own.
+  expect(JSON.stringify(translate.mock.calls)).not.toMatch(/\} (days|weeks)/)
   return { soFar, says: [...rows.map(({ label, value }) => `${label}: ${value}`), ...closing] }
 }
 
@@ -383,6 +387,25 @@ describe('comparisonWords', () => {
         ['While it ran: 214', 'Same days 2 weeks before: 121', 'More than usual, going by those days alone.'],
       ],
       [
+        'of ten days, against ones all alike',
+        ran(10, { ...apart, weeks: [121, 121, 121, 121] }),
+        [
+          'While it ran: 214',
+          'Same days 2 weeks before: 121',
+          'More than usual: the same days 2, 4, 6, and 8 weeks earlier had 121 each.',
+        ],
+      ],
+      [
+        'of three hours, after one that a note marks',
+        ran(3 / 24, { ...sale, weeks: [[500, NOTE], 98, 98, 98] }),
+        [
+          'While it ran: 214',
+          'Same hours 2 weeks before: 98',
+          'More than usual: the 3 weeks that count had 98 each.',
+          'The nearest week is left out: a note marks it as unusual.',
+        ],
+      ],
+      [
         'of three hours',
         ran(3 / 24, sale),
         ['While it ran: 214', 'Same hours a week before: 121', 'More than usual: the 4 weeks before had 98 to 130.'],
@@ -394,6 +417,14 @@ describe('comparisonWords', () => {
       ],
     ])('%s', (_name, given, says) => {
       expect(said(given)).toEqual({ soFar: false, says })
+    })
+
+    // In Polish 2 i 4 tygodnie, but 2, 4 i 6 tygodni.
+    it('counts the weeks of a list by its last number', () => {
+      const pickForm = vi.spyOn(Intl.PluralRules.prototype, 'select')
+      const { says } = said(ran(10, { ...apart, weeks: [121, 98, 130, [500, NOTE]] }))
+      expect(says).toContain('More than usual: the same days 2, 4, and 6 weeks earlier had 98 to 130.')
+      expect(pickForm).toHaveBeenCalledWith(6)
     })
   })
 

@@ -9,6 +9,7 @@ import LoadError from '@/components/load-error'
 import SectionHeader from '@/components/section-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatRelative } from '@/hooks/use-relative-time'
+import { nameComma, sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate, validDate } from '@/lib/timestamp'
@@ -146,7 +147,7 @@ const AiConnections = () => {
                   )}
                 </td>
                 <td translate="no" className="py-2.5 pr-4 text-sm">
-                  {grant.orgs.length > 0 ? grant.orgs.map(org => org.displayName).join(', ') : '–'}
+                  {grant.orgs.length > 0 ? grant.orgs.map(org => org.displayName).join(nameComma()) : '–'}
                 </td>
                 <td className="whitespace-nowrap py-2.5 pr-4 text-xs text-muted-foreground">
                   <When grant={grant} field="createTime" />
@@ -161,7 +162,7 @@ const AiConnections = () => {
                     <button
                       type="button"
                       onClick={() => disconnect(grant)}
-                      className="whitespace-nowrap text-xs font-medium text-negative underline-offset-2 hover:underline"
+                      className="whitespace-nowrap text-xs font-medium text-negative underline-offset-2 hover:underline print:hidden"
                     >
                       <Trans>Disconnect?</Trans>
                     </button>
@@ -170,7 +171,7 @@ const AiConnections = () => {
                       type="button"
                       onClick={() => setConfirming(grant.id)}
                       aria-label={disconnectLabel(grant.clientHost)}
-                      className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-negative focus-visible:opacity-100"
+                      className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-destructive/10 hover:text-negative focus-visible:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
                     >
                       <Unplug className="size-3.5" />
                     </button>
@@ -192,7 +193,10 @@ const AiConnections = () => {
           title={t`AI connections`}
           description={
             <>
-              <Trans>Let an AI app work in Pug as you.</Trans> {connectHint()}{' '}
+              <Trans>Let an AI app work in Pug as you.</Trans>
+              {sentenceGap()}
+              {connectHint()}
+              {sentenceGap()}
               <OutLink href={MCP_DOCS_URL}>{t`Setup guide`}</OutLink>
             </>
           }

@@ -59,6 +59,7 @@ import {
 } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
+import { formatPercent } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { conversationTitle, messageTitle, whereLine } from './chat-words'
 import type { EventFamily } from './families'
@@ -988,7 +989,7 @@ const MediaHero = ({ hero, accent }: Drawn<'media'>) => {
       }
     >
       <Title className="tabular-nums">{mediaLine(hero)}</Title>
-      {from && <Note className="tabular-nums">{t`from ${from}`}</Note>}
+      {from && <Note className="tabular-nums">{t({ message: `from ${from}`, context: 'where a seek started' })}</Note>}
       {hero.id && <Code>{hero.id}</Code>}
     </Beside>
   )
@@ -1047,7 +1048,7 @@ const DepthHero = ({ hero, accent }: Drawn<'depth'>) => {
   const { pixels } = hero
   return (
     <Beside glyph={<PageDepth percent={hero.percent} accent={accent} />}>
-      <Figure>{hero.percent}%</Figure>
+      <Figure>{formatPercent(hero.percent)}</Figure>
       <Note>
         <Trans>down the page</Trans>
       </Note>
@@ -1449,7 +1450,7 @@ const deviceLine = (device: DeviceKind, maker?: string) => {
     case 'phone':
       return maker ? t`${maker} phone` : t`phone`
     case 'tv':
-      return maker ? t`${maker} TV` : t`TV`
+      return maker ? t`${maker} TV` : t({ message: 'TV', context: "among a device's details" })
     case 'desktop':
       return maker ? t`${maker} computer` : t`computer`
     case 'screen':
@@ -1480,7 +1481,7 @@ const ReleaseHero = ({ hero, accent }: Drawn<'release'>) => {
   const { previous } = hero
   const version = hero.version && <Sent>{hero.version}</Sent>
   const store = hero.source && <Sent>{hero.source}</Sent>
-  const change = previous ? t`Updated` : t`Installed`
+  const change = previous ? t({ message: 'Updated', context: 'an app' }) : t`Installed`
   return (
     <Beside glyph={<IconTile icon={previous ? RefreshCw : Download} color={accent} />}>
       {previous ? (
@@ -2031,7 +2032,7 @@ const accountLine = (hero: HeroOf<'account'>) => {
     return <Trans>With {method}</Trans>
   }
   if (hero.action === 'reset-requested') return t`Requested`
-  if (hero.action === 'reset-done') return t`Done`
+  if (hero.action === 'reset-done') return t({ message: 'Done', context: 'a password reset' })
   return undefined
 }
 
@@ -2099,7 +2100,7 @@ const WorkspaceWords = ({ hero }: { hero: HeroOf<'workspace'> }) => {
         <>
           {hero.name && <Title sent>{hero.name}</Title>}
           <Note>
-            <Trans>Created</Trans>
+            <Trans context="a workspace">Created</Trans>
           </Note>
         </>
       )
@@ -2233,7 +2234,10 @@ const IntegrationHero = ({ hero, accent }: Drawn<'integration'>) => (
   <Beside glyph={<IntegrationGlyph name={hero.name} connected={hero.connected} accent={accent} />}>
     <Title sent>{hero.name}</Title>
     <LongNote>
-      <WithReason what={hero.connected ? t`Connected` : t`Disconnected`} reason={hero.reason} />
+      <WithReason
+        what={hero.connected ? t({ message: 'Connected', context: 'an integration' }) : t`Disconnected`}
+        reason={hero.reason}
+      />
     </LongNote>
   </Beside>
 )
@@ -2270,7 +2274,7 @@ const ApiKeyHero = ({ hero, accent }: Drawn<'api-key'>) => (
     ) : (
       <span className="flex items-center gap-1.5">
         <Note>
-          <Trans>Created</Trans>
+          <Trans context="an API key">Created</Trans>
         </Note>
         {hero.scope && (
           <Badge variant="outline" translate="no" className="text-muted-foreground">

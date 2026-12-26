@@ -1,5 +1,8 @@
 import { existsSync } from 'node:fs'
+import { t } from '@lingui/core/macro'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LANGUAGES, type Language } from './lib/languages'
+import { speak } from './test/speak'
 import { rightAnswer, runStartupScript, STARTUP_BODY, wrongAnswer } from './test/startup-script'
 
 // The tags a build adds to the head of index.html.
@@ -93,6 +96,15 @@ describe('the startup recovery script', () => {
     await failToStart(60_000)
     expect(reload).toHaveBeenCalledTimes(8)
     expect(message()?.hidden).toBe(false)
+  })
+
+  it.each(Object.keys(LANGUAGES) as Language[])('says what the app itself would say in %s', async language => {
+    document.documentElement.lang = language
+    await failToStart(60_000)
+    document.documentElement.lang = 'en'
+    speak(language)
+    const said = [...(message()?.querySelectorAll('p, a') ?? [])].map(element => element.textContent)
+    expect(said).toEqual([t`Failed to load page. Please refresh.`, t`Refresh`])
   })
 
   it('reloads within a second of the last file arriving', async () => {

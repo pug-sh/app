@@ -1,12 +1,18 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, render, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { GetFilterSchemaResponseSchema } from '@/api/genproto/common/v1/filter_schema_pb'
-import { Granularity, InsightType, type QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
+import {
+  AggregationType,
+  Granularity,
+  InsightType,
+  type QueryRequest,
+} from '@/api/genproto/shared/insights/v1/insights_pb'
 import { showEverything } from '@/test/on-screen'
 import type { CompareTo } from '../dashboards/compare-query'
+import { buildTrendsQuery } from './analytics-queries'
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
 
@@ -37,6 +43,7 @@ vi.mock('./traffic-map-panel', () => ({ TrafficMapPanel: () => null }))
 vi.mock('./crawler-table', () => ({ CrawlerTable: () => null }))
 
 const TrafficAnalyticsMode = (await import('./traffic-analytics-mode')).default
+const KpiTile = (await import('./kpi-tile')).default
 
 const day = (d: number) => new Date(Date.UTC(2026, 6, d))
 
@@ -121,5 +128,30 @@ describe('one compare setting', () => {
     await act(() => new Promise(resolve => setTimeout(resolve, 0)))
     const events = sent(InsightType.USUAL_RANGE).map(req => req.spec?.events.map(({ event }) => event?.kind))
     expect(events).toEqual([['page_view']])
+  })
+})
+
+// Product analytics draws its numbers with a dashboard's tile. Compared whole, a day picked in the calendar would read
+// as a fall until midnight.
+it('compares a number of Product analytics only as far as its day has gone', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  onTestFinished(() => void vi.useRealTimers())
+  vi.setSystemTime(Date.UTC(2026, 6, 8, 9, 17))
+  query.mockReset().mockImplementation(answer)
+  render(
+    <KpiTile
+      title="Event volume"
+      via="page_view"
+      query={buildTrendsQuery('page_view', AggregationType.TOTAL)}
+      range={{ from: day(8), to: new Date(day(9).getTime() - 1) }}
+      granularity={Granularity.HOUR}
+      queryKeyPrefix="test-volume"
+      compareTo="prior"
+    />,
+  )
+  await waitFor(() => expect(earlier(InsightType.TRENDS)).toHaveLength(1))
+  expect(earlier(InsightType.TRENDS)[0].timeRange).toMatchObject({
+    from: timestampFromDate(day(7)),
+    to: timestampFromDate(new Date(Date.UTC(2026, 6, 7, 9, 17))),
   })
 })

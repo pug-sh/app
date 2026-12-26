@@ -53,19 +53,27 @@ it("says a reason in the app's words, without its code", async () => {
   )
 })
 
-// Every consumer reads an empty error as none, and would draw an empty chart or a link no longer shared.
-it('keeps the code on a refusal that says nothing', async () => {
+it.each([
+  [
+    'a request that got no answer',
+    ConnectError.from(new TypeError('Failed to fetch')),
+    "Couldn't reach the server. Check your connection and try again.",
+  ],
+  [
+    'an outage',
+    new ConnectError('upstream connect error', Code.Unavailable),
+    "The server isn't available right now. Try again in a few minutes.",
+  ],
+  ['a server fault', new ConnectError('internal error', Code.Internal), 'Something went wrong. Please try again.'],
+  // Every consumer reads an empty error as none, and would draw an empty chart or a link no longer shared.
+  [
+    'a refusal that says nothing',
+    new ConnectError('', Code.InvalidArgument),
+    'Something went wrong. Please try again.',
+  ],
+])('says what happened, without the code, for %s', async (_, failure, message) => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  const refusal = new ConnectError('', Code.InvalidArgument)
-  const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(refusal), { debounceMs: 0 }))
+  const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(failure), { debounceMs: 0 }))
 
-  await waitFor(() => expect(result.current.error).toBe('[invalid_argument]'))
-})
-
-it('keeps the code on any other failure', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {})
-  const outage = new ConnectError('upstream connect error', Code.Unavailable)
-  const { result } = renderHook(() => useDebouncedQuery('a', () => Promise.reject(outage), { debounceMs: 0 }))
-
-  await waitFor(() => expect(result.current.error).toBe('[unavailable] upstream connect error'))
+  await waitFor(() => expect(result.current.error).toBe(message))
 })

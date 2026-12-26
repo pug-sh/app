@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { openIn } from '@/test/speak'
 import { inZone, inZoneAsync } from '@/test/timezone'
 import type { NoteTime } from './note-ranges'
 import { NoteTimeFields } from './note-time-fields'
@@ -456,4 +457,22 @@ describe("the keyboard's focus", () => {
     expect(clock('Start')).not.toBeNull()
     expect(document.activeElement).toBe(button('1 day'))
   })
+})
+
+it('names each row with its own word, and holds the room of the other', () => {
+  draw({ start: '2026-12-03T03:30Z', end: '2026-12-04T03:30Z' })
+  const seen = (word: string) => screen.getAllByText(word).map(each => !each.classList.contains('invisible'))
+  expect([seen('Start'), seen('End')]).toEqual([
+    [true, false],
+    [false, true],
+  ])
+})
+
+it('has its calendar in the language chosen', async () => {
+  await openIn('ru')
+  const { NoteTimeFields: Rows } = await import('./note-time-fields')
+  const start = new Date('2026-12-03T00:00Z')
+  render(<Rows start={start} ongoing={false} timeZone="UTC" checked={false} onChange={vi.fn()} />)
+  fireEvent.click(screen.getByRole('button', { name: /^Дата начала: / }))
+  expect(within(await screen.findByRole('dialog')).getByText('Декабрь 2026 г.')).toBeTruthy()
 })

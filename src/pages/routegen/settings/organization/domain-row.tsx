@@ -28,7 +28,7 @@ export const RemoveControl = ({
       <button
         type="button"
         onClick={onRemove}
-        className="shrink-0 text-xs font-medium text-negative underline-offset-2 hover:underline"
+        className="shrink-0 text-xs font-medium text-negative underline-offset-2 hover:underline print:hidden"
       >
         <Trans>Remove?</Trans>
       </button>
@@ -39,7 +39,7 @@ export const RemoveControl = ({
       type="button"
       onClick={onConfirm}
       aria-label={t`Remove ${name}`}
-      className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-negative focus-visible:opacity-100 group-hover:opacity-100"
+      className="shrink-0 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive/10 hover:text-negative focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100 print:hidden"
     >
       <Trash2 className="size-3.5" />
     </button>
@@ -96,7 +96,7 @@ export const DomainRow = ({
         ) : (
           <>
             <StatusLabel tone="caution">
-              <Trans>Pending</Trans>
+              <Trans context="a domain">Pending</Trans>
             </StatusLabel>
             <Button variant="outline" size="sm" className="shrink-0" onClick={onVerify} disabled={verifying}>
               <BusyLabel busy={verifying}>

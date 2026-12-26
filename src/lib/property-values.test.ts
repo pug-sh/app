@@ -1,6 +1,8 @@
 import { readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { LANGUAGES, type Language } from '@/lib/languages'
+import { speak } from '@/test/speak'
 import { speakTestLanguage, wide } from '@/test/test-language'
 import {
   COUNTRY_PROPERTY,
@@ -109,14 +111,18 @@ describe('resolvePropertyValue', () => {
     expect(resolvePropertyValue('$crawler_verified', 'Not checked')).toBe('unchecked')
   })
 
-  it('resolves every name and alias back to its own code', () => {
-    const strays = [COUNTRY_PROPERTY, '$continent', '$crawler_category', '$crawler_verified'].flatMap(property =>
-      knownPropertyValues(property).flatMap(value =>
-        propertyValueKeywords(property, value).filter(keyword => resolvePropertyValue(property, keyword) !== value),
-      ),
-    )
-    expect(strays).toEqual([])
-  })
+  it.each(Object.keys(LANGUAGES) as Language[])(
+    'resolves every name and alias back to its own code in %s',
+    language => {
+      speak(language)
+      const strays = [COUNTRY_PROPERTY, '$continent', '$crawler_category', '$crawler_verified'].flatMap(property =>
+        knownPropertyValues(property).flatMap(value =>
+          propertyValueKeywords(property, value).filter(keyword => resolvePropertyValue(property, keyword) !== value),
+        ),
+      )
+      expect(strays).toEqual([])
+    },
+  )
 })
 
 it('names values in the language of the app, and takes those names typed', () => {
@@ -127,6 +133,37 @@ it('names values in the language of the app, and takes those names typed', () =>
   expect(emptyValueLabel('$utmSource')).toBe(`(${wide('not set')})`)
   expect(resolvePropertyValue('$continent', wide('Europe'))).toBe('EU')
   expect(resolvePropertyValue('$country', '日本')).toBe('JP')
+  // People type the English names too, whatever language the app is in.
+  expect(resolvePropertyValue('$continent', 'Europe')).toBe('EU')
+  expect(resolvePropertyValue('$country', 'japan')).toBe('JP')
+  expect(propertyValueKeywords('$locale', 'de')).toContain('German')
+})
+
+it.each([
+  ['США', 'US'],
+  ['соединенные штаты', 'US'],
+  ['Южная корея', 'KR'],
+  ['белоруссия', 'BY'],
+  // The browser shortens these: о-ва Кука, о-в Св. Елены, Мьянма (Бирма).
+  ['острова Кука', 'CK'],
+  ['остров Святой Елены', 'SH'],
+  ['Мьянма', 'MM'],
+  ['Российская Федерация', 'RU'],
+  ['usa', 'US'],
+])('finds a country typed as %s in Russian', (typed, code) => {
+  speak('ru')
+  expect(resolvePropertyValue('$country', typed)).toBe(code)
+})
+
+// The browser calls the first two 中国香港特别行政区 and 阿拉伯联合酋长国.
+it.each([
+  ['香港', 'HK'],
+  ['阿联酋', 'AE'],
+  ['刚果金', 'CD'],
+  ['usa', 'US'],
+])('finds a country typed as %s in Chinese', (typed, code) => {
+  speak('zh')
+  expect(resolvePropertyValue('$country', typed)).toBe(code)
 })
 
 // The picker lists every code with its flag, and public/ never enters the module graph: a code

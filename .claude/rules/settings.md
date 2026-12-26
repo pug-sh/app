@@ -25,5 +25,5 @@ It draws `GetTrackingHealth`, five checks of what a project sends. `findings.ts`
 
 Up to three things a project wants its visitors to do, each an event with its filters (`project/goals/`). Pug's notes say how many did them.
 
-- **A goal many people did can still count 0.** Notes count who did it within a day after arriving, and landing on a page isn't reaching it. The row says why, so never show the larger count in its place.
+- **A goal many people did can still count 0.** What counts is doing it within a day after arriving, and landing on a page isn't reaching it. The row says why, so never show the larger count in its place.
 - **The form sends only what was changed.** Sending all of it would undo what somebody else changed meanwhile, and could drop what this build can't read.

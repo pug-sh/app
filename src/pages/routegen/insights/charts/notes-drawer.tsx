@@ -26,7 +26,7 @@ import { ListLink } from '@/components/list-link'
 import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
-import { Sheet, SheetContent } from '@/components/ui/sheet'
+import { Sheet, SheetClose, SheetContent } from '@/components/ui/sheet'
 import { emptyNote, type NoteDraft, type NoteField, type ReadNote } from '@/data/annotations.atoms'
 import type { NotesPrefs } from '@/data/notes-prefs.atoms'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
@@ -38,7 +38,7 @@ import { noteLinkHref } from '@/lib/note-link'
 import { isPugOrigin, noteKind } from '@/lib/note-origin'
 import { errorReason, rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { cn } from '@/lib/utils'
-import { PickGoals } from '../../settings/project/goals/pick-goals'
+import { PickGoals } from '../../goals/pick-goals'
 import { NoteAnswer } from '../explain/note-answer'
 import { LINK, markUp, NoteText, TitleText } from './annotation-note'
 import type { ChartAnnotations, Unseen } from './annotations-context'
@@ -125,6 +125,15 @@ const removal = ({ origin }: Annotation) =>
   isPugOrigin(origin)
     ? { name: t`Dismiss`, sure: t`Dismiss?`, failed: t`Couldn't dismiss the note.` }
     : { name: t`Delete`, sure: t`Delete?`, failed: t`Couldn't delete the note.` }
+
+const CloseIcon = () => (
+  <>
+    <X aria-hidden />
+    <span className="sr-only">
+      <Trans>Close</Trans>
+    </span>
+  </>
+)
 
 // What a click on the rail opens, for the charts of one AnnotationsProvider: a note, a stack's notes, or a form to
 // write one. Rendered while closed too, or it would open without its transition.
@@ -399,9 +408,14 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
                 'max-h-[85dvh] outline-none [--foreground:var(--popover-foreground)] [--input:var(--border)]',
                 explained && 'data-[side=bottom]:h-[85dvh]',
               )}
+              // Its own says "Close" in every language.
+              showCloseButton={false}
               {...popupProps}
             >
               {body}
+              <SheetClose render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}>
+                <CloseIcon />
+              </SheetClose>
             </SheetContent>
           ) : null}
         </Sheet>
@@ -438,10 +452,7 @@ export const NotesDrawer = memo(function NotesDrawer({ annotations }: { annotati
                       />
                     }
                   >
-                    <X aria-hidden />
-                    <span className="sr-only">
-                      <Trans>Close</Trans>
-                    </span>
+                    <CloseIcon />
                   </Popover.Close>
                 </Popover.Popup>
               </Popover.Positioner>

@@ -102,6 +102,39 @@ describe('drawTrends', () => {
     expect(draw([series(0, [0, 0]), series(1, [0, 0])], formulaDraw('B / A')).recorded).toBe(false)
   })
 
+  it('says what each line counts: its row, and a formula the rows it reads, in its split', () => {
+    const [iOS, others] = [{ $os: 'iOS' }, { $os: '$others' }]
+    const rows = [series(0, [10], iOS), series(1, [1], iOS), series(0, [5], others)]
+    expect(draw(rows, formulaDraw('B / A', undefined, false)).parts).toEqual([
+      { events: [0], values: iOS },
+      { events: [1], values: iOS },
+      { events: [0], values: others },
+      { events: [1, 0], values: iOS },
+      { events: [1, 0], values: others },
+    ])
+    expect(draw(rows, formulaDraw('B / A')).parts).toEqual([
+      { events: [1, 0], values: iOS },
+      { events: [1, 0], values: others },
+    ])
+  })
+
+  it('names the kind that a line of a row of any event counts', () => {
+    const anyEvent = { ...formulaDraw('A', undefined, false), kinds: ['', 'signup'], formulas: [] }
+    const visits = create(TrendSeriesSchema, { eventIndex: 0, eventKind: 'visit' })
+    const searches = create(TrendSeriesSchema, { eventIndex: 0, eventKind: 'search' })
+    expect(draw([visits, searches, series(1, [1])], anyEvent).parts).toEqual([
+      { events: [0], kind: 'visit', values: {} },
+      { events: [0], kind: 'search', values: {} },
+      { events: [1], values: {} },
+    ])
+  })
+
+  it('names no row for a line of a chart that has none, as one of sessions', () => {
+    const sessions = { kinds: [], rows: [], formulas: [], aggregationFor: () => AggregationType.TOTAL }
+    const line = create(TrendSeriesSchema, { eventKind: 'page_view' })
+    expect(draw([line], sessions).parts).toEqual([{ events: [], values: {} }])
+  })
+
   it('runs a formula on the averages of its rows, and leaves the totals and the buckets behind them alone', () => {
     const rows = [series(0, [10, 30, 20]), series(1, [1, 9, 2])]
     const plain = draw(rows, formulaDraw('B / A', undefined, false))

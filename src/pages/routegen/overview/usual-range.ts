@@ -10,6 +10,7 @@ import {
   type UsualRangeResult,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
+import { countRead } from '@/lib/format'
 import { alignRangeStart } from '@/lib/granularity'
 import { toProtoTimeRange, tsToDate } from '@/lib/timestamp'
 import { floorToZoneBucket } from '@/lib/timezone'
@@ -58,8 +59,9 @@ const endClock = ({ from, to }: TimeRange, timeZone: string) => {
 
 export type CountedStat = { id: TrafficStatId; kind: NavKind }
 
-const countOf = ({ id, kind }: CountedStat, total: number) => {
-  const count = formatTrafficStatValue(id, total)
+const countOf = ({ id, kind }: CountedStat, value: number) => {
+  const count = formatTrafficStatValue(id, value)
+  const total = countRead(value, count)
   if (id === 'sessions') return plural(total, { one: `${count} session`, other: `${count} sessions` })
   if (id === 'users') {
     if (kind === 'screen_view') return plural(total, { one: `${count} user`, other: `${count} users` })

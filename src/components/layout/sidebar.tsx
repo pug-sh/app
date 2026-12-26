@@ -3,7 +3,6 @@ import { Trans } from '@lingui/react/macro'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Check, ChevronsUpDown, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { useLocation } from 'wouter'
 import { Can } from '@/auth/can'
 import UsageMeter from '@/components/billing/usage-meter'
@@ -38,7 +37,9 @@ import {
   refreshOrgsAtom,
   selectOrgAtom,
 } from '@/data/workspace.atoms'
+import { isComposing } from '@/lib/composing'
 import { useRouteProjectId } from '@/lib/project-path'
+import { toastRPCError } from '@/lib/rpc-error'
 
 const AppSidebar = () => {
   const [location, navigate] = useLocation()
@@ -123,8 +124,8 @@ const AppSidebar = () => {
         navigate(`/p/${project.id}/overview`)
         closeMobileSidebar()
       }
-    } catch {
-      toast.error(t`Failed to create project`)
+    } catch (err) {
+      toastRPCError(err, t`Failed to create project`)
       setSaving(false)
     }
   }
@@ -229,6 +230,7 @@ const AppSidebar = () => {
                         value={newProjectName}
                         onChange={e => setNewProjectName(e.target.value)}
                         onKeyDown={e => {
+                          if (isComposing(e)) return
                           if (e.key === 'Enter') handleCreateProject()
                           if (e.key === 'Escape') {
                             e.stopPropagation()
@@ -280,11 +282,11 @@ const AppSidebar = () => {
           <SupportChat />
           <ThemeModeSwitch className="group-data-[collapsible=icon]:hidden" />
           {/* Desktop has no header, so this and Cmd/Ctrl+B are the toggle; on mobile the header keeps its own. */}
-          <SidebarTrigger className="text-muted-foreground max-md:hidden" />
+          <SidebarTrigger aria-label={t`Toggle Sidebar`} className="text-muted-foreground max-md:hidden" />
         </div>
       </SidebarFooter>
 
-      <SidebarRail />
+      <SidebarRail aria-label={t`Toggle Sidebar`} title={t`Toggle Sidebar`} />
     </Sidebar>
   )
 }
