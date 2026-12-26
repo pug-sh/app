@@ -337,7 +337,8 @@ const Names = ({ names, now }: { names: OtherNames; now: number }) => {
         <Trans>
           Past events keep their name, so charts, dashboards and goals that use it need Pug's name too. Once only Pug's
           name comes, the other one leaves this list after 2 days.
-        </Trans>{' '}
+        </Trans>
+        {sentenceGap()}
         <Docs href={NAMES_URL}>
           <Trans>All of Pug's names</Trans>
         </Docs>

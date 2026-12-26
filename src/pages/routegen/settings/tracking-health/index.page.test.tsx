@@ -13,6 +13,7 @@ import {
 } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
 import { formatDateTime } from '@/lib/timestamp'
 import { translatePage } from '@/test/page-translator'
+import { speak } from '@/test/speak'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 import { inZoneAsync } from '@/test/timezone'
 import {
@@ -573,6 +574,13 @@ describe('Tracking health: other names than Pug has', () => {
       "Past events keep their name, so charts, dashboards and goals that use it need Pug's name too.",
     )
     expectDocs(NAMES, "All of Pug's names", 'https://docs.pug.sh/reference/well-known-events/')
+  })
+
+  it('leaves no space after a full stop in Chinese, which brings its own', async () => {
+    speak('zh')
+    await open(namesCheck([other('sign_up', 'signup')]))
+
+    expect(row('事件和属性名称').textContent).toContain('从此列表中消失。Pug 使用的所有名称')
   })
 
   it.each<[name: string, check: Check, says: boolean]>([

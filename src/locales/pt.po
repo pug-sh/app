@@ -326,6 +326,10 @@ msgid "{count, plural, one {Pug can't spot bots in it, so bots count as people.}
 msgstr "{count, plural, one {O Pug não consegue identificar bots nele, então bots contam como pessoas.} many {O Pug não consegue identificar bots neles, então bots contam como pessoas.} other {O Pug não consegue identificar bots neles, então bots contam como pessoas.}}"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "{count, plural, one {Pug has its own name for # thing you send.} other {Pug has its own name for # things you send.}}"
+msgstr "{count, plural, one {O Pug usa outro nome para # item que você envia.} many {O Pug usa outros nomes para # de itens que você envia.} other {O Pug usa outros nomes para # itens que você envia.}}"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{count, plural, one {This looks like the site's own, as in a contact link. There's probably nothing to fix.} other {These look like the site's own, as in a contact link. There's probably nothing to fix.}}"
 msgstr "{count, plural, one {Este parece ser do próprio site, como em um link de contato. Provavelmente não há nada a corrigir.} many {Estes parecem ser do próprio site, como em um link de contato. Provavelmente não há nada a corrigir.} other {Estes parecem ser do próprio site, como em um link de contato. Provavelmente não há nada a corrigir.}}"
 
@@ -1447,6 +1451,10 @@ msgid "< 1s"
 msgstr "< 1 s"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "<0>{name}</0> <1>on <2>{on}</2></1>"
+msgstr "<0>{name}</0> <1>em <2>{on}</2></1>"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "<0>{name}</0> <1>property</1>"
 msgstr "<1>Propriedade</1> <0>{name}</0>"
 
@@ -1964,6 +1972,10 @@ msgstr "Todos os eventos"
 #: src/pages/routegen/notes/index.page.tsx
 msgid "All notes"
 msgstr "Todas as notas"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "All of Pug's names"
+msgstr "Todos os nomes usados pelo Pug"
 
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "All sources ({total})"
@@ -4074,6 +4086,10 @@ msgstr "evento"
 msgid "Event"
 msgstr "Evento"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Event and property names"
+msgstr "Nomes de eventos e propriedades"
+
 #: src/components/event-cards/peek.tsx
 msgid "Event details"
 msgstr "Detalhes do evento"
@@ -4175,6 +4191,10 @@ msgstr "Todas as verificações de IP falharam: atrás de uma CDN, seu servidor 
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "Everything outside the top results, aggregated into a single bucket."
 msgstr "Tudo o que está fora dos principais resultados, somado em um só grupo."
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "Everything you send that Pug has a name for goes by that name."
+msgstr "Tudo o que você envia e que tem um nome no Pug chega com esse nome."
 
 #: src/pages/routegen/overview/traffic-panels.ts
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
@@ -5132,6 +5152,10 @@ msgstr "Ele se identifica como “{appName}”."
 msgid "It can work in every project in your orgs"
 msgstr "Ele pode atuar em todos os projetos das suas organizações"
 
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "It knows what its own names mean, and can only guess at others."
+msgstr "Ele sabe o que significam os nomes que usa, mas só pode supor o que significam os outros."
+
 #: src/components/map-unavailable.tsx
 msgid "It needs WebGL2, which is turned off or not supported here."
 msgstr "Ele precisa do WebGL2, que está desativado ou não funciona neste navegador."
@@ -5580,6 +5604,10 @@ msgstr "Local"
 #: src/pages/routegen/overview/traffic-panels.ts
 msgid "Locations"
 msgstr "Locais"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
+msgstr "Confira primeiro, já que o nome usado pelo Pug também chega. Se o seu site e o seu servidor enviam a mesma ação, por exemplo um pedido, pare de enviá-la em um dos dois, porque com um único nome ela seria contada duas vezes. Se só versões antigas do seu app ainda enviam o outro nome, não há mais nada a fazer."
 
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 msgid "Low"
@@ -6851,6 +6879,10 @@ msgstr "As senhas e os links por e-mail estão desativados para {domain}."
 msgid "Passwords do not match"
 msgstr "As senhas não coincidem"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Past events keep their name, so charts, dashboards and goals that use it need Pug's name too. Once only Pug's name comes, the other one leaves this list after 2 days."
+msgstr "Os eventos já enviados mantêm o nome, então os gráficos, painéis e objetivos que o usam também precisam do nome usado pelo Pug. Quando só este estiver chegando, o outro sai desta lista depois de 2 dias."
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/copy-for-ai.tsx
 msgid "Paste it into ChatGPT, Claude or any AI chat to ask about this session."
 msgstr "Cole no ChatGPT, no Claude ou em qualquer chat de IA para fazer perguntas sobre esta sessão."
@@ -7276,6 +7308,10 @@ msgstr "O Pug não conseguiu carregar os dados do app para confirmar quem ele é
 msgid "Pug couldn't load the app's details to confirm who it is. Try again."
 msgstr "O Pug não conseguiu carregar os dados do app para confirmar quem ele é. Tente novamente."
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Pug counts arrivals, pages and where visitors come from by <0>{PAGE_VIEW}</0> and <1>{SCREEN_VIEW}</1> alone."
+msgstr "O Pug usa apenas <0>{PAGE_VIEW}</0> e <1>{SCREEN_VIEW}</1> para contar quem chega e as páginas vistas, e para saber de onde vêm os visitantes."
+
 #: src/pages/oauth-authorize.tsx
 msgid "Pug doesn't show this page inside another site, so no site can trick you into approving."
 msgstr "O Pug não mostra esta página dentro de outro site, para que nenhum site induza você a aprovar."
@@ -7291,6 +7327,14 @@ msgstr "Pug no diretório do Claude"
 #: src/lib/error-reasons.ts
 msgid "Pug wrote this note. You can dismiss it, but not edit it."
 msgstr "Esta nota foi escrita pelo Pug. Você pode dispensá-la, mas não editá-la."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Pug's name"
+msgstr "Nome no Pug"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Pug's name comes as often from the same visitors, so this is probably the same action twice. If it is, stop sending the other one."
+msgstr "O nome usado pelo Pug chega dos mesmos visitantes com a mesma frequência, então é provável que a mesma ação esteja sendo enviada duas vezes. Se for o caso, pare de enviar o outro nome."
 
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Purpose"
@@ -7990,6 +8034,10 @@ msgstr "Selecione uma propriedade"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send an ID instead of an address in a property."
 msgstr "Envie um ID em vez de um endereço em uma propriedade."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Send Pug's name instead."
+msgstr "Passe a enviar o nome usado pelo Pug."
 
 #: src/lib/property-values.ts
 msgid "SEO tools"
@@ -9022,6 +9070,10 @@ msgstr "Temas"
 #: src/pages/routegen/settings/notifications/index.page.tsx
 msgid "There are no emails to turn on or off here."
 msgstr "Não há e-mails para ativar ou desativar aqui."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "There may be more."
+msgstr "Pode haver mais."
 
 #: src/pages/routegen/insights/formula.ts
 msgid "There's a \")\" with no \"(\" before it."
@@ -10631,6 +10683,10 @@ msgstr "Você escolheu {picked} para este projeto, então é esse tema que apare
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "You picked another theme for this project, so that’s what you see."
 msgstr "Você escolheu outro tema para este projeto, então é esse tema que aparece para você."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "You send"
+msgstr "Nome enviado"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "You’ll see it in dark mode."
