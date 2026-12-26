@@ -7,7 +7,7 @@ import { formatCount, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
 import { DAY_MS, isEarly, isReturn, obstacleTo } from './verdicts'
 
-// How often the job runs that tests ideas at night, with a day to spare.
+// The job that tests ideas at night has a run that works at least once a day, so this leaves a day to spare.
 const NIGHTLY_MS = 2 * DAY_MS
 
 export const isRecent = (time: Date | null | undefined, now: Date) =>

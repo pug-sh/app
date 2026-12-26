@@ -15,8 +15,8 @@ interface ProjectIdeas {
   projectId: string
   // Null until the server has answered.
   ideas: Idea[] | null
-  // When the server's nightly job began its last run that worked, or null when none has. It says whether ideas are tested
-  // at night at all, and not when one of them was: that is in its own test.
+  // When the server's job that tests ideas, each project's in its own night, began its last run that worked, or null when
+  // none has. It says whether ideas are tested at night at all, and not when one of them was: that is in its own test.
   nightlyTest: Date | null
   // Whether the server knows ideas. One of another origin that doesn't fails the CORS preflight, and reads as failed.
   available: boolean
