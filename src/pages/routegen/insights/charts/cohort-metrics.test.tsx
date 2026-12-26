@@ -1,7 +1,7 @@
 import { create, type Message, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   AggregationType,
   CohortMetricsBasis,
@@ -10,6 +10,7 @@ import {
   InsightQuerySpecSchema,
   InsightType,
 } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { i18n } from '@/lib/language'
 import { sentence } from '@/test/sentence'
 import { CohortMetrics } from './cohort-metrics'
 
@@ -197,18 +198,64 @@ describe('the table', () => {
     expect(screen.getByText(sentence('signup, then Any event'))).toBeTruthy()
   })
 
-  // Paper doesn't scroll. "$999.00" takes more room than "$4.50", and what is longer still is shortened.
-  it.each([
-    [0.05, ['+4'], ['+2', '+5', '+6', '+21', '+45']],
-    [20, ['+4', '+5', '+6', '+45'], ['+2', '+14', '+21']],
-  ])('leaves out on paper what would be cut off, at %s a day', (each, always, upright) => {
-    const values = Array.from({ length: 91 }, (_, n) => n * each)
-    draw(answer(total(100, values), [day('2026-08-01', 100, values)]))
-    const rows = screen.getAllByRole('row').map(row => [...row.children])
-    const having = (className: string) =>
-      rows.map(row => row.flatMap((cell, i) => (cell.classList.contains(className) ? rows[0][i].textContent : [])))
-    expect(having('print:hidden')).toEqual([always, always, always])
-    expect(having('print:@max-[56rem]:hidden')).toEqual([upright, upright, upright])
+  describe('on paper, which has no scrollbar', () => {
+    // The heads of the columns left out of every sheet, and of those left out of an upright one, the same in each row.
+    const leftOut = () => {
+      const rows = screen.getAllByRole('row').map(row => [...row.children])
+      const having = (className: string) => {
+        const heads = rows.map(row =>
+          row.flatMap((cell, i) => (cell.classList.contains(className) ? rows[0][i].textContent : [])).join(' '),
+        )
+        return [...new Set(heads)]
+      }
+      return { always: having('print:hidden'), upright: having('print:@max-[56rem]:hidden') }
+    }
+    const rising = (each: number, start = '2026-08-01') => {
+      const values = Array.from({ length: 91 }, (_, n) => n * each)
+      return answer(total(100, values), [day(start, 100, values)])
+    }
+
+    // "$900.00" takes more room than "$4.50".
+    it.each([
+      [0.05, '+4', '+5 +6 +21 +45'],
+      [20, '+4 +5 +6', '+2 +21 +45'],
+    ])('leaves out what would be cut off, at %s a day', (each, always, upright) => {
+      draw(rising(each))
+      expect(leftOut()).toEqual({ always: [always], upright: [upright] })
+    })
+
+    // "27 mil" for 27K.
+    it.each([
+      ['en', ''],
+      ['pt', '+4 +5'],
+    ])('goes by how %s shortens a number', (locale, always) => {
+      i18n.loadAndActivate({ locale, messages: {} })
+      onTestFinished(() => i18n.loadAndActivate({ locale: 'en', messages: {} }))
+      draw(rising(300), { spec: asked([], { aggregation: TOTAL }, CohortMetricsBasis.TOTAL) })
+      expect(leftOut().always).toEqual([always])
+    })
+
+    // How many are left out of an upright sheet.
+    const missing = (...shown: Parameters<typeof draw>) => {
+      const { unmount } = draw(...shown)
+      const { always, upright } = leftOut()
+      unmount()
+      return [...always, ...upright].join(' ').split(' ').length
+    }
+
+    it('leaves a longer date its room', () => {
+      expect(missing(rising(20, '2025-08-01'))).toBe(missing(rising(20)) + 1)
+    })
+
+    it("leaves a split's longer names their room", () => {
+      const by = (plan: string) => {
+        const { overall, series = [] } = rising(20)
+        return { overall, currencyCodes: ['USD'], series: series.map(one => ({ ...one, breakdown: { plan } })) }
+      }
+      const short = missing(by('pro'), { spec: asked(['plan']) })
+      expect(missing(by('a plan for the whole team'), { spec: asked(['plan']) })).toBe(short + 1)
+      expect(missing(by('pro'), { spec: asked(['subscription_plan_identifier']) })).toBe(short + 1)
+    })
   })
 
   it('still has its first column for today alone, whose values are to come', () => {
@@ -261,6 +308,8 @@ describe('a split', () => {
     const series = [{ breakdown, overall: total(5, [1]), cohorts: [day('2026-12-22', 5, [1])] }]
     draw({ overall: total(5, [1]), series }, { spec: asked(['plan', 'team']) })
     expect(names()).toEqual(['plan / team', 'All', 'pro / (not set)'])
+    // Each is cut at the width of the values' names, or a long one would cover the table on a phone.
+    expect(screen.getByTitle('plan').closest('th')).toBe(screen.getByTitle('team').closest('th'))
   })
 
   it('opens the days of a value, which stays open when the next answer has another order', () => {

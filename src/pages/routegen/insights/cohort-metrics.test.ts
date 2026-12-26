@@ -14,6 +14,7 @@ import {
   cohortMetricsColumns,
   cohortMetricsHint,
   cohortMetricsMissing,
+  columnsOnPaper,
   holdsMoney,
   onlyCurrency,
   shadeOf,
@@ -27,42 +28,17 @@ describe('cohortMetricsColumns', () => {
   const firstWeek = [0, 1, 2, 3, 4, 5, 6, 7]
 
   it('shows the first week whole, then further and further apart', () => {
-    expect(cohortMetricsColumns(DAY, 91, '$5.59').columns).toEqual([...firstWeek, 14, 21, 30, 45, 60, 90])
-  })
-
-  // A sheet can't be scrolled: the last column was cut off it, which says most.
-  it.each([
-    ['$5.59', [0, 1, 3, 7, 14, 30, 60, 90], [0, 1, 2, 3, 5, 6, 7, 14, 21, 30, 45, 60, 90]],
-    ['$999.99', [0, 1, 3, 7, 30, 60, 90], [0, 1, 2, 3, 7, 14, 21, 30, 60, 90]],
-    ['US$ 999,99', [0, 1, 7, 30, 90], [0, 1, 3, 7, 14, 30, 60, 90]],
-  ])('keeps for paper what says most and fits with numbers like %s', (longest, upright, onItsSide) => {
-    const columns = cohortMetricsColumns(DAY, 91, longest)
-    expect(columns.upright).toEqual(new Set(upright))
-    expect(columns.onItsSide).toEqual(new Set(onItsSide))
-  })
-
-  // "0.46" and "<0.1%" stand in a table whose highest is "2" or "9%".
-  it('leaves room for the longer of the small numbers', () => {
-    expect(cohortMetricsColumns(DAY, 91, '9%')).toEqual(cohortMetricsColumns(DAY, 91, '$5.59'))
-  })
-
-  it.each([
-    [HOUR, [0, 1, 6, 24, 48]],
-    [DAY, [0, 1, 7, 30, 90]],
-    [WEEK, [0, 1, 4, 12, 52]],
-    [MONTH, [0, 1, 6, 12, 24]],
-  ])('keeps the last column on the narrowest sheet, for granularity %s', (granularity, upright) => {
-    expect(cohortMetricsColumns(granularity, 1000, 'US$ 999,99').upright).toEqual(new Set(upright))
+    expect(cohortMetricsColumns(DAY, 91)).toEqual([...firstWeek, 14, 21, 30, 45, 60, 90])
   })
 
   it('ends where the values do', () => {
-    expect(cohortMetricsColumns(DAY, 30, '$5.59').columns).toEqual([...firstWeek, 14, 21])
-    expect(cohortMetricsColumns(DAY, 3, '$5.59').columns).toEqual([0, 1, 2])
+    expect(cohortMetricsColumns(DAY, 30)).toEqual([...firstWeek, 14, 21])
+    expect(cohortMetricsColumns(DAY, 3)).toEqual([0, 1, 2])
   })
 
   // As for today alone by day, which has people and no value yet.
   it('has a first column even without a value', () => {
-    expect(cohortMetricsColumns(DAY, 0, '$0.00').columns).toEqual([0])
+    expect(cohortMetricsColumns(DAY, 0)).toEqual([0])
   })
 
   it.each([
@@ -71,8 +47,45 @@ describe('cohortMetricsColumns', () => {
     [WEEK, 'weeks'],
     [MONTH, 'months'],
   ])('goes as far as the line under the form says, by %s', (granularity, unit) => {
-    const last = cohortMetricsColumns(granularity, 1000, '$5.59').columns.at(-1)
+    const last = cohortMetricsColumns(granularity, 1000).at(-1)
     expect(cohortMetricsHint(granularity)).toContain(`, at most ${last} ${unit} after the start.`)
+  })
+})
+
+// A sheet can't be scrolled: the last column was cut off it, which says most.
+describe('columnsOnPaper', () => {
+  const allOf = (px: number, granularity = DAY) => new Map(cohortMetricsColumns(granularity, 1000).map(n => [n, px]))
+
+  it.each([
+    [53, [0, 1, 2, 3, 7, 14, 30, 60, 90], [0, 1, 2, 3, 4, 5, 6, 7, 14, 21, 30, 45, 60, 90]],
+    [67, [0, 1, 3, 7, 30, 60, 90], [0, 1, 2, 3, 7, 14, 21, 30, 45, 60, 90]],
+    [88, [0, 1, 7, 30, 90], [0, 1, 3, 7, 14, 30, 60, 90]],
+  ])('keeps what says most and fits, at %i px a column', (px, upright, onItsSide) => {
+    expect(columnsOnPaper(DAY, allOf(px), 206)).toEqual({ upright: new Set(upright), onItsSide: new Set(onItsSide) })
+  })
+
+  it('leaves the values less room beside long names', () => {
+    expect(columnsOnPaper(DAY, allOf(70), 206).upright.size).toBe(7)
+    expect(columnsOnPaper(DAY, allOf(70), 255).upright.size).toBe(6)
+  })
+
+  it('counts each column as wide as it is', () => {
+    const widths = new Map([...allOf(40), [0, 100], [90, 80]])
+    // 326 px are left beside Start and the last one.
+    expect(columnsOnPaper(DAY, widths, 206).upright).toEqual(new Set([0, 1, 2, 3, 7, 14, 21, 30, 60, 90]))
+  })
+
+  it.each([
+    [HOUR, [0, 1, 6, 24, 48]],
+    [DAY, [0, 1, 7, 30, 90]],
+    [WEEK, [0, 1, 4, 12, 52]],
+    [MONTH, [0, 1, 6, 12, 24]],
+  ])('keeps the last column on the narrowest sheet, for granularity %s', (granularity, upright) => {
+    expect(columnsOnPaper(granularity, allOf(88, granularity), 206).upright).toEqual(new Set(upright))
+  })
+
+  it('keeps the first and the last one, however little room there is', () => {
+    expect(columnsOnPaper(DAY, allOf(300), 600).upright).toEqual(new Set([0, 90]))
   })
 })
 

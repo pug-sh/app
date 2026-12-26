@@ -2,7 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import { ChevronRight, TriangleAlert } from 'lucide-react'
-import { type PointerEvent, type ReactNode, useId, useState } from 'react'
+import { Fragment, type PointerEvent, type ReactNode, useId, useState } from 'react'
 import {
   AggregationType,
   CohortMetricsBasis,
@@ -17,11 +17,11 @@ import { formatCount, formatList, formatShare } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { tsToDate } from '@/lib/timestamp'
 import { cn } from '@/lib/utils'
-import { cohortMetricsColumns, holdsMoney, shadeOf, shadeTop, totalsFall } from '../cohort-metrics'
+import { cohortMetricsColumns, columnsOnPaper, holdsMoney, shadeOf, shadeTop, totalsFall } from '../cohort-metrics'
 import { cohortMeasures } from '../constants'
 import { breakdownLabel } from '../helpers'
 import { formatAmount, formatTimes, type Room, shareInCell } from '../value-format'
-import { fmtDay, formatRowDay, formatTooltipDate } from './helpers'
+import { fmtDay, formatRowDay, formatTooltipDate, labelWidth } from './helpers'
 
 const { UNIQUE_USERS, SUM, TOTAL } = AggregationType
 
@@ -106,6 +106,27 @@ const totalRow = (key: string, name: string, total: CohortMetricsRow | undefined
 })
 
 const columnName = (n: number) => (n === 0 ? t`Start` : `+${n}`)
+
+// How wide the columns come out on paper, in px: their text by the browser's own ruler, and the padding around it. In a
+// table every digit is as wide as a 0, which also leaves few texts to measure.
+const widest = (texts: string[]) =>
+  Math.max(0, ...Array.from(new Set(texts.map(text => text.replace(/\d/g, '0'))), labelWidth))
+
+// In capitals, each with the space of tracking-wider after it.
+const headWidth = (head: string) => labelWidth(head.toUpperCase()) + 0.6 * head.length
+
+const valueWidth = (head: string, texts: string[]) => Math.max(headWidth(head) + 16, widest(texts) + 19)
+
+const widthBeside = (rows: Row[], properties: string[], peopleHead: string) => {
+  // Cut at max-w-34, and a letter of a font for code is 0.6 of its size wide.
+  const head = Math.min(136, 7.3 * Math.max(0, ...properties.map(({ length }) => length)))
+  const values = widest(rows.flatMap(({ open, name }) => (open === undefined ? [] : name)))
+  const others = widest(rows.flatMap(({ open, name }) => (open === undefined ? name : [])))
+  // A value's name is cut there too, with its arrow, and the days below it are set in as far.
+  const names = values > 0 ? 18 + Math.max(others, Math.min(118, values)) : others
+  const people = Math.max(headWidth(peopleHead), widest(rows.map(row => formatCount(row.people))))
+  return Math.max(112, head + 24, names + 24) + people + 25
+}
 
 const peopleText = (count: number) => plural(count, { one: '# person', other: '# people' })
 
@@ -320,10 +341,19 @@ export const CohortMetrics = ({
     return formatTimes(value, room)
   }
 
-  const highest = Math.max(0, ...rows.map(({ values }) => Math.max(0, ...values)))
-  // From 1,000 on a number is shortened, so none is longer than 999 with its decimals.
-  const longest = print(Math.min(highest, 999), 'short')
-  const { columns, upright, onItsSide } = cohortMetricsColumns(granularity, overall?.values.length ?? 0, longest)
+  const columns = cohortMetricsColumns(granularity, overall?.values.length ?? 0)
+  const cells = rows.map(({ values }) => columns.map(n => (n < values.length ? print(values[n], 'short') : undefined)))
+  const peopleHead = t({ context: 'how many', message: 'People' })
+  const widths = new Map(
+    columns.map((n, i) => [
+      n,
+      valueWidth(
+        columnName(n),
+        cells.flatMap(row => row[i] ?? []),
+      ),
+    ]),
+  )
+  const { upright, onItsSide } = columnsOnPaper(granularity, widths, widthBeside(rows, properties, peopleHead))
   const drawn = (row: CohortMetricsRow | undefined) => columns.flatMap(n => row?.values[n] ?? [])
   const totals = series.map(value => value.overall)
   const days = series.flatMap(({ cohorts }) => cohorts)
@@ -409,7 +439,14 @@ export const CohortMetrics = ({
                 >
                   {split ? (
                     <span translate="no" className="font-mono font-normal tracking-normal normal-case">
-                      {properties.join(' / ')}
+                      {properties.map((property, i) => (
+                        <Fragment key={property}>
+                          {i > 0 ? ' / ' : null}
+                          <span title={property} className="inline-block max-w-34 truncate align-bottom">
+                            {property}
+                          </span>
+                        </Fragment>
+                      ))}
                     </span>
                   ) : (
                     i18n._(words.head)
@@ -417,7 +454,7 @@ export const CohortMetrics = ({
                 </th>
                 {/* No wider than its numbers: what a few columns leave free belongs at the end, after the last value. */}
                 <th className="hidden w-px border-r border-border/60 px-3 py-2 font-medium whitespace-nowrap @md:table-cell">
-                  <Trans context="how many">People</Trans>
+                  {peopleHead}
                 </th>
                 {columns.map(n => (
                   <th key={n} className={cn('w-24 min-w-15 px-2 py-2 font-medium print:min-w-0', paperClass(n))}>
@@ -460,16 +497,16 @@ export const CohortMetrics = ({
                       </div>
                     </td>
                   ) : (
-                    columns.map(n => (
+                    columns.map((n, i) => (
                       <td key={n} className={cn('p-px', paperClass(n))}>
-                        {n < row.values.length ? (
+                        {cells[at][i] !== undefined ? (
                           <div
                             data-row={at}
                             data-column={n}
                             className="flex h-10 items-center justify-end rounded-[4px] px-2 tabular-nums @md:h-7"
                             style={shadeStyle(row, at, n)}
                           >
-                            {print(row.values[n], 'short')}
+                            {cells[at][i]}
                           </div>
                         ) : null}
                       </td>

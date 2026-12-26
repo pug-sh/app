@@ -16,21 +16,33 @@ const COLUMNS: Partial<Record<Granularity, number[]>> = {
   [Granularity.MONTH]: [0, 24, 1, 6, 12, 3, 2, 18, 9, 4, 5, 8, 7],
 }
 
-// What paper has room for beside a table's first two columns, in px: A4 upright and Letter on its side, each the
-// narrower of the two.
-const UPRIGHT = 470
-const ON_ITS_SIDE = 716
+/** The columns of a table whose longest row has this many values. */
+export const cohortMetricsColumns = (granularity: Granularity, count: number) =>
+  (COLUMNS[granularity] ?? [0]).filter(n => n === 0 || n < count).toSorted((a, b) => a - b)
+
+// What a sheet leaves the table, in px: A4 upright and Letter on its side, each the narrower of the two.
+const UPRIGHT = 712
+const ON_ITS_SIDE = 958
 
 /**
- * The columns of a table whose longest row has this many values, and those of them that fit on paper with numbers as
- * long as this one.
+ * Those of its columns that fit on paper, the most telling first. `widths` has the px each of them takes, and `beside`
+ * is what the columns before the values do.
  */
-export const cohortMetricsColumns = (granularity: Granularity, count: number, longest: string) => {
-  const telling = (COLUMNS[granularity] ?? [0]).filter(n => n === 0 || n < count)
-  // 7 px a character and 18 around them. Next to a "9%" stands a "<0.1%", so never less than five.
-  const width = Math.max(5, longest.length) * 7 + 18
-  const fitting = (room: number) => new Set(telling.slice(0, Math.floor(room / width)))
-  return { columns: telling.toSorted((a, b) => a - b), upright: fitting(UPRIGHT), onItsSide: fitting(ON_ITS_SIDE) }
+export const columnsOnPaper = (granularity: Granularity, widths: ReadonlyMap<number, number>, beside: number) => {
+  const fitting = (room: number) => {
+    const fit = new Set<number>()
+    let left = room - beside
+    for (const n of COLUMNS[granularity] ?? [0]) {
+      const width = widths.get(n)
+      if (width === undefined) continue
+      left -= width
+      // The first and the last stay, whatever a sheet cuts off.
+      if (left < 0 && fit.size > 1) break
+      fit.add(n)
+    }
+    return fit
+  }
+  return { upright: fitting(UPRIGHT), onItsSide: fitting(ON_ITS_SIDE) }
 }
 
 // Whole sentences, since a language can decline the limit in them.

@@ -388,7 +388,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | ranking, Top K | рейтинг | |
 | cohort metrics | показатели по когортам | the chart |
 | sum per person, times per person, share of people | сумма на человека, событий на человека, доля людей | its measures |
-| number of people | число людей | its unique users in total |
+| number of people | число людей | its unique users in total. “Уникальные люди” are exceptional people |
 | lifetime value | ценность клиента (LTV) | that chart when it adds up what people pay |
 | amount, refund | сумма, возврат | |
 | breakdown | разбивка | |
