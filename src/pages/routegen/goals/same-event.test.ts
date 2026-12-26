@@ -1,7 +1,12 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { EventFilterSchema, FilterOperator, type PropertyFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import {
+  EventFilterSchema,
+  FilterOperator,
+  type PropertyFilter,
+  type PropertyFilterSchema,
+} from '@/api/genproto/common/v1/filters_pb'
 import { sameEvent } from './same-event'
 
 describe('two events', () => {
@@ -16,6 +21,20 @@ describe('two events', () => {
     expect(sameEvent(event(), event({ value: '', source: PropertySource.CUSTOM }))).toBe(true)
   })
 
+  // An assistant can send a page's two paths the other way round.
+  it.each([FilterOperator.IN, FilterOperator.NOT_IN])('are the same with a list in another order: %i', operator => {
+    const plans = (...values: string[]) => event({ operator, values })
+    expect(sameEvent(plans('pro', 'team'), plans('team', 'pro'))).toBe(true)
+  })
+
+  // All of them have to match.
+  it('are the same with their filters in another order', () => {
+    const [plan] = event().filters
+    const [seats] = event({ property: 'seats' }).filters
+    const signup = (...filters: PropertyFilter[]) => create(EventFilterSchema, { kind: 'signup', filters })
+    expect(sameEvent(signup(plan, seats), signup(seats, plan))).toBe(true)
+  })
+
   it.each([
     ['kind', create(EventFilterSchema, { ...event(), kind: 'login' })],
     ['property', event({ property: 'seats' })],
@@ -27,5 +46,10 @@ describe('two events', () => {
     ['presence', undefined],
   ])('differ by their %s', (_, other) => {
     expect(sameEvent(event(), other)).toBe(false)
+  })
+
+  it('differ by the two ends of a range', () => {
+    const between = (...values: string[]) => event({ property: 'seats', operator: FilterOperator.BETWEEN, values })
+    expect(sameEvent(between('1', '5'), between('5', '1'))).toBe(false)
   })
 })

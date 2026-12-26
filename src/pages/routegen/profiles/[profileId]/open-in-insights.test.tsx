@@ -36,6 +36,7 @@ vi.mock('@/api/rpc', async () => {
     activityRPCAtom: atom({ getActivityFeed, getProfileStats }),
     insightsRPCAtom: atom({ getFilterSchema }),
     profilesRPCAtom: atom({ get }),
+    goalsRPCAtom: atom({ list: async () => ({ goals: [] }) }),
   }
 })
 

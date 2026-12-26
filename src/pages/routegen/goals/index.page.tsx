@@ -5,6 +5,7 @@ import { Flag, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useSearch } from 'wouter'
+import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import type { Goal } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { useCan } from '@/auth/can'
 import Page from '@/components/layout/page'
@@ -14,6 +15,7 @@ import NoProject from '@/components/no-project'
 import { SkeletonRows } from '@/components/skeleton-rows'
 import { Button } from '@/components/ui/button'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { dropGoalEvent, readGoalEvent } from '@/lib/goal-link'
 import { i18n } from '@/lib/language'
 import { readOpenRows, toggleRow } from '@/lib/open-rows'
 import { ensureFilterSchemaAtom } from '@/pages/routegen/events/filter-schema.atoms'
@@ -76,18 +78,29 @@ const GoalsTable = ({ goals, counting }: { goals: Goal[] | null; counting: boole
   )
 }
 
+// The form of a new goal, with the event that a chart or a listed event led here with.
+interface NewGoal {
+  event?: EventFilter
+}
+
+const givenGoal = (): NewGoal | null => {
+  const event = readGoalEvent()
+  return event ? { event } : null
+}
+
 const ProjectGoals = () => {
   const found = useAtomValue(goalsAtom)
   const load = useSetAtom(loadGoalsAtom)
   const readEvents = useSetAtom(ensureFilterSchemaAtom)
   const canAdd = useCan()('create', 'goal')
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(givenGoal)
   const [retrying, setRetrying] = useState(false)
   const newGoal = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     void load()
   }, [load])
+  useEffect(dropGoalEvent, [])
   // What the project sends decides how New goal opens, so that is read before anyone presses it.
   useEffect(() => {
     if (canAdd) void readEvents()
@@ -100,7 +113,7 @@ const ProjectGoals = () => {
   }
 
   const closeForm = () => {
-    flushSync(() => setAdding(false))
+    flushSync(() => setAdding(null))
     newGoal.current?.focus()
   }
 
@@ -133,7 +146,7 @@ const ProjectGoals = () => {
       {count !== 0 && !lost && <GoalsTable goals={goals} counting={!!found?.counting} />}
 
       {/* First, so that no suggestion slides under the pointer on its way here: one press sets it. */}
-      {canAdd && adding && <GoalForm onClose={closeForm} />}
+      {canAdd && adding && goals && <GoalForm start={adding.event} onClose={closeForm} />}
       {canAdd && !adding && !lost && (
         <div className="mt-3 flex items-center gap-3">
           {hasRoom && (
@@ -141,7 +154,7 @@ const ProjectGoals = () => {
               ref={newGoal}
               variant="outline"
               size="sm"
-              onClick={() => setAdding(true)}
+              onClick={() => setAdding({})}
               disabled={!goals}
               className="print:hidden"
             >

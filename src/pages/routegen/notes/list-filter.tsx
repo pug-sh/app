@@ -25,7 +25,7 @@ export function NoteListFilter({ picked, onChange }: { picked: Picked; onChange:
   ].map(({ label }) => label)
   const count = labels.length
   const shown = () => {
-    if (count === 0) return t`All`
+    if (count === 0) return t({ message: 'All', context: 'notes' })
     return count === 1 ? labels[0] : plural(count, { one: '# filter', other: '# filters' })
   }
   return (

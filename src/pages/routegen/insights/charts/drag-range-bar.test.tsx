@@ -1097,6 +1097,99 @@ describe('asking why it moved', () => {
     expect(pill(container)).toBeNull()
   })
 
+  describe('and saving the answer as a note', () => {
+    const SAVE = 'Save as note'
+    const WORDS = 'More purchase events than usual: 30\nThe 4 Sundays before had 10 on average.'
+    const HINT = 'If you know why, write it in the first line. It becomes the title.'
+    const box = (description = HINT) => screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Note', description })
+    // Opens the form with the answer about May 3.
+    const drawForm = async () => {
+      answer()
+      const { container } = await draw()
+      await ask(container)
+      press(SAVE)
+      return { container, form: await box() }
+    }
+
+    it('opens it as a new note in place of the panel, with the caret where the reason goes', async () => {
+      const select = vi.spyOn(HTMLTextAreaElement.prototype, 'setSelectionRange')
+      const { container, form } = await drawForm()
+      expect([form.value, document.activeElement]).toEqual([`\n${WORDS}`, form])
+      expect(select).toHaveBeenLastCalledWith(0, 0)
+      await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
+      expect([bar(), covered(container), rpc.create.mock.calls]).toEqual([null, undefined, []])
+    })
+
+    it('saves it over the same time, and with the event alone that it is about', async () => {
+      answer()
+      const chartQuery = trendsOf('signup', 'purchase')
+      const { container } = await renderChart(OrgRole.MEMBER, [], LINES, may(1, 6), { chartQuery })
+      click(container, 3)
+      press(WHY)
+      fireEvent.click(await screen.findByRole('button', { name: 'purchase' }))
+      await screen.findByText('More than usual: 30 events.')
+      press(SAVE)
+      const form = await box()
+      fireEvent.change(form, { target: { value: `Sale${form.value}` } })
+      press('Save')
+
+      await waitFor(() => expect(rpc.create).toHaveBeenCalledOnce())
+      const { startTime, endTime, ...saved } = rpc.create.mock.calls[0][0]
+      expect([timestampDate(startTime), timestampDate(endTime)]).toEqual([may(3, 4).from, may(3, 4).to])
+      expect(saved).toEqual({
+        text: `Sale\n${WORDS}`,
+        ongoing: false,
+        emoji: '\u{1f4c8}',
+        category: Category.UNSPECIFIED,
+        uri: '',
+        chartQuery: trendsOf('purchase'),
+      })
+    })
+
+    it('needs no reason, and comes back as it was from a failed save', async () => {
+      await drawForm()
+      rpc.create.mockRejectedValueOnce(new Error('unavailable'))
+      press('Save')
+      expect((await screen.findByRole('alert')).textContent).toBe("Couldn't save the note.")
+      expect((await box()).value).toBe(`\n${WORDS}`)
+
+      press('Save')
+      await waitFor(() => expect(rpc.create).toHaveBeenCalledTimes(2))
+      expect(rpc.create.mock.calls.map(([{ text }]) => text)).toEqual([WORDS, WORDS])
+    })
+
+    it('asks for a reason in no other new note', async () => {
+      const { container } = await draw()
+      click(container, 3)
+      press('Add note')
+      expect((await box('')).value).toBe('')
+    })
+
+    it('is for whoever may write a note', async () => {
+      answer()
+      const { container } = await draw(OrgRole.VIEWER)
+      await ask(container)
+      expect(screen.queryByRole('button', { name: SAVE })).toBeNull()
+    })
+
+    it('is counted, by nothing of the chart', async () => {
+      await drawForm()
+      expect(vi.mocked(trackFeature).mock.calls.slice(1)).toEqual([
+        [{ featureId: 'chart.save_as_note', featureName: SAVE }],
+      ])
+    })
+
+    it('has its hint in the language of the page', async () => {
+      answer()
+      speakTestLanguage()
+      const { container } = await draw()
+      click(container, 3)
+      press(wide(WHY))
+      fireEvent.click(await screen.findByRole('button', { name: wide(SAVE) }))
+      expect(await screen.findByRole('textbox', { name: wide('Note'), description: wide(HINT) })).toBeTruthy()
+    })
+  })
+
   describe('with a note nearby', () => {
     const drawWithNotes = async (notes = [personNote('Launch', '2026-05-03T09:00:00Z')], chart = LINES) => {
       const [{ id: annotationId, text: title, startTime }] = notes

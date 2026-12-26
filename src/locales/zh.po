@@ -770,6 +770,10 @@ msgstr "{more, plural, other {还有#条}}"
 msgid "{ms}ms"
 msgstr "{ms}毫秒"
 
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "{name} {what}: {now} instead of {before}"
+msgstr "{name}“{what}”：{now}，平常为{before}"
+
 #: src/pages/routegen/settings/organization/domain-row.tsx
 msgid "{name} accounts must sign in through SSO. Passwords and email links stop working for them. People signed in another way are signed out within a day. So are SSO sessions started before Require SSO was available."
 msgstr "{name} 的账号必须通过 SSO 登录。密码和邮件链接对这些账号不再有效。通过其他方式登录的人会在一天内被强制退出登录，在“强制使用 SSO”功能推出之前开始的 SSO 登录也是如此。"
@@ -1083,7 +1087,7 @@ msgstr "之后{span}"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{standing, select, alone {Nothing to compare with} usual {Nothing unusual} fewer {Fewer than usual} other {More than usual}}: {unit, select, visitors {{count, plural, =0 {no visitors} one {# visitor} other {# visitors}}} users {{count, plural, =0 {no users} one {# user} other {# users}}} pageviews {{count, plural, =0 {no pageviews} one {# pageview} other {# pageviews}}} screenViews {{count, plural, =0 {no screen views} one {# screen view} other {# screen views}}} other {{count, plural, =0 {no events} one {# event} other {# events}}}}."
-msgstr "{standing, select, alone {没有可比数据} usual {没有异常} fewer {比平常少} other {比平常多}}：{unit, select, visitors {{count, plural, =0 {没有访客} other {#位访客}}} users {{count, plural, =0 {没有用户} other {#位用户}}} pageviews {{count, plural, =0 {没有浏览} other {#次浏览}}} screenViews {{count, plural, =0 {没有浏览} other {#次浏览}}} other {{count, plural, =0 {没有事件} other {#个事件}}}}。"
+msgstr "{standing, select, alone {没有可比数据} usual {没有异常} fewer {少于平常} other {多于平常}}：{unit, select, visitors {{count, plural, =0 {没有访客} other {#位访客}}} users {{count, plural, =0 {没有用户} other {#位用户}}} pageviews {{count, plural, =0 {没有浏览} other {#次浏览}}} screenViews {{count, plural, =0 {没有浏览} other {#次浏览}}} other {{count, plural, =0 {没有事件} other {#个事件}}}}。"
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "{start} to {end}"
@@ -1096,6 +1100,10 @@ msgstr "{stepDomain} 的账号通过 SSO 登录。"
 #: src/pages/routegen/insights/charts/note-comparison-rows.tsx
 msgid "{title} ({day})"
 msgstr "{title}（{day}）"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "{title} ({filters})"
+msgstr "{title}（{filters}）"
 
 #: src/theme/format.ts
 msgid "{token} must be opaque, since text is drawn on it"
@@ -1275,6 +1283,10 @@ msgid "{weekdays} before"
 msgstr "之前各{weekdays}"
 
 #: src/pages/routegen/insights/charts/note-comparison.ts
+msgid "{weeks, plural, =1 {Same day a week before} other {Same day # weeks before}}"
+msgstr "{weeks, plural, =1 {前一周同一天} other {#周前同一天}}"
+
+#: src/pages/routegen/insights/charts/note-comparison.ts
 msgid "{weeks, plural, =1 {Same days before} other {Same days # weeks before}}"
 msgstr "{weeks, plural, =1 {前一周同期} other {#周前同期}}"
 
@@ -1337,6 +1349,10 @@ msgstr "{what}，{from} – {to}"
 #: src/pages/routegen/insights/charts/annotation-layer.tsx
 msgid "{what}, {when}"
 msgstr "{what}，{when}"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "{what}: {now} instead of {before}"
+msgstr "{what}：{now}，平常为{before}"
 
 #: src/components/event-cards/hero-views.tsx
 msgid "{what}: {why}"
@@ -1678,6 +1694,7 @@ msgid "about {usual} in the app"
 msgstr "应用内约{usual}位"
 
 #: src/pages/routegen/insights/explain/explain-answer.tsx
+#: src/pages/routegen/insights/explain/explain-note.ts
 msgid "About the same everywhere: no source, page or group of people stands out."
 msgstr "各处变化都差不多：没有哪个来源、页面或人群特别突出。"
 
@@ -1920,10 +1937,14 @@ msgstr "AI 训练"
 msgid "all"
 msgstr "全部"
 
-#: src/pages/routegen/insights/charts/notes-control.tsx
 #: src/pages/routegen/live/live-filter-bar.tsx
-#: src/pages/routegen/notes/list-filter.tsx
 #: src/pages/routegen/overview/crawler-section.tsx
+msgid "All"
+msgstr "全部"
+
+#: src/pages/routegen/insights/charts/notes-control.tsx
+#: src/pages/routegen/notes/list-filter.tsx
+msgctxt "notes"
 msgid "All"
 msgstr "全部"
 
@@ -3397,7 +3418,11 @@ msgstr "创建组织"
 
 #: src/pages/routegen/dashboards/list-row.tsx
 #: src/pages/routegen/profiles/[profileId]/_shell.tsx
+msgid "Created"
+msgstr "创建时间"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
+msgctxt "a column of API keys"
 msgid "Created"
 msgstr "创建时间"
 
@@ -4462,6 +4487,34 @@ msgstr "对色觉障碍者而言，失败事件与成功事件的颜色过于接
 msgid "Fetched live because someone asked an AI product"
 msgstr "有人向 AI 产品提问时实时抓取"
 
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer {name} events than usual: {count}"
+msgstr "{name} 事件少于平常：{count}个"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer events than usual: {count}"
+msgstr "事件少于平常：{count}个"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer pageviews than usual: {count}"
+msgstr "页面浏览量低于平常：{count}次"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer screen views than usual: {count}"
+msgstr "屏幕浏览量低于平常：{count}次"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer users than usual: {count}"
+msgstr "用户少于平常：{count}位"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer users with {name} than usual: {count}"
+msgstr "触发 {name} 的用户少于平常：{count}位"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "Fewer visitors than usual: {count}"
+msgstr "访客少于平常：{count}位"
+
 #: src/components/event-cards/heroes.ts
 msgid "File"
 msgstr "文件"
@@ -4477,6 +4530,10 @@ msgstr "按属性筛选…"
 #: src/hooks/use-global-filter-schema.ts
 msgid "Filter schemas failed for: {failed}. Filter properties may be incomplete."
 msgstr "无法加载以下事件的筛选属性：{failed}。可用的筛选属性可能不完整。"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "filtered by {property}"
+msgstr "按 {property} 筛选"
 
 #: src/pages/routegen/overview/traffic-filter-bar.tsx
 msgid "Filters"
@@ -4882,6 +4939,10 @@ msgstr "identity-ink 在色相{h}处的对比度为{has}；需要{needs}"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "If a server sends them, its clock must be right and its times in UTC or with an offset."
 msgstr "如果由服务器发送，则其时钟必须准确，时间必须采用 UTC 或带有时区偏移。"
+
+#: src/pages/routegen/insights/charts/note-form.tsx
+msgid "If you know why, write it in the first line. It becomes the title."
+msgstr "如果知道原因，请写在第一行。它会成为标题。"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "If you removed one on purpose, it leaves this list 90 days after it was last seen."
@@ -5731,6 +5792,10 @@ msgstr "周一"
 msgid "Month"
 msgstr "月"
 
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More {name} events than usual: {count}"
+msgstr "{name} 事件多于平常：{count}个"
+
 #: src/pages/routegen/dashboards/[dashboardId]/dashboard-header.tsx
 #: src/pages/routegen/insights/chart-menu.tsx
 msgid "More actions"
@@ -5739,6 +5804,30 @@ msgstr "更多操作"
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "More emoji"
 msgstr "更多表情符号"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More events than usual: {count}"
+msgstr "事件多于平常：{count}个"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More pageviews than usual: {count}"
+msgstr "页面浏览量高于平常：{count}次"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More screen views than usual: {count}"
+msgstr "屏幕浏览量高于平常：{count}次"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More users than usual: {count}"
+msgstr "用户多于平常：{count}位"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More users with {name} than usual: {count}"
+msgstr "触发 {name} 的用户多于平常：{count}位"
+
+#: src/pages/routegen/insights/explain/explain-note.ts
+msgid "More visitors than usual: {count}"
+msgstr "访客多于平常：{count}位"
 
 #: src/pages/routegen/insights/charts/funnel-chart.tsx
 msgid "Most conversions"
@@ -7161,7 +7250,11 @@ msgstr "通过 DNS 记录证明某个域名归你的组织所有。如果支持 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 #: src/pages/routegen/dashboards/add-to-dashboard.tsx
 #: src/pages/routegen/dashboards/list-row.tsx
+msgid "Public"
+msgstr "公开"
+
 #: src/pages/routegen/settings/project/api-keys.tsx
+msgctxt "an API key"
 msgid "Public"
 msgstr "公开"
 
@@ -7668,6 +7761,10 @@ msgstr "周六"
 msgid "Save"
 msgstr "保存"
 
+#: src/pages/routegen/insights/explain/explain-answer.tsx
+msgid "Save as note"
+msgstr "保存为备注"
+
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/save-pdf.tsx
 msgid "Save as PDF"
 msgstr "另存为 PDF"
@@ -7826,6 +7923,11 @@ msgstr "查看所有备注"
 #: src/pages/routegen/insights/charts/notes-drawer.tsx
 msgid "See events"
 msgstr "查看事件"
+
+#: src/components/event-actions.tsx
+#: src/pages/routegen/insights/chart-menu.tsx
+msgid "See goal"
+msgstr "查看转化目标"
 
 #: src/pages/routegen/goals/goal-links.tsx
 msgid "See notes"
@@ -7987,6 +8089,11 @@ msgstr "强调色设为紫色"
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Set accent red"
 msgstr "强调色设为红色"
+
+#: src/components/event-actions.tsx
+#: src/pages/routegen/insights/chart-menu.tsx
+msgid "Set as goal"
+msgstr "设为转化目标"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 #: src/pages/routegen/settings/appearance/index.page.tsx

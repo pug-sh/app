@@ -12,6 +12,7 @@ import {
   OrgSchema,
 } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { COMPOSING } from '@/test/composing'
+import { tap } from '@/test/tap'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const { inviteMember, listInvitations, listMembers, removeMember, resendInvite, updateMemberRole } = vi.hoisted(() => ({
@@ -164,6 +165,22 @@ describe('the list', () => {
     expect(screen.getByText('ana@acme.com')).toBeTruthy()
     expect(listMembers).toHaveBeenCalledOnce()
   })
+
+  it.each([
+    ['removes a member', 'ana@acme.com', 'Remove?'],
+    ['revokes an invitation', 'new@acme.com', 'Revoke?'],
+  ])('asks before it %s, until something else is tapped', async (_, email, question) => {
+    listMembers.mockResolvedValue({ members: [member('ana')] })
+    listInvitations.mockResolvedValue({ invitations: [invitation('new', LIVE)] })
+    renderMembers()
+
+    const row = (await screen.findByText(email)).closest('.group') as HTMLElement
+    fireEvent.click(within(row).getAllByRole('button').at(-1) as HTMLElement)
+    expect(within(row).getByText(question)).toBeTruthy()
+
+    tap(screen.getByText(email))
+    expect(within(row).queryByText(question)).toBeNull()
+  })
 })
 
 describe('inviting a member', () => {
@@ -275,10 +292,12 @@ it('keeps what it asks before removing somebody off paper', async () => {
 
   const row = (await screen.findByText('ana@acme.com')).closest('.group') as HTMLElement
   fireEvent.click(within(row).getAllByRole('button').at(-1) as HTMLElement)
-  fireEvent.click(screen.getByTitle('Revoke invitation'))
-  for (const asked of ['Remove?', /^While auto-join is on/, 'Revoke?']) {
+  for (const asked of ['Remove?', /^While auto-join is on/]) {
     expect(screen.getByText(asked).closest('.print\\:hidden')).toBeTruthy()
   }
+
+  fireEvent.click(screen.getByTitle('Revoke invitation'))
+  expect(screen.getByText('Revoke?').closest('.print\\:hidden')).toBeTruthy()
 })
 
 it('marks its own text', async () => {
@@ -294,6 +313,7 @@ it('marks its own text', async () => {
   fireEvent.click(within(row).getAllByRole('button').at(-1) as HTMLElement)
   expect(within(row).getByText(wide('Remove?'))).toBeTruthy()
   fireEvent.click(screen.getAllByTitle(wide('Revoke invitation'))[0])
+  expect(screen.getByText(wide('Revoke?'))).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: wide('Invite member') }))
   fireEvent.click(within(row).getByRole('combobox'))
   expect(await screen.findByRole('option', { name: wide('Admin') })).toBeTruthy()

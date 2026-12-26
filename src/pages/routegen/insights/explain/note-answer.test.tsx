@@ -108,17 +108,24 @@ const sessions = (metric: SessionMetric) =>
   create(InsightQuerySpecSchema, { insightType: InsightType.TRENDS, session: { metric } })
 
 interface Opened {
+  role?: OrgRole
   notes?: Annotation[]
   chartQuery?: InsightQuerySpec
   numbers?: MessageInitShape<typeof ComparisonSchema>
   marker?: RegExp
 }
 // Opens a note on a chart of sign-ups.
-const open = async ({ notes = [LAUNCH, SALE], chartQuery = SIGN_UPS, numbers, marker = /^Launch/ }: Opened = {}) => {
+const open = async ({
+  role = OrgRole.VIEWER,
+  notes = [LAUNCH, SALE],
+  chartQuery = SIGN_UPS,
+  numbers,
+  marker = /^Launch/,
+}: Opened = {}) => {
   serveNotes(notes)
   rpc.compare.mockResolvedValue(compared(numbers))
   const chart = withNotes(lineChart(RISING), may(1, 4), { chartQuery })
-  const view = await renderPage(OrgRole.VIEWER, undefined, chart)
+  const view = await renderPage(role, undefined, chart)
   await openNotes(marker)
   return view
 }
@@ -191,6 +198,13 @@ describe('the answer about the days after a note', () => {
     expect(shown().getByText('The 4 weeks before had 420 on average.')).toBeTruthy()
     expect(shown().getByRole('row', { name: /^t\.co/ }).textContent).toBe('t.co4010')
     expect([button(WHY), button('Copy link')]).toEqual([null, null])
+  })
+
+  it('is no note of its own to save, since there is one on those days', async () => {
+    await open({ role: OrgRole.MEMBER })
+    await ask()
+    await answered()
+    expect(button('Save as note')).toBeNull()
   })
 
   it('goes back to the note as it was', async () => {

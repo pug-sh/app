@@ -72,7 +72,8 @@ export interface ChartAnnotations {
   canWrite: boolean
   // Narrows the page to a part of it, on a page that has a range to change.
   zoom?(range: { from: Date; to: Date }): void
-  // Open the drawer on notes, by id, or to write one. from is what was pressed for it, which gets the focus back.
+  // Open the drawer on notes, by id, or to write one, on this chart unless the draft names another. from is what was
+  // pressed for it, which gets the focus back.
   open(ids: string[], from: HTMLElement): void
   compose(draft: NoteDraft, from?: HTMLElement): void
   // Each write ends once the notes are read again, so whatever waits for one finds its change in them, or the change of
@@ -309,7 +310,7 @@ export function AnnotationsProvider({
             zoom: onZoom,
             open: (ids, from) => setOpenNotes({ owner, ids, mode: 'read', from }),
             compose: (draft, from) =>
-              setOpenNotes({ owner, ids: [], ...formOf('compose', { ...draft, chartQuery }), from }),
+              setOpenNotes({ owner, ids: [], ...formOf('compose', { chartQuery, ...draft }), from }),
             create: async draft => {
               // oxlint-disable-next-line pug/no-bare-text -- a key
               const key = `saved ${++saves}`

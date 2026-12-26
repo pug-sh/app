@@ -42,9 +42,20 @@ const clockAtEnd = (end: Date, timeZone: string) => {
   return fmtInZone(new Date(Date.UTC(2000, 0, 1, hour, minute + 1)), 'UTC', CLOCK)
 }
 
-const readSpan = ({ from, to }: Span, granularity: Granularity, timeZone: string) => {
-  // A day that is over ends a millisecond before the next one starts, and a window that isn't ends within a minute.
-  const end = floorToMinute(new Date(to.getTime() + 1))
+// A span in whole minutes, the same in an answer and in the note that keeps it.
+export const inMinutes = ({ from, to }: Span) => {
+  // A day that is over ends a millisecond before the next one starts, and a window that isn't ends within a minute. A
+  // span of whole minutes isn't short, even where it ends on a minute's last millisecond.
+  const isShort = (to.getTime() - from.getTime()) % MINUTE_MS !== 0
+  return {
+    // It loses its seconds as the end does, or a week from a note that has some would be short of 7 days.
+    from: floorToMinute(from),
+    end: floorToMinute(new Date(to.getTime() + (isShort ? 1 : 0))),
+  }
+}
+
+const readSpan = (span: Span, granularity: Granularity, timeZone: string) => {
+  const { from, end } = inMinutes(span)
   const { year, month, day } = zonedCivil(from, timeZone)
   return {
     shape: shapeOf(from, end, granularity, timeZone),
@@ -155,7 +166,7 @@ export const comparison = (finding: Finding, timeZone: string) => {
 }
 
 // What a finding counts.
-const unitOf = ({ spec }: Finding) => {
+export const unitOf = ({ spec }: Finding) => {
   const asked = spec?.events[0]
   const kind = resolveKind(asked?.event?.kind ?? '')
   if (asked?.aggregation === AggregationType.UNIQUE_USERS) return kind === 'page_view' ? 'visitors' : 'users'
@@ -169,6 +180,9 @@ const standingOf = (finding: Finding) => {
   if (finding.observed?.usual) return 'usual'
   return (finding.observed?.change ?? 0) < 0 ? 'fewer' : 'more'
 }
+
+// Whether there is anything to explain.
+export const hasMoved = (finding: Finding) => ['fewer', 'more'].includes(standingOf(finding))
 
 // One message with all of its words, which another language may order its own way. Page and screen views are called what
 // the Overview calls them.

@@ -19,6 +19,8 @@ const openIn = async (locale: string) => {
 }
 
 it.each([
+  ['es', 'es'],
+  ['pt', 'pt_BR'],
   ['ru', 'ru'],
   ['zh', 'zh_CN'],
 ])('opens the chat in the language of the app, %s, under its own name for it', async (language, locale) => {

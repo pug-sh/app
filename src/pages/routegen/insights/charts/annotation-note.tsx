@@ -221,7 +221,7 @@ const During = ({ ranges, muted, lines }: { ranges: Annotation[]; muted: Readonl
           {/* The first has "During:" beside it. A comma is cut with its name, or would stand apart from it. */}
           <span
             translate={translateOf(note)}
-            className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3rem)]')}
+            className={cn('inline-block truncate align-bottom', i > 0 ? 'max-w-full' : 'max-w-[calc(100%-3.5rem)]')}
           >
             <NoteIcon note={note} size={14} className={cn('mr-1 align-[-2px]', muted.has(note.id) && 'opacity-60')} />
             <TitleText note={note} />

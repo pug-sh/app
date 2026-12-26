@@ -2,7 +2,7 @@ import { clone, create, type MessageInitShape } from '@bufbuild/protobuf'
 import { timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
+import { EventFilterSchema, FilterOperator, LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import { type Annotation, AnnotationSchema, Origin } from '@/api/genproto/dashboard/annotations/v1/annotations_pb'
 import {
   AggregationType,
@@ -19,10 +19,12 @@ import { ProfileListEventAggregation } from '@/api/genproto/shared/profiles/v1/p
 import type { ActiveFilter } from '@/components/event-filters/filter-model'
 import { readFilterQueryParams, readIncludeBotsParam } from '@/hooks/use-filter-query-params'
 import { eventConditionRequest } from '@/pages/routegen/profiles/_event'
+import { plainEvent } from '@/test/goal-events'
 import { asks, opened } from '@/test/insights-address'
 import { appReleaseNote, siteReleaseNote } from '@/test/pug-notes'
 import {
   type ChartPart,
+  chartEvent,
   insightsSearchFromSpec,
   noteChartHref,
   noteLinks,
@@ -987,6 +989,73 @@ describe('partLinks', () => {
     const before = clone(InsightQuerySpecSchema, TRENDS_OF_TWO)
     partLinks(TRENDS_OF_TWO, WEEK, { events: [1], values: { $os: 'iOS', plan: 'pro' } })
     expect(TRENDS_OF_TWO).toEqual(before)
+  })
+})
+
+describe('chartEvent', () => {
+  const eventOf = (chart: SpecInit) => {
+    const event = chartEvent(spec(chart))
+    return event && plainEvent(event)
+  }
+  const plain = (event: MessageInitShape<typeof EventFilterSchema>) => plainEvent(create(EventFilterSchema, event))
+  const signup = { kind: 'signup', filters: [is('$country', 'IN')] }
+
+  it("has the filters of the chart's one event, and the chart's own", () => {
+    const chart = { insightType: TRENDS, events: [{ event: signup }] }
+    expect(eventOf({ ...chart, ...filteredBy(is('$browser', 'Firefox'), over('amount', '10')) })).toEqual(
+      plain({ kind: 'signup', filters: [is('$country', 'IN'), is('$browser', 'Firefox'), over('amount', '10')] }),
+    )
+  })
+
+  it.each([
+    ['a ranking', TOP_PAGES, { kind: 'page_view', filters: [is('$country', 'IN'), is('$browser', 'Firefox')] }],
+    ['a map', BY_COUNTRY, { kind: 'purchase', filters: [over('amount', '10')] }],
+    [
+      'an event that is counted in two ways',
+      spec({
+        insightType: TRENDS,
+        events: [AggregationType.TOTAL, AggregationType.UNIQUE_USERS].map(aggregation => ({
+          event: signup,
+          aggregation,
+        })),
+      }),
+      signup,
+    ],
+    [
+      'a formula that leaves the other one out',
+      spec({
+        insightType: TRENDS,
+        events: [
+          { event: signup, hidden: true },
+          { event: { kind: 'purchase' }, hidden: true },
+        ],
+        formulas: [{ expression: 'A * 2' }],
+      }),
+      signup,
+    ],
+  ])('is the one of %s', (_, chart, event) => {
+    expect(eventOf(chart)).toEqual(plain(event))
+  })
+
+  it.each<[string, SpecInit]>([
+    ['several events', TRENDS_OF_TWO],
+    ['any event', { insightType: TOP_K, topK: { scope: { filters: [is('$country', 'IN')] } } }],
+    ['no event', { insightType: TRENDS }],
+    [
+      'sessions, by an event in them',
+      { insightType: TRENDS, session: { metric: SessionMetric.SESSIONS, scope: { kind: 'page_view' } } },
+    ],
+    ['a flow of people', PATHS],
+    [
+      'filters of which one is enough',
+      {
+        insightType: TRENDS,
+        events: [{ event: signup }],
+        filterGroups: [{ operator: OR, filters: [is('a', '1'), is('b', '2')] }],
+      },
+    ],
+  ])('is none for a chart of %s', (_, chart) => {
+    expect(chartEvent(spec(chart))).toBeUndefined()
   })
 })
 
