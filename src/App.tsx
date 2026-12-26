@@ -17,6 +17,7 @@ import { ChangelogUnreadMark } from '@/components/changelog/whats-new'
 import { DemoBanner } from '@/components/demo-banner'
 import { DocumentTitle } from '@/components/layout/document-title'
 import { SidebarSkeleton } from '@/components/layout/sidebar-nav'
+import { ThemedIcons } from '@/components/themed-icons'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
@@ -596,7 +597,7 @@ const App = () => {
   }
 
   return (
-    <>
+    <ThemedIcons>
       <ThemeApplier awaitWorkspace={mountsWorkspace} />
       <FetchedThemeSync />
       <SessionUrlGuard />
@@ -616,7 +617,7 @@ const App = () => {
       <div data-pug-no-capture>
         <Toaster position="bottom-right" containerAriaLabel={t`Notifications`} />
       </div>
-    </>
+    </ThemedIcons>
   )
 }
 
