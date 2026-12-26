@@ -7,7 +7,7 @@ import {
   RequestMagicLinkRequestSchema,
   SignInWithEmailRequestSchema,
 } from '@/api/genproto/public/auth/v1/auth_pb'
-import { EMAIL_PATTERN } from './email'
+import { EMAIL_PATTERN, holdsEmail } from './email'
 
 const validator = createValidator()
 
@@ -72,4 +72,28 @@ describe('EMAIL_PATTERN', () => {
     expect(backendAccepts('bo@localhost')).toBe(true)
     expect(EMAIL_PATTERN.test('bo@localhost')).toBe(false)
   })
+})
+
+describe('holdsEmail', () => {
+  it.each([
+    'bo@acme.com',
+    "o'neil+pug@sub.acme.co.uk",
+    'bo@example.xn--p1ai',
+    'bö@äcme.рф',
+    'Signed in as bo@acme.com.',
+    'Bo <bo@acme.com>',
+    'https://acme.com/?for=bo@acme.com',
+    '/users/bo@acme.com/orders',
+    // As encodeURIComponent writes it.
+    '/users/bo%40acme.com',
+  ])('is so for %j', text => {
+    expect(holdsEmail(text)).toBe(true)
+  })
+
+  it.each(['', 'Acme', 'bo@home', 'Lunch @ Acme. Join us', '/@acme/pricing.html', '/react@19.1.0/docs', '40%40'])(
+    "isn't for %j",
+    text => {
+      expect(holdsEmail(text)).toBe(false)
+    },
+  )
 })

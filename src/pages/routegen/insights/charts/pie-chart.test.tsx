@@ -136,6 +136,17 @@ describe('PieChart', () => {
     expect(screen.getByText('12 · 28.6%')).toBeTruthy()
   })
 
+  it('cuts a name by the room it takes, which is twice as much for a Chinese letter', () => {
+    const names = ['波斯尼亚和黑塞哥维那', 'checkout_completed']
+    const both = [AggregationType.TOTAL, AggregationType.TOTAL]
+    render(<PieChart data={data} seriesNames={names} seriesColors={COLORS} aggregations={both} />)
+    const drawn = [...document.querySelectorAll('[data-pie-label] > tspan:first-child')].map(name => name.textContent)
+    expect(drawn).toEqual(['波斯尼亚和黑塞…', 'checkout_comple…'])
+
+    fireEvent.focus(screen.getByRole('img', { name: /^波斯尼亚/ }))
+    expect(document.querySelector('[data-pie-active-label]')?.textContent).toBe('波斯尼亚和黑塞哥…')
+  })
+
   // Medium in Pug, whose titles are lighter than that, so a theme's weight counts only once it's heavier.
   it('draws the centre in the theme’s title font, never lighter than a label', () => {
     render(

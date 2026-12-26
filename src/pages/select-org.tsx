@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { canCreateOrgAtom, createOrgAtom, orgsAtom, selectOrgAtom } from '@/data/workspace.atoms'
+import { sentenceGap } from '@/lib/intl'
 import { toastRPCError } from '@/lib/rpc-error'
 
 // trim() before min(1), so the checks run on the trimmed value and a name of nothing but spaces is
@@ -151,7 +152,8 @@ const SelectOrg = () => {
       </div>
 
       <p className="mt-10 text-center text-sm text-muted-foreground">
-        <Trans>Wrong account?</Trans>{' '}
+        <Trans>Wrong account?</Trans>
+        {sentenceGap()}
         <button
           type="button"
           onClick={() => signOut()}

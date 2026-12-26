@@ -1,5 +1,6 @@
 import { fireEvent, renderHook } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import { COMPOSING } from '@/test/composing'
 import { useEditorShortcuts } from './use-editor-shortcuts'
 
 const edit = (active = true) => {
@@ -34,6 +35,14 @@ it.each([
   const editor = edit()
   fireEvent.keyDown(document.body, { key, code, ctrlKey: true, shiftKey: key === 'Я' })
   expect(editor[done]).toHaveBeenCalledOnce()
+})
+
+it.each(COMPOSING)('leaves an input method the Escape that drops its word, %s', (_, composing) => {
+  const { onDeselect } = edit()
+  fireEvent.keyDown(document.body, { key: 'Escape', ...composing })
+  expect(onDeselect).not.toHaveBeenCalled()
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  expect(onDeselect).toHaveBeenCalledOnce()
 })
 
 it('starts editing with the key a Russian layout has in the place of E', () => {

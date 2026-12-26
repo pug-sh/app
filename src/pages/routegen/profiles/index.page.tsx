@@ -6,7 +6,7 @@ import { ContactRound, Loader2, RefreshCw } from 'lucide-react'
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { trackFeature } from '@/analytics/pug'
-import type { GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
+import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import { LogicalOperator } from '@/api/genproto/common/v1/filters_pb'
 import type { Profile } from '@/api/genproto/shared/profiles/v1/profiles_pb'
 import { insightsRPCAtom, profilesRPCAtom } from '@/api/rpc'
@@ -22,6 +22,7 @@ import Page from '@/components/layout/page'
 import { sectionDescription } from '@/components/layout/sections'
 import LoadError from '@/components/load-error'
 import NoProject from '@/components/no-project'
+import { OnwardLink } from '@/components/onward-link'
 import { PlatformStackLabel } from '@/components/platform-label'
 import ProjectLink from '@/components/project-link'
 import { SkeletonRows } from '@/components/skeleton-rows'
@@ -36,6 +37,7 @@ import { useKeptPage } from '@/hooks/use-kept-page'
 import { useLastAnswer } from '@/hooks/use-last-answer'
 import { formatRelative, useNow, useRelativeTime } from '@/hooks/use-relative-time'
 import { compactNumber } from '@/lib/format'
+import { peopleChartHref } from '@/lib/open-in-insights'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
 import { rpcErrorMessage, toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
@@ -240,10 +242,13 @@ const Profiles = () => {
   const [error, setError] = useState<{ message: string; pageToken: string } | null>(null)
   const [schema, setSchema] = useState<GetFilterSchemaResponse | null>(null)
   const [schemaError, setSchemaError] = useState<string | null>(null)
+  // The project's events as last read, for the link to Insights: it stays as it is while a refresh reads them again.
+  const [projectEvents, setProjectEvents] = useState<EventNameMeta[] | null>(null)
   // Bumped by reloadFromTop, so an empty list's count gets a schema as current as the list: the one read
   // at mount can predate the project's first navigation event, or have failed.
   const [schemaReloadKey, setSchemaReloadKey] = useState(0)
-  const lastUpdatedLabel = useRelativeTime(lastUpdated)
+  // "just now" before the first answer, as it will be then.
+  const lastUpdatedLabel = useRelativeTime(lastUpdated) || formatRelative(new Date())
   const now = useNow()
   const latestProfilesRequestRef = useRef(0)
 
@@ -285,11 +290,13 @@ const Profiles = () => {
         const resp = await insightsRPC.getFilterSchema({ eventKind: '' }, { headers })
         if (cancelled) return
         setSchema(resp)
+        setProjectEvents(resp.events)
       } catch (err) {
         if (cancelled) return
         console.error('fetchFilterSchema for profiles failed:', err)
         setSchema(null)
         setSchemaError(err instanceof Error ? err.message : t`Failed to load filter schema`)
+        setProjectEvents(known => known ?? [])
       }
     }
 
@@ -469,13 +476,26 @@ const Profiles = () => {
             >
               {loading && profiles ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
             </Button>
-            {lastUpdated && (
-              <HoverSwap primary={t`Updated ${lastUpdatedLabel}`} secondary={formatDateTime(lastUpdated)} />
-            )}
+            {/* Holds its room before the first answer, or on a phone the link would drop a line once it comes. */}
+            <span className={cn('inline-grid', !lastUpdated && 'invisible')}>
+              <HoverSwap
+                primary={t`Updated ${lastUpdatedLabel}`}
+                secondary={formatDateTime(lastUpdated ?? new Date())}
+              />
+            </span>
             {error && !error.pageToken && !!profiles?.length && (
               <LoadError message={error.message} retry={() => fetchProfilesPage()} />
             )}
           </div>
+          <OnwardLink
+            href={peopleChartHref({ propFilters, projectEvents })}
+            onClick={() =>
+              trackFeature({ featureId: 'profiles.open_insights', featureName: 'Open profiles in Insights' })
+            }
+            className="ml-auto"
+          >
+            <Trans>Open in Insights</Trans>
+          </OnwardLink>
         </div>
       </div>
 

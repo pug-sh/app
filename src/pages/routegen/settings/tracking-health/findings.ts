@@ -14,7 +14,7 @@ import {
   TrackingCheckState,
 } from '@/api/genproto/dashboard/trackinghealth/v1/tracking_health_pb'
 import { formatEvents } from '@/lib/billing'
-import { dateFormat, formatList, formatPercent } from '@/lib/intl'
+import { dateFormat, formatList, formatPercent, sentenceGap } from '@/lib/intl'
 import { tsToDate, validDate } from '@/lib/timestamp'
 import { knownZone } from '@/lib/timezone'
 
@@ -58,7 +58,7 @@ const MARKS: Partial<Record<TrackingCheckState, Mark>> = {
 const MANY_AHEAD = 0.05
 
 const dateOf = (ts: Timestamp | undefined) => validDate(tsToDate(ts)) ?? undefined
-const sentences = (...all: (string | false | undefined)[]) => all.filter(Boolean).join(' ')
+const sentences = (...all: (string | false | undefined)[]) => all.filter(Boolean).join(sentenceGap())
 // In percent. Under 0.05 it would print as 0.
 const share = (part: number) => {
   if (part > 0 && part < 0.0005) return `<${formatPercent(0.1, 1)}`

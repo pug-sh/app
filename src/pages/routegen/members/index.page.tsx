@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { activeOrgAtom } from '@/data/workspace.atoms'
+import { useTakeBack } from '@/hooks/use-take-back'
 import { isComposing } from '@/lib/composing'
 import { EMAIL_PATTERN } from '@/lib/email'
 import { toastRPCError } from '@/lib/rpc-error'
@@ -84,6 +85,8 @@ const Members = () => {
   const [roleStatus, setRoleStatus] = useState<Record<string, 'saving' | 'saved'>>({})
   const [confirmingRemove, setConfirmingRemove] = useState<string | null>(null)
   const [confirmingRevoke, setConfirmingRevoke] = useState<string | null>(null)
+  const removeQuestion = useTakeBack(confirmingRemove !== null, () => setConfirmingRemove(null))
+  const revokeQuestion = useTakeBack(confirmingRevoke !== null, () => setConfirmingRevoke(null))
   const inputRef = useRef<HTMLInputElement>(null)
 
   const fetchData = useCallback(async () => {
@@ -322,6 +325,7 @@ const Members = () => {
                               </span>
                             )}
                             <button
+                              ref={removeQuestion}
                               onClick={() => handleRemove(m.customerId)}
                               className="shrink-0 text-xs font-medium text-negative hover:underline underline-offset-2"
                             >
@@ -453,6 +457,7 @@ const Members = () => {
                         <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
                       ) : confirmingRevoke === inv.id ? (
                         <button
+                          ref={revokeQuestion}
                           onClick={() => handleRevoke(inv.id)}
                           disabled={resending === inv.id}
                           className="text-xs font-medium text-negative hover:underline underline-offset-2 print:hidden"

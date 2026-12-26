@@ -6,7 +6,7 @@ import { isPugOrigin } from '@/lib/note-origin'
 import { cn } from '@/lib/utils'
 import { TitleText } from './annotation-note'
 import { type RangeSpan, useNoteNumbers } from './chart-notes'
-import { AXIS_LABEL_PX_PER_CHAR } from './helpers'
+import { axisLabelWidth } from './helpers'
 import { NoteIcon, useCategoryColor } from './note-chip'
 import { NoteHoverCard } from './note-hover-card'
 import { MAX_LANES } from './note-ranges'
@@ -115,7 +115,6 @@ const TAB_GAP = 4
 const TAB_HEIGHT = 16
 // Over the line of a range's frame, which runs along the middle of the markers.
 const TAB_TOP = MARKER_ROW + MARKER_Y - TAB_HEIGHT - 2
-const tabWidth = (text: string) => text.length * AXIS_LABEL_PX_PER_CHAR
 
 // What the window cuts off its ranges, in the row of their markers: the day the first one started, beside its marker,
 // and at the other end that one goes on. Left out where a marker has the place: its card gives both ends. plus is where
@@ -134,10 +133,10 @@ export function EdgeTabs({
   const [first, second] = chips
   const started = first?.started
   const ends = chips.map(({ left, notes }) => left + chipWidth(notes.length) + TAB_GAP)
-  const startedFits = started && ends[0] + tabWidth(started) <= (second?.left ?? plotWidth)
-  const taken = Math.max(0, ...ends, startedFits ? ends[0] + tabWidth(started) : 0)
+  const startedFits = started && ends[0] + axisLabelWidth(started) <= (second?.left ?? plotWidth)
+  const taken = Math.max(0, ...ends, startedFits ? ends[0] + axisLabelWidth(started) : 0)
   const onward = t`continues`
-  const goesOn = tabWidth(onward)
+  const goesOn = axisLabelWidth(onward)
   // At the plot's end, or before the "+" where too little room is left after that.
   const end = plus !== undefined && plus + MARKER_SIZE + goesOn > plotWidth ? plus : plotWidth
   const row = { top: TAB_TOP, height: TAB_HEIGHT }

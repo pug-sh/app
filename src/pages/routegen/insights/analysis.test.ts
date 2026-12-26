@@ -119,6 +119,7 @@ it.each([
   ['12,5', 12.5],
   ['0,125', 0.125],
   ['1 500,25', 1500.25],
+  ['１，５００．５', 1500.5],
 ])('reads a goal typed as %s', (typed, value) => {
   expect(parseGoal(typed, undefined)).toBe(value)
 })

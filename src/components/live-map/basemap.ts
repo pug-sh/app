@@ -23,7 +23,8 @@ ensurePmtilesProtocol()
 // name on a second line, e.g. "Moscow\nМосква"). We want the app's language only, so rewrite every label
 // layer's text-field to its name there, falling back to the English name and then to the local one.
 const singleLineLabels = (layers: LayerSpecification[]) => {
-  const languages = [...new Set([i18n.locale, 'en'])]
+  // The map has Chinese in both scripts, each under a name of its own.
+  const languages = [...new Set([i18n.locale === 'zh' ? 'zh-Hans' : i18n.locale, 'en'])]
   const name: ExpressionSpecification = [
     'coalesce',
     ...languages.map((language): ExpressionSpecification => ['get', `name:${language}`]),

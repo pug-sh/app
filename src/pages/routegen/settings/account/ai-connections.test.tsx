@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GrantSchema, ListGrantsResponseSchema } from '@/api/genproto/dashboard/mcpgrants/v1/mcpgrants_pb'
 import { jwtFor } from '@/test/jwt'
+import { tap } from '@/test/tap'
 
 const { listGrants, revokeGrant } = vi.hoisted(() => ({ listGrants: vi.fn(), revokeGrant: vi.fn() }))
 
@@ -99,6 +100,15 @@ describe('AI connections', () => {
     mount()
     fireEvent.click(await screen.findByRole('button', { name: 'Disconnect claude.ai' }))
     expect([...screen.getByRole('button', { name: 'Disconnect?' }).classList]).toContain('print:hidden')
+  })
+
+  it('stops asking once something else is tapped', async () => {
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect claude.ai' }))
+
+    tap(screen.getByText('claude.ai'))
+
+    expect(screen.queryByText('Disconnect?')).toBeNull()
   })
 
   it('drops a connection that is already gone without an error', async () => {

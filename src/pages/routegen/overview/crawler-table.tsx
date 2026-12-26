@@ -18,6 +18,7 @@ import {
   STATUS_CODE_PROPERTY,
 } from '@/lib/crawlers'
 import { compactNumber, countRead } from '@/lib/format'
+import { sentenceGap } from '@/lib/intl'
 import { propertyValueLabel } from '@/lib/property-values'
 import { cn } from '@/lib/utils'
 import { Sparkline } from '../dashboards/kpi-tile'
@@ -338,7 +339,8 @@ export const CrawlerTable = ({
         </table>
         {detailsFailed && (
           <p className="mt-2 text-xs text-muted-foreground">
-            <Trans>Couldn't load error counts or IP checks.</Trans>{' '}
+            <Trans>Couldn't load error counts or IP checks.</Trans>
+            {sentenceGap()}
             <button type="button" onClick={retryDetails} className="text-link hover:underline underline-offset-4">
               <Trans>Retry</Trans>
             </button>

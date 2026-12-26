@@ -14,8 +14,9 @@ export const EventActions = ({
 }: {
   event: ActivityEvent
   range: TimeRange | undefined
-  includeBots: boolean
-  place: 'events'
+  // The page's bots switch. A person's pages have none.
+  includeBots?: boolean
+  place: 'events' | 'profile' | 'session'
 }) => (
   <OnwardLink
     href={eventChartHref(event, { range, includeBots })}

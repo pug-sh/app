@@ -19,7 +19,9 @@ import { projectHeaderAtom } from '@/data/workspace.atoms'
 import { useApiKeys } from '@/hooks/use-api-keys'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatRelative } from '@/hooks/use-relative-time'
+import { useTakeBack } from '@/hooks/use-take-back'
 import { isComposing } from '@/lib/composing'
+import { sentenceGap } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { toastRPCError } from '@/lib/rpc-error'
 import { formatDateTime, tsToDate } from '@/lib/timestamp'
@@ -130,6 +132,7 @@ const ApiKeys = () => {
   const [creating, setCreating] = useState(false)
   const [newPrivateKey, setNewPrivateKey] = useState<string | null>(null)
   const [confirmingRevoke, setConfirmingRevoke] = useState<string | null>(null)
+  const question = useTakeBack(confirmingRevoke !== null, () => setConfirmingRevoke(null))
   const [revoking, setRevoking] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -189,7 +192,8 @@ const ApiKeys = () => {
               <Trans>Public keys ship in your app and send events.</Trans>
             </span>
             <span className="block">
-              <Trans>Private keys authenticate server-side callers and are shown once, when created.</Trans>{' '}
+              <Trans>Private keys authenticate server-side callers and are shown once, when created.</Trans>
+              {sentenceGap()}
               <a
                 href={AUTH_DOCS_URL}
                 target="_blank"
@@ -277,6 +281,7 @@ const ApiKeys = () => {
                               <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
                             ) : confirmingRevoke === k.id ? (
                               <button
+                                ref={question}
                                 type="button"
                                 onClick={() => handleRevoke(k.id)}
                                 className="whitespace-nowrap text-xs font-medium text-negative underline-offset-2 hover:underline print:hidden"

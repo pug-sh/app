@@ -76,6 +76,7 @@ describe('onPageTranslated', () => {
     ['en', ['en-US', 'pt-BR'], 'pt'],
     ['en', ['en-US', 'en'], 'unknown'],
     ['ru', ['uz-UZ', 'ru'], 'uz'],
+    ['zh', ['zh-TW', 'zh'], 'zh-Hant'],
   ] as const)(
     'where the translator names none on a page in %s, and the browser speaks %s, tells %s',
     async (page, own, told) => {

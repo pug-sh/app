@@ -50,12 +50,16 @@ export const TileConfigPanel = ({
   const hasFormat = showKpiOptions || showValueFormat
 
   // Any press in the app outside the strip and the tiles closes it. Tiles select themselves, and popups portal
-  // outside #root. It closes on the release: closing on the press moves what's below before the release lands, and
-  // the click on Add tile goes to whatever took its place.
+  // outside #root. It waits for the press's click, as closing moves Add tile from under a finger (see useTakeBack).
+  // But it closes before Add tile hears that click, or the new tile would go beside the one still selected.
   const ref = useRef<HTMLElement>(null)
   useEffect(() => {
     let pressedOutside = false
+    let timer: ReturnType<typeof setTimeout> | undefined
     const onPointerDown = (event: PointerEvent) => {
+      // An earlier press that got no click has left its timer, and this one may be inside or on the next tile.
+      clearTimeout(timer)
+      timer = undefined
       const target = event.target as Element | null
       pressedOutside =
         !!target &&
@@ -64,14 +68,22 @@ export const TileConfigPanel = ({
         !target.closest('.react-grid-item, [data-tile-stack-item], [data-keeps-tile], [data-sonner-toaster]')
     }
     const onPointerUp = () => {
-      if (pressedOutside) onClose()
+      if (pressedOutside) timer = setTimeout(onClose, 400)
       pressedOutside = false
+    }
+    const onClick = () => {
+      if (timer === undefined) return
+      clearTimeout(timer)
+      onClose()
     }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('pointerup', onPointerUp)
+    document.addEventListener('click', onClick, true)
     return () => {
+      clearTimeout(timer)
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('pointerup', onPointerUp)
+      document.removeEventListener('click', onClick, true)
     }
   }, [onClose])
 

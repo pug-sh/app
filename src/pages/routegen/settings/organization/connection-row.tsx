@@ -5,6 +5,7 @@ import type { SSOConnection } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { connectionRedirectURI } from '@/auth/oidc'
 import CopyableCode from '@/components/copyable-code'
 import StatusLabel from '@/components/status-label'
+import { nameComma } from '@/lib/intl'
 import { RemoveControl } from './domain-row'
 
 export const ConnectionRow = ({
@@ -25,7 +26,7 @@ export const ConnectionRow = ({
   onCancelRemove: () => void
 }) => {
   const { label } = connection
-  const domainList = <span translate="no">{connection.domains.map(d => d.domain).join(', ')}</span>
+  const domainList = <span translate="no">{connection.domains.map(d => d.domain).join(nameComma())}</span>
 
   return (
     <div className="group border-b border-border/50 py-3" onMouseLeave={onCancelRemove}>
@@ -48,6 +49,7 @@ export const ConnectionRow = ({
           removing={removing}
           onConfirm={onConfirmRemove}
           onRemove={onRemove}
+          onCancel={onCancelRemove}
         />
         {connection.domains.length === 0 && (
           <StatusLabel tone="caution">

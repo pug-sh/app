@@ -3,18 +3,19 @@ import type { Locale } from 'react-day-picker'
 import { trackEvent } from '@/analytics/pug'
 import { reportError } from '@/analytics/sentry'
 import { capitalized, formatLocal } from './intl'
-import { i18n } from './language'
+import { i18n, withoutCountries } from './language'
 
 /** The languages on offer, each in its own words, for someone who can't read the one the page is in. */
 /* oxlint-disable lingui/no-unlocalized-strings -- a language's own name */
 export const LANGUAGES = {
   en: 'English',
   ru: 'Русский',
+  zh: '简体中文',
 }
 /* oxlint-enable lingui/no-unlocalized-strings */
 export type Language = keyof typeof LANGUAGES
 
-export const LANGUAGE_FLAGS: Record<Language, string> = { en: 'GB', ru: 'RU' }
+export const LANGUAGE_FLAGS: Record<Language, string> = { en: 'GB', ru: 'RU', zh: 'CN' }
 
 /** The app's text in a language, and what the libraries it draws with say in it. */
 export type LanguagePack = {
@@ -28,6 +29,7 @@ export type LanguagePack = {
 // English needs none: its texts are in the code, and libraries speak it by themselves.
 const PACKS = {
   ru: () => import('@/locales/ru'),
+  zh: () => import('@/locales/zh'),
 } satisfies Record<Exclude<Language, 'en'>, unknown>
 
 // index.html works out the language the same way, to name the page's.
@@ -39,7 +41,7 @@ const wanted = () => {
     stored = JSON.parse(localStorage.getItem(STORED) ?? 'null')
   } catch {}
   const offered = Object.keys(LANGUAGES) as Language[]
-  const browser = navigator.languages.map(tag => tag.split('-')[0])
+  const browser = withoutCountries(navigator.languages)
   return [stored, ...browser].map(id => offered.find(language => language === id)).find(Boolean) ?? 'en'
 }
 

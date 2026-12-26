@@ -989,7 +989,7 @@ const MediaHero = ({ hero, accent }: Drawn<'media'>) => {
       }
     >
       <Title className="tabular-nums">{mediaLine(hero)}</Title>
-      {from && <Note className="tabular-nums">{t`from ${from}`}</Note>}
+      {from && <Note className="tabular-nums">{t({ message: `from ${from}`, context: 'where a seek started' })}</Note>}
       {hero.id && <Code>{hero.id}</Code>}
     </Beside>
   )
@@ -1481,7 +1481,7 @@ const ReleaseHero = ({ hero, accent }: Drawn<'release'>) => {
   const { previous } = hero
   const version = hero.version && <Sent>{hero.version}</Sent>
   const store = hero.source && <Sent>{hero.source}</Sent>
-  const change = previous ? t`Updated` : t`Installed`
+  const change = previous ? t({ message: 'Updated', context: 'an app' }) : t`Installed`
   return (
     <Beside glyph={<IconTile icon={previous ? RefreshCw : Download} color={accent} />}>
       {previous ? (
@@ -2032,7 +2032,7 @@ const accountLine = (hero: HeroOf<'account'>) => {
     return <Trans>With {method}</Trans>
   }
   if (hero.action === 'reset-requested') return t`Requested`
-  if (hero.action === 'reset-done') return t`Done`
+  if (hero.action === 'reset-done') return t({ message: 'Done', context: 'a password reset' })
   return undefined
 }
 
@@ -2100,7 +2100,7 @@ const WorkspaceWords = ({ hero }: { hero: HeroOf<'workspace'> }) => {
         <>
           {hero.name && <Title sent>{hero.name}</Title>}
           <Note>
-            <Trans>Created</Trans>
+            <Trans context="a workspace">Created</Trans>
           </Note>
         </>
       )
@@ -2234,7 +2234,10 @@ const IntegrationHero = ({ hero, accent }: Drawn<'integration'>) => (
   <Beside glyph={<IntegrationGlyph name={hero.name} connected={hero.connected} accent={accent} />}>
     <Title sent>{hero.name}</Title>
     <LongNote>
-      <WithReason what={hero.connected ? t`Connected` : t`Disconnected`} reason={hero.reason} />
+      <WithReason
+        what={hero.connected ? t({ message: 'Connected', context: 'an integration' }) : t`Disconnected`}
+        reason={hero.reason}
+      />
     </LongNote>
   </Beside>
 )
