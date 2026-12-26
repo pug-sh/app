@@ -170,4 +170,17 @@ describe('Test this', () => {
     fireEvent.click(item('Test this'))
     expect(trackFeature.mock.calls).toEqual([[{ featureId: 'insights.test_event', featureName: 'Test an event' }]])
   })
+
+  // Nearly everybody does one of them, so there would be nobody to compare with. A goal can count them all the same.
+  it.each(['page_view', 'pageview', 'click', 'screen_view'])('is not there for every %s there is', async kind => {
+    show([{ kind }])
+    await open()
+    expect(items()).toEqual(['See events', 'See people', 'Set as goal'])
+  })
+
+  it('is there for some of them, whichever page they were on', async () => {
+    show([where('page_view', '$country', 'IN')])
+    await open()
+    expect(items()).toContain('Test this')
+  })
 })
