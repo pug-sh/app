@@ -78,6 +78,20 @@ it('sets the same event as a goal, named by what people do', async () => {
   expect(screen.queryByRole('button', { name: 'Set as goal' })).toBeNull()
 })
 
+// A button that stays would set it a second time.
+it.each([
+  ['cannot be read again', () => Promise.reject(new ConnectError('down', Code.Unavailable))],
+  ['take long to be read again', () => held().call],
+])('is a goal once it is set, also where the goals %s', async (_, list) => {
+  haveIdeas(INVITED)
+  await mount()
+  goalsRPC.list.mockImplementation(list)
+  await press('Set as goal')
+
+  expect(screen.queryByRole('button', { name: 'Set as goal' })).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Is a goal' }))
+})
+
 it("gives the goal the idea's own name", async () => {
   haveIdeas(idea({ ...INVITED, displayName: 'Invited a friend' }))
   await mount()

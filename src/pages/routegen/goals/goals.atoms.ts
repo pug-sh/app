@@ -34,6 +34,13 @@ export const goalsAtom = atom(get => {
   return result?.projectId === get(activeProjectAtom)?.id ? result : null
 })
 
+// A count stays until the next one, unless what it counted has changed.
+const withCountsOf = (before: Goal[], goals: Goal[]) =>
+  goals.map(goal => ({
+    ...goal,
+    counts: before.find(each => each.id === goal.id && sameEvent(each.event, goal.event))?.counts,
+  }))
+
 const readGoalsAtom = atom(null, async (get, set, counted: boolean) => {
   const projectId = get(activeProjectAtom)?.id
   if (!projectId) return
@@ -57,12 +64,7 @@ const readGoalsAtom = atom(null, async (get, set, counted: boolean) => {
   try {
     const { goals } = await goalsRPC.list({ view: GoalView.BASIC }, options)
     if (!isLatest()) return
-    // A count stays until the next one, unless what it counted has changed.
-    const before = get(goalsAtom)?.goals ?? []
-    const named = goals.map(goal => ({
-      ...goal,
-      counts: before.find(each => each.id === goal.id && sameEvent(each.event, goal.event))?.counts,
-    }))
+    const named = withCountsOf(get(goalsAtom)?.goals ?? [], goals)
     const counting = goals.length > 0
     set(resultAtom, { projectId, goals: named, available: true, counting, failed: false })
     if (counted && counting) void count()
@@ -81,35 +83,58 @@ export const loadGoalsAtom = atom(null, (_get, set) => set(readGoalsAtom, true))
 // For a page that only asks which goals there are.
 export const loadGoalNamesAtom = atom(null, (_get, set) => set(readGoalsAtom, false))
 
-// Throws what the server refused with. Refused or not, the goals are asked for again before it is done: a refusal can
-// mean that somebody else changed them.
-const writeGoalsAtom = atom(
-  null,
-  async (get, set, send: (goalsRPC: Client<typeof GoalsService>, options: CallOptions) => Promise<unknown>) => {
-    const projectId = get(activeProjectAtom)?.id
-    try {
-      await send(get(goalsRPCAtom), { headers: get(projectHeaderAtom) })
-    } finally {
-      if (get(activeProjectAtom)?.id === projectId) await set(loadGoalsAtom)
+// Sends a change to the goals, and returns what it did to the list, or nothing where the answer doesn't say.
+type Send = (
+  goalsRPC: Client<typeof GoalsService>,
+  options: CallOptions,
+) => Promise<((goals: Goal[]) => Goal[]) | undefined>
+
+// Done once the list has the change, which it takes from the answer: reading the goals again can fail, and a goal that
+// looks as if it wasn't set gets set twice. They are read again behind that. Throws what the server refused with, and
+// only once they have been read, since a refusal can mean that somebody else changed them.
+const writeGoalsAtom = atom(null, async (get, set, send: Send) => {
+  const projectId = get(activeProjectAtom)?.id
+  let isIn = false
+  try {
+    const change = await send(get(goalsRPCAtom), { headers: get(projectHeaderAtom) })
+    const result = get(activeProjectAtom)?.id === projectId ? get(goalsAtom) : null
+    if (change && result?.goals) {
+      set(resultAtom, { ...result, goals: withCountsOf(result.goals, change(result.goals)), counting: true })
+      isIn = true
     }
-  },
-)
+  } finally {
+    if (get(activeProjectAtom)?.id === projectId) {
+      const reading = set(loadGoalsAtom)
+      if (!isIn) await reading
+    }
+  }
+})
 
 type GoalFields = { displayName: string; event: MessageInitShape<typeof EventFilterSchema> }
 
 export const createGoalAtom = atom(null, async (_get, set, goal: GoalFields, suggested = false) => {
-  await set(writeGoalsAtom, (goalsRPC, options) => goalsRPC.create(goal, options))
+  await set(writeGoalsAtom, async (goalsRPC, options) => {
+    const { goal: added } = await goalsRPC.create(goal, options)
+    // Last, as the server lists them. It can be there already, when they were read meanwhile.
+    return added && (goals => [...goals.filter(({ id }) => id !== added.id), added])
+  })
   if (suggested) trackFeature({ featureId: 'goals.suggestion', featureName: 'Add a suggested goal' })
   else trackFeature({ featureId: 'goals.add', featureName: 'Add a goal' })
 })
 
 // Sends only what changed, so the rest stays as somebody else may have left it.
 export const updateGoalAtom = atom(null, async (_get, set, { id, etag }: Goal, changes: Partial<GoalFields>) => {
-  await set(writeGoalsAtom, (goalsRPC, options) => goalsRPC.update({ id, etag, ...changes }, options))
+  await set(writeGoalsAtom, async (goalsRPC, options) => {
+    const { goal: changed } = await goalsRPC.update({ id, etag, ...changes }, options)
+    return changed && (goals => goals.map(each => (each.id === id ? changed : each)))
+  })
   trackFeature({ featureId: 'goals.change', featureName: 'Change a goal' })
 })
 
 export const deleteGoalAtom = atom(null, async (_get, set, { id, etag }: Goal) => {
-  await set(writeGoalsAtom, (goalsRPC, options) => goalsRPC.delete({ id, etag }, options))
+  await set(writeGoalsAtom, async (goalsRPC, options) => {
+    await goalsRPC.delete({ id, etag }, options)
+    return goals => goals.filter(each => each.id !== id)
+  })
   trackFeature({ featureId: 'goals.remove', featureName: 'Remove a goal' })
 })

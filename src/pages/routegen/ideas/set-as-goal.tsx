@@ -12,7 +12,7 @@ import { toastRPCError } from '@/lib/rpc-error'
 import { goalsAtom, MAX_GOALS } from '../goals/goals.atoms'
 import { setAsGoalAtom } from './ideas.atoms'
 
-// Both say they are done only once the goals have been read again, so the row knows its goal by then.
+// Both say they are done only once the goals have the new one, so the row knows its goal by then.
 const useSetAsGoal = (idea: Idea, onSet: () => void) => {
   const setAsGoal = useSetAtom(setAsGoalAtom)
   const [saving, setSaving] = useState(false)

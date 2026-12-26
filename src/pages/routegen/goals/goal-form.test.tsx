@@ -667,6 +667,25 @@ describe('changing a goal', () => {
     expect(form()).toBeNull()
   })
 
+  // Until the goals have been read again, the list has the one that was just refused.
+  it('takes on what somebody else changed only once that is there', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    have(PRICING)
+    await mount()
+    await openEdit('Pricing')
+    await type('/pricing', '/plans')
+    goalsRPC.update.mockRejectedValueOnce(refusedBecause('GOAL_CHANGED', Code.Aborted))
+    const again = held()
+    goalsRPC.list.mockReturnValue(again.call)
+
+    await press('Save')
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    await again.land({ goals: [goal({ ...PRICING, displayName: 'Saw prices', etag: '2' })] })
+    expect(screen.getByRole('alert').textContent).toBe('This goal changed since you opened it.')
+    expect(nameField().value).toBe('Saw prices')
+  })
+
   it("keeps somebody else's event when the menu was only opened and left", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     have(PRICING)
