@@ -4,7 +4,7 @@ import SectionHeader from '@/components/section-header'
 import { SkeletonRows } from '@/components/skeleton-rows'
 import { formatEvents } from '@/lib/billing'
 import type { SeriesColor } from '@/lib/event-colors'
-import { formatPercent } from '@/lib/intl'
+import { formatShare } from '@/lib/intl'
 import { cn } from '@/lib/utils'
 import { othersLabel, type ProjectTotal } from './usage-helpers'
 
@@ -31,14 +31,7 @@ const ProjectBreakdown = ({
     other: `Over the selected window. The smallest # are charted together as “${others}”.`,
   })
 
-  // A project with events should never read as a share indistinguishable from none, and anything under 0.05% rounds
-  // to "0.0%".
-  const share = (total: number) => {
-    if (windowTotal <= 0) return '–'
-    const pct = (total / windowTotal) * 100
-    if (pct > 0 && pct < 0.05) return `<${formatPercent(0.1, 1)}`
-    return formatPercent(pct, 1)
-  }
+  const share = (total: number) => (windowTotal <= 0 ? '–' : formatShare((total / windowTotal) * 100))
 
   return (
     <section>

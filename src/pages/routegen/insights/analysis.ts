@@ -89,9 +89,9 @@ const runningTotals = (values: readonly number[]) => [...cumsum(values)]
 
 const BUCKET_ENDED_MS = 1000 // a range ends a millisecond short of its last bucket
 
-// Whether the last bucket has more to come, or the range stops partway through it.
-const endsPartway = (last: Date, granularity: Granularity, timeZone: string, range: TimeRange | undefined) => {
-  const end = nextZoneBucket(last, granularity, timeZone)
+// Whether a bucket has more to come, or the range stops partway through it.
+export const endsPartway = (start: Date, granularity: Granularity, timeZone: string, range: TimeRange | undefined) => {
+  const end = nextZoneBucket(start, granularity, timeZone)
   if (!end) return false
   return end.getTime() - Math.min(range?.to.getTime() ?? Number.POSITIVE_INFINITY, Date.now()) > BUCKET_ENDED_MS
 }
