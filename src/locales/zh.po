@@ -7812,6 +7812,11 @@ msgstr "查看所有备注"
 msgid "See events"
 msgstr "查看事件"
 
+#: src/components/event-actions.tsx
+#: src/pages/routegen/insights/chart-menu.tsx
+msgid "See goal"
+msgstr "查看转化目标"
+
 #: src/pages/routegen/goals/goal-links.tsx
 msgid "See notes"
 msgstr "查看备注"
@@ -7971,6 +7976,11 @@ msgstr "强调色设为紫色"
 #: src/pages/routegen/dashboards/panels/display-tab.tsx
 msgid "Set accent red"
 msgstr "强调色设为红色"
+
+#: src/components/event-actions.tsx
+#: src/pages/routegen/insights/chart-menu.tsx
+msgid "Set as goal"
+msgstr "设为转化目标"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 #: src/pages/routegen/settings/appearance/index.page.tsx

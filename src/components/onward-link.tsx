@@ -3,7 +3,7 @@ import ProjectLink from '@/components/project-link'
 import { chartEntry } from '@/lib/insights-link'
 import { cn } from '@/lib/utils'
 
-const LOOK = cn('flex h-6 items-center text-xs text-link underline-offset-4 hover:underline')
+const LOOK = cn('flex h-6 items-center text-xs whitespace-nowrap text-link underline-offset-4 hover:underline')
 
 /**
  * From what a page shows to the page that goes on with it. Without an address it isn't there, and null keeps its room

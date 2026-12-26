@@ -29,6 +29,7 @@ vi.mock('@/api/rpc', async () => {
   return {
     insightsRPCAtom: atom({ query, getFilterSchema }),
     annotationsRPCAtom: atom({ list, create: createNote, compare: async () => ({}) }),
+    goalsRPCAtom: atom({ list: async () => ({ goals: [] }) }),
   }
 })
 

@@ -1,0 +1,78 @@
+import { create, type MessageInitShape } from '@bufbuild/protobuf'
+import { describe, expect, it } from 'vitest'
+import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
+import {
+  type EventFilter,
+  EventFilterSchema,
+  FilterOperator,
+  type PropertyFilterSchema,
+} from '@/api/genproto/common/v1/filters_pb'
+import { buttonEvent, pageEvent, plainEvent, screenEvent } from '@/test/goal-events'
+import { canBeGoal, goalHref, readGoalEvent } from './goal-link'
+import { QUERY_LIMITS } from './query-limits'
+
+const { AUTO, CUSTOM, PROFILE } = PropertySource
+const { BETWEEN, EQUALS, IN, IS_SET, NOT_IN } = FilterOperator
+type Filter = MessageInitShape<typeof PropertyFilterSchema>
+
+const event = (kind: string, ...filters: Filter[]) => create(EventFilterSchema, { kind, filters })
+const plan = (value: string, source = CUSTOM): Filter => ({ property: 'plan', source, operator: EQUALS, value })
+const many = (most = 0) => Array.from({ length: most + 1 }, (_, i) => plan(`${i}`))
+// Each value fits a filter, but a goal's event has 8 KiB for all of them.
+const skus = (count: number, letter = '-') =>
+  event('purchase', {
+    property: 'sku',
+    source: CUSTOM,
+    operator: IN,
+    values: Array.from({ length: count }, (_, i) => `${i}`.padEnd(500, letter)),
+  })
+
+const ORDER = event(
+  'purchase',
+  plan('pro'),
+  { property: 'amount', source: CUSTOM, operator: BETWEEN, values: ['10', '20'] },
+  { property: 'coupon', source: CUSTOM, operator: IS_SET },
+  { property: '$country', source: AUTO, operator: NOT_IN, values: ['IN', 'NP'] },
+)
+
+describe('an event', () => {
+  it.each<[string, EventFilter]>([
+    ['a page', pageEvent('/pricing', '/pricing/')],
+    ['a button', buttonEvent('Book a call')],
+    ['a screen', screenEvent('Checkout')],
+    ['a value with what divides an address', event('purchase', plan('50% & C# + D/E?=[é]'))],
+    ['any of its kind', event('purchase')],
+    ['one with filters', ORDER],
+    ['one with long filters', skus(15)],
+  ])('can be a goal, and reaches the Goals page as it is: %s', (_, each) => {
+    expect(canBeGoal(each)).toBe(true)
+
+    // Behind the hash: a browser sends a server all that is before it.
+    const [sent, hash] = goalHref(each).split('#')
+
+    expect(sent).toBe('/goals')
+    const read = readGoalEvent(`#${hash}`)
+    expect(read && plainEvent(read)).toEqual(plainEvent(each))
+  })
+
+  it.each<[string, EventFilter]>([
+    ['has no name', event('')],
+    ['goes by what a person is', event('purchase', plan('pro', PROFILE))],
+    // No goal counts bots.
+    ['is something only bots do', event('crawler_request')],
+    [
+      'goes by what only bots have',
+      event('page_view', { property: '$bot', source: AUTO, operator: EQUALS, value: '1' }),
+    ],
+    ['has more filters than the server takes', event('purchase', ...many(QUERY_LIMITS.eventFilters))],
+    ['has a longer value than it takes', event('purchase', plan('a'.repeat((QUERY_LIMITS.valueLength ?? 0) + 1)))],
+    ['takes more room than a goal has', skus(17)],
+    ['takes more room than a goal has, in letters of three bytes', skus(6, 'あ')],
+  ])('cannot be a goal where it %s', (_, each) => {
+    expect(canBeGoal(each)).toBe(false)
+  })
+})
+
+it.each(['', '#top'])('is none in an address without one: "%s"', hash => {
+  expect(readGoalEvent(hash)).toBeUndefined()
+})

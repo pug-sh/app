@@ -5,7 +5,7 @@ import { useAtomValue, useSetAtom, useStore } from 'jotai'
 import { ChevronDown } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 import { type EventNameMeta, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
-import { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
+import { type EventFilter, EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import type { Goal, GoalCounts } from '@/api/genproto/shared/goals/v1/goals_pb'
 import { goalsRPCAtom } from '@/api/rpc'
 import BusyLabel from '@/components/busy-label'
@@ -178,10 +178,13 @@ const CountLine = ({ counts, pending, kind }: { counts?: GoalCounts; pending: bo
 // Adds a goal, or changes one in its row.
 export const GoalForm = ({
   goal,
+  start,
   counting = false,
   onClose,
 }: {
   goal?: Goal
+  // The event that a new one is filled in with.
+  start?: EventFilter
   // Whether the goal's own count is still on its way.
   counting?: boolean
   onClose: () => void
@@ -199,7 +202,7 @@ export const GoalForm = ({
   // By the events there are as the form opens. Ones that come in later would change it under someone's hands.
   const [blank] = useState(() => nothingOf(startType(store.get(filterSchemaAtom)?.events)))
   // Null until used. What nobody touched is never sent, or a save would undo what somebody else has changed.
-  const [picked, setPicked] = useState<GoalChoice | null>(null)
+  const [picked, setPicked] = useState<GoalChoice | null>(() => (start ? choiceOf(start) : null))
   const [typed, setTyped] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string>()

@@ -303,6 +303,14 @@ export const partLinks = (
   return { events: eventsLink(narrowedTo(part, spec), range) }
 }
 
+/** The one event that a chart is about, with every filter on it. None where it counts several, any, or sessions. */
+export const chartEvent = (spec: InsightQuerySpec): EventFilter | undefined => {
+  const [subject, ...others] = subjectsOf(spec)
+  if (!subject?.kind || others.length > 0 || spec.session || followsPeople(spec) || takesEither(spec)) return undefined
+  const filters = toProtoFilters([...subject.filters, ...parseSpecPropFilters(spec)])
+  return create(EventFilterSchema, { kind: subject.kind, filters })
+}
+
 const auto = (property: string, operator: FilterOperator) => ({ property, source: PropertySource.AUTO, operator })
 const is = (property: string, value: string): ActiveFilter => ({
   ...auto(property, FilterOperator.EQUALS),
