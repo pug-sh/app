@@ -19,6 +19,7 @@ import {
   SSOConnectionSchema,
 } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { COMPOSING } from '@/test/composing'
+import { tap } from '@/test/tap'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
 const {
@@ -354,6 +355,16 @@ describe('domains', () => {
     await waitFor(() => expect(removeDomain).toHaveBeenCalledWith({ orgId: 'org-a', domainId: 'd-verified' }))
     await waitFor(() => expect(screen.queryByText('acme.com')).toBeNull())
     expect(screen.getByRole('button', { name: 'Add domain' })).toBeTruthy()
+  })
+
+  it('stops asking once something else is tapped', async () => {
+    listDomains.mockResolvedValue(listing([verified]))
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove acme.com' }))
+
+    tap(screen.getByText('Require SSO'))
+
+    expect(screen.queryByText('Remove?')).toBeNull()
   })
 
   it("folds a verified domain's record away until asked", async () => {
@@ -930,6 +941,17 @@ describe('SSO connections', () => {
     await waitFor(() => expect(deleteSSOConnection).toHaveBeenCalledWith({ orgId: 'org-a', connectionId: acmeSSO.id }))
     await waitFor(() => expect(screen.queryByText('Acme SSO')).toBeNull())
     expect(screen.getByRole('button', { name: 'Add connection' })).toBeTruthy()
+  })
+
+  it('stops asking once something else is tapped', async () => {
+    listDomains.mockResolvedValue(listing([signedInByAcmeSSO]))
+    listSSOConnections.mockResolvedValue(connectionListing([acmeSSO]))
+    mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Acme SSO' }))
+
+    tap(screen.getByText('Acme SSO'))
+
+    expect(screen.queryByText('Remove?')).toBeNull()
   })
 
   it('needs a verified domain first', async () => {

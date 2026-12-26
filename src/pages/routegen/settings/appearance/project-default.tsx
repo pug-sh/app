@@ -6,6 +6,7 @@ import SectionHeader from '@/components/section-header'
 import { Button } from '@/components/ui/button'
 import { fetchStatusAtom, resolvableLibraryAtom } from '@/data/theme.atoms'
 import { activeProjectAtom } from '@/data/workspace.atoms'
+import { useTakeBack } from '@/hooks/use-take-back'
 import { cn } from '@/lib/utils'
 import {
   describeReference,
@@ -36,6 +37,7 @@ const ProjectDefault = ({ saving, onSave }: { saving: boolean; onSave: (referenc
   const library = useAtomValue(resolvableLibraryAtom)
   const statuses = useAtomValue(fetchStatusAtom)
   const [armed, setArmed] = useState(false)
+  const clearButton = useTakeBack(armed, () => setArmed(false))
   if (!project) return null
 
   const current = project.defaultTheme
@@ -82,6 +84,7 @@ const ProjectDefault = ({ saving, onSave }: { saving: boolean; onSave: (referenc
         <div className="mt-4 space-y-4">
           {described && <DefaultThemeControls current={current} saving={saving} onSave={onSave} />}
           <Button
+            ref={clearButton}
             variant="ghost"
             size="sm"
             disabled={saving}

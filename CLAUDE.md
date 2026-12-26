@@ -94,7 +94,7 @@ Light and minimal, on purpose. Don't add visual or interaction weight.
 - **No modals for simple actions.** Create and edit inline, and confirm through the button's own state.
 - **12px is the smallest type** (`text-xs`). A micro-label gets its emphasis from `uppercase tracking-wider text-muted-foreground`.
 - **Corners are soft.** The `--radius-sm` to `--radius-xl` ramp is hardcoded, so changing `--radius` alone does almost nothing.
-- **Tables are plain `<table>` elements.** Heads: `text-xs font-medium text-muted-foreground uppercase tracking-wider`. Rows: `border-b border-border/50 transition-colors hover:bg-muted/40`. Edit and delete appear on hover (`opacity-0 group-hover:opacity-100`).
+- **Tables are plain `<table>` elements.** Heads: `text-xs font-medium text-muted-foreground uppercase tracking-wider`. Rows: `border-b border-border/50 transition-colors hover:bg-muted/40`. Edit and delete appear on hover, and always on a touch screen (`opacity-0 focus-visible:opacity-100 group-hover:opacity-100 any-pointer-coarse:opacity-100`).
 - **An empty state is a faded icon and one or two lines.** No illustration, no big call to action, no wizard.
 - Icons are `lucide-react`'s. IDs and codes are `font-mono`. Times use the 24-hour clock, with `HoverSwap` between relative and absolute. Links are `text-link hover:underline underline-offset-4`.
 - **Bundle or self-host every UI asset**, never a CDN. `scripts/outside-hosts.test.ts` lists each outside host the app names with why it's safe, and fails on a new one.

@@ -33,7 +33,8 @@ Boards and public links ask the server for stored answers with `max_age`. The Ov
 `compareBlockedReason` (`compare-query.ts`) holds the rule: a KPI, or a line or area tile with one series of a count or sum. One dashed line can't pair with a split, and an average's grid starts at its first bucket with data, so its two windows don't line up.
 
 - A tile whose stored setting no longer passes draws as if compare were off, and asks for nothing.
-- A chart's earlier window starts on a whole bucket, because the dashed line pairs the two by position. A KPI's keeps the current window's length, or a longer earlier total reads as a drop.
+- A chart's earlier window starts on a whole bucket, because the dashed line pairs the two by position. A KPI's is only as long as what its figure counts, or a longer earlier total reads as a drop.
+- So while a range picked up to today is still running, a KPI's comparison waits for the figure: a stored one counts only up to when it was made. A range that runs to now is compared whole and asked for at once, since the server keeps the period before it ready and knows it by its length.
 - A public link has one result per tile, so it never shows a comparison.
 
 ## Adding and copying tiles

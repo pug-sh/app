@@ -8,6 +8,7 @@ import CopyableCode from '@/components/copyable-code'
 import StatusLabel from '@/components/status-label'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { useTakeBack } from '@/hooks/use-take-back'
 
 export const RemoveControl = ({
   name,
@@ -15,17 +16,22 @@ export const RemoveControl = ({
   removing,
   onConfirm,
   onRemove,
+  onCancel,
 }: {
   name: string
   confirming: boolean
   removing: boolean
   onConfirm: () => void
   onRemove: () => void
+  onCancel: () => void
 }) => {
+  const question = useTakeBack(confirming, onCancel)
+
   if (removing) return <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
   if (confirming) {
     return (
       <button
+        ref={question}
         type="button"
         onClick={onRemove}
         className="shrink-0 text-xs font-medium text-negative underline-offset-2 hover:underline print:hidden"
@@ -90,6 +96,7 @@ export const DomainRow = ({
           removing={removing}
           onConfirm={onConfirmRemove}
           onRemove={onRemove}
+          onCancel={onCancelRemove}
         />
         {verified ? (
           <StatusLabel tone="positive">{byOperator ? t`Verified by your administrator` : t`Verified`}</StatusLabel>
