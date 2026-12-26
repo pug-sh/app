@@ -23,7 +23,6 @@ vi.mock('@/data/workspace.atoms', async importOriginal => {
   return {
     ...actual,
     activeProjectAtom: atom({ id: 'p1', displayName: 'Test' }),
-    projectHeaderAtom: atom({ 'x-project-id': 'p1' }),
   }
 })
 
@@ -146,6 +145,26 @@ describe('live polling', () => {
     await act(async () => {})
 
     expect(result.current.arrivals).toBe(0)
+  })
+
+  // What is drawn from an event is drawn again when the event is a new object, and a poll brings mostly the same ones.
+  it('keeps the events it has when a poll brings them again', async () => {
+    const bring = (...ids: string[]) =>
+      getEventExplorer.mockImplementation(async () =>
+        respond(ids.map(eventId => create(ActivityEventSchema, { eventId, distinctId: `visitor-${eventId}` }))),
+      )
+    bring('b', 'a')
+    const { result } = await mount()
+    const first = result.current.events
+
+    await advance(LIVE_POLL_MS)
+    expect(getEventExplorer).toHaveBeenCalledTimes(2)
+    expect(result.current.events).toBe(first)
+
+    bring('c', 'b')
+    await advance(LIVE_POLL_MS)
+    expect(result.current.events.map(event => event.eventId)).toEqual(['c', 'b'])
+    expect(result.current.events[1]).toBe(first[0])
   })
 
   // Cleared as each poll went out, the error blinked: a first load that kept failing looked live for a moment each time.

@@ -369,15 +369,15 @@ describe('style and bright', () => {
   }
 
   it('reads every setting', () => {
-    const style = { page: 'full', tiles: 'card', stats: 'filled', line: 3, area: 0.42, bars: 0.45 }
+    const style = { page: 'full', tiles: 'card', stats: 'filled', line: 3, area: 0.42, bars: 0.45, icons: 1.25 }
     const { variant, issues } = read({ style })
     expect(issues).toEqual([])
     expect(variant?.style).toEqual(style)
   })
 
   it('takes the ends of each range', () => {
-    const low = { line: 1, area: 0.05, bars: 0.1 }
-    const high = { line: 4, area: 0.6, bars: 0.6 }
+    const low = { line: 0.5, area: 0.05, bars: 0.1, icons: 1 }
+    const high = { line: 4, area: 0.6, bars: 0.6, icons: 2 }
     expect(read({ style: low }).variant?.style).toEqual(low)
     expect(read({ style: high }).variant?.style).toEqual(high)
   })
@@ -388,10 +388,14 @@ describe('style and bright', () => {
     ['tiles', 1],
     ['stats', null],
     ['line', 9],
+    ['line', 0.4],
     ['line', '3'],
     ['area', 0],
     ['bars', 0.61],
     ['bars', [0.3]],
+    ['icons', 0.9],
+    ['icons', 2.1],
+    ['icons', 'thin'],
   ])('drops a %s of %j alone, with a warning', (key, value) => {
     const kept = key === 'line' ? { area: 0.3 } : { line: 3 }
     const { variant, issues } = read({ style: { ...kept, [key]: value } })
@@ -400,11 +404,12 @@ describe('style and bright', () => {
   })
 
   it('says what a setting can be', () => {
-    const result = parseThemeObject(file({ style: { page: 'wide', stats: 'loud', line: 9 } }))
+    const result = parseThemeObject(file({ style: { page: 'wide', stats: 'loud', line: 9, icons: 3 } }))
     expect(result.issues.map(i => i.message)).toEqual([
       '"page" must be full or inset, so it was ignored',
       '"stats" must be plain, lines or filled, so it was ignored',
-      '"line" must be a number from 1 to 4, so it was ignored',
+      '"line" must be a number from 0.5 to 4, so it was ignored',
+      '"icons" must be a number from 1 to 2, so it was ignored',
     ])
   })
 
@@ -421,12 +426,12 @@ describe('style and bright', () => {
 
   // Such a file always draws in high contrast, which keeps only these two.
   it('ignores the settings high contrast drops on a file marked high contrast', () => {
-    const style = { page: 'full', tiles: 'card', stats: 'filled', line: 3, area: 0.42, bars: 0.45 }
+    const style = { page: 'full', tiles: 'card', stats: 'filled', line: 3, area: 0.42, bars: 0.45, icons: 1.25 }
     const result = parseThemeObject({ ...file({ style }), contrast: 'high' })
     if (!result.ok) throw new Error(JSON.stringify(result.issues))
     expect(result.family.variants.light?.style).toEqual({ page: 'full', line: 3 })
     expect(result.issues.map(i => `${i.rule} ${i.path}`)).toEqual(
-      ['tiles', 'stats', 'area', 'bars'].map(key => `V12 variants.light.style.${key}`),
+      ['tiles', 'stats', 'area', 'bars', 'icons'].map(key => `V12 variants.light.style.${key}`),
     )
   })
 
@@ -488,8 +493,11 @@ describe('style and bright', () => {
     expect(accepts({ style: { page: 'full', line: 3 }, data: { categorical: CATEGORICAL, bright: CATEGORICAL } })).toBe(
       true,
     )
+    expect(accepts({ style: { line: 0.5, icons: 1 } })).toBe(true)
     expect(accepts({ style: { page: 'wide' } })).toBe(false)
     expect(accepts({ style: { line: 9 } })).toBe(false)
+    expect(accepts({ style: { line: 0.4 } })).toBe(false)
+    expect(accepts({ style: { icons: 2.1 } })).toBe(false)
     expect(accepts({ modes: { colourblind: { style: { page: 'full' } } } })).toBe(false)
   })
 })
@@ -513,6 +521,13 @@ describe('fonts', () => {
     expect(read({ fonts: { title: 'rubik' } }).family.fonts).toEqual({ title: 'rubik' })
   })
 
+  // Also in a font that stops at 300, which is drawn at its lightest (compileFonts).
+  it.each(['source-serif-4', 'rubik'])('takes the lightest title, in %s', title => {
+    const { family, issues } = read({ fonts: { title, titleWeight: 200 } })
+    expect(issues).toEqual([])
+    expect(family.fonts).toEqual({ title, titleWeight: 200 })
+  })
+
   const TEXT = 'inter, figtree, manrope, rubik, space-grotesk, bricolage-grotesque or source-serif-4'
   it.each([
     [{ text: 'comic-sans' }, `V12 fonts.text: "text" must be ${TEXT}, so it was ignored`],
@@ -520,10 +535,13 @@ describe('fonts', () => {
     [{ nav: 'geist-mono' }, `V12 fonts.nav: "nav" must be ${TEXT}, so it was ignored`],
     [{ text: 'constructor' }, `V12 fonts.text: "text" must be ${TEXT}, so it was ignored`],
     [{ code: 'inter' }, 'V12 fonts.code: "code" must be geist-mono or jetbrains-mono, so it was ignored'],
-    [{ titleWeight: 450 }, 'V12 fonts.titleWeight: "titleWeight" must be 300, 400, 500, 600 or 700, so it was ignored'],
+    [
+      { titleWeight: 450 },
+      'V12 fonts.titleWeight: "titleWeight" must be 200, 300, 400, 500, 600 or 700, so it was ignored',
+    ],
     [
       { titleWeight: '600' },
-      'V12 fonts.titleWeight: "titleWeight" must be 300, 400, 500, 600 or 700, so it was ignored',
+      'V12 fonts.titleWeight: "titleWeight" must be 200, 300, 400, 500, 600 or 700, so it was ignored',
     ],
     [{ navWeight: 700 }, 'V12 fonts.navWeight: "navWeight" must be 300, 400, 500 or 600, so it was ignored'],
     [{ titel: 'rubik' }, 'V12 fonts.titel: Unknown key "titel" was ignored (did you mean "title"?)'],
@@ -551,7 +569,8 @@ describe('fonts', () => {
     const accepts = (fonts: unknown) => authoringSchema.safeParse({ ...minimal, fonts }).success
     expect(accepts({ text: 'figtree', title: 'source-serif-4', titleWeight: 700, code: 'geist-mono' })).toBe(true)
     expect(accepts({ text: 'geist-mono' })).toBe(false)
-    expect(accepts({ titleWeight: 300 })).toBe(true)
+    expect(accepts({ titleWeight: 200 })).toBe(true)
+    expect(accepts({ titleWeight: 100 })).toBe(false)
     expect(accepts({ titleWeight: 450 })).toBe(false)
     expect(accepts({ nav: 'source-serif-4', navWeight: 300 })).toBe(true)
     expect(accepts({ navWeight: 700 })).toBe(false)

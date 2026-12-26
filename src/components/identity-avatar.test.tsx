@@ -34,20 +34,15 @@ it('paints the disc from the active theme', () => {
   expect(srcFor(store, 'visitor-1')).toMatch(/d4f5a0/i)
 })
 
-// DiceBear refuses a seed longer than 1024 characters, and an anonymous person's id is the distinct
-// id their SDK sent, which nothing caps.
-it("draws a face for an id past DiceBear's seed limit", () => {
+// The full DiceBear refuses an id longer than 1024 characters.
+it('draws a face for an id of any length', () => {
   expect(srcFor(createStore(), 'x'.repeat(2000))).toMatch(/^data:image\/svg\+xml/)
 })
 
-// A character outside the Basic Multilingual Plane is two UTF-16 units but one character to DiceBear.
-const astral = String.fromCodePoint(0x1d4b3)
-
 it.each([
   ['a short id', 'visitor-1'],
-  ['an id at the limit', 'x'.repeat(1024)],
-  ['an id past the limit in UTF-16 units but not in characters', astral.repeat(600)],
-])('keeps the face DiceBear draws for %s', (_, id) => {
+  ['an id as long as it takes', 'x'.repeat(1024)],
+])('draws the face the full DiceBear draws for %s', (_, id) => {
   const store = createStore()
   const face = new Avatar(new Style(notionists), { seed: id, backgroundColor: store.get(avatarPaletteAtom) })
   expect(srcFor(store, id)).toBe(decodeURIComponent(face.toDataUri()))

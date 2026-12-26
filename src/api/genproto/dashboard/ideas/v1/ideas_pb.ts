@@ -42,9 +42,10 @@ export type ListResponse = Message<"dashboard.ideas.v1.ListResponse"> & {
   ideas: Idea[];
 
   /**
-   * When the nightly job that tests everybody's ideas began its last run that worked. Some may have failed then, or waited for
-   * the next night, so when an idea was tested is in its own test. A run in which not one could be tested doesn't count, so
-   * this is unset or old when nobody runs the job, and also when every run fails. Ideas are then tested only when somebody asks.
+   * When the job that tests everybody's ideas began its last run that worked. A project has its turn once a day, in the first
+   * run after its own midnight, so when an idea was tested is in its own test. A run in which not one could be tested doesn't
+   * count, so this is unset or days old when nobody runs the job, and also when every run fails. Ideas are then tested only
+   * when somebody asks.
    *
    * @generated from field: google.protobuf.Timestamp nightly_test_time = 2;
    */
@@ -328,8 +329,9 @@ export const SecondWeekReturnSchema: GenMessage<SecondWeekReturn> = /*@__PURE__*
   messageDesc(file_dashboard_ideas_v1_ideas, 12);
 
 /**
- * Doing an event later on the same day, in UTC. It is tested on visits: one visitor on one day, new or not, with or
- * without cookies. Visits of people who had done it on an earlier day are left out.
+ * Doing an event later on the same day, in the project's reporting time zone. It is tested on visits: one visitor on one
+ * day, new or not, with or without cookies. Without cookies a visitor is another one from midnight UTC on. Visits of people
+ * who had done it on an earlier day are left out.
  *
  * @generated from message dashboard.ideas.v1.SameDayEvent
  */
@@ -576,7 +578,7 @@ export const ComparisonSchema: GenMessage<Comparison> = /*@__PURE__*/
  */
 export type MonthComparison = Message<"dashboard.ideas.v1.MonthComparison"> & {
   /**
-   * The month in UTC, as YYYY-MM.
+   * The month in the reporting time zone that the project had when this was counted, as YYYY-MM.
    *
    * @generated from field: string month = 1;
    */

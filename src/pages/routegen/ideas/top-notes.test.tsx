@@ -55,7 +55,7 @@ it('says how few have come back so far', () => {
   // One about an event of last week saw fewer of the same people.
   expect(read([waiting(few), waiting({ testTime: at('2026-09-21') }, 'new')], false)).toEqual([
     start,
-    expect.stringContaining("doesn't test ideas at night"),
+    expect.stringContaining("Pug hasn't tested ideas at night lately"),
   ])
 })
 
@@ -115,10 +115,10 @@ it('keeps to coming back, since a section says itself how few visits there were'
 })
 
 // A server that was updated this morning hasn't had a night yet.
-it('says that nobody tests at night only once a night has been missed', () => {
+it('says that Pug tested nothing at night only once a night has been missed', () => {
   const written = (day: string) => idea({ ...INVITED, createTime: at(day) })
   expect(read([written('2026-09-20')], false)).toEqual([])
   expect(read([written('2026-09-20'), written('2026-09-18')], false)).toEqual([
-    "This Pug server doesn't test ideas at night, so their numbers stay as they are until somebody opens one and tests it again.",
+    "Pug hasn't tested ideas at night lately, so their numbers stay as they are until somebody opens one and tests it again.",
   ])
 })
