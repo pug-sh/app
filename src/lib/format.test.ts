@@ -50,6 +50,17 @@ describe('countRead', () => {
     expect(countRead(count, compactNumber(count))).toBe(read)
   })
 
+  // «1,2 mi» takes the form of a whole million, as in "1,2 mi de sessões", and "1,2 mil" doesn't.
+  it.each([
+    [1_234_567, 'many'],
+    [2_500_000_000, 'many'],
+    [999_949, 'other'],
+    [1_234, 'other'],
+  ])('puts %s in Portuguese in the form %s', (count, form) => {
+    speak('pt')
+    expect(new Intl.PluralRules('pt').select(countRead(count, compactNumber(count)))).toBe(form)
+  })
+
   it('takes a long number printed whole as it is', () => {
     expect(countRead(1001, '1,001')).toBe(1001)
   })

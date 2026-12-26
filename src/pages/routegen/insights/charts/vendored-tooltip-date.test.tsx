@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Granularity } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { type ChartContextValue, ChartProvider, useChartStable } from '@/components/charts/chart-context'
 import type { SeriesColor } from '@/lib/event-colors'
+import { LANGUAGES, type Language } from '@/lib/languages'
 import { speak } from '@/test/speak'
 import { inZone } from '@/test/timezone'
 import { AreaChart } from './area-chart'
@@ -126,7 +127,7 @@ describe('formatTooltipDate stays inside the ticker grammar', () => {
   ] as const
 
   it.each(
-    (['en', 'ru', 'zh'] as const).flatMap(language =>
+    (Object.keys(LANGUAGES) as Language[]).flatMap(language =>
       GRANULARITIES.flatMap(([name, g]) =>
         FIXTURES.map(([when, at]) => [`${name} in ${when}`, language, g, at] as const),
       ),
