@@ -154,7 +154,7 @@ it.each([
 })
 
 const steps = ['visit', 'signup'].map(eventKind => ({ eventKind, total: 9 }))
-const cohorts = [{ cohort: 'Week one', cohortSize: 9, points: [{ time: timestampFromDate(at(0)), value: 1 }] }]
+const cohorts = [{ cohort: at(0).toISOString(), cohortSize: 9, points: [{ time: timestampFromDate(at(0)), value: 1 }] }]
 const breakdown = { $os: 'iOS' }
 const flow = {
   nodes: [
