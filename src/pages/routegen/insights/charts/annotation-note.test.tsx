@@ -2,6 +2,7 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { contentNote } from '@/test/pug-notes'
 import { hoverNoteLines, NoteText, TitleText } from './annotation-note'
+import { verbatim } from './note-text'
 
 const draw = (text: string) => {
   const { container } = render(<NoteText text={text} />)
@@ -58,6 +59,22 @@ describe('NoteText', () => {
 
   it.each(['[Win](javascript:alert(1))', '[Win](data:text/html,x)', 'javascript:alert(1)'])('never links %j', text => {
     expect(draw(text)).toMatchObject({ text, links: [] })
+  })
+
+  it.each([
+    'https://www.example.com/a',
+    '[Win](https://example.com)',
+    '__proto__',
+    '*a* b',
+    '~~a~~',
+    '# Big',
+    '2. b',
+    '- a',
+    '> a',
+  ])('shows the name %j as it came', name => {
+    const { container, links } = draw(`- ${verbatim(name)}: 1`)
+    expect([container.textContent, links]).toEqual([`${name}: 1`, []])
+    expect(container.querySelectorAll('strong, em, s, h4, ol, blockquote, li li')).toHaveLength(0)
   })
 
   it('draws bold, italics and code', () => {

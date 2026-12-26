@@ -19,7 +19,7 @@ import {
 import { formatList } from '@/lib/intl'
 import { i18n } from '@/lib/language'
 import { formatValue, formatValues, type ValueFormat } from '../value-format'
-import { DAY_MS, formatSpan, HOUR_MS, rangeMs } from './note-ranges'
+import { DAY_MS, formatSpan, HOUR_MS, rangeMs, startsDay } from './note-ranges'
 
 const WEEK_MS = 7 * DAY_MS
 
@@ -52,18 +52,21 @@ const COUNTS = [AggregationType.UNSPECIFIED, AggregationType.TOTAL, AggregationT
 export const isCount = ({ events, session }: InsightQuerySpec) =>
   session ? session.metric === SessionMetric.SESSIONS : events.every(({ aggregation }) => COUNTS.includes(aggregation))
 
-// What was compared: the week after a note, as much of it as has passed, or the days or hours of a range.
-type Shape = 'week' | 'part' | 'days' | 'hours'
+// What was compared: the week after a note, as much of it as has passed, or the day, the days or the hours of a range.
+type Shape = 'week' | 'part' | 'day' | 'days' | 'hours'
 
-// end is where what was compared ends: with the range itself, unless that is so short that it counts as a moment.
-const shapeOf = ({ endTime }: Annotation, end: Date, length: number): Shape => {
-  if (endTime && timestampMs(endTime) === end.getTime()) return length < DAY_MS ? 'hours' : 'days'
-  return length === WEEK_MS ? 'week' : 'part'
+// It ends with the range itself, unless that is so short that it counts as a moment.
+const shapeOf = ({ endTime }: Annotation, start: Date, end: Date, timeZone: string): Shape => {
+  const length = rangeMs(start, end, timeZone)
+  if (!endTime || timestampMs(endTime) !== end.getTime()) return length === WEEK_MS ? 'week' : 'part'
+  if (length < DAY_MS) return 'hours'
+  // Where the clocks go back, 24 hours are less than the day.
+  return length === DAY_MS && startsDay(start, timeZone) && startsDay(end, timeZone) ? 'day' : 'days'
 }
 
 const labelAfter = (shape: Shape, length: number, ofSurge: boolean) => {
-  if (shape === 'days' || shape === 'hours') return t`While it ran`
   if (shape === 'week') return ofSurge ? t`7 days after it` : t`7 days after`
+  if (shape !== 'part') return t`While it ran`
   const span = formatSpan(length)
   return t`${span} after`
 }
@@ -81,6 +84,8 @@ const labelBefore = (shape: Shape, place: number, weeks: number, ofSurge: boolea
     }
     case 'part':
       return plural(weeks, { 1: 'Same hours last week', other: 'Same hours # weeks earlier' })
+    case 'day':
+      return plural(weeks, { 1: 'Same day a week before', other: 'Same day # weeks before' })
     case 'days':
       return plural(weeks, { 1: 'Same days before', other: 'Same days # weeks before' })
     case 'hours':
@@ -163,7 +168,7 @@ export const comparisonWords = (
   if (!after) return { soFar: false, rows: [], closing: [] }
 
   const length = rangeMs(startOf(after), endOf(after), timeZone)
-  const shape = shapeOf(note, endOf(after), length)
+  const shape = shapeOf(note, startOf(after), endOf(after), timeZone)
   const ofSurge = note.origin === Origin.TRAFFIC_SOURCE
   const weeksBack = (window: ComparedWindow) =>
     Math.round((startOf(after).getTime() - startOf(window).getTime()) / WEEK_MS)

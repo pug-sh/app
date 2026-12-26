@@ -99,7 +99,7 @@ Brazilian. A browser set to European Portuguese opens the app in it too.
 | analysis | cálculos | the chart options, since “análise” is an insight |
 | rolling average | média móvel | |
 | running total | total acumulado | |
-| usual, usually, unusual | normal, normalmente, fora do normal | more or fewer than usual is acima or abaixo do normal |
+| usual, usually, unusual | normal, normalmente, fora do normal | more or fewer than usual is acima or abaixo do normal on its own, and “mais” or “menos … que o normal” around a noun |
 | not seen, not counted | não detectado, não contado | |
 | to look at | a conferir | |
 | surge | pico | |
