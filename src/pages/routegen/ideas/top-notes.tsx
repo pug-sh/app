@@ -94,7 +94,8 @@ const whyNot = (ideas: Idea[], nightly: boolean, now: Date) => {
 // What keeps all the ideas here from an answer, once and not in each row.
 export const TopNotes = ({ ideas, nightly, now }: { ideas: Idea[]; nightly: boolean; now: Date }) => {
   const why = whyNot(ideas, nightly, now)
-  // One written since the last night has had no night yet, and neither has a server that got its ideas today.
+  // One written since the last night has had no night yet, and neither has a server that got its ideas today. The server
+  // doesn't say what is missing: the job may not run, may fail, or may find every idea too big for a query.
   const isMissingNights = !nightly && ideas.some(({ createTime }) => !isRecent(tsToDate(createTime), now))
   if (!why && !isMissingNights) return null
   return (
@@ -103,7 +104,7 @@ export const TopNotes = ({ ideas, nightly, now }: { ideas: Idea[]; nightly: bool
       {isMissingNights && (
         <p>
           <Trans>
-            This Pug server doesn't test ideas at night, so their numbers stay as they are until somebody opens one and
+            Pug hasn't tested ideas at night lately, so their numbers stay as they are until somebody opens one and
             tests it again.
           </Trans>
         </p>

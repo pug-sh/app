@@ -7684,6 +7684,10 @@ msgstr "Pug lo hará esta noche."
 msgid "Pug doesn't show this page inside another site, so no site can trick you into approving."
 msgstr "Pug no muestra esta página dentro de otro sitio, para que ningún sitio consiga tu permiso con engaños."
 
+#: src/pages/routegen/ideas/top-notes.tsx
+msgid "Pug hasn't tested ideas at night lately, so their numbers stay as they are until somebody opens one and tests it again."
+msgstr "Últimamente Pug no ha evaluado ideas por la noche, así que los números solo cambian cuando alguien abre una idea y la vuelve a evaluar."
+
 #: src/pages/routegen/settings/account/ai-connections.tsx
 msgid "Pug in ChatGPT's plugins"
 msgstr "Pug en los plugins de ChatGPT"
@@ -9884,10 +9888,6 @@ msgstr "Este servidor de Pug aún no admite ideas."
 #: src/pages/oauth-authorize.tsx
 msgid "This Pug server doesn't let apps connect."
 msgstr "Este servidor de Pug no permite conectar apps."
-
-#: src/pages/routegen/ideas/top-notes.tsx
-msgid "This Pug server doesn't test ideas at night, so their numbers stay as they are until somebody opens one and tests it again."
-msgstr "Este servidor de Pug no evalúa ideas por la noche, así que los números solo cambian cuando alguien abre una idea y la vuelve a evaluar."
 
 #: src/lib/error-reasons.ts
 msgid "This query didn't finish in time. Try again in a moment."
