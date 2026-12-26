@@ -21,8 +21,10 @@
         try {
           language = JSON.parse(localStorage.getItem('pug:language'))
         } catch {}
-        const languages = [language, ...navigator.languages.map(tag => tag.split('-')[0])]
-        root.lang = languages.find(id => ['en', 'ru'].includes(id)) || 'en'
+        const tags = navigator.languages
+        const traditional = tag => /\bzh-(Hant|TW|HK|MO)\b/.test(tag === 'zh' ? tags.join() : tag)
+        const languages = [language, ...tags.map(tag => (traditional(tag) ? 'zh-Hant' : tag.split('-')[0]))]
+        root.lang = languages.find(id => ['en', 'ru', 'zh'].includes(id)) || 'en'
         // Read the way themeModeAtom reads it: anything but light or dark follows the OS.
         let mode = 'system'
         try {
@@ -154,7 +156,10 @@
         }
 
         // Here in each language, since the app's own files can be what is missing.
-        const FAILED = { ru: ['Не удалось загрузить страницу. Обновите её.', 'Обновить'] }
+        const FAILED = {
+          ru: ['Не удалось загрузить страницу. Обновите её.', 'Обновить'],
+          zh: ['无法加载页面。请刷新。', '刷新'],
+        }
         const showFailed = () => {
           const message = document.getElementById('startup-failed')
           const words = FAILED[document.documentElement.lang]

@@ -22,7 +22,7 @@ import { formatPercent } from '@/lib/intl'
 import type { TextFont } from '@/theme/fonts'
 import { stepName } from '../helpers'
 import type { SankeyChartData } from '../user-flow'
-import { AXIS_LABEL_PX_PER_CHAR, yAxisLabelWidth } from './helpers'
+import { axisLabelWidth, yAxisLabelWidth } from './helpers'
 import {
   type LaidOutLink,
   type LaidOutNode,
@@ -39,24 +39,24 @@ const PADDING_Y = 16
 // Gap between a node and its label.
 const LABEL_OFFSET = 6
 
-// An UPPER bound on per-character width at text-xs, not an average, shared with the axis fitter
-// so the two cannot be re-measured apart. It has to be an upper bound because the gutter and the
+// Names are counted with the axis fitter's axisLabelWidth, so the two cannot be re-measured apart.
+// It has to be an UPPER bound, not an average, because the gutter and the
 // truncation threshold are both derived from it, so on the **end columns** they cancel exactly:
-// widestAt() sizes a gutter of chars * PX_PER_CHAR (+ the offsets labelWidth then subtracts back),
+// widestAt() sizes a gutter of nameWidth() (+ the offsets labelWidth then subtracts back),
 // so the longest name in those columns is never ellipsized. Under an average, a wider-than-average
 // name silently overflowed past the SVG edge with no ellipsis to show for it.
 //
 // The cancellation does NOT extend to middle columns: those read into the gap before the next
 // column (labelWidth's third branch), which is set by column spacing and knows nothing about label
-// length. At the MIN_COLUMN_WIDTH floor that is 146px, so a middle name past ~20 characters is
-// ellipsized: expected, and the second reason truncation fires alongside the MAX_GUTTER_RATIO cap.
+// length. At the MIN_COLUMN_WIDTH floor that is 146px, so a middle name past ~20 letters, or
+// ~12 Chinese ones, is ellipsized: expected, and the second reason truncation fires alongside the MAX_GUTTER_RATIO cap.
 //
-// **Re-measure on a font change**, against the widest realistic label rather than a typical one:
-// the 7.0 is Inter's all-digit clock, and uppercase-heavy property values run wider still.
-const LABEL_PX_PER_CHAR = AXIS_LABEL_PX_PER_CHAR
+// **Re-measure on a font change** (AXIS_LABEL_PX_PER_CHAR in helpers.ts), against the widest realistic
+// label rather than a typical one: its 7.0 is Inter's all-digit clock, and uppercase-heavy property values run wider still.
+//
 // Other fonts a theme can name draw some letters far wider than that, so in those each letter counts for itself.
 const nameWidth = (name: string, font: TextFont) =>
-  font === 'inter' ? name.length * LABEL_PX_PER_CHAR : yAxisLabelWidth(name, font)
+  font === 'inter' ? axisLabelWidth(name) : yAxisLabelWidth(name, font)
 const MIN_GUTTER = 72
 // Past this the labels start costing the flow more room than they are worth.
 const MAX_GUTTER_RATIO = 0.24

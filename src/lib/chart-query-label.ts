@@ -4,6 +4,7 @@ import type { Annotation } from '@/api/genproto/dashboard/annotations/v1/annotat
 import type { InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { FILTER_OPERATORS, filterValueLabel } from '@/components/event-filters/filter-model'
 import { fromProtoFilter } from '@/components/event-filters/filter-proto'
+import { nameComma } from '@/lib/intl'
 import { i18n } from './language'
 
 // What a chart reads, by event and filters. The insights without events of their own have one scope for them instead.
@@ -42,7 +43,9 @@ export const filterLabel = (filter: PropertyFilter) => {
 export const chartQueryLabel = (spec: InsightQuerySpec) => {
   const filters = [...scopesOf(spec), ...spec.filterGroups].flatMap(each => each.filters)
   const labels = [...new Set(filters.map(filterLabel))]
-  const named = [eventKinds(spec).join(', ') || t`all events`, ...labels.slice(0, FILTERS_SHOWN)].join(', ')
+  const named = [eventKinds(spec).join(nameComma()) || t`all events`, ...labels.slice(0, FILTERS_SHOWN)].join(
+    nameComma(),
+  )
   const more = labels.length - FILTERS_SHOWN
   return more > 0 ? t`${named} and ${more} more` : named
 }

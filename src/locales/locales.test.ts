@@ -10,6 +10,10 @@ import lingui from '../../lingui.config'
 // Texts a language writes as English does.
 const SAME: Partial<Record<Language, string[]>> = {
   ru: ['Acme SSO', 'Delete', 'Esc', 'ID', 'KPI'],
+  zh: [
+    ...['Acme SSO', 'Delete', 'Esc', 'ID', 'KPI', 'Script', 'Web', '{whole} B'],
+    ...['B', 'KB', 'MB', 'GB', 'TB'].map(unit => `{size} ${unit}`),
+  ],
 }
 
 type Plural = { value: string; type: string; forms: string[]; prints: Set<string> }

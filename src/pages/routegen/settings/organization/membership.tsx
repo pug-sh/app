@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { canCreateOrgAtom, createOrgAtom, leaveOrgAtom } from '@/data/workspace.atoms'
+import { isComposing } from '@/lib/composing'
 import { toastRPCError } from '@/lib/rpc-error'
 import { type NameFormData, nameSchema } from '../name-field'
 import SettingRow from '../setting-row'
@@ -64,7 +65,7 @@ const NewOrganization = () => {
                   readOnly={isSubmitting}
                   aria-invalid={!!errors.name}
                   onKeyDown={e => {
-                    if (e.key === 'Escape' && !isSubmitting) close()
+                    if (e.key === 'Escape' && !isSubmitting && !isComposing(e)) close()
                   }}
                 />
                 <Button type="submit" variant="outline" disabled={isSubmitting}>

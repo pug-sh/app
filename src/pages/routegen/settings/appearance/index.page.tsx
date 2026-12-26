@@ -19,6 +19,7 @@ import {
 } from '@/data/theme.atoms'
 import { themeCatalogAtom } from '@/data/theme-catalog.atoms'
 import { activeProjectAtom, saveProjectThemeAtom } from '@/data/workspace.atoms'
+import { sentenceGap } from '@/lib/intl'
 import { toastRPCError } from '@/lib/rpc-error'
 import { type GalleryTheme, isTheme, listingOf, startingFile } from '@/pages/routegen/settings/gallery-themes'
 import ThemeGallery from '@/pages/routegen/settings/theme-gallery'
@@ -136,7 +137,8 @@ const Appearance = () => {
         {picked
           ? t`You picked ${picked} for this project, so that’s what you see.`
           : t`You picked another theme for this project, so that’s what you see.`}
-      </span>{' '}
+      </span>
+      {sentenceGap()}
       <button
         type="button"
         onClick={() => applyToProject(null)}
