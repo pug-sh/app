@@ -25,7 +25,7 @@ A page draws what it knows at once, and nothing on screen moves when the rest ar
 
 ## Opening on the last visit
 
-`data/remembered.ts` keeps the open org, its projects and the Overview's event list in this browser, so a page asks its questions a trip sooner.
+`data/remembered.ts` keeps the open org, its projects, the Overview's event list and the last dashboard open in this browser, so a page asks its questions a trip sooner.
 
 - **It is only a head start.** Everything is asked for again behind the page. An org or project that came back the same keeps its object, since most pages key their queries on it and a new one would send them all again.
 - The page's code comes first: `WorkspaceBootstrap` opens the copy once the code is in, or React's 300 ms fallback takes back most of the gain.
@@ -33,4 +33,5 @@ A page draws what it knows at once, and nothing on screen moves when the rest ar
 - What is gone since is closed. A deleted project gives way to another on the same page, or to "Project not found" when the address named it. An org the member was removed from closes as though they had left it.
 - Some visits take the usual way: a link to a project the copy doesn't hold, a sign-in that joined an org, an org with no projects, and an address with a page but no project (`/settings/billing`), which would lose its page.
 - An empty event list is never kept, or the setup screen would show for a moment over a project's first events.
+- A dashboard that changed since shows as it was until the read lands, as one opened from the list does (`dashboards.md`).
 - The copy is one customer's, stamped like `lastProjectAtom`, and gone at sign-out.

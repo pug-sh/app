@@ -34,7 +34,7 @@ export const AnswerTime = ({ computedAt }: { computedAt: Date }) => {
   )
 }
 
-// The board's oldest answer, comparisons included: how far behind the whole board can be.
+// The oldest answer on the board, comparisons included: how far behind the tiles reached so far can be.
 export const BoardAnswerTime = ({ times }: { times: Atom<ReadonlyMap<string, number>> }) => {
   const shown = useAtomValue(times)
   const oldest = shown.size > 0 ? Math.min(...shown.values()) : undefined
