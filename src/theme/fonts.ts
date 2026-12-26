@@ -14,12 +14,19 @@ export const TEXT_FONTS = {
   'source-serif-4': 'Source Serif 4 Variable',
 } as const
 export const CODE_FONTS = { 'geist-mono': 'Geist Mono Variable', 'jetbrains-mono': 'JetBrains Mono Variable' } as const
-export const TITLE_WEIGHTS = [300, 400, 500, 600, 700] as const
+export const TITLE_WEIGHTS = [200, 300, 400, 500, 600, 700] as const
 /** The open page's name is 100 bolder than the rest, and 700 is the boldest every font has. */
 export const NAV_WEIGHTS = [300, 400, 500, 600] as const
 
 export type TextFont = keyof typeof TEXT_FONTS
 export type CodeFont = keyof typeof CODE_FONTS
+type TitleWeight = (typeof TITLE_WEIGHTS)[number]
+
+// The fonts that stop short of the lightest title. fonts.test.ts holds this to their packages' own files.
+const LIGHTEST: Partial<Record<TextFont, TitleWeight>> = { figtree: 300, rubik: 300, 'space-grotesk': 300 }
+
+/** The lightest a title in this font can be. */
+export const lightestTitle = (font: TextFont): TitleWeight => LIGHTEST[font] ?? TITLE_WEIGHTS[0]
 
 /**
  * What everything is drawn in. Titles take in the big figures: a stat or KPI tile's, a pie's total. The nav is the names
@@ -28,7 +35,7 @@ export type CodeFont = keyof typeof CODE_FONTS
 export type ThemeFonts = {
   text: TextFont
   title: TextFont
-  titleWeight: (typeof TITLE_WEIGHTS)[number]
+  titleWeight: TitleWeight
   nav: TextFont
   navWeight: (typeof NAV_WEIGHTS)[number]
   code: CodeFont
@@ -46,12 +53,17 @@ export const PUG_FONTS: ThemeFonts = {
   code: 'geist-mono',
 }
 
-const noLighter = <Weight extends number>(weight: Weight, pugs: Weight) => (weight < pugs ? pugs : weight)
+const noLighter = <Weight extends number>(weight: Weight, least: Weight) => (weight < least ? least : weight)
 
-/** What a theme that names `spec` is drawn in. High contrast sets no title or page name lighter than Pug's. */
+/**
+ * What a theme that names `spec` is drawn in. A title set lighter than its font goes takes that font's lightest, which
+ * is what a browser would draw anyway, so that <html> names the weight on screen. High contrast sets no title or page
+ * name lighter than Pug's.
+ */
 export const compileFonts = (spec: FontSpec = {}, contrast: Contrast = 'standard'): ThemeFonts => {
   const text = spec.text ?? PUG_FONTS.text
-  const fonts = { ...PUG_FONTS, title: text, nav: text, ...spec }
+  const named = { ...PUG_FONTS, title: text, nav: text, ...spec }
+  const fonts = { ...named, titleWeight: noLighter(named.titleWeight, lightestTitle(named.title)) }
   if (contrast !== 'high') return fonts
   return {
     ...fonts,

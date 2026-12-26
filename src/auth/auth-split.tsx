@@ -1,5 +1,6 @@
 import { type ComponentType, lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
 import { LanguageSelect } from '@/components/language-select'
+import { PugIcons } from '@/components/themed-icons'
 
 // Lazy because App imports this shell eagerly: bundled in, the wall rides the entry chunk on every
 // authenticated load for decoration only a signed-out desktop visitor sees. A chunk that never
@@ -31,49 +32,52 @@ export const AuthSplit = ({ children, canReload }: { children: ReactNode; canRel
 
   return (
     // auth-surface resets every token to Pug, so no member's theme reaches the sign-in pages; both
-    // halves read it, so the wall's cards and vignette come along.
-    <div className="auth-surface min-h-screen bg-background lg:flex">
-      {/* Left: content directly on the canvas. No card and no colour change at the midpoint:
-          the wall vignettes into this same background, so the halves share one surface.
-          min-w-0 lets this flex item shrink below the GIS button's width instead of overflowing. */}
-      <div className="relative z-10 flex min-h-screen min-w-0 flex-1 flex-col px-6 py-10 lg:w-1/2">
-        <div className="flex flex-1 items-center justify-center">
-          <div className="w-full max-w-sm">
-            <div className="mb-8 flex items-center justify-center gap-2.5">
-              <img src="/logo.svg" alt="" className="h-8 w-8" />
-              {/* oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name */}
-              <span className="text-lg font-medium tracking-tight">Pug</span>
+    // halves read it, so the wall's cards and vignette come along. An icon's stroke is no token, so
+    // PugIcons resets that, in the language menu too, which is drawn outside this element.
+    <PugIcons>
+      <div className="auth-surface min-h-screen bg-background lg:flex">
+        {/* Left: content directly on the canvas. No card and no colour change at the midpoint:
+            the wall vignettes into this same background, so the halves share one surface.
+            min-w-0 lets this flex item shrink below the GIS button's width instead of overflowing. */}
+        <div className="relative z-10 flex min-h-screen min-w-0 flex-1 flex-col px-6 py-10 lg:w-1/2">
+          <div className="flex flex-1 items-center justify-center">
+            <div className="w-full max-w-sm">
+              <div className="mb-8 flex items-center justify-center gap-2.5">
+                <img src="/logo.svg" alt="" className="h-8 w-8" />
+                {/* oxlint-disable-next-line lingui/no-unlocalized-strings -- a product name */}
+                <span className="text-lg font-medium tracking-tight">Pug</span>
+              </div>
+              {/* Reserved, because this column is vertically centred: a view of another height would
+                  move the logo on the way past. Sized to the tallest view that routinely renders
+                  here, the password form with a sign-in provider, "Use a saved account" and the demo
+                  link, so the logo holds still from the saved accounts to the form and on to the
+                  workspace spinner. More providers, or an error, still lift it. Capped at what the
+                  window holds below the column's padding and the logo (9rem), so a short window
+                  never scrolls for the reserve alone, and its logo rests at the top in every view. */}
+              <div className="min-h-[min(31.5rem,100svh_-_9rem)]">{children}</div>
             </div>
-            {/* Reserved, because this column is vertically centred: a view of another height would
-                move the logo on the way past. Sized to the tallest view that routinely renders
-                here, the password form with a sign-in provider, "Use a saved account" and the demo
-                link, so the logo holds still from the saved accounts to the form and on to the
-                workspace spinner. More providers, or an error, still lift it. Capped at what the
-                window holds below the column's padding and the logo (9rem), so a short window
-                never scrolls for the reserve alone, and its logo rests at the top in every view. */}
-            <div className="min-h-[min(31.5rem,100svh_-_9rem)]">{children}</div>
           </div>
+          {/* In the column's bottom padding, so that it moves nothing. Choosing a language reloads the page. */}
+          {canReload && (
+            <div className="absolute inset-x-0 bottom-1.5 flex justify-center">
+              <LanguageSelect
+                className="border-transparent text-xs text-muted-foreground hover:text-foreground dark:bg-transparent"
+                contentClassName="auth-surface"
+              />
+            </div>
+          )}
         </div>
-        {/* In the column's bottom padding, so that it moves nothing. Choosing a language reloads the page. */}
-        {canReload && (
-          <div className="absolute inset-x-0 bottom-1.5 flex justify-center">
-            <LanguageSelect
-              className="border-transparent text-xs text-muted-foreground hover:text-foreground dark:bg-transparent"
-              contentClassName="auth-surface"
-            />
-          </div>
-        )}
-      </div>
 
-      {/* Right: the product itself, drifting. Desktop only: it's decoration, and the rotated
-          wall has no useful small-screen form. */}
-      <div className="relative hidden lg:block lg:w-1/2">
-        {wallVisible && (
-          <Suspense fallback={null}>
-            <AuthWall />
-          </Suspense>
-        )}
+        {/* Right: the product itself, drifting. Desktop only: it's decoration, and the rotated
+            wall has no useful small-screen form. */}
+        <div className="relative hidden lg:block lg:w-1/2">
+          {wallVisible && (
+            <Suspense fallback={null}>
+              <AuthWall />
+            </Suspense>
+          )}
+        </div>
       </div>
-    </div>
+    </PugIcons>
   )
 }

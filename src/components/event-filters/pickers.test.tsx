@@ -22,6 +22,7 @@ it('does not offer a property name no query can use', () => {
       placeholder="Search properties..."
       mode={{ kind: 'pick' }}
       onSelect={vi.fn()}
+      withProfile
     />,
   )
 

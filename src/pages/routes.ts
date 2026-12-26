@@ -49,6 +49,7 @@ for (const [key, loader] of Object.entries(pages).sort(([a], [b]) => compareRout
 }
 
 export const OVERVIEW_ROUTE = '/p/:projectId/overview'
+export const LIVE_ROUTE = '/p/:projectId/live'
 
 export const routeOf = (parser: Parser, pathname: string) =>
   Object.keys(routes).find(route => matchRoute(parser, route, pathname)[0])

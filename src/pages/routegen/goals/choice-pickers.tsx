@@ -1,7 +1,7 @@
 import { Trans } from '@lingui/react/macro'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { ChevronDown } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { type EventNameMeta, PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterBuilder } from '@/components/event-filters/filter-builder'
 import { FilterChip } from '@/components/event-filters/filter-chip'
@@ -250,8 +250,6 @@ const EventFilters = ({
 }) => {
   const { kind, filters } = entry
   const { schema, schemaError } = useScopedSchema(kind)
-  // It is about what visitors do, so the server refuses a filter that goes by who they are.
-  const ownSchema = useMemo(() => schema && { ...schema, profilePropertyKeys: [] }, [schema])
 
   return (
     <>
@@ -265,11 +263,13 @@ const EventFilters = ({
         />
       ))}
       <FilterBuilder
-        schema={ownSchema}
+        schema={schema}
         schemaError={schemaError}
         kindFilter={kind}
         onAdd={filter => onChange({ ...entry, filters: [...filters, filter] })}
         disabled={limitReached(filters.length, QUERY_LIMITS.eventFilters, 'filters')}
+        // It is about what visitors do, so the server refuses a filter that goes by who they are.
+        withProfile={false}
       />
     </>
   )
