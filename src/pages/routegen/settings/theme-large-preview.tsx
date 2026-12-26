@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import type { CompiledTheme } from '@/theme/compile'
 import { fontAttributes } from '@/theme/fonts'
 import { statTileAt } from '@/theme/style'
-import { previewStrength } from './preview-strength'
+import { usePreviewStrength } from './preview-strength'
 
 const AREA = 'M0,62 L9,58 L18,60 L27,48 L36,50 L45,36 L54,40 L63,26 L72,30 L81,18 L90,22 L100,12'
 const SMALL_CHART = 'M0,16 L20,11 L40,13 L60,6 L80,8 L100,3'
@@ -35,7 +35,7 @@ const FIGURES = [
 const ThemeLargePreview = ({ compiled }: { compiled: Pick<CompiledTheme, 'vars' | 'data' | 'style' | 'fonts'> }) => {
   const { data, style } = compiled
   const [first, second] = data.categorical.map((color, i) => statTileAt(style, i)?.color ?? color)
-  const { strokeWidth, fillOpacity } = previewStrength(style)
+  const { strokeWidth, fillOpacity } = usePreviewStrength(style)
   const tileClass = cn(
     'rounded-md border bg-card',
     style.tiles === 'card' ? 'border-transparent shadow-sm' : 'border-border',
