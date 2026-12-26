@@ -37,6 +37,7 @@ it('opens in the language chosen in this browser', async () => {
 })
 
 it.each([
+  ['es', 'es', /^Entrada inválida/],
   ['pt', 'pt-BR', /^Entrada inválida/],
   ['zh', 'zh-CN', /[一-鿿]/],
 ])('brings the calendar and the checks of a form in %s too', async (language, calendar, words) => {
@@ -67,6 +68,9 @@ it.each([
   [null, ['de', 'ru', 'en'], 'ru'],
   [null, ['en-GB', 'ru'], 'en'],
   [null, ['de'], 'en'],
+  [null, ['es-ES', 'es', 'en'], 'es'],
+  [null, ['es-MX', 'en-US'], 'es'],
+  [null, ['es-419', 'es', 'en'], 'es'],
   [null, ['pt-BR', 'pt', 'en-US', 'en'], 'pt'],
   [null, ['pt-PT', 'en'], 'pt'],
   [null, ['zh-CN', 'zh', 'en'], 'zh'],

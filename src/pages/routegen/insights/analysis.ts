@@ -149,12 +149,12 @@ export const typedGoal = (value: number, format: ValueFormat | undefined) =>
   numberFormat({ maximumSignificantDigits: 12, useGrouping: false }).format(value * goalScale(format))
 
 // A comma or a dot groups thousands where the language's own numbers do, as the axis prints them, or else marks the
-// decimals. The first of several always groups.
+// decimals. The first of several always groups. Spanish leaves four digits whole, so the number asked about has five.
 const GROUPED = /^[+-]?[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})*(?!\d|\1)/
 const ungrouped = (text: string) => {
   const mark = text.match(GROUPED)?.[1]
   if (!mark) return text
-  return text.split(/[.,]/).length > 2 || formatCount(1000).includes(mark) ? text.replaceAll(mark, '') : text
+  return text.split(/[.,]/).length > 2 || formatCount(10_000).includes(mark) ? text.replaceAll(mark, '') : text
 }
 
 export const parseGoal = (typed: string, format: ValueFormat | undefined) => {

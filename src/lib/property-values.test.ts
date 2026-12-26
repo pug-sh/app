@@ -172,6 +172,25 @@ it.each([
   expect(resolvePropertyValue('$country', typed)).toBe(code)
 })
 
+it.each([
+  ['EE. UU.', 'US'],
+  ['eeuu', 'US'],
+  ['estados unidos', 'US'],
+  ['Emiratos', 'AE'],
+  ['Inglaterra', 'GB'],
+  ['Corea', 'KR'],
+  ['holanda', 'NL'],
+  ['República Checa', 'CZ'],
+  ['birmania', 'MM'],
+  // As they write them in Latin America.
+  ['Arabia Saudita', 'SA'],
+  ['Nueva Zelandia', 'NZ'],
+  ['usa', 'US'],
+])('finds a country typed as %s in Spanish', (typed, code) => {
+  speak('es')
+  expect(resolvePropertyValue('$country', typed)).toBe(code)
+})
+
 it("searches a country's other names in English and the language in use alone", () => {
   expect(propertyValueKeywords('$country', 'US')).not.toContain('EUA')
   speak('pt')
