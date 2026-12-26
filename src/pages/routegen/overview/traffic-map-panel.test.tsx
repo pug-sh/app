@@ -48,9 +48,9 @@ const openMenu = async () => {
 it("charts every country, and lists the events and people of the page's", async () => {
   const opens = await openMenu()
   expect(opens('Open in Insights').propFilters).toEqual([])
-  for (const name of ['See events', 'See people']) {
-    expect(opens(name).propFilters).toMatchObject([{ property: '$country', value: 'IN' }])
-  }
+  const india = [{ property: '$country', value: 'IN' }]
+  expect(opens('See events').propFilters).toMatchObject(india)
+  expect(opens('See people').eventFilters).toMatchObject([{ filters: india }])
 })
 
 it("lists events from the start of the first day, in the project's zone", async () => {

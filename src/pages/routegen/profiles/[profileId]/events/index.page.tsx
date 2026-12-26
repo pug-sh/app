@@ -300,7 +300,13 @@ const UserActivity = () => {
   )
   // A preset by its name, since its window moves with the clock.
   const query = stringifyQueryKey({ projectId: project?.id, range: timeRange?.label ?? timeRange, request })
-  const { rows: events, nextToken, lastUpdated, setAnswer } = useLastAnswer<ActivityEvent>('person-events', query)
+  const {
+    rows: events,
+    dates,
+    nextToken,
+    lastUpdated,
+    setAnswer,
+  } = useLastAnswer<ActivityEvent>('person-events', query)
   const [loading, setLoading] = useState(true)
   // Carries the failed request's own token: retrying off nextToken appended a page instead of
   // re-running the refresh that failed.
@@ -342,7 +348,13 @@ const UserActivity = () => {
           setAnswer(prev => prev && { ...prev, rows: [...prev.rows, ...resp.events], nextToken })
         } else {
           // Only a fresh load restamps `updated`; "Load more" appends rows fetched at the original time.
-          setAnswer({ query, rows: resp.events, nextToken, updated: new Date() })
+          setAnswer({
+            query,
+            dates: range && { from: range.from, to: range.to },
+            rows: resp.events,
+            nextToken,
+            updated: new Date(),
+          })
         }
       } catch (err) {
         if (seq !== requestRef.current) return
@@ -453,7 +465,7 @@ const UserActivity = () => {
               label={group.label}
               events={group.events}
               profileId={profileId!}
-              range={timeRange}
+              range={dates ?? timeRange}
               now={now}
             />
           ))}

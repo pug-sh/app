@@ -12,6 +12,7 @@ import {
   DashboardsServiceUpdateRequestSchema,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { dashboardsRPCAtom } from '@/api/rpc'
+import { forgetDashboard } from '@/data/remembered'
 import { activeProjectAtom, projectHeaderAtom } from '@/data/workspace.atoms'
 import { untitledDashboard } from './constants'
 import { dashboardVersion } from './draft-state'
@@ -112,6 +113,7 @@ export const deleteDashboardAtom = atom(null, async (get, set, id: string) => {
   // The list's delete is an icon-only, hover-revealed row action. Click autocapture reports it as
   // tag `svg` with no text, so without this the click is unattributable.
   trackFeature({ featureId: 'dashboard.delete', featureName: 'Delete dashboard' })
+  forgetDashboard()
   // Here too, as a refresh that fails keeps the list it had.
   const listed = ownedState(get)
   if (listed?.dashboards) {

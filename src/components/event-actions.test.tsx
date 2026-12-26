@@ -136,6 +136,7 @@ describe('Test this', () => {
     await show(BOOKED)
     expect(screen.getAllByRole('link').map(({ textContent }) => textContent)).toEqual([
       'Chart it',
+      'Who did this',
       'See goal',
       'Test this',
     ])

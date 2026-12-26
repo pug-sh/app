@@ -6,6 +6,8 @@ import type { EventFilterSchema } from '@/api/genproto/common/v1/filters_pb'
 import { OrgRole } from '@/api/genproto/dashboard/orgs/v1/orgs_pb'
 import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { readGivenEvent } from '@/lib/goal-link'
+import { QUERY_LIMITS } from '@/lib/query-limits'
+import { manyFilters } from '@/test/events-asked'
 import { buttonEvent, pageEvent, plainEvent } from '@/test/goal-events'
 import { answer, CALL, have, held, inAcme, PRICING } from '@/test/goals'
 import { goalsRPC, trackFeature } from '@/test/goals-rpc'
@@ -25,12 +27,14 @@ vi.mock('@/analytics/pug', async importOriginal => ({
 type Event = MessageInitShape<typeof EventFilterSchema>
 const CONTACT = pageEvent('/contact', '/contact/')
 const BOOKED = buttonEvent('Book a call')
+const MOST = QUERY_LIMITS.explorerFilters ?? 0
 const WEEK = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-07T23:59:59.999Z') }
 
-const show = (events: Event[], store = inAcme()) => {
+const show = (events: Event[], store = inAcme(), filters = 0) => {
   const spec = create(InsightQuerySpecSchema, {
     insightType: InsightType.TRENDS,
     events: events.map(event => ({ event })),
+    ...manyFilters(filters),
   })
   render(
     <Provider store={store}>
@@ -48,12 +52,31 @@ beforeEach(() => {
   have(PRICING, CALL)
 })
 
+it.each([
+  ['the events and the people', MOST, ['See events', 'See people', 'Set as goal', 'Test this']],
+  ['the people alone for a filter too many for Events', MOST + 1, ['See people', 'Set as goal', 'Test this']],
+])('leads to %s', async (_, filters, shown) => {
+  show([{ kind: 'signup' }], inAcme(), filters)
+  await open()
+  expect(items()).toEqual(shown)
+})
+
+it.each([
+  ['See events', 'chart.see_events'],
+  ['See people', 'chart.see_people'],
+])('counts a use of %s, and tells nothing of the chart', async (featureName, featureId) => {
+  show([CONTACT])
+  await open()
+  fireEvent.click(item(featureName))
+  expect(trackFeature.mock.calls).toEqual([[{ featureId, featureName }, { openedFrom: 'chart' }]])
+})
+
 describe('Set as goal', () => {
   it("opens the form of a new goal with the chart's event in it", async () => {
     show([CONTACT])
     await open()
 
-    expect(items()).toEqual(['See events', 'Set as goal', 'Test this'])
+    expect(items()).toEqual(['See events', 'See people', 'Set as goal', 'Test this'])
     const { pathname, search, hash } = new URL(item('Set as goal').href)
     expect(pathname + search).toBe('/p/p1/goals')
     const given = readGivenEvent(hash)
@@ -81,13 +104,13 @@ describe('Set as goal', () => {
     expect(waiting.getAttribute('aria-disabled')).not.toBe('true')
   })
 
-  it.each<[string, Event[], OrgRole]>([
-    ['for a chart of several events', [CONTACT, BOOKED], OrgRole.MEMBER],
-    ['for a viewer, who can set none', [CONTACT], OrgRole.VIEWER],
-  ])('is not there %s', async (_, events, role) => {
+  it.each<[string, Event[], OrgRole, string[]]>([
+    ['for a chart of several events', [CONTACT, BOOKED], OrgRole.MEMBER, ['See events']],
+    ['for a viewer, who can set none', [CONTACT], OrgRole.VIEWER, ['See events', 'See people']],
+  ])('is not there %s', async (_, events, role, others) => {
     show(events, inAcme(role))
     await open()
-    expect(items()).toEqual(['See events'])
+    expect(items()).toEqual(others)
   })
 
   it('counts its use, and says nothing of the event', async () => {
@@ -105,7 +128,7 @@ describe('See goal', () => {
     show([BOOKED])
     await open()
 
-    expect(items()).toEqual(['See events', 'See goal', 'Test this'])
+    expect(items()).toEqual(['See events', 'See people', 'See goal', 'Test this'])
     const { pathname, search } = new URL(item('See goal').href)
     expect(pathname + search).toBe('/p/p1/goals?open=g2')
   })

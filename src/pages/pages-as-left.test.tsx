@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf'
-import { timestampDate } from '@bufbuild/protobuf/wkt'
+import { type Timestamp, timestampDate, timestampFromDate } from '@bufbuild/protobuf/wkt'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -15,8 +15,9 @@ import { jwtAtom, refreshTokenAtom } from '@/auth/jwt.atoms'
 import AppSidebar from '@/components/layout/sidebar'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { activeOrgAtom, commitProjectsAtom, resetWorkspaceAtom } from '@/data/workspace.atoms'
-import { fmtDate } from '@/lib/date-presets'
+import { fmtChipRange, fmtDate } from '@/lib/date-presets'
 import { chartEntry } from '@/lib/page-entry'
+import { browserTimezone } from '@/lib/timezone'
 import { jwtFor } from '@/test/jwt'
 import Router from './router'
 
@@ -35,12 +36,13 @@ vi.mock('@/api/rpc', async importOriginal => {
     insightsRPCAtom: atom({ query, getFilterSchema }),
     activityRPCAtom: atom({ getEventExplorer }),
     profilesRPCAtom: atom({ list }),
-    // What the sidebar and the notes ask for, which nothing here waits for.
+    // What the sidebar, the notes and an opened event ask for, which nothing here waits for.
     orgsRPCAtom: atom({ list: open }),
     billingRPCAtom: atom({ getBillingStatus: open }),
     usageRPCAtom: atom({ getUsage: open }),
     customersRPCAtom: atom({ getMe: open }),
     annotationsRPCAtom: atom({ list: open }),
+    goalsRPCAtom: atom({ list: open }),
   }
 })
 
@@ -58,16 +60,17 @@ const IN_INDIA = [
   { property: '$country', source: PropertySource.AUTO, operator: FilterOperator.EQUALS, kind: 'single', value: 'IN' },
 ]
 const FROM_INDIA = param('pf', IN_INDIA)
-const PAGE_VIEWS = `it=${InsightType.TRENDS}&${param('ef', [{ kind: 'page_view', filters: [] }])}`
+const OF_PAGE_VIEWS = param('ef', [{ kind: 'page_view', filters: [] }])
+const PAGE_VIEWS = `it=${InsightType.TRENDS}&${OF_PAGE_VIEWS}`
 
 // A page that isn't kept, with a link like a tile's.
 vi.mock('./routegen/members/index.page', async () => {
-  const { EventsLink } = await import('@/components/events-link')
+  const { ListLink } = await import('@/components/list-link')
   return {
     default: () => (
       <>
         <p>members page</p>
-        <EventsLink to={{ href: `/events?${FROM_INDIA}`, includeBots: undefined }}>See events</EventsLink>
+        <ListLink to={{ href: `/events?${FROM_INDIA}`, includeBots: undefined }}>See events</ListLink>
       </>
     ),
   }
@@ -86,8 +89,9 @@ await Promise.all([
 
 const org = create(OrgSchema, { id: 'org-a', displayName: 'Org A' })
 const projects = [
-  create(ProjectSchema, { id: 'p1', displayName: 'First' }),
-  create(ProjectSchema, { id: 'p2', displayName: 'Second' }),
+  create(ProjectSchema, { id: 'p1', displayName: 'First', reportingTimezone: browserTimezone() }),
+  // Where an hour starts at half past UTC's.
+  create(ProjectSchema, { id: 'p2', displayName: 'Second', reportingTimezone: 'Asia/Kolkata' }),
 ]
 
 const signIn = (store: ReturnType<typeof createStore>, customerId: string) => {
@@ -131,6 +135,11 @@ const asked = async (rpc: typeof query) => {
   return rpc.mock.lastCall?.[0]
 }
 
+const datesOf = ({ from, to }: { from: Timestamp; to: Timestamp }) => ({
+  from: timestampDate(from),
+  to: timestampDate(to),
+})
+
 // The page alone, without the sidebar's own words.
 const page = () => within(screen.getByTestId('panel'))
 const chip = (label: string) => page().getByRole('button', { name: new RegExp(`^${label}`) })
@@ -163,7 +172,7 @@ beforeEach(() => {
   const events = [create(ActivityEventSchema, { eventId: 'e1', kind: 'page_view' })]
   getEventExplorer.mockReset().mockResolvedValue(create(GetEventExplorerResponseSchema, { events }))
   list.mockReset().mockImplementation(async function* () {
-    yield { profiles: [create(ProfileSchema, { id: 'someone' })], nextPageToken: '' }
+    yield { profiles: [create(ProfileSchema, { id: 'someone', eventSummary: { count: 1n } })], nextPageToken: '' }
   })
   vi.mocked(trackFeature).mockClear()
 })
@@ -246,6 +255,17 @@ describe('an entry of the sidebar opens a page as it was left', () => {
     await go('Profiles')
     expect(await asked(list)).toMatchObject(left)
   })
+
+  // The address has the times of such dates, and not their name.
+  it('Profiles by an event, with the name of its dates', async () => {
+    await open(`/p/p1/profiles?${OF_PAGE_VIEWS}`)
+    await pick('time', 'Last 7 days')
+    await goAway()
+    await go('Profiles')
+
+    expect(says('time')).toBe('Last 7 days')
+    expect(await asked(list)).toMatchObject({ eventCondition: { event: { kind: 'page_view' } } })
+  })
 })
 
 describe('the dates of a page that was left', () => {
@@ -274,14 +294,17 @@ describe('the dates of a page that was left', () => {
   })
 
   // The list asks for the right days by itself. The open picker shows the ones the page holds.
-  it('move on in the date picker of Events too', async () => {
+  it.each([
+    ['Events', '/p/p1/events'],
+    ['Profiles', `/p/p1/profiles?${OF_PAGE_VIEWS}`],
+  ])('move on in the date picker of %s too', async (name, address) => {
     today(2026, 11, 3)
-    await open('/p/p1/events')
+    await open(address)
     await pick('time', 'Last 7 days')
     await goAway()
 
     today(2026, 11, 6)
-    await go('Events')
+    await go(name)
     await click(chip('time'))
     expect(await screen.findByRole('button', { name: fmtDate(new Date()) })).toBeTruthy()
   })
@@ -331,6 +354,66 @@ describe('a link', () => {
     await go('Events')
     expect(userChip('u-1')).toBeNull()
     expect(await asked(getEventExplorer)).toMatchObject({ propertyFilters: [{ property: '$country' }] })
+  })
+
+  const purchaseAt = (time: Date) => {
+    const purchase = create(ActivityEventSchema, {
+      eventId: 'e1',
+      kind: 'purchase',
+      occurTime: timestampFromDate(time),
+      // A row opens for what it doesn't show.
+      autoProperties: { $browser: 'Firefox' },
+    })
+    getEventExplorer.mockResolvedValue(create(GetEventExplorerResponseSchema, { events: [purchase] }))
+  }
+  const follow = async (name: string) => {
+    await click(await page().findByText('Firefox'))
+    await go(name)
+  }
+  const seeWhoDidIt = () => follow('Who did this')
+
+  // Insights moves the start to that of a whole hour, day, week or month.
+  it('from an opened event lists the people of the very time that its chart counts', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-03T10:45:00Z') })
+    purchaseAt(new Date('2026-12-03T09:00:00Z'))
+    await open('/p/p2/events')
+    await pick('time', 'Last 24 hours')
+    await follow('Chart it')
+    const charted = datesOf((await asked(query)).timeRange)
+    expect(charted.from).toEqual(new Date('2026-12-02T10:30:00Z'))
+
+    await goBack()
+    await seeWhoDidIt()
+    expect(datesOf((await asked(list)).eventCondition.timeRange)).toEqual(charted)
+  })
+
+  it('from a list about an event opens a chart that names the time it counts', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-03T10:45:00Z') })
+    await open(`/p/p2/profiles?${OF_PAGE_VIEWS}`)
+    await pick('time', 'Last 24 hours')
+    await go('Open in Insights')
+    const charted = datesOf((await asked(query)).timeRange)
+    expect(charted.from).toEqual(new Date('2026-12-02T10:30:00Z'))
+    expect(says('time')).toBe(fmtChipRange(charted))
+  })
+
+  // Yesterday has the same address as that day, and is another day tomorrow.
+  it('from an opened event lists who did it on its own dates, not on those left on Profiles', async () => {
+    const day = { from: new Date(2026, 11, 2), to: new Date(2026, 11, 2, 23, 59, 59, 999) }
+    purchaseAt(new Date(2026, 11, 2, 9))
+
+    today(2026, 11, 3)
+    await open(`/p/p1/events?tf=${day.from.getTime()}&tt=${day.to.getTime()}`)
+    await seeWhoDidIt()
+    await pick('time', 'Yesterday')
+    await goAway()
+
+    today(2026, 11, 4)
+    await go('Events')
+    await seeWhoDidIt()
+    const { event, timeRange } = (await asked(list)).eventCondition
+    expect(event).toMatchObject({ kind: 'purchase' })
+    expect(datesOf(timeRange)).toEqual(day)
   })
 
   it('opens another chart on the page itself, and Back gives back the first as it was', async () => {

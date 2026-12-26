@@ -7,10 +7,10 @@ import ProjectLink from '@/components/project-link'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { chartEvent, partLinks } from '@/lib/insights-link'
-import { SeeEventsItem } from '../dashboards/tile-links'
+import { SeeEventsItem, SeePeopleItem } from '../dashboards/tile-links'
 import { countGoalLink, useGoalLink } from '../goals/use-goal-link'
 import { TestItem } from '../ideas/test-item'
-import { countSeeEvents } from './charts/part-links'
+import { countSeeEvents, countSeePeople } from './charts/part-links'
 
 // To the chart's one event as a goal. The menu draws this as it opens, so only then are the goals asked for, and nobody
 // can use it until they are known.
@@ -39,16 +39,17 @@ export const ChartMenu = ({
   spec: InsightQuerySpec | undefined
   range: { from: Date; to: Date } | undefined
 }) => {
-  const events = spec && range && partLinks(spec, range).events
+  const { events, people } = spec && range ? partLinks(spec, range) : {}
   return (
     <div className="size-7 print:hidden">
-      {events ? (
+      {spec && (events || people) ? (
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={t`More actions`} />}>
             <MoreHorizontal className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-auto min-w-44">
-            <SeeEventsItem to={events} onClick={() => countSeeEvents('chart')} />
+            {events ? <SeeEventsItem to={events} onClick={() => countSeeEvents('chart')} /> : null}
+            {people ? <SeePeopleItem to={people} onClick={() => countSeePeople('chart')} /> : null}
             <GoalItem spec={spec} />
             <TestItem spec={spec} place="insights" />
           </DropdownMenuContent>

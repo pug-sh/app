@@ -22,17 +22,20 @@ import {
   LATE_DAY,
   manyAhead,
   NOW,
+  namesCheck,
   noEvents,
   noneToJudge,
   oldSdk,
   oneEmail,
+  otherNames,
   sdkCheck,
   stopped,
   stoppedCheck,
 } from '@/test/tracking-health'
 import { type Mark, readHealth } from './findings'
 
-const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, STOPPED_EVENTS, BEFORE_PROJECT } = TrackingCheckKind
+const { OLD_BROWSER_SDK, EMAIL_ADDRESSES, CLOCKS_AHEAD, NONSTANDARD_NAMES, STOPPED_EVENTS, BEFORE_PROJECT } =
+  TrackingCheckKind
 const { UNSPECIFIED, OK, INFO, WARN } = TrackingCheckState
 const { PROPERTY, CLICK_TEXT, URL } = EmailAddressPlaceKind
 
@@ -172,6 +175,24 @@ describe('what a check says', () => {
       'No events were dated 5 minutes or more after they arrived.',
     ],
     [
+      'other names than Pug has',
+      otherNames,
+      'note',
+      'Pug has its own name for 4 things you send. It knows what its own names mean, and can only guess at others.',
+    ],
+    [
+      'one other name',
+      namesCheck([{ eventKind: 'sign_up', wellKnownEventKind: 'signup', eventCount: 2n }]),
+      'note',
+      'Pug has its own name for 1 thing you send. It knows what its own names mean, and can only guess at others.',
+    ],
+    [
+      'no other name',
+      { kind: NONSTANDARD_NAMES, state: OK, details: { case: 'nonstandardNames', value: {} } },
+      'fine',
+      'Everything you send that Pug has a name for goes by that name.',
+    ],
+    [
       'events that stopped',
       stopped,
       'look',
@@ -233,6 +254,8 @@ describe('what a check says', () => {
     ['an email check that failed', failed(EMAIL_ADDRESSES)],
     ['an event times check that failed', failed(CLOCKS_AHEAD)],
     ['a check of earlier events that failed', failed(BEFORE_PROJECT)],
+    ['a check of names that failed', failed(NONSTANDARD_NAMES)],
+    ['other names with none', namesCheck([])],
     ['a check of stopped events that failed', failed(STOPPED_EVENTS)],
     ['stopped events with none', { kind: STOPPED_EVENTS, state: INFO, details: { case: 'stoppedEvents', value: {} } }],
     ['no state', { ...oldSdk, state: UNSPECIFIED }],
@@ -269,6 +292,31 @@ describe('what a check says', () => {
     speak('zh')
     const both = clocksCheck(INFO, 196n, { checkedEventCount: 80_000n, futureEventCount: 16n })
     expect(one(both)?.text).toMatch(/。[^\s。]+。$/)
+  })
+})
+
+describe('other names than Pug has', () => {
+  it('groups them by what to do', () => {
+    expect(one(otherNames)?.names).toEqual({
+      instead: [
+        { name: 'Sign-Up', own: 'signup', lastSeen: new Date('2026-12-19T16:00:00Z') },
+        { name: 'ProductID', own: 'productId', on: 'add_to_cart', lastSeen: new Date('2026-12-15T10:00:00Z') },
+      ],
+      drop: [{ name: 'pageview', own: 'page_view', lastSeen: new Date('2026-12-22T14:00:00Z') }],
+      look: [{ name: 'order_completed', own: 'purchase', lastSeen: new Date('2026-12-21T16:00:00Z') }],
+      more: false,
+    })
+  })
+
+  const event = { eventKind: 'sign_up', wellKnownEventKind: 'signup' }
+  const property = { eventKind: 'add_to_cart', name: 'ProductID', wellKnownName: 'productId' }
+  it.each<[events: number, properties: number, more: boolean]>([
+    [19, 19, false],
+    [20, 0, true],
+    [0, 20, true],
+  ])('with %i events and %i properties, says there may be more: %s', (events, properties, more) => {
+    const check = namesCheck(Array(events).fill(event), Array(properties).fill(property))
+    expect(one(check)?.names?.more).toBe(more)
   })
 })
 
@@ -311,6 +359,7 @@ describe('the top line', () => {
     ['no event to judge', [noneToJudge], 'Nothing to fix', WINDOW],
     ['a check that failed', [failed(CLOCKS_AHEAD)], 'Nothing to fix in what Pug could check', WINDOW],
     ['a plain note', [fewAhead], 'Nothing to fix', WINDOW],
+    ['other names than Pug has', [otherNames], 'Nothing to fix', WINDOW],
     ['nothing', [], 'Nothing to fix', WINDOW],
   ])('for %s', (_, checks, title, note) => {
     expect(top(...checks)).toEqual([title, note])
@@ -346,13 +395,13 @@ describe('the top line', () => {
   it('does not say there were no events when a check failed', () => {
     const health = answer(noEvents, failed(OLD_BROWSER_SDK))
     expect(readHealth(health, 'UTC', NOW).title).toBe('Nothing to fix in what Pug could check')
-    expect(kindsIn(health)).toHaveLength(5)
+    expect(kindsIn(health)).toHaveLength(6)
   })
 
   it('nor when some are dated in the future', () => {
     const health = answer(clocksCheck(INFO, 16n, { futureEventCount: 16n }))
     expect(readHealth(health, 'UTC', NOW).title).toBe('Nothing to fix')
-    expect(kindsIn(health)).toHaveLength(5)
+    expect(kindsIn(health)).toHaveLength(6)
   })
 
   it('takes the length of the window from the answer', () => {
@@ -367,6 +416,7 @@ describe('the top line', () => {
       OLD_BROWSER_SDK,
       EMAIL_ADDRESSES,
       CLOCKS_AHEAD,
+      NONSTANDARD_NAMES,
       STOPPED_EVENTS,
       BEFORE_PROJECT,
     ])
@@ -378,7 +428,13 @@ describe('the top line', () => {
     const health = answer()
     const checks = [...health.checks.filter(({ kind }) => kind !== CLOCKS_AHEAD), ...unknownKinds]
     expect(readHealth({ ...health, checks }, 'UTC', NOW)).toMatchObject({ title: 'Nothing to fix', note: WINDOW })
-    expect(kindsIn({ ...health, checks })).toEqual([OLD_BROWSER_SDK, EMAIL_ADDRESSES, STOPPED_EVENTS, BEFORE_PROJECT])
+    expect(kindsIn({ ...health, checks })).toEqual([
+      OLD_BROWSER_SDK,
+      EMAIL_ADDRESSES,
+      NONSTANDARD_NAMES,
+      STOPPED_EVENTS,
+      BEFORE_PROJECT,
+    ])
   })
 
   it.each<[name: string, change: Partial<GetTrackingHealthResponse>]>([

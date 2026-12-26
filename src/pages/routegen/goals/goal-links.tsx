@@ -4,7 +4,7 @@ import { useAtomValue } from 'jotai'
 import { trackFeature } from '@/analytics/pug'
 import type { EventFilter } from '@/api/genproto/common/v1/filters_pb'
 import { AggregationType, InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
-import { EventsLink } from '@/components/events-link'
+import { ListLink } from '@/components/list-link'
 import ProjectLink from '@/components/project-link'
 import { activeProjectTimezoneAtom } from '@/data/workspace.atoms'
 import { specReadsBotOnlyData } from '@/lib/crawlers'
@@ -61,13 +61,13 @@ export const GoalLinks = ({
           </ProjectLink>
         )}
         {events && (
-          <EventsLink
+          <ListLink
             to={events}
             className={GOAL_LINK}
             onClick={() => trackFeature({ featureId: 'goals.see_events', featureName: 'See goal events' })}
           >
             <Trans>See events</Trans>
-          </EventsLink>
+          </ListLink>
         )}
         {noted && (
           <ProjectLink

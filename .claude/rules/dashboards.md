@@ -12,11 +12,13 @@ Number formats, analysis options, filters and the links out of a tile are in `in
 ## Opening one
 
 - **One opened from the list is drawn from the list's copy, then read again.** Only an answer with a newer `update_time` replaces what is drawn (`dashboardVersion`): tiles saved together share a create time, so comparing whole dashboards finds changes that aren't there.
+- **One opened by its address, as a reload does, is drawn from the copy this browser keeps of the last one open** (`rememberDashboard`), while the list hasn't been read. It is the board as saved, never the draft. A copy from a build that knew other fields or enum values doesn't count: it can lack a setting under the same `update_time`, and a save would then drop that setting.
 - **An edit can begin before the read lands.** A newer version then starts it over when nothing is edited yet. Otherwise it ends under the conflict banner at once, since the server would refuse its save. A dashboard found deleted stays up until the edit ends, because nothing else shows its draft.
 - **A read, a save or a share gives the list its newer copy** (`keepListedAtom`), or a dashboard saved and opened again shows as it was. It never adds one the list doesn't have, since a late answer would bring back a deleted dashboard.
 - A save's answer has no `share_id`, so `upsertDashboardAtom` keeps the one the edit began with.
 - Sharing reads the dashboard again first: `Update` overwrites the name and defaults, and checks no version.
 - A tile shows its own placeholder until its first answer (`pending`): a bar for a figure, a block for anything else.
+- **A tile asks for its answer once the page has scrolled near it** (`useNearScreen`), and until then prints a line saying so. It is `held`, not mounted later, or it wouldn't know of a Refresh that came before and would take a stored answer. Its notes are read at once all the same, since a link to a note looks for it in every tile, and a page opened by such a link holds nothing back: the note's numbers need its chart's answer. A public link has its results in hand and holds nothing back.
 
 ## Stored answers
 

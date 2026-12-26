@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ComponentProps, ReactNode } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -23,6 +23,7 @@ import { readFilterQueryParams, TIME_FROM_PARAM } from '@/hooks/use-filter-query
 import { fmtDateRange } from '@/lib/date-presets'
 import { readGivenEvent } from '@/lib/goal-link'
 import { keepFading } from '@/test/note-charts'
+import { ScreenObserver, watchScreen } from '@/test/on-screen'
 import { wearTheme } from '@/test/wear-theme'
 import type { ShownAnswer } from './insight-tile-content'
 import type { AnswerAge } from './stored-answers'
@@ -309,14 +310,16 @@ describe("a viewed tile's links to its events and people", () => {
   const asked = (name: string) => readFilterQueryParams(new URL(link(name).href).search)
 
   it.each([
-    [true, false],
-    [false, true],
-  ])('See events turns the bots switch from %s to %s, as the tile counts', async (before, counted) => {
+    ['See events', true, false, '/events'],
+    ['See events', false, true, '/events'],
+    ['See people', true, false, '/profiles'],
+    ['See people', false, true, '/profiles'],
+  ])('%s turns the bots switch from %s to %s, as the tile counts', async (name, before, counted, page) => {
     const store = await openView(withBots(counted))
     store.set(includeBotsAtom, before)
-    fireEvent.click(link('See events'))
+    fireEvent.click(link(name))
     expect(store.get(includeBotsAtom)).toBe(counted)
-    expect(window.location.pathname).toBe('/events')
+    expect(window.location.pathname).toBe(page)
   })
 
   it('leaves the switch alone where Events includes bots by itself', async () => {
@@ -338,6 +341,13 @@ describe("a viewed tile's links to its events and people", () => {
     expect(trackFeature.mock.calls).toEqual([[feature]])
   })
 
+  // A page reads its filters off the address only as it mounts.
+  it.each(['See events', 'See people'])('%s gives its entry in the history a key', async name => {
+    await openView(withBots(false))
+    fireEvent.click(link(name))
+    expect(window.history.state).toEqual({ openedChart: expect.any(Number) })
+  })
+
   it('leaves the switch alone where See events opens a new tab', async () => {
     const store = await openView(withBots(false))
     store.set(includeBotsAtom, true)
@@ -349,9 +359,11 @@ describe("a viewed tile's links to its events and people", () => {
     const range = { from: new Date('2026-05-01T00:00:00Z'), to: new Date('2026-05-02T00:00:00Z') }
     answer.shown = { range, granularity: Granularity.HOUR, filters: [from('IN')] }
     await openView(withBots(false), { globalFilters: [from('FR')] })
-    for (const name of ['Open in Insights', 'See events', 'See people']) {
-      expect(asked(name)).toMatchObject({ timeRange: range, propFilters: [{ property: '$country', value: 'IN' }] })
+    const filters = [{ property: '$country', value: 'IN' }]
+    for (const name of ['Open in Insights', 'See events']) {
+      expect(asked(name)).toMatchObject({ timeRange: range, propFilters: filters })
     }
+    expect(asked('See people')).toMatchObject({ timeRange: range, eventFilters: [{ kind: 'signup', filters }] })
   })
 
   it("carry the board's filters, and start where the project's day does", async () => {
@@ -364,17 +376,38 @@ describe("a viewed tile's links to its events and people", () => {
     }
     await openView(signups(DashboardTileViewMode.LINE), board, store)
     const [events, people] = ['See events', 'See people'].map(asked)
-    expect(events.timeRange?.from).toEqual(new Date('2026-04-30T18:30:00Z'))
-    expect([events, people].map(({ propFilters }) => propFilters)).toMatchObject([
-      [{ property: '$country', value: 'IN' }],
-      [{ property: '$country', value: 'IN' }],
-    ])
+    const dayStart = new Date('2026-04-30T18:30:00Z')
+    expect([events, people].map(({ timeRange }) => timeRange?.from)).toEqual([dayStart, dayStart])
+    const filters = [{ property: '$country', value: 'IN' }]
+    expect(events.propFilters).toMatchObject(filters)
+    expect(people.eventFilters).toMatchObject([{ filters }])
   })
 })
 
 it("a tile's chart hears that its board is being edited", async () => {
   await openMenu(DashboardTileViewMode.LINE)
   expect(answer.editing).toBe(true)
+})
+
+it("says on paper that a tile the page hasn't scrolled near holds nothing yet", () => {
+  watchScreen()
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  render(
+    <Provider store={createStore()}>
+      <DashboardTileBody tile={trend(DashboardTileViewMode.LINE)} />
+    </Provider>,
+  )
+  const line = screen.getByText('Not loaded yet. Scroll to it, then print again.')
+  expect([...line.classList]).toEqual(expect.arrayContaining(['hidden', 'print:block']))
+  const chart = line.parentElement?.querySelector('.print\\:hidden')
+  expect(chart?.isConnected).toBe(true)
+
+  const [observer] = [...ScreenObserver.watching]
+  observer.report(true)
+  expect(line.isConnected).toBe(false)
+  expect([chart?.isConnected, chart?.classList.contains('print:hidden')]).toEqual([true, false])
 })
 
 describe('Test this in the menu of a tile', () => {

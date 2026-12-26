@@ -1,8 +1,9 @@
+import { t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
 import type { PrimitiveAtom } from 'jotai'
 import { useSetAtom } from 'jotai'
 import { X } from 'lucide-react'
-import { memo, useCallback } from 'react'
+import { memo, type ReactNode, useCallback } from 'react'
 import type { EventNameMeta, GetFilterSchemaResponse } from '@/api/genproto/common/v1/filter_schema_pb'
 import type { EventFilterEntry } from '@/hooks/use-event-filters'
 import { limitReached, QUERY_LIMITS } from '@/lib/query-limits'
@@ -22,6 +23,8 @@ export const EventQueryRow = memo(
     schemaError,
     letter,
     color,
+    anyEvent = false,
+    dates,
     renderExtra,
     getEventColor,
   }: {
@@ -33,11 +36,15 @@ export const EventQueryRow = memo(
     schemaError: string | null
     letter?: string
     color?: string
+    // Whether an entry without a kind asks about any event. Without it, one still waits for its event.
+    anyEvent?: boolean
+    // Drawn after the event, where it has dates of its own.
+    dates?: ReactNode
     renderExtra?: (
       entry: EventFilterEntry,
       schema: GetFilterSchemaResponse | null,
       schemaError: string | null,
-    ) => React.ReactNode
+    ) => ReactNode
     getEventColor?: (eventName: string) => string
   }) => {
     const setEntries = useSetAtom(filtersAtom)
@@ -106,6 +113,7 @@ export const EventQueryRow = memo(
           )}
           <EventChip
             value={entry.kind}
+            anyLabel={anyEvent ? t`Any event` : undefined}
             onChange={onUpdateKind}
             events={events}
             eventsLoaded={eventsLoaded}
@@ -113,7 +121,8 @@ export const EventQueryRow = memo(
             color={color}
             getEventColor={getEventColor}
           />
-          {entry.kind && (
+          {dates}
+          {(entry.kind || anyEvent) && (
             <>
               {entry.filters.map((f, fi) => (
                 <FilterChip

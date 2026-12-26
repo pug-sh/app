@@ -346,6 +346,10 @@ msgid "{count, plural, one {Pug can't spot bots in it, so bots count as people.}
 msgstr "{count, plural, one {Ботов в таких событиях Pug не распознаёт, поэтому они считаются людьми.} few {Ботов в таких событиях Pug не распознаёт, поэтому они считаются людьми.} many {Ботов в таких событиях Pug не распознаёт, поэтому они считаются людьми.} other {Ботов в таких событиях Pug не распознаёт, поэтому они считаются людьми.}}"
 
 #: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "{count, plural, one {Pug has its own name for # thing you send.} other {Pug has its own name for # things you send.}}"
+msgstr "{count, plural, one {В Pug есть своё название для # события или свойства, которое вы отправляете.} few {В Pug есть свои названия для # событий и свойств, которые вы отправляете.} many {В Pug есть свои названия для # событий и свойств, которые вы отправляете.} other {В Pug есть свои названия для # события или свойства, которые вы отправляете.}}"
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
 msgid "{count, plural, one {This looks like the site's own, as in a contact link. There's probably nothing to fix.} other {These look like the site's own, as in a contact link. There's probably nothing to fix.}}"
 msgstr "{count, plural, one {Похоже, это контакты самого сайта, например из ссылки для связи. Скорее всего, исправлять нечего.} few {Похоже, это контакты самого сайта, например из ссылки для связи. Скорее всего, исправлять нечего.} many {Похоже, это контакты самого сайта, например из ссылки для связи. Скорее всего, исправлять нечего.} other {Похоже, это контакты самого сайта, например из ссылки для связи. Скорее всего, исправлять нечего.}}"
 
@@ -1515,6 +1519,10 @@ msgid "< 1s"
 msgstr "< 1 с"
 
 #: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "<0>{name}</0> <1>on <2>{on}</2></1>"
+msgstr "<0>{name}</0> <1>в событии <2>{on}</2></1>"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "<0>{name}</0> <1>property</1>"
 msgstr "<1>Свойство</1> <0>{name}</0>"
 
@@ -2065,6 +2073,10 @@ msgstr "Все события"
 msgid "All notes"
 msgstr "Все заметки"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "All of Pug's names"
+msgstr "Все названия, принятые в Pug"
+
 #: src/pages/routegen/settings/theme-gallery.tsx
 msgid "All sources ({total})"
 msgstr "Все источники ({total})"
@@ -2205,6 +2217,11 @@ msgstr "Для ответов"
 #: src/lib/property-values.ts
 msgid "Antarctica"
 msgstr "Антарктида"
+
+#: src/components/event-filters/event-query-row.tsx
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Any event"
+msgstr "Любое событие"
 
 #: src/pages/routegen/dashboards/[dashboardId]/share-popover.tsx
 msgid "Anyone with the link can view this dashboard."
@@ -2392,6 +2409,10 @@ msgstr "Среднее"
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Average of {property}: {label}"
 msgstr "Среднее по свойству {property}: {label}"
+
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Average of <0>{property}</0>"
+msgstr "Среднее: <0>{property}</0>"
 
 #: src/pages/routegen/insights/charts/summary-stats.tsx
 msgid "avg"
@@ -4266,9 +4287,14 @@ msgstr "событие"
 #: src/pages/routegen/events/_sort.ts
 #: src/pages/routegen/events/index.page.tsx
 #: src/pages/routegen/goals/goal-event.ts
+#: src/pages/routegen/profiles/_sort.ts
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Event"
 msgstr "Событие"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Event and property names"
+msgstr "Названия событий и свойств"
 
 #: src/components/event-cards/peek.tsx
 msgid "Event details"
@@ -4371,6 +4397,10 @@ msgstr "Ни один запрос не прошёл проверку IP: воз
 #: src/pages/routegen/insights/charts/top-k-list.tsx
 msgid "Everything outside the top results, aggregated into a single bucket."
 msgstr "Всё, что не вошло в топ, собрано в одну строку."
+
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "Everything you send that Pug has a name for goes by that name."
+msgstr "Всё, для чего в Pug есть название, приходит под этим названием."
 
 #: src/pages/routegen/overview/traffic-panels.ts
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/index.page.tsx
@@ -5382,6 +5412,10 @@ msgstr "Не подтверждается на {failing}."
 msgid "It holds on {holding}."
 msgstr "Подтверждается на {holding}."
 
+#: src/pages/routegen/settings/tracking-health/findings.ts
+msgid "It knows what its own names mean, and can only guess at others."
+msgstr "Pug знает, что значат его собственные названия, а об остальных может только догадываться."
+
 #: src/components/map-unavailable.tsx
 msgid "It needs WebGL2, which is turned off or not supported here."
 msgstr "Ей нужен WebGL2, а он здесь выключен или не поддерживается."
@@ -5832,6 +5866,10 @@ msgstr "Место"
 msgid "Locations"
 msgstr "География"
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Look first, since Pug's name comes too. If your site and your server both send the same action, such as an order, stop sending one of the two, because a single name would count it twice. If only old versions of your app still send the other name, there's nothing left to do."
+msgstr "Под названием, принятым в Pug, событие тоже приходит, поэтому сначала проверьте, в чём дело. Если одно и то же действие, например заказ, отправляют и сайт, и сервер, оставьте отправку только в одном месте: под одним названием оно считалось бы дважды. Если под вашим названием его отправляют только старые версии приложения, больше ничего делать не нужно."
+
 #: src/pages/routegen/insights/charts/retention-cohort.tsx
 msgid "Low"
 msgstr "Низкое"
@@ -5914,6 +5952,10 @@ msgstr "Не больше 150 символов"
 msgid "Max of {property}: {label}"
 msgstr "Максимум по свойству {property}: {label}"
 
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Max of <0>{property}</0>"
+msgstr "Макс.: <0>{property}</0>"
+
 #: src/pages/routegen/insights/explain/explain-notes.tsx
 msgid "May explain the drop: <0>{label}</0> accounts for {moved} of the {whole} fewer."
 msgstr "Возможное объяснение спада: <0>{label}</0> ({moved} из общего спада на {whole})."
@@ -5995,6 +6037,10 @@ msgstr "Минимум не может быть больше максимума"
 #: src/pages/routegen/insights/charts/chart-figure.ts
 msgid "Min of {property}: {label}"
 msgstr "Минимум по свойству {property}: {label}"
+
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Min of <0>{property}</0>"
+msgstr "Мин.: <0>{property}</0>"
 
 #: src/pages/routegen/dashboards/panels/format-tab.tsx
 msgid "Minutes"
@@ -6683,7 +6729,7 @@ msgstr "не равно"
 msgid "not in"
 msgstr "не в списке"
 
-#: src/pages/routegen/overview/deferred-tile.tsx
+#: src/components/not-loaded-print.tsx
 msgid "Not loaded yet. Scroll to it, then print again."
 msgstr "Ещё не загружено. Прокрутите до этого места и напечатайте снова."
 
@@ -7023,6 +7069,10 @@ msgstr "Или подключите Claude либо другого ИИ-асси
 msgid "or continue with email"
 msgstr "или по эл. почте"
 
+#: src/components/event-filters/filter-builder.tsx
+msgid "or no profile"
+msgstr "или нет профиля"
+
 #: src/pages/routegen/overview/setup-platforms.ts
 msgid "Or, under a strict CSP (no inline script)"
 msgstr "Или при строгом CSP (без встроенного скрипта)"
@@ -7198,6 +7248,10 @@ msgstr "Для {domain} отключены пароли и ссылки из п�
 #: src/pages/routegen/settings/account/password.tsx
 msgid "Passwords do not match"
 msgstr "Пароли не совпадают"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Past events keep their name, so charts, dashboards and goals that use it need Pug's name too. Once only Pug's name comes, the other one leaves this list after 2 days."
+msgstr "Прошлые события сохраняют своё название, поэтому в графики, дашборды и цели, где оно используется, нужно добавить и название, принятое в Pug. Когда будет приходить только оно, ваше исчезнет из этого списка через 2 дня."
 
 #: src/pages/routegen/profiles/[profileId]/sessions/[sessionId]/copy-for-ai.tsx
 msgid "Paste it into ChatGPT, Claude or any AI chat to ask about this session."
@@ -7676,6 +7730,10 @@ msgstr "Pug не смог загрузить данные, чтобы устан
 msgid "Pug couldn't load the app's details to confirm who it is. Try again."
 msgstr "Pug не смог загрузить данные, чтобы установить, что это за приложение. Попробуйте ещё раз."
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Pug counts arrivals, pages and where visitors come from by <0>{PAGE_VIEW}</0> and <1>{SCREEN_VIEW}</1> alone."
+msgstr "Кто пришёл, откуда и какие страницы открыл, Pug узнаёт только по <0>{PAGE_VIEW}</0> и <1>{SCREEN_VIEW}</1>."
+
 #: src/pages/routegen/ideas/idea-row.tsx
 msgid "Pug does it tonight."
 msgstr "Pug проверит её ночью."
@@ -7712,6 +7770,14 @@ msgstr "Ночью Pug попробует ещё раз."
 #: src/lib/error-reasons.ts
 msgid "Pug wrote this note. You can dismiss it, but not edit it."
 msgstr "Эту заметку написал Pug. Её можно скрыть, но не изменить."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Pug's name"
+msgstr "Название в Pug"
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Pug's name comes as often from the same visitors, so this is probably the same action twice. If it is, stop sending the other one."
+msgstr "Под названием, принятым в Pug, событие приходит от тех же посетителей так же часто, так что, вероятно, одно и то же действие отправляется дважды. Если это так, перестаньте отправлять его под вашим названием."
 
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Purpose"
@@ -8368,6 +8434,7 @@ msgstr "Показать заметки"
 
 #: src/pages/routegen/dashboards/tile-links.tsx
 #: src/pages/routegen/ideas/idea-links.tsx
+#: src/pages/routegen/insights/charts/drag-range-bar.tsx
 msgid "See people"
 msgstr "Показать людей"
 
@@ -8446,6 +8513,10 @@ msgstr "Выберите свойство"
 #: src/pages/routegen/settings/tracking-health/checks.tsx
 msgid "Send an ID instead of an address in a property."
 msgstr "Передавайте в свойстве ID вместо адреса."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "Send Pug's name instead."
+msgstr "Вместо этого отправляйте под названием, принятым в Pug."
 
 #: src/lib/property-values.ts
 msgid "SEO tools"
@@ -9214,6 +9285,10 @@ msgstr "Сумма"
 msgid "Sum of {property}: {label}"
 msgstr "Сумма по свойству {property}: {label}"
 
+#: src/pages/routegen/profiles/_event-label.tsx
+msgid "Sum of <0>{property}</0>"
+msgstr "Сумма: <0>{property}</0>"
+
 #: src/pages/routegen/dashboards/templates.ts
 msgid "Sum of amount over time."
 msgstr "Сумма свойства amount по времени."
@@ -9521,6 +9596,10 @@ msgstr "Темы"
 msgid "There are no emails to turn on or off here."
 msgstr "Здесь нет писем, которые можно включить или отключить."
 
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "There may be more."
+msgstr "Могут быть и другие."
+
 #: src/pages/routegen/insights/formula.ts
 msgid "There's a \")\" with no \"(\" before it."
 msgstr "Перед «)» нет «(»."
@@ -9564,6 +9643,10 @@ msgstr "Здесь только те, кто пришёл с {day}, когда �
 #: src/pages/routegen/ideas/sentences.tsx
 msgid "These are the visits since the idea was written down on {day}."
 msgstr "Здесь только визиты с {day}, когда идею записали."
+
+#: src/pages/routegen/profiles/index.page.tsx
+msgid "These dates hold too many events to list. Pick a shorter time range."
+msgstr "За эти даты слишком много событий для списка. Выберите период короче."
 
 #: src/pages/routegen/insights/explain/explain-words.ts
 msgid "These days"
@@ -9909,6 +9992,10 @@ msgstr "Запрос читает данные, которые есть толь
 #: src/lib/error-reasons.ts
 msgid "This query took too long. Pick a shorter time range or fewer breakdowns."
 msgstr "Запрос выполнялся слишком долго. Выберите период короче или уберите часть разбивок."
+
+#: src/pages/routegen/profiles/index.page.tsx
+msgid "This server can't list people by an event yet"
+msgstr "Этот сервер пока не умеет отбирать людей по событию"
 
 #: src/data/workspace.atoms.ts
 msgid "This server can’t store a default theme yet."
@@ -11071,6 +11158,10 @@ msgstr "Вернётся через SSO, пока включено автома�
 msgid "While it ran"
 msgstr "За это время"
 
+#: src/components/event-actions.tsx
+msgid "Who did this"
+msgstr "Все, кто это сделал"
+
 #: src/pages/routegen/overview/crawler-section.tsx
 #: src/pages/routegen/overview/crawler-table.tsx
 msgid "Who reads your site"
@@ -11235,6 +11326,10 @@ msgstr "Для этого проекта вы выбрали тему {picked}, 
 #: src/pages/routegen/settings/appearance/index.page.tsx
 msgid "You picked another theme for this project, so that’s what you see."
 msgstr "Для этого проекта вы выбрали другую тему, поэтому видите её."
+
+#: src/pages/routegen/settings/tracking-health/checks.tsx
+msgid "You send"
+msgstr "Ваше название"
 
 #: src/pages/routegen/settings/appearance/apply.ts
 msgid "You’ll see it in dark mode."
