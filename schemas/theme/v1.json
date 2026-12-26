@@ -80,6 +80,7 @@
         "titleWeight": {
           "type": "number",
           "enum": [
+            200,
             300,
             400,
             500,

@@ -521,6 +521,13 @@ describe('fonts', () => {
     expect(read({ fonts: { title: 'rubik' } }).family.fonts).toEqual({ title: 'rubik' })
   })
 
+  // Also in a font that stops at 300, which is drawn at its lightest (compileFonts).
+  it.each(['source-serif-4', 'rubik'])('takes the lightest title, in %s', title => {
+    const { family, issues } = read({ fonts: { title, titleWeight: 200 } })
+    expect(issues).toEqual([])
+    expect(family.fonts).toEqual({ title, titleWeight: 200 })
+  })
+
   const TEXT = 'inter, figtree, manrope, rubik, space-grotesk, bricolage-grotesque or source-serif-4'
   it.each([
     [{ text: 'comic-sans' }, `V12 fonts.text: "text" must be ${TEXT}, so it was ignored`],
@@ -528,10 +535,13 @@ describe('fonts', () => {
     [{ nav: 'geist-mono' }, `V12 fonts.nav: "nav" must be ${TEXT}, so it was ignored`],
     [{ text: 'constructor' }, `V12 fonts.text: "text" must be ${TEXT}, so it was ignored`],
     [{ code: 'inter' }, 'V12 fonts.code: "code" must be geist-mono or jetbrains-mono, so it was ignored'],
-    [{ titleWeight: 450 }, 'V12 fonts.titleWeight: "titleWeight" must be 300, 400, 500, 600 or 700, so it was ignored'],
+    [
+      { titleWeight: 450 },
+      'V12 fonts.titleWeight: "titleWeight" must be 200, 300, 400, 500, 600 or 700, so it was ignored',
+    ],
     [
       { titleWeight: '600' },
-      'V12 fonts.titleWeight: "titleWeight" must be 300, 400, 500, 600 or 700, so it was ignored',
+      'V12 fonts.titleWeight: "titleWeight" must be 200, 300, 400, 500, 600 or 700, so it was ignored',
     ],
     [{ navWeight: 700 }, 'V12 fonts.navWeight: "navWeight" must be 300, 400, 500 or 600, so it was ignored'],
     [{ titel: 'rubik' }, 'V12 fonts.titel: Unknown key "titel" was ignored (did you mean "title"?)'],
@@ -559,7 +569,8 @@ describe('fonts', () => {
     const accepts = (fonts: unknown) => authoringSchema.safeParse({ ...minimal, fonts }).success
     expect(accepts({ text: 'figtree', title: 'source-serif-4', titleWeight: 700, code: 'geist-mono' })).toBe(true)
     expect(accepts({ text: 'geist-mono' })).toBe(false)
-    expect(accepts({ titleWeight: 300 })).toBe(true)
+    expect(accepts({ titleWeight: 200 })).toBe(true)
+    expect(accepts({ titleWeight: 100 })).toBe(false)
     expect(accepts({ titleWeight: 450 })).toBe(false)
     expect(accepts({ nav: 'source-serif-4', navWeight: 300 })).toBe(true)
     expect(accepts({ navWeight: 700 })).toBe(false)

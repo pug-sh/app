@@ -3,7 +3,18 @@ import { join } from 'node:path'
 import type { Font } from 'fontkit'
 import { describe, expect, it } from 'vitest'
 import { fontAt, fontStylesheet, fromFontPackage } from '../test/font-file'
-import { CODE_FONTS, compileFonts, fontAttributes, fontMarks, NAV_WEIGHTS, TEXT_FONTS, TITLE_WEIGHTS } from './fonts'
+import {
+  CODE_FONTS,
+  compileFonts,
+  fontAttributes,
+  fontMarks,
+  lightestTitle,
+  NAV_WEIGHTS,
+  PUG_FONTS,
+  TEXT_FONTS,
+  type TextFont,
+  TITLE_WEIGHTS,
+} from './fonts'
 
 // The layout is drawn to Inter's widths, and a routine update of a font package can change that font's, so every font a
 // theme can name is measured from the file it ships as. label-fonts.test.ts holds the charts' labels to the same.
@@ -15,10 +26,11 @@ const listed = Object.entries({ ...TEXT_FONTS, ...CODE_FONTS })
 describe.each(listed)('%s', (id, family) => {
   const css = fontStylesheet(id)
 
-  it('is the family its package declares, at every weight a title can have', () => {
+  // How light a title's font goes is its own test below. Code is never a title.
+  it('is the family its package declares, from the weight everything is read at to a title’s boldest', () => {
     expect(new Set(Array.from(css.matchAll(/font-family: '([^']+)'/g), ([, name]) => name))).toEqual(new Set([family]))
     for (const [, least, most] of css.matchAll(/font-weight: (\d+) (\d+)/g)) {
-      expect(Number(least)).toBeLessThanOrEqual(TITLE_WEIGHTS[0])
+      expect(Number(least)).toBeLessThanOrEqual(PUG_FONTS.titleWeight)
       expect(Number(most)).toBeGreaterThanOrEqual(TITLE_WEIGHTS[TITLE_WEIGHTS.length - 1])
     }
     expect(css).toMatch(/font-weight: \d+ \d+/)
@@ -46,8 +58,18 @@ it('leaves a bolder step above every weight a page name can have', () => {
   expect(boldest).toBeLessThanOrEqual(TITLE_WEIGHTS[TITLE_WEIGHTS.length - 1])
 })
 
-describe.each(Object.keys(TEXT_FONTS))('%s as the title font', id => {
-  it.each(TITLE_WEIGHTS)('keeps every digit one width at %d, and no wider than a KPI’s figure allows', weight => {
+describe.each(Object.keys(TEXT_FONTS) as TextFont[])('%s as the title font', id => {
+  const weights = TITLE_WEIGHTS.filter(weight => weight >= lightestTitle(id))
+
+  // A title set lighter than its font goes is drawn at the font's lightest, so what says where each font stops has to
+  // be what its package's files say. An update that adds a lighter weight fails here until a title can have it.
+  it('goes as light as a title in it can be, and no lighter', () => {
+    const starts = Array.from(fontStylesheet(id).matchAll(/font-weight: (\d+) \d+/g), ([, least]) => Number(least))
+    expect(starts.length).toBeGreaterThan(0)
+    expect(new Set(starts.map(least => Math.max(least, TITLE_WEIGHTS[0])))).toEqual(new Set([lightestTitle(id)]))
+  })
+
+  it.each(weights)('keeps every digit one width at %d, and no wider than a KPI’s figure allows', weight => {
     const font = fontAt(id, { wght: weight })
     const widths = Array.from('0123456789', digit => width(font, digit))
     expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.0005)
@@ -57,7 +79,7 @@ describe.each(Object.keys(TEXT_FONTS))('%s as the title font', id => {
 
   // STAT_FIGURE is at most 24% of its tile's inner width, tracked in by 0.025em. Past that it takes from the tile's own
   // padding.
-  it.each(TITLE_WEIGHTS)('fits the widest stat figure in its tile at %d', weight => {
+  it.each(weights)('fits the widest stat figure in its tile at %d', weight => {
     const figure = '23h 59m'
     expect((width(fontAt(id, { wght: weight }), figure) - 0.025 * figure.length) * 0.24).toBeLessThan(1.03)
   })
@@ -89,6 +111,26 @@ describe('compileFonts', () => {
   it('leaves the nav out of a title font', () => {
     expect(compileFonts({ title: 'rubik', titleWeight: 700 })).toMatchObject({ nav: 'inter', navWeight: 400 })
   })
+
+  // What <html> names is what is drawn.
+  it('draws a title lighter than its font goes at that font’s lightest', () => {
+    expect(compileFonts({ title: 'source-serif-4', titleWeight: 200 }).titleWeight).toBe(200)
+    expect(compileFonts({ title: 'figtree', titleWeight: 200 }).titleWeight).toBe(300)
+    expect(compileFonts({ title: 'figtree', titleWeight: 500 }).titleWeight).toBe(500)
+  })
+
+  it('counts a title in the text font by that font', () => {
+    expect(compileFonts({ text: 'figtree', titleWeight: 200 }).titleWeight).toBe(300)
+    expect(compileFonts({ text: 'figtree', title: 'inter', titleWeight: 200 }).titleWeight).toBe(200)
+  })
+
+  it.each(['source-serif-4', 'figtree'] as const)(
+    'holds a light title in %s at Pug’s weight in high contrast',
+    title => {
+      expect(compileFonts({ title, titleWeight: 200 }, 'high').titleWeight).toBe(400)
+      expect(compileFonts({ title, titleWeight: 600 }, 'high').titleWeight).toBe(600)
+    },
+  )
 })
 
 describe('the attributes', () => {
