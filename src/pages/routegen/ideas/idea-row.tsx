@@ -17,13 +17,27 @@ import { WhatPeopleDo } from './event-name'
 import { runOf, type TestRun, testIdeaAtom, testRunsAtom } from './ideas.atoms'
 import { OpenedIdea } from './opened-idea'
 import { ReplaceGoal, SetAsGoal } from './set-as-goal'
-import { obstacleTo, sharesOf, VERDICT_LABELS, waitingLine } from './verdicts'
+import { OBSTACLE_LABELS, sharesOf, VERDICT_LABELS, waitingLine } from './verdicts'
 
 const FAINT = 'text-xs text-muted-foreground'
 
+type Obstacle = keyof typeof OBSTACLE_LABELS
+
 // What pug found, or how far it is. Each text is all that its element holds, or a page translator would keep the one
 // before it.
-const Standing = ({ idea, run, nightly, now }: { idea: Idea; run?: TestRun; nightly: boolean; now: Date }) => {
+const Standing = ({
+  idea,
+  obstacle,
+  run,
+  nightly,
+  now,
+}: {
+  idea: Idea
+  obstacle?: Obstacle
+  run?: TestRun
+  nightly: boolean
+  now: Date
+}) => {
   const { test } = idea
   if (!test) {
     if (run === 'running') {
@@ -46,15 +60,9 @@ const Standing = ({ idea, run, nightly, now }: { idea: Idea; run?: TestRun; nigh
     )
   }
 
-  // More people wouldn't help, and what would is said once over all the ideas.
-  const obstacle = obstacleTo(idea)
-  if (obstacle) {
-    return (
-      <span className="text-muted-foreground">
-        {obstacle.is === 'new' ? t`Can't be tested yet` : t`Can't be tested here`}
-      </span>
-    )
-  }
+  // It isn't for too few people. What keeps all ideas from an answer is said once above them.
+  if (obstacle) return <span className="text-muted-foreground">{i18n._(OBSTACLE_LABELS[obstacle])}</span>
+
   const label = VERDICT_LABELS[test.verdict]
   return (
     <>
@@ -91,6 +99,7 @@ export const IdeaRow = ({
   result,
   format,
   hasShares,
+  obstacle,
   open,
   onToggle,
   nightly,
@@ -105,6 +114,8 @@ export const IdeaRow = ({
   format: (share: number) => string
   // Whether any row of its section has shares, or the columns for them would only be empty.
   hasShares: boolean
+  // Why its last test has no answer, where it isn't for too few people.
+  obstacle?: Obstacle
   open: boolean
   onToggle: () => void
   nightly: boolean
@@ -229,7 +240,7 @@ export const IdeaRow = ({
           )}
         >
           <div role="status">
-            <Standing idea={idea} run={run} nightly={nightly} now={now} />
+            <Standing idea={idea} obstacle={obstacle} run={run} nightly={nightly} now={now} />
           </div>
           {did && others && (
             <p className={cn('mt-0.5 @2xl:hidden', FAINT)}>{t`${did}, against ${others} of others like them`}</p>
@@ -259,6 +270,7 @@ export const IdeaRow = ({
               result={result}
               format={format}
               besideShares={hasShares}
+              wasEarly={obstacle === 'early'}
               nightly={nightly}
               now={now}
               onDeleted={() =>

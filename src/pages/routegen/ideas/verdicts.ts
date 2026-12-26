@@ -7,7 +7,7 @@ import {
   type IdeaTest,
   Verdict,
 } from '@/api/genproto/dashboard/ideas/v1/ideas_pb'
-import { fmtDate } from '@/lib/date-presets'
+import { fmtDate, startOfDay } from '@/lib/date-presets'
 import { formatCount, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
 import { outOf } from './shares'
@@ -107,6 +107,28 @@ export const obstacleTo = (idea: Idea) => {
   const tested = tsToDate(test.testTime)
   const isTooNew = test.arrivalCount === 0n && (!tested || answers > tested)
   return isTooNew ? { is: 'new' as const, start, answers } : undefined
+}
+
+// The same for the whole project, by the latest test of any idea about coming back. An older one can be from before the
+// first people counted, or from before anybody accepted cookies.
+export const obstacleHere = (ideas: Idea[]) => {
+  const testMs = ({ test }: Idea) => tsToDate(test?.testTime)?.getTime() ?? 0
+  const [latest] = ideas.filter(idea => isReturn(idea) && idea.test).sort((a, b) => testMs(b) - testMs(a))
+  return latest && obstacleTo(latest)
+}
+
+// What a row says about such an idea.
+export const OBSTACLE_LABELS = {
+  new: msg`Can't be tested yet`,
+  cookieless: msg`Can't be tested here`,
+  early: msg`Tested too early`,
+}
+
+// Which of them it is. Once a new test could find somebody, the last one only came too early.
+export const obstacleNow = (idea: Idea, here: ReturnType<typeof obstacleHere>, now: Date) => {
+  if (!obstacleTo(idea)) return undefined
+  const isGone = !here || (here.is === 'new' && startOfDay(here.answers) <= now)
+  return isGone ? 'early' : here.is
 }
 
 // Below it nobody can say how many people an answer takes.

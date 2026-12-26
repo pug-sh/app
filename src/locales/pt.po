@@ -2720,11 +2720,11 @@ msgstr "Chamada"
 msgid "Campaign"
 msgstr "Campanha"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "Can't be tested here"
 msgstr "Não é possível testar aqui"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "Can't be tested yet"
 msgstr "Ainda não é possível testar"
 
@@ -9380,6 +9380,10 @@ msgstr "Testar uma ideia"
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Tested just now."
 msgstr "Testada agora mesmo."
+
+#: src/pages/routegen/ideas/verdicts.ts
+msgid "Tested too early"
+msgstr "Testada cedo demais"
 
 #: src/pages/routegen/ideas/idea-row.tsx
 msgid "Testing"

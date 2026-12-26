@@ -45,6 +45,13 @@ it('goes by the latest test', () => {
   expect(read([before, since])[0]).toMatch(/^Pug can't say yet what brings people back here. Of the 84 new people /)
 })
 
+// The note sends people to such an idea, which is tested as soon as it is written.
+it('stays after a later test about the same day', () => {
+  const fresh = waiting({ countingStartTime: at('2026-09-12'), testTime: at('2026-09-19') })
+  const visits = idea({ outcome: reaching({ kind: 'signed_up' }), test: test(Verdict.NO_DIFFERENCE) })
+  expect(read([fresh, visits])[0]).toMatch(/^Pug is new here/)
+})
+
 it('says how few have come back so far', () => {
   const few = { arrivalCount: 84n, reachedCount: 6n, firstArrivalTime: at('2026-06-22') }
   const start =

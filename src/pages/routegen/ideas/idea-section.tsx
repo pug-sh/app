@@ -9,7 +9,7 @@ import { ResultName } from './event-name'
 import { IdeaRow } from './idea-row'
 import { type IdeaSection, inOrder } from './outcomes'
 import { shareFormat } from './shares'
-import { allSharesOf, baseLine, sharesOf } from './verdicts'
+import { allSharesOf, baseLine, obstacleHere, obstacleNow, sharesOf } from './verdicts'
 
 const HEAD = cn('py-2 text-xs font-medium text-muted-foreground uppercase tracking-wider')
 
@@ -56,6 +56,7 @@ export const Section = ({
   // Where nobody counts for coming back, the note over all the ideas says why. "0 of 0" would read as if nobody came.
   const count = test && (result || test.arrivalCount > 0n) && baseLine(test, !result)
   const name = result && <ResultName goal={goal} event={result} />
+  const obstacle = obstacleHere(ideas)
   // By its event, since a goal keeps its id when another event takes its place.
   const goalIdOf = ({ event, goalId }: Idea) => {
     if (!goals) return goalId
@@ -102,6 +103,7 @@ export const Section = ({
               result={name}
               format={format}
               hasShares={hasShares}
+              obstacle={obstacleNow(idea, obstacle, now)}
               open={open.includes(idea.id)}
               onToggle={() => onToggle(idea.id)}
               nightly={nightly}

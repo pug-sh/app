@@ -2720,11 +2720,11 @@ msgstr "Llamada"
 msgid "Campaign"
 msgstr "Campaña"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "Can't be tested here"
 msgstr "Aquí no se puede evaluar"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "Can't be tested yet"
 msgstr "Aún no se puede evaluar"
 
@@ -9380,6 +9380,10 @@ msgstr "Evaluar una idea"
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Tested just now."
 msgstr "Se acaba de evaluar."
+
+#: src/pages/routegen/ideas/verdicts.ts
+msgid "Tested too early"
+msgstr "Se evaluó demasiado pronto"
 
 #: src/pages/routegen/ideas/idea-row.tsx
 msgid "Testing"

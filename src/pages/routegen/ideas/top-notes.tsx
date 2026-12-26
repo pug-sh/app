@@ -5,7 +5,7 @@ import { CONSENT_DOCS_URL } from '@/components/cookieless-note'
 import { fmtDate } from '@/lib/date-presets'
 import { formatCount, sentenceGap } from '@/lib/intl'
 import { tsToDate } from '@/lib/timestamp'
-import { DAY_MS, isEarly, isReturn, obstacleTo } from './verdicts'
+import { DAY_MS, isEarly, isReturn, obstacleHere } from './verdicts'
 
 // The job that tests ideas at night has a run that works at least once a day, so this leaves a day to spare.
 const NIGHTLY_MS = 2 * DAY_MS
@@ -41,12 +41,7 @@ const howFewCameBack = ({ arrivalCount, reachedCount, firstArrivalTime }: IdeaTe
 
 // Why Pug can't tell yet who comes back, or never can.
 const whyNot = (ideas: Idea[], nightly: boolean) => {
-  const tested = ideas.filter(idea => isReturn(idea) && idea.test)
-  const testMs = ({ test }: Idea) => tsToDate(test?.testTime)?.getTime() ?? 0
-  const [latest] = [...tested].sort((a, b) => testMs(b) - testMs(a))
-  if (!latest) return undefined
-
-  const obstacle = obstacleTo(latest)
+  const obstacle = obstacleHere(ideas)
   if (obstacle?.is === 'new') {
     const answers = fmtDate(obstacle.answers)
     const start = fmtDate(obstacle.start)
@@ -63,8 +58,9 @@ const whyNot = (ideas: Idea[], nightly: boolean) => {
     )
   }
 
+  const tests = ideas.flatMap(idea => (isReturn(idea) && idea.test) || [])
+  if (tests.length === 0) return undefined
   // An idea about a new event is tested from its first day on, so the others say more about the project.
-  const tests = tested.flatMap(({ test }) => test ?? [])
   const widest = tests.reduce((most, test) => (test.arrivalCount > most.arrivalCount ? test : most))
   if (!isEarly(widest)) return undefined
   return (

@@ -2720,11 +2720,11 @@ msgstr "通话"
 msgid "Campaign"
 msgstr "营销活动"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "Can't be tested here"
 msgstr "这里无法验证"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "Can't be tested yet"
 msgstr "暂时无法验证"
 
@@ -9380,6 +9380,10 @@ msgstr "验证想法"
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Tested just now."
 msgstr "刚刚验证过。"
+
+#: src/pages/routegen/ideas/verdicts.ts
+msgid "Tested too early"
+msgstr "上次验证太早"
 
 #: src/pages/routegen/ideas/idea-row.tsx
 msgid "Testing"

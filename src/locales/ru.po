@@ -2720,11 +2720,11 @@ msgstr "Звонок"
 msgid "Campaign"
 msgstr "Кампания"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "Can't be tested here"
 msgstr "Здесь нельзя проверить"
 
-#: src/pages/routegen/ideas/idea-row.tsx
+#: src/pages/routegen/ideas/verdicts.ts
 msgid "Can't be tested yet"
 msgstr "Пока нельзя проверить"
 
@@ -9380,6 +9380,10 @@ msgstr "Проверить идею"
 #: src/pages/routegen/ideas/opened-idea.tsx
 msgid "Tested just now."
 msgstr "Только что проверена."
+
+#: src/pages/routegen/ideas/verdicts.ts
+msgid "Tested too early"
+msgstr "Проверена слишком рано"
 
 #: src/pages/routegen/ideas/idea-row.tsx
 msgid "Testing"

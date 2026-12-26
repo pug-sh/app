@@ -271,13 +271,25 @@ it('says once at the top what keeps ideas from an answer', async () => {
   expect(screen.queryByText('Needs more people')).toBeNull()
 })
 
+it('says the same of an older test, now that the first visitors have accepted cookies', async () => {
+  const waiting = (id: string, init: Parameters<typeof test>[1]) =>
+    idea({ id, event: { kind: id }, test: test(Verdict.NEEDS_MORE_PEOPLE, { arrivalCount: 0n, ...init }) })
+  haveIdeas(
+    waiting('a', { cookielessCount: 900n, testTime: at('2026-09-19') }),
+    waiting('b', { countingStartTime: at('2026-09-20') }),
+  )
+  await mount()
+  expect(screen.getByText(/^Pug is new here/)).toBeTruthy()
+  expect(screen.getAllByText("Can't be tested yet")).toHaveLength(2)
+})
+
 // Its numbers are from a day on which nobody could count, and stay that until the next test.
-it('says of a test that came too early the same once the first ones count', async () => {
+it('says of a test that it came too early once the first ones count', async () => {
   vi.setSystemTime(new Date('2026-09-28T12:00:00Z'))
   const init = { arrivalCount: 0n, countingStartTime: at('2026-09-12'), testTime: at('2026-09-26') }
   haveIdeas(idea({ id: 'a', event: { kind: 'a' }, test: test(Verdict.NEEDS_MORE_PEOPLE, init) }))
   await mount()
-  expect(screen.getByText("Can't be tested yet")).toBeTruthy()
+  expect(screen.getByText('Tested too early')).toBeTruthy()
   expect(screen.getByText(/can be tested from Sep 27 on/)).toBeTruthy()
   expect(screen.queryByText(/Nobody with their second week behind them/)).toBeNull()
 })
