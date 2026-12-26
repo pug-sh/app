@@ -24,6 +24,7 @@ import { drawnNotesAtom } from '@/data/annotations.atoms'
 import { activeOrgAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams } from '@/hooks/use-filter-query-params'
 import { clearSchemaCache } from '@/hooks/use-global-filter-schema'
+import { ScreenObserver, showEverything, watchScreen } from '@/test/on-screen'
 import { dashboardListAtom, fetchDashboardAtom, fetchDashboardsAtom } from '../dashboard.atoms'
 
 const { query, getDashboard, dashboardWrites, list, getFilterSchema, tileDraws } = vi.hoisted(() => ({
@@ -170,6 +171,7 @@ const save = () => act(async () => fireEvent.keyDown(window, { key: 's', ctrlKey
 const urlParam = (name: string) => new URLSearchParams(window.location.search).get(name)
 
 beforeEach(() => {
+  showEverything()
   clearSchemaCache()
   query.mockReset().mockResolvedValue(create(QueryResponseSchema))
   getFilterSchema.mockReset().mockResolvedValue(create(GetFilterSchemaResponseSchema))
@@ -821,6 +823,50 @@ describe('dashboard stored answers', () => {
     open('/dashboards/d3')
     await waitFor(() => expect(queriesFor('visit').length).toBeGreaterThan(0))
     expect(window.location.search).not.toContain('tf=')
+  })
+})
+
+describe('a tile further down than the page has scrolled', () => {
+  beforeEach(watchScreen)
+  // The board's tiles, from the top.
+  const openTiles = async () => {
+    open('/dashboards/d4')
+    await waitFor(() => expect(ScreenObserver.watching.size).toBe(2))
+    return [...ScreenObserver.watching]
+  }
+
+  it('asks for nothing until the page is near it', async () => {
+    const [first, second] = await openTiles()
+    await settle()
+    expect(query).not.toHaveBeenCalled()
+
+    first.report(true)
+    await waitFor(() => expect(queriesFor('signup')).toHaveLength(1))
+    second.report(false)
+    await settle()
+    expect(queriesFor('purchase')).toHaveLength(0)
+
+    second.report(true)
+    await waitFor(() => expect(queriesFor('purchase')).toHaveLength(1))
+    expect(queriesFor('signup')).toHaveLength(1)
+  })
+
+  it('takes no stored answer once it is near, after a Refresh that came before', async () => {
+    const [first, second] = await openTiles()
+    first.report(true)
+    await waitFor(() => expect(maxAgesFor('signup')).toEqual([DAY_MS]))
+    fireEvent.click(screen.getByLabelText('Refresh dashboard'))
+    await waitFor(() => expect(maxAgesFor('signup')).toEqual([DAY_MS, 0]))
+
+    second.report(true)
+    await waitFor(() => expect(maxAgesFor('purchase')).toEqual([0]))
+  })
+
+  // The note opens on the first chart to read it, wherever that is, and its numbers need that chart's answer.
+  it('asks at once where the page opens with a note', async () => {
+    open(`/dashboards/d4?note=${'n'.repeat(20)}`)
+    await waitFor(() => expect(queriesFor('purchase')).toHaveLength(1))
+    expect(queriesFor('signup')).toHaveLength(1)
   })
 })
 

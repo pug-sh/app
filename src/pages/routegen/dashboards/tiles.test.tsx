@@ -2,7 +2,7 @@ import { create } from '@bufbuild/protobuf'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createStore, Provider } from 'jotai'
 import type { ComponentProps, ReactNode } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { PropertySource } from '@/api/genproto/common/v1/filter_schema_pb'
 import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import {
@@ -21,6 +21,7 @@ import { activeProjectAtom } from '@/data/workspace.atoms'
 import { readFilterQueryParams, TIME_FROM_PARAM } from '@/hooks/use-filter-query-params'
 import { fmtDateRange } from '@/lib/date-presets'
 import { keepFading } from '@/test/note-charts'
+import { ScreenObserver, watchScreen } from '@/test/on-screen'
 import { wearTheme } from '@/test/wear-theme'
 import type { ShownAnswer } from './insight-tile-content'
 import type { AnswerAge } from './stored-answers'
@@ -373,6 +374,27 @@ describe("a viewed tile's links to its events and people", () => {
 it("a tile's chart hears that its board is being edited", async () => {
   await openMenu(DashboardTileViewMode.LINE)
   expect(answer.editing).toBe(true)
+})
+
+it("says on paper that a tile the page hasn't scrolled near holds nothing yet", () => {
+  watchScreen()
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  render(
+    <Provider store={createStore()}>
+      <DashboardTileBody tile={trend(DashboardTileViewMode.LINE)} />
+    </Provider>,
+  )
+  const line = screen.getByText('Not loaded yet. Scroll to it, then print again.')
+  expect([...line.classList]).toEqual(expect.arrayContaining(['hidden', 'print:block']))
+  const chart = line.parentElement?.querySelector('.print\\:hidden')
+  expect(chart?.isConnected).toBe(true)
+
+  const [observer] = [...ScreenObserver.watching]
+  observer.report(true)
+  expect(line.isConnected).toBe(false)
+  expect([chart?.isConnected, chart?.classList.contains('print:hidden')]).toEqual([true, false])
 })
 
 // A touch screen has no hover to show them, and paper no use for them.

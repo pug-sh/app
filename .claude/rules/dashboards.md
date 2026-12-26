@@ -17,6 +17,7 @@ Number formats, analysis options, filters and the links out of a tile are in `in
 - A save's answer has no `share_id`, so `upsertDashboardAtom` keeps the one the edit began with.
 - Sharing reads the dashboard again first: `Update` overwrites the name and defaults, and checks no version.
 - A tile shows its own placeholder until its first answer (`pending`): a bar for a figure, a block for anything else.
+- **A tile asks for its answer once the page has scrolled near it** (`useNearScreen`), and until then prints a line saying so. It is `held`, not mounted later, or it wouldn't know of a Refresh that came before and would take a stored answer. Its notes are read at once all the same, since a link to a note looks for it in every tile, and a page opened by such a link holds nothing back: the note's numbers need its chart's answer. A public link has its results in hand and holds nothing back.
 
 ## Stored answers
 

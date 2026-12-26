@@ -7,6 +7,7 @@ import { FilterOperator } from '@/api/genproto/common/v1/filters_pb'
 import { ComparePeriod, DashboardTileSchema } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { Granularity, InsightType, type QueryRequest } from '@/api/genproto/shared/insights/v1/insights_pb'
 import { createFilter } from '@/components/event-filters/filter-model'
+import { showEverything } from '@/test/on-screen'
 
 const { queryRPC, emptyQualifiers, shareMeta } = vi.hoisted(() => ({
   queryRPC: vi.fn(async (_query: QueryRequest) => ({ result: { case: undefined } })),
@@ -40,6 +41,8 @@ vi.mock('./insight-tile-view', () => ({
 const { DashboardGrid } = await import('./grid')
 
 const range = { from: new Date('2026-10-01T00:00:00Z'), to: new Date('2026-10-08T00:00:00Z') }
+
+beforeEach(showEverything)
 
 describe('dashboard filters in tile RPCs', () => {
   it('filters every tile and its comparison, then reruns the original queries when cleared', async () => {

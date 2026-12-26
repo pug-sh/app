@@ -22,7 +22,7 @@ The chart asks one `USUAL_RANGE` query beside its own (`usual-range.ts`), for Vi
 
 ## Tiles built on scroll
 
-`DeferredTile` builds a tile, and so sends its queries, once the page has scrolled within 300px of it. The map and everything under it wait in Traffic analytics, and the platform breakdown and everything under it in Product analytics.
+`DeferredTile` builds a tile, and so sends its queries, once the page has scrolled within 300px of it (`useNearScreen`, which dashboards use too). The map and everything under it wait in Traffic analytics, and the platform breakdown and everything under it in Product analytics.
 
 - **The empty tile has the real one's title and size**, so nothing moves when it is built. The size is a class at the call site: change a tile's height in both places.
 - A press of Tab builds every tile, since Tab only stops at controls that exist.
