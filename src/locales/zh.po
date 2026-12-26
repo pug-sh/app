@@ -2668,7 +2668,7 @@ msgstr "绘制图表"
 #: src/pages/routegen/profiles/[profileId]/properties/index.page.tsx
 msgctxt "where there is little room"
 msgid "Chart it"
-msgstr "图表"
+msgstr "绘制图表"
 
 #: src/components/share-chart-button.tsx
 msgid "Chart title"
