@@ -125,15 +125,11 @@ export default defineConfig({
           if (!id.includes('node_modules')) return
 
           if (id.includes('/react/') || id.includes('/react-dom/')) return 'vendor-react'
-          if (
-            id.includes('/maplibre-gl/') ||
-            id.includes('/pmtiles/') ||
-            id.includes('/protomaps-themes-base/') ||
-            id.includes('/topojson-client/') ||
-            id.includes('/world-atlas/')
-          ) {
+          if (id.includes('/maplibre-gl/') || id.includes('/pmtiles/') || id.includes('/protomaps-themes-base/')) {
             return 'vendor-maplibre'
           }
+          // The country map's outlines, 240 kB sent, which Live's map never draws.
+          if (id.includes('/topojson-client/') || id.includes('/world-atlas/')) return 'vendor-world-atlas'
           // The rules engine, which most pages never need: network/load-validator.ts asks for it when something is saved.
           if (/\/@bufbuild\/(cel|cel-spec|re2|protovalidate)\//.test(id)) return 'vendor-validation'
           if (id.includes('/@bufbuild/') || id.includes('/@connectrpc/')) return 'vendor-proto'

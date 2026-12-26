@@ -9,7 +9,7 @@ import { insightsRPCAtom } from '@/api/rpc'
 import { customerIdAtom } from '@/auth/jwt.atoms'
 import { recallSchema, rememberSchema } from '@/data/remembered'
 import { storedPrefsAtom } from '@/data/stored-prefs'
-import { activeProjectAtom, lastOrgIdAtom, lastProjectByOrgAtom, projectHeaderAtom } from '@/data/workspace.atoms'
+import { activeProjectAtom, bootProjectId, projectHeaderAtom } from '@/data/workspace.atoms'
 import { type Bindings, pickBindings } from './tile-bindings'
 import type { OverviewMode } from './url-state'
 
@@ -85,11 +85,10 @@ const landSchema = (get: Getter, set: Setter, projectId: string, schema: GetFilt
   rememberSchema(get(customerIdAtom), projectId, schema)
 }
 
-// Asked at boot alongside the workspace. Only for the last project opened in the stored org: a project
-// this account can't open is refused as Unauthenticated, which makes the transport refresh the session.
+// Asked at boot alongside the workspace.
 export const prefetchOverviewSchemaAtom = atom(null, (get, set, routeProjectId: string | null) => {
-  const projectId = get(lastProjectByOrgAtom)[get(lastOrgIdAtom)]
-  if (!projectId || (routeProjectId && routeProjectId !== projectId)) return
+  const projectId = bootProjectId(get, routeProjectId)
+  if (!projectId) return
   const current = get(overviewSchemaStateAtom)
   if (current?.prefetch && current.projectId === projectId) return
   const prefetch = get(insightsRPCAtom).getFilterSchema({}, { headers: { 'x-project-id': projectId } })
