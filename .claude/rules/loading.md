@@ -29,6 +29,7 @@ A page draws what it knows at once, and nothing on screen moves when the rest ar
 
 - **It is only a head start.** Everything is asked for again behind the page. An org or project that came back the same keeps its object, since most pages key their queries on it and a new one would send them all again.
 - The page's code comes first: `WorkspaceBootstrap` opens the copy once the code is in, or React's 300 ms fallback takes back most of the gain.
+- **Live's events are asked for at startup too** (`prefetchLiveEventsAtom`), before the map's code is in, which is the app's largest download. Only the page's first question takes that answer.
 - What is gone since is closed. A deleted project gives way to another on the same page, or to "Project not found" when the address named it. An org the member was removed from closes as though they had left it.
 - Some visits take the usual way: a link to a project the copy doesn't hold, a sign-in that joined an org, an org with no projects, and an address with a page but no project (`/settings/billing`), which would lose its page.
 - An empty event list is never kept, or the setup screen would show for a moment over a project's first events.

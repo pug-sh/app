@@ -1,6 +1,6 @@
 import { plural, t } from '@lingui/core/macro'
 import { Trans } from '@lingui/react/macro'
-import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { AlertCircle } from 'lucide-react'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -65,7 +65,7 @@ import { cn } from '@/lib/utils'
 import { LinkPrefetch } from '@/pages/link-prefetch'
 import { PageFallback } from '@/pages/page-fallback'
 import { prefetchOverviewSchemaAtom } from '@/pages/routegen/overview/overview.atoms'
-import { landingRoute, OVERVIEW_ROUTE, routes } from '@/pages/routes'
+import { LIVE_ROUTE, landingRoute, OVERVIEW_ROUTE, routes } from '@/pages/routes'
 import { SharedDashboardSkeleton } from '@/pages/shared-dashboard-skeleton'
 import { applyCompiledTheme } from '@/theme/apply'
 import { buildPaintCache, readPaintCache, writePaintCache } from '@/theme/paint-cache'
@@ -145,13 +145,21 @@ const LandingPreload = () => {
   const authenticated = useAtomValue(isAuthenticatedAtom)
   const { parser } = useRouter()
   const prefetchOverviewSchema = useSetAtom(prefetchOverviewSchemaAtom)
+  const store = useStore()
   useEffect(() => {
     if (!authenticated) return
     const { pathname } = window.location
     const landing = landingRoute(parser, pathname)
     void preloadLanding(landing)
     if (landing === OVERVIEW_ROUTE) prefetchOverviewSchema(projectIdOf(pathname))
-  }, [authenticated, parser, prefetchOverviewSchema])
+    // Imported here, or every page's first download would carry Live's helpers. If it can't load, the page asks.
+    if (landing === LIVE_ROUTE) {
+      import('@/pages/routegen/live/live.atoms').then(
+        ({ prefetchLiveEventsAtom }) => store.set(prefetchLiveEventsAtom, projectIdOf(pathname)),
+        () => {},
+      )
+    }
+  }, [authenticated, parser, prefetchOverviewSchema, store])
   return null
 }
 

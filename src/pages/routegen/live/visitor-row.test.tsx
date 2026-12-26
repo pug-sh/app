@@ -1,9 +1,20 @@
 import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { createStore, Provider } from 'jotai'
 import { describe, expect, it, vi } from 'vitest'
 import { type ActivityEvent, ActivityEventSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
+import { EMPTY_JOURNEY } from '@/components/live-map/live-visitors'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { themeContrastAtom } from '@/data/theme.atoms'
 import VisitorRow from './visitor-row'
+
+const { drawn } = vi.hoisted(() => ({ drawn: vi.fn() }))
+vi.mock('@/components/country-flag', () => ({
+  CountryFlag: () => {
+    drawn()
+    return null
+  },
+}))
 
 // A page view with what the web SDK sends about the page, so both of its cards have something to show.
 const PAGE_VIEW = create(ActivityEventSchema, {
@@ -39,7 +50,7 @@ const hover = (element: HTMLElement) => {
 
 // A selected visitor, so its journey shows. Live lists a journey newest first, and the visitor is its newest event.
 const renderRow = () => {
-  const onClick = vi.fn()
+  const onSelect = vi.fn()
   const onHover = vi.fn()
   const row = (journey: ActivityEvent[]) => (
     <ul>
@@ -48,13 +59,13 @@ const renderRow = () => {
         journey={journey}
         selected
         highlighted={false}
-        onClick={onClick}
+        onSelect={onSelect}
         onHover={onHover}
       />
     </ul>
   )
   const { rerender } = render(row([PAGE_VIEW]), { wrapper: TooltipProvider })
-  return { onClick, onHover, rerender: (journey: ActivityEvent[]) => rerender(row(journey)) }
+  return { onSelect, onHover, rerender: (journey: ActivityEvent[]) => rerender(row(journey)) }
 }
 
 const icon = () => screen.getByRole('button', { name: 'Event details' })
@@ -87,11 +98,11 @@ describe("a Live visitor's recent activity", () => {
   })
 
   it('leaves the visitor selected when the icon is clicked', () => {
-    const { onClick } = renderRow()
+    const { onSelect } = renderRow()
 
     fireEvent.click(icon())
 
-    expect(onClick).not.toHaveBeenCalled()
+    expect(onSelect).not.toHaveBeenCalled()
   })
 
   // The map highlights the visitor under the pointer, so moving down into its journey must not let go of it.
@@ -106,4 +117,32 @@ describe("a Live visitor's recent activity", () => {
 
     expect(onHover).not.toHaveBeenCalledWith(null)
   })
+})
+
+it('is drawn again only for something it shows, the theme included', () => {
+  const store = createStore()
+  const select = () => {}
+  const hover = () => {}
+  const row = (highlighted: boolean) => (
+    <Provider store={store}>
+      <VisitorRow
+        visitor={PAGE_VIEW}
+        journey={EMPTY_JOURNEY}
+        span="2m"
+        selected={false}
+        highlighted={highlighted}
+        onSelect={select}
+        onHover={hover}
+      />
+    </Provider>
+  )
+  const { rerender } = render(row(false))
+  drawn.mockClear()
+
+  rerender(row(false))
+  expect(drawn).not.toHaveBeenCalled()
+  rerender(row(true))
+  expect(drawn).toHaveBeenCalledTimes(1)
+  act(() => store.set(themeContrastAtom, 'high'))
+  expect(drawn).toHaveBeenCalledTimes(2)
 })

@@ -1,13 +1,21 @@
 import { create } from '@bufbuild/protobuf'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { ActivityEventSchema } from '@/api/genproto/shared/activity/v1/activity_pb'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { speakTestLanguage, unmarkedTexts, wide } from '@/test/test-language'
 
-const { live } = vi.hoisted(() => ({ live: { current: {} } }))
+const { live, map } = vi.hoisted(() => ({
+  live: { current: {} },
+  map: { hover: (_: string | null) => {} },
+}))
 vi.mock('./use-live-events', () => ({ useLiveEvents: () => live.current }))
-vi.mock('@/components/live-map/visitor-map', () => ({ default: () => null }))
+vi.mock('@/components/live-map/visitor-map', () => ({
+  default: ({ onHoverVisitor }: { onHoverVisitor: typeof map.hover }) => {
+    map.hover = onHoverVisitor
+    return null
+  },
+}))
 vi.mock('@/data/workspace.atoms', async importOriginal => {
   const actual = await importOriginal<typeof import('@/data/workspace.atoms')>()
   const { atom } = await import('jotai')
@@ -81,4 +89,35 @@ it('says who is picked, and how many the filters leave', () => {
   live.current = feed(answered)
   rerender(<LiveVisitorsPage />)
   expect(screen.getByText(/^Left/).textContent).toBe('Left · last did signup')
+})
+
+// happy-dom lays nothing out, so the list is told its size.
+it('draws a long list as far as it is scrolled, and down to the visitor under the pointer on the map', async () => {
+  const visit = (_: unknown, i: number) => create(ActivityEventSchema, { distinctId: `v${i}`, kind: 'page_view' })
+  live.current = feed({ loading: false, lastUpdated: new Date(), events: Array.from({ length: 300 }, visit) })
+  render(<LiveVisitorsPage />, { wrapper: TooltipProvider })
+  fireEvent.click(screen.getByRole('button', { name: 'Expand panel' }))
+  const list = document.querySelector('aside ul') as HTMLUListElement
+  expect(list.children.length).toBeLessThan(50)
+
+  const scrollTo = (scrollTop: number) => {
+    for (const [key, value] of Object.entries({ scrollHeight: 21_000, clientHeight: 400, scrollTop })) {
+      Object.defineProperty(list, key, { configurable: true, value })
+    }
+    fireEvent.scroll(list)
+  }
+  scrollTo(10_500)
+  const row = await screen.findByText('v155')
+  expect(list.children.length).toBeLessThan(200)
+
+  act(() => map.hover('v290'))
+  expect(screen.getByText('v290')).toBeTruthy()
+  act(() => map.hover(null))
+  scrollTo(0)
+  await act(() => new Promise(requestAnimationFrame))
+  expect(row.isConnected).toBe(true)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse panel' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Expand panel' }))
+  expect(document.querySelectorAll('aside li').length).toBeLessThan(50)
 })
