@@ -7,10 +7,12 @@ import {
   VisualizationOptions_LegendPosition,
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { InsightQuerySpecSchema, InsightType } from '@/api/genproto/shared/insights/v1/insights_pb'
+import { INSIGHT_TYPE_VALUES } from '../insights/constants'
 import { tileOptionApplicability } from './panels/option-applicability'
 import {
   dashboardTileViewModes,
   dashboardTileViewModeToViewMode,
+  drawnViewMode,
   getInitialDashboardTileViewMode,
   resolveDashboardLegendPosition,
   tileDrawsNotes,
@@ -174,6 +176,15 @@ describe('tileDrawsNotes', () => {
     expect(tileDrawsNotes(create(DashboardTileSchema, { content: { case: 'markdown', value: { body: 'Hi' } } }))).toBe(
       false,
     )
+  })
+})
+
+describe('the view a tile is drawn in', () => {
+  // A new type fails this until it has a view of its own, or draws a number.
+  it('is a number for a trend alone', () => {
+    const { KPI } = DashboardTileViewMode
+    expect(INSIGHT_TYPE_VALUES.filter(type => drawnViewMode(type, KPI) === KPI)).toEqual([InsightType.TRENDS])
+    expect(drawnViewMode(undefined, KPI)).toBe(KPI)
   })
 })
 

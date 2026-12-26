@@ -133,6 +133,40 @@ it('opens the picker on the line that was clicked, where a stored gap sits above
   expect(top('Picker')).toBeLessThan(top('Tile C'))
 })
 
+describe('the places for a tile between two rows', () => {
+  const tilesAt = (...rows: number[]) =>
+    rows.map((y, i) => create(DashboardTileSchema, { id: `t${i}`, position: { x: 0, y, w: 72, h: 18 } }))
+  const board = (tiles: ReturnType<typeof tilesAt>, onInsertAt = vi.fn()) => (
+    <DashboardGrid mode="edit" tiles={tiles} renderTile={() => null} onInsertAt={onInsertAt} />
+  )
+  const places = () => screen.queryAllByRole('button', { name: 'Add a tile here' })
+  const tops = () => places().map(place => place.parentElement?.style.top)
+
+  it.each([
+    ['just opened', [0, 18, 36]],
+    ['just opened with a stored gap in it', [0, 38, 57]],
+  ])('are there on a board %s', (_, rows) => {
+    const onInsertAt = vi.fn()
+    render(board(tilesAt(...rows), onInsertAt))
+    expect(tops()).toEqual(['308px', '632px'])
+
+    fireEvent.click(places()[1])
+    const drawnRows = new Map([
+      ['t0', 0],
+      ['t1', 18],
+      ['t2', 36],
+    ])
+    expect(onInsertAt).toHaveBeenCalledWith(36, drawnRows)
+  })
+
+  it('follow the tiles when one is deleted', () => {
+    const [first, second, third] = tilesAt(0, 18, 36)
+    const { rerender } = render(board([first, second, third]))
+    rerender(board([first, third]))
+    expect(tops()).toEqual(['308px'])
+  })
+})
+
 describe("a tile's settings", () => {
   afterEach(() => {
     screenIs.mobile = false

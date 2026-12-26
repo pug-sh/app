@@ -16,7 +16,7 @@ import { i18n } from '@/lib/language'
 import { toProtoTimeRange } from '@/lib/timestamp'
 import { civilToInstant, type ZonedCivil, zonedCivil } from '@/lib/timezone'
 import { emptyReadsAsZero } from '../insights/helpers'
-import { dashboardTileViewModeToViewMode } from './tile-settings'
+import { dashboardTileViewModeToViewMode, drawnViewMode } from './tile-settings'
 
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
@@ -179,8 +179,9 @@ export const drawsComparisonLine = (viewMode: DashboardTileViewMode | undefined)
 // count or sum is, an average starts at its first bucket with data. A KPI compares one figure, whatever makes it up.
 // With formulas, the one series is a formula over hidden events.
 export const compareBlockedReason = (viewMode: DashboardTileViewMode, spec: InsightQuerySpec | undefined) => {
-  if (viewMode === DashboardTileViewMode.KPI) return null
-  if (!drawsComparisonLine(viewMode)) return t`Needs a line or area chart`
+  const drawn = drawnViewMode(spec?.insightType, viewMode)
+  if (drawn === DashboardTileViewMode.KPI) return null
+  if (!drawsComparisonLine(drawn)) return t`Needs a line or area chart`
   if (spec && spec.formulas.length > 0) {
     if (spec.formulas.length > 1 || spec.events.some(entry => !entry.hidden) || spec.breakdowns.length > 0) {
       return t`Needs one formula, every event hidden and no breakdown`

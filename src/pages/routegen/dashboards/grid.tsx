@@ -24,13 +24,7 @@ import { i18n } from '@/lib/language'
 import { bringIntoView } from './bring-into-view'
 import { BREAKPOINTS } from './constants'
 import { tilePosition } from './draft-state'
-import {
-  DISPLAY_GRID_COLUMNS,
-  displayPositionToStored,
-  drawnLayout,
-  getTileMinHeight,
-  layoutForTiles,
-} from './grid-layout'
+import { DISPLAY_GRID_COLUMNS, displayPositionToStored, drawnLayout, getTileMinHeight } from './grid-layout'
 import type { StoredAnswers } from './stored-answers'
 import { DashboardTileBody } from './tiles'
 
@@ -279,18 +273,15 @@ export const DashboardGrid = ({
   }, [settingsNode])
   const isMobile = useIsMobile()
 
-  const [insertRows, setInsertRows] = useState<ReadonlyMap<string, number>>(new Map())
+  // Worked out here, not taken from the grid: it reports its layout only once that changes, so a board just opened would
+  // offer no places between its rows.
+  const drawn = useMemo(() => drawnLayout(tiles), [tiles])
   const layouts = useMemo(() => {
-    const base = layoutForTiles(tiles)
-    if (insertOpen && insertAt != null) {
-      // The line was read off the drawn board, which a stored gap (a deleted tile's) can sit above.
-      const drawnBase = base.map(item => ({ ...item, y: insertRows.get(item.i) ?? item.y }))
-      return { lg: withRowAt(drawnBase, insertAt, rowsFor(settingsHeight)) }
-    }
-    if (!settingsOpen || !settingsTileId) return { lg: base }
-    // Under the row as it's drawn too: by the stored one, a tile that rose beside this one would end up below them.
-    return { lg: withSettingsRow(drawnLayout(tiles), settingsTileId, rowsFor(settingsHeight)) }
-  }, [tiles, settingsOpen, settingsTileId, insertOpen, insertAt, insertRows, settingsHeight])
+    const rows = rowsFor(settingsHeight)
+    if (insertOpen && insertAt != null) return { lg: withRowAt(drawn, insertAt, rows) }
+    if (settingsOpen && settingsTileId) return { lg: withSettingsRow(drawn, settingsTileId, rows) }
+    return { lg: drawn }
+  }, [drawn, settingsOpen, settingsTileId, insertOpen, insertAt, settingsHeight])
   const anchor = settingsTileId ? settingsAnchor(layouts.lg ?? [], settingsTileId) : null
 
   // The settings start below their tile's row, and the tile stays in view above them, clear of the floating edit bar.
@@ -312,10 +303,8 @@ export const DashboardGrid = ({
 
   const [arranging, setArranging] = useState(false)
   const [resizing, setResizing] = useState<{ id: string; w: number } | null>(null)
-  // What the grid drew, after compacting: a gap's line is read off it, not off the stored positions.
-  const [drawn, setDrawn] = useState<readonly LayoutItem[]>([])
   const cuts = useMemo(
-    () => (editable && onInsertAt && !stripOpen ? rowCuts(drawn.filter(item => item.i !== SETTINGS_ID)) : []),
+    () => (editable && onInsertAt && !stripOpen ? rowCuts(drawn) : []),
     [editable, onInsertAt, stripOpen, drawn],
   )
   const highlightRef = useRef<HTMLDivElement>(null)
@@ -428,15 +417,7 @@ export const DashboardGrid = ({
       {arranging || !onInsertAt
         ? null
         : cuts.map(at => (
-            <GapInsert
-              key={at}
-              at={at}
-              onInsert={() => {
-                const rows = new Map(drawn.map(item => [item.i, item.y]))
-                setInsertRows(rows)
-                onInsertAt(at, rows)
-              }}
-            />
+            <GapInsert key={at} at={at} onInsert={() => onInsertAt(at, new Map(drawn.map(item => [item.i, item.y])))} />
           ))}
       <ResponsiveGridLayoutWithWidth
         className="layout dashboard-grid"
@@ -454,7 +435,6 @@ export const DashboardGrid = ({
             "button, a, input, textarea, [contenteditable='true'], [data-no-drag='true'], .react-resizable-handle",
         }}
         resizeConfig={{ enabled: editable }}
-        onLayoutChange={setDrawn}
         onDrag={() => setArranging(true)}
         onResizeStart={() => setArranging(true)}
         onResize={(_layout, _old, item) => {

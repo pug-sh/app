@@ -97,12 +97,12 @@ afterEach(() => {
   window.history.replaceState(null, '', '/')
 })
 
-const trend = (viewMode: DashboardTileViewMode) =>
+const trend = (viewMode: DashboardTileViewMode, insightType = InsightType.TRENDS) =>
   create(DashboardTileSchema, {
     id: 't1',
     displayName: 'Visitors',
     viewMode,
-    content: { case: 'insight', value: { spec: { insightType: InsightType.TRENDS } } },
+    content: { case: 'insight', value: { spec: { insightType } } },
   })
 
 const from = (country: string) => createFilter('$country', PropertySource.AUTO, FilterOperator.EQUALS, country)
@@ -159,10 +159,10 @@ it('the menu of a tile that draws no notes has nothing for them', async () => {
 
 // As on the Overview: a heading to a screen reader and a label to the eye, so a theme's title font is for its figure.
 it("a KPI's name stays in the text font, where a chart's is a title", () => {
-  const nameOf = (viewMode: DashboardTileViewMode) => {
+  const nameOf = (viewMode: DashboardTileViewMode, insightType?: InsightType) => {
     const { unmount } = render(
       <Provider store={createStore()}>
-        <DashboardTileBody tile={trend(viewMode)} />
+        <DashboardTileBody tile={trend(viewMode, insightType)} />
       </Provider>,
     )
     const classes = [...screen.getByRole('heading', { name: 'Visitors' }).classList]
@@ -171,6 +171,7 @@ it("a KPI's name stays in the text font, where a chart's is a title", () => {
   }
   expect(nameOf(DashboardTileViewMode.KPI)).toEqual(expect.arrayContaining(['font-sans', 'font-normal']))
   expect(nameOf(DashboardTileViewMode.LINE).filter(name => name.startsWith('font-'))).toEqual([])
+  expect(nameOf(DashboardTileViewMode.KPI, InsightType.FUNNEL)).toEqual(nameOf(DashboardTileViewMode.LINE))
 })
 
 it('thins the strip of its own colour in a theme of hairlines, and in no other', () => {
