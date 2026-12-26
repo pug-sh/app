@@ -157,6 +157,9 @@ const REASON_MESSAGES: Partial<Record<string, MessageDescriptor | null>> = {
   MCP_APPROVAL_OUTDATED: null,
   ALERT_KIND_NOT_SENT: null,
   EMAIL_NOT_VERIFIED: null,
+  IDEA_NOT_FOUND: null,
+  IDEA_LIMIT_REACHED: null,
+  IDEA_EVENT_INVALID: null,
 } satisfies Record<keyof typeof ErrorReason, MessageDescriptor | null>
 
 export const reasonMessage = (reason = '') => {
