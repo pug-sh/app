@@ -7,7 +7,7 @@ import {
 } from '@/api/genproto/dashboard/dashboards/v1/dashboards_pb'
 import { AggregationType, Granularity, type InsightQuerySpec } from '@/api/genproto/shared/insights/v1/insights_pb'
 import type { TimeRange } from '@/components/date-range-picker'
-import { formatCount } from '@/lib/intl'
+import { formatCount, numberFormat } from '@/lib/intl'
 import { nextZoneBucket } from '@/lib/timezone'
 import type { ChartPoint } from './charts/types'
 import type { ViewMode } from './constants'
@@ -146,16 +146,19 @@ const goalScale = (format: ValueFormat | undefined) => (format?.kind === F.PERCE
 // A goal is stored as its series' values are, and a percent is typed as it reads: 25 for 0.25. Twelve digits, or 0.07
 // would come back as 7.000000000000001.
 export const typedGoal = (value: number, format: ValueFormat | undefined) =>
-  Number((value * goalScale(format)).toPrecision(12))
+  numberFormat({ maximumSignificantDigits: 12, useGrouping: false }).format(value * goalScale(format))
 
-// A comma groups thousands where the language's own numbers do, as the axis prints them, or else marks the decimals.
-// More than one always group.
-const GROUPED = /^[+-]?[1-9]\d{0,2}(,\d{3})+(?![\d,])/
-const commaGroups = (text: string) =>
-  GROUPED.test(text) && (formatCount(1000).includes(',') || text.indexOf(',') !== text.lastIndexOf(','))
+// A comma or a dot groups thousands where the language's own numbers do, as the axis prints them, or else marks the
+// decimals. The first of several always groups.
+const GROUPED = /^[+-]?[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})*(?!\d|\1)/
+const ungrouped = (text: string) => {
+  const mark = text.match(GROUPED)?.[1]
+  if (!mark) return text
+  return text.split(/[.,]/).length > 2 || formatCount(1000).includes(mark) ? text.replaceAll(mark, '') : text
+}
 
 export const parseGoal = (typed: string, format: ValueFormat | undefined) => {
   // NFKC turns a Chinese input method's wide １，５００ into 1,500.
   const text = typed.normalize('NFKC').replace(/\s/g, '')
-  return Number.parseFloat(commaGroups(text) ? text.replaceAll(',', '') : text.replace(',', '.')) / goalScale(format)
+  return Number.parseFloat(ungrouped(text).replace(',', '.')) / goalScale(format)
 }

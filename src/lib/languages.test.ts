@@ -36,12 +36,22 @@ it('opens in the language chosen in this browser', async () => {
   expect(z.string().safeParse(1).error?.issues[0].message).toMatch(/[а-я]/)
 })
 
-it('brings the calendar and the checks of a form in Chinese too', async () => {
-  localStorage.setItem(STORED, '"zh"')
+it.each([
+  ['pt', 'pt-BR', /^Entrada inválida/],
+  ['zh', 'zh-CN', /[一-鿿]/],
+])('brings the calendar and the checks of a form in %s too', async (language, calendar, words) => {
+  localStorage.setItem(STORED, JSON.stringify(language))
   const { calendarWords } = await load()
-  expect(calendarWords().locale?.code).toBe('zh-CN')
+  expect(calendarWords().locale?.code).toBe(calendar)
   const { z } = await import('zod')
-  expect(z.string().safeParse(1).error?.issues[0].message).toMatch(/[一-鿿]/)
+  expect(z.string().safeParse(1).error?.issues[0].message).toMatch(words)
+})
+
+it('spells Saturday with its accent in the Portuguese calendar', async () => {
+  localStorage.setItem(STORED, '"pt"')
+  const { calendarWords } = await load()
+  const day = calendarWords().locale?.localize.day
+  expect([day?.(6, { width: 'short' }), day?.(6, { width: 'wide' })]).toEqual(['sáb', 'sábado'])
 })
 
 it.each([null, '"en"', '"xx"', '"__proto__"', 'ru', '{'])('opens in English with %s stored', async stored => {
@@ -57,6 +67,8 @@ it.each([
   [null, ['de', 'ru', 'en'], 'ru'],
   [null, ['en-GB', 'ru'], 'en'],
   [null, ['de'], 'en'],
+  [null, ['pt-BR', 'pt', 'en-US', 'en'], 'pt'],
+  [null, ['pt-PT', 'en'], 'pt'],
   [null, ['zh-CN', 'zh', 'en'], 'zh'],
   [null, ['zh-Hans-HK', 'en'], 'zh'],
   // Traditional Chinese, which a browser lists with a bare `zh` after it.

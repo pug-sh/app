@@ -77,9 +77,10 @@ describe('the account menu', () => {
   })
 
   it.each<[Language, string[], Language, string, string]>([
-    ['en', ['Русский', '简体中文'], 'zh', 'CN', 'Sign out'],
-    ['ru', ['English', '简体中文'], 'en', 'GB', 'Выйти'],
-    ['zh', ['English', 'Русский'], 'ru', 'RU', '退出登录'],
+    ['en', ['Português (Brasil)', 'Русский', '简体中文'], 'zh', 'CN', 'Sign out'],
+    ['pt', ['English', 'Русский', '简体中文'], 'ru', 'RU', 'Sair'],
+    ['ru', ['English', 'Português (Brasil)', '简体中文'], 'en', 'GB', 'Выйти'],
+    ['zh', ['English', 'Português (Brasil)', 'Русский'], 'pt', 'BR', '退出登录'],
   ])('offers the other languages to a page in %s, in their own words', async (current, names, other, flag, signOut) => {
     const name = LANGUAGES[other]
     getMe.mockResolvedValue(me)
@@ -93,7 +94,7 @@ describe('the account menu', () => {
 
     const item = await open()
     const items = screen.getAllByRole('menuitem').map(({ textContent }) => textContent)
-    expect(items.slice(-3)).toEqual([...names, signOut])
+    expect(items.slice(-4)).toEqual([...names, signOut])
     expect(item.querySelector('img')?.getAttribute('src')).toBe(twemojiFlagSrc(flag))
     fireEvent.click(item)
     expect(chooseLanguage).toHaveBeenCalledExactlyOnceWith(other)

@@ -3,7 +3,7 @@ import { createSwcExtractor } from '@lingui/native-tools'
 
 export default {
   // English has no file here: its words are in the code.
-  locales: ['ru', 'zh'],
+  locales: ['pt', 'ru', 'zh'],
   sourceLocale: 'en',
   catalogs: [
     { path: '<rootDir>/src/locales/{locale}', include: ['src'], exclude: ['**/*.test.*', 'src/test/**', 'src/api/**'] },
